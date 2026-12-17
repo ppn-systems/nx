@@ -13,6 +13,9 @@ using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Chat;
+using Nx.Contracts.Chat;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
@@ -61,7 +64,7 @@ public sealed class ChatRoomServiceTests
             .OpenDirectRoomAsync(CreateContext(_orgA, _alice, OrganizationRole.Member, 101), _bob)
             .ConfigureAwait(true);
 
-        Assert.Equal(ChatOperationStatus.Ok, aliceToBob.Status);
+        Assert.Equal(OpStatus.Ok, aliceToBob.Status);
         Assert.Equal(RoomKind.Direct, aliceToBob.Kind);
         Assert.True(aliceToBob.Created);
 
@@ -69,19 +72,19 @@ public sealed class ChatRoomServiceTests
             .OpenDirectRoomAsync(CreateContext(_orgA, _bob, OrganizationRole.Member, 102), _alice)
             .ConfigureAwait(true);
 
-        Assert.Equal(ChatOperationStatus.Ok, bobToAlice.Status);
+        Assert.Equal(OpStatus.Ok, bobToAlice.Status);
         Assert.False(bobToAlice.Created);
         Assert.Equal(aliceToBob.RoomId, bobToAlice.RoomId);
 
         OpenRoomResult selfDm = await _service
             .OpenDirectRoomAsync(CreateContext(_orgA, _alice, OrganizationRole.Member, 101), _alice)
             .ConfigureAwait(true);
-        Assert.Equal(ChatOperationStatus.Invalid, selfDm.Status);
+        Assert.Equal(OpStatus.Invalid, selfDm.Status);
 
         OpenRoomResult crossOrg = await _service
             .OpenDirectRoomAsync(CreateContext(_orgA, _alice, OrganizationRole.Member, 101), _malloryB)
             .ConfigureAwait(true);
-        Assert.Equal(ChatOperationStatus.NotFound, crossOrg.Status);
+        Assert.Equal(OpStatus.NotFound, crossOrg.Status);
     }
 
     [Fact]
@@ -92,31 +95,31 @@ public sealed class ChatRoomServiceTests
                 CreateContext(_orgA, _guest, OrganizationRole.Guest, 10),
                 new CreateChannelCommand { Kind = RoomKind.PublicChannel, Name = "guest-denied" })
             .ConfigureAwait(true);
-        Assert.Equal(ChatOperationStatus.Forbidden, guestCreate.Status);
+        Assert.Equal(OpStatus.Forbidden, guestCreate.Status);
 
         OpenRoomResult privRoom = await _service
             .CreateChannelAsync(
                 CreateContext(_orgA, _alice, OrganizationRole.Member, 11),
                 new CreateChannelCommand { Kind = RoomKind.PrivateChannel, Name = "secret-team" })
             .ConfigureAwait(true);
-        Assert.Equal(ChatOperationStatus.Ok, privRoom.Status);
+        Assert.Equal(OpStatus.Ok, privRoom.Status);
 
         // Private channel is invisible (NotFound) to non-members, including Org Admins who are not in the room.
-        ChatOperationStatus adminJoinAttempt = await _service
+        OpStatus adminJoinAttempt = await _service
             .JoinPublicChannelAsync(CreateContext(_orgA, _adminA, OrganizationRole.Admin, 12), privRoom.RoomId)
             .ConfigureAwait(true);
-        Assert.Equal(ChatOperationStatus.NotFound, adminJoinAttempt);
+        Assert.Equal(OpStatus.NotFound, adminJoinAttempt);
 
         SyncRoomResult nonMemberSync = await _service
             .SyncRoomAsync(CreateContext(_orgA, _bob, OrganizationRole.Member, 13), privRoom.RoomId, 0, 50)
             .ConfigureAwait(true);
-        Assert.Equal(ChatOperationStatus.NotFound, nonMemberSync.Status);
+        Assert.Equal(OpStatus.NotFound, nonMemberSync.Status);
 
         // Owner adds Bob to private channel -> Bob receives Joined event and can sync.
-        ChatOperationStatus addBob = await _service
+        OpStatus addBob = await _service
             .AddRoomMembersAsync(CreateContext(_orgA, _alice, OrganizationRole.Member, 11), privRoom.RoomId, [_bob])
             .ConfigureAwait(true);
-        Assert.Equal(ChatOperationStatus.Ok, addBob);
+        Assert.Equal(OpStatus.Ok, addBob);
         Assert.Contains(_realtime.ListEvents, e => e.MemberId == _bob && e.RoomId == privRoom.RoomId && e.Kind == RoomListChangeKind.Joined);
 
         // Managed channel prevents leaving.
@@ -142,10 +145,10 @@ public sealed class ChatRoomServiceTests
                 JoinedAt = _time.GetUtcNow(),
             });
 
-        ChatOperationStatus leaveManaged = await _service
+        OpStatus leaveManaged = await _service
             .LeaveRoomAsync(CreateContext(_orgA, _alice, OrganizationRole.Member, 11), managedId)
             .ConfigureAwait(true);
-        Assert.Equal(ChatOperationStatus.Forbidden, leaveManaged);
+        Assert.Equal(OpStatus.Forbidden, leaveManaged);
     }
 
     [Fact]
@@ -173,7 +176,7 @@ public sealed class ChatRoomServiceTests
                 })
             .ConfigureAwait(true);
 
-        Assert.Equal(ChatOperationStatus.Ok, first.Status);
+        Assert.Equal(OpStatus.Ok, first.Status);
         Assert.Equal(1L, first.RoomSeq);
         _ = Assert.Single(_realtime.PublishedMessages);
         Assert.Equal(101UL, _realtime.PublishedMessages[0].ExcludeConnectionKey);
@@ -190,7 +193,7 @@ public sealed class ChatRoomServiceTests
                 })
             .ConfigureAwait(true);
 
-        Assert.Equal(ChatOperationStatus.Ok, retry.Status);
+        Assert.Equal(OpStatus.Ok, retry.Status);
         Assert.Equal(first.MessageId, retry.MessageId);
         Assert.Equal(first.RoomSeq, retry.RoomSeq);
         _ = Assert.Single(_realtime.PublishedMessages);
@@ -207,7 +210,7 @@ public sealed class ChatRoomServiceTests
                     Body = "Invalid cross-room quote",
                 })
             .ConfigureAwait(true);
-        Assert.Equal(ChatOperationStatus.Invalid, crossRoomReply.Status);
+        Assert.Equal(OpStatus.Invalid, crossRoomReply.Status);
 
         // Same-room inline quote-reply succeeds and becomes RoomSeq 2.
         SendMessageResult validReply = await _service
@@ -221,7 +224,7 @@ public sealed class ChatRoomServiceTests
                     Body = "Chào Alice!",
                 })
             .ConfigureAwait(true);
-        Assert.Equal(ChatOperationStatus.Ok, validReply.Status);
+        Assert.Equal(OpStatus.Ok, validReply.Status);
         Assert.Equal(2L, validReply.RoomSeq);
 
         // Message larger than 8 KB UTF-8 is rejected.
@@ -237,7 +240,7 @@ public sealed class ChatRoomServiceTests
                     Body = oversized,
                 })
             .ConfigureAwait(true);
-        Assert.Equal(ChatOperationStatus.Invalid, tooLarge.Status);
+        Assert.Equal(OpStatus.Invalid, tooLarge.Status);
     }
 
     [Fact]
@@ -265,7 +268,7 @@ public sealed class ChatRoomServiceTests
                     MentionIds = [_bob],
                 })
             .ConfigureAwait(true);
-        Assert.Equal(ChatOperationStatus.Ok, msg.Status);
+        Assert.Equal(OpStatus.Ok, msg.Status);
 
         IReadOnlyList<NotificationOutboxEntry> outbox = await _chatStore
             .ListNotificationOutboxAsync(_orgA, 20)
@@ -284,10 +287,10 @@ public sealed class ChatRoomServiceTests
         Assert.Equal(1, bobSummaryBefore.UnreadCountCapped);
 
         // MarkRoomRead clamps above head and clears mention_count.
-        ChatOperationStatus markRead = await _service
+        OpStatus markRead = await _service
             .MarkRoomReadAsync(CreateContext(_orgA, _bob, OrganizationRole.Member, 102), channel.RoomId, 999L)
             .ConfigureAwait(true);
-        Assert.Equal(ChatOperationStatus.Ok, markRead);
+        Assert.Equal(OpStatus.Ok, markRead);
 
         SyncRoomsResult bobRoomsAfter = await _service
             .SyncRoomsAsync(CreateContext(_orgA, _bob, OrganizationRole.Member, 102))
@@ -330,7 +333,7 @@ public sealed class ChatRoomServiceTests
                     MentionAll = true,
                 })
             .ConfigureAwait(true);
-        Assert.Equal(ChatOperationStatus.Forbidden, memberMentionAll.Status);
+        Assert.Equal(OpStatus.Forbidden, memberMentionAll.Status);
     }
 
     [Fact]
@@ -361,7 +364,7 @@ public sealed class ChatRoomServiceTests
         SyncRoomResult limitedSync = await _service
             .SyncRoomAsync(CreateContext(_orgA, _alice, OrganizationRole.Member, 101), channel.RoomId, sinceModSeq: 0, limit: 2)
             .ConfigureAwait(true);
-        Assert.Equal(ChatOperationStatus.Ok, limitedSync.Status);
+        Assert.Equal(OpStatus.Ok, limitedSync.Status);
         Assert.True(limitedSync.Limited);
         Assert.Equal(5L, limitedSync.HeadSeq);
         Assert.Equal([4L, 5L], [.. limitedSync.Messages.Select(static m => m.RoomSeq)]);
@@ -370,7 +373,7 @@ public sealed class ChatRoomServiceTests
         GetRoomHistoryResult history = await _service
             .GetRoomHistoryAsync(CreateContext(_orgA, _alice, OrganizationRole.Member, 101), channel.RoomId, beforeRoomSeq: 4, limit: 2)
             .ConfigureAwait(true);
-        Assert.Equal(ChatOperationStatus.Ok, history.Status);
+        Assert.Equal(OpStatus.Ok, history.Status);
         Assert.True(history.HasMore);
         Assert.Equal([2L, 3L], [.. history.Messages.Select(static m => m.RoomSeq)]);
 
@@ -378,7 +381,7 @@ public sealed class ChatRoomServiceTests
         SyncRoomResult crossOrgSync = await _service
             .SyncRoomAsync(CreateContext(_orgB, _malloryB, OrganizationRole.Owner, 201), channel.RoomId, 0, 50)
             .ConfigureAwait(true);
-        Assert.Equal(ChatOperationStatus.NotFound, crossOrgSync.Status);
+        Assert.Equal(OpStatus.NotFound, crossOrgSync.Status);
     }
 
     private void SeedMember(

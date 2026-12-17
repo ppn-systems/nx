@@ -1,16 +1,16 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
-namespace Nx.Domain.Chat;
+namespace Nx.Contracts.Chat;
 
 /// <summary>
-/// Posting policy configured on a chat room.
+/// Wire representation of a room's posting policy.
 /// </summary>
-public enum RoomPostPolicy : short
+public enum RoomPostPolicy : byte
 {
     /// <summary>All room members can post messages.</summary>
     AllMembers = 0,
 
-    /// <summary>Only room moderators and owners can post messages.</summary>
+    /// <summary>Only moderators and owners can post messages (announcement mode).</summary>
     ModeratorsOnly = 1,
 }

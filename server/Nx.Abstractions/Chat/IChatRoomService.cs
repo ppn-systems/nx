@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
+using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Abstractions.Chat;
@@ -30,20 +31,20 @@ public interface IChatRoomService
         CancellationToken ct = default);
 
     /// <summary>Joins a public channel in the caller's organization.</summary>
-    Task<ChatOperationStatus> JoinPublicChannelAsync(
+    Task<OpStatus> JoinPublicChannelAsync(
         RequestContext context,
         RoomId roomId,
         CancellationToken ct = default);
 
     /// <summary>Adds one or more active organization members to a channel.</summary>
-    Task<ChatOperationStatus> AddRoomMembersAsync(
+    Task<OpStatus> AddRoomMembersAsync(
         RequestContext context,
         RoomId roomId,
         IReadOnlyList<MemberId> memberIds,
         CancellationToken ct = default);
 
     /// <summary>Removes the caller from a non-managed channel.</summary>
-    Task<ChatOperationStatus> LeaveRoomAsync(
+    Task<OpStatus> LeaveRoomAsync(
         RequestContext context,
         RoomId roomId,
         CancellationToken ct = default);
@@ -55,7 +56,7 @@ public interface IChatRoomService
         CancellationToken ct = default);
 
     /// <summary>Advances the caller's monotonic read cursor in a room.</summary>
-    Task<ChatOperationStatus> MarkRoomReadAsync(
+    Task<OpStatus> MarkRoomReadAsync(
         RequestContext context,
         RoomId roomId,
         long upToRoomSeq,

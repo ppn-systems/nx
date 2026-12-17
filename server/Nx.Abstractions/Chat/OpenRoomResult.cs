@@ -1,7 +1,8 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
-using Nx.Domain.Chat;
+using Nx.Contracts.Chat;
+using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Abstractions.Chat;
@@ -12,9 +13,9 @@ namespace Nx.Abstractions.Chat;
 public sealed record OpenRoomResult
 {
     /// <summary>Operation status.</summary>
-    public required ChatOperationStatus Status { get; init; }
+    public required OpStatus Status { get; init; }
 
-    /// <summary>Room identifier when <see cref="Status"/> is <see cref="ChatOperationStatus.Ok"/>.</summary>
+    /// <summary>Room identifier when <see cref="Status"/> is <see cref="OpStatus.Ok"/>.</summary>
     public RoomId RoomId { get; init; }
 
     /// <summary>Room kind.</summary>

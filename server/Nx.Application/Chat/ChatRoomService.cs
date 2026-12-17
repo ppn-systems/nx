@@ -12,6 +12,9 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Identifiers;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Realtime;
+using Nx.Contracts.Chat;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
@@ -115,18 +118,18 @@ public sealed partial class ChatRoomService : IChatRoomService
     {
         if (!context.Permissions.HasPermission(Permissions.ChatDirectOpen))
         {
-            return new OpenRoomResult { Status = ChatOperationStatus.Forbidden };
+            return new OpenRoomResult { Status = OpStatus.Forbidden };
         }
 
         if (peerMemberId.IsEmpty || peerMemberId == context.MemberId)
         {
-            return new OpenRoomResult { Status = ChatOperationStatus.Invalid };
+            return new OpenRoomResult { Status = OpStatus.Invalid };
         }
 
         MemberRecord? caller = await this.GetActiveCallerAsync(context, ct).ConfigureAwait(false);
         if (caller is null)
         {
-            return new OpenRoomResult { Status = ChatOperationStatus.Forbidden };
+            return new OpenRoomResult { Status = OpStatus.Forbidden };
         }
 
         MemberRecord? peer = await _identityStore
@@ -134,12 +137,12 @@ public sealed partial class ChatRoomService : IChatRoomService
             .ConfigureAwait(false);
         if (peer is null)
         {
-            return new OpenRoomResult { Status = ChatOperationStatus.NotFound };
+            return new OpenRoomResult { Status = OpStatus.NotFound };
         }
 
         if (peer.Status != MemberStatus.Active)
         {
-            return new OpenRoomResult { Status = ChatOperationStatus.Forbidden };
+            return new OpenRoomResult { Status = OpStatus.Forbidden };
         }
 
         (MemberId directLow, MemberId directHigh) = OrderPairCanonical(context.MemberId, peerMemberId);
@@ -184,7 +187,7 @@ public sealed partial class ChatRoomService : IChatRoomService
 
         return new OpenRoomResult
         {
-            Status = ChatOperationStatus.Ok,
+            Status = OpStatus.Ok,
             RoomId = room.Id,
             Kind = room.Kind,
             Created = created,
@@ -203,7 +206,7 @@ public sealed partial class ChatRoomService : IChatRoomService
 
         if (command.Kind is not (RoomKind.PublicChannel or RoomKind.PrivateChannel))
         {
-            return new OpenRoomResult { Status = ChatOperationStatus.Invalid };
+            return new OpenRoomResult { Status = OpStatus.Invalid };
         }
 
         string requiredPermission = command.Kind == RoomKind.PublicChannel
@@ -212,7 +215,7 @@ public sealed partial class ChatRoomService : IChatRoomService
 
         if (!context.Permissions.HasPermission(requiredPermission))
         {
-            return new OpenRoomResult { Status = ChatOperationStatus.Forbidden };
+            return new OpenRoomResult { Status = OpStatus.Forbidden };
         }
 
         string trimmedName = (command.Name ?? string.Empty).Trim();
@@ -221,13 +224,13 @@ public sealed partial class ChatRoomService : IChatRoomService
             || trimmedName.Length > MaxRoomNameLength
             || trimmedTopic.Length > MaxRoomTopicLength)
         {
-            return new OpenRoomResult { Status = ChatOperationStatus.Invalid };
+            return new OpenRoomResult { Status = OpStatus.Invalid };
         }
 
         MemberRecord? caller = await this.GetActiveCallerAsync(context, ct).ConfigureAwait(false);
         if (caller is null)
         {
-            return new OpenRoomResult { Status = ChatOperationStatus.Forbidden };
+            return new OpenRoomResult { Status = OpStatus.Forbidden };
         }
 
         DateTimeOffset nowUtc = _time.GetUtcNow();
@@ -240,7 +243,7 @@ public sealed partial class ChatRoomService : IChatRoomService
             MemberId candidate = command.InitialMemberIds[i];
             if (candidate.IsEmpty)
             {
-                return new OpenRoomResult { Status = ChatOperationStatus.Invalid };
+                return new OpenRoomResult { Status = OpStatus.Invalid };
             }
 
             if (!seen.Add(candidate))
@@ -253,12 +256,12 @@ public sealed partial class ChatRoomService : IChatRoomService
                 .ConfigureAwait(false);
             if (target is null)
             {
-                return new OpenRoomResult { Status = ChatOperationStatus.NotFound };
+                return new OpenRoomResult { Status = OpStatus.NotFound };
             }
 
             if (target.Status != MemberStatus.Active)
             {
-                return new OpenRoomResult { Status = ChatOperationStatus.Forbidden };
+                return new OpenRoomResult { Status = OpStatus.Forbidden };
             }
 
             distinctMembers.Add(candidate);
@@ -318,7 +321,7 @@ public sealed partial class ChatRoomService : IChatRoomService
 
         return new OpenRoomResult
         {
-            Status = ChatOperationStatus.Ok,
+            Status = OpStatus.Ok,
             RoomId = created.Id,
             Kind = created.Kind,
             Created = true,
@@ -328,41 +331,41 @@ public sealed partial class ChatRoomService : IChatRoomService
     }
 
     /// <inheritdoc />
-    public async Task<ChatOperationStatus> JoinPublicChannelAsync(
+    public async Task<OpStatus> JoinPublicChannelAsync(
         RequestContext context,
         RoomId roomId,
         CancellationToken ct = default)
     {
         if (roomId.IsEmpty)
         {
-            return ChatOperationStatus.Invalid;
+            return OpStatus.Invalid;
         }
 
         if (!context.Permissions.HasPermission(Permissions.ChatChannelJoinPublic))
         {
-            return ChatOperationStatus.Forbidden;
+            return OpStatus.Forbidden;
         }
 
         MemberRecord? caller = await this.GetActiveCallerAsync(context, ct).ConfigureAwait(false);
         if (caller is null)
         {
-            return ChatOperationStatus.Forbidden;
+            return OpStatus.Forbidden;
         }
 
         RoomRecord? room = await _chatStore.GetRoomAsync(context.OrganizationId, roomId, ct).ConfigureAwait(false);
         if (room is null || room.Kind == RoomKind.PrivateChannel)
         {
-            return ChatOperationStatus.NotFound;
+            return OpStatus.NotFound;
         }
 
         if (room.Kind == RoomKind.Direct)
         {
-            return ChatOperationStatus.Invalid;
+            return OpStatus.Invalid;
         }
 
         if (room.ArchivedAt is not null)
         {
-            return ChatOperationStatus.Forbidden;
+            return OpStatus.Forbidden;
         }
 
         DateTimeOffset nowUtc = _time.GetUtcNow();
@@ -383,11 +386,11 @@ public sealed partial class ChatRoomService : IChatRoomService
                 ct: ct).ConfigureAwait(false);
         }
 
-        return ChatOperationStatus.Ok;
+        return OpStatus.Ok;
     }
 
     /// <inheritdoc />
-    public async Task<ChatOperationStatus> AddRoomMembersAsync(
+    public async Task<OpStatus> AddRoomMembersAsync(
         RequestContext context,
         RoomId roomId,
         IReadOnlyList<MemberId> memberIds,
@@ -397,19 +400,19 @@ public sealed partial class ChatRoomService : IChatRoomService
 
         if (roomId.IsEmpty || memberIds.Count == 0)
         {
-            return ChatOperationStatus.Invalid;
+            return OpStatus.Invalid;
         }
 
         MemberRecord? caller = await this.GetActiveCallerAsync(context, ct).ConfigureAwait(false);
         if (caller is null)
         {
-            return ChatOperationStatus.Forbidden;
+            return OpStatus.Forbidden;
         }
 
         RoomRecord? room = await _chatStore.GetRoomAsync(context.OrganizationId, roomId, ct).ConfigureAwait(false);
         if (room is null)
         {
-            return ChatOperationStatus.NotFound;
+            return OpStatus.NotFound;
         }
 
         RoomMemberRecord? callerMembership = await _chatStore
@@ -418,17 +421,17 @@ public sealed partial class ChatRoomService : IChatRoomService
 
         if (room.Kind == RoomKind.PrivateChannel && callerMembership is null)
         {
-            return ChatOperationStatus.NotFound;
+            return OpStatus.NotFound;
         }
 
         if (room.Kind == RoomKind.Direct)
         {
-            return ChatOperationStatus.Invalid;
+            return OpStatus.Invalid;
         }
 
         if (room.ArchivedAt is not null)
         {
-            return ChatOperationStatus.Forbidden;
+            return OpStatus.Forbidden;
         }
 
         bool isRoomModerator = callerMembership is not null
@@ -438,7 +441,7 @@ public sealed partial class ChatRoomService : IChatRoomService
 
         if (!isRoomModerator && !isPublicChannelOrgAdmin)
         {
-            return ChatOperationStatus.Forbidden;
+            return OpStatus.Forbidden;
         }
 
         List<MemberId> validatedIds = new(memberIds.Count);
@@ -448,7 +451,7 @@ public sealed partial class ChatRoomService : IChatRoomService
             MemberId candidate = memberIds[i];
             if (candidate.IsEmpty)
             {
-                return ChatOperationStatus.Invalid;
+                return OpStatus.Invalid;
             }
 
             if (!seen.Add(candidate))
@@ -461,12 +464,12 @@ public sealed partial class ChatRoomService : IChatRoomService
                 .ConfigureAwait(false);
             if (target is null)
             {
-                return ChatOperationStatus.NotFound;
+                return OpStatus.NotFound;
             }
 
             if (target.Status != MemberStatus.Active)
             {
-                return ChatOperationStatus.Forbidden;
+                return OpStatus.Forbidden;
             }
 
             validatedIds.Add(candidate);
@@ -490,30 +493,30 @@ public sealed partial class ChatRoomService : IChatRoomService
                 ct: ct).ConfigureAwait(false);
         }
 
-        return ChatOperationStatus.Ok;
+        return OpStatus.Ok;
     }
 
     /// <inheritdoc />
-    public async Task<ChatOperationStatus> LeaveRoomAsync(
+    public async Task<OpStatus> LeaveRoomAsync(
         RequestContext context,
         RoomId roomId,
         CancellationToken ct = default)
     {
         if (roomId.IsEmpty)
         {
-            return ChatOperationStatus.Invalid;
+            return OpStatus.Invalid;
         }
 
         MemberRecord? caller = await this.GetActiveCallerAsync(context, ct).ConfigureAwait(false);
         if (caller is null)
         {
-            return ChatOperationStatus.Forbidden;
+            return OpStatus.Forbidden;
         }
 
         RoomRecord? room = await _chatStore.GetRoomAsync(context.OrganizationId, roomId, ct).ConfigureAwait(false);
         if (room is null)
         {
-            return ChatOperationStatus.NotFound;
+            return OpStatus.NotFound;
         }
 
         RoomMemberRecord? membership = await _chatStore
@@ -523,18 +526,18 @@ public sealed partial class ChatRoomService : IChatRoomService
         if (membership is null)
         {
             return room.Kind == RoomKind.PublicChannel
-                ? ChatOperationStatus.Forbidden
-                : ChatOperationStatus.NotFound;
+                ? OpStatus.Forbidden
+                : OpStatus.NotFound;
         }
 
         if (room.Kind == RoomKind.Direct)
         {
-            return ChatOperationStatus.Invalid;
+            return OpStatus.Invalid;
         }
 
         if (!string.IsNullOrWhiteSpace(room.ManagedSource))
         {
-            return ChatOperationStatus.Forbidden;
+            return OpStatus.Forbidden;
         }
 
         bool removed = await _chatStore
@@ -553,7 +556,7 @@ public sealed partial class ChatRoomService : IChatRoomService
                 ct: ct).ConfigureAwait(false);
         }
 
-        return ChatOperationStatus.Ok;
+        return OpStatus.Ok;
     }
 
     /// <inheritdoc />
@@ -571,19 +574,19 @@ public sealed partial class ChatRoomService : IChatRoomService
             || command.MentionIds.Count > MaxMentionsPerMessage
             || (command.ReplyToMessageId is { } replyId && replyId.IsEmpty))
         {
-            return new SendMessageResult { Status = ChatOperationStatus.Invalid };
+            return new SendMessageResult { Status = OpStatus.Invalid };
         }
 
         MemberRecord? caller = await this.GetActiveCallerAsync(context, ct).ConfigureAwait(false);
         if (caller is null)
         {
-            return new SendMessageResult { Status = ChatOperationStatus.Forbidden };
+            return new SendMessageResult { Status = OpStatus.Forbidden };
         }
 
         RoomRecord? room = await _chatStore.GetRoomAsync(context.OrganizationId, command.RoomId, ct).ConfigureAwait(false);
         if (room is null)
         {
-            return new SendMessageResult { Status = ChatOperationStatus.NotFound };
+            return new SendMessageResult { Status = OpStatus.NotFound };
         }
 
         RoomMemberRecord? membership = await _chatStore
@@ -593,31 +596,31 @@ public sealed partial class ChatRoomService : IChatRoomService
         if (membership is null)
         {
             return room.Kind == RoomKind.PublicChannel
-                ? new SendMessageResult { Status = ChatOperationStatus.Forbidden }
-                : new SendMessageResult { Status = ChatOperationStatus.NotFound };
+                ? new SendMessageResult { Status = OpStatus.Forbidden }
+                : new SendMessageResult { Status = OpStatus.NotFound };
         }
 
         if (room.ArchivedAt is not null)
         {
-            return new SendMessageResult { Status = ChatOperationStatus.Forbidden };
+            return new SendMessageResult { Status = OpStatus.Forbidden };
         }
 
         if (!RoomAuthorizer.CanPostMessage(context.Permissions, room, membership))
         {
-            return new SendMessageResult { Status = ChatOperationStatus.Forbidden };
+            return new SendMessageResult { Status = OpStatus.Forbidden };
         }
 
         if (command.MentionAll)
         {
             if (room.Kind == RoomKind.Direct)
             {
-                return new SendMessageResult { Status = ChatOperationStatus.Invalid };
+                return new SendMessageResult { Status = OpStatus.Invalid };
             }
 
             if (!RoomAuthorizer.CanMentionAll(context.Permissions, membership, room.MemberCount, LargeChannelMemberThreshold)
                 && context.Role is not (OrganizationRole.Admin or OrganizationRole.Owner))
             {
-                return new SendMessageResult { Status = ChatOperationStatus.Forbidden };
+                return new SendMessageResult { Status = OpStatus.Forbidden };
             }
         }
 
@@ -630,7 +633,7 @@ public sealed partial class ChatRoomService : IChatRoomService
                 MemberId mentionedId = command.MentionIds[i];
                 if (mentionedId.IsEmpty)
                 {
-                    return new SendMessageResult { Status = ChatOperationStatus.Invalid };
+                    return new SendMessageResult { Status = OpStatus.Invalid };
                 }
 
                 if (!seen.Add(mentionedId))
@@ -643,7 +646,7 @@ public sealed partial class ChatRoomService : IChatRoomService
                     .ConfigureAwait(false);
                 if (target is null)
                 {
-                    return new SendMessageResult { Status = ChatOperationStatus.Invalid };
+                    return new SendMessageResult { Status = OpStatus.Invalid };
                 }
 
                 if (target.Status == MemberStatus.Active)
@@ -674,18 +677,18 @@ public sealed partial class ChatRoomService : IChatRoomService
         if (appendResult.Status != ChatStoreAppendStatus.Appended
             && appendResult.Status != ChatStoreAppendStatus.Duplicate)
         {
-            ChatOperationStatus mapped = appendResult.Status switch
+            OpStatus mapped = appendResult.Status switch
             {
-                ChatStoreAppendStatus.Appended => ChatOperationStatus.Ok,
-                ChatStoreAppendStatus.Duplicate => ChatOperationStatus.Ok,
-                ChatStoreAppendStatus.RoomNotFound => ChatOperationStatus.NotFound,
+                ChatStoreAppendStatus.Appended => OpStatus.Ok,
+                ChatStoreAppendStatus.Duplicate => OpStatus.Ok,
+                ChatStoreAppendStatus.RoomNotFound => OpStatus.NotFound,
                 ChatStoreAppendStatus.NotMember => room.Kind == RoomKind.PublicChannel
-                    ? ChatOperationStatus.Forbidden
-                    : ChatOperationStatus.NotFound,
-                ChatStoreAppendStatus.RoomArchived => ChatOperationStatus.Forbidden,
-                ChatStoreAppendStatus.PostForbidden => ChatOperationStatus.Forbidden,
-                ChatStoreAppendStatus.InvalidReplyTarget => ChatOperationStatus.Invalid,
-                _ => ChatOperationStatus.Invalid,
+                    ? OpStatus.Forbidden
+                    : OpStatus.NotFound,
+                ChatStoreAppendStatus.RoomArchived => OpStatus.Forbidden,
+                ChatStoreAppendStatus.PostForbidden => OpStatus.Forbidden,
+                ChatStoreAppendStatus.InvalidReplyTarget => OpStatus.Invalid,
+                _ => OpStatus.Invalid,
             };
 
             return new SendMessageResult { Status = mapped };
@@ -713,7 +716,7 @@ public sealed partial class ChatRoomService : IChatRoomService
 
         return new SendMessageResult
         {
-            Status = ChatOperationStatus.Ok,
+            Status = OpStatus.Ok,
             RoomId = committed.RoomId,
             ClientMessageId = command.ClientMessageId,
             MessageId = committed.Id,
@@ -723,7 +726,7 @@ public sealed partial class ChatRoomService : IChatRoomService
     }
 
     /// <inheritdoc />
-    public async Task<ChatOperationStatus> MarkRoomReadAsync(
+    public async Task<OpStatus> MarkRoomReadAsync(
         RequestContext context,
         RoomId roomId,
         long upToRoomSeq,
@@ -731,19 +734,19 @@ public sealed partial class ChatRoomService : IChatRoomService
     {
         if (roomId.IsEmpty || upToRoomSeq < 0)
         {
-            return ChatOperationStatus.Invalid;
+            return OpStatus.Invalid;
         }
 
         MemberRecord? caller = await this.GetActiveCallerAsync(context, ct).ConfigureAwait(false);
         if (caller is null)
         {
-            return ChatOperationStatus.Forbidden;
+            return OpStatus.Forbidden;
         }
 
         RoomRecord? room = await _chatStore.GetRoomAsync(context.OrganizationId, roomId, ct).ConfigureAwait(false);
         if (room is null)
         {
-            return ChatOperationStatus.NotFound;
+            return OpStatus.NotFound;
         }
 
         (long LastReadSeq, int MentionCount)? updated = await _chatStore
@@ -753,8 +756,8 @@ public sealed partial class ChatRoomService : IChatRoomService
         if (updated is null)
         {
             return room.Kind == RoomKind.PublicChannel
-                ? ChatOperationStatus.Forbidden
-                : ChatOperationStatus.NotFound;
+                ? OpStatus.Forbidden
+                : OpStatus.NotFound;
         }
 
         await _realtime.PublishRoomListChangedAsync(
@@ -767,7 +770,7 @@ public sealed partial class ChatRoomService : IChatRoomService
             metadataVersion: room.MetadataVersion,
             ct: ct).ConfigureAwait(false);
 
-        return ChatOperationStatus.Ok;
+        return OpStatus.Ok;
     }
 
     /// <inheritdoc />
@@ -776,7 +779,7 @@ public sealed partial class ChatRoomService : IChatRoomService
         MemberRecord? caller = await this.GetActiveCallerAsync(context, ct).ConfigureAwait(false);
         if (caller is null)
         {
-            return new SyncRoomsResult { Status = ChatOperationStatus.Forbidden };
+            return new SyncRoomsResult { Status = OpStatus.Forbidden };
         }
 
         IReadOnlyList<RoomSummaryRecord> rooms = await _chatStore
@@ -798,7 +801,7 @@ public sealed partial class ChatRoomService : IChatRoomService
 
         return new SyncRoomsResult
         {
-            Status = ChatOperationStatus.Ok,
+            Status = OpStatus.Ok,
             Rooms = rooms,
         };
     }
@@ -813,19 +816,19 @@ public sealed partial class ChatRoomService : IChatRoomService
     {
         if (roomId.IsEmpty)
         {
-            return new SyncRoomResult { Status = ChatOperationStatus.Invalid };
+            return new SyncRoomResult { Status = OpStatus.Invalid };
         }
 
         MemberRecord? caller = await this.GetActiveCallerAsync(context, ct).ConfigureAwait(false);
         if (caller is null)
         {
-            return new SyncRoomResult { Status = ChatOperationStatus.Forbidden };
+            return new SyncRoomResult { Status = OpStatus.Forbidden };
         }
 
         RoomRecord? room = await _chatStore.GetRoomAsync(context.OrganizationId, roomId, ct).ConfigureAwait(false);
         if (room is null)
         {
-            return new SyncRoomResult { Status = ChatOperationStatus.NotFound };
+            return new SyncRoomResult { Status = OpStatus.NotFound };
         }
 
         RoomMemberRecord? membership = await _chatStore
@@ -836,8 +839,8 @@ public sealed partial class ChatRoomService : IChatRoomService
             return new SyncRoomResult
             {
                 Status = room.Kind == RoomKind.PublicChannel
-                    ? ChatOperationStatus.Forbidden
-                    : ChatOperationStatus.NotFound,
+                    ? OpStatus.Forbidden
+                    : OpStatus.NotFound,
             };
         }
 
@@ -850,7 +853,7 @@ public sealed partial class ChatRoomService : IChatRoomService
 
         return new SyncRoomResult
         {
-            Status = ChatOperationStatus.Ok,
+            Status = OpStatus.Ok,
             RoomId = roomId,
             HeadSeq = headSeq,
             Limited = limited,
@@ -868,19 +871,19 @@ public sealed partial class ChatRoomService : IChatRoomService
     {
         if (roomId.IsEmpty)
         {
-            return new GetRoomHistoryResult { Status = ChatOperationStatus.Invalid };
+            return new GetRoomHistoryResult { Status = OpStatus.Invalid };
         }
 
         MemberRecord? caller = await this.GetActiveCallerAsync(context, ct).ConfigureAwait(false);
         if (caller is null)
         {
-            return new GetRoomHistoryResult { Status = ChatOperationStatus.Forbidden };
+            return new GetRoomHistoryResult { Status = OpStatus.Forbidden };
         }
 
         RoomRecord? room = await _chatStore.GetRoomAsync(context.OrganizationId, roomId, ct).ConfigureAwait(false);
         if (room is null)
         {
-            return new GetRoomHistoryResult { Status = ChatOperationStatus.NotFound };
+            return new GetRoomHistoryResult { Status = OpStatus.NotFound };
         }
 
         RoomMemberRecord? membership = await _chatStore
@@ -891,8 +894,8 @@ public sealed partial class ChatRoomService : IChatRoomService
             return new GetRoomHistoryResult
             {
                 Status = room.Kind == RoomKind.PublicChannel
-                    ? ChatOperationStatus.Forbidden
-                    : ChatOperationStatus.NotFound,
+                    ? OpStatus.Forbidden
+                    : OpStatus.NotFound,
             };
         }
 
@@ -905,7 +908,7 @@ public sealed partial class ChatRoomService : IChatRoomService
 
         return new GetRoomHistoryResult
         {
-            Status = ChatOperationStatus.Ok,
+            Status = OpStatus.Ok,
             RoomId = roomId,
             HasMore = hasMore,
             Messages = SanitizeRecalledMessages(messages),

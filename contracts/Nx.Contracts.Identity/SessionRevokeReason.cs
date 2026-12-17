@@ -6,7 +6,7 @@ namespace Nx.Contracts.Identity;
 /// <summary>
 /// Reason a device session was revoked on the server.
 /// </summary>
-public enum SessionRevokeReasonWire : byte
+public enum SessionRevokeReason : byte
 {
     /// <summary>The user signed out explicitly.</summary>
     UserSignOut = 1,

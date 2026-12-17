@@ -11,6 +11,9 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Identity;
+using Nx.Contracts.Chat;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
@@ -41,7 +44,7 @@ public sealed class IdentitySessionServiceTests
                 DeviceId = Guid.NewGuid(),
             });
             Assert.False(fail.Succeeded);
-            Assert.Equal(IdentityAuthFailureReason.InvalidCredentials, fail.Failure);
+            Assert.Equal(IdentityAuthFailure.InvalidCredentials, fail.Failure);
             Assert.False(fail.ShouldDisconnect);
         }
 
@@ -91,13 +94,13 @@ public sealed class IdentitySessionServiceTests
         harness.Time.Advance(TimeSpan.FromSeconds(45));
         AuthenticateSessionOutcome theft = await harness.Service.AuthenticateSessionAsync(token1, deviceId);
         Assert.False(theft.Succeeded);
-        Assert.Equal(IdentityAuthFailureReason.SessionRevoked, theft.Failure);
+        Assert.Equal(IdentityAuthFailure.SessionRevoked, theft.Failure);
         Assert.Contains(harness.Realtime.DisconnectedSessions, d => d.SessionId == rot1.DeviceSessionId && d.Reason == SessionRevokeReason.TokenReuseDetected);
 
         // Now even token2 is rejected because the session was revoked and its lookup entries were purged.
         AuthenticateSessionOutcome afterRevoke = await harness.Service.AuthenticateSessionAsync(token2, deviceId);
         Assert.False(afterRevoke.Succeeded);
-        Assert.Equal(IdentityAuthFailureReason.SessionExpired, afterRevoke.Failure);
+        Assert.Equal(IdentityAuthFailure.SessionExpired, afterRevoke.Failure);
     }
 
     [Fact]
@@ -124,7 +127,7 @@ public sealed class IdentitySessionServiceTests
         }).ConfigureAwait(true);
 
         Assert.False(signIn.Succeeded);
-        Assert.Equal(IdentityAuthFailureReason.NotProvisioned, signIn.Failure);
+        Assert.Equal(IdentityAuthFailure.NotProvisioned, signIn.Failure);
         Assert.Null(await harness.Store.FindMemberByEmailAsync(orgId, "stranger@self.vn").ConfigureAwait(true));
     }
 
@@ -169,16 +172,16 @@ public sealed class IdentitySessionServiceTests
             CancellationToken.None);
 
         // Regular member cannot revoke another member's session.
-        RevokeSessionStatus denied = await harness.Service.RevokeDeviceSessionAsync(memberAContext, adminA, memberASignIn.DeviceSessionId);
-        Assert.Equal(RevokeSessionStatus.Forbidden, denied);
+        OpStatus denied = await harness.Service.RevokeDeviceSessionAsync(memberAContext, adminA, memberASignIn.DeviceSessionId);
+        Assert.Equal(OpStatus.Forbidden, denied);
 
         // Admin in Org A cannot revoke Org B's session even with exact MemberId + SessionId.
-        RevokeSessionStatus crossOrg = await harness.Service.RevokeDeviceSessionAsync(adminAContext, memberB, memberBSignIn.DeviceSessionId);
-        Assert.Equal(RevokeSessionStatus.NotFound, crossOrg);
+        OpStatus crossOrg = await harness.Service.RevokeDeviceSessionAsync(adminAContext, memberB, memberBSignIn.DeviceSessionId);
+        Assert.Equal(OpStatus.NotFound, crossOrg);
 
         // Admin in Org A CAN revoke memberA's session in Org A.
-        RevokeSessionStatus allowed = await harness.Service.RevokeDeviceSessionAsync(adminAContext, memberA, memberASignIn.DeviceSessionId);
-        Assert.Equal(RevokeSessionStatus.Revoked, allowed);
+        OpStatus allowed = await harness.Service.RevokeDeviceSessionAsync(adminAContext, memberA, memberASignIn.DeviceSessionId);
+        Assert.Equal(OpStatus.Ok, allowed);
     }
 
     private static EffectivePermissionSet CreateEffectivePermissions(OrganizationId orgId, string roleSlug)

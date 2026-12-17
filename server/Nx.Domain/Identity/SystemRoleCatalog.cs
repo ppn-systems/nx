@@ -5,6 +5,8 @@ using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Text;
+using Nalix.Abstractions.Security;
+using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Domain.Identity;
@@ -51,7 +53,7 @@ public static class SystemRoleCatalog
                 Slug = OwnerSlug,
                 DisplayName = "Owner",
                 Priority = 255,
-                AuthorityTier = TransportAuthorityTier.Owner,
+                AuthorityTier = PermissionLevel.OWNER,
                 IsSystem = true,
                 Permissions = [Permissions.WildcardAll],
                 CreatedAt = createdAtUtc,
@@ -63,7 +65,7 @@ public static class SystemRoleCatalog
                 Slug = AdminSlug,
                 DisplayName = "Administrator",
                 Priority = 200,
-                AuthorityTier = TransportAuthorityTier.TenantAdministrator,
+                AuthorityTier = PermissionLevel.TENANT_ADMINISTRATOR,
                 IsSystem = true,
                 Permissions =
                 [
@@ -84,7 +86,7 @@ public static class SystemRoleCatalog
                 Slug = SupervisorSlug,
                 DisplayName = "Supervisor",
                 Priority = 160,
-                AuthorityTier = TransportAuthorityTier.Supervisor,
+                AuthorityTier = PermissionLevel.SUPERVISOR,
                 IsSystem = true,
                 Permissions =
                 [
@@ -104,7 +106,7 @@ public static class SystemRoleCatalog
                 Slug = AuditorSlug,
                 DisplayName = "Compliance Auditor",
                 Priority = 155,
-                AuthorityTier = TransportAuthorityTier.Supervisor,
+                AuthorityTier = PermissionLevel.SUPERVISOR,
                 IsSystem = true,
                 Permissions =
                 [
@@ -124,7 +126,7 @@ public static class SystemRoleCatalog
                 Slug = OmniAgentSlug,
                 DisplayName = "Omnichannel Agent",
                 Priority = 110,
-                AuthorityTier = TransportAuthorityTier.User,
+                AuthorityTier = PermissionLevel.USER,
                 IsSystem = true,
                 Permissions =
                 [
@@ -144,7 +146,7 @@ public static class SystemRoleCatalog
                 Slug = MemberSlug,
                 DisplayName = "Member",
                 Priority = 100,
-                AuthorityTier = TransportAuthorityTier.User,
+                AuthorityTier = PermissionLevel.USER,
                 IsSystem = true,
                 Permissions =
                 [
@@ -172,7 +174,7 @@ public static class SystemRoleCatalog
                 Slug = ReadOnlySlug,
                 DisplayName = "Read Only",
                 Priority = 40,
-                AuthorityTier = TransportAuthorityTier.ReadOnly,
+                AuthorityTier = PermissionLevel.READ_ONLY,
                 IsSystem = true,
                 Permissions =
                 [
@@ -189,7 +191,7 @@ public static class SystemRoleCatalog
                 Slug = GuestSlug,
                 DisplayName = "Guest",
                 Priority = 20,
-                AuthorityTier = TransportAuthorityTier.Guest,
+                AuthorityTier = PermissionLevel.GUEST,
                 IsSystem = true,
                 Permissions =
                 [

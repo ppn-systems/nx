@@ -13,6 +13,7 @@ using Npgsql;
 using Nx.Application.Chat;
 using Nx.Application.Identity;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Host.Configuration;

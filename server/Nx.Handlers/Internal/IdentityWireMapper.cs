@@ -3,24 +3,11 @@
 
 using System;
 using System.Collections.Generic;
-using Nx.Abstractions.Identity;
-using Nx.Contracts.Common;
 
 namespace Nx.Handlers.Internal;
 
 internal static class IdentityWireMapper
 {
-    public static OpStatus MapRbacStatus(RbacOperationStatus status)
-        => status switch
-        {
-            RbacOperationStatus.Ok => OpStatus.Ok,
-            RbacOperationStatus.Invalid => OpStatus.Invalid,
-            RbacOperationStatus.NotFound => OpStatus.NotFound,
-            RbacOperationStatus.Conflict => OpStatus.Conflict,
-            RbacOperationStatus.Forbidden => OpStatus.Forbidden,
-            _ => OpStatus.Fault,
-        };
-
     public static bool TryParseRoleExpiries(long[]? unixMsArray, out IReadOnlyList<DateTimeOffset?>? parsed)
     {
         if (unixMsArray is null || unixMsArray.Length == 0)

@@ -6,7 +6,7 @@ namespace Nx.Contracts.Chat;
 /// <summary>
 /// Wire representation of a chat room kind.
 /// </summary>
-public enum RoomKindWire : byte
+public enum RoomKind : byte
 {
     /// <summary>1-1 direct message room between two members of the same organization.</summary>
     Direct = 1,

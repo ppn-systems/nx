@@ -6,7 +6,7 @@ namespace Nx.Contracts.Chat;
 /// <summary>
 /// Wire representation of a member room-list or read-state change event kind.
 /// </summary>
-public enum RoomListChangeKindWire : byte
+public enum RoomListChangeKind : byte
 {
     /// <summary>Member joined or was added to a room.</summary>
     Joined = 1,

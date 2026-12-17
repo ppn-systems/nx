@@ -23,7 +23,7 @@ public sealed partial class LayerDependencyTests
         ["contracts"] = ["contracts"],
         ["server"] = ["contracts", "server"],
         ["satellites"] = ["contracts", "server", "satellites"],
-        ["ui"] = ["ui"],
+        ["ui"] = ["contracts", "ui"],
         ["app"] = ["contracts", "ui", "app"],
     };
 

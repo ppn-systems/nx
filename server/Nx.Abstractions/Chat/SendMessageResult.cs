@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Abstractions.Chat;
@@ -12,7 +13,7 @@ namespace Nx.Abstractions.Chat;
 public sealed record SendMessageResult
 {
     /// <summary>Operation status.</summary>
-    public required ChatOperationStatus Status { get; init; }
+    public required OpStatus Status { get; init; }
 
     /// <summary>Target room identifier.</summary>
     public RoomId RoomId { get; init; }

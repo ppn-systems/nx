@@ -5,6 +5,8 @@ using System;
 using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using Nalix.Abstractions.Security;
+using Nx.Contracts.Identity;
 
 namespace Nx.Domain.Identity;
 
@@ -17,7 +19,7 @@ public sealed class EffectivePermissionSet
     public static EffectivePermissionSet Empty { get; } = new(
         [],
         0,
-        TransportAuthorityTier.Guest,
+        PermissionLevel.GUEST,
         false,
         FrozenSet<string>.Empty,
         [],
@@ -27,7 +29,7 @@ public sealed class EffectivePermissionSet
     private EffectivePermissionSet(
         ImmutableArray<string> roleSlugs,
         short maxPriority,
-        TransportAuthorityTier authorityTier,
+        PermissionLevel authorityTier,
         bool hasWildcardAll,
         FrozenSet<string> exactPermissions,
         ImmutableArray<string> wildcardPrefixes,
@@ -36,7 +38,7 @@ public sealed class EffectivePermissionSet
     {
         this.RoleSlugs = roleSlugs;
         this.MaxPriority = maxPriority;
-        this.AuthorityTier = authorityTier;
+        this.AuthorityTier = authorityTier < PermissionLevel.GUEST ? PermissionLevel.GUEST : authorityTier;
         this.HasWildcardAll = hasWildcardAll;
         this.ExactPermissions = exactPermissions;
         this.WildcardPrefixes = wildcardPrefixes;
@@ -51,7 +53,7 @@ public sealed class EffectivePermissionSet
     public short MaxPriority { get; }
 
     /// <summary>Highest Nalix transport tier across assigned roles.</summary>
-    public TransportAuthorityTier AuthorityTier { get; }
+    public PermissionLevel AuthorityTier { get; }
 
     /// <summary>True if any assigned role grants <c>*</c>.</summary>
     public bool HasWildcardAll { get; }
@@ -130,7 +132,7 @@ public sealed class EffectivePermissionSet
         Dictionary<string, CompiledRole> compiledCatalog = RoleHierarchyCompiler.CompileCatalog(organizationCatalog);
         List<string> slugs = new(live.Count);
         short maxPriority = 0;
-        TransportAuthorityTier maxTier = TransportAuthorityTier.Guest;
+        PermissionLevel maxTier = PermissionLevel.GUEST;
         bool hasWildcardAll = false;
         HashSet<string> exact = new(StringComparer.OrdinalIgnoreCase);
         HashSet<string> prefixes = new(StringComparer.OrdinalIgnoreCase);
@@ -196,17 +198,17 @@ public sealed class EffectivePermissionSet
             earliestExpiry);
     }
 
-    /// <summary>Maps a priority rank to the corresponding coarse <see cref="TransportAuthorityTier"/>.</summary>
-    public static TransportAuthorityTier MapPriorityToAuthorityTier(short priority)
+    /// <summary>Maps a priority rank to the corresponding coarse <see cref="PermissionLevel"/>.</summary>
+    public static PermissionLevel MapPriorityToAuthorityTier(short priority)
         => priority switch
         {
-            >= 255 => TransportAuthorityTier.Owner,
-            >= 225 => TransportAuthorityTier.SystemAdministrator,
-            >= 200 => TransportAuthorityTier.TenantAdministrator,
-            >= 150 => TransportAuthorityTier.Supervisor,
-            >= 50 => TransportAuthorityTier.User,
-            >= 30 => TransportAuthorityTier.ReadOnly,
-            _ => TransportAuthorityTier.Guest,
+            >= 255 => PermissionLevel.OWNER,
+            >= 225 => PermissionLevel.SYSTEM_ADMINISTRATOR,
+            >= 200 => PermissionLevel.TENANT_ADMINISTRATOR,
+            >= 150 => PermissionLevel.SUPERVISOR,
+            >= 50 => PermissionLevel.USER,
+            >= 30 => PermissionLevel.READ_ONLY,
+            _ => PermissionLevel.GUEST,
         };
 
     /// <summary>Evaluates whether this effective set grants <paramref name="permissionNode"/> in O(1).</summary>
@@ -224,11 +226,10 @@ public sealed class EffectivePermissionSet
     public OrganizationRole ToSummaryRole()
         => this.AuthorityTier switch
         {
-            TransportAuthorityTier.Owner => OrganizationRole.Owner,
-            TransportAuthorityTier.SystemAdministrator or TransportAuthorityTier.TenantAdministrator => OrganizationRole.Admin,
-            TransportAuthorityTier.Guest => OrganizationRole.Guest,
-            TransportAuthorityTier.Supervisor or TransportAuthorityTier.User or TransportAuthorityTier.ReadOnly => OrganizationRole.Member,
-            _ => OrganizationRole.Member,
+            PermissionLevel.OWNER => OrganizationRole.Owner,
+            PermissionLevel.SYSTEM_ADMINISTRATOR or PermissionLevel.TENANT_ADMINISTRATOR => OrganizationRole.Admin,
+            PermissionLevel.SUPERVISOR or PermissionLevel.USER or PermissionLevel.READ_ONLY => OrganizationRole.Member,
+            PermissionLevel.NONE or PermissionLevel.POW_VERIFIED or PermissionLevel.ESTABLISHED or PermissionLevel.OBSERVER or PermissionLevel.GUEST or _ => OrganizationRole.Guest,
         };
 
     /// <summary>Projects coarse legacy <see cref="OrganizationCapabilities"/> for summary wire compatibility.</summary>

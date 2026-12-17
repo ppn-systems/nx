@@ -94,14 +94,14 @@ public sealed class IdentityHandlers
         {
             SignInWithPasswordReply reply = lease.Value;
             reply.Status = outcome.Succeeded ? OpStatus.Ok : MapFailureToOpStatus(outcome.Failure);
-            reply.Failure = MapFailure(outcome.Failure);
+            reply.Failure = outcome.Failure;
             reply.SessionToken = outcome.SessionToken;
             reply.OrganizationId = outcome.OrganizationId.Value;
             reply.MemberId = outcome.MemberId.Value;
             reply.DeviceSessionId = outcome.DeviceSessionId.Value;
             reply.DisplayName = outcome.DisplayName;
-            reply.Role = MapRole(outcome.Role);
-            reply.Capabilities = MapCapabilities(outcome.Capabilities);
+            reply.Role = outcome.Role;
+            reply.Capabilities = outcome.Capabilities;
             reply.RoleSlugs = [.. outcome.Permissions.RoleSlugs];
             reply.EffectivePermissions = [.. outcome.Permissions.FlattenedPermissions];
             reply.MustChangePassword = outcome.MustChangePassword;
@@ -160,14 +160,14 @@ public sealed class IdentityHandlers
         {
             AuthenticateSessionReply reply = lease.Value;
             reply.Status = outcome.Succeeded ? OpStatus.Ok : MapFailureToOpStatus(outcome.Failure);
-            reply.Failure = MapFailure(outcome.Failure);
+            reply.Failure = outcome.Failure;
             reply.RotatedSessionToken = outcome.RotatedSessionToken;
             reply.OrganizationId = outcome.OrganizationId.Value;
             reply.MemberId = outcome.MemberId.Value;
             reply.DeviceSessionId = outcome.DeviceSessionId.Value;
             reply.DisplayName = outcome.DisplayName;
-            reply.Role = MapRole(outcome.Role);
-            reply.Capabilities = MapCapabilities(outcome.Capabilities);
+            reply.Role = outcome.Role;
+            reply.Capabilities = outcome.Capabilities;
             await sender.ReplyAsync(reply, ct).DisposeOnCompletionAsync(lease).ConfigureAwait(false);
         }
         catch
@@ -242,17 +242,9 @@ public sealed class IdentityHandlers
             return;
         }
 
-        RevokeSessionStatus status = await _identityService
+        OpStatus opStatus = await _identityService
             .RevokeDeviceSessionAsync(rc, targetMemberId, targetSessionId, ct)
             .ConfigureAwait(false);
-
-        OpStatus opStatus = status switch
-        {
-            RevokeSessionStatus.Revoked => OpStatus.Ok,
-            RevokeSessionStatus.Forbidden => OpStatus.Forbidden,
-            RevokeSessionStatus.NotFound => OpStatus.NotFound,
-            _ => OpStatus.Fault,
-        };
 
         await PacketReplies.SendMutationAsync(sender, opStatus, IdentityOpCode.RevokeDeviceSession, ct)
             .ConfigureAwait(false);
@@ -287,7 +279,7 @@ public sealed class IdentityHandlers
 
         await SendProvisionReplyAsync(
             sender,
-            IdentityWireMapper.MapRbacStatus(outcome.Status),
+            outcome.Status,
             outcome.MemberId.Value,
             ct).ConfigureAwait(false);
     }
@@ -316,11 +308,11 @@ public sealed class IdentityHandlers
             return;
         }
 
-        RbacOperationStatus status = await _identityService
+        OpStatus status = await _identityService
             .ChangeOwnPasswordAsync(rc, command, ct)
             .ConfigureAwait(false);
 
-        await PacketReplies.SendMutationAsync(sender, IdentityWireMapper.MapRbacStatus(status), IdentityOpCode.ChangeOwnPassword, ct)
+        await PacketReplies.SendMutationAsync(sender, status, IdentityOpCode.ChangeOwnPassword, ct)
             .ConfigureAwait(false);
     }
 
@@ -412,44 +404,14 @@ public sealed class IdentityHandlers
             RevokeOtherSessions = packet.RevokeOtherSessions,
         };
 
-    private static OpStatus MapFailureToOpStatus(IdentityAuthFailureReason reason)
+    private static OpStatus MapFailureToOpStatus(IdentityAuthFailure reason)
         => reason switch
         {
-            IdentityAuthFailureReason.None => OpStatus.Ok,
-            IdentityAuthFailureReason.InvalidRequest => OpStatus.Invalid,
-            IdentityAuthFailureReason.SessionExpired or IdentityAuthFailureReason.SessionRevoked or IdentityAuthFailureReason.InvalidCredentials => OpStatus.Unauthorized,
-            IdentityAuthFailureReason.NotProvisioned or IdentityAuthFailureReason.AccountDisabled or IdentityAuthFailureReason.OrganizationSuspended or IdentityAuthFailureReason.PasswordChangeRequired or IdentityAuthFailureReason.InsufficientRolePriority => OpStatus.Forbidden,
-            IdentityAuthFailureReason.RateLimited => OpStatus.RateLimited,
+            IdentityAuthFailure.None => OpStatus.Ok,
+            IdentityAuthFailure.InvalidRequest => OpStatus.Invalid,
+            IdentityAuthFailure.SessionExpired or IdentityAuthFailure.SessionRevoked or IdentityAuthFailure.InvalidCredentials => OpStatus.Unauthorized,
+            IdentityAuthFailure.NotProvisioned or IdentityAuthFailure.AccountDisabled or IdentityAuthFailure.OrganizationSuspended or IdentityAuthFailure.PasswordChangeRequired or IdentityAuthFailure.InsufficientRolePriority => OpStatus.Forbidden,
+            IdentityAuthFailure.RateLimited => OpStatus.RateLimited,
             _ => OpStatus.Fault,
         };
-
-    private static IdentityAuthFailure MapFailure(IdentityAuthFailureReason reason)
-        => reason switch
-        {
-            IdentityAuthFailureReason.None => IdentityAuthFailure.None,
-            IdentityAuthFailureReason.InvalidRequest => IdentityAuthFailure.InvalidRequest,
-            IdentityAuthFailureReason.NotProvisioned => IdentityAuthFailure.NotProvisioned,
-            IdentityAuthFailureReason.AccountDisabled => IdentityAuthFailure.AccountDisabled,
-            IdentityAuthFailureReason.OrganizationSuspended => IdentityAuthFailure.OrganizationSuspended,
-            IdentityAuthFailureReason.SessionExpired => IdentityAuthFailure.SessionExpired,
-            IdentityAuthFailureReason.SessionRevoked => IdentityAuthFailure.SessionRevoked,
-            IdentityAuthFailureReason.RateLimited => IdentityAuthFailure.RateLimited,
-            IdentityAuthFailureReason.InvalidCredentials => IdentityAuthFailure.InvalidCredentials,
-            IdentityAuthFailureReason.PasswordChangeRequired => IdentityAuthFailure.PasswordChangeRequired,
-            IdentityAuthFailureReason.InsufficientRolePriority => IdentityAuthFailure.InsufficientRolePriority,
-            _ => IdentityAuthFailure.InvalidRequest,
-        };
-
-    private static OrganizationRoleWire MapRole(OrganizationRole role)
-        => role switch
-        {
-            OrganizationRole.Guest => OrganizationRoleWire.Guest,
-            OrganizationRole.Member => OrganizationRoleWire.Member,
-            OrganizationRole.Admin => OrganizationRoleWire.Admin,
-            OrganizationRole.Owner => OrganizationRoleWire.Owner,
-            _ => OrganizationRoleWire.Guest,
-        };
-
-    private static OrganizationCapabilitiesWire MapCapabilities(OrganizationCapabilities capabilities)
-        => (OrganizationCapabilitiesWire)(ushort)capabilities;
 }

@@ -6,7 +6,7 @@ namespace Nx.Contracts.Identity;
 /// <summary>
 /// Wire representation of a member's organization-level role.
 /// </summary>
-public enum OrganizationRoleWire : byte
+public enum OrganizationRole : byte
 {
     /// <summary>Restricted guest member with explicit room access only.</summary>
     Guest = 1,

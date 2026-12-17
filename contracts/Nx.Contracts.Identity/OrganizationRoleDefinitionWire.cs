@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using Nalix.Abstractions.Security;
 using Nalix.Abstractions.Serialization;
 
 namespace Nx.Contracts.Identity;
@@ -32,9 +33,9 @@ public sealed partial class OrganizationRoleDefinitionWire
     [SerializeOrder(3)]
     public short Priority { get; set; }
 
-    /// <summary>Coarse Nalix transport authority tier byte matching <c>PermissionLevel</c>.</summary>
+    /// <summary>Coarse Nalix transport authority tier.</summary>
     [SerializeOrder(4)]
-    public byte AuthorityTier { get; set; }
+    public PermissionLevel AuthorityTier { get; set; } = PermissionLevel.GUEST;
 
     /// <summary>True when this role is a built-in system role that cannot be deleted.</summary>
     [SerializeOrder(5)]

@@ -4,6 +4,8 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
@@ -72,7 +74,7 @@ public sealed class ChooseServerViewModelTests
         vm.OrganizationSlugInput = "ppn";
         vm.EmailInput = "alice@ppn.vn";
         vm.PasswordInput = "wrong";
-        gateway.NextPasswordOutcome = new PasswordSignInOutcome(false, SignInFailure.InvalidCredentials, null);
+        gateway.NextPasswordOutcome = new PasswordSignInOutcome(false, IdentityAuthFailure.InvalidCredentials, null);
         await vm.SignInPasswordCommand.ExecuteAsync(null).ConfigureAwait(true);
         Assert.True(vm.HasError);
         Assert.Null(signedInSession);
@@ -80,7 +82,7 @@ public sealed class ChooseServerViewModelTests
         ShowcaseWorkspaceSession fakeSession = new();
         await using (fakeSession.ConfigureAwait(true))
         {
-            gateway.NextPasswordOutcome = new PasswordSignInOutcome(true, SignInFailure.None, fakeSession);
+            gateway.NextPasswordOutcome = new PasswordSignInOutcome(true, IdentityAuthFailure.None, fakeSession);
             vm.PasswordInput = "correct";
             await vm.SignInPasswordCommand.ExecuteAsync(null).ConfigureAwait(true);
 
@@ -100,14 +102,14 @@ public sealed class ChooseServerViewModelTests
     {
         public bool ForceMismatch { get; set; }
 
-        public PasswordSignInOutcome NextPasswordOutcome { get; set; } = new(false, SignInFailure.InvalidCredentials, null);
+        public PasswordSignInOutcome NextPasswordOutcome { get; set; } = new(false, IdentityAuthFailure.InvalidCredentials, null);
 
         public async Task<ServerConnectionOutcome> ProbeServerAsync(string rawServerInput, CancellationToken ct = default)
         {
             _ = rawServerInput;
             if (this.ForceMismatch)
             {
-                return new ServerConnectionOutcome(false, ServerConnectionFailure.HostKeyMismatch, null, null);
+                return new ServerConnectionOutcome(false, ServerProbeStatus.HostKeyMismatch, null, null);
             }
 
             PinnedServerEndpoint endpoint = new()
@@ -119,8 +121,8 @@ public sealed class ChooseServerViewModelTests
 
             KnownHostRecord? existing = await knownHosts.GetAsync(endpoint.HostKey, ct).ConfigureAwait(false);
             return existing is null
-                ? new ServerConnectionOutcome(false, ServerConnectionFailure.TofuConfirmationRequired, null, endpoint)
-                : new ServerConnectionOutcome(true, ServerConnectionFailure.None, endpoint, null);
+                ? new ServerConnectionOutcome(false, ServerProbeStatus.TofuConfirmationRequired, null, endpoint)
+                : new ServerConnectionOutcome(true, ServerProbeStatus.TrustedPinned, endpoint, null);
         }
 
         public async Task<PinnedServerEndpoint> TrustAndPinHostAsync(PinnedServerEndpoint pendingServer, CancellationToken ct = default)

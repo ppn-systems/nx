@@ -5,6 +5,7 @@ using System;
 using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using Nalix.Abstractions.Security;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Domain.Identity;
@@ -19,7 +20,7 @@ public sealed class CompiledRole
         RoleId id,
         string slug,
         short priority,
-        TransportAuthorityTier authorityTier,
+        PermissionLevel authorityTier,
         bool hasWildcardAll,
         FrozenSet<string> exactPermissions,
         ImmutableArray<string> wildcardPrefixes)
@@ -46,7 +47,7 @@ public sealed class CompiledRole
     public short Priority { get; }
 
     /// <summary>Coarse Nalix transport authority tier.</summary>
-    public TransportAuthorityTier AuthorityTier { get; }
+    public PermissionLevel AuthorityTier { get; }
 
     /// <summary>True when this role carries the <c>*</c> wildcard.</summary>
     public bool HasWildcardAll { get; }

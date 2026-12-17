@@ -161,7 +161,7 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IAsyncDisposable
             using PacketScope<RoomListChangedEvent> lease = PacketFactory<RoomListChangedEvent>.Acquire();
             RoomListChangedEvent packet = lease.Value;
             packet.RoomId = roomId.Value;
-            packet.ChangeKind = MapRoomListChangeKind(changeKind);
+            packet.ChangeKind = changeKind;
             packet.LastReadSeq = lastReadSeq;
             packet.MentionCount = mentionCount;
             packet.MetadataVersion = metadataVersion;
@@ -271,7 +271,7 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IAsyncDisposable
 
             packet.RoomId = message.RoomId.Value;
             packet.RoomSeq = message.RoomSeq;
-            packet.Kind = RoomTimelineEventKindWire.MessageCreated;
+            packet.Kind = RoomTimelineEventKind.MessageCreated;
             packet.Message = ToWireMessage(message);
 
             string groupName = FormatRoomGroup(item.OrganizationId, message.RoomId);
@@ -308,8 +308,6 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IAsyncDisposable
         SessionRevokeReason reason,
         CancellationToken ct)
     {
-        SessionRevokeReasonWire wireReason = MapRevokeReason(reason);
-
         for (int i = 0; i < connections.Count; i++)
         {
             IConnection connection = connections[i];
@@ -324,7 +322,7 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IAsyncDisposable
             {
                 using PacketScope<SessionRevoked> lease = PacketFactory<SessionRevoked>.Acquire();
                 lease.Value.DeviceSessionId = sessionId.Value;
-                lease.Value.Reason = wireReason;
+                lease.Value.Reason = reason;
                 await connection.SendAsync(lease.Value, true, ct).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -352,7 +350,7 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IAsyncDisposable
             ModSeq = record.ModSeq,
             SenderId = record.SenderId.Value,
             ClientMessageId = record.ClientMessageId ?? Guid.Empty,
-            Kind = record.Kind == MessageKind.System ? MessageKindWire.System : MessageKindWire.User,
+            Kind = record.Kind == MessageKind.System ? MessageKind.System : MessageKind.User,
             ReplyToMessageId = record.ReplyToMessageId?.Value ?? Guid.Empty,
             Body = record.RecalledAt is not null ? string.Empty : (record.Body ?? string.Empty),
             MentionIds = mentions,
@@ -371,28 +369,6 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IAsyncDisposable
 
     private static string FormatRoomGroup(OrganizationId organizationId, RoomId roomId)
         => string.Concat("r:", organizationId.Value.ToString("N"), ":", roomId.Value.ToString("N"));
-
-    private static RoomListChangeKindWire MapRoomListChangeKind(RoomListChangeKind kind)
-        => kind switch
-        {
-            RoomListChangeKind.Joined => RoomListChangeKindWire.Joined,
-            RoomListChangeKind.Left => RoomListChangeKindWire.Left,
-            RoomListChangeKind.ReadStateUpdated => RoomListChangeKindWire.ReadStateUpdated,
-            RoomListChangeKind.MetadataUpdated => RoomListChangeKindWire.MetadataUpdated,
-            _ => RoomListChangeKindWire.MetadataUpdated,
-        };
-
-    private static SessionRevokeReasonWire MapRevokeReason(SessionRevokeReason reason)
-        => reason switch
-        {
-            SessionRevokeReason.UserSignOut => SessionRevokeReasonWire.UserSignOut,
-            SessionRevokeReason.AdminRevoked => SessionRevokeReasonWire.AdminRevoked,
-            SessionRevokeReason.AccountDisabled => SessionRevokeReasonWire.AccountDisabled,
-            SessionRevokeReason.OrganizationSuspended => SessionRevokeReasonWire.OrganizationSuspended,
-            SessionRevokeReason.TokenReuseDetected => SessionRevokeReasonWire.TokenReuseDetected,
-            SessionRevokeReason.RoleChanged => SessionRevokeReasonWire.RoleChanged,
-            _ => SessionRevokeReasonWire.AdminRevoked,
-        };
 
     private sealed record RoomTimelineWorkItem(
         OrganizationId OrganizationId,

@@ -9,7 +9,7 @@ namespace Nx.Contracts.Identity;
 /// Wire bitmask of organization-level capability add-ons granted to a member.
 /// </summary>
 [Flags]
-public enum OrganizationCapabilitiesWire : ushort
+public enum OrganizationCapabilities : ushort
 {
     /// <summary>No extra capability add-ons.</summary>
     None = 0,

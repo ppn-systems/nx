@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
+using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 
@@ -63,13 +64,13 @@ public interface IOrganizationRbacService
     /// Deletes a custom (non-system) RBAC role if unused as a parent, caller holds its permissions and
     /// strictly higher priority, and pushes live permission updates to affected members.
     /// </summary>
-    Task<RbacOperationStatus> DeleteCustomRoleAsync(
+    Task<OpStatus> DeleteCustomRoleAsync(
         RequestContext context,
         string slug,
         CancellationToken ct = default);
 
     /// <summary>Replaces all RBAC roles assigned to <paramref name="targetMemberId"/> and pushes live permission updates.</summary>
-    Task<RbacOperationStatus> SetMemberRolesAsync(
+    Task<OpStatus> SetMemberRolesAsync(
         RequestContext context,
         MemberId targetMemberId,
         IReadOnlyList<string> roleSlugs,

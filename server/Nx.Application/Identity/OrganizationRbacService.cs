@@ -10,6 +10,7 @@ using Nx.Abstractions.Identifiers;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Realtime;
+using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 
@@ -171,7 +172,7 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
 
         if (!context.Permissions.HasPermission(Permissions.OrganizationRoleManage))
         {
-            return new UpsertCustomRoleOutcome(RbacOperationStatus.Forbidden, default);
+            return new UpsertCustomRoleOutcome(OpStatus.Forbidden, default);
         }
 
         string slug = NormalizeSlug(command.Slug);
@@ -181,12 +182,12 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             || command.Priority < 1
             || command.Priority >= 255)
         {
-            return new UpsertCustomRoleOutcome(RbacOperationStatus.Invalid, default);
+            return new UpsertCustomRoleOutcome(OpStatus.Invalid, default);
         }
 
         if (!HasStrictPriorityAuthority(context.Permissions, command.Priority))
         {
-            return new UpsertCustomRoleOutcome(RbacOperationStatus.Forbidden, default);
+            return new UpsertCustomRoleOutcome(OpStatus.Forbidden, default);
         }
 
         List<string> validatedPermissions = [];
@@ -195,7 +196,7 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             string raw = command.Permissions[i];
             if (!Permissions.IsValidGrantEntry(raw))
             {
-                return new UpsertCustomRoleOutcome(RbacOperationStatus.Invalid, default);
+                return new UpsertCustomRoleOutcome(OpStatus.Invalid, default);
             }
 
             validatedPermissions.Add(raw.Trim().ToLowerInvariant());
@@ -208,7 +209,7 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             string parentSlug = NormalizeSlug(command.Inherits[i]);
             if (parentSlug.Length == 0 || !seenInherits.Add(parentSlug))
             {
-                return new UpsertCustomRoleOutcome(RbacOperationStatus.Invalid, default);
+                return new UpsertCustomRoleOutcome(OpStatus.Invalid, default);
             }
 
             normalizedInherits.Add(parentSlug);
@@ -228,13 +229,13 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
         {
             if (existing.IsSystem || !HasStrictPriorityAuthority(context.Permissions, existing.Priority))
             {
-                return new UpsertCustomRoleOutcome(RbacOperationStatus.Forbidden, default);
+                return new UpsertCustomRoleOutcome(OpStatus.Forbidden, default);
             }
         }
 
         if (!RoleHierarchyCompiler.TryValidateCandidate(existingRoles, slug, normalizedInherits))
         {
-            return new UpsertCustomRoleOutcome(RbacOperationStatus.Invalid, default);
+            return new UpsertCustomRoleOutcome(OpStatus.Invalid, default);
         }
 
         OrganizationRoleDefinition candidate = new()
@@ -271,7 +272,7 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
         Dictionary<string, CompiledRole> compiledCandidate = RoleHierarchyCompiler.CompileCatalog(candidateCatalog);
         if (!CallerHoldsAllRolePermissions(context.Permissions, compiledCandidate[slug]))
         {
-            return new UpsertCustomRoleOutcome(RbacOperationStatus.Forbidden, default);
+            return new UpsertCustomRoleOutcome(OpStatus.Forbidden, default);
         }
 
         AuditLogEntry audit = new()
@@ -306,27 +307,27 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             }
         }
 
-        return new UpsertCustomRoleOutcome(RbacOperationStatus.Ok, saved.Id);
+        return new UpsertCustomRoleOutcome(OpStatus.Ok, saved.Id);
     }
 
     /// <summary>
     /// Deletes a custom (non-system) RBAC role if unused as a parent, caller holds its permissions and
     /// strictly higher priority, and pushes live permission updates to affected members.
     /// </summary>
-    public async Task<RbacOperationStatus> DeleteCustomRoleAsync(
+    public async Task<OpStatus> DeleteCustomRoleAsync(
         RequestContext context,
         string slug,
         CancellationToken ct = default)
     {
         if (!context.Permissions.HasPermission(Permissions.OrganizationRoleManage))
         {
-            return RbacOperationStatus.Forbidden;
+            return OpStatus.Forbidden;
         }
 
         string normalized = NormalizeSlug(slug);
         if (normalized.Length == 0)
         {
-            return RbacOperationStatus.Invalid;
+            return OpStatus.Invalid;
         }
 
         IReadOnlyList<OrganizationRoleDefinition> existingRoles = await _store
@@ -336,7 +337,7 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
         OrganizationRoleDefinition? target = FindRoleBySlug(existingRoles, normalized);
         if (target is null)
         {
-            return RbacOperationStatus.NotFound;
+            return OpStatus.NotFound;
         }
 
         Dictionary<string, CompiledRole> compiledCatalog = RoleHierarchyCompiler.CompileCatalog(existingRoles);
@@ -344,12 +345,12 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             || !HasStrictPriorityAuthority(context.Permissions, target.Priority)
             || !CallerHoldsAllRolePermissions(context.Permissions, compiledCatalog[target.Slug]))
         {
-            return RbacOperationStatus.Forbidden;
+            return OpStatus.Forbidden;
         }
 
         if (RoleHierarchyCompiler.HasDirectDependents(existingRoles, target.Slug))
         {
-            return RbacOperationStatus.Conflict;
+            return OpStatus.Conflict;
         }
 
         DateTimeOffset now = _timeProvider.GetUtcNow();
@@ -372,7 +373,7 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
 
         if (!deleted)
         {
-            return RbacOperationStatus.NotFound;
+            return OpStatus.NotFound;
         }
 
         for (int i = 0; i < affectedMembers.Count; i++)
@@ -382,11 +383,11 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
                 .ConfigureAwait(false);
         }
 
-        return RbacOperationStatus.Ok;
+        return OpStatus.Ok;
     }
 
     /// <summary>Replaces all RBAC roles assigned to <paramref name="targetMemberId"/> and pushes live permission updates.</summary>
-    public async Task<RbacOperationStatus> SetMemberRolesAsync(
+    public async Task<OpStatus> SetMemberRolesAsync(
         RequestContext context,
         MemberId targetMemberId,
         IReadOnlyList<string> roleSlugs,
@@ -397,12 +398,12 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
 
         if (!context.Permissions.HasPermission(Permissions.OrganizationRoleAssign))
         {
-            return RbacOperationStatus.Forbidden;
+            return OpStatus.Forbidden;
         }
 
         if (targetMemberId.IsEmpty || roleSlugs.Count == 0)
         {
-            return RbacOperationStatus.Invalid;
+            return OpStatus.Invalid;
         }
 
         MemberRecord? targetMember = await _store
@@ -410,7 +411,7 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             .ConfigureAwait(false);
         if (targetMember is null)
         {
-            return RbacOperationStatus.NotFound;
+            return OpStatus.NotFound;
         }
 
         EffectivePermissionSet targetCurrent = await this
@@ -420,7 +421,7 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
         if (!HasStrictPriorityAuthority(context.Permissions, targetCurrent.MaxPriority)
             || !CallerHoldsAllEffectivePermissions(context.Permissions, targetCurrent))
         {
-            return RbacOperationStatus.Forbidden;
+            return OpStatus.Forbidden;
         }
 
         DateTimeOffset now = _timeProvider.GetUtcNow();
@@ -432,10 +433,10 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             .ListOrganizationRolesAsync(context.OrganizationId, ct)
             .ConfigureAwait(false);
 
-        (RbacOperationStatus resolveStatus, List<MemberRoleAssignment> assignments, List<MemberAssignedRole> assignedRoles) =
+        (OpStatus resolveStatus, List<MemberRoleAssignment> assignments, List<MemberAssignedRole> assignedRoles) =
             ResolveAssignableRoles(context.Permissions, allRoles, roleSlugs, roleExpiresAtUtc ?? [], now);
 
-        if (resolveStatus != RbacOperationStatus.Ok)
+        if (resolveStatus != OpStatus.Ok)
         {
             return resolveStatus;
         }
@@ -467,10 +468,10 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             .NotifyMemberPermissionsChangedAsync(context.OrganizationId, targetMemberId, nextEffective, newEpoch, ct)
             .ConfigureAwait(false);
 
-        return RbacOperationStatus.Ok;
+        return OpStatus.Ok;
     }
 
-    internal static (RbacOperationStatus Status, List<MemberRoleAssignment> Assignments, List<MemberAssignedRole> AssignedRoles) ResolveAssignableRoles(
+    internal static (OpStatus Status, List<MemberRoleAssignment> Assignments, List<MemberAssignedRole> AssignedRoles) ResolveAssignableRoles(
         EffectivePermissionSet callerPermissions,
         IReadOnlyList<OrganizationRoleDefinition> catalog,
         IReadOnlyList<string> requestedSlugs,
@@ -480,7 +481,7 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
         bool hasExpiryArray = requestedExpiresAtUtc is not null && requestedExpiresAtUtc.Count > 0;
         if (hasExpiryArray && requestedExpiresAtUtc!.Count != requestedSlugs.Count)
         {
-            return (RbacOperationStatus.Invalid, [], []);
+            return (OpStatus.Invalid, [], []);
         }
 
         Dictionary<string, CompiledRole> compiledCatalog = RoleHierarchyCompiler.CompileCatalog(catalog);
@@ -494,19 +495,19 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             OrganizationRoleDefinition? match = FindRoleBySlug(catalog, slug);
             if (match is null)
             {
-                return (RbacOperationStatus.Invalid, [], []);
+                return (OpStatus.Invalid, [], []);
             }
 
             DateTimeOffset? expiresAt = hasExpiryArray ? requestedExpiresAtUtc![i] : null;
             if (expiresAt is { } exp && exp <= nowUtc)
             {
-                return (RbacOperationStatus.Invalid, [], []);
+                return (OpStatus.Invalid, [], []);
             }
 
             if (!HasStrictPriorityAuthority(callerPermissions, match.Priority)
                 || !CallerHoldsAllRolePermissions(callerPermissions, compiledCatalog[match.Slug]))
             {
-                return (RbacOperationStatus.Forbidden, [], []);
+                return (OpStatus.Forbidden, [], []);
             }
 
             if (seen.Add(match.Id))
@@ -518,10 +519,10 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
 
         if (assignments.Count == 0)
         {
-            return (RbacOperationStatus.Invalid, [], []);
+            return (OpStatus.Invalid, [], []);
         }
 
-        return (RbacOperationStatus.Ok, assignments, assignedRoles);
+        return (OpStatus.Ok, assignments, assignedRoles);
     }
 
     internal static bool IsStandingOwner(EffectivePermissionSet permissions)

@@ -3,6 +3,7 @@
 
 using System;
 using System.Threading;
+using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 

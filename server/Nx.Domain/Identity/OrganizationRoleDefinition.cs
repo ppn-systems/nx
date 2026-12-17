@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using Nalix.Abstractions.Security;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Domain.Identity;
@@ -28,7 +29,7 @@ public sealed record OrganizationRoleDefinition
     public required short Priority { get; init; }
 
     /// <summary>Coarse Nalix transport tier associated with this role.</summary>
-    public required TransportAuthorityTier AuthorityTier { get; init; }
+    public required PermissionLevel AuthorityTier { get; init; }
 
     /// <summary>True for built-in system roles seeded per organization.</summary>
     public bool IsSystem { get; init; }

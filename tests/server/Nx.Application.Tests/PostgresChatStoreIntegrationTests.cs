@@ -7,6 +7,8 @@ using System.Linq;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence;
+using Nx.Contracts.Chat;
+using Nx.Contracts.Identity;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;

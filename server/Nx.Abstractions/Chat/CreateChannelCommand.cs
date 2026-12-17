@@ -2,7 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System.Collections.Generic;
-using Nx.Domain.Chat;
+using Nx.Contracts.Chat;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Abstractions.Chat;

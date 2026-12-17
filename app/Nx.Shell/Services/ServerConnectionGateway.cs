@@ -49,7 +49,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway
 
             return new ServerConnectionOutcome(
                 false,
-                looksInsecureRemote ? ServerConnectionFailure.TlsRequired : ServerConnectionFailure.InvalidEndpoint,
+                looksInsecureRemote ? ServerProbeStatus.TlsRequired : ServerProbeStatus.InvalidEndpoint,
                 null,
                 null);
         }
@@ -66,7 +66,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway
         {
             ServerProbeStatus.TrustedPinned => new ServerConnectionOutcome(
                 true,
-                ServerConnectionFailure.None,
+                ServerProbeStatus.TrustedPinned,
                 new PinnedServerEndpoint
                 {
                     HostKey = probe.HostKey,
@@ -76,7 +76,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway
                 null),
             ServerProbeStatus.TofuConfirmationRequired => new ServerConnectionOutcome(
                 false,
-                ServerConnectionFailure.TofuConfirmationRequired,
+                ServerProbeStatus.TofuConfirmationRequired,
                 null,
                 new PinnedServerEndpoint
                 {
@@ -86,21 +86,21 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway
                 }),
             ServerProbeStatus.HostKeyMismatch => new ServerConnectionOutcome(
                 false,
-                ServerConnectionFailure.HostKeyMismatch,
+                ServerProbeStatus.HostKeyMismatch,
                 null,
                 null,
                 Detail: probe.Detail),
             ServerProbeStatus.ProtocolVersionMismatch => new ServerConnectionOutcome(
                 false,
-                ServerConnectionFailure.ClientUpgradeRequired,
+                ServerProbeStatus.ProtocolVersionMismatch,
                 null,
                 null,
                 RequiredProtocolVersion: probe.RequiredProtocolVersion),
-            ServerProbeStatus.TlsRequired => new ServerConnectionOutcome(false, ServerConnectionFailure.TlsRequired, null, null),
-            ServerProbeStatus.InvalidEndpoint => new ServerConnectionOutcome(false, ServerConnectionFailure.InvalidEndpoint, null, null),
+            ServerProbeStatus.TlsRequired => new ServerConnectionOutcome(false, ServerProbeStatus.TlsRequired, null, null),
+            ServerProbeStatus.InvalidEndpoint => new ServerConnectionOutcome(false, ServerProbeStatus.InvalidEndpoint, null, null),
             ServerProbeStatus.NetworkError or _ => new ServerConnectionOutcome(
                 false,
-                ServerConnectionFailure.NetworkError,
+                ServerProbeStatus.NetworkError,
                 null,
                 null,
                 Detail: probe.Detail),
@@ -155,7 +155,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway
             WireHelloOutcome hello = await session.ConnectAndNegotiateAsync(ct).ConfigureAwait(false);
             if (hello.Status != WireHelloStatus.Ok)
             {
-                return new PasswordSignInOutcome(false, SignInFailure.InvalidRequest, null);
+                return new PasswordSignInOutcome(false, IdentityAuthFailure.InvalidRequest, null);
             }
 
             SignInWithPasswordOutcome auth = await session.SignInWithPasswordAsync(
@@ -168,7 +168,10 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway
 
             if (auth.Status != OpStatus.Ok)
             {
-                return new PasswordSignInOutcome(false, MapAuthFailure(auth.Failure), null, auth.MustChangePassword);
+                IdentityAuthFailure failure = auth.Failure != IdentityAuthFailure.None
+                    ? auth.Failure
+                    : IdentityAuthFailure.InvalidRequest;
+                return new PasswordSignInOutcome(false, failure, null, auth.MustChangePassword);
             }
 
             ServerAccountDescriptor descriptor = new()
@@ -184,11 +187,11 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway
 
             IWorkspaceSession workspaceSession = new SocketWorkspaceSession(descriptor, session, _loc, _time);
             session = null;
-            return new PasswordSignInOutcome(true, SignInFailure.None, workspaceSession, auth.MustChangePassword);
+            return new PasswordSignInOutcome(true, IdentityAuthFailure.None, workspaceSession, auth.MustChangePassword);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return new PasswordSignInOutcome(false, SignInFailure.InvalidRequest, null);
+            return new PasswordSignInOutcome(false, IdentityAuthFailure.InvalidRequest, null);
         }
         finally
         {
@@ -198,21 +201,4 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway
             }
         }
     }
-
-    private static SignInFailure MapAuthFailure(IdentityAuthFailure failure)
-        => failure switch
-        {
-            IdentityAuthFailure.None => SignInFailure.None,
-            IdentityAuthFailure.InvalidRequest => SignInFailure.InvalidRequest,
-            IdentityAuthFailure.NotProvisioned => SignInFailure.NotProvisioned,
-            IdentityAuthFailure.InvalidCredentials => SignInFailure.InvalidCredentials,
-            IdentityAuthFailure.AccountDisabled => SignInFailure.AccountDisabled,
-            IdentityAuthFailure.OrganizationSuspended => SignInFailure.OrganizationSuspended,
-            IdentityAuthFailure.RateLimited => SignInFailure.RateLimited,
-            IdentityAuthFailure.PasswordChangeRequired => SignInFailure.PasswordChangeRequired,
-            IdentityAuthFailure.SessionExpired
-                or IdentityAuthFailure.SessionRevoked
-                or IdentityAuthFailure.InsufficientRolePriority
-                or _ => SignInFailure.UnexpectedError,
-        };
 }

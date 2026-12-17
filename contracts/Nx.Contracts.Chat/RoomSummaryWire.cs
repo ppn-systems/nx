@@ -22,7 +22,7 @@ public sealed partial class RoomSummaryWire
 
     /// <summary>Room kind.</summary>
     [SerializeOrder(1)]
-    public RoomKindWire Kind { get; set; } = RoomKindWire.Direct;
+    public RoomKind Kind { get; set; } = RoomKind.Direct;
 
     /// <summary>Channel name, or empty for direct message rooms.</summary>
     [SerializeOrder(2)]
@@ -50,7 +50,7 @@ public sealed partial class RoomSummaryWire
 
     /// <summary>Caller's role inside the room.</summary>
     [SerializeOrder(8)]
-    public RoomMemberRoleWire MyRole { get; set; } = RoomMemberRoleWire.Member;
+    public RoomMemberRole MyRole { get; set; } = RoomMemberRole.Member;
 
     /// <summary>Caller's highest read sequence in the room.</summary>
     [SerializeOrder(9)]

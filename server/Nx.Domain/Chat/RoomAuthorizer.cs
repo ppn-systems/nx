@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using Nx.Contracts.Chat;
 using Nx.Domain.Identity;
 
 namespace Nx.Domain.Chat;

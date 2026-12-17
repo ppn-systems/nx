@@ -3,6 +3,8 @@
 
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 
@@ -20,7 +22,7 @@ public sealed class ShowcaseServerConnectionGateway : IServerConnectionGateway
         _ = ct;
         return Task.FromResult(new ServerConnectionOutcome(
             false,
-            ServerConnectionFailure.NetworkError,
+            ServerProbeStatus.NetworkError,
             null,
             null,
             Detail: "Live socket gateway is not configured in showcase mode."));
@@ -46,6 +48,6 @@ public sealed class ShowcaseServerConnectionGateway : IServerConnectionGateway
         _ = email;
         _ = password;
         _ = ct;
-        return Task.FromResult(new PasswordSignInOutcome(false, SignInFailure.UnexpectedError, null));
+        return Task.FromResult(new PasswordSignInOutcome(false, IdentityAuthFailure.InvalidRequest, null));
     }
 }

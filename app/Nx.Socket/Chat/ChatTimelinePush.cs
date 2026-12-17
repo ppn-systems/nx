@@ -12,5 +12,5 @@ namespace Nx.Socket.Chat;
 public sealed record ChatTimelinePush(
     Guid RoomId,
     long RoomSeq,
-    RoomTimelineEventKindWire Kind,
+    RoomTimelineEventKind Kind,
     ChatMessageSnapshot Message);

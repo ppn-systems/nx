@@ -12,6 +12,8 @@ using Nx.Abstractions.Identity;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Realtime;
 using Nx.Abstractions.Security;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 
@@ -84,7 +86,7 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
             || !EmailAddressNormalizer.TryNormalize(command.Email, out string normalizedEmail)
             || string.IsNullOrEmpty(command.Password))
         {
-            return new SignInWithPasswordOutcome { Succeeded = false, Failure = IdentityAuthFailureReason.InvalidRequest };
+            return new SignInWithPasswordOutcome { Succeeded = false, Failure = IdentityAuthFailure.InvalidRequest };
         }
 
         OrganizationRecord? organization = await _store
@@ -98,7 +100,7 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
             return new SignInWithPasswordOutcome
             {
                 Succeeded = false,
-                Failure = IdentityAuthFailureReason.NotProvisioned,
+                Failure = IdentityAuthFailure.NotProvisioned,
                 ShouldDisconnect = shouldDisconnect,
             };
         }
@@ -109,7 +111,7 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
             return new SignInWithPasswordOutcome
             {
                 Succeeded = false,
-                Failure = IdentityAuthFailureReason.OrganizationSuspended,
+                Failure = IdentityAuthFailure.OrganizationSuspended,
             };
         }
 
@@ -124,7 +126,7 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
             return new SignInWithPasswordOutcome
             {
                 Succeeded = false,
-                Failure = IdentityAuthFailureReason.NotProvisioned,
+                Failure = IdentityAuthFailure.NotProvisioned,
                 ShouldDisconnect = shouldDisconnect,
             };
         }
@@ -135,7 +137,7 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
             return new SignInWithPasswordOutcome
             {
                 Succeeded = false,
-                Failure = IdentityAuthFailureReason.AccountDisabled,
+                Failure = IdentityAuthFailure.AccountDisabled,
             };
         }
 
@@ -146,7 +148,7 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
             return new SignInWithPasswordOutcome
             {
                 Succeeded = false,
-                Failure = IdentityAuthFailureReason.InvalidCredentials,
+                Failure = IdentityAuthFailure.InvalidCredentials,
                 ShouldDisconnect = shouldDisconnect,
             };
         }
@@ -157,7 +159,7 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
             return new SignInWithPasswordOutcome
             {
                 Succeeded = false,
-                Failure = IdentityAuthFailureReason.InvalidCredentials,
+                Failure = IdentityAuthFailure.InvalidCredentials,
                 ShouldDisconnect = shouldDisconnect,
             };
         }
@@ -195,7 +197,7 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
         return new SignInWithPasswordOutcome
         {
             Succeeded = true,
-            Failure = IdentityAuthFailureReason.None,
+            Failure = IdentityAuthFailure.None,
             SessionToken = token,
             OrganizationId = organization.Id,
             MemberId = member.Id,
@@ -219,13 +221,13 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
     {
         if (deviceId == Guid.Empty || !_tokenCodec.TryHashToken(sessionToken, out byte[] presentedHash))
         {
-            return new AuthenticateSessionOutcome { Succeeded = false, Failure = IdentityAuthFailureReason.InvalidRequest };
+            return new AuthenticateSessionOutcome { Succeeded = false, Failure = IdentityAuthFailure.InvalidRequest };
         }
 
         DeviceSessionTokenMatch? match = await _store.ResolveSessionByTokenHashAsync(presentedHash, ct).ConfigureAwait(false);
         if (match is null)
         {
-            return new AuthenticateSessionOutcome { Succeeded = false, Failure = IdentityAuthFailureReason.SessionExpired };
+            return new AuthenticateSessionOutcome { Succeeded = false, Failure = IdentityAuthFailure.SessionExpired };
         }
 
         OrganizationId organizationId = match.Value.OrganizationId;
@@ -234,23 +236,23 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
         DeviceSessionRecord? session = await _store.GetDeviceSessionAsync(organizationId, sessionId, ct).ConfigureAwait(false);
         if (session is null)
         {
-            return new AuthenticateSessionOutcome { Succeeded = false, Failure = IdentityAuthFailureReason.SessionExpired };
+            return new AuthenticateSessionOutcome { Succeeded = false, Failure = IdentityAuthFailure.SessionExpired };
         }
 
         if (session.RevokedAt is not null)
         {
-            return new AuthenticateSessionOutcome { Succeeded = false, Failure = IdentityAuthFailureReason.SessionRevoked };
+            return new AuthenticateSessionOutcome { Succeeded = false, Failure = IdentityAuthFailure.SessionRevoked };
         }
 
         if (session.DeviceId != deviceId)
         {
-            return new AuthenticateSessionOutcome { Succeeded = false, Failure = IdentityAuthFailureReason.SessionRevoked };
+            return new AuthenticateSessionOutcome { Succeeded = false, Failure = IdentityAuthFailure.SessionRevoked };
         }
 
         DateTimeOffset now = _timeProvider.GetUtcNow();
         if (session.IdleExpiresAt <= now || session.AbsoluteExpiresAt <= now)
         {
-            return new AuthenticateSessionOutcome { Succeeded = false, Failure = IdentityAuthFailureReason.SessionExpired };
+            return new AuthenticateSessionOutcome { Succeeded = false, Failure = IdentityAuthFailure.SessionExpired };
         }
 
         bool isCurrentToken = _tokenCodec.HashesEqual(presentedHash, session.TokenHash);
@@ -290,24 +292,24 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
                 ct).ConfigureAwait(false);
 
             LogTokenReuseDetected(_logger, organizationId.Value, session.MemberId.Value, session.Id.Value);
-            return new AuthenticateSessionOutcome { Succeeded = false, Failure = IdentityAuthFailureReason.SessionRevoked };
+            return new AuthenticateSessionOutcome { Succeeded = false, Failure = IdentityAuthFailure.SessionRevoked };
         }
 
         OrganizationRecord? organization = await _store.GetOrganizationAsync(organizationId, ct).ConfigureAwait(false);
         MemberRecord? member = await _store.GetMemberAsync(organizationId, session.MemberId, ct).ConfigureAwait(false);
         if (organization is null || member is null)
         {
-            return new AuthenticateSessionOutcome { Succeeded = false, Failure = IdentityAuthFailureReason.NotProvisioned };
+            return new AuthenticateSessionOutcome { Succeeded = false, Failure = IdentityAuthFailure.NotProvisioned };
         }
 
         if (organization.Status == OrganizationStatus.Suspended)
         {
-            return new AuthenticateSessionOutcome { Succeeded = false, Failure = IdentityAuthFailureReason.OrganizationSuspended };
+            return new AuthenticateSessionOutcome { Succeeded = false, Failure = IdentityAuthFailure.OrganizationSuspended };
         }
 
         if (member.Status != MemberStatus.Active)
         {
-            return new AuthenticateSessionOutcome { Succeeded = false, Failure = IdentityAuthFailureReason.AccountDisabled };
+            return new AuthenticateSessionOutcome { Succeeded = false, Failure = IdentityAuthFailure.AccountDisabled };
         }
 
         EffectivePermissionSet permissions = await _rbac.ResolveEffectivePermissionsAsync(member, ct).ConfigureAwait(false);
@@ -324,7 +326,7 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
             return new AuthenticateSessionOutcome
             {
                 Succeeded = true,
-                Failure = IdentityAuthFailureReason.None,
+                Failure = IdentityAuthFailure.None,
                 RotatedSessionToken = string.Empty,
                 OrganizationId = organizationId,
                 MemberId = member.Id,
@@ -351,13 +353,13 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
 
         if (rotated is null)
         {
-            return new AuthenticateSessionOutcome { Succeeded = false, Failure = IdentityAuthFailureReason.SessionRevoked };
+            return new AuthenticateSessionOutcome { Succeeded = false, Failure = IdentityAuthFailure.SessionRevoked };
         }
 
         return new AuthenticateSessionOutcome
         {
             Succeeded = true,
-            Failure = IdentityAuthFailureReason.None,
+            Failure = IdentityAuthFailure.None,
             RotatedSessionToken = newToken,
             OrganizationId = organizationId,
             MemberId = member.Id,
@@ -409,7 +411,7 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
     }
 
     /// <inheritdoc />
-    public async Task<RevokeSessionStatus> RevokeDeviceSessionAsync(
+    public async Task<OpStatus> RevokeDeviceSessionAsync(
         RequestContext context,
         MemberId targetMemberId,
         DeviceSessionId targetSessionId,
@@ -417,13 +419,13 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
     {
         if (targetSessionId.IsEmpty)
         {
-            return RevokeSessionStatus.NotFound;
+            return OpStatus.NotFound;
         }
 
         bool isSelf = targetMemberId.IsEmpty || targetMemberId == context.MemberId;
         if (!isSelf && !context.Permissions.HasPermission(Permissions.OrganizationSessionRevokeAny))
         {
-            return RevokeSessionStatus.Forbidden;
+            return OpStatus.Forbidden;
         }
 
         MemberId effectiveTarget = isSelf ? context.MemberId : targetMemberId;
@@ -450,7 +452,7 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
 
         if (!revoked)
         {
-            return RevokeSessionStatus.NotFound;
+            return OpStatus.NotFound;
         }
 
         await _realtime.DisconnectDeviceSessionAsync(
@@ -460,7 +462,7 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
             isSelf ? SessionRevokeReason.UserSignOut : SessionRevokeReason.AdminRevoked,
             ct).ConfigureAwait(false);
 
-        return RevokeSessionStatus.Revoked;
+        return OpStatus.Ok;
     }
 
     /// <inheritdoc />
@@ -473,7 +475,7 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
 
         if (!context.Permissions.HasPermission(Permissions.OrganizationMemberCreate))
         {
-            return new ProvisionMemberOutcome(RbacOperationStatus.Forbidden, default);
+            return new ProvisionMemberOutcome(OpStatus.Forbidden, default);
         }
 
         if (!EmailAddressNormalizer.TryNormalize(command.Email, out string normalizedEmail)
@@ -482,7 +484,7 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
             || string.IsNullOrEmpty(command.InitialPassword)
             || command.InitialPassword.Length < 8)
         {
-            return new ProvisionMemberOutcome(RbacOperationStatus.Invalid, default);
+            return new ProvisionMemberOutcome(OpStatus.Invalid, default);
         }
 
         MemberRecord? duplicate = await _store
@@ -490,7 +492,7 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
             .ConfigureAwait(false);
         if (duplicate is not null)
         {
-            return new ProvisionMemberOutcome(RbacOperationStatus.Conflict, default);
+            return new ProvisionMemberOutcome(OpStatus.Conflict, default);
         }
 
         DateTimeOffset now = _timeProvider.GetUtcNow();
@@ -510,10 +512,10 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
             ? null
             : command.RoleExpiresAtUtc;
 
-        (RbacOperationStatus resolveStatus, List<MemberRoleAssignment> assignments, List<MemberAssignedRole> assignedRoles) =
+        (OpStatus resolveStatus, List<MemberRoleAssignment> assignments, List<MemberAssignedRole> assignedRoles) =
             OrganizationRbacService.ResolveAssignableRoles(context.Permissions, catalog, requestedSlugs, requestedExpires, now);
 
-        if (resolveStatus != RbacOperationStatus.Ok)
+        if (resolveStatus != OpStatus.Ok)
         {
             return new ProvisionMemberOutcome(resolveStatus, default);
         }
@@ -550,11 +552,11 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
             .CreateProvisionedMemberAsync(context.OrganizationId, member, assignments, audit, ct)
             .ConfigureAwait(false);
 
-        return new ProvisionMemberOutcome(RbacOperationStatus.Ok, memberId);
+        return new ProvisionMemberOutcome(OpStatus.Ok, memberId);
     }
 
     /// <inheritdoc />
-    public async Task<RbacOperationStatus> ChangeOwnPasswordAsync(
+    public async Task<OpStatus> ChangeOwnPasswordAsync(
         RequestContext context,
         ChangeOwnPasswordCommand command,
         CancellationToken ct = default)
@@ -563,12 +565,12 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
 
         if (!context.Permissions.HasPermission(Permissions.PasswordChangeOwn))
         {
-            return RbacOperationStatus.Forbidden;
+            return OpStatus.Forbidden;
         }
 
         if (string.IsNullOrWhiteSpace(command.NewPassword) || command.NewPassword.Length < 8)
         {
-            return RbacOperationStatus.Invalid;
+            return OpStatus.Invalid;
         }
 
         MemberRecord? member = await _store
@@ -576,13 +578,13 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
             .ConfigureAwait(false);
         if (member is null || member.Status != MemberStatus.Active)
         {
-            return RbacOperationStatus.NotFound;
+            return OpStatus.NotFound;
         }
 
         if (!string.IsNullOrWhiteSpace(member.PasswordHash)
             && !_passwordHasher.VerifyPassword(command.CurrentPassword, member.PasswordHash))
         {
-            return RbacOperationStatus.Forbidden;
+            return OpStatus.Forbidden;
         }
 
         DateTimeOffset now = _timeProvider.GetUtcNow();
@@ -601,7 +603,7 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
             .UpdateMemberPasswordAsync(context.OrganizationId, context.MemberId, newHash, mustChangePassword: false, audit, ct)
             .ConfigureAwait(false);
 
-        return RbacOperationStatus.Ok;
+        return OpStatus.Ok;
     }
 
     private static DeviceSessionRecord CreateNewDeviceSession(

@@ -17,7 +17,7 @@ public sealed record ChatMessageSnapshot(
     long ModSeq,
     Guid SenderId,
     Guid ClientMessageId,
-    MessageKindWire Kind,
+    MessageKind Kind,
     Guid ReplyToMessageId,
     string Body,
     IReadOnlyList<Guid> MentionIds,

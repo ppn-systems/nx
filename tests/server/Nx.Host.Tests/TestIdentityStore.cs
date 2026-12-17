@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Codec.Security.Primitives;
 using Nx.Abstractions.Persistence;
+using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 

@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 
@@ -16,7 +17,7 @@ public sealed record AuthenticateSessionOutcome
     public bool Succeeded { get; init; }
 
     /// <summary>Failure reason when <see cref="Succeeded"/> is <see langword="false"/>.</summary>
-    public IdentityAuthFailureReason Failure { get; init; }
+    public IdentityAuthFailure Failure { get; init; }
 
     /// <summary>Active or newly rotated <c>nxs_</c> token.</summary>
     public string RotatedSessionToken { get; init; } = string.Empty;

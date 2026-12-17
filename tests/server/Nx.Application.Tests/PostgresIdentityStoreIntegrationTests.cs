@@ -4,7 +4,9 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Nalix.Abstractions.Security;
 using Npgsql;
+using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Infrastructure.Migrations;
@@ -341,7 +343,7 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
                 Slug = "support-lead",
                 DisplayName = "Support Lead",
                 Priority = 120,
-                AuthorityTier = TransportAuthorityTier.User,
+                AuthorityTier = PermissionLevel.USER,
                 IsSystem = false,
                 Permissions = ["chat.*", "omnichannel.assign"],
                 Inherits = ["omni-agent"],

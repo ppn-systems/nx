@@ -6,7 +6,7 @@ namespace Nx.Contracts.Chat;
 /// <summary>
 /// Wire representation of a timeline message kind.
 /// </summary>
-public enum MessageKindWire : byte
+public enum MessageKind : byte
 {
     /// <summary>Member-authored message.</summary>
     User = 0,

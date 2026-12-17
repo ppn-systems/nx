@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Abstractions.Identity;
@@ -9,5 +10,5 @@ namespace Nx.Abstractions.Identity;
 /// Result of pre-provisioning a member inside an organization.
 /// </summary>
 public sealed record ProvisionMemberOutcome(
-    RbacOperationStatus Status,
+    OpStatus Status,
     MemberId MemberId);

@@ -13,7 +13,7 @@ namespace Nx.Socket.Chat;
 public sealed record OpenRoomOutcome(
     OpStatus Status,
     Guid RoomId,
-    RoomKindWire Kind,
+    RoomKind Kind,
     bool Created,
     long LastSeq,
     int MetadataVersion)

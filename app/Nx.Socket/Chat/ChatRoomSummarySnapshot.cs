@@ -11,14 +11,14 @@ namespace Nx.Socket.Chat;
 /// </summary>
 public sealed record ChatRoomSummarySnapshot(
     Guid RoomId,
-    RoomKindWire Kind,
+    RoomKind Kind,
     string Name,
     string Topic,
     Guid PeerMemberId,
     long LastSeq,
     int MetadataVersion,
     int MemberCount,
-    RoomMemberRoleWire MyRole,
+    RoomMemberRole MyRole,
     long LastReadSeq,
     int MentionCount,
     int UnreadCountCapped,

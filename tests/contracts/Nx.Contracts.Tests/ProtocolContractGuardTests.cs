@@ -171,12 +171,12 @@ public sealed class ProtocolContractGuardTests
             MemberId = memberId,
             DeviceSessionId = sessionId,
             DisplayName = "Nguyen Van Dat",
-            Role = OrganizationRoleWire.Member,
-            Capabilities = OrganizationCapabilitiesWire.OmniAgent,
+            Role = OrganizationRole.Member,
+            Capabilities = OrganizationCapabilities.OmniAgent,
         };
         using AuthenticateSessionReply authReplyCopy = AuthenticateSessionReply.Deserialize(authReply.Serialize());
         Assert.Equal("nxs_new", authReplyCopy.RotatedSessionToken);
-        Assert.Equal(OrganizationRoleWire.Member, authReplyCopy.Role);
+        Assert.Equal(OrganizationRole.Member, authReplyCopy.Role);
 
         using SignOutSession signOut = new() { AllDevices = true };
         using SignOutSession signOutCopy = SignOutSession.Deserialize(signOut.Serialize());
@@ -187,10 +187,10 @@ public sealed class ProtocolContractGuardTests
         Assert.Equal(memberId, revokeCopy.TargetMemberId);
         Assert.Equal(sessionId, revokeCopy.TargetDeviceSessionId);
 
-        using SessionRevoked revoked = new() { DeviceSessionId = sessionId, Reason = SessionRevokeReasonWire.TokenReuseDetected };
+        using SessionRevoked revoked = new() { DeviceSessionId = sessionId, Reason = SessionRevokeReason.TokenReuseDetected };
         using SessionRevoked revokedCopy = SessionRevoked.Deserialize(revoked.Serialize());
         Assert.Equal(sessionId, revokedCopy.DeviceSessionId);
-        Assert.Equal(SessionRevokeReasonWire.TokenReuseDetected, revokedCopy.Reason);
+        Assert.Equal(SessionRevokeReason.TokenReuseDetected, revokedCopy.Reason);
         using MemberPermissionsChanged permChanged = new()
         {
             RoleSlugs = ["admin", "auditor"],
@@ -278,23 +278,23 @@ public sealed class ProtocolContractGuardTests
 
         using CreateChannel createChannel = new()
         {
-            Kind = RoomKindWire.PrivateChannel,
+            Kind = RoomKind.PrivateChannel,
             Name = "Kỹ thuật",
             Topic = "Trao đổi nội bộ",
-            PostPolicy = RoomPostPolicyWire.ModeratorsOnly,
+            PostPolicy = RoomPostPolicy.ModeratorsOnly,
             InitialMemberIds = [member1, member2],
         };
         using CreateChannel createChannelCopy = CreateChannel.Deserialize(createChannel.Serialize());
-        Assert.Equal(RoomKindWire.PrivateChannel, createChannelCopy.Kind);
+        Assert.Equal(RoomKind.PrivateChannel, createChannelCopy.Kind);
         Assert.Equal("Kỹ thuật", createChannelCopy.Name);
-        Assert.Equal(RoomPostPolicyWire.ModeratorsOnly, createChannelCopy.PostPolicy);
+        Assert.Equal(RoomPostPolicy.ModeratorsOnly, createChannelCopy.PostPolicy);
         Assert.Equal([member1, member2], createChannelCopy.InitialMemberIds);
 
         using OpenRoomReply openReply = new()
         {
             Status = OpStatus.Ok,
             RoomId = roomId,
-            Kind = RoomKindWire.PublicChannel,
+            Kind = RoomKind.PublicChannel,
             Created = true,
             LastSeq = 42,
             MetadataVersion = 3,
@@ -361,14 +361,14 @@ public sealed class ProtocolContractGuardTests
                 new RoomSummaryWire
                 {
                     RoomId = roomId,
-                    Kind = RoomKindWire.PublicChannel,
+                    Kind = RoomKind.PublicChannel,
                     Name = "chung",
                     Topic = "Chung",
                     PeerMemberId = Guid.Empty,
                     LastSeq = 7,
                     MetadataVersion = 1,
                     MemberCount = 5,
-                    MyRole = RoomMemberRoleWire.Owner,
+                    MyRole = RoomMemberRole.Owner,
                     LastReadSeq = 5,
                     MentionCount = 1,
                     UnreadCountCapped = 2,
@@ -389,7 +389,7 @@ public sealed class ProtocolContractGuardTests
             ModSeq = 7,
             SenderId = member1,
             ClientMessageId = clientMsgId,
-            Kind = MessageKindWire.User,
+            Kind = MessageKind.User,
             ReplyToMessageId = replyToId,
             Body = "Nội dung tiếng Việt",
             MentionIds = [member2],
@@ -436,7 +436,7 @@ public sealed class ProtocolContractGuardTests
         {
             RoomId = roomId,
             RoomSeq = 7,
-            Kind = RoomTimelineEventKindWire.MessageCreated,
+            Kind = RoomTimelineEventKind.MessageCreated,
             Message = wireMessage,
         };
         using RoomTimelineEvent timelineEventCopy = RoomTimelineEvent.Deserialize(timelineEvent.Serialize());
@@ -446,13 +446,13 @@ public sealed class ProtocolContractGuardTests
         using RoomListChangedEvent listChanged = new()
         {
             RoomId = roomId,
-            ChangeKind = RoomListChangeKindWire.ReadStateUpdated,
+            ChangeKind = RoomListChangeKind.ReadStateUpdated,
             LastReadSeq = 7,
             MentionCount = 0,
             MetadataVersion = 1,
         };
         using RoomListChangedEvent listChangedCopy = RoomListChangedEvent.Deserialize(listChanged.Serialize());
-        Assert.Equal(RoomListChangeKindWire.ReadStateUpdated, listChangedCopy.ChangeKind);
+        Assert.Equal(RoomListChangeKind.ReadStateUpdated, listChangedCopy.ChangeKind);
         Assert.Equal(7, listChangedCopy.LastReadSeq);
     }
 

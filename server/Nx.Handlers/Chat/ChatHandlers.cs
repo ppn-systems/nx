@@ -117,8 +117,8 @@ public sealed class ChatHandlers
             return;
         }
 
-        ChatOperationStatus status = await _chatService.JoinPublicChannelAsync(rc, roomId, ct).ConfigureAwait(false);
-        await PacketReplies.SendMutationAsync(sender, MapStatus(status), ChatOpCode.JoinPublicChannel, ct)
+        OpStatus status = await _chatService.JoinPublicChannelAsync(rc, roomId, ct).ConfigureAwait(false);
+        await PacketReplies.SendMutationAsync(sender, status, ChatOpCode.JoinPublicChannel, ct)
             .ConfigureAwait(false);
     }
 
@@ -146,8 +146,8 @@ public sealed class ChatHandlers
             return;
         }
 
-        ChatOperationStatus status = await _chatService.AddRoomMembersAsync(rc, roomId, memberIds, ct).ConfigureAwait(false);
-        await PacketReplies.SendMutationAsync(sender, MapStatus(status), ChatOpCode.AddRoomMembers, ct)
+        OpStatus status = await _chatService.AddRoomMembersAsync(rc, roomId, memberIds, ct).ConfigureAwait(false);
+        await PacketReplies.SendMutationAsync(sender, status, ChatOpCode.AddRoomMembers, ct)
             .ConfigureAwait(false);
     }
 
@@ -174,8 +174,8 @@ public sealed class ChatHandlers
             return;
         }
 
-        ChatOperationStatus status = await _chatService.LeaveRoomAsync(rc, roomId, ct).ConfigureAwait(false);
-        await PacketReplies.SendMutationAsync(sender, MapStatus(status), ChatOpCode.LeaveRoom, ct)
+        OpStatus status = await _chatService.LeaveRoomAsync(rc, roomId, ct).ConfigureAwait(false);
+        await PacketReplies.SendMutationAsync(sender, status, ChatOpCode.LeaveRoom, ct)
             .ConfigureAwait(false);
     }
 
@@ -210,12 +210,12 @@ public sealed class ChatHandlers
         try
         {
             SendMessageReply reply = lease.Value;
-            reply.Status = MapStatus(result.Status);
-            reply.RoomId = result.Status == ChatOperationStatus.Ok ? result.RoomId.Value : roomGuid;
-            reply.ClientMessageId = result.Status == ChatOperationStatus.Ok ? result.ClientMessageId : clientMsgGuid;
+            reply.Status = result.Status;
+            reply.RoomId = result.Status == OpStatus.Ok ? result.RoomId.Value : roomGuid;
+            reply.ClientMessageId = result.Status == OpStatus.Ok ? result.ClientMessageId : clientMsgGuid;
             reply.MessageId = result.MessageId.Value;
             reply.RoomSeq = result.RoomSeq;
-            reply.CreatedAtUnixMs = result.Status == ChatOperationStatus.Ok ? result.CreatedAtUtc.ToUnixTimeMilliseconds() : 0L;
+            reply.CreatedAtUnixMs = result.Status == OpStatus.Ok ? result.CreatedAtUtc.ToUnixTimeMilliseconds() : 0L;
             await sender.ReplyAsync(reply, ct).DisposeOnCompletionAsync(lease).ConfigureAwait(false);
         }
         catch
@@ -249,8 +249,8 @@ public sealed class ChatHandlers
             return;
         }
 
-        ChatOperationStatus status = await _chatService.MarkRoomReadAsync(rc, roomId, upToSeq, ct).ConfigureAwait(false);
-        await PacketReplies.SendMutationAsync(sender, MapStatus(status), ChatOpCode.MarkRoomRead, ct)
+        OpStatus status = await _chatService.MarkRoomReadAsync(rc, roomId, upToSeq, ct).ConfigureAwait(false);
+        await PacketReplies.SendMutationAsync(sender, status, ChatOpCode.MarkRoomRead, ct)
             .ConfigureAwait(false);
     }
 
@@ -281,8 +281,8 @@ public sealed class ChatHandlers
         try
         {
             SyncRoomsReply reply = lease.Value;
-            reply.Status = MapStatus(result.Status);
-            reply.Rooms = result.Status == ChatOperationStatus.Ok ? MapRoomSummaries(result.Rooms) : [];
+            reply.Status = result.Status;
+            reply.Rooms = result.Status == OpStatus.Ok ? MapRoomSummaries(result.Rooms) : [];
             await sender.ReplyAsync(reply, ct).DisposeOnCompletionAsync(lease).ConfigureAwait(false);
         }
         catch
@@ -323,11 +323,11 @@ public sealed class ChatHandlers
         try
         {
             SyncRoomReply reply = lease.Value;
-            reply.Status = MapStatus(result.Status);
+            reply.Status = result.Status;
             reply.RoomId = roomGuid;
             reply.HeadSeq = result.HeadSeq;
             reply.Limited = result.Limited;
-            reply.Messages = result.Status == ChatOperationStatus.Ok ? MapMessages(result.Messages) : [];
+            reply.Messages = result.Status == OpStatus.Ok ? MapMessages(result.Messages) : [];
             await sender.ReplyAsync(reply, ct).DisposeOnCompletionAsync(lease).ConfigureAwait(false);
         }
         catch
@@ -370,10 +370,10 @@ public sealed class ChatHandlers
         try
         {
             GetRoomHistoryReply reply = lease.Value;
-            reply.Status = MapStatus(result.Status);
+            reply.Status = result.Status;
             reply.RoomId = roomGuid;
             reply.HasMore = result.HasMore;
-            reply.Messages = result.Status == ChatOperationStatus.Ok ? MapMessages(result.Messages) : [];
+            reply.Messages = result.Status == OpStatus.Ok ? MapMessages(result.Messages) : [];
             await sender.ReplyAsync(reply, ct).DisposeOnCompletionAsync(lease).ConfigureAwait(false);
         }
         catch
@@ -390,7 +390,7 @@ public sealed class ChatHandlers
         {
             lease.Value.Status = status;
             lease.Value.RoomId = Guid.Empty;
-            lease.Value.Kind = RoomKindWire.Direct;
+            lease.Value.Kind = RoomKind.Direct;
             lease.Value.Created = false;
             lease.Value.LastSeq = 0;
             lease.Value.MetadataVersion = 0;
@@ -409,9 +409,9 @@ public sealed class ChatHandlers
         try
         {
             OpenRoomReply reply = lease.Value;
-            reply.Status = MapStatus(result.Status);
+            reply.Status = result.Status;
             reply.RoomId = result.RoomId.Value;
-            reply.Kind = MapRoomKind(result.Kind);
+            reply.Kind = result.Kind;
             reply.Created = result.Created;
             reply.LastSeq = result.LastSeq;
             reply.MetadataVersion = result.MetadataVersion;
@@ -508,18 +508,10 @@ public sealed class ChatHandlers
     private static CreateChannelCommand BuildCreateChannelCommand(CreateChannel packet)
         => new()
         {
-            Kind = packet.Kind switch
-            {
-                RoomKindWire.PublicChannel => RoomKind.PublicChannel,
-                RoomKindWire.PrivateChannel => RoomKind.PrivateChannel,
-                RoomKindWire.Direct => RoomKind.Direct,
-                _ => RoomKind.PublicChannel,
-            },
+            Kind = packet.Kind,
             Name = packet.Name,
             Topic = packet.Topic,
-            PostPolicy = packet.PostPolicy == RoomPostPolicyWire.ModeratorsOnly
-                ? RoomPostPolicy.ModeratorsOnly
-                : RoomPostPolicy.AllMembers,
+            PostPolicy = packet.PostPolicy,
             InitialMemberIds = ToMemberIdList(packet.InitialMemberIds),
         };
 
@@ -564,20 +556,14 @@ public sealed class ChatHandlers
             wires[i] = new RoomSummaryWire
             {
                 RoomId = r.RoomId.Value,
-                Kind = MapRoomKind(r.Kind),
+                Kind = r.Kind,
                 Name = r.Name,
                 Topic = r.Topic,
                 PeerMemberId = r.PeerMemberId?.Value ?? Guid.Empty,
                 LastSeq = r.LastSeq,
                 MetadataVersion = r.MetadataVersion,
                 MemberCount = r.MemberCount,
-                MyRole = r.MyRole switch
-                {
-                    RoomMemberRole.Member => RoomMemberRoleWire.Member,
-                    RoomMemberRole.Moderator => RoomMemberRoleWire.Moderator,
-                    RoomMemberRole.Owner => RoomMemberRoleWire.Owner,
-                    _ => RoomMemberRoleWire.Member,
-                },
+                MyRole = r.MyRole,
                 LastReadSeq = r.LastReadSeq,
                 MentionCount = r.MentionCount,
                 UnreadCountCapped = r.UnreadCountCapped,
@@ -613,7 +599,7 @@ public sealed class ChatHandlers
                 ModSeq = m.ModSeq,
                 SenderId = m.SenderId.Value,
                 ClientMessageId = m.ClientMessageId ?? Guid.Empty,
-                Kind = m.Kind == MessageKind.System ? MessageKindWire.System : MessageKindWire.User,
+                Kind = m.Kind,
                 ReplyToMessageId = m.ReplyToMessageId?.Value ?? Guid.Empty,
                 Body = m.RecalledAt is not null ? string.Empty : (m.Body ?? string.Empty),
                 MentionIds = mentionIds,
@@ -626,26 +612,4 @@ public sealed class ChatHandlers
 
         return wires;
     }
-
-    private static RoomKindWire MapRoomKind(RoomKind kind)
-        => kind switch
-        {
-            RoomKind.Direct => RoomKindWire.Direct,
-            RoomKind.PublicChannel => RoomKindWire.PublicChannel,
-            RoomKind.PrivateChannel => RoomKindWire.PrivateChannel,
-            _ => RoomKindWire.Direct,
-        };
-
-    private static OpStatus MapStatus(ChatOperationStatus status)
-        => status switch
-        {
-            ChatOperationStatus.Ok => OpStatus.Ok,
-            ChatOperationStatus.Invalid => OpStatus.Invalid,
-            ChatOperationStatus.Unauthorized => OpStatus.Unauthorized,
-            ChatOperationStatus.Forbidden => OpStatus.Forbidden,
-            ChatOperationStatus.NotFound => OpStatus.NotFound,
-            ChatOperationStatus.Conflict => OpStatus.Conflict,
-            ChatOperationStatus.RateLimited => OpStatus.RateLimited,
-            _ => OpStatus.Fault,
-        };
 }

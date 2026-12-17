@@ -15,6 +15,7 @@ using Nx.Application.Chat;
 using Nx.Application.Identity;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Host.Configuration;
@@ -201,18 +202,18 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             });
             using IDisposable subA2L = alice2.SubscribeRoomListChanges(p =>
             {
-                if (p.ChangeKind == RoomListChangeKindWire.Joined)
+                if (p.ChangeKind == RoomListChangeKind.Joined)
                 {
                     _ = alice2JoinedTcs.TrySetResult(p);
                 }
-                else if (p.ChangeKind == RoomListChangeKindWire.ReadStateUpdated)
+                else if (p.ChangeKind == RoomListChangeKind.ReadStateUpdated)
                 {
                     _ = alice2ReadTcs.TrySetResult(p);
                 }
             });
             using IDisposable subBobL = bob.SubscribeRoomListChanges(p =>
             {
-                if (p.ChangeKind == RoomListChangeKindWire.Joined)
+                if (p.ChangeKind == RoomListChangeKind.Joined)
                 {
                     _ = bobJoinedTcs.TrySetResult(p);
                 }
@@ -292,7 +293,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             bobToken = await this.SignInAsync(bob1, "sub-bob", "bob@chata.vn", "Bob", "chat-a", bobDeviceId).ConfigureAwait(true);
 
             OpenRoomOutcome channel = await alice
-                .CreateChannelAsync(RoomKindWire.PublicChannel, "thong-bao")
+                .CreateChannelAsync(RoomKind.PublicChannel, "thong-bao")
                 .ConfigureAwait(true);
             Assert.True(channel.IsOk);
             channelId = channel.RoomId;
@@ -383,17 +384,17 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             _ = await this.SignInAsync(mallory, "sub-mallory", "mallory@chatb.vn", "Mallory", "chat-b").ConfigureAwait(true);
 
             OpenRoomOutcome guestCreate = await guest
-                .CreateChannelAsync(RoomKindWire.PublicChannel, "guest-nope")
+                .CreateChannelAsync(RoomKind.PublicChannel, "guest-nope")
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Forbidden, guestCreate.Status);
 
             OpenRoomOutcome publicChannel = await alice
-                .CreateChannelAsync(RoomKindWire.PublicChannel, "public-a")
+                .CreateChannelAsync(RoomKind.PublicChannel, "public-a")
                 .ConfigureAwait(true);
             Assert.True(publicChannel.IsOk);
 
             OpenRoomOutcome privateChannel = await alice
-                .CreateChannelAsync(RoomKindWire.PrivateChannel, "private-a")
+                .CreateChannelAsync(RoomKind.PrivateChannel, "private-a")
                 .ConfigureAwait(true);
             Assert.True(privateChannel.IsOk);
 

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using Nx.Contracts.Identity;
 using Nx.UI.Core.Abstractions;
 
 namespace Nx.UI.Core.Services;
@@ -10,6 +11,6 @@ namespace Nx.UI.Core.Services;
 /// </summary>
 public sealed record PasswordSignInOutcome(
     bool Succeeded,
-    SignInFailure Failure,
+    IdentityAuthFailure Failure,
     IWorkspaceSession? Session,
     bool MustChangePassword = false);

@@ -42,7 +42,7 @@ public sealed partial class MessageWire
 
     /// <summary>Message kind.</summary>
     [SerializeOrder(6)]
-    public MessageKindWire Kind { get; set; }
+    public MessageKind Kind { get; set; }
 
     /// <summary>Target message identifier for an inline quote-reply in the same room, or <see cref="Guid.Empty"/>.</summary>
     [SerializeOrder(7)]

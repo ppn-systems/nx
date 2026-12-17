@@ -1,17 +1,17 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
-namespace Nx.Socket.Trust;
+namespace Nx.Contracts.Common;
 
 /// <summary>
 /// Outcome status of probing a Nalix WebSocket server with optional TOFU key discovery.
 /// </summary>
-public enum ServerProbeStatus
+public enum ServerProbeStatus : byte
 {
     /// <summary>Server already had a pinned key in the known-hosts store and passed handshake + <c>WireHello</c>.</summary>
     TrustedPinned = 0,
 
-    /// <summary>Unknown host probed via Nalix TOFU; awaiting explicit user confirmation of the SSH fingerprint.</summary>
+    /// <summary>Unknown host probed via Nalix TOFU; awaiting explicit user confirmation of the server X25519 key.</summary>
     TofuConfirmationRequired = 1,
 
     /// <summary>Server presented a different X25519 key than the pinned key (possible MitM).</summary>

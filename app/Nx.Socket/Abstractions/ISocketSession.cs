@@ -105,10 +105,10 @@ public interface ISocketSession : IAsyncDisposable
 
     /// <summary>Creates a public or private channel in the authenticated member's organization.</summary>
     Task<OpenRoomOutcome> CreateChannelAsync(
-        RoomKindWire kind,
+        RoomKind kind,
         string name,
         string topic = "",
-        RoomPostPolicyWire postPolicy = RoomPostPolicyWire.AllMembers,
+        RoomPostPolicy postPolicy = RoomPostPolicy.AllMembers,
         Guid[]? initialMemberIds = null,
         CancellationToken ct = default);
 

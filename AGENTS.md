@@ -4,7 +4,7 @@ Nx is an internal-team chat and omnichannel inbox platform built on **Nalix** an
 
 ## Locked Architecture Decisions
 
-- **Realtime core:** **Nalix over WebSocket (`/ws/`)** is the sole realtime/command transport (`MapWebSocket<DefaultProtocol>()` on `server/Nx.Host`, `WebSocketSession` wrapped by `SocketSession` in `app/Nx.Socket`) with Nalix built-in SSH-style TOFU key pinning (`AllowTofu = true` + `PersistTofuKey = false` on first unknown host probe -> user confirms server X25519 public key -> `AllowTofu = false` pinned thereafter). Keep Nalix server types in `server/Nx.Handlers` and `server/Nx.Host`, and Nalix client types in `app/Nx.Socket`. Domain/application/UI layers never reference `Nalix.*`.
+- **Realtime core:** **Nalix over WebSocket (`/ws/`)** is the sole realtime/command transport (`MapWebSocket<DefaultProtocol>()` on `server/Nx.Host`, `WebSocketSession` wrapped by `SocketSession` in `app/Nx.Socket`) with Nalix built-in SSH-style TOFU key pinning (`AllowTofu = true` + `PersistTofuKey = false` on first unknown host probe -> user confirms server X25519 public key -> `AllowTofu = false` pinned thereafter). Keep Nalix networking/runtime server packages (`Nalix.Hosting`, `Nalix.Network`, `Nalix.Runtime`) in `server/Nx.Handlers` and `server/Nx.Host`, and `Nalix.SDK` in `app/Nx.Socket`; zero-dependency `Nalix.Abstractions` (`PermissionLevel`) and `contracts/Nx.Contracts.*` enums are used directly across `server/` and `ui/` without duplicate wrapper enums.
 - **Satellites (`satellites/`):**
   - `satellites/Nx.Sidecar` is the only HTTP/ASP.NET Core (`PublishAot=true`) surface, allowed **only** for:
     1. Inbound Facebook Messenger webhooks (`X-Hub-Signature-256` verified)

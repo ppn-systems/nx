@@ -9,9 +9,9 @@ using Nalix.Abstractions.Networking;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Context;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
-using Nx.Handlers.Security;
 
 namespace Nx.Handlers.Session;
 
@@ -57,7 +57,9 @@ internal sealed class ConnectionRegistry : IDisposable
             state.Principal = principal;
         }
 
-        connection.Level = PermissionLevelMapper.ToNalixLevel(principal.Permissions);
+        connection.Level = principal.Permissions.AuthorityTier < PermissionLevel.GUEST
+            ? PermissionLevel.GUEST
+            : principal.Permissions.AuthorityTier;
         connection.UserId = principal.MemberId.Value.ToString("N");
     }
 
@@ -68,7 +70,9 @@ internal sealed class ConnectionRegistry : IDisposable
     {
         ArgumentNullException.ThrowIfNull(permissions);
 
-        PermissionLevel newLevel = PermissionLevelMapper.ToNalixLevel(permissions);
+        PermissionLevel newLevel = permissions.AuthorityTier < PermissionLevel.GUEST
+            ? PermissionLevel.GUEST
+            : permissions.AuthorityTier;
         OrganizationRole summaryRole = permissions.ToSummaryRole();
         OrganizationCapabilities summaryCapabilities = permissions.ToSummaryCapabilities();
 

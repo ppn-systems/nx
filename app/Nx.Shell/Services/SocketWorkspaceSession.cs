@@ -69,13 +69,13 @@ public sealed class SocketWorkspaceSession : IWorkspaceSession
             ChatRoomSummarySnapshot s = outcome.Rooms[i];
             ConversationKind kind = s.Kind switch
             {
-                RoomKindWire.Direct => ConversationKind.Direct,
-                RoomKindWire.PublicChannel => ConversationKind.PublicChannel,
-                RoomKindWire.PrivateChannel => ConversationKind.PrivateChannel,
+                RoomKind.Direct => ConversationKind.Direct,
+                RoomKind.PublicChannel => ConversationKind.PublicChannel,
+                RoomKind.PrivateChannel => ConversationKind.PrivateChannel,
                 _ => ConversationKind.Direct,
             };
 
-            string title = s.Kind == RoomKindWire.Direct && string.IsNullOrWhiteSpace(s.Name)
+            string title = s.Kind == RoomKind.Direct && string.IsNullOrWhiteSpace(s.Name)
                 ? _loc.Format("FallbackMemberNameFormat", s.PeerMemberId.ToString("N")[..6])
                 : s.Name;
 
@@ -200,7 +200,7 @@ public sealed class SocketWorkspaceSession : IWorkspaceSession
         bool isPrivate,
         CancellationToken ct = default)
     {
-        RoomKindWire kind = isPrivate ? RoomKindWire.PrivateChannel : RoomKindWire.PublicChannel;
+        RoomKind kind = isPrivate ? RoomKind.PrivateChannel : RoomKind.PublicChannel;
         OpenRoomOutcome outcome = await _socket.CreateChannelAsync(kind, name, topic, ct: ct).ConfigureAwait(false);
 
         return new ConversationRoomItem
@@ -236,7 +236,7 @@ public sealed class SocketWorkspaceSession : IWorkspaceSession
 
     private void OnListPush(ChatRoomListPush push)
     {
-        if (push.ChangeKind == RoomListChangeKindWire.ReadStateUpdated)
+        if (push.ChangeKind == RoomListChangeKind.ReadStateUpdated)
         {
             this.RoomReadStateUpdated?.Invoke(push.RoomId, push.LastReadSeq, push.MentionCount);
         }
@@ -267,7 +267,7 @@ public sealed class SocketWorkspaceSession : IWorkspaceSession
                 : _loc.Format("FallbackColleagueNameFormat", s.SenderId.ToString("N")[..4]),
             SenderColorIndex = Math.Abs(s.SenderId.GetHashCode()) % 6,
             IsMine = isMine,
-            IsSystem = s.Kind == MessageKindWire.System,
+            IsSystem = s.Kind == MessageKind.System,
             Body = s.IsRecalled ? string.Empty : s.Body,
             QuoteReply = s.ReplyToMessageId == Guid.Empty
                 ? null

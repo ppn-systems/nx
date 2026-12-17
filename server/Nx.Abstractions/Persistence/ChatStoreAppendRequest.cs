@@ -3,7 +3,7 @@
 
 using System;
 using System.Collections.Generic;
-using Nx.Domain.Chat;
+using Nx.Contracts.Chat;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Abstractions.Persistence;

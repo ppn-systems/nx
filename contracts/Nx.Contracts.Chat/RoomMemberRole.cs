@@ -1,12 +1,12 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
-namespace Nx.Domain.Chat;
+namespace Nx.Contracts.Chat;
 
 /// <summary>
-/// Role of a member inside a chat room.
+/// Wire representation of a member's role inside a chat room.
 /// </summary>
-public enum RoomMemberRole : short
+public enum RoomMemberRole : byte
 {
     /// <summary>Standard room participant.</summary>
     Member = 1,

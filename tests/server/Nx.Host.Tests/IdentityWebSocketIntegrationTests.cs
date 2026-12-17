@@ -242,7 +242,7 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
                 "Target").ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, targetComplete.Status);
 
-            TaskCompletionSource<(Guid SessionId, SessionRevokeReasonWire Reason)> revokedTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            TaskCompletionSource<(Guid SessionId, SessionRevokeReason Reason)> revokedTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
             using IDisposable sub = target.Subscribe<SessionRevoked>(pkt => _ = revokedTcs.TrySetResult((pkt.DeviceSessionId, pkt.Reason)));
 
             Assert.True((await admin.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
@@ -259,11 +259,11 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, revokeStatus);
 
-            (Guid pushedSessionId, SessionRevokeReasonWire pushedReason) = await revokedTcs.Task
+            (Guid pushedSessionId, SessionRevokeReason pushedReason) = await revokedTcs.Task
                 .WaitAsync(TimeSpan.FromSeconds(5))
                 .ConfigureAwait(true);
             Assert.Equal(targetComplete.DeviceSessionId, pushedSessionId);
-            Assert.Equal(SessionRevokeReasonWire.AdminRevoked, pushedReason);
+            Assert.Equal(SessionRevokeReason.AdminRevoked, pushedReason);
         }
         finally
         {

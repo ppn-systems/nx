@@ -6,6 +6,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
@@ -172,7 +174,7 @@ public sealed partial class ChooseServerViewModel : ObservableObject
                 return;
             }
 
-            if (outcome.Failure == ServerConnectionFailure.TofuConfirmationRequired
+            if (outcome.Status == ServerProbeStatus.TofuConfirmationRequired
                 && outcome.PendingTofuServer is not null)
             {
                 this.PendingTofuServer = outcome.PendingTofuServer;
@@ -280,41 +282,43 @@ public sealed partial class ChooseServerViewModel : ObservableObject
         => this.OnPropertyChanged(nameof(this.TofuModalDescription));
 
     private (string Title, string Message) DescribeConnectionFailure(ServerConnectionOutcome outcome)
-        => outcome.Failure switch
+        => outcome.Status switch
         {
-            ServerConnectionFailure.None => (string.Empty, string.Empty),
-            ServerConnectionFailure.InvalidEndpoint => (
+            ServerProbeStatus.TrustedPinned => (string.Empty, string.Empty),
+            ServerProbeStatus.InvalidEndpoint => (
                 _loc.Get("ErrorInvalidEndpointTitle"),
                 _loc.Get("ErrorInvalidEndpointMessage")),
-            ServerConnectionFailure.TlsRequired => (
+            ServerProbeStatus.TlsRequired => (
                 _loc.Get("ErrorTlsRequiredTitle"),
                 _loc.Get("ErrorTlsRequiredMessage")),
-            ServerConnectionFailure.HostKeyMismatch => (
+            ServerProbeStatus.HostKeyMismatch => (
                 _loc.Get("ErrorHostKeyChangedTitle"),
                 _loc.Format("ErrorHostKeyChangedMessageFormat", this.ServerUrlInput.Trim())),
-            ServerConnectionFailure.ClientUpgradeRequired => (
+            ServerProbeStatus.ProtocolVersionMismatch => (
                 _loc.Get("ErrorUpgradeRequiredTitle"),
                 _loc.Format("ErrorUpgradeRequiredMessageFormat", outcome.RequiredProtocolVersion)),
-            ServerConnectionFailure.TofuConfirmationRequired => (string.Empty, string.Empty),
-            ServerConnectionFailure.NetworkError or _ => (
+            ServerProbeStatus.TofuConfirmationRequired => (string.Empty, string.Empty),
+            ServerProbeStatus.NetworkError or _ => (
                 _loc.Get("ErrorNetworkTitle"),
                 string.IsNullOrWhiteSpace(outcome.Detail)
                     ? _loc.Get("ErrorNetworkDefaultMessage")
                     : outcome.Detail),
         };
 
-    private string DescribeSignInFailure(SignInFailure failure)
+    private string DescribeSignInFailure(IdentityAuthFailure failure)
         => failure switch
         {
-            SignInFailure.NotProvisioned => _loc.Get("ErrorNotProvisionedMessage"),
-            SignInFailure.InvalidCredentials => _loc.Get("ErrorInvalidCredentialsMessage"),
-            SignInFailure.AccountDisabled => _loc.Get("ErrorAccountDisabledMessage"),
-            SignInFailure.OrganizationSuspended => _loc.Get("ErrorOrganizationSuspendedMessage"),
-            SignInFailure.None
-                or SignInFailure.InvalidRequest
-                or SignInFailure.RateLimited
-                or SignInFailure.PasswordChangeRequired
-                or SignInFailure.UnexpectedError
+            IdentityAuthFailure.NotProvisioned => _loc.Get("ErrorNotProvisionedMessage"),
+            IdentityAuthFailure.InvalidCredentials => _loc.Get("ErrorInvalidCredentialsMessage"),
+            IdentityAuthFailure.AccountDisabled => _loc.Get("ErrorAccountDisabledMessage"),
+            IdentityAuthFailure.OrganizationSuspended => _loc.Get("ErrorOrganizationSuspendedMessage"),
+            IdentityAuthFailure.None
+                or IdentityAuthFailure.InvalidRequest
+                or IdentityAuthFailure.SessionExpired
+                or IdentityAuthFailure.SessionRevoked
+                or IdentityAuthFailure.RateLimited
+                or IdentityAuthFailure.PasswordChangeRequired
+                or IdentityAuthFailure.InsufficientRolePriority
                 or _ => _loc.Get("ErrorNetworkDefaultMessage"),
         };
 }

@@ -50,11 +50,11 @@ public sealed partial class SignInWithPasswordReply : PacketBase<SignInWithPassw
 
     /// <summary>Summary legacy organization role for compatibility.</summary>
     [SerializeOrder(7)]
-    public OrganizationRoleWire Role { get; set; }
+    public OrganizationRole Role { get; set; }
 
     /// <summary>Summary legacy organization capability flags for compatibility.</summary>
     [SerializeOrder(8)]
-    public OrganizationCapabilitiesWire Capabilities { get; set; }
+    public OrganizationCapabilities Capabilities { get; set; }
 
     /// <summary>Assigned RBAC role slugs for this member.</summary>
     [SerializeOrder(9)]

@@ -1,5 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-    <!-- Pure domain entities and value objects. No Nalix, no Npgsql, no HTTP. -->
+    <!-- Pure domain entities and value objects. No Nalix networking/runtime, no Npgsql, no HTTP. -->
+
+    <ItemGroup>
+        <PackageReference Include="Nalix.Abstractions" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\contracts\Nx.Contracts.Chat\Nx.Contracts.Chat.csproj" />
+        <ProjectReference Include="..\..\contracts\Nx.Contracts.Common\Nx.Contracts.Common.csproj" />
+        <ProjectReference Include="..\..\contracts\Nx.Contracts.Identity\Nx.Contracts.Identity.csproj" />
+    </ItemGroup>
 
 </Project>

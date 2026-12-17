@@ -101,7 +101,7 @@ public sealed class OrganizationRbacHandlers
 
         await SendUpsertRoleReplyAsync(
             sender,
-            IdentityWireMapper.MapRbacStatus(outcome.Status),
+            outcome.Status,
             outcome.RoleId.Value,
             ct).ConfigureAwait(false);
     }
@@ -129,13 +129,13 @@ public sealed class OrganizationRbacHandlers
             return;
         }
 
-        RbacOperationStatus status = await _rbacService
+        OpStatus status = await _rbacService
             .DeleteCustomRoleAsync(rc, slug, ct)
             .ConfigureAwait(false);
 
         await PacketReplies.SendMutationAsync(
             sender,
-            IdentityWireMapper.MapRbacStatus(status),
+            status,
             IdentityOpCode.DeleteCustomRole,
             ct).ConfigureAwait(false);
     }
@@ -171,13 +171,13 @@ public sealed class OrganizationRbacHandlers
             return;
         }
 
-        RbacOperationStatus status = await _rbacService
+        OpStatus status = await _rbacService
             .SetMemberRolesAsync(rc, targetMemberId, roleSlugs, expiresAtUtc, ct)
             .ConfigureAwait(false);
 
         await PacketReplies.SendMutationAsync(
             sender,
-            IdentityWireMapper.MapRbacStatus(status),
+            status,
             IdentityOpCode.SetMemberRoles,
             ct).ConfigureAwait(false);
     }
@@ -246,7 +246,7 @@ public sealed class OrganizationRbacHandlers
                 Slug = role.Slug,
                 DisplayName = role.DisplayName,
                 Priority = role.Priority,
-                AuthorityTier = (byte)role.AuthorityTier,
+                AuthorityTier = role.AuthorityTier,
                 IsSystem = role.IsSystem,
                 Permissions = [.. role.Permissions],
                 Inherits = [.. role.Inherits],

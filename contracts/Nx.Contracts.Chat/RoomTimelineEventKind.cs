@@ -6,7 +6,7 @@ namespace Nx.Contracts.Chat;
 /// <summary>
 /// Wire representation of a room timeline push event kind.
 /// </summary>
-public enum RoomTimelineEventKindWire : byte
+public enum RoomTimelineEventKind : byte
 {
     /// <summary>A new message was committed to the room timeline.</summary>
     MessageCreated = 1,

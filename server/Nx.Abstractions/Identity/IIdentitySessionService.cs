@@ -5,6 +5,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
+using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Abstractions.Identity;
@@ -33,7 +34,7 @@ public interface IIdentitySessionService
         CancellationToken ct = default);
 
     /// <summary>Revokes a specific device session inside the caller's organization.</summary>
-    Task<RevokeSessionStatus> RevokeDeviceSessionAsync(
+    Task<OpStatus> RevokeDeviceSessionAsync(
         RequestContext context,
         MemberId targetMemberId,
         DeviceSessionId targetSessionId,
@@ -46,7 +47,7 @@ public interface IIdentitySessionService
         CancellationToken ct = default);
 
     /// <summary>Changes the authenticated caller's own password.</summary>
-    Task<RbacOperationStatus> ChangeOwnPasswordAsync(
+    Task<OpStatus> ChangeOwnPasswordAsync(
         RequestContext context,
         ChangeOwnPasswordCommand command,
         CancellationToken ct = default);

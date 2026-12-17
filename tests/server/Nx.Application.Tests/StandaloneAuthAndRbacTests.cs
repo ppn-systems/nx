@@ -11,6 +11,9 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Identity;
+using Nx.Contracts.Chat;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
@@ -108,7 +111,7 @@ public sealed class StandaloneAuthAndRbacTests
             DeviceId = Guid.NewGuid(),
         }).ConfigureAwait(true);
         Assert.False(unknownOrg.Succeeded);
-        Assert.Equal(IdentityAuthFailureReason.NotProvisioned, unknownOrg.Failure);
+        Assert.Equal(IdentityAuthFailure.NotProvisioned, unknownOrg.Failure);
 
         SignInWithPasswordOutcome unknownEmail = await identity.SignInWithPasswordAsync(new SignInWithPasswordCommand
         {
@@ -119,7 +122,7 @@ public sealed class StandaloneAuthAndRbacTests
             DeviceId = Guid.NewGuid(),
         }).ConfigureAwait(true);
         Assert.False(unknownEmail.Succeeded);
-        Assert.Equal(IdentityAuthFailureReason.NotProvisioned, unknownEmail.Failure);
+        Assert.Equal(IdentityAuthFailure.NotProvisioned, unknownEmail.Failure);
 
         // Owner signs in with valid password.
         SignInWithPasswordOutcome ownerSignIn = await identity.SignInWithPasswordAsync(new SignInWithPasswordCommand
@@ -154,7 +157,7 @@ public sealed class StandaloneAuthAndRbacTests
             MustChangePassword = true,
             RoleSlugs = [SystemRoleCatalog.MemberSlug],
         }).ConfigureAwait(true);
-        Assert.Equal(RbacOperationStatus.Ok, provisioned.Status);
+        Assert.Equal(OpStatus.Ok, provisioned.Status);
 
         // Wrong password returns InvalidCredentials.
         SignInWithPasswordOutcome wrongPw = await identity.SignInWithPasswordAsync(new SignInWithPasswordCommand
@@ -166,7 +169,7 @@ public sealed class StandaloneAuthAndRbacTests
             DeviceId = Guid.NewGuid(),
         }).ConfigureAwait(true);
         Assert.False(wrongPw.Succeeded);
-        Assert.Equal(IdentityAuthFailureReason.InvalidCredentials, wrongPw.Failure);
+        Assert.Equal(IdentityAuthFailure.InvalidCredentials, wrongPw.Failure);
 
         // Valid password activates Invited member and reports MustChangePassword.
         SignInWithPasswordOutcome staffSignIn = await identity.SignInWithPasswordAsync(new SignInWithPasswordCommand
@@ -197,19 +200,19 @@ public sealed class StandaloneAuthAndRbacTests
             4UL,
             CancellationToken.None);
 
-        RbacOperationStatus badCurrent = await identity.ChangeOwnPasswordAsync(staffCtx, new ChangeOwnPasswordCommand
+        OpStatus badCurrent = await identity.ChangeOwnPasswordAsync(staffCtx, new ChangeOwnPasswordCommand
         {
             CurrentPassword = "not-temp-password",
             NewPassword = "New-Password-456!",
         }).ConfigureAwait(true);
-        Assert.NotEqual(RbacOperationStatus.Ok, badCurrent);
+        Assert.NotEqual(OpStatus.Ok, badCurrent);
 
-        RbacOperationStatus changed = await identity.ChangeOwnPasswordAsync(staffCtx, new ChangeOwnPasswordCommand
+        OpStatus changed = await identity.ChangeOwnPasswordAsync(staffCtx, new ChangeOwnPasswordCommand
         {
             CurrentPassword = "Temp-Password-123!",
             NewPassword = "New-Password-456!",
         }).ConfigureAwait(true);
-        Assert.Equal(RbacOperationStatus.Ok, changed);
+        Assert.Equal(OpStatus.Ok, changed);
 
         // New password works and MustChangePassword is now false.
         SignInWithPasswordOutcome reSignIn = await identity.SignInWithPasswordAsync(new SignInWithPasswordCommand
@@ -293,7 +296,7 @@ public sealed class StandaloneAuthAndRbacTests
             InitialPassword = "Admin-Password-123!",
             RoleSlugs = [SystemRoleCatalog.AdminSlug],
         }).ConfigureAwait(true);
-        Assert.Equal(RbacOperationStatus.Ok, adminProvision.Status);
+        Assert.Equal(OpStatus.Ok, adminProvision.Status);
 
         ProvisionMemberOutcome memberProvision = await identity.ProvisionMemberAsync(ownerCtx, new ProvisionMemberCommand
         {
@@ -302,7 +305,7 @@ public sealed class StandaloneAuthAndRbacTests
             InitialPassword = "Member-Password-123!",
             RoleSlugs = [SystemRoleCatalog.MemberSlug],
         }).ConfigureAwait(true);
-        Assert.Equal(RbacOperationStatus.Ok, memberProvision.Status);
+        Assert.Equal(OpStatus.Ok, memberProvision.Status);
 
         EffectivePermissionSet adminPerms = EffectivePermissionSet.FromDefinitions([FindRole(roles, SystemRoleCatalog.AdminSlug)]);
         RequestContext adminCtx = new(
@@ -325,7 +328,7 @@ public sealed class StandaloneAuthAndRbacTests
             Priority = 200,
             Permissions = [Permissions.ChatMessagePost],
         }).ConfigureAwait(true);
-        Assert.Equal(RbacOperationStatus.Forbidden, tooHighPriority.Status);
+        Assert.Equal(OpStatus.Forbidden, tooHighPriority.Status);
 
         // Admin CANNOT grant a permission it does not hold (compliance.oversee.read).
         UpsertCustomRoleOutcome escalatedPerm = await rbac.UpsertCustomRoleAsync(adminCtx, new UpsertCustomRoleCommand
@@ -335,7 +338,7 @@ public sealed class StandaloneAuthAndRbacTests
             Priority = 100,
             Permissions = [Permissions.ComplianceOverseeRead],
         }).ConfigureAwait(true);
-        Assert.Equal(RbacOperationStatus.Forbidden, escalatedPerm.Status);
+        Assert.Equal(OpStatus.Forbidden, escalatedPerm.Status);
 
         // Admin CAN create a custom role strictly below priority 200 with subset permissions.
         UpsertCustomRoleOutcome customCreated = await rbac.UpsertCustomRoleAsync(adminCtx, new UpsertCustomRoleCommand
@@ -345,21 +348,21 @@ public sealed class StandaloneAuthAndRbacTests
             Priority = 160,
             Permissions = [Permissions.ChatMessagePost, Permissions.ChatMentionAll],
         }).ConfigureAwait(true);
-        Assert.Equal(RbacOperationStatus.Ok, customCreated.Status);
+        Assert.Equal(OpStatus.Ok, customCreated.Status);
 
         // Admin CANNOT assign Owner role (priority 255 >= 200).
-        RbacOperationStatus assignOwner = await rbac.SetMemberRolesAsync(
+        OpStatus assignOwner = await rbac.SetMemberRolesAsync(
             adminCtx,
             memberProvision.MemberId,
             [SystemRoleCatalog.OwnerSlug]).ConfigureAwait(true);
-        Assert.Equal(RbacOperationStatus.Forbidden, assignOwner);
+        Assert.Equal(OpStatus.Forbidden, assignOwner);
 
         // Admin CAN assign custom support-lead role and realtime receives live permission update.
-        RbacOperationStatus assignCustom = await rbac.SetMemberRolesAsync(
+        OpStatus assignCustom = await rbac.SetMemberRolesAsync(
             adminCtx,
             memberProvision.MemberId,
             ["support-lead"]).ConfigureAwait(true);
-        Assert.Equal(RbacOperationStatus.Ok, assignCustom);
+        Assert.Equal(OpStatus.Ok, assignCustom);
         _ = Assert.Single(realtime.PermissionUpdates);
         Assert.Equal(memberProvision.MemberId, realtime.PermissionUpdates[0].MemberId);
         Assert.True(realtime.PermissionUpdates[0].Permissions.HasPermission(Permissions.ChatMentionAll));
@@ -453,7 +456,7 @@ public sealed class StandaloneAuthAndRbacTests
             InitialPassword = "Admin-Password-123!",
             RoleSlugs = [SystemRoleCatalog.AdminSlug],
         }).ConfigureAwait(true);
-        Assert.Equal(RbacOperationStatus.Ok, adminProv.Status);
+        Assert.Equal(OpStatus.Ok, adminProv.Status);
 
         ProvisionMemberOutcome staffProv = await identity.ProvisionMemberAsync(ownerCtx, new ProvisionMemberCommand
         {
@@ -462,7 +465,7 @@ public sealed class StandaloneAuthAndRbacTests
             InitialPassword = "Staff-Password-123!",
             RoleSlugs = [SystemRoleCatalog.MemberSlug],
         }).ConfigureAwait(true);
-        Assert.Equal(RbacOperationStatus.Ok, staffProv.Status);
+        Assert.Equal(OpStatus.Ok, staffProv.Status);
 
         RequestContext adminCtx = new(
             orgId,
@@ -477,11 +480,11 @@ public sealed class StandaloneAuthAndRbacTests
             CancellationToken.None);
 
         // #1 Permission-Subset Guard: Admin (Priority 200, no compliance.oversee.read) CANNOT assign Auditor (Priority 155) or inherit from it.
-        RbacOperationStatus adminAssignAuditor = await rbac.SetMemberRolesAsync(
+        OpStatus adminAssignAuditor = await rbac.SetMemberRolesAsync(
             adminCtx,
             staffProv.MemberId,
             [SystemRoleCatalog.AuditorSlug]).ConfigureAwait(true);
-        Assert.Equal(RbacOperationStatus.Forbidden, adminAssignAuditor);
+        Assert.Equal(OpStatus.Forbidden, adminAssignAuditor);
 
         ProvisionMemberOutcome adminProvAuditor = await identity.ProvisionMemberAsync(adminCtx, new ProvisionMemberCommand
         {
@@ -490,7 +493,7 @@ public sealed class StandaloneAuthAndRbacTests
             InitialPassword = "Sneaky-Password-123!",
             RoleSlugs = [SystemRoleCatalog.AuditorSlug],
         }).ConfigureAwait(true);
-        Assert.Equal(RbacOperationStatus.Forbidden, adminProvAuditor.Status);
+        Assert.Equal(OpStatus.Forbidden, adminProvAuditor.Status);
 
         UpsertCustomRoleOutcome inheritAuditor = await rbac.UpsertCustomRoleAsync(adminCtx, new UpsertCustomRoleCommand
         {
@@ -500,7 +503,7 @@ public sealed class StandaloneAuthAndRbacTests
             Permissions = [],
             Inherits = [SystemRoleCatalog.AuditorSlug],
         }).ConfigureAwait(true);
-        Assert.Equal(RbacOperationStatus.Forbidden, inheritAuditor.Status);
+        Assert.Equal(OpStatus.Forbidden, inheritAuditor.Status);
 
         // Owner CAN create a high-priority custom role (220), and Admin CANNOT overwrite it with a lower priority.
         UpsertCustomRoleOutcome ownerHighRole = await rbac.UpsertCustomRoleAsync(ownerCtx, new UpsertCustomRoleCommand
@@ -510,7 +513,7 @@ public sealed class StandaloneAuthAndRbacTests
             Priority = 220,
             Permissions = [Permissions.ChatMessagePost],
         }).ConfigureAwait(true);
-        Assert.Equal(RbacOperationStatus.Ok, ownerHighRole.Status);
+        Assert.Equal(OpStatus.Ok, ownerHighRole.Status);
 
         UpsertCustomRoleOutcome adminDemoteHigh = await rbac.UpsertCustomRoleAsync(adminCtx, new UpsertCustomRoleCommand
         {
@@ -519,7 +522,7 @@ public sealed class StandaloneAuthAndRbacTests
             Priority = 120,
             Permissions = [Permissions.ChatMessagePost],
         }).ConfigureAwait(true);
-        Assert.Equal(RbacOperationStatus.Forbidden, adminDemoteHigh.Status);
+        Assert.Equal(OpStatus.Forbidden, adminDemoteHigh.Status);
 
         // #4 Role Inheritance DAG: omni-base -> lead-agent flattens permissions; cycles & missing parents rejected.
         UpsertCustomRoleOutcome baseCreated = await rbac.UpsertCustomRoleAsync(adminCtx, new UpsertCustomRoleCommand
@@ -529,7 +532,7 @@ public sealed class StandaloneAuthAndRbacTests
             Priority = 115,
             Permissions = [Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationHandle],
         }).ConfigureAwait(true);
-        Assert.Equal(RbacOperationStatus.Ok, baseCreated.Status);
+        Assert.Equal(OpStatus.Ok, baseCreated.Status);
 
         UpsertCustomRoleOutcome childCreated = await rbac.UpsertCustomRoleAsync(adminCtx, new UpsertCustomRoleCommand
         {
@@ -539,7 +542,7 @@ public sealed class StandaloneAuthAndRbacTests
             Permissions = [Permissions.OmnichannelConversationAssign],
             Inherits = ["omni-base"],
         }).ConfigureAwait(true);
-        Assert.Equal(RbacOperationStatus.Ok, childCreated.Status);
+        Assert.Equal(OpStatus.Ok, childCreated.Status);
 
         UpsertCustomRoleOutcome missingParent = await rbac.UpsertCustomRoleAsync(adminCtx, new UpsertCustomRoleCommand
         {
@@ -549,7 +552,7 @@ public sealed class StandaloneAuthAndRbacTests
             Permissions = [],
             Inherits = ["does-not-exist"],
         }).ConfigureAwait(true);
-        Assert.Equal(RbacOperationStatus.Invalid, missingParent.Status);
+        Assert.Equal(OpStatus.Invalid, missingParent.Status);
 
         UpsertCustomRoleOutcome cyclic = await rbac.UpsertCustomRoleAsync(adminCtx, new UpsertCustomRoleCommand
         {
@@ -559,15 +562,15 @@ public sealed class StandaloneAuthAndRbacTests
             Permissions = [Permissions.OmnichannelConversationRead],
             Inherits = ["lead-agent"],
         }).ConfigureAwait(true);
-        Assert.Equal(RbacOperationStatus.Invalid, cyclic.Status);
+        Assert.Equal(OpStatus.Invalid, cyclic.Status);
 
         // Cannot delete parent role while child still inherits from it (Conflict).
-        RbacOperationStatus deleteWithDependent = await rbac.DeleteCustomRoleAsync(adminCtx, "omni-base").ConfigureAwait(true);
-        Assert.Equal(RbacOperationStatus.Conflict, deleteWithDependent);
+        OpStatus deleteWithDependent = await rbac.DeleteCustomRoleAsync(adminCtx, "omni-base").ConfigureAwait(true);
+        Assert.Equal(OpStatus.Conflict, deleteWithDependent);
 
         // Assign child role "lead-agent" to staff -> staff holds both omni-base & lead-agent permissions.
         realtime.PermissionUpdates.Clear();
-        Assert.Equal(RbacOperationStatus.Ok, await rbac.SetMemberRolesAsync(adminCtx, staffProv.MemberId, ["lead-agent"]).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await rbac.SetMemberRolesAsync(adminCtx, staffProv.MemberId, ["lead-agent"]).ConfigureAwait(true));
         MemberRecord staffAfterAssign = (await store.GetMemberAsync(orgId, staffProv.MemberId).ConfigureAwait(true))!;
         EffectivePermissionSet staffEffective = await rbac.ResolveEffectivePermissionsAsync(staffAfterAssign).ConfigureAwait(true);
         Assert.True(staffEffective.HasPermission(Permissions.OmnichannelConversationHandle));
@@ -582,21 +585,21 @@ public sealed class StandaloneAuthAndRbacTests
             Priority = 115,
             Permissions = [Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationHandle, Permissions.OmnichannelNoteWrite],
         }).ConfigureAwait(true);
-        Assert.Equal(RbacOperationStatus.Ok, baseUpdated.Status);
+        Assert.Equal(OpStatus.Ok, baseUpdated.Status);
         _ = Assert.Single(realtime.PermissionUpdates);
         Assert.True(realtime.PermissionUpdates[0].Permissions.HasPermission(Permissions.OmnichannelNoteWrite));
 
         // #5 Time-Boxed Role Assignment: Past expiry rejected; future expiry active before deadline and Empty at exact deadline.
-        RbacOperationStatus pastExpiry = await rbac.SetMemberRolesAsync(
+        OpStatus pastExpiry = await rbac.SetMemberRolesAsync(
             ownerCtx,
             staffProv.MemberId,
             [SystemRoleCatalog.AuditorSlug],
             [time.GetUtcNow().AddMinutes(-1)]).ConfigureAwait(true);
-        Assert.Equal(RbacOperationStatus.Invalid, pastExpiry);
+        Assert.Equal(OpStatus.Invalid, pastExpiry);
 
         DateTimeOffset expiry = time.GetUtcNow().AddMinutes(30);
         Assert.Equal(
-            RbacOperationStatus.Ok,
+            OpStatus.Ok,
             await rbac.SetMemberRolesAsync(ownerCtx, staffProv.MemberId, [SystemRoleCatalog.AuditorSlug], [expiry]).ConfigureAwait(true));
 
         EffectivePermissionSet beforeExpiry = await rbac.ResolveEffectivePermissionsAsync(staffAfterAssign).ConfigureAwait(true);
@@ -618,9 +621,9 @@ public sealed class StandaloneAuthAndRbacTests
         Assert.Empty(realtime.PermissionUpdates[0].Permissions.RoleSlugs);
 
         // #3 Live Fan-out on Delete: deleting a standalone custom role downgrades its holders to Empty.
-        Assert.Equal(RbacOperationStatus.Ok, await rbac.SetMemberRolesAsync(adminCtx, staffProv.MemberId, ["lead-agent"]).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await rbac.SetMemberRolesAsync(adminCtx, staffProv.MemberId, ["lead-agent"]).ConfigureAwait(true));
         realtime.PermissionUpdates.Clear();
-        Assert.Equal(RbacOperationStatus.Ok, await rbac.DeleteCustomRoleAsync(adminCtx, "lead-agent").ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await rbac.DeleteCustomRoleAsync(adminCtx, "lead-agent").ConfigureAwait(true));
         _ = Assert.Single(realtime.PermissionUpdates);
         Assert.Empty(realtime.PermissionUpdates[0].Permissions.RoleSlugs);
     }

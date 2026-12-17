@@ -3,6 +3,7 @@
 
 using System;
 using System.Diagnostics.CodeAnalysis;
+using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 
@@ -17,7 +18,7 @@ public sealed record SignInWithPasswordOutcome
     public bool Succeeded { get; init; }
 
     /// <summary>Failure reason when <see cref="Succeeded"/> is <see langword="false"/>.</summary>
-    public IdentityAuthFailureReason Failure { get; init; }
+    public IdentityAuthFailure Failure { get; init; }
 
     /// <summary>Whether the server should disconnect the connection due to repeated failed attempts.</summary>
     public bool ShouldDisconnect { get; init; }

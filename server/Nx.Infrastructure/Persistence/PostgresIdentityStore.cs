@@ -5,9 +5,11 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Nalix.Abstractions.Security;
 using Npgsql;
 using NpgsqlTypes;
 using Nx.Abstractions.Persistence;
+using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 
@@ -961,7 +963,7 @@ public sealed class PostgresIdentityStore : IIdentityStore
             Slug = reader.GetString(2),
             DisplayName = reader.GetString(3),
             Priority = reader.GetInt16(4),
-            AuthorityTier = (TransportAuthorityTier)reader.GetInt16(5),
+            AuthorityTier = (PermissionLevel)(byte)Math.Clamp(reader.GetInt16(5), (short)PermissionLevel.GUEST, (short)PermissionLevel.OWNER),
             IsSystem = reader.GetBoolean(6),
             Permissions = await reader.GetFieldValueAsync<string[]>(7, ct).ConfigureAwait(false),
             Inherits = await reader.GetFieldValueAsync<string[]>(8, ct).ConfigureAwait(false),
