@@ -2,8 +2,8 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
-using System.Security.Cryptography;
 using System.Text;
 using Nx.Domain.Identifiers;
 
@@ -276,10 +276,24 @@ public static class SystemRoleCatalog
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(slug);
 
+        const ulong fnvPrime = 1_099_511_628_211UL;
+        ulong laneA = 14_695_981_039_346_656_037UL;
+        ulong laneB = 7_809_847_782_465_536_322UL;
+
         byte[] input = Encoding.UTF8.GetBytes($"nx-role:{organizationId.Value:N}:{slug.Trim().ToLowerInvariant()}");
-        byte[] hash = SHA256.HashData(input);
+        for (int i = 0; i < input.Length; i++)
+        {
+            byte b = input[i];
+            laneA ^= b;
+            laneA *= fnvPrime;
+
+            laneB ^= (byte)(b ^ 0xA5);
+            laneB *= fnvPrime;
+        }
+
         Span<byte> bytes = stackalloc byte[16];
-        hash.AsSpan(0, 16).CopyTo(bytes);
+        BinaryPrimitives.WriteUInt64LittleEndian(bytes[..8], laneA);
+        BinaryPrimitives.WriteUInt64LittleEndian(bytes[8..], laneB);
         bytes[7] = (byte)((bytes[7] & 0x0F) | 0x40);
         bytes[8] = (byte)((bytes[8] & 0x3F) | 0x80);
         return new RoleId(new Guid(bytes));

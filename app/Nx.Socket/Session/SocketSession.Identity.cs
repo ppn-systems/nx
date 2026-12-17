@@ -15,70 +15,6 @@ namespace Nx.Socket.Session;
 
 public sealed partial class SocketSession
 {
-    /// <summary>Mints a single-use server OIDC nonce bound to this connection.</summary>
-    public async Task<BeginSignInOutcome> BeginOidcSignInAsync(
-        OidcProvider provider,
-        CancellationToken ct = default)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-
-        using PacketScope<BeginOidcSignIn> lease = PacketFactory<BeginOidcSignIn>.Acquire();
-        lease.Value.Provider = provider;
-
-        using BeginOidcSignInReply reply = await this
-            .RequestAsync<BeginOidcSignInReply>(lease.Value, DefaultAuthTimeoutMs, ct)
-            .ConfigureAwait(false);
-
-        return new BeginSignInOutcome(reply.Status, reply.Failure, reply.Nonce, reply.ExpiresAtUnixMs);
-    }
-
-    /// <summary>Completes OIDC sign-in on this negotiated connection and marks it authenticated on success.</summary>
-    public async Task<CompleteSignInOutcome> CompleteOidcSignInAsync(
-        OidcProvider provider,
-        string idToken,
-        string authorizationCode,
-        string codeVerifier,
-        string redirectUri,
-        Guid deviceId,
-        string deviceName,
-        string organizationSlugHint = "",
-        CancellationToken ct = default)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-
-        using PacketScope<CompleteOidcSignIn> lease = PacketFactory<CompleteOidcSignIn>.Acquire();
-        CompleteOidcSignIn packet = lease.Value;
-        packet.Provider = provider;
-        packet.IdToken = idToken ?? string.Empty;
-        packet.AuthorizationCode = authorizationCode ?? string.Empty;
-        packet.CodeVerifier = codeVerifier ?? string.Empty;
-        packet.RedirectUri = redirectUri ?? string.Empty;
-        packet.DeviceId = deviceId;
-        packet.DeviceName = deviceName ?? string.Empty;
-        packet.OrganizationSlugHint = organizationSlugHint ?? string.Empty;
-
-        using CompleteOidcSignInReply reply = await this
-            .RequestAsync<CompleteOidcSignInReply>(packet, DefaultAuthTimeoutMs, ct)
-            .ConfigureAwait(false);
-
-        if (reply.Status == OpStatus.Ok)
-        {
-            _isAuthenticated = true;
-        }
-
-        return new CompleteSignInOutcome(
-            reply.Status,
-            reply.Failure,
-            reply.SessionToken,
-            reply.OrganizationId,
-            reply.MemberId,
-            reply.DeviceSessionId,
-            reply.DisplayName,
-            reply.Role,
-            reply.Capabilities,
-            reply.HomeNodeWebSocketUrl);
-    }
-
     /// <summary>Signs in with pre-provisioned organization slug, email, and password.</summary>
     public async Task<SignInWithPasswordOutcome> SignInWithPasswordAsync(
         string organizationSlug,
@@ -196,7 +132,7 @@ public sealed partial class SocketSession
     }
 
     /// <summary>Pre-provisions a member inside the caller's organization.</summary>
-    public async Task<(OpStatus Status, Guid MemberId, string InviteToken)> ProvisionMemberAsync(
+    public async Task<(OpStatus Status, Guid MemberId)> ProvisionMemberAsync(
         string email,
         string displayName,
         string initialPassword,
@@ -219,7 +155,7 @@ public sealed partial class SocketSession
             .RequestAsync<ProvisionMemberReply>(lease.Value, DefaultAuthTimeoutMs, ct)
             .ConfigureAwait(false);
 
-        return (reply.Status, reply.MemberId, reply.InviteToken);
+        return (reply.Status, reply.MemberId);
     }
 
     /// <summary>Changes the caller's own password.</summary>

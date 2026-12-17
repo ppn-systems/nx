@@ -3,11 +3,10 @@
 
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
-using System.Security.Cryptography;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -16,12 +15,10 @@ using Nx.Application.Chat;
 using Nx.Application.Identity;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
-using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Host.Configuration;
 using Nx.Infrastructure.Identifiers;
-using Nx.Infrastructure.Oidc;
 using Nx.Infrastructure.Security;
 using Nx.Socket.Chat;
 using Nx.Socket.Identity;
@@ -70,7 +67,6 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             Slug = "chat-a",
             Name = "Chat Org A",
             Status = OrganizationStatus.Active,
-            AllowedGoogleDomains = ["chata.vn"],
             CreatedAt = now,
         }).ConfigureAwait(false);
 
@@ -80,17 +76,19 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             Slug = "chat-b",
             Name = "Chat Org B",
             Status = OrganizationStatus.Active,
-            AllowedGoogleDomains = ["chatb.vn"],
             CreatedAt = now,
         }).ConfigureAwait(false);
+
+        await _identityStore.EnsureSystemRolesSeededAsync(_orgA, SystemRoleCatalog.CreateSystemRoles(_orgA, now)).ConfigureAwait(false);
+        await _identityStore.EnsureSystemRolesSeededAsync(_orgB, SystemRoleCatalog.CreateSystemRoles(_orgB, now)).ConfigureAwait(false);
 
         await this.SeedMemberAsync(_orgA, _aliceId, "alice@chata.vn", "Alice", OrganizationRole.Member, now).ConfigureAwait(false);
         await this.SeedMemberAsync(_orgA, _bobId, "bob@chata.vn", "Bob", OrganizationRole.Member, now).ConfigureAwait(false);
         await this.SeedMemberAsync(_orgA, _guestAId, "guest@chata.vn", "Guest A", OrganizationRole.Guest, now).ConfigureAwait(false);
         await this.SeedMemberAsync(_orgB, _malloryBId, "mallory@chatb.vn", "Mallory", OrganizationRole.Owner, now).ConfigureAwait(false);
 
-        ConnectionNonceStore nonceStore = new(_time);
-        SandboxOidcVerifier oidc = new("Development");
+        ConnectionAuthThrottle authThrottle = new();
+        SessionTokenCodec tokenCodec = new();
         UuidV7IdGenerator idGenerator = new();
 
         HostOptions options = new()
@@ -111,15 +109,15 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
                 OrganizationRbacService rbac = new(_identityStore, realtime, idGenerator, _time);
                 IdentitySessionService service = new(
                     _identityStore,
-                    oidc,
                     new Pbkdf2PasswordHasher(iterations: 1_000),
-                    nonceStore,
+                    tokenCodec,
+                    authThrottle,
                     rbac,
                     realtime,
                     idGenerator,
                     _time,
                     NullLogger<IdentitySessionService>.Instance);
-                return (service, rbac, nonceStore.ClearConnection);
+                return (service, rbac, authThrottle.ClearConnection);
             },
             chatFactory: realtime => new ChatRoomService(
                 _chatStore,
@@ -427,22 +425,18 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
         string orgSlug,
         Guid? deviceId = null)
     {
+        _ = subject;
+        _ = displayName;
         WireHelloOutcome hello = await session.ConnectAndNegotiateAsync().ConfigureAwait(false);
         Assert.True(hello.IsOk);
 
-        BeginSignInOutcome begin = await session.BeginOidcSignInAsync(OidcProvider.Google).ConfigureAwait(false);
-        Assert.True(begin.IsOk);
-
-        CompleteSignInOutcome complete = await session.CompleteOidcSignInAsync(
-            OidcProvider.Google,
-            $"sandbox|google|{subject}|{email}|{displayName}|{begin.Nonce}",
-            string.Empty,
-            string.Empty,
-            string.Empty,
+        SignInWithPasswordOutcome complete = await session.SignInWithPasswordAsync(
+            orgSlug,
+            email,
+            "Test-Password-123!",
             deviceId ?? Guid.NewGuid(),
-            "TestDevice",
-            orgSlug).ConfigureAwait(false);
-        Assert.True(complete.IsOk);
+            "TestDevice").ConfigureAwait(false);
+        Assert.Equal(OpStatus.Ok, complete.Status);
         return complete.SessionToken;
     }
 
@@ -462,7 +456,28 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
         string displayName,
         OrganizationRole role,
         DateTimeOffset now)
-        => await _identityStore.CreateInvitedMemberAsync(
+    {
+        string roleSlug = role switch
+        {
+            OrganizationRole.Owner => SystemRoleCatalog.OwnerSlug,
+            OrganizationRole.Admin => SystemRoleCatalog.AdminSlug,
+            OrganizationRole.Member => SystemRoleCatalog.MemberSlug,
+            OrganizationRole.Guest => SystemRoleCatalog.GuestSlug,
+            _ => SystemRoleCatalog.GuestSlug,
+        };
+        IReadOnlyList<OrganizationRoleDefinition> roles = await _identityStore.ListOrganizationRolesAsync(orgId).ConfigureAwait(false);
+        RoleId roleId = default;
+        for (int i = 0; i < roles.Count; i++)
+        {
+            if (string.Equals(roles[i].Slug, roleSlug, StringComparison.Ordinal))
+            {
+                roleId = roles[i].Id;
+                break;
+            }
+        }
+
+        string passwordHash = new Pbkdf2PasswordHasher(iterations: 1_000).HashPassword("Test-Password-123!");
+        await _identityStore.CreateProvisionedMemberAsync(
             orgId,
             new MemberRecord
             {
@@ -471,20 +486,21 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
                 DisplayName = displayName,
                 EmailNormalized = email,
                 Role = role,
-                Status = MemberStatus.Invited,
+                Status = MemberStatus.Active,
+                PasswordHash = passwordHash,
                 CreatedAt = now,
             },
-            new AccountInviteRecord
+            [new MemberRoleAssignment(roleId, null)],
+            new AuditLogEntry
             {
                 OrganizationId = orgId,
-                Id = InviteId.NewVersion7(),
-                MemberId = memberId,
-                EmailNormalized = email,
-                TokenHash = SHA256.HashData(Encoding.UTF8.GetBytes(email)),
-                ExpiresAt = now.AddDays(7),
-                CreatedBy = memberId,
+                Id = Guid.CreateVersion7(),
+                ActorMemberId = memberId,
+                TargetMemberId = memberId,
+                Action = AuditActionKind.MemberProvisioned,
                 CreatedAt = now,
             }).ConfigureAwait(false);
+    }
 
     private static ushort AllocateFreeTcpPort()
     {

@@ -5,6 +5,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Networking.Packets;
+using Nalix.Abstractions.Primitives;
 using Nalix.Codec.Pooling;
 using Nalix.SDK.Options;
 using Nalix.SDK.Transport;
@@ -13,7 +14,6 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Common.C2S;
 using Nx.Contracts.Common.S2C;
 using Nx.Socket.Abstractions;
-using Nx.Socket.Trust;
 
 namespace Nx.Socket.Session;
 
@@ -48,7 +48,7 @@ public sealed partial class SocketSession : ISocketSession
             throw new ArgumentException("WebSocketUri must use ws:// or wss:// scheme.", nameof(options));
         }
 
-        bool hasPinnedKey = ServerKeyFingerprint.IsValidHexKey32(options.ServerPublicKeyHex);
+        bool hasPinnedKey = IsValidPublicKeyHex(options.ServerPublicKeyHex);
         if (!hasPinnedKey && !options.AllowTofuProbe)
         {
             throw new ArgumentException(
@@ -249,5 +249,23 @@ public sealed partial class SocketSession : ISocketSession
         }
 
         return trimmed;
+    }
+
+    internal static bool IsValidPublicKeyHex(string? hex)
+    {
+        if (string.IsNullOrWhiteSpace(hex))
+        {
+            return false;
+        }
+
+        try
+        {
+            Bytes32 parsed = Bytes32.Parse(hex.Trim());
+            return !parsed.IsZero;
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
     }
 }

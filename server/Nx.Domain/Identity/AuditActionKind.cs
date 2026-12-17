@@ -8,12 +8,6 @@ namespace Nx.Domain.Identity;
 /// </summary>
 public enum AuditActionKind : short
 {
-    /// <summary>An existing bound member completed sign-in.</summary>
-    SignInSucceeded = 1,
-
-    /// <summary>An invited member bound their first external IdP identity.</summary>
-    InviteBound = 2,
-
     /// <summary>One or more device sessions were revoked.</summary>
     SessionRevoked = 3,
 

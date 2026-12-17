@@ -66,7 +66,6 @@ public sealed class HeadlessWorkspaceViewTests
                             HostKey = "chat.ppnsystems.vn:443",
                             WebSocketUrl = "wss://chat.ppnsystems.vn/ws/",
                             ServerPublicKeyHex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
-                            SshFingerprint = "SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU",
                         };
                         AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
                         using WriteableBitmap? tofuFrame = window.CaptureRenderedFrame();

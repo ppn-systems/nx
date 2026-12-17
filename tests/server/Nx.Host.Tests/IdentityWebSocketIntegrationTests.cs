@@ -2,11 +2,10 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
-using System.Security.Cryptography;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -27,7 +26,6 @@ using Nx.Domain.Identity;
 using Nx.Handlers.Security;
 using Nx.Host.Configuration;
 using Nx.Infrastructure.Identifiers;
-using Nx.Infrastructure.Oidc;
 using Nx.Infrastructure.Security;
 using Nx.Socket.Identity;
 using Nx.Socket.Session;
@@ -75,16 +73,19 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
             Slug = "ws-org",
             Name = "WS Org",
             Status = OrganizationStatus.Active,
-            AllowedGoogleDomains = ["ws.vn"],
             CreatedAt = now,
         }).ConfigureAwait(false);
+
+        await _store.EnsureSystemRolesSeededAsync(
+            _orgId,
+            SystemRoleCatalog.CreateSystemRoles(_orgId, now)).ConfigureAwait(false);
 
         await this.SeedMemberAsync(_memberId, "member@ws.vn", "Member", OrganizationRole.Member, now).ConfigureAwait(false);
         await this.SeedMemberAsync(_guestId, "guest@ws.vn", "Guest", OrganizationRole.Guest, now).ConfigureAwait(false);
         await this.SeedMemberAsync(_adminId, "admin@ws.vn", "Admin", OrganizationRole.Admin, now).ConfigureAwait(false);
 
-        ConnectionNonceStore nonceStore = new(_time);
-        SandboxOidcVerifier oidc = new("Development");
+        ConnectionAuthThrottle authThrottle = new();
+        SessionTokenCodec tokenCodec = new();
 
         HostOptions options = new()
         {
@@ -106,15 +107,15 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
                 OrganizationRbacService rbac = new(_store, realtime, ids, _time);
                 IdentitySessionService service = new(
                     _store,
-                    oidc,
                     new Pbkdf2PasswordHasher(iterations: 1_000),
-                    nonceStore,
+                    tokenCodec,
+                    authThrottle,
                     rbac,
                     realtime,
                     ids,
                     _time,
                     NullLogger<IdentitySessionService>.Instance);
-                return (service, rbac, nonceStore.ClearConnection);
+                return (service, rbac, authThrottle.ClearConnection);
             },
             b => _ = b.MapHandlers(static () => new TestProtectedHandlers()));
 
@@ -165,19 +166,14 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
                     .ConfigureAwait(true);
             }).ConfigureAwait(true);
 
-            BeginSignInOutcome begin = await session1.BeginOidcSignInAsync(OidcProvider.Google).ConfigureAwait(true);
-            Assert.True(begin.IsOk);
-
-            CompleteSignInOutcome complete = await session1.CompleteOidcSignInAsync(
-                OidcProvider.Google,
-                $"sandbox|google|sub-member|member@ws.vn|Member|{begin.Nonce}",
-                string.Empty,
-                string.Empty,
-                string.Empty,
+            SignInWithPasswordOutcome complete = await session1.SignInWithPasswordAsync(
+                "ws-org",
+                "member@ws.vn",
+                "Test-Password-123!",
                 deviceId,
                 "Desktop").ConfigureAwait(true);
 
-            Assert.True(complete.IsOk);
+            Assert.Equal(OpStatus.Ok, complete.Status);
             Assert.True(session1.IsAuthenticated);
             Assert.Equal(_orgId.Value, complete.OrganizationId);
             Assert.Equal(_memberId.Value, complete.MemberId);
@@ -238,31 +234,25 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
         try
         {
             Assert.True((await target.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
-            BeginSignInOutcome targetBegin = await target.BeginOidcSignInAsync(OidcProvider.Google).ConfigureAwait(true);
-            CompleteSignInOutcome targetComplete = await target.CompleteOidcSignInAsync(
-                OidcProvider.Google,
-                $"sandbox|google|sub-member|member@ws.vn|Member|{targetBegin.Nonce}",
-                string.Empty,
-                string.Empty,
-                string.Empty,
+            SignInWithPasswordOutcome targetComplete = await target.SignInWithPasswordAsync(
+                "ws-org",
+                "member@ws.vn",
+                "Test-Password-123!",
                 Guid.NewGuid(),
                 "Target").ConfigureAwait(true);
-            Assert.True(targetComplete.IsOk);
+            Assert.Equal(OpStatus.Ok, targetComplete.Status);
 
             TaskCompletionSource<(Guid SessionId, SessionRevokeReasonWire Reason)> revokedTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
             using IDisposable sub = target.Subscribe<SessionRevoked>(pkt => _ = revokedTcs.TrySetResult((pkt.DeviceSessionId, pkt.Reason)));
 
             Assert.True((await admin.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
-            BeginSignInOutcome adminBegin = await admin.BeginOidcSignInAsync(OidcProvider.Google).ConfigureAwait(true);
-            CompleteSignInOutcome adminComplete = await admin.CompleteOidcSignInAsync(
-                OidcProvider.Google,
-                $"sandbox|google|sub-admin|admin@ws.vn|Admin|{adminBegin.Nonce}",
-                string.Empty,
-                string.Empty,
-                string.Empty,
+            SignInWithPasswordOutcome adminComplete = await admin.SignInWithPasswordAsync(
+                "ws-org",
+                "admin@ws.vn",
+                "Test-Password-123!",
                 Guid.NewGuid(),
                 "Admin").ConfigureAwait(true);
-            Assert.True(adminComplete.IsOk);
+            Assert.Equal(OpStatus.Ok, adminComplete.Status);
 
             OpStatus revokeStatus = await admin
                 .RevokeDeviceSessionAsync(targetComplete.MemberId, targetComplete.DeviceSessionId)
@@ -297,7 +287,28 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
         string displayName,
         OrganizationRole role,
         DateTimeOffset now)
-        => await _store.CreateInvitedMemberAsync(
+    {
+        string roleSlug = role switch
+        {
+            OrganizationRole.Owner => SystemRoleCatalog.OwnerSlug,
+            OrganizationRole.Admin => SystemRoleCatalog.AdminSlug,
+            OrganizationRole.Member => SystemRoleCatalog.MemberSlug,
+            OrganizationRole.Guest => SystemRoleCatalog.GuestSlug,
+            _ => SystemRoleCatalog.GuestSlug,
+        };
+        IReadOnlyList<OrganizationRoleDefinition> roles = await _store.ListOrganizationRolesAsync(_orgId).ConfigureAwait(false);
+        RoleId roleId = default;
+        for (int i = 0; i < roles.Count; i++)
+        {
+            if (string.Equals(roles[i].Slug, roleSlug, StringComparison.Ordinal))
+            {
+                roleId = roles[i].Id;
+                break;
+            }
+        }
+
+        string passwordHash = new Pbkdf2PasswordHasher(iterations: 1_000).HashPassword("Test-Password-123!");
+        await _store.CreateProvisionedMemberAsync(
             _orgId,
             new MemberRecord
             {
@@ -306,20 +317,21 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
                 DisplayName = displayName,
                 EmailNormalized = email,
                 Role = role,
-                Status = MemberStatus.Invited,
+                Status = MemberStatus.Active,
+                PasswordHash = passwordHash,
                 CreatedAt = now,
             },
-            new AccountInviteRecord
+            [new MemberRoleAssignment(roleId, null)],
+            new AuditLogEntry
             {
                 OrganizationId = _orgId,
-                Id = InviteId.NewVersion7(),
-                MemberId = memberId,
-                EmailNormalized = email,
-                TokenHash = SHA256.HashData(Encoding.UTF8.GetBytes(email)),
-                ExpiresAt = now.AddDays(7),
-                CreatedBy = memberId,
+                Id = Guid.CreateVersion7(),
+                ActorMemberId = memberId,
+                TargetMemberId = memberId,
+                Action = AuditActionKind.MemberProvisioned,
                 CreatedAt = now,
             }).ConfigureAwait(false);
+    }
 
     private static ushort AllocateFreeTcpPort()
     {

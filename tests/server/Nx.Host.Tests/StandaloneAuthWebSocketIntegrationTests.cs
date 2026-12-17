@@ -16,7 +16,6 @@ using Nx.Contracts.Identity.S2C;
 using Nx.Domain.Identity;
 using Nx.Host.Configuration;
 using Nx.Infrastructure.Identifiers;
-using Nx.Infrastructure.Oidc;
 using Nx.Infrastructure.Security;
 using Nx.Socket.Session;
 using Xunit;
@@ -53,7 +52,8 @@ public sealed class StandaloneAuthWebSocketIntegrationTests : IAsyncLifetime
             OwnerPassword = "Owner-Password-123!",
         }).ConfigureAwait(false);
 
-        ConnectionNonceStore nonceStore = new(_time);
+        ConnectionAuthThrottle authThrottle = new();
+        SessionTokenCodec tokenCodec = new();
         HostOptions options = new()
         {
             EnvironmentName = "Development",
@@ -72,15 +72,15 @@ public sealed class StandaloneAuthWebSocketIntegrationTests : IAsyncLifetime
                 OrganizationRbacService rbac = new(_store, realtime, ids, _time);
                 IdentitySessionService service = new(
                     _store,
-                    new SandboxOidcVerifier("Development"),
                     hasher,
-                    nonceStore,
+                    tokenCodec,
+                    authThrottle,
                     rbac,
                     realtime,
                     ids,
                     _time,
                     NullLogger<IdentitySessionService>.Instance);
-                return (service, rbac, nonceStore.ClearConnection);
+                return (service, rbac, authThrottle.ClearConnection);
             });
 
         await _runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
@@ -125,7 +125,7 @@ public sealed class StandaloneAuthWebSocketIntegrationTests : IAsyncLifetime
                 "OwnerDesktop").ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, ownerSignIn.Status);
 
-            (OpStatus provStatus, Guid memberGuid, string _) = await ownerSession.ProvisionMemberAsync(
+            (OpStatus provStatus, Guid memberGuid) = await ownerSession.ProvisionMemberAsync(
                 "alice@ppn.vn",
                 "Alice",
                 "Temp-Password-123!",

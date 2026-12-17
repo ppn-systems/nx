@@ -6,17 +6,18 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Nalix.Codec.Security.Hashing;
+using Nalix.Codec.Security.Primitives;
 using Npgsql;
 
 namespace Nx.Infrastructure.Migrations;
 
 /// <summary>
 /// AOT-safe embedded SQL migration runner serialized by a PostgreSQL advisory lock
-/// with SHA-256 checksum drift verification.
+/// with Keccak-256 checksum drift verification.
 /// </summary>
 public static class SqlMigrationRunner
 {
@@ -51,7 +52,7 @@ public static class SqlMigrationRunner
                     """
                     CREATE TABLE IF NOT EXISTS schema_migrations (
                         version         text PRIMARY KEY,
-                        checksum_sha256 bytea NOT NULL,
+                        checksum        bytea NOT NULL,
                         applied_at      timestamptz NOT NULL DEFAULT now()
                     );
                     """,
@@ -67,7 +68,7 @@ public static class SqlMigrationRunner
                     MigrationScript script = scripts[i];
                     if (applied.TryGetValue(script.Version, out byte[]? existingChecksum))
                     {
-                        if (!CryptographicOperations.FixedTimeEquals(existingChecksum, script.ChecksumSha256))
+                        if (!BitwiseOperations.FixedTimeEquals(existingChecksum, script.Checksum))
                         {
                             throw new InvalidOperationException(
                                 $"Migration '{script.Version}' checksum mismatch. Existing schema was modified outside forward-only migrations.");
@@ -85,12 +86,12 @@ public static class SqlMigrationRunner
                         }
 
                         using (NpgsqlCommand recordCmd = new(
-                            "INSERT INTO schema_migrations (version, checksum_sha256) VALUES ($1, $2);",
+                            "INSERT INTO schema_migrations (version, checksum) VALUES ($1, $2);",
                             conn,
                             tx))
                         {
                             _ = recordCmd.Parameters.AddWithValue(script.Version);
-                            _ = recordCmd.Parameters.AddWithValue(script.ChecksumSha256);
+                            _ = recordCmd.Parameters.AddWithValue(script.Checksum);
                             _ = await recordCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
                         }
 
@@ -112,7 +113,7 @@ public static class SqlMigrationRunner
         CancellationToken ct)
     {
         Dictionary<string, byte[]> applied = new(StringComparer.Ordinal);
-        using NpgsqlCommand cmd = new("SELECT version, checksum_sha256 FROM schema_migrations;", conn);
+        using NpgsqlCommand cmd = new("SELECT version, checksum FROM schema_migrations;", conn);
         NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
         await using (reader.ConfigureAwait(false))
         {
@@ -146,7 +147,7 @@ public static class SqlMigrationRunner
                 ?? throw new InvalidOperationException($"Missing embedded migration resource '{resourceName}'.");
             using StreamReader reader = new(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
             string sql = reader.ReadToEnd();
-            byte[] checksum = SHA256.HashData(Encoding.UTF8.GetBytes(sql));
+            byte[] checksum = Keccak256.HashData(Encoding.UTF8.GetBytes(sql));
             string version = resourceName[ScriptResourcePrefix.Length..];
             scripts.Add(new MigrationScript(version, sql, checksum));
         }
@@ -154,5 +155,5 @@ public static class SqlMigrationRunner
         return scripts;
     }
 
-    private sealed record MigrationScript(string Version, string Sql, byte[] ChecksumSha256);
+    private sealed record MigrationScript(string Version, string Sql, byte[] Checksum);
 }

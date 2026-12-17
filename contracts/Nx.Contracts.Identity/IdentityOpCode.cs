@@ -9,18 +9,6 @@ namespace Nx.Contracts.Identity;
 /// </summary>
 public static class IdentityOpCode
 {
-    /// <summary>Client request to mint a single-use server nonce before opening the system browser for OIDC.</summary>
-    public const ushort BeginOidcSignIn = 0x1000;
-
-    /// <summary>Server reply carrying the connection-bound single-use OIDC nonce.</summary>
-    public const ushort BeginOidcSignInReply = 0x1001;
-
-    /// <summary>Client request completing OIDC sign-in with an ID token or PKCE authorization code.</summary>
-    public const ushort CompleteOidcSignIn = 0x1002;
-
-    /// <summary>Server reply carrying the issued device session token and organization principal.</summary>
-    public const ushort CompleteOidcSignInReply = 0x1003;
-
     /// <summary>Client request authenticating an existing device session token after <c>WireHello</c>.</summary>
     public const ushort AuthenticateSession = 0x1004;
 

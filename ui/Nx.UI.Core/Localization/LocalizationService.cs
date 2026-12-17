@@ -135,15 +135,6 @@ public sealed class LocalizationService : ILocalizationService
     /// <summary>Localized password sign-in button label.</summary>
     public string SignInPasswordButton => this.Get(nameof(this.SignInPasswordButton));
 
-    /// <summary>Localized SSO divider label.</summary>
-    public string OrDividerLabel => this.Get(nameof(this.OrDividerLabel));
-
-    /// <summary>Localized Google button label.</summary>
-    public string GoogleButtonLabel => this.Get(nameof(this.GoogleButtonLabel));
-
-    /// <summary>Localized Entra button label.</summary>
-    public string EntraButtonLabel => this.Get(nameof(this.EntraButtonLabel));
-
     /// <summary>Localized pre-provisioned account notice.</summary>
     public string PreProvisionedNotice => this.Get(nameof(this.PreProvisionedNotice));
 
@@ -155,9 +146,6 @@ public sealed class LocalizationService : ILocalizationService
 
     /// <summary>Localized SSH TOFU endpoint label.</summary>
     public string TofuEndpointLabel => this.Get(nameof(this.TofuEndpointLabel));
-
-    /// <summary>Localized SSH TOFU fingerprint label.</summary>
-    public string TofuFingerprintLabel => this.Get(nameof(this.TofuFingerprintLabel));
 
     /// <summary>Localized SSH TOFU public key label.</summary>
     public string TofuPublicKeyLabel => this.Get(nameof(this.TofuPublicKeyLabel));

@@ -497,6 +497,33 @@ public sealed partial class LayerDependencyTests
             $"Type names must not use 'Nx'/'Nalix'/'Avalonia' prefixes or lowercase 'Ui' acronym:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
     }
 
+    [Fact]
+    public void NoServerSourceFiles_UseSystemSecurityCryptography()
+    {
+        string serverRoot = Path.Combine(RepositoryLayout.Root, "server");
+        List<string> violations = [];
+
+        foreach (string file in Directory.EnumerateFiles(serverRoot, "*.cs", SearchOption.AllDirectories))
+        {
+            string normalized = file.Replace('\\', '/');
+            if (normalized.Contains("/obj/", StringComparison.Ordinal)
+                || normalized.Contains("/bin/", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            string content = File.ReadAllText(file);
+            if (content.Contains("System.Security.Cryptography", StringComparison.Ordinal))
+            {
+                violations.Add(Path.GetRelativePath(RepositoryLayout.Root, file));
+            }
+        }
+
+        Assert.True(
+            violations.Count == 0,
+            $"server/ projects must use Nalix cryptography instead of System.Security.Cryptography:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
+    }
+
     private static bool IsUserDeclaredType(Type type)
         => !type.IsNested
            && !type.Name.StartsWith('<')

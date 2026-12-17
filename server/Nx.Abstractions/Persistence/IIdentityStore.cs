@@ -11,26 +11,11 @@ using Nx.Domain.Identity;
 namespace Nx.Abstractions.Persistence;
 
 /// <summary>
-/// Persistence port for organization-isolated identity, invite, device-session, and audit records.
+/// Persistence port for organization-isolated identity, device-session, RBAC, and audit records.
 /// Every tenant-scoped operation requires <see cref="OrganizationId"/> as its first parameter.
 /// </summary>
 public interface IIdentityStore
 {
-    /// <summary>Looks up an existing immutable external identity binding.</summary>
-    Task<ExternalIdentityBinding?> FindExternalIdentityAsync(
-        IdentityProviderKind provider,
-        string issuerKey,
-        string subject,
-        CancellationToken ct = default);
-
-    /// <summary>Lists candidate organizations matching an IdP domain/tenant and optional slug hint for first-time invite binding.</summary>
-    Task<IReadOnlyList<OrganizationRecord>> ListCandidateOrganizationsForSignInAsync(
-        IdentityProviderKind provider,
-        string? googleHostedDomain,
-        string? entraTenantId,
-        string? slugHint,
-        CancellationToken ct = default);
-
     /// <summary>Gets an organization by identifier.</summary>
     Task<OrganizationRecord?> GetOrganizationAsync(OrganizationId organizationId, CancellationToken ct = default);
 
@@ -50,36 +35,6 @@ public interface IIdentityStore
     Task<MemberRecord?> GetMemberAsync(
         OrganizationId organizationId,
         MemberId memberId,
-        CancellationToken ct = default);
-
-    /// <summary>Finds an unconsumed, non-expired invite by normalized email strictly inside <paramref name="organizationId"/>.</summary>
-    Task<AccountInviteRecord?> FindPendingInviteByEmailAsync(
-        OrganizationId organizationId,
-        string normalizedEmail,
-        DateTimeOffset nowUtc,
-        CancellationToken ct = default);
-
-    /// <summary>
-    /// Atomically marks the invite consumed, activates the member, binds the external identity,
-    /// creates/replaces the device session, and records an audit entry inside <paramref name="organizationId"/>.
-    /// </summary>
-    Task<DeviceSessionRecord> CompleteFirstSignInFromInviteAsync(
-        OrganizationId organizationId,
-        InviteId inviteId,
-        ExternalIdentityRecord identity,
-        DeviceSessionRecord newSession,
-        AuditLogEntry auditEntry,
-        CancellationToken ct = default);
-
-    /// <summary>
-    /// Atomically updates external identity last-seen timestamp, creates/replaces the device session,
-    /// and records an audit entry inside <paramref name="organizationId"/>.
-    /// </summary>
-    Task<DeviceSessionRecord> CreateOrReplaceDeviceSessionAsync(
-        OrganizationId organizationId,
-        ExternalIdentityRecord updatedIdentity,
-        DeviceSessionRecord newSession,
-        AuditLogEntry auditEntry,
         CancellationToken ct = default);
 
     /// <summary>Gets a device session strictly inside <paramref name="organizationId"/>.</summary>
@@ -139,25 +94,17 @@ public interface IIdentityStore
     /// <summary>Creates or updates an organization tenant record.</summary>
     Task UpsertOrganizationAsync(OrganizationRecord organization, CancellationToken ct = default);
 
-    /// <summary>Creates an invited member and its single-use invite strictly inside <paramref name="organizationId"/>.</summary>
-    Task CreateInvitedMemberAsync(
-        OrganizationId organizationId,
-        MemberRecord member,
-        AccountInviteRecord invite,
-        CancellationToken ct = default);
-
     /// <summary>Lists recent audit log entries strictly inside <paramref name="organizationId"/>.</summary>
     Task<IReadOnlyList<AuditLogEntry>> ListAuditLogsAsync(
         OrganizationId organizationId,
         int limit,
         CancellationToken ct = default);
 
-    /// <summary>Creates a pre-provisioned member with password hash, optional invite, and RBAC roles inside <paramref name="organizationId"/>.</summary>
+    /// <summary>Creates a pre-provisioned member with password hash and RBAC roles inside <paramref name="organizationId"/>.</summary>
     Task CreateProvisionedMemberAsync(
         OrganizationId organizationId,
         MemberRecord member,
         IReadOnlyList<MemberRoleAssignment> roleAssignments,
-        AccountInviteRecord? optionalInvite,
         AuditLogEntry auditEntry,
         CancellationToken ct = default);
 

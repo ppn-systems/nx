@@ -2,7 +2,6 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using Nx.Domain.Identifiers;
 
@@ -27,15 +26,6 @@ public sealed record OrganizationRecord
 
     /// <summary>Monotonic RBAC permission epoch bumped when organization roles change.</summary>
     public int PermissionEpoch { get; init; } = 1;
-
-    /// <summary>Allowed Google Workspace domains (`hd` claim) when domain-restricted.</summary>
-    public IReadOnlyList<string> AllowedGoogleDomains { get; init; } = [];
-
-    /// <summary>Allowed Microsoft Entra tenant IDs (`tid` claim).</summary>
-    public IReadOnlyList<string> AllowedEntraTenants { get; init; } = [];
-
-    /// <summary>Whether consumer Gmail accounts are permitted when no Workspace domain matches.</summary>
-    public bool AllowConsumerGoogle { get; init; }
 
     /// <summary>Optional home node WebSocket URL for SaaS routing.</summary>
     [SuppressMessage("Design", "CA1056:URI-like properties should not be strings", Justification = "Domain record persists home node WebSocket URL string.")]

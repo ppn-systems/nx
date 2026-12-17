@@ -27,8 +27,4 @@ public sealed partial class ProvisionMemberReply : PacketBase<ProvisionMemberRep
     /// <summary>Newly provisioned member identifier.</summary>
     [SerializeOrder(1)]
     public Guid MemberId { get; set; }
-
-    /// <summary>Optional one-time invite token when an invite was created.</summary>
-    [SerializeOrder(2)]
-    public string InviteToken { get; set; } = string.Empty;
 }

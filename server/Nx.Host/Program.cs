@@ -2,19 +2,16 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using Nx.Abstractions.Identity;
-using Nx.Abstractions.Oidc;
 using Nx.Application.Chat;
 using Nx.Application.Identity;
 using Nx.Host.Configuration;
 using Nx.Infrastructure.Identifiers;
 using Nx.Infrastructure.Migrations;
-using Nx.Infrastructure.Oidc;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Security;
 
@@ -38,12 +35,6 @@ public static partial class Program
 
         ILogger logger = loggerFactory.CreateLogger("Nx.Host");
         HostOptions options = HostOptions.FromEnvironment();
-
-        if (options.UseSandboxAuth
-            && !string.Equals(options.EnvironmentName, "Development", StringComparison.Ordinal))
-        {
-            throw new InvalidOperationException("NX_USE_SANDBOX_AUTH is strictly forbidden outside NX_ENVIRONMENT=Development.");
-        }
 
         using CancellationTokenSource cts = new();
         Console.CancelKeyPress += (_, e) =>
@@ -73,9 +64,10 @@ public static partial class Program
 
             PostgresIdentityStore store = new(dataSource);
             PostgresChatStore chatStore = new(dataSource);
-            ConnectionNonceStore nonceStore = new(TimeProvider.System);
+            ConnectionAuthThrottle authThrottle = new();
             UuidV7IdGenerator idGenerator = new();
             Pbkdf2PasswordHasher passwordHasher = new();
+            SessionTokenCodec tokenCodec = new();
 
             if (!string.IsNullOrWhiteSpace(options.BootstrapOrganizationSlug)
                 && !string.IsNullOrWhiteSpace(options.BootstrapOwnerEmail)
@@ -94,21 +86,6 @@ public static partial class Program
                     cts.Token).ConfigureAwait(false);
             }
 
-            using HttpClient httpClient = new();
-            OidcVerifierOptions oidcOptions = new();
-            using HttpJwksProvider jwksProvider = new(httpClient, oidcOptions, TimeProvider.System);
-
-            IOidcTokenVerifier oidcVerifier;
-            if (options.UseSandboxAuth)
-            {
-                oidcVerifier = new SandboxOidcVerifier(options.EnvironmentName);
-            }
-            else
-            {
-                HttpOidcCodeExchanger codeExchanger = new(httpClient, oidcOptions);
-                oidcVerifier = new OidcJwtVerifier(jwksProvider, oidcOptions, codeExchanger, TimeProvider.System);
-            }
-
             HostRuntime runtime = Startup.BuildHost(
                 options,
                 logger,
@@ -117,15 +94,15 @@ public static partial class Program
                     OrganizationRbacService rbacService = new(store, realtime, idGenerator, TimeProvider.System);
                     IdentitySessionService service = new(
                         store,
-                        oidcVerifier,
                         passwordHasher,
-                        nonceStore,
+                        tokenCodec,
+                        authThrottle,
                         rbacService,
                         realtime,
                         idGenerator,
                         TimeProvider.System,
                         loggerFactory.CreateLogger<IdentitySessionService>());
-                    return (service, rbacService, nonceStore.ClearConnection);
+                    return (service, rbacService, authThrottle.ClearConnection);
                 },
                 chatFactory: realtime => new ChatRoomService(
                     chatStore,

@@ -10,5 +10,4 @@ namespace Nx.Abstractions.Identity;
 /// </summary>
 public sealed record ProvisionMemberOutcome(
     RbacOperationStatus Status,
-    MemberId MemberId,
-    string InviteToken);
+    MemberId MemberId);

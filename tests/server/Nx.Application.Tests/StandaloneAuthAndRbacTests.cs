@@ -15,7 +15,6 @@ using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Infrastructure.Identifiers;
-using Nx.Infrastructure.Oidc;
 using Nx.Infrastructure.Security;
 using Xunit;
 
@@ -33,7 +32,8 @@ public sealed class StandaloneAuthAndRbacTests
 
         Assert.True(hasher.VerifyPassword("Correct-Horse-Battery-99!", hash));
         Assert.False(hasher.VerifyPassword("wrong-password", hash));
-        Assert.False(hasher.VerifyPassword("Correct-Horse-Battery-99!", hash[..^2] + "AA"));
+        string suffix = hash.EndsWith("AA", StringComparison.Ordinal) ? "BB" : "AA";
+        Assert.False(hasher.VerifyPassword("Correct-Horse-Battery-99!", hash[..^2] + suffix));
         Assert.False(hasher.VerifyPassword("Correct-Horse-Battery-99!", "not-a-valid-hash"));
     }
 
@@ -79,9 +79,9 @@ public sealed class StandaloneAuthAndRbacTests
         OrganizationRbacService rbac = new(store, realtime, ids, time);
         IdentitySessionService identity = new(
             store,
-            new SandboxOidcVerifier("Development"),
             hasher,
-            new ConnectionNonceStore(time),
+            new SessionTokenCodec(),
+            new ConnectionAuthThrottle(),
             rbac,
             realtime,
             ids,
@@ -253,9 +253,9 @@ public sealed class StandaloneAuthAndRbacTests
         ServerBootstrapService bootstrap = new(store, hasher, ids, time);
         IdentitySessionService identity = new(
             store,
-            new SandboxOidcVerifier("Development"),
             hasher,
-            new ConnectionNonceStore(time),
+            new SessionTokenCodec(),
+            new ConnectionAuthThrottle(),
             rbac,
             realtime,
             ids,
@@ -415,9 +415,9 @@ public sealed class StandaloneAuthAndRbacTests
         ServerBootstrapService bootstrap = new(store, hasher, ids, time);
         IdentitySessionService identity = new(
             store,
-            new SandboxOidcVerifier("Development"),
             hasher,
-            new ConnectionNonceStore(time),
+            new SessionTokenCodec(),
+            new ConnectionAuthThrottle(),
             rbac,
             realtime,
             ids,

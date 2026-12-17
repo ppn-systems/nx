@@ -22,9 +22,6 @@ public sealed record ServerProbeOutcome
     /// <summary>Server X25519 public key (64 hex chars).</summary>
     public string ServerPublicKeyHex { get; init; } = string.Empty;
 
-    /// <summary>SSH-style <c>SHA256:...</c> fingerprint of <see cref="ServerPublicKeyHex"/>.</summary>
-    public string SshFingerprint { get; init; } = string.Empty;
-
     /// <summary>Required protocol version when <see cref="Status"/> is <see cref="ServerProbeStatus.ProtocolVersionMismatch"/>.</summary>
     public ushort RequiredProtocolVersion { get; init; }
 

@@ -15,7 +15,7 @@ namespace Nx.Socket.Abstractions;
 
 /// <summary>
 /// Encrypted WebSocket client session abstraction for WireHello negotiation,
-/// standalone/OIDC identity operations, and realtime chat commands.
+/// standalone password identity operations, and realtime chat commands.
 /// </summary>
 public interface ISocketSession : IAsyncDisposable
 {
@@ -33,23 +33,6 @@ public interface ISocketSession : IAsyncDisposable
 
     /// <summary>Connects over WebSocket, completes the X25519 handshake, and negotiates WireHello.</summary>
     Task<WireHelloOutcome> ConnectAndNegotiateAsync(CancellationToken ct = default);
-
-    /// <summary>Mints a single-use server OIDC nonce bound to this connection.</summary>
-    Task<BeginSignInOutcome> BeginOidcSignInAsync(
-        OidcProvider provider,
-        CancellationToken ct = default);
-
-    /// <summary>Completes OIDC sign-in on this negotiated connection and marks it authenticated on success.</summary>
-    Task<CompleteSignInOutcome> CompleteOidcSignInAsync(
-        OidcProvider provider,
-        string idToken,
-        string authorizationCode,
-        string codeVerifier,
-        string redirectUri,
-        Guid deviceId,
-        string deviceName,
-        string organizationSlugHint = "",
-        CancellationToken ct = default);
 
     /// <summary>Signs in with pre-provisioned organization slug, email, and password.</summary>
     Task<SignInWithPasswordOutcome> SignInWithPasswordAsync(
@@ -76,7 +59,7 @@ public interface ISocketSession : IAsyncDisposable
         CancellationToken ct = default);
 
     /// <summary>Pre-provisions a member inside the caller's organization.</summary>
-    Task<(OpStatus Status, Guid MemberId, string InviteToken)> ProvisionMemberAsync(
+    Task<(OpStatus Status, Guid MemberId)> ProvisionMemberAsync(
         string email,
         string displayName,
         string initialPassword,

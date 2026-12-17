@@ -2,11 +2,10 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
-using System.Security.Cryptography;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -14,13 +13,11 @@ using Npgsql;
 using Nx.Application.Chat;
 using Nx.Application.Identity;
 using Nx.Contracts.Common;
-using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Host.Configuration;
 using Nx.Infrastructure.Identifiers;
 using Nx.Infrastructure.Migrations;
-using Nx.Infrastructure.Oidc;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Security;
 using Nx.Socket.Chat;
@@ -93,12 +90,13 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
             Slug = "pg-chat",
             Name = "PG Chat Org",
             Status = OrganizationStatus.Active,
-            AllowedGoogleDomains = ["pgchat.vn"],
             CreatedAt = now,
         }).ConfigureAwait(false);
 
-        await SeedInvitedAsync(identityStore, orgId, _aliceId, "alice@pgchat.vn", "Alice", now).ConfigureAwait(false);
-        await SeedInvitedAsync(identityStore, orgId, _bobId, "bob@pgchat.vn", "Bob", now).ConfigureAwait(false);
+        await identityStore.EnsureSystemRolesSeededAsync(orgId, SystemRoleCatalog.CreateSystemRoles(orgId, now)).ConfigureAwait(false);
+
+        await SeedProvisionedAsync(identityStore, orgId, _aliceId, "alice@pgchat.vn", "Alice", now).ConfigureAwait(false);
+        await SeedProvisionedAsync(identityStore, orgId, _bobId, "bob@pgchat.vn", "Bob", now).ConfigureAwait(false);
 
         _tempDir = Path.Combine(Path.GetTempPath(), "nx-pg-chat-" + Guid.NewGuid().ToString("N"));
         _ = Directory.CreateDirectory(_tempDir);
@@ -114,8 +112,8 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
             CertificatePath = Path.Combine(_tempDir, "host.cert"),
         };
 
-        ConnectionNonceStore nonceStore = new(TimeProvider.System);
-        SandboxOidcVerifier oidc = new("Development");
+        ConnectionAuthThrottle authThrottle = new();
+        SessionTokenCodec tokenCodec = new();
         UuidV7IdGenerator idGenerator = new();
 
         _runtime = Startup.BuildHost(
@@ -126,15 +124,15 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
                 OrganizationRbacService rbac = new(identityStore, realtime, idGenerator, TimeProvider.System);
                 IdentitySessionService service = new(
                     identityStore,
-                    oidc,
                     new Pbkdf2PasswordHasher(iterations: 1_000),
-                    nonceStore,
+                    tokenCodec,
+                    authThrottle,
                     rbac,
                     realtime,
                     idGenerator,
                     TimeProvider.System,
                     NullLogger<IdentitySessionService>.Instance);
-                return (service, rbac, nonceStore.ClearConnection);
+                return (service, rbac, authThrottle.ClearConnection);
             },
             chatFactory: realtime => new ChatRoomService(
                 chatStore,
@@ -238,29 +236,39 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
 
     private static async Task SignInAsync(SocketSession session, string subject, string email, string displayName)
     {
+        _ = subject;
+        _ = displayName;
         Assert.True((await session.ConnectAndNegotiateAsync().ConfigureAwait(false)).IsOk);
-        BeginSignInOutcome begin = await session.BeginOidcSignInAsync(OidcProvider.Google).ConfigureAwait(false);
-        Assert.True(begin.IsOk);
-
-        CompleteSignInOutcome complete = await session.CompleteOidcSignInAsync(
-            OidcProvider.Google,
-            $"sandbox|google|{subject}|{email}|{displayName}|{begin.Nonce}",
-            string.Empty,
-            string.Empty,
-            string.Empty,
+        SignInWithPasswordOutcome complete = await session.SignInWithPasswordAsync(
+            "pg-chat",
+            email,
+            "Test-Password-123!",
             Guid.NewGuid(),
             "PG Chat Client").ConfigureAwait(false);
-        Assert.True(complete.IsOk);
+        Assert.Equal(OpStatus.Ok, complete.Status);
     }
 
-    private static Task SeedInvitedAsync(
+    private static async Task SeedProvisionedAsync(
         PostgresIdentityStore store,
         OrganizationId orgId,
         MemberId memberId,
         string email,
         string displayName,
         DateTimeOffset now)
-        => store.CreateInvitedMemberAsync(
+    {
+        IReadOnlyList<OrganizationRoleDefinition> roles = await store.ListOrganizationRolesAsync(orgId).ConfigureAwait(false);
+        RoleId memberRoleId = default;
+        for (int i = 0; i < roles.Count; i++)
+        {
+            if (string.Equals(roles[i].Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal))
+            {
+                memberRoleId = roles[i].Id;
+                break;
+            }
+        }
+
+        string passwordHash = new Pbkdf2PasswordHasher(iterations: 1_000).HashPassword("Test-Password-123!");
+        await store.CreateProvisionedMemberAsync(
             orgId,
             new MemberRecord
             {
@@ -269,20 +277,21 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
                 DisplayName = displayName,
                 EmailNormalized = email,
                 Role = OrganizationRole.Member,
-                Status = MemberStatus.Invited,
+                Status = MemberStatus.Active,
+                PasswordHash = passwordHash,
                 CreatedAt = now,
             },
-            new AccountInviteRecord
+            [new MemberRoleAssignment(memberRoleId, null)],
+            new AuditLogEntry
             {
                 OrganizationId = orgId,
-                Id = InviteId.NewVersion7(),
-                MemberId = memberId,
-                EmailNormalized = email,
-                TokenHash = SHA256.HashData(Encoding.UTF8.GetBytes(email)),
-                ExpiresAt = now.AddDays(7),
-                CreatedBy = memberId,
+                Id = Guid.CreateVersion7(),
+                ActorMemberId = memberId,
+                TargetMemberId = memberId,
+                Action = AuditActionKind.MemberProvisioned,
                 CreatedAt = now,
-            });
+            }).ConfigureAwait(false);
+    }
 
     private static ushort AllocateFreeTcpPort()
     {

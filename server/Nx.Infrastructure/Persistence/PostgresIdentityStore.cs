@@ -29,103 +29,6 @@ public sealed class PostgresIdentityStore : IIdentityStore
     }
 
     /// <inheritdoc />
-    public async Task<ExternalIdentityBinding?> FindExternalIdentityAsync(
-        IdentityProviderKind provider,
-        string issuerKey,
-        string subject,
-        CancellationToken ct = default)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(issuerKey);
-        ArgumentException.ThrowIfNullOrWhiteSpace(subject);
-
-        OrganizationId organizationId;
-        ExternalIdentityRecord? identity;
-
-        NpgsqlConnection conn = await _dataSource.OpenConnectionAsync(ct).ConfigureAwait(false);
-        await using (conn.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(IdentitySql.FindExternalIdentity, conn);
-            _ = cmd.Parameters.AddWithValue((short)provider);
-            _ = cmd.Parameters.AddWithValue(issuerKey);
-            _ = cmd.Parameters.AddWithValue(subject);
-
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
-            await using (reader.ConfigureAwait(false))
-            {
-                if (!await reader.ReadAsync(ct).ConfigureAwait(false))
-                {
-                    return null;
-                }
-
-                organizationId = new OrganizationId(reader.GetGuid(3));
-                identity = new ExternalIdentityRecord
-                {
-                    Provider = (IdentityProviderKind)reader.GetInt16(0),
-                    IssuerKey = reader.GetString(1),
-                    Subject = reader.GetString(2),
-                    OrganizationId = organizationId,
-                    MemberId = new MemberId(reader.GetGuid(4)),
-                    BoundAt = await reader.GetFieldValueAsync<DateTimeOffset>(5, ct).ConfigureAwait(false),
-                    LastSeenAt = await reader.GetFieldValueAsync<DateTimeOffset>(6, ct).ConfigureAwait(false),
-                };
-            }
-        }
-
-        OrganizationRecord? organization = await this.GetOrganizationAsync(organizationId, ct).ConfigureAwait(false);
-        if (organization is null)
-        {
-            return null;
-        }
-
-        MemberRecord? member = await this.GetMemberAsync(organizationId, identity.MemberId, ct).ConfigureAwait(false);
-        if (member is null)
-        {
-            return null;
-        }
-
-        return new ExternalIdentityBinding(identity, organization, member);
-    }
-
-    /// <inheritdoc />
-    public async Task<IReadOnlyList<OrganizationRecord>> ListCandidateOrganizationsForSignInAsync(
-        IdentityProviderKind provider,
-        string? googleHostedDomain,
-        string? entraTenantId,
-        string? slugHint,
-        CancellationToken ct = default)
-    {
-        _ = provider;
-        _ = googleHostedDomain;
-        _ = entraTenantId;
-
-        NpgsqlConnection conn = await _dataSource.OpenConnectionAsync(ct).ConfigureAwait(false);
-        await using (conn.ConfigureAwait(false))
-        {
-            bool hasSlug = !string.IsNullOrWhiteSpace(slugHint);
-            using NpgsqlCommand cmd = new(
-                hasSlug ? IdentitySql.ListOrganizationsBySlugHint : IdentitySql.ListCandidateOrganizations,
-                conn);
-
-            if (hasSlug)
-            {
-                _ = cmd.Parameters.AddWithValue(slugHint!.Trim());
-            }
-
-            List<OrganizationRecord> list = [];
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
-            await using (reader.ConfigureAwait(false))
-            {
-                while (await reader.ReadAsync(ct).ConfigureAwait(false))
-                {
-                    list.Add(await ReadOrganizationAsync(reader, ct).ConfigureAwait(false));
-                }
-            }
-
-            return list;
-        }
-    }
-
-    /// <inheritdoc />
     public async Task<OrganizationRecord?> GetOrganizationAsync(OrganizationId organizationId, CancellationToken ct = default)
     {
         NpgsqlConnection conn = await _dataSource.OpenConnectionAsync(ct).ConfigureAwait(false);
@@ -239,138 +142,6 @@ public sealed class PostgresIdentityStore : IIdentityStore
                     ? await ReadMemberAsync(reader, ct).ConfigureAwait(false)
                     : null;
             }
-        }
-    }
-
-    /// <inheritdoc />
-    public async Task<AccountInviteRecord?> FindPendingInviteByEmailAsync(
-        OrganizationId organizationId,
-        string normalizedEmail,
-        DateTimeOffset nowUtc,
-        CancellationToken ct = default)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(normalizedEmail);
-
-        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
-        await using (db.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(IdentitySql.FindPendingInviteByEmail, db.Connection, db.Transaction);
-            _ = cmd.Parameters.AddWithValue(organizationId.Value);
-            _ = cmd.Parameters.AddWithValue(normalizedEmail);
-            _ = cmd.Parameters.AddWithValue(nowUtc);
-
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
-            await using (reader.ConfigureAwait(false))
-            {
-                if (!await reader.ReadAsync(ct).ConfigureAwait(false))
-                {
-                    return null;
-                }
-
-                return new AccountInviteRecord
-                {
-                    OrganizationId = new OrganizationId(reader.GetGuid(0)),
-                    Id = new InviteId(reader.GetGuid(1)),
-                    MemberId = new MemberId(reader.GetGuid(2)),
-                    EmailNormalized = reader.GetString(3),
-                    TokenHash = await reader.GetFieldValueAsync<byte[]>(4, ct).ConfigureAwait(false),
-                    ExpiresAt = await reader.GetFieldValueAsync<DateTimeOffset>(5, ct).ConfigureAwait(false),
-                    ConsumedAt = await reader.IsDBNullAsync(6, ct).ConfigureAwait(false)
-                        ? null
-                        : await reader.GetFieldValueAsync<DateTimeOffset>(6, ct).ConfigureAwait(false),
-                    CreatedBy = new MemberId(reader.GetGuid(7)),
-                    CreatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(8, ct).ConfigureAwait(false),
-                };
-            }
-        }
-    }
-
-    /// <inheritdoc />
-    public async Task<DeviceSessionRecord> CompleteFirstSignInFromInviteAsync(
-        OrganizationId organizationId,
-        InviteId inviteId,
-        ExternalIdentityRecord identity,
-        DeviceSessionRecord newSession,
-        AuditLogEntry auditEntry,
-        CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(identity);
-        ArgumentNullException.ThrowIfNull(newSession);
-        ArgumentNullException.ThrowIfNull(auditEntry);
-
-        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
-        await using (db.ConfigureAwait(false))
-        {
-            using (NpgsqlCommand consumeCmd = new(IdentitySql.ConsumeInvite, db.Connection, db.Transaction))
-            {
-                _ = consumeCmd.Parameters.AddWithValue(organizationId.Value);
-                _ = consumeCmd.Parameters.AddWithValue(inviteId.Value);
-                _ = consumeCmd.Parameters.AddWithValue(newSession.CreatedAt);
-                int affected = await consumeCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-                if (affected != 1)
-                {
-                    throw new InvalidOperationException("Invite was already consumed or does not exist in organization.");
-                }
-            }
-
-            using (NpgsqlCommand activateCmd = new(IdentitySql.ActivateMember, db.Connection, db.Transaction))
-            {
-                _ = activateCmd.Parameters.AddWithValue(organizationId.Value);
-                _ = activateCmd.Parameters.AddWithValue(identity.MemberId.Value);
-                _ = activateCmd.Parameters.AddWithValue((short)MemberStatus.Active);
-                _ = activateCmd.Parameters.AddWithValue(newSession.CreatedAt);
-                _ = await activateCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-            }
-
-            using (NpgsqlCommand idCmd = new(IdentitySql.InsertExternalIdentity, db.Connection, db.Transaction))
-            {
-                _ = idCmd.Parameters.AddWithValue((short)identity.Provider);
-                _ = idCmd.Parameters.AddWithValue(identity.IssuerKey);
-                _ = idCmd.Parameters.AddWithValue(identity.Subject);
-                _ = idCmd.Parameters.AddWithValue(organizationId.Value);
-                _ = idCmd.Parameters.AddWithValue(identity.MemberId.Value);
-                _ = idCmd.Parameters.AddWithValue(identity.BoundAt);
-                _ = idCmd.Parameters.AddWithValue(identity.LastSeenAt);
-                _ = await idCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-            }
-
-            await InsertSessionAndLookupAsync(db, organizationId, newSession, ct).ConfigureAwait(false);
-            await InsertAuditLogAsync(db, organizationId, auditEntry, ct).ConfigureAwait(false);
-            await db.CommitAsync(ct).ConfigureAwait(false);
-            return newSession;
-        }
-    }
-
-    /// <inheritdoc />
-    public async Task<DeviceSessionRecord> CreateOrReplaceDeviceSessionAsync(
-        OrganizationId organizationId,
-        ExternalIdentityRecord updatedIdentity,
-        DeviceSessionRecord newSession,
-        AuditLogEntry auditEntry,
-        CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(updatedIdentity);
-        ArgumentNullException.ThrowIfNull(newSession);
-        ArgumentNullException.ThrowIfNull(auditEntry);
-
-        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
-        await using (db.ConfigureAwait(false))
-        {
-            using (NpgsqlCommand touchCmd = new(IdentitySql.TouchExternalIdentityAndMember, db.Connection, db.Transaction))
-            {
-                _ = touchCmd.Parameters.AddWithValue((short)updatedIdentity.Provider);
-                _ = touchCmd.Parameters.AddWithValue(updatedIdentity.IssuerKey);
-                _ = touchCmd.Parameters.AddWithValue(updatedIdentity.Subject);
-                _ = touchCmd.Parameters.AddWithValue(organizationId.Value);
-                _ = touchCmd.Parameters.AddWithValue(updatedIdentity.LastSeenAt);
-                _ = touchCmd.Parameters.AddWithValue(updatedIdentity.MemberId.Value);
-                _ = await touchCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-            }
-
-            await InsertSessionAndLookupAsync(db, organizationId, newSession, ct).ConfigureAwait(false);
-            await InsertAuditLogAsync(db, organizationId, auditEntry, ct).ConfigureAwait(false);
-            await db.CommitAsync(ct).ConfigureAwait(false);
-            return newSession;
         }
     }
 
@@ -653,31 +424,9 @@ public sealed class PostgresIdentityStore : IIdentityStore
             _ = cmd.Parameters.AddWithValue(organization.Name);
             _ = cmd.Parameters.AddWithValue((short)organization.Status);
             _ = cmd.Parameters.AddWithValue(organization.PermissionEpoch);
-            _ = cmd.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Text, ToStringArray(organization.AllowedGoogleDomains));
-            _ = cmd.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Text, ToStringArray(organization.AllowedEntraTenants));
-            _ = cmd.Parameters.AddWithValue(organization.AllowConsumerGoogle);
             _ = cmd.Parameters.AddWithValue((object?)organization.HomeWebSocketUrl ?? DBNull.Value);
             _ = cmd.Parameters.AddWithValue(organization.CreatedAt);
             _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-        }
-    }
-
-    /// <inheritdoc />
-    public async Task CreateInvitedMemberAsync(
-        OrganizationId organizationId,
-        MemberRecord member,
-        AccountInviteRecord invite,
-        CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(member);
-        ArgumentNullException.ThrowIfNull(invite);
-
-        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
-        await using (db.ConfigureAwait(false))
-        {
-            await InsertMemberRowAsync(db, organizationId, member, ct).ConfigureAwait(false);
-            await InsertInviteRowAsync(db, organizationId, invite, ct).ConfigureAwait(false);
-            await db.CommitAsync(ct).ConfigureAwait(false);
         }
     }
 
@@ -686,7 +435,6 @@ public sealed class PostgresIdentityStore : IIdentityStore
         OrganizationId organizationId,
         MemberRecord member,
         IReadOnlyList<MemberRoleAssignment> roleAssignments,
-        AccountInviteRecord? optionalInvite,
         AuditLogEntry auditEntry,
         CancellationToken ct = default)
     {
@@ -709,11 +457,6 @@ public sealed class PostgresIdentityStore : IIdentityStore
                 _ = roleCmd.Parameters.AddWithValue(member.CreatedAt);
                 _ = roleCmd.Parameters.AddWithValue((object?)assignment.ExpiresAtUtc ?? DBNull.Value);
                 _ = await roleCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-            }
-
-            if (optionalInvite is not null)
-            {
-                await InsertInviteRowAsync(db, organizationId, optionalInvite, ct).ConfigureAwait(false);
             }
 
             await InsertAuditLogAsync(db, organizationId, auditEntry, ct).ConfigureAwait(false);
@@ -1195,7 +938,7 @@ public sealed class PostgresIdentityStore : IIdentityStore
         MemberRecord member,
         CancellationToken ct)
     {
-        using NpgsqlCommand memberCmd = new(IdentitySql.CreateInvitedMember, db.Connection, db.Transaction);
+        using NpgsqlCommand memberCmd = new(IdentitySql.InsertMember, db.Connection, db.Transaction);
         _ = memberCmd.Parameters.AddWithValue(organizationId.Value);
         _ = memberCmd.Parameters.AddWithValue(member.Id.Value);
         _ = memberCmd.Parameters.AddWithValue(member.DisplayName);
@@ -1208,24 +951,6 @@ public sealed class PostgresIdentityStore : IIdentityStore
         _ = memberCmd.Parameters.AddWithValue((short)member.Status);
         _ = memberCmd.Parameters.AddWithValue(member.CreatedAt);
         _ = await memberCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-    }
-
-    private static async Task InsertInviteRowAsync(
-        OrganizationDbSession db,
-        OrganizationId organizationId,
-        AccountInviteRecord invite,
-        CancellationToken ct)
-    {
-        using NpgsqlCommand inviteCmd = new(IdentitySql.CreateAccountInvite, db.Connection, db.Transaction);
-        _ = inviteCmd.Parameters.AddWithValue(organizationId.Value);
-        _ = inviteCmd.Parameters.AddWithValue(invite.Id.Value);
-        _ = inviteCmd.Parameters.AddWithValue(invite.MemberId.Value);
-        _ = inviteCmd.Parameters.AddWithValue(invite.EmailNormalized);
-        _ = inviteCmd.Parameters.AddWithValue(invite.TokenHash);
-        _ = inviteCmd.Parameters.AddWithValue(invite.ExpiresAt);
-        _ = inviteCmd.Parameters.AddWithValue(invite.CreatedBy.Value);
-        _ = inviteCmd.Parameters.AddWithValue(invite.CreatedAt);
-        _ = await inviteCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 
     private static async Task<OrganizationRoleDefinition> ReadRoleDefinitionAsync(NpgsqlDataReader reader, CancellationToken ct)
@@ -1251,13 +976,10 @@ public sealed class PostgresIdentityStore : IIdentityStore
             Name = reader.GetString(2),
             Status = (OrganizationStatus)reader.GetInt16(3),
             PermissionEpoch = reader.GetInt32(4),
-            AllowedGoogleDomains = await reader.GetFieldValueAsync<string[]>(5, ct).ConfigureAwait(false),
-            AllowedEntraTenants = await reader.GetFieldValueAsync<string[]>(6, ct).ConfigureAwait(false),
-            AllowConsumerGoogle = reader.GetBoolean(7),
-            HomeWebSocketUrl = await reader.IsDBNullAsync(8, ct).ConfigureAwait(false)
+            HomeWebSocketUrl = await reader.IsDBNullAsync(5, ct).ConfigureAwait(false)
                 ? null
-                : reader.GetString(8),
-            CreatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(9, ct).ConfigureAwait(false),
+                : reader.GetString(5),
+            CreatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(6, ct).ConfigureAwait(false),
         };
 
     private static async Task<MemberRecord> ReadMemberAsync(NpgsqlDataReader reader, CancellationToken ct)

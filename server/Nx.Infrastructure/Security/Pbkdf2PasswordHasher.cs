@@ -2,24 +2,20 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using System.Globalization;
-using System.Security.Cryptography;
+using Nalix.Codec.Options;
+using Nalix.Codec.Security.Hashing;
+using Nalix.Environment.Configuration;
 using Nx.Abstractions.Security;
 
 namespace Nx.Infrastructure.Security;
 
 /// <summary>
-/// PBKDF2-HMAC-SHA512 password hasher using .NET 10 BCL <see cref="Rfc2898DeriveBytes"/> (Native AOT-safe).
-/// Format: <c>nxp1$&lt;iterations&gt;$&lt;base64Salt&gt;$&lt;base64Hash&gt;</c>.
+/// Nalix PBKDF2-HMAC-Keccak256 password hasher (<see cref="Pbkdf2.Encoded"/>) with zero BCL crypto dependency.
 /// </summary>
 public sealed class Pbkdf2PasswordHasher : IPasswordHasher
 {
-    /// <summary>Default PBKDF2-HMAC-SHA512 iteration count per OWASP recommendations.</summary>
-    public const int DefaultIterations = 210_000;
-
-    private const string Prefix = "nxp1";
-    private const int SaltSize = 32;
-    private const int HashSize = 32;
+    /// <summary>Default PBKDF2 iteration count tuned for responsive server authentication.</summary>
+    public const int DefaultIterations = 100_000;
 
     private readonly int _iterations;
 
@@ -28,24 +24,18 @@ public sealed class Pbkdf2PasswordHasher : IPasswordHasher
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(iterations, 1_000);
         _iterations = iterations;
+        SecurityOptions security = ConfigurationManager.Instance.Get<SecurityOptions>();
+        security.Pbkdf2Iterations = _iterations;
+        ConfigurationManager.Instance.MarkManuallyConfigured<SecurityOptions>();
     }
 
     /// <inheritdoc />
     public string HashPassword(string password)
     {
         ArgumentException.ThrowIfNullOrEmpty(password);
-
-        byte[] salt = RandomNumberGenerator.GetBytes(SaltSize);
-        byte[] hash = Rfc2898DeriveBytes.Pbkdf2(
-            password,
-            salt,
-            _iterations,
-            HashAlgorithmName.SHA512,
-            HashSize);
-
-        return string.Create(
-            CultureInfo.InvariantCulture,
-            $"{Prefix}${_iterations}${Convert.ToBase64String(salt)}${Convert.ToBase64String(hash)}");
+        SecurityOptions security = ConfigurationManager.Instance.Get<SecurityOptions>();
+        security.Pbkdf2Iterations = _iterations;
+        return Pbkdf2.Encoded.Hash(password);
     }
 
     /// <inheritdoc />
@@ -56,39 +46,6 @@ public sealed class Pbkdf2PasswordHasher : IPasswordHasher
             return false;
         }
 
-        string[] parts = encodedHash.Split('$');
-        if (parts.Length != 4
-            || !string.Equals(parts[0], Prefix, StringComparison.Ordinal)
-            || !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out int iterations)
-            || iterations < 1_000)
-        {
-            return false;
-        }
-
-        byte[] salt;
-        byte[] expectedHash;
-        try
-        {
-            salt = Convert.FromBase64String(parts[2]);
-            expectedHash = Convert.FromBase64String(parts[3]);
-        }
-        catch (FormatException)
-        {
-            return false;
-        }
-
-        if (salt.Length == 0 || expectedHash.Length == 0)
-        {
-            return false;
-        }
-
-        byte[] actualHash = Rfc2898DeriveBytes.Pbkdf2(
-            password,
-            salt,
-            iterations,
-            HashAlgorithmName.SHA512,
-            expectedHash.Length);
-
-        return CryptographicOperations.FixedTimeEquals(actualHash, expectedHash);
+        return Pbkdf2.Encoded.Verify(password, encodedHash);
     }
 }

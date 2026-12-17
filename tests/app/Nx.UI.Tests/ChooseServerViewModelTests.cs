@@ -17,7 +17,6 @@ namespace Nx.UI.Tests;
 public sealed class ChooseServerViewModelTests
 {
     private const string SampleKeyHex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90";
-    private const string SampleFingerprint = "SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU";
 
     [Fact]
     public async Task ProbeAcceptRejectRepinMismatchAndPasswordSignIn_WorkAsExpected()
@@ -35,7 +34,6 @@ public sealed class ChooseServerViewModelTests
                 signedInSession = session;
                 return Task.CompletedTask;
             },
-            static (_, _) => Task.CompletedTask,
             static () => { },
             static () => { })
         {
@@ -48,8 +46,7 @@ public sealed class ChooseServerViewModelTests
         Assert.True(vm.IsTofuPromptOpen);
         Assert.False(vm.HasPinnedServer);
         Assert.Equal("chat.ppnsystems.vn:443", vm.TofuPromptHostKey);
-        Assert.Equal(SampleFingerprint, vm.TofuPromptFingerprint);
-        Assert.Equal("a1b2c3d4…6d7e8f90", vm.TofuPromptPublicKeyHex);
+        Assert.Equal(SampleKeyHex, vm.TofuPromptPublicKeyHex);
 
         vm.RejectTofuCommand.Execute(null);
         Assert.False(vm.IsTofuPromptOpen);
@@ -118,7 +115,6 @@ public sealed class ChooseServerViewModelTests
                 HostKey = "chat.ppnsystems.vn:443",
                 WebSocketUrl = "wss://chat.ppnsystems.vn/ws/",
                 ServerPublicKeyHex = SampleKeyHex,
-                SshFingerprint = SampleFingerprint,
             };
 
             KnownHostRecord? existing = await knownHosts.GetAsync(endpoint.HostKey, ct).ConfigureAwait(false);
@@ -134,7 +130,6 @@ public sealed class ChooseServerViewModelTests
                     pendingServer.HostKey,
                     pendingServer.WebSocketUrl,
                     pendingServer.ServerPublicKeyHex,
-                    pendingServer.SshFingerprint,
                     DateTimeOffset.UtcNow),
                 ct).ConfigureAwait(false);
             return pendingServer;

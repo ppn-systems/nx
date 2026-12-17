@@ -27,8 +27,6 @@ internal sealed class HostOptions
 
     public bool AutoMigrate { get; init; } = true;
 
-    public bool UseSandboxAuth { get; init; }
-
     public string? BootstrapOrganizationSlug { get; init; }
 
     public string? BootstrapOrganizationName { get; init; }
@@ -59,12 +57,6 @@ internal sealed class HostOptions
             autoMigrate = envMigrate;
         }
 
-        bool useSandboxAuth = false;
-        if (bool.TryParse(Environment.GetEnvironmentVariable("NX_USE_SANDBOX_AUTH"), out bool envSandbox))
-        {
-            useSandboxAuth = envSandbox;
-        }
-
         string environmentName = ReadOptional("NX_ENVIRONMENT") ?? "Production";
         string host = ReadOptional("NX_WS_HOST") ?? "*";
         string path = NormalizeWebSocketPath(ReadOptional("NX_WS_PATH") ?? "/ws/");
@@ -79,7 +71,6 @@ internal sealed class HostOptions
             MaxConnections = maxConnections,
             PostgresConnectionString = ReadOptional("NX_POSTGRES_CONNECTION_STRING"),
             AutoMigrate = autoMigrate,
-            UseSandboxAuth = useSandboxAuth,
             BootstrapOrganizationSlug = ReadOptional("NX_BOOTSTRAP_ORG_SLUG"),
             BootstrapOrganizationName = ReadOptional("NX_BOOTSTRAP_ORG_NAME"),
             BootstrapOwnerEmail = ReadOptional("NX_BOOTSTRAP_OWNER_EMAIL"),

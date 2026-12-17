@@ -27,7 +27,7 @@ using Nx.Handlers.Session;
 namespace Nx.Handlers.Identity;
 
 /// <summary>
-/// Handles password/OIDC sign-in, device session authentication/rotation, sign-out,
+/// Handles password sign-in, device session authentication/rotation, sign-out,
 /// member provisioning, and organization RBAC management packets.
 /// </summary>
 [PacketHandler("Nx.Identity")]
@@ -52,100 +52,6 @@ public sealed class IdentityHandlers
         _registry = registry;
         _realtime = realtime;
         _chatService = chatService;
-    }
-
-    /// <summary>Opcode <c>0x1000</c>. Mints a single-use OIDC nonce bound to this connection.</summary>
-    [PacketOpcode(IdentityOpCode.BeginOidcSignIn)]
-    [PacketPermission(PermissionLevel.ESTABLISHED)]
-    [PacketEncryption(true)]
-    [PacketRateLimit(60, 60)]
-    [PacketTimeout(5_000)]
-    public ValueTask HandleBeginOidcSignInAsync(IPacketContext<BeginOidcSignIn> context)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-
-        BeginOidcSignInOutcome outcome = _identityService.BeginOidcSignIn(context.Connection.ConnectionId);
-        IPacketSender sender = context.Sender;
-        CancellationToken ct = context.CancellationToken;
-
-        PacketScope<BeginOidcSignInReply> lease = PacketFactory<BeginOidcSignInReply>.Acquire();
-        try
-        {
-            BeginOidcSignInReply reply = lease.Value;
-            reply.Status = outcome.Succeeded ? OpStatus.Ok : MapFailureToOpStatus(outcome.Failure);
-            reply.Failure = MapFailure(outcome.Failure);
-            reply.Nonce = outcome.Nonce;
-            reply.ExpiresAtUnixMs = outcome.Succeeded ? outcome.ExpiresAtUtc.ToUnixTimeMilliseconds() : 0L;
-            return sender.ReplyAsync(reply, ct).DisposeOnCompletionAsync(lease);
-        }
-        catch
-        {
-            lease.Dispose();
-            throw;
-        }
-    }
-
-    /// <summary>Opcode <c>0x1002</c>. Completes OIDC sign-in and issues a per-device <c>nxs_</c> session token.</summary>
-    [PacketOpcode(IdentityOpCode.CompleteOidcSignIn)]
-    [PacketPermission(PermissionLevel.ESTABLISHED)]
-    [PacketEncryption(true)]
-    [PacketRateLimit(60, 60)]
-    [PacketTimeout(10_000)]
-    public async ValueTask HandleCompleteOidcSignInAsync(IPacketContext<CompleteOidcSignIn> context)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-
-        IConnection connection = context.Connection;
-        IPacketSender sender = context.Sender;
-        CancellationToken ct = context.CancellationToken;
-
-        CompleteOidcSignInCommand command = BuildCommand(connection.ConnectionId, context.Packet);
-
-        CompleteOidcSignInOutcome outcome = await _identityService
-            .CompleteOidcSignInAsync(command, ct)
-            .ConfigureAwait(false);
-
-        if (outcome.Succeeded)
-        {
-            await this.BindAuthenticatedConnectionAsync(
-                connection,
-                outcome.OrganizationId,
-                outcome.MemberId,
-                outcome.DeviceSessionId,
-                outcome.DeviceId,
-                outcome.Role,
-                outcome.Capabilities,
-                outcome.Permissions,
-                outcome.RevocationEpoch,
-                ct).ConfigureAwait(false);
-        }
-
-        PacketScope<CompleteOidcSignInReply> lease = PacketFactory<CompleteOidcSignInReply>.Acquire();
-        try
-        {
-            CompleteOidcSignInReply reply = lease.Value;
-            reply.Status = outcome.Succeeded ? OpStatus.Ok : MapFailureToOpStatus(outcome.Failure);
-            reply.Failure = MapFailure(outcome.Failure);
-            reply.SessionToken = outcome.SessionToken;
-            reply.OrganizationId = outcome.OrganizationId.Value;
-            reply.MemberId = outcome.MemberId.Value;
-            reply.DeviceSessionId = outcome.DeviceSessionId.Value;
-            reply.DisplayName = outcome.DisplayName;
-            reply.Role = MapRole(outcome.Role);
-            reply.Capabilities = MapCapabilities(outcome.Capabilities);
-            reply.HomeNodeWebSocketUrl = outcome.HomeWebSocketUrl;
-            await sender.ReplyAsync(reply, ct).DisposeOnCompletionAsync(lease).ConfigureAwait(false);
-        }
-        catch
-        {
-            lease.Dispose();
-            throw;
-        }
-
-        if (outcome.ShouldDisconnect)
-        {
-            connection.Disconnect("too many failed sign-in attempts");
-        }
     }
 
     /// <summary>Opcode <c>0x100A</c>. Signs in with organization slug, email, and password.</summary>
@@ -371,7 +277,7 @@ public sealed class IdentityHandlers
 
         if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
         {
-            await SendProvisionReplyAsync(sender, OpStatus.Unauthorized, Guid.Empty, string.Empty, ct).ConfigureAwait(false);
+            await SendProvisionReplyAsync(sender, OpStatus.Unauthorized, Guid.Empty, ct).ConfigureAwait(false);
             return;
         }
 
@@ -383,7 +289,6 @@ public sealed class IdentityHandlers
             sender,
             IdentityWireMapper.MapRbacStatus(outcome.Status),
             outcome.MemberId.Value,
-            outcome.InviteToken,
             ct).ConfigureAwait(false);
     }
 
@@ -457,7 +362,6 @@ public sealed class IdentityHandlers
         IPacketSender sender,
         OpStatus status,
         Guid memberId,
-        string inviteToken,
         CancellationToken ct)
     {
         PacketScope<ProvisionMemberReply> lease = PacketFactory<ProvisionMemberReply>.Acquire();
@@ -466,7 +370,6 @@ public sealed class IdentityHandlers
             ProvisionMemberReply reply = lease.Value;
             reply.Status = status;
             reply.MemberId = memberId;
-            reply.InviteToken = inviteToken;
             return sender.ReplyAsync(reply, ct).DisposeOnCompletionAsync(lease);
         }
         catch
@@ -509,30 +412,13 @@ public sealed class IdentityHandlers
             RevokeOtherSessions = packet.RevokeOtherSessions,
         };
 
-    private static CompleteOidcSignInCommand BuildCommand(ulong connectionId, CompleteOidcSignIn packet)
-        => new()
-        {
-            ConnectionKey = connectionId,
-            Provider = packet.Provider == OidcProvider.Google
-                ? IdentityProviderKind.Google
-                : IdentityProviderKind.MicrosoftEntra,
-            IdToken = packet.IdToken,
-            AuthorizationCode = packet.AuthorizationCode,
-            CodeVerifier = packet.CodeVerifier,
-            RedirectUri = packet.RedirectUri,
-            DeviceId = packet.DeviceId,
-            DeviceName = packet.DeviceName,
-            OrganizationSlugHint = packet.OrganizationSlugHint,
-        };
-
     private static OpStatus MapFailureToOpStatus(IdentityAuthFailureReason reason)
         => reason switch
         {
             IdentityAuthFailureReason.None => OpStatus.Ok,
             IdentityAuthFailureReason.InvalidRequest => OpStatus.Invalid,
-            IdentityAuthFailureReason.InvalidToken or IdentityAuthFailureReason.NonceMismatch or IdentityAuthFailureReason.SessionExpired or IdentityAuthFailureReason.SessionRevoked or IdentityAuthFailureReason.InvalidCredentials => OpStatus.Unauthorized,
-            IdentityAuthFailureReason.TenantNotAllowed or IdentityAuthFailureReason.NotProvisioned or IdentityAuthFailureReason.AccountDisabled or IdentityAuthFailureReason.OrganizationSuspended or IdentityAuthFailureReason.ServerUnactivated or IdentityAuthFailureReason.PasswordChangeRequired or IdentityAuthFailureReason.InsufficientRolePriority => OpStatus.Forbidden,
-            IdentityAuthFailureReason.RegistryUnavailable => OpStatus.Unavailable,
+            IdentityAuthFailureReason.SessionExpired or IdentityAuthFailureReason.SessionRevoked or IdentityAuthFailureReason.InvalidCredentials => OpStatus.Unauthorized,
+            IdentityAuthFailureReason.NotProvisioned or IdentityAuthFailureReason.AccountDisabled or IdentityAuthFailureReason.OrganizationSuspended or IdentityAuthFailureReason.PasswordChangeRequired or IdentityAuthFailureReason.InsufficientRolePriority => OpStatus.Forbidden,
             IdentityAuthFailureReason.RateLimited => OpStatus.RateLimited,
             _ => OpStatus.Fault,
         };
@@ -542,14 +428,9 @@ public sealed class IdentityHandlers
         {
             IdentityAuthFailureReason.None => IdentityAuthFailure.None,
             IdentityAuthFailureReason.InvalidRequest => IdentityAuthFailure.InvalidRequest,
-            IdentityAuthFailureReason.InvalidToken => IdentityAuthFailure.InvalidToken,
-            IdentityAuthFailureReason.NonceMismatch => IdentityAuthFailure.NonceMismatch,
-            IdentityAuthFailureReason.TenantNotAllowed => IdentityAuthFailure.TenantNotAllowed,
             IdentityAuthFailureReason.NotProvisioned => IdentityAuthFailure.NotProvisioned,
             IdentityAuthFailureReason.AccountDisabled => IdentityAuthFailure.AccountDisabled,
             IdentityAuthFailureReason.OrganizationSuspended => IdentityAuthFailure.OrganizationSuspended,
-            IdentityAuthFailureReason.ServerUnactivated => IdentityAuthFailure.ServerUnactivated,
-            IdentityAuthFailureReason.RegistryUnavailable => IdentityAuthFailure.RegistryUnavailable,
             IdentityAuthFailureReason.SessionExpired => IdentityAuthFailure.SessionExpired,
             IdentityAuthFailureReason.SessionRevoked => IdentityAuthFailure.SessionRevoked,
             IdentityAuthFailureReason.RateLimited => IdentityAuthFailure.RateLimited,

@@ -15,14 +15,13 @@ namespace Nx.UI.ViewModels.Onboarding;
 
 /// <summary>
 /// ViewModel for direct Nalix WebSocket probing, SSH-style TOFU key-pin confirmation,
-/// and standalone Email+Password / OIDC sign-in for pre-provisioned organizations and members.
+/// and standalone Email+Password sign-in for pre-provisioned organizations and members.
 /// </summary>
 public sealed partial class ChooseServerViewModel : ObservableObject
 {
     private readonly IServerConnectionGateway _gateway;
     private readonly LocalizationService _loc;
     private readonly Func<IWorkspaceSession, Task> _onSessionSignedIn;
-    private readonly Func<PinnedServerEndpoint, string, Task> _onOidcSignInRequested;
     private readonly Action _onShowcaseRequested;
     private readonly Action _onCancelRequested;
 
@@ -31,21 +30,18 @@ public sealed partial class ChooseServerViewModel : ObservableObject
         IServerConnectionGateway gateway,
         LocalizationService localization,
         Func<IWorkspaceSession, Task> onSessionSignedIn,
-        Func<PinnedServerEndpoint, string, Task> onOidcSignInRequested,
         Action onShowcaseRequested,
         Action onCancelRequested)
     {
         ArgumentNullException.ThrowIfNull(gateway);
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(onSessionSignedIn);
-        ArgumentNullException.ThrowIfNull(onOidcSignInRequested);
         ArgumentNullException.ThrowIfNull(onShowcaseRequested);
         ArgumentNullException.ThrowIfNull(onCancelRequested);
 
         _gateway = gateway;
         _loc = localization;
         _onSessionSignedIn = onSessionSignedIn;
-        _onOidcSignInRequested = onOidcSignInRequested;
         _onShowcaseRequested = onShowcaseRequested;
         _onCancelRequested = onCancelRequested;
 
@@ -96,7 +92,7 @@ public sealed partial class ChooseServerViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasPinnedServer))]
     [NotifyPropertyChangedFor(nameof(PinnedHostKey))]
     [NotifyPropertyChangedFor(nameof(PinnedWebSocketUrl))]
-    [NotifyPropertyChangedFor(nameof(PinnedSshFingerprint))]
+    [NotifyPropertyChangedFor(nameof(PinnedPublicKeyHex))]
     [NotifyPropertyChangedFor(nameof(CanSignInWithPassword))]
     public partial PinnedServerEndpoint? PinnedServer { get; set; }
 
@@ -105,7 +101,6 @@ public sealed partial class ChooseServerViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsTofuPromptOpen))]
     [NotifyPropertyChangedFor(nameof(TofuPromptHostKey))]
     [NotifyPropertyChangedFor(nameof(TofuPromptWebSocketUrl))]
-    [NotifyPropertyChangedFor(nameof(TofuPromptFingerprint))]
     [NotifyPropertyChangedFor(nameof(TofuPromptPublicKeyHex))]
     [NotifyPropertyChangedFor(nameof(TofuModalDescription))]
     public partial PinnedServerEndpoint? PendingTofuServer { get; set; }
@@ -126,8 +121,8 @@ public sealed partial class ChooseServerViewModel : ObservableObject
     /// <summary>Pinned WebSocket URL.</summary>
     public string PinnedWebSocketUrl => this.PinnedServer?.WebSocketUrl ?? string.Empty;
 
-    /// <summary>Pinned SSH SHA-256 fingerprint.</summary>
-    public string PinnedSshFingerprint => this.PinnedServer?.SshFingerprint ?? string.Empty;
+    /// <summary>Pinned X25519 public key preview.</summary>
+    public string PinnedPublicKeyHex => this.PinnedServer?.ShortPublicKeyHex ?? string.Empty;
 
     /// <summary>Pending TOFU host key.</summary>
     public string TofuPromptHostKey => this.PendingTofuServer?.HostKey ?? string.Empty;
@@ -135,12 +130,9 @@ public sealed partial class ChooseServerViewModel : ObservableObject
     /// <summary>Pending TOFU WebSocket URL.</summary>
     public string TofuPromptWebSocketUrl => this.PendingTofuServer?.WebSocketUrl ?? string.Empty;
 
-    /// <summary>Pending TOFU SSH SHA-256 fingerprint.</summary>
-    public string TofuPromptFingerprint => this.PendingTofuServer?.SshFingerprint ?? string.Empty;
-
-    /// <summary>Shortened hex preview of the pending TOFU X25519 key.</summary>
+    /// <summary>Full 64-character hex X25519 public key of the pending TOFU server.</summary>
     public string TofuPromptPublicKeyHex
-        => this.PendingTofuServer?.ShortPublicKeyHex ?? string.Empty;
+        => this.PendingTofuServer?.ServerPublicKeyHex ?? string.Empty;
 
     /// <summary>Localized SSH TOFU warning description formatted with the pending host key.</summary>
     public string TofuModalDescription
@@ -268,16 +260,6 @@ public sealed partial class ChooseServerViewModel : ObservableObject
             this.IsBusy = false;
         }
     }
-
-    /// <summary>Starts Google OIDC + PKCE sign-in for the pinned server.</summary>
-    [RelayCommand(AllowConcurrentExecutions = false)]
-    private Task SignInGoogleAsync()
-        => this.PinnedServer is null ? Task.CompletedTask : _onOidcSignInRequested(this.PinnedServer, "google");
-
-    /// <summary>Starts Microsoft Entra OIDC + PKCE sign-in for the pinned server.</summary>
-    [RelayCommand(AllowConcurrentExecutions = false)]
-    private Task SignInEntraAsync()
-        => this.PinnedServer is null ? Task.CompletedTask : _onOidcSignInRequested(this.PinnedServer, "entra");
 
     /// <summary>Opens the rich offline Vietnamese + Omnichannel showcase workspace.</summary>
     [RelayCommand]

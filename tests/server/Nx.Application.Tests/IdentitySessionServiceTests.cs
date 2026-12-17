@@ -3,8 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Security.Cryptography;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -17,7 +15,6 @@ using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Infrastructure.Identifiers;
-using Nx.Infrastructure.Oidc;
 using Nx.Infrastructure.Security;
 using Xunit;
 
@@ -28,104 +25,55 @@ public sealed class IdentitySessionServiceTests
     private static readonly DateTimeOffset s_now = new(2026, 12, 17, 12, 0, 0, TimeSpan.Zero);
 
     [Fact]
-    public async Task NonceLifecycle_SingleUseAndConnectionBoundAndMaxThreeAndFiveFailureDisconnect()
+    public async Task AuthThrottle_FiveFailedPasswordAttempts_TriggersShouldDisconnect()
     {
         TestHarness harness = new(s_now);
+        _ = await harness.SeedProvisionedMemberAsync("school-a", "teacher@school.edu.vn", OrganizationRole.Member);
 
-        BeginOidcSignInOutcome n1 = harness.Service.BeginOidcSignIn(101UL);
-        BeginOidcSignInOutcome n2 = harness.Service.BeginOidcSignIn(101UL);
-        BeginOidcSignInOutcome n3 = harness.Service.BeginOidcSignIn(101UL);
-        BeginOidcSignInOutcome n4 = harness.Service.BeginOidcSignIn(101UL);
-
-        Assert.True(n1.Succeeded);
-        Assert.True(n2.Succeeded);
-        Assert.True(n3.Succeeded);
-        Assert.False(n4.Succeeded);
-        Assert.Equal(IdentityAuthFailureReason.RateLimited, n4.Failure);
-
-        // Wrong connection cannot consume connection 101's nonce.
-        CompleteOidcSignInOutcome wrongConn = await harness.Service.CompleteOidcSignInAsync(new CompleteOidcSignInCommand
+        for (int i = 0; i < 4; i++)
         {
-            ConnectionKey = 202UL,
-            Provider = IdentityProviderKind.Google,
-            IdToken = $"sandbox|google|sub-1|user@school.edu.vn|User|{n1.Nonce}",
-            DeviceId = Guid.NewGuid(),
-        });
-        Assert.False(wrongConn.Succeeded);
-        Assert.Equal(IdentityAuthFailureReason.NonceMismatch, wrongConn.Failure);
-
-        // 5 consecutive failures on connection 202 trigger ShouldDisconnect = true.
-        for (int i = 0; i < 3; i++)
-        {
-            CompleteOidcSignInOutcome fail = await harness.Service.CompleteOidcSignInAsync(new CompleteOidcSignInCommand
+            SignInWithPasswordOutcome fail = await harness.Service.SignInWithPasswordAsync(new SignInWithPasswordCommand
             {
                 ConnectionKey = 202UL,
-                Provider = IdentityProviderKind.Google,
-                IdToken = "sandbox|google|sub-1|user@school.edu.vn|User|bad",
+                OrganizationSlug = "school-a",
+                Email = "teacher@school.edu.vn",
+                Password = "wrong-password",
                 DeviceId = Guid.NewGuid(),
             });
+            Assert.False(fail.Succeeded);
+            Assert.Equal(IdentityAuthFailureReason.InvalidCredentials, fail.Failure);
             Assert.False(fail.ShouldDisconnect);
         }
 
-        CompleteOidcSignInOutcome fifth = await harness.Service.CompleteOidcSignInAsync(new CompleteOidcSignInCommand
+        SignInWithPasswordOutcome fifth = await harness.Service.SignInWithPasswordAsync(new SignInWithPasswordCommand
         {
             ConnectionKey = 202UL,
-            Provider = IdentityProviderKind.Google,
-            IdToken = "sandbox|google|sub-1|user@school.edu.vn|User|bad",
+            OrganizationSlug = "school-a",
+            Email = "teacher@school.edu.vn",
+            Password = "wrong-password",
             DeviceId = Guid.NewGuid(),
         });
+        Assert.False(fifth.Succeeded);
         Assert.True(fifth.ShouldDisconnect);
     }
 
     [Fact]
-    public async Task SignIn_InviteBindAndImmutableSubjectAndTokenRotationAndTheftDetection()
+    public async Task SignInWithPassword_TokenRotation_OverlapWindow_AndTheftDetection()
     {
         TestHarness harness = new(s_now);
-        (OrganizationId orgId, MemberId memberId) = await harness.SeedInvitedGoogleMemberAsync(
-            "reg-org-1",
+        (OrganizationId orgId, MemberId memberId) = await harness.SeedProvisionedMemberAsync(
             "school-a",
-            "school.edu.vn",
             "teacher@school.edu.vn",
             OrganizationRole.Member);
 
-        BeginOidcSignInOutcome begin = harness.Service.BeginOidcSignIn(10UL);
         Guid deviceId = Guid.NewGuid();
-        CompleteOidcSignInOutcome first = await harness.Service.CompleteOidcSignInAsync(new CompleteOidcSignInCommand
-        {
-            ConnectionKey = 10UL,
-            Provider = IdentityProviderKind.Google,
-            IdToken = $"sandbox|google|sub-teacher-1|teacher@school.edu.vn|Co Giao|{begin.Nonce}",
-            DeviceId = deviceId,
-            DeviceName = "Laptop",
-        });
+        SignInWithPasswordOutcome first = await harness.SignInPasswordAsync(10UL, "school-a", "teacher@school.edu.vn", deviceId);
 
         Assert.True(first.Succeeded);
         Assert.StartsWith(SessionTokenCodec.TokenPrefix, first.SessionToken, StringComparison.Ordinal);
         Assert.Equal(orgId, first.OrganizationId);
         Assert.Equal(memberId, first.MemberId);
-
-        // Reusing the same nonce fails.
-        CompleteOidcSignInOutcome replay = await harness.Service.CompleteOidcSignInAsync(new CompleteOidcSignInCommand
-        {
-            ConnectionKey = 10UL,
-            Provider = IdentityProviderKind.Google,
-            IdToken = $"sandbox|google|sub-teacher-1|teacher@school.edu.vn|Co Giao|{begin.Nonce}",
-            DeviceId = deviceId,
-        });
-        Assert.False(replay.Succeeded);
-        Assert.Equal(IdentityAuthFailureReason.NonceMismatch, replay.Failure);
-
-        // Subsequent sign-in resolves by immutable (provider, issuer, subject) even if email changed.
-        BeginOidcSignInOutcome begin2 = harness.Service.BeginOidcSignIn(11UL);
-        CompleteOidcSignInOutcome secondSignIn = await harness.Service.CompleteOidcSignInAsync(new CompleteOidcSignInCommand
-        {
-            ConnectionKey = 11UL,
-            Provider = IdentityProviderKind.Google,
-            IdToken = $"sandbox|google|sub-teacher-1|renamed@school.edu.vn|Co Giao|{begin2.Nonce}",
-            DeviceId = deviceId,
-        });
-        Assert.True(secondSignIn.Succeeded);
-        string token1 = secondSignIn.SessionToken;
+        string token1 = first.SessionToken;
 
         // Rotate token1 -> token2.
         AuthenticateSessionOutcome rot1 = await harness.Service.AuthenticateSessionAsync(token1, deviceId);
@@ -153,7 +101,7 @@ public sealed class IdentitySessionServiceTests
     }
 
     [Fact]
-    public async Task OidcSignIn_WithoutPreProvisionedInvite_FailsWithNotProvisioned()
+    public async Task SignInWithPassword_WithoutPreProvisionedMember_FailsWithNotProvisioned()
     {
         TestHarness harness = new(s_now);
         OrganizationId orgId = OrganizationId.NewVersion7();
@@ -163,16 +111,15 @@ public sealed class IdentitySessionServiceTests
             Slug = "standalone-org",
             Name = "Standalone Org",
             Status = OrganizationStatus.Active,
-            AllowedGoogleDomains = ["self.vn"],
             CreatedAt = s_now,
         }).ConfigureAwait(true);
 
-        BeginOidcSignInOutcome begin = harness.Service.BeginOidcSignIn(1UL);
-        CompleteOidcSignInOutcome signIn = await harness.Service.CompleteOidcSignInAsync(new CompleteOidcSignInCommand
+        SignInWithPasswordOutcome signIn = await harness.Service.SignInWithPasswordAsync(new SignInWithPasswordCommand
         {
             ConnectionKey = 1UL,
-            Provider = IdentityProviderKind.Google,
-            IdToken = $"sandbox|google|sub-uninvited|stranger@self.vn|Stranger|{begin.Nonce}",
+            OrganizationSlug = "standalone-org",
+            Email = "stranger@self.vn",
+            Password = "Any-Password-123!",
             DeviceId = Guid.NewGuid(),
         }).ConfigureAwait(true);
 
@@ -185,22 +132,18 @@ public sealed class IdentitySessionServiceTests
     public async Task RevokeDeviceSession_EnforcesRoleAndCrossOrganizationIsolation()
     {
         TestHarness harness = new(s_now);
-        (OrganizationId orgA, MemberId adminA) = await harness.SeedInvitedGoogleMemberAsync(
-            "reg-a",
+        (OrganizationId orgA, MemberId adminA) = await harness.SeedProvisionedMemberAsync(
             "org-a",
-            "a.vn",
             "admin@a.vn",
             OrganizationRole.Admin);
-        MemberId memberA = await harness.SeedAdditionalInvitedMemberAsync(orgA, "reg-a", "m@a.vn", OrganizationRole.Member);
-        (_, MemberId memberB) = await harness.SeedInvitedGoogleMemberAsync(
-            "reg-b",
+        MemberId memberA = await harness.SeedAdditionalProvisionedMemberAsync(orgA, "m@a.vn", OrganizationRole.Member);
+        (_, MemberId memberB) = await harness.SeedProvisionedMemberAsync(
             "org-b",
-            "b.vn",
             "user@b.vn",
             OrganizationRole.Member);
 
-        CompleteOidcSignInOutcome memberASignIn = await harness.SignInSandboxAsync(1UL, "sub-ma", "m@a.vn", Guid.NewGuid());
-        CompleteOidcSignInOutcome memberBSignIn = await harness.SignInSandboxAsync(2UL, "sub-mb", "user@b.vn", Guid.NewGuid());
+        SignInWithPasswordOutcome memberASignIn = await harness.SignInPasswordAsync(1UL, "org-a", "m@a.vn", Guid.NewGuid());
+        SignInWithPasswordOutcome memberBSignIn = await harness.SignInPasswordAsync(2UL, "org-b", "user@b.vn", Guid.NewGuid());
 
         RequestContext memberAContext = new(
             orgA,
@@ -255,6 +198,8 @@ public sealed class IdentitySessionServiceTests
 
     private sealed class TestHarness
     {
+        private readonly Pbkdf2PasswordHasher _hasher = new(iterations: 1_000);
+
         public FakeTimeProvider Time { get; }
 
         public InMemoryIdentityStore Store { get; } = new();
@@ -266,14 +211,14 @@ public sealed class IdentitySessionServiceTests
         public TestHarness(DateTimeOffset start)
         {
             this.Time = new FakeTimeProvider(start);
-            ConnectionNonceStore nonceStore = new(this.Time);
+            ConnectionAuthThrottle authThrottle = new();
             UuidV7IdGenerator ids = new();
             OrganizationRbacService rbac = new(this.Store, this.Realtime, ids, this.Time);
             this.Service = new IdentitySessionService(
                 this.Store,
-                new SandboxOidcVerifier("Development"),
-                new Pbkdf2PasswordHasher(iterations: 1_000),
-                nonceStore,
+                _hasher,
+                new SessionTokenCodec(),
+                authThrottle,
                 rbac,
                 this.Realtime,
                 ids,
@@ -281,41 +226,59 @@ public sealed class IdentitySessionServiceTests
                 NullLogger<IdentitySessionService>.Instance);
         }
 
-        public async Task<(OrganizationId OrganizationId, MemberId MemberId)> SeedInvitedGoogleMemberAsync(
-            string unusedTag,
+        public async Task<(OrganizationId OrganizationId, MemberId MemberId)> SeedProvisionedMemberAsync(
             string slug,
-            string domain,
             string email,
             OrganizationRole role)
         {
-            _ = unusedTag;
             OrganizationId orgId = OrganizationId.NewVersion7();
+            DateTimeOffset now = this.Time.GetUtcNow();
             await this.Store.UpsertOrganizationAsync(new OrganizationRecord
             {
                 Id = orgId,
                 Slug = slug,
                 Name = slug,
                 Status = OrganizationStatus.Active,
-                AllowedGoogleDomains = [domain],
-                CreatedAt = this.Time.GetUtcNow(),
+                CreatedAt = now,
             }).ConfigureAwait(true);
 
-            MemberId memberId = await this.SeedAdditionalInvitedMemberAsync(orgId, unusedTag, email, role).ConfigureAwait(true);
+            await this.Store.EnsureSystemRolesSeededAsync(
+                orgId,
+                SystemRoleCatalog.CreateSystemRoles(orgId, now)).ConfigureAwait(true);
+
+            MemberId memberId = await this.SeedAdditionalProvisionedMemberAsync(orgId, email, role).ConfigureAwait(true);
             return (orgId, memberId);
         }
 
-        public async Task<MemberId> SeedAdditionalInvitedMemberAsync(
+        public async Task<MemberId> SeedAdditionalProvisionedMemberAsync(
             OrganizationId orgId,
-            string unusedTag,
             string email,
             OrganizationRole role)
         {
-            _ = unusedTag;
             _ = EmailAddressNormalizer.TryNormalize(email, out string normalized);
             MemberId memberId = MemberId.NewVersion7();
             DateTimeOffset now = this.Time.GetUtcNow();
+            string roleSlug = role switch
+            {
+                OrganizationRole.Owner => SystemRoleCatalog.OwnerSlug,
+                OrganizationRole.Admin => SystemRoleCatalog.AdminSlug,
+                OrganizationRole.Member => SystemRoleCatalog.MemberSlug,
+                OrganizationRole.Guest => SystemRoleCatalog.GuestSlug,
+                _ => SystemRoleCatalog.GuestSlug,
+            };
 
-            await this.Store.CreateInvitedMemberAsync(
+            IReadOnlyList<OrganizationRoleDefinition> roles = await this.Store.ListOrganizationRolesAsync(orgId).ConfigureAwait(true);
+            RoleId roleId = default;
+            for (int i = 0; i < roles.Count; i++)
+            {
+                if (string.Equals(roles[i].Slug, roleSlug, StringComparison.Ordinal))
+                {
+                    roleId = roles[i].Id;
+                    break;
+                }
+            }
+
+            await this.Store.CreateProvisionedMemberAsync(
                 orgId,
                 new MemberRecord
                 {
@@ -324,39 +287,38 @@ public sealed class IdentitySessionServiceTests
                     DisplayName = normalized,
                     EmailNormalized = normalized,
                     Role = role,
-                    Status = MemberStatus.Invited,
+                    Status = MemberStatus.Active,
+                    PasswordHash = _hasher.HashPassword("Test-Password-123!"),
                     CreatedAt = now,
                 },
-                new AccountInviteRecord
+                [new MemberRoleAssignment(roleId, null)],
+                new AuditLogEntry
                 {
                     OrganizationId = orgId,
-                    Id = InviteId.NewVersion7(),
-                    MemberId = memberId,
-                    EmailNormalized = normalized,
-                    TokenHash = SHA256.HashData(Encoding.UTF8.GetBytes(normalized)),
-                    ExpiresAt = now.AddDays(7),
-                    CreatedBy = memberId,
+                    Id = Guid.CreateVersion7(),
+                    ActorMemberId = memberId,
+                    TargetMemberId = memberId,
+                    Action = AuditActionKind.MemberProvisioned,
                     CreatedAt = now,
                 }).ConfigureAwait(true);
 
             return memberId;
         }
 
-        public async Task<CompleteOidcSignInOutcome> SignInSandboxAsync(
+        public Task<SignInWithPasswordOutcome> SignInPasswordAsync(
             ulong connKey,
-            string subject,
+            string slug,
             string email,
             Guid deviceId)
-        {
-            BeginOidcSignInOutcome begin = this.Service.BeginOidcSignIn(connKey);
-            return await this.Service.CompleteOidcSignInAsync(new CompleteOidcSignInCommand
+            => this.Service.SignInWithPasswordAsync(new SignInWithPasswordCommand
             {
                 ConnectionKey = connKey,
-                Provider = IdentityProviderKind.Google,
-                IdToken = $"sandbox|google|{subject}|{email}|User|{begin.Nonce}",
+                OrganizationSlug = slug,
+                Email = email,
+                Password = "Test-Password-123!",
                 DeviceId = deviceId,
-            }).ConfigureAwait(true);
-        }
+                DeviceName = "TestDevice",
+            });
     }
 
     private sealed class RecordingRealtimePublisher : IRealtimePublisher

@@ -55,7 +55,6 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             connectionGateway,
             _loc,
             this.AttachSessionAsync,
-            this.HandleOidcSignInRequestedAsync,
             this.OpenShowcaseAsync,
             this.CancelAddServer);
     }
@@ -245,16 +244,6 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
     private async void OpenShowcaseAsync()
         => await this.AttachSessionAsync(new ShowcaseWorkspaceSession(_time)).ConfigureAwait(true);
-
-    private Task HandleOidcSignInRequestedAsync(PinnedServerEndpoint endpoint, string provider)
-    {
-        _ = endpoint;
-        _ = provider;
-        this.ChooseServer.HasError = true;
-        this.ChooseServer.ErrorTitle = _loc.Get("ErrorSignInTitle");
-        this.ChooseServer.ErrorMessage = _loc.Get("ErrorOidcNotConfiguredMessage");
-        return Task.CompletedTask;
-    }
 
     private void RebuildServerRail(string activeScopeKey)
     {

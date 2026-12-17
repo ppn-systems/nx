@@ -191,7 +191,7 @@
                                             </Border>
                                         </Grid>
 
-                                        <TextBlock Text="{Binding PinnedSshFingerprint}"
+                                        <TextBlock Text="{Binding PinnedPublicKeyHex}"
                                                    FontSize="11"
                                                    FontFamily="Consolas, monospace"
                                                    TextTrimming="CharacterEllipsis"
@@ -256,35 +256,6 @@
                                                 Background="{DynamicResource Nx.Accent}"
                                                 Foreground="{DynamicResource Nx.TextOnAccent}"
                                                 Content="{Binding L.SignInPasswordButton}" />
-
-                                        <TextBlock Text="{Binding L.OrDividerLabel}"
-                                                   FontSize="11.5"
-                                                   HorizontalAlignment="Center"
-                                                   Foreground="{DynamicResource Nx.TextMuted}" />
-
-                                        <Button Command="{Binding SignInGoogleCommand}"
-                                                HorizontalAlignment="Stretch"
-                                                HorizontalContentAlignment="Center"
-                                                Padding="14,9"
-                                                CornerRadius="10"
-                                                FontWeight="SemiBold"
-                                                Background="{DynamicResource Nx.Surface}"
-                                                BorderBrush="{DynamicResource Nx.BorderStrong}"
-                                                BorderThickness="1"
-                                                Foreground="{DynamicResource Nx.TextPrimary}"
-                                                Content="{Binding L.GoogleButtonLabel}" />
-
-                                        <Button Command="{Binding SignInEntraCommand}"
-                                                HorizontalAlignment="Stretch"
-                                                HorizontalContentAlignment="Center"
-                                                Padding="14,9"
-                                                CornerRadius="10"
-                                                FontWeight="SemiBold"
-                                                Background="{DynamicResource Nx.Surface}"
-                                                BorderBrush="{DynamicResource Nx.BorderStrong}"
-                                                BorderThickness="1"
-                                                Foreground="{DynamicResource Nx.TextPrimary}"
-                                                Content="{Binding L.EntraButtonLabel}" />
                                     </StackPanel>
                                 </Border>
 
@@ -357,27 +328,16 @@
                             </StackPanel>
 
                             <StackPanel Spacing="2">
-                                <TextBlock Text="{Binding L.TofuFingerprintLabel}"
-                                           FontSize="10.5"
-                                           FontWeight="Bold"
-                                           Foreground="{DynamicResource Nx.TextMuted}" />
-                                <TextBlock Text="{Binding TofuPromptFingerprint}"
-                                           FontSize="12"
-                                           FontWeight="SemiBold"
-                                           FontFamily="Consolas, monospace"
-                                           TextWrapping="Wrap"
-                                           Foreground="{DynamicResource Nx.Accent}" />
-                            </StackPanel>
-
-                            <StackPanel Spacing="2">
                                 <TextBlock Text="{Binding L.TofuPublicKeyLabel}"
                                            FontSize="10.5"
                                            FontWeight="Bold"
                                            Foreground="{DynamicResource Nx.TextMuted}" />
                                 <TextBlock Text="{Binding TofuPromptPublicKeyHex}"
                                            FontSize="12"
+                                           FontWeight="SemiBold"
                                            FontFamily="Consolas, monospace"
-                                           Foreground="{DynamicResource Nx.TextSecondary}" />
+                                           TextWrapping="Wrap"
+                                           Foreground="{DynamicResource Nx.Accent}" />
                             </StackPanel>
                         </StackPanel>
                     </Border>

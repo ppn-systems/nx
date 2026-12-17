@@ -72,7 +72,6 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway
                     HostKey = probe.HostKey,
                     WebSocketUrl = probe.WebSocketUri?.ToString() ?? normalized.WebSocketUri.ToString(),
                     ServerPublicKeyHex = probe.ServerPublicKeyHex,
-                    SshFingerprint = probe.SshFingerprint,
                 },
                 null),
             ServerProbeStatus.TofuConfirmationRequired => new ServerConnectionOutcome(
@@ -84,7 +83,6 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway
                     HostKey = probe.HostKey,
                     WebSocketUrl = probe.WebSocketUri?.ToString() ?? normalized.WebSocketUri.ToString(),
                     ServerPublicKeyHex = probe.ServerPublicKeyHex,
-                    SshFingerprint = probe.SshFingerprint,
                 }),
             ServerProbeStatus.HostKeyMismatch => new ServerConnectionOutcome(
                 false,
@@ -120,7 +118,6 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway
             pendingServer.HostKey,
             pendingServer.WebSocketUrl,
             pendingServer.ServerPublicKeyHex,
-            pendingServer.SshFingerprint,
             _time.GetUtcNow());
 
         await _knownHosts.SaveAsync(record, ct).ConfigureAwait(false);
@@ -213,12 +210,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway
             IdentityAuthFailure.OrganizationSuspended => SignInFailure.OrganizationSuspended,
             IdentityAuthFailure.RateLimited => SignInFailure.RateLimited,
             IdentityAuthFailure.PasswordChangeRequired => SignInFailure.PasswordChangeRequired,
-            IdentityAuthFailure.InvalidToken
-                or IdentityAuthFailure.NonceMismatch
-                or IdentityAuthFailure.TenantNotAllowed
-                or IdentityAuthFailure.ServerUnactivated
-                or IdentityAuthFailure.RegistryUnavailable
-                or IdentityAuthFailure.SessionExpired
+            IdentityAuthFailure.SessionExpired
                 or IdentityAuthFailure.SessionRevoked
                 or IdentityAuthFailure.InsufficientRolePriority
                 or _ => SignInFailure.UnexpectedError,

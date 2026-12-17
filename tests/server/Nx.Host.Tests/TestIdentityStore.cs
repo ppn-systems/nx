@@ -4,9 +4,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
+using Nalix.Codec.Security.Primitives;
 using Nx.Abstractions.Persistence;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
@@ -18,60 +18,11 @@ internal sealed class TestIdentityStore : IIdentityStore
     private readonly Lock _gate = new();
     private readonly Dictionary<OrganizationId, OrganizationRecord> _organizations = new();
     private readonly Dictionary<(OrganizationId Org, MemberId Member), MemberRecord> _members = new();
-    private readonly Dictionary<(IdentityProviderKind Provider, string IssuerKey, string Subject), ExternalIdentityRecord> _identities = new();
-    private readonly Dictionary<(OrganizationId Org, InviteId Invite), AccountInviteRecord> _invites = new();
     private readonly Dictionary<(OrganizationId Org, DeviceSessionId Session), DeviceSessionRecord> _sessions = new();
     private readonly Dictionary<(OrganizationId Org, RoleId Role), OrganizationRoleDefinition> _roles = new();
     private readonly Dictionary<(OrganizationId Org, MemberId Member), List<MemberRoleAssignment>> _memberRoles = new();
     private readonly List<(string HashKey, OrganizationId Org, DeviceSessionId Session)> _tokenLookup = [];
     private readonly List<AuditLogEntry> _audits = [];
-
-    public Task<ExternalIdentityBinding?> FindExternalIdentityAsync(
-        IdentityProviderKind provider,
-        string issuerKey,
-        string subject,
-        CancellationToken ct = default)
-    {
-        lock (_gate)
-        {
-            if (!_identities.TryGetValue((provider, issuerKey, subject), out ExternalIdentityRecord? identity))
-            {
-                return Task.FromResult<ExternalIdentityBinding?>(null);
-            }
-
-            if (!_organizations.TryGetValue(identity.OrganizationId, out OrganizationRecord? org)
-                || !_members.TryGetValue((identity.OrganizationId, identity.MemberId), out MemberRecord? member))
-            {
-                return Task.FromResult<ExternalIdentityBinding?>(null);
-            }
-
-            return Task.FromResult<ExternalIdentityBinding?>(new ExternalIdentityBinding(identity, org, member));
-        }
-    }
-
-    public Task<IReadOnlyList<OrganizationRecord>> ListCandidateOrganizationsForSignInAsync(
-        IdentityProviderKind provider,
-        string? googleHostedDomain,
-        string? entraTenantId,
-        string? slugHint,
-        CancellationToken ct = default)
-    {
-        _ = provider;
-        _ = googleHostedDomain;
-        _ = entraTenantId;
-
-        lock (_gate)
-        {
-            IEnumerable<OrganizationRecord> query = _organizations.Values.OrderBy(static o => o.CreatedAt);
-            if (!string.IsNullOrWhiteSpace(slugHint))
-            {
-                string trimmed = slugHint.Trim();
-                query = query.Where(o => string.Equals(o.Slug, trimmed, StringComparison.OrdinalIgnoreCase));
-            }
-
-            return Task.FromResult<IReadOnlyList<OrganizationRecord>>([.. query]);
-        }
-    }
 
     public Task<OrganizationRecord?> GetOrganizationAsync(OrganizationId organizationId, CancellationToken ct = default)
     {
@@ -135,79 +86,6 @@ internal sealed class TestIdentityStore : IIdentityStore
         }
     }
 
-    public Task<AccountInviteRecord?> FindPendingInviteByEmailAsync(
-        OrganizationId organizationId,
-        string normalizedEmail,
-        DateTimeOffset nowUtc,
-        CancellationToken ct = default)
-    {
-        lock (_gate)
-        {
-            AccountInviteRecord? found = _invites.Values
-                .Where(i => i.OrganizationId == organizationId
-                    && string.Equals(i.EmailNormalized, normalizedEmail, StringComparison.Ordinal)
-                    && i.ConsumedAt is null
-                    && i.ExpiresAt > nowUtc)
-                .OrderByDescending(static i => i.CreatedAt)
-                .FirstOrDefault();
-
-            return Task.FromResult(found);
-        }
-    }
-
-    public Task<DeviceSessionRecord> CompleteFirstSignInFromInviteAsync(
-        OrganizationId organizationId,
-        InviteId inviteId,
-        ExternalIdentityRecord identity,
-        DeviceSessionRecord newSession,
-        AuditLogEntry auditEntry,
-        CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(identity);
-        ArgumentNullException.ThrowIfNull(newSession);
-        ArgumentNullException.ThrowIfNull(auditEntry);
-
-        lock (_gate)
-        {
-            AccountInviteRecord invite = _invites[(organizationId, inviteId)];
-            _invites[(organizationId, inviteId)] = invite with { ConsumedAt = newSession.CreatedAt };
-
-            MemberRecord member = _members[(organizationId, identity.MemberId)];
-            _members[(organizationId, identity.MemberId)] = member with
-            {
-                Status = MemberStatus.Active,
-                LastSeenAt = newSession.CreatedAt,
-            };
-
-            _identities[(identity.Provider, identity.IssuerKey, identity.Subject)] = identity;
-            this.InsertSessionLocked(organizationId, newSession);
-            _audits.Add(auditEntry);
-            return Task.FromResult(newSession);
-        }
-    }
-
-    public Task<DeviceSessionRecord> CreateOrReplaceDeviceSessionAsync(
-        OrganizationId organizationId,
-        ExternalIdentityRecord updatedIdentity,
-        DeviceSessionRecord newSession,
-        AuditLogEntry auditEntry,
-        CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(updatedIdentity);
-        ArgumentNullException.ThrowIfNull(newSession);
-        ArgumentNullException.ThrowIfNull(auditEntry);
-
-        lock (_gate)
-        {
-            _identities[(updatedIdentity.Provider, updatedIdentity.IssuerKey, updatedIdentity.Subject)] = updatedIdentity;
-            MemberRecord member = _members[(organizationId, updatedIdentity.MemberId)];
-            _members[(organizationId, updatedIdentity.MemberId)] = member with { LastSeenAt = updatedIdentity.LastSeenAt };
-            this.InsertSessionLocked(organizationId, newSession);
-            _audits.Add(auditEntry);
-            return Task.FromResult(newSession);
-        }
-    }
-
     public Task<DeviceSessionRecord?> GetDeviceSessionAsync(
         OrganizationId organizationId,
         DeviceSessionId sessionId,
@@ -233,7 +111,7 @@ internal sealed class TestIdentityStore : IIdentityStore
         {
             if (!_sessions.TryGetValue((organizationId, sessionId), out DeviceSessionRecord? existing)
                 || existing.RevokedAt is not null
-                || !CryptographicOperations.FixedTimeEquals(existing.TokenHash, expectedCurrentTokenHash))
+                || !BitwiseOperations.FixedTimeEquals(existing.TokenHash, expectedCurrentTokenHash))
             {
                 return Task.FromResult<DeviceSessionRecord?>(null);
             }
@@ -389,23 +267,6 @@ internal sealed class TestIdentityStore : IIdentityStore
         }
     }
 
-    public Task CreateInvitedMemberAsync(
-        OrganizationId organizationId,
-        MemberRecord member,
-        AccountInviteRecord invite,
-        CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(member);
-        ArgumentNullException.ThrowIfNull(invite);
-
-        lock (_gate)
-        {
-            _members[(organizationId, member.Id)] = member;
-            _invites[(organizationId, invite.Id)] = invite;
-            return Task.CompletedTask;
-        }
-    }
-
     public Task<IReadOnlyList<AuditLogEntry>> ListAuditLogsAsync(
         OrganizationId organizationId,
         int limit,
@@ -428,7 +289,6 @@ internal sealed class TestIdentityStore : IIdentityStore
         OrganizationId organizationId,
         MemberRecord member,
         IReadOnlyList<MemberRoleAssignment> roleAssignments,
-        AccountInviteRecord? optionalInvite,
         AuditLogEntry auditEntry,
         CancellationToken ct = default)
     {
@@ -440,11 +300,6 @@ internal sealed class TestIdentityStore : IIdentityStore
         {
             _members[(organizationId, member.Id)] = member;
             _memberRoles[(organizationId, member.Id)] = [.. roleAssignments.DistinctBy(static a => a.RoleId)];
-            if (optionalInvite is not null)
-            {
-                _invites[(organizationId, optionalInvite.Id)] = optionalInvite;
-            }
-
             _audits.Add(auditEntry);
             return Task.CompletedTask;
         }
@@ -474,11 +329,6 @@ internal sealed class TestIdentityStore : IIdentityStore
                 {
                     Status = MemberStatus.Active,
                 };
-            }
-
-            if (_invites.Values.FirstOrDefault(i => i.OrganizationId == organizationId && i.MemberId == memberId && i.ConsumedAt is null) is { } pendingInvite)
-            {
-                _invites[(organizationId, pendingInvite.Id)] = pendingInvite with { ConsumedAt = newSession.CreatedAt };
             }
 
             this.InsertSessionLocked(organizationId, newSession);

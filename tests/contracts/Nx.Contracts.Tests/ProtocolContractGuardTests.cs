@@ -157,60 +157,6 @@ public sealed class ProtocolContractGuardTests
         Guid sessionId = Guid.Parse("01930000-0000-7000-8000-000000000003");
         Guid deviceId = Guid.Parse("01930000-0000-7000-8000-000000000004");
 
-        using BeginOidcSignIn begin = new() { Provider = OidcProvider.MicrosoftEntra };
-        using BeginOidcSignIn beginCopy = BeginOidcSignIn.Deserialize(begin.Serialize());
-        Assert.Equal(OidcProvider.MicrosoftEntra, beginCopy.Provider);
-
-        using BeginOidcSignInReply beginReply = new()
-        {
-            Status = OpStatus.Ok,
-            Failure = IdentityAuthFailure.None,
-            Nonce = "nonce-123",
-            ExpiresAtUnixMs = 1_797_000_000_000L,
-        };
-        using BeginOidcSignInReply beginReplyCopy = BeginOidcSignInReply.Deserialize(beginReply.Serialize());
-        Assert.Equal(OpStatus.Ok, beginReplyCopy.Status);
-        Assert.Equal("nonce-123", beginReplyCopy.Nonce);
-        Assert.Equal(1_797_000_000_000L, beginReplyCopy.ExpiresAtUnixMs);
-
-        using CompleteOidcSignIn complete = new()
-        {
-            Provider = OidcProvider.Google,
-            IdToken = "id.tok.val",
-            AuthorizationCode = "code-1",
-            CodeVerifier = "ver-1",
-            RedirectUri = "http://127.0.0.1:9999/cb",
-            DeviceId = deviceId,
-            DeviceName = "WinDesktop",
-            OrganizationSlugHint = "nx-school",
-        };
-        using CompleteOidcSignIn completeCopy = CompleteOidcSignIn.Deserialize(complete.Serialize());
-        Assert.Equal(OidcProvider.Google, completeCopy.Provider);
-        Assert.Equal("id.tok.val", completeCopy.IdToken);
-        Assert.Equal(deviceId, completeCopy.DeviceId);
-        Assert.Equal("nx-school", completeCopy.OrganizationSlugHint);
-
-        using CompleteOidcSignInReply completeReply = new()
-        {
-            Status = OpStatus.Ok,
-            Failure = IdentityAuthFailure.None,
-            SessionToken = "nxs_token123",
-            OrganizationId = orgId,
-            MemberId = memberId,
-            DeviceSessionId = sessionId,
-            DisplayName = "Nguyen Van Dat",
-            Role = OrganizationRoleWire.Admin,
-            Capabilities = OrganizationCapabilitiesWire.Oversee | OrganizationCapabilitiesWire.OmniSupervisor,
-            HomeNodeWebSocketUrl = "wss://node1.nx.local/ws/",
-        };
-        using CompleteOidcSignInReply completeReplyCopy = CompleteOidcSignInReply.Deserialize(completeReply.Serialize());
-        Assert.Equal("nxs_token123", completeReplyCopy.SessionToken);
-        Assert.Equal(orgId, completeReplyCopy.OrganizationId);
-        Assert.Equal(memberId, completeReplyCopy.MemberId);
-        Assert.Equal(sessionId, completeReplyCopy.DeviceSessionId);
-        Assert.Equal(OrganizationRoleWire.Admin, completeReplyCopy.Role);
-        Assert.Equal(OrganizationCapabilitiesWire.Oversee | OrganizationCapabilitiesWire.OmniSupervisor, completeReplyCopy.Capabilities);
-
         using AuthenticateSession auth = new() { SessionToken = "nxs_old", DeviceId = deviceId };
         using AuthenticateSession authCopy = AuthenticateSession.Deserialize(auth.Serialize());
         Assert.Equal("nxs_old", authCopy.SessionToken);

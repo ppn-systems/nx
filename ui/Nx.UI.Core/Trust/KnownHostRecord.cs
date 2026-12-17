@@ -12,5 +12,4 @@ public sealed record KnownHostRecord(
     string HostKey,
     string WebSocketUrl,
     string PublicKeyHex,
-    string SshFingerprint,
     DateTimeOffset PinnedAtUtc);

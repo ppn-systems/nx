@@ -1,6 +1,5 @@
 -- Migration 0003: Standalone Password Auth & 2-Tier Organization RBAC (No External Tenant Registry)
 
-ALTER TABLE organization DROP COLUMN IF EXISTS registry_organization_id;
 ALTER TABLE organization ADD COLUMN IF NOT EXISTS permission_epoch integer NOT NULL DEFAULT 1;
 
 ALTER TABLE member ADD COLUMN IF NOT EXISTS password_hash text;

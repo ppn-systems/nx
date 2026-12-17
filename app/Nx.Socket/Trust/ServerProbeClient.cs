@@ -36,7 +36,7 @@ public static class ServerProbeClient
             };
         }
 
-        bool hasPinnedKey = ServerKeyFingerprint.IsValidHexKey32(pinnedPublicKeyHex);
+        bool hasPinnedKey = SocketSession.IsValidPublicKeyHex(pinnedPublicKeyHex);
         SocketSessionOptions options = new()
         {
             WebSocketUri = normalized.WebSocketUri,
@@ -64,7 +64,7 @@ public static class ServerProbeClient
                 }
 
                 string observedKey = session.NegotiatedServerPublicKeyHex;
-                if (!ServerKeyFingerprint.IsValidHexKey32(observedKey))
+                if (!SocketSession.IsValidPublicKeyHex(observedKey))
                 {
                     return new ServerProbeOutcome
                     {
@@ -83,7 +83,6 @@ public static class ServerProbeClient
                     WebSocketUri = normalized.WebSocketUri,
                     HostKey = normalized.HostKey,
                     ServerPublicKeyHex = observedKey,
-                    SshFingerprint = ServerKeyFingerprint.ComputeSshSha256(observedKey),
                 };
             }
             catch (NetworkException ex) when (hasPinnedKey && IsKeyMismatchFailure(ex))

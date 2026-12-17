@@ -81,9 +81,6 @@ public sealed class ServerBootstrapService : IServerBootstrapService
                 Name = command.OrganizationName.Trim(),
                 Status = OrganizationStatus.Active,
                 PermissionEpoch = 1,
-                AllowedGoogleDomains = command.AllowedGoogleDomains,
-                AllowedEntraTenants = command.AllowedEntraTenants,
-                AllowConsumerGoogle = false,
                 CreatedAt = now,
             };
 
@@ -139,7 +136,6 @@ public sealed class ServerBootstrapService : IServerBootstrapService
                 organization.Id,
                 owner,
                 [new MemberRoleAssignment(ownerRoleId, null)],
-                optionalInvite: null,
                 audit,
                 ct)
             .ConfigureAwait(false);

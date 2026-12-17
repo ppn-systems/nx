@@ -397,10 +397,23 @@ public sealed class ChatRoomServiceTests
             CreatedAt = now,
         }).GetAwaiter().GetResult();
 
-        InviteId inviteId = InviteId.NewVersion7();
-        string email = $"{memberId.Value:N}@nx.vn";
+        _identityStore.EnsureSystemRolesSeededAsync(
+            orgId,
+            SystemRoleCatalog.CreateSystemRoles(orgId, now)).GetAwaiter().GetResult();
 
-        _identityStore.CreateInvitedMemberAsync(
+        string email = $"{memberId.Value:N}@nx.vn";
+        string roleSlug = role switch
+        {
+            OrganizationRole.Owner => SystemRoleCatalog.OwnerSlug,
+            OrganizationRole.Admin => SystemRoleCatalog.AdminSlug,
+            OrganizationRole.Member => SystemRoleCatalog.MemberSlug,
+            OrganizationRole.Guest => SystemRoleCatalog.GuestSlug,
+            _ => SystemRoleCatalog.GuestSlug,
+        };
+        IReadOnlyList<OrganizationRoleDefinition> roles = _identityStore.ListOrganizationRolesAsync(orgId).GetAwaiter().GetResult();
+        RoleId roleId = roles.First(r => string.Equals(r.Slug, roleSlug, StringComparison.Ordinal)).Id;
+
+        _identityStore.CreateProvisionedMemberAsync(
             orgId,
             new MemberRecord
             {
@@ -409,54 +422,18 @@ public sealed class ChatRoomServiceTests
                 DisplayName = displayName,
                 EmailNormalized = email,
                 Role = role,
-                Status = MemberStatus.Invited,
+                Status = MemberStatus.Active,
+                PasswordHash = "test-hash",
                 CreatedAt = now,
             },
-            new AccountInviteRecord
-            {
-                OrganizationId = orgId,
-                Id = inviteId,
-                MemberId = memberId,
-                EmailNormalized = email,
-                TokenHash = Encoding.UTF8.GetBytes(email),
-                ExpiresAt = now.AddDays(7),
-                CreatedBy = memberId,
-                CreatedAt = now,
-            }).GetAwaiter().GetResult();
-
-        _ = _identityStore.CompleteFirstSignInFromInviteAsync(
-            orgId,
-            inviteId,
-            new ExternalIdentityRecord
-            {
-                Provider = IdentityProviderKind.Google,
-                IssuerKey = "google",
-                Subject = $"sub-{memberId.Value:N}",
-                OrganizationId = orgId,
-                MemberId = memberId,
-                BoundAt = now,
-                LastSeenAt = now,
-            },
-            new DeviceSessionRecord
-            {
-                OrganizationId = orgId,
-                Id = DeviceSessionId.NewVersion7(),
-                MemberId = memberId,
-                DeviceId = Guid.NewGuid(),
-                DeviceName = "Test",
-                TokenHash = Encoding.UTF8.GetBytes($"tok-{memberId.Value:N}"),
-                CreatedAt = now,
-                LastSeenAt = now,
-                IdleExpiresAt = now.AddDays(30),
-                AbsoluteExpiresAt = now.AddDays(90),
-            },
+            [new MemberRoleAssignment(roleId, null)],
             new AuditLogEntry
             {
                 OrganizationId = orgId,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = memberId,
                 TargetMemberId = memberId,
-                Action = AuditActionKind.InviteBound,
+                Action = AuditActionKind.MemberProvisioned,
                 CreatedAt = now,
             }).GetAwaiter().GetResult();
     }

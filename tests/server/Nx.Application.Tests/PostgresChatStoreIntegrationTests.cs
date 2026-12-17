@@ -4,8 +4,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Security.Cryptography;
-using System.Text;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence;
@@ -219,14 +217,16 @@ public sealed class PostgresChatStoreIntegrationTests : IAsyncLifetime
             Slug = slug,
             Name = slug,
             Status = OrganizationStatus.Active,
-            AllowedGoogleDomains = ["nx.vn"],
             CreatedAt = now,
         }).ConfigureAwait(false);
 
-        InviteId inviteId = InviteId.NewVersion7();
+        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(orgId, now);
+        await identityStore.EnsureSystemRolesSeededAsync(orgId, systemRoles).ConfigureAwait(false);
+        RoleId memberRoleId = systemRoles.First(static r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal)).Id;
+
         string email = $"{memberId.Value:N}@nx.vn";
 
-        await identityStore.CreateInvitedMemberAsync(
+        await identityStore.CreateProvisionedMemberAsync(
             orgId,
             new MemberRecord
             {
@@ -235,54 +235,18 @@ public sealed class PostgresChatStoreIntegrationTests : IAsyncLifetime
                 DisplayName = displayName,
                 EmailNormalized = email,
                 Role = OrganizationRole.Member,
-                Status = MemberStatus.Invited,
+                Status = MemberStatus.Active,
+                PasswordHash = "test-hash",
                 CreatedAt = now,
             },
-            new AccountInviteRecord
-            {
-                OrganizationId = orgId,
-                Id = inviteId,
-                MemberId = memberId,
-                EmailNormalized = email,
-                TokenHash = SHA256.HashData(Encoding.UTF8.GetBytes(email)),
-                ExpiresAt = now.AddDays(7),
-                CreatedBy = memberId,
-                CreatedAt = now,
-            }).ConfigureAwait(false);
-
-        _ = await identityStore.CompleteFirstSignInFromInviteAsync(
-            orgId,
-            inviteId,
-            new ExternalIdentityRecord
-            {
-                Provider = IdentityProviderKind.Google,
-                IssuerKey = "google",
-                Subject = $"sub-{memberId.Value:N}",
-                OrganizationId = orgId,
-                MemberId = memberId,
-                BoundAt = now,
-                LastSeenAt = now,
-            },
-            new DeviceSessionRecord
-            {
-                OrganizationId = orgId,
-                Id = DeviceSessionId.NewVersion7(),
-                MemberId = memberId,
-                DeviceId = Guid.NewGuid(),
-                DeviceName = "Test",
-                TokenHash = SHA256.HashData(Encoding.UTF8.GetBytes($"tok-{memberId.Value:N}")),
-                CreatedAt = now,
-                LastSeenAt = now,
-                IdleExpiresAt = now.AddDays(30),
-                AbsoluteExpiresAt = now.AddDays(90),
-            },
+            [new MemberRoleAssignment(memberRoleId, null)],
             new AuditLogEntry
             {
                 OrganizationId = orgId,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = memberId,
                 TargetMemberId = memberId,
-                Action = AuditActionKind.InviteBound,
+                Action = AuditActionKind.MemberProvisioned,
                 CreatedAt = now,
             }).ConfigureAwait(false);
     }

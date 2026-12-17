@@ -40,7 +40,6 @@ public sealed class ShowcaseWorkspaceSession : IWorkspaceSession
             HostKey = "chat.ppnsystems.vn:443",
             WebSocketUrl = "wss://chat.ppnsystems.vn/ws/",
             ServerPublicKeyHex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
-            SshFingerprint = "SHA256:showcasePinKeyFingerprint",
         };
 
         this.Account = new ServerAccountDescriptor

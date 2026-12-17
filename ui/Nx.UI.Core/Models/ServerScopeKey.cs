@@ -3,7 +3,6 @@
 
 using System;
 using System.Globalization;
-using System.Security.Cryptography;
 using System.Text;
 
 namespace Nx.UI.Core.Models;
@@ -13,8 +12,11 @@ namespace Nx.UI.Core.Models;
 /// </summary>
 public static class ServerScopeKey
 {
+    private const ulong FnvOffsetBasis64 = 14695981039346656037UL;
+    private const ulong FnvPrime64 = 1099511628211UL;
+
     /// <summary>
-    /// Computes the first 16 lowercase hex characters of <c>SHA-256(serverId|organizationId|memberId)</c>.
+    /// Computes a deterministic 16-character lowercase hex isolation key from <c>serverId|organizationId|memberId</c>.
     /// Never embeds display names or email addresses in local paths.
     /// </summary>
     public static string Compute(string serverId, Guid organizationId, Guid memberId)
@@ -23,7 +25,15 @@ public static class ServerScopeKey
         string input = string.Create(
             CultureInfo.InvariantCulture,
             $"{serverId.Trim()}|{organizationId:D}|{memberId:D}");
-        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(input));
-        return Convert.ToHexStringLower(hash.AsSpan(0, 8));
+
+        byte[] bytes = Encoding.UTF8.GetBytes(input);
+        ulong hash = FnvOffsetBasis64;
+        foreach (byte value in bytes)
+        {
+            hash ^= value;
+            hash *= FnvPrime64;
+        }
+
+        return hash.ToString("x16", CultureInfo.InvariantCulture);
     }
 }

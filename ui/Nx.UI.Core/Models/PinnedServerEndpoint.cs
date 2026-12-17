@@ -21,9 +21,6 @@ public sealed record PinnedServerEndpoint
     /// <summary>Pinned 64-char hex X25519 public key.</summary>
     public required string ServerPublicKeyHex { get; init; }
 
-    /// <summary>SSH-style <c>SHA256:...</c> fingerprint.</summary>
-    public required string SshFingerprint { get; init; }
-
     /// <summary>Shortened hex preview (<c>abcd1234…ef567890</c>) for UI display.</summary>
     public string ShortPublicKeyHex
     {

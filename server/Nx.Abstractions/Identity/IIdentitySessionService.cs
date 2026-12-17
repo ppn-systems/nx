@@ -10,19 +10,11 @@ using Nx.Domain.Identifiers;
 namespace Nx.Abstractions.Identity;
 
 /// <summary>
-/// Application service orchestrating standalone password/OIDC sign-in, device session issuance/rotation,
+/// Application service orchestrating standalone password sign-in, device session issuance/rotation,
 /// pre-provisioned member creation, and password self-service.
 /// </summary>
 public interface IIdentitySessionService
 {
-    /// <summary>Mints a single-use OIDC nonce bound to <paramref name="connectionKey"/>.</summary>
-    BeginOidcSignInOutcome BeginOidcSignIn(ulong connectionKey);
-
-    /// <summary>Completes OIDC sign-in for a pre-provisioned member/invite and issues a device session.</summary>
-    Task<CompleteOidcSignInOutcome> CompleteOidcSignInAsync(
-        CompleteOidcSignInCommand command,
-        CancellationToken ct = default);
-
     /// <summary>Signs in a pre-provisioned member using organization slug, email, and password.</summary>
     Task<SignInWithPasswordOutcome> SignInWithPasswordAsync(
         SignInWithPasswordCommand command,

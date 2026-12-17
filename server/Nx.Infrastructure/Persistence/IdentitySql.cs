@@ -15,58 +15,29 @@ internal static class IdentitySql
     public const string UpsertOrganization =
         """
         INSERT INTO organization (
-            id, slug, name, status, permission_epoch,
-            allowed_google_domains, allowed_entra_tenants, allow_consumer_google, home_websocket_url, created_at)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+            id, slug, name, status, permission_epoch, home_websocket_url, created_at)
+        VALUES ($1, $2, $3, $4, $5, $6, $7)
         ON CONFLICT (id) DO UPDATE SET
             slug = EXCLUDED.slug,
             name = EXCLUDED.name,
             status = EXCLUDED.status,
             permission_epoch = EXCLUDED.permission_epoch,
-            allowed_google_domains = EXCLUDED.allowed_google_domains,
-            allowed_entra_tenants = EXCLUDED.allowed_entra_tenants,
-            allow_consumer_google = EXCLUDED.allow_consumer_google,
             home_websocket_url = EXCLUDED.home_websocket_url;
         """;
 
     public const string GetOrganizationById =
         """
-        SELECT id, slug, name, status, permission_epoch,
-               allowed_google_domains, allowed_entra_tenants, allow_consumer_google, home_websocket_url, created_at
+        SELECT id, slug, name, status, permission_epoch, home_websocket_url, created_at
         FROM organization
         WHERE id = $1;
         """;
 
     public const string GetOrganizationBySlug =
         """
-        SELECT id, slug, name, status, permission_epoch,
-               allowed_google_domains, allowed_entra_tenants, allow_consumer_google, home_websocket_url, created_at
+        SELECT id, slug, name, status, permission_epoch, home_websocket_url, created_at
         FROM organization
         WHERE lower(slug) = lower($1)
         LIMIT 1;
-        """;
-
-    public const string ListOrganizationsBySlugHint =
-        """
-        SELECT id, slug, name, status, permission_epoch,
-               allowed_google_domains, allowed_entra_tenants, allow_consumer_google, home_websocket_url, created_at
-        FROM organization
-        WHERE lower(slug) = lower($1);
-        """;
-
-    public const string ListCandidateOrganizations =
-        """
-        SELECT id, slug, name, status, permission_epoch,
-               allowed_google_domains, allowed_entra_tenants, allow_consumer_google, home_websocket_url, created_at
-        FROM organization
-        ORDER BY created_at ASC;
-        """;
-
-    public const string FindExternalIdentity =
-        """
-        SELECT provider, issuer_key, subject, organization_id, member_id, bound_at, last_seen_at
-        FROM external_identity
-        WHERE provider = $1 AND issuer_key = $2 AND subject = $3;
         """;
 
     public const string ResolveSessionByTokenHash =
@@ -93,7 +64,7 @@ internal static class IdentitySql
         LIMIT 1;
         """;
 
-    public const string CreateInvitedMember =
+    public const string InsertMember =
         """
         INSERT INTO member (
             organization_id, id, display_name, email_normalized, password_hash, must_change_password, permission_epoch,
@@ -193,52 +164,11 @@ internal static class IdentitySql
             expires_at = EXCLUDED.expires_at;
         """;
 
-    public const string CreateAccountInvite =
-        """
-        INSERT INTO account_invite (organization_id, id, member_id, email_normalized, token_hash, expires_at, created_by, created_at)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8);
-        """;
-
-    public const string FindPendingInviteByEmail =
-        """
-        SELECT organization_id, id, member_id, email_normalized, token_hash, expires_at, consumed_at, created_by, created_at
-        FROM account_invite
-        WHERE organization_id = $1
-          AND email_normalized = $2
-          AND consumed_at IS NULL
-          AND expires_at > $3
-        ORDER BY created_at DESC
-        LIMIT 1;
-        """;
-
-    public const string ConsumeInvite =
-        """
-        UPDATE account_invite
-        SET consumed_at = $3
-        WHERE organization_id = $1 AND id = $2 AND consumed_at IS NULL;
-        """;
-
     public const string ActivateMember =
         """
         UPDATE member
         SET status = $3, last_seen_at = $4
         WHERE organization_id = $1 AND id = $2;
-        """;
-
-    public const string InsertExternalIdentity =
-        """
-        INSERT INTO external_identity (provider, issuer_key, subject, organization_id, member_id, bound_at, last_seen_at)
-        VALUES ($1, $2, $3, $4, $5, $6, $7);
-        """;
-
-    public const string TouchExternalIdentityAndMember =
-        """
-        UPDATE external_identity
-        SET last_seen_at = $5
-        WHERE provider = $1 AND issuer_key = $2 AND subject = $3 AND organization_id = $4;
-        UPDATE member
-        SET last_seen_at = $5
-        WHERE organization_id = $4 AND id = $6;
         """;
 
     public const string RevokeExistingActiveDeviceSession =

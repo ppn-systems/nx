@@ -314,7 +314,6 @@ public sealed partial class WireHelloWebSocketIntegrationTests : IAsyncLifetime
             unknown.Status == ServerProbeStatus.TofuConfirmationRequired,
             $"Expected TofuConfirmationRequired, got {unknown.Status}: {unknown.Detail}");
         Assert.Equal(_serverPublicKeyHex, unknown.ServerPublicKeyHex, ignoreCase: true);
-        Assert.StartsWith("SHA256:", unknown.SshFingerprint, StringComparison.Ordinal);
 
         ServerProbeOutcome pinned = await ServerProbeClient.ProbeAsync(
             _wsUri.ToString(),

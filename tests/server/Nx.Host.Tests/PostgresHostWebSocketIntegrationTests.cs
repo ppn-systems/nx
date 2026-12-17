@@ -2,24 +2,21 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
-using System.Security.Cryptography;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using Nx.Application.Identity;
 using Nx.Contracts.Common;
-using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Host.Configuration;
 using Nx.Infrastructure.Identifiers;
 using Nx.Infrastructure.Migrations;
-using Nx.Infrastructure.Oidc;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Security;
 using Nx.Socket.Identity;
@@ -85,11 +82,23 @@ public sealed class PostgresHostWebSocketIntegrationTests : IAsyncLifetime
             Slug = "pg-ws",
             Name = "PG WS Org",
             Status = OrganizationStatus.Active,
-            AllowedGoogleDomains = ["pgws.vn"],
             CreatedAt = now,
         }).ConfigureAwait(false);
 
-        await store.CreateInvitedMemberAsync(
+        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(orgId, now);
+        await store.EnsureSystemRolesSeededAsync(orgId, systemRoles).ConfigureAwait(false);
+        RoleId memberRoleId = default;
+        for (int i = 0; i < systemRoles.Count; i++)
+        {
+            if (string.Equals(systemRoles[i].Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal))
+            {
+                memberRoleId = systemRoles[i].Id;
+                break;
+            }
+        }
+
+        string passwordHash = new Pbkdf2PasswordHasher(iterations: 1_000).HashPassword("Test-Password-123!");
+        await store.CreateProvisionedMemberAsync(
             orgId,
             new MemberRecord
             {
@@ -98,18 +107,18 @@ public sealed class PostgresHostWebSocketIntegrationTests : IAsyncLifetime
                 DisplayName = "PG User",
                 EmailNormalized = "user@pgws.vn",
                 Role = OrganizationRole.Member,
-                Status = MemberStatus.Invited,
+                Status = MemberStatus.Active,
+                PasswordHash = passwordHash,
                 CreatedAt = now,
             },
-            new AccountInviteRecord
+            [new MemberRoleAssignment(memberRoleId, null)],
+            new AuditLogEntry
             {
                 OrganizationId = orgId,
-                Id = InviteId.NewVersion7(),
-                MemberId = memberId,
-                EmailNormalized = "user@pgws.vn",
-                TokenHash = SHA256.HashData(Encoding.UTF8.GetBytes("inv")),
-                ExpiresAt = now.AddDays(7),
-                CreatedBy = memberId,
+                Id = Guid.CreateVersion7(),
+                ActorMemberId = memberId,
+                TargetMemberId = memberId,
+                Action = AuditActionKind.MemberProvisioned,
                 CreatedAt = now,
             }).ConfigureAwait(false);
 
@@ -127,8 +136,8 @@ public sealed class PostgresHostWebSocketIntegrationTests : IAsyncLifetime
             CertificatePath = Path.Combine(_tempDir, "host.cert"),
         };
 
-        ConnectionNonceStore nonceStore = new(TimeProvider.System);
-        SandboxOidcVerifier oidc = new("Development");
+        ConnectionAuthThrottle authThrottle = new();
+        SessionTokenCodec tokenCodec = new();
 
         _runtime = Startup.BuildHost(
             options,
@@ -139,15 +148,15 @@ public sealed class PostgresHostWebSocketIntegrationTests : IAsyncLifetime
                 OrganizationRbacService rbac = new(store, realtime, ids, TimeProvider.System);
                 IdentitySessionService service = new(
                     store,
-                    oidc,
                     new Pbkdf2PasswordHasher(iterations: 1_000),
-                    nonceStore,
+                    tokenCodec,
+                    authThrottle,
                     rbac,
                     realtime,
                     ids,
                     TimeProvider.System,
                     NullLogger<IdentitySessionService>.Instance);
-                return (service, rbac, nonceStore.ClearConnection);
+                return (service, rbac, authThrottle.ClearConnection);
             });
 
         await _runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
@@ -203,18 +212,13 @@ public sealed class PostgresHostWebSocketIntegrationTests : IAsyncLifetime
         try
         {
             Assert.True((await c1.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
-            BeginSignInOutcome begin = await c1.BeginOidcSignInAsync(OidcProvider.Google).ConfigureAwait(true);
-            Assert.True(begin.IsOk);
-
-            CompleteSignInOutcome complete = await c1.CompleteOidcSignInAsync(
-                OidcProvider.Google,
-                $"sandbox|google|sub-pgws|user@pgws.vn|PG User|{begin.Nonce}",
-                string.Empty,
-                string.Empty,
-                string.Empty,
+            SignInWithPasswordOutcome complete = await c1.SignInWithPasswordAsync(
+                "pg-ws",
+                "user@pgws.vn",
+                "Test-Password-123!",
                 deviceId,
                 "PG Client").ConfigureAwait(true);
-            Assert.True(complete.IsOk);
+            Assert.Equal(OpStatus.Ok, complete.Status);
             token1 = complete.SessionToken;
         }
         finally

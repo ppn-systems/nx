@@ -17,9 +17,7 @@ public sealed class SqlTenantIsolationGuardTests
         ["IdentitySql.SetTenantOrganizationContext"] = "Sets transaction-local nx.organization_id RLS GUC.",
         ["IdentitySql.UpsertOrganization"] = "Global allowlisted organization tenant registry table.",
         ["IdentitySql.GetOrganizationById"] = "Global allowlisted organization tenant registry table.",
-        ["IdentitySql.ListOrganizationsBySlugHint"] = "Pre-auth organization lookup by slug hint.",
         ["IdentitySql.GetOrganizationBySlug"] = "Global pre-auth organization lookup by slug.",
-        ["IdentitySql.ListCandidateOrganizations"] = "Pre-auth organization lookup for first-time invite binding.",
     };
 
     [Fact]
