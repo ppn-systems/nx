@@ -18,7 +18,6 @@ using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
 using Nalix.Codec.Extensions;
 using Nalix.Codec.Pooling;
-using Nx.Abstractions.Identifiers;
 using Nx.Application.Identity;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
@@ -27,6 +26,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Handlers.Security;
 using Nx.Host.Configuration;
+using Nx.Infrastructure.Identifiers;
 using Nx.Infrastructure.Oidc;
 using Nx.Infrastructure.Security;
 using Nx.Socket.Identity;
@@ -102,16 +102,19 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
             logger,
             realtime =>
             {
+                UuidV7IdGenerator ids = new();
+                OrganizationRbacService rbac = new(_store, realtime, ids, _time);
                 IdentitySessionService service = new(
                     _store,
                     oidc,
                     new Pbkdf2PasswordHasher(iterations: 1_000),
                     nonceStore,
+                    rbac,
                     realtime,
-                    new UuidV7IdGenerator(),
+                    ids,
                     _time,
                     NullLogger<IdentitySessionService>.Instance);
-                return (service, nonceStore.ClearConnection);
+                return (service, rbac, nonceStore.ClearConnection);
             },
             b => _ = b.MapHandlers(static () => new TestProtectedHandlers()));
 

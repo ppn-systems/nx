@@ -9,12 +9,13 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
-using Nx.Abstractions.Identifiers;
+using Nx.Abstractions.Identity;
 using Nx.Application.Identity;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.S2C;
 using Nx.Domain.Identity;
 using Nx.Host.Configuration;
+using Nx.Infrastructure.Identifiers;
 using Nx.Infrastructure.Oidc;
 using Nx.Infrastructure.Security;
 using Nx.Socket.Session;
@@ -68,16 +69,18 @@ public sealed class StandaloneAuthWebSocketIntegrationTests : IAsyncLifetime
             NullLogger.Instance,
             realtime =>
             {
+                OrganizationRbacService rbac = new(_store, realtime, ids, _time);
                 IdentitySessionService service = new(
                     _store,
                     new SandboxOidcVerifier("Development"),
                     hasher,
                     nonceStore,
+                    rbac,
                     realtime,
                     ids,
                     _time,
                     NullLogger<IdentitySessionService>.Instance);
-                return (service, nonceStore.ClearConnection);
+                return (service, rbac, nonceStore.ClearConnection);
             });
 
         await _runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
@@ -174,7 +177,7 @@ public sealed class StandaloneAuthWebSocketIntegrationTests : IAsyncLifetime
                 "Omni Derived",
                 rolePriority: 140,
                 permissions: [Permissions.ChatMessagePin],
-                inherits: [SystemRoleCatalog.MemberSlug]).ConfigureAwait(true);
+                inheritedRoleSlugs: [SystemRoleCatalog.MemberSlug]).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, derivedStatus);
 
             TaskCompletionSource<(string[] RoleSlugs, string[] EffectivePermissions, int PermissionEpoch)> derivedAssignTcs =
@@ -198,7 +201,7 @@ public sealed class StandaloneAuthWebSocketIntegrationTests : IAsyncLifetime
                     "Omni Derived+",
                     rolePriority: 140,
                     permissions: [Permissions.ChatMessagePin, Permissions.OmnichannelNoteWrite],
-                    inherits: [SystemRoleCatalog.MemberSlug]).ConfigureAwait(true);
+                    inheritedRoleSlugs: [SystemRoleCatalog.MemberSlug]).ConfigureAwait(true);
                 Assert.Equal(OpStatus.Ok, editStatus);
 
                 (_, string[] editedPerms, _) = await roleEditPushTcs.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);

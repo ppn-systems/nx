@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Identifiers;
+using Nx.Abstractions.Identity;
 using Nx.Abstractions.Oidc;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Realtime;
@@ -19,7 +20,7 @@ namespace Nx.Application.Identity;
 
 /// <summary>
 /// Orchestrates standalone password/OIDC sign-in for pre-provisioned organizations and members,
-/// opaque session token rotation, retired token-reuse theft revocation, and organization RBAC management.
+/// opaque session token rotation, retired token-reuse theft revocation, member provisioning, and password self-service.
 /// </summary>
 public sealed partial class IdentitySessionService : IIdentitySessionService
 {
@@ -31,12 +32,12 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
     private readonly IIdentityStore _store;
     private readonly IOidcTokenVerifier _oidcVerifier;
     private readonly IPasswordHasher _passwordHasher;
-    private readonly ConnectionNonceStore _nonceStore;
+    private readonly IConnectionNonceStore _nonceStore;
+    private readonly IOrganizationRbacService _rbac;
     private readonly IRealtimePublisher _realtime;
     private readonly IIdGenerator _ids;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<IdentitySessionService> _logger;
-    private readonly OrganizationRbacService _rbac;
     private readonly string _dummyPasswordHash;
 
     /// <summary>Initializes a new <see cref="IdentitySessionService"/>.</summary>
@@ -44,7 +45,8 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
         IIdentityStore store,
         IOidcTokenVerifier oidcVerifier,
         IPasswordHasher passwordHasher,
-        ConnectionNonceStore nonceStore,
+        IConnectionNonceStore nonceStore,
+        IOrganizationRbacService rbacService,
         IRealtimePublisher realtime,
         IIdGenerator ids,
         TimeProvider timeProvider,
@@ -54,6 +56,7 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
         ArgumentNullException.ThrowIfNull(oidcVerifier);
         ArgumentNullException.ThrowIfNull(passwordHasher);
         ArgumentNullException.ThrowIfNull(nonceStore);
+        ArgumentNullException.ThrowIfNull(rbacService);
         ArgumentNullException.ThrowIfNull(realtime);
         ArgumentNullException.ThrowIfNull(ids);
         ArgumentNullException.ThrowIfNull(timeProvider);
@@ -63,11 +66,11 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
         _oidcVerifier = oidcVerifier;
         _passwordHasher = passwordHasher;
         _nonceStore = nonceStore;
+        _rbac = rbacService;
         _realtime = realtime;
         _ids = ids;
         _timeProvider = timeProvider;
         _logger = logger;
-        _rbac = new OrganizationRbacService(store, realtime, ids, timeProvider);
         _dummyPasswordHash = passwordHasher.HashPassword("nx-constant-time-dummy-password-guard");
     }
 
@@ -707,60 +710,6 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
 
         return RbacOperationStatus.Ok;
     }
-
-    /// <inheritdoc />
-    public Task<IReadOnlyList<OrganizationRoleDefinition>> ListOrganizationRolesAsync(
-        RequestContext context,
-        CancellationToken ct = default)
-        => _rbac.ListRolesAsync(context, ct);
-
-    /// <inheritdoc />
-    public Task<UpsertCustomRoleOutcome> UpsertCustomRoleAsync(
-        RequestContext context,
-        UpsertCustomRoleCommand command,
-        CancellationToken ct = default)
-        => _rbac.UpsertCustomRoleAsync(context, command, ct);
-
-    /// <inheritdoc />
-    public Task<RbacOperationStatus> DeleteCustomRoleAsync(
-        RequestContext context,
-        string slug,
-        CancellationToken ct = default)
-        => _rbac.DeleteCustomRoleAsync(context, slug, ct);
-
-    /// <inheritdoc />
-    public Task<RbacOperationStatus> SetMemberRolesAsync(
-        RequestContext context,
-        MemberId targetMemberId,
-        IReadOnlyList<string> roleSlugs,
-        IReadOnlyList<DateTimeOffset?>? roleExpiresAtUtc = null,
-        CancellationToken ct = default)
-        => _rbac.SetMemberRolesAsync(context, targetMemberId, roleSlugs, roleExpiresAtUtc, ct);
-
-    /// <inheritdoc />
-    public ValueTask<EffectivePermissionSet?> RefreshPermissionsIfExpiredAsync(
-        OrganizationId organizationId,
-        MemberId memberId,
-        EffectivePermissionSet currentPermissions,
-        CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(currentPermissions);
-
-        if (!currentPermissions.HasExpiredAssignmentAt(_timeProvider.GetUtcNow()))
-        {
-            return ValueTask.FromResult<EffectivePermissionSet?>(null);
-        }
-
-        return this.RefreshExpiredPermissionsCoreAsync(organizationId, memberId, ct);
-    }
-
-    private async ValueTask<EffectivePermissionSet?> RefreshExpiredPermissionsCoreAsync(
-        OrganizationId organizationId,
-        MemberId memberId,
-        CancellationToken ct)
-        => await _rbac
-            .RefreshMemberPermissionsAsync(organizationId, memberId, forceEmptyWhenNoAssignments: true, ct)
-            .ConfigureAwait(false);
 
     private async Task<CompleteOidcSignInOutcome> CompleteExistingBindingSignInAsync(
         ExternalIdentityBinding binding,

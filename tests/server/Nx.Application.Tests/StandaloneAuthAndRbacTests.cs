@@ -8,12 +8,13 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Identifiers;
+using Nx.Abstractions.Identity;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Identity;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
+using Nx.Infrastructure.Identifiers;
 using Nx.Infrastructure.Oidc;
 using Nx.Infrastructure.Security;
 using Xunit;
@@ -75,11 +76,13 @@ public sealed class StandaloneAuthAndRbacTests
         Pbkdf2PasswordHasher hasher = new(iterations: 1_000);
         UuidV7IdGenerator ids = new();
         RecordingRealtimePublisher realtime = new();
+        OrganizationRbacService rbac = new(store, realtime, ids, time);
         IdentitySessionService identity = new(
             store,
             new SandboxOidcVerifier("Development"),
             hasher,
             new ConnectionNonceStore(time),
+            rbac,
             realtime,
             ids,
             time,
@@ -253,6 +256,7 @@ public sealed class StandaloneAuthAndRbacTests
             new SandboxOidcVerifier("Development"),
             hasher,
             new ConnectionNonceStore(time),
+            rbac,
             realtime,
             ids,
             time,
@@ -414,6 +418,7 @@ public sealed class StandaloneAuthAndRbacTests
             new SandboxOidcVerifier("Development"),
             hasher,
             new ConnectionNonceStore(time),
+            rbac,
             realtime,
             ids,
             time,
@@ -596,7 +601,7 @@ public sealed class StandaloneAuthAndRbacTests
 
         EffectivePermissionSet beforeExpiry = await rbac.ResolveEffectivePermissionsAsync(staffAfterAssign).ConfigureAwait(true);
         Assert.True(beforeExpiry.HasPermission(Permissions.ComplianceOverseeRead));
-        Assert.Null(await identity.RefreshPermissionsIfExpiredAsync(orgId, staffProv.MemberId, beforeExpiry).ConfigureAwait(true));
+        Assert.Null(await rbac.RefreshPermissionsIfExpiredAsync(orgId, staffProv.MemberId, beforeExpiry).ConfigureAwait(true));
 
         time.Advance(TimeSpan.FromMinutes(30));
         EffectivePermissionSet atExpiry = await rbac.ResolveEffectivePermissionsAsync(staffAfterAssign).ConfigureAwait(true);
@@ -604,7 +609,7 @@ public sealed class StandaloneAuthAndRbacTests
         Assert.Empty(atExpiry.RoleSlugs);
 
         realtime.PermissionUpdates.Clear();
-        EffectivePermissionSet? refreshedOnExpire = await identity
+        EffectivePermissionSet? refreshedOnExpire = await rbac
             .RefreshPermissionsIfExpiredAsync(orgId, staffProv.MemberId, beforeExpiry)
             .ConfigureAwait(true);
         Assert.NotNull(refreshedOnExpire);

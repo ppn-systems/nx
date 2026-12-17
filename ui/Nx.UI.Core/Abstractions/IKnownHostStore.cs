@@ -1,0 +1,23 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.UI.Core.Trust;
+
+namespace Nx.UI.Core.Abstractions;
+
+/// <summary>
+/// Store for SSH-style TOFU-pinned X25519 server public keys keyed by <c>host:port</c>.
+/// </summary>
+public interface IKnownHostStore
+{
+    /// <summary>Looks up a previously pinned host record by canonical <paramref name="hostKey"/>.</summary>
+    Task<KnownHostRecord?> GetAsync(string hostKey, CancellationToken ct = default);
+
+    /// <summary>Saves or updates a user-confirmed host key pin.</summary>
+    Task SaveAsync(KnownHostRecord record, CancellationToken ct = default);
+
+    /// <summary>Removes a pinned host key record.</summary>
+    Task RemoveAsync(string hostKey, CancellationToken ct = default);
+}

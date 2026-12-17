@@ -263,7 +263,7 @@ public sealed partial class SocketSession
         string displayName,
         short rolePriority,
         string[] permissions,
-        string[]? inherits = null,
+        string[]? inheritedRoleSlugs = null,
         CancellationToken ct = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -273,7 +273,7 @@ public sealed partial class SocketSession
         lease.Value.DisplayName = displayName ?? string.Empty;
         lease.Value.RolePriority = rolePriority;
         lease.Value.Permissions = permissions ?? [];
-        lease.Value.Inherits = inherits ?? [];
+        lease.Value.Inherits = inheritedRoleSlugs ?? [];
 
         using UpsertCustomRoleReply reply = await this
             .RequestAsync<UpsertCustomRoleReply>(lease.Value, DefaultAuthTimeoutMs, ct)

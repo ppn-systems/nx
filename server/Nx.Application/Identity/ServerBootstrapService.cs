@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Identifiers;
+using Nx.Abstractions.Identity;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Security;
 using Nx.Domain.Identifiers;
@@ -17,7 +18,7 @@ namespace Nx.Application.Identity;
 /// Idempotent first-run server bootstrap creating an <see cref="OrganizationRecord"/>,
 /// seeding its 8 built-in RBAC system roles, and creating its initial <c>owner</c> account.
 /// </summary>
-public sealed class ServerBootstrapService
+public sealed class ServerBootstrapService : IServerBootstrapService
 {
     private readonly IIdentityStore _store;
     private readonly IPasswordHasher _passwordHasher;

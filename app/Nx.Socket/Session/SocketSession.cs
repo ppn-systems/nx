@@ -12,6 +12,7 @@ using Nalix.SDK.Transport.Extensions;
 using Nx.Contracts.Common;
 using Nx.Contracts.Common.C2S;
 using Nx.Contracts.Common.S2C;
+using Nx.Socket.Abstractions;
 using Nx.Socket.Trust;
 
 namespace Nx.Socket.Session;
@@ -21,7 +22,7 @@ namespace Nx.Socket.Session;
 /// with strict X25519 key pinning (<c>AllowTofu = false</c>) or temporary SSH-style TOFU probing,
 /// plus <see cref="WireHello"/> negotiation.
 /// </summary>
-public sealed partial class SocketSession : IAsyncDisposable
+public sealed partial class SocketSession : ISocketSession
 {
     private const int DefaultHelloTimeoutMs = 5_000;
     private const int DefaultAuthTimeoutMs = 10_000;

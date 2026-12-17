@@ -10,8 +10,11 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 using Nx.Shell.Platform;
+using Nx.Shell.Services;
 using Nx.UI.Components.Views;
+using Nx.UI.Core.Localization;
 using Nx.UI.Core.Platform;
+using Nx.UI.Core.Trust;
 using Nx.UI.ViewModels.Shell;
 
 namespace Nx.Shell;
@@ -30,8 +33,15 @@ public sealed class ShellApplication : Application
     /// <inheritdoc />
     public override void OnFrameworkInitializationCompleted()
     {
-        AvaloniaUiDispatcher dispatcher = new();
-        _shellViewModel = AppShellViewModel.CreateShowcaseShell(dispatcher, startInWorkspace: true);
+        UIDispatcher dispatcher = new();
+        LocalizationService localization = new();
+        InMemoryKnownHostStore knownHosts = new();
+        ServerConnectionGateway gateway = new(knownHosts, localization: localization);
+        _shellViewModel = AppShellViewModel.CreateShowcaseShell(
+            dispatcher,
+            startInWorkspace: true,
+            connectionGateway: gateway,
+            localization: localization);
         _shellViewModel.PropertyChanged += this.OnShellPropertyChanged;
         _shellViewModel.L.LocaleChanged += this.OnLocaleChanged;
         this.ApplyThemePreference(_shellViewModel.ThemePreference);

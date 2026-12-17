@@ -10,12 +10,13 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Identifiers;
+using Nx.Abstractions.Identity;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Identity;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
+using Nx.Infrastructure.Identifiers;
 using Nx.Infrastructure.Oidc;
 using Nx.Infrastructure.Security;
 using Xunit;
@@ -266,13 +267,16 @@ public sealed class IdentitySessionServiceTests
         {
             this.Time = new FakeTimeProvider(start);
             ConnectionNonceStore nonceStore = new(this.Time);
+            UuidV7IdGenerator ids = new();
+            OrganizationRbacService rbac = new(this.Store, this.Realtime, ids, this.Time);
             this.Service = new IdentitySessionService(
                 this.Store,
                 new SandboxOidcVerifier("Development"),
                 new Pbkdf2PasswordHasher(iterations: 1_000),
                 nonceStore,
+                rbac,
                 this.Realtime,
-                new UuidV7IdGenerator(),
+                ids,
                 this.Time,
                 NullLogger<IdentitySessionService>.Instance);
         }

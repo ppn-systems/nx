@@ -12,7 +12,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
-using Nx.Abstractions.Identifiers;
 using Nx.Application.Chat;
 using Nx.Application.Identity;
 using Nx.Contracts.Chat;
@@ -21,6 +20,7 @@ using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Host.Configuration;
+using Nx.Infrastructure.Identifiers;
 using Nx.Infrastructure.Oidc;
 using Nx.Infrastructure.Security;
 using Nx.Socket.Chat;
@@ -108,16 +108,18 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             NullLogger.Instance,
             realtime =>
             {
+                OrganizationRbacService rbac = new(_identityStore, realtime, idGenerator, _time);
                 IdentitySessionService service = new(
                     _identityStore,
                     oidc,
                     new Pbkdf2PasswordHasher(iterations: 1_000),
                     nonceStore,
+                    rbac,
                     realtime,
                     idGenerator,
                     _time,
                     NullLogger<IdentitySessionService>.Instance);
-                return (service, nonceStore.ClearConnection);
+                return (service, rbac, nonceStore.ClearConnection);
             },
             chatFactory: realtime => new ChatRoomService(
                 _chatStore,

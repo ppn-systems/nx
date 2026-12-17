@@ -11,7 +11,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
-using Nx.Abstractions.Identifiers;
 using Nx.Application.Chat;
 using Nx.Application.Identity;
 using Nx.Contracts.Common;
@@ -19,6 +18,7 @@ using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Host.Configuration;
+using Nx.Infrastructure.Identifiers;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Oidc;
 using Nx.Infrastructure.Persistence;
@@ -123,16 +123,18 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
             NullLogger.Instance,
             realtime =>
             {
+                OrganizationRbacService rbac = new(identityStore, realtime, idGenerator, TimeProvider.System);
                 IdentitySessionService service = new(
                     identityStore,
                     oidc,
                     new Pbkdf2PasswordHasher(iterations: 1_000),
                     nonceStore,
+                    rbac,
                     realtime,
                     idGenerator,
                     TimeProvider.System,
                     NullLogger<IdentitySessionService>.Instance);
-                return (service, nonceStore.ClearConnection);
+                return (service, rbac, nonceStore.ClearConnection);
             },
             chatFactory: realtime => new ChatRoomService(
                 chatStore,

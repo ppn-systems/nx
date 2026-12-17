@@ -109,4 +109,30 @@
   <data name="NewMessagesPillFormat" xml:space="preserve"><value>{0} new messages</value></data>
   <data name="MemberCountFormat" xml:space="preserve"><value>{0} members</value></data>
   <data name="MemberCountSingularFormat" xml:space="preserve"><value>{0} member</value></data>
+  <data name="ComposerOmnichannelReplyPlaceholder" xml:space="preserve"><value>Reply to customer... (type / for quick replies)</value></data>
+  <data name="UnreadMessagesDivider" xml:space="preserve"><value>Unread messages</value></data>
+  <data name="MessageRecalledShort" xml:space="preserve"><value>Message recalled</value></data>
+  <data name="MessageRecalledTombstone" xml:space="preserve"><value>Message was recalled</value></data>
+  <data name="MessageEditedLabel" xml:space="preserve"><value>edited</value></data>
+  <data name="PreviewInternalNotePrefix" xml:space="preserve"><value>Note: </value></data>
+  <data name="PreviewSelfPrefix" xml:space="preserve"><value>You: </value></data>
+  <data name="OverseeRoomSubtitle" xml:space="preserve"><value>Audited read-only Oversee</value></data>
+  <data name="PresenceOnline" xml:space="preserve"><value>Online</value></data>
+  <data name="PresenceOffline" xml:space="preserve"><value>Offline</value></data>
+  <data name="ReplyActionLabel" xml:space="preserve"><value>Reply</value></data>
+  <data name="QuoteReplyTooltip" xml:space="preserve"><value>Quote reply</value></data>
+  <data name="QuickReactHeartAccessibleName" xml:space="preserve"><value>React with heart</value></data>
+  <data name="InternalNoteCardPrefix" xml:space="preserve"><value>INTERNAL NOTE · </value></data>
+  <data name="TimeJustNow" xml:space="preserve"><value>Just now</value></data>
+  <data name="TimeMinutesAgoFormat" xml:space="preserve"><value>{0}m</value></data>
+  <data name="TimeYesterday" xml:space="preserve"><value>Yesterday</value></data>
+  <data name="TimeShortDatePattern" xml:space="preserve"><value>MM/dd</value></data>
+  <data name="DateTodayFormat" xml:space="preserve"><value>Today, {0}</value></data>
+  <data name="DateYesterdayFormat" xml:space="preserve"><value>Yesterday, {0}</value></data>
+  <data name="DateMonthDayPattern" xml:space="preserve"><value>MMM dd</value></data>
+  <data name="DateFullPattern" xml:space="preserve"><value>MMM dd, yyyy</value></data>
+  <data name="FallbackMemberNameFormat" xml:space="preserve"><value>Member {0}</value></data>
+  <data name="FallbackColleagueNameFormat" xml:space="preserve"><value>Teammate {0}</value></data>
+  <data name="QuoteOriginalAuthorFallback" xml:space="preserve"><value>Original message</value></data>
+  <data name="QuoteOriginalSnippetFallback" xml:space="preserve"><value>View quoted message</value></data>
 </root>

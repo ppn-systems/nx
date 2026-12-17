@@ -5,6 +5,7 @@ using System;
 using System.ComponentModel;
 using System.Globalization;
 using System.Resources;
+using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Platform;
 
 namespace Nx.UI.Core.Localization;
@@ -13,7 +14,7 @@ namespace Nx.UI.Core.Localization;
 /// <c>.resx</c>-backed localization service supporting live switching between Vietnamese (<c>vi-VN</c>) and English (<c>en-US</c>).
 /// Native AOT and trimming safe via <see cref="ResourceManager"/>.
 /// </summary>
-public sealed class LocalizationService : INotifyPropertyChanged
+public sealed class LocalizationService : ILocalizationService
 {
     private static readonly CultureInfo s_viCulture = CultureInfo.GetCultureInfo("vi-VN");
     private static readonly CultureInfo s_enCulture = CultureInfo.GetCultureInfo("en-US");
@@ -64,9 +65,6 @@ public sealed class LocalizationService : INotifyPropertyChanged
     /// <summary>Formats a localized template string by <paramref name="key"/> from <c>Strings.resx</c>.</summary>
     public string Format(string key, params object?[] args)
         => string.Format(this.ActiveCulture, this.Get(key), args);
-
-    /// <summary>Returns localized text for the active locale when no dynamic resource key is used.</summary>
-    public string Pick(string vi, string en) => _locale == AppLocale.Vietnamese ? vi : en;
 
     /// <summary>Formats <paramref name="count"/> new messages pill label.</summary>
     public string FormatNewMessagesPill(int count)

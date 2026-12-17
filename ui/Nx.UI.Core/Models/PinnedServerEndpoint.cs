@@ -2,11 +2,12 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 
 namespace Nx.UI.Core.Models;
 
 /// <summary>
-/// Pinned Nalix WebSocket server endpoint ready for authentication.
+/// Pinned WebSocket server endpoint ready for authentication.
 /// </summary>
 [SuppressMessage("Design", "CA1056:URI-like properties should not be strings", Justification = "Client endpoint record stores WebSocket URL string.")]
 public sealed record PinnedServerEndpoint
@@ -22,4 +23,21 @@ public sealed record PinnedServerEndpoint
 
     /// <summary>SSH-style <c>SHA256:...</c> fingerprint.</summary>
     public required string SshFingerprint { get; init; }
+
+    /// <summary>Shortened hex preview (<c>abcd1234…ef567890</c>) for UI display.</summary>
+    public string ShortPublicKeyHex
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(this.ServerPublicKeyHex))
+            {
+                return string.Empty;
+            }
+
+            string trimmed = this.ServerPublicKeyHex.Trim().ToLowerInvariant();
+            return trimmed.Length < 16
+                ? trimmed
+                : string.Create(CultureInfo.InvariantCulture, $"{trimmed[..8]}…{trimmed[^8..]}");
+        }
+    }
 }

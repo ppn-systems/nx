@@ -113,7 +113,7 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
     [ObservableProperty]
     public partial string TimestampText { get; set; }
 
-    /// <summary>Sender prefix on preview (<c>Bạn: </c>, <c>Minh Anh: </c>).</summary>
+    /// <summary>Sender prefix on preview (<c>You: </c>, <c>Alice: </c>).</summary>
     [ObservableProperty]
     public partial string PreviewPrefix { get; set; }
 

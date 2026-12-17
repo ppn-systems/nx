@@ -5,13 +5,14 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Security.Cryptography;
+using Nx.Abstractions.Identity;
 
 namespace Nx.Application.Identity;
 
 /// <summary>
 /// Manages short-lived, single-use OIDC nonces and failed-attempt throttling bound to each Nalix connection key.
 /// </summary>
-public sealed class ConnectionNonceStore
+public sealed class ConnectionNonceStore : IConnectionNonceStore
 {
     /// <summary>Maximum number of concurrent outstanding nonces permitted per connection.</summary>
     public const int MaxActiveNoncesPerConnection = 3;

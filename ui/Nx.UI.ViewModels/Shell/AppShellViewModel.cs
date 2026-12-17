@@ -6,12 +6,12 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
 using Nx.UI.Core.Services;
 using Nx.UI.Core.Text;
-using Nx.UI.Core.Trust;
 using Nx.UI.ViewModels.Collections;
 using Nx.UI.ViewModels.Onboarding;
 using Nx.UI.ViewModels.Workspace;
@@ -24,7 +24,7 @@ namespace Nx.UI.ViewModels.Shell;
 /// </summary>
 public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposable
 {
-    private readonly IUiDispatcher _dispatcher;
+    private readonly IUIDispatcher _dispatcher;
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
     private readonly Dictionary<string, WorkspaceViewModel> _scopes = new(StringComparer.Ordinal);
@@ -32,7 +32,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
     /// <summary>Initializes a new <see cref="AppShellViewModel"/>.</summary>
     public AppShellViewModel(
-        IUiDispatcher dispatcher,
+        IUIDispatcher dispatcher,
         IServerConnectionGateway connectionGateway,
         LocalizationService localization,
         TimeProvider? time = null)
@@ -100,12 +100,14 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
     /// <summary>Creates a ready-to-use shell with an optional pre-loaded Showcase workspace.</summary>
     public static AppShellViewModel CreateShowcaseShell(
-        IUiDispatcher dispatcher,
+        IUIDispatcher dispatcher,
         TimeProvider? time = null,
-        bool startInWorkspace = true)
+        bool startInWorkspace = true,
+        IServerConnectionGateway? connectionGateway = null,
+        LocalizationService? localization = null)
     {
-        NalixServerConnectionGateway gateway = new(new InMemoryKnownHostStore(), time);
-        LocalizationService loc = new();
+        IServerConnectionGateway gateway = connectionGateway ?? new ShowcaseServerConnectionGateway();
+        LocalizationService loc = localization ?? new();
         AppShellViewModel shell = new(dispatcher, gateway, loc, time);
 
         if (startInWorkspace)

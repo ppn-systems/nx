@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 using Nalix.Abstractions.Middleware;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Security;
-using Nx.Application.Identity;
+using Nx.Abstractions.Identity;
 using Nx.Contracts.Common;
 using Nx.Handlers.Internal;
 using Nx.Handlers.Security;
@@ -25,14 +25,14 @@ namespace Nx.Handlers.Middleware;
 internal sealed partial class OrganizationScopeMiddleware(
     ConnectionRegistry registry,
     ILogger logger,
-    IIdentitySessionService? identityService = null)
+    IOrganizationRbacService? rbacService = null)
     : IPacketMiddleware<IPacket>
 {
     private const ushort NalixFrameworkOpCodeMax = 0x00FF;
 
     private readonly ConnectionRegistry _registry = registry ?? throw new ArgumentNullException(nameof(registry));
     private readonly ILogger _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-    private readonly IIdentitySessionService? _identityService = identityService;
+    private readonly IOrganizationRbacService? _rbacService = rbacService;
 
     public async ValueTask InvokeAsync(IPacketContext<IPacket> context, Func<CancellationToken, ValueTask> next)
     {
@@ -72,9 +72,9 @@ internal sealed partial class OrganizationScopeMiddleware(
             return;
         }
 
-        if (_identityService is not null)
+        if (_rbacService is not null)
         {
-            Nx.Domain.Identity.EffectivePermissionSet? refreshed = await _identityService
+            Nx.Domain.Identity.EffectivePermissionSet? refreshed = await _rbacService
                 .RefreshPermissionsIfExpiredAsync(
                     principal.OrganizationId,
                     principal.MemberId,

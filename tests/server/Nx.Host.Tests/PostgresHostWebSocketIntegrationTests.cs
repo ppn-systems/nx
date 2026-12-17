@@ -11,13 +11,13 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
-using Nx.Abstractions.Identifiers;
 using Nx.Application.Identity;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Host.Configuration;
+using Nx.Infrastructure.Identifiers;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Oidc;
 using Nx.Infrastructure.Persistence;
@@ -135,16 +135,19 @@ public sealed class PostgresHostWebSocketIntegrationTests : IAsyncLifetime
             NullLogger.Instance,
             realtime =>
             {
+                UuidV7IdGenerator ids = new();
+                OrganizationRbacService rbac = new(store, realtime, ids, TimeProvider.System);
                 IdentitySessionService service = new(
                     store,
                     oidc,
                     new Pbkdf2PasswordHasher(iterations: 1_000),
                     nonceStore,
+                    rbac,
                     realtime,
-                    new UuidV7IdGenerator(),
+                    ids,
                     TimeProvider.System,
                     NullLogger<IdentitySessionService>.Instance);
-                return (service, nonceStore.ClearConnection);
+                return (service, rbac, nonceStore.ClearConnection);
             });
 
         await _runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);

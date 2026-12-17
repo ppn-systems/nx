@@ -59,7 +59,7 @@
 
 - **ViewModels & views (`tests/app/Nx.UI.Tests`):** uses `xunit` 2.9.x + `xunit.runner.visualstudio`
   with `Avalonia.Headless` + `Avalonia.Skia` (NOT `xunit.v3` or `Avalonia.Headless.XUnit`).
-  - ViewModel tests use a fake `IUiDispatcher` (synchronous), a fake transport, and an in-memory
+  - ViewModel tests use a fake `IUIDispatcher` (synchronous), a fake transport, and an in-memory
     SQLite.
   - Headless view tests cover:
     - compiled-binding smoke (every view instantiates with its design-time VM),

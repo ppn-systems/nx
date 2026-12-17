@@ -7,11 +7,12 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Npgsql;
-using Nx.Abstractions.Identifiers;
+using Nx.Abstractions.Identity;
 using Nx.Abstractions.Oidc;
 using Nx.Application.Chat;
 using Nx.Application.Identity;
 using Nx.Host.Configuration;
+using Nx.Infrastructure.Identifiers;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Oidc;
 using Nx.Infrastructure.Persistence;
@@ -113,16 +114,18 @@ public static partial class Program
                 logger,
                 realtime =>
                 {
+                    OrganizationRbacService rbacService = new(store, realtime, idGenerator, TimeProvider.System);
                     IdentitySessionService service = new(
                         store,
                         oidcVerifier,
                         passwordHasher,
                         nonceStore,
+                        rbacService,
                         realtime,
                         idGenerator,
                         TimeProvider.System,
                         loggerFactory.CreateLogger<IdentitySessionService>());
-                    return (service, nonceStore.ClearConnection);
+                    return (service, rbacService, nonceStore.ClearConnection);
                 },
                 chatFactory: realtime => new ChatRoomService(
                     chatStore,

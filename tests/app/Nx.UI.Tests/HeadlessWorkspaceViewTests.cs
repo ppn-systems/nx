@@ -37,7 +37,7 @@ public sealed class HeadlessWorkspaceViewTests
             async () =>
             {
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 17, 13, 30, 0, TimeSpan.Zero));
-                AppShellViewModel shell = AppShellViewModel.CreateShowcaseShell(new SynchronousUiDispatcher(), time, startInWorkspace: false);
+                AppShellViewModel shell = AppShellViewModel.CreateShowcaseShell(new SynchronousUIDispatcher(), time, startInWorkspace: false);
                 await using (shell.ConfigureAwait(true))
                 {
                     AppShellView view = new() { DataContext = shell };

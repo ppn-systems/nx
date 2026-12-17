@@ -4,7 +4,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Contracts.Identity;
+using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Services;
@@ -75,7 +75,7 @@ public sealed class ChooseServerViewModelTests
         vm.OrganizationSlugInput = "ppn";
         vm.EmailInput = "alice@ppn.vn";
         vm.PasswordInput = "wrong";
-        gateway.NextPasswordOutcome = new PasswordSignInOutcome(false, IdentityAuthFailure.InvalidCredentials, null);
+        gateway.NextPasswordOutcome = new PasswordSignInOutcome(false, SignInFailure.InvalidCredentials, null);
         await vm.SignInPasswordCommand.ExecuteAsync(null).ConfigureAwait(true);
         Assert.True(vm.HasError);
         Assert.Null(signedInSession);
@@ -83,7 +83,7 @@ public sealed class ChooseServerViewModelTests
         ShowcaseWorkspaceSession fakeSession = new();
         await using (fakeSession.ConfigureAwait(true))
         {
-            gateway.NextPasswordOutcome = new PasswordSignInOutcome(true, IdentityAuthFailure.None, fakeSession);
+            gateway.NextPasswordOutcome = new PasswordSignInOutcome(true, SignInFailure.None, fakeSession);
             vm.PasswordInput = "correct";
             await vm.SignInPasswordCommand.ExecuteAsync(null).ConfigureAwait(true);
 
@@ -103,7 +103,7 @@ public sealed class ChooseServerViewModelTests
     {
         public bool ForceMismatch { get; set; }
 
-        public PasswordSignInOutcome NextPasswordOutcome { get; set; } = new(false, IdentityAuthFailure.InvalidCredentials, null);
+        public PasswordSignInOutcome NextPasswordOutcome { get; set; } = new(false, SignInFailure.InvalidCredentials, null);
 
         public async Task<ServerConnectionOutcome> ProbeServerAsync(string rawServerInput, CancellationToken ct = default)
         {

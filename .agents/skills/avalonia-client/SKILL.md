@@ -34,7 +34,7 @@ them.
   reflection-based JSON. Use `System.Text.Json` source-generated contexts.
 - **ViewModels never reference Avalonia controls.** No `Control`, no `TopLevel`, no
   `Dispatcher.UIThread` in `ui/Nx.UI.ViewModels`. Platform services go behind interfaces
-  (`IUiDispatcher`, `ISecureStore`, `ILauncherService`, `IPushRegistrar`, `INotifier`, ...)
+  (`IUIDispatcher`, `ISecureStore`, `ILauncherService`, `IPushRegistrar`, `INotifier`, ...)
   that each head implements.
 - **Keep servers and accounts apart.** Every server+account pair gets its own scope: its own
   Nalix session, SQLite file, media cache, secure-store entries, and messenger. No static
@@ -52,7 +52,7 @@ them.
   generic or locally resolved title.
 - **The UI thread only renders.** Nalix callbacks arrive on SDK threads. Leave
   `TransportOptions.Dispatcher` unset. Write to the local store, then post batched UI updates
-  through `IUiDispatcher`, coalesced per frame (~16–50 ms). Never run SQLite, decoding, or
+  through `IUIDispatcher`, coalesced per frame (~16–50 ms). Never run SQLite, decoding, or
   markdown parsing on the UI thread.
 - **No secrets in plain files.** Tokens go only in the OS secure store (DPAPI/Credential
   Manager, Keychain, Android Keystore).
@@ -61,7 +61,7 @@ them.
 
 | Decision | Why |
 | :--- | :--- |
-| Layered projects: `Nx.Socket` → `Nx.UI.Core` → `Nx.UI.ViewModels` → `Nx.UI.Components` → `Nx.Shell` → heads | Heads stay thin. Logic is testable without UI. Desktop and mobile reuse 100% of logic. |
+| Layered projects: `Nx.UI.Core` → `Nx.UI.ViewModels` → `Nx.UI.Components` → `Nx.Shell` (bridging `Nx.Socket`) → heads | Heads stay thin. UI stays decoupled from transport. Desktop and mobile reuse 100% of logic. |
 | CommunityToolkit.Mvvm source generators (`[ObservableProperty]` on partial properties, `[RelayCommand]`) | Zero reflection. Generated INPC is trim/AOT-safe. |
 | `ListBox`/`ItemsControl` + `VirtualizingStackPanel`, chronological order, explicit anchor management | Built into Avalonia 12 core. `ItemsRepeater` is not in core; verify package status before using it. |
 | Messages carry `width/height` (+ TBD blurhash) for media | Reserved sizes keep the virtualizer from jumping during scroll and history paging. |

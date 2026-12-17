@@ -41,6 +41,10 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
         string deliveryGlyph,
         bool mentionsMe,
         string accessibleSummary,
+        string replyLabel,
+        string quoteReplyTooltip,
+        string quickReactAccessibleName,
+        string internalNotePrefix,
         IRelayCommand replyCommand,
         IRelayCommand jumpToQuoteCommand,
         IRelayCommand<string> quickReactCommand)
@@ -75,6 +79,10 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
         this.DeliveryGlyph = deliveryGlyph;
         this.MentionsMe = mentionsMe;
         this.AccessibleSummary = accessibleSummary;
+        this.ReplyLabel = replyLabel;
+        this.QuoteReplyTooltip = quoteReplyTooltip;
+        this.QuickReactAccessibleName = quickReactAccessibleName;
+        this.InternalNotePrefix = internalNotePrefix;
         this.ReplyCommand = replyCommand;
         this.JumpToQuoteCommand = jumpToQuoteCommand;
         this.QuickReactCommand = quickReactCommand;
@@ -163,6 +171,18 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
 
     /// <summary>Pre-composed accessible summary for screen readers.</summary>
     public string AccessibleSummary { get; }
+
+    /// <summary>Localized label for the inline reply button.</summary>
+    public string ReplyLabel { get; }
+
+    /// <summary>Localized tooltip/accessible label for the quote-reply button.</summary>
+    public string QuoteReplyTooltip { get; }
+
+    /// <summary>Localized accessible label for the quick heart reaction button.</summary>
+    public string QuickReactAccessibleName { get; }
+
+    /// <summary>Localized prefix for omnichannel internal-note cards.</summary>
+    public string InternalNotePrefix { get; }
 
     /// <summary>Whether this bubble is temporarily highlighted after a jump-to-quote action.</summary>
     [ObservableProperty]

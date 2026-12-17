@@ -6,8 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Nx.Contracts.Identity;
-using Nx.Socket.Trust;
+using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Services;
@@ -141,7 +140,7 @@ public sealed partial class ChooseServerViewModel : ObservableObject
 
     /// <summary>Shortened hex preview of the pending TOFU X25519 key.</summary>
     public string TofuPromptPublicKeyHex
-        => ServerKeyFingerprint.FormatShortHex(this.PendingTofuServer?.ServerPublicKeyHex);
+        => this.PendingTofuServer?.ShortPublicKeyHex ?? string.Empty;
 
     /// <summary>Localized SSH TOFU warning description formatted with the pending host key.</summary>
     public string TofuModalDescription
@@ -322,25 +321,18 @@ public sealed partial class ChooseServerViewModel : ObservableObject
                     : outcome.Detail),
         };
 
-    private string DescribeSignInFailure(IdentityAuthFailure failure)
+    private string DescribeSignInFailure(SignInFailure failure)
         => failure switch
         {
-            IdentityAuthFailure.NotProvisioned => _loc.Get("ErrorNotProvisionedMessage"),
-            IdentityAuthFailure.InvalidCredentials => _loc.Get("ErrorInvalidCredentialsMessage"),
-            IdentityAuthFailure.AccountDisabled => _loc.Get("ErrorAccountDisabledMessage"),
-            IdentityAuthFailure.OrganizationSuspended => _loc.Get("ErrorOrganizationSuspendedMessage"),
-            IdentityAuthFailure.None
-                or IdentityAuthFailure.InvalidRequest
-                or IdentityAuthFailure.InvalidToken
-                or IdentityAuthFailure.NonceMismatch
-                or IdentityAuthFailure.TenantNotAllowed
-                or IdentityAuthFailure.ServerUnactivated
-                or IdentityAuthFailure.RegistryUnavailable
-                or IdentityAuthFailure.SessionExpired
-                or IdentityAuthFailure.SessionRevoked
-                or IdentityAuthFailure.RateLimited
-                or IdentityAuthFailure.PasswordChangeRequired
-                or IdentityAuthFailure.InsufficientRolePriority
+            SignInFailure.NotProvisioned => _loc.Get("ErrorNotProvisionedMessage"),
+            SignInFailure.InvalidCredentials => _loc.Get("ErrorInvalidCredentialsMessage"),
+            SignInFailure.AccountDisabled => _loc.Get("ErrorAccountDisabledMessage"),
+            SignInFailure.OrganizationSuspended => _loc.Get("ErrorOrganizationSuspendedMessage"),
+            SignInFailure.None
+                or SignInFailure.InvalidRequest
+                or SignInFailure.RateLimited
+                or SignInFailure.PasswordChangeRequired
+                or SignInFailure.UnexpectedError
                 or _ => _loc.Get("ErrorNetworkDefaultMessage"),
         };
 }

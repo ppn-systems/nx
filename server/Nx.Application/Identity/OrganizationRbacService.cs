@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Identifiers;
+using Nx.Abstractions.Identity;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Realtime;
 using Nx.Domain.Identifiers;
@@ -18,7 +19,7 @@ namespace Nx.Application.Identity;
 /// Manages organization system/custom RBAC roles, inheritance DAG validation, permission-subset
 /// anti-escalation, time-boxed assignments, and live permission fan-out.
 /// </summary>
-public sealed class OrganizationRbacService
+public sealed class OrganizationRbacService : IOrganizationRbacService
 {
     private readonly IIdentityStore _store;
     private readonly IRealtimePublisher _realtime;
@@ -118,6 +119,31 @@ public sealed class OrganizationRbacService
 
         return next;
     }
+
+    /// <inheritdoc />
+    public ValueTask<EffectivePermissionSet?> RefreshPermissionsIfExpiredAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        EffectivePermissionSet currentPermissions,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(currentPermissions);
+
+        if (!currentPermissions.HasExpiredAssignmentAt(_timeProvider.GetUtcNow()))
+        {
+            return ValueTask.FromResult<EffectivePermissionSet?>(null);
+        }
+
+        return this.RefreshExpiredPermissionsCoreAsync(organizationId, memberId, ct);
+    }
+
+    private async ValueTask<EffectivePermissionSet?> RefreshExpiredPermissionsCoreAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        CancellationToken ct)
+        => await this
+            .RefreshMemberPermissionsAsync(organizationId, memberId, forceEmptyWhenNoAssignments: true, ct)
+            .ConfigureAwait(false);
 
     /// <summary>Lists all system and custom roles in <paramref name="context"/>'s organization.</summary>
     public async Task<IReadOnlyList<OrganizationRoleDefinition>> ListRolesAsync(

@@ -67,7 +67,7 @@ tests/
 - Collections:
   - Use a bulk-capable observable collection (`AddRange`/`InsertRange` raising one `Reset` or
     one ranged `Add`).
-  - Mutate only on the UI thread via `IUiDispatcher`.
+  - Mutate only on the UI thread via `IUIDispatcher`.
   - The SDK/store side produces immutable snapshots (`MessageItem` records). The ViewModel
     applies diffs.
 - Message item ViewModels are lightweight. They hold a pre-parsed render model (markdown AST,

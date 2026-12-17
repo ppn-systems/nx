@@ -5,6 +5,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.UI.Core.Abstractions;
 
 namespace Nx.UI.Core.Trust;
 

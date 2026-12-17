@@ -10,9 +10,9 @@ using Nalix.Network.Options;
 using Nalix.Runtime.Groups;
 using Nalix.Runtime.Handlers;
 using Nalix.Runtime.Middleware.Standard;
+using Nx.Abstractions.Chat;
+using Nx.Abstractions.Identity;
 using Nx.Abstractions.Realtime;
-using Nx.Application.Chat;
-using Nx.Application.Identity;
 using Nx.Handlers.Chat;
 using Nx.Handlers.Identity;
 using Nx.Handlers.Middleware;
@@ -31,7 +31,7 @@ internal static partial class Startup
     internal static HostRuntime BuildHost(
         HostOptions options,
         ILogger logger,
-        Func<IRealtimePublisher, (IIdentitySessionService Service, Action<ulong>? OnConnectionRemoved)>? identityFactory = null,
+        Func<IRealtimePublisher, (IIdentitySessionService Service, IOrganizationRbacService RbacService, Action<ulong>? OnConnectionRemoved)>? identityFactory = null,
         Action<INetworkApplicationBuilder>? configureExtraHandlers = null,
         Func<IRealtimePublisher, IChatRoomService>? chatFactory = null)
     {
@@ -47,9 +47,10 @@ internal static partial class Startup
         RealtimePublisher realtimePublisher = new(connectionHub, connectionHub, groupStore, registry);
 
         IIdentitySessionService? identityService = null;
+        IOrganizationRbacService? rbacService = null;
         if (identityFactory is not null)
         {
-            (identityService, onConnectionRemoved) = identityFactory(realtimePublisher);
+            (identityService, rbacService, onConnectionRemoved) = identityFactory(realtimePublisher);
         }
 
         IChatRoomService? chatService = chatFactory is not null ? chatFactory(realtimePublisher) : null;
@@ -60,6 +61,7 @@ internal static partial class Startup
             connectionHub,
             registry,
             identityService,
+            rbacService,
             chatService,
             realtimePublisher,
             configureExtraHandlers);
@@ -80,6 +82,7 @@ internal static partial class Startup
         ConnectionHub connectionHub,
         ConnectionRegistry registry,
         IIdentitySessionService? identityService,
+        IOrganizationRbacService? rbacService,
         IChatRoomService? chatService,
         RealtimePublisher? realtimePublisher,
         Action<INetworkApplicationBuilder>? configureExtraHandlers)
@@ -108,6 +111,11 @@ internal static partial class Startup
             _ = builder.MapHandlers(() => new IdentityHandlers(identityService, registry, realtimePublisher, chatService));
         }
 
+        if (rbacService is not null)
+        {
+            _ = builder.MapHandlers(() => new OrganizationRbacHandlers(rbacService, registry));
+        }
+
         if (chatService is not null)
         {
             _ = builder.MapHandlers(() => new ChatHandlers(chatService, registry));
@@ -121,7 +129,7 @@ internal static partial class Startup
                  .WithMiddleware(new ProtocolGateMiddleware(registry, logger))
                  .WithMiddleware(new RateLimitMiddleware())
                  .WithMiddleware(new TimeoutMiddleware())
-                 .WithMiddleware(new OrganizationScopeMiddleware(registry, logger, identityService))
+                 .WithMiddleware(new OrganizationScopeMiddleware(registry, logger, rbacService))
                  .WithMiddleware(new HandlerFaultMiddleware(logger))
                  .WithErrorHandling((ex, opcode) =>
                      LogDispatchFault(logger, ex, Guid.CreateVersion7(), opcode));

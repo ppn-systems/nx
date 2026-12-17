@@ -8,10 +8,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Core.Platform;
-using Nx.UI.Core.Services;
 using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Collections;
 using Nx.UI.ViewModels.Timeline;
@@ -24,7 +23,7 @@ namespace Nx.UI.ViewModels.Workspace;
 public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposable
 {
     private readonly IWorkspaceSession _session;
-    private readonly IUiDispatcher _dispatcher;
+    private readonly IUIDispatcher _dispatcher;
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
     private readonly Action? _onBadgeCountsChanged;
@@ -40,7 +39,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     /// <summary>Initializes a new <see cref="WorkspaceViewModel"/>.</summary>
     public WorkspaceViewModel(
         IWorkspaceSession session,
-        IUiDispatcher dispatcher,
+        IUIDispatcher dispatcher,
         LocalizationService localization,
         TimeProvider? time = null,
         Action? onBadgeCountsChanged = null)
@@ -294,21 +293,19 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     /// <summary>Localized composer placeholder text.</summary>
     public string ComposerWatermark
         => this.IsInternalNoteMode
-            ? _loc.Pick("Viết ghi chú nội bộ (chỉ đồng nghiệp xem được)...", "Write an internal note (teammates only)...")
+            ? _loc.Get("ComposerNotePlaceholder")
             : (this.IsOmnichannelRoom
-                ? _loc.Pick("Trả lời khách hàng... (gõ / để mở mẫu câu nhanh)", "Reply to customer... (type / for quick replies)")
-                : _loc.Pick("Nhập tin nhắn... (@ nhắc tên, Enter gửi, Shift+Enter xuống dòng)", "Message... (@ mention, Enter to send, Shift+Enter newline)"));
+                ? _loc.Get("ComposerOmnichannelReplyPlaceholder")
+                : _loc.Get("ComposerPublicPlaceholder"));
 
     /// <summary>Localized send button label.</summary>
     public string SendButtonLabel
         => this.IsInternalNoteMode
-            ? _loc.Pick("Lưu ghi chú", "Save note")
-            : _loc.Pick("Gửi", "Send");
+            ? _loc.Get("SaveNoteActionLabel")
+            : _loc.Get("SendActionLabel");
 
     /// <summary>Localized audited Oversee banner text.</summary>
-    public string OverseeBannerText => _loc.Pick(
-        "Chế độ giám sát chỉ đọc: mọi lượt xem được ghi nhật ký kiểm toán. Không thể gửi tin nhắn.",
-        "Audited read-only Oversee mode: views are logged. Sending is disabled.");
+    public string OverseeBannerText => _loc.Get("OverseeBannerText");
 
     /// <summary>Loads rooms and quick replies for this isolated server scope.</summary>
     public async Task InitializeAsync(CancellationToken ct = default)
@@ -740,18 +737,18 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         List<FilterTabItemViewModel> tabs = this.ActiveSection == WorkspaceSection.InternalChat
             ?
             [
-                new FilterTabItemViewModel(ConversationFilterKind.All, _loc.Pick("Tất cả", "All"), this.SelectFilter),
-                new FilterTabItemViewModel(ConversationFilterKind.Unread, _loc.Pick("Chưa đọc", "Unread"), this.SelectFilter),
-                new FilterTabItemViewModel(ConversationFilterKind.Mentions, _loc.Pick("Nhắc tên", "Mentions"), this.SelectFilter),
-                new FilterTabItemViewModel(ConversationFilterKind.Channels, _loc.Pick("Kênh", "Channels"), this.SelectFilter),
-                new FilterTabItemViewModel(ConversationFilterKind.Direct, _loc.Pick("Trực tiếp", "Direct"), this.SelectFilter),
+                new FilterTabItemViewModel(ConversationFilterKind.All, _loc.Get("FilterAll"), this.SelectFilter),
+                new FilterTabItemViewModel(ConversationFilterKind.Unread, _loc.Get("FilterUnread"), this.SelectFilter),
+                new FilterTabItemViewModel(ConversationFilterKind.Mentions, _loc.Get("FilterMentions"), this.SelectFilter),
+                new FilterTabItemViewModel(ConversationFilterKind.Channels, _loc.Get("FilterChannels"), this.SelectFilter),
+                new FilterTabItemViewModel(ConversationFilterKind.Direct, _loc.Get("FilterDirect"), this.SelectFilter),
             ]
             :
             [
-                new FilterTabItemViewModel(ConversationFilterKind.All, _loc.Pick("Tất cả", "All"), this.SelectFilter),
-                new FilterTabItemViewModel(ConversationFilterKind.Unread, _loc.Pick("Chưa đọc", "Unread"), this.SelectFilter),
-                new FilterTabItemViewModel(ConversationFilterKind.Zalo, "Zalo", this.SelectFilter),
-                new FilterTabItemViewModel(ConversationFilterKind.Messenger, "Messenger", this.SelectFilter),
+                new FilterTabItemViewModel(ConversationFilterKind.All, _loc.Get("FilterAll"), this.SelectFilter),
+                new FilterTabItemViewModel(ConversationFilterKind.Unread, _loc.Get("FilterUnread"), this.SelectFilter),
+                new FilterTabItemViewModel(ConversationFilterKind.Zalo, _loc.Get("FilterZalo"), this.SelectFilter),
+                new FilterTabItemViewModel(ConversationFilterKind.Messenger, _loc.Get("FilterMessenger"), this.SelectFilter),
             ];
 
         for (int i = 0; i < tabs.Count; i++)
@@ -832,7 +829,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
                 r.IsPinned,
                 r.IsMuted,
                 r.IsOverseeReadOnly,
-                RelativeTimeFormatter.FormatShort(r.LastActivityAtUtc, now, _loc.Locale),
+                RelativeTimeFormatter.FormatShort(r.LastActivityAtUtc, now, _loc),
                 r.LastMessageSenderPrefix,
                 r.LastMessagePreview,
                 draftSnippet,
@@ -891,7 +888,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
                 lastDate = msgLocalDate;
                 entries.Add(new DateSeparatorEntryViewModel(
                     string.Create(CultureInfo.InvariantCulture, $"date-{msgLocalDate:yyyyMMdd}"),
-                    RelativeTimeFormatter.FormatDateHeader(msg.CreatedAtUtc, now, _loc.Locale)));
+                    RelativeTimeFormatter.FormatDateHeader(msg.CreatedAtUtc, now, _loc)));
             }
 
             if (!unreadInserted && room.UnreadCount > 0 && msg.RoomSeq > room.LastReadSeq && !msg.IsMine)
@@ -899,7 +896,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
                 unreadInserted = true;
                 entries.Add(new UnreadDividerEntryViewModel(
                     "unread-divider",
-                    _loc.Pick("Tin nhắn chưa đọc", "Unread messages")));
+                    _loc.Get("UnreadMessagesDivider")));
             }
 
             if (msg.IsSystem)
@@ -963,13 +960,14 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
                     new AsyncRelayCommand(() => this.ToggleReactionCoreAsync(capturedRoomId, capturedMsgId, capturedEmoji))));
             }
 
+            string recalledShort = _loc.Get("MessageRecalledShort");
             string accessibleSummary = string.Create(
                 CultureInfo.InvariantCulture,
-                $"{msg.SenderName}, {clock}, {(msg.IsRecalled ? _loc.Pick("Tin nhắn đã thu hồi", "Message recalled") : msg.Body)}");
+                $"{msg.SenderName}, {clock}, {(msg.IsRecalled ? recalledShort : msg.Body)}");
 
             Guid msgIdForActions = msg.MessageId;
             string senderForReply = msg.SenderName;
-            string bodyForReply = msg.IsRecalled ? _loc.Pick("Tin nhắn đã thu hồi", "Message recalled") : msg.Body;
+            string bodyForReply = msg.IsRecalled ? recalledShort : msg.Body;
             Guid quoteTarget = msg.QuoteReply?.TargetMessageId ?? Guid.Empty;
 
             entries.Add(new MessageEntryViewModel(
@@ -987,7 +985,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
                 msg.SenderColorIndex,
                 msg.Body,
                 msg.IsRecalled,
-                _loc.Pick("Tin nhắn đã được thu hồi", "Message was recalled"),
+                _loc.Get("MessageRecalledTombstone"),
                 msg.QuoteReply is not null,
                 msg.QuoteReply?.AuthorName ?? string.Empty,
                 msg.QuoteReply?.Snippet ?? string.Empty,
@@ -995,10 +993,14 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
                 reactionVms,
                 clock,
                 msg.IsEdited,
-                _loc.Pick("đã sửa", "edited"),
+                _loc.Get("MessageEditedLabel"),
                 deliveryGlyph,
                 msg.MentionsMe,
                 accessibleSummary,
+                _loc.Get("ReplyActionLabel"),
+                _loc.Get("QuoteReplyTooltip"),
+                _loc.Get("QuickReactHeartAccessibleName"),
+                _loc.Get("InternalNoteCardPrefix"),
                 new RelayCommand(() => this.StartQuoteReply(msgIdForActions, senderForReply, bodyForReply)),
                 new RelayCommand(() => this.JumpToMessage(quoteTarget)),
                 new AsyncRelayCommand<string>(emoji => string.IsNullOrEmpty(emoji)
@@ -1095,8 +1097,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
                 LastReadSeq = this.ActiveRoomId == roomId && this.IsAtBottom ? Math.Max(room.LastReadSeq, message.RoomSeq) : room.LastReadSeq,
                 UnreadCount = incrementUnread ? room.UnreadCount + 1 : room.UnreadCount,
                 LastMessageSenderPrefix = message.IsInternalNote
-                    ? _loc.Pick("Ghi chú: ", "Note: ")
-                    : (message.IsMine ? _loc.Pick("Bạn: ", "You: ") : message.SenderName + ": "),
+                    ? _loc.Get("PreviewInternalNotePrefix")
+                    : (message.IsMine ? _loc.Get("PreviewSelfPrefix") : message.SenderName + ": "),
                 LastMessagePreview = message.Body,
                 LastActivityAtUtc = message.CreatedAtUtc,
             };
@@ -1178,14 +1180,14 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     {
         if (room.IsOverseeReadOnly)
         {
-            return _loc.Pick("Chế độ giám sát chỉ đọc · Có ghi nhật ký", "Audited read-only Oversee");
+            return _loc.Get("OverseeRoomSubtitle");
         }
 
         if (room.Kind == ConversationKind.Direct)
         {
             return room.IsOnline
-                ? _loc.Pick("Đang hoạt động", "Online")
-                : _loc.Pick("Ngoại tuyến", "Offline");
+                ? _loc.Get("PresenceOnline")
+                : _loc.Get("PresenceOffline");
         }
 
         if (room.Section == WorkspaceSection.Omnichannel)

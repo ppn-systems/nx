@@ -331,21 +331,21 @@
                                             </ItemsControl>
 
                                             <Button Command="{Binding ReplyCommand}"
-                                                    AutomationProperties.Name="Trả lời trích dẫn"
-                                                    ToolTip.Tip="Trả lời trích dẫn"
+                                                    AutomationProperties.Name="{Binding QuoteReplyTooltip}"
+                                                    ToolTip.Tip="{Binding QuoteReplyTooltip}"
                                                     Padding="7,2"
                                                     CornerRadius="999"
                                                     Background="Transparent"
                                                     Foreground="{DynamicResource Nx.TextMuted}">
                                                 <StackPanel Orientation="Horizontal" Spacing="3">
                                                     <PathIcon Data="{DynamicResource Nx.Icon.Reply}" Width="12" Height="12" />
-                                                    <TextBlock Text="Trả lời" FontSize="11" />
+                                                    <TextBlock Text="{Binding ReplyLabel}" FontSize="11" />
                                                 </StackPanel>
                                             </Button>
 
                                             <Button Command="{Binding QuickReactCommand}"
                                                     CommandParameter="❤️"
-                                                    AutomationProperties.Name="Thả tim"
+                                                    AutomationProperties.Name="{Binding QuickReactAccessibleName}"
                                                     Padding="6,2"
                                                     CornerRadius="999"
                                                     Background="Transparent">
@@ -425,14 +425,15 @@
 
                                     <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
                                         <Button Command="{Binding ReplyCommand}"
-                                                AutomationProperties.Name="Trả lời trích dẫn"
+                                                AutomationProperties.Name="{Binding QuoteReplyTooltip}"
+                                                ToolTip.Tip="{Binding QuoteReplyTooltip}"
                                                 Padding="7,2"
                                                 CornerRadius="999"
                                                 Background="Transparent"
                                                 Foreground="{DynamicResource Nx.TextMuted}">
                                             <StackPanel Orientation="Horizontal" Spacing="3">
                                                 <PathIcon Data="{DynamicResource Nx.Icon.Reply}" Width="12" Height="12" />
-                                                <TextBlock Text="Trả lời" FontSize="11" />
+                                                <TextBlock Text="{Binding ReplyLabel}" FontSize="11" />
                                             </StackPanel>
                                         </Button>
 
@@ -493,7 +494,7 @@
                                                        TextTrimming="CharacterEllipsis"
                                                        Margin="0,0,8,0"
                                                        Foreground="{DynamicResource Nx.InternalNoteAccent}">
-                                                <Run Text="GHI CHÚ NỘI BỘ · " />
+                                                <Run Text="{Binding InternalNotePrefix}" />
                                                 <Run Text="{Binding SenderName}" />
                                             </TextBlock>
                                             <TextBlock Grid.Column="3"

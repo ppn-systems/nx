@@ -1,0 +1,31 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using Nx.Domain.Identifiers;
+
+namespace Nx.Abstractions.Chat;
+
+/// <summary>
+/// Durable acknowledgement outcome of <see cref="IChatRoomService.SendMessageAsync"/>.
+/// </summary>
+public sealed record SendMessageResult
+{
+    /// <summary>Operation status.</summary>
+    public required ChatOperationStatus Status { get; init; }
+
+    /// <summary>Target room identifier.</summary>
+    public RoomId RoomId { get; init; }
+
+    /// <summary>Echoed client idempotency key.</summary>
+    public Guid ClientMessageId { get; init; }
+
+    /// <summary>Durable server-assigned message identifier.</summary>
+    public MessageId MessageId { get; init; }
+
+    /// <summary>Durable gapless per-room sequence.</summary>
+    public long RoomSeq { get; init; }
+
+    /// <summary>Server UTC commit timestamp.</summary>
+    public DateTimeOffset CreatedAtUtc { get; init; }
+}

@@ -109,4 +109,30 @@
   <data name="NewMessagesPillFormat" xml:space="preserve"><value>{0} tin nhắn mới</value></data>
   <data name="MemberCountFormat" xml:space="preserve"><value>{0} thành viên</value></data>
   <data name="MemberCountSingularFormat" xml:space="preserve"><value>{0} thành viên</value></data>
+  <data name="ComposerOmnichannelReplyPlaceholder" xml:space="preserve"><value>Trả lời khách hàng... (gõ / để mở mẫu câu nhanh)</value></data>
+  <data name="UnreadMessagesDivider" xml:space="preserve"><value>Tin nhắn chưa đọc</value></data>
+  <data name="MessageRecalledShort" xml:space="preserve"><value>Tin nhắn đã thu hồi</value></data>
+  <data name="MessageRecalledTombstone" xml:space="preserve"><value>Tin nhắn đã được thu hồi</value></data>
+  <data name="MessageEditedLabel" xml:space="preserve"><value>đã sửa</value></data>
+  <data name="PreviewInternalNotePrefix" xml:space="preserve"><value>Ghi chú: </value></data>
+  <data name="PreviewSelfPrefix" xml:space="preserve"><value>Bạn: </value></data>
+  <data name="OverseeRoomSubtitle" xml:space="preserve"><value>Chế độ giám sát chỉ đọc · Có ghi nhật ký</value></data>
+  <data name="PresenceOnline" xml:space="preserve"><value>Đang hoạt động</value></data>
+  <data name="PresenceOffline" xml:space="preserve"><value>Ngoại tuyến</value></data>
+  <data name="ReplyActionLabel" xml:space="preserve"><value>Trả lời</value></data>
+  <data name="QuoteReplyTooltip" xml:space="preserve"><value>Trả lời trích dẫn</value></data>
+  <data name="QuickReactHeartAccessibleName" xml:space="preserve"><value>Thả tim</value></data>
+  <data name="InternalNoteCardPrefix" xml:space="preserve"><value>GHI CHÚ NỘI BỘ · </value></data>
+  <data name="TimeJustNow" xml:space="preserve"><value>Vừa xong</value></data>
+  <data name="TimeMinutesAgoFormat" xml:space="preserve"><value>{0} phút</value></data>
+  <data name="TimeYesterday" xml:space="preserve"><value>Hôm qua</value></data>
+  <data name="TimeShortDatePattern" xml:space="preserve"><value>dd/MM</value></data>
+  <data name="DateTodayFormat" xml:space="preserve"><value>Hôm nay, {0}</value></data>
+  <data name="DateYesterdayFormat" xml:space="preserve"><value>Hôm qua, {0}</value></data>
+  <data name="DateMonthDayPattern" xml:space="preserve"><value>dd/MM</value></data>
+  <data name="DateFullPattern" xml:space="preserve"><value>dd 'tháng' MM, yyyy</value></data>
+  <data name="FallbackMemberNameFormat" xml:space="preserve"><value>Thành viên {0}</value></data>
+  <data name="FallbackColleagueNameFormat" xml:space="preserve"><value>Đồng nghiệp {0}</value></data>
+  <data name="QuoteOriginalAuthorFallback" xml:space="preserve"><value>Tin nhắn gốc</value></data>
+  <data name="QuoteOriginalSnippetFallback" xml:space="preserve"><value>Xem tin nhắn được trích dẫn</value></data>
 </root>
