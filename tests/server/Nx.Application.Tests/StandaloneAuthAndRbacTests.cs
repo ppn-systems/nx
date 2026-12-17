@@ -19,7 +19,6 @@ using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Infrastructure.Identifiers;
-using Nx.Infrastructure.Security;
 using Xunit;
 
 namespace Nx.Application.Tests;
@@ -83,7 +82,6 @@ public sealed class StandaloneAuthAndRbacTests
         OrganizationRbacService rbac = new(store, realtime, ids, time);
         IdentitySessionService identity = new(
             store,
-            new SessionTokenCodec(),
             new ConnectionAuthThrottle(),
             rbac,
             realtime,
@@ -256,7 +254,6 @@ public sealed class StandaloneAuthAndRbacTests
         ServerBootstrapService bootstrap = new(store, ids, time);
         IdentitySessionService identity = new(
             store,
-            new SessionTokenCodec(),
             new ConnectionAuthThrottle(),
             rbac,
             realtime,
@@ -417,7 +414,6 @@ public sealed class StandaloneAuthAndRbacTests
         ServerBootstrapService bootstrap = new(store, ids, time);
         IdentitySessionService identity = new(
             store,
-            new SessionTokenCodec(),
             new ConnectionAuthThrottle(),
             rbac,
             realtime,

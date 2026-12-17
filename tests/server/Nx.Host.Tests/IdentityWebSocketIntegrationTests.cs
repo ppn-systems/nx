@@ -27,7 +27,6 @@ using Nx.Domain.Identity;
 using Nx.Handlers.Security;
 using Nx.Host.Configuration;
 using Nx.Infrastructure.Identifiers;
-using Nx.Infrastructure.Security;
 using Nx.Socket.Identity;
 using Nx.Socket.Session;
 using Xunit;
@@ -86,7 +85,6 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
         await this.SeedMemberAsync(_adminId, "admin@ws.vn", "Admin", OrganizationRole.Admin, now).ConfigureAwait(false);
 
         ConnectionAuthThrottle authThrottle = new();
-        SessionTokenCodec tokenCodec = new();
 
         HostOptions options = new()
         {
@@ -109,7 +107,6 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
                 OrganizationRbacService rbac = new(_store, realtime, ids, _time);
                 IdentitySessionService service = new(
                     _store,
-                    tokenCodec,
                     authThrottle,
                     rbac,
                     realtime,

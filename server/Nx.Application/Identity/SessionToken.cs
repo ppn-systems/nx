@@ -6,15 +6,13 @@ using System.Text;
 using Nalix.Codec.Security.Hashing;
 using Nalix.Codec.Security.Primitives;
 using Nalix.Environment.Random;
-using Nx.Abstractions.Security;
 
-namespace Nx.Infrastructure.Security;
+namespace Nx.Application.Identity;
 
 /// <summary>
-/// Mints, hashes (Keccak-256), and constant-time compares opaque <c>nxs_</c> device session tokens
-/// using Nalix <see cref="Csprng"/>, <see cref="Keccak256"/>, and <see cref="BitwiseOperations"/>.
+/// Mints and hashes (Keccak-256) opaque <c>nxs_</c> device session tokens using Nalix cryptography.
 /// </summary>
-public sealed class SessionTokenCodec : ISessionTokenCodec
+public static class SessionToken
 {
     /// <summary>Prefix applied to all Nx opaque device session tokens for secret scanning.</summary>
     public const string TokenPrefix = "nxs_";
@@ -23,8 +21,8 @@ public sealed class SessionTokenCodec : ISessionTokenCodec
     private const int MinTokenLength = 40;
     private const int MaxTokenLength = 128;
 
-    /// <inheritdoc />
-    public (string Token, byte[] TokenHash) MintToken()
+    /// <summary>Mints a new CSPRNG <c>nxs_</c> token together with its Keccak-256 hash.</summary>
+    public static (string Token, byte[] TokenHash) Mint()
     {
         Span<byte> random = stackalloc byte[TokenByteLength];
         try
@@ -46,8 +44,8 @@ public sealed class SessionTokenCodec : ISessionTokenCodec
         }
     }
 
-    /// <inheritdoc />
-    public bool TryHashToken(string? rawToken, out byte[] hash)
+    /// <summary>Validates the <c>nxs_</c> format and computes the Keccak-256 hash of <paramref name="rawToken"/>.</summary>
+    public static bool TryHash(string? rawToken, out byte[] hash)
     {
         hash = [];
         if (string.IsNullOrWhiteSpace(rawToken))
@@ -73,8 +71,4 @@ public sealed class SessionTokenCodec : ISessionTokenCodec
         hash = Keccak256.HashData(Encoding.ASCII.GetBytes(trimmed));
         return true;
     }
-
-    /// <inheritdoc />
-    public bool HashesEqual(ReadOnlySpan<byte> left, ReadOnlySpan<byte> right)
-        => left.Length == right.Length && BitwiseOperations.FixedTimeEquals(left, right);
 }

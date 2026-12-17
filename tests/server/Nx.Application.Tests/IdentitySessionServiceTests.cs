@@ -19,7 +19,6 @@ using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Infrastructure.Identifiers;
-using Nx.Infrastructure.Security;
 using Xunit;
 
 namespace Nx.Application.Tests;
@@ -74,7 +73,7 @@ public sealed class IdentitySessionServiceTests
         SignInWithPasswordOutcome first = await harness.SignInPasswordAsync(10UL, "school-a", "teacher@school.edu.vn", deviceId);
 
         Assert.True(first.Succeeded);
-        Assert.StartsWith(SessionTokenCodec.TokenPrefix, first.SessionToken, StringComparison.Ordinal);
+        Assert.StartsWith(SessionToken.TokenPrefix, first.SessionToken, StringComparison.Ordinal);
         Assert.Equal(orgId, first.OrganizationId);
         Assert.Equal(memberId, first.MemberId);
         string token1 = first.SessionToken;
@@ -219,7 +218,6 @@ public sealed class IdentitySessionServiceTests
             OrganizationRbacService rbac = new(this.Store, this.Realtime, ids, this.Time);
             this.Service = new IdentitySessionService(
                 this.Store,
-                new SessionTokenCodec(),
                 authThrottle,
                 rbac,
                 this.Realtime,

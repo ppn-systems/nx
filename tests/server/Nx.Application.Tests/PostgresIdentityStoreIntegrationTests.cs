@@ -6,12 +6,12 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Security;
 using Npgsql;
+using Nx.Application.Identity;
 using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
-using Nx.Infrastructure.Security;
 using Testcontainers.PostgreSql;
 using Xunit;
 
@@ -197,8 +197,7 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
         Assert.Null(await store.GetMemberAsync(orgA, memberB).ConfigureAwait(true));
         Assert.Null(await store.FindMemberByEmailAsync(orgA, "b@b.vn").ConfigureAwait(true));
 
-        SessionTokenCodec tokenCodec = new();
-        (_, byte[] hashB1) = tokenCodec.MintToken();
+        (_, byte[] hashB1) = SessionToken.Mint();
         DeviceSessionId sessionBId = DeviceSessionId.NewVersion7();
         _ = await store.CompletePasswordSignInAsync(
             orgB,
@@ -248,7 +247,7 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
         Assert.False(crossRevoke);
 
         // Org B rotation keeps lookup table working for active and previous tokens.
-        (_, byte[] hashB2) = tokenCodec.MintToken();
+        (_, byte[] hashB2) = SessionToken.Mint();
         DeviceSessionRecord? rotated = await store.RotateDeviceSessionTokenAsync(
             orgB,
             sessionBId,

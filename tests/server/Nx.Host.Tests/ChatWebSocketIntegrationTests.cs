@@ -21,7 +21,6 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Host.Configuration;
 using Nx.Infrastructure.Identifiers;
-using Nx.Infrastructure.Security;
 using Nx.Socket.Chat;
 using Nx.Socket.Identity;
 using Nx.Socket.Session;
@@ -90,7 +89,6 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
         await this.SeedMemberAsync(_orgB, _malloryBId, "mallory@chatb.vn", "Mallory", OrganizationRole.Owner, now).ConfigureAwait(false);
 
         ConnectionAuthThrottle authThrottle = new();
-        SessionTokenCodec tokenCodec = new();
         UuidV7IdGenerator idGenerator = new();
 
         HostOptions options = new()
@@ -112,7 +110,6 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
                 OrganizationRbacService rbac = new(_identityStore, realtime, idGenerator, _time);
                 IdentitySessionService service = new(
                     _identityStore,
-                    tokenCodec,
                     authThrottle,
                     rbac,
                     realtime,

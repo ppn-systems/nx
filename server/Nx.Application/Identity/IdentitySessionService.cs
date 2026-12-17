@@ -7,12 +7,12 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nalix.Codec.Security.Hashing;
+using Nalix.Codec.Security.Primitives;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Identifiers;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Realtime;
-using Nx.Abstractions.Security;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
@@ -31,7 +31,6 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
     private static readonly TimeSpan s_absoluteSessionLifetime = TimeSpan.FromDays(90);
 
     private readonly IIdentityStore _store;
-    private readonly ISessionTokenCodec _tokenCodec;
     private readonly IConnectionAuthThrottle _authThrottle;
     private readonly IOrganizationRbacService _rbac;
     private readonly IRealtimePublisher _realtime;
@@ -43,7 +42,6 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
     /// <summary>Initializes a new <see cref="IdentitySessionService"/>.</summary>
     public IdentitySessionService(
         IIdentityStore store,
-        ISessionTokenCodec tokenCodec,
         IConnectionAuthThrottle authThrottle,
         IOrganizationRbacService rbacService,
         IRealtimePublisher realtime,
@@ -52,7 +50,6 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
         ILogger<IdentitySessionService> logger)
     {
         ArgumentNullException.ThrowIfNull(store);
-        ArgumentNullException.ThrowIfNull(tokenCodec);
         ArgumentNullException.ThrowIfNull(authThrottle);
         ArgumentNullException.ThrowIfNull(rbacService);
         ArgumentNullException.ThrowIfNull(realtime);
@@ -61,7 +58,6 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
         ArgumentNullException.ThrowIfNull(logger);
 
         _store = store;
-        _tokenCodec = tokenCodec;
         _authThrottle = authThrottle;
         _rbac = rbacService;
         _realtime = realtime;
@@ -163,7 +159,7 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
 
         _authThrottle.ResetAttempts(command.ConnectionKey);
         DateTimeOffset now = _timeProvider.GetUtcNow();
-        (string token, byte[] tokenHash) = _tokenCodec.MintToken();
+        (string token, byte[] tokenHash) = SessionToken.Mint();
         DeviceSessionRecord newSession = CreateNewDeviceSession(
             organization.Id,
             member.Id,
@@ -216,7 +212,7 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
         Guid deviceId,
         CancellationToken ct = default)
     {
-        if (deviceId == Guid.Empty || !_tokenCodec.TryHashToken(sessionToken, out byte[] presentedHash))
+        if (deviceId == Guid.Empty || !SessionToken.TryHash(sessionToken, out byte[] presentedHash))
         {
             return new AuthenticateSessionOutcome { Succeeded = false, Failure = IdentityAuthFailure.InvalidRequest };
         }
@@ -252,12 +248,12 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
             return new AuthenticateSessionOutcome { Succeeded = false, Failure = IdentityAuthFailure.SessionExpired };
         }
 
-        bool isCurrentToken = _tokenCodec.HashesEqual(presentedHash, session.TokenHash);
+        bool isCurrentToken = BitwiseOperations.FixedTimeEquals(presentedHash, session.TokenHash);
         bool isValidOverlap = !isCurrentToken
             && session.PrevTokenHash is not null
             && session.PrevValidUntil is not null
             && session.PrevValidUntil > now
-            && _tokenCodec.HashesEqual(presentedHash, session.PrevTokenHash);
+            && BitwiseOperations.FixedTimeEquals(presentedHash, session.PrevTokenHash);
 
         if (!isCurrentToken && !isValidOverlap)
         {
@@ -337,7 +333,7 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
             };
         }
 
-        (string newToken, byte[] newTokenHash) = _tokenCodec.MintToken();
+        (string newToken, byte[] newTokenHash) = SessionToken.Mint();
         DeviceSessionRecord? rotated = await _store.RotateDeviceSessionTokenAsync(
             organizationId,
             session.Id,

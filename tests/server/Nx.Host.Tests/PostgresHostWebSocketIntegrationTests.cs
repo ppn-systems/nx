@@ -20,7 +20,6 @@ using Nx.Host.Configuration;
 using Nx.Infrastructure.Identifiers;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
-using Nx.Infrastructure.Security;
 using Nx.Socket.Identity;
 using Nx.Socket.Session;
 using Testcontainers.PostgreSql;
@@ -140,7 +139,6 @@ public sealed class PostgresHostWebSocketIntegrationTests : IAsyncLifetime
         };
 
         ConnectionAuthThrottle authThrottle = new();
-        SessionTokenCodec tokenCodec = new();
 
         _runtime = Startup.BuildHost(
             options,
@@ -151,7 +149,6 @@ public sealed class PostgresHostWebSocketIntegrationTests : IAsyncLifetime
                 OrganizationRbacService rbac = new(store, realtime, ids, TimeProvider.System);
                 IdentitySessionService service = new(
                     store,
-                    tokenCodec,
                     authThrottle,
                     rbac,
                     realtime,

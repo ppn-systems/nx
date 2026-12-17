@@ -13,7 +13,6 @@ using Nx.Host.Configuration;
 using Nx.Infrastructure.Identifiers;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
-using Nx.Infrastructure.Security;
 
 namespace Nx.Host;
 
@@ -66,7 +65,6 @@ public static partial class Program
             PostgresChatStore chatStore = new(dataSource);
             ConnectionAuthThrottle authThrottle = new();
             UuidV7IdGenerator idGenerator = new();
-            SessionTokenCodec tokenCodec = new();
 
             if (!string.IsNullOrWhiteSpace(options.BootstrapOrganizationSlug)
                 && !string.IsNullOrWhiteSpace(options.BootstrapOwnerEmail)
@@ -93,7 +91,6 @@ public static partial class Program
                     OrganizationRbacService rbacService = new(store, realtime, idGenerator, TimeProvider.System);
                     IdentitySessionService service = new(
                         store,
-                        tokenCodec,
                         authThrottle,
                         rbacService,
                         realtime,

@@ -16,7 +16,6 @@ using Nx.Contracts.Identity.S2C;
 using Nx.Domain.Identity;
 using Nx.Host.Configuration;
 using Nx.Infrastructure.Identifiers;
-using Nx.Infrastructure.Security;
 using Nx.Socket.Session;
 using Xunit;
 
@@ -53,7 +52,6 @@ public sealed class StandaloneAuthWebSocketIntegrationTests : IAsyncLifetime
         }).ConfigureAwait(false);
 
         ConnectionAuthThrottle authThrottle = new();
-        SessionTokenCodec tokenCodec = new();
         HostOptions options = new()
         {
             EnvironmentName = "Development",
@@ -72,7 +70,6 @@ public sealed class StandaloneAuthWebSocketIntegrationTests : IAsyncLifetime
                 OrganizationRbacService rbac = new(_store, realtime, ids, _time);
                 IdentitySessionService service = new(
                     _store,
-                    tokenCodec,
                     authThrottle,
                     rbac,
                     realtime,

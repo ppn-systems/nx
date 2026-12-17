@@ -21,7 +21,6 @@ using Nx.Host.Configuration;
 using Nx.Infrastructure.Identifiers;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
-using Nx.Infrastructure.Security;
 using Nx.Socket.Chat;
 using Nx.Socket.Identity;
 using Nx.Socket.Session;
@@ -115,7 +114,6 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
         };
 
         ConnectionAuthThrottle authThrottle = new();
-        SessionTokenCodec tokenCodec = new();
         UuidV7IdGenerator idGenerator = new();
 
         _runtime = Startup.BuildHost(
@@ -127,7 +125,6 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
                 OrganizationRbacService rbac = new(identityStore, realtime, idGenerator, TimeProvider.System);
                 IdentitySessionService service = new(
                     identityStore,
-                    tokenCodec,
                     authThrottle,
                     rbac,
                     realtime,
