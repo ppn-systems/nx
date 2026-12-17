@@ -8,7 +8,7 @@ using Nx.Domain.Chat;
 namespace Nx.Abstractions.Chat;
 
 /// <summary>
-/// Outcome of <see cref="IChatRoomService.SyncRoomsAsync"/>.
+/// Outcome of <see cref="IRoomSyncService.SyncRoomsAsync"/>.
 /// </summary>
 public sealed record SyncRoomsResult
 {

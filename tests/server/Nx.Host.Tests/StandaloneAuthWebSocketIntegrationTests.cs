@@ -15,6 +15,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.S2C;
 using Nx.Domain.Identity;
 using Nx.Host.Configuration;
+using Nx.Server.TestDoubles;
 using Nx.Socket.Session;
 using Xunit;
 
@@ -24,7 +25,7 @@ namespace Nx.Host.Tests;
 public sealed class StandaloneAuthWebSocketIntegrationTests : IAsyncLifetime
 {
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 17, 15, 0, 0, TimeSpan.Zero));
-    private readonly TestIdentityStore _store = new();
+    private readonly InMemoryIdentityStore _store = new();
     private string _tempDir = string.Empty;
     private HostRuntime? _runtime;
     private Uri _wsUri = new("ws://127.0.0.1:57340/ws/");

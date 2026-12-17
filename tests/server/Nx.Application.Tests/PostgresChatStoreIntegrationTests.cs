@@ -136,8 +136,7 @@ public sealed class PostgresChatStoreIntegrationTests : IAsyncLifetime
                     Body = index == 0 ? "Nguyễn Văn Đạt báo cáo" : $"Tin nhắn số {index}",
                     MentionIds = index == 1 ? [bobA] : [],
                     NowUtc = now.AddSeconds(index),
-                },
-                Guid.CreateVersion7);
+                });
         }
 
         ChatStoreAppendResult[] sendResults = await Task.WhenAll(sendTasks).ConfigureAwait(true);
@@ -162,8 +161,7 @@ public sealed class PostgresChatStoreIntegrationTests : IAsyncLifetime
                 Kind = MessageKind.User,
                 Body = firstMsg.Body!,
                 NowUtc = now.AddMinutes(1),
-            },
-            Guid.CreateVersion7).ConfigureAwait(true);
+            }).ConfigureAwait(true);
 
         Assert.Equal(ChatStoreAppendStatus.Duplicate, dup.Status);
         Assert.Equal(firstMsg.Id, dup.Message!.Id);

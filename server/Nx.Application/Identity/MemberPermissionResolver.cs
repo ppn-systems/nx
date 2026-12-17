@@ -1,0 +1,140 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Abstractions.Identity;
+using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Realtime;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
+
+namespace Nx.Application.Identity;
+
+/// <summary>
+/// Resolves, refreshes, and pushes runtime effective RBAC permission sets for organization members.
+/// </summary>
+public sealed class MemberPermissionResolver : IMemberPermissionResolver
+{
+    private readonly IOrganizationRoleStore _roleStore;
+    private readonly IMemberDirectoryReader _memberDirectory;
+    private readonly ISessionRealtimeControl _realtimeControl;
+    private readonly TimeProvider _timeProvider;
+
+    /// <summary>Initializes a new <see cref="MemberPermissionResolver"/>.</summary>
+    public MemberPermissionResolver(
+        IOrganizationRoleStore roleStore,
+        IMemberDirectoryReader memberDirectory,
+        ISessionRealtimeControl realtimeControl,
+        TimeProvider timeProvider)
+    {
+        ArgumentNullException.ThrowIfNull(roleStore);
+        ArgumentNullException.ThrowIfNull(memberDirectory);
+        ArgumentNullException.ThrowIfNull(realtimeControl);
+        ArgumentNullException.ThrowIfNull(timeProvider);
+
+        _roleStore = roleStore;
+        _memberDirectory = memberDirectory;
+        _realtimeControl = realtimeControl;
+        _timeProvider = timeProvider;
+    }
+
+    /// <inheritdoc />
+    public async Task<EffectivePermissionSet> ResolveEffectivePermissionsAsync(
+        MemberRecord member,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(member);
+
+        IReadOnlyList<MemberAssignedRole> assignments = await _roleStore
+            .ListMemberRoleAssignmentsAsync(member.OrganizationId, member.Id, ct)
+            .ConfigureAwait(false);
+
+        if (assignments.Count > 0)
+        {
+            IReadOnlyList<OrganizationRoleDefinition> catalog = await _roleStore
+                .ListOrganizationRolesAsync(member.OrganizationId, ct)
+                .ConfigureAwait(false);
+
+            return EffectivePermissionSet.FromAssignedRoles(assignments, catalog, _timeProvider.GetUtcNow());
+        }
+
+        return SystemRoleCatalog.CompileFallback(member.OrganizationId, member.Role, member.Capabilities);
+    }
+
+    /// <inheritdoc />
+    public async Task<EffectivePermissionSet> RefreshMemberPermissionsAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        bool forceEmptyWhenNoAssignments,
+        CancellationToken ct = default)
+    {
+        IReadOnlyList<MemberAssignedRole> assignments = await _roleStore
+            .ListMemberRoleAssignmentsAsync(organizationId, memberId, ct)
+            .ConfigureAwait(false);
+
+        EffectivePermissionSet next;
+        if (assignments.Count > 0)
+        {
+            IReadOnlyList<OrganizationRoleDefinition> catalog = await _roleStore
+                .ListOrganizationRolesAsync(organizationId, ct)
+                .ConfigureAwait(false);
+            next = EffectivePermissionSet.FromAssignedRoles(assignments, catalog, _timeProvider.GetUtcNow());
+        }
+        else if (forceEmptyWhenNoAssignments)
+        {
+            next = EffectivePermissionSet.Empty;
+        }
+        else
+        {
+            MemberRecord? member = await _memberDirectory
+                .GetMemberAsync(organizationId, memberId, ct)
+                .ConfigureAwait(false);
+            next = member is not null
+                ? SystemRoleCatalog.CompileFallback(organizationId, member.Role, member.Capabilities)
+                : EffectivePermissionSet.Empty;
+        }
+
+        int newEpoch = await _roleStore
+            .UpdateMemberRoleSummaryAndBumpEpochAsync(
+                organizationId,
+                memberId,
+                next.ToSummaryRole(),
+                next.ToSummaryCapabilities(),
+                ct)
+            .ConfigureAwait(false);
+
+        await _realtimeControl
+            .NotifyMemberPermissionsChangedAsync(organizationId, memberId, next, newEpoch, ct)
+            .ConfigureAwait(false);
+
+        return next;
+    }
+
+    /// <inheritdoc />
+    public ValueTask<EffectivePermissionSet?> RefreshPermissionsIfExpiredAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        EffectivePermissionSet currentPermissions,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(currentPermissions);
+
+        if (!currentPermissions.HasExpiredAssignmentAt(_timeProvider.GetUtcNow()))
+        {
+            return ValueTask.FromResult<EffectivePermissionSet?>(null);
+        }
+
+        return this.RefreshExpiredPermissionsCoreAsync(organizationId, memberId, ct);
+    }
+
+    private async ValueTask<EffectivePermissionSet?> RefreshExpiredPermissionsCoreAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        CancellationToken ct)
+        => await this
+            .RefreshMemberPermissionsAsync(organizationId, memberId, forceEmptyWhenNoAssignments: true, ct)
+            .ConfigureAwait(false);
+}

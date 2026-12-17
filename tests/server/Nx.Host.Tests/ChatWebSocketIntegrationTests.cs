@@ -20,6 +20,7 @@ using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Host.Configuration;
+using Nx.Server.TestDoubles;
 using Nx.Socket.Chat;
 using Nx.Socket.Identity;
 using Nx.Socket.Session;
@@ -31,8 +32,8 @@ namespace Nx.Host.Tests;
 public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
 {
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 17, 12, 0, 0, TimeSpan.Zero));
-    private readonly TestIdentityStore _identityStore = new();
-    private readonly TestChatStore _chatStore = new();
+    private readonly InMemoryIdentityStore _identityStore = new();
+    private readonly InMemoryChatStore _chatStore = new();
     private string _tempDir = string.Empty;
     private HostRuntime? _runtime;
     private Uri _wsUri = new("ws://127.0.0.1:57330/ws/");

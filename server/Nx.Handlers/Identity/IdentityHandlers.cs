@@ -35,23 +35,23 @@ public sealed class IdentityHandlers
 {
     private readonly IIdentitySessionService _identityService;
     private readonly ConnectionRegistry _registry;
-    private readonly IRealtimePublisher _realtime;
-    private readonly IChatRoomService? _chatService;
+    private readonly IRealtimeGroupManager _realtimeGroups;
+    private readonly IConnectionRoomBinder? _roomBinder;
 
     internal IdentityHandlers(
         IIdentitySessionService identityService,
         ConnectionRegistry registry,
-        IRealtimePublisher realtime,
-        IChatRoomService? chatService = null)
+        IRealtimeGroupManager realtimeGroups,
+        IConnectionRoomBinder? roomBinder = null)
     {
         ArgumentNullException.ThrowIfNull(identityService);
         ArgumentNullException.ThrowIfNull(registry);
-        ArgumentNullException.ThrowIfNull(realtime);
+        ArgumentNullException.ThrowIfNull(realtimeGroups);
 
         _identityService = identityService;
         _registry = registry;
-        _realtime = realtime;
-        _chatService = chatService;
+        _realtimeGroups = realtimeGroups;
+        _roomBinder = roomBinder;
     }
 
     /// <summary>Opcode <c>0x100A</c>. Signs in with organization slug, email, and password.</summary>
@@ -203,19 +203,6 @@ public sealed class IdentityHandlers
         await _identityService.SignOutAsync(rc, allDevices, ct).ConfigureAwait(false);
         await PacketReplies.SendMutationAsync(sender, OpStatus.Ok, IdentityOpCode.SignOutSession, ct)
             .ConfigureAwait(false);
-
-        if (allDevices)
-        {
-            await _realtime
-                .DisconnectMemberAsync(rc.OrganizationId, rc.MemberId, SessionRevokeReason.UserSignOut, ct)
-                .ConfigureAwait(false);
-        }
-        else
-        {
-            await _realtime
-                .DisconnectDeviceSessionAsync(rc.OrganizationId, rc.MemberId, rc.DeviceSessionId, SessionRevokeReason.UserSignOut, ct)
-                .ConfigureAwait(false);
-        }
     }
 
     /// <summary>Opcode <c>0x1008</c>. Revokes a specific device session inside the caller's organization.</summary>
@@ -340,13 +327,13 @@ public sealed class IdentityHandlers
                 permissions,
                 revocationEpoch));
 
-        await _realtime
+        await _realtimeGroups
             .JoinAuthenticatedGroupsAsync(connection.ConnectionId, organizationId, memberId, ct)
             .ConfigureAwait(false);
 
-        if (_chatService is not null && _registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
+        if (_roomBinder is not null && _registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
         {
-            await _chatService.BindConnectionRoomsAsync(rc, ct).ConfigureAwait(false);
+            await _roomBinder.BindConnectionRoomsAsync(rc, ct).ConfigureAwait(false);
         }
     }
 

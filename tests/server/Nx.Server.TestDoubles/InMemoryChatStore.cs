@@ -11,9 +11,9 @@ using Nx.Contracts.Chat;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Application.Tests;
+namespace Nx.Server.TestDoubles;
 
-internal sealed class InMemoryChatStore : IChatStore
+public sealed class InMemoryChatStore : IChatStore
 {
     private readonly System.Threading.Lock _gate = new();
     private readonly Dictionary<(OrganizationId OrgId, RoomId RoomId), RoomRecord> _rooms = [];
@@ -23,6 +23,8 @@ internal sealed class InMemoryChatStore : IChatStore
 
     public void SeedRoom(RoomRecord room, params RoomMemberRecord[] members)
     {
+        ArgumentNullException.ThrowIfNull(room);
+        ArgumentNullException.ThrowIfNull(members);
         lock (_gate)
         {
             _rooms[(room.OrganizationId, room.Id)] = room;
@@ -169,6 +171,8 @@ internal sealed class InMemoryChatStore : IChatStore
         IReadOnlyList<RoomMemberRecord> initialMembers,
         CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(room);
+        ArgumentNullException.ThrowIfNull(initialMembers);
         _ = ct;
         lock (_gate)
         {
@@ -225,6 +229,7 @@ internal sealed class InMemoryChatStore : IChatStore
         DateTimeOffset nowUtc,
         CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(memberIds);
         _ = ct;
         lock (_gate)
         {
@@ -289,9 +294,9 @@ internal sealed class InMemoryChatStore : IChatStore
     public Task<ChatStoreAppendResult> AppendMessageAsync(
         OrganizationId organizationId,
         ChatStoreAppendRequest request,
-        Func<Guid> outboxIdFactory,
         CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(request);
         _ = ct;
         lock (_gate)
         {
@@ -406,7 +411,7 @@ internal sealed class InMemoryChatStore : IChatStore
                     continue;
                 }
 
-                NotificationReason? reason = EvaluateNotificationReason(
+                NotificationReason? reason = NotificationPolicy.EvaluateReason(
                     room.Kind,
                     member,
                     mentionedSet.Contains(member.MemberId),
@@ -418,7 +423,7 @@ internal sealed class InMemoryChatStore : IChatStore
                     _outbox.Add(new NotificationOutboxEntry
                     {
                         OrganizationId = organizationId,
-                        Id = outboxIdFactory(),
+                        Id = Guid.CreateVersion7(),
                         MemberId = member.MemberId,
                         RoomId = request.RoomId,
                         RoomSeq = nextSeq,
@@ -620,44 +625,5 @@ internal sealed class InMemoryChatStore : IChatStore
                 _members[(organizationId, roomId, memberId)] = member with { MutedUntil = mutedUntil };
             }
         }
-    }
-
-    private static NotificationReason? EvaluateNotificationReason(
-        RoomKind roomKind,
-        RoomMemberRecord recipient,
-        bool isDirectMention,
-        bool isMentionAll,
-        bool isQuoteReply)
-    {
-        NotifyLevel effectiveLevel = recipient.NotifyLevel == NotifyLevel.Default
-            ? (roomKind is RoomKind.Direct or RoomKind.PrivateChannel ? NotifyLevel.All : NotifyLevel.Mentions)
-            : recipient.NotifyLevel;
-
-        if (effectiveLevel == NotifyLevel.None)
-        {
-            return isDirectMention ? NotificationReason.DirectMention : null;
-        }
-
-        if (isDirectMention)
-        {
-            return NotificationReason.DirectMention;
-        }
-
-        if (isQuoteReply)
-        {
-            return NotificationReason.QuoteReply;
-        }
-
-        if (isMentionAll)
-        {
-            return NotificationReason.MentionAll;
-        }
-
-        if (roomKind == RoomKind.Direct)
-        {
-            return NotificationReason.DirectMessage;
-        }
-
-        return effectiveLevel == NotifyLevel.All ? NotificationReason.ChannelMessage : null;
     }
 }

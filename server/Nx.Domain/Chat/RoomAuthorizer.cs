@@ -3,6 +3,7 @@
 
 using System;
 using Nx.Contracts.Chat;
+using Nx.Contracts.Identity;
 using Nx.Domain.Identity;
 
 namespace Nx.Domain.Chat;
@@ -58,6 +59,19 @@ public static class RoomAuthorizer
         return true;
     }
 
+    /// <summary>
+    /// Returns true if the caller can use <c>@all</c> mentions in the room, allowing org admins and owners
+    /// in large channels alongside room moderators.
+    /// </summary>
+    public static bool CanMentionAll(
+        EffectivePermissionSet permissions,
+        OrganizationRole callerRole,
+        RoomMemberRecord? membership,
+        int memberCount,
+        int largeChannelThreshold)
+        => CanMentionAll(permissions, membership, memberCount, largeChannelThreshold)
+            || (membership is not null && callerRole is OrganizationRole.Admin or OrganizationRole.Owner);
+
     /// <summary>Returns true if the caller can add members to <paramref name="room"/>.</summary>
     public static bool CanAddMembers(
         EffectivePermissionSet permissions,
@@ -83,5 +97,33 @@ public static class RoomAuthorizer
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Returns true if the caller can add members to <paramref name="room"/> as either a room moderator/owner
+    /// with <see cref="Permissions.ChatRoomManageMembers"/> or an org admin/owner on a public channel.
+    /// </summary>
+    public static bool CanAddMembers(
+        EffectivePermissionSet permissions,
+        OrganizationRole callerRole,
+        RoomRecord room,
+        RoomMemberRecord? callerMembership)
+    {
+        ArgumentNullException.ThrowIfNull(permissions);
+        ArgumentNullException.ThrowIfNull(room);
+
+        if (room.Kind == RoomKind.Direct)
+        {
+            return false;
+        }
+
+        bool isRoomModerator = callerMembership is not null
+            && callerMembership.Role is RoomMemberRole.Moderator or RoomMemberRole.Owner
+            && permissions.HasPermission(Permissions.ChatRoomManageMembers);
+
+        bool isPublicChannelOrgAdmin = room.Kind == RoomKind.PublicChannel
+            && callerRole is OrganizationRole.Admin or OrganizationRole.Owner;
+
+        return isRoomModerator || isPublicChannelOrgAdmin;
     }
 }

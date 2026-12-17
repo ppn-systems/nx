@@ -16,6 +16,7 @@ using Avalonia.VisualTree;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
+using Nx.UI.Core.Storage;
 
 namespace Nx.UI.Components.Services;
 
@@ -37,15 +38,9 @@ public sealed class VisualScreenCaptureService : IScreenCaptureService
         ArgumentNullException.ThrowIfNull(rootControl);
         _rootControl = rootControl;
         _time = time ?? TimeProvider.System;
-        if (string.IsNullOrWhiteSpace(captureDirectory))
-        {
-            string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            _captureDirectory = Path.Combine(localAppData, "PPNSystems", "Nx", "captures");
-        }
-        else
-        {
-            _captureDirectory = captureDirectory;
-        }
+        _captureDirectory = string.IsNullOrWhiteSpace(captureDirectory)
+            ? ClientStoragePaths.CapturesDirectory
+            : captureDirectory;
     }
 
     /// <summary>Number of clean captures that temporarily cloaked the outer host window.</summary>

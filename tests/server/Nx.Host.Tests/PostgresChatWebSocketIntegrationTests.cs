@@ -20,6 +20,7 @@ using Nx.Domain.Identity;
 using Nx.Host.Configuration;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
+using Nx.Server.TestDoubles;
 using Nx.Socket.Chat;
 using Nx.Socket.Identity;
 using Nx.Socket.Session;

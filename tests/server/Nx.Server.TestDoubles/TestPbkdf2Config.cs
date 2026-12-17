@@ -4,10 +4,14 @@
 using Nalix.Codec.Options;
 using Nalix.Environment.Configuration;
 
-namespace Nx.Application.Tests;
+namespace Nx.Server.TestDoubles;
 
-internal static class TestPbkdf2Config
+/// <summary>
+/// Configures fast PBKDF2 iteration counts for unit and integration tests.
+/// </summary>
+public static class TestPbkdf2Config
 {
+    /// <summary>Sets PBKDF2 iterations to 1,000 for fast test execution.</summary>
     public static void EnsureFastIterations()
     {
         SecurityOptions security = ConfigurationManager.Instance.Get<SecurityOptions>();

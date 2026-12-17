@@ -3,6 +3,8 @@
 
 using System;
 using System.Collections.Generic;
+using Nx.Contracts.Identity;
+using Nx.Domain.Identity;
 
 namespace Nx.Handlers.Internal;
 
@@ -31,5 +33,27 @@ internal static class IdentityWireMapper
 
         parsed = result;
         return true;
+    }
+
+    public static OrganizationRoleDefinitionWire[] ToWireRoles(IReadOnlyList<OrganizationRoleDefinition> roles)
+    {
+        OrganizationRoleDefinitionWire[] wireRoles = new OrganizationRoleDefinitionWire[roles.Count];
+        for (int i = 0; i < roles.Count; i++)
+        {
+            OrganizationRoleDefinition role = roles[i];
+            wireRoles[i] = new OrganizationRoleDefinitionWire
+            {
+                RoleId = role.Id.Value,
+                Slug = role.Slug,
+                DisplayName = role.DisplayName,
+                Priority = role.Priority,
+                AuthorityTier = role.AuthorityTier,
+                IsSystem = role.IsSystem,
+                Permissions = [.. role.Permissions],
+                Inherits = [.. role.Inherits],
+            };
+        }
+
+        return wireRoles;
     }
 }

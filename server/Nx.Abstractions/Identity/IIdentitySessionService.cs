@@ -14,7 +14,7 @@ namespace Nx.Abstractions.Identity;
 /// Application service orchestrating standalone password sign-in, device session issuance/rotation,
 /// pre-provisioned member creation, and password self-service.
 /// </summary>
-public interface IIdentitySessionService
+public interface IIdentitySessionService : IMemberAccountService
 {
     /// <summary>Signs in a pre-provisioned member using organization slug, email, and password.</summary>
     Task<SignInWithPasswordOutcome> SignInWithPasswordAsync(
@@ -38,17 +38,5 @@ public interface IIdentitySessionService
         RequestContext context,
         MemberId targetMemberId,
         DeviceSessionId targetSessionId,
-        CancellationToken ct = default);
-
-    /// <summary>Pre-provisions a member account inside the caller's organization.</summary>
-    Task<ProvisionMemberOutcome> ProvisionMemberAsync(
-        RequestContext context,
-        ProvisionMemberCommand command,
-        CancellationToken ct = default);
-
-    /// <summary>Changes the authenticated caller's own password.</summary>
-    Task<OpStatus> ChangeOwnPasswordAsync(
-        RequestContext context,
-        ChangeOwnPasswordCommand command,
         CancellationToken ct = default);
 }

@@ -9,7 +9,7 @@ using Nx.Domain.Identifiers;
 namespace Nx.Abstractions.Chat;
 
 /// <summary>
-/// Outcome of <see cref="IChatRoomService.GetRoomHistoryAsync"/>.
+/// Outcome of <see cref="IRoomSyncService.GetRoomHistoryAsync"/>.
 /// </summary>
 public sealed record GetRoomHistoryResult
 {

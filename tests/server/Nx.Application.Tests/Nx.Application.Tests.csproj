@@ -23,6 +23,7 @@
         <ProjectReference Include="..\..\..\server\Nx.Application\Nx.Application.csproj" />
         <ProjectReference Include="..\..\..\server\Nx.Domain\Nx.Domain.csproj" />
         <ProjectReference Include="..\..\..\server\Nx.Infrastructure\Nx.Infrastructure.csproj" />
+        <ProjectReference Include="..\Nx.Server.TestDoubles\Nx.Server.TestDoubles.csproj" />
     </ItemGroup>
 
 </Project>

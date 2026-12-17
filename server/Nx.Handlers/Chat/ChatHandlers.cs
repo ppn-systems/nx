@@ -16,7 +16,6 @@ using Nx.Contracts.Chat;
 using Nx.Contracts.Chat.C2S;
 using Nx.Contracts.Chat.S2C;
 using Nx.Contracts.Common;
-using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Handlers.Internal;
@@ -48,7 +47,7 @@ public sealed class ChatHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
-    [RequirePermission(Permissions.ChatMessagePost)]
+    [RequirePermission(Permissions.SessionManageOwn)]
     public async ValueTask HandleOpenDirectRoomAsync(IPacketContext<OpenDirectRoom> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -74,7 +73,7 @@ public sealed class ChatHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(10, 5)]
     [PacketTimeout(5_000)]
-    [RequirePermission(Permissions.ChatMessagePost)]
+    [RequirePermission(Permissions.SessionManageOwn)]
     public async ValueTask HandleCreateChannelAsync(IPacketContext<CreateChannel> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -82,7 +81,7 @@ public sealed class ChatHandlers
         IConnection connection = context.Connection;
         IPacketSender sender = context.Sender;
         CancellationToken ct = context.CancellationToken;
-        CreateChannelCommand command = BuildCreateChannelCommand(context.Packet);
+        CreateChannelCommand command = ChatWireMapper.ToCreateChannelCommand(context.Packet);
 
         if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
         {
@@ -100,7 +99,7 @@ public sealed class ChatHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
-    [RequirePermission(Permissions.ChatMessagePost)]
+    [RequirePermission(Permissions.ChatChannelJoinPublic)]
     public async ValueTask HandleJoinPublicChannelAsync(IPacketContext<JoinPublicChannel> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -128,7 +127,7 @@ public sealed class ChatHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
-    [RequirePermission(Permissions.ChatMessagePost)]
+    [RequirePermission(Permissions.ChatRoomManageMembers)]
     public async ValueTask HandleAddRoomMembersAsync(IPacketContext<AddRoomMembers> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -137,7 +136,7 @@ public sealed class ChatHandlers
         IPacketSender sender = context.Sender;
         CancellationToken ct = context.CancellationToken;
         RoomId roomId = new(context.Packet.RoomId);
-        IReadOnlyList<MemberId> memberIds = ToMemberIdList(context.Packet.MemberIds);
+        IReadOnlyList<MemberId> memberIds = ChatWireMapper.ToMemberIdList(context.Packet.MemberIds);
 
         if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
         {
@@ -157,7 +156,7 @@ public sealed class ChatHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
-    [RequirePermission(Permissions.ChatMessagePost)]
+    [RequirePermission(Permissions.SessionManageOwn)]
     public async ValueTask HandleLeaveRoomAsync(IPacketContext<LeaveRoom> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -195,7 +194,7 @@ public sealed class ChatHandlers
         CancellationToken ct = context.CancellationToken;
         Guid roomGuid = context.Packet.RoomId;
         Guid clientMsgGuid = context.Packet.ClientMessageId;
-        SendMessageCommand command = BuildSendMessageCommand(context.Packet);
+        SendMessageCommand command = ChatWireMapper.ToSendMessageCommand(context.Packet);
 
         if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
         {
@@ -282,7 +281,7 @@ public sealed class ChatHandlers
         {
             SyncRoomsReply reply = lease.Value;
             reply.Status = result.Status;
-            reply.Rooms = result.Status == OpStatus.Ok ? MapRoomSummaries(result.Rooms) : [];
+            reply.Rooms = result.Status == OpStatus.Ok ? ChatWireMapper.ToWireRoomSummaries(result.Rooms) : [];
             await sender.ReplyAsync(reply, ct).DisposeOnCompletionAsync(lease).ConfigureAwait(false);
         }
         catch
@@ -327,7 +326,7 @@ public sealed class ChatHandlers
             reply.RoomId = roomGuid;
             reply.HeadSeq = result.HeadSeq;
             reply.Limited = result.Limited;
-            reply.Messages = result.Status == OpStatus.Ok ? MapMessages(result.Messages) : [];
+            reply.Messages = result.Status == OpStatus.Ok ? ChatWireMapper.ToWireMessages(result.Messages) : [];
             await sender.ReplyAsync(reply, ct).DisposeOnCompletionAsync(lease).ConfigureAwait(false);
         }
         catch
@@ -373,7 +372,7 @@ public sealed class ChatHandlers
             reply.Status = result.Status;
             reply.RoomId = roomGuid;
             reply.HasMore = result.HasMore;
-            reply.Messages = result.Status == OpStatus.Ok ? MapMessages(result.Messages) : [];
+            reply.Messages = result.Status == OpStatus.Ok ? ChatWireMapper.ToWireMessages(result.Messages) : [];
             await sender.ReplyAsync(reply, ct).DisposeOnCompletionAsync(lease).ConfigureAwait(false);
         }
         catch
@@ -385,44 +384,35 @@ public sealed class ChatHandlers
 
     private static ValueTask SendOpenRoomErrorAsync(IPacketSender sender, OpStatus status, CancellationToken ct)
     {
-        PacketScope<OpenRoomReply> lease = PacketFactory<OpenRoomReply>.Acquire();
-        try
-        {
-            lease.Value.Status = status;
-            lease.Value.RoomId = Guid.Empty;
-            lease.Value.Kind = RoomKind.Direct;
-            lease.Value.Created = false;
-            lease.Value.LastSeq = 0;
-            lease.Value.MetadataVersion = 0;
-            return sender.ReplyAsync(lease.Value, ct).DisposeOnCompletionAsync(lease);
-        }
-        catch
-        {
-            lease.Dispose();
-            throw;
-        }
+        return PacketReplies.ReplyAsync<OpenRoomReply, OpStatus>(
+            sender,
+            status,
+            static (reply, s) =>
+            {
+                reply.Status = s;
+                reply.RoomId = Guid.Empty;
+                reply.Kind = RoomKind.Direct;
+                reply.Created = false;
+                reply.LastSeq = 0;
+                reply.MetadataVersion = 0;
+            },
+            ct);
     }
 
     private static ValueTask SendOpenRoomResultAsync(IPacketSender sender, OpenRoomResult result, CancellationToken ct)
-    {
-        PacketScope<OpenRoomReply> lease = PacketFactory<OpenRoomReply>.Acquire();
-        try
-        {
-            OpenRoomReply reply = lease.Value;
-            reply.Status = result.Status;
-            reply.RoomId = result.RoomId.Value;
-            reply.Kind = result.Kind;
-            reply.Created = result.Created;
-            reply.LastSeq = result.LastSeq;
-            reply.MetadataVersion = result.MetadataVersion;
-            return sender.ReplyAsync(reply, ct).DisposeOnCompletionAsync(lease);
-        }
-        catch
-        {
-            lease.Dispose();
-            throw;
-        }
-    }
+        => PacketReplies.ReplyAsync<OpenRoomReply, OpenRoomResult>(
+            sender,
+            result,
+            static (reply, res) =>
+            {
+                reply.Status = res.Status;
+                reply.RoomId = res.RoomId.Value;
+                reply.Kind = res.Kind;
+                reply.Created = res.Created;
+                reply.LastSeq = res.LastSeq;
+                reply.MetadataVersion = res.MetadataVersion;
+            },
+            ct);
 
     private static ValueTask SendMessageErrorAsync(
         IPacketSender sender,
@@ -430,186 +420,55 @@ public sealed class ChatHandlers
         Guid roomId,
         Guid clientMessageId,
         CancellationToken ct)
-    {
-        PacketScope<SendMessageReply> lease = PacketFactory<SendMessageReply>.Acquire();
-        try
-        {
-            SendMessageReply reply = lease.Value;
-            reply.Status = status;
-            reply.RoomId = roomId;
-            reply.ClientMessageId = clientMessageId;
-            reply.MessageId = Guid.Empty;
-            reply.RoomSeq = 0;
-            reply.CreatedAtUnixMs = 0;
-            return sender.ReplyAsync(reply, ct).DisposeOnCompletionAsync(lease);
-        }
-        catch
-        {
-            lease.Dispose();
-            throw;
-        }
-    }
+        => PacketReplies.ReplyAsync<SendMessageReply, (OpStatus Status, Guid RoomId, Guid ClientMessageId)>(
+            sender,
+            (status, roomId, clientMessageId),
+            static (reply, state) =>
+            {
+                reply.Status = state.Status;
+                reply.RoomId = state.RoomId;
+                reply.ClientMessageId = state.ClientMessageId;
+                reply.MessageId = Guid.Empty;
+                reply.RoomSeq = 0;
+                reply.CreatedAtUnixMs = 0;
+            },
+            ct);
 
     private static ValueTask SendSyncRoomsErrorAsync(IPacketSender sender, OpStatus status, CancellationToken ct)
-    {
-        PacketScope<SyncRoomsReply> lease = PacketFactory<SyncRoomsReply>.Acquire();
-        try
-        {
-            lease.Value.Status = status;
-            lease.Value.Rooms = [];
-            return sender.ReplyAsync(lease.Value, ct).DisposeOnCompletionAsync(lease);
-        }
-        catch
-        {
-            lease.Dispose();
-            throw;
-        }
-    }
+        => PacketReplies.ReplyAsync<SyncRoomsReply, OpStatus>(
+            sender,
+            status,
+            static (reply, s) =>
+            {
+                reply.Status = s;
+                reply.Rooms = [];
+            },
+            ct);
 
     private static ValueTask SendSyncRoomErrorAsync(IPacketSender sender, OpStatus status, Guid roomId, CancellationToken ct)
-    {
-        PacketScope<SyncRoomReply> lease = PacketFactory<SyncRoomReply>.Acquire();
-        try
-        {
-            SyncRoomReply reply = lease.Value;
-            reply.Status = status;
-            reply.RoomId = roomId;
-            reply.HeadSeq = 0;
-            reply.Limited = false;
-            reply.Messages = [];
-            return sender.ReplyAsync(reply, ct).DisposeOnCompletionAsync(lease);
-        }
-        catch
-        {
-            lease.Dispose();
-            throw;
-        }
-    }
+        => PacketReplies.ReplyAsync<SyncRoomReply, (OpStatus Status, Guid RoomId)>(
+            sender,
+            (status, roomId),
+            static (reply, state) =>
+            {
+                reply.Status = state.Status;
+                reply.RoomId = state.RoomId;
+                reply.HeadSeq = 0;
+                reply.Limited = false;
+                reply.Messages = [];
+            },
+            ct);
 
     private static ValueTask SendHistoryErrorAsync(IPacketSender sender, OpStatus status, Guid roomId, CancellationToken ct)
-    {
-        PacketScope<GetRoomHistoryReply> lease = PacketFactory<GetRoomHistoryReply>.Acquire();
-        try
-        {
-            GetRoomHistoryReply reply = lease.Value;
-            reply.Status = status;
-            reply.RoomId = roomId;
-            reply.HasMore = false;
-            reply.Messages = [];
-            return sender.ReplyAsync(reply, ct).DisposeOnCompletionAsync(lease);
-        }
-        catch
-        {
-            lease.Dispose();
-            throw;
-        }
-    }
-
-    private static CreateChannelCommand BuildCreateChannelCommand(CreateChannel packet)
-        => new()
-        {
-            Kind = packet.Kind,
-            Name = packet.Name,
-            Topic = packet.Topic,
-            PostPolicy = packet.PostPolicy,
-            InitialMemberIds = ToMemberIdList(packet.InitialMemberIds),
-        };
-
-    private static SendMessageCommand BuildSendMessageCommand(SendMessage packet)
-        => new()
-        {
-            RoomId = new RoomId(packet.RoomId),
-            ClientMessageId = packet.ClientMessageId,
-            ReplyToMessageId = packet.ReplyToMessageId == Guid.Empty ? null : new MessageId(packet.ReplyToMessageId),
-            Body = packet.Body,
-            MentionIds = ToMemberIdList(packet.MentionIds),
-            MentionAll = packet.MentionAll,
-        };
-
-    private static IReadOnlyList<MemberId> ToMemberIdList(Guid[] ids)
-    {
-        if (ids is null || ids.Length == 0)
-        {
-            return [];
-        }
-
-        MemberId[] result = new MemberId[ids.Length];
-        for (int i = 0; i < ids.Length; i++)
-        {
-            result[i] = new MemberId(ids[i]);
-        }
-
-        return result;
-    }
-
-    private static RoomSummaryWire[] MapRoomSummaries(IReadOnlyList<RoomSummaryRecord> rooms)
-    {
-        if (rooms.Count == 0)
-        {
-            return [];
-        }
-
-        RoomSummaryWire[] wires = new RoomSummaryWire[rooms.Count];
-        for (int i = 0; i < rooms.Count; i++)
-        {
-            RoomSummaryRecord r = rooms[i];
-            wires[i] = new RoomSummaryWire
+        => PacketReplies.ReplyAsync<GetRoomHistoryReply, (OpStatus Status, Guid RoomId)>(
+            sender,
+            (status, roomId),
+            static (reply, state) =>
             {
-                RoomId = r.RoomId.Value,
-                Kind = r.Kind,
-                Name = r.Name,
-                Topic = r.Topic,
-                PeerMemberId = r.PeerMemberId?.Value ?? Guid.Empty,
-                LastSeq = r.LastSeq,
-                MetadataVersion = r.MetadataVersion,
-                MemberCount = r.MemberCount,
-                MyRole = r.MyRole,
-                LastReadSeq = r.LastReadSeq,
-                MentionCount = r.MentionCount,
-                UnreadCountCapped = r.UnreadCountCapped,
-                AllMentionCountCapped = r.AllMentionCountCapped,
-            };
-        }
-
-        return wires;
-    }
-
-    private static MessageWire[] MapMessages(IReadOnlyList<MessageRecord> messages)
-    {
-        if (messages.Count == 0)
-        {
-            return [];
-        }
-
-        MessageWire[] wires = new MessageWire[messages.Count];
-        for (int i = 0; i < messages.Count; i++)
-        {
-            MessageRecord m = messages[i];
-            Guid[] mentionIds = m.MentionIds.Count == 0 ? [] : new Guid[m.MentionIds.Count];
-            for (int j = 0; j < m.MentionIds.Count; j++)
-            {
-                mentionIds[j] = m.MentionIds[j].Value;
-            }
-
-            wires[i] = new MessageWire
-            {
-                MessageId = m.Id.Value,
-                RoomId = m.RoomId.Value,
-                RoomSeq = m.RoomSeq,
-                ModSeq = m.ModSeq,
-                SenderId = m.SenderId.Value,
-                ClientMessageId = m.ClientMessageId ?? Guid.Empty,
-                Kind = m.Kind,
-                ReplyToMessageId = m.ReplyToMessageId?.Value ?? Guid.Empty,
-                Body = m.RecalledAt is not null ? string.Empty : (m.Body ?? string.Empty),
-                MentionIds = mentionIds,
-                MentionAll = m.MentionAll,
-                CreatedAtUnixMs = m.CreatedAt.ToUnixTimeMilliseconds(),
-                EditedAtUnixMs = m.EditedAt?.ToUnixTimeMilliseconds() ?? 0L,
-                IsRecalled = m.RecalledAt is not null,
-            };
-        }
-
-        return wires;
-    }
+                reply.Status = state.Status;
+                reply.RoomId = state.RoomId;
+                reply.HasMore = false;
+                reply.Messages = [];
+            },
+            ct);
 }

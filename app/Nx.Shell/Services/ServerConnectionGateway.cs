@@ -58,7 +58,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway
         ServerProbeOutcome probe = await ServerProbeClient.ProbeAsync(
             normalized.WebSocketUri.ToString(),
             pinned?.PublicKeyHex,
-            ClientPlatform.Windows,
+            ResolveClientPlatform(),
             "0.1.0",
             ct).ConfigureAwait(false);
 
@@ -146,7 +146,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway
             WebSocketUri = new Uri(server.WebSocketUrl),
             ServerPublicKeyHex = server.ServerPublicKeyHex,
             AllowTofuProbe = false,
-            Platform = ClientPlatform.Windows,
+            Platform = ResolveClientPlatform(),
             Build = "0.1.0",
         });
 
@@ -162,7 +162,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway
                 organizationSlug,
                 email,
                 password,
-                Guid.NewGuid(),
+                Guid.CreateVersion7(),
                 Environment.MachineName,
                 ct).ConfigureAwait(false);
 
@@ -203,4 +203,11 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway
             }
         }
     }
+
+    private static ClientPlatform ResolveClientPlatform()
+        => OperatingSystem.IsWindows() ? ClientPlatform.Windows
+            : OperatingSystem.IsMacOS() ? ClientPlatform.MacOs
+            : OperatingSystem.IsAndroid() ? ClientPlatform.Android
+            : OperatingSystem.IsIOS() ? ClientPlatform.Ios
+            : ClientPlatform.Unknown;
 }

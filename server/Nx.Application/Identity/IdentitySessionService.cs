@@ -2,7 +2,6 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -22,18 +21,17 @@ namespace Nx.Application.Identity;
 
 /// <summary>
 /// Orchestrates standalone password sign-in for pre-provisioned organizations and members,
-/// opaque session token rotation, retired token-reuse theft revocation, member provisioning, and password self-service.
+/// opaque session token rotation, retired token-reuse theft revocation, and delegates account management.
 /// </summary>
 public sealed class IdentitySessionService : IIdentitySessionService
 {
-    private static readonly TimeSpan s_rotationOverlapWindow = TimeSpan.FromSeconds(60);
-    private static readonly TimeSpan s_idleSessionLifetime = TimeSpan.FromDays(30);
-    private static readonly TimeSpan s_absoluteSessionLifetime = TimeSpan.FromDays(90);
-
-    private readonly IIdentityStore _store;
+    private readonly IOrganizationStore _organizationStore;
+    private readonly IMemberDirectoryReader _memberDirectory;
+    private readonly IDeviceSessionStore _sessionStore;
     private readonly ConnectionAuthThrottle _authThrottle;
-    private readonly IOrganizationRbacService _rbac;
-    private readonly IRealtimePublisher _realtime;
+    private readonly IMemberPermissionResolver _permissionResolver;
+    private readonly ISessionRealtimeControl _realtimeControl;
+    private readonly IMemberAccountService _memberAccountService;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<IdentitySessionService> _logger;
     private readonly string _dummyPasswordHash;
@@ -42,24 +40,27 @@ public sealed class IdentitySessionService : IIdentitySessionService
     public IdentitySessionService(
         IIdentityStore store,
         ConnectionAuthThrottle authThrottle,
-        IOrganizationRbacService rbacService,
-        IRealtimePublisher realtime,
+        IMemberPermissionResolver permissionResolver,
+        ISessionRealtimeControl realtimeControl,
         TimeProvider timeProvider,
         ILogger<IdentitySessionService> logger)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(authThrottle);
-        ArgumentNullException.ThrowIfNull(rbacService);
-        ArgumentNullException.ThrowIfNull(realtime);
+        ArgumentNullException.ThrowIfNull(permissionResolver);
+        ArgumentNullException.ThrowIfNull(realtimeControl);
         ArgumentNullException.ThrowIfNull(timeProvider);
         ArgumentNullException.ThrowIfNull(logger);
 
-        _store = store;
+        _organizationStore = store;
+        _memberDirectory = store;
+        _sessionStore = store;
         _authThrottle = authThrottle;
-        _rbac = rbacService;
-        _realtime = realtime;
+        _permissionResolver = permissionResolver;
+        _realtimeControl = realtimeControl;
         _timeProvider = timeProvider;
         _logger = logger;
+        _memberAccountService = new MemberAccountService(store, store, store, store, realtimeControl, timeProvider);
         _dummyPasswordHash = Pbkdf2.Encoded.Hash("nx-constant-time-dummy-password-guard");
     }
 
@@ -70,16 +71,17 @@ public sealed class IdentitySessionService : IIdentitySessionService
     {
         ArgumentNullException.ThrowIfNull(command);
 
+        string normalizedSlug = IdentityValidationPolicy.NormalizeSlug(command.OrganizationSlug);
         if (command.DeviceId == Guid.Empty
-            || string.IsNullOrWhiteSpace(command.OrganizationSlug)
+            || !IdentityValidationPolicy.IsValidSlug(normalizedSlug)
             || !EmailAddressNormalizer.TryNormalize(command.Email, out string normalizedEmail)
             || string.IsNullOrEmpty(command.Password))
         {
             return new SignInWithPasswordOutcome { Succeeded = false, Failure = IdentityAuthFailure.InvalidRequest };
         }
 
-        OrganizationRecord? organization = await _store
-            .GetOrganizationBySlugAsync(command.OrganizationSlug.Trim(), ct)
+        OrganizationRecord? organization = await _organizationStore
+            .GetOrganizationBySlugAsync(normalizedSlug, ct)
             .ConfigureAwait(false);
 
         if (organization is null)
@@ -104,7 +106,7 @@ public sealed class IdentitySessionService : IIdentitySessionService
             };
         }
 
-        MemberRecord? member = await _store
+        MemberRecord? member = await _memberDirectory
             .FindMemberByEmailAsync(organization.Id, normalizedEmail, ct)
             .ConfigureAwait(false);
 
@@ -120,7 +122,7 @@ public sealed class IdentitySessionService : IIdentitySessionService
             };
         }
 
-        if (member.Status is MemberStatus.Disabled or MemberStatus.Deleted)
+        if (member.Status != MemberStatus.Active && member.Status != MemberStatus.Invited)
         {
             _ = Pbkdf2.Encoded.Verify(command.Password, _dummyPasswordHash);
             return new SignInWithPasswordOutcome
@@ -156,12 +158,11 @@ public sealed class IdentitySessionService : IIdentitySessionService
         _authThrottle.ResetAttempts(command.ConnectionKey);
         DateTimeOffset now = _timeProvider.GetUtcNow();
         (string token, byte[] tokenHash) = SessionToken.Mint();
-        DeviceSessionRecord newSession = CreateNewDeviceSession(
+        DeviceSessionRecord newSession = DeviceSessionRecord.CreateNew(
             organization.Id,
             member.Id,
             command.DeviceId,
             command.DeviceName,
-            Guid.CreateVersion7(),
             tokenHash,
             now);
 
@@ -177,11 +178,13 @@ public sealed class IdentitySessionService : IIdentitySessionService
         };
 
         bool activateMember = member.Status == MemberStatus.Invited;
-        DeviceSessionRecord persisted = await _store
+        DeviceSessionRecord persisted = await _sessionStore
             .CompletePasswordSignInAsync(organization.Id, member.Id, activateMember, newSession, audit, ct)
             .ConfigureAwait(false);
 
-        EffectivePermissionSet permissions = await _rbac.ResolveEffectivePermissionsAsync(member, ct).ConfigureAwait(false);
+        EffectivePermissionSet permissions = await _permissionResolver
+            .ResolveEffectivePermissionsAsync(member, ct)
+            .ConfigureAwait(false);
 
         return new SignInWithPasswordOutcome
         {
@@ -213,7 +216,7 @@ public sealed class IdentitySessionService : IIdentitySessionService
             return new AuthenticateSessionOutcome { Succeeded = false, Failure = IdentityAuthFailure.InvalidRequest };
         }
 
-        DeviceSessionTokenMatch? match = await _store.ResolveSessionByTokenHashAsync(presentedHash, ct).ConfigureAwait(false);
+        DeviceSessionTokenMatch? match = await _sessionStore.ResolveSessionByTokenHashAsync(presentedHash, ct).ConfigureAwait(false);
         if (match is null)
         {
             return new AuthenticateSessionOutcome { Succeeded = false, Failure = IdentityAuthFailure.SessionExpired };
@@ -222,7 +225,7 @@ public sealed class IdentitySessionService : IIdentitySessionService
         OrganizationId organizationId = match.Value.OrganizationId;
         DeviceSessionId sessionId = match.Value.SessionId;
 
-        DeviceSessionRecord? session = await _store.GetDeviceSessionAsync(organizationId, sessionId, ct).ConfigureAwait(false);
+        DeviceSessionRecord? session = await _sessionStore.GetDeviceSessionAsync(organizationId, sessionId, ct).ConfigureAwait(false);
         if (session is null)
         {
             return new AuthenticateSessionOutcome { Succeeded = false, Failure = IdentityAuthFailure.SessionExpired };
@@ -239,7 +242,7 @@ public sealed class IdentitySessionService : IIdentitySessionService
         }
 
         DateTimeOffset now = _timeProvider.GetUtcNow();
-        if (session.IdleExpiresAt <= now || session.AbsoluteExpiresAt <= now)
+        if (session.IsExpiredAt(now))
         {
             return new AuthenticateSessionOutcome { Succeeded = false, Failure = IdentityAuthFailure.SessionExpired };
         }
@@ -264,7 +267,7 @@ public sealed class IdentitySessionService : IIdentitySessionService
                 CreatedAt = now,
             };
 
-            _ = await _store.RevokeDeviceSessionAsync(
+            _ = await _sessionStore.RevokeDeviceSessionAsync(
                 organizationId,
                 session.Id,
                 requiredOwnerMemberId: null,
@@ -273,7 +276,7 @@ public sealed class IdentitySessionService : IIdentitySessionService
                 theftAudit,
                 ct).ConfigureAwait(false);
 
-            await _realtime.DisconnectDeviceSessionAsync(
+            await _realtimeControl.DisconnectDeviceSessionAsync(
                 organizationId,
                 session.MemberId,
                 session.Id,
@@ -284,8 +287,8 @@ public sealed class IdentitySessionService : IIdentitySessionService
             return new AuthenticateSessionOutcome { Succeeded = false, Failure = IdentityAuthFailure.SessionRevoked };
         }
 
-        OrganizationRecord? organization = await _store.GetOrganizationAsync(organizationId, ct).ConfigureAwait(false);
-        MemberRecord? member = await _store.GetMemberAsync(organizationId, session.MemberId, ct).ConfigureAwait(false);
+        OrganizationRecord? organization = await _organizationStore.GetOrganizationAsync(organizationId, ct).ConfigureAwait(false);
+        MemberRecord? member = await _memberDirectory.GetMemberAsync(organizationId, session.MemberId, ct).ConfigureAwait(false);
         if (organization is null || member is null)
         {
             return new AuthenticateSessionOutcome { Succeeded = false, Failure = IdentityAuthFailure.NotProvisioned };
@@ -301,17 +304,15 @@ public sealed class IdentitySessionService : IIdentitySessionService
             return new AuthenticateSessionOutcome { Succeeded = false, Failure = IdentityAuthFailure.AccountDisabled };
         }
 
-        EffectivePermissionSet permissions = await _rbac.ResolveEffectivePermissionsAsync(member, ct).ConfigureAwait(false);
+        EffectivePermissionSet permissions = await _permissionResolver
+            .ResolveEffectivePermissionsAsync(member, ct)
+            .ConfigureAwait(false);
 
-        DateTimeOffset newIdleExpiresAt = now + s_idleSessionLifetime;
-        if (newIdleExpiresAt > session.AbsoluteExpiresAt)
-        {
-            newIdleExpiresAt = session.AbsoluteExpiresAt;
-        }
+        DateTimeOffset newIdleExpiresAt = session.ComputeClampedIdleExpiry(now);
 
         if (isValidOverlap)
         {
-            await _store.TouchDeviceSessionAsync(organizationId, session.Id, now, newIdleExpiresAt, ct).ConfigureAwait(false);
+            await _sessionStore.TouchDeviceSessionAsync(organizationId, session.Id, now, newIdleExpiresAt, ct).ConfigureAwait(false);
             return new AuthenticateSessionOutcome
             {
                 Succeeded = true,
@@ -330,12 +331,12 @@ public sealed class IdentitySessionService : IIdentitySessionService
         }
 
         (string newToken, byte[] newTokenHash) = SessionToken.Mint();
-        DeviceSessionRecord? rotated = await _store.RotateDeviceSessionTokenAsync(
+        DeviceSessionRecord? rotated = await _sessionStore.RotateDeviceSessionTokenAsync(
             organizationId,
             session.Id,
             presentedHash,
             newTokenHash,
-            now + s_rotationOverlapWindow,
+            now + DeviceSessionRecord.RotationOverlapWindow,
             now,
             newIdleExpiresAt,
             ct).ConfigureAwait(false);
@@ -379,23 +380,36 @@ public sealed class IdentitySessionService : IIdentitySessionService
 
         if (allDevices)
         {
-            _ = await _store.RevokeAllMemberSessionsAsync(
+            _ = await _sessionStore.RevokeAllMemberSessionsAsync(
                 context.OrganizationId,
                 context.MemberId,
                 SessionRevokeReason.UserSignOut,
                 now,
                 audit,
                 ct).ConfigureAwait(false);
+
+            await _realtimeControl.DisconnectMemberAsync(
+                context.OrganizationId,
+                context.MemberId,
+                SessionRevokeReason.UserSignOut,
+                ct).ConfigureAwait(false);
             return;
         }
 
-        _ = await _store.RevokeDeviceSessionAsync(
+        _ = await _sessionStore.RevokeDeviceSessionAsync(
             context.OrganizationId,
             context.DeviceSessionId,
             context.MemberId,
             SessionRevokeReason.UserSignOut,
             now,
             audit,
+            ct).ConfigureAwait(false);
+
+        await _realtimeControl.DisconnectDeviceSessionAsync(
+            context.OrganizationId,
+            context.MemberId,
+            context.DeviceSessionId,
+            SessionRevokeReason.UserSignOut,
             ct).ConfigureAwait(false);
     }
 
@@ -430,11 +444,11 @@ public sealed class IdentitySessionService : IIdentitySessionService
             CreatedAt = now,
         };
 
-        bool revoked = await _store.RevokeDeviceSessionAsync(
+        bool revoked = await _sessionStore.RevokeDeviceSessionAsync(
             context.OrganizationId,
             targetSessionId,
             isSelf ? context.MemberId : null,
-            isSelf ? SessionRevokeReason.UserSignOut : SessionRevokeReason.AdminRevoked,
+            SessionRevokeReason.AdminRevoked,
             now,
             audit,
             ct).ConfigureAwait(false);
@@ -444,178 +458,27 @@ public sealed class IdentitySessionService : IIdentitySessionService
             return OpStatus.NotFound;
         }
 
-        await _realtime.DisconnectDeviceSessionAsync(
+        await _realtimeControl.DisconnectDeviceSessionAsync(
             context.OrganizationId,
             effectiveTarget,
             targetSessionId,
-            isSelf ? SessionRevokeReason.UserSignOut : SessionRevokeReason.AdminRevoked,
+            SessionRevokeReason.AdminRevoked,
             ct).ConfigureAwait(false);
 
         return OpStatus.Ok;
     }
 
     /// <inheritdoc />
-    public async Task<ProvisionMemberOutcome> ProvisionMemberAsync(
+    public Task<ProvisionMemberOutcome> ProvisionMemberAsync(
         RequestContext context,
         ProvisionMemberCommand command,
         CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(command);
-
-        if (!context.Permissions.HasPermission(Permissions.OrganizationMemberCreate))
-        {
-            return new ProvisionMemberOutcome(OpStatus.Forbidden, default);
-        }
-
-        if (!EmailAddressNormalizer.TryNormalize(command.Email, out string normalizedEmail)
-            || string.IsNullOrWhiteSpace(command.DisplayName)
-            || command.DisplayName.Trim().Length > 80
-            || string.IsNullOrEmpty(command.InitialPassword)
-            || command.InitialPassword.Length < 8)
-        {
-            return new ProvisionMemberOutcome(OpStatus.Invalid, default);
-        }
-
-        MemberRecord? duplicate = await _store
-            .FindMemberByEmailAsync(context.OrganizationId, normalizedEmail, ct)
-            .ConfigureAwait(false);
-        if (duplicate is not null)
-        {
-            return new ProvisionMemberOutcome(OpStatus.Conflict, default);
-        }
-
-        DateTimeOffset now = _timeProvider.GetUtcNow();
-        await _store
-            .EnsureSystemRolesSeededAsync(context.OrganizationId, SystemRoleCatalog.CreateSystemRoles(context.OrganizationId, now), ct)
-            .ConfigureAwait(false);
-
-        IReadOnlyList<OrganizationRoleDefinition> catalog = await _store
-            .ListOrganizationRolesAsync(context.OrganizationId, ct)
-            .ConfigureAwait(false);
-
-        IReadOnlyList<string> requestedSlugs = command.RoleSlugs.Count == 0
-            ? [SystemRoleCatalog.MemberSlug]
-            : command.RoleSlugs;
-
-        IReadOnlyList<DateTimeOffset?>? requestedExpires = command.RoleSlugs.Count == 0
-            ? null
-            : command.RoleExpiresAtUtc;
-
-        (OpStatus resolveStatus, List<MemberRoleAssignment> assignments, List<MemberAssignedRole> assignedRoles) =
-            OrganizationRbacService.ResolveAssignableRoles(context.Permissions, catalog, requestedSlugs, requestedExpires, now);
-
-        if (resolveStatus != OpStatus.Ok)
-        {
-            return new ProvisionMemberOutcome(resolveStatus, default);
-        }
-
-        EffectivePermissionSet effective = EffectivePermissionSet.FromAssignedRoles(assignedRoles, catalog, now);
-
-        MemberId memberId = MemberId.NewVersion7();
-        MemberRecord member = new()
-        {
-            OrganizationId = context.OrganizationId,
-            Id = memberId,
-            DisplayName = command.DisplayName.Trim(),
-            EmailNormalized = normalizedEmail,
-            PasswordHash = Pbkdf2.Encoded.Hash(command.InitialPassword),
-            MustChangePassword = command.MustChangePassword,
-            PermissionEpoch = 1,
-            Role = effective.ToSummaryRole(),
-            Capabilities = effective.ToSummaryCapabilities(),
-            Status = MemberStatus.Active,
-            CreatedAt = now,
-        };
-
-        AuditLogEntry audit = new()
-        {
-            OrganizationId = context.OrganizationId,
-            Id = Guid.CreateVersion7(),
-            ActorMemberId = context.MemberId,
-            TargetMemberId = memberId,
-            Action = AuditActionKind.MemberProvisioned,
-            CreatedAt = now,
-        };
-
-        await _store
-            .CreateProvisionedMemberAsync(context.OrganizationId, member, assignments, audit, ct)
-            .ConfigureAwait(false);
-
-        return new ProvisionMemberOutcome(OpStatus.Ok, memberId);
-    }
+        => _memberAccountService.ProvisionMemberAsync(context, command, ct);
 
     /// <inheritdoc />
-    public async Task<OpStatus> ChangeOwnPasswordAsync(
+    public Task<OpStatus> ChangeOwnPasswordAsync(
         RequestContext context,
         ChangeOwnPasswordCommand command,
         CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(command);
-
-        if (!context.Permissions.HasPermission(Permissions.PasswordChangeOwn))
-        {
-            return OpStatus.Forbidden;
-        }
-
-        if (string.IsNullOrWhiteSpace(command.NewPassword) || command.NewPassword.Length < 8)
-        {
-            return OpStatus.Invalid;
-        }
-
-        MemberRecord? member = await _store
-            .GetMemberAsync(context.OrganizationId, context.MemberId, ct)
-            .ConfigureAwait(false);
-        if (member is null || member.Status != MemberStatus.Active)
-        {
-            return OpStatus.NotFound;
-        }
-
-        if (!string.IsNullOrWhiteSpace(member.PasswordHash)
-            && (string.IsNullOrEmpty(command.CurrentPassword)
-                || !Pbkdf2.Encoded.Verify(command.CurrentPassword, member.PasswordHash)))
-        {
-            return OpStatus.Forbidden;
-        }
-
-        DateTimeOffset now = _timeProvider.GetUtcNow();
-        string newHash = Pbkdf2.Encoded.Hash(command.NewPassword);
-        AuditLogEntry audit = new()
-        {
-            OrganizationId = context.OrganizationId,
-            Id = Guid.CreateVersion7(),
-            ActorMemberId = context.MemberId,
-            TargetMemberId = context.MemberId,
-            Action = AuditActionKind.PasswordChanged,
-            CreatedAt = now,
-        };
-
-        await _store
-            .UpdateMemberPasswordAsync(context.OrganizationId, context.MemberId, newHash, mustChangePassword: false, audit, ct)
-            .ConfigureAwait(false);
-
-        return OpStatus.Ok;
-    }
-
-    private static DeviceSessionRecord CreateNewDeviceSession(
-        OrganizationId organizationId,
-        MemberId memberId,
-        Guid deviceId,
-        string deviceName,
-        Guid sessionGuid,
-        byte[] tokenHash,
-        DateTimeOffset now)
-        => new()
-        {
-            OrganizationId = organizationId,
-            Id = new DeviceSessionId(sessionGuid),
-            MemberId = memberId,
-            DeviceId = deviceId,
-            DeviceName = string.IsNullOrWhiteSpace(deviceName) ? "Nx Client" : deviceName.Trim(),
-            TokenHash = tokenHash,
-            CreatedAt = now,
-            LastSeenAt = now,
-            IdleExpiresAt = now + s_idleSessionLifetime,
-            AbsoluteExpiresAt = now + s_absoluteSessionLifetime,
-            RevocationEpoch = 1,
-        };
+        => _memberAccountService.ChangeOwnPasswordAsync(context, command, ct);
 }

@@ -9,7 +9,7 @@ using Nx.Domain.Identifiers;
 namespace Nx.Abstractions.Chat;
 
 /// <summary>
-/// Outcome of <see cref="IChatRoomService.SyncRoomAsync"/>.
+/// Outcome of <see cref="IRoomSyncService.SyncRoomAsync"/>.
 /// </summary>
 public sealed record SyncRoomResult
 {

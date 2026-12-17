@@ -36,7 +36,7 @@ public sealed class ChooseServerViewModelTests
                 signedInSession = session;
                 return Task.CompletedTask;
             },
-            static () => { },
+            static () => Task.CompletedTask,
             static () => { })
         {
             ServerUrlInput = "chat.ppnsystems.vn",

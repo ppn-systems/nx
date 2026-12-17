@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 
-namespace Nx.UI.Core.Preferences;
+namespace Nx.UI.Core.Storage;
 
 /// <summary>
 /// Local disk <see cref="IStorageUsageService"/> measuring the app's local data directory and host drive.
@@ -23,50 +23,44 @@ public sealed class LocalStorageUsageService : IStorageUsageService
     public LocalStorageUsageService(TimeProvider? time = null, string? rootDirectory = null)
     {
         _time = time ?? TimeProvider.System;
-        if (string.IsNullOrWhiteSpace(rootDirectory))
-        {
-            string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            _rootDir = Path.Combine(localAppData, "PPNSystems", "Nx");
-        }
-        else
-        {
-            _rootDir = rootDirectory;
-        }
+        _rootDir = string.IsNullOrWhiteSpace(rootDirectory)
+            ? ClientStoragePaths.AppDataRootDirectory
+            : rootDirectory;
     }
 
     /// <inheritdoc />
     public Task<StorageUsageSnapshot> MeasureAsync(int otherAccountCount, CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-        return Task.FromResult(this.MeasureCore(Math.Max(0, otherAccountCount)));
-    }
+        => Task.Run(() => this.MeasureCore(Math.Max(0, otherAccountCount), ct), ct);
 
     /// <inheritdoc />
     public Task<StorageUsageSnapshot> ClearCacheAsync(int otherAccountCount, CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-        string cacheDir = Path.Combine(_rootDir, "cache");
-        if (Directory.Exists(cacheDir))
+        => Task.Run(() =>
         {
-            foreach (string file in Directory.EnumerateFiles(cacheDir, "*", SearchOption.AllDirectories))
+            ct.ThrowIfCancellationRequested();
+            string cacheDir = Path.Combine(_rootDir, "cache");
+            if (Directory.Exists(cacheDir))
             {
-                try
+                foreach (string file in Directory.EnumerateFiles(cacheDir, "*", SearchOption.AllDirectories))
                 {
-                    File.Delete(file);
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                {
-                    // Skip locked temporary files.
+                    ct.ThrowIfCancellationRequested();
+                    try
+                    {
+                        File.Delete(file);
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        // Skip locked temporary files.
+                    }
                 }
             }
-        }
 
-        _baselineCacheCleared = true;
-        return Task.FromResult(this.MeasureCore(Math.Max(0, otherAccountCount)));
-    }
+            _baselineCacheCleared = true;
+            return this.MeasureCore(Math.Max(0, otherAccountCount), ct);
+        }, ct);
 
-    private StorageUsageSnapshot MeasureCore(int otherAccountCount)
+    private StorageUsageSnapshot MeasureCore(int otherAccountCount, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         long mediaBytes = SumDirectoryBytes(Path.Combine(_rootDir, "media"))
             + SumDirectoryBytes(Path.Combine(_rootDir, "captures"));
         long cacheBytes = SumDirectoryBytes(Path.Combine(_rootDir, "cache"));

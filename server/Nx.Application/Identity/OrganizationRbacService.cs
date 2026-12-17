@@ -21,8 +21,10 @@ namespace Nx.Application.Identity;
 /// </summary>
 public sealed class OrganizationRbacService : IOrganizationRbacService
 {
-    private readonly IIdentityStore _store;
-    private readonly IRealtimePublisher _realtime;
+    private readonly IOrganizationRoleStore _roleStore;
+    private readonly IMemberDirectoryReader _memberDirectory;
+    private readonly ISessionRealtimeControl _realtimeControl;
+    private readonly MemberPermissionResolver _resolver;
     private readonly TimeProvider _timeProvider;
 
     /// <summary>Initializes a new <see cref="OrganizationRbacService"/>.</summary>
@@ -30,91 +32,42 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
         IIdentityStore store,
         IRealtimePublisher realtime,
         TimeProvider timeProvider)
+        : this(store, store, realtime, timeProvider)
     {
-        ArgumentNullException.ThrowIfNull(store);
-        ArgumentNullException.ThrowIfNull(realtime);
+    }
+
+    /// <summary>Initializes a new <see cref="OrganizationRbacService"/> with segregated persistence and realtime ports.</summary>
+    public OrganizationRbacService(
+        IOrganizationRoleStore roleStore,
+        IMemberDirectoryReader memberDirectory,
+        ISessionRealtimeControl realtimeControl,
+        TimeProvider timeProvider)
+    {
+        ArgumentNullException.ThrowIfNull(roleStore);
+        ArgumentNullException.ThrowIfNull(memberDirectory);
+        ArgumentNullException.ThrowIfNull(realtimeControl);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
-        _store = store;
-        _realtime = realtime;
+        _roleStore = roleStore;
+        _memberDirectory = memberDirectory;
+        _realtimeControl = realtimeControl;
         _timeProvider = timeProvider;
+        _resolver = new MemberPermissionResolver(roleStore, memberDirectory, realtimeControl, timeProvider);
     }
 
-    /// <summary>
-    /// Resolves the effective RBAC permission set for <paramref name="member"/>,
-    /// evaluating inheritance and filtering expired time-boxed role assignments.
-    /// </summary>
-    public async Task<EffectivePermissionSet> ResolveEffectivePermissionsAsync(
+    /// <inheritdoc />
+    public Task<EffectivePermissionSet> ResolveEffectivePermissionsAsync(
         MemberRecord member,
         CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(member);
+        => _resolver.ResolveEffectivePermissionsAsync(member, ct);
 
-        IReadOnlyList<MemberAssignedRole> assignments = await _store
-            .ListMemberRoleAssignmentsAsync(member.OrganizationId, member.Id, ct)
-            .ConfigureAwait(false);
-
-        if (assignments.Count > 0)
-        {
-            IReadOnlyList<OrganizationRoleDefinition> catalog = await _store
-                .ListOrganizationRolesAsync(member.OrganizationId, ct)
-                .ConfigureAwait(false);
-
-            return EffectivePermissionSet.FromAssignedRoles(assignments, catalog, _timeProvider.GetUtcNow());
-        }
-
-        return SystemRoleCatalog.CompileFallback(member.OrganizationId, member.Role, member.Capabilities);
-    }
-
-    /// <summary>
-    /// Recomputes live permissions for <paramref name="memberId"/>, updates summary columns + epoch,
-    /// and pushes <c>MemberPermissionsChanged</c> to connected sessions.
-    /// </summary>
-    public async Task<EffectivePermissionSet> RefreshMemberPermissionsAsync(
+    /// <inheritdoc />
+    public Task<EffectivePermissionSet> RefreshMemberPermissionsAsync(
         OrganizationId organizationId,
         MemberId memberId,
         bool forceEmptyWhenNoAssignments,
         CancellationToken ct = default)
-    {
-        IReadOnlyList<MemberAssignedRole> assignments = await _store
-            .ListMemberRoleAssignmentsAsync(organizationId, memberId, ct)
-            .ConfigureAwait(false);
-
-        EffectivePermissionSet next;
-        if (assignments.Count > 0)
-        {
-            IReadOnlyList<OrganizationRoleDefinition> catalog = await _store
-                .ListOrganizationRolesAsync(organizationId, ct)
-                .ConfigureAwait(false);
-            next = EffectivePermissionSet.FromAssignedRoles(assignments, catalog, _timeProvider.GetUtcNow());
-        }
-        else if (forceEmptyWhenNoAssignments)
-        {
-            next = EffectivePermissionSet.Empty;
-        }
-        else
-        {
-            MemberRecord? member = await _store.GetMemberAsync(organizationId, memberId, ct).ConfigureAwait(false);
-            next = member is not null
-                ? SystemRoleCatalog.CompileFallback(organizationId, member.Role, member.Capabilities)
-                : EffectivePermissionSet.Empty;
-        }
-
-        int newEpoch = await _store
-            .UpdateMemberRoleSummaryAndBumpEpochAsync(
-                organizationId,
-                memberId,
-                next.ToSummaryRole(),
-                next.ToSummaryCapabilities(),
-                ct)
-            .ConfigureAwait(false);
-
-        await _realtime
-            .NotifyMemberPermissionsChangedAsync(organizationId, memberId, next, newEpoch, ct)
-            .ConfigureAwait(false);
-
-        return next;
-    }
+        => _resolver.RefreshMemberPermissionsAsync(organizationId, memberId, forceEmptyWhenNoAssignments, ct);
 
     /// <inheritdoc />
     public ValueTask<EffectivePermissionSet?> RefreshPermissionsIfExpiredAsync(
@@ -122,42 +75,22 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
         MemberId memberId,
         EffectivePermissionSet currentPermissions,
         CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(currentPermissions);
+        => _resolver.RefreshPermissionsIfExpiredAsync(organizationId, memberId, currentPermissions, ct);
 
-        if (!currentPermissions.HasExpiredAssignmentAt(_timeProvider.GetUtcNow()))
-        {
-            return ValueTask.FromResult<EffectivePermissionSet?>(null);
-        }
-
-        return this.RefreshExpiredPermissionsCoreAsync(organizationId, memberId, ct);
-    }
-
-    private async ValueTask<EffectivePermissionSet?> RefreshExpiredPermissionsCoreAsync(
-        OrganizationId organizationId,
-        MemberId memberId,
-        CancellationToken ct)
-        => await this
-            .RefreshMemberPermissionsAsync(organizationId, memberId, forceEmptyWhenNoAssignments: true, ct)
-            .ConfigureAwait(false);
-
-    /// <summary>Lists all system and custom roles in <paramref name="context"/>'s organization.</summary>
+    /// <inheritdoc />
     public async Task<IReadOnlyList<OrganizationRoleDefinition>> ListRolesAsync(
         RequestContext context,
         CancellationToken ct = default)
     {
         DateTimeOffset now = _timeProvider.GetUtcNow();
-        await _store
+        await _roleStore
             .EnsureSystemRolesSeededAsync(context.OrganizationId, SystemRoleCatalog.CreateSystemRoles(context.OrganizationId, now), ct)
             .ConfigureAwait(false);
 
-        return await _store.ListOrganizationRolesAsync(context.OrganizationId, ct).ConfigureAwait(false);
+        return await _roleStore.ListOrganizationRolesAsync(context.OrganizationId, ct).ConfigureAwait(false);
     }
 
-    /// <summary>
-    /// Creates or updates a custom RBAC role with strict priority, inheritance DAG validation,
-    /// permission-subset anti-escalation, and live fan-out to transitively affected members.
-    /// </summary>
+    /// <inheritdoc />
     public async Task<UpsertCustomRoleOutcome> UpsertCustomRoleAsync(
         RequestContext context,
         UpsertCustomRoleCommand command,
@@ -170,17 +103,16 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             return new UpsertCustomRoleOutcome(OpStatus.Forbidden, default);
         }
 
-        string slug = NormalizeSlug(command.Slug);
-        if (slug.Length is < 2 or > 48
-            || string.IsNullOrWhiteSpace(command.DisplayName)
-            || command.DisplayName.Trim().Length > 80
-            || command.Priority < 1
-            || command.Priority >= 255)
+        string slug = IdentityValidationPolicy.NormalizeSlug(command.Slug);
+        if (!IdentityValidationPolicy.IsValidSlug(slug)
+            || !IdentityValidationPolicy.TryNormalizeDisplayName(command.DisplayName, out string displayName)
+            || command.Priority < RoleAuthorizationPolicy.MinCustomRolePriority
+            || command.Priority > RoleAuthorizationPolicy.MaxCustomRolePriority)
         {
             return new UpsertCustomRoleOutcome(OpStatus.Invalid, default);
         }
 
-        if (!HasStrictPriorityAuthority(context.Permissions, command.Priority))
+        if (!RoleAuthorizationPolicy.HasStrictPriorityAuthority(context.Permissions, command.Priority))
         {
             return new UpsertCustomRoleOutcome(OpStatus.Forbidden, default);
         }
@@ -201,7 +133,7 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
         HashSet<string> seenInherits = new(StringComparer.OrdinalIgnoreCase);
         for (int i = 0; i < command.Inherits.Count; i++)
         {
-            string parentSlug = NormalizeSlug(command.Inherits[i]);
+            string parentSlug = IdentityValidationPolicy.NormalizeSlug(command.Inherits[i]);
             if (parentSlug.Length == 0 || !seenInherits.Add(parentSlug))
             {
                 return new UpsertCustomRoleOutcome(OpStatus.Invalid, default);
@@ -211,18 +143,18 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
         }
 
         DateTimeOffset now = _timeProvider.GetUtcNow();
-        await _store
+        await _roleStore
             .EnsureSystemRolesSeededAsync(context.OrganizationId, SystemRoleCatalog.CreateSystemRoles(context.OrganizationId, now), ct)
             .ConfigureAwait(false);
 
-        IReadOnlyList<OrganizationRoleDefinition> existingRoles = await _store
+        IReadOnlyList<OrganizationRoleDefinition> existingRoles = await _roleStore
             .ListOrganizationRolesAsync(context.OrganizationId, ct)
             .ConfigureAwait(false);
 
         OrganizationRoleDefinition? existing = FindRoleBySlug(existingRoles, slug);
         if (existing is not null)
         {
-            if (existing.IsSystem || !HasStrictPriorityAuthority(context.Permissions, existing.Priority))
+            if (existing.IsSystem || !RoleAuthorizationPolicy.HasStrictPriorityAuthority(context.Permissions, existing.Priority))
             {
                 return new UpsertCustomRoleOutcome(OpStatus.Forbidden, default);
             }
@@ -235,10 +167,10 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
 
         OrganizationRoleDefinition candidate = new()
         {
-            Id = existing?.Id ?? new RoleId(Guid.CreateVersion7()),
+            Id = existing?.Id ?? RoleId.NewVersion7(),
             OrganizationId = context.OrganizationId,
             Slug = slug,
-            DisplayName = command.DisplayName.Trim(),
+            DisplayName = displayName,
             Priority = command.Priority,
             AuthorityTier = EffectivePermissionSet.MapPriorityToAuthorityTier(command.Priority),
             IsSystem = false,
@@ -265,7 +197,7 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
         }
 
         Dictionary<string, CompiledRole> compiledCandidate = RoleHierarchyCompiler.CompileCatalog(candidateCatalog);
-        if (!CallerHoldsAllRolePermissions(context.Permissions, compiledCandidate[slug]))
+        if (!RoleAuthorizationPolicy.CallerHoldsAllRolePermissions(context.Permissions, compiledCandidate[slug]))
         {
             return new UpsertCustomRoleOutcome(OpStatus.Forbidden, default);
         }
@@ -279,18 +211,18 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             CreatedAt = now,
         };
 
-        OrganizationRoleDefinition saved = await _store
+        OrganizationRoleDefinition saved = await _roleStore
             .UpsertOrganizationRoleAsync(context.OrganizationId, candidate, audit, ct)
             .ConfigureAwait(false);
 
         if (existing is not null)
         {
-            IReadOnlyList<OrganizationRoleDefinition> updatedCatalog = await _store
+            IReadOnlyList<OrganizationRoleDefinition> updatedCatalog = await _roleStore
                 .ListOrganizationRolesAsync(context.OrganizationId, ct)
                 .ConfigureAwait(false);
 
             IReadOnlyList<RoleId> affectedRoleIds = RoleHierarchyCompiler.CollectTransitivelyAffectedRoleIds(updatedCatalog, slug);
-            IReadOnlyList<MemberId> affectedMembers = await _store
+            IReadOnlyList<MemberId> affectedMembers = await _roleStore
                 .ListMembersByRolesAsync(context.OrganizationId, affectedRoleIds, now, ct)
                 .ConfigureAwait(false);
 
@@ -305,10 +237,7 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
         return new UpsertCustomRoleOutcome(OpStatus.Ok, saved.Id);
     }
 
-    /// <summary>
-    /// Deletes a custom (non-system) RBAC role if unused as a parent, caller holds its permissions and
-    /// strictly higher priority, and pushes live permission updates to affected members.
-    /// </summary>
+    /// <inheritdoc />
     public async Task<OpStatus> DeleteCustomRoleAsync(
         RequestContext context,
         string slug,
@@ -319,13 +248,13 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             return OpStatus.Forbidden;
         }
 
-        string normalized = NormalizeSlug(slug);
+        string normalized = IdentityValidationPolicy.NormalizeSlug(slug);
         if (normalized.Length == 0)
         {
             return OpStatus.Invalid;
         }
 
-        IReadOnlyList<OrganizationRoleDefinition> existingRoles = await _store
+        IReadOnlyList<OrganizationRoleDefinition> existingRoles = await _roleStore
             .ListOrganizationRolesAsync(context.OrganizationId, ct)
             .ConfigureAwait(false);
 
@@ -337,8 +266,8 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
 
         Dictionary<string, CompiledRole> compiledCatalog = RoleHierarchyCompiler.CompileCatalog(existingRoles);
         if (target.IsSystem
-            || !HasStrictPriorityAuthority(context.Permissions, target.Priority)
-            || !CallerHoldsAllRolePermissions(context.Permissions, compiledCatalog[target.Slug]))
+            || !RoleAuthorizationPolicy.HasStrictPriorityAuthority(context.Permissions, target.Priority)
+            || !RoleAuthorizationPolicy.CallerHoldsAllRolePermissions(context.Permissions, compiledCatalog[target.Slug]))
         {
             return OpStatus.Forbidden;
         }
@@ -349,7 +278,7 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
         }
 
         DateTimeOffset now = _timeProvider.GetUtcNow();
-        IReadOnlyList<MemberId> affectedMembers = await _store
+        IReadOnlyList<MemberId> affectedMembers = await _roleStore
             .ListMembersByRolesAsync(context.OrganizationId, [target.Id], now, ct)
             .ConfigureAwait(false);
 
@@ -362,7 +291,7 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             CreatedAt = now,
         };
 
-        bool deleted = await _store
+        bool deleted = await _roleStore
             .DeleteCustomOrganizationRoleAsync(context.OrganizationId, normalized, audit, ct)
             .ConfigureAwait(false);
 
@@ -381,7 +310,7 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
         return OpStatus.Ok;
     }
 
-    /// <summary>Replaces all RBAC roles assigned to <paramref name="targetMemberId"/> and pushes live permission updates.</summary>
+    /// <inheritdoc />
     public async Task<OpStatus> SetMemberRolesAsync(
         RequestContext context,
         MemberId targetMemberId,
@@ -401,7 +330,7 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             return OpStatus.Invalid;
         }
 
-        MemberRecord? targetMember = await _store
+        MemberRecord? targetMember = await _memberDirectory
             .GetMemberAsync(context.OrganizationId, targetMemberId, ct)
             .ConfigureAwait(false);
         if (targetMember is null)
@@ -413,23 +342,23 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             .ResolveEffectivePermissionsAsync(targetMember, ct)
             .ConfigureAwait(false);
 
-        if (!HasStrictPriorityAuthority(context.Permissions, targetCurrent.MaxPriority)
-            || !CallerHoldsAllEffectivePermissions(context.Permissions, targetCurrent))
+        if (!RoleAuthorizationPolicy.HasStrictPriorityAuthority(context.Permissions, targetCurrent.MaxPriority)
+            || !RoleAuthorizationPolicy.CallerHoldsAllEffectivePermissions(context.Permissions, targetCurrent))
         {
             return OpStatus.Forbidden;
         }
 
         DateTimeOffset now = _timeProvider.GetUtcNow();
-        await _store
+        await _roleStore
             .EnsureSystemRolesSeededAsync(context.OrganizationId, SystemRoleCatalog.CreateSystemRoles(context.OrganizationId, now), ct)
             .ConfigureAwait(false);
 
-        IReadOnlyList<OrganizationRoleDefinition> allRoles = await _store
+        IReadOnlyList<OrganizationRoleDefinition> allRoles = await _roleStore
             .ListOrganizationRolesAsync(context.OrganizationId, ct)
             .ConfigureAwait(false);
 
         (OpStatus resolveStatus, List<MemberRoleAssignment> assignments, List<MemberAssignedRole> assignedRoles) =
-            ResolveAssignableRoles(context.Permissions, allRoles, roleSlugs, roleExpiresAtUtc ?? [], now);
+            RoleAuthorizationPolicy.ResolveAssignableRoles(context.Permissions, allRoles, roleSlugs, roleExpiresAtUtc ?? [], now);
 
         if (resolveStatus != OpStatus.Ok)
         {
@@ -448,7 +377,7 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             CreatedAt = now,
         };
 
-        int newEpoch = await _store
+        int newEpoch = await _roleStore
             .SetMemberRolesAsync(
                 context.OrganizationId,
                 targetMemberId,
@@ -459,137 +388,12 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
                 ct)
             .ConfigureAwait(false);
 
-        await _realtime
+        await _realtimeControl
             .NotifyMemberPermissionsChangedAsync(context.OrganizationId, targetMemberId, nextEffective, newEpoch, ct)
             .ConfigureAwait(false);
 
         return OpStatus.Ok;
     }
-
-    internal static (OpStatus Status, List<MemberRoleAssignment> Assignments, List<MemberAssignedRole> AssignedRoles) ResolveAssignableRoles(
-        EffectivePermissionSet callerPermissions,
-        IReadOnlyList<OrganizationRoleDefinition> catalog,
-        IReadOnlyList<string> requestedSlugs,
-        IReadOnlyList<DateTimeOffset?>? requestedExpiresAtUtc,
-        DateTimeOffset nowUtc)
-    {
-        bool hasExpiryArray = requestedExpiresAtUtc is not null && requestedExpiresAtUtc.Count > 0;
-        if (hasExpiryArray && requestedExpiresAtUtc!.Count != requestedSlugs.Count)
-        {
-            return (OpStatus.Invalid, [], []);
-        }
-
-        Dictionary<string, CompiledRole> compiledCatalog = RoleHierarchyCompiler.CompileCatalog(catalog);
-        List<MemberRoleAssignment> assignments = [];
-        List<MemberAssignedRole> assignedRoles = [];
-        HashSet<RoleId> seen = [];
-
-        for (int i = 0; i < requestedSlugs.Count; i++)
-        {
-            string slug = NormalizeSlug(requestedSlugs[i]);
-            OrganizationRoleDefinition? match = FindRoleBySlug(catalog, slug);
-            if (match is null)
-            {
-                return (OpStatus.Invalid, [], []);
-            }
-
-            DateTimeOffset? expiresAt = hasExpiryArray ? requestedExpiresAtUtc![i] : null;
-            if (expiresAt is { } exp && exp <= nowUtc)
-            {
-                return (OpStatus.Invalid, [], []);
-            }
-
-            if (!HasStrictPriorityAuthority(callerPermissions, match.Priority)
-                || !CallerHoldsAllRolePermissions(callerPermissions, compiledCatalog[match.Slug]))
-            {
-                return (OpStatus.Forbidden, [], []);
-            }
-
-            if (seen.Add(match.Id))
-            {
-                assignments.Add(new MemberRoleAssignment(match.Id, expiresAt));
-                assignedRoles.Add(new MemberAssignedRole(match, expiresAt));
-            }
-        }
-
-        if (assignments.Count == 0)
-        {
-            return (OpStatus.Invalid, [], []);
-        }
-
-        return (OpStatus.Ok, assignments, assignedRoles);
-    }
-
-    internal static bool IsStandingOwner(EffectivePermissionSet permissions)
-        => permissions.MaxPriority >= 255 && permissions.HasWildcardAll;
-
-    internal static bool HasStrictPriorityAuthority(EffectivePermissionSet callerPermissions, short targetPriority)
-        => IsStandingOwner(callerPermissions) || targetPriority < callerPermissions.MaxPriority;
-
-    internal static bool CallerHoldsAllRolePermissions(EffectivePermissionSet callerPermissions, CompiledRole targetRole)
-    {
-        if (IsStandingOwner(callerPermissions))
-        {
-            return true;
-        }
-
-        if (targetRole.HasWildcardAll && !callerPermissions.HasWildcardAll)
-        {
-            return false;
-        }
-
-        foreach (string exact in targetRole.ExactPermissions)
-        {
-            if (!callerPermissions.HasPermission(exact))
-            {
-                return false;
-            }
-        }
-
-        for (int i = 0; i < targetRole.WildcardPrefixes.Length; i++)
-        {
-            string prefix = targetRole.WildcardPrefixes[i];
-            foreach (string known in Permissions.AllNodes)
-            {
-                if (!Permissions.IsSensitiveExplicitOnly(known)
-                    && known.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
-                    && !callerPermissions.HasPermission(known))
-                {
-                    return false;
-                }
-            }
-        }
-
-        return true;
-    }
-
-    internal static bool CallerHoldsAllEffectivePermissions(
-        EffectivePermissionSet callerPermissions,
-        EffectivePermissionSet targetEffective)
-    {
-        if (IsStandingOwner(callerPermissions))
-        {
-            return true;
-        }
-
-        if (targetEffective.HasWildcardAll && !callerPermissions.HasWildcardAll)
-        {
-            return false;
-        }
-
-        for (int i = 0; i < targetEffective.FlattenedPermissions.Length; i++)
-        {
-            if (!callerPermissions.HasPermission(targetEffective.FlattenedPermissions[i]))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    internal static string NormalizeSlug(string? raw)
-        => string.IsNullOrWhiteSpace(raw) ? string.Empty : raw.Trim().ToLowerInvariant();
 
     private static OrganizationRoleDefinition? FindRoleBySlug(IReadOnlyList<OrganizationRoleDefinition> roles, string slug)
     {

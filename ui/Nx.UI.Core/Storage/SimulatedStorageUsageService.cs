@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 
-namespace Nx.UI.Core.Preferences;
+namespace Nx.UI.Core.Storage;
 
 /// <summary>
 /// Deterministic <see cref="IStorageUsageService"/> for unit tests and headless showcase sessions.

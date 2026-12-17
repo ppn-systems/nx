@@ -143,7 +143,10 @@ public sealed class SocketWorkspaceSession : IWorkspaceSession
         IReadOnlyList<Guid> mentionIds,
         CancellationToken ct = default)
     {
-        _ = isInternalNote;
+        if (isInternalNote)
+        {
+            throw new NotSupportedException("Omnichannel internal notes are not supported over the internal chat socket session.");
+        }
         ArgumentNullException.ThrowIfNull(mentionIds);
         Guid[] mentions = mentionIds.Count == 0 ? [] : [.. mentionIds];
 

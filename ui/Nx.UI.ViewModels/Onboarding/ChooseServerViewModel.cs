@@ -7,7 +7,6 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.Contracts.Common;
-using Nx.Contracts.Identity;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
@@ -24,7 +23,7 @@ public sealed partial class ChooseServerViewModel : ObservableObject
     private readonly IServerConnectionGateway _gateway;
     private readonly LocalizationService _loc;
     private readonly Func<IWorkspaceSession, Task> _onSessionSignedIn;
-    private readonly Action _onShowcaseRequested;
+    private readonly Func<Task> _onShowcaseRequested;
     private readonly Action _onCancelRequested;
 
     /// <summary>Initializes a new <see cref="ChooseServerViewModel"/>.</summary>
@@ -32,7 +31,7 @@ public sealed partial class ChooseServerViewModel : ObservableObject
         IServerConnectionGateway gateway,
         LocalizationService localization,
         Func<IWorkspaceSession, Task> onSessionSignedIn,
-        Action onShowcaseRequested,
+        Func<Task> onShowcaseRequested,
         Action onCancelRequested)
     {
         ArgumentNullException.ThrowIfNull(gateway);
@@ -195,7 +194,8 @@ public sealed partial class ChooseServerViewModel : ObservableObject
             }
 
             this.HasError = true;
-            (this.ErrorTitle, this.ErrorMessage) = this.DescribeConnectionFailure(outcome);
+            (this.ErrorTitle, this.ErrorMessage) =
+                ConnectionErrorLocalizer.DescribeConnectionFailure(_loc, outcome, this.ServerUrlInput);
         }
         finally
         {
@@ -268,7 +268,7 @@ public sealed partial class ChooseServerViewModel : ObservableObject
 
             this.HasError = true;
             this.ErrorTitle = _loc.Get("ErrorSignInTitle");
-            this.ErrorMessage = this.DescribeSignInFailure(outcome.Failure);
+            this.ErrorMessage = ConnectionErrorLocalizer.DescribeSignInFailure(_loc, outcome.Failure);
         }
         finally
         {
@@ -290,8 +290,8 @@ public sealed partial class ChooseServerViewModel : ObservableObject
     private void ToggleLocale() => _loc.ToggleLocale();
 
     /// <summary>Opens the rich offline Vietnamese + Omnichannel showcase workspace.</summary>
-    [RelayCommand]
-    private void EnterShowcase() => _onShowcaseRequested();
+    [RelayCommand(AllowConcurrentExecutions = false)]
+    private Task EnterShowcaseAsync() => _onShowcaseRequested();
 
     /// <summary>Cancels adding a server when at least one workspace scope is active.</summary>
     [RelayCommand]
@@ -323,45 +323,8 @@ public sealed partial class ChooseServerViewModel : ObservableObject
         this.ErrorMessage = string.Empty;
     }
 
+    internal void Detach() => _loc.LocaleChanged -= this.OnLocaleChanged;
+
     private void OnLocaleChanged()
         => this.OnPropertyChanged(nameof(this.TofuModalDescription));
-
-    private (string Title, string Message) DescribeConnectionFailure(ServerConnectionOutcome outcome)
-        => outcome.Status switch
-        {
-            ServerProbeStatus.TrustedPinned => (string.Empty, string.Empty),
-            ServerProbeStatus.InvalidEndpoint => (
-                _loc.Get("ErrorInvalidEndpointTitle"),
-                _loc.Get("ErrorInvalidEndpointMessage")),
-            ServerProbeStatus.TlsRequired => (
-                _loc.Get("ErrorTlsRequiredTitle"),
-                _loc.Get("ErrorTlsRequiredMessage")),
-            ServerProbeStatus.HostKeyMismatch => (
-                _loc.Get("ErrorHostKeyChangedTitle"),
-                _loc.Format("ErrorHostKeyChangedMessageFormat", this.ServerUrlInput.Trim())),
-            ServerProbeStatus.ProtocolVersionMismatch => (
-                _loc.Get("ErrorUpgradeRequiredTitle"),
-                _loc.Format("ErrorUpgradeRequiredMessageFormat", outcome.RequiredProtocolVersion)),
-            ServerProbeStatus.TofuConfirmationRequired => (string.Empty, string.Empty),
-            ServerProbeStatus.NetworkError or _ => (
-                _loc.Get("ErrorNetworkTitle"),
-                _loc.Get("ErrorNetworkDefaultMessage")),
-        };
-
-    private string DescribeSignInFailure(IdentityAuthFailure failure)
-        => failure switch
-        {
-            IdentityAuthFailure.NotProvisioned => _loc.Get("ErrorNotProvisionedMessage"),
-            IdentityAuthFailure.InvalidCredentials => _loc.Get("ErrorInvalidCredentialsMessage"),
-            IdentityAuthFailure.AccountDisabled => _loc.Get("ErrorAccountDisabledMessage"),
-            IdentityAuthFailure.OrganizationSuspended => _loc.Get("ErrorOrganizationSuspendedMessage"),
-            IdentityAuthFailure.None
-                or IdentityAuthFailure.InvalidRequest
-                or IdentityAuthFailure.SessionExpired
-                or IdentityAuthFailure.SessionRevoked
-                or IdentityAuthFailure.RateLimited
-                or IdentityAuthFailure.PasswordChangeRequired
-                or IdentityAuthFailure.InsufficientRolePriority
-                or _ => _loc.Get("ErrorNetworkDefaultMessage"),
-        };
 }

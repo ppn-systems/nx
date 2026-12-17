@@ -18,6 +18,7 @@ using Nx.Contracts.Identity;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
+using Nx.Server.TestDoubles;
 using Xunit;
 
 namespace Nx.Application.Tests;
@@ -181,6 +182,69 @@ public sealed class IdentitySessionServiceTests
         // Admin in Org A CAN revoke memberA's session in Org A.
         OpStatus allowed = await harness.Service.RevokeDeviceSessionAsync(adminAContext, memberA, memberASignIn.DeviceSessionId);
         Assert.Equal(OpStatus.Ok, allowed);
+    }
+
+    [Fact]
+    public async Task ChangeOwnPassword_WithRevokeOtherSessions_RevokesOtherDevicesAndPreservesCurrent()
+    {
+        TestHarness harness = new(s_now);
+        (OrganizationId orgId, MemberId memberId) = await harness.SeedProvisionedMemberAsync(
+            "revoke-others",
+            "user@revoke.vn",
+            OrganizationRole.Member);
+
+        Guid deviceA = Guid.NewGuid();
+        Guid deviceB = Guid.NewGuid();
+        SignInWithPasswordOutcome signInA = await harness.Service.SignInWithPasswordAsync(new SignInWithPasswordCommand
+        {
+            ConnectionKey = 10UL,
+            OrganizationSlug = "revoke-others",
+            Email = "user@revoke.vn",
+            Password = "Test-Password-123!",
+            DeviceId = deviceA,
+        });
+        SignInWithPasswordOutcome signInB = await harness.Service.SignInWithPasswordAsync(new SignInWithPasswordCommand
+        {
+            ConnectionKey = 11UL,
+            OrganizationSlug = "revoke-others",
+            Email = "user@revoke.vn",
+            Password = "Test-Password-123!",
+            DeviceId = deviceB,
+        });
+        Assert.True(signInA.Succeeded);
+        Assert.True(signInB.Succeeded);
+
+        RequestContext currentContext = new(
+            orgId,
+            memberId,
+            signInA.DeviceSessionId,
+            deviceA,
+            OrganizationRole.Member,
+            OrganizationCapabilities.None,
+            CreateEffectivePermissions(orgId, SystemRoleCatalog.MemberSlug),
+            1,
+            10UL,
+            CancellationToken.None);
+
+        OpStatus changeStatus = await harness.Service.ChangeOwnPasswordAsync(
+            currentContext,
+            new ChangeOwnPasswordCommand
+            {
+                CurrentPassword = "Test-Password-123!",
+                NewPassword = "New-Strong-Password-456!",
+                RevokeOtherSessions = true,
+            });
+        Assert.Equal(OpStatus.Ok, changeStatus);
+
+        AuthenticateSessionOutcome currentStillValid = await harness.Service.AuthenticateSessionAsync(signInA.SessionToken, deviceA);
+        Assert.True(currentStillValid.Succeeded);
+
+        AuthenticateSessionOutcome otherRevoked = await harness.Service.AuthenticateSessionAsync(signInB.SessionToken, deviceB);
+        Assert.False(otherRevoked.Succeeded);
+
+        DeviceSessionRecord? revokedSession = await harness.Store.GetDeviceSessionAsync(orgId, signInB.DeviceSessionId);
+        Assert.NotNull(revokedSession);
+        Assert.True(revokedSession.RevokedAt.HasValue);
     }
 
     private static EffectivePermissionSet CreateEffectivePermissions(OrganizationId orgId, string roleSlug)

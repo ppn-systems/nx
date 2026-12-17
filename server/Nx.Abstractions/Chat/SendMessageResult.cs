@@ -8,7 +8,7 @@ using Nx.Domain.Identifiers;
 namespace Nx.Abstractions.Chat;
 
 /// <summary>
-/// Durable acknowledgement outcome of <see cref="IChatRoomService.SendMessageAsync"/>.
+/// Durable acknowledgement outcome of <see cref="IRoomMessagingService.SendMessageAsync"/>.
 /// </summary>
 public sealed record SendMessageResult
 {

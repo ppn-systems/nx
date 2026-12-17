@@ -1,0 +1,55 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:tl="clr-namespace:Nx.UI.ViewModels.Timeline;assembly=Nx.UI.ViewModels"
+             x:Class="Nx.UI.Components.Controls.QuoteReplyCardControl"
+             x:DataType="tl:MessageEntryViewModel">
+    <Button Command="{Binding JumpToQuoteCommand}"
+            IsVisible="{Binding HasQuoteReply}"
+            Classes.mine="{Binding IsOutgoing}"
+            CornerRadius="8"
+            Padding="9,6"
+            HorizontalAlignment="Stretch"
+            HorizontalContentAlignment="Left">
+        <Button.Styles>
+            <Style Selector="Button">
+                <Setter Property="Background" Value="{DynamicResource Nx.QuoteBgOther}" />
+            </Style>
+            <Style Selector="Button.mine">
+                <Setter Property="Background" Value="{DynamicResource Nx.QuoteBgMine}" />
+            </Style>
+            <Style Selector="Button Border.quote-bar">
+                <Setter Property="Background" Value="{DynamicResource Nx.Accent}" />
+            </Style>
+            <Style Selector="Button.mine Border.quote-bar">
+                <Setter Property="Background" Value="{DynamicResource Nx.QuoteBarMine}" />
+            </Style>
+            <Style Selector="Button TextBlock.quote-author">
+                <Setter Property="Foreground" Value="{DynamicResource Nx.Accent}" />
+            </Style>
+            <Style Selector="Button.mine TextBlock.quote-author">
+                <Setter Property="Foreground" Value="{DynamicResource Nx.BubbleMineText}" />
+            </Style>
+            <Style Selector="Button TextBlock.quote-snippet">
+                <Setter Property="Foreground" Value="{DynamicResource Nx.TextMuted}" />
+            </Style>
+            <Style Selector="Button.mine TextBlock.quote-snippet">
+                <Setter Property="Foreground" Value="{DynamicResource Nx.BubbleMineMuted}" />
+            </Style>
+        </Button.Styles>
+        <Grid ColumnDefinitions="3,8,*">
+            <Border Grid.Column="0"
+                    Classes="quote-bar"
+                    CornerRadius="2" />
+            <StackPanel Grid.Column="2" Spacing="1">
+                <TextBlock Classes="quote-author"
+                           Text="{Binding QuoteAuthor}"
+                           FontSize="11.5"
+                           FontWeight="Bold" />
+                <TextBlock Classes="quote-snippet"
+                           Text="{Binding QuoteSnippet}"
+                           FontSize="12"
+                           TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+        </Grid>
+    </Button>
+</UserControl>

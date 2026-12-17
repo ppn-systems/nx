@@ -26,6 +26,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Handlers.Security;
 using Nx.Host.Configuration;
+using Nx.Server.TestDoubles;
 using Nx.Socket.Identity;
 using Nx.Socket.Session;
 using Xunit;
@@ -41,7 +42,7 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
     private const ushort FaultTriggerOpCode = 0xF104;
 
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 17, 12, 0, 0, TimeSpan.Zero));
-    private readonly TestIdentityStore _store = new();
+    private readonly InMemoryIdentityStore _store = new();
     private string _tempDir = string.Empty;
     private HostRuntime? _runtime;
     private Uri _wsUri = new("ws://127.0.0.1:57310/ws/");

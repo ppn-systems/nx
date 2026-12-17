@@ -16,6 +16,7 @@ using Nx.UI.Components.Views;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Platform;
 using Nx.UI.Core.Preferences;
+using Nx.UI.Core.Storage;
 using Nx.UI.Core.Trust;
 using Nx.UI.ViewModels.Shell;
 

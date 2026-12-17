@@ -12,9 +12,9 @@ using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 
-namespace Nx.Host.Tests;
+namespace Nx.Server.TestDoubles;
 
-internal sealed class TestIdentityStore : IIdentityStore
+public sealed class InMemoryIdentityStore : IIdentityStore
 {
     private readonly Lock _gate = new();
     private readonly Dictionary<OrganizationId, OrganizationRecord> _organizations = new();
@@ -225,6 +225,40 @@ internal sealed class TestIdentityStore : IIdentityStore
             }
 
             _audits.Add(auditEntry);
+            return Task.FromResult<IReadOnlyList<DeviceSessionId>>(revoked);
+        }
+    }
+
+    public Task<IReadOnlyList<DeviceSessionId>> RevokeOtherMemberSessionsAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        DeviceSessionId keepSessionId,
+        SessionRevokeReason reason,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            List<DeviceSessionId> revoked = [];
+            foreach (KeyValuePair<(OrganizationId Org, DeviceSessionId Session), DeviceSessionRecord> kv in _sessions.ToArray())
+            {
+                if (kv.Key.Org == organizationId
+                    && kv.Value.MemberId == memberId
+                    && kv.Key.Session != keepSessionId
+                    && kv.Value.RevokedAt is null)
+                {
+                    _sessions[kv.Key] = kv.Value with
+                    {
+                        RevokedAt = nowUtc,
+                        RevokeReason = reason,
+                        RevocationEpoch = kv.Value.RevocationEpoch + 1,
+                    };
+                    _ = _tokenLookup.RemoveAll(t => t.Org == organizationId && t.Session == kv.Key.Session);
+                    revoked.Add(kv.Key.Session);
+                }
+            }
+
             return Task.FromResult<IReadOnlyList<DeviceSessionId>>(revoked);
         }
     }

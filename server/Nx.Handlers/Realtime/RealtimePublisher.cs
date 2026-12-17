@@ -6,7 +6,6 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading;
-using System.Threading.Channels;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Networking;
 using Nalix.Codec.Pooling;
@@ -19,6 +18,7 @@ using Nx.Contracts.Identity.S2C;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
+using Nx.Handlers.Internal;
 using Nx.Handlers.Session;
 
 namespace Nx.Handlers.Realtime;
@@ -272,7 +272,7 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IAsyncDisposable
             packet.RoomId = message.RoomId.Value;
             packet.RoomSeq = message.RoomSeq;
             packet.Kind = RoomTimelineEventKind.MessageCreated;
-            packet.Message = ToWireMessage(message);
+            packet.Message = ChatWireMapper.ToWireMessage(message);
 
             string groupName = FormatRoomGroup(item.OrganizationId, message.RoomId);
             IConnection? excluded = item.ExcludeConnectionKey is { } excludeId
@@ -334,33 +334,6 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IAsyncDisposable
         }
     }
 
-    private static MessageWire ToWireMessage(MessageRecord record)
-    {
-        Guid[] mentions = record.MentionIds.Count == 0 ? [] : new Guid[record.MentionIds.Count];
-        for (int i = 0; i < record.MentionIds.Count; i++)
-        {
-            mentions[i] = record.MentionIds[i].Value;
-        }
-
-        return new MessageWire
-        {
-            MessageId = record.Id.Value,
-            RoomId = record.RoomId.Value,
-            RoomSeq = record.RoomSeq,
-            ModSeq = record.ModSeq,
-            SenderId = record.SenderId.Value,
-            ClientMessageId = record.ClientMessageId ?? Guid.Empty,
-            Kind = record.Kind == MessageKind.System ? MessageKind.System : MessageKind.User,
-            ReplyToMessageId = record.ReplyToMessageId?.Value ?? Guid.Empty,
-            Body = record.RecalledAt is not null ? string.Empty : (record.Body ?? string.Empty),
-            MentionIds = mentions,
-            MentionAll = record.MentionAll,
-            CreatedAtUnixMs = record.CreatedAt.ToUnixTimeMilliseconds(),
-            EditedAtUnixMs = record.EditedAt?.ToUnixTimeMilliseconds() ?? 0L,
-            IsRecalled = record.RecalledAt is not null,
-        };
-    }
-
     private static string FormatOrganizationGroup(OrganizationId organizationId)
         => string.Concat("o:", organizationId.Value.ToString("N"));
 
@@ -369,68 +342,4 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IAsyncDisposable
 
     private static string FormatRoomGroup(OrganizationId organizationId, RoomId roomId)
         => string.Concat("r:", organizationId.Value.ToString("N"), ":", roomId.Value.ToString("N"));
-
-    private sealed record RoomTimelineWorkItem(
-        OrganizationId OrganizationId,
-        MessageRecord Message,
-        ulong? ExcludeConnectionKey,
-        TaskCompletionSource Completion);
-
-    private sealed class RoomSerialDispatcher : IAsyncDisposable
-    {
-        private readonly Channel<RoomTimelineWorkItem> _channel;
-        private readonly Func<RoomTimelineWorkItem, Task> _worker;
-        private readonly Task _pumpTask;
-
-        public RoomSerialDispatcher(Func<RoomTimelineWorkItem, Task> worker)
-        {
-            _worker = worker;
-            _channel = Channel.CreateUnbounded<RoomTimelineWorkItem>(new UnboundedChannelOptions
-            {
-                SingleReader = true,
-                SingleWriter = false,
-            });
-            _pumpTask = Task.Run(this.PumpAsync);
-        }
-
-        public Task EnqueueAsync(
-            OrganizationId organizationId,
-            MessageRecord message,
-            ulong? excludeConnectionKey,
-            CancellationToken ct)
-        {
-            TaskCompletionSource tcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            RoomTimelineWorkItem item = new(organizationId, message, excludeConnectionKey, tcs);
-
-            if (!_channel.Writer.TryWrite(item))
-            {
-                _ = tcs.TrySetCanceled(ct);
-                return tcs.Task;
-            }
-
-            return ct.CanBeCanceled ? tcs.Task.WaitAsync(ct) : tcs.Task;
-        }
-
-        public async ValueTask DisposeAsync()
-        {
-            _ = _channel.Writer.TryComplete();
-            await _pumpTask.ConfigureAwait(false);
-        }
-
-        private async Task PumpAsync()
-        {
-            await foreach (RoomTimelineWorkItem item in _channel.Reader.ReadAllAsync(CancellationToken.None).ConfigureAwait(false))
-            {
-                try
-                {
-                    await _worker(item).ConfigureAwait(false);
-                    _ = item.Completion.TrySetResult();
-                }
-                catch (Exception ex) when (ex is not OutOfMemoryException)
-                {
-                    _ = item.Completion.TrySetException(ex);
-                }
-            }
-        }
-    }
 }

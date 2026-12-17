@@ -6,7 +6,7 @@ using Nx.Domain.Chat;
 namespace Nx.Abstractions.Persistence;
 
 /// <summary>
-/// Result of <see cref="IChatStore.AppendMessageAsync"/>.
+/// Result of <see cref="IRoomTimelineStore.AppendMessageAsync"/>.
 /// </summary>
 public sealed record ChatStoreAppendResult
 {

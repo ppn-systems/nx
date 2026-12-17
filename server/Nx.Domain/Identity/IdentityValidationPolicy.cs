@@ -1,0 +1,80 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+namespace Nx.Domain.Identity;
+
+/// <summary>
+/// Pure domain validation and normalization invariants for organization slugs,
+/// member display names, and password minimum requirements.
+/// </summary>
+public static class IdentityValidationPolicy
+{
+    /// <summary>Minimum allowed character length for organization and role slugs.</summary>
+    public const int MinSlugLength = 2;
+
+    /// <summary>Maximum allowed character length for organization and role slugs.</summary>
+    public const int MaxSlugLength = 48;
+
+    /// <summary>Maximum allowed character length for a member display name.</summary>
+    public const int MaxDisplayNameLength = 80;
+
+    /// <summary>Minimum allowed character length for a member password.</summary>
+    public const int MinPasswordLength = 8;
+
+    /// <summary>Normalizes a slug by trimming whitespace and lowercasing with invariant culture.</summary>
+    public static string NormalizeSlug(string? raw)
+        => string.IsNullOrWhiteSpace(raw) ? string.Empty : raw.Trim().ToLowerInvariant();
+
+    /// <summary>Returns <see langword="true"/> if <paramref name="normalizedSlug"/> satisfies URL-safe slug rules.</summary>
+    public static bool IsValidSlug(string? normalizedSlug)
+    {
+        if (string.IsNullOrEmpty(normalizedSlug)
+            || normalizedSlug.Length < MinSlugLength
+            || normalizedSlug.Length > MaxSlugLength)
+        {
+            return false;
+        }
+
+        if (normalizedSlug[0] == '-' || normalizedSlug[^1] == '-')
+        {
+            return false;
+        }
+
+        for (int i = 0; i < normalizedSlug.Length; i++)
+        {
+            char c = normalizedSlug[i];
+            bool isAsciiLower = c is >= 'a' and <= 'z';
+            bool isDigit = c is >= '0' and <= '9';
+            if (!isAsciiLower && !isDigit && c != '-')
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>Returns <see langword="true"/> if <paramref name="password"/> meets minimum non-whitespace length requirements.</summary>
+    public static bool IsValidPassword(string? password)
+        => !string.IsNullOrWhiteSpace(password) && password.Length >= MinPasswordLength;
+
+    /// <summary>Attempts to trim and validate a member display name.</summary>
+    public static bool TryNormalizeDisplayName(string? raw, out string normalized)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            normalized = string.Empty;
+            return false;
+        }
+
+        string trimmed = raw.Trim();
+        if (trimmed.Length > MaxDisplayNameLength)
+        {
+            normalized = string.Empty;
+            return false;
+        }
+
+        normalized = trimmed;
+        return true;
+    }
+}

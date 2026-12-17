@@ -3,7 +3,7 @@
 
 using Nx.UI.Core.Abstractions;
 
-namespace Nx.UI.Core.Preferences;
+namespace Nx.UI.Core.Platform;
 
 /// <summary>
 /// In-memory <see cref="INotificationService"/> tracking notification sound triggers for tests.

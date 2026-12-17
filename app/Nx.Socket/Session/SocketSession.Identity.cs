@@ -53,8 +53,8 @@ public sealed partial class SocketSession
             reply.DisplayName,
             reply.Role,
             reply.Capabilities,
-            reply.RoleSlugs,
-            reply.EffectivePermissions,
+            reply.RoleSlugs is null ? [] : [.. reply.RoleSlugs],
+            reply.EffectivePermissions is null ? [] : [.. reply.EffectivePermissions],
             reply.MustChangePassword,
             reply.HomeNodeWebSocketUrl);
     }
@@ -190,7 +190,27 @@ public sealed partial class SocketSession
             .RequestAsync<ListOrganizationRolesReply>(lease.Value, DefaultAuthTimeoutMs, ct)
             .ConfigureAwait(false);
 
-        return (reply.Status, reply.Roles);
+        OrganizationRoleDefinitionWire[] cloned = reply.Roles is null || reply.Roles.Length == 0
+            ? []
+            : new OrganizationRoleDefinitionWire[reply.Roles.Length];
+
+        for (int i = 0; i < cloned.Length; i++)
+        {
+            OrganizationRoleDefinitionWire src = reply.Roles![i];
+            cloned[i] = new OrganizationRoleDefinitionWire
+            {
+                RoleId = src.RoleId,
+                Slug = src.Slug,
+                DisplayName = src.DisplayName,
+                Priority = src.Priority,
+                AuthorityTier = src.AuthorityTier,
+                IsSystem = src.IsSystem,
+                Permissions = src.Permissions is null ? [] : [.. src.Permissions],
+                Inherits = src.Inherits is null ? [] : [.. src.Inherits],
+            };
+        }
+
+        return (reply.Status, cloned);
     }
 
     /// <summary>Creates or updates a custom RBAC role inside the caller's organization.</summary>

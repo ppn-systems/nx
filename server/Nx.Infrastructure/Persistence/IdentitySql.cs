@@ -266,6 +266,14 @@ internal static class IdentitySql
         RETURNING id;
         """;
 
+    public const string RevokeOtherMemberSessions =
+        """
+        UPDATE device_session
+        SET revoked_at = $5, revoke_reason = $4, revocation_epoch = revocation_epoch + 1
+        WHERE organization_id = $1 AND member_id = $2 AND id <> $3 AND revoked_at IS NULL
+        RETURNING id;
+        """;
+
     public const string RevokeAllOrganizationSessions =
         """
         UPDATE device_session

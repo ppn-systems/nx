@@ -9,7 +9,7 @@ using Nx.Domain.Identifiers;
 namespace Nx.Abstractions.Persistence;
 
 /// <summary>
-/// Input parameters for <see cref="IChatStore.AppendMessageAsync"/>.
+/// Input parameters for <see cref="IRoomTimelineStore.AppendMessageAsync"/>.
 /// </summary>
 public sealed record ChatStoreAppendRequest
 {

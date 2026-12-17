@@ -25,14 +25,14 @@ namespace Nx.Handlers.Middleware;
 internal sealed class OrganizationScopeMiddleware(
     ConnectionRegistry registry,
     ILogger logger,
-    IOrganizationRbacService? rbacService = null)
+    IMemberPermissionResolver? rbacResolver = null)
     : IPacketMiddleware<IPacket>
 {
     private const ushort NalixFrameworkOpCodeMax = 0x00FF;
 
     private readonly ConnectionRegistry _registry = registry ?? throw new ArgumentNullException(nameof(registry));
     private readonly ILogger _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-    private readonly IOrganizationRbacService? _rbacService = rbacService;
+    private readonly IMemberPermissionResolver? _rbacService = rbacResolver;
 
     public async ValueTask InvokeAsync(IPacketContext<IPacket> context, Func<CancellationToken, ValueTask> next)
     {

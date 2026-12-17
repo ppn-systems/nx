@@ -3,6 +3,7 @@
 
 using System;
 using System.ComponentModel;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -28,6 +29,7 @@ public sealed partial class WorkspaceView : UserControl
     {
         this.InitializeComponent();
         this.DataContextChanged += this.OnDataContextChanged;
+        this.DetachedFromVisualTree += this.OnDetachedFromVisualTree;
         this.SizeChanged += this.OnSizeChanged;
         this.AddHandler(KeyDownEvent, this.OnWorkspaceKeyDown, RoutingStrategies.Tunnel);
     }
@@ -45,6 +47,13 @@ public sealed partial class WorkspaceView : UserControl
 
         this.HookWorkspace(_shell?.ActiveWorkspace);
         this.UpdateResponsiveLayout();
+    }
+
+    private void OnDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        _shell?.PropertyChanged -= this.OnShellPropertyChanged;
+        _settings?.PropertyChanged -= this.OnSettingsPropertyChanged;
+        _workspace?.PropertyChanged -= this.OnWorkspacePropertyChanged;
     }
 
     private void OnSettingsPropertyChanged(object? sender, PropertyChangedEventArgs e)

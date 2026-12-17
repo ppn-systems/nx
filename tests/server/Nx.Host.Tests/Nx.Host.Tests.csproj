@@ -27,6 +27,7 @@
         <ProjectReference Include="..\..\..\server\Nx.Handlers\Nx.Handlers.csproj" />
         <ProjectReference Include="..\..\..\server\Nx.Host\Nx.Host.csproj" />
         <ProjectReference Include="..\..\..\server\Nx.Infrastructure\Nx.Infrastructure.csproj" />
+        <ProjectReference Include="..\Nx.Server.TestDoubles\Nx.Server.TestDoubles.csproj" />
     </ItemGroup>
 
 </Project>

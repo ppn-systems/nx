@@ -1,0 +1,27 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
+
+namespace Nx.Abstractions.Persistence;
+
+/// <summary>
+/// Segregated read-only persistence port for organization-scoped member directory lookups.
+/// </summary>
+public interface IMemberDirectoryReader
+{
+    /// <summary>Finds a member by normalized email strictly inside <paramref name="organizationId"/>.</summary>
+    Task<MemberRecord?> FindMemberByEmailAsync(
+        OrganizationId organizationId,
+        string normalizedEmail,
+        CancellationToken ct = default);
+
+    /// <summary>Gets a member strictly inside <paramref name="organizationId"/>.</summary>
+    Task<MemberRecord?> GetMemberAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        CancellationToken ct = default);
+}

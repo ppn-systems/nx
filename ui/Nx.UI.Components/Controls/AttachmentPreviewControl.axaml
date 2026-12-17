@@ -1,0 +1,99 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:tl="clr-namespace:Nx.UI.ViewModels.Timeline;assembly=Nx.UI.ViewModels"
+             x:Class="Nx.UI.Components.Controls.AttachmentPreviewControl"
+             x:DataType="tl:MessageEntryViewModel">
+    <Border IsVisible="{Binding HasAttachment}"
+            Classes="att-root"
+            Classes.mine="{Binding IsOutgoing}"
+            BorderThickness="1"
+            CornerRadius="8"
+            Padding="10,8">
+        <Border.Styles>
+            <Style Selector="Border.att-root">
+                <Setter Property="Background" Value="{DynamicResource Nx.QuoteBgOther}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Nx.Border}" />
+            </Style>
+            <Style Selector="Border.att-root.mine">
+                <Setter Property="Background" Value="{DynamicResource Nx.QuoteBgMine}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Nx.BubbleMineBorder}" />
+            </Style>
+            <Style Selector="Border.att-root PathIcon.att-icon">
+                <Setter Property="Foreground" Value="{DynamicResource Nx.Accent}" />
+            </Style>
+            <Style Selector="Border.att-root.mine PathIcon.att-icon">
+                <Setter Property="Foreground" Value="{DynamicResource Nx.BubbleMineText}" />
+            </Style>
+            <Style Selector="Border.att-root TextBlock.att-name">
+                <Setter Property="Foreground" Value="{DynamicResource Nx.TextPrimary}" />
+            </Style>
+            <Style Selector="Border.att-root.mine TextBlock.att-name">
+                <Setter Property="Foreground" Value="{DynamicResource Nx.BubbleMineText}" />
+            </Style>
+            <Style Selector="Border.att-root TextBlock.att-size">
+                <Setter Property="Foreground" Value="{DynamicResource Nx.TextMuted}" />
+            </Style>
+            <Style Selector="Border.att-root.mine TextBlock.att-size">
+                <Setter Property="Foreground" Value="{DynamicResource Nx.BubbleMineMuted}" />
+            </Style>
+            <Style Selector="Border.att-root Button.att-load">
+                <Setter Property="Background" Value="{DynamicResource Nx.AccentSoft}" />
+            </Style>
+            <Style Selector="Border.att-root.mine Button.att-load">
+                <Setter Property="Background" Value="{DynamicResource Nx.SurfaceRaised}" />
+            </Style>
+        </Border.Styles>
+        <StackPanel Spacing="6">
+            <Grid ColumnDefinitions="Auto,8,*,8,Auto">
+                <PathIcon Grid.Column="0"
+                          Classes="att-icon"
+                          Data="{DynamicResource Nx.Icon.Image}"
+                          Width="16"
+                          Height="16"
+                          VerticalAlignment="Center" />
+                <StackPanel Grid.Column="2" Spacing="1">
+                    <TextBlock Classes="att-name"
+                               Text="{Binding AttachmentFileName}"
+                               FontSize="12.5"
+                               FontWeight="SemiBold"
+                               TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="att-size"
+                               Text="{Binding AttachmentSizeLabel}"
+                               FontSize="11" />
+                </StackPanel>
+                <Button Grid.Column="4"
+                        Classes="att-load"
+                        IsVisible="{Binding ShowAttachmentLoadButton}"
+                        Command="{Binding LoadAttachmentPreviewCommand}"
+                        Content="{Binding LoadPreviewButtonLabel}"
+                        Padding="10,5"
+                        CornerRadius="6"
+                        FontSize="11.5"
+                        FontWeight="SemiBold"
+                        Foreground="{DynamicResource Nx.Accent}" />
+            </Grid>
+            <Border IsVisible="{Binding IsAttachmentPreviewLoaded}"
+                    Background="{DynamicResource Nx.SurfaceRaised}"
+                    BorderBrush="{DynamicResource Nx.Border}"
+                    BorderThickness="1"
+                    CornerRadius="7"
+                    Padding="10,8">
+                <StackPanel Spacing="3">
+                    <TextBlock Text="{Binding AttachmentBadgeLabel}"
+                               FontSize="10"
+                               FontWeight="Bold"
+                               Foreground="{DynamicResource Nx.Accent}" />
+                    <TextBlock Text="{Binding AttachmentPreviewTitle}"
+                               FontSize="12.5"
+                               FontWeight="SemiBold"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                    <TextBlock Text="{Binding AttachmentPreviewSummary}"
+                               FontSize="11.5"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource Nx.TextMuted}" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </Border>
+</UserControl>

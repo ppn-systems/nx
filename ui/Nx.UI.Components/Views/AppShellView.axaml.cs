@@ -18,6 +18,7 @@ public sealed partial class AppShellView : UserControl
 {
     private readonly DispatcherTimer _idleTimer;
     private AppShellViewModel? _shell;
+    private long _lastPointerMoveTickMs;
 
     /// <summary>Initializes a new <see cref="AppShellView"/>.</summary>
     public AppShellView()
@@ -40,11 +41,34 @@ public sealed partial class AppShellView : UserControl
         _shell?.AttachFallbackViewServices(new VisualScreenCaptureService(this), new ClipboardService(this));
     }
 
-    private void OnAttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e) => _idleTimer.Start();
+    private void OnAttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        _idleTimer.Tick -= this.OnIdleTimerTick;
+        _idleTimer.Tick += this.OnIdleTimerTick;
+        _idleTimer.Start();
+    }
 
-    private void OnDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e) => _idleTimer.Stop();
+    private void OnDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        _idleTimer.Stop();
+        _idleTimer.Tick -= this.OnIdleTimerTick;
+    }
 
     private void OnIdleTimerTick(object? sender, EventArgs e) => _ = _shell?.EvaluateIdleLock();
 
-    private void OnUserInputActivity(object? sender, RoutedEventArgs e) => _shell?.RecordUserActivity();
+    private void OnUserInputActivity(object? sender, RoutedEventArgs e)
+    {
+        if (e.RoutedEvent == PointerMovedEvent)
+        {
+            long now = Environment.TickCount64;
+            if ((now - _lastPointerMoveTickMs) < 1000)
+            {
+                return;
+            }
+
+            _lastPointerMoveTickMs = now;
+        }
+
+        _shell?.RecordUserActivity();
+    }
 }

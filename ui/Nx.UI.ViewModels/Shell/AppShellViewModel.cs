@@ -13,6 +13,7 @@ using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
 using Nx.UI.Core.Preferences;
 using Nx.UI.Core.Services;
+using Nx.UI.Core.Storage;
 using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Collections;
 using Nx.UI.ViewModels.Onboarding;
@@ -31,13 +32,12 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
     private readonly INotificationService _notificationService;
-    private readonly TimeSpan _idleLockTimeout;
+    private readonly IdleLockMonitor _idleLockMonitor;
     private readonly bool _hasExplicitScreenCapture;
     private readonly bool _hasExplicitClipboard;
     private readonly Dictionary<string, WorkspaceViewModel> _scopes = new(StringComparer.Ordinal);
     private IScreenCaptureService _screenCaptureService;
     private IClipboardService _clipboardService;
-    private DateTimeOffset _lastActivityUtc;
     private string _toastTargetScopeKey = string.Empty;
     private Guid _toastTargetRoomId;
     private bool _disposed;
@@ -68,15 +68,9 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         _hasExplicitClipboard = clipboardService is not null;
         _screenCaptureService = screenCaptureService ?? new InMemoryScreenCaptureService();
         _clipboardService = clipboardService ?? new InMemoryClipboardService();
-        _idleLockTimeout = idleLockTimeout ?? TimeSpan.FromMinutes(5);
-        _lastActivityUtc = _time.GetUtcNow();
+        _idleLockMonitor = new IdleLockMonitor(_time, idleLockTimeout);
 
-        _loc.LocaleChanged += () =>
-        {
-            this.OnPropertyChanged(nameof(this.LocaleLabel));
-            this.OnPropertyChanged(nameof(this.LocaleDisplayName));
-            this.OnPropertyChanged(nameof(this.ThemeLabel));
-        };
+        _loc.LocaleChanged += this.OnLocaleChanged;
 
         this.ChooseServer = new ChooseServerViewModel(
             connectionGateway,
@@ -244,22 +238,18 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     {
         if (!this.IsWorkspaceLocked)
         {
-            _lastActivityUtc = _time.GetUtcNow();
+            _idleLockMonitor.RecordActivity();
         }
     }
 
     /// <summary>Locks the workspace when <see cref="SettingsViewModel.LockOnIdle"/> is active and the idle timeout elapsed.</summary>
     public bool EvaluateIdleLock()
     {
-        if (!this.Settings.LockOnIdle
-            || this.IsWorkspaceLocked
-            || this.IsShowingChooseServer
-            || this.ActiveWorkspace is null)
-        {
-            return false;
-        }
-
-        if ((_time.GetUtcNow() - _lastActivityUtc) < _idleLockTimeout)
+        bool shouldLock = _idleLockMonitor.ShouldLock(
+            this.Settings.LockOnIdle,
+            this.IsWorkspaceLocked,
+            !this.IsShowingChooseServer && this.ActiveWorkspace is not null);
+        if (!shouldLock)
         {
             return false;
         }
@@ -298,7 +288,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         this.UpdateSettingsAccountSummary(workspace);
         this.IsShowingChooseServer = false;
         this.IsWorkspaceLocked = false;
-        _lastActivityUtc = _time.GetUtcNow();
+        _idleLockMonitor.RecordActivity();
         this.ChooseServer.CanCancel = _scopes.Count > 0;
 
         string slug = string.IsNullOrWhiteSpace(session.Account.OrganizationSlug)
@@ -402,7 +392,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     public void UnlockWorkspace()
     {
         this.IsWorkspaceLocked = false;
-        _lastActivityUtc = _time.GetUtcNow();
+        _idleLockMonitor.RecordActivity();
     }
 
     /// <summary>Captures a screenshot with or without the Nx window chrome and attaches it to the composer.</summary>
@@ -471,6 +461,11 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         }
 
         _disposed = true;
+        _loc.LocaleChanged -= this.OnLocaleChanged;
+        this.Settings.PreferencesChanged -= this.OnPreferencesChanged;
+        this.Settings.Detach();
+        this.ChooseServer.Detach();
+
         foreach (WorkspaceViewModel workspace in _scopes.Values)
         {
             await workspace.DisposeAsync().ConfigureAwait(true);
@@ -609,8 +604,8 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         }
     }
 
-    private async void OpenShowcaseAsync()
-        => await this.AttachSessionAsync(new ShowcaseWorkspaceSession(_time)).ConfigureAwait(true);
+    private Task OpenShowcaseAsync()
+        => this.AttachSessionAsync(new ShowcaseWorkspaceSession(_time));
 
     private void RebuildServerRail(string activeScopeKey)
     {
@@ -651,5 +646,12 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         }
 
         this.GlobalBadgeCount = globalCount;
+    }
+
+    private void OnLocaleChanged()
+    {
+        this.OnPropertyChanged(nameof(this.LocaleLabel));
+        this.OnPropertyChanged(nameof(this.LocaleDisplayName));
+        this.OnPropertyChanged(nameof(this.ThemeLabel));
     }
 }

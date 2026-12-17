@@ -16,36 +16,8 @@ namespace Nx.Abstractions.Identity;
 /// Application service managing organization system/custom RBAC roles, inheritance DAG validation,
 /// permission-subset anti-escalation, time-boxed assignments, and live permission fan-out.
 /// </summary>
-public interface IOrganizationRbacService
+public interface IOrganizationRbacService : IMemberPermissionResolver
 {
-    /// <summary>
-    /// Resolves the effective RBAC permission set for <paramref name="member"/>,
-    /// evaluating inheritance and filtering expired time-boxed role assignments.
-    /// </summary>
-    Task<EffectivePermissionSet> ResolveEffectivePermissionsAsync(
-        MemberRecord member,
-        CancellationToken ct = default);
-
-    /// <summary>
-    /// Recomputes live permissions for <paramref name="memberId"/>, updates summary columns + epoch,
-    /// and pushes <c>MemberPermissionsChanged</c> to connected sessions.
-    /// </summary>
-    Task<EffectivePermissionSet> RefreshMemberPermissionsAsync(
-        OrganizationId organizationId,
-        MemberId memberId,
-        bool forceEmptyWhenNoAssignments,
-        CancellationToken ct = default);
-
-    /// <summary>
-    /// Checks whether <paramref name="currentPermissions"/> contains an expired time-boxed role grant at the current UTC instant,
-    /// refreshing and pushing the updated permission snapshot if so; returns <see langword="null"/> when still valid.
-    /// </summary>
-    ValueTask<EffectivePermissionSet?> RefreshPermissionsIfExpiredAsync(
-        OrganizationId organizationId,
-        MemberId memberId,
-        EffectivePermissionSet currentPermissions,
-        CancellationToken ct = default);
-
     /// <summary>Lists all system and custom roles in <paramref name="context"/>'s organization.</summary>
     Task<IReadOnlyList<OrganizationRoleDefinition>> ListRolesAsync(
         RequestContext context,

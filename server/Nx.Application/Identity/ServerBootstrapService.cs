@@ -44,8 +44,8 @@ public sealed class ServerBootstrapService
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        string slug = OrganizationRbacService.NormalizeSlug(command.OrganizationSlug);
-        if (slug.Length == 0 || string.IsNullOrWhiteSpace(command.OrganizationName))
+        string slug = IdentityValidationPolicy.NormalizeSlug(command.OrganizationSlug);
+        if (!IdentityValidationPolicy.IsValidSlug(slug) || string.IsNullOrWhiteSpace(command.OrganizationName))
         {
             throw new ArgumentException("OrganizationSlug and OrganizationName are required.", nameof(command));
         }
@@ -55,7 +55,7 @@ public sealed class ServerBootstrapService
             throw new ArgumentException("OwnerEmail is invalid.", nameof(command));
         }
 
-        if (string.IsNullOrWhiteSpace(command.OwnerPassword) || command.OwnerPassword.Length < 8)
+        if (!IdentityValidationPolicy.IsValidPassword(command.OwnerPassword))
         {
             throw new ArgumentException("OwnerPassword must be at least 8 characters.", nameof(command));
         }
