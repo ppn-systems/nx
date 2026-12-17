@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - ".github/ISSUE_TEMPLATE/**"
+      - "LICENSE"
+      - ".gitignore"
+  pull_request:
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - ".github/ISSUE_TEMPLATE/**"
+      - "LICENSE"
+      - ".gitignore"
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}-${{ github.event_name == 'push' && github.sha || 'pr' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+  packages: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 1
+
+jobs:
+  build-and-test:
+    name: Build & Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Configure GitHub NuGet source
+        shell: pwsh
+        env:
+          GH_PKG_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN || github.token }}
+        run: |
+          dotnet nuget add source "https://nuget.pkg.github.com/phcnguyen/index.json" `
+            --name github `
+            --username phcnguyen `
+            --password "$env:GH_PKG_TOKEN" `
+            --store-password-in-clear-text
+
+      - name: Build server, satellites, and desktop
+        shell: pwsh
+        run: |
+          dotnet build server/Nx.Host/Nx.Host.csproj -c Release
+          dotnet build satellites/Nx.Sidecar/Nx.Sidecar.csproj -c Release
+          dotnet build satellites/Nx.Connector.Zalo/Nx.Connector.Zalo.csproj -c Release
+          dotnet build satellites/Nx.Connector.Messenger/Nx.Connector.Messenger.csproj -c Release
+          dotnet build app/Nx.Desktop/Nx.Desktop.csproj -c Release
+
+      - name: Run unit, architecture, contract, and UI tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          dotnet test tests/architecture/Nx.Architecture.Tests/Nx.Architecture.Tests.csproj -c Release --verbosity minimal
+          dotnet test tests/contracts/Nx.Contracts.Tests/Nx.Contracts.Tests.csproj -c Release --verbosity minimal
+          dotnet test tests/server/Nx.Application.Tests/Nx.Application.Tests.csproj -c Release --verbosity minimal
+          dotnet test tests/app/Nx.Socket.Tests/Nx.Socket.Tests.csproj -c Release --verbosity minimal
+          dotnet test tests/app/Nx.UI.Tests/Nx.UI.Tests.csproj -c Release --verbosity minimal
+
+      - name: Native AOT publish smoke check (Linux)
+        if: matrix.os == 'ubuntu-latest'
+        shell: pwsh
+        run: |
+          dotnet publish server/Nx.Host/Nx.Host.csproj -c Release -r linux-x64
+          dotnet publish satellites/Nx.Sidecar/Nx.Sidecar.csproj -c Release -r linux-x64
+          dotnet publish satellites/Nx.Connector.Messenger/Nx.Connector.Messenger.csproj -c Release -r linux-x64

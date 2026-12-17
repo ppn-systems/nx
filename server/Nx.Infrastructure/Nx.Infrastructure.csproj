@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <ItemGroup>
+        <PackageReference Include="Dapper.AOT" />
+        <PackageReference Include="Microsoft.Extensions.Caching.Memory" />
+        <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+        <PackageReference Include="Npgsql" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Nx.Abstractions\Nx.Abstractions.csproj" />
+        <ProjectReference Include="..\Nx.Domain\Nx.Domain.csproj" />
+    </ItemGroup>
+
+</Project>

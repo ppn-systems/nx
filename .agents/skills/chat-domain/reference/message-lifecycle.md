@@ -1,0 +1,146 @@
+# Message lifecycle and per-member state
+
+Rules for everything that happens to a message after send, plus per-member state
+(receipts, unread, notifications) and ephemeral signals. Every mutation below = one
+`room_seq` (lock + bump `room.last_seq`, set `mod_seq`, commit, fan out).
+
+## Rooms and membership
+
+| Kind | Who can see/join | Membership | Notes |
+| :--- | :--- | :--- | :--- |
+| `dm` | the two members | fixed at creation, immutable | Created lazily on first open; no leave (only hide). Deactivated peer → read-only. |
+| `channel_public` | every active org member can browse and join | self-join/leave | Discoverable in org directory. |
+| `channel_private` | members only (invisible to others, except overseers) | invite by owner/moderator | "Group chat" of EYC maps here. |
+| managed channel | any of the above with `managed_source` | synced from directory (class/campus/team) | Users cannot leave; sync job adds/removes; manual adds TBD. |
+
+- Room roles: `owner` (settings, delete/archive, role grants), `moderator` (remove
+  others' messages, pin, `@all` in large rooms, invite/kick), `member`.
+- Org roles: `org_admin` (manage members/rooms, never implicitly reads private rooms),
+  `overseer` (read-only audited access; see search-retention-oversee). Reading a private
+  room you are not in requires overseer, not admin.
+- Archived room: read-only for everyone; no sends, edits, reactions.
+- Kick/leave: delete `room_member`, emit system message, remove live connections from the
+  `r:` group, push `RoomListEvent{left}` to the member's `m:` group. Re-check membership
+  inside send/mutation transactions or invalidate the cache synchronously on kick.
+
+## Edit
+
+- Author only; within `edit_window` (org setting; TBD default unlimited). Not allowed on
+  recalled, system, or archived-room messages.
+- Write previous body to `message_revision(reason=edit)`, update body/mentions,
+  `edited_at = now()`. Clients show "edited".
+- New mentions added by an edit notify only the newly added members (never re-notify).
+- Optional optimistic concurrency: `expected_mod_seq`; mismatch → conflict error.
+
+## Recall (unsend, "thu hồi") and moderator removal
+
+- Author recall within `recall_window` (TBD default 24 h). Moderators/owners/org admins
+  may remove any message at any time (`reason=moderator_remove`, audited).
+- Effect: copy body to `message_revision`, set `body = NULL`, `recalled_at/by`, unbind
+  attachments (schedule object deletion per retention TBD), delete reactions and
+  mentions rows, clear pin, decrement nothing historical. Row stays as tombstone so the
+  seq stream and thread structure stay intact; clients render "message recalled".
+- Recalling a thread root keeps replies; root shows tombstone.
+- Push notifications already delivered cannot be unsent; since pushes carry no text
+  this leaks nothing. Clients must drop local copies of body/attachments on tombstone.
+- "Delete for me" (per-member hide) — TBD v1.
+
+## Reactions
+
+- Set semantics per `(message, emoji, member)`; `React{on}` is idempotent (insert on
+  conflict do nothing / delete). No-op does not consume a seq.
+- Limits (TBD): ≤ 20 distinct emojis per message, ≤ 3 per member per message. Emoji
+  normalized (strip skin-tone variation only if product decides — TBD), validated
+  against an allowlist of Unicode emoji sequences; custom org emoji later.
+- No reactions on recalled/system messages. Reactions do not notify by default (TBD:
+  notify author in DMs).
+
+## Pins
+
+- Moderators/owners in channels; both members in DMs. Pin sets `pinned_at/by` on the row
+  (bumps `mod_seq`) and emits a system message ("X pinned a message"). Cap pins per room
+  (TBD 50). Pinned list = `ix_message_pinned` scan.
+
+## Threads
+
+- Reply = message with `thread_root_seq` (root must be top-level, same room, not recalled
+  at reply time). No nested threads.
+- Root carries `reply_count`, `last_reply_seq`; updating them bumps the root's `mod_seq`
+  in the same `n` as the reply.
+- Followers (`thread_follow`): root author and every replier auto-follow; mentioned
+  members auto-follow; users can unfollow. Thread unread = replies with
+  `seq > thread_follow.last_read_seq`.
+- Thread replies do not increment room unread; they surface in a "Threads" view.
+- TBD: "also send to channel" checkbox.
+
+## Mentions and notifications
+
+- Mentions arrive structured (`mentions[]` member ids, `mention_all` flag) with tokens in
+  the body; server validates: ids are active members of the org; in private channels and
+  DMs only room members are notified (non-members are not added — client may offer
+  "invite?"). `@all` only in channels, only if room policy allows it for the sender's role.
+- `@all` is stored once on the message (`mention_all`), never fanned into per-member
+  rows; per-member "all mentions" badge is computed (capped) from `seq > last_read_seq`.
+- Effective notification per recipient (sender never notified):
+
+| Event | `notify_level=all` | `mentions` | `none` | muted room |
+| :--- | :--- | :--- | :--- | :--- |
+| DM message | push | push | — | badge only |
+| Channel message | push | badge only | — | badge only |
+| `@user` | push | push | push (TBD) | badge + mention count, no push |
+| `@all` | push | push | — | badge only |
+| Thread reply (following) | push | push | — | badge only |
+
+- Defaults (TBD): DM/private ≤ threshold → `all`; public and large channels → `mentions`.
+- Push only when the member has no foreground-active connection (presence ≠ active) or
+  per device policy; desktop shows OS notification from the live connection instead.
+- Payload: `{org_id, room_id, seq, reason}` + badge count. Never text, sender-authored
+  names, file names. Client fetches and renders locally (notification service extension
+  on iOS / data message on Android) — details in the push skill.
+
+## Read receipts and unread
+
+- `MarkRead{room_id, seq}`: client sends when the newest visible message has been on
+  screen ≥ ~1 s, debounced (≤ 1 per room per 2 s). Server clamps to head, applies
+  `GREATEST`, recomputes `mention_count`, pushes own-device sync to `m:` group.
+- Receipt visibility: DM → peer's `last_read_seq` ("seen"); channels ≤ threshold →
+  "seen by" computed on demand from `room_member.last_read_seq >= seq`; channels above
+  threshold → no seen-by. Receipt pushes to others are coalesced per room (≤ 1 per 2 s).
+- Oversee sessions never move any read state.
+- Unread badge: capped count (99+) of top-level, non-system, non-recalled messages from
+  others with `seq > last_read_seq`. "Mark unread" from a message = set
+  `last_read_seq = seq - 1` (the only allowed regression; explicit packet, TBD v1).
+
+## Typing and presence (ephemeral, in memory on the org's node)
+
+- Typing: client sends `Typing{on}` at most every 3 s while composing, `off` on send/clear/
+  blur. Server keeps `(room, thread?, member) → expires_at` (TTL 6 s), relays to the `r:`
+  group except sender, rate-limited per member. Disabled above the large-channel threshold
+  (TBD: show "several people are typing" from count only).
+- Presence: derived from live connections per member (`active` / `away` (client idle
+  signal) / `offline`); manual DND/invisible TBD. Push changes only to members sharing a
+  room or viewing the directory entry (subscribe-on-view), coalesced. Persist
+  `member.last_seen_at` on last disconnect and at most every 5 min — never per event.
+- Both behind `IPresenceStore` / `ITypingRelay` seams so a backplane can replace the
+  in-memory store later.
+
+## Drafts
+
+- Stored per `(member, room, thread_root_seq)`; client saves after ~2 s idle, on room
+  switch and on app background; empty body deletes. Not sent over typing path. Max size
+  = message limit.
+
+## Attachments (metadata side only)
+
+- Upload: client obtains an upload ticket (Nalix request) → uploads bytes directly to
+  object storage via presigned PUT → confirms → server verifies object (size, mime sniff,
+  hash if provided), generates thumbnails/poster frames asynchronously, sets `ready`.
+- Send binds ready attachments owned by the sender in the same org to the message
+  (exactly once). Unbound `pending` attachments older than 24 h (TBD) are purged.
+- Download: request per attachment → server checks membership (or audited oversee) for
+  `attachment.room_id` → returns presigned GET with short TTL (TBD 5 min) and
+  `Content-Disposition`. Never cache URLs in messages or DB.
+- Images/video: store width/height/duration for layout without download; thumbnails are
+  separate private objects with the same ACL.
+- Limits (TBD): max size per file per plan (SaaS) / config (self-host); executable types
+  blocked or quarantined.

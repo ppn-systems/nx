@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <IsTestProject>true</IsTestProject>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Avalonia.Headless" />
+        <PackageReference Include="Avalonia.Skia" />
+        <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+        <PackageReference Include="Microsoft.NET.Test.Sdk" />
+        <PackageReference Include="NSubstitute" />
+        <PackageReference Include="xunit" />
+        <PackageReference Include="xunit.runner.visualstudio" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\..\app\Nx.Shell\Nx.Shell.csproj" />
+        <ProjectReference Include="..\..\..\ui\Nx.UI.Components\Nx.UI.Components.csproj" />
+        <ProjectReference Include="..\..\..\ui\Nx.UI.Core\Nx.UI.Core.csproj" />
+        <ProjectReference Include="..\..\..\ui\Nx.UI.ViewModels\Nx.UI.ViewModels.csproj" />
+    </ItemGroup>
+
+</Project>

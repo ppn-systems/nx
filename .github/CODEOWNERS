@@ -1,0 +1,11 @@
+# Require maintainer review for contracts, security-sensitive paths, CI workflows, and build configuration.
+/.github/ @phcnguyen
+/AGENTS.md @phcnguyen
+/SECURITY.md @phcnguyen
+/CONTRIBUTING.md @phcnguyen
+/*.props @phcnguyen
+/nuget.config @phcnguyen
+/contracts/ @phcnguyen
+/server/Nx.Handlers/ @phcnguyen
+/satellites/Nx.Sidecar/ @phcnguyen
+/tests/Directory.Build.props @phcnguyen

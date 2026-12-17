@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+    <!-- Slim ASP.NET Core HTTP sidecar: FB Messenger webhook, S3 presign, and /.well-known/nx-chat discovery ONLY. -->
+    <PropertyGroup>
+        <IsPackable>false</IsPackable>
+        <PublishAot>true</PublishAot>
+        <InvariantGlobalization>true</InvariantGlobalization>
+        <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
+        <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+        <EnableAotAnalyzer>true</EnableAotAnalyzer>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\server\Nx.Abstractions\Nx.Abstractions.csproj" />
+        <ProjectReference Include="..\..\server\Nx.Infrastructure\Nx.Infrastructure.csproj" />
+    </ItemGroup>
+
+</Project>

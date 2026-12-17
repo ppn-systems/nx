@@ -1,0 +1,104 @@
+# Search, retention and oversee
+
+## Message search (PostgreSQL FTS, Vietnamese)
+
+- Index: `message.search_tsv` = `to_tsvector('nx_vi', body)` (generated, GIN). `nx_vi`
+  = `simple` parser + `unaccent` + `simple` dictionary: lowercase, diacritics stripped,
+  no stemming, no stop words (Vietnamese function words are meaningful in phrases).
+- Query: normalize with the same config so accented and unaccented input both match
+  ("Hà Nội", "ha noi", "HA NOI" → `ha & noi`).
+  - Default: `websearch_to_tsquery('nx_vi', @q)` (supports quotes and `-term`).
+  - Vietnamese words are multi-syllable: rank phrase matches higher —
+    `phraseto_tsquery('nx_vi', @q)` first, fall back to AND of syllables.
+  - As-you-type: last token as prefix (`to_tsquery('nx_vi', 'ha & no:*')`) built from
+    sanitized tokens; never interpolate raw input into `to_tsquery`.
+- Trade-off accepted: unaccented matching conflates distinct words ("ma/má/mà/mã/mạ").
+  Mitigation: when the query contains diacritics, boost rows whose original body also
+  contains the exact accented phrase (`body ILIKE` on the small candidate set, or a second
+  tsvector with `simple` only — TBD after measuring).
+- ACL is part of the query, never post-filtering in C#:
+
+```sql
+SELECT m.room_id, m.seq, m.id, m.created_at,
+       ts_headline('nx_vi', m.body, q, 'MaxFragments=1') AS snippet  -- verify headline cost
+  FROM message m
+  JOIN room_member rm ON rm.room_id = m.room_id AND rm.member_id = @Me AND rm.org_id = @OrgId
+ CROSS JOIN websearch_to_tsquery('nx_vi', @Q) q
+ WHERE m.org_id = @OrgId AND m.search_tsv @@ q
+   AND m.recalled_at IS NULL
+   AND (@RoomId IS NULL OR m.room_id = @RoomId)
+   AND (@FromId IS NULL OR m.sender_id = @FromId)
+   AND (@Before IS NULL OR m.created_at < @Before)
+ ORDER BY m.created_at DESC        -- recency first; ts_rank only within a page (TBD)
+ LIMIT 50;
+```
+
+- Filters: room, sender, date range, has:file / has:image (join `attachment`), in thread.
+- Public channels the member has not joined: not searched in v1 (TBD).
+- `ts_headline` re-parses bodies; compute only for the returned page.
+- File search: `attachment.file_name` via `nx_unaccent(lower(file_name))` + `pg_trgm`.
+- Directory/people search: `member.name_search` + trigram (`%` / `similarity`), org-scoped.
+- Escalation path (TBD, only if measured need): external engine per shard (e.g.
+  OpenSearch/Meilisearch) fed from a change outbox; PostgreSQL stays source of truth.
+
+## Retention, soft delete, purge
+
+Lifecycle of content:
+
+```
+live ──recall/moderator remove──▶ tombstone (body NULL; revision row restricted)
+live/tombstone ──retention expiry (org policy)──▶ purged (row body/revisions/attachments removed)
+room archived ──▶ read-only; still subject to retention
+org offboarding ──▶ export (if contracted) ──▶ full purge of org rows + objects
+```
+
+- Retention policy per org (TBD defaults: keep indefinitely unless the org sets N days;
+  separate, shorter retention for `message_revision` and for attachments possible).
+  Per-room override TBD. `room.legal_hold = true` suspends purge for that room.
+- Purge job: per org, batched (`DELETE ... WHERE ctid IN (SELECT ... LIMIT 5000)` or by
+  `(room_id, seq)` ranges), off-peak, separate DB role, bounded `statement_timeout`.
+  Purging messages: delete reactions, mentions, revisions, attachments (DB row + object),
+  then either delete the message row or keep a body-less stub — keep stubs for rooms
+  still active so seq/thread structure stays consistent (TBD: drop stubs older than
+  every member's cursor).
+- Clients drop purged ranges: `SyncRooms` returns `purged_below_seq` per room (TBD) and
+  the client deletes local data below it.
+- Member erasure request (Law 91/2025 data-subject rights): deactivate + anonymize
+  profile (name → "Former member", email cleared); message content handling TBD with
+  legal (org is controller of work communications). Log the request and outcome.
+- Object deletion is async with retries; a DB row is marked `purged` only after the
+  storage delete succeeds or is confirmed missing.
+- Backups: purge cannot reach backups; document backup retention so total retention =
+  policy + backup window (needed for the processing-records obligation).
+
+## Oversee mode (read-only privileged access)
+
+Purpose: authorized staff (e.g. school leadership, compliance) read conversations they
+are not members of, as EYC chat's "oversee" does — but strictly audited.
+
+- Grant: org role `overseer` assigned by org admin; scope (all rooms / specific room
+  kinds / managed channels of certain units — TBD scope model). DMs included only if
+  the org policy explicitly allows it (TBD, default off).
+- Every privileged operation writes `privileged_read_audit` **before** returning data,
+  in the same request; audit failure → request fails:
+  open room, history page (`seq_from..seq_to`), search (query hash + room filter, never
+  raw query text if it may contain personal data — TBD), attachment presign, view of
+  revisions/recalled content, export.
+- Invisible and inert: no `room_member` row, not in `r:` groups (no live push of
+  others' typing/receipts — oversee views pull and may poll `SyncRoom`), no read
+  receipts, no unread, no typing, no presence change, cannot send/react/pin/edit.
+  Packets from an oversee view to mutation handlers are rejected server-side by role,
+  not just hidden in the UI.
+- Audit log is append-only (DB grants), retained per org compliance policy (TBD, longer
+  than messages), viewable by org admins; overseers cannot see their own audit entries
+  deleted or edited. Exportable for inspections.
+- Transparency to members (banner / policy notice): TBD with legal; recommend an org-level
+  notice in the client's about/privacy screen at minimum.
+- Org admins who are not overseers get no message access through admin tools; room
+  management screens show metadata only.
+
+## Export (TBD scope v1)
+
+Org-admin export of rooms for legal requests: produced asynchronously to a private
+bucket, presigned download, audited as `export`, includes revisions only if requested
+and authorized.

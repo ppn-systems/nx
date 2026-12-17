@@ -1,0 +1,107 @@
+---
+name: review-gates
+description: >-
+  Use last, before committing, opening a PR, or reporting any Nx task as done —
+  the definition of done and merge checklist: scoped build/test matrix with
+  warnings-as-errors, Native AOT publish check, required tests, organization
+  isolation and permission review, push/log privacy, sidecar endpoint
+  allowlist, protocol version bump rules, docs/ADR updates, human-review
+  matrix, and commit/branch conventions.
+---
+
+# Review gates
+
+Invoke this skill after the implementation skills. Every gate either passes, or the PR states in plain words why it does not apply.
+**Never claim a build, test, publish, or migration you did not run.** If the environment blocks it (no Docker, no SDK), say so, and let CI be the evidence.
+
+## Gate 1 — Scoped build & test
+
+| Touched | Local build | Local tests |
+|:--|:--|:--|
+| Docs, `.agents/skills/*`, ADRs only | none | none |
+| One production project | `dotnet build <project>.csproj -c Release` (warnings = errors) | the matching `Nx.<Project>.Tests`, plus integration tests for touched SQL or handlers |
+| `Nx.Contracts` (packets, opcodes) | the whole solution, because server and client both consume it | contracts tests (golden + opcode uniqueness) and the server and SDK tests |
+| `Directory.Build.props`, `Directory.Packages.props`, `.editorconfig`, `global.json` | the whole solution in `Release` | the whole suite |
+| SQL migration | `Nx.Data` | integration suite against a fresh PG from zero, plus an upgrade from the previous release schema |
+
+- Zero errors, zero warnings, and `dotnet format --verify-no-changes` on touched projects.
+- A local build alone does not make a PR mergeable; CI green is the gate.
+
+## Gate 2 — Native AOT publish
+
+Run this whenever the server, the sidecar, `Nx.Data`, `Nx.Contracts`, or a package version changes:
+
+- `dotnet publish -c Release -r <rid>` of the server and the sidecar produces **no IL2xxx/IL3xxx/DAP warnings**, and the binary starts and answers a smoke check (handshake or discovery).
+- A new package went through the admission checklist (`csharp-aot` reference).
+- Client heads that trim (Browser, iOS, Android) publish without new trim warnings. TBD: which client heads get a CI publish job.
+
+## Gate 3 — Tests present
+
+The `testing` per-feature matrix rows for this change exist and pass. Every bug fix carries a regression test that fails without the fix.
+Tests are deterministic: no fixed ports, no sleeps, injected time and ids.
+
+## Gate 4 — Tenancy & permissions (security)
+
+- Every new or changed SQL statement is tenant-scoped (`organization_id`) or has an allowlist entry with a reason. The guard test passes.
+- Every new handler declares its permission (e.g. Nalix `[PacketPermission]`; verify the attribute semantics in Nalix source) **and** the service re-checks membership/role on the specific resource (defense in depth).
+- No API accepts an `OrgId` from the client as authority. Org comes from the authenticated session only.
+- Cross-org and permission tests exist (`testing` Layer 2/3).
+- An oversee/audited read writes its audit row.
+
+## Gate 5 — Privacy & data protection
+
+- Push payloads contain ids and counts only. The sentinel test passes.
+- Logs and metrics carry no message text, file names, contact PII, tokens, presigned URLs, or Zalo/Facebook credentials.
+- Objects stay in private buckets. Presigned URLs have short expiry and are issued only after a membership check.
+- New personal-data fields are listed in the data inventory with purpose, retention, and the deletion path (VN PDPL 91/2025 + Decree 356/2025). The compliance detail lives in `identity-and-deployment` (Vietnam PDP reference).
+- Omnichannel never sends outbound to a customer without an explicit agent action, unless a designed feature (ADR) says otherwise.
+
+## Gate 6 — Surface area
+
+- **HTTP**: the sidecar exposes only (a) Facebook webhook verify and receive, (b) file presign for upload and download, and (c) server discovery.
+  A new route requires an ADR. App commands go over Nalix packets. TBD: whether health/readiness probes count as an allowed sidecar route (it is recommended to allow `GET /healthz` without data).
+- **Protocol**: apply the version rules below.
+
+## Protocol version rules
+
+| Change | Classification | Required |
+|:--|:--|:--|
+| New packet + new opcode in its band | Additive | Golden updated (appends only); no version bump; old clients ignore it |
+| New field appended with a higher `SerializeOrder` | Additive | Golden appends only; both sides tolerate the field being absent (default value) |
+| Reorder, remove, retype a field; change or reuse an opcode; change handshake/crypto | **Breaking** | Avoid. If unavoidable: ADR, bump the protocol major, raise the server's minimum client version, add an N-1 corpus test for the "too old" rejection, `!` commit |
+| Semantics change with the same bytes (e.g. meaning of a flag) | **Breaking** | Treat as breaking. Prefer adding a new field or opcode |
+
+Mobile clients update late, so the server supports the previous protocol major for a deprecation window. TBD: the window length.
+
+## Gate 7 — Docs & decisions
+
+- An architectural change (new dependency, new endpoint, new storage, a tenancy or crypto change, a new external integration) needs an ADR merged first or in the same PR.
+- The protocol doc's opcode band table and packet list are updated with any packet change.
+- A skill rule that turned out wrong gets fixed in the same PR, not later.
+- Placeholder docs or code (`TODO: implement`) are never reported as done.
+
+## Do NOT merge if
+
+- Any gate above fails without a written N/A reason.
+- A query lacks tenant scope, or a handler lacks a permission check.
+- A push payload or log line can contain message text.
+- A bucket or object is publicly readable, or a URL has no expiry.
+- The golden wire diff shows a non-append without the breaking-change process.
+- A secret, token, cookie, or customer data is in the diff (including test fixtures and screenshots).
+- The diff mentions or depends on any unrelated sibling product of the owner (see `do-not-do`).
+
+## Human review required
+
+| Change | Reviewer |
+|:--|:--|
+| Protocol/wire, handshake/crypto, opcode bands | Owner (Nalix maintainer) |
+| Tenancy, permissions, auth/EYC, key pinning, discovery | Owner + security reviewer |
+| Schema migration, retention/deletion | Owner |
+| Omnichannel outbound behavior, Zalo.Net usage | Owner + product |
+| New package, new HTTP route, stack change | Owner (ADR) |
+
+## Commits & branches
+
+- Never commit to `master`. Use a `<type>/<slug>` branch off a freshly fetched `origin/master` and a PR. Stage only the task's files (`git status --short` first).
+- Conventional Commits: `feat` → minor, `fix` → patch, `!`/`BREAKING CHANGE:` → major. `docs`, `test`, `refactor`, `perf`, `ci`, and `chore` do not bump on their own.
+- One concern per PR. Every commit compiles. The PR body lists what was built and tested, which gates were N/A, and why.
