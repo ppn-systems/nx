@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Nx.UI.Core.Models;
 
 namespace Nx.UI.ViewModels.Timeline;
 
@@ -13,6 +14,8 @@ namespace Nx.UI.ViewModels.Timeline;
 /// </summary>
 public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
 {
+    private readonly Action? _onAttachmentLoaded;
+
     /// <summary>Initializes a new <see cref="MessageEntryViewModel"/>.</summary>
     public MessageEntryViewModel(
         string entryKey,
@@ -47,10 +50,16 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
         string internalNotePrefix,
         IRelayCommand replyCommand,
         IRelayCommand jumpToQuoteCommand,
-        IRelayCommand<string> quickReactCommand)
+        IRelayCommand<string> quickReactCommand,
+        ChatAttachmentPreview? attachment = null,
+        bool isAttachmentPreviewLoaded = false,
+        string loadPreviewButtonLabel = "",
+        string attachmentBadgeLabel = "",
+        Action? onAttachmentLoaded = null)
         : base(entryKey)
     {
         ArgumentNullException.ThrowIfNull(reactions);
+        _onAttachmentLoaded = onAttachmentLoaded;
         this.MessageId = messageId;
         this.RoomSeq = roomSeq;
         this.IsMine = isMine;
@@ -86,6 +95,14 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
         this.ReplyCommand = replyCommand;
         this.JumpToQuoteCommand = jumpToQuoteCommand;
         this.QuickReactCommand = quickReactCommand;
+        this.HasAttachment = attachment is not null;
+        this.AttachmentFileName = attachment?.FileName ?? string.Empty;
+        this.AttachmentSizeLabel = attachment?.FileSizeLabel ?? string.Empty;
+        this.AttachmentPreviewTitle = attachment?.PreviewTitle ?? string.Empty;
+        this.AttachmentPreviewSummary = attachment?.PreviewSummary ?? string.Empty;
+        this.LoadPreviewButtonLabel = loadPreviewButtonLabel;
+        this.AttachmentBadgeLabel = attachmentBadgeLabel;
+        this.IsAttachmentPreviewLoaded = attachment is not null && isAttachmentPreviewLoaded;
     }
 
     /// <summary>Message identifier.</summary>
@@ -188,6 +205,35 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
     [ObservableProperty]
     public partial bool IsHighlighted { get; set; }
 
+    /// <summary>True when this message carries an image or file attachment.</summary>
+    public bool HasAttachment { get; }
+
+    /// <summary>Attachment display file name.</summary>
+    public string AttachmentFileName { get; }
+
+    /// <summary>Attachment formatted size label.</summary>
+    public string AttachmentSizeLabel { get; }
+
+    /// <summary>Attachment preview card title.</summary>
+    public string AttachmentPreviewTitle { get; }
+
+    /// <summary>Attachment preview card summary.</summary>
+    public string AttachmentPreviewSummary { get; }
+
+    /// <summary>Localized button label for manually loading an attachment preview.</summary>
+    public string LoadPreviewButtonLabel { get; }
+
+    /// <summary>Localized badge label on expanded image previews.</summary>
+    public string AttachmentBadgeLabel { get; }
+
+    /// <summary>True when the attachment preview card is loaded and expanded.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowAttachmentLoadButton))]
+    public partial bool IsAttachmentPreviewLoaded { get; set; }
+
+    /// <summary>True when the attachment exists but preview auto-loading is disabled until clicked.</summary>
+    public bool ShowAttachmentLoadButton => this.HasAttachment && !this.IsAttachmentPreviewLoaded;
+
     /// <summary>Starts an inline quote-reply targeting this message.</summary>
     public IRelayCommand ReplyCommand { get; }
 
@@ -196,4 +242,12 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
 
     /// <summary>Quickly toggles a reaction emoji on this message.</summary>
     public IRelayCommand<string> QuickReactCommand { get; }
+
+    /// <summary>Loads the attachment preview card for this message.</summary>
+    [RelayCommand]
+    private void LoadAttachmentPreview()
+    {
+        this.IsAttachmentPreviewLoaded = true;
+        _onAttachmentLoaded?.Invoke();
+    }
 }

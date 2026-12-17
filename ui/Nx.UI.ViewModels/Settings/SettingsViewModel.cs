@@ -25,15 +25,21 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly LocalizationService _loc;
     private readonly IUserPreferencesStore _preferencesStore;
     private readonly IStorageUsageService _storageService;
+    private readonly IStartupRegistrationService _startupService;
     private readonly TimeProvider _time;
     private readonly Func<int> _getOtherAccountCount;
     private readonly Action _onAddWorkspaceRequested;
     private readonly Func<Task> _onSignOutRequested;
     private readonly Func<Task> _onSyncNowRequested;
+    private readonly Action? _onLockNowRequested;
+    private readonly Action? _onTestNotificationRequested;
 
     private bool _isApplyingSnapshot;
     private StorageUsageSnapshot? _lastStorageSnapshot;
     private DateTimeOffset? _lastSyncedAtUtc;
+    private string _lastServerHost = string.Empty;
+    private string _lastOrganizationSlug = string.Empty;
+    private string _lastEmail = string.Empty;
 
     /// <summary>Initializes a new <see cref="SettingsViewModel"/>.</summary>
     public SettingsViewModel(
@@ -44,7 +50,10 @@ public sealed partial class SettingsViewModel : ObservableObject
         Func<int> getOtherAccountCount,
         Action onAddWorkspaceRequested,
         Func<Task> onSignOutRequested,
-        Func<Task> onSyncNowRequested)
+        Func<Task> onSyncNowRequested,
+        IStartupRegistrationService? startupService = null,
+        Action? onLockNowRequested = null,
+        Action? onTestNotificationRequested = null)
     {
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(preferencesStore);
@@ -58,11 +67,14 @@ public sealed partial class SettingsViewModel : ObservableObject
         _loc = localization;
         _preferencesStore = preferencesStore;
         _storageService = storageService;
+        _startupService = startupService ?? new Nx.UI.Core.Preferences.InMemoryStartupRegistrationService();
         _time = time;
         _getOtherAccountCount = getOtherAccountCount;
         _onAddWorkspaceRequested = onAddWorkspaceRequested;
         _onSignOutRequested = onSignOutRequested;
         _onSyncNowRequested = onSyncNowRequested;
+        _onLockNowRequested = onLockNowRequested;
+        _onTestNotificationRequested = onTestNotificationRequested;
 
         _loc.LocaleChanged += this.OnLocaleChanged;
         this.SelectedLanguageIndex = _loc.Locale == AppLocale.Vietnamese ? 0 : 1;
@@ -232,10 +244,6 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial bool EnableEmojiShortcuts { get; set; } = true;
 
-    /// <summary>Whether to suggest stickers while typing.</summary>
-    [ObservableProperty]
-    public partial bool EnableStickerKeywords { get; set; }
-
     /// <summary>Formatted total local app storage.</summary>
     [ObservableProperty]
     public partial string AppTotalFormatted { get; set; } = "0 B";
@@ -339,6 +347,13 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         UserPreferences loaded = await _preferencesStore.LoadAsync().ConfigureAwait(true);
         this.ApplySnapshot(loaded);
+
+        bool currentlyRegistered = await _startupService.IsRegisteredAsync().ConfigureAwait(true);
+        if (currentlyRegistered != loaded.StartOnSystemStartup)
+        {
+            await _startupService.SetRegisteredAsync(loaded.StartOnSystemStartup).ConfigureAwait(true);
+        }
+
         await this.RefreshStorageAsync().ConfigureAwait(true);
     }
 
@@ -434,6 +449,32 @@ public sealed partial class SettingsViewModel : ObservableObject
         await _onSignOutRequested().ConfigureAwait(true);
     }
 
+    /// <summary>Locks the active workspace immediately.</summary>
+    [RelayCommand]
+    private void LockNow() => _onLockNowRequested?.Invoke();
+
+    /// <summary>Triggers a sample notification banner and sound preview when notifications are enabled.</summary>
+    [RelayCommand]
+    private void TestNotification() => _onTestNotificationRequested?.Invoke();
+
+    /// <summary>Records the most recent sign-in host, organization, and email when remembered sign-in is enabled.</summary>
+    public void RecordLastSignIn(string serverHost, string organizationSlug, string email)
+    {
+        if (!this.RememberLastSignIn)
+        {
+            _lastServerHost = string.Empty;
+            _lastOrganizationSlug = string.Empty;
+            _lastEmail = string.Empty;
+            this.NotifyAndSave();
+            return;
+        }
+
+        _lastServerHost = (serverHost ?? string.Empty).Trim();
+        _lastOrganizationSlug = (organizationSlug ?? string.Empty).Trim();
+        _lastEmail = (email ?? string.Empty).Trim();
+        this.NotifyAndSave();
+    }
+
     /// <summary>Updates the active account summary displayed in Account &amp; Security.</summary>
     public void UpdateActiveAccount(string displayName, string organizationName, string initials, string serverHost)
     {
@@ -477,7 +518,9 @@ public sealed partial class SettingsViewModel : ObservableObject
             EnableMentionSuggestions = this.EnableMentionSuggestions,
             EnableQuickReplySuggestions = this.EnableQuickReplySuggestions,
             EnableEmojiShortcuts = this.EnableEmojiShortcuts,
-            EnableStickerKeywords = this.EnableStickerKeywords,
+            LastServerHost = this.RememberLastSignIn ? _lastServerHost : string.Empty,
+            LastOrganizationSlug = this.RememberLastSignIn ? _lastOrganizationSlug : string.Empty,
+            LastEmail = this.RememberLastSignIn ? _lastEmail : string.Empty,
         };
 
     internal void SyncThemeFromShell(ThemePreference theme)
@@ -526,7 +569,9 @@ public sealed partial class SettingsViewModel : ObservableObject
             this.EnableMentionSuggestions = prefs.EnableMentionSuggestions;
             this.EnableQuickReplySuggestions = prefs.EnableQuickReplySuggestions;
             this.EnableEmojiShortcuts = prefs.EnableEmojiShortcuts;
-            this.EnableStickerKeywords = prefs.EnableStickerKeywords;
+            _lastServerHost = prefs.RememberLastSignIn ? prefs.LastServerHost : string.Empty;
+            _lastOrganizationSlug = prefs.RememberLastSignIn ? prefs.LastOrganizationSlug : string.Empty;
+            _lastEmail = prefs.RememberLastSignIn ? prefs.LastEmail : string.Empty;
         }
         finally
         {
@@ -606,8 +651,27 @@ public sealed partial class SettingsViewModel : ObservableObject
         this.NotifyAndSave();
     }
 
-    partial void OnStartOnSystemStartupChanged(bool value) { _ = value; this.NotifyAndSave(); }
-    partial void OnRememberLastSignInChanged(bool value) { _ = value; this.NotifyAndSave(); }
+    partial void OnStartOnSystemStartupChanged(bool value)
+    {
+        if (!_isApplyingSnapshot)
+        {
+            _ = _startupService.SetRegisteredAsync(value);
+        }
+
+        this.NotifyAndSave();
+    }
+
+    partial void OnRememberLastSignInChanged(bool value)
+    {
+        if (!value && !_isApplyingSnapshot)
+        {
+            _lastServerHost = string.Empty;
+            _lastOrganizationSlug = string.Empty;
+            _lastEmail = string.Empty;
+        }
+
+        this.NotifyAndSave();
+    }
     partial void OnLockOnIdleChanged(bool value) { _ = value; this.NotifyAndSave(); }
     partial void OnShowOnlineStatusChanged(bool value) { _ = value; this.NotifyAndSave(); }
     partial void OnSendReadReceiptsChanged(bool value) { _ = value; this.NotifyAndSave(); }
@@ -635,5 +699,4 @@ public sealed partial class SettingsViewModel : ObservableObject
     partial void OnEnableMentionSuggestionsChanged(bool value) { _ = value; this.NotifyAndSave(); }
     partial void OnEnableQuickReplySuggestionsChanged(bool value) { _ = value; this.NotifyAndSave(); }
     partial void OnEnableEmojiShortcutsChanged(bool value) { _ = value; this.NotifyAndSave(); }
-    partial void OnEnableStickerKeywordsChanged(bool value) { _ = value; this.NotifyAndSave(); }
 }

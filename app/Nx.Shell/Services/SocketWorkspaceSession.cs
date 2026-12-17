@@ -194,6 +194,15 @@ public sealed class SocketWorkspaceSession : IWorkspaceSession
         => _ = await _socket.MarkRoomReadAsync(roomId, upToRoomSeq, ct).ConfigureAwait(false);
 
     /// <inheritdoc />
+    public Task SendTypingAsync(Guid roomId, bool isTyping, CancellationToken ct = default)
+    {
+        _ = roomId;
+        _ = isTyping;
+        _ = ct;
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
     public async Task<ConversationRoomItem> CreateChannelAsync(
         string name,
         string topic,

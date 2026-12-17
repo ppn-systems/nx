@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:shell="clr-namespace:Nx.UI.ViewModels.Shell;assembly=Nx.UI.ViewModels"
              xmlns:views="clr-namespace:Nx.UI.Components.Views"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              x:Class="Nx.UI.Components.Views.AppShellView"
              x:DataType="shell:AppShellViewModel"
              Background="{DynamicResource Nx.Surface}">
@@ -19,5 +20,137 @@
                                 IsVisible="{Binding $parent[UserControl].((shell:AppShellViewModel)DataContext).IsShowingChooseServer}" />
         <views:SettingsModalView DataContext="{Binding Settings}"
                                  IsVisible="{Binding $parent[UserControl].((shell:AppShellViewModel)DataContext).Settings.IsOpen}" />
+
+        <!-- In-App Notification & Screen Capture Toast -->
+        <Border IsVisible="{Binding IsNotificationToastVisible}"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Top"
+                Margin="0,18,18,0"
+                MaxWidth="360"
+                CornerRadius="12"
+                Background="{DynamicResource Nx.SurfaceRaised}"
+                BorderBrush="{DynamicResource Nx.BorderStrong}"
+                BorderThickness="1"
+                Padding="12,10"
+                BoxShadow="0 12 32 0 #55000000">
+            <Grid ColumnDefinitions="Auto,10,*,8,Auto">
+                <Border Grid.Column="0"
+                        Width="32"
+                        Height="32"
+                        CornerRadius="999"
+                        Background="{DynamicResource Nx.AccentSoft}"
+                        VerticalAlignment="Center">
+                    <PathIcon Data="{DynamicResource Nx.Icon.Bell}"
+                              Width="16"
+                              Height="16"
+                              Foreground="{DynamicResource Nx.Accent}" />
+                </Border>
+                <Button Grid.Column="2"
+                        Command="{Binding OpenNotificationToastCommand}"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Padding="0"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Left">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="{Binding NotificationToastTitle}"
+                                   FontSize="13"
+                                   FontWeight="Bold"
+                                   TextTrimming="CharacterEllipsis"
+                                   Foreground="{DynamicResource Nx.TextPrimary}" />
+                        <TextBlock Text="{Binding NotificationToastSubtitle}"
+                                   FontSize="12"
+                                   TextTrimming="CharacterEllipsis"
+                                   Foreground="{DynamicResource Nx.TextSecondary}" />
+                    </StackPanel>
+                </Button>
+                <Button Grid.Column="4"
+                        Command="{Binding DismissNotificationToastCommand}"
+                        AutomationProperties.Name="{Binding L.CloseButton}"
+                        Width="26"
+                        Height="26"
+                        Padding="0"
+                        CornerRadius="6"
+                        VerticalAlignment="Top"
+                        Background="Transparent"
+                        Foreground="{DynamicResource Nx.TextMuted}">
+                    <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="12" Height="12" />
+                </Button>
+            </Grid>
+        </Border>
+
+        <!-- Full-Window Idle/Manual Workspace Lock Overlay -->
+        <Border IsVisible="{Binding IsWorkspaceLocked}"
+                Background="{DynamicResource Nx.Surface}">
+            <Border Width="420"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Background="{DynamicResource Nx.SurfaceRaised}"
+                    BorderBrush="{DynamicResource Nx.BorderStrong}"
+                    BorderThickness="1"
+                    CornerRadius="14"
+                    Padding="28"
+                    BoxShadow="0 20 56 0 #66000000">
+                <StackPanel Spacing="16" HorizontalAlignment="Center">
+                    <Border Width="48"
+                            Height="48"
+                            CornerRadius="999"
+                            HorizontalAlignment="Center"
+                            Background="{DynamicResource Nx.AccentSoft}">
+                        <PathIcon Data="{DynamicResource Nx.Icon.Lock}"
+                                  Width="22"
+                                  Height="22"
+                                  Foreground="{DynamicResource Nx.Accent}" />
+                    </Border>
+
+                    <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center">
+                        <controls:AvatarBadgeControl Initials="{Binding ActiveAccountInitials}"
+                                                     ColorIndex="0"
+                                                     IsOnline="False"
+                                                     AvatarSize="36"
+                                                     InitialsFontSize="13" />
+                        <StackPanel VerticalAlignment="Center" Spacing="1">
+                            <TextBlock Text="{Binding ActiveAccountDisplayName}"
+                                       FontSize="14"
+                                       FontWeight="Bold"
+                                       Foreground="{DynamicResource Nx.TextPrimary}" />
+                            <TextBlock Text="{Binding ActiveOrganizationName}"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource Nx.TextMuted}" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <TextBlock Text="{Binding L.LockScreenTitle}"
+                               FontSize="18"
+                               FontWeight="Bold"
+                               TextAlignment="Center"
+                               Foreground="{DynamicResource Nx.TextPrimary}" />
+
+                    <TextBlock Text="{Binding L.LockScreenSubtitle}"
+                               FontSize="13"
+                               TextWrapping="Wrap"
+                               TextAlignment="Center"
+                               Foreground="{DynamicResource Nx.TextSecondary}" />
+
+                    <Button Command="{Binding UnlockWorkspaceCommand}"
+                            Content="{Binding L.LockScreenUnlockButton}"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Center"
+                            Padding="16,11"
+                            CornerRadius="8"
+                            FontWeight="SemiBold"
+                            Background="{DynamicResource Nx.PrimaryButtonBg}"
+                            Foreground="{DynamicResource Nx.TextOnAccent}" />
+
+                    <Button Command="{Binding SignOutActiveScopeCommand}"
+                            Content="{Binding L.RailSignOutTooltip}"
+                            HorizontalAlignment="Center"
+                            Padding="12,6"
+                            CornerRadius="7"
+                            Background="Transparent"
+                            Foreground="{DynamicResource Nx.Danger}" />
+                </StackPanel>
+            </Border>
+        </Border>
     </Grid>
 </UserControl>

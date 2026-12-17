@@ -344,7 +344,7 @@
                                         <controls:AvatarBadgeControl Grid.Column="0"
                                                                      Initials="{Binding AccountInitials}"
                                                                      ColorIndex="0"
-                                                                     IsOnline="True"
+                                                                     IsOnline="{Binding ShowOnlineStatus}"
                                                                      AvatarSize="48"
                                                                      InitialsFontSize="16" />
                                         <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="2">
@@ -387,21 +387,30 @@
                                     </Grid>
                                 </Border>
 
-                                <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,4,0,0">
+                                <WrapPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                    <Button Command="{Binding LockNowCommand}"
+                                            Content="{Binding L.SettingsLockNowButton}"
+                                            Margin="0,0,10,8"
+                                            Padding="14,9"
+                                            CornerRadius="8"
+                                            Background="{DynamicResource Nx.SurfacePill}"
+                                            Foreground="{DynamicResource Nx.TextPrimary}" />
                                     <Button Command="{Binding AddWorkspaceCommand}"
                                             Content="{Binding L.SettingsAddWorkspaceButton}"
+                                            Margin="0,0,10,8"
                                             Padding="14,9"
                                             CornerRadius="8"
                                             Background="{DynamicResource Nx.SurfacePill}"
                                             Foreground="{DynamicResource Nx.TextPrimary}" />
                                     <Button Command="{Binding SignOutCommand}"
                                             Content="{Binding L.RailSignOutTooltip}"
+                                            Margin="0,0,0,8"
                                             Padding="14,9"
                                             CornerRadius="8"
                                             FontWeight="SemiBold"
                                             Background="{DynamicResource Nx.DangerBg}"
                                             Foreground="{DynamicResource Nx.Danger}" />
-                                </StackPanel>
+                                </WrapPanel>
                             </StackPanel>
 
                             <!-- 3. Privacy -->
@@ -947,6 +956,15 @@
                                                       OffContent="" />
                                     </Grid>
                                 </Border>
+
+                                <Button Command="{Binding TestNotificationCommand}"
+                                        IsEnabled="{Binding EnableNotifications}"
+                                        Content="{Binding L.SettingsTestNotificationButton}"
+                                        HorizontalAlignment="Left"
+                                        Padding="14,9"
+                                        CornerRadius="8"
+                                        Background="{DynamicResource Nx.SurfacePill}"
+                                        Foreground="{DynamicResource Nx.TextPrimary}" />
                             </StackPanel>
 
                             <!-- 8. Message -->

@@ -37,21 +37,25 @@ public sealed class ShellApplication : Application
     {
         UIDispatcher dispatcher = new();
         LocalizationService localization = new();
-        InMemoryKnownHostStore knownHosts = new();
+        JsonFileKnownHostStore knownHosts = new();
         ServerConnectionGateway gateway = new(knownHosts, localization: localization);
         JsonFileUserPreferencesStore preferencesStore = new();
         LocalStorageUsageService storageService = new();
+        DesktopStartupRegistrationService startupService = new();
+        DesktopNotificationService notificationService = new();
         _shellViewModel = AppShellViewModel.CreateShowcaseShell(
             dispatcher,
             startInWorkspace: true,
             connectionGateway: gateway,
             localization: localization,
             preferencesStore: preferencesStore,
-            storageService: storageService);
-        _ = _shellViewModel.Settings.LoadAsync();
+            storageService: storageService,
+            startupService: startupService,
+            notificationService: notificationService);
         _shellViewModel.PropertyChanged += this.OnShellPropertyChanged;
         _shellViewModel.L.LocaleChanged += this.OnLocaleChanged;
         this.ApplyThemePreference(_shellViewModel.ThemePreference);
+        _ = this.LoadPreferencesAsync(_shellViewModel);
 
         AppShellView rootView = new()
         {
@@ -84,6 +88,13 @@ public sealed class ShellApplication : Application
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private async System.Threading.Tasks.Task LoadPreferencesAsync(AppShellViewModel shell)
+    {
+        await shell.Settings.LoadAsync().ConfigureAwait(true);
+        this.ApplyThemePreference(shell.ThemePreference);
+        this.OnLocaleChanged();
     }
 
     private void OnLocaleChanged()

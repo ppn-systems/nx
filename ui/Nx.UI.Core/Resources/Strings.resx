@@ -723,4 +723,67 @@
   <data name="SettingsEmojiShortcutDesc" xml:space="preserve">
     <value>Tự động chuyển ký hiệu cảm xúc phổ biến khi gõ tin nhắn</value>
   </data>
+  <data name="SettingsLockNowButton" xml:space="preserve">
+    <value>Khóa ứng dụng ngay</value>
+  </data>
+  <data name="LockScreenTitle" xml:space="preserve">
+    <value>Không gian làm việc đang tạm khóa</value>
+  </data>
+  <data name="LockScreenSubtitle" xml:space="preserve">
+    <value>Ứng dụng đã được khóa để bảo vệ nội dung trò chuyện trên thiết bị này.</value>
+  </data>
+  <data name="LockScreenUnlockButton" xml:space="preserve">
+    <value>Mở khóa tiếp tục làm việc</value>
+  </data>
+  <data name="PresenceHidden" xml:space="preserve">
+    <value>Đang ẩn trạng thái</value>
+  </data>
+  <data name="TypingIndicatorActiveLabel" xml:space="preserve">
+    <value>Đang hiển thị trạng thái soạn tin với người nhận...</value>
+  </data>
+  <data name="AttachmentLoadPreviewButton" xml:space="preserve">
+    <value>Tải ảnh xem trước</value>
+  </data>
+  <data name="AttachmentImageBadge" xml:space="preserve">
+    <value>ẢNH XEM TRƯỚC</value>
+  </data>
+  <data name="CapturedImagePreviewTitle" xml:space="preserve">
+    <value>Ảnh chụp màn hình từ ứng dụng</value>
+  </data>
+  <data name="CapturedImageWithWindowSummary" xml:space="preserve">
+    <value>Ảnh chụp kèm giao diện cửa sổ ứng dụng</value>
+  </data>
+  <data name="CapturedImageCleanSummary" xml:space="preserve">
+    <value>Ảnh chụp gọn không kèm thanh công cụ</value>
+  </data>
+  <data name="CapturedImageDefaultBodyFormat" xml:space="preserve">
+    <value>Đã gửi ảnh chụp màn hình ({0})</value>
+  </data>
+  <data name="ToastCaptureSavedTitle" xml:space="preserve">
+    <value>Đã chụp màn hình</value>
+  </data>
+  <data name="ToastCaptureSavedSubtitleFormat" xml:space="preserve">
+    <value>Đã đính kèm {0} vào khung soạn tin nhắn</value>
+  </data>
+  <data name="ToastNewMessageTitleFormat" xml:space="preserve">
+    <value>Tin nhắn mới từ {0}</value>
+  </data>
+  <data name="ToastNewMessageSubtitleFormat" xml:space="preserve">
+    <value>Trong hội thoại {0}</value>
+  </data>
+  <data name="ToastTestSenderName" xml:space="preserve">
+    <value>Thông báo kiểm tra</value>
+  </data>
+  <data name="SettingsTestNotificationButton" xml:space="preserve">
+    <value>Xem thử thông báo</value>
+  </data>
+  <data name="ClipboardSuggestedLinkPrefix" xml:space="preserve">
+    <value>Liên kết vừa sao chép:</value>
+  </data>
+  <data name="ClipboardInsertLinkButton" xml:space="preserve">
+    <value>Chèn</value>
+  </data>
+  <data name="PendingAttachmentPrefix" xml:space="preserve">
+    <value>Đính kèm:</value>
+  </data>
 </root>

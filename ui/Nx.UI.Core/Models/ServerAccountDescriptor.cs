@@ -22,11 +22,17 @@ public sealed record ServerAccountDescriptor
     /// <summary>Organization display name.</summary>
     public required string OrganizationName { get; init; }
 
+    /// <summary>Organization slug used for sign-in prefill.</summary>
+    public string OrganizationSlug { get; init; } = string.Empty;
+
     /// <summary>Authenticated member identifier.</summary>
     public required Guid MemberId { get; init; }
 
     /// <summary>Authenticated member display name.</summary>
     public required string DisplayName { get; init; }
+
+    /// <summary>Signed-in member email address.</summary>
+    public string Email { get; init; } = string.Empty;
 
     /// <summary>Whether this scope represents the offline showcase demo.</summary>
     public bool IsShowcase { get; init; }

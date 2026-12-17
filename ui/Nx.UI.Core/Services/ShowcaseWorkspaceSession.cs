@@ -21,6 +21,8 @@ public sealed class ShowcaseWorkspaceSession : IWorkspaceSession
     private readonly Dictionary<Guid, List<ChatMessageItem>> _messages = [];
     private readonly Dictionary<Guid, List<ConversationMemberItem>> _members = [];
     private readonly List<QuickReplyTemplate> _quickReplies = [];
+    private readonly List<(Guid RoomId, bool IsTyping)> _typingHistory = [];
+    private readonly List<(Guid RoomId, long UpToRoomSeq)> _markedReadHistory = [];
 
     private readonly Guid _meId = Guid.Parse("01930000-0000-7000-8000-000000000100");
     private readonly Guid _minhAnhId = Guid.Parse("01930000-0000-7000-8000-000000000101");
@@ -48,8 +50,10 @@ public sealed class ShowcaseWorkspaceSession : IWorkspaceSession
             Server = server,
             OrganizationId = orgId,
             OrganizationName = "PPN Systems",
+            OrganizationSlug = "ppn-systems",
             MemberId = _meId,
             DisplayName = "Nguyễn Văn Đạt",
+            Email = "dat.nguyen@ppnsystems.vn",
             IsShowcase = true,
         };
 
@@ -59,18 +63,58 @@ public sealed class ShowcaseWorkspaceSession : IWorkspaceSession
     /// <inheritdoc />
     public ServerAccountDescriptor Account { get; }
 
-    /// <inheritdoc />
-    public event Action<ChatMessageItem>? MessageReceived
-    {
-        add { }
-        remove { }
-    }
+    /// <summary>Recorded typing indicator calls for verification in tests.</summary>
+    public IReadOnlyList<(Guid RoomId, bool IsTyping)> TypingHistory => _typingHistory;
+
+    /// <summary>Recorded read-receipt calls for verification in tests.</summary>
+    public IReadOnlyList<(Guid RoomId, long UpToRoomSeq)> MarkReadHistory => _markedReadHistory;
 
     /// <inheritdoc />
-    public event Action<Guid, long, int>? RoomReadStateUpdated
+    public event Action<ChatMessageItem>? MessageReceived;
+
+    /// <inheritdoc />
+    public event Action<Guid, long, int>? RoomReadStateUpdated;
+
+    /// <summary>Simulates a new incoming message from another participant on the active session.</summary>
+    public ChatMessageItem SimulateIncomingMessage(Guid roomId, string senderName, string body, bool mentionsMe = false)
     {
-        add { }
-        remove { }
+        ArgumentNullException.ThrowIfNull(senderName);
+        ArgumentNullException.ThrowIfNull(body);
+
+        if (!_rooms.TryGetValue(roomId, out ConversationRoomItem? room))
+        {
+            throw new InvalidOperationException("Room not found in showcase session.");
+        }
+
+        long nextSeq = room.LastSeq + 1;
+        DateTimeOffset now = _time.GetUtcNow();
+        ChatMessageItem msg = new()
+        {
+            MessageId = Guid.CreateVersion7(),
+            RoomId = roomId,
+            RoomSeq = nextSeq,
+            SenderId = _minhAnhId,
+            SenderName = senderName,
+            SenderColorIndex = 1,
+            IsMine = false,
+            MentionsMe = mentionsMe,
+            Body = body,
+            CreatedAtUtc = now,
+        };
+
+        _messages[roomId].Add(msg);
+        _rooms[roomId] = room with
+        {
+            LastSeq = nextSeq,
+            UnreadCount = room.UnreadCount + 1,
+            MentionCount = mentionsMe ? room.MentionCount + 1 : room.MentionCount,
+            LastMessageSenderPrefix = senderName + ": ",
+            LastMessagePreview = body,
+            LastActivityAtUtc = now,
+        };
+
+        this.MessageReceived?.Invoke(msg);
+        return msg;
     }
 
     /// <inheritdoc />
@@ -224,16 +268,27 @@ public sealed class ShowcaseWorkspaceSession : IWorkspaceSession
     public Task MarkReadAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
     {
         _ = ct;
+        _markedReadHistory.Add((roomId, upToRoomSeq));
         if (_rooms.TryGetValue(roomId, out ConversationRoomItem? room))
         {
+            long newLastRead = Math.Max(room.LastReadSeq, Math.Min(upToRoomSeq, room.LastSeq));
             _rooms[roomId] = room with
             {
-                LastReadSeq = Math.Max(room.LastReadSeq, Math.Min(upToRoomSeq, room.LastSeq)),
+                LastReadSeq = newLastRead,
                 UnreadCount = 0,
                 MentionCount = 0,
             };
+            this.RoomReadStateUpdated?.Invoke(roomId, newLastRead, 0);
         }
 
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public Task SendTypingAsync(Guid roomId, bool isTyping, CancellationToken ct = default)
+    {
+        _ = ct;
+        _typingHistory.Add((roomId, isTyping));
         return Task.CompletedTask;
     }
 
@@ -376,6 +431,14 @@ public sealed class ShowcaseWorkspaceSession : IWorkspaceSession
                 SenderName = "Lê Thảo Vy",
                 SenderColorIndex = 3,
                 Body = "Nhóm mình đã hoàn thiện xong bộ tài liệu hướng dẫn cho khách hàng mới rồi nhé.",
+                Attachment = new ChatAttachmentPreview
+                {
+                    FileName = "Tai_Lieu_Huong_Dan_Khach_Hang.png",
+                    FileSizeLabel = "1.4 MB",
+                    PreviewTitle = "Bản minh họa quy trình bàn giao khách hàng mới",
+                    PreviewSummary = "Ảnh tổng hợp 4 bước tiếp nhận và hỗ trợ khách hàng doanh nghiệp",
+                    IsImage = true,
+                },
                 CreatedAtUtc = now.AddMinutes(-18),
             },
             new ChatMessageItem
@@ -517,6 +580,14 @@ public sealed class ShowcaseWorkspaceSession : IWorkspaceSession
                 SenderName = "Lê Thảo Vy",
                 SenderColorIndex = 3,
                 Body = "Đã cập nhật bộ tài liệu giới thiệu dịch vụ quý mới, mọi người xem góp ý giúp mình nhé.",
+                Attachment = new ChatAttachmentPreview
+                {
+                    FileName = "An_Pham_Su_Kien_Quy_Moi.png",
+                    FileSizeLabel = "2.1 MB",
+                    PreviewTitle = "Thiết kế banner sự kiện tri ân khách hàng",
+                    PreviewSummary = "Bản xem trước bố cục ngang chuẩn hiển thị màn hình lớn",
+                    IsImage = true,
+                },
                 CreatedAtUtc = now.AddMinutes(-35),
             },
         ];

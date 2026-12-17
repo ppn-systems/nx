@@ -723,4 +723,67 @@
   <data name="SettingsEmojiShortcutDesc" xml:space="preserve">
     <value>Convert common emoticons like &lt;3 or :) while typing</value>
   </data>
+  <data name="SettingsLockNowButton" xml:space="preserve">
+    <value>Lock app now</value>
+  </data>
+  <data name="LockScreenTitle" xml:space="preserve">
+    <value>Workspace is locked</value>
+  </data>
+  <data name="LockScreenSubtitle" xml:space="preserve">
+    <value>The app is locked to protect your conversations on this device.</value>
+  </data>
+  <data name="LockScreenUnlockButton" xml:space="preserve">
+    <value>Unlock workspace</value>
+  </data>
+  <data name="PresenceHidden" xml:space="preserve">
+    <value>Status hidden</value>
+  </data>
+  <data name="TypingIndicatorActiveLabel" xml:space="preserve">
+    <value>Showing typing indicator to recipients...</value>
+  </data>
+  <data name="AttachmentLoadPreviewButton" xml:space="preserve">
+    <value>Load image preview</value>
+  </data>
+  <data name="AttachmentImageBadge" xml:space="preserve">
+    <value>IMAGE PREVIEW</value>
+  </data>
+  <data name="CapturedImagePreviewTitle" xml:space="preserve">
+    <value>Captured screenshot</value>
+  </data>
+  <data name="CapturedImageWithWindowSummary" xml:space="preserve">
+    <value>Screenshot captured with the Nx window</value>
+  </data>
+  <data name="CapturedImageCleanSummary" xml:space="preserve">
+    <value>Clean screenshot captured without window chrome</value>
+  </data>
+  <data name="CapturedImageDefaultBodyFormat" xml:space="preserve">
+    <value>Sent a screenshot ({0})</value>
+  </data>
+  <data name="ToastCaptureSavedTitle" xml:space="preserve">
+    <value>Screenshot captured</value>
+  </data>
+  <data name="ToastCaptureSavedSubtitleFormat" xml:space="preserve">
+    <value>Attached {0} to the message composer</value>
+  </data>
+  <data name="ToastNewMessageTitleFormat" xml:space="preserve">
+    <value>New message from {0}</value>
+  </data>
+  <data name="ToastNewMessageSubtitleFormat" xml:space="preserve">
+    <value>In conversation {0}</value>
+  </data>
+  <data name="ToastTestSenderName" xml:space="preserve">
+    <value>Test notification</value>
+  </data>
+  <data name="SettingsTestNotificationButton" xml:space="preserve">
+    <value>Send test notification</value>
+  </data>
+  <data name="ClipboardSuggestedLinkPrefix" xml:space="preserve">
+    <value>Copied link:</value>
+  </data>
+  <data name="ClipboardInsertLinkButton" xml:space="preserve">
+    <value>Insert</value>
+  </data>
+  <data name="PendingAttachmentPrefix" xml:space="preserve">
+    <value>Attached:</value>
+  </data>
 </root>

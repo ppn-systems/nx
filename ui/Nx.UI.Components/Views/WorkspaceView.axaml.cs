@@ -6,6 +6,7 @@ using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Nx.UI.Components.Behaviors;
 using Nx.UI.ViewModels.Settings;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
@@ -57,24 +58,49 @@ public sealed partial class WorkspaceView : UserControl
 
     private void OnWorkspaceKeyDown(object? sender, KeyEventArgs e)
     {
-        if (_settings is null || _settings.IsOpen)
+        if (_shell is null
+            || _settings is null
+            || _settings.IsOpen
+            || _shell.IsWorkspaceLocked
+            || _shell.IsShowingChooseServer)
         {
             return;
         }
 
-        string targetKey = string.IsNullOrWhiteSpace(_settings.QuickSearchKey)
-            ? "K"
-            : _settings.QuickSearchKey.Trim().ToUpperInvariant()[..1];
-
-        bool ctrlMatch = e.KeyModifiers.HasFlag(KeyModifiers.Control) == _settings.QuickSearchCtrl;
-        bool altMatch = e.KeyModifiers.HasFlag(KeyModifiers.Alt) == _settings.QuickSearchAlt;
-        bool shiftMatch = e.KeyModifiers.HasFlag(KeyModifiers.Shift) == _settings.QuickSearchShift;
-
-        if (ctrlMatch && altMatch && shiftMatch && string.Equals(e.Key.ToString(), targetKey, StringComparison.OrdinalIgnoreCase))
+        if (ShortcutKeyMatcher.IsMatch(
+            e,
+            _settings.QuickSearchCtrl,
+            _settings.QuickSearchAlt,
+            _settings.QuickSearchShift,
+            _settings.QuickSearchKey))
         {
             TextBox? searchInput = this.ListPaneHost.FindControl<ConversationListView>("ConversationListControl")?
                 .FindControl<TextBox>("SearchInput");
             _ = searchInput?.Focus();
+            e.Handled = true;
+            return;
+        }
+
+        if (ShortcutKeyMatcher.IsMatch(
+            e,
+            _settings.CaptureWindowCtrl,
+            _settings.CaptureWindowAlt,
+            _settings.CaptureWindowShift,
+            _settings.CaptureWindowKey))
+        {
+            _ = _shell.CaptureScreenCommand.ExecuteAsync(true);
+            e.Handled = true;
+            return;
+        }
+
+        if (ShortcutKeyMatcher.IsMatch(
+            e,
+            _settings.CaptureCleanCtrl,
+            _settings.CaptureCleanAlt,
+            _settings.CaptureCleanShift,
+            _settings.CaptureCleanKey))
+        {
+            _ = _shell.CaptureScreenCommand.ExecuteAsync(false);
             e.Handled = true;
         }
     }

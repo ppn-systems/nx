@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -29,7 +30,16 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     private readonly IUIDispatcher _dispatcher;
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
+    private readonly INotificationService _notificationService;
+    private readonly TimeSpan _idleLockTimeout;
+    private readonly bool _hasExplicitScreenCapture;
+    private readonly bool _hasExplicitClipboard;
     private readonly Dictionary<string, WorkspaceViewModel> _scopes = new(StringComparer.Ordinal);
+    private IScreenCaptureService _screenCaptureService;
+    private IClipboardService _clipboardService;
+    private DateTimeOffset _lastActivityUtc;
+    private string _toastTargetScopeKey = string.Empty;
+    private Guid _toastTargetRoomId;
     private bool _disposed;
 
     /// <summary>Initializes a new <see cref="AppShellViewModel"/>.</summary>
@@ -39,7 +49,12 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         LocalizationService localization,
         TimeProvider? time = null,
         IUserPreferencesStore? preferencesStore = null,
-        IStorageUsageService? storageService = null)
+        IStorageUsageService? storageService = null,
+        IStartupRegistrationService? startupService = null,
+        INotificationService? notificationService = null,
+        IScreenCaptureService? screenCaptureService = null,
+        IClipboardService? clipboardService = null,
+        TimeSpan? idleLockTimeout = null)
     {
         ArgumentNullException.ThrowIfNull(dispatcher);
         ArgumentNullException.ThrowIfNull(connectionGateway);
@@ -48,6 +63,13 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         _dispatcher = dispatcher;
         _loc = localization;
         _time = time ?? TimeProvider.System;
+        _notificationService = notificationService ?? new InMemoryNotificationService();
+        _hasExplicitScreenCapture = screenCaptureService is not null;
+        _hasExplicitClipboard = clipboardService is not null;
+        _screenCaptureService = screenCaptureService ?? new InMemoryScreenCaptureService();
+        _clipboardService = clipboardService ?? new InMemoryClipboardService();
+        _idleLockTimeout = idleLockTimeout ?? TimeSpan.FromMinutes(5);
+        _lastActivityUtc = _time.GetUtcNow();
 
         _loc.LocaleChanged += () =>
         {
@@ -71,7 +93,10 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             () => Math.Max(0, _scopes.Count - 1),
             this.ShowAddServer,
             this.SignOutActiveScopeAsync,
-            this.SyncActiveWorkspaceAsync);
+            this.SyncActiveWorkspaceAsync,
+            startupService,
+            this.LockWorkspaceNow,
+            this.SendTestNotification);
         this.Settings.PreferencesChanged += this.OnPreferencesChanged;
     }
 
@@ -90,12 +115,29 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     /// <summary>Active workspace scope, or <see langword="null"/> when onboarding.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ActiveAccountDisplayName))]
+    [NotifyPropertyChangedFor(nameof(ActiveAccountInitials))]
     [NotifyPropertyChangedFor(nameof(ActiveOrganizationName))]
     public partial WorkspaceViewModel? ActiveWorkspace { get; set; }
 
     /// <summary>True when showing the Choose-Server onboarding screen.</summary>
     [ObservableProperty]
     public partial bool IsShowingChooseServer { get; set; } = true;
+
+    /// <summary>True when the workspace is locked manually or due to idle timeout.</summary>
+    [ObservableProperty]
+    public partial bool IsWorkspaceLocked { get; set; }
+
+    /// <summary>True when the in-app notification toast banner is visible.</summary>
+    [ObservableProperty]
+    public partial bool IsNotificationToastVisible { get; set; }
+
+    /// <summary>Title displayed in the active in-app toast banner.</summary>
+    [ObservableProperty]
+    public partial string NotificationToastTitle { get; set; } = string.Empty;
+
+    /// <summary>Subtitle displayed in the active in-app toast banner.</summary>
+    [ObservableProperty]
+    public partial string NotificationToastSubtitle { get; set; } = string.Empty;
 
     /// <summary>Selected Light/Dark/System theme preference.</summary>
     [ObservableProperty]
@@ -131,6 +173,9 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     /// <summary>Display name of the signed-in user in the active workspace.</summary>
     public string ActiveAccountDisplayName => this.ActiveWorkspace?.Account.DisplayName ?? string.Empty;
 
+    /// <summary>Initials of the signed-in user in the active workspace.</summary>
+    public string ActiveAccountInitials => VietnameseTextFolder.ExtractInitials(this.ActiveAccountDisplayName);
+
     /// <summary>Organization name of the active workspace.</summary>
     public string ActiveOrganizationName => this.ActiveWorkspace?.Account.OrganizationName ?? string.Empty;
 
@@ -142,11 +187,27 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         IServerConnectionGateway? connectionGateway = null,
         LocalizationService? localization = null,
         IUserPreferencesStore? preferencesStore = null,
-        IStorageUsageService? storageService = null)
+        IStorageUsageService? storageService = null,
+        IStartupRegistrationService? startupService = null,
+        INotificationService? notificationService = null,
+        IScreenCaptureService? screenCaptureService = null,
+        IClipboardService? clipboardService = null,
+        TimeSpan? idleLockTimeout = null)
     {
         IServerConnectionGateway gateway = connectionGateway ?? new ShowcaseServerConnectionGateway();
         LocalizationService loc = localization ?? new();
-        AppShellViewModel shell = new(dispatcher, gateway, loc, time, preferencesStore, storageService);
+        AppShellViewModel shell = new(
+            dispatcher,
+            gateway,
+            loc,
+            time,
+            preferencesStore,
+            storageService,
+            startupService,
+            notificationService,
+            screenCaptureService,
+            clipboardService,
+            idleLockTimeout);
 
         if (startInWorkspace)
         {
@@ -155,6 +216,57 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         }
 
         return shell;
+    }
+
+    /// <summary>Attaches platform view services when explicit services were not injected.</summary>
+    public void AttachFallbackViewServices(IScreenCaptureService screenCapture, IClipboardService clipboard)
+    {
+        ArgumentNullException.ThrowIfNull(screenCapture);
+        ArgumentNullException.ThrowIfNull(clipboard);
+
+        if (!_hasExplicitScreenCapture)
+        {
+            _screenCaptureService = screenCapture;
+        }
+
+        if (!_hasExplicitClipboard)
+        {
+            _clipboardService = clipboard;
+            foreach (WorkspaceViewModel workspace in _scopes.Values)
+            {
+                workspace.SetClipboardTextProvider(() => _clipboardService.GetTextAsync());
+            }
+        }
+    }
+
+    /// <summary>Records user input activity to reset the idle-lock timer.</summary>
+    public void RecordUserActivity()
+    {
+        if (!this.IsWorkspaceLocked)
+        {
+            _lastActivityUtc = _time.GetUtcNow();
+        }
+    }
+
+    /// <summary>Locks the workspace when <see cref="SettingsViewModel.LockOnIdle"/> is active and the idle timeout elapsed.</summary>
+    public bool EvaluateIdleLock()
+    {
+        if (!this.Settings.LockOnIdle
+            || this.IsWorkspaceLocked
+            || this.IsShowingChooseServer
+            || this.ActiveWorkspace is null)
+        {
+            return false;
+        }
+
+        if ((_time.GetUtcNow() - _lastActivityUtc) < _idleLockTimeout)
+        {
+            return false;
+        }
+
+        this.Settings.IsOpen = false;
+        this.IsWorkspaceLocked = true;
+        return true;
     }
 
     /// <summary>Attaches an isolated <see cref="IWorkspaceSession"/> scope and activates it.</summary>
@@ -173,7 +285,9 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             _dispatcher,
             _loc,
             _time,
-            this.RefreshRailBadges);
+            this.RefreshRailBadges,
+            () => _clipboardService.GetTextAsync(),
+            (roomId, roomTitle, senderName) => this.OnWorkspaceIncomingMessage(scopeKey, roomId, roomTitle, senderName));
         workspace.ApplyPreferences(this.Settings.ToPreferences());
 
         _scopes[scopeKey] = workspace;
@@ -183,7 +297,14 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         this.ActiveWorkspace = workspace;
         this.UpdateSettingsAccountSummary(workspace);
         this.IsShowingChooseServer = false;
+        this.IsWorkspaceLocked = false;
+        _lastActivityUtc = _time.GetUtcNow();
         this.ChooseServer.CanCancel = _scopes.Count > 0;
+
+        string slug = string.IsNullOrWhiteSpace(session.Account.OrganizationSlug)
+            ? session.Account.OrganizationName
+            : session.Account.OrganizationSlug;
+        this.Settings.RecordLastSignIn(session.Account.Server.DisplayHost, slug, session.Account.Email);
         this.RefreshRailBadges();
     }
 
@@ -234,6 +355,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         await this.ActiveWorkspace.DisposeAsync().ConfigureAwait(true);
 
         this.ActiveWorkspace = null;
+        this.IsWorkspaceLocked = false;
         if (_scopes.Count > 0)
         {
             using Dictionary<string, WorkspaceViewModel>.Enumerator enumerator = _scopes.GetEnumerator();
@@ -246,11 +368,99 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         {
             this.Servers.Clear();
             this.ChooseServer.CanCancel = false;
+            UserPreferences prefs = this.Settings.ToPreferences();
+            if (prefs.RememberLastSignIn)
+            {
+                this.ChooseServer.ApplyRememberedAccount(prefs.LastServerHost, prefs.LastOrganizationSlug, prefs.LastEmail);
+            }
+            else
+            {
+                this.ChooseServer.ClearRememberedAccount();
+            }
+
             this.IsShowingChooseServer = true;
         }
 
         this.RefreshRailBadges();
     }
+
+    /// <summary>Locks the active workspace immediately.</summary>
+    [RelayCommand]
+    public void LockWorkspaceNow()
+    {
+        if (this.ActiveWorkspace is null || this.IsShowingChooseServer)
+        {
+            return;
+        }
+
+        this.Settings.IsOpen = false;
+        this.IsWorkspaceLocked = true;
+    }
+
+    /// <summary>Unlocks the workspace and resets the idle timer.</summary>
+    [RelayCommand]
+    public void UnlockWorkspace()
+    {
+        this.IsWorkspaceLocked = false;
+        _lastActivityUtc = _time.GetUtcNow();
+    }
+
+    /// <summary>Captures a screenshot with or without the Nx window chrome and attaches it to the composer.</summary>
+    [RelayCommand(AllowConcurrentExecutions = false)]
+    public async Task CaptureScreenAsync(bool includeAppWindow)
+    {
+        if (this.IsWorkspaceLocked || this.IsShowingChooseServer)
+        {
+            return;
+        }
+
+        ScreenCaptureOutcome outcome = await _screenCaptureService.CaptureAsync(includeAppWindow).ConfigureAwait(true);
+        if (!outcome.Succeeded)
+        {
+            return;
+        }
+
+        string fileName = Path.GetFileName(outcome.SavedFilePath);
+        ChatAttachmentPreview preview = new()
+        {
+            FileName = fileName,
+            FileSizeLabel = StorageSizeFormatter.FormatBytes(outcome.ByteLength),
+            PreviewTitle = _loc.Get("CapturedImagePreviewTitle"),
+            PreviewSummary = includeAppWindow
+                ? _loc.Get("CapturedImageWithWindowSummary")
+                : _loc.Get("CapturedImageCleanSummary"),
+            IsImage = true,
+        };
+
+        this.ActiveWorkspace?.AttachCapturedScreenshot(preview);
+        _toastTargetScopeKey = this.ActiveWorkspace?.Account.ScopeKey ?? string.Empty;
+        _toastTargetRoomId = this.ActiveWorkspace?.ActiveRoomId ?? Guid.Empty;
+        this.NotificationToastTitle = _loc.Get("ToastCaptureSavedTitle");
+        this.NotificationToastSubtitle = _loc.Format("ToastCaptureSavedSubtitleFormat", fileName);
+        this.IsNotificationToastVisible = true;
+    }
+
+    /// <summary>Opens the conversation referenced by the active notification toast.</summary>
+    [RelayCommand]
+    private async Task OpenNotificationToastAsync()
+    {
+        this.IsNotificationToastVisible = false;
+        this.Settings.IsOpen = false;
+
+        if (!string.IsNullOrEmpty(_toastTargetScopeKey) && _scopes.ContainsKey(_toastTargetScopeKey))
+        {
+            this.ActivateScope(_toastTargetScopeKey);
+        }
+
+        if (_toastTargetRoomId != Guid.Empty && this.ActiveWorkspace is not null)
+        {
+            await this.ActiveWorkspace.SelectRoomAsync(_toastTargetRoomId).ConfigureAwait(true);
+        }
+    }
+
+    /// <summary>Dismisses the active in-app notification toast.</summary>
+    [RelayCommand]
+    private void DismissNotificationToast() => this.IsNotificationToastVisible = false;
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
@@ -293,9 +503,83 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             this.ThemePreference = prefs.Theme;
         }
 
+        if (!prefs.EnableNotifications)
+        {
+            this.IsNotificationToastVisible = false;
+        }
+
+        if (prefs.RememberLastSignIn)
+        {
+            if (!string.IsNullOrWhiteSpace(prefs.LastServerHost)
+                && string.IsNullOrWhiteSpace(this.ChooseServer.ServerUrlInput))
+            {
+                this.ChooseServer.ApplyRememberedAccount(prefs.LastServerHost, prefs.LastOrganizationSlug, prefs.LastEmail);
+            }
+        }
+        else
+        {
+            this.ChooseServer.ClearRememberedAccount();
+        }
+
         foreach (WorkspaceViewModel workspace in _scopes.Values)
         {
             workspace.ApplyPreferences(prefs);
+        }
+    }
+
+    private void OnWorkspaceIncomingMessage(string scopeKey, Guid roomId, string roomTitle, string senderName)
+    {
+        if (!this.Settings.EnableNotifications || this.IsWorkspaceLocked)
+        {
+            return;
+        }
+
+        bool viewingActiveRoomBottom = !this.Settings.IsOpen
+            && !this.IsShowingChooseServer
+            && this.ActiveWorkspace is not null
+            && string.Equals(this.ActiveWorkspace.Account.ScopeKey, scopeKey, StringComparison.Ordinal)
+            && this.ActiveWorkspace.ActiveRoomId == roomId
+            && this.ActiveWorkspace.IsAtBottom;
+
+        if (viewingActiveRoomBottom)
+        {
+            return;
+        }
+
+        _toastTargetScopeKey = scopeKey;
+        _toastTargetRoomId = roomId;
+        this.NotificationToastTitle = _loc.Format("ToastNewMessageTitleFormat", senderName);
+        this.NotificationToastSubtitle = _loc.Format("ToastNewMessageSubtitleFormat", roomTitle);
+        this.IsNotificationToastVisible = true;
+
+        if (this.Settings.EnableNotificationSound)
+        {
+            _notificationService.PlayNotificationSound();
+        }
+    }
+
+    private void SendTestNotification()
+    {
+        if (!this.Settings.EnableNotifications)
+        {
+            return;
+        }
+
+        string roomTitle = this.ActiveWorkspace?.ActiveRoomTitle ?? this.ActiveOrganizationName;
+        if (string.IsNullOrWhiteSpace(roomTitle))
+        {
+            roomTitle = "PPN Systems";
+        }
+
+        _toastTargetScopeKey = this.ActiveWorkspace?.Account.ScopeKey ?? string.Empty;
+        _toastTargetRoomId = this.ActiveWorkspace?.ActiveRoomId ?? Guid.Empty;
+        this.NotificationToastTitle = _loc.Format("ToastNewMessageTitleFormat", _loc.Get("ToastTestSenderName"));
+        this.NotificationToastSubtitle = _loc.Format("ToastNewMessageSubtitleFormat", roomTitle);
+        this.IsNotificationToastVisible = true;
+
+        if (this.Settings.EnableNotificationSound)
+        {
+            _notificationService.PlayNotificationSound();
         }
     }
 
@@ -313,7 +597,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     {
         if (this.ActiveWorkspace is not null)
         {
-            await this.ActiveWorkspace.InitializeAsync().ConfigureAwait(true);
+            await this.ActiveWorkspace.SyncWorkspaceAsync().ConfigureAwait(true);
         }
     }
 

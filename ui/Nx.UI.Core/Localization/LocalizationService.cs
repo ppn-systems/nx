@@ -497,4 +497,40 @@ public sealed class LocalizationService : ILocalizationService
 
     /// <summary>Localized emoji shortcut description.</summary>
     public string SettingsEmojiShortcutDesc => this.Get(nameof(this.SettingsEmojiShortcutDesc));
+
+    /// <summary>Localized lock-app-now button label.</summary>
+    public string SettingsLockNowButton => this.Get(nameof(this.SettingsLockNowButton));
+
+    /// <summary>Localized lock screen title.</summary>
+    public string LockScreenTitle => this.Get(nameof(this.LockScreenTitle));
+
+    /// <summary>Localized lock screen subtitle.</summary>
+    public string LockScreenSubtitle => this.Get(nameof(this.LockScreenSubtitle));
+
+    /// <summary>Localized unlock workspace button label.</summary>
+    public string LockScreenUnlockButton => this.Get(nameof(this.LockScreenUnlockButton));
+
+    /// <summary>Localized hidden presence status label.</summary>
+    public string PresenceHidden => this.Get(nameof(this.PresenceHidden));
+
+    /// <summary>Localized active typing indicator label.</summary>
+    public string TypingIndicatorActiveLabel => this.Get(nameof(this.TypingIndicatorActiveLabel));
+
+    /// <summary>Localized load-image-preview button label.</summary>
+    public string AttachmentLoadPreviewButton => this.Get(nameof(this.AttachmentLoadPreviewButton));
+
+    /// <summary>Localized attachment image preview badge.</summary>
+    public string AttachmentImageBadge => this.Get(nameof(this.AttachmentImageBadge));
+
+    /// <summary>Localized send-test-notification button label.</summary>
+    public string SettingsTestNotificationButton => this.Get(nameof(this.SettingsTestNotificationButton));
+
+    /// <summary>Localized clipboard link suggestion prefix.</summary>
+    public string ClipboardSuggestedLinkPrefix => this.Get(nameof(this.ClipboardSuggestedLinkPrefix));
+
+    /// <summary>Localized clipboard link insert button label.</summary>
+    public string ClipboardInsertLinkButton => this.Get(nameof(this.ClipboardInsertLinkButton));
+
+    /// <summary>Localized pending attachment prefix.</summary>
+    public string PendingAttachmentPrefix => this.Get(nameof(this.PendingAttachmentPrefix));
 }

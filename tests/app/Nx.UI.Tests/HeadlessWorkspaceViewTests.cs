@@ -16,6 +16,7 @@ using Avalonia.Themes.Fluent;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Behaviors;
+using Nx.UI.Components.Services;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
@@ -37,223 +38,277 @@ public sealed class HeadlessWorkspaceViewTests
         _ = await session.Dispatch(
             async () =>
             {
-                FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 17, 13, 30, 0, TimeSpan.Zero));
-                AppShellViewModel shell = AppShellViewModel.CreateShowcaseShell(new SynchronousUIDispatcher(), time, startInWorkspace: false);
-                await using (shell.ConfigureAwait(true))
+                string captureDir = Path.Combine(Path.GetTempPath(), $"nx-captures-{Guid.NewGuid():N}");
+                try
                 {
-                    AppShellView view = new() { DataContext = shell };
-                    Window window = new()
+                    FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 17, 13, 30, 0, TimeSpan.Zero));
+                    VisualScreenCaptureService? captureService = null;
+                    AppShellViewModel shell = AppShellViewModel.CreateShowcaseShell(new SynchronousUIDispatcher(), time, startInWorkspace: false);
+                    await using (shell.ConfigureAwait(true))
                     {
-                        Width = 1320,
-                        Height = 840,
-                        Content = view,
-                        FontFamily = new Avalonia.Media.FontFamily("avares://Avalonia.Fonts.Inter/Assets#Inter, Inter, Segoe UI, sans-serif"),
-                        RequestedThemeVariant = ThemeVariant.Dark,
-                    };
-
-                    window.Show();
-                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
-
-                    // 1. Choose-Server Screen (Dark)
-                    using WriteableBitmap? chooseFrame = window.CaptureRenderedFrame();
-                    Assert.NotNull(chooseFrame);
-                    SaveScreenshotIfConfigured(chooseFrame, "01-choose-server-dark.png");
-
-                    // 1b. SSH TOFU Confirmation Modal inside ChooseServerView
-                    if (shell.ChooseServer is ChooseServerViewModel chooseVm)
-                    {
-                        chooseVm.PendingTofuServer = new PinnedServerEndpoint
+                        AppShellView view = new();
+                        captureService = new VisualScreenCaptureService(view, captureDir, time);
+                        shell.AttachFallbackViewServices(captureService, new ClipboardService(view));
+                        view.DataContext = shell;
+                        Window window = new()
                         {
-                            HostKey = "chat.ppnsystems.vn:443",
-                            WebSocketUrl = "wss://chat.ppnsystems.vn/ws/",
-                            ServerPublicKeyHex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
+                            Width = 1320,
+                            Height = 840,
+                            Content = view,
+                            FontFamily = new Avalonia.Media.FontFamily("avares://Avalonia.Fonts.Inter/Assets#Inter, Inter, Segoe UI, sans-serif"),
+                            RequestedThemeVariant = ThemeVariant.Dark,
                         };
-                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
-                        using WriteableBitmap? tofuFrame = window.CaptureRenderedFrame();
-                        Assert.NotNull(tofuFrame);
-                        SaveScreenshotIfConfigured(tofuFrame, "01b-choose-server-tofu-dark.png");
-                        chooseVm.PendingTofuServer = null;
 
-                        chooseVm.PinnedServer = new PinnedServerEndpoint
+                        window.Show();
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+
+                        // 1. Choose-Server Screen (Dark)
+                        using WriteableBitmap? chooseFrame = window.CaptureRenderedFrame();
+                        Assert.NotNull(chooseFrame);
+                        SaveScreenshotIfConfigured(chooseFrame, "01-choose-server-dark.png");
+
+                        // 1b. SSH TOFU Confirmation Modal inside ChooseServerView
+                        if (shell.ChooseServer is ChooseServerViewModel chooseVm)
                         {
-                            HostKey = "chat.ppnsystems.vn:443",
-                            WebSocketUrl = "wss://chat.ppnsystems.vn/ws/",
-                            ServerPublicKeyHex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
+                            chooseVm.PendingTofuServer = new PinnedServerEndpoint
+                            {
+                                HostKey = "chat.ppnsystems.vn:443",
+                                WebSocketUrl = "wss://chat.ppnsystems.vn/ws/",
+                                ServerPublicKeyHex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
+                            };
+                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                            using WriteableBitmap? tofuFrame = window.CaptureRenderedFrame();
+                            Assert.NotNull(tofuFrame);
+                            SaveScreenshotIfConfigured(tofuFrame, "01b-choose-server-tofu-dark.png");
+                            chooseVm.PendingTofuServer = null;
+
+                            chooseVm.PinnedServer = new PinnedServerEndpoint
+                            {
+                                HostKey = "chat.ppnsystems.vn:443",
+                                WebSocketUrl = "wss://chat.ppnsystems.vn/ws/",
+                                ServerPublicKeyHex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
+                            };
+                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                            using WriteableBitmap? signInFrame = window.CaptureRenderedFrame();
+                            Assert.NotNull(signInFrame);
+                            SaveScreenshotIfConfigured(signInFrame, "01c-choose-server-signin-dark.png");
+                            chooseVm.PinnedServer = null;
+                        }
+
+                        // 2. Enter Showcase Workspace (Internal Chat Dark)
+                        shell.ChooseServer.EnterShowcaseCommand.Execute(null);
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
+
+                        // 2.0 Verify Ctrl+Alt+S (CaptureWindow) & Ctrl+Alt+A (CaptureClean) produce real PNG snapshots.
+                        WorkspaceView? workspaceView = view.GetVisualDescendants().OfType<WorkspaceView>().FirstOrDefault();
+                        Assert.NotNull(workspaceView);
+
+                        workspaceView.RaiseEvent(new KeyEventArgs
+                        {
+                            RoutedEvent = InputElement.KeyDownEvent,
+                            Key = Key.S,
+                            KeyModifiers = KeyModifiers.Control | KeyModifiers.Alt,
+                        });
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                        Assert.True(shell.ActiveWorkspace!.HasPendingAttachment);
+                        shell.ActiveWorkspace.ClearPendingAttachmentCommand.Execute(null);
+
+                        workspaceView.RaiseEvent(new KeyEventArgs
+                        {
+                            RoutedEvent = InputElement.KeyDownEvent,
+                            Key = Key.A,
+                            KeyModifiers = KeyModifiers.Control | KeyModifiers.Alt,
+                        });
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                        Assert.True(shell.ActiveWorkspace.HasPendingAttachment);
+                        Assert.Equal(1, captureService!.CleanCaptureWindowCloakCount);
+                        Assert.Equal(2, Directory.GetFiles(captureDir, "*.png").Length);
+                        shell.ActiveWorkspace.ClearPendingAttachmentCommand.Execute(null);
+                        shell.DismissNotificationToastCommand.Execute(null);
+
+                        // 2.0b Verify Lock Screen overlay & Test Notification Toast render cleanly without binding errors.
+                        shell.Settings.TestNotificationCommand.Execute(null);
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                        Assert.True(shell.IsNotificationToastVisible);
+                        shell.DismissNotificationToastCommand.Execute(null);
+
+                        shell.LockWorkspaceNowCommand.Execute(null);
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                        Assert.True(shell.IsWorkspaceLocked);
+                        shell.UnlockWorkspaceCommand.Execute(null);
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+
+                        using WriteableBitmap? chatDarkFrame = window.CaptureRenderedFrame();
+                        Assert.NotNull(chatDarkFrame);
+                        SaveScreenshotIfConfigured(chatDarkFrame, "02-internal-chat-dark.png");
+
+                        // 2.1 Verify switching across every Internal Chat conversation via ListBox.SelectedIndex never crashes and preserves drafts
+                        ListBox? convListBox = view.GetVisualDescendants()
+                            .OfType<ConversationListView>()
+                            .First()
+                            .GetVisualDescendants()
+                            .OfType<ListBox>()
+                            .FirstOrDefault();
+                        Assert.NotNull(convListBox);
+
+                        Guid firstRoomId = shell.ActiveWorkspace!.ActiveRoomId;
+                        shell.ActiveWorkspace.ComposerText = "Draft test";
+                        for (int idx = 1; idx < shell.ActiveWorkspace.Conversations.Count; idx++)
+                        {
+                            convListBox.SelectedIndex = idx;
+                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                            Assert.Equal(shell.ActiveWorkspace.Conversations[idx].RoomId, shell.ActiveWorkspace.ActiveRoomId);
+                            Assert.Contains(shell.ActiveWorkspace.ActiveRoomTitle, shell.ActiveWorkspace.ComposerWatermark, StringComparison.Ordinal);
+                        }
+
+                        convListBox.SelectedIndex = 0;
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                        Assert.Equal(firstRoomId, shell.ActiveWorkspace.ActiveRoomId);
+                        Assert.Equal("Draft test", shell.ActiveWorkspace.ComposerText);
+                        shell.ActiveWorkspace.ComposerText = string.Empty;
+
+                        // 2a. Gear Flyout Open Above Button (Dark)
+                        Button? gearButton = view.GetVisualDescendants()
+                            .OfType<Button>()
+                            .FirstOrDefault(static b => b.Name == "SettingsGearButton");
+                        if (gearButton?.Flyout is not null)
+                        {
+                            gearButton.Flyout.ShowAt(gearButton);
+                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                            using WriteableBitmap? flyoutFrame = window.CaptureRenderedFrame();
+                            Assert.NotNull(flyoutFrame);
+                            SaveScreenshotIfConfigured(flyoutFrame, "11-gear-flyout-open-dark.png");
+                            gearButton.Flyout.Hide();
+                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                        }
+
+                        // 2b. Settings Modal Screenshots (General, Storage, Theme, Notification, Utilities)
+                        await shell.Settings.LoadAsync().ConfigureAwait(true);
+                        shell.OpenSettingsSectionCommand.Execute(SettingsSection.General);
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                        using WriteableBitmap? settingsGeneral = window.CaptureRenderedFrame();
+                        Assert.NotNull(settingsGeneral);
+                        SaveScreenshotIfConfigured(settingsGeneral, "06-settings-general-dark.png");
+
+                        shell.OpenSettingsSectionCommand.Execute(SettingsSection.Storage);
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                        using WriteableBitmap? settingsStorage = window.CaptureRenderedFrame();
+                        Assert.NotNull(settingsStorage);
+                        SaveScreenshotIfConfigured(settingsStorage, "07-settings-storage-dark.png");
+
+                        shell.OpenSettingsSectionCommand.Execute(SettingsSection.Theme);
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                        using WriteableBitmap? settingsTheme = window.CaptureRenderedFrame();
+                        Assert.NotNull(settingsTheme);
+                        SaveScreenshotIfConfigured(settingsTheme, "08-settings-theme-dark.png");
+
+                        shell.OpenSettingsSectionCommand.Execute(SettingsSection.Notification);
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                        using WriteableBitmap? settingsNotif = window.CaptureRenderedFrame();
+                        Assert.NotNull(settingsNotif);
+                        SaveScreenshotIfConfigured(settingsNotif, "09-settings-notification-dark.png");
+
+                        shell.OpenSettingsSectionCommand.Execute(SettingsSection.Utilities);
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                        using WriteableBitmap? settingsUtil = window.CaptureRenderedFrame();
+                        Assert.NotNull(settingsUtil);
+                        SaveScreenshotIfConfigured(settingsUtil, "10-settings-utilities-dark.png");
+
+                        shell.Settings.CloseCommand.Execute(null);
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+
+                        // 3. Switch to Light Theme
+                        shell.CycleThemeCommand.Execute(null);
+                        window.RequestedThemeVariant = ThemeVariant.Light;
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
+
+                        using WriteableBitmap? chatLightFrame = window.CaptureRenderedFrame();
+                        Assert.NotNull(chatLightFrame);
+                        SaveScreenshotIfConfigured(chatLightFrame, "03-internal-chat-light.png");
+
+                        // 4. Switch to Omnichannel (Zalo + Amber Internal Note + / quick-reply popup)
+                        await shell.ActiveWorkspace!.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+                        shell.ActiveWorkspace.SetInternalNoteModeCommand.Execute(null);
+                        shell.ActiveWorkspace.ComposerText = "/";
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
+
+                        using WriteableBitmap? omniFrame = window.CaptureRenderedFrame();
+                        Assert.NotNull(omniFrame);
+                        SaveScreenshotIfConfigured(omniFrame, "04-omnichannel-light.png");
+
+                        // 4b. Omnichannel Dark Theme
+                        shell.CycleThemeCommand.Execute(null);
+                        window.RequestedThemeVariant = ThemeVariant.Dark;
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
+                        using WriteableBitmap? omniDarkFrame = window.CaptureRenderedFrame();
+                        Assert.NotNull(omniDarkFrame);
+                        SaveScreenshotIfConfigured(omniDarkFrame, "04b-omnichannel-dark.png");
+                        shell.CycleThemeCommand.Execute(null);
+                        window.RequestedThemeVariant = ThemeVariant.Light;
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+
+                        // 5. Narrow Mobile Viewport (< 780px)
+                        window.Width = 420;
+                        window.Height = 840;
+                        shell.ActiveWorkspace.ComposerText = string.Empty;
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
+
+                        using WriteableBitmap? mobileFrame = window.CaptureRenderedFrame();
+                        Assert.NotNull(mobileFrame);
+                        SaveScreenshotIfConfigured(mobileFrame, "05-mobile-chat-light.png");
+
+                        // 6. Verify Vietnamese IME guard: Enter with active PreeditText MUST NOT send!
+                        TextBox? composerInput = view.GetVisualDescendants()
+                            .OfType<TextBox>()
+                            .FirstOrDefault(static tb => tb.Name == "ComposerInput");
+                        Assert.NotNull(composerInput);
+
+                        TextPresenter? presenter = composerInput.FindDescendantOfType<TextPresenter>();
+                        Assert.NotNull(presenter);
+
+                        int beforeCount = shell.ActiveWorkspace.TimelineEntries.OfType<MessageEntryViewModel>().Count();
+                        shell.ActiveWorkspace.ComposerText = "Tieng Viet";
+                        presenter.PreeditText = "viê";
+
+                        KeyEventArgs enterWhileComposing = new()
+                        {
+                            RoutedEvent = InputElement.KeyDownEvent,
+                            Key = Key.Enter,
+                            KeyModifiers = KeyModifiers.None,
                         };
-                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
-                        using WriteableBitmap? signInFrame = window.CaptureRenderedFrame();
-                        Assert.NotNull(signInFrame);
-                        SaveScreenshotIfConfigured(signInFrame, "01c-choose-server-signin-dark.png");
-                        chooseVm.PinnedServer = null;
+                        ComposerKeyboardBehavior.HandleComposerKeyDown(
+                            composerInput,
+                            enterWhileComposing,
+                            shell.ActiveWorkspace.SendMessageCommand,
+                            shell.ActiveWorkspace.CancelQuoteReplyCommand);
+                        Assert.False(enterWhileComposing.Handled);
+                        Assert.Equal(beforeCount, shell.ActiveWorkspace.TimelineEntries.OfType<MessageEntryViewModel>().Count());
+
+                        // Clear preedit -> Enter sends message cleanly.
+                        presenter.PreeditText = string.Empty;
+                        KeyEventArgs enterToSend = new()
+                        {
+                            RoutedEvent = InputElement.KeyDownEvent,
+                            Key = Key.Enter,
+                            KeyModifiers = KeyModifiers.None,
+                        };
+                        ComposerKeyboardBehavior.HandleComposerKeyDown(
+                            composerInput,
+                            enterToSend,
+                            shell.ActiveWorkspace.SendMessageCommand,
+                            shell.ActiveWorkspace.CancelQuoteReplyCommand);
+                        Assert.True(enterToSend.Handled);
+                        Assert.Equal(beforeCount + 1, shell.ActiveWorkspace.TimelineEntries.OfType<MessageEntryViewModel>().Count());
+
+                        window.Close();
                     }
-
-                    // 2. Enter Showcase Workspace (Internal Chat Dark)
-                    shell.ChooseServer.EnterShowcaseCommand.Execute(null);
-                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
-
-                    using WriteableBitmap? chatDarkFrame = window.CaptureRenderedFrame();
-                    Assert.NotNull(chatDarkFrame);
-                    SaveScreenshotIfConfigured(chatDarkFrame, "02-internal-chat-dark.png");
-
-                    // 2.1 Verify switching across every Internal Chat conversation via ListBox.SelectedIndex never crashes and preserves drafts
-                    ListBox? convListBox = view.GetVisualDescendants()
-                        .OfType<ConversationListView>()
-                        .First()
-                        .GetVisualDescendants()
-                        .OfType<ListBox>()
-                        .FirstOrDefault();
-                    Assert.NotNull(convListBox);
-
-                    Guid firstRoomId = shell.ActiveWorkspace!.ActiveRoomId;
-                    shell.ActiveWorkspace.ComposerText = "Draft test";
-                    for (int idx = 1; idx < shell.ActiveWorkspace.Conversations.Count; idx++)
+                }
+                finally
+                {
+                    if (Directory.Exists(captureDir))
                     {
-                        convListBox.SelectedIndex = idx;
-                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
-                        Assert.Equal(shell.ActiveWorkspace.Conversations[idx].RoomId, shell.ActiveWorkspace.ActiveRoomId);
-                        Assert.Contains(shell.ActiveWorkspace.ActiveRoomTitle, shell.ActiveWorkspace.ComposerWatermark, StringComparison.Ordinal);
+                        Directory.Delete(captureDir, recursive: true);
                     }
-
-                    convListBox.SelectedIndex = 0;
-                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
-                    Assert.Equal(firstRoomId, shell.ActiveWorkspace.ActiveRoomId);
-                    Assert.Equal("Draft test", shell.ActiveWorkspace.ComposerText);
-                    shell.ActiveWorkspace.ComposerText = string.Empty;
-
-                    // 2a. Gear Flyout Open Above Button (Dark)
-                    Button? gearButton = view.GetVisualDescendants()
-                        .OfType<Button>()
-                        .FirstOrDefault(static b => b.Name == "SettingsGearButton");
-                    if (gearButton?.Flyout is not null)
-                    {
-                        gearButton.Flyout.ShowAt(gearButton);
-                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
-                        using WriteableBitmap? flyoutFrame = window.CaptureRenderedFrame();
-                        Assert.NotNull(flyoutFrame);
-                        SaveScreenshotIfConfigured(flyoutFrame, "11-gear-flyout-open-dark.png");
-                        gearButton.Flyout.Hide();
-                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
-                    }
-
-                    // 2b. Settings Modal Screenshots (General, Storage, Theme, Notification, Utilities)
-                    await shell.Settings.LoadAsync().ConfigureAwait(true);
-                    shell.OpenSettingsSectionCommand.Execute(SettingsSection.General);
-                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
-                    using WriteableBitmap? settingsGeneral = window.CaptureRenderedFrame();
-                    Assert.NotNull(settingsGeneral);
-                    SaveScreenshotIfConfigured(settingsGeneral, "06-settings-general-dark.png");
-
-                    shell.OpenSettingsSectionCommand.Execute(SettingsSection.Storage);
-                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
-                    using WriteableBitmap? settingsStorage = window.CaptureRenderedFrame();
-                    Assert.NotNull(settingsStorage);
-                    SaveScreenshotIfConfigured(settingsStorage, "07-settings-storage-dark.png");
-
-                    shell.OpenSettingsSectionCommand.Execute(SettingsSection.Theme);
-                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
-                    using WriteableBitmap? settingsTheme = window.CaptureRenderedFrame();
-                    Assert.NotNull(settingsTheme);
-                    SaveScreenshotIfConfigured(settingsTheme, "08-settings-theme-dark.png");
-
-                    shell.OpenSettingsSectionCommand.Execute(SettingsSection.Notification);
-                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
-                    using WriteableBitmap? settingsNotif = window.CaptureRenderedFrame();
-                    Assert.NotNull(settingsNotif);
-                    SaveScreenshotIfConfigured(settingsNotif, "09-settings-notification-dark.png");
-
-                    shell.OpenSettingsSectionCommand.Execute(SettingsSection.Utilities);
-                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
-                    using WriteableBitmap? settingsUtil = window.CaptureRenderedFrame();
-                    Assert.NotNull(settingsUtil);
-                    SaveScreenshotIfConfigured(settingsUtil, "10-settings-utilities-dark.png");
-
-                    shell.Settings.CloseCommand.Execute(null);
-                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
-
-                    // 3. Switch to Light Theme
-                    shell.CycleThemeCommand.Execute(null);
-                    window.RequestedThemeVariant = ThemeVariant.Light;
-                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
-
-                    using WriteableBitmap? chatLightFrame = window.CaptureRenderedFrame();
-                    Assert.NotNull(chatLightFrame);
-                    SaveScreenshotIfConfigured(chatLightFrame, "03-internal-chat-light.png");
-
-                    // 4. Switch to Omnichannel (Zalo + Amber Internal Note + / quick-reply popup)
-                    await shell.ActiveWorkspace!.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
-                    shell.ActiveWorkspace.SetInternalNoteModeCommand.Execute(null);
-                    shell.ActiveWorkspace.ComposerText = "/";
-                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
-
-                    using WriteableBitmap? omniFrame = window.CaptureRenderedFrame();
-                    Assert.NotNull(omniFrame);
-                    SaveScreenshotIfConfigured(omniFrame, "04-omnichannel-light.png");
-
-                    // 4b. Omnichannel Dark Theme
-                    shell.CycleThemeCommand.Execute(null);
-                    window.RequestedThemeVariant = ThemeVariant.Dark;
-                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
-                    using WriteableBitmap? omniDarkFrame = window.CaptureRenderedFrame();
-                    Assert.NotNull(omniDarkFrame);
-                    SaveScreenshotIfConfigured(omniDarkFrame, "04b-omnichannel-dark.png");
-                    shell.CycleThemeCommand.Execute(null);
-                    window.RequestedThemeVariant = ThemeVariant.Light;
-                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
-
-                    // 5. Narrow Mobile Viewport (< 780px)
-                    window.Width = 420;
-                    window.Height = 840;
-                    shell.ActiveWorkspace.ComposerText = string.Empty;
-                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
-
-                    using WriteableBitmap? mobileFrame = window.CaptureRenderedFrame();
-                    Assert.NotNull(mobileFrame);
-                    SaveScreenshotIfConfigured(mobileFrame, "05-mobile-chat-light.png");
-
-                    // 6. Verify Vietnamese IME guard: Enter with active PreeditText MUST NOT send!
-                    TextBox? composerInput = view.GetVisualDescendants()
-                        .OfType<TextBox>()
-                        .FirstOrDefault(static tb => tb.Name == "ComposerInput");
-                    Assert.NotNull(composerInput);
-
-                    TextPresenter? presenter = composerInput.FindDescendantOfType<TextPresenter>();
-                    Assert.NotNull(presenter);
-
-                    int beforeCount = shell.ActiveWorkspace.TimelineEntries.OfType<MessageEntryViewModel>().Count();
-                    shell.ActiveWorkspace.ComposerText = "Tieng Viet";
-                    presenter.PreeditText = "viê";
-
-                    KeyEventArgs enterWhileComposing = new()
-                    {
-                        RoutedEvent = InputElement.KeyDownEvent,
-                        Key = Key.Enter,
-                        KeyModifiers = KeyModifiers.None,
-                    };
-                    ComposerKeyboardBehavior.HandleComposerKeyDown(
-                        composerInput,
-                        enterWhileComposing,
-                        shell.ActiveWorkspace.SendMessageCommand,
-                        shell.ActiveWorkspace.CancelQuoteReplyCommand);
-                    Assert.False(enterWhileComposing.Handled);
-                    Assert.Equal(beforeCount, shell.ActiveWorkspace.TimelineEntries.OfType<MessageEntryViewModel>().Count());
-
-                    // Clear preedit -> Enter sends message cleanly.
-                    presenter.PreeditText = string.Empty;
-                    KeyEventArgs enterToSend = new()
-                    {
-                        RoutedEvent = InputElement.KeyDownEvent,
-                        Key = Key.Enter,
-                        KeyModifiers = KeyModifiers.None,
-                    };
-                    ComposerKeyboardBehavior.HandleComposerKeyDown(
-                        composerInput,
-                        enterToSend,
-                        shell.ActiveWorkspace.SendMessageCommand,
-                        shell.ActiveWorkspace.CancelQuoteReplyCommand);
-                    Assert.True(enterToSend.Handled);
-                    Assert.Equal(beforeCount + 1, shell.ActiveWorkspace.TimelineEntries.OfType<MessageEntryViewModel>().Count());
-
-                    window.Close();
                 }
             },
             System.Threading.CancellationToken.None).ConfigureAwait(true);

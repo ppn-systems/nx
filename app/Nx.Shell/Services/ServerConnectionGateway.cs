@@ -180,8 +180,10 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway
                 Server = server,
                 OrganizationId = auth.OrganizationId,
                 OrganizationName = organizationSlug.Trim(),
+                OrganizationSlug = organizationSlug.Trim(),
                 MemberId = auth.MemberId,
                 DisplayName = auth.DisplayName,
+                Email = email.Trim(),
                 IsShowcase = false,
             };
 

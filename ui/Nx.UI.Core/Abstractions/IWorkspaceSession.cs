@@ -55,6 +55,9 @@ public interface IWorkspaceSession : IAsyncDisposable
     /// <summary>Advances the read cursor for <paramref name="roomId"/>.</summary>
     Task MarkReadAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default);
 
+    /// <summary>Notifies the room whether the local user is currently typing.</summary>
+    Task SendTypingAsync(Guid roomId, bool isTyping, CancellationToken ct = default);
+
     /// <summary>Creates a new internal chat channel.</summary>
     Task<ConversationRoomItem> CreateChannelAsync(
         string name,

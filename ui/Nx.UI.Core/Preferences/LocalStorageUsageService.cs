@@ -67,7 +67,8 @@ public sealed class LocalStorageUsageService : IStorageUsageService
 
     private StorageUsageSnapshot MeasureCore(int otherAccountCount)
     {
-        long mediaBytes = SumDirectoryBytes(Path.Combine(_rootDir, "media"));
+        long mediaBytes = SumDirectoryBytes(Path.Combine(_rootDir, "media"))
+            + SumDirectoryBytes(Path.Combine(_rootDir, "captures"));
         long cacheBytes = SumDirectoryBytes(Path.Combine(_rootDir, "cache"));
         long systemBytes = SumDirectoryBytes(_rootDir) - mediaBytes - cacheBytes;
         if (systemBytes < 0)

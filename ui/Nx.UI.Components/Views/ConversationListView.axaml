@@ -8,16 +8,38 @@
     <Grid RowDefinitions="Auto,Auto,Auto,*">
         <!-- Organization Header -->
         <Grid Grid.Row="0" Margin="14,12,14,8">
-            <StackPanel Spacing="1">
+            <StackPanel Spacing="2">
                 <TextBlock Text="{Binding Account.OrganizationName}"
                            FontSize="15.5"
                            FontWeight="Bold"
                            TextTrimming="CharacterEllipsis"
                            Foreground="{DynamicResource Nx.TextPrimary}" />
-                <TextBlock Text="{Binding Account.DisplayName}"
-                           FontSize="12"
-                           TextTrimming="CharacterEllipsis"
-                           Foreground="{DynamicResource Nx.TextMuted}" />
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Border Width="7"
+                            Height="7"
+                            CornerRadius="999"
+                            VerticalAlignment="Center"
+                            Classes.online="{Binding ShowSelfOnlineStatus}">
+                        <Border.Styles>
+                            <Style Selector="Border">
+                                <Setter Property="Background" Value="{DynamicResource Nx.TextMuted}" />
+                            </Style>
+                            <Style Selector="Border.online">
+                                <Setter Property="Background" Value="{DynamicResource Nx.Online}" />
+                            </Style>
+                        </Border.Styles>
+                    </Border>
+                    <TextBlock Text="{Binding Account.DisplayName}"
+                               FontSize="12"
+                               TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource Nx.TextSecondary}" />
+                    <TextBlock Text="·"
+                               FontSize="12"
+                               Foreground="{DynamicResource Nx.TextMuted}" />
+                    <TextBlock Text="{Binding SelfPresenceText}"
+                               FontSize="11.5"
+                               Foreground="{DynamicResource Nx.TextMuted}" />
+                </StackPanel>
             </StackPanel>
         </Grid>
 

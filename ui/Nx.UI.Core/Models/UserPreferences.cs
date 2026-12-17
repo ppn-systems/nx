@@ -101,8 +101,14 @@ public sealed record UserPreferences
     /// <summary>Whether to convert common emoticons such as <c>&lt;3</c> and <c>:)</c> on send.</summary>
     public bool EnableEmojiShortcuts { get; init; } = true;
 
-    /// <summary>Whether to suggest stickers from typed keywords.</summary>
-    public bool EnableStickerKeywords { get; init; }
+    /// <summary>Remembered server host when <see cref="RememberLastSignIn"/> is enabled.</summary>
+    public string LastServerHost { get; init; } = string.Empty;
+
+    /// <summary>Remembered organization slug when <see cref="RememberLastSignIn"/> is enabled.</summary>
+    public string LastOrganizationSlug { get; init; } = string.Empty;
+
+    /// <summary>Remembered account email when <see cref="RememberLastSignIn"/> is enabled.</summary>
+    public string LastEmail { get; init; } = string.Empty;
 }
 
 [JsonSourceGenerationOptions(WriteIndented = true)]

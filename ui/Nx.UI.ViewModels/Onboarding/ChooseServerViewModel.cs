@@ -297,6 +297,25 @@ public sealed partial class ChooseServerViewModel : ObservableObject
     [RelayCommand]
     private void Cancel() => _onCancelRequested();
 
+    /// <summary>Pre-fills server, organization, and email from remembered sign-in preferences.</summary>
+    public void ApplyRememberedAccount(string serverHost, string organizationSlug, string email)
+    {
+        this.ServerUrlInput = serverHost ?? string.Empty;
+        this.OrganizationSlugInput = organizationSlug ?? string.Empty;
+        this.EmailInput = email ?? string.Empty;
+    }
+
+    /// <summary>Clears remembered onboarding inputs and pending credentials.</summary>
+    public void ClearRememberedAccount()
+    {
+        this.ServerUrlInput = string.Empty;
+        this.OrganizationSlugInput = string.Empty;
+        this.EmailInput = string.Empty;
+        this.PasswordInput = string.Empty;
+        this.PinnedServer = null;
+        this.PendingTofuServer = null;
+    }
+
     private void ClearError()
     {
         this.HasError = false;

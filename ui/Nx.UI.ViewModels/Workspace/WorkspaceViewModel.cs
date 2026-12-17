@@ -27,6 +27,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
     private readonly Action? _onBadgeCountsChanged;
+    private readonly Action<Guid, string, string>? _onIncomingNotificationCandidate;
 
     private readonly List<ConversationRoomItem> _allRooms = [];
     private readonly Dictionary<Guid, List<ChatMessageItem>> _roomMessages = [];
@@ -34,11 +35,19 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private readonly List<ConversationMemberItem> _activeMembers = [];
     private readonly List<QuickReplyTemplate> _quickReplies = [];
     private readonly List<Guid> _pendingMentionIds = [];
+    private readonly HashSet<Guid> _manuallyLoadedAttachments = [];
+    private Func<Task<string?>>? _clipboardTextProvider;
     private bool _autoRestoreDrafts = true;
     private bool _sendReadReceipts = true;
+    private bool _sendTypingIndicator = true;
+    private bool _autoPreloadMediaOnSync = true;
+    private bool _suggestClipboardLinks;
     private bool _enableMentionSuggestions = true;
     private bool _enableQuickReplySuggestions = true;
     private bool _enableEmojiShortcuts = true;
+    private bool _lastSentTypingState;
+    private Guid _lastTypingRoomId;
+    private string _dismissedClipboardUrl = string.Empty;
     private bool _suppressSelectionCallback;
     private bool _disposed;
 
@@ -48,7 +57,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         IUIDispatcher dispatcher,
         LocalizationService localization,
         TimeProvider? time = null,
-        Action? onBadgeCountsChanged = null)
+        Action? onBadgeCountsChanged = null,
+        Func<Task<string?>>? clipboardTextProvider = null,
+        Action<Guid, string, string>? onIncomingNotificationCandidate = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(dispatcher);
@@ -59,11 +70,16 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _loc = localization;
         _time = time ?? TimeProvider.System;
         _onBadgeCountsChanged = onBadgeCountsChanged;
+        _clipboardTextProvider = clipboardTextProvider;
+        _onIncomingNotificationCandidate = onIncomingNotificationCandidate;
 
         _session.MessageReceived += this.OnSessionMessageReceived;
         _session.RoomReadStateUpdated += this.OnSessionRoomReadStateUpdated;
         _loc.LocaleChanged += this.OnLocaleChanged;
     }
+
+    /// <summary>Updates the clipboard text provider used when <see cref="UserPreferences.SuggestClipboardLinks"/> is enabled.</summary>
+    public void SetClipboardTextProvider(Func<Task<string?>>? provider) => _clipboardTextProvider = provider;
 
     /// <summary>Raised when the View should scroll the timeline to the bottom.</summary>
     public event Action? ScrollToBottomRequested;
@@ -263,14 +279,44 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     [ObservableProperty]
     public partial bool UseConversationTintBackground { get; set; }
 
+    /// <summary>Whether the signed-in user's online presence indicator is visible.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelfPresenceText))]
+    public partial bool ShowSelfOnlineStatus { get; set; } = true;
+
+    /// <summary>True when the composer is actively broadcasting a typing state.</summary>
+    [ObservableProperty]
+    public partial bool IsShowingTypingIndicator { get; set; }
+
+    /// <summary>First HTTP/HTTPS URL detected on the clipboard when link suggestions are enabled.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSuggestedClipboardLink))]
+    public partial string SuggestedClipboardLink { get; set; } = string.Empty;
+
+    /// <summary>Optional screenshot or image attachment queued in the composer.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPendingAttachment))]
+    [NotifyPropertyChangedFor(nameof(PendingAttachmentLabel))]
+    [NotifyPropertyChangedFor(nameof(CanSendMessage))]
+    public partial ChatAttachmentPreview? PendingAttachment { get; set; }
+
     /// <summary>Applies live user preferences from <see cref="Settings.SettingsViewModel"/>.</summary>
     public void ApplyPreferences(UserPreferences preferences)
     {
         ArgumentNullException.ThrowIfNull(preferences);
+
+        bool onlineStatusChanged = this.ShowSelfOnlineStatus != preferences.ShowOnlineStatus;
+        bool preloadChanged = _autoPreloadMediaOnSync != preferences.AutoPreloadMediaOnSync;
+        bool suggestLinksEnabledNow = !_suggestClipboardLinks && preferences.SuggestClipboardLinks;
+
         this.SendOnEnter = preferences.SendOnEnter;
         this.UseConversationTintBackground = preferences.UseConversationTintBackground;
+        this.ShowSelfOnlineStatus = preferences.ShowOnlineStatus;
         _autoRestoreDrafts = preferences.AutoRestoreDrafts;
         _sendReadReceipts = preferences.SendReadReceipts;
+        _sendTypingIndicator = preferences.SendTypingIndicator;
+        _autoPreloadMediaOnSync = preferences.AutoPreloadMediaOnSync;
+        _suggestClipboardLinks = preferences.SuggestClipboardLinks;
         _enableMentionSuggestions = preferences.EnableMentionSuggestions;
         _enableQuickReplySuggestions = preferences.EnableQuickReplySuggestions;
         _enableEmojiShortcuts = preferences.EnableEmojiShortcuts;
@@ -280,7 +326,31 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             _drafts.Clear();
         }
 
+        if (!_suggestClipboardLinks)
+        {
+            this.SuggestedClipboardLink = string.Empty;
+        }
+        else if (suggestLinksEnabledNow)
+        {
+            _ = this.RefreshClipboardSuggestionAsync();
+        }
+
+        this.UpdateTypingState();
         this.UpdateSuggestions(this.ComposerText);
+
+        if (onlineStatusChanged && _activeMembers.Count > 0)
+        {
+            this.ActiveRoomMembers.ReplaceAll(this.BuildMemberViewModels(_activeMembers));
+        }
+
+        if (preloadChanged)
+        {
+            ConversationRoomItem? activeRoom = _allRooms.Find(r => r.RoomId == this.ActiveRoomId);
+            if (activeRoom is not null)
+            {
+                this.RebuildTimeline(activeRoom);
+            }
+        }
     }
 
     /// <summary>True when <see cref="ActiveSection"/> is <see cref="WorkspaceSection.InternalChat"/>.</summary>
@@ -324,7 +394,26 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     /// <summary>True when the Send button can submit a message.</summary>
     public bool CanSendMessage
-        => this.IsComposerVisible && !string.IsNullOrWhiteSpace(this.ComposerText);
+        => this.IsComposerVisible && (!string.IsNullOrWhiteSpace(this.ComposerText) || this.PendingAttachment is not null);
+
+    /// <summary>Localized presence label for the signed-in account header.</summary>
+    public string SelfPresenceText
+        => this.ShowSelfOnlineStatus ? _loc.Get("PresenceOnline") : _loc.Get("PresenceHidden");
+
+    /// <summary>Localized typing status banner text shown while typing indicator is active.</summary>
+    public string TypingIndicatorText => _loc.Get("TypingIndicatorActiveLabel");
+
+    /// <summary>True when a clipboard link suggestion bar should be displayed above the composer.</summary>
+    public bool HasSuggestedClipboardLink => !string.IsNullOrEmpty(this.SuggestedClipboardLink);
+
+    /// <summary>True when a captured screenshot is queued for sending.</summary>
+    public bool HasPendingAttachment => this.PendingAttachment is not null;
+
+    /// <summary>Formatted label describing the queued attachment.</summary>
+    public string PendingAttachmentLabel
+        => this.PendingAttachment is null
+            ? string.Empty
+            : string.Create(CultureInfo.InvariantCulture, $"{this.PendingAttachment.FileName} ({this.PendingAttachment.FileSizeLabel})");
 
     /// <summary>Localized composer placeholder text.</summary>
     public string ComposerWatermark
@@ -360,8 +449,20 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
         if (this.Conversations.Count > 0)
         {
-            await this.SelectRoomAsync(this.Conversations[0].RoomId, ct).ConfigureAwait(true);
+            Guid preferredRoomId = this.ActiveRoomId;
+            ConversationListItemViewModel? preferred = preferredRoomId != Guid.Empty
+                ? this.FindConversationItem(preferredRoomId)
+                : null;
+            Guid targetRoomId = preferred?.RoomId ?? this.Conversations[0].RoomId;
+            await this.SelectRoomAsync(targetRoomId, ct).ConfigureAwait(true);
         }
+    }
+
+    /// <summary>Clears cached room timelines and performs a fresh synchronization from the active session.</summary>
+    public async Task SyncWorkspaceAsync(CancellationToken ct = default)
+    {
+        _roomMessages.Clear();
+        await this.InitializeAsync(ct).ConfigureAwait(true);
     }
 
     /// <summary>Switches between Internal Chat and Omnichannel Inbox sections.</summary>
@@ -394,6 +495,13 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     {
         if (this.ActiveRoomId != Guid.Empty && this.ActiveRoomId != roomId)
         {
+            if (_lastSentTypingState)
+            {
+                _lastSentTypingState = false;
+                this.IsShowingTypingIndicator = false;
+                _ = _session.SendTypingAsync(this.ActiveRoomId, false, ct);
+            }
+
             this.SaveActiveDraft();
         }
 
@@ -467,6 +575,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
             this.UpdateRoomReadStateLocal(roomId, room.LastSeq, 0);
         }
+
+        await this.RefreshClipboardSuggestionAsync().ConfigureAwait(true);
     }
 
     /// <summary>Sends the current composer text (or internal note) and clears the draft.</summary>
@@ -484,10 +594,16 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             return;
         }
 
+        ChatAttachmentPreview? pendingAttachment = this.PendingAttachment;
         string normalizedBody = VietnameseTextFolder.NormalizeForSend(this.ComposerText);
         if (string.IsNullOrEmpty(normalizedBody))
         {
-            return;
+            if (pendingAttachment is null)
+            {
+                return;
+            }
+
+            normalizedBody = _loc.Format("CapturedImageDefaultBodyFormat", pendingAttachment.FileName);
         }
 
         if (_enableEmojiShortcuts)
@@ -501,6 +617,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         List<Guid> mentions = [.. _pendingMentionIds];
 
         this.ComposerText = string.Empty;
+        this.PendingAttachment = null;
         this.ActiveQuoteReply = null;
         this.HasSuggestions = false;
         this.Suggestions.Clear();
@@ -510,6 +627,11 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         ChatMessageItem sent = await _session
             .SendMessageAsync(room.RoomId, clientMsgId, normalizedBody, quote, isNote, mentions, ct)
             .ConfigureAwait(true);
+
+        if (pendingAttachment is not null && sent.Attachment is null)
+        {
+            sent = sent with { Attachment = pendingAttachment };
+        }
 
         this.AppendOrReplaceMessage(room.RoomId, sent);
         this.ScrollToBottomRequested?.Invoke();
@@ -538,10 +660,76 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         ConversationRoomItem? room = _allRooms.Find(r => r.RoomId == this.ActiveRoomId);
         if (room is not null && (room.UnreadCount > 0 || room.MentionCount > 0))
         {
-            await _session.MarkReadAsync(room.RoomId, room.LastSeq).ConfigureAwait(true);
+            if (_sendReadReceipts)
+            {
+                await _session.MarkReadAsync(room.RoomId, room.LastSeq).ConfigureAwait(true);
+            }
+
             this.UpdateRoomReadStateLocal(room.RoomId, room.LastSeq, 0);
         }
     }
+
+    /// <summary>Attaches a captured screenshot preview to the active composer.</summary>
+    public void AttachCapturedScreenshot(ChatAttachmentPreview preview)
+    {
+        ArgumentNullException.ThrowIfNull(preview);
+        if (!this.IsComposerVisible)
+        {
+            return;
+        }
+
+        this.PendingAttachment = preview;
+    }
+
+    /// <summary>Inspects the clipboard for an HTTP/HTTPS URL when <see cref="UserPreferences.SuggestClipboardLinks"/> is enabled.</summary>
+    public async Task RefreshClipboardSuggestionAsync()
+    {
+        if (!_suggestClipboardLinks || !this.IsComposerVisible || _clipboardTextProvider is null)
+        {
+            this.SuggestedClipboardLink = string.Empty;
+            return;
+        }
+
+        string? clipboardText = await _clipboardTextProvider().ConfigureAwait(true);
+        string url = ExtractFirstHttpUrl(clipboardText);
+        if (string.IsNullOrEmpty(url)
+            || string.Equals(url, _dismissedClipboardUrl, StringComparison.Ordinal)
+            || this.ComposerText.Contains(url, StringComparison.Ordinal))
+        {
+            this.SuggestedClipboardLink = string.Empty;
+            return;
+        }
+
+        this.SuggestedClipboardLink = url;
+    }
+
+    /// <summary>Inserts the suggested clipboard link into the composer.</summary>
+    [RelayCommand]
+    private void InsertSuggestedClipboardLink()
+    {
+        if (string.IsNullOrEmpty(this.SuggestedClipboardLink) || !this.IsComposerVisible)
+        {
+            return;
+        }
+
+        string link = this.SuggestedClipboardLink;
+        this.ComposerText = string.IsNullOrWhiteSpace(this.ComposerText)
+            ? link + " "
+            : this.ComposerText.TrimEnd() + " " + link + " ";
+        this.SuggestedClipboardLink = string.Empty;
+    }
+
+    /// <summary>Dismisses the current clipboard link suggestion.</summary>
+    [RelayCommand]
+    private void DismissSuggestedClipboardLink()
+    {
+        _dismissedClipboardUrl = this.SuggestedClipboardLink;
+        this.SuggestedClipboardLink = string.Empty;
+    }
+
+    /// <summary>Removes the queued screenshot attachment from the composer.</summary>
+    [RelayCommand]
+    private void ClearPendingAttachment() => this.PendingAttachment = null;
 
     /// <summary>Applies a selected <c>@</c> mention or <c>/</c> quick-reply suggestion into the composer.</summary>
     [RelayCommand]
@@ -698,7 +886,48 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.RefreshConversationList();
     }
 
-    partial void OnComposerTextChanged(string value) => this.UpdateSuggestions(value);
+    partial void OnComposerTextChanged(string value)
+    {
+        this.UpdateSuggestions(value);
+        this.UpdateTypingState();
+        if (!string.IsNullOrEmpty(this.SuggestedClipboardLink)
+            && !string.IsNullOrEmpty(value)
+            && value.Contains(this.SuggestedClipboardLink, StringComparison.Ordinal))
+        {
+            this.SuggestedClipboardLink = string.Empty;
+        }
+    }
+
+    private void UpdateTypingState()
+    {
+        bool shouldBeTyping = _sendTypingIndicator
+            && this.ActiveRoomId != Guid.Empty
+            && this.IsComposerVisible
+            && !string.IsNullOrWhiteSpace(this.ComposerText);
+
+        this.IsShowingTypingIndicator = shouldBeTyping;
+        if (_lastSentTypingState == shouldBeTyping && _lastTypingRoomId == this.ActiveRoomId)
+        {
+            return;
+        }
+
+        if (_lastSentTypingState && _lastTypingRoomId != Guid.Empty && _lastTypingRoomId != this.ActiveRoomId)
+        {
+            _ = _session.SendTypingAsync(_lastTypingRoomId, false);
+        }
+
+        if (this.ActiveRoomId != Guid.Empty && (shouldBeTyping || _lastSentTypingState))
+        {
+            _lastSentTypingState = shouldBeTyping;
+            _lastTypingRoomId = this.ActiveRoomId;
+            _ = _session.SendTypingAsync(this.ActiveRoomId, shouldBeTyping);
+        }
+        else
+        {
+            _lastSentTypingState = false;
+            _lastTypingRoomId = this.ActiveRoomId;
+        }
+    }
 
     private void UpdateSuggestions(string? text)
     {
@@ -1110,6 +1339,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             string senderForReply = msg.SenderName;
             string bodyForReply = msg.IsRecalled ? recalledShort : msg.Body;
             Guid quoteTarget = msg.QuoteReply?.TargetMessageId ?? Guid.Empty;
+            bool isPreviewLoaded = msg.Attachment is not null
+                && (_autoPreloadMediaOnSync || _manuallyLoadedAttachments.Contains(msg.MessageId));
 
             entries.Add(new MessageEntryViewModel(
                 msg.MessageId.ToString("N"),
@@ -1146,7 +1377,12 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
                 new RelayCommand(() => this.JumpToMessage(quoteTarget)),
                 new AsyncRelayCommand<string>(emoji => string.IsNullOrEmpty(emoji)
                     ? Task.CompletedTask
-                    : this.ToggleReactionCoreAsync(room.RoomId, msgIdForActions, emoji))));
+                    : this.ToggleReactionCoreAsync(room.RoomId, msgIdForActions, emoji)),
+                msg.Attachment,
+                isPreviewLoaded,
+                _loc.Get("AttachmentLoadPreviewButton"),
+                _loc.Get("AttachmentImageBadge"),
+                () => _ = _manuallyLoadedAttachments.Add(msgIdForActions)));
         }
 
         this.TimelineEntries.ReplaceAll(entries);
@@ -1228,9 +1464,13 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         }
 
         int roomIdx = _allRooms.FindIndex(r => r.RoomId == roomId);
+        string roomTitle = string.Empty;
+        bool isRoomMuted = false;
         if (roomIdx >= 0)
         {
             ConversationRoomItem room = _allRooms[roomIdx];
+            roomTitle = room.Title;
+            isRoomMuted = room.IsMuted;
             bool incrementUnread = !message.IsMine && (this.ActiveRoomId != roomId || !this.IsAtBottom);
             _allRooms[roomIdx] = room with
             {
@@ -1246,6 +1486,11 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         }
 
         this.RefreshConversationList();
+
+        if (existingIdx < 0 && !message.IsMine && !isRoomMuted)
+        {
+            _onIncomingNotificationCandidate?.Invoke(roomId, roomTitle, message.SenderName);
+        }
 
         if (this.ActiveRoomId == roomId)
         {
@@ -1305,6 +1550,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.OnPropertyChanged(nameof(this.SendButtonLabel));
         this.OnPropertyChanged(nameof(this.OverseeBannerText));
         this.OnPropertyChanged(nameof(this.FloatingNewMessagesText));
+        this.OnPropertyChanged(nameof(this.SelfPresenceText));
+        this.OnPropertyChanged(nameof(this.TypingIndicatorText));
 
         this.RebuildFilterTabs();
         this.RefreshConversationList();
@@ -1347,16 +1594,42 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         for (int i = 0; i < members.Count; i++)
         {
             ConversationMemberItem m = members[i];
+            bool isOnline = m.MemberId == this.Account.MemberId
+                ? this.ShowSelfOnlineStatus && m.IsOnline
+                : m.IsOnline;
             list.Add(new MemberListItemViewModel(
                 m.MemberId,
                 m.DisplayName,
                 VietnameseTextFolder.ExtractInitials(m.DisplayName),
                 m.AvatarColorIndex,
                 m.RoleLabel,
-                m.IsOnline));
+                isOnline));
         }
 
         return list;
+    }
+
+    private static string ExtractFirstHttpUrl(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return string.Empty;
+        }
+
+        string[] tokens = raw.Split([' ', '\r', '\n', '\t'], StringSplitOptions.RemoveEmptyEntries);
+        for (int i = 0; i < tokens.Length; i++)
+        {
+            string candidate = tokens[i].Trim().TrimEnd('.', ',', ';', ')', ']', '"', '\'');
+            if ((candidate.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+                    || candidate.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+                && Uri.TryCreate(candidate, UriKind.Absolute, out Uri? parsed)
+                && !string.IsNullOrWhiteSpace(parsed.Host))
+            {
+                return candidate;
+            }
+        }
+
+        return string.Empty;
     }
 
     private static string ExpandEmojiShortcuts(string text)

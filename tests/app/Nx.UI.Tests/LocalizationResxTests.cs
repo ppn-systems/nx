@@ -185,6 +185,8 @@ public sealed partial class LocalizationResxTests
                 foreach (ChatMessageItem msg in messages)
                 {
                     CheckText($"Room[{room.Title}].Msg[{msg.RoomSeq}]", msg.Body, bannedTerms, violations);
+                    CheckText($"Room[{room.Title}].Msg[{msg.RoomSeq}].AttachmentTitle", msg.Attachment?.PreviewTitle, bannedTerms, violations);
+                    CheckText($"Room[{room.Title}].Msg[{msg.RoomSeq}].AttachmentSummary", msg.Attachment?.PreviewSummary, bannedTerms, violations);
                 }
             }
 

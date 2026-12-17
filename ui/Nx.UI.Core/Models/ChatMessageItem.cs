@@ -47,6 +47,9 @@ public sealed record ChatMessageItem
     /// <summary>Optional inline quote-reply preview.</summary>
     public QuoteReplyPreview? QuoteReply { get; init; }
 
+    /// <summary>Optional image or file attachment preview.</summary>
+    public ChatAttachmentPreview? Attachment { get; init; }
+
     /// <summary>Whether the current user is mentioned directly or via <c>@all</c>.</summary>
     public bool MentionsMe { get; init; }
 
