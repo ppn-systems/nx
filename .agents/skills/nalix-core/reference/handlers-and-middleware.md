@@ -1,6 +1,6 @@
 # Handlers, middleware, replies, fan-out, seam
 
-Verified against `src/Nalix.Runtime/Middleware/*`, `Dispatching/Options/PacketDispatchOptions.*`,
+Verified against Nalix `src/Nalix.Runtime/Middleware/*`, `Dispatching/Options/PacketDispatchOptions.*`,
 `Extensions/ConnectionUserExtensions.cs`, `Groups/*`, `src/Nalix.Abstractions/Networking/*`,
 `samples/*/Server/*Handlers.cs`.
 
@@ -8,16 +8,17 @@ Verified against `src/Nalix.Runtime/Middleware/*`, `Dispatching/Options/PacketDi
 
 | Nx type | Lives in | Role |
 | :--- | :--- | :--- |
-| `NxRequestContext` (readonly record struct) | application layer | `OrgId`, `UserId`, `DeviceId`, `ConnectionKey` (ulong), `ProtocolVersion`, `Roles`, `CancellationToken`. Built by the adapter from the connection. |
-| `IRealtimePublisher` | application layer (interface) | `ToUserAsync`, `ToConversationAsync`, `ToOrgAsync`, `ToConnectionAsync`, join/leave group. Implemented by `NalixRealtimePublisher`. **Backplane seam.** |
-| `INxConnectionRegistry` | adapter | Per-`ConnectionId` Nx state (hello accepted, negotiated version, principal, org). Cleared on `IConnectionHub.ConnectionUnregistered`. |
-| `NxStatus` (ushort enum) | `Nx.Protocol` | Domain outcome code on every response packet. |
-| `NxResult<T>` | client SDK | Merges `NxStatus`, Nalix `Directive` FAIL, timeout, disconnect into one result for ViewModels. |
+| `NxRequestContext` (readonly record struct) | `Nx.Application` / `Nx.Abstractions` | `OrgId`, `UserId`, `DeviceId`, `ConnectionKey` (ulong), `Roles`, `CancellationToken`. Built by `Nx.Handlers` from the connection. |
+| `IRealtimePublisher` | `Nx.Abstractions` | `ToUserAsync`, `ToConversationAsync`, `ToOrgAsync`, `ToConnectionAsync`, join/leave group. Implemented in `Nx.Handlers`. **Backplane seam.** |
+| `INxConnectionRegistry` | `Nx.Handlers` | Per-`ConnectionId` Nx state (`WireHello` accepted, principal, org). Cleared on `IConnectionHub.ConnectionUnregistered`. |
+| `OpStatus` (`byte` enum) & `MutationResult` | `Nx.Contracts.Common` | Standard domain/write outcome code (`Status`, `RequestOpCode`). |
+| `NxResult<T>` | `Nx.Socket` | Merges `OpStatus`, Nalix `Directive` FAIL, timeout, disconnect into one result for ViewModels. |
 
-Domain services take `NxRequestContext` + plain command records and return result records. They never touch
-`IConnection`, `IPacketContext<T>`, packets, `PermissionLevel`, or `InstanceManager`.
+Domain/application services (`Nx.Domain`, `Nx.Application`) take `NxRequestContext` + plain command records and
+return result records. They never touch `IConnection`, `IPacketContext<T>`, packets, `PermissionLevel`, or
+`InstanceManager`.
 
-## Handler pattern (adapter)
+## Handler pattern (`Nx.Handlers`)
 
 ```csharp
 [PacketHandler("Nx.Chat.Messages")]
@@ -26,12 +27,12 @@ public static partial class ChatMessageHandlers
     [Inject] private static IChatCommands s_chat = null!;          // domain service, registered by composition root
     [Inject] private static INxConnectionRegistry s_connections = null!;
 
-    [PacketOpcode(NxOpCodes.Chat.SendMessageRequest)]
+    [PacketOpcode(ChatOpCode.SendMessageRequest)]
     [PacketPermission(PermissionLevel.USER)]
     [PacketEncryption(true)]
     [PacketTimeout(5_000)]
     [PacketRateLimit(20, burst: 2.0, PolicyId = "chat.send")]
-    [NxRequire(NxPermission.ChatPost)]                               // read by NxOrgScopeMiddleware
+    [NxRequire(NxPermission.ChatPost)]                               // read by OrgScopeMiddleware
     public static async ValueTask HandleSendAsync(IPacketContext<SendMessageRequest> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -43,7 +44,7 @@ public static partial class ChatMessageHandlers
 
         using PacketScope<SendMessageResponse> lease = PacketFactory<SendMessageResponse>.Acquire();
         SendMessageResponse res = lease.Value;
-        res.Status = result.Status;          // NxStatus.Ok / NotMember / Duplicate / TooLong ...
+        res.Status = result.Status;          // OpStatus.Ok / NotMember / Duplicate / TooLong ...
         res.MessageId = result.MessageId;
         res.Seq = result.Seq;
         await context.Sender.ReplyAsync(res).ConfigureAwait(false);
@@ -53,13 +54,13 @@ public static partial class ChatMessageHandlers
 
 Rules:
 - `[PacketHandler("Nx.<Module>.<Area>")]` on every controller (generator emits the dispatch table; missing it throws
-  at registration). One controller per area; register each explicitly with `MapHandlers`.
+  at registration). One controller per area; register each explicitly with `MapHandlers` in `Nx.Host`.
 - `[Inject]` fields resolve from `InstanceManager` only when the dispatcher activates the controller. Static
-  controllers use `private static` fields. The composition root registers Nx services into `InstanceManager` once at
-  startup; nothing else in Nx calls `InstanceManager`. TBD: whether Nx uses MS.DI for the domain and bridges a
-  fixed set of services into `InstanceManager`, or registers everything in `InstanceManager` directly.
-- Expected failures → `Status` in the typed response. Unexpected exceptions → caught by an Nx wrapper that logs with
-  correlation ID and replies `NxStatus.Internal`; never let a request go unanswered.
+  controllers use `private static` fields. `Nx.Host` (the composition root) registers Nx services into
+  `InstanceManager` once at startup; nothing else in Nx calls `InstanceManager`.
+- Expected failures → `OpStatus` in `MutationResult` or the typed response. Unexpected exceptions → caught by
+  `HandlerFaultMiddleware` (`110`), which logs with correlation ID and replies with a fault `OpStatus`; never let
+  a request go unanswered.
 - Returning an `IPacket` from the handler auto-replies (runtime uses `ReplyAsync` when the packet's `SequenceId` is 0).
   Either return or call `ReplyAsync` — never both.
 - Handler body does no I/O except through injected domain ports; no LINQ on hot paths; no capture of `context` in
@@ -80,12 +81,12 @@ Rules:
 | Everyone on the node | `BroadcastAsync` — **not used** by Nx (crosses orgs) |
 
 - `hub` = `IConnectionBroadcaster`, `groups` = `IConnectionGroupRegistry` (registered by `UseGroups()`); both are
-  touched only inside `NalixRealtimePublisher`.
-- Fan-out serializes once and encrypts per connection. Mixed protocol versions in one group need per-version buckets
-  when the event packet differs by version (`protocol-version.md`).
+  touched only inside the `IRealtimePublisher` implementation in `Nx.Handlers`.
+- Fan-out serializes once and encrypts per connection. Since `WireProtocol.Version` uses strict `==` equality, all
+  connected clients on a node speak the same wire version.
 - Group naming: user → Nalix's `MapToUserAsync(userId, connection)` (prefix `__user_:`; Nx user IDs are globally unique);
   org → `o:{orgId}`; conversation → `o:{orgId}/c:{conversationId}`; omnichannel queues → `o:{orgId}/q:{queueId}`.
-- Join groups only after NxHello + auth succeed, from the domain's membership truth (DB). Rejoin after every
+- Join groups only after `WireHello` + auth succeed, from the domain's membership truth (DB). Rejoin after every
   reconnect (resume does not restore Nx groups). `GroupMembershipObserver` removes a closed connection from all groups.
 - Membership change (kicked from channel, account disabled) → leave group on every live connection of that user
   immediately, then push the event; disabled account → `Disconnect(reason)` all its connections.
@@ -94,42 +95,43 @@ Rules:
 
 Contract: `IPacketMiddleware<IPacket>.InvokeAsync(IPacketContext<IPacket> context, Func<CancellationToken, ValueTask> next)`,
 class attributes `[MiddlewareOrder(n)]` and `[MiddlewareStage(MiddlewareStage.Inbound|Outbound|Both) { AlwaysExecute = … }]`.
-Inbound runs ascending, outbound descending; `OutboundAlways` runs even if the handler throws. Not calling `next`
-short-circuits. Register with `ConfigureDispatchOptions(o => o.WithMiddleware(instance))`.
+Inbound runs ascending, outbound descending; `AlwaysExecute` runs even if the handler throws. Not calling `next`
+short-circuits. Register with `ConfigureDispatchOptions(o => o.WithMiddleware(instance))` in `Nx.Host`.
 
-| Order | Middleware | Must do | Must not do |
-| :--- | :--- | :--- | :--- |
-| -100 | `NxProtocolGateMiddleware` | Allow `NxHello` always; otherwise require registry entry for **this** `ConnectionId` with hello accepted; drop opcodes outside negotiated version (`[NxSince]`/`[NxUntil]` custom attributes); count violations and disconnect after N. | Read the DB; trust connection attributes (copied on resume). |
-| -50 | `PermissionMiddleware` (Nalix) | Coarse level gate. | — |
-| -40 | `NxOrgScopeMiddleware` | Resolve principal/org from registry; evaluate `[NxRequire]` against in-memory role cache; reject packet whose org field ≠ bound org. | DB round-trips per packet (cache roles; invalidate on change events). |
-| 50 | `RateLimitMiddleware` (Nalix) | Per-IP buckets. Configure generously. | — |
-| 60 | `NxUserRateLimitMiddleware` | Per-account + per-device buckets keyed by policy (send, typing, search, presign). | Reuse Nalix's per-IP limiter for per-user limits. |
-| 75 | `TimeoutMiddleware` (Nalix) | Enforce `[PacketTimeout]`. | — |
-| out/always | `NxAuditMetricsMiddleware` | Latency/outcome metrics per opcode; audit records for admin/oversee opcodes. | Log message content or tokens. |
+| Order | Middleware | Owner | Must do | Must not do |
+| :--- | :--- | :--- | :--- | :--- |
+| -50 | `PermissionMiddleware` | Nalix (fixed) | Coarse `PermissionLevel` gate, fail-closed. | — |
+| 10 | `ProtocolGateMiddleware` | `Nx.Handlers` | Allow Nalix `< 0x0100`, `WireHello` (`0x7F01`), and connections with `WireHello` accepted on **this** `ConnectionId`; disconnect otherwise. | Read the DB; trust connection attributes (copied on resume). |
+| 50 | `RateLimitMiddleware` | Nalix (fixed) | Per-IP buckets. Configure generously for NAT. | — |
+| 75 | `TimeoutMiddleware` | Nalix (fixed) | Enforce `[PacketTimeout]`. | — |
+| 100 | `OrgScopeMiddleware` | `Nx.Handlers` | Resolve principal/org from registry; evaluate `[NxRequire]` against in-memory role cache; reject packet whose org target ≠ bound org. | DB round-trips per packet (cache roles; invalidate on change events). |
+| 110 | `HandlerFaultMiddleware` | `Nx.Handlers` | Catch unhandled handler exceptions, log with correlation ID (no message content or tokens), and reply with fault `OpStatus` so requests never hang. | Swallow `OperationCanceledException` silently without tracking; log secrets or message bodies. |
 
-- Order rationale: gate first (cheapest, blocks pre-hello noise); Nalix permission next (enum compare); org scope
-  before limits so limits key on a resolved principal; timeout last so it wraps only the handler.
+- Order rationale: `PermissionMiddleware` (`-50`) gates coarse level first; `ProtocolGateMiddleware` (`10`) blocks
+  pre-`WireHello` app traffic; `RateLimitMiddleware` (`50`) and `TimeoutMiddleware` (`75`) apply Nalix's fixed
+  transport policies; `OrgScopeMiddleware` (`100`) enforces tenant isolation and fine-grained permissions right before
+  dispatch; `HandlerFaultMiddleware` (`110`) wraps handler execution directly.
 - Read handler metadata via `context.Attributes.Permission/RateLimit/Timeout` and Nx custom attributes via
   `context.Attributes.GetCustomAttribute<NxRequireAttribute>()` — the handler generator emits custom attributes into
   metadata, so no reflection at runtime.
 - Nx attribute classes must have constructor arguments of constant/enum types only (the generator re-renders them).
 - Denials: Nalix middlewares send a `Directive` (FAIL + `ProtocolReason`, throttled by `DirectiveGuard`) and increment
-  the connection's error count. Nx middlewares do the same for policy denials and reply with `NxStatus` only when
-  the response type is known (registry maps request opcode → response factory).
+  the connection's error count. Nx middlewares/fault handlers reply with `OpStatus` (e.g. via `MutationResult`) when
+  appropriate or disconnect on protocol violations (`ProtocolGateMiddleware`).
 
 ## Coarse permission levels (Nalix `PermissionLevel`, `MinimumLevel` evaluation)
 
 | Level | Nx meaning |
 | :--- | :--- |
 | `NONE` | Pre-handshake. Nalix system handlers only. |
-| `ESTABLISHED` | Handshake done (set by `HandshakeHandlers`). `NxHello` and sign-in packets. |
-| `USER` | Authenticated org member (set after token validation in NxHello/sign-in). Default for app handlers. |
-| `SUPERVISOR` | TBD: omnichannel supervisor / oversee auditor, or leave to `[NxRequire]` roles. |
+| `ESTABLISHED` | Handshake done (set by `HandshakeHandlers`). `WireHello` (`0x7F01`) and sign-in (`IdentityOpCode`) packets. |
+| `USER` | Authenticated org member (set after sign-in succeeds, post-`WireHello`). Default for app handlers. |
+| `SUPERVISOR` | Omnichannel supervisor / oversee auditor (if mapped to a level, or handled via `[NxRequire]` roles). |
 | `TENANT_ADMINISTRATOR` | Org admin. |
 | `SYSTEM_ADMINISTRATOR` | SaaS operator tooling only; never grants access to org message content. |
 
 Fine-grained rights (channel owner, omnichannel agent, oversee reader) are Nx roles checked by `[NxRequire]` + domain,
-not new levels. Set `connection.Level`/`UserId` only in the auth adapter after successful validation.
+not new levels. Set `connection.Level`/`UserId` only in `Nx.Handlers` after successful authentication.
 
 ## Lifetime & pooling checklist
 

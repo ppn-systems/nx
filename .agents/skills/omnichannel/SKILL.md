@@ -14,7 +14,7 @@ description: >-
 
 # Omnichannel (Zalo personal + Facebook Messenger → agent inbox)
 
-Root namespace `Nx`. Intended layout (rule, not existing paths): `Nx.Omnichannel` (domain: contacts, conversations, routing), `Nx.Omnichannel.Channels.Abstractions` (adapter seam), `Nx.Omnichannel.Channels.Zalo`, `Nx.Omnichannel.Channels.Facebook`, and the webhook endpoint inside the single HTTP sidecar. Channel SDK types never leak past their adapter project.
+Root namespace `Nx`. Actual layout: contracts in `contracts/Nx.Contracts.Omnichannel` (`OmnichannelOpCode` `0x4000-0x4FFF`); domain, abstractions, application, infrastructure, handlers, and host in `server/Nx.{Domain,Abstractions,Application,Infrastructure,Handlers,Host}`; isolated channel satellites in `satellites/Nx.Connector.Zalo` (`Zalo.Net`), `satellites/Nx.Connector.Messenger` (Meta Graph API outbound), and `satellites/Nx.Sidecar` (HTTP: inbound Facebook webhooks, S3 presign, `/.well-known/nx-chat` discovery). Channel SDK types never leak past their satellite/adapter project.
 
 ## Non-negotiables
 
@@ -28,14 +28,14 @@ Root namespace `Nx`. Intended layout (rule, not existing paths): `Nx.Omnichannel
 - **Respect the Messenger window.** Outbound to a PSID is allowed only within 24 h of the customer's last inbound message; after that only `HUMAN_AGENT` tag (≤ 7 days, human-typed replies only). Block in the composer *and* re-check on the server before calling the Send API.
 - **Zalo personal automation is a ToS risk and must be disclosed.** Show a non-dismissable warning when connecting a Zalo account and a persistent badge on Zalo inboxes. Require an org-admin acknowledgement (stored with who/when/text version). Never auto-send bulk/marketing on Zalo personal; rate-limit outbound per account. See `reference/zalo-personal.md`.
 - **No password login for Zalo.** Zalo.Net exposes `LoginByPasswordAsync`; Nx uses QR login only and never stores Zalo passwords.
-- **App commands go over Nalix packets.** Inbox, assign, reply, tag, note, quick-reply, account-connect commands are Nalix handlers (`[PacketHandler]`, `[PacketOpcode]`, `[PacketPermission]`, `[PacketEncryption]` — verified in `Nalix.Abstractions/Networking/Packets`). Server pushes to agents use unsolicited `SendAsync`/hub fan-out, never `ReplyAsync`. Opcode allocation: TBD (owned by the protocol skill).
+- **App commands go over Nalix packets.** Inbox, assign, reply, tag, note, quick-reply, account-connect commands are Nalix handlers in `server/Nx.Handlers` (`[PacketHandler]`, `[PacketOpcode]`, `[PacketPermission]`, `[PacketEncryption]`). Omnichannel opcodes use `OmnichannelOpCode` (`0x4000-0x4FFF`) in `contracts/Nx.Contracts.Omnichannel`; standard write acknowledgements return `MutationResult` (`SharedOpCode.MutationResult = 0x7F00`, `OpStatus : byte`). Server pushes to agents use unsolicited `SendAsync`/hub fan-out, never `ReplyAsync`.
 
 ## Decisions (with rationale)
 
 | Decision | Rationale |
 | :--- | :--- |
-| Zalo runs in-process on the org's node, one `ZaloWebClient` + listener per channel account | Per-org node placement already isolates orgs; Zalo has no webhook, only a long-lived WebSocket. |
-| Facebook webhooks land on the sidecar, staged in Postgres, consumed by the Nalix server via `LISTEN/NOTIFY` + periodic sweep | Meta needs public HTTPS + fast 200; Postgres staging is durable without adding a broker. |
+| `satellites/Nx.Connector.Zalo` runs as an isolated satellite process (one `ZaloWebClient` + listener per channel account), communicating with `Nx.Host` via PostgreSQL inbox/outbox tables + `LISTEN/NOTIFY` (+ periodic sweep) | Isolates `Zalo.Net` WebSocket/session runtime from `Nx.Host`; Zalo has no webhook, and Postgres inbox/outbox is durable without adding a broker. |
+| Facebook webhooks land on `satellites/Nx.Sidecar`, staged in Postgres, consumed by `Nx.Host` via `LISTEN/NOTIFY` + periodic sweep; outbound Meta Graph API runs in `satellites/Nx.Connector.Messenger` | Meta needs public HTTPS + fast 200 on `Nx.Sidecar`; isolating Graph API outbound in `Nx.Connector.Messenger` keeps provider HTTP clients out of `Nx.Host`. |
 | Conversation = (channel account, provider thread); a new conversation is not created per "session" — resolved ones reopen | Keeps one continuous history per customer thread; matches Chatwoot's reopen-on-reply. |
 | States: `open`, `pending`, `resolved` (+ `snoozed`, TBD whether in v1) | `pending` = awaiting customer, excluded from agent load; `snoozed` would add a wake-at timer. |
 | Contact is org-scoped; channel identities hang off it; merge is explicit (agent/admin) or rule-based on verified phone | Auto-merging by display name is wrong too often; merges must be reversible-by-audit. |
@@ -45,9 +45,10 @@ Root namespace `Nx`. Intended layout (rule, not existing paths): `Nx.Omnichannel
 
 ## Inbound path (summary)
 
-1. **Facebook:** `POST /webhooks/facebook` → constant-time HMAC-SHA256 check of raw body with App Secret → resolve `entry[].id` (Page id) to channel account/org → insert raw event into `omni_inbound_event` (unique on provider event key) → `NOTIFY` → 200. Server worker claims rows (`FOR UPDATE SKIP LOCKED`), normalizes via adapter, applies the idempotent pipeline.
-2. **Zalo:** `MessageReceived` event on the account's `ZaloWebClient` → adapter normalizes `ZaloMessageEvent` → same idempotent pipeline. `IsSelf == true` messages are recorded as outbound "sent from phone" (not re-sent).
-3. **Pipeline (one transaction):** insert message (dedupe) → upsert channel identity/contact → find-or-reopen conversation → enqueue routing → commit → push to subscribed agents (no message text in mobile push).
+1. **Facebook:** `POST /webhooks/facebook` on `satellites/Nx.Sidecar` → constant-time HMAC-SHA256 check of raw body with App Secret → resolve `entry[].id` (Page id) to channel account/org → insert raw event into PostgreSQL inbox/staging table (`omni_inbound_event`, unique on provider event key) → `NOTIFY` → 200. `Nx.Host` worker claims rows (`FOR UPDATE SKIP LOCKED`, plus periodic fallback sweep), normalizes, and applies the idempotent pipeline.
+2. **Zalo:** `MessageReceived` event on the account's `ZaloWebClient` in `satellites/Nx.Connector.Zalo` → satellite normalizes `ZaloMessageEvent` and writes to `omni_inbound_event` + `NOTIFY` → `Nx.Host` worker claims rows (+ periodic sweep) and runs the same idempotent pipeline. `IsSelf == true` messages are recorded as outbound "sent from phone" (not re-sent).
+3. **Pipeline (one transaction in `Nx.Host`):** insert message (dedupe) → upsert channel identity/contact → find-or-reopen conversation → enqueue routing → commit → push to subscribed agents (no message text in mobile push).
+4. **Outbound:** `Nx.Host` persists outbound jobs to the PostgreSQL outbox table + `NOTIFY` → `satellites/Nx.Connector.Zalo` / `satellites/Nx.Connector.Messenger` claim (+ periodic sweep) and send via provider APIs.
 
 Detail: `reference/inbound-pipeline-and-idempotency.md`.
 

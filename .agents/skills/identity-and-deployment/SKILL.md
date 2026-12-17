@@ -21,9 +21,9 @@ trusted only because EYC activated it. Every rule below follows from that chain.
 
 ```
 EYC root key (compiled into clients) ─signs→ server activation proof
-  └→ discovery doc (HTTP sidecar) carries: server X25519 public key + proof
+  └→ discovery doc (`Nx.Sidecar` `/.well-known/nx-chat`) carries: server X25519 public key + proof
        └→ client pins that key (Nalix TransportOptions.ServerPublicKey, AllowTofu=false)
-            └→ Nalix handshake (X25519 EE+SE) → encrypted packet session
+            └→ Nalix handshake (X25519 EE+SE) → C2S/WireHello (WireProtocol.Version ==) → S2C/WireHelloReply
                  └→ OIDC (Google/Entra) proves the person → EYC confirms org + account
                       └→ Nx issues opaque per-device session token → connection.Level raised
 ```
@@ -31,7 +31,7 @@ EYC root key (compiled into clients) ─signs→ server activation proof
 ## Non-negotiables — Sign-in
 
 - Only Google and Microsoft Entra. No passwords, no magic links, no local accounts. TBD: break-glass local admin for self-host when IdP is unreachable.
-- Native/desktop/browser clients use authorization code + **PKCE S256** via the system browser (never an embedded WebView). Send `state` and a **server-issued nonce**.
+- Native clients (Windows, macOS, Android, iOS) use authorization code + **PKCE S256** via the system browser (never an embedded WebView). Send `state` and a **server-issued nonce**.
 - Nonce is minted by the Nx server over the pre-auth Nalix connection, single-use, bound to that connection, TTL 5 min. Reject an ID token whose `nonce` is missing, unknown, reused, or bound to another connection.
 - The server validates every ID token itself: signature via the provider JWKS (cache by `kid`, refetch on unknown `kid` with rate limit), `alg` allow-list (RS256 only), `iss`, `aud` ∈ configured client IDs, `exp`/`nbf`/`iat` with ≤ 5 min skew. Never trust a client-side "validated" flag.
 - Identity key is immutable: Google `(iss, sub)`; Entra `(tid, oid)`. Never key an account on `email`, `preferred_username`, or `upn` (mutable/unverified → account takeover).
@@ -53,7 +53,7 @@ EYC root key (compiled into clients) ─signs→ server activation proof
 - Rotate on every authenticate; previous token honored ≤ 60 s for lost replies; reuse after that = theft → revoke that device session.
 - Idle expiry 30 d, absolute 90 d (TBD: per-org policy override). Revocation must disconnect live connections immediately (stream **and** any datagram connections of the same stream).
 - Nalix session *resume* (transport reconnect) is not authentication: on resume re-check the device session's revocation epoch before restoring `connection.Level`.
-- Client stores the token in OS secure storage (DPAPI / Keychain / Android Keystore). TBD: Browser (WASM) storage — default to shorter lifetime and no "remember me".
+- Client stores the token in OS secure storage (DPAPI / Keychain / Android Keystore).
 
 ## Non-negotiables — Tenancy & authorization
 
@@ -66,17 +66,17 @@ EYC root key (compiled into clients) ─signs→ server activation proof
 ## Non-negotiables — Deployment
 
 - One org lives entirely on one node. SaaS keeps an org→node map; clients learn their home node after sign-in (redirect with handoff ticket) and cache it. Keep a backplane seam (interface), do not build it.
-- Self-host = one docker compose: `nx-server` (Native AOT), `nx-sidecar`, PostgreSQL, MinIO (or local disk), plus a TLS reverse proxy. Server must be activated with EYC before it serves sign-ins.
-- HTTP sidecar serves only: Facebook webhooks, file presign/upload/download, discovery document. Any other HTTP endpoint is a violation.
+- Self-host = one docker compose: `Nx.Host` (`server/Nx.Host`, Native AOT), `Nx.Sidecar` (`satellites/Nx.Sidecar`), `Nx.Connector.Zalo`, `Nx.Connector.Messenger`, PostgreSQL, MinIO (or local disk), plus a TLS reverse proxy. Server must be activated with EYC before it serves sign-ins.
+- HTTP sidecar (`Nx.Sidecar`) serves only: Facebook webhooks, file presign/upload/download, discovery document (`/.well-known/nx-chat`). Any other HTTP endpoint is a violation.
 - Server X25519 identity key and activation proof are crown jewels: persisted volume, included (encrypted) in backups, rotation = re-activation.
-- Discovery doc advertises `protocol.min..max`; clients outside the range refuse to connect and show "update required". Wire changes are additive (new opcodes), never field reorders.
+- Discovery doc advertises `wire_protocol_version` (must match `WireProtocol.Version` via exact `==`); `C2S/WireHello` → `S2C/WireHelloReply` rejects mismatches (`WireHelloStatus.VersionMismatch` + `RequiredVersion` + disconnect) and clients show "update required". Wire changes are additive (new opcodes), never field reorders.
 - Backups: PostgreSQL PITR (base backup + WAL archive) + object-store versioning, encrypted, restore-tested. Migrations are forward-only expand/contract, run under an advisory lock.
 
 ## Decisions (one-line rationale)
 
 | Decision | Rationale |
 |---|---|
-| Server redeems/validates IdP tokens, client never asserts identity | Client is untrusted; uniform path for all 5 platforms |
+| Server redeems/validates IdP tokens, client never asserts identity | Client is untrusted; uniform path for all 4 platforms (Windows, macOS, Android, iOS) |
 | Opaque server-side tokens over JWT | Instant revocation, per-device listing, no key-rotation fallout |
 | Redirect-after-auth for SaaS routing | Does not leak which orgs exist before authentication |
 | RLS as backstop to hand-written `org_id` filters | One forgotten `WHERE` must not become a cross-org breach |

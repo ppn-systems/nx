@@ -1,6 +1,6 @@
 # Channel adapter contract
 
-The seam between the omnichannel domain and each provider. One implementation per channel kind (`ZaloPersonal`, `FacebookMessenger`; later `ZaloOa`). Domain code depends only on this contract. Names below are the intended contract — shape is binding, exact member names may be refined in code review.
+The seam between the omnichannel domain and each provider. One implementation per channel kind (`ZaloPersonal` in `satellites/Nx.Connector.Zalo`, `FacebookMessenger` in `satellites/Nx.Connector.Messenger`; later `ZaloOa`). Domain/application code in `server/Nx.{Domain,Application,Handlers,Host}` never references provider SDKs and communicates with the satellites via PostgreSQL inbox/outbox tables + `LISTEN/NOTIFY` (+ periodic sweep). Names below are the intended contract — shape is binding, exact member names may be refined in code review.
 
 ## Rules
 
@@ -14,7 +14,7 @@ The seam between the omnichannel domain and each provider. One implementation pe
 ## Contract sketch
 
 ```csharp
-namespace Nx.Omnichannel.Channels.Abstractions;
+namespace Nx.Abstractions.Omnichannel;
 
 public enum ChannelKind : byte { ZaloPersonal = 1, FacebookMessenger = 2 /* ZaloOa = 3 (later) */ }
 
@@ -79,7 +79,7 @@ public interface IInboundSink { ValueTask AcceptAsync(InboundEvent evt, Cancella
 
 ## Outbound send rules
 
-- Outbound is a durable job: persist the outbound row (`status = queued`, `client_message_id` unique) **before** calling the provider; worker sends, stores `provider_message_id`, sets `sent` or `failed(code)`. Retries reuse the same `client_message_id`; on ambiguous failure (timeout) query/echo-match before resending to avoid duplicates to the customer.
+- Outbound is a durable job: `Nx.Host` persists the outbound row (`status = queued`, `client_message_id` unique) in the PostgreSQL outbox table + `NOTIFY` **before** any provider call; the satellite worker (`satellites/Nx.Connector.Zalo` or `satellites/Nx.Connector.Messenger`, using `LISTEN/NOTIFY` + periodic sweep) claims and sends, stores `provider_message_id`, and updates status to `sent` or `failed(code)`. Retries reuse the same `client_message_id`; on ambiguous failure (timeout) query/echo-match before resending to avoid duplicates to the customer.
 - Per-account outbound concurrency = 1 for Zalo personal (ordering + ban risk); per-account rate limit configurable (TBD defaults). Messenger: respect Graph rate-limit headers, back off on error codes for throttling.
 - Status machine: `queued → sending → sent → delivered → read`, or `→ failed`. Recall: `sent|delivered|read → recalled` only if channel has `Recall`.
 - Validate media against per-channel limits before upload; transcode is out of scope v1 (reject with `MediaTooLarge`/`UnsupportedContent`).
@@ -87,5 +87,5 @@ public interface IInboundSink { ValueTask AcceptAsync(InboundEvent evt, Cancella
 ## Media rules
 
 - Inbound: pipeline stores the message immediately with media `pending`, a media worker calls `FetchInboundMediaAsync`, streams to the org's private bucket (key prefix `org/{orgId}/omni/…`), records hash/size/mime, flips to `ready`. Failed fetch after retries → `unavailable` placeholder (never keep provider URL as the canonical link).
-- Outbound: agents upload via the sidecar presign flow; the adapter reads the object server-side and pushes bytes to the provider.
+- Outbound: agents upload via the `satellites/Nx.Sidecar` presign flow; the satellite adapter reads the object from S3 and pushes bytes to the provider.
 - Run a content-type sniff (magic bytes), not just the provider-declared mime. TBD: AV scanning for self-host.

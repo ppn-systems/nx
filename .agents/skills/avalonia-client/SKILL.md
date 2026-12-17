@@ -2,22 +2,24 @@
 name: avalonia-client
 description: >-
   Use when designing, writing, or reviewing any Nx client code: the Avalonia 12 app
-  for Windows, macOS, Android, iOS, and Browser (WASM). Load it for client solution or
-  project layout, ViewModels (CommunityToolkit.Mvvm), XAML or compiled bindings, AOT or
-  trimming problems in client heads, the message list (virtualization, history paging,
-  scroll anchor, markdown, emoji, image previews), the composer and Vietnamese IME
-  (Telex/VNI), the "choose server" flow (discovery, EYC verification, key pinning,
-  sign-in), multi-server or multi-account local storage, unread badges, the offline
-  cache or sync engine, push handoff (FCM/APNs/desktop), mobile lifecycle, browser
-  constraints, accessibility, or theming.
+  for Windows, macOS, Android, and iOS. Load it for client project layout, ViewModels
+  (CommunityToolkit.Mvvm), XAML or compiled bindings, AOT or trimming problems in client
+  heads, the message list (virtualization, history paging, scroll anchor, markdown, emoji,
+  image previews), the composer and Vietnamese IME (Telex/VNI), the "choose server" flow
+  (discovery, EYC verification, key pinning, sign-in), multi-server or multi-account local
+  storage, unread badges, the offline cache or sync engine, push handoff (FCM/APNs/desktop),
+  mobile lifecycle, accessibility, or theming.
 ---
 
 # Nx Avalonia Client
 
-One shared codebase, five heads: Windows, macOS, Android, iOS, Browser. Linux is not a target.
-Avalonia **12.1.x**, .NET 10, CommunityToolkit.Mvvm **8.4.x**, Nalix.SDK for all app traffic.
-Server-side message/room semantics belong to the `chat-domain` skill. Packets and opcodes belong
-to the protocol skill. This skill covers only how the client consumes them.
+One shared codebase, three heads for four platforms: Windows and macOS (`app/Nx.Desktop`), Android
+(`app/Nx.Android`), and iOS (`app/Nx.iOS`). Linux and Browser (WASM) are not targets.
+Avalonia **12.1.x**, .NET 10, CommunityToolkit.Mvvm **8.4.x**, Nalix.SDK (wrapped in `app/Nx.Socket`)
+for all app traffic. Server-side message/room semantics belong to the `chat-domain` skill.
+Packets, `WireHello`/`WireHelloReply` (`WireProtocol.Version ==`), and opcodes belong to the
+`nalix-core` skill and `contracts/Nx.Contracts.*`. This skill covers only how the client consumes
+them.
 
 ## Non-negotiables
 
@@ -32,7 +34,7 @@ to the protocol skill. This skill covers only how the client consumes them.
   view locator, no `ObservableValidator`/DataAnnotations validation (not trim-safe), and no
   reflection-based JSON. Use `System.Text.Json` source-generated contexts.
 - **ViewModels never reference Avalonia controls.** No `Control`, no `TopLevel`, no
-  `Dispatcher.UIThread` in `Nx.Client.ViewModels`. Platform services go behind interfaces
+  `Dispatcher.UIThread` in `ui/Nx.UI.ViewModels`. Platform services go behind interfaces
   (`IUiDispatcher`, `ISecureStore`, `ILauncherService`, `IPushRegistrar`, `INotifier`, ...)
   that each head implements.
 - **Keep servers and accounts apart.** Every server+account pair gets its own scope: its own
@@ -54,13 +56,13 @@ to the protocol skill. This skill covers only how the client consumes them.
   through `IUiDispatcher`, coalesced per frame (~16–50 ms). Never run SQLite, decoding, or
   markdown parsing on the UI thread.
 - **No secrets in plain files.** Tokens go only in the OS secure store (DPAPI/Credential
-  Manager, Keychain, Android Keystore). The browser has none; see the TBD below.
+  Manager, Keychain, Android Keystore).
 
 ## Decisions (with rationale)
 
 | Decision | Why |
 | :--- | :--- |
-| Layered projects: Sdk → Core → ViewModels → UI → heads | Heads stay thin. Logic is testable without UI. Browser/mobile reuse 100% of logic. |
+| Layered projects: `Nx.Socket` → `Nx.UI.Core` → `Nx.UI.ViewModels` → `Nx.UI.Components` → `Nx.Shell` → heads | Heads stay thin. Logic is testable without UI. Desktop and mobile reuse 100% of logic. |
 | CommunityToolkit.Mvvm source generators (`[ObservableProperty]` on partial properties, `[RelayCommand]`) | Zero reflection. Generated INPC is trim/AOT-safe. |
 | `ListBox`/`ItemsControl` + `VirtualizingStackPanel`, chronological order, explicit anchor management | Built into Avalonia 12 core. `ItemsRepeater` is not in core; verify package status before using it. |
 | Messages carry `width/height` (+ TBD blurhash) for media | Reserved sizes keep the virtualizer from jumping during scroll and history paging. |
@@ -68,22 +70,27 @@ to the protocol skill. This skill covers only how the client consumes them.
 | Server identity = EYC `serverId`, not URL | URLs change (domain migration). Identity and pinning must not. |
 | Per-room sync cursors + outbox with client message id | Idempotent resend after reconnect or resume. Dedupe optimistic echoes (`chat-domain`). |
 | Sign-in via system browser + PKCE (never an embedded WebView) | Google blocks embedded WebViews (RFC 8252). It also keeps IdP cookies out of the app. |
-| Bundle fonts (Inter + emoji strategy) on Browser | WASM has no system fonts. Vietnamese glyphs and emoji would otherwise render as tofu. |
+| Embed Inter (`Avalonia.Fonts.Inter`) in `Nx.Shell`; rely on OS color emoji fallback | Consistent Vietnamese typography across desktop/mobile; system fonts handle color emoji natively. |
 | Fluent theme + token resource dictionaries; Light/Dark/System via `ThemeVariant` | Matches existing team conventions. Theme changes need no restyle. |
-| Code-first `App` class, central package management, `.slnx`, layered `Directory.Build.props` | Existing team conventions. |
+| Code-first `App` class in `Nx.Shell`, central package management, no root `.slnx` (target `.csproj` directly), layered `Directory.Build.props` | Existing repo conventions. |
 
-## Layout (intended, not yet created)
+## Layout
 
-Root namespace `Nx`. Client projects use the `Nx.Client.*` prefix. Shared packet contracts come
-from the protocol skill's contracts project. Details are in `reference/solution-layout-and-mvvm.md`.
+Root namespace `Nx`. There is no root `.slnx` file; build and test target `.csproj` files
+directly. Shared packet contracts come from `contracts/Nx.Contracts.*`. Details are in
+`reference/solution-layout-and-mvvm.md`.
 
 ```
-Nx.Client.Sdk         Nalix session wrapper, typed request APIs, reconnect/resume, sync engine (no UI)
-Nx.Client.Core        local store (SQLite), media cache, server registry, discovery+EYC verify, platform interfaces
-Nx.Client.ViewModels  CommunityToolkit.Mvvm VMs; depends on Core/Sdk only
-Nx.Client.UI          AXAML views, controls, themes, converters, DataTemplates (Avalonia)
-Nx.Client.Desktop     Windows + macOS head (Native AOT)
-Nx.Client.Android / Nx.Client.iOS / Nx.Client.Browser   thin heads: lifetime, push, secure store, deep links
+contracts/Nx.Contracts.*   Common (WireProtocol.Version, SharedOpCode), Identity, Chat, Omnichannel, Storage
+app/Nx.Socket              Nalix.SDK wrapper, WireHello/WireHelloReply handshake, typed request APIs, reconnect/resume (no UI)
+ui/Nx.UI.Core              local store (SQLite), media cache, server registry, discovery+EYC verify, platform interfaces (no Avalonia)
+ui/Nx.UI.ViewModels        CommunityToolkit.Mvvm VMs; depends on Nx.UI.Core only (no Avalonia controls)
+ui/Nx.UI.Components        AXAML views, controls, themes, converters, DataTemplates (Avalonia)
+app/Nx.Shell               shared Avalonia Application, composition root, FluentTheme, Inter font
+app/Nx.Desktop             Windows + macOS head (Native AOT)
+app/Nx.Android / app/Nx.iOS   thin mobile heads: lifetime, push, secure store, deep links
+tests/app/Nx.Socket.Tests  Nx.Socket unit and protocol tests
+tests/app/Nx.UI.Tests      xunit 2.9.x + Avalonia.Headless + Avalonia.Skia view and ViewModel tests
 ```
 
 ## UX shape
@@ -112,9 +119,6 @@ Nx.Client.Android / Nx.Client.iOS / Nx.Client.Browser   thin heads: lifetime, pu
   for the rest.
 - Android foreground services or iOS background sockets to "stay online". FCM/APNs are the only
   background channel.
-- Using `Send(ReadOnlySpan<byte>)` or `TcpSession` in shared code. Both are
-  `[UnsupportedOSPlatform("browser")]`. Use `SendAsync` and `WebSocketSession` in code that
-  Browser compiles.
 - Mention/emoji autocomplete that replaces text during `TextChanged` while composing.
 - Embedding a remote image from markdown. Only Nx file ids render as images.
 
@@ -125,20 +129,16 @@ Nx.Client.Android / Nx.Client.iOS / Nx.Client.Browser   thin heads: lifetime, pu
 | Creating projects, csproj/props, DI/composition, ViewModel patterns, AOT/trim settings, view mapping | `reference/solution-layout-and-mvvm.md` |
 | Message list, history paging, scroll anchor, markdown/emoji/images/video, composer, IME matrix | `reference/message-list-and-composer.md` |
 | Choose-server flow, discovery document, EYC check, key pinning, sign-in, multi-server/account, badges | `reference/choose-server-and-multi-server.md` |
-| Browser/Android/iOS/desktop constraints, lifecycle, push handoff, notifications, deep links | `reference/platform-heads.md` |
+| Android/iOS/desktop constraints, lifecycle, push handoff, notifications, deep links | `reference/platform-heads.md` |
 | Local DB schema, offline cache, outbox, per-room cursors, media cache, wipe/retention | `reference/offline-sync-and-storage.md` |
 | Accessibility, theming, localization (vi/en), UI testing | `reference/a11y-theming-testing.md` |
 
 ## Open (TBD)
 
-- TBD: Browser token storage (no secure store). Leading option: non-extractable WebCrypto key +
-  IndexedDB with a short session TTL.
-- TBD: Browser local cache (IndexedDB vs OPFS-SQLite vs memory-only for v1).
-- TBD: Mobile runtime. NativeAOT vs Mono AOT per head (iOS/Android). Browser: interpreter+trim vs
-  WASM AOT. Decide by measured size and startup.
+- TBD: Mobile runtime. NativeAOT vs Mono AOT per head (iOS/Android). Decide by measured size and
+  startup.
 - TBD: Video playback (no built-in Avalonia player). v1 fallback: thumbnail + open in system
-  player / browser `<video>`.
-- TBD: Emoji rendering on Browser (bundled color font subset vs image sprites).
+  player.
 - TBD: Push relay for self-hosted servers. Store-signed apps cannot give their FCM/APNs keys to
   self-hosters, so a central Nx push gateway is needed (the Rocket.Chat gateway / Mattermost
   HPNS lesson). The gateway is owned by the server/push skill.

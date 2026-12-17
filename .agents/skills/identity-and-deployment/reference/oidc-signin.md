@@ -13,7 +13,7 @@ Client                         Nx server (Nalix)                  IdP           
   |--- AuthBegin{provider} --------->| mint nonce (bind conn, 5 min) |                |
   |<-- {nonce, client_id, authz_url params} |                        |                |
   |--- system browser: code+PKCE S256, state, nonce ---------------->|                |
-  |<-- redirect (loopback / app link / web origin) with code --------|                |
+  |<-- redirect (loopback / app link / universal link) with code -------|                |
   |--- AuthComplete{provider, code, code_verifier, redirect_uri} --->| token endpoint |
   |                                  |--- redeem code (TLS) -------->|                |
   |                                  |<-- id_token ------------------|                |
@@ -26,7 +26,7 @@ Client                         Nx server (Nalix)                  IdP           
 - Variant B (platform SDKs that return only an ID token: Android Credential Manager "Sign in with
   Google", iOS Google Sign-In, MSAL on mobile): client sends `AuthComplete{provider, id_token}`;
   the token MUST carry the server-issued nonce. Same validation (§3).
-- Preferred: variant A (server redeems code) for desktop and browser; variant B allowed on mobile.
+- Preferred: variant A (server redeems code) for desktop; variant B allowed on mobile.
   TBD: final per-platform choice after prototyping Avalonia on iOS/Android.
 - Never send IdP access/refresh tokens to the server unless a feature needs IdP APIs (TBD:
   directory sync). Nx does not keep IdP refresh tokens in v1.
@@ -38,12 +38,11 @@ Client                         Nx server (Nalix)                  IdP           
 | Windows / macOS desktop | Loopback `http://127.0.0.1:{ephemeral}/cb` | Bind 127.0.0.1 only; random port; close listener after one hit |
 | Android | App Link (verified https) or reverse-DNS custom scheme | Prefer Credential Manager for Google (variant B) |
 | iOS | Universal Link or custom scheme via `ASWebAuthenticationSession` | Never WKWebView |
-| Browser (WASM) | Registered https origin `/auth/callback` (served as static asset) | SPA client type; PKCE mandatory; `state` in sessionStorage |
 
 - Google: one OAuth client per platform type → server keeps a set of accepted `aud` values.
   Google "Web application" clients need a `client_secret` at the token endpoint — the server holds
   it, which is another reason the server redeems codes (variant A).
-- Entra: one multi-tenant app registration with platform redirects (Mobile/Desktop, SPA). Authority
+- Entra: one multi-tenant app registration with platform redirects (Mobile/Desktop). Authority
   `https://login.microsoftonline.com/organizations/v2.0` (work/school only).
   TBD: allow personal Microsoft accounts (`/common`)? Default no.
 - Always request `openid email profile`; Entra add nothing else in v1.

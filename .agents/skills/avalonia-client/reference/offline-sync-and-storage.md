@@ -9,7 +9,6 @@ mechanics. If the two disagree, `chat-domain` wins; update this file.
 - One SQLite database per scope: `scopes/<scopeKey>/chat.db`.
   - Desktop/mobile: use an AOT-compatible SQLite provider. Verify the trim/AOT status of the
     chosen package (e.g. Microsoft.Data.Sqlite + SQLitePCLRaw bundle).
-  - Browser: TBD.
 - Hand-written SQL, no ORM. Migrations are numbered SQL scripts embedded as resources and
   applied at scope open. Store `user_version`.
 - WAL mode. Exactly one writer per DB (the scope's `SyncEngine` writer queue). Readers run

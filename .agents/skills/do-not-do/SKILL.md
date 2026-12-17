@@ -52,11 +52,11 @@ The full mechanics live in the owning skill. Where an owner reads "… domain sk
 
 | Do not | Instead | Owner |
 |:--|:--|:--|
-| Add any HTTP/REST endpoint beyond the sidecar allowlist (FB webhook, file presign, server discovery) | Put the app command over a Nalix packet. A new route needs an ADR | `review-gates` Gate 6 |
+| Add any HTTP/REST endpoint beyond the sidecar allowlist (FB webhook, file presign, server discovery `/.well-known/nx-chat`) | Put the app command over a Nalix packet. A new route needs an ADR | `review-gates` Gate 6 |
 | Add a second realtime framework (SignalR, gRPC streaming, raw WebSocket server, MQTT) | Nalix only | architecture domain skill |
 | Reorder, renumber, retype, or remove a shipped `[SerializeOrder]` field, or reuse or change an opcode | Append fields with higher order keys, add new opcodes in the band, retire old ones forever | `review-gates` protocol rules, `testing` |
 | Leave a non-wire public/internal member on a `[GenerateFormatter]` type unattributed | Mark it `[SerializeIgnore]` (unattributed members serialize at `int.MaxValue`) | protocol domain skill |
-| Use opcodes `0x0000–0x00FF` | They are reserved for Nalix (`NALIX035`). Use the Nx band table | protocol domain skill |
+| Use opcodes `0x0000–0x00FF` | They are reserved for Nalix (`NALIX035`). Use the per-module `*OpCode` bands (`0x1000–0x13FF` Identity, `0x2000–0x2FFF` Chat, `0x4000–0x4FFF` Omnichannel, `0x6000–0x63FF` Storage, `0x7F00–0x7FFF` Shared) | protocol domain skill |
 | Hand-edit generated code (`*.g.cs`, `obj/`, source-generator output, `*.Designer.cs`, Avalonia-generated XAML code) | Change the source or the attribute that drives the generator | `csharp-aot` |
 | Edit Nalix or Zalo.Net source from an Nx task | Open an upstream change in that repo and consume the new version | `csharp-aot` reference |
 
@@ -74,7 +74,7 @@ The full mechanics live in the owning skill. Where an owner reads "… domain sk
 | Do not | Instead | Owner |
 |:--|:--|:--|
 | Commit secrets, tokens, certificates, `.env`, customer data, or real phone numbers (tests and screenshots included) | Use a secret store or environment variables, and synthetic fixtures | `review-gates` |
-| Mention, reference, or depend on AtmosOS, its paths, ADRs, opcode numbers, or code in Nx | Nx is standalone. Write its own ADRs and opcode bands | `review-gates` |
+| Mention, reference, or depend on external legacy systems, their paths, ADRs, or opcode numbers | Nx is standalone. Write its own ADRs and opcode bands | `review-gates` |
 | Invent file paths in skills or docs as if they exist, or fake a citation of a Nalix API | Say "intended layout", or "verify in Nalix source" | all |
 | Commit to `master`, report placeholder or unfinished work as done, or claim a build you did not run | Use a branch + PR, name the blocker, report honest evidence | `review-gates` |
 | Use wall-clock sleeps, fixed ports, or real external services in tests | Use `FakeTimeProvider`, a free-port helper, signals with bounded timeouts, and fakes | `testing` |

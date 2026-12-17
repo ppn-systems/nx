@@ -12,8 +12,7 @@ Rules:
   Store `SHA-256(token)` only; compare hashes with `CryptographicOperations.FixedTimeEquals`.
 - `device_id` = client-generated random UUID kept in secure storage; one active session per
   `(account_id, device_id)`; signing in again on the same device replaces the old session.
-- Authenticate packet `{token, device_id, client_version}` is the first app packet after the Nalix
-  handshake. On success: rotate token, set `connection.Level` (§3), attach `(org_id, account_id,
+- Authenticate packet `{token, device_id, client_version}` runs after the Nalix handshake and `C2S/WireHello` negotiation succeed (never put `SessionToken` in `WireHello`). On success: rotate token, set `connection.Level` (§3), attach `(org_id, account_id,
   device_session_id, revocation_epoch)` to the connection context. Verify in Nalix source how app
   state is attached (`IConnection.Attributes` exists; prefer a typed wrapper).
 - Rotation overlap: `prev_token_hash` valid until `prev_valid_until` (60 s). Presenting a token that
@@ -58,7 +57,7 @@ Mapping to Nalix `PermissionLevel` (coarse gate on `[PacketPermission]`):
 
 | Nx state | `connection.Level` |
 |---|---|
-| Handshaked, not authenticated | `ESTABLISHED` (only auth/discovery-adjacent packets) |
+| Handshaked + `WireHello` negotiated, not authenticated | `ESTABLISHED` (only auth/discovery-adjacent packets) |
 | Guest | `GUEST` |
 | Member / agent | `USER` |
 | Supervisor / oversee | `SUPERVISOR` |

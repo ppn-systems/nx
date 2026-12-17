@@ -91,7 +91,6 @@
 - **Font fallback:**
   - Desktop/mobile rely on the system color emoji font through Avalonia font fallback. Verify on
     each OS (Segoe UI Emoji, Apple Color Emoji, Noto Color Emoji).
-  - Browser has no system fonts. TBD: bundled subset color font vs sprite images.
 - The emoji picker uses a virtualized grid and the recent/frequent list stored per account.
   Search covers names in vi + en.
 - Reaction bar: chips with count. The current user's reactions are highlighted. Tooltip/long-press
@@ -111,7 +110,7 @@
   - Tap opens a viewer with pinch/zoom on mobile.
   - Animated GIF/WebP: TBD. Render the first frame in v1 if there is no reliable animated decoder.
 - **Video:** v1 shows the server-generated thumbnail and duration. Play by opening the system
-  player or a browser `<video>` overlay. TBD: in-app player.
+  player. TBD: in-app player.
 - **Uploads** (detail in `offline-sync-and-storage.md`):
   1. Request presign via packet.
   2. PUT directly to object storage.
@@ -156,7 +155,6 @@
   - **macOS:** Vietnamese Telex/VNI use marked text (preedit).
   - **Android:** Gboard/Laban Key use composing regions.
   - **iOS:** the system Vietnamese keyboard uses marked text.
-  - **Browser:** browser-managed composition events go through Avalonia's hidden input element.
 - Therefore:
   1. Never handle `Backspace` in `KeyDown`/`TextInput` handlers on the composer. Synthetic
      backspaces from UniKey must reach the `TextBox` untouched.
@@ -175,8 +173,8 @@
   6. Do not force `InvariantGlobalization=true` on client heads. Casing and comparison of
      Vietnamese need culture data.
 - **Fonts:** every head must render all Vietnamese precomposed and combining characters. Inter
-  covers Vietnamese. Embed it (Avalonia.Fonts.Inter) and set it as the default family so Browser
-  works.
+  covers Vietnamese. Embed it (`Avalonia.Fonts.Inter`) in `app/Nx.Shell` and set it as the
+  default family.
 
 ## IME verification matrix (run before merging any composer/text change)
 
@@ -186,7 +184,6 @@
 | macOS | Apple Vietnamese Telex, VNI; OpenKey/EVKey for macOS | A–F |
 | Android | Gboard Vietnamese (Telex + tap), Laban Key, Samsung Keyboard | A–F |
 | iOS | Apple Vietnamese (Telex/VNI), Laban Key | A–F |
-| Browser | Chrome/Edge/Safari/Firefox on Win+macOS with the OS IMEs above; Android Chrome + Gboard; iOS Safari | A–F |
 
 Cases:
 - **A.** "Tiếng Việt có dấu đầy đủ" typed fast, then sent: the text arrives NFC and byte-exact.

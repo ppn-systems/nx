@@ -10,4 +10,26 @@
         <PackageReference Include="xunit.runner.visualstudio" />
     </ItemGroup>
 
+    <ItemGroup>
+        <ProjectReference Include="..\..\..\contracts\Nx.Contracts.Chat\Nx.Contracts.Chat.csproj" />
+        <ProjectReference Include="..\..\..\contracts\Nx.Contracts.Common\Nx.Contracts.Common.csproj" />
+        <ProjectReference Include="..\..\..\contracts\Nx.Contracts.Identity\Nx.Contracts.Identity.csproj" />
+        <ProjectReference Include="..\..\..\contracts\Nx.Contracts.Omnichannel\Nx.Contracts.Omnichannel.csproj" />
+        <ProjectReference Include="..\..\..\contracts\Nx.Contracts.Storage\Nx.Contracts.Storage.csproj" />
+        <ProjectReference Include="..\..\..\server\Nx.Abstractions\Nx.Abstractions.csproj" />
+        <ProjectReference Include="..\..\..\server\Nx.Application\Nx.Application.csproj" />
+        <ProjectReference Include="..\..\..\server\Nx.Domain\Nx.Domain.csproj" />
+        <ProjectReference Include="..\..\..\server\Nx.Handlers\Nx.Handlers.csproj" />
+        <ProjectReference Include="..\..\..\server\Nx.Host\Nx.Host.csproj" />
+        <ProjectReference Include="..\..\..\server\Nx.Infrastructure\Nx.Infrastructure.csproj" />
+        <ProjectReference Include="..\..\..\satellites\Nx.Connector.Messenger\Nx.Connector.Messenger.csproj" />
+        <ProjectReference Include="..\..\..\satellites\Nx.Connector.Zalo\Nx.Connector.Zalo.csproj" />
+        <ProjectReference Include="..\..\..\ui\Nx.UI.Components\Nx.UI.Components.csproj" />
+        <ProjectReference Include="..\..\..\ui\Nx.UI.Core\Nx.UI.Core.csproj" />
+        <ProjectReference Include="..\..\..\ui\Nx.UI.ViewModels\Nx.UI.ViewModels.csproj" />
+        <ProjectReference Include="..\..\..\app\Nx.Desktop\Nx.Desktop.csproj" />
+        <ProjectReference Include="..\..\..\app\Nx.Shell\Nx.Shell.csproj" />
+        <ProjectReference Include="..\..\..\app\Nx.Socket\Nx.Socket.csproj" />
+    </ItemGroup>
+
 </Project>

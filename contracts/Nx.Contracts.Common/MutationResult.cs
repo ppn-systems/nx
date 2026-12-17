@@ -1,0 +1,25 @@
+using Nalix.Abstractions.Networking.Packets;
+using Nalix.Abstractions.Serialization;
+using Nalix.Codec.DataFrames;
+
+namespace Nx.Contracts.Common;
+
+/// <summary>
+/// Canonical result returned by write handlers across all modules.
+/// </summary>
+[Packet]
+[GenerateFormatter]
+[SerializePackable(SerializeLayout.Explicit)]
+public sealed partial class MutationResult : PacketBase<MutationResult>, IPacketStaticOpcode
+{
+    /// <inheritdoc />
+    public static ushort StaticOpCode => SharedOpCode.MutationResult;
+
+    /// <summary>Outcome of the mutation.</summary>
+    [SerializeOrder(0)]
+    public OpStatus Status { get; set; }
+
+    /// <summary>Opcode of the request this result answers.</summary>
+    [SerializeOrder(1)]
+    public ushort RequestOpCode { get; set; }
+}

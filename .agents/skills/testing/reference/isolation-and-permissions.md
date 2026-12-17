@@ -7,7 +7,7 @@ TBD: database-per-org vs a shared schema with `organization_id`. These rules ass
 
 ## Layer 1 — static guard: SQL catalog scan
 
-- All SQL lives in `const string` fields of static `*Sql` classes in `Nx.Data` (rule from `csharp-aot`).
+- All SQL lives in `const string` fields of static `*Sql` classes in `Nx.Infrastructure` (rule from `csharp-aot`).
 - A unit test enumerates those constants **through the compiled assembly at test time**. Reflection is fine in tests.
   Each statement must satisfy one of the following:
   - it references `organization_id` in a predicate, or in the column list of an `INSERT`, or

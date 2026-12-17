@@ -2,21 +2,22 @@
 
 Nothing here exists yet. These are the rules for when the build files are created. If an architecture ADR later fixes the layout, the ADR wins and this file gets updated in the same PR.
 
-## Intended project layout (rule, not existing paths)
+## Locked project layout
 
 | Project (namespace = assembly) | Kind | AOT setting |
 |:--|:--|:--|
-| `Nx.Contracts` | Packets, opcodes, enums, and ids shared by the server and the client SDK | `IsAotCompatible=true` |
-| `Nx.Server` (+ `Nx.Server.*` feature libraries if needed) | Nalix host, handlers, services | `PublishAot=true` |
-| `Nx.Data` | Npgsql + Dapper.AOT repositories and SQL migrations | `IsAotCompatible=true` |
-| `Nx.Sidecar` | ASP.NET Core slim host: FB webhook, presign, discovery | `PublishAot=true` |
-| `Nx.Omnichannel.*` | Zalo (Zalo.Net) and Facebook connectors | `IsAotCompatible=true`. TBD: is Zalo.Net AOT-clean? |
-| `Nx.Client.*` (`Sdk`, `Core`, `ViewModels`, `UI`, plus the heads `Desktop`, `Android`, `iOS`, `Browser`) | Client. `avalonia-client` owns this layout | `IsAotCompatible=true` on non-UI libraries; Desktop `PublishAot=true`; the other heads per `avalonia-client` |
-| `tests/Nx.<Project>.Tests` | xUnit | Not AOT |
+| `contracts/Nx.Contracts.{Common,Identity,Chat,Omnichannel,Storage}` | Packets, per-module `*OpCode` static classes, enums, and ids shared by server, satellites, and `Nx.Socket` | `IsAotCompatible=true` |
+| `server/Nx.{Domain,Abstractions,Application,Infrastructure,Handlers}` | Domain, ports, use cases, Npgsql + Dapper.AOT + S3 + EYC, and Nalix handlers | `IsAotCompatible=true` |
+| `server/Nx.Host` | Nalix host entrypoint | `PublishAot=true` |
+| `satellites/Nx.Sidecar` | ASP.NET Core slim host: FB webhook, S3 presign, `/.well-known/nx-chat` | `PublishAot=true` |
+| `satellites/Nx.Connector.{Zalo,Messenger}` | Isolated Zalo (`Zalo.Net`) and Meta Graph API outbound satellites (PG inbox/outbox + `LISTEN/NOTIFY`) | `PublishAot=true` (TBD: verify `Zalo.Net` AOT-cleanliness) |
+| `ui/Nx.UI.{Core,ViewModels,Components}` | Shared Avalonia UI core, ViewModels, and components | `IsAotCompatible=true` on Core/ViewModels; per `avalonia-client` |
+| `app/Nx.{Socket,Shell,Desktop,Android,iOS}` | `Nx.Socket` (`Nalix.SDK` wrapper), `Nx.Shell` (shared Avalonia `Application`), and native heads (Win/macOS, Android, iOS; no Browser/WASM head) | `IsAotCompatible=true` on `Nx.Socket`; `Nx.Desktop` `PublishAot=true`; mobile heads per `avalonia-client` |
+| `tests/architecture/Nx.Architecture.Tests`, `tests/contracts/Nx.Contracts.Tests`, `tests/server/Nx.{Application,Host}.Tests`, `tests/app/Nx.{Socket,UI}.Tests` | xUnit 2.9.x | Not AOT |
 
-Dependency direction: `Contracts` ← `Data` ← `Server`. `Contracts` ← `Client.Sdk` ← `Client.Core` ← `Client.ViewModels` ← `Client.UI` ← heads. The client never references `Server`, `Data`, or `Sidecar`, and `Contracts` references nothing Nx-specific.
+Dependency direction: `Nx.Contracts.*` ← `Nx.Domain` ← `Nx.Abstractions` ← `Nx.Application` ← `Nx.Infrastructure` / `Nx.Handlers` ← `Nx.Host` (satellites depend on `Nx.Contracts.*` / `Nx.Abstractions` / `Nx.Infrastructure` as needed). Client: `Nx.Contracts.*` ← `Nx.Socket` ← `Nx.UI.Core` ← `Nx.UI.ViewModels` ← `Nx.UI.Components` ← `Nx.Shell` ← `Nx.Desktop` / `Nx.Android` / `Nx.iOS`. The client never references `server/*` or `satellites/*`, and `Nx.Contracts.*` references nothing Nx-specific.
 
-Solution format is `.slnx` (as in `avalonia-client`). Every new project must appear in a solution, because CI builds solutions. TBD: one solution or several (server / client).
+There is **no root `.slnx`** file; build and test target `.csproj` files directly.
 
 ## Directory.Build.props (root) — required properties
 
@@ -35,7 +36,7 @@ Solution format is `.slnx` (as in `avalonia-client`). Every new project must app
 ```
 
 - `tests/Directory.Build.props` imports the root file, then sets `IsPackable=false`, `IsAotCompatible=false`, and may relax `CS1591`. It must not relax nullable or warnings-as-errors.
-- Mobile and WASM heads may need their own `Directory.Build.props` for workloads. Keep the overrides minimal and commented.
+- Mobile heads (`Nx.Android`, `Nx.iOS`) may need their own `Directory.Build.props` for workloads. Keep the overrides minimal and commented.
 - `global.json` pins the .NET 10 SDK feature band (`rollForward: latestFeature`).
 
 ## Directory.Packages.props
@@ -43,7 +44,7 @@ Solution format is `.slnx` (as in `avalonia-client`). Every new project must app
 - `ManagePackageVersionsCentrally=true` and `CentralPackageTransitivePinningEnabled=true`.
 - Group the entries with comments: Nalix, data (Npgsql, Dapper.AOT), sidecar (ASP.NET Core is a framework reference, not a package),
   storage (S3 SDK — TBD: AWSSDK.S3 vs a minimal SigV4 presigner; check AOT warnings first), client (Avalonia 12.x — all Avalonia packages on one version),
-  test (xunit.v3, Testcontainers.PostgreSql, Testcontainers.Minio, Avalonia.Headless.XUnit, Microsoft.Extensions.TimeProvider.Testing).
+  test (xunit 2.9.x, xunit.runner.visualstudio, Testcontainers.PostgreSql, Testcontainers.Minio, Avalonia.Headless, Avalonia.Skia, Microsoft.Extensions.TimeProvider.Testing).
 - Nalix references: TBD whether to use NuGet packages from Nalix releases or a `ProjectReference` to `E:\Cs\nalix` during co-development.
   Never mix the two in one build. Never edit Nalix source from an Nx task; file the change upstream.
 
@@ -53,7 +54,7 @@ Solution format is `.slnx` (as in `avalonia-client`). Every new project must app
 2. Does it declare `IsAotCompatible` / `IsTrimmable`? Run `dotnet publish -r <rid>` and get zero new IL2xxx/IL3xxx warnings.
 3. License is compatible with Apache-2.0 (no GPL, no commercial-only license; note that FluentAssertions v8+ is commercial, so it is not used).
 4. Maintained, with no known CVEs. `dotnet list package --vulnerable` stays clean.
-5. For the client: it works on every head (Windows, macOS, Android, iOS, Browser) or is isolated behind a platform service interface.
+5. For the client: it works on every supported head (Windows, macOS, Android, iOS) or is isolated behind a platform service interface.
 
 ## .editorconfig baseline
 

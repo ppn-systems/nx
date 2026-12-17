@@ -4,8 +4,9 @@
 
 | Component | Role | Exposure |
 |---|---|---|
-| `nx-server` | Nalix host (Native AOT): all app commands, realtime, auth, omnichannel workers | Nalix TCP port + WebSocket (for Browser/WASM) |
-| `nx-sidecar` | Minimal HTTP: Facebook webhooks, file presign/upload/download, discovery doc | HTTPS via reverse proxy |
+| `Nx.Host` | Nalix host (Native AOT): all app commands, realtime, auth | Nalix TCP port (+ WebSocket fallback for restrictive networks) |
+| `Nx.Sidecar` | Minimal HTTP: Facebook webhooks, file presign/upload/download, `/.well-known/nx-chat` | HTTPS via reverse proxy |
+| `Nx.Connector.Zalo` / `Nx.Connector.Messenger` | Isolated omnichannel satellites (`Zalo.Net`, Meta Graph API outbound) | PG inbox/outbox + `LISTEN/NOTIFY` (+ sweep); no public port |
 | PostgreSQL | System of record (one database per deployment; org isolation by `org_id` + RLS) | Private network only |
 | Object storage | R2 (SaaS) / MinIO or local disk (self-host); private buckets, presigned URLs | Presigned URLs only |
 | Reverse proxy | TLS termination for sidecar + WSS (Caddy/Traefik/nginx — TBD default) | 443 |
@@ -19,8 +20,7 @@ Sidecar and server share the DB; sidecar never implements chat logic. Sidecar �
 - Nalix TCP: Nalix X25519 handshake + ChaCha20-Poly1305 is the encryption; no TLS needed on that
   port. Client pins the server key from the EYC-signed discovery doc (`AllowTofu=false`) and sets
   `EncryptRequestsByDefault=true` (Nalix `TransportOptions`, verified) when TLS is absent.
-- WebSocket (Browser/WASM, and fallback for restrictive networks): browsers require `wss://` from an
-  https origin → TLS at the reverse proxy; Nalix encryption still on inside (defense in depth).
+- WebSocket (fallback for restrictive networks): TLS (`wss://`) at the reverse proxy; Nalix encryption still on inside (defense in depth).
   TBD: whether to disable inner encryption on WSS for CPU savings — default keep it.
 - Reverse proxy must pass the real client IP; configure Nalix `ConnectionGuard` trusted proxies so
   `X-Forwarded-For` is trusted only from the proxy (Nalix rule).
@@ -31,7 +31,7 @@ Sidecar and server share the DB; sidecar never implements chat logic. Sidecar �
 
 ## 3. SaaS topology
 
-- N shared nodes, each = one `nx-server` (+ sidecar) process group, many orgs per node, one org per
+- N shared nodes, each = one `Nx.Host` (+ `Nx.Sidecar` and `Nx.Connector.*`) process group, many orgs per node, one org per
   node exactly. Shared or per-node PostgreSQL: TBD (default: one PostgreSQL cluster per node group;
   org data never split across clusters).
 - Control plane keeps `org_routes(org_id, node_id, state[active|moving|readonly], epoch)` and
@@ -54,7 +54,7 @@ Sidecar and server share the DB; sidecar never implements chat logic. Sidecar �
 
 ## 4. Self-host topology (single node, docker compose)
 
-Services: `proxy`, `nx-server`, `nx-sidecar`, `postgres`, `minio` (optional; or `NX_STORAGE=local`).
+Services: `proxy`, `nx-host`, `nx-sidecar`, `nx-connector-zalo`, `nx-connector-messenger`, `postgres`, `minio` (optional; or `NX_STORAGE=local`).
 Rules:
 - Images: Native AOT on minimal base (chiseled/distroless), non-root, read-only root FS,
   `HEALTHCHECK`. Pin versions by digest in the shipped compose file.
@@ -70,9 +70,9 @@ Rules:
   binding.
 - Sizing guide TBD (benchmark per 1k concurrent users).
 
-## 5. Discovery document (served by `nx-sidecar`)
+## 5. Discovery document (served by `Nx.Sidecar`)
 
-`GET https://{host}/.well-known/nx-server` (TBD exact path), `Cache-Control: max-age=300`,
+`GET https://{host}/.well-known/nx-chat`, `Cache-Control: max-age=300`,
 `application/json`. Unauthenticated, contains no tenant data.
 
 ```jsonc
@@ -82,9 +82,9 @@ Rules:
   "logo_url": "https://{host}/.well-known/nx-logo.png",
   "deployment": "self_host",               // or "saas"
   "server_version": "1.4.2",
-  "protocol": { "min": 3, "max": 5 },
+  "wire_protocol_version": 1,
   "auth_methods": [
-    { "provider": "google", "client_ids": { "android": "...", "ios": "...", "desktop": "...", "web": "..." }, "hosted_domains": ["abc.edu.vn"] },
+    { "provider": "google", "client_ids": { "android": "...", "ios": "...", "desktop": "..." }, "hosted_domains": ["abc.edu.vn"] },
     { "provider": "entra",  "client_id": "...", "authority": "https://login.microsoftonline.com/organizations/v2.0" }
   ],
   "realtime": [
@@ -106,7 +106,7 @@ Client verification on the choose-server screen (all must pass, else refuse):
 3. Proof's `hostname` == the host the user entered; proof's `x25519_pub` == `server_public_key`
    (and SaaS: every `nodes[].x25519_pub` is covered by the proof or a per-node proof);
    `endpoints_hash` matches `realtime`; `now < not_after` (TBD tolerance for client clock skew).
-4. `protocol` range overlaps the client's supported range; else "update app" / "server too old".
+4. `wire_protocol_version == WireProtocol.Version` (exact equality); else "update app" / "server too old".
 5. TBD: online check with EYC (revocation) — default: required on first add, best-effort afterwards.
 6. Store a server profile `{host, server_public_key, home_node?}`; key change later = re-run full
    verification and show a security warning if the proof is invalid.
@@ -115,11 +115,9 @@ only; TBD: include `server_name` in the proof to prevent phishing renames.
 
 ## 6. Upgrades & protocol compatibility
 
-- `protocol` integer bumps when a packet set changes incompatibly. Server supports a window of
-  protocol versions (TBD: ≥ N-1 for ≥ 6 months). Nalix wire format is positional → never reorder or
-  retype fields; add new packets/opcodes, retire old ones only after the window.
-- Client sends `client_version` + `protocol` in Authenticate; server replies `CLIENT_TOO_OLD` with
-  store/download hint below `min_client_version`.
+- `WireProtocol.Version` (`public const ushort Version = 1;` in `Nx.Contracts.Common`) is compared strictly for **exact equality (`==`)** in `C2S/WireHello` (`ProtocolVersion`, `ClientPlatform`, `Build`) → `S2C/WireHelloReply` (`WireHelloStatus`, `RequiredVersion`), never `>=` or `min..max` ranges. `WireHello` is frozen forever.
+- On `VersionMismatch`, the server sends `WireHelloReply` with `RequiredVersion` and disconnects; repeat `WireHello` returns `WireHelloStatus.AlreadyNegotiated`. Auth runs only after `WireHello` succeeds (no `SessionToken` in `WireHello`).
+- Nalix wire format is positional → never reorder or retype fields; additive changes use new packets/opcodes in their module `*OpCode` band.
 - DB migrations: forward-only, numbered SQL, expand → deploy → contract across two releases; run at
   server startup under `pg_advisory_lock`; sidecar waits for schema version. No downgrades after a
   migration — restore from backup instead.

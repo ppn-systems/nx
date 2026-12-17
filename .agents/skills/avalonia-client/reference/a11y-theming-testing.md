@@ -9,7 +9,7 @@
 - **New incoming messages** in the open room: announce them through a hidden status element with
   `AutomationProperties.LiveSetting = Polite`, throttled to at most one announcement per few
   seconds. Mentions use `Assertive`.
-- **Keyboard (desktop/browser):**
+- **Keyboard (desktop):**
   - Full Tab order: rail → room list → message list → composer.
   - `Ctrl/Cmd+K` quick switcher.
   - `Alt+↑/↓` previous/next room; `Alt+Shift+↑/↓` previous/next unread.
@@ -40,13 +40,13 @@
   document. It applies only while that scope is active. Validate contrast; fall back to the
   default accent if contrast fails.
 - **Density:** comfortable (default) / compact, applied through style classes on the message list.
-- **Fonts:** Inter (embedded) is the default UI family on all heads. Use a monospace family for
-  code, with an embedded fallback on Browser. Emoji follow the strategy in
-  `message-list-and-composer.md`.
+- **Fonts:** Inter (embedded in `app/Nx.Shell` via `Avalonia.Fonts.Inter`) is the default UI
+  family on all heads. Use a monospace family for code. Emoji follow the OS color emoji fallback
+  in `message-list-and-composer.md`.
 
 ## Localization
 
-- `vi-VN` is the default and `en-US` is secondary. Strings live in `.resx` in `Nx.Client.UI`
+- `vi-VN` is the default and `en-US` is secondary. Strings live in `.resx` in `ui/Nx.UI.Components`
   (ResourceManager is trim-safe), accessed through a `LocalizationService` that raises change
   notifications for live switching.
 - Never concatenate localized fragments. Use format strings with named placeholders. Vietnamese
@@ -57,16 +57,17 @@
 
 ## UI testing
 
-- **ViewModels:** plain xUnit tests in `Nx.Client.Tests` with a fake `IUiDispatcher`
-  (synchronous), a fake transport, and an in-memory SQLite.
-- **Views:** `Avalonia.Headless.XUnit`. Cover:
-  - compiled-binding smoke (every view instantiates with its design-time VM),
-  - message list anchor behavior on prepend (assert the anchor item's screen Y is unchanged
-    within 1 px),
-  - stick-to-bottom on append,
-  - composer Enter/preedit logic with simulated text input.
+- **ViewModels & views (`tests/app/Nx.UI.Tests`):** uses `xunit` 2.9.x + `xunit.runner.visualstudio`
+  with `Avalonia.Headless` + `Avalonia.Skia` (NOT `xunit.v3` or `Avalonia.Headless.XUnit`).
+  - ViewModel tests use a fake `IUiDispatcher` (synchronous), a fake transport, and an in-memory
+    SQLite.
+  - Headless view tests cover:
+    - compiled-binding smoke (every view instantiates with its design-time VM),
+    - message list anchor behavior on prepend (assert the anchor item's screen Y is unchanged
+      within 1 px),
+    - stick-to-bottom on append,
+    - composer Enter/preedit logic with simulated text input.
 - **Snapshot tests:** render key screens in Light/Dark at 100%/200% text scale and diff them
   (TBD tooling).
-- **Manual matrix per release:** the IME matrix, the accessibility check, push on real devices
-  (Android + iOS, app killed/background/foreground), and a Browser cold-start size/time
-  measurement.
+- **Manual matrix per release:** the IME matrix, the accessibility check, and push on real devices
+  (Android + iOS, app killed/background/foreground).
