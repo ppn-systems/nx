@@ -33,7 +33,7 @@ GRANT EXECUTE ON FUNCTION nx_unaccent(text) TO nx_app;
 
 CREATE TABLE IF NOT EXISTS organization (
     id                      uuid PRIMARY KEY,
-    eyc_organization_id     text NOT NULL UNIQUE,
+    registry_organization_id text NOT NULL UNIQUE,
     slug                    text NOT NULL UNIQUE,
     name                    text NOT NULL,
     status                  smallint NOT NULL,

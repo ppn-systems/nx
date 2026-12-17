@@ -8,7 +8,7 @@ endpoints and claim guidance change.
 ## 1. Sign-in sequence (all platforms)
 
 ```
-Client                         Nx server (Nalix)                  IdP              EYC
+Client                         Nx server (Nalix)                  IdP              Tenant Registry
   | connect + handshake (pinned key) |                               |                |
   |--- AuthBegin{provider} --------->| mint nonce (bind conn, 5 min) |                |
   |<-- {nonce, client_id, authz_url params} |                        |                |
@@ -94,7 +94,7 @@ Entra:
 - No binding and no invite → `NOT_PROVISIONED` (generic message; do not reveal whether the org exists).
 - Unbind/rebind is an audited admin action (e.g. student changed Google account).
 
-## 5. Org resolution before EYC
+## 5. Org resolution before Tenant Registry
 
 - Org is determined from the binding/invite, never chosen by the client freely.
 - If the client supplied an org hint (from the choose-server or org-picker UI) and it disagrees with

@@ -10,9 +10,9 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Eyc;
 using Nx.Abstractions.Identifiers;
 using Nx.Abstractions.Realtime;
+using Nx.Abstractions.Registry;
 using Nx.Application.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
@@ -80,7 +80,7 @@ public sealed class IdentitySessionServiceTests
     {
         TestHarness harness = new(s_now);
         (OrganizationId orgId, MemberId memberId) = await harness.SeedInvitedGoogleMemberAsync(
-            "eyc-org-1",
+            "reg-org-1",
             "school-a",
             "school.edu.vn",
             "teacher@school.edu.vn",
@@ -151,16 +151,16 @@ public sealed class IdentitySessionServiceTests
     }
 
     [Fact]
-    public async Task EycOutageGrace_NewSignInFailsClosedWhileExistingSessionRespects24hSaasAnd72hSelfHost()
+    public async Task RegistryOutageGrace_NewSignInFailsClosedWhileExistingSessionRespects24hSaasAnd72hSelfHost()
     {
         TestHarness harness = new(s_now);
         (_, _) = await harness.SeedInvitedGoogleMemberAsync(
-            "eyc-selfhost",
+            "reg-selfhost",
             "selfhost-org",
             "self.vn",
             "u@self.vn",
             OrganizationRole.Member);
-        harness.Eyc.SetOrganizationMode("eyc-selfhost", EycDeploymentMode.SelfHost);
+        harness.Registry.SetOrganizationMode("reg-selfhost", RegistryDeploymentMode.SelfHost);
 
         BeginOidcSignInOutcome begin = harness.Service.BeginOidcSignIn(1UL);
         Guid deviceId = Guid.NewGuid();
@@ -173,13 +173,13 @@ public sealed class IdentitySessionServiceTests
         });
         Assert.True(signIn.Succeeded);
 
-        // Warm last-known-good via one rotation while EYC is up.
+        // Warm last-known-good via one rotation while the tenant registry is up.
         AuthenticateSessionOutcome warm = await harness.Service.AuthenticateSessionAsync(signIn.SessionToken, deviceId);
         Assert.True(warm.Succeeded);
         string activeToken = warm.RotatedSessionToken;
 
-        // Now make EYC return Unavailable and advance past 10-min cache TTL.
-        harness.Eyc.ForceUnavailable = true;
+        // Now make the tenant registry return Unavailable and advance past 10-min cache TTL.
+        harness.Registry.ForceUnavailable = true;
         harness.Time.Advance(TimeSpan.FromMinutes(15));
 
         // New sign-in MUST fail closed immediately.
@@ -212,14 +212,14 @@ public sealed class IdentitySessionServiceTests
     {
         TestHarness harness = new(s_now);
         (OrganizationId orgA, MemberId adminA) = await harness.SeedInvitedGoogleMemberAsync(
-            "eyc-a",
+            "reg-a",
             "org-a",
             "a.vn",
             "admin@a.vn",
             OrganizationRole.Admin);
-        MemberId memberA = await harness.SeedAdditionalInvitedMemberAsync(orgA, "eyc-a", "m@a.vn", OrganizationRole.Member);
+        MemberId memberA = await harness.SeedAdditionalInvitedMemberAsync(orgA, "reg-a", "m@a.vn", OrganizationRole.Member);
         (_, MemberId memberB) = await harness.SeedInvitedGoogleMemberAsync(
-            "eyc-b",
+            "reg-b",
             "org-b",
             "b.vn",
             "user@b.vn",
@@ -250,7 +250,7 @@ public sealed class IdentitySessionServiceTests
 
         public InMemoryIdentityStore Store { get; } = new();
 
-        public ScenarioEycRegistry Eyc { get; }
+        public ScenarioTenantRegistry Registry { get; }
 
         public RecordingRealtimePublisher Realtime { get; } = new();
 
@@ -259,13 +259,13 @@ public sealed class IdentitySessionServiceTests
         public TestHarness(DateTimeOffset start)
         {
             this.Time = new FakeTimeProvider(start);
-            this.Eyc = new ScenarioEycRegistry(this.Time);
-            CachingEycRegistryDecorator cachingEyc = new(this.Eyc, this.Time);
+            this.Registry = new ScenarioTenantRegistry(this.Time);
+            CachingTenantRegistryDecorator cachingRegistry = new(this.Registry, this.Time);
             ConnectionNonceStore nonceStore = new(this.Time);
             this.Service = new IdentitySessionService(
                 this.Store,
                 new SandboxOidcVerifier("Development"),
-                cachingEyc,
+                cachingRegistry,
                 nonceStore,
                 this.Realtime,
                 new UuidV7IdGenerator(),
@@ -275,7 +275,7 @@ public sealed class IdentitySessionServiceTests
         }
 
         public async Task<(OrganizationId OrganizationId, MemberId MemberId)> SeedInvitedGoogleMemberAsync(
-            string eycOrgId,
+            string registryOrgId,
             string slug,
             string domain,
             string email,
@@ -285,7 +285,7 @@ public sealed class IdentitySessionServiceTests
             await this.Store.UpsertOrganizationAsync(new OrganizationRecord
             {
                 Id = orgId,
-                EycOrganizationId = eycOrgId,
+                RegistryOrganizationId = registryOrgId,
                 Slug = slug,
                 Name = slug,
                 Status = OrganizationStatus.Active,
@@ -293,14 +293,14 @@ public sealed class IdentitySessionServiceTests
                 CreatedAt = this.Time.GetUtcNow(),
             }).ConfigureAwait(true);
 
-            this.Eyc.SetOrganization(eycOrgId, EycOrganizationStatus.Registered, EycDeploymentMode.Saas);
-            MemberId memberId = await this.SeedAdditionalInvitedMemberAsync(orgId, eycOrgId, email, role).ConfigureAwait(true);
+            this.Registry.SetOrganization(registryOrgId, RegistryOrganizationStatus.Registered, RegistryDeploymentMode.Saas);
+            MemberId memberId = await this.SeedAdditionalInvitedMemberAsync(orgId, registryOrgId, email, role).ConfigureAwait(true);
             return (orgId, memberId);
         }
 
         public async Task<MemberId> SeedAdditionalInvitedMemberAsync(
             OrganizationId orgId,
-            string eycOrgId,
+            string registryOrgId,
             string email,
             OrganizationRole role)
         {
@@ -332,7 +332,7 @@ public sealed class IdentitySessionServiceTests
                     CreatedAt = now,
                 }).ConfigureAwait(true);
 
-            this.Eyc.AllowAllForOrg(eycOrgId);
+            this.Registry.AllowAllForOrg(registryOrgId);
             return memberId;
         }
 
@@ -353,84 +353,84 @@ public sealed class IdentitySessionServiceTests
         }
     }
 
-    private sealed class ScenarioEycRegistry(TimeProvider time) : IEycRegistry
+    private sealed class ScenarioTenantRegistry(TimeProvider time) : ITenantRegistry
     {
-        private readonly Dictionary<string, (EycOrganizationStatus Status, EycDeploymentMode Mode)> _orgs = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, (RegistryOrganizationStatus Status, RegistryDeploymentMode Mode)> _orgs = new(StringComparer.Ordinal);
         private readonly HashSet<string> _allowedAccountOrgs = new(StringComparer.Ordinal);
 
         public bool ForceUnavailable { get; set; }
 
-        public void SetOrganization(string eycOrgId, EycOrganizationStatus status, EycDeploymentMode mode)
-            => _orgs[eycOrgId] = (status, mode);
+        public void SetOrganization(string registryOrgId, RegistryOrganizationStatus status, RegistryDeploymentMode mode)
+            => _orgs[registryOrgId] = (status, mode);
 
-        public void SetOrganizationMode(string eycOrgId, EycDeploymentMode mode)
+        public void SetOrganizationMode(string registryOrgId, RegistryDeploymentMode mode)
         {
-            if (_orgs.TryGetValue(eycOrgId, out (EycOrganizationStatus Status, EycDeploymentMode Mode) existing))
+            if (_orgs.TryGetValue(registryOrgId, out (RegistryOrganizationStatus Status, RegistryDeploymentMode Mode) existing))
             {
-                _orgs[eycOrgId] = (existing.Status, mode);
+                _orgs[registryOrgId] = (existing.Status, mode);
             }
         }
 
-        public void AllowAllForOrg(string eycOrgId) => _ = _allowedAccountOrgs.Add(eycOrgId);
+        public void AllowAllForOrg(string registryOrgId) => _ = _allowedAccountOrgs.Add(registryOrgId);
 
-        public ValueTask<EycResult<EycOrganization>> CheckOrganizationAsync(EycOrganizationQuery query, CancellationToken ct = default)
+        public ValueTask<RegistryResult<RegistryOrganization>> CheckOrganizationAsync(RegistryOrganizationQuery query, CancellationToken ct = default)
         {
             _ = ct;
             if (this.ForceUnavailable)
             {
-                return ValueTask.FromResult(EycResult.Failure<EycOrganization>(
-                    new EycError(EycErrorCode.Unavailable, true, "c1")));
+                return ValueTask.FromResult(RegistryResult.Failure<RegistryOrganization>(
+                    new RegistryError(RegistryErrorCode.Unavailable, true, "c1")));
             }
 
-            if (query.EycOrganizationId is not null
-                && _orgs.TryGetValue(query.EycOrganizationId, out (EycOrganizationStatus Status, EycDeploymentMode Mode) org))
+            if (query.RegistryOrganizationId is not null
+                && _orgs.TryGetValue(query.RegistryOrganizationId, out (RegistryOrganizationStatus Status, RegistryDeploymentMode Mode) org))
             {
-                return ValueTask.FromResult(EycResult.Success(new EycOrganization
+                return ValueTask.FromResult(RegistryResult.Success(new RegistryOrganization
                 {
-                    EycOrganizationId = query.EycOrganizationId,
+                    RegistryOrganizationId = query.RegistryOrganizationId,
                     Status = org.Status,
-                    DisplayName = query.EycOrganizationId,
+                    DisplayName = query.RegistryOrganizationId,
                     Mode = org.Mode,
-                    Entitlements = new EycEntitlements(100, true, 365),
+                    Entitlements = new RegistryEntitlements(100, true, 365),
                     IssuedAt = time.GetUtcNow(),
                 }));
             }
 
-            return ValueTask.FromResult(EycResult.Failure<EycOrganization>(
-                new EycError(EycErrorCode.NotRegistered, false, "c2")));
+            return ValueTask.FromResult(RegistryResult.Failure<RegistryOrganization>(
+                new RegistryError(RegistryErrorCode.NotRegistered, false, "c2")));
         }
 
-        public ValueTask<EycResult<EycAccount>> CheckAccountAsync(EycAccountQuery query, CancellationToken ct = default)
+        public ValueTask<RegistryResult<RegistryAccount>> CheckAccountAsync(RegistryAccountQuery query, CancellationToken ct = default)
         {
             _ = ct;
             if (this.ForceUnavailable)
             {
-                return ValueTask.FromResult(EycResult.Failure<EycAccount>(
-                    new EycError(EycErrorCode.Unavailable, true, "c3")));
+                return ValueTask.FromResult(RegistryResult.Failure<RegistryAccount>(
+                    new RegistryError(RegistryErrorCode.Unavailable, true, "c3")));
             }
 
-            if (_allowedAccountOrgs.Contains(query.EycOrganizationId))
+            if (_allowedAccountOrgs.Contains(query.RegistryOrganizationId))
             {
-                return ValueTask.FromResult(EycResult.Success(new EycAccount
+                return ValueTask.FromResult(RegistryResult.Success(new RegistryAccount
                 {
-                    EycAccountId = query.Subject,
-                    Status = EycAccountStatus.Registered,
+                    RegistryAccountId = query.Subject,
+                    Status = RegistryAccountStatus.Registered,
                     IssuedAt = time.GetUtcNow(),
                 }));
             }
 
-            return ValueTask.FromResult(EycResult.Failure<EycAccount>(
-                new EycError(EycErrorCode.NotRegistered, false, "c4")));
+            return ValueTask.FromResult(RegistryResult.Failure<RegistryAccount>(
+                new RegistryError(RegistryErrorCode.NotRegistered, false, "c4")));
         }
 
-        public ValueTask<EycResult<EycActivation>> ActivateServerAsync(EycActivationRequest request, CancellationToken ct = default)
+        public ValueTask<RegistryResult<ServerActivation>> ActivateServerAsync(ServerActivationRequest request, CancellationToken ct = default)
             => throw new NotSupportedException();
 
-        public ValueTask<EycResult<EycActivation>> RenewActivationAsync(EycRenewRequest request, CancellationToken ct = default)
+        public ValueTask<RegistryResult<ServerActivation>> RenewActivationAsync(ServerActivationRenewRequest request, CancellationToken ct = default)
             => throw new NotSupportedException();
 
-        public ValueTask<EycResult<EycServerStatus>> GetServerStatusAsync(string serverId, CancellationToken ct = default)
-            => ValueTask.FromResult(EycResult.Success(new EycServerStatus(EycServerStatusKind.Active, time.GetUtcNow())));
+        public ValueTask<RegistryResult<RegistryServerStatus>> GetServerStatusAsync(string serverId, CancellationToken ct = default)
+            => ValueTask.FromResult(RegistryResult.Success(new RegistryServerStatus(RegistryServerStatusKind.Active, time.GetUtcNow())));
     }
 
     private sealed class RecordingRealtimePublisher : IRealtimePublisher

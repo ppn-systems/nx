@@ -18,7 +18,7 @@ Sidecar and server share the DB; sidecar never implements chat logic. Sidecar �
 ## 2. Transport security & TLS
 
 - Nalix TCP: Nalix X25519 handshake + ChaCha20-Poly1305 is the encryption; no TLS needed on that
-  port. Client pins the server key from the EYC-signed discovery doc (`AllowTofu=false`) and sets
+  port. Client pins the server key from the Tenant Registry-signed discovery doc (`AllowTofu=false`) and sets
   `EncryptRequestsByDefault=true` (Nalix `TransportOptions`, verified) when TLS is absent.
 - WebSocket (fallback for restrictive networks): TLS (`wss://`) at the reverse proxy; Nalix encryption still on inside (defense in depth).
   TBD: whether to disable inner encryption on WSS for CPU savings — default keep it.
@@ -35,11 +35,11 @@ Sidecar and server share the DB; sidecar never implements chat logic. Sidecar �
   node exactly. Shared or per-node PostgreSQL: TBD (default: one PostgreSQL cluster per node group;
   org data never split across clusters).
 - Control plane keeps `org_routes(org_id, node_id, state[active|moving|readonly], epoch)` and
-  `nodes(node_id, realtime_endpoints, x25519_pub, activation)`. TBD: control plane lives in EYC or
+  `nodes(node_id, realtime_endpoints, x25519_pub, activation)`. TBD: control plane lives in Tenant Registry or
   in a small Nx control service (no backplane either way).
 - Client reach (default, "redirect-after-auth"):
   1. Client connects to the SaaS entry host from the discovery doc (any node).
-  2. Signs in (OIDC + EYC). Node resolves `org_id → node_id`.
+  2. Signs in (OIDC + Tenant Registry). Node resolves `org_id → node_id`.
   3. If not local: reply `Redirect{endpoint, node_x25519_pub, handoff_ticket}`; ticket is opaque,
      single-use, 60 s, bound to `(org_id, account_id, device_id)` and validated by the target node
      against the shared DB/control plane. The target node key must appear in the SaaS discovery doc
@@ -65,7 +65,7 @@ Rules:
   meant to survive `docker inspect` review (TBD: accept env for small installs).
 - Only `proxy` (443) and the Nalix TCP port are published; postgres/minio stay on the internal network.
   MinIO presigned URLs must use the public hostname (proxy route), not the internal one.
-- First-run wizard (admin client, over Nalix packets): enter EYC activation code → activation →
+- First-run wizard (admin client, over Nalix packets): enter Tenant Registry activation code → activation →
   configure IdPs (Google client IDs/secret, Entra app id + allowed tenants) → create first org owner
   binding.
 - Sizing guide TBD (benchmark per 1k concurrent users).
@@ -94,7 +94,7 @@ Rules:
   "server_public_key": "<X25519 hex>",
   "nodes": [ { "node_id": "n1", "x25519_pub": "...", "realtime": [ ... ] } ],   // SaaS only
   "files_base_url": "https://chat.abc.edu.vn/files",
-  "activation": { "proof": "<base64 canonical payload>", "sig": "<base64>", "key_id": "eyc-2026-1", "not_after": "2027-01-15T00:00:00Z" },
+  "activation": { "proof": "<base64 canonical payload>", "sig": "<base64>", "key_id": "nx-2026-1", "not_after": "2027-01-15T00:00:00Z" },
   "privacy_notice_url": "https://...",
   "min_client_version": { "windows": "1.3.0", "android": "1.3.0" }
 }
@@ -102,12 +102,12 @@ Rules:
 
 Client verification on the choose-server screen (all must pass, else refuse):
 1. Fetch over HTTPS with normal certificate validation (no user overrides).
-2. Verify `activation.sig` over `activation.proof` with a compiled-in EYC root key (`key_id` known).
+2. Verify `activation.sig` over `activation.proof` with a compiled-in Tenant Registry root key (`key_id` known).
 3. Proof's `hostname` == the host the user entered; proof's `x25519_pub` == `server_public_key`
    (and SaaS: every `nodes[].x25519_pub` is covered by the proof or a per-node proof);
    `endpoints_hash` matches `realtime`; `now < not_after` (TBD tolerance for client clock skew).
 4. `wire_protocol_version == WireProtocol.Version` (exact equality); else "update app" / "server too old".
-5. TBD: online check with EYC (revocation) — default: required on first add, best-effort afterwards.
+5. TBD: online check with Tenant Registry (revocation) — default: required on first add, best-effort afterwards.
 6. Store a server profile `{host, server_public_key, home_node?}`; key change later = re-run full
    verification and show a security warning if the proof is invalid.
 Fields not covered by the signature (`server_name`, `logo_url`, auth client IDs) are display/config

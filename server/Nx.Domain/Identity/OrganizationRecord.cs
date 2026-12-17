@@ -16,8 +16,8 @@ public sealed record OrganizationRecord
     /// <summary>Nx organization identifier.</summary>
     public required OrganizationId Id { get; init; }
 
-    /// <summary>External EYC organization identifier.</summary>
-    public required string EycOrganizationId { get; init; }
+    /// <summary>External tenant registry organization identifier.</summary>
+    public required string RegistryOrganizationId { get; init; }
 
     /// <summary>Unique URL-safe organization slug.</summary>
     public required string Slug { get; init; }

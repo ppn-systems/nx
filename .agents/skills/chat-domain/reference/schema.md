@@ -1,7 +1,7 @@
 # Chat schema (PostgreSQL) and query shapes
 
 Guidance for the Nx chat tables. DDL here is normative in shape (keys, constraints,
-indexes); column lists may grow. Identity/auth tables (IdP subjects, EYC registration)
+indexes); column lists may grow. Identity/auth tables (IdP subjects, Tenant Registry registration)
 belong to the auth domain and are only referenced here.
 
 ## Conventions
@@ -340,5 +340,5 @@ policy; per-org batched deletes are always required as a fallback.
   reflection fallback ships in the AOT server.
 - Map rows to `readonly record struct`/sealed records; no `dynamic`, no `SELECT *`.
 - Pass arrays as `uuid[]`/`bigint[]` parameters (`= ANY(@Ids)`), never string-concatenate.
-- Bulk import/backfill (EYC migration): binary `COPY` via Npgsql, not row-by-row inserts.
+- Bulk import/backfill (Tenant Registry migration): binary `COPY` via Npgsql, not row-by-row inserts.
 - Set `statement_timeout` per command class (sync/history short; purge long, separate role).

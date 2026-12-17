@@ -9,14 +9,14 @@ using Nx.Domain.Identifiers;
 namespace Nx.Application.Identity;
 
 /// <summary>
-/// Application service orchestrating OIDC sign-in, EYC checks, device session issuance/rotation, and revocation.
+/// Application service orchestrating OIDC sign-in, tenant registry checks, device session issuance/rotation, and revocation.
 /// </summary>
 public interface IIdentitySessionService
 {
     /// <summary>Mints a single-use OIDC nonce bound to <paramref name="connectionKey"/>.</summary>
     BeginOidcSignInOutcome BeginOidcSignIn(ulong connectionKey);
 
-    /// <summary>Completes OIDC sign-in, verifies EYC status, binds invites, and issues a device session.</summary>
+    /// <summary>Completes OIDC sign-in, verifies tenant registry status, binds invites, and issues a device session.</summary>
     Task<CompleteOidcSignInOutcome> CompleteOidcSignInAsync(
         CompleteOidcSignInCommand command,
         CancellationToken ct = default);

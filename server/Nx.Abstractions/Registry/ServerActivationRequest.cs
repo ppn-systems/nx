@@ -3,14 +3,14 @@
 
 using System.Collections.Generic;
 
-namespace Nx.Abstractions.Eyc;
+namespace Nx.Abstractions.Registry;
 
 /// <summary>
-/// Request payload for activating an Nx server instance with EYC.
+/// Request payload for activating an Nx server instance with the tenant registry.
 /// </summary>
-public sealed record EycActivationRequest
+public sealed record ServerActivationRequest
 {
-    /// <summary>One-time activation code issued by EYC.</summary>
+    /// <summary>One-time activation code issued by the tenant registry.</summary>
     public required string ActivationCode { get; init; }
 
     /// <summary>Hex-encoded 32-byte X25519 server public key.</summary>

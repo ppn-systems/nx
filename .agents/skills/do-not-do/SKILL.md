@@ -20,9 +20,9 @@ The full mechanics live in the owning skill. Where an owner reads "… domain sk
 | Read, write, join, search, count, or fan out across organizations. That includes cross-org DMs, friending, shared channels, and a global user directory | Scope everything by the session's `OrgId`. The directory is the members of that org | `identity-and-deployment`, `testing` |
 | Trust an `OrgId`, `UserId`, or role sent by the client | Derive them from the authenticated Nalix session. Re-check resource membership in the service | `review-gates` Gate 4 |
 | Write a SQL statement without `organization_id` scoping, or grow the allowlist silently | Scope the statement, or add an allowlist entry with a reason and get a security review | `testing` (isolation reference) |
-| Add self sign-up, public registration, or invite-by-anyone | Org admins create and invite accounts. Sign-in is Google/Entra, then the EYC registry check | `identity-and-deployment` |
-| Accept a server in "choose server" that EYC does not list as activated, or skip key pinning | Discovery checks EYC registration and pins the server key | `identity-and-deployment` |
-| Implement an EYC service, or hardcode its behavior beyond the contract | Code against the abstract EYC contract and fake it in tests | `identity-and-deployment` |
+| Add self sign-up, public registration, or invite-by-anyone | Org admins create and invite accounts. Sign-in is Google/Entra, then the Tenant Registry registry check | `identity-and-deployment` |
+| Accept a server in "choose server" that Tenant Registry does not list as activated, or skip key pinning | Discovery checks Tenant Registry registration and pins the server key | `identity-and-deployment` |
+| Implement an Tenant Registry service, or hardcode its behavior beyond the contract | Code against the abstract Tenant Registry contract and fake it in tests | `identity-and-deployment` |
 | Keep per-org state in statics, or assume multi-node for one org | Use injected per-org services. Keep the backplane seam and do not build Redis/Valkey | architecture domain skill |
 
 ## Data access & serialization

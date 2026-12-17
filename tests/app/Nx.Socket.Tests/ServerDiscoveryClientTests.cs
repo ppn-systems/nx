@@ -94,10 +94,10 @@ public sealed class ServerDiscoveryClientTests
     }
 
     [Fact]
-    public async Task FetchAsync_MissingEycActivationToken_ReturnsMissingActivationProof()
+    public async Task FetchAsync_MissingActivationToken_ReturnsMissingActivationProof()
     {
         ServerDiscoveryDocument doc = CreateValidDocument();
-        doc.EycActivationToken = string.Empty;
+        doc.ActivationToken = string.Empty;
         using HttpClient httpClient = CreateStubClient(HttpStatusCode.OK, Serialize(doc));
         ServerDiscoveryClient client = new(httpClient);
 
@@ -125,8 +125,8 @@ public sealed class ServerDiscoveryClientTests
         using ECDsa signingKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         ServerDiscoveryDocument doc = CreateValidDocument();
         DateTimeOffset now = DateTimeOffset.UtcNow;
-        doc.EycActivationToken = EycActivationProofVerifier.CreateSignedProofBase64(
-            new EycActivationProofPayload
+        doc.ActivationToken = ServerActivationProofVerifier.CreateSignedProofBase64(
+            new ServerActivationProofPayload
             {
                 Version = 1,
                 ServerId = doc.ServerId,
@@ -136,13 +136,13 @@ public sealed class ServerDiscoveryClientTests
                 WireProtocolVersion = doc.WireProtocolVersion,
                 NotBeforeUnixSeconds = now.AddMinutes(-5).ToUnixTimeSeconds(),
                 NotAfterUnixSeconds = now.AddDays(30).ToUnixTimeSeconds(),
-                KeyId = "eyc-root-1",
+                KeyId = "nx-root-1",
             },
             signingKey);
 
         Dictionary<string, byte[]> trustedKeys = new(StringComparer.Ordinal)
         {
-            ["eyc-root-1"] = signingKey.ExportSubjectPublicKeyInfo(),
+            ["nx-root-1"] = signingKey.ExportSubjectPublicKeyInfo(),
         };
 
         using HttpClient httpClient = CreateStubClient(HttpStatusCode.OK, Serialize(doc));
@@ -161,8 +161,8 @@ public sealed class ServerDiscoveryClientTests
         using ECDsa wrongKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         ServerDiscoveryDocument doc = CreateValidDocument();
         DateTimeOffset now = DateTimeOffset.UtcNow;
-        doc.EycActivationToken = EycActivationProofVerifier.CreateSignedProofBase64(
-            new EycActivationProofPayload
+        doc.ActivationToken = ServerActivationProofVerifier.CreateSignedProofBase64(
+            new ServerActivationProofPayload
             {
                 Version = 1,
                 ServerId = doc.ServerId,
@@ -172,13 +172,13 @@ public sealed class ServerDiscoveryClientTests
                 WireProtocolVersion = doc.WireProtocolVersion,
                 NotBeforeUnixSeconds = now.AddMinutes(-5).ToUnixTimeSeconds(),
                 NotAfterUnixSeconds = now.AddDays(30).ToUnixTimeSeconds(),
-                KeyId = "eyc-root-1",
+                KeyId = "nx-root-1",
             },
             signingKey);
 
         Dictionary<string, byte[]> wrongTrustedKeys = new(StringComparer.Ordinal)
         {
-            ["eyc-root-1"] = wrongKey.ExportSubjectPublicKeyInfo(),
+            ["nx-root-1"] = wrongKey.ExportSubjectPublicKeyInfo(),
         };
 
         using HttpClient httpClient = CreateStubClient(HttpStatusCode.OK, Serialize(doc));
@@ -199,7 +199,7 @@ public sealed class ServerDiscoveryClientTests
             WebSocketUrl = wsUrl,
             ServerPublicKeyHex = s_validKeyHex,
             AuthProviders = ["google", "entra"],
-            EycActivationToken = "eyc-token",
+            ActivationToken = "act-token",
         };
 
     private static string Serialize(ServerDiscoveryDocument doc)

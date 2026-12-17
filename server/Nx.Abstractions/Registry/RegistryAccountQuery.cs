@@ -1,15 +1,15 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
-namespace Nx.Abstractions.Eyc;
+namespace Nx.Abstractions.Registry;
 
 /// <summary>
-/// Query payload for checking account registration with EYC.
+/// Query payload for checking account registration with the tenant registry.
 /// </summary>
-public sealed record EycAccountQuery
+public sealed record RegistryAccountQuery
 {
-    /// <summary>External EYC organization identifier.</summary>
-    public required string EycOrganizationId { get; init; }
+    /// <summary>External tenant registry organization identifier.</summary>
+    public required string RegistryOrganizationId { get; init; }
 
     /// <summary>External identity provider name.</summary>
     public required string Provider { get; init; }

@@ -1,12 +1,12 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
-namespace Nx.Abstractions.Eyc;
+namespace Nx.Abstractions.Registry;
 
 /// <summary>
-/// Registration status of an organization in EYC.
+/// Registration status of an organization in the tenant registry.
 /// </summary>
-public enum EycOrganizationStatus
+public enum RegistryOrganizationStatus
 {
     /// <summary>Organization is registered and active.</summary>
     Registered = 1,

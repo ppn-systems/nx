@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using Xunit;
 
 namespace Nx.Architecture.Tests;
@@ -324,5 +325,49 @@ public sealed class LayerDependencyTests
         Assert.True(
             violations.Count == 0,
             $"Missing required 2-line PPN Systems Apache-2.0 header in:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
+    }
+
+    [Fact]
+    public void NoSourceOrSchemaFiles_ContainLegacyCustomerIdentifier()
+    {
+        string token = string.Concat("e", "y", "c");
+        Regex pattern = new(
+            $@"(?<![A-Za-z])(?:{token.ToUpperInvariant()}|{char.ToUpperInvariant(token[0])}{token[1..]}(?=[A-Z0-9_]|$)|{token}(?=[A-Z0-9_\-]|$))",
+            RegexOptions.CultureInvariant);
+
+        string[] roots = ["contracts", "server", "satellites", "ui", "app", "tests"];
+        List<string> violations = [];
+
+        foreach (string root in roots)
+        {
+            string dir = Path.Combine(RepositoryLayout.Root, root);
+            if (!Directory.Exists(dir))
+            {
+                continue;
+            }
+
+            foreach (string file in Directory.EnumerateFiles(dir, "*.*", SearchOption.AllDirectories)
+                .Where(static f => f.EndsWith(".cs", StringComparison.OrdinalIgnoreCase)
+                    || f.EndsWith(".sql", StringComparison.OrdinalIgnoreCase))
+                .OrderBy(static p => p, StringComparer.Ordinal))
+            {
+                string normalizedPath = file.Replace('\\', '/');
+                if (normalizedPath.Contains("/bin/", StringComparison.OrdinalIgnoreCase)
+                    || normalizedPath.Contains("/obj/", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                string content = File.ReadAllText(file);
+                if (pattern.IsMatch(content))
+                {
+                    violations.Add(RepositoryLayout.Relative(file));
+                }
+            }
+        }
+
+        Assert.True(
+            violations.Count == 0,
+            $"Found customer-specific identifier in:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
     }
 }

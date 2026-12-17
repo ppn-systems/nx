@@ -15,11 +15,11 @@ internal static class IdentitySql
     public const string UpsertOrganization =
         """
         INSERT INTO organization (
-            id, eyc_organization_id, slug, name, status,
+            id, registry_organization_id, slug, name, status,
             allowed_google_domains, allowed_entra_tenants, allow_consumer_google, home_websocket_url, created_at)
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
         ON CONFLICT (id) DO UPDATE SET
-            eyc_organization_id = EXCLUDED.eyc_organization_id,
+            registry_organization_id = EXCLUDED.registry_organization_id,
             slug = EXCLUDED.slug,
             name = EXCLUDED.name,
             status = EXCLUDED.status,
@@ -31,7 +31,7 @@ internal static class IdentitySql
 
     public const string GetOrganizationById =
         """
-        SELECT id, eyc_organization_id, slug, name, status,
+        SELECT id, registry_organization_id, slug, name, status,
                allowed_google_domains, allowed_entra_tenants, allow_consumer_google, home_websocket_url, created_at
         FROM organization
         WHERE id = $1;
@@ -39,7 +39,7 @@ internal static class IdentitySql
 
     public const string ListOrganizationsBySlugHint =
         """
-        SELECT id, eyc_organization_id, slug, name, status,
+        SELECT id, registry_organization_id, slug, name, status,
                allowed_google_domains, allowed_entra_tenants, allow_consumer_google, home_websocket_url, created_at
         FROM organization
         WHERE lower(slug) = lower($1);
@@ -47,7 +47,7 @@ internal static class IdentitySql
 
     public const string ListCandidateOrganizations =
         """
-        SELECT id, eyc_organization_id, slug, name, status,
+        SELECT id, registry_organization_id, slug, name, status,
                allowed_google_domains, allowed_entra_tenants, allow_consumer_google, home_websocket_url, created_at
         FROM organization
         ORDER BY created_at ASC;

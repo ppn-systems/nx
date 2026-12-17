@@ -10,21 +10,21 @@ using Nx.Contracts.Common.Discovery;
 namespace Nx.Contracts.Common.Activation;
 
 /// <summary>
-/// Signs and verifies EYC server activation proofs using ECDSA P-256 (SHA-256) in a Native AOT-safe manner.
+/// Signs and verifies server activation proofs using ECDSA P-256 (SHA-256) in a Native AOT-safe manner.
 /// </summary>
-public static class EycActivationProofVerifier
+public static class ServerActivationProofVerifier
 {
     private const int SupportedVersion = 1;
     private const int P256KeySizeBits = 256;
 
     /// <summary>
     /// Serializes and signs <paramref name="payload"/> using <paramref name="signingKey"/>, returning
-    /// a Base64-encoded <see cref="SignedServerActivationProof"/> envelope suitable for <c>eycActivationToken</c>.
+    /// a Base64-encoded <see cref="SignedServerActivationProof"/> envelope suitable for <c>activationToken</c>.
     /// </summary>
     /// <param name="payload">Canonical activation proof payload.</param>
     /// <param name="signingKey">ECDSA P-256 private signing key.</param>
     /// <returns>Base64-encoded signed activation proof token.</returns>
-    public static string CreateSignedProofBase64(EycActivationProofPayload payload, ECDsa signingKey)
+    public static string CreateSignedProofBase64(ServerActivationProofPayload payload, ECDsa signingKey)
     {
         ArgumentNullException.ThrowIfNull(payload);
         ArgumentNullException.ThrowIfNull(signingKey);
@@ -36,7 +36,7 @@ public static class EycActivationProofVerifier
 
         byte[] payloadBytes = JsonSerializer.SerializeToUtf8Bytes(
             payload,
-            ActivationProofJsonContext.Default.EycActivationProofPayload);
+            ActivationProofJsonContext.Default.ServerActivationProofPayload);
 
         byte[] signatureBytes = signingKey.SignData(
             payloadBytes,
@@ -58,12 +58,12 @@ public static class EycActivationProofVerifier
     }
 
     /// <summary>
-    /// Verifies an activation proof token against <paramref name="document"/>, trusted EYC SPKI public keys,
+    /// Verifies an activation proof token against <paramref name="document"/>, trusted SPKI public keys,
     /// and the current UTC timestamp <paramref name="nowUtc"/>.
     /// </summary>
     /// <param name="activationProofBase64">Base64-encoded <see cref="SignedServerActivationProof"/> token.</param>
     /// <param name="document">Discovery document whose identity fields must match the signed payload.</param>
-    /// <param name="trustedSpkiPublicKeysByKeyId">Trusted EYC SubjectPublicKeyInfo DER public keys indexed by <c>keyId</c>.</param>
+    /// <param name="trustedSpkiPublicKeysByKeyId">Trusted tenant registry SubjectPublicKeyInfo DER public keys indexed by <c>keyId</c>.</param>
     /// <param name="nowUtc">Current UTC timestamp for validity window checks.</param>
     /// <param name="verifiedPayload">Receives the verified payload when validation succeeds.</param>
     /// <returns><see langword="true"/> if signature, key binding, and validity window all pass; otherwise <see langword="false"/>.</returns>
@@ -72,7 +72,7 @@ public static class EycActivationProofVerifier
         ServerDiscoveryDocument document,
         IReadOnlyDictionary<string, byte[]> trustedSpkiPublicKeysByKeyId,
         DateTimeOffset nowUtc,
-        out EycActivationProofPayload? verifiedPayload)
+        out ServerActivationProofPayload? verifiedPayload)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(trustedSpkiPublicKeysByKeyId);
@@ -144,12 +144,12 @@ public static class EycActivationProofVerifier
             return false;
         }
 
-        EycActivationProofPayload? payload;
+        ServerActivationProofPayload? payload;
         try
         {
             payload = JsonSerializer.Deserialize(
                 payloadBytes,
-                ActivationProofJsonContext.Default.EycActivationProofPayload);
+                ActivationProofJsonContext.Default.ServerActivationProofPayload);
         }
         catch (JsonException)
         {

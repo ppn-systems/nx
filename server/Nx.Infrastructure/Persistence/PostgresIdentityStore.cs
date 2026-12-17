@@ -600,7 +600,7 @@ public sealed class PostgresIdentityStore : IIdentityStore
         {
             using NpgsqlCommand cmd = new(IdentitySql.UpsertOrganization, conn);
             _ = cmd.Parameters.AddWithValue(organization.Id.Value);
-            _ = cmd.Parameters.AddWithValue(organization.EycOrganizationId);
+            _ = cmd.Parameters.AddWithValue(organization.RegistryOrganizationId);
             _ = cmd.Parameters.AddWithValue(organization.Slug);
             _ = cmd.Parameters.AddWithValue(organization.Name);
             _ = cmd.Parameters.AddWithValue((short)organization.Status);
@@ -780,7 +780,7 @@ public sealed class PostgresIdentityStore : IIdentityStore
         => new()
         {
             Id = new OrganizationId(reader.GetGuid(0)),
-            EycOrganizationId = reader.GetString(1),
+            RegistryOrganizationId = reader.GetString(1),
             Slug = reader.GetString(2),
             Name = reader.GetString(3),
             Status = (OrganizationStatus)reader.GetInt16(4),

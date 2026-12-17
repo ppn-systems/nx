@@ -11,7 +11,7 @@ using Xunit;
 
 namespace Nx.Contracts.Tests;
 
-public sealed class EycActivationProofVerifierTests
+public sealed class ServerActivationProofVerifierTests
 {
     private static readonly DateTimeOffset s_now = new(2026, 12, 17, 12, 0, 0, TimeSpan.Zero);
 
@@ -20,15 +20,15 @@ public sealed class EycActivationProofVerifierTests
     {
         using ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         ServerDiscoveryDocument doc = CreateDocument();
-        EycActivationProofPayload payload = CreatePayload(doc, "eyc-root-1", s_now.AddMinutes(-5), s_now.AddDays(30));
-        string token = EycActivationProofVerifier.CreateSignedProofBase64(payload, key);
+        ServerActivationProofPayload payload = CreatePayload(doc, "nx-root-1", s_now.AddMinutes(-5), s_now.AddDays(30));
+        string token = ServerActivationProofVerifier.CreateSignedProofBase64(payload, key);
 
         Dictionary<string, byte[]> trusted = new(StringComparer.Ordinal)
         {
-            ["eyc-root-1"] = key.ExportSubjectPublicKeyInfo(),
+            ["nx-root-1"] = key.ExportSubjectPublicKeyInfo(),
         };
 
-        bool ok = EycActivationProofVerifier.TryVerify(token, doc, trusted, s_now, out EycActivationProofPayload? verified);
+        bool ok = ServerActivationProofVerifier.TryVerify(token, doc, trusted, s_now, out ServerActivationProofPayload? verified);
 
         Assert.True(ok);
         Assert.NotNull(verified);
@@ -40,16 +40,16 @@ public sealed class EycActivationProofVerifierTests
     {
         using ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         ServerDiscoveryDocument doc = CreateDocument();
-        EycActivationProofPayload payload = CreatePayload(doc, "eyc-root-1", s_now.AddMinutes(-5), s_now.AddDays(30));
-        string token = EycActivationProofVerifier.CreateSignedProofBase64(payload, key);
+        ServerActivationProofPayload payload = CreatePayload(doc, "nx-root-1", s_now.AddMinutes(-5), s_now.AddDays(30));
+        string token = ServerActivationProofVerifier.CreateSignedProofBase64(payload, key);
         doc.WebSocketUrl = "wss://evil.example.com/ws/";
 
         Dictionary<string, byte[]> trusted = new(StringComparer.Ordinal)
         {
-            ["eyc-root-1"] = key.ExportSubjectPublicKeyInfo(),
+            ["nx-root-1"] = key.ExportSubjectPublicKeyInfo(),
         };
 
-        bool ok = EycActivationProofVerifier.TryVerify(token, doc, trusted, s_now, out _);
+        bool ok = ServerActivationProofVerifier.TryVerify(token, doc, trusted, s_now, out _);
 
         Assert.False(ok);
     }
@@ -61,16 +61,16 @@ public sealed class EycActivationProofVerifierTests
         ServerDiscoveryDocument doc = CreateDocument();
         Dictionary<string, byte[]> trusted = new(StringComparer.Ordinal)
         {
-            ["eyc-root-1"] = key.ExportSubjectPublicKeyInfo(),
+            ["nx-root-1"] = key.ExportSubjectPublicKeyInfo(),
         };
 
-        EycActivationProofPayload expired = CreatePayload(doc, "eyc-root-1", s_now.AddDays(-10), s_now.AddMinutes(-1));
-        string expiredToken = EycActivationProofVerifier.CreateSignedProofBase64(expired, key);
-        Assert.False(EycActivationProofVerifier.TryVerify(expiredToken, doc, trusted, s_now, out _));
+        ServerActivationProofPayload expired = CreatePayload(doc, "nx-root-1", s_now.AddDays(-10), s_now.AddMinutes(-1));
+        string expiredToken = ServerActivationProofVerifier.CreateSignedProofBase64(expired, key);
+        Assert.False(ServerActivationProofVerifier.TryVerify(expiredToken, doc, trusted, s_now, out _));
 
-        EycActivationProofPayload future = CreatePayload(doc, "eyc-root-1", s_now.AddMinutes(5), s_now.AddDays(10));
-        string futureToken = EycActivationProofVerifier.CreateSignedProofBase64(future, key);
-        Assert.False(EycActivationProofVerifier.TryVerify(futureToken, doc, trusted, s_now, out _));
+        ServerActivationProofPayload future = CreatePayload(doc, "nx-root-1", s_now.AddMinutes(5), s_now.AddDays(10));
+        string futureToken = ServerActivationProofVerifier.CreateSignedProofBase64(future, key);
+        Assert.False(ServerActivationProofVerifier.TryVerify(futureToken, doc, trusted, s_now, out _));
     }
 
     [Fact]
@@ -79,36 +79,36 @@ public sealed class EycActivationProofVerifierTests
         using ECDsa signingKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         using ECDsa otherKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         ServerDiscoveryDocument doc = CreateDocument();
-        EycActivationProofPayload payload = CreatePayload(doc, "eyc-root-1", s_now.AddMinutes(-5), s_now.AddDays(30));
-        string token = EycActivationProofVerifier.CreateSignedProofBase64(payload, signingKey);
+        ServerActivationProofPayload payload = CreatePayload(doc, "nx-root-1", s_now.AddMinutes(-5), s_now.AddDays(30));
+        string token = ServerActivationProofVerifier.CreateSignedProofBase64(payload, signingKey);
 
         Dictionary<string, byte[]> wrongKeyMap = new(StringComparer.Ordinal)
         {
-            ["eyc-root-1"] = otherKey.ExportSubjectPublicKeyInfo(),
+            ["nx-root-1"] = otherKey.ExportSubjectPublicKeyInfo(),
         };
-        Assert.False(EycActivationProofVerifier.TryVerify(token, doc, wrongKeyMap, s_now, out _));
+        Assert.False(ServerActivationProofVerifier.TryVerify(token, doc, wrongKeyMap, s_now, out _));
 
         Dictionary<string, byte[]> unknownKeyIdMap = new(StringComparer.Ordinal)
         {
-            ["eyc-root-2"] = signingKey.ExportSubjectPublicKeyInfo(),
+            ["nx-root-2"] = signingKey.ExportSubjectPublicKeyInfo(),
         };
-        Assert.False(EycActivationProofVerifier.TryVerify(token, doc, unknownKeyIdMap, s_now, out _));
-        Assert.False(EycActivationProofVerifier.TryVerify("not-valid-base64!", doc, wrongKeyMap, s_now, out _));
+        Assert.False(ServerActivationProofVerifier.TryVerify(token, doc, unknownKeyIdMap, s_now, out _));
+        Assert.False(ServerActivationProofVerifier.TryVerify("not-valid-base64!", doc, wrongKeyMap, s_now, out _));
     }
 
     private static ServerDiscoveryDocument CreateDocument()
         => new()
         {
             ServerId = Guid.Parse("01930000-0000-7000-8000-000000000099"),
-            ServerName = "EYC Main",
+            ServerName = "Nx Main",
             WireProtocolVersion = WireProtocol.Version,
-            WebSocketUrl = "wss://chat.eyc.vn/ws/",
+            WebSocketUrl = "wss://chat.nx.local/ws/",
             ServerPublicKeyHex = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
             AuthProviders = ["google"],
-            EycActivationToken = "placeholder",
+            ActivationToken = "placeholder",
         };
 
-    private static EycActivationProofPayload CreatePayload(
+    private static ServerActivationProofPayload CreatePayload(
         ServerDiscoveryDocument doc,
         string keyId,
         DateTimeOffset notBefore,
@@ -117,7 +117,7 @@ public sealed class EycActivationProofVerifierTests
         {
             Version = 1,
             ServerId = doc.ServerId,
-            PublicHostname = "chat.eyc.vn",
+            PublicHostname = "chat.nx.local",
             ServerPublicKeyHex = doc.ServerPublicKeyHex,
             WebSocketUrl = doc.WebSocketUrl,
             WireProtocolVersion = doc.WireProtocolVersion,

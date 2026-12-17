@@ -23,7 +23,7 @@ public enum DiscoveryError : byte
     /// <summary>The discovery JSON could not be parsed or is missing required fields.</summary>
     MalformedDocument = 4,
 
-    /// <summary>The server has no EYC activation proof token.</summary>
+    /// <summary>The server has no tenant registry activation proof token.</summary>
     MissingActivationProof = 5,
 
     /// <summary>The server public key is missing or not a valid 64-character hex X25519 key.</summary>
@@ -32,6 +32,6 @@ public enum DiscoveryError : byte
     /// <summary>The server requires a different <c>WireProtocol.Version</c>.</summary>
     ProtocolVersionMismatch = 7,
 
-    /// <summary>The server activation proof failed EYC ECDSA P-256 signature or field verification.</summary>
+    /// <summary>The server activation proof failed ECDSA P-256 signature or field verification.</summary>
     UntrustedActivationProof = 8,
 }

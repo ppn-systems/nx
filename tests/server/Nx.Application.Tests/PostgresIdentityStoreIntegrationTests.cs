@@ -122,7 +122,7 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
         await store.UpsertOrganizationAsync(new OrganizationRecord
         {
             Id = orgA,
-            EycOrganizationId = "eyc-pg-a",
+            RegistryOrganizationId = "reg-pg-a",
             Slug = "pg-a",
             Name = "PG Org A",
             Status = OrganizationStatus.Active,
@@ -133,7 +133,7 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
         await store.UpsertOrganizationAsync(new OrganizationRecord
         {
             Id = orgB,
-            EycOrganizationId = "eyc-pg-b",
+            RegistryOrganizationId = "reg-pg-b",
             Slug = "pg-b",
             Name = "PG Org B",
             Status = OrganizationStatus.Active,

@@ -177,13 +177,13 @@ public sealed class ProtocolContractGuardTests
             RedirectUri = "http://127.0.0.1:9999/cb",
             DeviceId = deviceId,
             DeviceName = "WinDesktop",
-            OrganizationSlugHint = "eyc-school",
+            OrganizationSlugHint = "nx-school",
         };
         using CompleteOidcSignIn completeCopy = CompleteOidcSignIn.Deserialize(complete.Serialize());
         Assert.Equal(OidcProvider.Google, completeCopy.Provider);
         Assert.Equal("id.tok.val", completeCopy.IdToken);
         Assert.Equal(deviceId, completeCopy.DeviceId);
-        Assert.Equal("eyc-school", completeCopy.OrganizationSlugHint);
+        Assert.Equal("nx-school", completeCopy.OrganizationSlugHint);
 
         using CompleteOidcSignInReply completeReply = new()
         {

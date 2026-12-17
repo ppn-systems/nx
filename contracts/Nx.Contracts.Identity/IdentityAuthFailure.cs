@@ -32,10 +32,10 @@ public enum IdentityAuthFailure : byte
     /// <summary>The organization is suspended.</summary>
     OrganizationSuspended = 7,
 
-    /// <summary>The server has not been activated with EYC.</summary>
+    /// <summary>The server has not been activated with the tenant registry.</summary>
     ServerUnactivated = 8,
 
-    /// <summary>EYC registry was unavailable when required (fail-closed).</summary>
+    /// <summary>Tenant registry was unavailable when required (fail-closed).</summary>
     RegistryUnavailable = 9,
 
     /// <summary>The device session token is unknown or expired.</summary>

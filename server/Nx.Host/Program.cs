@@ -7,15 +7,15 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Npgsql;
-using Nx.Abstractions.Eyc;
 using Nx.Abstractions.Identifiers;
 using Nx.Abstractions.Oidc;
+using Nx.Abstractions.Registry;
 using Nx.Application.Identity;
 using Nx.Host.Configuration;
-using Nx.Infrastructure.Eyc;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Oidc;
 using Nx.Infrastructure.Persistence;
+using Nx.Infrastructure.Registry;
 
 namespace Nx.Host;
 
@@ -79,20 +79,20 @@ public static partial class Program
             using HttpJwksProvider jwksProvider = new(httpClient, oidcOptions, TimeProvider.System);
 
             IOidcTokenVerifier oidcVerifier;
-            IEycRegistry rawEyc;
+            ITenantRegistry rawRegistry;
             if (options.UseSandboxAuth)
             {
                 oidcVerifier = new SandboxOidcVerifier(options.EnvironmentName);
-                rawEyc = new InMemoryEycRegistry(options.EnvironmentName, TimeProvider.System);
+                rawRegistry = new InMemoryTenantRegistry(options.EnvironmentName, TimeProvider.System);
             }
             else
             {
                 HttpOidcCodeExchanger codeExchanger = new(httpClient, oidcOptions);
                 oidcVerifier = new OidcJwtVerifier(jwksProvider, oidcOptions, codeExchanger, TimeProvider.System);
-                rawEyc = new UnconfiguredEycRegistry();
+                rawRegistry = new UnconfiguredTenantRegistry();
             }
 
-            CachingEycRegistryDecorator eycRegistry = new(rawEyc, TimeProvider.System);
+            CachingTenantRegistryDecorator tenantRegistry = new(rawRegistry, TimeProvider.System);
 
             NxHostRuntime runtime = Startup.BuildHost(
                 options,
@@ -102,7 +102,7 @@ public static partial class Program
                     IdentitySessionService service = new(
                         store,
                         oidcVerifier,
-                        eycRegistry,
+                        tenantRegistry,
                         nonceStore,
                         realtime,
                         idGenerator,

@@ -18,8 +18,8 @@ using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
 using Nalix.Codec.Extensions;
 using Nalix.Codec.Pooling;
-using Nx.Abstractions.Eyc;
 using Nx.Abstractions.Identifiers;
+using Nx.Abstractions.Registry;
 using Nx.Application.Identity;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
@@ -28,8 +28,8 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Handlers.Security;
 using Nx.Host.Configuration;
-using Nx.Infrastructure.Eyc;
 using Nx.Infrastructure.Oidc;
+using Nx.Infrastructure.Registry;
 using Nx.Socket.Identity;
 using Nx.Socket.Session;
 using Xunit;
@@ -73,7 +73,7 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
         await _store.UpsertOrganizationAsync(new OrganizationRecord
         {
             Id = _orgId,
-            EycOrganizationId = "eyc-ws-org",
+            RegistryOrganizationId = "reg-ws-org",
             Slug = "ws-org",
             Name = "WS Org",
             Status = OrganizationStatus.Active,
@@ -85,21 +85,21 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
         await this.SeedMemberAsync(_guestId, "guest@ws.vn", "Guest", OrganizationRole.Guest, now).ConfigureAwait(false);
         await this.SeedMemberAsync(_adminId, "admin@ws.vn", "Admin", OrganizationRole.Admin, now).ConfigureAwait(false);
 
-        InMemoryEycRegistry eyc = new("Development", _time);
-        eyc.RegisterOrganization(new EycOrganization
+        InMemoryTenantRegistry registry = new("Development", _time);
+        registry.RegisterOrganization(new RegistryOrganization
         {
-            EycOrganizationId = "eyc-ws-org",
-            Status = EycOrganizationStatus.Registered,
+            RegistryOrganizationId = "reg-ws-org",
+            Status = RegistryOrganizationStatus.Registered,
             DisplayName = "WS Org",
-            Mode = EycDeploymentMode.Saas,
-            Entitlements = new EycEntitlements(100, true, 365),
+            Mode = RegistryDeploymentMode.Saas,
+            Entitlements = new RegistryEntitlements(100, true, 365),
             IssuedAt = now,
         });
-        RegisterEycMember(eyc, "sub-member");
-        RegisterEycMember(eyc, "sub-guest");
-        RegisterEycMember(eyc, "sub-admin");
+        RegisterMember(registry, "sub-member");
+        RegisterMember(registry, "sub-guest");
+        RegisterMember(registry, "sub-admin");
 
-        CachingEycRegistryDecorator cachingEyc = new(eyc, _time);
+        CachingTenantRegistryDecorator cachingRegistry = new(registry, _time);
         ConnectionNonceStore nonceStore = new(_time);
         SandboxOidcVerifier oidc = new("Development");
 
@@ -123,7 +123,7 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
                 IdentitySessionService service = new(
                     _store,
                     oidc,
-                    cachingEyc,
+                    cachingRegistry,
                     nonceStore,
                     realtime,
                     new UuidV7IdGenerator(),
@@ -337,11 +337,11 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
                 CreatedAt = now,
             }).ConfigureAwait(false);
 
-    private static void RegisterEycMember(InMemoryEycRegistry eyc, string subject)
-        => eyc.RegisterAccount("eyc-ws-org", "google", subject, new EycAccount
+    private static void RegisterMember(InMemoryTenantRegistry registry, string subject)
+        => registry.RegisterAccount("reg-ws-org", "google", subject, new RegistryAccount
         {
-            EycAccountId = subject,
-            Status = EycAccountStatus.Registered,
+            RegistryAccountId = subject,
+            Status = RegistryAccountStatus.Registered,
             IssuedAt = DateTimeOffset.UtcNow,
         });
 

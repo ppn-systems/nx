@@ -1,12 +1,12 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
-namespace Nx.Abstractions.Eyc;
+namespace Nx.Abstractions.Registry;
 
 /// <summary>
-/// Request payload for renewing an existing EYC server activation.
+/// Request payload for renewing an existing tenant registry server activation.
 /// </summary>
-public sealed record EycRenewRequest
+public sealed record ServerActivationRenewRequest
 {
     /// <summary>Activated server identifier.</summary>
     public required string ServerId { get; init; }

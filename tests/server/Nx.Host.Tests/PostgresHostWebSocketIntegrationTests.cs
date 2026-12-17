@@ -11,18 +11,18 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
-using Nx.Abstractions.Eyc;
 using Nx.Abstractions.Identifiers;
+using Nx.Abstractions.Registry;
 using Nx.Application.Identity;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Host.Configuration;
-using Nx.Infrastructure.Eyc;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Oidc;
 using Nx.Infrastructure.Persistence;
+using Nx.Infrastructure.Registry;
 using Nx.Socket.Identity;
 using Nx.Socket.Session;
 using Testcontainers.PostgreSql;
@@ -83,7 +83,7 @@ public sealed class PostgresHostWebSocketIntegrationTests : IAsyncLifetime
         await store.UpsertOrganizationAsync(new OrganizationRecord
         {
             Id = orgId,
-            EycOrganizationId = "eyc-pg-ws",
+            RegistryOrganizationId = "reg-pg-ws",
             Slug = "pg-ws",
             Name = "PG WS Org",
             Status = OrganizationStatus.Active,
@@ -115,20 +115,20 @@ public sealed class PostgresHostWebSocketIntegrationTests : IAsyncLifetime
                 CreatedAt = now,
             }).ConfigureAwait(false);
 
-        InMemoryEycRegistry eyc = new("Development", TimeProvider.System);
-        eyc.RegisterOrganization(new EycOrganization
+        InMemoryTenantRegistry registry = new("Development", TimeProvider.System);
+        registry.RegisterOrganization(new RegistryOrganization
         {
-            EycOrganizationId = "eyc-pg-ws",
-            Status = EycOrganizationStatus.Registered,
+            RegistryOrganizationId = "reg-pg-ws",
+            Status = RegistryOrganizationStatus.Registered,
             DisplayName = "PG WS Org",
-            Mode = EycDeploymentMode.Saas,
-            Entitlements = new EycEntitlements(100, true, 365),
+            Mode = RegistryDeploymentMode.Saas,
+            Entitlements = new RegistryEntitlements(100, true, 365),
             IssuedAt = now,
         });
-        eyc.RegisterAccount("eyc-pg-ws", "google", "sub-pgws", new EycAccount
+        registry.RegisterAccount("reg-pg-ws", "google", "sub-pgws", new RegistryAccount
         {
-            EycAccountId = "sub-pgws",
-            Status = EycAccountStatus.Registered,
+            RegistryAccountId = "sub-pgws",
+            Status = RegistryAccountStatus.Registered,
             IssuedAt = now,
         });
 
@@ -147,7 +147,7 @@ public sealed class PostgresHostWebSocketIntegrationTests : IAsyncLifetime
             ServerId = "srv-pg-ws",
         };
 
-        CachingEycRegistryDecorator cachingEyc = new(eyc, TimeProvider.System);
+        CachingTenantRegistryDecorator cachingRegistry = new(registry, TimeProvider.System);
         ConnectionNonceStore nonceStore = new(TimeProvider.System);
         SandboxOidcVerifier oidc = new("Development");
 
@@ -159,7 +159,7 @@ public sealed class PostgresHostWebSocketIntegrationTests : IAsyncLifetime
                 IdentitySessionService service = new(
                     store,
                     oidc,
-                    cachingEyc,
+                    cachingRegistry,
                     nonceStore,
                     realtime,
                     new UuidV7IdGenerator(),

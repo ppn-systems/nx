@@ -32,10 +32,10 @@ public enum IdentityAuthFailureReason
     /// <summary>Organization is suspended.</summary>
     OrganizationSuspended = 7,
 
-    /// <summary>Server is not activated with EYC.</summary>
+    /// <summary>Server is not activated with the tenant registry.</summary>
     ServerUnactivated = 8,
 
-    /// <summary>EYC registry or IdP provider was unavailable (fail-closed).</summary>
+    /// <summary>Tenant registry or IdP provider was unavailable (fail-closed).</summary>
     RegistryUnavailable = 9,
 
     /// <summary>Device session token is unknown or expired.</summary>

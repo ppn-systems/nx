@@ -6,11 +6,11 @@ using System.Text.Json.Serialization;
 namespace Nx.Contracts.Common.Activation;
 
 /// <summary>
-/// Native AOT source-generated JSON context for EYC server activation proofs.
+/// Native AOT source-generated JSON context for server activation proofs.
 /// </summary>
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
-[JsonSerializable(typeof(EycActivationProofPayload))]
+[JsonSerializable(typeof(ServerActivationProofPayload))]
 [JsonSerializable(typeof(SignedServerActivationProof))]
 public sealed partial class ActivationProofJsonContext : JsonSerializerContext;

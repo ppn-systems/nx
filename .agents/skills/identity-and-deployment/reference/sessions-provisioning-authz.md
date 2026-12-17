@@ -19,7 +19,7 @@ Rules:
   matches neither current nor valid previous, but matches an older retired hash (keep last 3) →
   revoke session, reason `TOKEN_REUSE`, audit, alert the user's other devices.
 - Lifetimes: idle 30 d, absolute 90 d; TBD per-org policy (schools may want shorter for shared PCs).
-- Revocation triggers: user sign-out, admin "sign out device/all", account disable/delete, EYC
+- Revocation triggers: user sign-out, admin "sign out device/all", account disable/delete, Tenant Registry
   `SUSPENDED/NOT_REGISTERED`, org suspension, token reuse, role downgrade from admin (re-auth to
   drop elevated level). On revoke: bump `revocation_epoch`, find live connections for the session
   via `ConnectionHub` (verify lookup API in Nalix source), send `SessionRevoked{reason}`, disconnect;
@@ -37,10 +37,10 @@ Rules:
   created_by`. Delivery: email (TBD provider) or link/QR shown to admin. The link only opens the app
   at the right server; it is not a credential by itself — IdP sign-in with matching email is still
   required.
-- Auto-groups (parity with existing EYC chat): org admins define rules (class/campus/team attribute
+- Auto-groups (parity with existing Tenant Registry chat): org admins define rules (class/campus/team attribute
   → channel membership); membership recomputed on attribute change. TBD: attribute source (import vs
-  EYC vs directory sync).
-- Seats: provisioning beyond `Entitlements.Seats` from EYC is rejected.
+  Tenant Registry vs directory sync).
+- Seats: provisioning beyond `Entitlements.Seats` from Tenant Registry is rejected.
 - Deprovision: disable → revoke all sessions immediately; messages remain (shown as "former member")
   per retention; personal data erasure on request per PDP (see compliance reference).
 
@@ -49,7 +49,7 @@ Rules:
 Org roles (one per account): `owner`, `admin`, `member`, `guest` (TBD v1: restricted member with
 explicit room invites only). Org-level capability add-ons (assignable to any role):
 `omni.agent`, `omni.supervisor`, `oversee` (read-only access to rooms in scope, every read audited —
-parity with existing EYC "oversee" mode), `compliance.export`.
+parity with existing Tenant Registry "oversee" mode), `compliance.export`.
 
 Room roles: `owner`, `moderator`, `member`, `readonly` (announcement channels).
 

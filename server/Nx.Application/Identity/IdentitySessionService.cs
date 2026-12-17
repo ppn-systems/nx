@@ -7,18 +7,18 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Eyc;
 using Nx.Abstractions.Identifiers;
 using Nx.Abstractions.Oidc;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Realtime;
+using Nx.Abstractions.Registry;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 
 namespace Nx.Application.Identity;
 
 /// <summary>
-/// Orchestrates OIDC sign-in, EYC registration verification, invite binding, opaque session token rotation,
+/// Orchestrates OIDC sign-in, tenant registry verification, invite binding, opaque session token rotation,
 /// retired token-reuse theft revocation, and per-organization device revocation.
 /// </summary>
 public sealed partial class IdentitySessionService : IIdentitySessionService
@@ -29,7 +29,7 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
 
     private readonly IIdentityStore _store;
     private readonly IOidcTokenVerifier _oidcVerifier;
-    private readonly CachingEycRegistryDecorator _eycRegistry;
+    private readonly CachingTenantRegistryDecorator _tenantRegistry;
     private readonly ConnectionNonceStore _nonceStore;
     private readonly IRealtimePublisher _realtime;
     private readonly IIdGenerator _ids;
@@ -41,7 +41,7 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
     public IdentitySessionService(
         IIdentityStore store,
         IOidcTokenVerifier oidcVerifier,
-        CachingEycRegistryDecorator eycRegistry,
+        CachingTenantRegistryDecorator tenantRegistry,
         ConnectionNonceStore nonceStore,
         IRealtimePublisher realtime,
         IIdGenerator ids,
@@ -51,7 +51,7 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(oidcVerifier);
-        ArgumentNullException.ThrowIfNull(eycRegistry);
+        ArgumentNullException.ThrowIfNull(tenantRegistry);
         ArgumentNullException.ThrowIfNull(nonceStore);
         ArgumentNullException.ThrowIfNull(realtime);
         ArgumentNullException.ThrowIfNull(ids);
@@ -61,7 +61,7 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
 
         _store = store;
         _oidcVerifier = oidcVerifier;
-        _eycRegistry = eycRegistry;
+        _tenantRegistry = tenantRegistry;
         _nonceStore = nonceStore;
         _realtime = realtime;
         _ids = ids;
@@ -254,29 +254,29 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
             return new AuthenticateSessionOutcome { Succeeded = false, Failure = IdentityAuthFailureReason.AccountDisabled };
         }
 
-        EycSessionEvaluation eycEval = await _eycRegistry.EvaluateExistingSessionAsync(
-            new EycOrganizationQuery
+        RegistrySessionEvaluation registryEval = await _tenantRegistry.EvaluateExistingSessionAsync(
+            new RegistryOrganizationQuery
             {
-                EycOrganizationId = organization.EycOrganizationId,
+                RegistryOrganizationId = organization.RegistryOrganizationId,
                 ServerId = _serverId,
             },
-            new EycAccountQuery
+            new RegistryAccountQuery
             {
-                EycOrganizationId = organization.EycOrganizationId,
+                RegistryOrganizationId = organization.RegistryOrganizationId,
                 Provider = "session",
-                IssuerKey = organization.EycOrganizationId,
+                IssuerKey = organization.RegistryOrganizationId,
                 Subject = member.Id.Value.ToString("D"),
             },
             ct).ConfigureAwait(false);
 
-        if (eycEval.Verdict == EycSessionVerdict.Suspended)
+        if (registryEval.Verdict == RegistrySessionVerdict.Suspended)
         {
             _ = await _store.RevokeAllOrganizationSessionsAsync(organizationId, SessionRevokeReason.OrganizationSuspended, now, ct).ConfigureAwait(false);
             await _realtime.DisconnectOrganizationAsync(organizationId, SessionRevokeReason.OrganizationSuspended, ct).ConfigureAwait(false);
             return new AuthenticateSessionOutcome { Succeeded = false, Failure = IdentityAuthFailureReason.OrganizationSuspended };
         }
 
-        if (eycEval.Verdict == EycSessionVerdict.NotRegistered)
+        if (registryEval.Verdict == RegistrySessionVerdict.NotRegistered)
         {
             _ = await _store.RevokeAllMemberSessionsAsync(
                 organizationId,
@@ -296,7 +296,7 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
             return new AuthenticateSessionOutcome { Succeeded = false, Failure = IdentityAuthFailureReason.AccountDisabled };
         }
 
-        if (eycEval.Verdict is not (EycSessionVerdict.Allowed or EycSessionVerdict.AllowedViaGrace))
+        if (registryEval.Verdict is not (RegistrySessionVerdict.Allowed or RegistrySessionVerdict.AllowedViaGrace))
         {
             return new AuthenticateSessionOutcome { Succeeded = false, Failure = IdentityAuthFailureReason.RegistryUnavailable };
         }
@@ -481,10 +481,10 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
             return new CompleteOidcSignInOutcome { Succeeded = false, Failure = IdentityAuthFailureReason.AccountDisabled };
         }
 
-        CompleteOidcSignInOutcome? eycFailure = await this.VerifyEycForNewSignInAsync(organization, member.Id, claims, now, ct).ConfigureAwait(false);
-        if (eycFailure is not null)
+        CompleteOidcSignInOutcome? registryFailure = await this.VerifyRegistryForNewSignInAsync(organization, member.Id, claims, now, ct).ConfigureAwait(false);
+        if (registryFailure is not null)
         {
-            return eycFailure;
+            return registryFailure;
         }
 
         (string token, byte[] tokenHash) = SessionTokenCodec.MintToken();
@@ -551,10 +551,10 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
                 return new CompleteOidcSignInOutcome { Succeeded = false, Failure = IdentityAuthFailureReason.OrganizationSuspended };
             }
 
-            CompleteOidcSignInOutcome? eycFailure = await this.VerifyEycForNewSignInAsync(organization, member.Id, claims, now, ct).ConfigureAwait(false);
-            if (eycFailure is not null)
+            CompleteOidcSignInOutcome? registryFailure = await this.VerifyRegistryForNewSignInAsync(organization, member.Id, claims, now, ct).ConfigureAwait(false);
+            if (registryFailure is not null)
             {
-                return eycFailure;
+                return registryFailure;
             }
 
             (string token, byte[] tokenHash) = SessionTokenCodec.MintToken();
@@ -591,17 +591,17 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
         return new CompleteOidcSignInOutcome { Succeeded = false, Failure = IdentityAuthFailureReason.NotProvisioned };
     }
 
-    private async Task<CompleteOidcSignInOutcome?> VerifyEycForNewSignInAsync(
+    private async Task<CompleteOidcSignInOutcome?> VerifyRegistryForNewSignInAsync(
         OrganizationRecord organization,
         MemberId memberId,
         VerifiedOidcClaims claims,
         DateTimeOffset now,
         CancellationToken ct)
     {
-        EycResult<EycOrganization> orgCheck = await _eycRegistry.CheckOrganizationAsync(
-            new EycOrganizationQuery
+        RegistryResult<RegistryOrganization> orgCheck = await _tenantRegistry.CheckOrganizationAsync(
+            new RegistryOrganizationQuery
             {
-                EycOrganizationId = organization.EycOrganizationId,
+                RegistryOrganizationId = organization.RegistryOrganizationId,
                 IdpIssuerKey = claims.IssuerKey,
                 GoogleHostedDomain = claims.GoogleHostedDomain,
                 ServerId = _serverId,
@@ -610,8 +610,8 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
 
         if (!orgCheck.IsSuccess)
         {
-            IdentityAuthFailureReason reason = MapEycErrorToAuthFailure(orgCheck.Error);
-            if (orgCheck.Error?.Code == EycErrorCode.Suspended)
+            IdentityAuthFailureReason reason = MapRegistryErrorToAuthFailure(orgCheck.Error);
+            if (orgCheck.Error?.Code == RegistryErrorCode.Suspended)
             {
                 _ = await _store.RevokeAllOrganizationSessionsAsync(organization.Id, SessionRevokeReason.OrganizationSuspended, now, ct).ConfigureAwait(false);
                 await _realtime.DisconnectOrganizationAsync(organization.Id, SessionRevokeReason.OrganizationSuspended, ct).ConfigureAwait(false);
@@ -620,9 +620,9 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
             return new CompleteOidcSignInOutcome { Succeeded = false, Failure = reason };
         }
 
-        if (orgCheck.Value!.Status != EycOrganizationStatus.Registered)
+        if (orgCheck.Value!.Status != RegistryOrganizationStatus.Registered)
         {
-            if (orgCheck.Value.Status == EycOrganizationStatus.Suspended)
+            if (orgCheck.Value.Status == RegistryOrganizationStatus.Suspended)
             {
                 _ = await _store.RevokeAllOrganizationSessionsAsync(organization.Id, SessionRevokeReason.OrganizationSuspended, now, ct).ConfigureAwait(false);
                 await _realtime.DisconnectOrganizationAsync(organization.Id, SessionRevokeReason.OrganizationSuspended, ct).ConfigureAwait(false);
@@ -632,10 +632,10 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
             return new CompleteOidcSignInOutcome { Succeeded = false, Failure = IdentityAuthFailureReason.NotProvisioned };
         }
 
-        EycResult<EycAccount> accountCheck = await _eycRegistry.CheckAccountAsync(
-            new EycAccountQuery
+        RegistryResult<RegistryAccount> accountCheck = await _tenantRegistry.CheckAccountAsync(
+            new RegistryAccountQuery
             {
-                EycOrganizationId = organization.EycOrganizationId,
+                RegistryOrganizationId = organization.RegistryOrganizationId,
                 Provider = claims.Provider == IdentityProviderKind.Google ? "google" : "entra",
                 IssuerKey = claims.IssuerKey,
                 Subject = claims.Subject,
@@ -645,10 +645,10 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
 
         if (!accountCheck.IsSuccess)
         {
-            return new CompleteOidcSignInOutcome { Succeeded = false, Failure = MapEycErrorToAuthFailure(accountCheck.Error) };
+            return new CompleteOidcSignInOutcome { Succeeded = false, Failure = MapRegistryErrorToAuthFailure(accountCheck.Error) };
         }
 
-        if (accountCheck.Value!.Status == EycAccountStatus.Registered)
+        if (accountCheck.Value!.Status == RegistryAccountStatus.Registered)
         {
             return null;
         }
@@ -672,7 +672,7 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
         return new CompleteOidcSignInOutcome
         {
             Succeeded = false,
-            Failure = accountCheck.Value.Status == EycAccountStatus.Disabled
+            Failure = accountCheck.Value.Status == RegistryAccountStatus.Disabled
                 ? IdentityAuthFailureReason.AccountDisabled
                 : IdentityAuthFailureReason.NotProvisioned,
         };
@@ -777,13 +777,13 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
             _ => IdentityAuthFailureReason.InvalidToken,
         };
 
-    private static IdentityAuthFailureReason MapEycErrorToAuthFailure(EycError? error)
+    private static IdentityAuthFailureReason MapRegistryErrorToAuthFailure(RegistryError? error)
         => error?.Code switch
         {
-            EycErrorCode.Suspended => IdentityAuthFailureReason.OrganizationSuspended,
-            EycErrorCode.NotRegistered => IdentityAuthFailureReason.NotProvisioned,
-            EycErrorCode.RateLimited or EycErrorCode.Unavailable => IdentityAuthFailureReason.RegistryUnavailable,
-            EycErrorCode.Expired or EycErrorCode.InvalidRequest or EycErrorCode.Unauthorized or null => IdentityAuthFailureReason.ServerUnactivated,
+            RegistryErrorCode.Suspended => IdentityAuthFailureReason.OrganizationSuspended,
+            RegistryErrorCode.NotRegistered => IdentityAuthFailureReason.NotProvisioned,
+            RegistryErrorCode.RateLimited or RegistryErrorCode.Unavailable => IdentityAuthFailureReason.RegistryUnavailable,
+            RegistryErrorCode.Expired or RegistryErrorCode.InvalidRequest or RegistryErrorCode.Unauthorized or null => IdentityAuthFailureReason.ServerUnactivated,
             _ => IdentityAuthFailureReason.ServerUnactivated,
         };
 

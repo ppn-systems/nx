@@ -95,7 +95,7 @@ Tests are deterministic: no fixed ports, no sleeps, injected time and ids.
 | Change | Reviewer |
 |:--|:--|
 | Protocol/wire, handshake/crypto, opcode bands | Owner (Nalix maintainer) |
-| Tenancy, permissions, auth/EYC, key pinning, discovery | Owner + security reviewer |
+| Tenancy, permissions, auth/Tenant Registry, key pinning, discovery | Owner + security reviewer |
 | Schema migration, retention/deletion | Owner |
 | Omnichannel outbound behavior, Zalo.Net usage | Owner + product |
 | New package, new HTTP route, stack change | Owner (ADR) |

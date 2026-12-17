@@ -3,34 +3,34 @@
 
 using System;
 
-namespace Nx.Abstractions.Eyc;
+namespace Nx.Abstractions.Registry;
 
 /// <summary>
-/// Organization registration record returned by EYC.
+/// Organization registration record returned by the tenant registry.
 /// </summary>
-public sealed record EycOrganization
+public sealed record RegistryOrganization
 {
-    /// <summary>External EYC organization identifier.</summary>
-    public required string EycOrganizationId { get; init; }
+    /// <summary>External tenant registry organization identifier.</summary>
+    public required string RegistryOrganizationId { get; init; }
 
     /// <summary>Registration status.</summary>
-    public required EycOrganizationStatus Status { get; init; }
+    public required RegistryOrganizationStatus Status { get; init; }
 
     /// <summary>Registered display name.</summary>
     public required string DisplayName { get; init; }
 
     /// <summary>Deployment topology mode.</summary>
-    public required EycDeploymentMode Mode { get; init; }
+    public required RegistryDeploymentMode Mode { get; init; }
 
     /// <summary>Home server identifier when hosted on SaaS.</summary>
     public string? HomeServerId { get; init; }
 
     /// <summary>Plan entitlements.</summary>
-    public required EycEntitlements Entitlements { get; init; }
+    public required RegistryEntitlements Entitlements { get; init; }
 
     /// <summary>Optional license expiration timestamp (UTC).</summary>
     public DateTimeOffset? ExpiresAt { get; init; }
 
-    /// <summary>Timestamp when EYC issued this assertion (UTC).</summary>
+    /// <summary>Timestamp when the tenant registry issued this assertion (UTC).</summary>
     public DateTimeOffset IssuedAt { get; init; }
 }

@@ -27,8 +27,8 @@ public sealed class ServerDiscoveryClient
     /// <summary>Initializes a new <see cref="ServerDiscoveryClient"/>.</summary>
     /// <param name="httpClient">Caller-managed <see cref="HttpClient"/>.</param>
     /// <param name="trustedActivationKeysByKeyId">
-    /// Optional EYC ECDSA P-256 SubjectPublicKeyInfo DER public keys indexed by <c>keyId</c>.
-    /// When provided and non-empty, <see cref="ServerDiscoveryDocument.EycActivationToken"/> is cryptographically verified.
+    /// Optional tenant registry ECDSA P-256 SubjectPublicKeyInfo DER public keys indexed by <c>keyId</c>.
+    /// When provided and non-empty, <see cref="ServerDiscoveryDocument.ActivationToken"/> is cryptographically verified.
     /// </param>
     /// <param name="timeProvider">Optional UTC time provider for activation proof expiration checks.</param>
     public ServerDiscoveryClient(
@@ -128,7 +128,7 @@ public sealed class ServerDiscoveryClient
             return ServerDiscoveryResult.Failure(DiscoveryError.MalformedDocument, "Invalid WebSocket URL scheme.");
         }
 
-        if (string.IsNullOrWhiteSpace(doc.EycActivationToken))
+        if (string.IsNullOrWhiteSpace(doc.ActivationToken))
         {
             return ServerDiscoveryResult.Failure(DiscoveryError.MissingActivationProof);
         }
@@ -144,8 +144,8 @@ public sealed class ServerDiscoveryClient
         }
 
         if (_trustedActivationKeysByKeyId is { Count: > 0 }
-            && !EycActivationProofVerifier.TryVerify(
-                doc.EycActivationToken,
+            && !ServerActivationProofVerifier.TryVerify(
+                doc.ActivationToken,
                 doc,
                 _trustedActivationKeysByKeyId,
                 _timeProvider.GetUtcNow(),
@@ -153,7 +153,7 @@ public sealed class ServerDiscoveryClient
         {
             return ServerDiscoveryResult.Failure(
                 DiscoveryError.UntrustedActivationProof,
-                "Server activation proof failed EYC signature verification.");
+                "Server activation proof failed tenant registry signature verification.");
         }
 
         return ServerDiscoveryResult.Success(doc);

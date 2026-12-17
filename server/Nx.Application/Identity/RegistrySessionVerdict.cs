@@ -4,14 +4,14 @@
 namespace Nx.Application.Identity;
 
 /// <summary>
-/// Verdict returned by <see cref="CachingEycRegistryDecorator.EvaluateExistingSessionAsync"/>.
+/// Verdict returned by <see cref="CachingTenantRegistryDecorator.EvaluateExistingSessionAsync"/>.
 /// </summary>
-public enum EycSessionVerdict
+public enum RegistrySessionVerdict
 {
-    /// <summary>EYC confirmed organization and account are active.</summary>
+    /// <summary>Tenant registry confirmed organization and account are active.</summary>
     Allowed = 1,
 
-    /// <summary>EYC was transiently unavailable, but the last known good assertion is within outage grace.</summary>
+    /// <summary>Tenant registry was transiently unavailable, but the last known good assertion is within outage grace.</summary>
     AllowedViaGrace = 2,
 
     /// <summary>Organization or account is suspended or disabled.</summary>
@@ -23,6 +23,6 @@ public enum EycSessionVerdict
     /// <summary>Organization license expired.</summary>
     Expired = 5,
 
-    /// <summary>EYC is unavailable and outage grace has expired or does not exist.</summary>
+    /// <summary>Tenant registry is unavailable and outage grace has expired or does not exist.</summary>
     Unavailable = 6,
 }
