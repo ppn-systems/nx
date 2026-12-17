@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using Nalix.Codec.Security.Hashing;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Realtime;
@@ -201,8 +202,6 @@ public sealed class IdentitySessionServiceTests
 
     private sealed class TestHarness
     {
-        private readonly Pbkdf2PasswordHasher _hasher = new(iterations: 1_000);
-
         public FakeTimeProvider Time { get; }
 
         public InMemoryIdentityStore Store { get; } = new();
@@ -213,13 +212,13 @@ public sealed class IdentitySessionServiceTests
 
         public TestHarness(DateTimeOffset start)
         {
+            TestPbkdf2Config.EnsureFastIterations();
             this.Time = new FakeTimeProvider(start);
             ConnectionAuthThrottle authThrottle = new();
             UuidV7IdGenerator ids = new();
             OrganizationRbacService rbac = new(this.Store, this.Realtime, ids, this.Time);
             this.Service = new IdentitySessionService(
                 this.Store,
-                _hasher,
                 new SessionTokenCodec(),
                 authThrottle,
                 rbac,
@@ -291,7 +290,7 @@ public sealed class IdentitySessionServiceTests
                     EmailNormalized = normalized,
                     Role = role,
                     Status = MemberStatus.Active,
-                    PasswordHash = _hasher.HashPassword("Test-Password-123!"),
+                    PasswordHash = Pbkdf2.Encoded.Hash("Test-Password-123!"),
                     CreatedAt = now,
                 },
                 [new MemberRoleAssignment(roleId, null)],

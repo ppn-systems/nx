@@ -11,6 +11,7 @@
         <PackageReference Include="Microsoft.NET.Test.Sdk" />
         <PackageReference Include="Nalix.Abstractions" />
         <PackageReference Include="Nalix.Codec" />
+        <PackageReference Include="Nalix.Environment" />
         <PackageReference Include="Nalix.Hosting" />
         <PackageReference Include="Nalix.Network" />
         <PackageReference Include="Nalix.Runtime" />

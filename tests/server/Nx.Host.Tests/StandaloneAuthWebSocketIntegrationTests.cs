@@ -40,9 +40,9 @@ public sealed class StandaloneAuthWebSocketIntegrationTests : IAsyncLifetime
         ushort port = AllocateFreeTcpPort();
         _wsUri = new Uri($"ws://127.0.0.1:{port}/ws/");
 
-        Pbkdf2PasswordHasher hasher = new(iterations: 1_000);
+        TestPbkdf2Config.EnsureFastIterations();
         UuidV7IdGenerator ids = new();
-        ServerBootstrapService bootstrap = new(_store, hasher, ids, _time);
+        ServerBootstrapService bootstrap = new(_store, ids, _time);
         _ = await bootstrap.BootstrapAsync(new BootstrapOrganizationCommand
         {
             OrganizationSlug = "ppn",
@@ -72,7 +72,6 @@ public sealed class StandaloneAuthWebSocketIntegrationTests : IAsyncLifetime
                 OrganizationRbacService rbac = new(_store, realtime, ids, _time);
                 IdentitySessionService service = new(
                     _store,
-                    hasher,
                     tokenCodec,
                     authThrottle,
                     rbac,

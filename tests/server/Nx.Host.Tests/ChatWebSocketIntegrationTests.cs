@@ -11,6 +11,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using Nalix.Codec.Security.Hashing;
 using Nx.Application.Chat;
 using Nx.Application.Identity;
 using Nx.Contracts.Chat;
@@ -107,10 +108,10 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             NullLogger.Instance,
             realtime =>
             {
+                TestPbkdf2Config.EnsureFastIterations();
                 OrganizationRbacService rbac = new(_identityStore, realtime, idGenerator, _time);
                 IdentitySessionService service = new(
                     _identityStore,
-                    new Pbkdf2PasswordHasher(iterations: 1_000),
                     tokenCodec,
                     authThrottle,
                     rbac,
@@ -477,7 +478,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             }
         }
 
-        string passwordHash = new Pbkdf2PasswordHasher(iterations: 1_000).HashPassword("Test-Password-123!");
+        string passwordHash = Pbkdf2.Encoded.Hash("Test-Password-123!");
         await _identityStore.CreateProvisionedMemberAsync(
             orgId,
             new MemberRecord

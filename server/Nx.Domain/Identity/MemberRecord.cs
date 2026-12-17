@@ -24,7 +24,7 @@ public sealed record MemberRecord
     /// <summary>Normalized email address.</summary>
     public string? EmailNormalized { get; init; }
 
-    /// <summary>Encoded PBKDF2 password hash (<c>nxp1$...</c>), or <see langword="null"/> for OIDC-only members.</summary>
+    /// <summary>Nalix Base64-encoded PBKDF2 password hash, or <see langword="null"/> when unset.</summary>
     public string? PasswordHash { get; init; }
 
     /// <summary>True when the member must rotate their temporary password on next sign-in.</summary>

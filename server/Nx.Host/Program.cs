@@ -66,14 +66,13 @@ public static partial class Program
             PostgresChatStore chatStore = new(dataSource);
             ConnectionAuthThrottle authThrottle = new();
             UuidV7IdGenerator idGenerator = new();
-            Pbkdf2PasswordHasher passwordHasher = new();
             SessionTokenCodec tokenCodec = new();
 
             if (!string.IsNullOrWhiteSpace(options.BootstrapOrganizationSlug)
                 && !string.IsNullOrWhiteSpace(options.BootstrapOwnerEmail)
                 && !string.IsNullOrWhiteSpace(options.BootstrapOwnerPassword))
             {
-                ServerBootstrapService bootstrapper = new(store, passwordHasher, idGenerator, TimeProvider.System);
+                ServerBootstrapService bootstrapper = new(store, idGenerator, TimeProvider.System);
                 _ = await bootstrapper.BootstrapAsync(
                     new BootstrapOrganizationCommand
                     {
@@ -94,7 +93,6 @@ public static partial class Program
                     OrganizationRbacService rbacService = new(store, realtime, idGenerator, TimeProvider.System);
                     IdentitySessionService service = new(
                         store,
-                        passwordHasher,
                         tokenCodec,
                         authThrottle,
                         rbacService,

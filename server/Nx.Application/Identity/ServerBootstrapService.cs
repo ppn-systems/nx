@@ -5,10 +5,10 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Nalix.Codec.Security.Hashing;
 using Nx.Abstractions.Identifiers;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Persistence;
-using Nx.Abstractions.Security;
 using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
@@ -22,24 +22,20 @@ namespace Nx.Application.Identity;
 public sealed class ServerBootstrapService : IServerBootstrapService
 {
     private readonly IIdentityStore _store;
-    private readonly IPasswordHasher _passwordHasher;
     private readonly IIdGenerator _ids;
     private readonly TimeProvider _timeProvider;
 
     /// <summary>Initializes a new <see cref="ServerBootstrapService"/>.</summary>
     public ServerBootstrapService(
         IIdentityStore store,
-        IPasswordHasher passwordHasher,
         IIdGenerator ids,
         TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(store);
-        ArgumentNullException.ThrowIfNull(passwordHasher);
         ArgumentNullException.ThrowIfNull(ids);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
         _store = store;
-        _passwordHasher = passwordHasher;
         _ids = ids;
         _timeProvider = timeProvider;
     }
@@ -113,7 +109,7 @@ public sealed class ServerBootstrapService : IServerBootstrapService
             Id = ownerMemberId,
             DisplayName = string.IsNullOrWhiteSpace(command.OwnerDisplayName) ? "Owner" : command.OwnerDisplayName.Trim(),
             EmailNormalized = normalizedEmail,
-            PasswordHash = _passwordHasher.HashPassword(command.OwnerPassword),
+            PasswordHash = Pbkdf2.Encoded.Hash(command.OwnerPassword),
             MustChangePassword = false,
             PermissionEpoch = 1,
             Role = OrganizationRole.Owner,

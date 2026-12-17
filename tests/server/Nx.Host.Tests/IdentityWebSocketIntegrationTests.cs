@@ -17,6 +17,7 @@ using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
 using Nalix.Codec.Extensions;
 using Nalix.Codec.Pooling;
+using Nalix.Codec.Security.Hashing;
 using Nx.Application.Identity;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
@@ -103,11 +104,11 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
             logger,
             realtime =>
             {
+                TestPbkdf2Config.EnsureFastIterations();
                 UuidV7IdGenerator ids = new();
                 OrganizationRbacService rbac = new(_store, realtime, ids, _time);
                 IdentitySessionService service = new(
                     _store,
-                    new Pbkdf2PasswordHasher(iterations: 1_000),
                     tokenCodec,
                     authThrottle,
                     rbac,
@@ -307,7 +308,7 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
             }
         }
 
-        string passwordHash = new Pbkdf2PasswordHasher(iterations: 1_000).HashPassword("Test-Password-123!");
+        string passwordHash = Pbkdf2.Encoded.Hash("Test-Password-123!");
         await _store.CreateProvisionedMemberAsync(
             _orgId,
             new MemberRecord

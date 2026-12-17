@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
+using Nalix.Codec.Security.Hashing;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Identifiers;
 using Nx.Abstractions.Identity;
@@ -30,7 +31,6 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
     private static readonly TimeSpan s_absoluteSessionLifetime = TimeSpan.FromDays(90);
 
     private readonly IIdentityStore _store;
-    private readonly IPasswordHasher _passwordHasher;
     private readonly ISessionTokenCodec _tokenCodec;
     private readonly IConnectionAuthThrottle _authThrottle;
     private readonly IOrganizationRbacService _rbac;
@@ -43,7 +43,6 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
     /// <summary>Initializes a new <see cref="IdentitySessionService"/>.</summary>
     public IdentitySessionService(
         IIdentityStore store,
-        IPasswordHasher passwordHasher,
         ISessionTokenCodec tokenCodec,
         IConnectionAuthThrottle authThrottle,
         IOrganizationRbacService rbacService,
@@ -53,7 +52,6 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
         ILogger<IdentitySessionService> logger)
     {
         ArgumentNullException.ThrowIfNull(store);
-        ArgumentNullException.ThrowIfNull(passwordHasher);
         ArgumentNullException.ThrowIfNull(tokenCodec);
         ArgumentNullException.ThrowIfNull(authThrottle);
         ArgumentNullException.ThrowIfNull(rbacService);
@@ -63,7 +61,6 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
         ArgumentNullException.ThrowIfNull(logger);
 
         _store = store;
-        _passwordHasher = passwordHasher;
         _tokenCodec = tokenCodec;
         _authThrottle = authThrottle;
         _rbac = rbacService;
@@ -71,7 +68,7 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
         _ids = ids;
         _timeProvider = timeProvider;
         _logger = logger;
-        _dummyPasswordHash = passwordHasher.HashPassword("nx-constant-time-dummy-password-guard");
+        _dummyPasswordHash = Pbkdf2.Encoded.Hash("nx-constant-time-dummy-password-guard");
     }
 
     /// <inheritdoc />
@@ -95,7 +92,7 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
 
         if (organization is null)
         {
-            _ = _passwordHasher.VerifyPassword(command.Password, _dummyPasswordHash);
+            _ = Pbkdf2.Encoded.Verify(command.Password, _dummyPasswordHash);
             bool shouldDisconnect = _authThrottle.RecordFailedAttempt(command.ConnectionKey);
             return new SignInWithPasswordOutcome
             {
@@ -107,7 +104,7 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
 
         if (organization.Status == OrganizationStatus.Suspended)
         {
-            _ = _passwordHasher.VerifyPassword(command.Password, _dummyPasswordHash);
+            _ = Pbkdf2.Encoded.Verify(command.Password, _dummyPasswordHash);
             return new SignInWithPasswordOutcome
             {
                 Succeeded = false,
@@ -121,7 +118,7 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
 
         if (member is null)
         {
-            _ = _passwordHasher.VerifyPassword(command.Password, _dummyPasswordHash);
+            _ = Pbkdf2.Encoded.Verify(command.Password, _dummyPasswordHash);
             bool shouldDisconnect = _authThrottle.RecordFailedAttempt(command.ConnectionKey);
             return new SignInWithPasswordOutcome
             {
@@ -133,7 +130,7 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
 
         if (member.Status is MemberStatus.Disabled or MemberStatus.Deleted)
         {
-            _ = _passwordHasher.VerifyPassword(command.Password, _dummyPasswordHash);
+            _ = Pbkdf2.Encoded.Verify(command.Password, _dummyPasswordHash);
             return new SignInWithPasswordOutcome
             {
                 Succeeded = false,
@@ -143,7 +140,7 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
 
         if (string.IsNullOrWhiteSpace(member.PasswordHash))
         {
-            _ = _passwordHasher.VerifyPassword(command.Password, _dummyPasswordHash);
+            _ = Pbkdf2.Encoded.Verify(command.Password, _dummyPasswordHash);
             bool shouldDisconnect = _authThrottle.RecordFailedAttempt(command.ConnectionKey);
             return new SignInWithPasswordOutcome
             {
@@ -153,7 +150,7 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
             };
         }
 
-        if (!_passwordHasher.VerifyPassword(command.Password, member.PasswordHash))
+        if (!Pbkdf2.Encoded.Verify(command.Password, member.PasswordHash))
         {
             bool shouldDisconnect = _authThrottle.RecordFailedAttempt(command.ConnectionKey);
             return new SignInWithPasswordOutcome
@@ -529,7 +526,7 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
             Id = memberId,
             DisplayName = command.DisplayName.Trim(),
             EmailNormalized = normalizedEmail,
-            PasswordHash = _passwordHasher.HashPassword(command.InitialPassword),
+            PasswordHash = Pbkdf2.Encoded.Hash(command.InitialPassword),
             MustChangePassword = command.MustChangePassword,
             PermissionEpoch = 1,
             Role = effective.ToSummaryRole(),
@@ -582,13 +579,14 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
         }
 
         if (!string.IsNullOrWhiteSpace(member.PasswordHash)
-            && !_passwordHasher.VerifyPassword(command.CurrentPassword, member.PasswordHash))
+            && (string.IsNullOrEmpty(command.CurrentPassword)
+                || !Pbkdf2.Encoded.Verify(command.CurrentPassword, member.PasswordHash)))
         {
             return OpStatus.Forbidden;
         }
 
         DateTimeOffset now = _timeProvider.GetUtcNow();
-        string newHash = _passwordHasher.HashPassword(command.NewPassword);
+        string newHash = Pbkdf2.Encoded.Hash(command.NewPassword);
         AuditLogEntry audit = new()
         {
             OrganizationId = context.OrganizationId,

@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using Nalix.Codec.Security.Hashing;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Realtime;
@@ -28,25 +29,25 @@ public sealed class StandaloneAuthAndRbacTests
     private static readonly DateTimeOffset s_now = new(2026, 12, 17, 14, 0, 0, TimeSpan.Zero);
 
     [Fact]
-    public void Pbkdf2PasswordHasher_HashVerifyAndTamperDetection()
+    public void Pbkdf2Encoded_HashVerifyAndTamperDetection()
     {
-        Pbkdf2PasswordHasher hasher = new(iterations: 1_000);
-        string hash = hasher.HashPassword("Correct-Horse-Battery-99!");
+        TestPbkdf2Config.EnsureFastIterations();
+        string hash = Pbkdf2.Encoded.Hash("Correct-Horse-Battery-99!");
 
-        Assert.True(hasher.VerifyPassword("Correct-Horse-Battery-99!", hash));
-        Assert.False(hasher.VerifyPassword("wrong-password", hash));
+        Assert.True(Pbkdf2.Encoded.Verify("Correct-Horse-Battery-99!", hash));
+        Assert.False(Pbkdf2.Encoded.Verify("wrong-password", hash));
         string suffix = hash.EndsWith("AA", StringComparison.Ordinal) ? "BB" : "AA";
-        Assert.False(hasher.VerifyPassword("Correct-Horse-Battery-99!", hash[..^2] + suffix));
-        Assert.False(hasher.VerifyPassword("Correct-Horse-Battery-99!", "not-a-valid-hash"));
+        Assert.False(Pbkdf2.Encoded.Verify("Correct-Horse-Battery-99!", hash[..^2] + suffix));
+        Assert.False(Pbkdf2.Encoded.Verify("Correct-Horse-Battery-99!", "not-a-valid-hash"));
     }
 
     [Fact]
     public async Task ServerBootstrapService_CreatesOrgRolesAndOwnerIdempotently()
     {
+        TestPbkdf2Config.EnsureFastIterations();
         FakeTimeProvider time = new(s_now);
         InMemoryIdentityStore store = new();
-        Pbkdf2PasswordHasher hasher = new(iterations: 1_000);
-        ServerBootstrapService bootstrap = new(store, hasher, new UuidV7IdGenerator(), time);
+        ServerBootstrapService bootstrap = new(store, new UuidV7IdGenerator(), time);
 
         BootstrapOrganizationCommand cmd = new()
         {
@@ -74,15 +75,14 @@ public sealed class StandaloneAuthAndRbacTests
     [Fact]
     public async Task PasswordSignIn_PreProvisionedFlowAndChangeOwnPassword()
     {
+        TestPbkdf2Config.EnsureFastIterations();
         FakeTimeProvider time = new(s_now);
         InMemoryIdentityStore store = new();
-        Pbkdf2PasswordHasher hasher = new(iterations: 1_000);
         UuidV7IdGenerator ids = new();
         RecordingRealtimePublisher realtime = new();
         OrganizationRbacService rbac = new(store, realtime, ids, time);
         IdentitySessionService identity = new(
             store,
-            hasher,
             new SessionTokenCodec(),
             new ConnectionAuthThrottle(),
             rbac,
@@ -91,7 +91,7 @@ public sealed class StandaloneAuthAndRbacTests
             time,
             NullLogger<IdentitySessionService>.Instance);
 
-        ServerBootstrapService bootstrap = new(store, hasher, ids, time);
+        ServerBootstrapService bootstrap = new(store, ids, time);
         (OrganizationId orgId, MemberId ownerId) = await bootstrap.BootstrapAsync(new BootstrapOrganizationCommand
         {
             OrganizationSlug = "acme",
@@ -247,16 +247,15 @@ public sealed class StandaloneAuthAndRbacTests
     [Fact]
     public async Task OrganizationRbacService_AntiEscalationCustomRolesAndLiveEpochPush()
     {
+        TestPbkdf2Config.EnsureFastIterations();
         FakeTimeProvider time = new(s_now);
         InMemoryIdentityStore store = new();
-        Pbkdf2PasswordHasher hasher = new(iterations: 1_000);
         UuidV7IdGenerator ids = new();
         RecordingRealtimePublisher realtime = new();
         OrganizationRbacService rbac = new(store, realtime, ids, time);
-        ServerBootstrapService bootstrap = new(store, hasher, ids, time);
+        ServerBootstrapService bootstrap = new(store, ids, time);
         IdentitySessionService identity = new(
             store,
-            hasher,
             new SessionTokenCodec(),
             new ConnectionAuthThrottle(),
             rbac,
@@ -409,16 +408,15 @@ public sealed class StandaloneAuthAndRbacTests
     [Fact]
     public async Task RbacUpgrades_PermissionSubset_InheritanceDag_LiveFanOut_AndTimeBoxedExpiry_WorkEndToEnd()
     {
+        TestPbkdf2Config.EnsureFastIterations();
         FakeTimeProvider time = new(s_now);
         InMemoryIdentityStore store = new();
-        Pbkdf2PasswordHasher hasher = new(iterations: 1_000);
         UuidV7IdGenerator ids = new();
         RecordingRealtimePublisher realtime = new();
         OrganizationRbacService rbac = new(store, realtime, ids, time);
-        ServerBootstrapService bootstrap = new(store, hasher, ids, time);
+        ServerBootstrapService bootstrap = new(store, ids, time);
         IdentitySessionService identity = new(
             store,
-            hasher,
             new SessionTokenCodec(),
             new ConnectionAuthThrottle(),
             rbac,

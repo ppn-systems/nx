@@ -9,6 +9,7 @@ using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
+using Nalix.Codec.Security.Hashing;
 using Npgsql;
 using Nx.Application.Identity;
 using Nx.Contracts.Common;
@@ -98,7 +99,8 @@ public sealed class PostgresHostWebSocketIntegrationTests : IAsyncLifetime
             }
         }
 
-        string passwordHash = new Pbkdf2PasswordHasher(iterations: 1_000).HashPassword("Test-Password-123!");
+        TestPbkdf2Config.EnsureFastIterations();
+        string passwordHash = Pbkdf2.Encoded.Hash("Test-Password-123!");
         await store.CreateProvisionedMemberAsync(
             orgId,
             new MemberRecord
@@ -149,7 +151,6 @@ public sealed class PostgresHostWebSocketIntegrationTests : IAsyncLifetime
                 OrganizationRbacService rbac = new(store, realtime, ids, TimeProvider.System);
                 IdentitySessionService service = new(
                     store,
-                    new Pbkdf2PasswordHasher(iterations: 1_000),
                     tokenCodec,
                     authThrottle,
                     rbac,

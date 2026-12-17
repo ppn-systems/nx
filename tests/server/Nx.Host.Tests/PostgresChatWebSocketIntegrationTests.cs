@@ -9,6 +9,7 @@ using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
+using Nalix.Codec.Security.Hashing;
 using Npgsql;
 using Nx.Application.Chat;
 using Nx.Application.Identity;
@@ -122,10 +123,10 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
             NullLogger.Instance,
             realtime =>
             {
+                TestPbkdf2Config.EnsureFastIterations();
                 OrganizationRbacService rbac = new(identityStore, realtime, idGenerator, TimeProvider.System);
                 IdentitySessionService service = new(
                     identityStore,
-                    new Pbkdf2PasswordHasher(iterations: 1_000),
                     tokenCodec,
                     authThrottle,
                     rbac,
@@ -268,7 +269,7 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
             }
         }
 
-        string passwordHash = new Pbkdf2PasswordHasher(iterations: 1_000).HashPassword("Test-Password-123!");
+        string passwordHash = Pbkdf2.Encoded.Hash("Test-Password-123!");
         await store.CreateProvisionedMemberAsync(
             orgId,
             new MemberRecord

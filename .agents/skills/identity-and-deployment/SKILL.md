@@ -29,7 +29,7 @@ Client connects directly to WebSocket (`wss://host/ws/` or loopback `ws://`)
 
 ## Non-negotiables — Sign-in
 
-- Both **Email + Password** (`Pbkdf2PasswordHasher`, HMAC-SHA512, 210k iterations) and **Google / Microsoft Entra OIDC** (PKCE S256 + connection-bound nonce) are supported.
+- Both **Email + Password** (`Nalix.Codec.Security.Hashing.Pbkdf2.Encoded`, HMAC-Keccak256) and **Google / Microsoft Entra OIDC** (PKCE S256 + connection-bound nonce) are supported.
 - **Pre-provisioned invariant:** Organizations are created via `ServerBootstrapService` / System Admin; members MUST already exist (active password account or pending invite) inside that organization. Never auto-create members by email domain.
 - Constant-time dummy password verification runs on unknown org/email to prevent account enumeration.
 - Native clients (Windows, macOS, Android, iOS) use authorization code + **PKCE S256** via the system browser (never an embedded WebView). Send `state` and a **server-issued nonce**.
