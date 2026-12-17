@@ -25,7 +25,7 @@ Nx is an internal-team chat and omnichannel inbox platform built on **Nalix** an
 
 ## Repository Layout
 
-There is `Nx.sln` at root containing production projects only (no `tests/`); test projects are built and run via `.csproj` paths.
+There is `Nx.sln` at root containing production projects only (no `tests/`), plus per-folder `.slnx` solutions (`contracts/Nx.Contracts.slnx`, `server/Nx.Host.slnx`, `satellites/Nx.Satellites.slnx`, `ui/Nx.UI.slnx`, `app/Nx.Desktop.slnx`, `app/Nx.Mobile.slnx`, and `tests/Nx.Tests.slnx`) for scoped builds and IDE loading.
 
 - `contracts/`: `Nx.Contracts.{Common,Identity,Chat,Omnichannel,Storage}`
 - `server/`: `Nx.{Domain,Abstractions,Application,Infrastructure,Handlers,Host}`
