@@ -49,6 +49,10 @@ Client                         Nx server (Nalix)                  IdP           
 
 ## 3. ID-token validation checklist (server)
 
+Abstraction: `IOidcTokenVerifier`. For local sandbox development only, `SandboxOidcVerifier`
+(`IOidcTokenVerifier`) may be used; it is strictly gated on `Environment == Development` and must
+be refused at startup in `Production`.
+
 Common:
 1. Parse JWS; reject if header `alg` ∉ {RS256}; reject `none`, HS*, and embedded `jwk`/`jku`/`x5u`.
 2. Resolve `kid` from the cached JWKS; on miss refetch once (≤ 1 refetch / 5 min / provider).

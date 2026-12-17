@@ -4,7 +4,7 @@ Nx is an internal-team chat and omnichannel inbox platform built on **Nalix** an
 
 ## Locked Architecture Decisions
 
-- **Realtime core:** **Nalix** is the sole realtime/command transport. Keep Nalix server types in `server/Nx.Handlers` and `server/Nx.Host`, and Nalix client types in `app/Nx.Socket`. Domain/application/UI layers never reference `Nalix.*`.
+- **Realtime core:** **Nalix over WebSocket (`/ws/`)** is the sole realtime/command transport (`MapWebSocket<DefaultProtocol>()` on `server/Nx.Host`, `WebSocketSession` in `app/Nx.Socket`) with X25519 key pinning (`AllowTofu = false`). Keep Nalix server types in `server/Nx.Handlers` and `server/Nx.Host`, and Nalix client types in `app/Nx.Socket`. Domain/application/UI layers never reference `Nalix.*`.
 - **Satellites (`satellites/`):**
   - `satellites/Nx.Sidecar` is the only HTTP/ASP.NET Core (`PublishAot=true`) surface, allowed **only** for:
     1. Inbound Facebook Messenger webhooks (`X-Hub-Signature-256` verified)
@@ -19,7 +19,7 @@ Nx is an internal-team chat and omnichannel inbox platform built on **Nalix** an
 - **Tenancy & identity:** Strict **per-organization isolation** (`organization_id` in every table and every query, fail-closed). No cross-org messaging, no friending; directory = members of the org. Org admins create/invite accounts (no self sign-up). Sign-in via Google / Microsoft Entra OIDC, followed by an **EYC registry check** (`IEycRegistry` abstract contract — service not built yet). Self-hosted servers must be activated with EYC; clients pin server public keys and reject unactivated servers.
 - **Clients:** **Avalonia 12** for Windows, macOS, Android, and iOS (no Browser WASM head), sharing `ui/Nx.UI.{Core,ViewModels,Components}`, `app/Nx.Shell`, and `app/Nx.Socket` with platform heads `app/Nx.{Desktop,Android,iOS}`. Vietnamese IME (Telex/VNI) and unaccented Vietnamese search are first-class requirements.
 - **v1 Scope:**
-  - **Internal chat:** 1-1 DM, public (org-wide) & private channels, threads, emoji reactions, edit/recall, read receipts & typing, `@user`/`@all` mentions, files/images/video, search, pins, drafts, auto-groups (class/campus/team), read-only audited "oversee" mode.
+  - **Internal chat:** 1-1 DM, public (org-wide) & private channels, inline quote-replies (`ReplyToMessageId`, Zalo/Telegram style), emoji reactions, edit/recall, read receipts & typing, `@user`/`@all` mentions, files/images/video, search, pins, drafts, auto-groups (class/campus/team), read-only audited "oversee" mode. Uses `Guid` (`Guid.CreateVersion7()`) primary keys, monotonic per-room `long RoomSeq`, and individual per-verb write packets.
   - **Omnichannel:** Zalo personal (`Zalo.Net`) + Facebook Page Messenger (messages only; no FB comments, Instagram, or Zalo OA in v1); assign, auto-distribution (round-robin / load-based), tags, internal notes, quick replies, unified contact merge.
   - **Security & privacy:** Encrypt in transit (Nalix X25519 + ChaCha20-Poly1305 / TLS) and at rest; **no E2EE**; push payloads (FCM/APNs/desktop) never contain message text; comply with Vietnam PDP Law 91/2025 + Decree 356/2025.
 

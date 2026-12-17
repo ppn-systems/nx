@@ -1,8 +1,9 @@
 # EYC Registry — Abstract Contract
 
 EYC is the owner's registry/licensing service. **It does not exist yet.** Nx depends only on the
-contract below. Implementations: `FakeEycRegistry` (tests/dev, scenario-driven), `HttpEycRegistry`
-(TBD when EYC ships). Everything on the wire here is a proposal for the EYC team; field names may
+contract below. Implementations: `InMemoryEycRegistry` (local sandbox, strictly gated on
+`Environment == Development` and refused at startup in `Production`), `FakeEycRegistry`
+(tests, scenario-driven), `HttpEycRegistry` (TBD when EYC ships). Everything on the wire here is a proposal for the EYC team; field names may
 change, semantics must not.
 
 ## 1. Responsibilities

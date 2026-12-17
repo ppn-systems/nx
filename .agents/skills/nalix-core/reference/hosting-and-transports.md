@@ -31,7 +31,7 @@ await using NetworkApplication app = NetworkApplication.CreateBuilder()
     .Configure<TimingWheelOptions>(o => o.IdleTimeoutMs = 60_000)   // client keepalive must be well below
     .Configure<NetworkWebSocketOptions>(o =>
     {
-        o.AllowMissingOrigin = true;                     // native clients using optional WSS fallback send no Origin
+        o.AllowMissingOrigin = true;                     // native clients send no Origin
         o.EnableDevOpsEndpoints = cfg.DevOpsEnabled;     // default true; if on, DevOpsBearerToken is mandatory
         o.DevOpsBearerToken = cfg.DevOpsToken;
     })
@@ -50,8 +50,7 @@ await using NetworkApplication app = NetworkApplication.CreateBuilder()
     .MapHandlers(typeof(WireHelloHandlers))      // explicit list, one per controller
     .MapHandlers(typeof(ChatMessageHandlers))
     // ...
-    .MapTcp<DefaultProtocol>().OnPort(cfg.TcpPort).Bind()
-    .MapWebSocket<DefaultProtocol>().OnPort(cfg.WsPort).WithPath("/ws/").Bind() // optional: for proxy WSS fallback
+    .MapWebSocket<DefaultProtocol>().OnPort(cfg.WsPort).WithPath("/ws/").Bind() // sole realtime transport
     .Build();
 
 await app.RunAsync(stoppingToken);
@@ -81,14 +80,16 @@ Rules:
 
 ## Transports
 
-Supported client platforms are **Windows, macOS, Android, and iOS only** (no Browser WASM head).
+Supported client platforms are **Windows, macOS, Android, and iOS only** (no Browser WASM head). WebSocket
+(`MapWebSocket<DefaultProtocol>()` on `/ws/` on server, `WebSocketSession` in `app/Nx.Socket` on client) is the
+**sole** realtime transport across all 4 client platforms — works uniformly through Cloudflare Tunnel, L7
+proxies, firewalls, and mobile NATs.
 
 | Client | Transport | Endpoint |
 | :--- | :--- | :--- |
-| Windows, macOS, Android, iOS (primary) | `TcpSession` → Nalix TCP listener | `tcp://host:port` from server record |
-| Native fallback (optional, when TCP blocked) | `WebSocketSession` over 443 (`UseTls = true`) | `wss://host/ws/` via reverse proxy |
+| Windows, macOS, Android, iOS | `WebSocketSession` over 443 (`UseTls = true`) | `wss://host/ws/` via reverse proxy |
 
-- If enabled, the Nalix WebSocket listener speaks plain `ws`; TLS terminates at the reverse proxy (Caddy/nginx/Cloudflare).
+- The Nalix WebSocket listener speaks plain `ws`; TLS terminates at the reverse proxy (Caddy/nginx/Cloudflare).
   Proxy must allow long-lived upgrades (read timeout > server idle timeout) and forward the client IP.
 - Client IP behind proxies: enable `ForwardedHeadersOptions` only together with `RequireTrustedProxy = true` and a
   populated trusted-proxy list. Otherwise any client spoofs `X-Forwarded-For` and walks around bans and quotas.

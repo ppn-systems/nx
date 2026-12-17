@@ -1,0 +1,305 @@
+using System;
+using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using Nalix.Abstractions.Networking.Packets;
+using Nalix.Abstractions.Security;
+using Nalix.Abstractions.Serialization;
+using Nalix.Codec.DataFrames;
+using Nalix.Codec.Extensions;
+using Nalix.Codec.Pooling;
+using Nalix.Hosting;
+using Nalix.SDK.Options;
+using Nalix.SDK.Transport;
+using Nalix.SDK.Transport.Extensions;
+using Nx.Contracts.Common;
+using Nx.Contracts.Common.C2S;
+using Nx.Contracts.Common.S2C;
+using Nx.Host.Configuration;
+using Nx.Socket.Session;
+using Xunit;
+
+namespace Nx.Host.Tests;
+
+[Collection("NxHostWebSocket")]
+public sealed partial class WireHelloWebSocketIntegrationTests : IAsyncLifetime
+{
+    private const ushort TestPingRequestOpCode = 0xF001;
+    private const ushort TestPingReplyOpCode = 0xF002;
+
+    private string _tempDir = string.Empty;
+    private NetworkApplication? _app;
+    private Uri _wsUri = new("ws://127.0.0.1:57300/ws/");
+    private string _serverPublicKeyHex = string.Empty;
+    private int _pingCount;
+
+    public async Task InitializeAsync()
+    {
+        _tempDir = Path.Combine(Path.GetTempPath(), "nx-host-tests-" + Guid.NewGuid().ToString("N"));
+        _ = Directory.CreateDirectory(_tempDir);
+
+        ushort port = AllocateFreeTcpPort();
+        _wsUri = new Uri($"ws://127.0.0.1:{port}/ws/");
+
+        NxHostOptions options = new()
+        {
+            WebSocketHost = "127.0.0.1",
+            WebSocketPort = port,
+            WebSocketPath = "/ws/",
+            CertificatePath = Path.Combine(_tempDir, "host.cert"),
+            MaxConnections = 128,
+        };
+
+        ILogger logger = NullLogger.Instance;
+        _app = Startup.Build(
+            options,
+            logger,
+            b => _ = b.MapHandlers(() => new TestPingHandlers(() => Interlocked.Increment(ref _pingCount))));
+
+        await _app.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
+        _serverPublicKeyHex = Startup.GetServerPublicKeyHex();
+    }
+
+    public async Task DisposeAsync()
+    {
+        if (_app is not null)
+        {
+            await _app.DeactivateAsync(CancellationToken.None).ConfigureAwait(false);
+            await _app.DisposeAsync().ConfigureAwait(false);
+        }
+
+        if (!string.IsNullOrEmpty(_tempDir) && Directory.Exists(_tempDir))
+        {
+            try
+            {
+                Directory.Delete(_tempDir, recursive: true);
+            }
+            catch (IOException)
+            {
+                // Ignore temp cleanup races on Windows.
+            }
+        }
+    }
+
+    [Fact]
+    public async Task ConnectAndNegotiate_ValidKeyAndProtocolVersion_SucceedsAndAllowsSubsequentRequests()
+    {
+        NxSocketSession session = new(new NxSocketOptions
+        {
+            WebSocketUri = _wsUri,
+            ServerPublicKeyHex = _serverPublicKeyHex,
+            Platform = ClientPlatform.Windows,
+            Build = "test-1",
+        });
+        try
+        {
+            WireHelloOutcome outcome = await session.ConnectAndNegotiateAsync().ConfigureAwait(true);
+
+            Assert.True(outcome.IsOk);
+            Assert.Equal(WireHelloStatus.Ok, outcome.Status);
+            Assert.Equal(WireProtocol.Version, outcome.RequiredVersion);
+            Assert.True(session.IsNegotiated);
+
+            using PacketScope<TestPingRequest> pingLease = PacketFactory<TestPingRequest>.Acquire();
+            pingLease.Value.Nonce = 42_007UL;
+
+            using TestPingReply reply = await session.RequestAsync<TestPingReply>(pingLease.Value, timeoutMs: 5_000).ConfigureAwait(true);
+            Assert.Equal(42_007UL, reply.Nonce);
+        }
+        finally
+        {
+            await session.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task ConnectAndNegotiate_VersionMismatch_ReturnsMismatchAndDisconnects()
+    {
+        NxSocketSession session = new(new NxSocketOptions
+        {
+            WebSocketUri = _wsUri,
+            ServerPublicKeyHex = _serverPublicKeyHex,
+            Platform = ClientPlatform.Windows,
+            Build = "test-mismatch",
+            ProtocolVersionOverride = WireProtocol.Version + 1,
+        });
+        try
+        {
+            WireHelloOutcome outcome = await session.ConnectAndNegotiateAsync().ConfigureAwait(true);
+
+            Assert.False(outcome.IsOk);
+            Assert.Equal(WireHelloStatus.VersionMismatch, outcome.Status);
+            Assert.Equal(WireProtocol.Version, outcome.RequiredVersion);
+            Assert.False(session.IsNegotiated);
+        }
+        finally
+        {
+            await session.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task WireHello_SentTwiceOnSameConnection_ReturnsAlreadyNegotiated()
+    {
+        NxSocketSession session = new(new NxSocketOptions
+        {
+            WebSocketUri = _wsUri,
+            ServerPublicKeyHex = _serverPublicKeyHex,
+            Platform = ClientPlatform.Windows,
+            Build = "test-repeat",
+        });
+        try
+        {
+            WireHelloOutcome first = await session.ConnectAndNegotiateAsync().ConfigureAwait(true);
+            Assert.True(first.IsOk);
+
+            using PacketScope<WireHello> secondLease = PacketFactory<WireHello>.Acquire();
+            secondLease.Value.ProtocolVersion = WireProtocol.Version;
+            secondLease.Value.Platform = ClientPlatform.Windows;
+            secondLease.Value.Build = "test-repeat";
+
+            using WireHelloReply secondReply = await session.RequestAsync<WireHelloReply>(secondLease.Value, timeoutMs: 5_000).ConfigureAwait(true);
+            Assert.Equal(WireHelloStatus.AlreadyNegotiated, secondReply.Status);
+            Assert.Equal(WireProtocol.Version, secondReply.RequiredVersion);
+        }
+        finally
+        {
+            await session.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task ProtocolGate_PacketBeforeWireHello_DisconnectsWithoutInvokingHandler()
+    {
+        int countBefore = Volatile.Read(ref _pingCount);
+
+        TransportOptions transportOptions = new()
+        {
+            Address = _wsUri.Host,
+            Port = (ushort)_wsUri.Port,
+            ServerPublicKey = _serverPublicKeyHex,
+            AllowTofu = false,
+            PersistTofuKey = false,
+            EncryptRequestsByDefault = true,
+            ResumeEnabled = false,
+        };
+        WebSocketTransportOptions wsOptions = new()
+        {
+            Path = "/ws/",
+            UseTls = false,
+        };
+
+        WebSocketSession raw = new(transportOptions, wsOptions);
+        try
+        {
+            await raw.ConnectAsync(_wsUri.Host, (ushort)_wsUri.Port).ConfigureAwait(true);
+            await raw.HandshakeAsync().ConfigureAwait(true);
+
+            using PacketScope<TestPingRequest> pingLease = PacketFactory<TestPingRequest>.Acquire();
+            pingLease.Value.Nonce = 999UL;
+
+            _ = await Assert.ThrowsAnyAsync<Exception>(async () =>
+            {
+                using TestPingReply _ = await raw.RequestAsync<TestPingReply>(
+                    pingLease.Value,
+                    RequestOptions.Default.WithTimeout(1_500).WithEncrypt(true)).ConfigureAwait(true);
+            }).ConfigureAwait(true);
+
+            Assert.Equal(countBefore, Volatile.Read(ref _pingCount));
+        }
+        finally
+        {
+            await raw.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task ConnectAndNegotiate_WrongPinnedServerPublicKey_FailsHandshake()
+    {
+        char flipped = _serverPublicKeyHex[0] == '0' ? '1' : '0';
+        string wrongKey = flipped + _serverPublicKeyHex[1..];
+
+        NxSocketSession session = new(new NxSocketOptions
+        {
+            WebSocketUri = _wsUri,
+            ServerPublicKeyHex = wrongKey,
+            Platform = ClientPlatform.Windows,
+            Build = "test-wrong-key",
+        });
+        try
+        {
+            _ = await Assert.ThrowsAnyAsync<Exception>(() => session.ConnectAndNegotiateAsync()).ConfigureAwait(true);
+            Assert.False(session.IsNegotiated);
+        }
+        finally
+        {
+            await session.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    private static ushort AllocateFreeTcpPort()
+    {
+        using TcpListener listener = new(IPAddress.Loopback, 0);
+        listener.Start();
+        ushort port = (ushort)((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+        return port;
+    }
+
+    [Packet]
+    [GenerateFormatter]
+    [SerializePackable(SerializeLayout.Explicit)]
+    public sealed partial class TestPingRequest : PacketBase<TestPingRequest>, IPacketStaticOpcode
+    {
+        public static ushort StaticOpCode => TestPingRequestOpCode;
+
+        [SerializeOrder(0)]
+        public ulong Nonce { get; set; }
+    }
+
+    [Packet]
+    [GenerateFormatter]
+    [SerializePackable(SerializeLayout.Explicit)]
+    public sealed partial class TestPingReply : PacketBase<TestPingReply>, IPacketStaticOpcode
+    {
+        public static ushort StaticOpCode => TestPingReplyOpCode;
+
+        [SerializeOrder(0)]
+        public ulong Nonce { get; set; }
+    }
+
+    [PacketHandler("Nx.Tests")]
+    public sealed class TestPingHandlers(Action onPing)
+    {
+        private readonly Action _onPing = onPing;
+
+        [PacketOpcode(TestPingRequestOpCode)]
+        [PacketPermission(PermissionLevel.NONE)]
+        [PacketEncryption(true)]
+        public ValueTask HandlePingAsync(IPacketContext<TestPingRequest> context)
+        {
+            ArgumentNullException.ThrowIfNull(context);
+            _onPing();
+
+            IPacketSender sender = context.Sender;
+            CancellationToken ct = context.CancellationToken;
+            ulong nonce = context.Packet.Nonce;
+
+            PacketScope<TestPingReply> lease = PacketFactory<TestPingReply>.Acquire();
+            try
+            {
+                lease.Value.Nonce = nonce;
+                return sender.ReplyAsync(lease.Value, ct).DisposeOnCompletionAsync(lease);
+            }
+            catch
+            {
+                lease.Dispose();
+                throw;
+            }
+        }
+    }
+}

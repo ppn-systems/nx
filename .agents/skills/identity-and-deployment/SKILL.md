@@ -33,7 +33,8 @@ EYC root key (compiled into clients) ─signs→ server activation proof
 - Only Google and Microsoft Entra. No passwords, no magic links, no local accounts. TBD: break-glass local admin for self-host when IdP is unreachable.
 - Native clients (Windows, macOS, Android, iOS) use authorization code + **PKCE S256** via the system browser (never an embedded WebView). Send `state` and a **server-issued nonce**.
 - Nonce is minted by the Nx server over the pre-auth Nalix connection, single-use, bound to that connection, TTL 5 min. Reject an ID token whose `nonce` is missing, unknown, reused, or bound to another connection.
-- The server validates every ID token itself: signature via the provider JWKS (cache by `kid`, refetch on unknown `kid` with rate limit), `alg` allow-list (RS256 only), `iss`, `aud` ∈ configured client IDs, `exp`/`nbf`/`iat` with ≤ 5 min skew. Never trust a client-side "validated" flag.
+- The server validates every ID token itself via `IOidcTokenVerifier`: signature via the provider JWKS (cache by `kid`, refetch on unknown `kid` with rate limit), `alg` allow-list (RS256 only), `iss`, `aud` ∈ configured client IDs, `exp`/`nbf`/`iat` with ≤ 5 min skew. Never trust a client-side "validated" flag.
+- Local sandbox: `SandboxOidcVerifier` (`IOidcTokenVerifier`) is strictly gated on `Environment == Development` and must be refused at startup in `Production`.
 - Identity key is immutable: Google `(iss, sub)`; Entra `(tid, oid)`. Never key an account on `email`, `preferred_username`, or `upn` (mutable/unverified → account takeover).
 - Entra: multi-tenant app; `iss` must equal `https://login.microsoftonline.com/{tid}/v2.0` with the `{tid}` matching the `tid` claim, and `tid` must be in the org's allowed tenant list.
 - Google: require `email_verified=true`; when the org is bound to a Workspace domain, require `hd` ∈ the org's allowed domains (`hd` is the only trustworthy domain signal; email suffix is not).
@@ -41,7 +42,7 @@ EYC root key (compiled into clients) ─signs→ server activation proof
 
 ## Non-negotiables — EYC registry
 
-- EYC is an external, not-yet-built service. Code only against the abstract `IEycRegistry` contract in `reference/eyc-registry-contract.md`. Ship a fake for tests; never a hard-coded "allow".
+- EYC is an external, not-yet-built service. Code only against the abstract `IEycRegistry` contract in `reference/eyc-registry-contract.md`. Use `InMemoryEycRegistry` (`IEycRegistry`) for local sandbox development (strictly gated on `Environment == Development`, refused at startup in `Production`) and a scenario-driven fake for tests; never a hard-coded "allow".
 - Outbound calls only (HTTPS, server-authenticated with the activation key). Per-call timeout 3 s, one jittered retry for idempotent reads, circuit breaker.
 - Cache positives (org 10 min, account 5 min), negatives 60 s, never cache `UNAVAILABLE`.
 - EYC unreachable: new sign-ins and new devices denied; existing sessions continue within a grace window. TBD: grace length (proposal 24 h SaaS / 72 h self-host).

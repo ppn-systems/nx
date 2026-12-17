@@ -15,8 +15,7 @@ description: >-
 
 One shared codebase, three heads for four platforms: Windows and macOS (`app/Nx.Desktop`), Android
 (`app/Nx.Android`), and iOS (`app/Nx.iOS`). Linux and Browser (WASM) are not targets.
-Avalonia **12.1.x**, .NET 10, CommunityToolkit.Mvvm **8.4.x**, Nalix.SDK (wrapped in `app/Nx.Socket`)
-for all app traffic. Server-side message/room semantics belong to the `chat-domain` skill.
+Avalonia **12.1.x**, .NET 10, CommunityToolkit.Mvvm **8.4.x**, Nalix.SDK (`WebSocketSession` wrapped in `app/Nx.Socket`; `wss://` in production, `ws://` allowed only in local development) for all app traffic. Server-side message/room semantics belong to the `chat-domain` skill.
 Packets, `WireHello`/`WireHelloReply` (`WireProtocol.Version ==`), and opcodes belong to the
 `nalix-core` skill and `contracts/Nx.Contracts.*`. This skill covers only how the client consumes
 them.
@@ -24,7 +23,7 @@ them.
 ## Non-negotiables
 
 - **All app commands go over Nalix packets.** HTTP is allowed only for: (1) the discovery
-  document from the sidecar, (2) presigned upload/download URLs, (3) the EYC registry check and
+  document from the sidecar (which provides `webSocketUrl`), (2) presigned upload/download URLs, (3) the EYC registry check and
   the IdP OAuth flow. Never add a client REST call for chat features.
 - **Trimming-safe and AOT-safe everywhere.** Desktop heads publish Native AOT. Every head must
   build with zero `IL2xxx`/`IL3xxx` warnings. Do not blanket-suppress them in `NoWarn`. Fix the
@@ -95,8 +94,10 @@ tests/app/Nx.UI.Tests      xunit 2.9.x + Avalonia.Headless + Avalonia.Skia view 
 
 ## UX shape
 
-- **Wide layout:** server rail | room list | conversation | optional thread/details pane. This
-  is a 3-pane inbox plus a server rail, at parity with the existing EYC chat.
+- **Wide layout:** server rail | room list | conversation | optional details pane (no separate
+  Slack-style thread side pane; replies are inline quote-replies via `ReplyToMessageId` in the
+  main timeline, Zalo/Telegram style). This is a 3-pane inbox plus a server rail, at parity with
+  the existing EYC chat.
 - **Narrow/mobile:** stack navigation using the same ViewModels.
 - **Per-room drafts** are persisted locally and survive restarts.
 - **Read-only "oversee" mode:** show a persistent banner that says reads are audited, and hide
