@@ -26,7 +26,6 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Handlers.Security;
 using Nx.Host.Configuration;
-using Nx.Infrastructure.Identifiers;
 using Nx.Socket.Identity;
 using Nx.Socket.Session;
 using Xunit;
@@ -103,14 +102,12 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
             realtime =>
             {
                 TestPbkdf2Config.EnsureFastIterations();
-                UuidV7IdGenerator ids = new();
-                OrganizationRbacService rbac = new(_store, realtime, ids, _time);
+                OrganizationRbacService rbac = new(_store, realtime, _time);
                 IdentitySessionService service = new(
                     _store,
                     authThrottle,
                     rbac,
                     realtime,
-                    ids,
                     _time,
                     NullLogger<IdentitySessionService>.Instance);
                 return (service, rbac, authThrottle.ClearConnection);

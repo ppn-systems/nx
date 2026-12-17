@@ -18,7 +18,6 @@ using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Host.Configuration;
-using Nx.Infrastructure.Identifiers;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Socket.Chat;
@@ -114,7 +113,6 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
         };
 
         ConnectionAuthThrottle authThrottle = new();
-        UuidV7IdGenerator idGenerator = new();
 
         _runtime = Startup.BuildHost(
             options,
@@ -122,13 +120,12 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
             realtime =>
             {
                 TestPbkdf2Config.EnsureFastIterations();
-                OrganizationRbacService rbac = new(identityStore, realtime, idGenerator, TimeProvider.System);
+                OrganizationRbacService rbac = new(identityStore, realtime, TimeProvider.System);
                 IdentitySessionService service = new(
                     identityStore,
                     authThrottle,
                     rbac,
                     realtime,
-                    idGenerator,
                     TimeProvider.System,
                     NullLogger<IdentitySessionService>.Instance);
                 return (service, rbac, authThrottle.ClearConnection);
@@ -137,7 +134,6 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
                 chatStore,
                 identityStore,
                 realtime,
-                idGenerator,
                 TimeProvider.System,
                 NullLogger<ChatRoomService>.Instance));
 

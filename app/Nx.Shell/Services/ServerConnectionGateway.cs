@@ -24,14 +24,14 @@ namespace Nx.Shell.Services;
 public sealed class ServerConnectionGateway : IServerConnectionGateway
 {
     private readonly IKnownHostStore _knownHosts;
-    private readonly ILocalizationService _loc;
+    private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
 
     /// <summary>Initializes a new <see cref="ServerConnectionGateway"/>.</summary>
     public ServerConnectionGateway(
         IKnownHostStore knownHosts,
         TimeProvider? time = null,
-        ILocalizationService? localization = null)
+        LocalizationService? localization = null)
     {
         ArgumentNullException.ThrowIfNull(knownHosts);
         _knownHosts = knownHosts;

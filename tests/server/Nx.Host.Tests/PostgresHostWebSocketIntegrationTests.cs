@@ -17,7 +17,6 @@ using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Host.Configuration;
-using Nx.Infrastructure.Identifiers;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Socket.Identity;
@@ -145,14 +144,12 @@ public sealed class PostgresHostWebSocketIntegrationTests : IAsyncLifetime
             NullLogger.Instance,
             realtime =>
             {
-                UuidV7IdGenerator ids = new();
-                OrganizationRbacService rbac = new(store, realtime, ids, TimeProvider.System);
+                OrganizationRbacService rbac = new(store, realtime, TimeProvider.System);
                 IdentitySessionService service = new(
                     store,
                     authThrottle,
                     rbac,
                     realtime,
-                    ids,
                     TimeProvider.System,
                     NullLogger<IdentitySessionService>.Instance);
                 return (service, rbac, authThrottle.ClearConnection);

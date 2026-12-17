@@ -19,7 +19,6 @@ using Nx.Contracts.Identity;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
-using Nx.Infrastructure.Identifiers;
 using Xunit;
 
 namespace Nx.Application.Tests;
@@ -46,7 +45,6 @@ public sealed class ChatRoomServiceTests
             _chatStore,
             _identityStore,
             _realtime,
-            new UuidV7IdGenerator(),
             _time,
             NullLogger<ChatRoomService>.Instance);
 

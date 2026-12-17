@@ -20,13 +20,14 @@ using Nx.Handlers.Protocol;
 using Nx.Handlers.Realtime;
 using Nx.Handlers.Session;
 using Nx.Host.Configuration;
+using Nx.Host.Internal;
 
 namespace Nx.Host;
 
 /// <summary>
 /// Configures Nalix hosting, WebSocket transport, middleware pipeline, and packet handlers for <c>Nx.Host</c>.
 /// </summary>
-internal static partial class Startup
+internal static class Startup
 {
     internal static HostRuntime BuildHost(
         HostOptions options,
@@ -132,7 +133,7 @@ internal static partial class Startup
                  .WithMiddleware(new OrganizationScopeMiddleware(registry, logger, rbacService))
                  .WithMiddleware(new HandlerFaultMiddleware(logger))
                  .WithErrorHandling((ex, opcode) =>
-                     LogDispatchFault(logger, ex, Guid.CreateVersion7(), opcode));
+                     logger.DispatchFault(ex, Guid.CreateVersion7(), opcode));
         });
 
         _ = builder.MapWebSocket<DefaultProtocol>()
@@ -151,10 +152,4 @@ internal static partial class Startup
 
     internal static string GetServerPublicKeyHex()
         => Convert.ToHexStringLower(HandshakeHandlers.ServerPublicKey.AsSpan());
-
-    [LoggerMessage(
-        EventId = 1005,
-        Level = LogLevel.Error,
-        Message = "Unhandled dispatch fault CorrelationId={CorrelationId}, OpCode=0x{OpCode:X4}.")]
-    private static partial void LogDispatchFault(ILogger logger, Exception exception, Guid correlationId, ushort opCode);
 }

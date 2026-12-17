@@ -10,7 +10,7 @@ using Nx.Abstractions.Identity;
 using Nx.Application.Chat;
 using Nx.Application.Identity;
 using Nx.Host.Configuration;
-using Nx.Infrastructure.Identifiers;
+using Nx.Host.Internal;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 
@@ -19,7 +19,7 @@ namespace Nx.Host;
 /// <summary>
 /// Entry point for the Nx Nalix realtime server host.
 /// </summary>
-public static partial class Program
+public static class Program
 {
     /// <summary>
     /// Starts the Nx realtime WebSocket server host.
@@ -64,13 +64,12 @@ public static partial class Program
             PostgresIdentityStore store = new(dataSource);
             PostgresChatStore chatStore = new(dataSource);
             ConnectionAuthThrottle authThrottle = new();
-            UuidV7IdGenerator idGenerator = new();
 
             if (!string.IsNullOrWhiteSpace(options.BootstrapOrganizationSlug)
                 && !string.IsNullOrWhiteSpace(options.BootstrapOwnerEmail)
                 && !string.IsNullOrWhiteSpace(options.BootstrapOwnerPassword))
             {
-                ServerBootstrapService bootstrapper = new(store, idGenerator, TimeProvider.System);
+                ServerBootstrapService bootstrapper = new(store, TimeProvider.System);
                 _ = await bootstrapper.BootstrapAsync(
                     new BootstrapOrganizationCommand
                     {
@@ -88,13 +87,12 @@ public static partial class Program
                 logger,
                 realtime =>
                 {
-                    OrganizationRbacService rbacService = new(store, realtime, idGenerator, TimeProvider.System);
+                    OrganizationRbacService rbacService = new(store, realtime, TimeProvider.System);
                     IdentitySessionService service = new(
                         store,
                         authThrottle,
                         rbacService,
                         realtime,
-                        idGenerator,
                         TimeProvider.System,
                         loggerFactory.CreateLogger<IdentitySessionService>());
                     return (service, rbacService, authThrottle.ClearConnection);
@@ -103,7 +101,6 @@ public static partial class Program
                     chatStore,
                     store,
                     realtime,
-                    idGenerator,
                     TimeProvider.System,
                     loggerFactory.CreateLogger<ChatRoomService>()));
 
@@ -123,15 +120,9 @@ public static partial class Program
         if (logger.IsEnabled(LogLevel.Information))
         {
             string publicKeyHex = Startup.GetServerPublicKeyHex();
-            LogStarting(logger, options.WebSocketHost, options.WebSocketPort, options.WebSocketPath, publicKeyHex);
+            logger.HostStarting(options.WebSocketHost, options.WebSocketPort, options.WebSocketPath, publicKeyHex);
         }
 
         await runtime.Application.RunAsync(ct).ConfigureAwait(false);
     }
-
-    [LoggerMessage(
-        EventId = 1,
-        Level = LogLevel.Information,
-        Message = "Nx.Host listening on ws://{Host}:{Port}{Path} (ServerPublicKeyHex={PublicKeyHex})")]
-    private static partial void LogStarting(ILogger logger, string host, ushort port, string path, string publicKeyHex);
 }

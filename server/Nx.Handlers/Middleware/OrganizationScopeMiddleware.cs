@@ -22,7 +22,7 @@ namespace Nx.Handlers.Middleware;
 /// </summary>
 [MiddlewareOrder(100)]
 [MiddlewareStage(MiddlewareStage.Inbound)]
-internal sealed partial class OrganizationScopeMiddleware(
+internal sealed class OrganizationScopeMiddleware(
     ConnectionRegistry registry,
     ILogger logger,
     IOrganizationRbacService? rbacService = null)
@@ -63,7 +63,7 @@ internal sealed partial class OrganizationScopeMiddleware(
         if (!_registry.TryGetPrincipal(context.Connection.ConnectionId, out AuthenticatedPrincipal? principal)
             || principal is null)
         {
-            LogMissingPrincipal(_logger, context.Connection.ConnectionId, opCode);
+            _logger.MissingPrincipal(context.Connection.ConnectionId, opCode);
             await PacketReplies.SendMutationAsync(
                 context.Sender,
                 OpStatus.Unauthorized,
@@ -96,7 +96,7 @@ internal sealed partial class OrganizationScopeMiddleware(
 
                 if (context.Connection.Level < requiredLevel)
                 {
-                    LogPermissionDenied(_logger, principal.OrganizationId.Value, principal.MemberId.Value, opCode);
+                    _logger.PermissionDenied(principal.OrganizationId.Value, principal.MemberId.Value, opCode);
                     await PacketReplies.SendMutationAsync(
                         context.Sender,
                         OpStatus.Forbidden,
@@ -110,7 +110,7 @@ internal sealed partial class OrganizationScopeMiddleware(
         if (requireAttr is not null
             && !principal.Permissions.HasPermission(requireAttr.Permission))
         {
-            LogPermissionDenied(_logger, principal.OrganizationId.Value, principal.MemberId.Value, opCode);
+            _logger.PermissionDenied(principal.OrganizationId.Value, principal.MemberId.Value, opCode);
             await PacketReplies.SendMutationAsync(
                 context.Sender,
                 OpStatus.Forbidden,
@@ -121,16 +121,4 @@ internal sealed partial class OrganizationScopeMiddleware(
 
         await next(context.CancellationToken).ConfigureAwait(false);
     }
-
-    [LoggerMessage(
-        EventId = 1002,
-        Level = LogLevel.Warning,
-        Message = "Rejected unauthenticated opcode 0x{OpCode:X4} on connection {ConnectionId}.")]
-    private static partial void LogMissingPrincipal(ILogger logger, ulong connectionId, ushort opCode);
-
-    [LoggerMessage(
-        EventId = 1003,
-        Level = LogLevel.Warning,
-        Message = "Permission denied for organization {OrganizationId}, member {MemberId} on opcode 0x{OpCode:X4}.")]
-    private static partial void LogPermissionDenied(ILogger logger, Guid organizationId, Guid memberId, ushort opCode);
 }

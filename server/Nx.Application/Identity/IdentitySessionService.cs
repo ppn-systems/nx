@@ -9,10 +9,10 @@ using Microsoft.Extensions.Logging;
 using Nalix.Codec.Security.Hashing;
 using Nalix.Codec.Security.Primitives;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Identifiers;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Realtime;
+using Nx.Application.Internal;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
@@ -24,17 +24,16 @@ namespace Nx.Application.Identity;
 /// Orchestrates standalone password sign-in for pre-provisioned organizations and members,
 /// opaque session token rotation, retired token-reuse theft revocation, member provisioning, and password self-service.
 /// </summary>
-public sealed partial class IdentitySessionService : IIdentitySessionService
+public sealed class IdentitySessionService : IIdentitySessionService
 {
     private static readonly TimeSpan s_rotationOverlapWindow = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan s_idleSessionLifetime = TimeSpan.FromDays(30);
     private static readonly TimeSpan s_absoluteSessionLifetime = TimeSpan.FromDays(90);
 
     private readonly IIdentityStore _store;
-    private readonly IConnectionAuthThrottle _authThrottle;
+    private readonly ConnectionAuthThrottle _authThrottle;
     private readonly IOrganizationRbacService _rbac;
     private readonly IRealtimePublisher _realtime;
-    private readonly IIdGenerator _ids;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<IdentitySessionService> _logger;
     private readonly string _dummyPasswordHash;
@@ -42,10 +41,9 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
     /// <summary>Initializes a new <see cref="IdentitySessionService"/>.</summary>
     public IdentitySessionService(
         IIdentityStore store,
-        IConnectionAuthThrottle authThrottle,
+        ConnectionAuthThrottle authThrottle,
         IOrganizationRbacService rbacService,
         IRealtimePublisher realtime,
-        IIdGenerator ids,
         TimeProvider timeProvider,
         ILogger<IdentitySessionService> logger)
     {
@@ -53,7 +51,6 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
         ArgumentNullException.ThrowIfNull(authThrottle);
         ArgumentNullException.ThrowIfNull(rbacService);
         ArgumentNullException.ThrowIfNull(realtime);
-        ArgumentNullException.ThrowIfNull(ids);
         ArgumentNullException.ThrowIfNull(timeProvider);
         ArgumentNullException.ThrowIfNull(logger);
 
@@ -61,7 +58,6 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
         _authThrottle = authThrottle;
         _rbac = rbacService;
         _realtime = realtime;
-        _ids = ids;
         _timeProvider = timeProvider;
         _logger = logger;
         _dummyPasswordHash = Pbkdf2.Encoded.Hash("nx-constant-time-dummy-password-guard");
@@ -165,14 +161,14 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
             member.Id,
             command.DeviceId,
             command.DeviceName,
-            _ids.NewId(),
+            Guid.CreateVersion7(),
             tokenHash,
             now);
 
         AuditLogEntry audit = new()
         {
             OrganizationId = organization.Id,
-            Id = _ids.NewId(),
+            Id = Guid.CreateVersion7(),
             ActorMemberId = member.Id,
             TargetMemberId = member.Id,
             TargetSessionId = newSession.Id,
@@ -260,7 +256,7 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
             AuditLogEntry theftAudit = new()
             {
                 OrganizationId = organizationId,
-                Id = _ids.NewId(),
+                Id = Guid.CreateVersion7(),
                 ActorMemberId = session.MemberId,
                 TargetMemberId = session.MemberId,
                 TargetSessionId = session.Id,
@@ -284,7 +280,7 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
                 SessionRevokeReason.TokenReuseDetected,
                 ct).ConfigureAwait(false);
 
-            LogTokenReuseDetected(_logger, organizationId.Value, session.MemberId.Value, session.Id.Value);
+            _logger.TokenReuseDetected(organizationId.Value, session.MemberId.Value, session.Id.Value);
             return new AuthenticateSessionOutcome { Succeeded = false, Failure = IdentityAuthFailure.SessionRevoked };
         }
 
@@ -373,7 +369,7 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
         AuditLogEntry audit = new()
         {
             OrganizationId = context.OrganizationId,
-            Id = _ids.NewId(),
+            Id = Guid.CreateVersion7(),
             ActorMemberId = context.MemberId,
             TargetMemberId = context.MemberId,
             TargetSessionId = allDevices ? null : context.DeviceSessionId,
@@ -426,7 +422,7 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
         AuditLogEntry audit = new()
         {
             OrganizationId = context.OrganizationId,
-            Id = _ids.NewId(),
+            Id = Guid.CreateVersion7(),
             ActorMemberId = context.MemberId,
             TargetMemberId = effectiveTarget,
             TargetSessionId = targetSessionId,
@@ -515,7 +511,7 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
 
         EffectivePermissionSet effective = EffectivePermissionSet.FromAssignedRoles(assignedRoles, catalog, now);
 
-        MemberId memberId = new(_ids.NewId());
+        MemberId memberId = MemberId.NewVersion7();
         MemberRecord member = new()
         {
             OrganizationId = context.OrganizationId,
@@ -534,7 +530,7 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
         AuditLogEntry audit = new()
         {
             OrganizationId = context.OrganizationId,
-            Id = _ids.NewId(),
+            Id = Guid.CreateVersion7(),
             ActorMemberId = context.MemberId,
             TargetMemberId = memberId,
             Action = AuditActionKind.MemberProvisioned,
@@ -586,7 +582,7 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
         AuditLogEntry audit = new()
         {
             OrganizationId = context.OrganizationId,
-            Id = _ids.NewId(),
+            Id = Guid.CreateVersion7(),
             ActorMemberId = context.MemberId,
             TargetMemberId = context.MemberId,
             Action = AuditActionKind.PasswordChanged,
@@ -622,10 +618,4 @@ public sealed partial class IdentitySessionService : IIdentitySessionService
             AbsoluteExpiresAt = now + s_absoluteSessionLifetime,
             RevocationEpoch = 1,
         };
-
-    [LoggerMessage(
-        EventId = 2001,
-        Level = LogLevel.Warning,
-        Message = "Detected retired token reuse for organization {OrganizationId}, member {MemberId}, session {SessionId}; revoked session.")]
-    private static partial void LogTokenReuseDetected(ILogger logger, Guid organizationId, Guid memberId, Guid sessionId);
 }

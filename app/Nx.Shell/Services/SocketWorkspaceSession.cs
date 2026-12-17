@@ -20,7 +20,7 @@ namespace Nx.Shell.Services;
 public sealed class SocketWorkspaceSession : IWorkspaceSession
 {
     private readonly ISocketSession _socket;
-    private readonly ILocalizationService _loc;
+    private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
     private readonly IDisposable _timelineSub;
     private readonly IDisposable _listSub;
@@ -30,7 +30,7 @@ public sealed class SocketWorkspaceSession : IWorkspaceSession
     public SocketWorkspaceSession(
         ServerAccountDescriptor account,
         ISocketSession socket,
-        ILocalizationService? localization = null,
+        LocalizationService? localization = null,
         TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(account);

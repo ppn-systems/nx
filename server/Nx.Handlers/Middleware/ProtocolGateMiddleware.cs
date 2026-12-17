@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging;
 using Nalix.Abstractions.Middleware;
 using Nalix.Abstractions.Networking.Packets;
 using Nx.Contracts.Common;
+using Nx.Handlers.Internal;
 using Nx.Handlers.Session;
 
 namespace Nx.Handlers.Middleware;
@@ -18,7 +19,7 @@ namespace Nx.Handlers.Middleware;
 /// </summary>
 [MiddlewareOrder(10)]
 [MiddlewareStage(MiddlewareStage.Inbound)]
-internal sealed partial class ProtocolGateMiddleware(ConnectionRegistry registry, ILogger logger)
+internal sealed class ProtocolGateMiddleware(ConnectionRegistry registry, ILogger logger)
     : IPacketMiddleware<IPacket>
 {
     private const ushort NalixFrameworkOpCodeMax = 0x00FF;
@@ -45,13 +46,7 @@ internal sealed partial class ProtocolGateMiddleware(ConnectionRegistry registry
             return;
         }
 
-        LogRefused(_logger, opCode, WireProtocol.Version);
+        _logger.RefusedBeforeWireHello(opCode, WireProtocol.Version);
         context.Connection.Disconnect("missing WireHello negotiation");
     }
-
-    [LoggerMessage(
-        EventId = 1001,
-        Level = LogLevel.Warning,
-        Message = "Refused opcode 0x{OpCode:X4} before WireHello negotiation (required version {RequiredVersion}).")]
-    private static partial void LogRefused(ILogger logger, ushort opCode, ushort requiredVersion);
 }

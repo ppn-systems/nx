@@ -15,7 +15,6 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.S2C;
 using Nx.Domain.Identity;
 using Nx.Host.Configuration;
-using Nx.Infrastructure.Identifiers;
 using Nx.Socket.Session;
 using Xunit;
 
@@ -40,8 +39,7 @@ public sealed class StandaloneAuthWebSocketIntegrationTests : IAsyncLifetime
         _wsUri = new Uri($"ws://127.0.0.1:{port}/ws/");
 
         TestPbkdf2Config.EnsureFastIterations();
-        UuidV7IdGenerator ids = new();
-        ServerBootstrapService bootstrap = new(_store, ids, _time);
+        ServerBootstrapService bootstrap = new(_store, _time);
         _ = await bootstrap.BootstrapAsync(new BootstrapOrganizationCommand
         {
             OrganizationSlug = "ppn",
@@ -67,13 +65,12 @@ public sealed class StandaloneAuthWebSocketIntegrationTests : IAsyncLifetime
             NullLogger.Instance,
             realtime =>
             {
-                OrganizationRbacService rbac = new(_store, realtime, ids, _time);
+                OrganizationRbacService rbac = new(_store, realtime, _time);
                 IdentitySessionService service = new(
                     _store,
                     authThrottle,
                     rbac,
                     realtime,
-                    ids,
                     _time,
                     NullLogger<IdentitySessionService>.Instance);
                 return (service, rbac, authThrottle.ClearConnection);

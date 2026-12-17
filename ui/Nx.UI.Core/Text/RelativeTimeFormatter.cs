@@ -3,17 +3,17 @@
 
 using System;
 using System.Globalization;
-using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Localization;
 
 namespace Nx.UI.Core.Text;
 
 /// <summary>
-/// Locale-aware short, clock, and date-separator timestamp formatter backed by <see cref="ILocalizationService"/>.
+/// Locale-aware short, clock, and date-separator timestamp formatter backed by <see cref="LocalizationService"/>.
 /// </summary>
 public static class RelativeTimeFormatter
 {
     /// <summary>Formats a compact timestamp for the conversation list sidebar.</summary>
-    public static string FormatShort(DateTimeOffset timestampUtc, DateTimeOffset nowUtc, ILocalizationService localization)
+    public static string FormatShort(DateTimeOffset timestampUtc, DateTimeOffset nowUtc, LocalizationService localization)
     {
         ArgumentNullException.ThrowIfNull(localization);
 
@@ -47,7 +47,7 @@ public static class RelativeTimeFormatter
     }
 
     /// <summary>Formats a date-separator pill inside the message timeline.</summary>
-    public static string FormatDateHeader(DateTimeOffset timestampUtc, DateTimeOffset nowUtc, ILocalizationService localization)
+    public static string FormatDateHeader(DateTimeOffset timestampUtc, DateTimeOffset nowUtc, LocalizationService localization)
     {
         ArgumentNullException.ThrowIfNull(localization);
 

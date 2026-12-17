@@ -9,9 +9,9 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Identifiers;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Realtime;
+using Nx.Application.Internal;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
@@ -25,7 +25,7 @@ namespace Nx.Application.Chat;
 /// Default implementation of <see cref="IChatRoomService"/> enforcing strict organization isolation,
 /// room-level ACLs, gapless sequence allocation, idempotency, and commit-then-fan-out delivery.
 /// </summary>
-public sealed partial class ChatRoomService : IChatRoomService
+public sealed class ChatRoomService : IChatRoomService
 {
     /// <summary>Maximum UTF-8 byte length of a message body (8 KB).</summary>
     public const int MaxMessageBodyUtf8Bytes = 8_192;
@@ -57,7 +57,6 @@ public sealed partial class ChatRoomService : IChatRoomService
     private readonly IChatStore _chatStore;
     private readonly IIdentityStore _identityStore;
     private readonly IRealtimePublisher _realtime;
-    private readonly IIdGenerator _idGenerator;
     private readonly TimeProvider _time;
     private readonly ILogger<ChatRoomService> _logger;
 
@@ -66,21 +65,18 @@ public sealed partial class ChatRoomService : IChatRoomService
         IChatStore chatStore,
         IIdentityStore identityStore,
         IRealtimePublisher realtime,
-        IIdGenerator idGenerator,
         TimeProvider time,
         ILogger<ChatRoomService> logger)
     {
         ArgumentNullException.ThrowIfNull(chatStore);
         ArgumentNullException.ThrowIfNull(identityStore);
         ArgumentNullException.ThrowIfNull(realtime);
-        ArgumentNullException.ThrowIfNull(idGenerator);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
 
         _chatStore = chatStore;
         _identityStore = identityStore;
         _realtime = realtime;
-        _idGenerator = idGenerator;
         _time = time;
         _logger = logger;
     }
@@ -146,7 +142,7 @@ public sealed partial class ChatRoomService : IChatRoomService
         }
 
         (MemberId directLow, MemberId directHigh) = OrderPairCanonical(context.MemberId, peerMemberId);
-        RoomId candidateRoomId = new(_idGenerator.NewId());
+        RoomId candidateRoomId = RoomId.NewVersion7();
         DateTimeOffset nowUtc = _time.GetUtcNow();
 
         (RoomRecord room, bool created) = await _chatStore
@@ -182,7 +178,7 @@ public sealed partial class ChatRoomService : IChatRoomService
                 metadataVersion: room.MetadataVersion,
                 ct: ct).ConfigureAwait(false);
 
-            LogRoomCreated(_logger, context.OrganizationId.Value, room.Id.Value, (short)room.Kind);
+            _logger.RoomCreated(context.OrganizationId.Value, room.Id.Value, (short)room.Kind);
         }
 
         return new OpenRoomResult
@@ -234,7 +230,7 @@ public sealed partial class ChatRoomService : IChatRoomService
         }
 
         DateTimeOffset nowUtc = _time.GetUtcNow();
-        RoomId roomId = new(_idGenerator.NewId());
+        RoomId roomId = RoomId.NewVersion7();
         List<MemberId> distinctMembers = [context.MemberId];
         HashSet<MemberId> seen = [context.MemberId];
 
@@ -317,7 +313,7 @@ public sealed partial class ChatRoomService : IChatRoomService
                 ct: ct).ConfigureAwait(false);
         }
 
-        LogRoomCreated(_logger, context.OrganizationId.Value, created.Id.Value, (short)created.Kind);
+        _logger.RoomCreated(context.OrganizationId.Value, created.Id.Value, (short)created.Kind);
 
         return new OpenRoomResult
         {
@@ -659,7 +655,7 @@ public sealed partial class ChatRoomService : IChatRoomService
         ChatStoreAppendRequest request = new()
         {
             RoomId = command.RoomId,
-            CandidateMessageId = new MessageId(_idGenerator.NewId()),
+            CandidateMessageId = MessageId.NewVersion7(),
             SenderId = context.MemberId,
             ClientMessageId = command.ClientMessageId,
             Kind = MessageKind.User,
@@ -671,7 +667,7 @@ public sealed partial class ChatRoomService : IChatRoomService
         };
 
         ChatStoreAppendResult appendResult = await _chatStore
-            .AppendMessageAsync(context.OrganizationId, request, _idGenerator.NewId, ct)
+            .AppendMessageAsync(context.OrganizationId, request, Guid.CreateVersion7, ct)
             .ConfigureAwait(false);
 
         if (appendResult.Status != ChatStoreAppendStatus.Appended
@@ -705,8 +701,7 @@ public sealed partial class ChatRoomService : IChatRoomService
                 excludeConnectionKey: context.ConnectionKey == 0 ? null : context.ConnectionKey,
                 ct: ct).ConfigureAwait(false);
 
-            LogMessageCommitted(
-                _logger,
+            _logger.MessageCommitted(
                 context.OrganizationId.Value,
                 committed.RoomId.Value,
                 committed.SenderId.Value,
@@ -967,16 +962,4 @@ public sealed partial class ChatRoomService : IChatRoomService
 
         return sanitized;
     }
-
-    [LoggerMessage(
-        EventId = 2001,
-        Level = LogLevel.Information,
-        Message = "Room created OrganizationId={OrganizationId}, RoomId={RoomId}, Kind={Kind}.")]
-    private static partial void LogRoomCreated(ILogger logger, Guid organizationId, Guid roomId, short kind);
-
-    [LoggerMessage(
-        EventId = 2002,
-        Level = LogLevel.Debug,
-        Message = "Message committed OrganizationId={OrganizationId}, RoomId={RoomId}, SenderId={SenderId}, MessageId={MessageId}, RoomSeq={RoomSeq}.")]
-    private static partial void LogMessageCommitted(ILogger logger, Guid organizationId, Guid roomId, Guid senderId, Guid messageId, long roomSeq);
 }

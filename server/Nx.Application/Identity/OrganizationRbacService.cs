@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Identifiers;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Realtime;
@@ -24,24 +23,20 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
 {
     private readonly IIdentityStore _store;
     private readonly IRealtimePublisher _realtime;
-    private readonly IIdGenerator _ids;
     private readonly TimeProvider _timeProvider;
 
     /// <summary>Initializes a new <see cref="OrganizationRbacService"/>.</summary>
     public OrganizationRbacService(
         IIdentityStore store,
         IRealtimePublisher realtime,
-        IIdGenerator ids,
         TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(realtime);
-        ArgumentNullException.ThrowIfNull(ids);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
         _store = store;
         _realtime = realtime;
-        _ids = ids;
         _timeProvider = timeProvider;
     }
 
@@ -240,7 +235,7 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
 
         OrganizationRoleDefinition candidate = new()
         {
-            Id = existing?.Id ?? new RoleId(_ids.NewId()),
+            Id = existing?.Id ?? new RoleId(Guid.CreateVersion7()),
             OrganizationId = context.OrganizationId,
             Slug = slug,
             DisplayName = command.DisplayName.Trim(),
@@ -278,7 +273,7 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
         AuditLogEntry audit = new()
         {
             OrganizationId = context.OrganizationId,
-            Id = _ids.NewId(),
+            Id = Guid.CreateVersion7(),
             ActorMemberId = context.MemberId,
             Action = AuditActionKind.CustomRoleUpserted,
             CreatedAt = now,
@@ -361,7 +356,7 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
         AuditLogEntry audit = new()
         {
             OrganizationId = context.OrganizationId,
-            Id = _ids.NewId(),
+            Id = Guid.CreateVersion7(),
             ActorMemberId = context.MemberId,
             Action = AuditActionKind.CustomRoleDeleted,
             CreatedAt = now,
@@ -446,7 +441,7 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
         AuditLogEntry audit = new()
         {
             OrganizationId = context.OrganizationId,
-            Id = _ids.NewId(),
+            Id = Guid.CreateVersion7(),
             ActorMemberId = context.MemberId,
             TargetMemberId = targetMemberId,
             Action = AuditActionKind.MemberRolesUpdated,

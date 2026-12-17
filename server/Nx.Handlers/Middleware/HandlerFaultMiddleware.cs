@@ -19,7 +19,7 @@ namespace Nx.Handlers.Middleware;
 /// </summary>
 [MiddlewareOrder(110)]
 [MiddlewareStage(MiddlewareStage.Inbound)]
-internal sealed partial class HandlerFaultMiddleware(ILogger logger) : IPacketMiddleware<IPacket>
+internal sealed class HandlerFaultMiddleware(ILogger logger) : IPacketMiddleware<IPacket>
 {
     private readonly ILogger _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
@@ -44,7 +44,7 @@ internal sealed partial class HandlerFaultMiddleware(ILogger logger) : IPacketMi
         {
             Guid correlationId = Guid.CreateVersion7();
             ushort opCode = context.Packet.Header.OpCode;
-            LogUnhandledFault(_logger, ex, correlationId, context.Connection.ConnectionId, opCode);
+            _logger.UnhandledHandlerFault(ex, correlationId, context.Connection.ConnectionId, opCode);
 
             if (!context.Connection.IsDisposed)
             {
@@ -56,15 +56,4 @@ internal sealed partial class HandlerFaultMiddleware(ILogger logger) : IPacketMi
             }
         }
     }
-
-    [LoggerMessage(
-        EventId = 1004,
-        Level = LogLevel.Error,
-        Message = "Unhandled handler exception CorrelationId={CorrelationId}, ConnectionId={ConnectionId}, OpCode=0x{OpCode:X4}.")]
-    private static partial void LogUnhandledFault(
-        ILogger logger,
-        Exception exception,
-        Guid correlationId,
-        ulong connectionId,
-        ushort opCode);
 }

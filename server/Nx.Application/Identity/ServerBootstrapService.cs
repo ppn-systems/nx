@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Codec.Security.Hashing;
-using Nx.Abstractions.Identifiers;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Persistence;
 using Nx.Contracts.Identity;
@@ -19,24 +18,20 @@ namespace Nx.Application.Identity;
 /// Idempotent first-run server bootstrap creating an <see cref="OrganizationRecord"/>,
 /// seeding its 8 built-in RBAC system roles, and creating its initial <c>owner</c> account.
 /// </summary>
-public sealed class ServerBootstrapService : IServerBootstrapService
+public sealed class ServerBootstrapService
 {
     private readonly IIdentityStore _store;
-    private readonly IIdGenerator _ids;
     private readonly TimeProvider _timeProvider;
 
     /// <summary>Initializes a new <see cref="ServerBootstrapService"/>.</summary>
     public ServerBootstrapService(
         IIdentityStore store,
-        IIdGenerator ids,
         TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(store);
-        ArgumentNullException.ThrowIfNull(ids);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
         _store = store;
-        _ids = ids;
         _timeProvider = timeProvider;
     }
 
@@ -73,7 +68,7 @@ public sealed class ServerBootstrapService : IServerBootstrapService
         {
             organization = new OrganizationRecord
             {
-                Id = new OrganizationId(_ids.NewId()),
+                Id = OrganizationId.NewVersion7(),
                 Slug = slug,
                 Name = command.OrganizationName.Trim(),
                 Status = OrganizationStatus.Active,
@@ -101,7 +96,7 @@ public sealed class ServerBootstrapService : IServerBootstrapService
         }
 
         RoleId ownerRoleId = SystemRoleCatalog.DeriveDeterministicRoleId(organization.Id, SystemRoleCatalog.OwnerSlug);
-        MemberId ownerMemberId = new(_ids.NewId());
+        MemberId ownerMemberId = MemberId.NewVersion7();
 
         MemberRecord owner = new()
         {
@@ -121,7 +116,7 @@ public sealed class ServerBootstrapService : IServerBootstrapService
         AuditLogEntry audit = new()
         {
             OrganizationId = organization.Id,
-            Id = _ids.NewId(),
+            Id = Guid.CreateVersion7(),
             ActorMemberId = ownerMemberId,
             TargetMemberId = ownerMemberId,
             Action = AuditActionKind.OrganizationBootstrapped,

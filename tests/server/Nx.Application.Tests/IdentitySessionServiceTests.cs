@@ -18,7 +18,6 @@ using Nx.Contracts.Identity;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
-using Nx.Infrastructure.Identifiers;
 using Xunit;
 
 namespace Nx.Application.Tests;
@@ -214,14 +213,12 @@ public sealed class IdentitySessionServiceTests
             TestPbkdf2Config.EnsureFastIterations();
             this.Time = new FakeTimeProvider(start);
             ConnectionAuthThrottle authThrottle = new();
-            UuidV7IdGenerator ids = new();
-            OrganizationRbacService rbac = new(this.Store, this.Realtime, ids, this.Time);
+            OrganizationRbacService rbac = new(this.Store, this.Realtime, this.Time);
             this.Service = new IdentitySessionService(
                 this.Store,
                 authThrottle,
                 rbac,
                 this.Realtime,
-                ids,
                 this.Time,
                 NullLogger<IdentitySessionService>.Instance);
         }
