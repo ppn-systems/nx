@@ -8,7 +8,7 @@ description: >-
   and unread counts, typing/presence, pins, attachment metadata, Vietnamese-aware message
   search, retention/purge, audited "oversee" reads, in-node fan-out, large channels, or
   the chat PostgreSQL schema and queries (Npgsql / Dapper.AOT). Not for omnichannel
-  (Zalo/Facebook) conversations, auth/EYC, or storage presign mechanics.
+  (Zalo/Facebook) conversations, auth/Tenant Registry, or storage presign mechanics.
 ---
 
 # Nx Chat Domain
@@ -81,7 +81,7 @@ rooms. All entities use `Guid` (`Guid.CreateVersion7()`) primary keys and carry 
 | Individual per-verb C2S write packets (`SendMessage`, `EditMessage`, `RecallMessage`, `ToggleReaction`, `MarkRoomRead`, etc.) | Explicit typed contracts and opcode routing; never a multiplexed `ChatCommand`. |
 | `MutationResult` (`Status`, `RequestOpCode`) vs dedicated `*Reply` packets | Minimal `MutationResult` for status-only writes; dedicated `SendMessageReply` / `OpenRoomReply` when returning created `Guid` IDs or `long RoomSeq`. |
 | DM = room with `(dm_low, dm_high)` + partial unique index | Exactly one DM per pair; create = insert-on-conflict then select. |
-| "Group chat" = private channel | One model; EYC "group" maps here. Auto-groups = **managed channels** (membership synced from directory, users cannot leave). |
+| "Group chat" = private channel | One model; Tenant Registry "group" maps here. Auto-groups = **managed channels** (membership synced from directory, users cannot leave). |
 | Read state = `room_member.last_read_seq` (monotonic, `GREATEST`) | Mattermost `LastViewedAt`/Rocket.Chat `ls` lesson, but seq-based so it is exact. |
 | Unread = capped count (`99+`) computed from index; mentions denormalized | Exact counts in big rooms are expensive; mention badges must be exact. `@all` is not denormalized per member (see message-lifecycle). |
 | Edit and recall create `message_revision` rows (restricted) | Members see current state; admins/overseers + retention see history. |
@@ -140,7 +140,7 @@ unread capped; fan-out batched through the room queue; announcement mode (post p
 | Packet set, ack, cursors, reconnect, gap detection, limited sync, backfill, client outbox, multi-device | `reference/sync-protocol.md` |
 | Edit/recall windows, reactions, pins, mentions + notification rules, receipts/unread, typing/presence, drafts, attachments | `reference/message-lifecycle.md` |
 | Search (FTS + unaccent), retention/soft-delete/purge, legal hold, oversee mode and audit | `reference/search-retention-oversee.md` |
-| EYC parity checklist, v1 feature checklist, lessons from Rocket.Chat/Mattermost/Matrix | `reference/parity-and-lessons.md` |
+| Tenant Registry parity checklist, v1 feature checklist, lessons from Rocket.Chat/Mattermost/Matrix | `reference/parity-and-lessons.md` |
 
 ## Open (TBD)
 
@@ -149,7 +149,7 @@ unread capped; fan-out batched through the room queue; announcement mode (post p
 - TBD: whether recalled content is retained in `message_revision` until retention expiry
   (compliance) or erased immediately (privacy) — needs legal review under Law 91/2025.
 - TBD: partitioning strategy for `message` (none / range by UUIDv7 id / hash by org).
-- TBD: PostgreSQL row-level security in addition to app-level `org_id` filtering.
+- PostgreSQL row-level security (`ENABLE ROW LEVEL SECURITY; FORCE ROW LEVEL SECURITY` on `organization_id = current_setting('nx.organization_id')::uuid`) is active in addition to app-level `organization_id` filtering.
 - TBD: "delete for me" (per-member hide) in v1 or later; self-DM ("notes to self").
 - TBD: whether oversee is disclosed to members (room banner / org policy notice).
 - TBD: max message length (proposed 8 KB UTF-8), max attachments per message (proposed 10).

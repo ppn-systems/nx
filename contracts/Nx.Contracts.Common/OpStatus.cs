@@ -1,3 +1,6 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
 namespace Nx.Contracts.Common;
 
 /// <summary>
@@ -26,4 +29,10 @@ public enum OpStatus : byte
 
     /// <summary>Rate limit exceeded; retry later.</summary>
     RateLimited = 6,
+
+    /// <summary>Required dependency or registry is temporarily unavailable; retry later.</summary>
+    Unavailable = 7,
+
+    /// <summary>Unexpected internal server fault handled by the fault middleware.</summary>
+    Fault = 8,
 }

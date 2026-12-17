@@ -2,7 +2,7 @@
 name: identity-and-deployment
 description: >-
   Use when designing or changing Nx sign-in (Google / Microsoft Entra OIDC, PKCE, nonce,
-  ID-token validation), the EYC registry contract (IEycRegistry: org/account registration,
+  ID-token validation), the Tenant Registry registry contract (ITenantRegistry: org/account registration,
   server activation), Nx session tokens and device sessions, org-admin invites and
   provisioning, org/room roles and permissions, per-organization isolation (org_id in
   every table and query), SaaS org->node routing, self-host docker compose, server
@@ -14,17 +14,17 @@ description: >-
 # Identity, Tenancy & Deployment
 
 Nx has no self sign-up and no cross-org anything. A user exists only because an org admin
-provisioned them, the org exists only because EYC says it is registered, and a server is
-trusted only because EYC activated it. Every rule below follows from that chain.
+provisioned them, the org exists only because Tenant Registry says it is registered, and a server is
+trusted only because Tenant Registry activated it. Every rule below follows from that chain.
 
 ## Trust chain (memorize)
 
 ```
-EYC root key (compiled into clients) ─signs→ server activation proof
+Tenant Registry root key (compiled into clients) ─signs→ server activation proof
   └→ discovery doc (`Nx.Sidecar` `/.well-known/nx-chat`) carries: server X25519 public key + proof
        └→ client pins that key (Nalix TransportOptions.ServerPublicKey, AllowTofu=false)
             └→ Nalix handshake (X25519 EE+SE) → C2S/WireHello (WireProtocol.Version ==) → S2C/WireHelloReply
-                 └→ OIDC (Google/Entra) proves the person → EYC confirms org + account
+                 └→ OIDC (Google/Entra) proves the person → Tenant Registry confirms org + account
                       └→ Nx issues opaque per-device session token → connection.Level raised
 ```
 
@@ -38,14 +38,14 @@ EYC root key (compiled into clients) ─signs→ server activation proof
 - Identity key is immutable: Google `(iss, sub)`; Entra `(tid, oid)`. Never key an account on `email`, `preferred_username`, or `upn` (mutable/unverified → account takeover).
 - Entra: multi-tenant app; `iss` must equal `https://login.microsoftonline.com/{tid}/v2.0` with the `{tid}` matching the `tid` claim, and `tid` must be in the org's allowed tenant list.
 - Google: require `email_verified=true`; when the org is bound to a Workspace domain, require `hd` ∈ the org's allowed domains (`hd` is the only trustworthy domain signal; email suffix is not).
-- Only after IdP validation succeeds call EYC (org registered → account registered). Any EYC failure on a **new** sign-in = deny (fail closed).
+- Only after IdP validation succeeds call Tenant Registry (org registered → account registered). Any Tenant Registry failure on a **new** sign-in = deny (fail closed).
 
-## Non-negotiables — EYC registry
+## Non-negotiables — Tenant Registry registry
 
-- EYC is an external, not-yet-built service. Code only against the abstract `IEycRegistry` contract in `reference/eyc-registry-contract.md`. Use `InMemoryEycRegistry` (`IEycRegistry`) for local sandbox development (strictly gated on `Environment == Development`, refused at startup in `Production`) and a scenario-driven fake for tests; never a hard-coded "allow".
+- Tenant Registry is an external, not-yet-built service. Code only against the abstract `ITenantRegistry` contract in `reference/tenant-registry-contract.md`. Use `InMemoryTenantRegistry` (`ITenantRegistry`) for local sandbox development (strictly gated on `Environment == Development`, refused at startup in `Production`) and a scenario-driven fake for tests; never a hard-coded "allow".
 - Outbound calls only (HTTPS, server-authenticated with the activation key). Per-call timeout 3 s, one jittered retry for idempotent reads, circuit breaker.
 - Cache positives (org 10 min, account 5 min), negatives 60 s, never cache `UNAVAILABLE`.
-- EYC unreachable: new sign-ins and new devices denied; existing sessions continue within a grace window. TBD: grace length (proposal 24 h SaaS / 72 h self-host).
+- Tenant Registry unreachable: new sign-ins and new devices denied; existing sessions continue within a grace window. TBD: grace length (proposal 24 h SaaS / 72 h self-host).
 - `SUSPENDED`/`NOT_REGISTERED` for an org or account observed at any time → revoke all its sessions and disconnect live connections.
 
 ## Non-negotiables — Sessions
@@ -67,7 +67,7 @@ EYC root key (compiled into clients) ─signs→ server activation proof
 ## Non-negotiables — Deployment
 
 - One org lives entirely on one node. SaaS keeps an org→node map; clients learn their home node after sign-in (redirect with handoff ticket) and cache it. Keep a backplane seam (interface), do not build it.
-- Self-host = one docker compose: `Nx.Host` (`server/Nx.Host`, Native AOT), `Nx.Sidecar` (`satellites/Nx.Sidecar`), `Nx.Connector.Zalo`, `Nx.Connector.Messenger`, PostgreSQL, MinIO (or local disk), plus a TLS reverse proxy. Server must be activated with EYC before it serves sign-ins.
+- Self-host = one docker compose: `Nx.Host` (`server/Nx.Host`, Native AOT), `Nx.Sidecar` (`satellites/Nx.Sidecar`), `Nx.Connector.Zalo`, `Nx.Connector.Messenger`, PostgreSQL, MinIO (or local disk), plus a TLS reverse proxy. Server must be activated with Tenant Registry before it serves sign-ins.
 - HTTP sidecar (`Nx.Sidecar`) serves only: Facebook webhooks, file presign/upload/download, discovery document (`/.well-known/nx-chat`). Any other HTTP endpoint is a violation.
 - Server X25519 identity key and activation proof are crown jewels: persisted volume, included (encrypted) in backups, rotation = re-activation.
 - Discovery doc advertises `wire_protocol_version` (must match `WireProtocol.Version` via exact `==`); `C2S/WireHello` → `S2C/WireHelloReply` rejects mismatches (`WireHelloStatus.VersionMismatch` + `RequiredVersion` + disconnect) and clients show "update required". Wire changes are additive (new opcodes), never field reorders.
@@ -81,8 +81,8 @@ EYC root key (compiled into clients) ─signs→ server activation proof
 | Opaque server-side tokens over JWT | Instant revocation, per-device listing, no key-rotation fallout |
 | Redirect-after-auth for SaaS routing | Does not leak which orgs exist before authentication |
 | RLS as backstop to hand-written `org_id` filters | One forgotten `WHERE` must not become a cross-org breach |
-| EYC root key pinned in client, not TOFU | Blocks fake servers posing as a school's server |
-| Fail closed on EYC outage for new sign-ins | Registration is the licence and anti-fraud gate |
+| Tenant Registry root key pinned in client, not TOFU | Blocks fake servers posing as a school's server |
+| Fail closed on Tenant Registry outage for new sign-ins | Registration is the licence and anti-fraud gate |
 
 ## Anti-patterns
 
@@ -101,7 +101,7 @@ EYC root key (compiled into clients) ─signs→ server activation proof
 | Trigger | Reference file |
 |---|---|
 | OIDC flows per platform, claim checks, JWKS caching, account binding | `reference/oidc-signin.md` |
-| `IEycRegistry` methods, payloads, error codes, caching, outage behaviour | `reference/eyc-registry-contract.md` |
+| `ITenantRegistry` methods, payloads, error codes, caching, outage behaviour | `reference/tenant-registry-contract.md` |
 | Session tokens, devices, invites/provisioning, roles/permissions, isolation SQL rules | `reference/sessions-provisioning-authz.md` |
 | SaaS routing, self-host compose, activation, discovery doc, TLS, backups, upgrades | `reference/deployment-topologies.md` |
 | Vietnam PDP Law 91/2025 + Decree 356/2025, residency, retention, breach response | `reference/vietnam-pdp-compliance.md` |
@@ -111,4 +111,4 @@ EYC root key (compiled into clients) ─signs→ server activation proof
 - `UseSecureConnections(string? certificatePath = null)` (`Nalix.Hosting`) maps handshake + PoW + system control and loads the server identity via `ICertificateStore` (default `FileCertificateStore`). `HandshakeHandlers.ServerPublicKey` exposes the X25519 public key.
 - `Nalix.SDK` `TransportOptions.ServerPublicKey` (hex X25519) pins identity; `AllowTofu` defaults to `true`.
 - `IConnection.Level` (`PermissionLevel`) is the coarse authority used by `PermissionMiddleware`.
-- `SessionHandlers` resume tokens are single-use (atomic consume). Nalix has no Ed25519 primitive — TBD: activation-proof signature algorithm (ECDSA P-256 from .NET BCL is the AOT-safe default).
+- `SessionHandlers` resume tokens are single-use (atomic consume). Activation-proof signature algorithm: **ECDSA P-256 (`ECDsa` + SHA-256)** from .NET BCL (Native AOT-safe across server and all 4 client platforms).

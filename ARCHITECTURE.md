@@ -25,10 +25,10 @@ flowchart LR
    - `Nx.Connector.Zalo` and `Nx.Connector.Messenger` run as separate processes communicating with `Nx.Host` durably through PostgreSQL inbox/outbox tables and `LISTEN`/`NOTIFY`.
 3. **Native AOT & zero reflection:**
    - Server and satellites target `PublishAot=true` with warnings as errors, using source generators (`Nalix.Codec`, `Dapper.AOT`, `System.Text.Json` contexts, `[LoggerMessage]`) instead of reflection.
-4. **Organization isolation & EYC verification:**
+4. **Organization isolation & Tenant Registry verification:**
    - Every table and query is scoped by `organization_id` (fail-closed).
-   - Sign-in uses Google / Microsoft Entra OIDC followed by the `IEycRegistry` verification contract.
-   - Clients verify server EYC activation and pin the server public key during the "choose server" flow.
+   - Sign-in uses Google / Microsoft Entra OIDC followed by the `ITenantRegistry` verification contract.
+   - Clients verify server Tenant Registry activation and pin the server public key during the "choose server" flow.
 5. **Privacy & security:**
    - Encrypted in transit and at rest; no E2EE (required for server-side search, audit, and omnichannel).
    - Push notification payloads (FCM/APNs/desktop) never contain message text.

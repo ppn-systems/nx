@@ -74,7 +74,7 @@ org offboarding ──▶ export (if contracted) ──▶ full purge of org row
 ## Oversee mode (read-only privileged access)
 
 Purpose: authorized staff (e.g. school leadership, compliance) read conversations they
-are not members of, as EYC chat's "oversee" does — but strictly audited.
+are not members of, as Tenant Registry chat's "oversee" does — but strictly audited.
 
 - Grant: org role `overseer` assigned by org admin; scope (all rooms / specific room
   kinds / managed channels of certain units — TBD scope model). DMs included only if

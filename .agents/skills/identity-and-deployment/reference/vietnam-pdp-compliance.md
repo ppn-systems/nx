@@ -9,8 +9,8 @@ launch. Re-check for implementing circulars/amendments.
 | Deployment | Controller | Processor | Implication |
 |---|---|---|---|
 | SaaS | Customer org (school/company) | Nx operator | Data Processing Agreement per org; Nx processes only on org instructions |
-| Self-host | Customer org | — (Nx vendor gets only EYC registry identifiers) | Ship features that let the org comply; document EYC data flow |
-| EYC registry | EYC operator for registry data | — | Minimal identifiers only (see EYC contract) |
+| Self-host | Customer org | — (Nx vendor gets only Tenant Registry registry identifiers) | Ship features that let the org comply; document Tenant Registry data flow |
+| Tenant Registry registry | Tenant Registry operator for registry data | — | Minimal identifiers only (see Tenant Registry contract) |
 | Omnichannel contacts (Zalo/FB customers) | Customer org | Nx operator (SaaS) | Org must give notice/legal basis; Nx provides tooling |
 
 - Verify: an operator whose core business is personal-data processing services is reported to be
@@ -59,7 +59,7 @@ launch. Re-check for implementing circulars/amendments.
 - Engineering prerequisites: centralized security logging (auth failures, token reuse, admin
   actions, oversee reads, export, mass download), anomaly alerts, ability to scope impact per org
   (`org_id` on every log line), contact list of each org's DPO/admin, incident runbook + template.
-- Token reuse detection, EYC suspension, and key-compromise rotation (server identity, IdP secrets)
+- Token reuse detection, Tenant Registry suspension, and key-compromise rotation (server identity, IdP secrets)
   must be executable within hours.
 
 ## 6. Cross-border transfer (CB-TIA) & residency
@@ -72,9 +72,9 @@ launch. Re-check for implementing circulars/amendments.
     TBD: keep R2 + dossier vs Vietnam-hosted S3-compatible storage for SaaS.
   - SaaS compute/DB location: TBD (Vietnam DC strongly preferred for schools/public sector).
   - Google / Microsoft IdP (sign-in data), FCM / APNs (device tokens, account/room ids; never text),
-    Facebook Messenger and Zalo (customer messages transit their platforms), EYC (location TBD),
+    Facebook Messenger and Zalo (customer messages transit their platforms), Tenant Registry (location TBD),
     error reporting/telemetry vendors (avoid or self-host).
-- Self-host on-prem in Vietnam removes Nx-side cross-border flows except IdP/push/Facebook/EYC.
+- Self-host on-prem in Vietnam removes Nx-side cross-border flows except IdP/push/Facebook/Tenant Registry.
 - Also prepare the domestic DPIA dossier (processing impact assessment) for SaaS.
 
 ## 7. Sensitive data
@@ -97,4 +97,4 @@ trading personal data; fixed caps (reported up to VND 3 billion) for other viola
 - [ ] Privacy notice + consent capture + minor/guardian flow.
 - [ ] Export / erasure / retention tooling tested per org.
 - [ ] Breach runbook with 72 h clock, processor→controller notification path.
-- [ ] Data-location decision recorded (compute, DB, objects, backups, EYC).
+- [ ] Data-location decision recorded (compute, DB, objects, backups, Tenant Registry).

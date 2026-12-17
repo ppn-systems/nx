@@ -21,7 +21,7 @@ TransportOptions t = new()
 {
     Address = server.Host,
     Port = server.WsPort,                         // 443 in production (wss://host/ws/)
-    ServerPublicKey = server.PinnedPublicKeyHex,  // from the EYC-verified server record, never user input
+    ServerPublicKey = server.PinnedPublicKeyHex,  // from the Tenant Registry-verified server record, never user input
     AllowTofu = false,
     PersistTofuKey = false,
     EncryptRequestsByDefault = true,              // server handlers require [PacketEncryption(true)]
@@ -110,8 +110,8 @@ TransportSession session = new WebSocketSession(t, ws);
 
 ## Server selection & pinning (client side of anti-fake-server)
 
-- The pinned key, host, and ports come only from the EYC-verified server record obtained through the
+- The pinned key, host, and ports come only from the Tenant Registry-verified server record obtained through the
   discovery flow (`/.well-known/nx-chat` on `Nx.Sidecar`, owned by `identity-and-deployment`; screen in `avalonia-client`).
   Store it per server in platform secure storage.
-- Handshake proof failure with a pinned key = possible MITM or rotation: refresh the record from EYC once; if the key
-  changed and EYC vouches for it, retry; otherwise go to `Rejected` with a clear security message. No "trust anyway".
+- Handshake proof failure with a pinned key = possible MITM or rotation: refresh the record from Tenant Registry once; if the key
+  changed and Tenant Registry vouches for it, retry; otherwise go to `Rejected` with a clear security message. No "trust anyway".

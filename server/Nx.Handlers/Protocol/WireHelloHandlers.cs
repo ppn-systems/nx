@@ -1,3 +1,6 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
 using System;
 using System.Threading;
 using System.Threading.Tasks;
@@ -19,6 +22,14 @@ namespace Nx.Handlers.Protocol;
 [PacketHandler("Nx.Protocol")]
 public sealed class WireHelloHandlers
 {
+    private readonly NxConnectionRegistry _registry;
+
+    internal WireHelloHandlers(NxConnectionRegistry registry)
+    {
+        ArgumentNullException.ThrowIfNull(registry);
+        _registry = registry;
+    }
+
     /// <summary>
     /// Opcode <c>0x7F01</c>. Validates exact equality with <see cref="WireProtocol.Version"/> and opens the protocol gate.
     /// </summary>
@@ -28,7 +39,7 @@ public sealed class WireHelloHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(5, 5)]
     [PacketTimeout(5_000)]
-    public static async ValueTask HandleWireHelloAsync(IPacketContext<WireHello> context)
+    public async ValueTask HandleWireHelloAsync(IPacketContext<WireHello> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
@@ -39,7 +50,7 @@ public sealed class WireHelloHandlers
         ClientPlatform platform = context.Packet.Platform;
         string build = context.Packet.Build;
 
-        if (WireProtocolSession.HasNegotiated(connection))
+        if (_registry.HasNegotiated(connection.ConnectionId))
         {
             await SendReplyAsync(sender, WireHelloStatus.AlreadyNegotiated, ct).ConfigureAwait(false);
             return;
@@ -52,7 +63,11 @@ public sealed class WireHelloHandlers
             return;
         }
 
-        WireProtocolSession.Write(connection, platform, build);
+        // Reset coarse level and user id so a resumed transport connection never bypasses explicit authentication.
+        connection.Level = PermissionLevel.ESTABLISHED;
+        connection.UserId = string.Empty;
+        _ = _registry.TryMarkNegotiated(connection, platform, build);
+
         await SendReplyAsync(sender, WireHelloStatus.Ok, ct).ConfigureAwait(false);
     }
 

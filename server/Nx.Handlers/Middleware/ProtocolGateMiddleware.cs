@@ -1,3 +1,6 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
 using System;
 using System.Threading;
 using System.Threading.Tasks;
@@ -10,15 +13,17 @@ using Nx.Handlers.Session;
 namespace Nx.Handlers.Middleware;
 
 /// <summary>
-/// Enforces <see cref="SharedOpCode.WireHello"/> negotiation before any application opcode is dispatched.
-/// Nalix framework opcodes (<c>0x0000–0x00FF</c>) pass through untouched.
+/// Enforces <see cref="SharedOpCode.WireHello"/> negotiation on this specific <c>ConnectionId</c>
+/// before any application opcode is dispatched. Nalix framework opcodes (<c>0x0000–0x00FF</c>) pass through untouched.
 /// </summary>
 [MiddlewareOrder(10)]
 [MiddlewareStage(MiddlewareStage.Inbound)]
-internal sealed partial class ProtocolGateMiddleware(ILogger logger) : IPacketMiddleware<IPacket>
+internal sealed partial class ProtocolGateMiddleware(NxConnectionRegistry registry, ILogger logger)
+    : IPacketMiddleware<IPacket>
 {
     private const ushort NalixFrameworkOpCodeMax = 0x00FF;
 
+    private readonly NxConnectionRegistry _registry = registry ?? throw new ArgumentNullException(nameof(registry));
     private readonly ILogger _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
     public async ValueTask InvokeAsync(IPacketContext<IPacket> context, Func<CancellationToken, ValueTask> next)
@@ -34,7 +39,7 @@ internal sealed partial class ProtocolGateMiddleware(ILogger logger) : IPacketMi
         ushort opCode = context.Packet.Header.OpCode;
         if (opCode <= NalixFrameworkOpCodeMax
             || opCode == SharedOpCode.WireHello
-            || WireProtocolSession.HasNegotiated(context.Connection))
+            || _registry.HasNegotiated(context.Connection.ConnectionId))
         {
             await next(context.CancellationToken).ConfigureAwait(false);
             return;

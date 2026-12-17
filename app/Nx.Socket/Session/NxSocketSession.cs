@@ -1,3 +1,6 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
 using System;
 using System.Threading;
 using System.Threading.Tasks;
@@ -9,7 +12,11 @@ using Nalix.SDK.Transport.Extensions;
 using Nx.Contracts.Common;
 using Nx.Contracts.Common.C2S;
 using Nx.Contracts.Common.S2C;
+using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.C2S;
+using Nx.Contracts.Identity.S2C;
 using Nx.Socket.Discovery;
+using Nx.Socket.Identity;
 
 namespace Nx.Socket.Session;
 
@@ -20,6 +27,7 @@ namespace Nx.Socket.Session;
 public sealed class NxSocketSession : IAsyncDisposable
 {
     private const int DefaultHelloTimeoutMs = 5_000;
+    private const int DefaultAuthTimeoutMs = 10_000;
 
     private readonly NxSocketOptions _options;
     private readonly WebSocketSession _session;
@@ -27,6 +35,7 @@ public sealed class NxSocketSession : IAsyncDisposable
     private readonly string _host;
     private readonly ushort _port;
     private bool _isNegotiated;
+    private bool _isAuthenticated;
     private bool _disposed;
 
     /// <summary>Initializes a new <see cref="NxSocketSession"/> with strict server key pinning.</summary>
@@ -83,6 +92,9 @@ public sealed class NxSocketSession : IAsyncDisposable
     /// <summary>Gets a value indicating whether <see cref="WireHello"/> succeeded on this session.</summary>
     public bool IsNegotiated => _isNegotiated && _session.IsConnected;
 
+    /// <summary>Gets a value indicating whether an authenticated member session is active on this connection.</summary>
+    public bool IsAuthenticated => _isAuthenticated && this.IsNegotiated;
+
     /// <summary>
     /// Connects over WebSocket, completes the pinned X25519 handshake, and negotiates <see cref="WireHello"/>.
     /// </summary>
@@ -96,6 +108,7 @@ public sealed class NxSocketSession : IAsyncDisposable
         try
         {
             _isNegotiated = false;
+            _isAuthenticated = false;
 
             _ = await _session.ConnectWithResumeAsync(_host, _port, ct).ConfigureAwait(false);
 
@@ -126,6 +139,142 @@ public sealed class NxSocketSession : IAsyncDisposable
         {
             _ = _connectGate.Release();
         }
+    }
+
+    /// <summary>Mints a single-use server OIDC nonce bound to this connection.</summary>
+    public async Task<BeginSignInOutcome> BeginOidcSignInAsync(
+        OidcProvider provider,
+        CancellationToken ct = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        using PacketScope<BeginOidcSignIn> lease = PacketFactory<BeginOidcSignIn>.Acquire();
+        lease.Value.Provider = provider;
+
+        using BeginOidcSignInReply reply = await this
+            .RequestAsync<BeginOidcSignInReply>(lease.Value, DefaultAuthTimeoutMs, ct)
+            .ConfigureAwait(false);
+
+        return new BeginSignInOutcome(reply.Status, reply.Failure, reply.Nonce, reply.ExpiresAtUnixMs);
+    }
+
+    /// <summary>Completes OIDC sign-in on this negotiated connection and marks it authenticated on success.</summary>
+    public async Task<CompleteSignInOutcome> CompleteOidcSignInAsync(
+        OidcProvider provider,
+        string idToken,
+        string authorizationCode,
+        string codeVerifier,
+        string redirectUri,
+        Guid deviceId,
+        string deviceName,
+        string organizationSlugHint = "",
+        CancellationToken ct = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        using PacketScope<CompleteOidcSignIn> lease = PacketFactory<CompleteOidcSignIn>.Acquire();
+        CompleteOidcSignIn packet = lease.Value;
+        packet.Provider = provider;
+        packet.IdToken = idToken ?? string.Empty;
+        packet.AuthorizationCode = authorizationCode ?? string.Empty;
+        packet.CodeVerifier = codeVerifier ?? string.Empty;
+        packet.RedirectUri = redirectUri ?? string.Empty;
+        packet.DeviceId = deviceId;
+        packet.DeviceName = deviceName ?? string.Empty;
+        packet.OrganizationSlugHint = organizationSlugHint ?? string.Empty;
+
+        using CompleteOidcSignInReply reply = await this
+            .RequestAsync<CompleteOidcSignInReply>(packet, DefaultAuthTimeoutMs, ct)
+            .ConfigureAwait(false);
+
+        if (reply.Status == OpStatus.Ok)
+        {
+            _isAuthenticated = true;
+        }
+
+        return new CompleteSignInOutcome(
+            reply.Status,
+            reply.Failure,
+            reply.SessionToken,
+            reply.OrganizationId,
+            reply.MemberId,
+            reply.DeviceSessionId,
+            reply.DisplayName,
+            reply.Role,
+            reply.Capabilities,
+            reply.HomeNodeWebSocketUrl);
+    }
+
+    /// <summary>Authenticates and rotates an existing <c>nxs_</c> device session token after <see cref="WireHello"/>.</summary>
+    public async Task<SessionAuthOutcome> AuthenticateSessionAsync(
+        string sessionToken,
+        Guid deviceId,
+        CancellationToken ct = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        using PacketScope<AuthenticateSession> lease = PacketFactory<AuthenticateSession>.Acquire();
+        lease.Value.SessionToken = sessionToken ?? string.Empty;
+        lease.Value.DeviceId = deviceId;
+
+        using AuthenticateSessionReply reply = await this
+            .RequestAsync<AuthenticateSessionReply>(lease.Value, DefaultAuthTimeoutMs, ct)
+            .ConfigureAwait(false);
+
+        if (reply.Status == OpStatus.Ok)
+        {
+            _isAuthenticated = true;
+        }
+
+        return new SessionAuthOutcome(
+            reply.Status,
+            reply.Failure,
+            reply.RotatedSessionToken,
+            reply.OrganizationId,
+            reply.MemberId,
+            reply.DeviceSessionId,
+            reply.DisplayName,
+            reply.Role,
+            reply.Capabilities);
+    }
+
+    /// <summary>Signs out the current device session or all active sessions for the authenticated member.</summary>
+    public async Task<OpStatus> SignOutAsync(bool allDevices = false, CancellationToken ct = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        using PacketScope<SignOutSession> lease = PacketFactory<SignOutSession>.Acquire();
+        lease.Value.AllDevices = allDevices;
+
+        using MutationResult reply = await this
+            .RequestAsync<MutationResult>(lease.Value, DefaultAuthTimeoutMs, ct)
+            .ConfigureAwait(false);
+
+        if (reply.Status == OpStatus.Ok)
+        {
+            _isAuthenticated = false;
+        }
+
+        return reply.Status;
+    }
+
+    /// <summary>Revokes a specific device session (caller's own or, for admins, another member's).</summary>
+    public async Task<OpStatus> RevokeDeviceSessionAsync(
+        Guid targetMemberId,
+        Guid targetDeviceSessionId,
+        CancellationToken ct = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        using PacketScope<RevokeDeviceSession> lease = PacketFactory<RevokeDeviceSession>.Acquire();
+        lease.Value.TargetMemberId = targetMemberId;
+        lease.Value.TargetDeviceSessionId = targetDeviceSessionId;
+
+        using MutationResult reply = await this
+            .RequestAsync<MutationResult>(lease.Value, DefaultAuthTimeoutMs, ct)
+            .ConfigureAwait(false);
+
+        return reply.Status;
     }
 
     /// <summary>
@@ -195,6 +344,7 @@ public sealed class NxSocketSession : IAsyncDisposable
 
         _disposed = true;
         _isNegotiated = false;
+        _isAuthenticated = false;
 
         try
         {
@@ -212,6 +362,7 @@ public sealed class NxSocketSession : IAsyncDisposable
     private async Task DisconnectCoreAsync()
     {
         _isNegotiated = false;
+        _isAuthenticated = false;
         if (_session.IsConnected)
         {
             await _session.DisconnectAsync().ConfigureAwait(false);

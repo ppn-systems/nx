@@ -1,3 +1,6 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -8,6 +11,9 @@ using Nalix.Abstractions.Serialization;
 using Nx.Contracts.Common;
 using Nx.Contracts.Common.C2S;
 using Nx.Contracts.Common.S2C;
+using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.C2S;
+using Nx.Contracts.Identity.S2C;
 using Xunit;
 
 namespace Nx.Contracts.Tests;
@@ -18,6 +24,8 @@ namespace Nx.Contracts.Tests;
 public sealed class ProtocolContractGuardTests
 {
     private const ushort NalixReservedMax = 0x00FF;
+    private const ushort IdentityBandStart = 0x1000;
+    private const ushort IdentityBandEnd = 0x13FF;
     private const ushort SharedBandStart = 0x7F00;
     private const ushort SharedBandEnd = 0x7FFF;
 
@@ -108,6 +116,130 @@ public sealed class ProtocolContractGuardTests
 
         Assert.NotEmpty(declared);
         Assert.All(declared, op => Assert.Contains(op, used));
+    }
+
+    [Fact]
+    public void IdentityOpCode_StaysWithinIdentityBandAndBindsEveryConstant()
+    {
+        (Type Type, ushort OpCode)[] packets = [.. GetPacketOpCodes(typeof(IdentityOpCode).Assembly)];
+        Assert.NotEmpty(packets);
+
+        foreach ((Type type, ushort opCode) in packets)
+        {
+            Assert.True(
+                opCode >= IdentityBandStart && opCode <= IdentityBandEnd,
+                $"{type.Name} uses 0x{opCode:X4}, outside 0x{IdentityBandStart:X4}-0x{IdentityBandEnd:X4}.");
+        }
+
+        HashSet<ushort> used = [.. packets.Select(static p => p.OpCode)];
+        ushort[] declared =
+        [
+            .. typeof(IdentityOpCode)
+                .GetFields(BindingFlags.Public | BindingFlags.Static)
+                .Where(static f => f.IsLiteral && f.FieldType == typeof(ushort))
+                .Select(static f => (ushort)f.GetValue(null)!),
+        ];
+
+        Assert.NotEmpty(declared);
+        Assert.All(declared, op => Assert.Contains(op, used));
+    }
+
+    [Fact]
+    public void IdentityPackets_RoundTrip_PreservesPayloads()
+    {
+        Guid orgId = Guid.Parse("01930000-0000-7000-8000-000000000001");
+        Guid memberId = Guid.Parse("01930000-0000-7000-8000-000000000002");
+        Guid sessionId = Guid.Parse("01930000-0000-7000-8000-000000000003");
+        Guid deviceId = Guid.Parse("01930000-0000-7000-8000-000000000004");
+
+        using BeginOidcSignIn begin = new() { Provider = OidcProvider.MicrosoftEntra };
+        using BeginOidcSignIn beginCopy = BeginOidcSignIn.Deserialize(begin.Serialize());
+        Assert.Equal(OidcProvider.MicrosoftEntra, beginCopy.Provider);
+
+        using BeginOidcSignInReply beginReply = new()
+        {
+            Status = OpStatus.Ok,
+            Failure = IdentityAuthFailure.None,
+            Nonce = "nonce-123",
+            ExpiresAtUnixMs = 1_797_000_000_000L,
+        };
+        using BeginOidcSignInReply beginReplyCopy = BeginOidcSignInReply.Deserialize(beginReply.Serialize());
+        Assert.Equal(OpStatus.Ok, beginReplyCopy.Status);
+        Assert.Equal("nonce-123", beginReplyCopy.Nonce);
+        Assert.Equal(1_797_000_000_000L, beginReplyCopy.ExpiresAtUnixMs);
+
+        using CompleteOidcSignIn complete = new()
+        {
+            Provider = OidcProvider.Google,
+            IdToken = "id.tok.val",
+            AuthorizationCode = "code-1",
+            CodeVerifier = "ver-1",
+            RedirectUri = "http://127.0.0.1:9999/cb",
+            DeviceId = deviceId,
+            DeviceName = "WinDesktop",
+            OrganizationSlugHint = "nx-school",
+        };
+        using CompleteOidcSignIn completeCopy = CompleteOidcSignIn.Deserialize(complete.Serialize());
+        Assert.Equal(OidcProvider.Google, completeCopy.Provider);
+        Assert.Equal("id.tok.val", completeCopy.IdToken);
+        Assert.Equal(deviceId, completeCopy.DeviceId);
+        Assert.Equal("nx-school", completeCopy.OrganizationSlugHint);
+
+        using CompleteOidcSignInReply completeReply = new()
+        {
+            Status = OpStatus.Ok,
+            Failure = IdentityAuthFailure.None,
+            SessionToken = "nxs_token123",
+            OrganizationId = orgId,
+            MemberId = memberId,
+            DeviceSessionId = sessionId,
+            DisplayName = "Nguyen Van Dat",
+            Role = OrganizationRoleWire.Admin,
+            Capabilities = OrganizationCapabilitiesWire.Oversee | OrganizationCapabilitiesWire.OmniSupervisor,
+            HomeNodeWebSocketUrl = "wss://node1.nx.local/ws/",
+        };
+        using CompleteOidcSignInReply completeReplyCopy = CompleteOidcSignInReply.Deserialize(completeReply.Serialize());
+        Assert.Equal("nxs_token123", completeReplyCopy.SessionToken);
+        Assert.Equal(orgId, completeReplyCopy.OrganizationId);
+        Assert.Equal(memberId, completeReplyCopy.MemberId);
+        Assert.Equal(sessionId, completeReplyCopy.DeviceSessionId);
+        Assert.Equal(OrganizationRoleWire.Admin, completeReplyCopy.Role);
+        Assert.Equal(OrganizationCapabilitiesWire.Oversee | OrganizationCapabilitiesWire.OmniSupervisor, completeReplyCopy.Capabilities);
+
+        using AuthenticateSession auth = new() { SessionToken = "nxs_old", DeviceId = deviceId };
+        using AuthenticateSession authCopy = AuthenticateSession.Deserialize(auth.Serialize());
+        Assert.Equal("nxs_old", authCopy.SessionToken);
+        Assert.Equal(deviceId, authCopy.DeviceId);
+
+        using AuthenticateSessionReply authReply = new()
+        {
+            Status = OpStatus.Ok,
+            Failure = IdentityAuthFailure.None,
+            RotatedSessionToken = "nxs_new",
+            OrganizationId = orgId,
+            MemberId = memberId,
+            DeviceSessionId = sessionId,
+            DisplayName = "Nguyen Van Dat",
+            Role = OrganizationRoleWire.Member,
+            Capabilities = OrganizationCapabilitiesWire.OmniAgent,
+        };
+        using AuthenticateSessionReply authReplyCopy = AuthenticateSessionReply.Deserialize(authReply.Serialize());
+        Assert.Equal("nxs_new", authReplyCopy.RotatedSessionToken);
+        Assert.Equal(OrganizationRoleWire.Member, authReplyCopy.Role);
+
+        using SignOutSession signOut = new() { AllDevices = true };
+        using SignOutSession signOutCopy = SignOutSession.Deserialize(signOut.Serialize());
+        Assert.True(signOutCopy.AllDevices);
+
+        using RevokeDeviceSession revoke = new() { TargetMemberId = memberId, TargetDeviceSessionId = sessionId };
+        using RevokeDeviceSession revokeCopy = RevokeDeviceSession.Deserialize(revoke.Serialize());
+        Assert.Equal(memberId, revokeCopy.TargetMemberId);
+        Assert.Equal(sessionId, revokeCopy.TargetDeviceSessionId);
+
+        using SessionRevoked revoked = new() { DeviceSessionId = sessionId, Reason = SessionRevokeReasonWire.TokenReuseDetected };
+        using SessionRevoked revokedCopy = SessionRevoked.Deserialize(revoked.Serialize());
+        Assert.Equal(sessionId, revokedCopy.DeviceSessionId);
+        Assert.Equal(SessionRevokeReasonWire.TokenReuseDetected, revokedCopy.Reason);
     }
 
     [Fact]

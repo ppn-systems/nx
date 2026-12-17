@@ -1,7 +1,7 @@
 # Choose server, sign-in, multi-server/multi-account, badges
 
-The EYC registry is defined only as an abstract contract, owned by the auth/EYC skill. The client
-side below assumes that contract. It must not assume any EYC implementation detail beyond it.
+The Tenant Registry registry is defined only as an abstract contract, owned by the auth/Tenant Registry skill. The client
+side below assumes that contract. It must not assume any Tenant Registry implementation detail beyond it.
 
 ## Flow
 
@@ -9,9 +9,9 @@ side below assumes that contract. It must not assume any EYC implementation deta
 flowchart TD
   A["Input: typed URL / QR / deep link"] --> B["Normalize to https origin"]
   B --> C["GET discovery doc from HTTP sidecar"]
-  C --> D{"EYC activation statement valid?"}
+  C --> D{"Tenant Registry activation statement valid?"}
   D -- no --> X["Reject: not a registered Nx server"]
-  D -- yes --> E{"Online EYC check: serverId active, key matches?"}
+  D -- yes --> E{"Online Tenant Registry check: serverId active, key matches?"}
   E -- revoked or mismatch --> X
   E -- unreachable --> F{"Cached positive check still fresh?"}
   F -- no --> X
@@ -22,7 +22,7 @@ flowchart TD
   I --> J["Choose sign-in: Google / Microsoft Entra"]
   J --> K["System browser + PKCE"]
   K --> L["Send IdP credential over Nalix packet"]
-  L --> M{"Server: IdP ok + EYC org/account registered"}
+  L --> M{"Server: IdP ok + Tenant Registry org/account registered"}
   M -- no --> Y["Show reason: org not registered / account not invited"]
   M -- yes --> N["Create ServerScope, initial sync"]
 ```
@@ -43,25 +43,25 @@ flowchart TD
 - **Intended fields.** The schema is owned by the server/sidecar skill; keep this list in sync
   with it:
   - `schemaVersion`
-  - `serverId`: EYC-issued and stable. It is the local identity of the server.
+  - `serverId`: Tenant Registry-issued and stable. It is the local identity of the server.
   - `displayName`, `logoFileUrl?`
   - `webSocketUrl`: Nalix `WebSocketSession` endpoint URL (`wss://` in production; `ws://` allowed only in local development).
   - `serverPublicKey`: X25519 hex, the key the Nalix handshake will prove.
   - `signIn`: a list of `{ provider: "google"|"entra", clientId, tenant?, scopes }`.
   - `minClientVersion`, `latestClientVersion`
-  - `eycActivation`: an EYC-signed statement
+  - `activation`: a Tenant Registry-signed statement
     `{ serverId, publicKeyHex, hostnames[], deployment: "saas"|"selfhost", issuedAt, expiresAt, sig }`.
 - **Validity rules:**
-  1. `eycActivation.sig` verifies against the EYC signing key(s) embedded in the client build.
+  1. `activation.sig` verifies against the Tenant Registry signing key(s) embedded in the client build.
      Ship a key list to allow rotation.
-  2. `eycActivation.serverId == serverId`.
+  2. `activation.serverId == serverId`.
   3. The requested host is in `hostnames[]`.
   4. `publicKeyHex == serverPublicKey`.
   5. `expiresAt` is in the future.
 - **Online check:**
-  - Ask the EYC registry, through its client-facing query from the abstract contract, whether
+  - Ask the Tenant Registry registry, through its client-facing query from the abstract contract, whether
     `serverId` is active and which key(s) it currently has.
-  - If EYC is unreachable, accept only when a positive check for this exact
+  - If Tenant Registry is unreachable, accept only when a positive check for this exact
     (serverId, key) is cached and younger than the cache TTL (TBD, e.g. 7 days).
     Self-hosted / offline campuses need this.
   - A first-time add always requires a successful online check.
@@ -77,10 +77,10 @@ flowchart TD
   - `PersistTofuKey = false`
   - `TofuKeyPersister = null`
 - **Key change** (the handshake fails the server proof, or discovery shows a new key):
-  - Re-run discovery and the EYC check.
-  - Accept the new key only if EYC lists it as current for that `serverId`.
+  - Re-run discovery and the Tenant Registry check.
+  - Accept the new key only if Tenant Registry lists it as current for that `serverId`.
   - Otherwise hard-fail with a security warning and stop reconnect attempts. No override.
-- Never trust `serverPublicKey` without the EYC statement. A fake server can serve any key.
+- Never trust `serverPublicKey` without the Tenant Registry statement. A fake server can serve any key.
 
 ## Sign-in
 
@@ -96,10 +96,10 @@ flowchart TD
 - **Failure modes to render distinctly:**
   - IdP cancelled
   - IdP error
-  - org not registered with EYC
+  - org not registered with Tenant Registry
   - account not registered/invited
   - account disabled
-  - EYC unavailable (retry later)
+  - Tenant Registry unavailable (retry later)
   - clock skew
 - **Protocol handshake:** immediately after connecting via `WebSocketSession` (`wss://` in production; `ws://` allowed only in local development), `Nx.Socket` sends `C2S/WireHello`
   (`0x7F01`, `ProtocolVersion`, `ClientPlatform`, `Build`) and expects `S2C/WireHelloReply`
@@ -116,7 +116,7 @@ flowchart TD
 
 - **Registry:** an app-scope `servers.db` (or JSON with a source-gen context).
   - Fields: list of servers (`serverId`, displayName, origin, `webSocketUrl`, pinned key, order,
-    lastDiscoveryAt, lastEycCheckAt) plus the accounts per server (`orgId`, `accountId`, display
+    lastDiscoveryAt, lastRegistryCheckAt) plus the accounts per server (`orgId`, `accountId`, display
     name, avatar file id).
   - It contains no messages and no tokens.
 - **Identity key:** `scopeKey = hex(SHA-256(serverId|orgId|accountId))[0..16]`. Use it for folder

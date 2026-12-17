@@ -1,11 +1,17 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
 using System;
+using System.Collections.Generic;
 using System.Net;
 using System.Net.Http;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
+using Nx.Contracts.Common.Activation;
 using Nx.Contracts.Common.Discovery;
 using Nx.Socket.Discovery;
 using Xunit;
@@ -88,10 +94,10 @@ public sealed class ServerDiscoveryClientTests
     }
 
     [Fact]
-    public async Task FetchAsync_MissingEycActivationToken_ReturnsMissingActivationProof()
+    public async Task FetchAsync_MissingActivationToken_ReturnsMissingActivationProof()
     {
         ServerDiscoveryDocument doc = CreateValidDocument();
-        doc.EycActivationToken = string.Empty;
+        doc.ActivationToken = string.Empty;
         using HttpClient httpClient = CreateStubClient(HttpStatusCode.OK, Serialize(doc));
         ServerDiscoveryClient client = new(httpClient);
 
@@ -113,6 +119,77 @@ public sealed class ServerDiscoveryClientTests
         Assert.Equal(DiscoveryError.HttpFailure, result.Error);
     }
 
+    [Fact]
+    public async Task FetchAsync_ValidSignedActivationProof_ReturnsDocument()
+    {
+        using ECDsa signingKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        ServerDiscoveryDocument doc = CreateValidDocument();
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        doc.ActivationToken = ServerActivationProofVerifier.CreateSignedProofBase64(
+            new ServerActivationProofPayload
+            {
+                Version = 1,
+                ServerId = doc.ServerId,
+                PublicHostname = "chat.example.com",
+                ServerPublicKeyHex = doc.ServerPublicKeyHex,
+                WebSocketUrl = doc.WebSocketUrl,
+                WireProtocolVersion = doc.WireProtocolVersion,
+                NotBeforeUnixSeconds = now.AddMinutes(-5).ToUnixTimeSeconds(),
+                NotAfterUnixSeconds = now.AddDays(30).ToUnixTimeSeconds(),
+                KeyId = "nx-root-1",
+            },
+            signingKey);
+
+        Dictionary<string, byte[]> trustedKeys = new(StringComparer.Ordinal)
+        {
+            ["nx-root-1"] = signingKey.ExportSubjectPublicKeyInfo(),
+        };
+
+        using HttpClient httpClient = CreateStubClient(HttpStatusCode.OK, Serialize(doc));
+        ServerDiscoveryClient client = new(httpClient, trustedKeys);
+
+        ServerDiscoveryResult result = await client.FetchAsync("https://chat.example.com");
+
+        Assert.True(result.IsSuccess);
+        Assert.NotNull(result.Document);
+    }
+
+    [Fact]
+    public async Task FetchAsync_TamperedOrUnknownKeyActivationProof_ReturnsUntrustedActivationProof()
+    {
+        using ECDsa signingKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        using ECDsa wrongKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        ServerDiscoveryDocument doc = CreateValidDocument();
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        doc.ActivationToken = ServerActivationProofVerifier.CreateSignedProofBase64(
+            new ServerActivationProofPayload
+            {
+                Version = 1,
+                ServerId = doc.ServerId,
+                PublicHostname = "chat.example.com",
+                ServerPublicKeyHex = doc.ServerPublicKeyHex,
+                WebSocketUrl = doc.WebSocketUrl,
+                WireProtocolVersion = doc.WireProtocolVersion,
+                NotBeforeUnixSeconds = now.AddMinutes(-5).ToUnixTimeSeconds(),
+                NotAfterUnixSeconds = now.AddDays(30).ToUnixTimeSeconds(),
+                KeyId = "nx-root-1",
+            },
+            signingKey);
+
+        Dictionary<string, byte[]> wrongTrustedKeys = new(StringComparer.Ordinal)
+        {
+            ["nx-root-1"] = wrongKey.ExportSubjectPublicKeyInfo(),
+        };
+
+        using HttpClient httpClient = CreateStubClient(HttpStatusCode.OK, Serialize(doc));
+        ServerDiscoveryClient client = new(httpClient, wrongTrustedKeys);
+
+        ServerDiscoveryResult result = await client.FetchAsync("https://chat.example.com");
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(DiscoveryError.UntrustedActivationProof, result.Error);
+    }
+
     private static ServerDiscoveryDocument CreateValidDocument(string wsUrl = "wss://chat.example.com/ws/")
         => new()
         {
@@ -122,7 +199,7 @@ public sealed class ServerDiscoveryClientTests
             WebSocketUrl = wsUrl,
             ServerPublicKeyHex = s_validKeyHex,
             AuthProviders = ["google", "entra"],
-            EycActivationToken = "eyc-token",
+            ActivationToken = "act-token",
         };
 
     private static string Serialize(ServerDiscoveryDocument doc)

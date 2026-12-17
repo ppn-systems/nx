@@ -1,9 +1,14 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
 using System;
+using System.Collections.Generic;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
+using Nx.Contracts.Common.Activation;
 using Nx.Contracts.Common.Discovery;
 
 namespace Nx.Socket.Discovery;
@@ -16,13 +21,25 @@ public sealed class ServerDiscoveryClient
     private const string DiscoveryPath = "/.well-known/nx-chat";
 
     private readonly HttpClient _httpClient;
+    private readonly IReadOnlyDictionary<string, byte[]>? _trustedActivationKeysByKeyId;
+    private readonly TimeProvider _timeProvider;
 
     /// <summary>Initializes a new <see cref="ServerDiscoveryClient"/>.</summary>
     /// <param name="httpClient">Caller-managed <see cref="HttpClient"/>.</param>
-    public ServerDiscoveryClient(HttpClient httpClient)
+    /// <param name="trustedActivationKeysByKeyId">
+    /// Optional tenant registry ECDSA P-256 SubjectPublicKeyInfo DER public keys indexed by <c>keyId</c>.
+    /// When provided and non-empty, <see cref="ServerDiscoveryDocument.ActivationToken"/> is cryptographically verified.
+    /// </param>
+    /// <param name="timeProvider">Optional UTC time provider for activation proof expiration checks.</param>
+    public ServerDiscoveryClient(
+        HttpClient httpClient,
+        IReadOnlyDictionary<string, byte[]>? trustedActivationKeysByKeyId = null,
+        TimeProvider? timeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(httpClient);
         _httpClient = httpClient;
+        _trustedActivationKeysByKeyId = trustedActivationKeysByKeyId;
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     /// <summary>
@@ -111,7 +128,7 @@ public sealed class ServerDiscoveryClient
             return ServerDiscoveryResult.Failure(DiscoveryError.MalformedDocument, "Invalid WebSocket URL scheme.");
         }
 
-        if (string.IsNullOrWhiteSpace(doc.EycActivationToken))
+        if (string.IsNullOrWhiteSpace(doc.ActivationToken))
         {
             return ServerDiscoveryResult.Failure(DiscoveryError.MissingActivationProof);
         }
@@ -124,6 +141,19 @@ public sealed class ServerDiscoveryClient
         if (doc.WireProtocolVersion != WireProtocol.Version)
         {
             return ServerDiscoveryResult.Mismatch(doc.WireProtocolVersion);
+        }
+
+        if (_trustedActivationKeysByKeyId is { Count: > 0 }
+            && !ServerActivationProofVerifier.TryVerify(
+                doc.ActivationToken,
+                doc,
+                _trustedActivationKeysByKeyId,
+                _timeProvider.GetUtcNow(),
+                out _))
+        {
+            return ServerDiscoveryResult.Failure(
+                DiscoveryError.UntrustedActivationProof,
+                "Server activation proof failed tenant registry signature verification.");
         }
 
         return ServerDiscoveryResult.Success(doc);

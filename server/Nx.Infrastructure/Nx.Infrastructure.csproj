@@ -1,6 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <ItemGroup>
+        <InternalsVisibleTo Include="Nx.Application.Tests" />
+        <InternalsVisibleTo Include="Nx.Host" />
+        <InternalsVisibleTo Include="Nx.Host.Tests" />
+    </ItemGroup>
+
+    <ItemGroup>
         <PackageReference Include="Dapper.AOT" />
         <PackageReference Include="Microsoft.Extensions.Caching.Memory" />
         <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
@@ -8,8 +14,13 @@
     </ItemGroup>
 
     <ItemGroup>
+        <ProjectReference Include="..\..\contracts\Nx.Contracts.Common\Nx.Contracts.Common.csproj" />
         <ProjectReference Include="..\Nx.Abstractions\Nx.Abstractions.csproj" />
         <ProjectReference Include="..\Nx.Domain\Nx.Domain.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <EmbeddedResource Include="Migrations\Scripts\*.sql" />
     </ItemGroup>
 
 </Project>

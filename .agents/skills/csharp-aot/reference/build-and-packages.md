@@ -7,7 +7,7 @@ Nothing here exists yet. These are the rules for when the build files are create
 | Project (namespace = assembly) | Kind | AOT setting |
 |:--|:--|:--|
 | `contracts/Nx.Contracts.{Common,Identity,Chat,Omnichannel,Storage}` | Packets, per-module `*OpCode` static classes, enums, and ids shared by server, satellites, and `Nx.Socket` | `IsAotCompatible=true` |
-| `server/Nx.{Domain,Abstractions,Application,Infrastructure,Handlers}` | Domain, ports, use cases, Npgsql + Dapper.AOT + S3 + EYC, and Nalix handlers | `IsAotCompatible=true` |
+| `server/Nx.{Domain,Abstractions,Application,Infrastructure,Handlers}` | Domain, ports, use cases, Npgsql + Dapper.AOT + S3 + Tenant Registry, and Nalix handlers | `IsAotCompatible=true` |
 | `server/Nx.Host` | Nalix host entrypoint | `PublishAot=true` |
 | `satellites/Nx.Sidecar` | ASP.NET Core slim host: FB webhook, S3 presign, `/.well-known/nx-chat` | `PublishAot=true` |
 | `satellites/Nx.Connector.{Zalo,Messenger}` | Isolated Zalo (`Zalo.Net`) and Meta Graph API outbound satellites (PG inbox/outbox + `LISTEN/NOTIFY`) | `PublishAot=true` (TBD: verify `Zalo.Net` AOT-cleanliness) |

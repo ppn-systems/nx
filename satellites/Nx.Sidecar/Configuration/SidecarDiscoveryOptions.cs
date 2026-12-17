@@ -1,3 +1,6 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
 using System;
 using System.Collections.Generic;
 using Microsoft.Extensions.Configuration;
@@ -23,7 +26,7 @@ internal sealed class SidecarDiscoveryOptions
 
     public string[] AuthProviders { get; init; } = [];
 
-    public string EycActivationToken { get; init; } = string.Empty;
+    public string ActivationToken { get; init; } = string.Empty;
 
     public static SidecarDiscoveryOptions FromConfiguration(IConfiguration configuration)
     {
@@ -57,7 +60,7 @@ internal sealed class SidecarDiscoveryOptions
             WebSocketUrl = section["WebSocketUrl"] ?? string.Empty,
             ServerPublicKeyHex = section["ServerPublicKeyHex"] ?? string.Empty,
             AuthProviders = [.. providers],
-            EycActivationToken = section["EycActivationToken"] ?? string.Empty,
+            ActivationToken = section["ActivationToken"] ?? string.Empty,
         };
     }
 
@@ -68,7 +71,7 @@ internal sealed class SidecarDiscoveryOptions
             || !Uri.TryCreate(this.WebSocketUrl, UriKind.Absolute, out Uri? wsUri)
             || (wsUri.Scheme != "ws" && wsUri.Scheme != "wss")
             || !IsValidHexKey32(this.ServerPublicKeyHex)
-            || string.IsNullOrWhiteSpace(this.EycActivationToken))
+            || string.IsNullOrWhiteSpace(this.ActivationToken))
         {
             document = null;
             return false;
@@ -83,7 +86,7 @@ internal sealed class SidecarDiscoveryOptions
             WebSocketUrl = this.WebSocketUrl.Trim(),
             ServerPublicKeyHex = this.ServerPublicKeyHex.Trim().ToLowerInvariant(),
             AuthProviders = this.AuthProviders,
-            EycActivationToken = this.EycActivationToken.Trim(),
+            ActivationToken = this.ActivationToken.Trim(),
         };
         return true;
     }

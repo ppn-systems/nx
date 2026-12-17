@@ -8,7 +8,7 @@ endpoints and claim guidance change.
 ## 1. Sign-in sequence (all platforms)
 
 ```
-Client                         Nx server (Nalix)                  IdP              EYC
+Client                         Nx server (Nalix)                  IdP              Tenant Registry
   | connect + handshake (pinned key) |                               |                |
   |--- AuthBegin{provider} --------->| mint nonce (bind conn, 5 min) |                |
   |<-- {nonce, client_id, authz_url params} |                        |                |
@@ -94,7 +94,7 @@ Entra:
 - No binding and no invite → `NOT_PROVISIONED` (generic message; do not reveal whether the org exists).
 - Unbind/rebind is an audited admin action (e.g. student changed Google account).
 
-## 5. Org resolution before EYC
+## 5. Org resolution before Tenant Registry
 
 - Org is determined from the binding/invite, never chosen by the client freely.
 - If the client supplied an org hint (from the choose-server or org-picker UI) and it disagrees with
@@ -112,7 +112,5 @@ the coarse class.
 - Rate-limit `AuthBegin`/`AuthComplete` per IP and per connection (Nalix `[PacketRateLimit]`,
   `PacketRateLimitAttribute` read by `RateLimitMiddleware` — verify constructor args in Nalix source) and keep Nalix PoW enabled on the pre-auth path.
 - Outstanding nonces per connection ≤ 3. Close the connection after 5 failed completions.
-- AOT: parse JWT/JWKS with `System.Text.Json` source-generated contexts and
-  `System.Security.Cryptography.RSA` (BCL). TBD: hand-rolled minimal JWS validator vs
-  `Microsoft.IdentityModel.JsonWebTokens` — adopt the library only if it is trim/AOT-clean
-  (verify warnings in a Native AOT publish).
+- AOT: parse JWT/JWKS with `System.Text.Json` source-generated contexts (`OidcJsonContext`) and
+  `System.Security.Cryptography.RSA` (BCL RS256 in `OidcJwtVerifier`) — zero external JWT libraries.

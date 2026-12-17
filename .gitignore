@@ -17,6 +17,7 @@ bld/
 *.suo
 *.userosscache
 *.sln.docstates
+**/Properties/launchSettings.json
 
 # Visual Studio Code
 .vscode/

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
 using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Serialization;
@@ -10,7 +13,7 @@ namespace Nx.Contracts.Common.Discovery;
 /// </summary>
 public sealed class ServerDiscoveryDocument
 {
-    /// <summary>Unique identifier of this Nx server instance issued by EYC.</summary>
+    /// <summary>Unique identifier of this Nx server instance issued by the tenant registry.</summary>
     [JsonPropertyName("serverId")]
     public Guid ServerId { get; set; }
 
@@ -40,7 +43,7 @@ public sealed class ServerDiscoveryDocument
     [JsonPropertyName("authProviders")]
     public string[] AuthProviders { get; set; } = [];
 
-    /// <summary>EYC server activation proof token verified by clients during server registration.</summary>
-    [JsonPropertyName("eycActivationToken")]
-    public string EycActivationToken { get; set; } = string.Empty;
+    /// <summary>Server activation proof token verified by clients during server registration.</summary>
+    [JsonPropertyName("activationToken")]
+    public string ActivationToken { get; set; } = string.Empty;
 }

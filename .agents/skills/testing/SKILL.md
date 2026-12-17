@@ -23,7 +23,7 @@ Tests are the only proof that org isolation, the wire contract, and the push-pri
 - **Wire contract is golden-tested.** Changing a field order, type, or opcode fails a golden test on purpose (see wire reference).
 - **Push and log privacy are tested.** Every push payload builder has a test asserting it carries no message text, no attachment name, and no contact PII.
 - **Deterministic.** Use no wall clock, no random ids, no fixed ports, no `Thread.Sleep`, no fixed `Task.Delay` waits, no order dependence, and no shared mutable state between tests.
-- **No production data, no real external services.** Zalo, Facebook, FCM/APNs, Google/Entra, and EYC are faked at their interface.
+- **No production data, no real external services.** Zalo, Facebook, FCM/APNs, Google/Entra, and Tenant Registry are faked at their interface.
   Real-service smoke tests are opt-in only (`[Trait("Category","External")]`) and never run in CI.
 
 ## Stack & decisions
@@ -32,7 +32,7 @@ Tests are the only proof that org isolation, the wire contract, and the push-pri
 |:--|:--|:--|
 | Framework | xUnit 2.9.x (`xunit` + `xunit.runner.visualstudio`) | Standard xUnit 2.9.x runner compatible with `Avalonia.Headless` + `Avalonia.Skia` |
 | Assertions | `Xunit.Assert` only | FluentAssertions v8+ is commercial. One style per repo |
-| Fakes | Hand-written fakes behind Nx interfaces first; NSubstitute for incidental collaborators | Fakes encode behavior (e.g. fake EYC failure modes) |
+| Fakes | Hand-written fakes behind Nx interfaces first; NSubstitute for incidental collaborators | Fakes encode behavior (e.g. fake Tenant Registry failure modes) |
 | Time | `Microsoft.Extensions.Time.Testing.FakeTimeProvider` injected as `TimeProvider` | Advance time explicitly |
 | Ids | Inject an id generator. Tests use a sequential deterministic generator | Stable ordering and snapshots |
 | DB | Testcontainers.PostgreSql, real schema via the real migrations | Exercise SQL, `unaccent`, indexes, constraints |
@@ -72,7 +72,7 @@ Tests are the only proof that org isolation, the wire contract, and the push-pri
 | Search | Vietnamese with and without diacritics (`"Nguyễn"` ↔ `"nguyen"`), other-org invisibility, private-channel invisibility to non-members |
 | Files | Presign issued only to members; URL expiry; MIME and size limits; object key contains no user-supplied path segments |
 | Push | Payload contains ids and counts only (no text); muted, DND, and online-elsewhere suppression |
-| Auth / EYC | Each failure mode in the EYC contract (org not registered, account not registered, EYC unavailable → defined behavior, cache hit/expiry) |
+| Auth / Tenant Registry | Each failure mode in the Tenant Registry contract (org not registered, account not registered, Tenant Registry unavailable → defined behavior, cache hit/expiry) |
 | Server discovery | An unlisted or unactivated server is rejected; a key-pin mismatch is rejected |
 | Omnichannel | Inbound dedup by external message id; assignment round-robin/load-based distribution; no outbound send without an agent action; Zalo+FB identity merge; FB webhook HMAC reject |
 | Oversee / audited read | Read-only enforcement (writes denied) and an audit row written per read |

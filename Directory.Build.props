@@ -40,8 +40,8 @@
     <!-- Metadata -->
     <PropertyGroup>
         <Authors>Nx Team</Authors>
-        <Company>Nx</Company>
-        <Copyright>Copyright (c) 2026 Nx. All rights reserved.</Copyright>
+        <Company>PPN Systems</Company>
+        <Copyright>Copyright (c) 2026 PPN Systems. All rights reserved.</Copyright>
         <GenerateDocumentationFile>true</GenerateDocumentationFile>
     </PropertyGroup>
 </Project>

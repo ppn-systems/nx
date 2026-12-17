@@ -72,10 +72,10 @@ Rules:
   **auto-generates and persists a new key** (and logs a fingerprint). In a container without a volume that means a
   new key every restart → every pinned client fails the handshake.
 - Nx rule: `Nx.Host` checks the file exists before calling `UseSecureConnections`; missing key in production =
-  fail startup. Key generation is an explicit provisioning step (self-host activation with EYC registers the public
+  fail startup. Key generation is an explicit provisioning step (self-host activation with Tenant Registry registers the public
   key; SaaS registers per node).
 - `HandshakeHandlers.ServerPublicKey` exposes the public key for the activation/registration flow and logs.
-- Rotation: Nalix holds one identity per process. Procedure: register the next key with EYC → clients refresh the
+- Rotation: Nalix holds one identity per process. Procedure: register the next key with Tenant Registry → clients refresh the
   server record on handshake failure (once) → swap key file → restart.
 
 ## Transports
