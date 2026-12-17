@@ -1,0 +1,21 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="clr-namespace:Nx.UI.ViewModels.Shell;assembly=Nx.UI.ViewModels"
+             xmlns:views="clr-namespace:Nx.UI.Components.Views"
+             x:Class="Nx.UI.Components.Views.AppShellView"
+             x:DataType="shell:AppShellViewModel"
+             Background="{DynamicResource Nx.Surface}">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="avares://Nx.UI.Components/Themes/NxThemeResources.axaml" />
+                <ResourceInclude Source="avares://Nx.UI.Components/Themes/NxIcons.axaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <Grid>
+        <views:WorkspaceView IsVisible="{Binding !IsShowingChooseServer}" />
+        <views:ChooseServerView DataContext="{Binding ChooseServer}"
+                                IsVisible="{Binding $parent[UserControl].((shell:AppShellViewModel)DataContext).IsShowingChooseServer}" />
+    </Grid>
+</UserControl>

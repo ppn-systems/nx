@@ -1,0 +1,47 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Nx.UI.Components.Controls.AvatarBadgeControl"
+             x:Name="Root">
+    <Grid Width="{Binding AvatarSize, ElementName=Root}"
+          Height="{Binding AvatarSize, ElementName=Root}">
+        <Border x:Name="CircleBorder"
+                CornerRadius="999"
+                Background="{DynamicResource Nx.Avatar0}">
+            <TextBlock Text="{Binding Initials, ElementName=Root}"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"
+                       FontWeight="SemiBold"
+                       FontSize="{Binding InitialsFontSize, ElementName=Root}"
+                       Foreground="{DynamicResource Nx.TextOnAccent}" />
+        </Border>
+
+        <!-- Online presence dot -->
+        <Border Width="11"
+                Height="11"
+                CornerRadius="999"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Bottom"
+                Background="{DynamicResource Nx.Online}"
+                BorderBrush="{DynamicResource Nx.SidebarBg}"
+                BorderThickness="2"
+                IsVisible="{Binding IsOnline, ElementName=Root}" />
+
+        <!-- Channel identity badge (Zalo / Messenger) -->
+        <Border Width="16"
+                Height="16"
+                CornerRadius="999"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Top"
+                IsVisible="{Binding HasChannelBadge, ElementName=Root}"
+                Background="{Binding ChannelBadgeBrush, ElementName=Root}"
+                BorderBrush="{DynamicResource Nx.SidebarBg}"
+                BorderThickness="1.5">
+            <TextBlock Text="{Binding ChannelBadgeText, ElementName=Root}"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"
+                       FontSize="9"
+                       FontWeight="Bold"
+                       Foreground="{DynamicResource Nx.TextOnAccent}" />
+        </Border>
+    </Grid>
+</UserControl>

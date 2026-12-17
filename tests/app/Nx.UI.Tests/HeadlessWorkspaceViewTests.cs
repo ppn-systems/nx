@@ -1,0 +1,171 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Media.Imaging;
+using Avalonia.Styling;
+using Avalonia.Themes.Fluent;
+using Avalonia.VisualTree;
+using Microsoft.Extensions.Time.Testing;
+using Nx.UI.Components.Behaviors;
+using Nx.UI.Components.Views;
+using Nx.UI.Core.Models;
+using Nx.UI.Core.Platform;
+using Nx.UI.ViewModels.Shell;
+using Nx.UI.ViewModels.Timeline;
+using Xunit;
+
+namespace Nx.UI.Tests;
+
+public sealed class HeadlessWorkspaceViewTests
+{
+    [Fact]
+    public async Task RenderedViews_DarkLightMobileAndOmnichannel_AndVietnameseImeGuard_WorkCorrectly()
+    {
+        using HeadlessUnitTestSession session = HeadlessUnitTestSession.StartNew(typeof(NxHeadlessTestApp));
+
+        _ = await session.Dispatch(
+            async () =>
+            {
+                FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 17, 13, 30, 0, TimeSpan.Zero));
+                AppShellViewModel shell = AppShellViewModel.CreateShowcaseShell(new SynchronousUiDispatcher(), time, startInWorkspace: false);
+                await using (shell.ConfigureAwait(true))
+                {
+                    AppShellView view = new() { DataContext = shell };
+                    Window window = new()
+                    {
+                        Width = 1320,
+                        Height = 840,
+                        Content = view,
+                        FontFamily = new Avalonia.Media.FontFamily("avares://Avalonia.Fonts.Inter/Assets#Inter, Inter, Segoe UI, sans-serif"),
+                        RequestedThemeVariant = ThemeVariant.Dark,
+                    };
+
+                    window.Show();
+                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+
+                    // 1. Choose-Server Screen (Dark)
+                    using WriteableBitmap? chooseFrame = window.CaptureRenderedFrame();
+                    Assert.NotNull(chooseFrame);
+                    SaveScreenshotIfConfigured(chooseFrame, "01-choose-server-dark.png");
+
+                    // 2. Enter Showcase Workspace (Internal Chat Dark)
+                    shell.ChooseServer.EnterShowcaseCommand.Execute(null);
+                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
+
+                    using WriteableBitmap? chatDarkFrame = window.CaptureRenderedFrame();
+                    Assert.NotNull(chatDarkFrame);
+                    SaveScreenshotIfConfigured(chatDarkFrame, "02-internal-chat-dark.png");
+
+                    // 3. Switch to Light Theme
+                    shell.CycleThemeCommand.Execute(null);
+                    window.RequestedThemeVariant = ThemeVariant.Light;
+                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
+
+                    using WriteableBitmap? chatLightFrame = window.CaptureRenderedFrame();
+                    Assert.NotNull(chatLightFrame);
+                    SaveScreenshotIfConfigured(chatLightFrame, "03-internal-chat-light.png");
+
+                    // 4. Switch to Omnichannel (Zalo + Amber Internal Note + / quick-reply popup)
+                    await shell.ActiveWorkspace!.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+                    shell.ActiveWorkspace.SetInternalNoteModeCommand.Execute(null);
+                    shell.ActiveWorkspace.ComposerText = "/";
+                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
+
+                    using WriteableBitmap? omniFrame = window.CaptureRenderedFrame();
+                    Assert.NotNull(omniFrame);
+                    SaveScreenshotIfConfigured(omniFrame, "04-omnichannel-light.png");
+
+                    // 5. Narrow Mobile Viewport (< 780px)
+                    window.Width = 420;
+                    window.Height = 840;
+                    shell.ActiveWorkspace.ComposerText = string.Empty;
+                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
+
+                    using WriteableBitmap? mobileFrame = window.CaptureRenderedFrame();
+                    Assert.NotNull(mobileFrame);
+                    SaveScreenshotIfConfigured(mobileFrame, "05-mobile-chat-light.png");
+
+                    // 6. Verify Vietnamese IME guard: Enter with active PreeditText MUST NOT send!
+                    TextBox? composerInput = view.GetVisualDescendants()
+                        .OfType<TextBox>()
+                        .FirstOrDefault(static tb => tb.Name == "ComposerInput");
+                    Assert.NotNull(composerInput);
+
+                    TextPresenter? presenter = composerInput.FindDescendantOfType<TextPresenter>();
+                    Assert.NotNull(presenter);
+
+                    int beforeCount = shell.ActiveWorkspace.TimelineEntries.OfType<MessageEntryViewModel>().Count();
+                    shell.ActiveWorkspace.ComposerText = "Tieng Viet";
+                    presenter.PreeditText = "viê";
+
+                    KeyEventArgs enterWhileComposing = new()
+                    {
+                        RoutedEvent = InputElement.KeyDownEvent,
+                        Key = Key.Enter,
+                        KeyModifiers = KeyModifiers.None,
+                    };
+                    ComposerKeyboardBehavior.HandleComposerKeyDown(
+                        composerInput,
+                        enterWhileComposing,
+                        shell.ActiveWorkspace.SendMessageCommand,
+                        shell.ActiveWorkspace.CancelQuoteReplyCommand);
+                    Assert.False(enterWhileComposing.Handled);
+                    Assert.Equal(beforeCount, shell.ActiveWorkspace.TimelineEntries.OfType<MessageEntryViewModel>().Count());
+
+                    // Clear preedit -> Enter sends message cleanly.
+                    presenter.PreeditText = string.Empty;
+                    KeyEventArgs enterToSend = new()
+                    {
+                        RoutedEvent = InputElement.KeyDownEvent,
+                        Key = Key.Enter,
+                        KeyModifiers = KeyModifiers.None,
+                    };
+                    ComposerKeyboardBehavior.HandleComposerKeyDown(
+                        composerInput,
+                        enterToSend,
+                        shell.ActiveWorkspace.SendMessageCommand,
+                        shell.ActiveWorkspace.CancelQuoteReplyCommand);
+                    Assert.True(enterToSend.Handled);
+                    Assert.Equal(beforeCount + 1, shell.ActiveWorkspace.TimelineEntries.OfType<MessageEntryViewModel>().Count());
+
+                    window.Close();
+                }
+            },
+            System.Threading.CancellationToken.None).ConfigureAwait(true);
+    }
+
+    private static void SaveScreenshotIfConfigured(WriteableBitmap frame, string fileName)
+    {
+        string? dir = Environment.GetEnvironmentVariable("NX_UI_SCREENSHOT_DIR");
+        if (string.IsNullOrWhiteSpace(dir))
+        {
+            return;
+        }
+
+        _ = Directory.CreateDirectory(dir);
+        frame.Save(Path.Combine(dir, fileName), new PngBitmapEncoderOptions());
+    }
+}
+
+internal sealed class NxHeadlessTestApp : Application
+{
+    public override void Initialize() => this.Styles.Add(new FluentTheme());
+
+    public static AppBuilder BuildAvaloniaApp()
+        => AppBuilder.Configure<NxHeadlessTestApp>()
+            .UseSkia()
+            .WithInterFont()
+            .UseHeadless(new AvaloniaHeadlessPlatformOptions
+            {
+                UseHeadlessDrawing = false,
+            });
+}
