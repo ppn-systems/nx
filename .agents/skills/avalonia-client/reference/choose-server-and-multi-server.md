@@ -37,9 +37,8 @@ flowchart TD
 
 ## Discovery document (served by the sidecar)
 
-- **Path TBD:** `/.well-known/nx/discovery`. Fetch it with a 10 s timeout, no redirects to other
-  hosts, and a 64 KB size cap.
-- **Browser:** the sidecar must send CORS headers for the official web-client origin(s).
+- **Path:** `/.well-known/nx-chat` (served by `satellites/Nx.Sidecar`). Fetch it with a 10 s
+  timeout, no redirects to other hosts, and a 64 KB size cap.
 - **Parse** with a source-generated `JsonSerializerContext`.
 - **Intended fields.** The schema is owned by the server/sidecar skill; keep this list in sync
   with it:
@@ -47,7 +46,6 @@ flowchart TD
   - `serverId`: EYC-issued and stable. It is the local identity of the server.
   - `displayName`, `logoFileUrl?`
   - `nalix`: a list of endpoints `{ transport: "ws"|"tcp", url|host, port, path?, tls }`.
-    Browser uses only `ws` + `tls=true`.
   - `serverPublicKey`: X25519 hex, the key the Nalix handshake will prove.
   - `signIn`: a list of `{ provider: "google"|"entra", clientId, tenant?, scopes }`.
   - `minClientVersion`, `latestClientVersion`
@@ -82,9 +80,6 @@ flowchart TD
   - Re-run discovery and the EYC check.
   - Accept the new key only if EYC lists it as current for that `serverId`.
   - Otherwise hard-fail with a security warning and stop reconnect attempts. No override.
-- **Browser:** the browser terminates TLS and cannot pin certificates. The Nalix handshake with
-  the pinned X25519 key is the anti-MitM pin there, so encrypted Nalix packets stay mandatory
-  even over `wss`. Verify the encryption flags per packet with the protocol skill.
 - Never trust `serverPublicKey` without the EYC statement. A fake server can serve any key.
 
 ## Sign-in
@@ -93,7 +88,6 @@ flowchart TD
   - Desktop: loopback redirect on `127.0.0.1:<random>`.
   - Android: Custom Tabs + app link or custom scheme.
   - iOS: `ASWebAuthenticationSession`.
-  - Browser: top-level redirect or popup.
   - Never use an embedded WebView.
 - **Which flow sends what** (TBD with the auth skill): who exchanges the code. The preferred
   option is that the server exchanges the code, so the client never holds the IdP client secret.
@@ -107,6 +101,10 @@ flowchart TD
   - account disabled
   - EYC unavailable (retry later)
   - clock skew
+- **Protocol handshake:** immediately after connecting, `Nx.Socket` sends `C2S/WireHello`
+  (`0x7F01`, `ProtocolVersion`, `ClientPlatform`, `Build`) and expects `S2C/WireHelloReply`
+  (`0x7F02`) with an exact `WireProtocol.Version ==` match before any auth or app opcode. On
+  `VersionMismatch`, the server disconnects; prompt the user to update.
 - **Session tokens:**
   - Store them only in the head's `ISecureStore`, keyed `nx/{serverId}/{orgId}/{accountId}/session`.
   - Use Nalix session resume (`ConnectWithResumeAsync`) on reconnect.
@@ -131,7 +129,6 @@ flowchart TD
 - **Connections:**
   - Desktop: keep all signed-in scopes connected (cap TBD, e.g. 10; others idle-connect on focus).
   - Mobile: only the foreground scope stays connected; the rest rely on push.
-  - Browser: only the active scope (TBD: allow 2–3).
 - **Removing a server or signing out:**
   1. Unregister the push token for that scope (best-effort).
   2. Send the logout packet.
@@ -147,11 +144,10 @@ flowchart TD
   - authoritative server counters in sync responses, and
   - local increments between syncs.
 - **Server rail:** a red badge with the number for mentions/DMs, and a dot for plain unread.
-- **Global totals** (app icon/dock/taskbar/browser tab title) = the sum over all scopes of
+- **Global totals** (app icon/dock/taskbar) = the sum over all scopes of
   `mentionCount + DM unread`.
   - Windows taskbar overlay, macOS dock badge, Android launcher (via notification count), iOS
-    badge (set by the APNs payload and updated locally when the app is foreground), Browser
-    `document.title` prefix plus favicon dot.
+    badge (set by the APNs payload and updated locally when the app is foreground).
 - **Disconnected scopes** show their last known counts with a stale indicator. Push payloads may
   carry the per-scope badge number. That is not message text, so it is allowed.
 - Reading on another device clears the counts via the read-receipt sync. Never reset counts

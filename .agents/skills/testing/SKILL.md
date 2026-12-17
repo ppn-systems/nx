@@ -2,7 +2,7 @@
 name: testing
 description: >-
   Use when writing, changing, or reviewing Nx tests, or deciding what a feature
-  must be tested with — xUnit v3 conventions, unit vs integration split,
+  must be tested with — xUnit 2.9.x conventions, unit vs integration split,
   Testcontainers PostgreSQL/MinIO, in-process Nalix server tests, Avalonia
   headless UI tests, opcode uniqueness and wire-compat golden tests, mandatory
   per-query organization-isolation tests, permission tests, deterministic
@@ -30,20 +30,19 @@ Tests are the only proof that org isolation, the wire contract, and the push-pri
 
 | Choice | Decision | Why |
 |:--|:--|:--|
-| Framework | xUnit v3 | Avalonia 12 headless targets it (verify the package's xUnit version on adoption) |
+| Framework | xUnit 2.9.x (`xunit` + `xunit.runner.visualstudio`) | Standard xUnit 2.9.x runner compatible with `Avalonia.Headless` + `Avalonia.Skia` |
 | Assertions | `Xunit.Assert` only | FluentAssertions v8+ is commercial. One style per repo |
 | Fakes | Hand-written fakes behind Nx interfaces first; NSubstitute for incidental collaborators | Fakes encode behavior (e.g. fake EYC failure modes) |
 | Time | `Microsoft.Extensions.Time.Testing.FakeTimeProvider` injected as `TimeProvider` | Advance time explicitly |
 | Ids | Inject an id generator. Tests use a sequential deterministic generator | Stable ordering and snapshots |
 | DB | Testcontainers.PostgreSql, real schema via the real migrations | Exercise SQL, `unaccent`, indexes, constraints |
 | Object storage | Testcontainers.Minio (S3 API) | Exercise presign and expiry against a real S3 API |
-| UI | `Avalonia.Headless.XUnit` (`[AvaloniaFact]`) for views. ViewModels are plain unit tests | No display server in CI |
+| UI | `Avalonia.Headless` + `Avalonia.Skia` for headless view tests. ViewModels are plain unit tests | No display server in CI |
 
 ## Projects & naming
 
-- On the server side, keep one test project per production project (`Nx.<Project>.Tests`). The client test projects (`Nx.Client.Tests`, `Nx.Client.UiTests`) follow the `avalonia-client` layout.
-  Integration tests live in a separate `Nx.Integration.Tests` project, which needs Docker.
-  Tag them `[Trait("Category","Integration")]` so the fast loop can filter them out.
+- Test projects live under `tests/`: `architecture/Nx.Architecture.Tests`, `contracts/Nx.Contracts.Tests`, `server/Nx.Application.Tests`, `server/Nx.Host.Tests`, `app/Nx.Socket.Tests`, and `app/Nx.UI.Tests`.
+  Integration tests (needing Docker) are tagged `[Trait("Category","Integration")]` so the fast loop can filter them out.
 - Test classes are `public sealed class <Subject>Tests`, with the namespace mirroring the folder and top-level classes in file-scoped namespaces.
 - Method names follow `Method_State_Expectation`, three PascalCase segments with no `Should`/`Test` prefix and no `Async` suffix.
   Example: `SendMessage_ChannelInOtherOrg_ReturnsNotFound`.

@@ -19,21 +19,21 @@ Invoke this skill after the implementation skills. Every gate either passes, or 
 | Touched | Local build | Local tests |
 |:--|:--|:--|
 | Docs, `.agents/skills/*`, ADRs only | none | none |
-| One production project | `dotnet build <project>.csproj -c Release` (warnings = errors) | the matching `Nx.<Project>.Tests`, plus integration tests for touched SQL or handlers |
-| `Nx.Contracts` (packets, opcodes) | the whole solution, because server and client both consume it | contracts tests (golden + opcode uniqueness) and the server and SDK tests |
-| `Directory.Build.props`, `Directory.Packages.props`, `.editorconfig`, `global.json` | the whole solution in `Release` | the whole suite |
-| SQL migration | `Nx.Data` | integration suite against a fresh PG from zero, plus an upgrade from the previous release schema |
+| One production project | `dotnet build <project>.csproj -c Release` (warnings = errors) | matching test project under `tests/` (`Nx.Architecture.Tests`, `Nx.Contracts.Tests`, `Nx.Application.Tests`, `Nx.Host.Tests`, `Nx.Socket.Tests`, `Nx.UI.Tests`), plus integration tests for touched SQL or handlers |
+| `Nx.Contracts.*` (packets, `*OpCode` bands) | consuming `.csproj` files (`Nx.Host`, `Nx.Sidecar`, `Nx.Connector.*`, `Nx.Socket`, etc. — no root `.slnx`) | `Nx.Contracts.Tests` (golden + opcode uniqueness) plus `Nx.Host.Tests` and `Nx.Socket.Tests` |
+| `Directory.Build.props`, `Directory.Packages.props`, `.editorconfig`, `global.json` | all `.csproj` targets in `Release` (no root `.slnx`) | the whole test suite |
+| SQL migration | `Nx.Infrastructure` | integration suite against a fresh PG from zero, plus an upgrade from the previous release schema |
 
 - Zero errors, zero warnings, and `dotnet format --verify-no-changes` on touched projects.
 - A local build alone does not make a PR mergeable; CI green is the gate.
 
 ## Gate 2 — Native AOT publish
 
-Run this whenever the server, the sidecar, `Nx.Data`, `Nx.Contracts`, or a package version changes:
+Run this whenever `Nx.Host`, `Nx.Sidecar`, `Nx.Connector.*`, `Nx.Infrastructure`, `Nx.Contracts.*`, or a package version changes:
 
-- `dotnet publish -c Release -r <rid>` of the server and the sidecar produces **no IL2xxx/IL3xxx/DAP warnings**, and the binary starts and answers a smoke check (handshake or discovery).
+- `dotnet publish -c Release -r <rid>` of `Nx.Host` and `Nx.Sidecar` produces **no IL2xxx/IL3xxx/DAP warnings**, and the binary starts and answers a smoke check (handshake or discovery).
 - A new package went through the admission checklist (`csharp-aot` reference).
-- Client heads that trim (Browser, iOS, Android) publish without new trim warnings. TBD: which client heads get a CI publish job.
+- Native mobile client heads that trim (`Nx.iOS`, `Nx.Android`) and `Nx.Desktop` (`PublishAot=true`) publish without new trim/AOT warnings. (No Browser/WASM head exists.)
 
 ## Gate 3 — Tests present
 
@@ -58,25 +58,25 @@ Tests are deterministic: no fixed ports, no sleeps, injected time and ids.
 
 ## Gate 6 — Surface area
 
-- **HTTP**: the sidecar exposes only (a) Facebook webhook verify and receive, (b) file presign for upload and download, and (c) server discovery.
+- **HTTP**: `Nx.Sidecar` exposes only (a) Facebook webhook verify and receive, (b) file presign for upload and download, and (c) server discovery (`/.well-known/nx-chat`).
   A new route requires an ADR. App commands go over Nalix packets. TBD: whether health/readiness probes count as an allowed sidecar route (it is recommended to allow `GET /healthz` without data).
 - **Protocol**: apply the version rules below.
 
 ## Protocol version rules
 
+`WireProtocol.Version` (`ushort` in `Nx.Contracts.Common`) is compared strictly for **exact equality (`==`)** in `C2S/WireHello` → `S2C/WireHelloReply` (never `>=` or `min..max` ranges). `WireHello` itself is frozen forever.
+
 | Change | Classification | Required |
 |:--|:--|:--|
-| New packet + new opcode in its band | Additive | Golden updated (appends only); no version bump; old clients ignore it |
+| New packet + new opcode in its module `*OpCode` band | Additive | Golden updated (appends only); no `WireProtocol.Version` bump |
 | New field appended with a higher `SerializeOrder` | Additive | Golden appends only; both sides tolerate the field being absent (default value) |
-| Reorder, remove, retype a field; change or reuse an opcode; change handshake/crypto | **Breaking** | Avoid. If unavoidable: ADR, bump the protocol major, raise the server's minimum client version, add an N-1 corpus test for the "too old" rejection, `!` commit |
+| Reorder, remove, retype a field; change or reuse an opcode; change handshake/crypto | **Breaking** | Avoid. If unavoidable: ADR, bump `WireProtocol.Version`, verify `WireHelloReply(VersionMismatch, RequiredVersion)` + disconnect test, `!` commit |
 | Semantics change with the same bytes (e.g. meaning of a flag) | **Breaking** | Treat as breaking. Prefer adding a new field or opcode |
-
-Mobile clients update late, so the server supports the previous protocol major for a deprecation window. TBD: the window length.
 
 ## Gate 7 — Docs & decisions
 
 - An architectural change (new dependency, new endpoint, new storage, a tenancy or crypto change, a new external integration) needs an ADR merged first or in the same PR.
-- The protocol doc's opcode band table and packet list are updated with any packet change.
+- The per-module `*OpCode` static classes (`IdentityOpCode`, `ChatOpCode`, `OmnichannelOpCode`, `StorageOpCode`, `SharedOpCode`) and protocol doc are updated with any packet change.
 - A skill rule that turned out wrong gets fixed in the same PR, not later.
 - Placeholder docs or code (`TODO: implement`) are never reported as done.
 

@@ -1,20 +1,20 @@
 # Packets & opcodes
 
-Verified against `samples/*/Contracts/*.cs`, `src/Nalix.Codec/DataFrames/PacketRegistry.cs`,
+Verified against Nalix `samples/*/Contracts/*.cs`, `src/Nalix.Codec/DataFrames/PacketRegistry.cs`,
 `src/Nalix.Abstractions/Serialization/*`, `analyzers/.../SerializationMember.cs`, and Nalix's
 `wire-and-crypto` skill.
 
 ## Packet shape (copy exactly)
 
 ```csharp
-namespace Nx.Protocol.Chat;
+namespace Nx.Contracts.Chat;
 
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
 public sealed partial class SendMessageRequest : PacketBase<SendMessageRequest>, IPacketStaticOpcode
 {
-    public static ushort StaticOpCode => NxOpCodes.Chat.SendMessageRequest;
+    public static ushort StaticOpCode => ChatOpCode.SendMessageRequest;
 
     [SerializeOrder(0)] public ulong ConversationId { get; set; }
     [SerializeOrder(1)] public Guid ClientMessageId { get; set; }   // idempotency key (chat-domain skill)
@@ -36,7 +36,15 @@ public sealed partial class SendMessageRequest : PacketBase<SendMessageRequest>,
 - Strings and arrays cap at `SerializerBounds.MaxString`/`MaxArray` (1 MiB). Enforce Nx limits far below that
   (message text, list sizes) in `Validate` — never trust the codec cap as a product limit.
 - Types: prefer `ulong` (Snowflake) / `Guid` IDs, `long` Unix-ms timestamps, enums with explicit underlying type
-  and explicit values. No `DateTime` (kind/offset ambiguity), no `decimal` across platforms without a test.
+  and explicit values (e.g., `OpStatus : byte`, `ClientPlatform`). No `DateTime` (kind/offset ambiguity), no
+  `decimal` across platforms without a test.
+
+## Standard write status (`OpStatus` + `MutationResult`)
+
+- `OpStatus : byte` in `Nx.Contracts.Common` is the standard domain/operation status enum.
+- `MutationResult` (`SharedOpCode.MutationResult = 0x7F00` in `Nx.Contracts.Common`) carries `OpStatus Status`
+  and `ushort RequestOpCode` for standard write/mutation acknowledgements that need no extra payload;
+  specialized responses carry `OpStatus Status` alongside their domain fields.
 
 ## Nullable pitfalls
 
@@ -44,43 +52,45 @@ public sealed partial class SendMessageRequest : PacketBase<SendMessageRequest>,
 - Use nullable only when "absent" must differ from a valid zero (`0`, `Guid.Empty`). Otherwise use a sentinel.
 - Reference types (`string`, arrays) have their own null marker; decide per field whether null is meaningful and
   normalise (`string.Empty`) in the adapter so domain code never sees wire nulls by accident.
-- Nested complex types: keep them `[SerializePackable]` structs/classes in `Nx.Protocol`, same rules recursively.
+- Nested complex types: keep them `[SerializePackable]` structs/classes in `Nx.Contracts.*`, same rules recursively.
 
 ## Wire evolution — what is and is not compatible
 
 The codec is positional with no field tags and **rejects** a body that is short or has trailing bytes
 (`PacketRegistry.Deserialize` → `SerializationFailureException`). Therefore:
 
-| Change | Before the packet ships in a released `NxProtocolVersion` | After it ships |
+| Change | Before the packet ships in a released `WireProtocol.Version` | After it ships |
 | :--- | :--- | :--- |
-| Append field (highest order key) | Allowed | **Breaking** — new packet + opcode |
+| Append field (highest order key) | Allowed | **Breaking** — new packet + opcode + bump `WireProtocol.Version` |
 | Reorder / renumber relative order | Allowed with care | Forbidden |
 | Change a field type (incl. `T`↔`T?`) | Allowed | Forbidden |
 | Remove field | Allowed | Forbidden — stop populating, keep declaration |
 | Reuse an opcode | Forbidden | Forbidden — retired opcodes stay retired |
 
-- Evolution path for a shipped packet: define `SendMessageRequestV2` with a new opcode in the same band, mark it
-  `[NxSince(version)]`, keep the old handler while the old version is inside the supported range, and mark the old
-  type `[NxUntil(version)]`. The gate and the publisher use these to choose per connection (see `protocol-version.md`).
-- TBD: whether to give high-churn packets a trailing `byte[] Ext` extension blob (versioned sub-encoding) to reduce
-  opcode churn. Default: no — new opcode is simpler to reason about.
-- Golden manifest: a test emits `opcode, type, [order:name:type]*` for every packet and diffs against a checked-in file.
-  Any diff in a shipped packet fails CI. Review the manifest diff, not the C#.
+- Because `WireProtocol.Version` is compared strictly (`==`), any shipped wire change bumps `WireProtocol.Version`
+  and updates both client and server contracts together.
+- Golden manifest: a test in `Nx.Contracts.Tests` emits `opcode, type, [order:name:type]*` for every packet and
+  diffs against a checked-in file. Any unintended diff in a shipped packet fails CI.
 
 ## Opcode allocation
 
-- Single source of truth: `Nx.Protocol.NxOpCodes` with nested static classes per module (`System`, `Auth`, `Chat`,
-  `Presence`, `Omnichannel`, `Admin`, `Files`, `Notify`), all `public const ushort`.
-- Band table is in `SKILL.md`. A unit test asserts: every const lies in its module's band; no duplicates; no value in
-  `0x0000–0x00FF`; dev band `0xF000–0xFEFF` absent from release builds; every packet's `StaticOpCode` maps to a const.
+- Single source of truth: per-module `*OpCode` static classes (`public const ushort`) in each `Nx.Contracts.*` project:
+  - `0x0000–0x00FF`: Nalix framework reserved (`NALIX035`)
+  - `0x1000–0x13FF`: `IdentityOpCode` (`Nx.Contracts.Identity`)
+  - `0x2000–0x2FFF`: `ChatOpCode` (`Nx.Contracts.Chat`)
+  - `0x4000–0x4FFF`: `OmnichannelOpCode` (`Nx.Contracts.Omnichannel`)
+  - `0x6000–0x63FF`: `StorageOpCode` (`Nx.Contracts.Storage`)
+  - `0x7F00–0x7FFF`: `SharedOpCode` (`Nx.Contracts.Common`: `MutationResult = 0x7F00`, `WireHello = 0x7F01`, `WireHelloReply = 0x7F02`)
+- A unit test in `Nx.Contracts.Tests` asserts: every const lies in its module's band; no duplicates; no value in
+  `0x0000–0x00FF`; every packet's `StaticOpCode` maps to a const.
 - Within a band:
   - Requests at even offsets, their direct response at `request + 1` (`0x2000` request → `0x2001` response).
   - Server→client events (unsolicited pushes) in the band's upper half (Chat: `0x2800–0x2FFF`).
   - Streams: request at even offset, the stream item type at `+1`.
-- Never reorder or "compact" a band. Retired opcodes are listed as comments with the version that retired them.
+- Never reorder or "compact" a band. Retired opcodes are listed as comments with the `WireProtocol.Version` that retired them.
 - Nalix analyzers catch duplicate `StaticOpCode` (`NALIX068`/`NALIX106`) and reserved-range use (`NALIX035`) within a
-  compilation; the band test covers what the analyzer cannot (module ownership, release/dev split). Make sure
-  `Nx.Protocol` references `Nalix.Analyzers` so these diagnostics actually run.
+  compilation; the band test covers cross-assembly uniqueness and module ownership. Make sure each `Nx.Contracts.*`
+  project references `Nalix.Analyzers` so these diagnostics actually run.
 
 ## Streams (lists, history pages, search results)
 

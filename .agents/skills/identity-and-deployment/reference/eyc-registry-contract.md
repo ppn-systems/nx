@@ -37,7 +37,7 @@ Records (all immutable; JSON via source-generated `JsonSerializerContext`):
 - `EycOrganization { string EycOrgId; OrgStatus Status; string DisplayName; DeploymentMode Mode /*Saas|SelfHost*/; string? HomeServerId; Entitlements Entitlements /*seats, omnichannel, retention caps*/; DateTimeOffset? ExpiresAt; DateTimeOffset IssuedAt; }`
 - `EycAccountQuery { string EycOrgId; string Provider; string IssuerKey; string Subject; string? NormalizedEmail; }`
 - `EycAccount { string EycAccountId; AccountStatus Status; DateTimeOffset IssuedAt; }`
-- `EycActivationRequest { string ActivationCode; string ServerX25519PublicKeyHex; string PublicHostname; string[] RealtimeEndpoints; string NxVersion; int ProtocolMin; int ProtocolMax; }`
+- `EycActivationRequest { string ActivationCode; string ServerX25519PublicKeyHex; string PublicHostname; string[] RealtimeEndpoints; string NxVersion; ushort WireProtocolVersion; }`
 - `EycActivation { string ServerId; string EycOrgId; byte[] ProofBytes /*canonical payload*/; byte[] Signature; string SignatureKeyId; DateTimeOffset NotAfter; }`
 - `EycServerStatus { ServerStatus Status /*Active|Suspended|Revoked|Expired*/; DateTimeOffset CheckedAt; }`
 
@@ -104,7 +104,7 @@ Enums: `OrgStatus { Registered, Suspended, NotRegistered, Expired }`,
 Canonical proof payload (signed bytes, deterministic encoding — TBD: canonical JSON (RFC 8785) vs
 fixed binary layout):
 `{ v, server_id, eyc_org_id|null (SaaS shared = null), hostname, x25519_pub, endpoints_hash,
-protocol_min, protocol_max, not_before, not_after, key_id }`.
+wire_protocol_version, not_before, not_after, key_id }`.
 Signature algorithm TBD: ECDSA P-256/SHA-256 (BCL, AOT-safe) recommended; Nalix ships no Ed25519.
 Client embeds EYC root public keys (≥ 2, for rotation) and rejects unknown `key_id`.
 

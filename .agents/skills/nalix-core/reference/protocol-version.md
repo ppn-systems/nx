@@ -1,68 +1,73 @@
-# Nx protocol version handshake (NxHello)
+# Nx protocol version handshake (`WireHello`)
 
-Nalix authenticates the *server* (pinned X25519) and encrypts the channel. It knows nothing about Nx versions,
-users, or orgs. NxHello is the Nx application handshake that runs on **every** connection — fresh handshake and
-resume alike. Model: Meteor DDP `connect{version, support[]}` → `connected | failed{version}`, plus Mattermost's
-`hello` event that starts a sync.
+Nalix authenticates the *server* (pinned X25519) and encrypts the channel. It knows nothing about Nx protocol
+versions, users, or orgs. `WireHello` is the Nx application protocol handshake that runs on **every**
+connection — fresh handshake and resume alike — before any other app opcode is permitted.
 
 ## Versioning model
 
-- `NxProtocolVersion` is a single increasing `ushort` (not semver). Bump it when any packet/opcode is added, retired,
-  or replaced, or when a semantic contract changes. Purely additive server features that need no new packet use
-  feature flags instead.
-- Each build declares `[Min, Max]` it can speak. Server: `Max` = current; `Min` = oldest client it still serves.
-  Client: `Max` = its own; `Min` = oldest **server** it still supports (self-host servers lag behind app-store clients).
-- Negotiated = `min(client.Max, server.Max)`, valid only if `≥ max(client.Min, server.Min)`.
-- Support window — TBD: proposal N-4 versions or 12 months, whichever is longer, for self-host compatibility.
-- `[NxSince(v)]` / `[NxUntil(v)]` custom attributes on packets (and copied on handler methods) define validity. The
-  gate rejects inbound opcodes invalid at the negotiated version; the publisher never sends an outbound packet whose
-  range excludes the connection's version (it picks the variant or skips with a metric).
+- `WireProtocol.Version` (`public const ushort Version = 1;` in `Nx.Contracts.Common`) is a single
+  increasing `ushort` (not semver).
+- Version negotiation uses **strict exact equality (`==`)** — NEVER `>=` or `min..max` version ranges.
+- Bump `WireProtocol.Version` when any packet/opcode is added, retired, or replaced, or when a wire/semantic
+  contract changes.
 
 ## Frozen packets (shape never changes, ever)
 
+All three shared protocol types live in `Nx.Contracts.Common`:
+
 | Opcode | Packet | Fields (order) |
 | :--- | :--- | :--- |
-| `0x0100` | `NxHello` (C→S request) | `ushort ProtoMin`, `ushort ProtoMax`, `string AppVersion`, `byte Platform`, `Guid DeviceId`, `string SessionToken` (empty when not signed in), `string Locale` |
-| `0x0101` | `NxWelcome` (S→C response) | `ushort Status` (`NxStatus`), `ushort Negotiated`, `ushort ServerMin`, `ushort ServerMax`, `string ServerBuild`, `ulong Features` (bitmask), `long ServerUnixMs`, `byte AuthState` (Anonymous/Authenticated/TokenExpired/Revoked) |
-| `0x0180` | `NxReject` (S→C push before close; upper-half = event) | `ushort Reason` (UpgradeClient/UpgradeServer/OrgSuspended/ServerMaintenance), `ushort ServerMin`, `ushort ServerMax`, `string Message` |
+| `0x7F01` (`SharedOpCode.WireHello`) | `WireHello` (C→S request) | `ushort ProtocolVersion`, `ClientPlatform Platform`, `string Build` |
+| `0x7F02` (`SharedOpCode.WireHelloReply`) | `WireHelloReply` (S→C response) | `WireHelloStatus Status`, `ushort RequiredVersion` |
 
-Anything else the client needs at connect (limits, org settings, capability details) comes in a versioned
-`ServerInfo` packet requested after NxWelcome. Never add a field to these three; if they ever must change, that is a
-new opcode in the System band and a transport-level break — avoid.
+Enums:
+- `ClientPlatform`: `Unknown = 0`, `Windows = 1`, `MacOs = 2`, `Android = 3`, `Ios = 4`.
+- `WireHelloStatus`: includes `Ok`, `VersionMismatch`, `AlreadyNegotiated`.
+
+Rules:
+- **No `SessionToken` in `WireHello`.** Authentication runs *after* `WireHello` succeeds (using
+  `IdentityOpCode` packets in `Nx.Contracts.Identity`).
+- Never add a field to `WireHello` or `WireHelloReply`; they are frozen forever. Anything else the client
+  needs at connect comes in a separate packet after `WireHello` succeeds.
 
 ## Server flow
 
-1. Gate allows only `NxHello` while the registry has no accepted entry for this `ConnectionId`.
-2. Validate shape (`IPacketValidatable`); negotiate version. Out of range → `NxReject` via `SendAsync`, then
-   `Disconnect("nx-version")` after a short grace (let the frame flush).
-3. If `SessionToken` present: validate against the Nx session store (Postgres-backed; signature + revocation +
-   account active + org active/activated). On success set `connection.Level = USER` (or admin level), `UserId`,
-   registry principal/org, map user group, join org + conversation groups. On failure → `AuthState = TokenExpired/Revoked`,
-   stay at `ESTABLISHED` (client goes to sign-in or refresh).
-4. Reply `NxWelcome` with `ReplyAsync`. Only now does the gate open for the negotiated opcode set.
-5. Client follows with `Sync(since)` (chat-domain skill) to recover anything missed while disconnected.
+1. `ProtocolGateMiddleware` (`10`) allows Nalix framework opcodes (`< 0x0100`), `WireHello` (`0x7F01`), and
+   already-negotiated connections; it disconnects any connection sending other app opcodes before negotiation.
+2. `WireHello` handler validates the packet and checks `req.ProtocolVersion == WireProtocol.Version`.
+3. On mismatch (`req.ProtocolVersion != WireProtocol.Version`): server sends `WireHelloReply` with
+   `Status = WireHelloStatus.VersionMismatch` and `RequiredVersion = WireProtocol.Version`, then disconnects.
+4. On repeat `WireHello` on an already-negotiated connection: server replies with
+   `WireHelloReply` (`Status = WireHelloStatus.AlreadyNegotiated`, `RequiredVersion = WireProtocol.Version`)
+   and never re-negotiates mid-connection.
+5. On match: server marks this `ConnectionId` as negotiated in the connection registry and replies with
+   `WireHelloReply` (`Status = WireHelloStatus.Ok`, `RequiredVersion = WireProtocol.Version`).
+6. Only now does `ProtocolGateMiddleware` allow other app opcodes (`>= 0x0100`). Client proceeds to
+   authenticate (`IdentityOpCode`) and then `Sync(since)` (`ChatOpCode`).
 
-- Hello deadline: no accepted hello within 10 s of handshake completion → disconnect (anti-idle-socket).
-- Repeat hello on the same connection → `NxStatus.StateViolation`; never re-negotiate mid-connection.
-- The registry entry is keyed by `ConnectionId`; a resumed connection has a new `ConnectionId`, so the gate stays
-  closed until a new hello even though Nalix restored `Level`/`UserId` from the snapshot.
-- Token validation must not call EYC on every hello: EYC checks happen at sign-in and on the cached schedule defined
-  by the `identity-and-deployment` skill. Hello validates Nx's own session token.
+- Hello deadline: no accepted `WireHello` within 10 s of handshake completion → disconnect (anti-idle-socket).
+- The negotiation entry is keyed by `ConnectionId`; a resumed connection has a new `ConnectionId`, so the gate
+  stays closed until a new `WireHello` even though Nalix restored `Level`/`UserId` from the snapshot.
 
-## Client flow
+## Client flow (`Nx.Socket`)
 
-- First connect: `ConnectAsync` → `HandshakeAsync` (or `ConnectWithResumeAsync`) → send `NxHello` via `RequestAsync<NxWelcome>`.
-- Reconnect (SDK supervisor): `TransportSession.OnResumedAsync` (after a resume) and `OnReauthenticateAsync` (after a
-  fresh handshake) both run the same `SendHelloAsync`. The supervisor raises `OnReady` only after these hooks finish,
-  and pending `RequestAsync` calls wait for it (bounded by their timeout).
-- `NxReject.UpgradeClient` → stop reconnecting, show update UI with store/web link. `UpgradeServer` → tell the user the
-  org's server is too old (self-host admin action); keep reconnect off until app restart.
-- `Features` bitmask gates UI (e.g., omnichannel enabled for this org). Unknown bits are ignored.
-- The discovery record (HTTP sidecar, EYC-verified) also carries `ServerMin/Max` so the "choose server" screen can
-  warn before connecting. NxWelcome remains authoritative.
+- First connect: `ConnectWithResumeAsync` / `HandshakeAsync` → send `WireHello(WireProtocol.Version, platform, build)`
+  via `RequestAsync<WireHelloReply>`.
+- Reconnect (SDK supervisor): `TransportSession.OnResumedAsync` and `OnReauthenticateAsync` both run the same
+  `SendWireHelloAsync` (followed by auth re-validation if needed and `Sync`). The supervisor raises `OnReady`
+  only after these hooks finish, and pending `RequestAsync` calls wait for it (bounded by their timeout).
+- On `WireHelloStatus.VersionMismatch`: stop reconnecting (`DisconnectGracefullyAsync`), surface an upgrade
+  prompt comparing local `WireProtocol.Version` with `reply.RequiredVersion`.
+- The discovery document (`/.well-known/nx-chat` on `Nx.Sidecar`, EYC-verified) can also expose version info
+  so the "choose server" screen can warn before connecting; `WireHelloReply` remains authoritative.
 
 ## Testing
 
-- Matrix test: every supported (client version, server version) pair negotiates as expected, including both edges.
-- Gate test: every Nx opcode except `NxHello` is dropped before hello; resumed connection without hello is dropped.
-- Golden manifest test pins the three frozen packets byte-for-byte.
+- Exact-match test: `ProtocolVersion == WireProtocol.Version` returns `WireHelloStatus.Ok`; any
+  `ProtocolVersion != WireProtocol.Version` (`<` or `>`) returns `WireHelloStatus.VersionMismatch` with
+  `RequiredVersion = WireProtocol.Version` and disconnects.
+- Repeat `WireHello` on a negotiated connection returns `WireHelloStatus.AlreadyNegotiated`.
+- Gate test: every app opcode (`>= 0x0100`) except `WireHello` is rejected/disconnected before negotiation;
+  resumed connection without `WireHello` is rejected/disconnected.
+- Golden manifest test pins `WireHello` and `WireHelloReply` byte-for-byte.

@@ -1,0 +1,282 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using Xunit;
+
+namespace Nx.Architecture.Tests;
+
+/// <summary>
+/// Enforces repository layer boundaries, intra-layer DAGs, and NuGet package quarantine rules.
+/// </summary>
+public sealed class LayerDependencyTests
+{
+    private static readonly Dictionary<string, string[]> s_allowedLayerReferences = new(StringComparer.Ordinal)
+    {
+        ["contracts"] = ["contracts"],
+        ["server"] = ["contracts", "server"],
+        ["satellites"] = ["contracts", "server", "satellites"],
+        ["ui"] = ["contracts", "ui", "app"],
+        ["app"] = ["contracts", "ui", "app"],
+    };
+
+    private static readonly Dictionary<string, string[]> s_allowedServerReferences = new(StringComparer.Ordinal)
+    {
+        ["Nx.Domain"] = [],
+        ["Nx.Abstractions"] = ["Nx.Domain"],
+        ["Nx.Application"] = ["Nx.Domain", "Nx.Abstractions"],
+        ["Nx.Infrastructure"] = ["Nx.Domain", "Nx.Abstractions"],
+        ["Nx.Handlers"] = ["Nx.Domain", "Nx.Abstractions", "Nx.Application"],
+        ["Nx.Host"] = ["Nx.Domain", "Nx.Abstractions", "Nx.Application", "Nx.Infrastructure", "Nx.Handlers"],
+    };
+
+    private static readonly Dictionary<string, string[]> s_allowedSatelliteReferences = new(StringComparer.Ordinal)
+    {
+        ["Nx.Sidecar"] = ["Nx.Domain", "Nx.Abstractions", "Nx.Infrastructure"],
+        ["Nx.Connector.Zalo"] = ["Nx.Domain", "Nx.Abstractions", "Nx.Infrastructure"],
+        ["Nx.Connector.Messenger"] = ["Nx.Domain", "Nx.Abstractions", "Nx.Infrastructure"],
+    };
+
+    private static readonly Dictionary<string, string[]> s_allowedClientReferences = new(StringComparer.Ordinal)
+    {
+        ["Nx.Socket"] = [],
+        ["Nx.UI.Core"] = ["Nx.Socket"],
+        ["Nx.UI.ViewModels"] = ["Nx.UI.Core"],
+        ["Nx.UI.Components"] = ["Nx.UI.Core", "Nx.UI.ViewModels"],
+        ["Nx.Shell"] = ["Nx.UI.Core", "Nx.UI.ViewModels", "Nx.UI.Components"],
+        ["Nx.Desktop"] = ["Nx.Shell"],
+        ["Nx.Android"] = ["Nx.Shell"],
+        ["Nx.iOS"] = ["Nx.Shell"],
+    };
+
+    private static readonly (string PackagePrefix, string[] AllowedProjects)[] s_quarantinedPackages =
+    [
+        ("Nalix.Hosting", ["Nx.Host"]),
+        ("Nalix.Network", ["Nx.Handlers", "Nx.Host"]),
+        ("Nalix.Runtime", ["Nx.Handlers", "Nx.Host"]),
+        ("Nalix.SDK", ["Nx.Socket"]),
+        ("Npgsql", ["Nx.Infrastructure"]),
+        ("Dapper.AOT", ["Nx.Infrastructure"]),
+        ("Zalo.Net", ["Nx.Connector.Zalo"]),
+        ("Avalonia", ["Nx.UI.Components", "Nx.Shell", "Nx.Desktop", "Nx.Android", "Nx.iOS"]),
+    ];
+
+    private static readonly string[] s_bannedPackages =
+    [
+        "Microsoft.EntityFrameworkCore",
+        "Newtonsoft.Json",
+        "FluentAssertions",
+    ];
+
+    [Fact]
+    public void AllProductionProjects_AreDiscoveredAndNonMobileNet10ProjectsAreReferenced()
+    {
+        Assert.NotEmpty(RepositoryLayout.Projects);
+
+        foreach (string layer in RepositoryLayout.Layers)
+        {
+            Assert.Contains(RepositoryLayout.Projects, p => p.Layer == layer);
+        }
+
+        string testProjectPath = Path.Combine(
+            RepositoryLayout.Root,
+            "tests",
+            "architecture",
+            "Nx.Architecture.Tests",
+            "Nx.Architecture.Tests.csproj");
+        string content = File.ReadAllText(testProjectPath).Replace('\\', '/');
+
+        List<string> missing = [];
+        foreach (ProductionProject project in RepositoryLayout.Projects)
+        {
+            if (RepositoryLayout.NonReferencedProjects.Contains(project.AssemblyName))
+            {
+                continue;
+            }
+
+            string rel = "../../../" + RepositoryLayout.Relative(project.ProjectPath);
+            if (!content.Contains(rel, StringComparison.Ordinal))
+            {
+                missing.Add(RepositoryLayout.Relative(project.ProjectPath));
+            }
+        }
+
+        Assert.True(missing.Count == 0, $"Missing project references in Nx.Architecture.Tests.csproj: {string.Join(", ", missing)}");
+    }
+
+    [Fact]
+    public void CrossLayerReferences_RespectBoundaries()
+    {
+        List<string> violations = [];
+
+        foreach (ProductionProject project in RepositoryLayout.Projects)
+        {
+            string[] allowed = s_allowedLayerReferences[project.Layer];
+            foreach (string reference in project.ProjectReferences)
+            {
+                string? targetLayer = RepositoryLayout.LayerOf(reference);
+                if (targetLayer is null || !allowed.Contains(targetLayer, StringComparer.Ordinal))
+                {
+                    violations.Add($"{RepositoryLayout.Relative(project.ProjectPath)} ({project.Layer}) -> {RepositoryLayout.Relative(reference)} ({targetLayer ?? "outside"})");
+                }
+            }
+        }
+
+        Dictionary<string, string> layerByAssembly = RepositoryLayout.Projects
+            .ToDictionary(static p => p.AssemblyName, static p => p.Layer, StringComparer.Ordinal);
+
+        foreach ((ProductionProject project, Assembly assembly) in RepositoryLayout.Assemblies)
+        {
+            string[] allowed = s_allowedLayerReferences[project.Layer];
+            foreach (AssemblyName reference in assembly.GetReferencedAssemblies())
+            {
+                if (reference.Name is { } name
+                    && layerByAssembly.TryGetValue(name, out string? targetLayer)
+                    && !allowed.Contains(targetLayer, StringComparer.Ordinal))
+                {
+                    violations.Add($"[Assembly] {project.AssemblyName} ({project.Layer}) -> {name} ({targetLayer})");
+                }
+            }
+        }
+
+        Assert.True(violations.Count == 0, $"Layer boundary violations:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
+    }
+
+    [Fact]
+    public void ServerProjects_RespectCleanArchitectureDag()
+    {
+        Dictionary<string, string> assemblyByPath = RepositoryLayout.Projects
+            .ToDictionary(static p => Path.GetFullPath(p.ProjectPath), static p => p.AssemblyName, StringComparer.OrdinalIgnoreCase);
+
+        List<string> violations = [];
+
+        foreach (ProductionProject project in RepositoryLayout.Projects.Where(static p => p.Layer == "server"))
+        {
+            if (!s_allowedServerReferences.TryGetValue(project.AssemblyName, out string[]? allowed))
+            {
+                violations.Add($"Unregistered server project: {project.AssemblyName}");
+                continue;
+            }
+
+            foreach (string reference in project.ProjectReferences)
+            {
+                if (RepositoryLayout.LayerOf(reference) != "server")
+                {
+                    continue;
+                }
+
+                string targetName = assemblyByPath[Path.GetFullPath(reference)];
+                if (!allowed.Contains(targetName, StringComparer.Ordinal))
+                {
+                    violations.Add($"{project.AssemblyName} -> {targetName}");
+                }
+            }
+        }
+
+        Assert.True(violations.Count == 0, $"Server DAG violations:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
+    }
+
+    [Fact]
+    public void SatelliteProjects_StayIsolatedFromHostHandlersAndEachOther()
+    {
+        Dictionary<string, string> assemblyByPath = RepositoryLayout.Projects
+            .ToDictionary(static p => Path.GetFullPath(p.ProjectPath), static p => p.AssemblyName, StringComparer.OrdinalIgnoreCase);
+
+        List<string> violations = [];
+
+        foreach (ProductionProject project in RepositoryLayout.Projects.Where(static p => p.Layer == "satellites"))
+        {
+            if (!s_allowedSatelliteReferences.TryGetValue(project.AssemblyName, out string[]? allowed))
+            {
+                violations.Add($"Unregistered satellite project: {project.AssemblyName}");
+                continue;
+            }
+
+            foreach (string reference in project.ProjectReferences)
+            {
+                string? targetLayer = RepositoryLayout.LayerOf(reference);
+                if (targetLayer == "contracts")
+                {
+                    continue;
+                }
+
+                string targetName = assemblyByPath[Path.GetFullPath(reference)];
+                if (!allowed.Contains(targetName, StringComparer.Ordinal))
+                {
+                    violations.Add($"{project.AssemblyName} -> {targetName}");
+                }
+            }
+        }
+
+        Assert.True(violations.Count == 0, $"Satellite isolation violations:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
+    }
+
+    [Fact]
+    public void ClientProjects_RespectMvvmAndHeadDag()
+    {
+        Dictionary<string, string> assemblyByPath = RepositoryLayout.Projects
+            .ToDictionary(static p => Path.GetFullPath(p.ProjectPath), static p => p.AssemblyName, StringComparer.OrdinalIgnoreCase);
+
+        List<string> violations = [];
+
+        foreach (ProductionProject project in RepositoryLayout.Projects.Where(static p => p.Layer is "ui" or "app"))
+        {
+            if (!s_allowedClientReferences.TryGetValue(project.AssemblyName, out string[]? allowed))
+            {
+                violations.Add($"Unregistered client project: {project.AssemblyName}");
+                continue;
+            }
+
+            foreach (string reference in project.ProjectReferences)
+            {
+                string? targetLayer = RepositoryLayout.LayerOf(reference);
+                if (targetLayer == "contracts")
+                {
+                    continue;
+                }
+
+                string targetName = assemblyByPath[Path.GetFullPath(reference)];
+                if (!allowed.Contains(targetName, StringComparer.Ordinal))
+                {
+                    violations.Add($"{project.AssemblyName} -> {targetName}");
+                }
+            }
+        }
+
+        Assert.True(violations.Count == 0, $"Client DAG violations:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
+    }
+
+    [Fact]
+    public void PackageReferences_StayQuarantinedAndBanForbiddenPackages()
+    {
+        List<string> violations = [];
+
+        foreach (ProductionProject project in RepositoryLayout.Projects)
+        {
+            foreach (string package in project.PackageReferences)
+            {
+                foreach (string banned in s_bannedPackages)
+                {
+                    if (package.StartsWith(banned, StringComparison.OrdinalIgnoreCase))
+                    {
+                        violations.Add($"{project.AssemblyName} references banned package {package}");
+                    }
+                }
+
+                foreach ((string prefix, string[] allowedProjects) in s_quarantinedPackages)
+                {
+                    bool matches = package.Equals(prefix, StringComparison.OrdinalIgnoreCase)
+                        || package.StartsWith(prefix + ".", StringComparison.OrdinalIgnoreCase);
+
+                    if (matches && !allowedProjects.Contains(project.AssemblyName, StringComparer.Ordinal))
+                    {
+                        violations.Add($"{project.AssemblyName} references quarantined package {package}");
+                    }
+                }
+            }
+        }
+
+        Assert.True(violations.Count == 0, $"Package quarantine violations:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
+    }
+}

@@ -9,7 +9,13 @@
   - `NALIX014`: duplicate `[SerializeOrder]`.
 - What they do **not** cover: duplicates across assemblies, or across controllers in different projects.
   Nx therefore needs a test in `Nx.Contracts.Tests` that collects every opcode (packet `StaticOpCode` + handler `[PacketOpcode]`) from all Nx assemblies and asserts that they are unique and fall inside their allocated band.
-- Opcode bands are allocated per feature area (internal chat, presence, files, omnichannel, admin, …) in a single table in the protocol doc or ADR. TBD: the band table. The test reads the bands from one constant source.
+- Opcode bands live in per-module `*OpCode` static classes in each `Nx.Contracts.*` project:
+  - `0x0000–0x00FF`: Nalix framework reserved (`NALIX035`)
+  - `0x1000–0x13FF`: `IdentityOpCode` (`Nx.Contracts.Identity`)
+  - `0x2000–0x2FFF`: `ChatOpCode` (`Nx.Contracts.Chat`)
+  - `0x4000–0x4FFF`: `OmnichannelOpCode` (`Nx.Contracts.Omnichannel`)
+  - `0x6000–0x63FF`: `StorageOpCode` (`Nx.Contracts.Storage`)
+  - `0x7F00–0x7FFF`: `SharedOpCode` (`Nx.Contracts.Common`: `MutationResult=0x7F00`, `WireHello=0x7F01`, `WireHelloReply=0x7F02`)
 - Opcodes are never reused, even after a packet is deleted. A deleted opcode stays in a `RetiredOpcodes` list that the test checks.
 
 ## Wire golden file
@@ -21,8 +27,9 @@
 
 ## Protocol compatibility
 
-- A golden **N-1 corpus**: committed bytes produced by the previous released protocol version. The current server must decode them, or must reject them with the defined "client too old" error when the minimum version has been bumped.
-- The client SDK test does the reverse for server→client packets. Add a TS SDK check if a web client consumes the TS SDK. TBD: does the Browser head use the C# SDK in WASM, or the TS SDK?
+- `WireProtocol.Version` (`public const ushort Version = 1;` in `Nx.Contracts.Common`) is compared strictly for **exact equality (`==`)** in `C2S/WireHello` (`ProtocolVersion`, `ClientPlatform`, `Build`) → `S2C/WireHelloReply` (`WireHelloStatus`, `RequiredVersion`), never `>=` or `min..max` ranges.
+- Handshake tests: matching `WireProtocol.Version` succeeds; mismatch returns `WireHelloReply` with `VersionMismatch` and `RequiredVersion` and disconnects; repeat `WireHello` returns `WireHelloStatus.AlreadyNegotiated`; `ProtocolGateMiddleware` (order 10) allows only Nalix `<0x0100`, `WireHello`, and negotiated connections, disconnecting otherwise.
+- `Nx.Socket.Tests` tests server→client packets and `WireHello` handshake handling. (No Browser/WASM head or TS SDK exists.)
 
 ## Push payload privacy
 

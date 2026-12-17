@@ -17,7 +17,7 @@ internal sealed partial class NxSidecarJsonContext : JsonSerializerContext;
 
 ## Dapper.AOT
 
-- In `Nx.Data`, `[module: DapperAot]` goes in one file, and the `.csproj` sets `<InterceptorsNamespaces>$(InterceptorsNamespaces);Dapper.AOT</InterceptorsNamespaces>`.
+- In `Nx.Infrastructure`, `[module: DapperAot]` goes in one file, and the `.csproj` sets `<InterceptorsNamespaces>$(InterceptorsNamespaces);Dapper.AOT</InterceptorsNamespaces>`.
 - Results map to `sealed record` / `sealed class` types with settable or constructor-bound members. Do not use `dynamic`, tuples-as-rows, or `Query<object>`.
 - Parameters are anonymous objects or named types. Each SQL statement is a `const string` in a per-aggregate static class, which keeps it greppable for the tenant-scope guard test (`testing`).
 - `NpgsqlDataSource` is a singleton built with `NpgsqlDataSourceBuilder`. Use `NpgsqlSlimDataSourceBuilder` if AOT size or warnings require it, and enable only the features you use (verify feature methods in the Npgsql docs).

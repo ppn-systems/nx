@@ -1,6 +1,6 @@
 # Inbound pipeline & idempotency
 
-## Staging table (Facebook; optional for Zalo)
+## Inbox / staging table (`satellites/Nx.Sidecar` for Facebook, `satellites/Nx.Connector.Zalo` for Zalo)
 
 ```sql
 -- intended shape; final DDL owned by the data-access skill
@@ -20,16 +20,21 @@ create table omni_inbound_event (
 create index on omni_inbound_event (status, next_attempt_at) where status in (0, 2);
 ```
 
-- Sidecar: `insert … on conflict do nothing` per item, then `NOTIFY omni_inbound, '<org_id>'` in the same transaction, commit, return 200.
-- Server worker (per node, only for orgs hosted on that node): `LISTEN omni_inbound` + sweep every N seconds (missed notifications, restarts). Claim with `select … where status in (0,2) and next_attempt_at <= now() order by id for update skip locked limit 100`.
+- `satellites/Nx.Sidecar` (Facebook) and `satellites/Nx.Connector.Zalo` (Zalo): `insert … on conflict do nothing` per item, then `NOTIFY omni_inbound, '<org_id>'` in the same transaction, commit (`Nx.Sidecar` returns 200 to Meta after commit).
+- `Nx.Host` worker (per node, only for orgs hosted on that node): `LISTEN omni_inbound` + periodic sweep every N seconds (missed notifications, restarts). Claim with `select … where status in (0,2) and next_attempt_at <= now() order by id for update skip locked limit 100`.
 - Failure: increment `attempts`, exponential `next_attempt_at`, after max attempts → `dead` + admin-visible alert. Never drop silently.
 - Retention: delete `done` rows after a short window (TBD, e.g. 7 days) — payload is personal data.
 - Routing in SaaS: the sidecar must write into the database of the shard hosting the Page's org (Page id → org → shard lookup, cached). TBD topology (see SKILL.md).
 
-## Zalo realtime path
+## Zalo realtime path (`satellites/Nx.Connector.Zalo`)
 
-- `MessageReceived` handler must be non-blocking: copy the event into a bounded per-account `Channel<ZaloMessageEvent>`; a single consumer per account normalizes and runs the pipeline (preserves per-thread order). The WebSocket cannot be back-pressured, so size the queue generously; on overflow, drop, record a gap marker, and trigger `BackfillAsync` (dedupe makes it safe).
-- Optionally persist raw events to `omni_inbound_event` first (same table, `provider_event_key = MsgId`) to get crash durability between WS receipt and processing. Recommended: yes — Zalo has no provider-side retry for the WS push other than history sync.
+- `satellites/Nx.Connector.Zalo` runs as an isolated satellite process. `MessageReceived` handler must be non-blocking: copy the event into a bounded per-account `Channel<ZaloMessageEvent>`; a single consumer per account normalizes and persists events to `omni_inbound_event` (`provider_event_key = MsgId`) + `NOTIFY omni_inbound, '<org_id>'` in one transaction, which `Nx.Host` consumes (`LISTEN/NOTIFY` + periodic sweep). The WebSocket cannot be back-pressured, so size the queue generously; on overflow, drop, record a gap marker, and trigger `BackfillAsync` (dedupe makes it safe).
+- Persisting raw events to `omni_inbound_event` first gives crash durability between WS receipt and `Nx.Host` pipeline processing — Zalo has no provider-side retry for the WS push other than history sync.
+
+## Outbound outbox (`Nx.Host` → satellites)
+
+- `Nx.Host` persists outbound send/recall/typing/connect-command jobs into the PostgreSQL outbox table + `NOTIFY omni_outbound, '<org_id>'` in one transaction.
+- `satellites/Nx.Connector.Zalo` and `satellites/Nx.Connector.Messenger` listen on `omni_outbound` + periodic sweep, claim rows (`FOR UPDATE SKIP LOCKED`), execute against the provider, and write status/provider ids back.
 
 ## The idempotent pipeline (single transaction per event)
 
@@ -42,7 +47,7 @@ create index on omni_inbound_event (status, next_attempt_at) where status in (0,
 4. update conversation: last_message_at, last_customer_message_at (inbound only), unread counters
 5. enqueue routing job if conversation is unassigned and inbox mode != manual
 6. enqueue media fetch jobs
-7. commit → then publish realtime push to agents (Nalix hub) and mobile push (no text)
+7. commit → then publish realtime push to agents (Nalix hub in `server/Nx.Handlers` / `server/Nx.Host`) and mobile push (no text)
 ```
 
 - Side effects after commit only (push, routing execution). If the process dies after commit but before push, clients reconcile on next sync — pushes are hints, not the source of truth.
@@ -61,7 +66,7 @@ create index on omni_inbound_event (status, next_attempt_at) where status in (0,
 
 ## Backfill
 
-- Trigger after: node start, Zalo re-login, listener gap/overflow, Facebook webhook re-subscribe.
+- Trigger after: `Nx.Host` or satellite start, Zalo re-login, listener gap/overflow, Facebook webhook re-subscribe.
 - Zalo: `GetLastMessagesAsync` / `GetCloudMessagesAsync` → map `ZaloHistoryMessage` → same pipeline. Messenger: Conversations API (`/{page-id}/conversations`, then messages) — verify fields/permissions in Meta docs; rate-limit heavily.
 - Backfilled messages must not trigger mobile push or auto-assignment storms: mark `source = backfill`; route only if the conversation would otherwise be orphaned.
 

@@ -1,33 +1,37 @@
 # Solution layout, MVVM, AOT/trim settings
 
-Everything below is the intended layout. None of it exists yet. Create projects in this shape.
-Do not invent alternatives.
+Locked client repository layout. There is no root `.slnx` file; build and test target `.csproj`
+files directly.
 
 ## Projects and dependency rules
 
 ```
-client/
-  Nx.Client.slnx
-  Directory.Build.props        # imports root props; Nullable, LangVersion latest, TreatWarningsAsErrors for IL warnings
-  src/
-    Nx.Client.Sdk/             # net10.0; refs Nalix.SDK + Nx contracts. NO Avalonia.
-    Nx.Client.Core/            # net10.0; refs Sdk. Storage, media cache, server registry, platform interfaces. NO Avalonia.
-    Nx.Client.ViewModels/      # net10.0; refs Core, CommunityToolkit.Mvvm. NO Avalonia controls.
-    Nx.Client.UI/              # net10.0; refs ViewModels, Avalonia, Avalonia.Themes.Fluent, fonts. Views/Controls/Themes.
-    Nx.Client.Desktop/         # net10.0 WinExe; Avalonia.Desktop; PublishAot=true (win-x64, win-arm64, osx-arm64, osx-x64)
-    Nx.Client.Android/         # net10.0-android; Avalonia.Android
-    Nx.Client.iOS/             # net10.0-ios; Avalonia.iOS
-    Nx.Client.Browser/         # net10.0-browser; Avalonia.Browser
-  tests/
-    Nx.Client.Tests/           # Sdk/Core/ViewModels unit tests (no UI)
-    Nx.Client.UiTests/         # Avalonia.Headless.XUnit view tests
+Directory.Build.props            # Nullable, LangVersion latest, TreatWarningsAsErrors for IL warnings
+Directory.Packages.props         # Central package management
+contracts/
+  Nx.Contracts.*/                # Common (WireProtocol.Version, SharedOpCode), Identity, Chat, Omnichannel, Storage
+app/
+  Nx.Socket/                     # net10.0; refs Nalix.SDK + Nx.Contracts.*. NO Avalonia.
+  Nx.Shell/                      # net10.0; shared Avalonia Application, DI, FluentTheme, Inter font.
+  Nx.Desktop/                    # net10.0 WinExe; Avalonia.Desktop; PublishAot=true (win-x64, win-arm64, osx-arm64, osx-x64)
+  Nx.Android/                    # net10.0-android; Avalonia.Android
+  Nx.iOS/                        # net10.0-ios; Avalonia.iOS
+ui/
+  Nx.UI.Core/                    # net10.0; refs Nx.Socket. Storage, media cache, server registry, platform interfaces. NO Avalonia.
+  Nx.UI.ViewModels/              # net10.0; refs Nx.UI.Core, CommunityToolkit.Mvvm. NO Avalonia controls.
+  Nx.UI.Components/              # net10.0; refs Nx.UI.ViewModels, Avalonia, Avalonia.Themes.Fluent. Views/Controls/Themes.
+tests/
+  app/
+    Nx.Socket.Tests/             # xunit 2.9.x; Nx.Socket unit and protocol tests
+    Nx.UI.Tests/                 # xunit 2.9.x + Avalonia.Headless + Avalonia.Skia; ViewModel and headless view tests
 ```
 
-- **Dependencies point one way only:** heads → UI → ViewModels → Core → Sdk → contracts.
+- **Dependencies point one way only:** heads (`Nx.Desktop`, `Nx.Android`, `Nx.iOS`) → `Nx.Shell`
+  → `Nx.UI.Components` → `Nx.UI.ViewModels` → `Nx.UI.Core` → `Nx.Socket` → `Nx.Contracts.*`.
   Nothing references a head.
 - **Platform code lives only in heads.** That covers the secure store, push, deep links,
   notifications, file pickers that need platform glue, and the OAuth redirect listener.
-- `Core` declares the interface. The head registers the implementation.
+- `Nx.UI.Core` declares the interface. The head registers the implementation.
 - Use central package management (`Directory.Packages.props`) for all versions. Pin all
   `Avalonia*` packages to one version.
 - Every client package must declare `IsTrimmable`/`IsAotCompatible`. Before adding a NuGet
@@ -43,8 +47,9 @@ client/
   - **App scope:** server registry, global settings, theme, localization, push registrar,
     badge aggregator.
   - **Server scope (`ServerScope`):** created per (serverId, orgId, accountId). It holds the
-    Nalix `WebSocketSession`/`TcpSession`, `LocalStore`, `MediaCache`, `SyncEngine`, a
-    `StrongReferenceMessenger` instance, and every room/inbox ViewModel.
+    `Nx.Socket` session (wrapping Nalix `TcpSession`/`WebSocketSession`), `LocalStore`,
+    `MediaCache`, `SyncEngine`, a `StrongReferenceMessenger` instance, and every room/inbox
+    ViewModel.
   - Disposing a `ServerScope` must dispose the session subscriptions (Nalix `On<T>()` handles
     are `IDisposable`; group them via `CompositeSubscription`), close the DB, and cancel work.
 - `UiServiceContext`-style aggregate objects are fine for app scope. Do not let them become a
@@ -84,13 +89,14 @@ client/
 - Code-behind holds only view mechanics: scroll anchoring, focus, IME state, gestures. It holds
   no business logic.
 - Reusable controls (`Avatar`, `MessageBubble`, `ReactionBar`, `UnreadBadge`, `ServerRailItem`,
-  `MarkdownView`, `RemoteImage`) live in `Nx.Client.UI/Controls`. They use templated or
+  `MarkdownView`, `RemoteImage`) live in `ui/Nx.UI.Components/Controls`. They use templated or
   code-first controls with `StyledProperty`, no ViewModel dependency.
-- The `App` class is code-first. It adds `FluentTheme`, overrides theme resources, and picks the
-  lifetime:
-  - `IClassicDesktopStyleApplicationLifetime` → desktop.
-  - `ISingleTopLevelApplicationLifetime` → mobile/browser. This is the Avalonia 12 name; it
-    replaces `ISingleViewApplicationLifetime`. Verify the property name for the root control.
+- The `App` class in `app/Nx.Shell` is code-first. It adds `FluentTheme`, overrides theme
+  resources, and picks the lifetime:
+  - `IClassicDesktopStyleApplicationLifetime` → desktop (`Nx.Desktop`).
+  - `ISingleTopLevelApplicationLifetime` → mobile (`Nx.Android`, `Nx.iOS`). This is the
+    Avalonia 12 name; it replaces `ISingleViewApplicationLifetime`. Verify the property name for
+    the root control.
 - Obtain optional features through `Application.TryGetFeature<T>()`. One example is
   `IActivatableLifetime`.
 
@@ -99,17 +105,15 @@ client/
 - **Desktop:** `PublishAot=true`, `InvariantGlobalization=false`. Vietnamese collation and
   casing need ICU/NLS; verify the size cost. Also `BuiltInComInteropSupport=false`,
   `TrimMode=full`, and no symbol/xml files in publish.
-- **Browser:** start with interpreter + `PublishTrimmed`, then measure. Strip pdb/xml from
-  publish. Lazy-load nothing via reflection. TBD: `RunAOTCompilation` (faster runtime, larger
-  download).
 - **Android/iOS:** trimming on (`TrimMode=full`). TBD: NativeAOT vs Mono AOT; decide by
   measured startup and size.
 - Serialization:
   - Nx packets use Nalix codecs.
   - Local JSON (settings, discovery documents) uses source-generated `JsonSerializerContext`.
   - Never call `JsonSerializer.Deserialize<T>(string)` without a type-info overload.
-- `Nalix.SDK` itself is `IsAotCompatible=true` and already contains browser guards
-  (`OperatingSystem.IsBrowser()`). Do not add code paths that defeat them.
+- `Nalix.SDK` itself is `IsAotCompatible=true` and is wrapped inside `app/Nx.Socket` so domain
+  and UI layers never reference `Nalix.*` directly. `Nx.Socket` handles `WireHello`/`WireHelloReply`
+  (`WireProtocol.Version ==`) before any app opcode.
 - Construct `TransportOptions` / `WebSocketTransportOptions` in code from the verified server
-  record. Do not rely on INI configuration loading on mobile/browser. Verify that
+  record. Do not rely on INI configuration loading on mobile. Verify that
   `ConfigurationLoader` performs no file I/O when constructed directly.

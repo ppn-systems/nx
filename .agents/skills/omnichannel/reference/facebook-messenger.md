@@ -7,13 +7,13 @@ Scope v1: Page Messenger messages only (no comments, no Instagram). Verify detai
 - One Meta app per deployment (SaaS: Nx's app). Product: Messenger + Webhooks.
 - Permissions: `pages_messaging` (send/receive), `pages_manage_metadata` (subscribe app to Page webhooks), `pages_show_list` (list Pages the admin manages). Verify current minimal set in Meta docs before App Review.
 - Until App Review grants **Advanced Access**, the app only works with users who hold a role on the app — plan review (privacy policy URL, screencast, data deletion callback) before GA. Business verification likely required.
-- Connect flow: org admin does Facebook Login in the client (system browser + PKCE, loopback/custom-scheme redirect — no new server HTTP endpoint; the sidecar is allowed only for webhooks, files, discovery) → client sends the short-lived user token to the server over a Nalix packet → server exchanges it for a long-lived user token (TBD: confirm Meta supports this public-client flow; fallback is an OAuth redirect handler counted as part of the "Facebook inbound" sidecar surface — needs owner sign-off) → list Pages → admin picks Page(s) → fetch **Page access token** → `POST /{page-id}/subscribed_apps` with `subscribed_fields=messages,message_echoes,message_deliveries,message_reads` (add `messaging_postbacks` only if we ever send buttons).
+- Connect flow: org admin does Facebook Login in the client (system browser + PKCE, loopback/custom-scheme redirect — no new server HTTP endpoint; `satellites/Nx.Sidecar` is allowed only for webhooks, S3 presign, and `/.well-known/nx-chat` discovery) → client sends the short-lived user token to `Nx.Host` over a Nalix packet (`OmnichannelOpCode` in `contracts/Nx.Contracts.Omnichannel`) → `Nx.Host` dispatches via PostgreSQL outbox to `satellites/Nx.Connector.Messenger`, which exchanges it for a long-lived user token (TBD: confirm Meta supports this public-client flow; fallback is an OAuth redirect handler counted as part of the "Facebook inbound" sidecar surface — needs owner sign-off) → list Pages → admin picks Page(s) → fetch **Page access token** → `POST /{page-id}/subscribed_apps` with `subscribed_fields=messages,message_echoes,message_deliveries,message_reads` (add `messaging_postbacks` only if we ever send buttons).
 - Page tokens derived from a long-lived user token do not expire on a timer but are invalidated by password change, admin removal, permission revocation, or app de-authorization → handle `OAuthException` (code 190) as `needs_relogin`.
 - Store Page token envelope-encrypted; never send to clients. Discard the user token after Page tokens are obtained (TBD: keep for re-listing Pages?).
 - A Page can be connected to at most one Nx org (unique on `page_id` across the deployment); refuse and tell the admin otherwise.
 - If the Page uses other Messenger apps, Meta **Conversation Routing** (successor to Handover Protocol) decides which app owns threads; Nx must be the default/primary app for the Page or messages may not reach us. Surface this in the connect checklist.
 
-## Webhook endpoint (sidecar)
+## Webhook endpoint (`satellites/Nx.Sidecar`)
 
 - `GET` verification: if `hub.mode == "subscribe"` and `hub.verify_token` matches the configured token (constant-time compare), return `hub.challenge` as `text/plain` 200; else 403.
 - `POST` events:
@@ -40,7 +40,9 @@ Scope v1: Page Messenger messages only (no comments, no Instagram). Verify detai
 - `sender.id` is a **Page-scoped ID (PSID)**: the same person has a different PSID per Page. Never use it as a cross-Page identity.
 - Profile: `GET /{psid}?fields=first_name,last_name,profile_pic` with the Page token (availability depends on permissions/user privacy — treat as optional; re-host `profile_pic`).
 
-## Send API rules
+## Send API rules (`satellites/Nx.Connector.Messenger`)
+
+Outbound Meta Graph API calls run in the isolated `satellites/Nx.Connector.Messenger` satellite process, triggered by `Nx.Host` via the PostgreSQL outbox table + `LISTEN/NOTIFY` (+ periodic sweep).
 
 - `POST /{page-id}/messages` (or `/me/messages` with Page token): `recipient.id = PSID`, `messaging_type`, `message` (`text` or `attachment`). Store returned `message_id` as provider id.
 - **Standard window:** `messaging_type = RESPONSE` allowed within 24 h of the customer's last inbound message (`conversation.last_customer_message_at`).
@@ -53,5 +55,5 @@ Scope v1: Page Messenger messages only (no comments, no Instagram). Verify detai
 
 ## Data deletion & privacy
 
-- Implement Meta's data deletion callback (signed request) on the sidecar: resolves PSID → contact identity in the owning org and triggers the org's contact-deletion workflow; return the required confirmation code/status URL.
+- Implement Meta's data deletion callback (signed request) on `satellites/Nx.Sidecar`: resolves PSID → contact identity in the owning org and triggers the org's contact-deletion workflow; return the required confirmation code/status URL.
 - Do not use Messenger data for anything other than serving the conversation (Meta platform terms + PDPL purpose limitation).

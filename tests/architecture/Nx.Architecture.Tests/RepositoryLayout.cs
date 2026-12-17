@@ -1,0 +1,133 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Xml.Linq;
+
+namespace Nx.Architecture.Tests;
+
+internal sealed record ProductionProject(
+    string Layer,
+    string ProjectPath,
+    string AssemblyName,
+    IReadOnlyList<string> ProjectReferences,
+    IReadOnlyList<string> PackageReferences);
+
+internal static class RepositoryLayout
+{
+    public static readonly IReadOnlyList<string> Layers = ["contracts", "server", "satellites", "ui", "app"];
+
+    public static readonly IReadOnlySet<string> NonReferencedProjects = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "Nx.Sidecar",
+        "Nx.Android",
+        "Nx.iOS",
+    };
+
+    private static readonly Lazy<string> s_root = new(FindRoot);
+    private static readonly Lazy<IReadOnlyList<ProductionProject>> s_projects = new(DiscoverProjects);
+    private static readonly Lazy<IReadOnlyList<(ProductionProject Project, Assembly Assembly)>> s_assemblies = new(LoadAssemblies);
+
+    public static string Root => s_root.Value;
+
+    public static IReadOnlyList<ProductionProject> Projects => s_projects.Value;
+
+    public static IReadOnlyList<(ProductionProject Project, Assembly Assembly)> Assemblies => s_assemblies.Value;
+
+    public static string Relative(string fullPath)
+        => Path.GetRelativePath(Root, fullPath).Replace('\\', '/');
+
+    public static string? LayerOf(string projectPath)
+    {
+        string rel = Relative(projectPath);
+        int slash = rel.IndexOf('/', StringComparison.Ordinal);
+        if (slash <= 0)
+        {
+            return null;
+        }
+
+        string top = rel[..slash];
+        return Layers.Contains(top, StringComparer.Ordinal) ? top : null;
+    }
+
+    private static string FindRoot()
+    {
+        DirectoryInfo? dir = new(AppContext.BaseDirectory);
+        while (dir is not null)
+        {
+            if (Directory.Exists(Path.Combine(dir.FullName, "contracts")) && File.Exists(Path.Combine(dir.FullName, "AGENTS.md")))
+            {
+                return dir.FullName;
+            }
+
+            dir = dir.Parent;
+        }
+
+        throw new DirectoryNotFoundException("Could not locate repository root from test base directory.");
+    }
+
+    private static IReadOnlyList<ProductionProject> DiscoverProjects()
+    {
+        List<ProductionProject> list = [];
+
+        foreach (string layer in Layers)
+        {
+            string layerDir = Path.Combine(Root, layer);
+            if (!Directory.Exists(layerDir))
+            {
+                continue;
+            }
+
+            foreach (string csproj in Directory.EnumerateFiles(layerDir, "*.csproj", SearchOption.AllDirectories)
+                .OrderBy(static p => p, StringComparer.Ordinal))
+            {
+                XDocument doc = XDocument.Load(csproj);
+                string projectDir = Path.GetDirectoryName(csproj)!;
+                string assemblyName = doc.Descendants("AssemblyName").FirstOrDefault()?.Value.Trim()
+                    ?? Path.GetFileNameWithoutExtension(csproj);
+
+                List<string> projectRefs =
+                [
+                    .. doc.Descendants("ProjectReference")
+                        .Select(static el => el.Attribute("Include")?.Value)
+                        .Where(static v => !string.IsNullOrWhiteSpace(v))
+                        .Select(v => Path.GetFullPath(Path.Combine(projectDir, v!.Replace('\\', Path.DirectorySeparatorChar)))),
+                ];
+
+                List<string> packageRefs =
+                [
+                    .. doc.Descendants("PackageReference")
+                        .Select(static el => el.Attribute("Include")?.Value)
+                        .Where(static v => !string.IsNullOrWhiteSpace(v))
+                        .Select(static v => v!),
+                ];
+
+                list.Add(new ProductionProject(layer, csproj, assemblyName, projectRefs, packageRefs));
+            }
+        }
+
+        return list;
+    }
+
+    private static IReadOnlyList<(ProductionProject Project, Assembly Assembly)> LoadAssemblies()
+    {
+        List<(ProductionProject Project, Assembly Assembly)> loaded = [];
+
+        foreach (ProductionProject project in Projects)
+        {
+            if (NonReferencedProjects.Contains(project.AssemblyName))
+            {
+                continue;
+            }
+
+            string candidate = Path.Combine(AppContext.BaseDirectory, project.AssemblyName + ".dll");
+            if (File.Exists(candidate))
+            {
+                loaded.Add((project, Assembly.LoadFrom(candidate)));
+            }
+        }
+
+        return loaded;
+    }
+}

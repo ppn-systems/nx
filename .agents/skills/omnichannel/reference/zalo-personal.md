@@ -1,6 +1,6 @@
 # Zalo personal (Zalo.Net)
 
-Zalo.Net (owner's in-house library, .NET 10) speaks the Zalo Web Client protocol for **personal** accounts. Surface below verified against Zalo.Net source (`src/Zalo.Net/ZaloWebClient.cs`, `src/Zalo.Net.Contracts/ZaloModels.cs`, `src/Zalo.Net.WebSocket/ZaloWsListener.cs`). Re-verify on library upgrades.
+Zalo.Net (owner's in-house library, .NET 10) speaks the Zalo Web Client protocol for **personal** accounts. Referenced **only** by `satellites/Nx.Connector.Zalo` (isolated satellite process communicating with `Nx.Host` via PostgreSQL inbox/outbox tables + `LISTEN/NOTIFY` + periodic sweep) — never referenced by `Nx.Host`, `Nx.Domain`, `Nx.Application`, or `Nx.Handlers`. Surface below verified against Zalo.Net source (`src/Zalo.Net/ZaloWebClient.cs`, `src/Zalo.Net.Contracts/ZaloModels.cs`, `src/Zalo.Net.WebSocket/ZaloWsListener.cs`). Re-verify on library upgrades.
 
 ## Packages
 
@@ -47,19 +47,19 @@ Fields: `MsgId, CliMsgId, MsgType, UidFrom, IdTo, DisplayName, ThreadId, ThreadT
 ## Account lifecycle
 
 ```text
-connect: admin starts → BeginConnect = StartQrLoginAsync → client shows QR (via Nalix push)
+connect: admin starts via Nalix packet (`OmnichannelOpCode` in `contracts/Nx.Contracts.Omnichannel`) → `Nx.Host` enqueues connect job in PostgreSQL outbox + `NOTIFY` → `satellites/Nx.Connector.Zalo` runs BeginConnect = StartQrLoginAsync and writes QR state back → `Nx.Host` pushes QR to client (via Nalix `SendAsync`)
          → poll until Connected → ConsumePendingMaterial → encrypt+persist → LoginWithSessionAsync
          → verify uid not already connected in this org (and warn if connected in another org: TBD policy)
          → state active → RunWithReconnectAsync loop
 running: StatusChanged Reconnecting/Disconnected → degraded (auto-recovers)
          SessionExpired (WS close 3003 / auth error codes) → needs_relogin
          DuplicateConnection (WS close 3000: same account opened Zalo Web elsewhere) → needs_relogin + hint "close Zalo Web / other tools"
-relogin: same QR flow; on success compare uid == stored uid (refuse silent account swap) → Backfill since last seen
+relogin: same QR flow; on success compare uid == stored uid (refuse silent account swap) → Backfill since last seen into `omni_inbound_event`
 ```
 
-- One live listener per Zalo uid **globally** on a node; refuse a second connection for the same uid (it would kick the first with `DuplicateConnection`).
+- One live listener per Zalo uid **globally** in `satellites/Nx.Connector.Zalo`; refuse a second connection for the same uid (it would kick the first with `DuplicateConnection`).
 - Do not auto-loop re-login: QR needs a human with the phone. Notify org admins; keep inbound history intact.
-- Proxy: `ZaloWebClient(IWebProxy? proxy)` supports per-account proxies. TBD whether Nx offers per-account egress IPs (may reduce correlated bans in SaaS where many accounts share a node IP).
+- Proxy: `ZaloWebClient(IWebProxy? proxy)` supports per-account proxies. TBD whether Nx offers per-account egress IPs (may reduce correlated bans in SaaS where many accounts share a satellite egress IP).
 - Persist `last_event_at`, `last_status`, `last_status_reason` (safe text) per account for the admin UI.
 - Ban/lock detection: not a distinct status in Zalo.Net; treat repeated `SessionExpired` immediately after successful re-login, or send failures with auth codes, as "possibly restricted" and surface it. TBD: map specific `ZaloApiException.Code` values once observed.
 

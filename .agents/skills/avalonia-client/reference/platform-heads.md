@@ -1,15 +1,15 @@
 # Platform heads: constraints, lifecycle, push, notifications
 
-Heads are thin. Each one implements Core's platform interfaces and sets up the lifetime. Nothing
-else goes there.
+Heads are thin. Each one implements `Nx.UI.Core`'s platform interfaces and sets up the
+lifetime. Nothing else goes there.
 
-| Interface (Core) | Windows | macOS | Android | iOS | Browser |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| `ISecureStore` | DPAPI (CurrentUser) or Credential Manager | Keychain | Android Keystore-wrapped key + encrypted prefs | Keychain (`AfterFirstUnlockThisDeviceOnly`) | TBD (WebCrypto non-extractable key + IndexedDB) |
-| `IPushRegistrar` | none (live connection) | none (live connection) | FCM token | APNs token | none in v1 (TBD Web Push) |
-| `INotifier` | Toast (AppUserModelID) | UNUserNotificationCenter | NotificationManager channels | UNUserNotificationCenter | Web Notifications API via `[JSImport]`, tab must be open |
-| `IOAuthBroker` | loopback listener + system browser | loopback + system browser | Custom Tabs + redirect | ASWebAuthenticationSession | redirect/popup |
-| `IDeepLinkSource` | protocol registration `nx:` | URL scheme / `ActivationKind.OpenUri` | intent filter | URL scheme | URL query on load |
+| Interface (`Nx.UI.Core`) | Windows | macOS | Android | iOS |
+| :--- | :--- | :--- | :--- | :--- |
+| `ISecureStore` | DPAPI (CurrentUser) or Credential Manager | Keychain | Android Keystore-wrapped key + encrypted prefs | Keychain (`AfterFirstUnlockThisDeviceOnly`) |
+| `IPushRegistrar` | none (live connection) | none (live connection) | FCM token | APNs token |
+| `INotifier` | Toast (AppUserModelID) | UNUserNotificationCenter | NotificationManager channels | UNUserNotificationCenter |
+| `IOAuthBroker` | loopback listener + system browser | loopback + system browser | Custom Tabs + redirect | ASWebAuthenticationSession |
+| `IDeepLinkSource` | protocol registration `nx:` | URL scheme / `ActivationKind.OpenUri` | intent filter | URL scheme |
 
 ## Desktop (Windows, macOS)
 
@@ -69,44 +69,6 @@ else goes there.
 - **Requirements:** a privacy manifest (`PrivacyInfo.xcprivacy`) is required, and the
   photo/camera usage strings must be in Vietnamese and English.
 - **Runtime:** AOT is mandatory (no JIT). Keep reflection-free (see the layout reference).
-
-## Browser (WASM)
-
-- **Transport:**
-  - `WebSocketSession` only. `TcpSession` is `[UnsupportedOSPlatform("browser")]`, as is
-    `WebSocketSession.Send(ReadOnlySpan<byte>)`. Use the async APIs.
-  - `WebSocketTransportOptions { UseTls = true, Path = <from discovery>, SubProtocol = "nalix.v1" }`.
-    Verify the subprotocol against the server binding.
-  - The browser WebSocket has no custom headers and no client certificates. All auth happens
-    inside Nalix packets.
-- **Threading:**
-  - Start single-threaded (no `WasmEnableThreads`). Threads need COOP/COEP cross-origin
-    isolation headers, complicate JS interop, and add risk to browser IME composition.
-  - Long work (markdown parse of a large page, image decode) must be chunked or yield
-    (`await Task.Yield()`) so input stays responsive.
-  - Revisit threads only with measurements.
-- **Bundle size and startup:**
-  - Publish trimmed. Remove pdb/xml.
-  - Enable Brotli precompression on the static host. Set long-cache immutable headers on
-    fingerprinted assets.
-  - Show an HTML splash (`index.html`) until Avalonia renders.
-  - Budget TBD (e.g. ≤ 15 MB compressed first load, ≤ 4 s to the room list on a mid laptop).
-    Measure every release.
-  - Keep fonts lean. Inter is required. The emoji strategy is TBD.
-- **Storage:**
-  - There is no file system. Use IndexedDB/OPFS via `[JSImport]` or memory-only (TBD).
-  - The tokens TBD is listed in the table above.
-  - Always handle "storage evicted" by falling back to full re-sync and re-sign-in.
-- **Notifications:** Web Notifications only while a tab is open. Request permission from a user
-  gesture. There is no push when the tab is closed in v1. Update the title and favicon for unread
-  counts.
-- **Files:**
-  - Downloads use presigned GET via an anchor download, or `window.open` for media.
-  - Uploads use the storage-provider APIs (`IStorageProvider`) and PUT via `fetch`, which needs
-    CORS on the bucket.
-- **CSP:** the host page ships a strict Content-Security-Policy. `connect-src` covers the
-  server(s), the sidecar, EYC, and the bucket origins. Self-hosted servers are user-added, so CSP
-  may need `wss:`/`https:` broadly. TBD with security.
 
 ## Push handoff (all mobile)
 
