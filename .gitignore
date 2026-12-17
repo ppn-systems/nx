@@ -1,0 +1,74 @@
+# Build results
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+bld/
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+
+# Visual Studio specific
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Visual Studio Code
+.vscode/
+
+# JetBrains Rider
+.idea/
+*.dotSettings.user
+
+# OS generated files
+.DS_Store
+Thumbs.db
+ehthumbs.db
+[Dd]esktop.ini
+
+# Temporary files
+*.tmp
+*.temp
+*.bak
+*.swp
+*~
+
+# Native crash dumps
+*.dmp
+*.dump
+
+# Packages & publish artifacts
+*.nupkg
+*.snupkg
+artifacts/
+publish/
+
+# Allow DLLs in library folder
+!library/*.dll
+
+# Local runtime SQLite databases
+*.db
+*.db-wal
+*.db-shm
+
+# Runtime client screenshots
+screenshots/
+!tools/screenshots/
+!docs/screenshots/
+
+# Third-party reference art imported by tools/assets/import-assets.sh (license forbids redistribution)
+resources/thirdparty/
+
+# Local agent worktrees
+.claude/worktrees/
+
+# Local deploy secrets
+deploy/.env
+
+# BenchmarkDotNet reports (tools/benchmarks)
+BenchmarkDotNet.Artifacts/

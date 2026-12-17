@@ -1,0 +1,60 @@
+<Project>
+    <PropertyGroup>
+        <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+        <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+    </PropertyGroup>
+
+    <!-- Nalix -->
+    <ItemGroup>
+        <PackageVersion Include="Nalix.Abstractions" Version="14.4.3" />
+        <PackageVersion Include="Nalix.Codec" Version="14.4.3" />
+        <PackageVersion Include="Nalix.Environment" Version="14.4.3" />
+        <PackageVersion Include="Nalix.Framework" Version="14.4.3" />
+        <PackageVersion Include="Nalix.Hosting" Version="14.4.3" />
+        <PackageVersion Include="Nalix.Network" Version="14.4.3" />
+        <PackageVersion Include="Nalix.Runtime" Version="14.4.3" />
+        <PackageVersion Include="Nalix.SDK" Version="14.4.3" />
+    </ItemGroup>
+
+    <!-- Microsoft Extensions & Data -->
+    <ItemGroup>
+        <PackageVersion Include="Dapper.AOT" Version="1.0.48" />
+        <PackageVersion Include="Microsoft.Extensions.Caching.Memory" Version="10.0.13" />
+        <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.13" />
+        <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.13" />
+        <PackageVersion Include="Microsoft.Extensions.Logging.Console" Version="10.0.13" />
+        <PackageVersion Include="Npgsql" Version="10.0.3" />
+    </ItemGroup>
+
+    <!-- Omnichannel -->
+    <ItemGroup>
+        <PackageVersion Include="Zalo.Net" Version="1.1.0" />
+    </ItemGroup>
+
+    <!-- Avalonia 12 & MVVM -->
+    <ItemGroup>
+        <PackageVersion Include="Avalonia" Version="12.1.6" />
+        <PackageVersion Include="Avalonia.Android" Version="12.1.6" />
+        <PackageVersion Include="Avalonia.Browser" Version="12.1.6" />
+        <PackageVersion Include="Avalonia.Desktop" Version="12.1.6" />
+        <PackageVersion Include="Avalonia.Fonts.Inter" Version="12.1.6" />
+        <PackageVersion Include="Avalonia.Headless" Version="12.1.6" />
+        <PackageVersion Include="Avalonia.Headless.XUnit" Version="12.1.6" />
+        <PackageVersion Include="Avalonia.iOS" Version="12.1.6" />
+        <PackageVersion Include="Avalonia.Skia" Version="12.1.6" />
+        <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.1.6" />
+        <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    </ItemGroup>
+
+    <!-- Testing -->
+    <ItemGroup>
+        <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="10.5.0" />
+        <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.13.0" />
+        <PackageVersion Include="NSubstitute" Version="5.3.0" />
+        <PackageVersion Include="Testcontainers.Minio" Version="4.9.0" />
+        <PackageVersion Include="Testcontainers.PostgreSql" Version="4.9.0" />
+        <PackageVersion Include="SSH.NET" Version="2026.0.0" />
+        <PackageVersion Include="xunit" Version="2.9.3" />
+        <PackageVersion Include="xunit.runner.visualstudio" Version="3.0.2" />
+    </ItemGroup>
+</Project>

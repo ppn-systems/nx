@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <ItemGroup>
+        <ProjectReference Include="..\Nx.Contracts.Common\Nx.Contracts.Common.csproj" />
+    </ItemGroup>
+
+</Project>

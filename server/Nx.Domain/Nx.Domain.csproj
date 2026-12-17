@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- Pure domain entities and value objects. No Nalix, no Npgsql, no HTTP. -->
+
+</Project>

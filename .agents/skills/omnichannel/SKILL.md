@@ -1,0 +1,92 @@
+---
+name: omnichannel
+description: >-
+  Use when designing, implementing, reviewing, or debugging Nx omnichannel: external
+  customer conversations from Zalo personal accounts (via Zalo.Net) and Facebook Page
+  Messenger flowing into the agent inbox. Covers the channel adapter seam, channel account
+  lifecycle (Zalo QR login/session expiry/re-login, Facebook Page tokens/webhooks/app
+  review), inbound path (sidecar webhook staging, Zalo realtime listener), provider-id
+  idempotency, contacts and Zalo+Facebook identity merge, conversation states,
+  assignment and auto-distribution, tags, internal notes, quick replies, the 24-hour
+  Messenger window, and the ToS risk of automating personal Zalo accounts. Not for
+  internal org chat (DM/channels/threads) — use the `chat-domain` skill for that.
+---
+
+# Omnichannel (Zalo personal + Facebook Messenger → agent inbox)
+
+Root namespace `Nx`. Intended layout (rule, not existing paths): `Nx.Omnichannel` (domain: contacts, conversations, routing), `Nx.Omnichannel.Channels.Abstractions` (adapter seam), `Nx.Omnichannel.Channels.Zalo`, `Nx.Omnichannel.Channels.Facebook`, and the webhook endpoint inside the single HTTP sidecar. Channel SDK types never leak past their adapter project.
+
+## Non-negotiables
+
+- **Org isolation is absolute.** Every row (channel account, contact, conversation, message, tag, note, quick reply, staged event) carries `org_id`; every query filters on it. A channel account belongs to exactly one org; a provider identity (Zalo uid / Facebook PSID) is resolved only inside its channel account's org. Never merge or look up contacts across orgs.
+- **One interface per channel kind, nothing provider-specific above it.** Domain code talks to `IChannelAdapter` + normalized records only. See `reference/channel-adapter-contract.md`.
+- **Inbound is at-least-once; storage is exactly-once.** Dedupe on `(channel_account_id, provider_message_id)` with a unique index + `INSERT … ON CONFLICT DO NOTHING`. Every derived effect (contact upsert, conversation reopen, routing, push, unread counters) runs only when the insert actually created the row. Zalo.Net replays recent history on every reconnect and every `HistorySyncInterval` (30 s default); Facebook retries webhooks.
+- **Stage before acknowledge.** The sidecar verifies `X-Hub-Signature-256` over the raw body, durably writes the event to the org's staging table, then returns 200. No business logic in the sidecar; no 200 before the commit.
+- **Internal notes never leave Nx.** Notes are a separate message kind that the outbound path cannot select. Enforce in the type system (outbound send accepts `OutboundMessage`, which has no note variant) and with a test.
+- **Secrets at rest are encrypted.** Zalo `ZaloSessionMaterial` (cookies + `SecretKey` + IMEI) and Facebook Page access tokens are credentials: envelope-encrypt per org, decrypt only inside the adapter, never log, never send to clients, never include in exports or audit payloads.
+- **Media is re-hosted.** Provider CDN URLs (Zalo `ZaloAttachment.Url`, Messenger attachment `payload.url`) expire or leak identity; download server-side to the private S3 bucket and serve via presigned URLs only.
+- **Respect the Messenger window.** Outbound to a PSID is allowed only within 24 h of the customer's last inbound message; after that only `HUMAN_AGENT` tag (≤ 7 days, human-typed replies only). Block in the composer *and* re-check on the server before calling the Send API.
+- **Zalo personal automation is a ToS risk and must be disclosed.** Show a non-dismissable warning when connecting a Zalo account and a persistent badge on Zalo inboxes. Require an org-admin acknowledgement (stored with who/when/text version). Never auto-send bulk/marketing on Zalo personal; rate-limit outbound per account. See `reference/zalo-personal.md`.
+- **No password login for Zalo.** Zalo.Net exposes `LoginByPasswordAsync`; Nx uses QR login only and never stores Zalo passwords.
+- **App commands go over Nalix packets.** Inbox, assign, reply, tag, note, quick-reply, account-connect commands are Nalix handlers (`[PacketHandler]`, `[PacketOpcode]`, `[PacketPermission]`, `[PacketEncryption]` — verified in `Nalix.Abstractions/Networking/Packets`). Server pushes to agents use unsolicited `SendAsync`/hub fan-out, never `ReplyAsync`. Opcode allocation: TBD (owned by the protocol skill).
+
+## Decisions (with rationale)
+
+| Decision | Rationale |
+| :--- | :--- |
+| Zalo runs in-process on the org's node, one `ZaloWebClient` + listener per channel account | Per-org node placement already isolates orgs; Zalo has no webhook, only a long-lived WebSocket. |
+| Facebook webhooks land on the sidecar, staged in Postgres, consumed by the Nalix server via `LISTEN/NOTIFY` + periodic sweep | Meta needs public HTTPS + fast 200; Postgres staging is durable without adding a broker. |
+| Conversation = (channel account, provider thread); a new conversation is not created per "session" — resolved ones reopen | Keeps one continuous history per customer thread; matches Chatwoot's reopen-on-reply. |
+| States: `open`, `pending`, `resolved` (+ `snoozed`, TBD whether in v1) | `pending` = awaiting customer, excluded from agent load; `snoozed` would add a wake-at timer. |
+| Contact is org-scoped; channel identities hang off it; merge is explicit (agent/admin) or rule-based on verified phone | Auto-merging by display name is wrong too often; merges must be reversible-by-audit. |
+| Routing modes per inbox: `manual`, `round_robin`, `load_balanced` | Covers Rocket.Chat Load Rotation/Load Balancing and Chatwoot round-robin + capacity. |
+| Only human agents send on Zalo personal in v1 (no bots/auto-replies) | Minimises ban risk and ToS exposure. TBD: allow opt-in greeting auto-reply later. |
+| Zalo group threads (`ZaloThreadType.Group`) are ignored in v1 | Omnichannel is 1-1 customer support; groups add member/privacy complexity. TBD for v2. |
+
+## Inbound path (summary)
+
+1. **Facebook:** `POST /webhooks/facebook` → constant-time HMAC-SHA256 check of raw body with App Secret → resolve `entry[].id` (Page id) to channel account/org → insert raw event into `omni_inbound_event` (unique on provider event key) → `NOTIFY` → 200. Server worker claims rows (`FOR UPDATE SKIP LOCKED`), normalizes via adapter, applies the idempotent pipeline.
+2. **Zalo:** `MessageReceived` event on the account's `ZaloWebClient` → adapter normalizes `ZaloMessageEvent` → same idempotent pipeline. `IsSelf == true` messages are recorded as outbound "sent from phone" (not re-sent).
+3. **Pipeline (one transaction):** insert message (dedupe) → upsert channel identity/contact → find-or-reopen conversation → enqueue routing → commit → push to subscribed agents (no message text in mobile push).
+
+Detail: `reference/inbound-pipeline-and-idempotency.md`.
+
+## Channel account lifecycle (summary)
+
+States: `connecting` → `active` ↔ `degraded` (transient disconnect/backoff) → `needs_relogin` (Zalo `SessionExpired`/`DuplicateConnection`, Facebook token invalid/permission revoked/webhook unsubscribed) → `disabled` (admin). `needs_relogin` notifies org admins in-app and stops outbound with a clear composer error; inbound history gap is backfilled after re-login (Zalo `GetLastMessagesAsync`, idempotent). Detail in the per-channel references.
+
+## Anti-patterns
+
+- Reacting to provider events before the dedupe insert committed (duplicate routing, double unread, duplicate notes — Zalo.Net's own sample store hit "hundreds of duplicated derived rows" from replay).
+- Verifying the Meta signature against re-serialized JSON, or with `==` instead of `CryptographicOperations.FixedTimeEquals`.
+- Doing Graph API calls, media downloads, or DB lookups beyond routing inside the webhook request.
+- Treating a PSID as a global Facebook user id (it is Page-scoped) or a Zalo uid as stable across Nx orgs.
+- Auto-merging contacts by name/avatar; merging across orgs; merging without an audit row.
+- Letting the composer send to Messenger outside the window "and seeing what Meta says" — repeated policy errors can restrict the Page.
+- Putting customer message text, contact names, or phone numbers in FCM/APNs payloads or logs.
+- Storing Zalo session material or Page tokens in plaintext, in client state, or in config files.
+- Assigning to agents who are offline/away or at capacity; counting `pending`/`snoozed` toward load.
+- Reusing internal-chat message tables/permissions for customer conversations without the omnichannel ACL (agents see only inboxes they are members of; supervisors see all in org).
+- Reflection-based JSON for Meta payloads — use `System.Text.Json` source-generated contexts (Native AOT).
+
+## Legal (Vietnam PDPL 91/2025 + Decree 356/2025)
+
+Customer contacts are personal data processed by the org (controller) with Nx as processor (SaaS) — TBD: confirm roles with counsel. Keep retention per org policy, support export/delete of a contact (including channel identities, media objects, staged raw events), and log agent access to contact profiles. Zalo phone numbers are sensitive enough to mask in list views by default.
+
+## Detail reference — load when needed
+
+| Trigger | Reference file |
+| :--- | :--- |
+| Defining/implementing `IChannelAdapter`, normalized message/status/media records, capability flags | `reference/channel-adapter-contract.md` |
+| Zalo.Net API surface, QR login, session material, listener/reconnect, ban/expiry, ToS UI | `reference/zalo-personal.md` |
+| Messenger webhook verify/signature, Page tokens, permissions/app review, 24 h window, tags, echoes, delivery/read | `reference/facebook-messenger.md` |
+| Sidecar staging table, worker claim loop, dedupe keys, ordering, backfill, failure handling | `reference/inbound-pipeline-and-idempotency.md` |
+| Contact model, channel identities, merge/unmerge rules | `reference/contacts-and-merge.md` |
+| Conversation states, assignment, round-robin/load-based routing, availability, tags, notes, quick replies | `reference/routing-and-inbox.md` |
+
+## Open TBDs
+
+- TBD: SaaS sidecar topology — one global Facebook webhook receiver routing Page id → org shard, vs. per-shard receivers (Meta allows one callback URL per app).
+- TBD: Self-host Facebook — customer brings its own Meta app (own App Review) vs. relaying via the SaaS app.
+- TBD: Zalo OA adapter (later); keep the seam generic enough.
+- TBD: CSAT, SLA timers, business hours, and bot/auto-reply — out of v1.
