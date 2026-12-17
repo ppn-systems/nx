@@ -50,7 +50,7 @@ public sealed partial class WireHelloWebSocketIntegrationTests : IAsyncLifetime
 
         HostOptions options = new()
         {
-            WebSocketHost = "127.0.0.1",
+            WebSocketHost = "*",
             WebSocketPort = port,
             WebSocketPath = "/ws/",
             CertificatePath = Path.Combine(_tempDir, "host.cert"),
@@ -330,5 +330,11 @@ public sealed partial class WireHelloWebSocketIntegrationTests : IAsyncLifetime
             _wsUri.ToString(),
             pinnedPublicKeyHex: wrongKey).ConfigureAwait(true);
         Assert.Equal(ServerProbeStatus.HostKeyMismatch, mismatch.Status);
+
+        ServerProbeOutcome localhostProbe = await ServerProbeClient.ProbeAsync(
+            $"localhost:{_wsUri.Port}",
+            pinnedPublicKeyHex: unknown.ServerPublicKeyHex).ConfigureAwait(true);
+        Assert.Equal(ServerProbeStatus.TrustedPinned, localhostProbe.Status);
+        Assert.Equal($"localhost:{_wsUri.Port}", localhostProbe.HostKey);
     }
 }

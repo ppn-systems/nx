@@ -39,6 +39,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private bool _enableMentionSuggestions = true;
     private bool _enableQuickReplySuggestions = true;
     private bool _enableEmojiShortcuts = true;
+    private bool _suppressSelectionCallback;
     private bool _disposed;
 
     /// <summary>Initializes a new <see cref="WorkspaceViewModel"/>.</summary>
@@ -119,6 +120,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     /// <summary>Active room title in the chat header.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ComposerWatermark))]
     public partial string ActiveRoomTitle { get; set; } = string.Empty;
 
     /// <summary>Active room subtitle (online state, member count, or channel description).</summary>
@@ -140,6 +142,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     /// <summary>True when the active room is an omnichannel customer conversation.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsComposerVisible))]
+    [NotifyPropertyChangedFor(nameof(ComposerWatermark))]
     public partial bool IsOmnichannelRoom { get; set; }
 
     /// <summary>True when the active room is in audited read-only Oversee mode.</summary>
@@ -329,7 +332,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             ? _loc.Get("ComposerNotePlaceholder")
             : (this.IsOmnichannelRoom
                 ? _loc.Get("ComposerOmnichannelReplyPlaceholder")
-                : _loc.Get("ComposerPublicPlaceholder"));
+                : _loc.Format("ComposerPublicPlaceholder", this.ActiveRoomTitle).Trim());
 
     /// <summary>Localized send button label.</summary>
     public string SendButtonLabel
@@ -427,6 +430,16 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         foreach (ConversationListItemViewModel conv in this.Conversations)
         {
             conv.IsSelected = conv.RoomId == roomId;
+        }
+
+        _suppressSelectionCallback = true;
+        try
+        {
+            this.SelectedConversation = this.FindConversationItem(roomId);
+        }
+        finally
+        {
+            _suppressSelectionCallback = false;
         }
 
         this.RestoreDraftForRoom(roomId);
@@ -652,9 +665,30 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     partial void OnSelectedConversationChanged(ConversationListItemViewModel? value)
     {
-        if (value is not null && value.RoomId != this.ActiveRoomId)
+        if (_suppressSelectionCallback || value is null || value.RoomId == this.ActiveRoomId)
         {
-            _ = this.SelectRoomAsync(value.RoomId);
+            return;
+        }
+
+        Guid targetRoomId = value.RoomId;
+        _dispatcher.Post(() =>
+        {
+            if (!_disposed && targetRoomId != this.ActiveRoomId)
+            {
+                _ = this.SelectRoomFromUIAsync(targetRoomId);
+            }
+        });
+    }
+
+    private async Task SelectRoomFromUIAsync(Guid roomId)
+    {
+        try
+        {
+            await this.SelectRoomAsync(roomId).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException)
+        {
+            // Ignore cancellation during room teardown.
         }
     }
 
@@ -826,7 +860,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         int priorityBadges = 0;
         bool plainUnread = false;
 
-        List<ConversationListItemViewModel> items = [];
+        List<(ConversationRoomItem Room, string TimestampText, string DraftSnippet)> visibleRooms = [];
         for (int i = 0; i < _allRooms.Count; i++)
         {
             ConversationRoomItem r = _allRooms[i];
@@ -865,29 +899,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
                 ? draft.Text.Trim()
                 : string.Empty;
 
-            ConversationListItemViewModel vm = new(
-                r.RoomId,
-                r.Section,
-                r.Kind,
-                r.ExternalChannel,
-                r.Title,
-                VietnameseTextFolder.ExtractInitials(r.Title),
-                r.AvatarColorIndex,
-                r.IsOnline,
-                r.IsPinned,
-                r.IsMuted,
-                r.IsOverseeReadOnly,
-                RelativeTimeFormatter.FormatShort(r.LastActivityAtUtc, now, _loc),
-                r.LastMessageSenderPrefix,
-                r.LastMessagePreview,
-                draftSnippet,
-                r.UnreadCount,
-                r.MentionCount)
-            {
-                IsSelected = r.RoomId == this.ActiveRoomId,
-            };
-
-            items.Add(vm);
+            visibleRooms.Add((r, RelativeTimeFormatter.FormatShort(r.LastActivityAtUtc, now, _loc), draftSnippet));
         }
 
         this.InternalUnreadTotal = internalUnread;
@@ -895,8 +907,89 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.ScopePriorityBadgeCount = priorityBadges;
         this.ScopeHasPlainUnread = plainUnread;
 
-        this.Conversations.ReplaceAll(items);
+        bool sameSequence = this.Conversations.Count == visibleRooms.Count;
+        if (sameSequence)
+        {
+            for (int i = 0; i < visibleRooms.Count; i++)
+            {
+                if (this.Conversations[i].RoomId != visibleRooms[i].Room.RoomId)
+                {
+                    sameSequence = false;
+                    break;
+                }
+            }
+        }
+
+        if (sameSequence)
+        {
+            for (int i = 0; i < visibleRooms.Count; i++)
+            {
+                (ConversationRoomItem r, string timestampText, string draftSnippet) = visibleRooms[i];
+                this.Conversations[i].UpdateInPlace(
+                    timestampText,
+                    r.LastMessageSenderPrefix,
+                    r.LastMessagePreview,
+                    draftSnippet,
+                    r.UnreadCount,
+                    r.MentionCount,
+                    r.RoomId == this.ActiveRoomId);
+            }
+        }
+        else
+        {
+            List<ConversationListItemViewModel> items = new(visibleRooms.Count);
+            for (int i = 0; i < visibleRooms.Count; i++)
+            {
+                (ConversationRoomItem r, string timestampText, string draftSnippet) = visibleRooms[i];
+                items.Add(new ConversationListItemViewModel(
+                    r.RoomId,
+                    r.Section,
+                    r.Kind,
+                    r.ExternalChannel,
+                    r.Title,
+                    VietnameseTextFolder.ExtractInitials(r.Title),
+                    r.AvatarColorIndex,
+                    r.IsOnline,
+                    r.IsPinned,
+                    r.IsMuted,
+                    r.IsOverseeReadOnly,
+                    timestampText,
+                    r.LastMessageSenderPrefix,
+                    r.LastMessagePreview,
+                    draftSnippet,
+                    r.UnreadCount,
+                    r.MentionCount)
+                {
+                    IsSelected = r.RoomId == this.ActiveRoomId,
+                });
+            }
+
+            _suppressSelectionCallback = true;
+            try
+            {
+                this.Conversations.ReplaceAll(items);
+                this.SelectedConversation = this.FindConversationItem(this.ActiveRoomId);
+            }
+            finally
+            {
+                _suppressSelectionCallback = false;
+            }
+        }
+
         _onBadgeCountsChanged?.Invoke();
+    }
+
+    private ConversationListItemViewModel? FindConversationItem(Guid roomId)
+    {
+        for (int i = 0; i < this.Conversations.Count; i++)
+        {
+            if (this.Conversations[i].RoomId == roomId)
+            {
+                return this.Conversations[i];
+            }
+        }
+
+        return null;
     }
 
     private bool MatchesFilter(ConversationRoomItem room)

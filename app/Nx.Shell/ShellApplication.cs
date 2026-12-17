@@ -67,7 +67,7 @@ public sealed class ShellApplication : Application
             _mainWindow = new Window
             {
                 Title = _shellViewModel.L.WindowTitle,
-                Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://Nx.UI.Components/Assets/logo.png"))),
+                Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://Nx.UI.Components/Assets/logo.ico"))),
                 Width = 1320,
                 Height = 840,
                 MinWidth = 420,

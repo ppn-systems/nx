@@ -301,7 +301,7 @@
     <value>Gửi tin nhắn</value>
   </data>
   <data name="ComposerPublicPlaceholder" xml:space="preserve">
-    <value>Nhập tin nhắn (@ để nhắc tên, / để chọn mẫu câu)...</value>
+    <value>@, Tin nhắn {0}</value>
   </data>
   <data name="ComposerNotePlaceholder" xml:space="preserve">
     <value>Viết ghi chú nội bộ (chỉ nhân viên xem, không gửi ra Zalo/FB)...</value>

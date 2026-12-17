@@ -3,6 +3,7 @@
 
 using System;
 using System.Globalization;
+using System.Net;
 
 namespace Nx.Socket.Trust;
 
@@ -33,11 +34,16 @@ public static class ServerEndpointNormalizer
         string trimmed = rawInput.Trim();
         if (!trimmed.Contains("://", StringComparison.Ordinal))
         {
-            bool isLoopback = trimmed.StartsWith("localhost", StringComparison.OrdinalIgnoreCase)
-                || trimmed.StartsWith("127.0.0.1", StringComparison.OrdinalIgnoreCase)
-                || trimmed.StartsWith("[::1]", StringComparison.OrdinalIgnoreCase);
+            if (trimmed.StartsWith("::1", StringComparison.Ordinal))
+            {
+                string rest = trimmed[3..];
+                trimmed = rest.StartsWith(':') || rest.StartsWith('/') || rest.Length == 0
+                    ? "[::1]" + rest
+                    : trimmed;
+            }
 
-            trimmed = (isLoopback ? "ws://" : "wss://") + trimmed;
+            bool isLoopbackInput = IsLoopbackAuthority(trimmed);
+            trimmed = (isLoopbackInput ? "ws://" : "wss://") + trimmed;
         }
         else if (trimmed.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
         {
@@ -58,7 +64,12 @@ public static class ServerEndpointNormalizer
             return false;
         }
 
-        if (parsed.Scheme == "ws" && !parsed.IsLoopback)
+        string normalizedHost = string.Equals(parsed.Host, "0.0.0.0", StringComparison.Ordinal)
+            ? "127.0.0.1"
+            : parsed.Host;
+
+        bool isLoopback = IsLoopbackHost(normalizedHost);
+        if (parsed.Scheme == "ws" && !isLoopback)
         {
             return false;
         }
@@ -66,7 +77,7 @@ public static class ServerEndpointNormalizer
         int port = parsed.IsDefaultPort
             ? (parsed.Scheme == "wss"
                 ? 443
-                : (parsed.IsLoopback && !HasExplicitPort80(trimmed) ? DefaultLocalPort : 80))
+                : (isLoopback && !HasExplicitPort80(trimmed) ? DefaultLocalPort : 80))
             : parsed.Port;
 
         string path = string.IsNullOrWhiteSpace(parsed.AbsolutePath) || parsed.AbsolutePath == "/"
@@ -77,13 +88,56 @@ public static class ServerEndpointNormalizer
             path += "/";
         }
 
-        UriBuilder builder = new(parsed.Scheme, parsed.Host, port, path);
+        UriBuilder builder = new(parsed.Scheme, normalizedHost, port, path);
         string hostKey = string.Create(
             CultureInfo.InvariantCulture,
-            $"{parsed.Host.ToLowerInvariant()}:{port}");
+            $"{normalizedHost.ToLowerInvariant()}:{port}");
 
         endpoint = new NormalizedServerEndpoint(builder.Uri, hostKey);
         return true;
+    }
+
+    private static bool IsLoopbackAuthority(string authorityAndPath)
+    {
+        int slashIdx = authorityAndPath.IndexOf('/', StringComparison.Ordinal);
+        string authority = slashIdx >= 0 ? authorityAndPath[..slashIdx] : authorityAndPath;
+
+        string host;
+        if (authority.StartsWith('['))
+        {
+            int closeBracket = authority.IndexOf(']', StringComparison.Ordinal);
+            if (closeBracket <= 1)
+            {
+                return false;
+            }
+
+            host = authority[1..closeBracket];
+        }
+        else
+        {
+            int colonIdx = authority.IndexOf(':', StringComparison.Ordinal);
+            host = colonIdx >= 0 ? authority[..colonIdx] : authority;
+        }
+
+        return IsLoopbackHost(host);
+    }
+
+    private static bool IsLoopbackHost(string host)
+    {
+        if (string.IsNullOrWhiteSpace(host))
+        {
+            return false;
+        }
+
+        string trimmed = host.Trim().Trim('[', ']');
+        if (string.Equals(trimmed, "localhost", StringComparison.OrdinalIgnoreCase)
+            || trimmed.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(trimmed, "0.0.0.0", StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        return IPAddress.TryParse(trimmed, out IPAddress? ip) && IPAddress.IsLoopback(ip);
     }
 
     private static bool HasExplicitPort80(string normalizedWithScheme)

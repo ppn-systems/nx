@@ -152,4 +152,22 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
     /// <summary>Whether this conversation is currently selected.</summary>
     [ObservableProperty]
     public partial bool IsSelected { get; set; }
+
+    internal void UpdateInPlace(
+        string timestampText,
+        string previewPrefix,
+        string previewText,
+        string draftPreviewText,
+        int unreadCount,
+        int mentionCount,
+        bool isSelected)
+    {
+        this.TimestampText = timestampText;
+        this.PreviewPrefix = previewPrefix;
+        this.PreviewText = previewText;
+        this.DraftPreviewText = draftPreviewText;
+        this.UnreadCount = unreadCount;
+        this.MentionCount = mentionCount;
+        this.IsSelected = isSelected;
+    }
 }

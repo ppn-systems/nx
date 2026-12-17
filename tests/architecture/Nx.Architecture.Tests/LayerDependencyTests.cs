@@ -7,6 +7,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using Xunit;
 
 namespace Nx.Architecture.Tests;
@@ -96,7 +97,7 @@ public sealed partial class LayerDependencyTests
         List<string> missing = [];
         foreach (ProductionProject project in RepositoryLayout.Projects)
         {
-            if (RepositoryLayout.NonReferencedProjects.Contains(project.AssemblyName))
+            if (RepositoryLayout.NonReferencedProjects.Contains(project.ProjectName))
             {
                 continue;
             }
@@ -222,15 +223,15 @@ public sealed partial class LayerDependencyTests
     public void ClientProjects_RespectMvvmAndHeadDag()
     {
         Dictionary<string, string> assemblyByPath = RepositoryLayout.Projects
-            .ToDictionary(static p => Path.GetFullPath(p.ProjectPath), static p => p.AssemblyName, StringComparer.OrdinalIgnoreCase);
+            .ToDictionary(static p => Path.GetFullPath(p.ProjectPath), static p => p.ProjectName, StringComparer.OrdinalIgnoreCase);
 
         List<string> violations = [];
 
         foreach (ProductionProject project in RepositoryLayout.Projects.Where(static p => p.Layer is "ui" or "app"))
         {
-            if (!s_allowedClientReferences.TryGetValue(project.AssemblyName, out string[]? allowed))
+            if (!s_allowedClientReferences.TryGetValue(project.ProjectName, out string[]? allowed))
             {
-                violations.Add($"Unregistered client project: {project.AssemblyName}");
+                violations.Add($"Unregistered client project: {project.ProjectName}");
                 continue;
             }
 
@@ -245,7 +246,7 @@ public sealed partial class LayerDependencyTests
                 string targetName = assemblyByPath[Path.GetFullPath(reference)];
                 if (!allowed.Contains(targetName, StringComparer.Ordinal))
                 {
-                    violations.Add($"{project.AssemblyName} -> {targetName}");
+                    violations.Add($"{project.ProjectName} -> {targetName}");
                 }
             }
         }
@@ -275,9 +276,9 @@ public sealed partial class LayerDependencyTests
                     bool matches = package.Equals(prefix, StringComparison.OrdinalIgnoreCase)
                         || package.StartsWith(prefix + ".", StringComparison.OrdinalIgnoreCase);
 
-                    if (matches && !allowedProjects.Contains(project.AssemblyName, StringComparer.Ordinal))
+                    if (matches && !allowedProjects.Contains(project.ProjectName, StringComparer.Ordinal))
                     {
-                        violations.Add($"{project.AssemblyName} references quarantined package {package}");
+                        violations.Add($"{project.ProjectName} references quarantined package {package}");
                     }
                 }
             }
@@ -522,6 +523,23 @@ public sealed partial class LayerDependencyTests
         Assert.True(
             violations.Count == 0,
             $"server/ projects must use Nalix cryptography instead of System.Security.Cryptography:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
+    }
+
+    [Fact]
+    public void DesktopHead_OutputsNxExecutableWithEmbeddedApplicationIcon()
+    {
+        ProductionProject desktop = RepositoryLayout.Projects.Single(static p => p.ProjectName == "Nx.Desktop");
+        Assert.Equal("Nx", desktop.AssemblyName);
+
+        XDocument doc = XDocument.Load(desktop.ProjectPath);
+        string? iconRel = doc.Descendants("ApplicationIcon").FirstOrDefault()?.Value.Trim();
+        Assert.False(string.IsNullOrWhiteSpace(iconRel));
+
+        string iconFullPath = Path.GetFullPath(Path.Combine(
+            Path.GetDirectoryName(desktop.ProjectPath)!,
+            iconRel!.Replace('\\', Path.DirectorySeparatorChar)));
+        Assert.True(File.Exists(iconFullPath), $"ApplicationIcon does not exist at '{iconFullPath}'.");
+        Assert.Equal(".ico", Path.GetExtension(iconFullPath), ignoreCase: true);
     }
 
     private static bool IsUserDeclaredType(Type type)

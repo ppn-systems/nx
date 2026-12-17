@@ -13,6 +13,7 @@ namespace Nx.Architecture.Tests;
 internal sealed record ProductionProject(
     string Layer,
     string ProjectPath,
+    string ProjectName,
     string AssemblyName,
     IReadOnlyList<string> ProjectReferences,
     IReadOnlyList<string> PackageReferences);
@@ -87,8 +88,9 @@ internal static class RepositoryLayout
             {
                 XDocument doc = XDocument.Load(csproj);
                 string projectDir = Path.GetDirectoryName(csproj)!;
+                string projectName = Path.GetFileNameWithoutExtension(csproj);
                 string assemblyName = doc.Descendants("AssemblyName").FirstOrDefault()?.Value.Trim()
-                    ?? Path.GetFileNameWithoutExtension(csproj);
+                    ?? projectName;
 
                 List<string> projectRefs =
                 [
@@ -106,7 +108,7 @@ internal static class RepositoryLayout
                         .Select(static v => v!),
                 ];
 
-                list.Add(new ProductionProject(layer, csproj, assemblyName, projectRefs, packageRefs));
+                list.Add(new ProductionProject(layer, csproj, projectName, assemblyName, projectRefs, packageRefs));
             }
         }
 
@@ -119,7 +121,7 @@ internal static class RepositoryLayout
 
         foreach (ProductionProject project in Projects)
         {
-            if (NonReferencedProjects.Contains(project.AssemblyName))
+            if (NonReferencedProjects.Contains(project.ProjectName))
             {
                 continue;
             }

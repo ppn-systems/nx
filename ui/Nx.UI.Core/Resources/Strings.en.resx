@@ -301,7 +301,7 @@
     <value>Send message</value>
   </data>
   <data name="ComposerPublicPlaceholder" xml:space="preserve">
-    <value>Write a message (@ to mention, / for quick replies)...</value>
+    <value>@, Message {0}</value>
   </data>
   <data name="ComposerNotePlaceholder" xml:space="preserve">
     <value>Write an internal note (staff only, never sent to customer)...</value>

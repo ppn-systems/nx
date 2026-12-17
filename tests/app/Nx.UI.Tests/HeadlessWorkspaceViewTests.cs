@@ -95,6 +95,31 @@ public sealed class HeadlessWorkspaceViewTests
                     Assert.NotNull(chatDarkFrame);
                     SaveScreenshotIfConfigured(chatDarkFrame, "02-internal-chat-dark.png");
 
+                    // 2.1 Verify switching across every Internal Chat conversation via ListBox.SelectedIndex never crashes and preserves drafts
+                    ListBox? convListBox = view.GetVisualDescendants()
+                        .OfType<ConversationListView>()
+                        .First()
+                        .GetVisualDescendants()
+                        .OfType<ListBox>()
+                        .FirstOrDefault();
+                    Assert.NotNull(convListBox);
+
+                    Guid firstRoomId = shell.ActiveWorkspace!.ActiveRoomId;
+                    shell.ActiveWorkspace.ComposerText = "Draft test";
+                    for (int idx = 1; idx < shell.ActiveWorkspace.Conversations.Count; idx++)
+                    {
+                        convListBox.SelectedIndex = idx;
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                        Assert.Equal(shell.ActiveWorkspace.Conversations[idx].RoomId, shell.ActiveWorkspace.ActiveRoomId);
+                        Assert.Contains(shell.ActiveWorkspace.ActiveRoomTitle, shell.ActiveWorkspace.ComposerWatermark, StringComparison.Ordinal);
+                    }
+
+                    convListBox.SelectedIndex = 0;
+                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                    Assert.Equal(firstRoomId, shell.ActiveWorkspace.ActiveRoomId);
+                    Assert.Equal("Draft test", shell.ActiveWorkspace.ComposerText);
+                    shell.ActiveWorkspace.ComposerText = string.Empty;
+
                     // 2a. Gear Flyout Open Above Button (Dark)
                     Button? gearButton = view.GetVisualDescendants()
                         .OfType<Button>()
