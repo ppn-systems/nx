@@ -1,0 +1,67 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+
+namespace Nx.UI.Core.Models;
+
+/// <summary>
+/// Immutable client representation of a chat message or internal agent note.
+/// </summary>
+public sealed record ChatMessageItem
+{
+    /// <summary>Server message identifier (or temporary ID while sending).</summary>
+    public required Guid MessageId { get; init; }
+
+    /// <summary>Owning room identifier.</summary>
+    public required Guid RoomId { get; init; }
+
+    /// <summary>Per-room monotonic sequence number.</summary>
+    public required long RoomSeq { get; init; }
+
+    /// <summary>Client idempotency key.</summary>
+    public Guid ClientMessageId { get; init; }
+
+    /// <summary>Sender member identifier.</summary>
+    public required Guid SenderId { get; init; }
+
+    /// <summary>Resolved sender display name.</summary>
+    public required string SenderName { get; init; }
+
+    /// <summary>Avatar palette index (<c>0..5</c>).</summary>
+    public int SenderColorIndex { get; init; }
+
+    /// <summary>Whether the message was sent by the current signed-in member.</summary>
+    public bool IsMine { get; init; }
+
+    /// <summary>Whether this is a server-generated system timeline event.</summary>
+    public bool IsSystem { get; init; }
+
+    /// <summary>Whether this is an omnichannel internal note visible only to teammates.</summary>
+    public bool IsInternalNote { get; init; }
+
+    /// <summary>Message body text (empty when recalled).</summary>
+    public string Body { get; init; } = string.Empty;
+
+    /// <summary>Optional inline quote-reply preview.</summary>
+    public QuoteReplyPreview? QuoteReply { get; init; }
+
+    /// <summary>Whether the current user is mentioned directly or via <c>@all</c>.</summary>
+    public bool MentionsMe { get; init; }
+
+    /// <summary>Whether the message has been edited.</summary>
+    public bool IsEdited { get; init; }
+
+    /// <summary>Whether the message has been recalled/unsent.</summary>
+    public bool IsRecalled { get; init; }
+
+    /// <summary>Delivery status for outgoing messages.</summary>
+    public MessageDeliveryState DeliveryState { get; init; } = MessageDeliveryState.Sent;
+
+    /// <summary>Aggregated reactions on this message.</summary>
+    public IReadOnlyList<ReactionSummaryItem> Reactions { get; init; } = [];
+
+    /// <summary>UTC creation timestamp.</summary>
+    public DateTimeOffset CreatedAtUtc { get; init; }
+}

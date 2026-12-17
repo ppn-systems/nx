@@ -1,0 +1,160 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ResourceDictionary.ThemeDictionaries>
+        <!-- Midnight Slate Dark Theme (Telegram Dark + Zalo Pro) -->
+        <ResourceDictionary x:Key="Dark">
+            <SolidColorBrush x:Key="Nx.RailBg" Color="#090E17" />
+            <SolidColorBrush x:Key="Nx.RailItemBg" Color="#141C2B" />
+            <SolidColorBrush x:Key="Nx.RailItemActiveBg" Color="#0068FF" />
+            <SolidColorBrush x:Key="Nx.RailItemActiveFg" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="Nx.RailForeground" Color="#E2E8F0" />
+            <SolidColorBrush x:Key="Nx.RailMuted" Color="#7E8DA4" />
+
+            <SolidColorBrush x:Key="Nx.SidebarBg" Color="#111827" />
+            <SolidColorBrush x:Key="Nx.Surface" Color="#0E1628" />
+            <SolidColorBrush x:Key="Nx.SurfaceRaised" Color="#172136" />
+            <SolidColorBrush x:Key="Nx.SurfaceHover" Color="#1D2940" />
+            <SolidColorBrush x:Key="Nx.SurfaceSelected" Color="#1A3257" />
+            <SolidColorBrush x:Key="Nx.SurfacePill" Color="#1E293B" />
+            <SolidColorBrush x:Key="Nx.Border" Color="#1F2D45" />
+            <SolidColorBrush x:Key="Nx.BorderStrong" Color="#2C3E5E" />
+
+            <SolidColorBrush x:Key="Nx.TextPrimary" Color="#F1F5F9" />
+            <SolidColorBrush x:Key="Nx.TextSecondary" Color="#CBD5E1" />
+            <SolidColorBrush x:Key="Nx.TextMuted" Color="#8899B0" />
+            <SolidColorBrush x:Key="Nx.TextOnAccent" Color="#FFFFFF" />
+
+            <SolidColorBrush x:Key="Nx.Accent" Color="#0A7CFF" />
+            <SolidColorBrush x:Key="Nx.AccentHover" Color="#298EFF" />
+            <SolidColorBrush x:Key="Nx.AccentSoft" Color="#163561" />
+
+            <SolidColorBrush x:Key="Nx.BubbleOther" Color="#1B263B" />
+            <SolidColorBrush x:Key="Nx.BubbleOtherBorder" Color="#293854" />
+            <LinearGradientBrush x:Key="Nx.BubbleMine" StartPoint="0%,0%" EndPoint="100%,100%">
+                <GradientStop Color="#0062FF" Offset="0" />
+                <GradientStop Color="#008BFF" Offset="1" />
+            </LinearGradientBrush>
+            <SolidColorBrush x:Key="Nx.QuoteBarMine" Color="#B8DCFF" />
+            <SolidColorBrush x:Key="Nx.QuoteBgMine" Color="#26FFFFFF" />
+            <SolidColorBrush x:Key="Nx.QuoteBgOther" Color="#162033" />
+
+            <SolidColorBrush x:Key="Nx.MentionRowBg" Color="#1A263C" />
+            <SolidColorBrush x:Key="Nx.HighlightRowBg" Color="#26406B" />
+
+            <SolidColorBrush x:Key="Nx.InternalNoteBackground" Color="#31220B" />
+            <SolidColorBrush x:Key="Nx.InternalNoteBorder" Color="#D97706" />
+            <SolidColorBrush x:Key="Nx.InternalNoteText" Color="#FDE68A" />
+            <SolidColorBrush x:Key="Nx.InternalNoteAccent" Color="#F59E0B" />
+
+            <SolidColorBrush x:Key="Nx.OverseeBannerBg" Color="#1F2437" />
+            <SolidColorBrush x:Key="Nx.OverseeBannerBorder" Color="#4F46E5" />
+            <SolidColorBrush x:Key="Nx.OverseeText" Color="#C7D2FE" />
+
+            <SolidColorBrush x:Key="Nx.PinnedBannerBg" Color="#142038" />
+            <SolidColorBrush x:Key="Nx.ReactionBg" Color="#1E2B44" />
+            <SolidColorBrush x:Key="Nx.ReactionMineBg" Color="#15407A" />
+            <SolidColorBrush x:Key="Nx.ReactionMineBorder" Color="#2D7FF9" />
+
+            <SolidColorBrush x:Key="Nx.Online" Color="#22C55E" />
+            <SolidColorBrush x:Key="Nx.UnreadBadge" Color="#EF4444" />
+            <SolidColorBrush x:Key="Nx.Danger" Color="#F87171" />
+            <SolidColorBrush x:Key="Nx.DangerBg" Color="#3B161B" />
+            <SolidColorBrush x:Key="Nx.Success" Color="#34D399" />
+            <SolidColorBrush x:Key="Nx.SuccessBg" Color="#0F2E24" />
+            <SolidColorBrush x:Key="Nx.ZaloBadge" Color="#0068FF" />
+            <SolidColorBrush x:Key="Nx.MessengerBadge" Color="#7C3AED" />
+            <SolidColorBrush x:Key="Nx.BackdropScrim" Color="#99040812" />
+        </ResourceDictionary>
+
+        <!-- Crisp Daylight Theme (Zalo PC + Messenger Light) -->
+        <ResourceDictionary x:Key="Light">
+            <SolidColorBrush x:Key="Nx.RailBg" Color="#005AE0" />
+            <SolidColorBrush x:Key="Nx.RailItemBg" Color="#1AFFFFFF" />
+            <SolidColorBrush x:Key="Nx.RailItemActiveBg" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="Nx.RailItemActiveFg" Color="#005AE0" />
+            <SolidColorBrush x:Key="Nx.RailForeground" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="Nx.RailMuted" Color="#BFD9FF" />
+
+            <SolidColorBrush x:Key="Nx.SidebarBg" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="Nx.Surface" Color="#EDF2F8" />
+            <SolidColorBrush x:Key="Nx.SurfaceRaised" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="Nx.SurfaceHover" Color="#F1F5F9" />
+            <SolidColorBrush x:Key="Nx.SurfaceSelected" Color="#E5F0FF" />
+            <SolidColorBrush x:Key="Nx.SurfacePill" Color="#E2E8F0" />
+            <SolidColorBrush x:Key="Nx.Border" Color="#E2E8F0" />
+            <SolidColorBrush x:Key="Nx.BorderStrong" Color="#CBD5E1" />
+
+            <SolidColorBrush x:Key="Nx.TextPrimary" Color="#0F172A" />
+            <SolidColorBrush x:Key="Nx.TextSecondary" Color="#334155" />
+            <SolidColorBrush x:Key="Nx.TextMuted" Color="#64748B" />
+            <SolidColorBrush x:Key="Nx.TextOnAccent" Color="#FFFFFF" />
+
+            <SolidColorBrush x:Key="Nx.Accent" Color="#0068FF" />
+            <SolidColorBrush x:Key="Nx.AccentHover" Color="#0054D1" />
+            <SolidColorBrush x:Key="Nx.AccentSoft" Color="#DBEAFE" />
+
+            <SolidColorBrush x:Key="Nx.BubbleOther" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="Nx.BubbleOtherBorder" Color="#DDE5EF" />
+            <LinearGradientBrush x:Key="Nx.BubbleMine" StartPoint="0%,0%" EndPoint="100%,100%">
+                <GradientStop Color="#0068FF" Offset="0" />
+                <GradientStop Color="#0084FF" Offset="1" />
+            </LinearGradientBrush>
+            <SolidColorBrush x:Key="Nx.QuoteBarMine" Color="#D4EAFF" />
+            <SolidColorBrush x:Key="Nx.QuoteBgMine" Color="#26FFFFFF" />
+            <SolidColorBrush x:Key="Nx.QuoteBgOther" Color="#F1F5F9" />
+
+            <SolidColorBrush x:Key="Nx.MentionRowBg" Color="#E0EDFF" />
+            <SolidColorBrush x:Key="Nx.HighlightRowBg" Color="#CFE2FF" />
+
+            <SolidColorBrush x:Key="Nx.InternalNoteBackground" Color="#FFFBEB" />
+            <SolidColorBrush x:Key="Nx.InternalNoteBorder" Color="#F59E0B" />
+            <SolidColorBrush x:Key="Nx.InternalNoteText" Color="#92400E" />
+            <SolidColorBrush x:Key="Nx.InternalNoteAccent" Color="#D97706" />
+
+            <SolidColorBrush x:Key="Nx.OverseeBannerBg" Color="#EEF2FF" />
+            <SolidColorBrush x:Key="Nx.OverseeBannerBorder" Color="#6366F1" />
+            <SolidColorBrush x:Key="Nx.OverseeText" Color="#3730A3" />
+
+            <SolidColorBrush x:Key="Nx.PinnedBannerBg" Color="#F8FAFC" />
+            <SolidColorBrush x:Key="Nx.ReactionBg" Color="#F1F5F9" />
+            <SolidColorBrush x:Key="Nx.ReactionMineBg" Color="#DBEAFE" />
+            <SolidColorBrush x:Key="Nx.ReactionMineBorder" Color="#3B82F6" />
+
+            <SolidColorBrush x:Key="Nx.Online" Color="#22C55E" />
+            <SolidColorBrush x:Key="Nx.UnreadBadge" Color="#EF4444" />
+            <SolidColorBrush x:Key="Nx.Danger" Color="#DC2626" />
+            <SolidColorBrush x:Key="Nx.DangerBg" Color="#FEF2F2" />
+            <SolidColorBrush x:Key="Nx.Success" Color="#059669" />
+            <SolidColorBrush x:Key="Nx.SuccessBg" Color="#ECFDF5" />
+            <SolidColorBrush x:Key="Nx.ZaloBadge" Color="#0068FF" />
+            <SolidColorBrush x:Key="Nx.MessengerBadge" Color="#7C3AED" />
+            <SolidColorBrush x:Key="Nx.BackdropScrim" Color="#660F172A" />
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+
+    <!-- Deterministic 6-color avatar gradients -->
+    <LinearGradientBrush x:Key="Nx.Avatar0" StartPoint="0%,0%" EndPoint="100%,100%">
+        <GradientStop Color="#2563EB" Offset="0" />
+        <GradientStop Color="#06B6D4" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Nx.Avatar1" StartPoint="0%,0%" EndPoint="100%,100%">
+        <GradientStop Color="#7C3AED" Offset="0" />
+        <GradientStop Color="#EC4899" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Nx.Avatar2" StartPoint="0%,0%" EndPoint="100%,100%">
+        <GradientStop Color="#059669" Offset="0" />
+        <GradientStop Color="#14B8A6" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Nx.Avatar3" StartPoint="0%,0%" EndPoint="100%,100%">
+        <GradientStop Color="#EA580C" Offset="0" />
+        <GradientStop Color="#F59E0B" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Nx.Avatar4" StartPoint="0%,0%" EndPoint="100%,100%">
+        <GradientStop Color="#4F46E5" Offset="0" />
+        <GradientStop Color="#3B82F6" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Nx.Avatar5" StartPoint="0%,0%" EndPoint="100%,100%">
+        <GradientStop Color="#BE123C" Offset="0" />
+        <GradientStop Color="#F43F5E" Offset="1" />
+    </LinearGradientBrush>
+</ResourceDictionary>

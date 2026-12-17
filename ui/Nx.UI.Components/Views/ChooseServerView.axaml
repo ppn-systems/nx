@@ -1,0 +1,241 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Onboarding;assembly=Nx.UI.ViewModels"
+             x:Class="Nx.UI.Components.Views.ChooseServerView"
+             x:DataType="vm:ChooseServerViewModel"
+             Background="{DynamicResource Nx.Surface}">
+    <Grid HorizontalAlignment="Center"
+          VerticalAlignment="Center"
+          Margin="24"
+          MaxWidth="960">
+        <Border Background="{DynamicResource Nx.SurfaceRaised}"
+                BorderBrush="{DynamicResource Nx.Border}"
+                BorderThickness="1"
+                CornerRadius="20"
+                Padding="36"
+                BoxShadow="0 20 60 0 #33000000">
+            <Grid ColumnDefinitions="1.05*,32,1.15*">
+                <!-- Left: Brand Story & Trust Guarantees -->
+                <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="20">
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <Border Width="44"
+                                Height="44"
+                                CornerRadius="13"
+                                Background="{DynamicResource Nx.Accent}">
+                            <TextBlock Text="Nx"
+                                       FontSize="19"
+                                       FontWeight="Bold"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource Nx.TextOnAccent}" />
+                        </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Nx Workspace"
+                                       FontSize="18"
+                                       FontWeight="Bold"
+                                       Foreground="{DynamicResource Nx.TextPrimary}" />
+                            <TextBlock Text="Nalix Realtime · X25519 Pinning"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource Nx.TextMuted}" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <TextBlock Text="{Binding HeroTitle}"
+                               FontSize="26"
+                               FontWeight="Bold"
+                               TextWrapping="Wrap"
+                               LineHeight="34"
+                               Foreground="{DynamicResource Nx.TextPrimary}" />
+
+                    <TextBlock Text="{Binding HeroSubtitle}"
+                               FontSize="14"
+                               TextWrapping="Wrap"
+                               LineHeight="22"
+                               Foreground="{DynamicResource Nx.TextSecondary}" />
+
+                    <StackPanel Spacing="12" Margin="0,4,0,0">
+                        <Border Background="{DynamicResource Nx.Surface}"
+                                CornerRadius="12"
+                                Padding="14,12">
+                            <Grid ColumnDefinitions="Auto,10,*">
+                                <PathIcon Grid.Column="0"
+                                          Data="{DynamicResource Nx.Icon.ShieldCheck}"
+                                          Width="18"
+                                          Height="18"
+                                          VerticalAlignment="Center"
+                                          Foreground="{DynamicResource Nx.Success}" />
+                                <TextBlock Grid.Column="2"
+                                           Text="Xác minh kích hoạt Tenant Registry &amp; ghim khóa X25519"
+                                           FontSize="13"
+                                           VerticalAlignment="Center"
+                                           TextWrapping="Wrap"
+                                           Foreground="{DynamicResource Nx.TextSecondary}" />
+                            </Grid>
+                        </Border>
+
+                        <Border Background="{DynamicResource Nx.Surface}"
+                                CornerRadius="12"
+                                Padding="14,12">
+                            <Grid ColumnDefinitions="Auto,10,*">
+                                <PathIcon Grid.Column="0"
+                                          Data="{DynamicResource Nx.Icon.Headset}"
+                                          Width="18"
+                                          Height="18"
+                                          VerticalAlignment="Center"
+                                          Foreground="{DynamicResource Nx.Accent}" />
+                                <TextBlock Grid.Column="2"
+                                           Text="Chat nội bộ &amp; Hộp thư đa kênh Zalo / Facebook Messenger"
+                                           FontSize="13"
+                                           VerticalAlignment="Center"
+                                           TextWrapping="Wrap"
+                                           Foreground="{DynamicResource Nx.TextSecondary}" />
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- Right: Server Verification & Sign-In Card -->
+                <Border Grid.Column="2"
+                        Background="{DynamicResource Nx.Surface}"
+                        BorderBrush="{DynamicResource Nx.Border}"
+                        BorderThickness="1"
+                        CornerRadius="16"
+                        Padding="24">
+                    <StackPanel Spacing="16">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Text="{Binding ServerInputLabel}"
+                                       FontSize="13"
+                                       FontWeight="SemiBold"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource Nx.TextSecondary}" />
+                            <Button Grid.Column="1"
+                                    Content="Đóng"
+                                    IsVisible="{Binding CanCancel}"
+                                    Command="{Binding CancelCommand}"
+                                    Padding="10,4"
+                                    CornerRadius="8"
+                                    Background="Transparent"
+                                    Foreground="{DynamicResource Nx.TextMuted}" />
+                        </Grid>
+
+                        <TextBox Text="{Binding ServerUrlInput, Mode=TwoWay}"
+                                 PlaceholderText="https://chat.congty.vn"
+                                 Padding="14,11"
+                                 CornerRadius="10"
+                                 FontSize="14"
+                                 Background="{DynamicResource Nx.SurfaceRaised}"
+                                 BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                 Foreground="{DynamicResource Nx.TextPrimary}" />
+
+                        <Button Command="{Binding VerifyServerCommand}"
+                                IsEnabled="{Binding !IsBusy}"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center"
+                                Padding="16,11"
+                                CornerRadius="10"
+                                FontWeight="SemiBold"
+                                FontSize="14"
+                                Background="{DynamicResource Nx.Accent}"
+                                Foreground="{DynamicResource Nx.TextOnAccent}"
+                                Content="{Binding VerifyButtonLabel}" />
+
+                        <!-- Error Banner -->
+                        <Border IsVisible="{Binding HasError}"
+                                Background="{DynamicResource Nx.DangerBg}"
+                                BorderBrush="{DynamicResource Nx.Danger}"
+                                BorderThickness="1"
+                                CornerRadius="10"
+                                Padding="12">
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="{Binding ErrorTitle}"
+                                           FontWeight="SemiBold"
+                                           FontSize="13"
+                                           Foreground="{DynamicResource Nx.Danger}" />
+                                <TextBlock Text="{Binding ErrorMessage}"
+                                           FontSize="12"
+                                           TextWrapping="Wrap"
+                                           Foreground="{DynamicResource Nx.TextSecondary}" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Verified Server Identity + OIDC Providers -->
+                        <Border IsVisible="{Binding HasVerifiedServer}"
+                                Background="{DynamicResource Nx.SuccessBg}"
+                                BorderBrush="{DynamicResource Nx.Success}"
+                                BorderThickness="1"
+                                CornerRadius="12"
+                                Padding="14">
+                            <StackPanel Spacing="12">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Text="{Binding VerifiedServerName}"
+                                                   FontWeight="Bold"
+                                                   FontSize="15"
+                                                   Foreground="{DynamicResource Nx.TextPrimary}" />
+                                        <TextBlock Text="{Binding VerifiedServerHost}"
+                                                   FontSize="12"
+                                                   Foreground="{DynamicResource Nx.TextMuted}" />
+                                    </StackPanel>
+                                    <Border Grid.Column="1"
+                                            Background="{DynamicResource Nx.AccentSoft}"
+                                            CornerRadius="6"
+                                            Padding="8,3"
+                                            VerticalAlignment="Top">
+                                        <TextBlock Text="{Binding VerifiedDeploymentBadge}"
+                                                   FontSize="11"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource Nx.Accent}" />
+                                    </Border>
+                                </Grid>
+
+                                <TextBlock FontSize="11"
+                                           FontFamily="Consolas, monospace"
+                                           Foreground="{DynamicResource Nx.Success}">
+                                    <Run Text="X25519 Pin: " />
+                                    <Run Text="{Binding VerifiedKeyFingerprint}" />
+                                </TextBlock>
+
+                                <Button Command="{Binding SignInGoogleCommand}"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Center"
+                                        Padding="14,10"
+                                        CornerRadius="10"
+                                        FontWeight="SemiBold"
+                                        Background="{DynamicResource Nx.SurfaceRaised}"
+                                        BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                        BorderThickness="1"
+                                        Foreground="{DynamicResource Nx.TextPrimary}"
+                                        Content="{Binding GoogleButtonLabel}" />
+
+                                <Button Command="{Binding SignInEntraCommand}"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Center"
+                                        Padding="14,10"
+                                        CornerRadius="10"
+                                        FontWeight="SemiBold"
+                                        Background="{DynamicResource Nx.SurfaceRaised}"
+                                        BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                        BorderThickness="1"
+                                        Foreground="{DynamicResource Nx.TextPrimary}"
+                                        Content="{Binding EntraButtonLabel}" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="0,2" />
+
+                        <Button Command="{Binding EnterShowcaseCommand}"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center"
+                                Padding="14,11"
+                                CornerRadius="10"
+                                FontWeight="SemiBold"
+                                FontSize="13"
+                                Background="{DynamicResource Nx.SurfacePill}"
+                                Foreground="{DynamicResource Nx.TextPrimary}"
+                                Content="{Binding ShowcaseButtonLabel}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

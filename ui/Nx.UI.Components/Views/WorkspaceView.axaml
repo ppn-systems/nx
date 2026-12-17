@@ -1,0 +1,321 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="clr-namespace:Nx.UI.ViewModels.Shell;assembly=Nx.UI.ViewModels"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:core="clr-namespace:Nx.UI.Core.Models;assembly=Nx.UI.Core"
+             xmlns:views="clr-namespace:Nx.UI.Components.Views"
+             x:Class="Nx.UI.Components.Views.WorkspaceView"
+             x:DataType="shell:AppShellViewModel"
+             Background="{DynamicResource Nx.Surface}">
+    <Grid>
+        <Grid ColumnDefinitions="68,Auto,*,Auto">
+            <!-- 1. Zalo-style Left Navigation Rail (Servers + Sections + Theme/Locale/SignOut) -->
+            <Border Grid.Column="0"
+                    Background="{DynamicResource Nx.RailBg}"
+                    Padding="0,12">
+                <Grid RowDefinitions="Auto,*,Auto">
+                    <!-- App Brand + Server Scopes -->
+                    <StackPanel Grid.Row="0" Spacing="10" HorizontalAlignment="Center">
+                        <ItemsControl ItemsSource="{Binding Servers}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ServerRailItemViewModel">
+                                    <Grid Margin="0,2" HorizontalAlignment="Center">
+                                        <Button Command="{Binding SelectCommand}"
+                                                ToolTip.Tip="{Binding OrganizationName}"
+                                                AutomationProperties.Name="{Binding OrganizationName}"
+                                                Width="44"
+                                                Height="44"
+                                                Padding="0"
+                                                CornerRadius="14"
+                                                Classes.active="{Binding IsSelected}">
+                                            <Button.Styles>
+                                                <Style Selector="Button">
+                                                    <Setter Property="Background" Value="{DynamicResource Nx.RailItemBg}" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource Nx.RailForeground}" />
+                                                </Style>
+                                                <Style Selector="Button.active">
+                                                    <Setter Property="Background" Value="{DynamicResource Nx.RailItemActiveBg}" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource Nx.RailItemActiveFg}" />
+                                                </Style>
+                                            </Button.Styles>
+                                            <TextBlock Text="{Binding Initials}"
+                                                       FontWeight="Bold"
+                                                       FontSize="14"
+                                                       HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center" />
+                                        </Button>
+
+                                        <Border IsVisible="{Binding HasBadge}"
+                                                Background="{DynamicResource Nx.UnreadBadge}"
+                                                CornerRadius="999"
+                                                MinWidth="18"
+                                                Height="18"
+                                                Padding="4,0"
+                                                HorizontalAlignment="Right"
+                                                VerticalAlignment="Top"
+                                                Margin="0,-3,-4,0">
+                                            <TextBlock Text="{Binding BadgeText}"
+                                                       FontSize="10"
+                                                       FontWeight="Bold"
+                                                       HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource Nx.TextOnAccent}" />
+                                        </Border>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <Button Command="{Binding ShowAddServerCommand}"
+                                AutomationProperties.Name="Thêm máy chủ"
+                                ToolTip.Tip="Thêm máy chủ"
+                                Width="40"
+                                Height="40"
+                                Padding="0"
+                                CornerRadius="12"
+                                Background="{DynamicResource Nx.RailItemBg}"
+                                Foreground="{DynamicResource Nx.RailForeground}">
+                            <PathIcon Data="{DynamicResource Nx.Icon.Plus}" Width="16" Height="16" />
+                        </Button>
+
+                        <Border Height="1" Width="32" Background="{DynamicResource Nx.RailMuted}" Opacity="0.25" Margin="0,4" />
+
+                        <!-- Internal Chat vs Omnichannel Section Switcher -->
+                        <StackPanel DataContext="{Binding ActiveWorkspace}"
+                                    x:DataType="vm:WorkspaceViewModel"
+                                    Spacing="8"
+                                    HorizontalAlignment="Center">
+                            <Grid>
+                                <Button Command="{Binding SwitchSectionCommand}"
+                                        CommandParameter="{x:Static core:WorkspaceSection.InternalChat}"
+                                        AutomationProperties.Name="Chat nội bộ"
+                                        ToolTip.Tip="Chat nội bộ"
+                                        Width="44"
+                                        Height="44"
+                                        Padding="0"
+                                        CornerRadius="13"
+                                        Classes.active="{Binding IsInternalChatSection}">
+                                    <Button.Styles>
+                                        <Style Selector="Button">
+                                            <Setter Property="Background" Value="Transparent" />
+                                            <Setter Property="Foreground" Value="{DynamicResource Nx.RailMuted}" />
+                                        </Style>
+                                        <Style Selector="Button.active">
+                                            <Setter Property="Background" Value="{DynamicResource Nx.RailItemBg}" />
+                                            <Setter Property="Foreground" Value="{DynamicResource Nx.RailForeground}" />
+                                        </Style>
+                                    </Button.Styles>
+                                    <PathIcon Data="{DynamicResource Nx.Icon.Chat}" Width="20" Height="20" />
+                                </Button>
+
+                                <Border IsVisible="{Binding HasInternalUnread}"
+                                        Background="{DynamicResource Nx.UnreadBadge}"
+                                        CornerRadius="999"
+                                        MinWidth="18"
+                                        Height="18"
+                                        Padding="4,0"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Top"
+                                        Margin="0,-2,-3,0">
+                                    <TextBlock Text="{Binding InternalUnreadTotal}"
+                                               FontSize="10"
+                                               FontWeight="Bold"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource Nx.TextOnAccent}" />
+                                </Border>
+                            </Grid>
+
+                            <Grid>
+                                <Button Command="{Binding SwitchSectionCommand}"
+                                        CommandParameter="{x:Static core:WorkspaceSection.Omnichannel}"
+                                        AutomationProperties.Name="Hộp thư đa kênh"
+                                        ToolTip.Tip="Đa kênh Zalo / Facebook"
+                                        Width="44"
+                                        Height="44"
+                                        Padding="0"
+                                        CornerRadius="13"
+                                        Classes.active="{Binding IsOmnichannelSection}">
+                                    <Button.Styles>
+                                        <Style Selector="Button">
+                                            <Setter Property="Background" Value="Transparent" />
+                                            <Setter Property="Foreground" Value="{DynamicResource Nx.RailMuted}" />
+                                        </Style>
+                                        <Style Selector="Button.active">
+                                            <Setter Property="Background" Value="{DynamicResource Nx.RailItemBg}" />
+                                            <Setter Property="Foreground" Value="{DynamicResource Nx.RailForeground}" />
+                                        </Style>
+                                    </Button.Styles>
+                                    <PathIcon Data="{DynamicResource Nx.Icon.Headset}" Width="20" Height="20" />
+                                </Button>
+
+                                <Border IsVisible="{Binding HasOmnichannelUnread}"
+                                        Background="{DynamicResource Nx.UnreadBadge}"
+                                        CornerRadius="999"
+                                        MinWidth="18"
+                                        Height="18"
+                                        Padding="4,0"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Top"
+                                        Margin="0,-2,-3,0">
+                                    <TextBlock Text="{Binding OmnichannelUnreadTotal}"
+                                               FontSize="10"
+                                               FontWeight="Bold"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource Nx.TextOnAccent}" />
+                                </Border>
+                            </Grid>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- Bottom Rail Controls: Theme, Locale, SignOut -->
+                    <StackPanel Grid.Row="2" Spacing="8" HorizontalAlignment="Center">
+                        <Button Command="{Binding ToggleLocaleCommand}"
+                                AutomationProperties.Name="Đổi ngôn ngữ"
+                                ToolTip.Tip="Đổi ngôn ngữ VI / EN"
+                                Width="42"
+                                Height="34"
+                                Padding="0"
+                                CornerRadius="10"
+                                Background="{DynamicResource Nx.RailItemBg}"
+                                Foreground="{DynamicResource Nx.RailForeground}">
+                            <TextBlock Text="{Binding LocaleLabel}"
+                                       FontSize="11.5"
+                                       FontWeight="Bold"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                        </Button>
+
+                        <Button Command="{Binding CycleThemeCommand}"
+                                AutomationProperties.Name="Đổi giao diện Sáng/Tối"
+                                ToolTip.Tip="{Binding ThemeLabel}"
+                                Width="42"
+                                Height="36"
+                                Padding="0"
+                                CornerRadius="10"
+                                Background="{DynamicResource Nx.RailItemBg}"
+                                Foreground="{DynamicResource Nx.RailForeground}">
+                            <PathIcon Data="{DynamicResource Nx.Icon.Theme}" Width="16" Height="16" />
+                        </Button>
+
+                        <Button Command="{Binding SignOutActiveScopeCommand}"
+                                AutomationProperties.Name="Đăng xuất máy chủ hiện tại"
+                                ToolTip.Tip="Đăng xuất"
+                                Width="42"
+                                Height="36"
+                                Padding="0"
+                                CornerRadius="10"
+                                Background="Transparent"
+                                Foreground="{DynamicResource Nx.RailMuted}">
+                            <PathIcon Data="{DynamicResource Nx.Icon.SignOut}" Width="17" Height="17" />
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- 2. Conversation List Sidebar -->
+            <Border x:Name="ListPaneHost"
+                    Grid.Column="1"
+                    Width="316"
+                    BorderBrush="{DynamicResource Nx.Border}"
+                    BorderThickness="0,0,1,0">
+                <views:ConversationListView DataContext="{Binding ActiveWorkspace}" />
+            </Border>
+
+            <!-- 3. Conversation Timeline & Composer -->
+            <Border x:Name="TimelinePaneHost" Grid.Column="2">
+                <views:ConversationTimelineView x:Name="TimelineView" DataContext="{Binding ActiveWorkspace}" />
+            </Border>
+
+            <!-- 4. Contextual Details Drawer -->
+            <Border x:Name="DetailsPaneHost"
+                    Grid.Column="3"
+                    Width="292"
+                    BorderBrush="{DynamicResource Nx.Border}"
+                    BorderThickness="1,0,0,0"
+                    IsVisible="{Binding ActiveWorkspace.IsDetailsPaneOpen, FallbackValue=False}">
+                <views:ConversationDetailsView DataContext="{Binding ActiveWorkspace}" />
+            </Border>
+        </Grid>
+
+        <!-- Create Channel Modal Overlay -->
+        <Border DataContext="{Binding ActiveWorkspace}"
+                x:DataType="vm:WorkspaceViewModel"
+                IsVisible="{Binding IsCreateChannelOpen, FallbackValue=False}"
+                Background="{DynamicResource Nx.BackdropScrim}">
+            <Border Background="{DynamicResource Nx.SurfaceRaised}"
+                    BorderBrush="{DynamicResource Nx.BorderStrong}"
+                    BorderThickness="1"
+                    CornerRadius="18"
+                    Padding="24"
+                    Width="420"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    BoxShadow="0 20 50 0 #55000000">
+                <StackPanel Spacing="14">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Text="Tạo kênh trò chuyện mới"
+                                   FontSize="17"
+                                   FontWeight="Bold"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource Nx.TextPrimary}" />
+                        <Button Grid.Column="1"
+                                Command="{Binding CloseCreateChannelCommand}"
+                                AutomationProperties.Name="Đóng"
+                                Width="30"
+                                Height="30"
+                                Padding="0"
+                                CornerRadius="8"
+                                Background="Transparent"
+                                Foreground="{DynamicResource Nx.TextMuted}">
+                            <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="15" Height="15" />
+                        </Button>
+                    </Grid>
+
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="Tên kênh" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextSecondary}" />
+                        <TextBox Text="{Binding NewChannelName, Mode=TwoWay}"
+                                 PlaceholderText="ví dụ: dự-án-nx-mobile"
+                                 Padding="12,9"
+                                 CornerRadius="10"
+                                 Background="{DynamicResource Nx.Surface}"
+                                 BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                 Foreground="{DynamicResource Nx.TextPrimary}" />
+                    </StackPanel>
+
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="Chủ đề (tùy chọn)" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextSecondary}" />
+                        <TextBox Text="{Binding NewChannelTopic, Mode=TwoWay}"
+                                 PlaceholderText="Mô tả ngắn gọn mục đích của kênh"
+                                 Padding="12,9"
+                                 CornerRadius="10"
+                                 Background="{DynamicResource Nx.Surface}"
+                                 BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                 Foreground="{DynamicResource Nx.TextPrimary}" />
+                    </StackPanel>
+
+                    <CheckBox IsChecked="{Binding NewChannelIsPrivate, Mode=TwoWay}"
+                              Content="Kênh riêng tư (chỉ thành viên được mời mới thấy)"
+                              Foreground="{DynamicResource Nx.TextSecondary}" />
+
+                    <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" Margin="0,6,0,0">
+                        <Button Command="{Binding CloseCreateChannelCommand}"
+                                Content="Hủy"
+                                Padding="14,8"
+                                CornerRadius="9"
+                                Background="{DynamicResource Nx.SurfacePill}"
+                                Foreground="{DynamicResource Nx.TextPrimary}" />
+                        <Button Command="{Binding CreateChannelCommand}"
+                                Content="Tạo kênh"
+                                Padding="16,8"
+                                CornerRadius="9"
+                                FontWeight="SemiBold"
+                                Background="{DynamicResource Nx.Accent}"
+                                Foreground="{DynamicResource Nx.TextOnAccent}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Border>
+    </Grid>
+</UserControl>

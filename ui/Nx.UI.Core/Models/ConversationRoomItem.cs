@@ -1,0 +1,91 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+
+namespace Nx.UI.Core.Models;
+
+/// <summary>
+/// Immutable client representation of an internal chat room or omnichannel customer conversation.
+/// </summary>
+public sealed record ConversationRoomItem
+{
+    /// <summary>Room identifier.</summary>
+    public required Guid RoomId { get; init; }
+
+    /// <summary>Workspace section.</summary>
+    public required WorkspaceSection Section { get; init; }
+
+    /// <summary>Room kind.</summary>
+    public required ConversationKind Kind { get; init; }
+
+    /// <summary>External channel provider for omnichannel conversations.</summary>
+    public ExternalChannelKind ExternalChannel { get; init; }
+
+    /// <summary>Display title (channel name, DM peer name, or merged customer name).</summary>
+    public required string Title { get; init; }
+
+    /// <summary>Room topic or channel subtitle.</summary>
+    public string Topic { get; init; } = string.Empty;
+
+    /// <summary>Avatar palette index (<c>0..5</c>).</summary>
+    public int AvatarColorIndex { get; init; }
+
+    /// <summary>Whether the peer/customer is online.</summary>
+    public bool IsOnline { get; init; }
+
+    /// <summary>Whether the conversation is pinned to the top.</summary>
+    public bool IsPinned { get; init; }
+
+    /// <summary>Whether notifications are muted.</summary>
+    public bool IsMuted { get; init; }
+
+    /// <summary>Whether the room is in audited read-only oversee mode (hides composer).</summary>
+    public bool IsOverseeReadOnly { get; init; }
+
+    /// <summary>Current room head sequence.</summary>
+    public long LastSeq { get; init; }
+
+    /// <summary>Highest read sequence acknowledged by this member.</summary>
+    public long LastReadSeq { get; init; }
+
+    /// <summary>Unread message count.</summary>
+    public int UnreadCount { get; init; }
+
+    /// <summary>Direct mention count.</summary>
+    public int MentionCount { get; init; }
+
+    /// <summary>Member count for channels.</summary>
+    public int MemberCount { get; init; }
+
+    /// <summary>Preview snippet of the latest message.</summary>
+    public string LastMessagePreview { get; init; } = string.Empty;
+
+    /// <summary>Sender prefix for the preview snippet (e.g. <c>Bạn: </c> or <c>Minh Anh: </c>).</summary>
+    public string LastMessageSenderPrefix { get; init; } = string.Empty;
+
+    /// <summary>UTC timestamp of the latest activity.</summary>
+    public DateTimeOffset LastActivityAtUtc { get; init; }
+
+    /// <summary>Optional pinned message banner preview.</summary>
+    public string? PinnedMessagePreview { get; init; }
+
+    /// <summary>Optional pinned message ID for jump-to-pin.</summary>
+    public Guid? PinnedMessageId { get; init; }
+
+    /// <summary>Assigned agent name (omnichannel).</summary>
+    public string AssigneeName { get; init; } = string.Empty;
+
+    /// <summary>Customer phone or external handle (omnichannel).</summary>
+    public string CustomerHandle { get; init; } = string.Empty;
+
+    /// <summary>Whether Zalo &amp; Messenger identities are merged on this contact (omnichannel).</summary>
+    public string LinkedChannelsSummary { get; init; } = string.Empty;
+
+    /// <summary>Remaining 24-hour Messenger reply window label, if applicable.</summary>
+    public string MessengerWindowStatus { get; init; } = string.Empty;
+
+    /// <summary>Conversation tags (omnichannel).</summary>
+    public IReadOnlyList<string> Tags { get; init; } = [];
+}

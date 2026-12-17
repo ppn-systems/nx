@@ -1,0 +1,184 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:core="clr-namespace:Nx.UI.Core.Models;assembly=Nx.UI.Core"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             x:Class="Nx.UI.Components.Views.ConversationDetailsView"
+             x:DataType="vm:WorkspaceViewModel"
+             Background="{DynamicResource Nx.SidebarBg}">
+    <ScrollViewer Padding="16">
+        <StackPanel Spacing="18">
+            <!-- Header Identity -->
+            <StackPanel HorizontalAlignment="Center" Spacing="10" Margin="0,6,0,0">
+                <controls:AvatarBadgeControl Initials="{Binding ActiveRoomInitials}"
+                                             ColorIndex="{Binding ActiveRoomColorIndex}"
+                                             IsOnline="{Binding ActiveRoomIsOnline}"
+                                             AvatarSize="64"
+                                             InitialsFontSize="21"
+                                             HorizontalAlignment="Center" />
+                <TextBlock Text="{Binding ActiveRoomTitle}"
+                           FontSize="16"
+                           FontWeight="Bold"
+                           HorizontalAlignment="Center"
+                           TextAlignment="Center"
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource Nx.TextPrimary}" />
+                <TextBlock Text="{Binding ActiveRoomSubtitle}"
+                           FontSize="12"
+                           HorizontalAlignment="Center"
+                           TextAlignment="Center"
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource Nx.TextMuted}" />
+            </StackPanel>
+
+            <Border Height="1" Background="{DynamicResource Nx.Border}" />
+
+            <!-- Omnichannel Customer Profile, Merged Identities, 24h Window & Quick Replies -->
+            <StackPanel IsVisible="{Binding IsOmnichannelRoom}" Spacing="14">
+                <Border IsVisible="{Binding HasMessengerWindowStatus}"
+                        Background="{DynamicResource Nx.AccentSoft}"
+                        CornerRadius="10"
+                        Padding="12,9">
+                    <TextBlock Text="{Binding DetailsMessengerWindow}"
+                               FontSize="12"
+                               FontWeight="SemiBold"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource Nx.Accent}" />
+                </Border>
+
+                <StackPanel Spacing="4">
+                    <TextBlock Text="HỒ SƠ HỢP NHẤT"
+                               FontSize="11"
+                               FontWeight="Bold"
+                               Foreground="{DynamicResource Nx.TextMuted}" />
+                    <Border Background="{DynamicResource Nx.Surface}"
+                            BorderBrush="{DynamicResource Nx.Border}"
+                            BorderThickness="1"
+                            CornerRadius="10"
+                            Padding="12,10">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="{Binding DetailsLinkedChannels}"
+                                       FontSize="13"
+                                       FontWeight="SemiBold"
+                                       TextWrapping="Wrap"
+                                       Foreground="{DynamicResource Nx.TextPrimary}" />
+                            <TextBlock Text="{Binding DetailsCustomerHandle}"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource Nx.TextMuted}" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel Spacing="4">
+                    <TextBlock Text="NHÂN VIÊN PHỤ TRÁCH"
+                               FontSize="11"
+                               FontWeight="Bold"
+                               Foreground="{DynamicResource Nx.TextMuted}" />
+                    <Border Background="{DynamicResource Nx.Surface}"
+                            CornerRadius="10"
+                            Padding="12,9">
+                        <TextBlock Text="{Binding DetailsAssignee}"
+                                   FontSize="13"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource Nx.TextPrimary}" />
+                    </Border>
+                </StackPanel>
+
+                <StackPanel Spacing="6">
+                    <TextBlock Text="NHÃN PHÂN LOẠI"
+                               FontSize="11"
+                               FontWeight="Bold"
+                               Foreground="{DynamicResource Nx.TextMuted}" />
+                    <ItemsControl ItemsSource="{Binding DetailsTags}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <Border Background="{DynamicResource Nx.SurfacePill}"
+                                        CornerRadius="999"
+                                        Padding="10,4"
+                                        Margin="0,0,6,6">
+                                    <TextBlock Text="{Binding}"
+                                               FontSize="11.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource Nx.TextSecondary}" />
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+
+                <StackPanel Spacing="6">
+                    <TextBlock Text="MẪU CÂU NHANH (/)"
+                               FontSize="11"
+                               FontWeight="Bold"
+                               Foreground="{DynamicResource Nx.TextMuted}" />
+                    <ItemsControl ItemsSource="{Binding DrawerQuickReplies}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="core:QuickReplyTemplate">
+                                <Button Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).InsertQuickReplyCommand}"
+                                        CommandParameter="{Binding}"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Left"
+                                        Margin="0,0,0,6"
+                                        Padding="10,8"
+                                        CornerRadius="10"
+                                        Background="{DynamicResource Nx.Surface}"
+                                        BorderBrush="{DynamicResource Nx.Border}"
+                                        BorderThickness="1">
+                                    <StackPanel Spacing="2">
+                                        <TextBlock FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.Accent}">
+                                            <Run Text="{Binding Shortcut}" />
+                                            <Run Text=" · " />
+                                            <Run Text="{Binding Title}" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                        </TextBlock>
+                                        <TextBlock Text="{Binding Content}"
+                                                   FontSize="11.5"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Foreground="{DynamicResource Nx.TextMuted}" />
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </StackPanel>
+
+            <!-- Internal Chat Members Directory -->
+            <StackPanel IsVisible="{Binding !IsOmnichannelRoom}" Spacing="8">
+                <TextBlock Text="THÀNH VIÊN TRONG PHÒNG"
+                           FontSize="11"
+                           FontWeight="Bold"
+                           Foreground="{DynamicResource Nx.TextMuted}" />
+
+                <ItemsControl ItemsSource="{Binding ActiveRoomMembers}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:MemberListItemViewModel">
+                            <Grid ColumnDefinitions="Auto,10,*" Margin="0,5">
+                                <controls:AvatarBadgeControl Grid.Column="0"
+                                                             Initials="{Binding AvatarInitials}"
+                                                             ColorIndex="{Binding AvatarColorIndex}"
+                                                             IsOnline="{Binding IsOnline}"
+                                                             AvatarSize="34"
+                                                             InitialsFontSize="11.5" />
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
+                                    <TextBlock Text="{Binding DisplayName}"
+                                               FontSize="13"
+                                               FontWeight="SemiBold"
+                                               TextTrimming="CharacterEllipsis"
+                                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    <TextBlock Text="{Binding RoleLabel}"
+                                               FontSize="11.5"
+                                               Foreground="{DynamicResource Nx.TextMuted}" />
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
