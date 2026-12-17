@@ -26,6 +26,7 @@ using Xunit;
 
 namespace Nx.UI.Tests;
 
+[Collection("Headless")]
 public sealed class HeadlessWorkspaceViewTests
 {
     [Fact]

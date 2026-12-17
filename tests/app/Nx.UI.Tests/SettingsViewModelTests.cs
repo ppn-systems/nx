@@ -4,8 +4,10 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Input;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Behaviors;
@@ -18,6 +20,7 @@ using Xunit;
 
 namespace Nx.UI.Tests;
 
+[Collection("Headless")]
 public sealed class SettingsViewModelTests
 {
     [Fact]
@@ -79,39 +82,45 @@ public sealed class SettingsViewModelTests
             shell.Settings.SendOnEnter = false;
             Assert.False(shell.ActiveWorkspace.SendOnEnter);
 
-            TextBox textBox = new();
-            int beforeCount = shell.ActiveWorkspace.TimelineEntries.OfType<MessageEntryViewModel>().Count();
-            shell.ActiveWorkspace.ComposerText = "Line 1";
+            using HeadlessUnitTestSession headless = HeadlessUnitTestSession.StartNew(typeof(HeadlessTestApp));
+            await headless.Dispatch(
+                () =>
+                {
+                    TextBox textBox = new();
+                    int beforeCount = shell.ActiveWorkspace.TimelineEntries.OfType<MessageEntryViewModel>().Count();
+                    shell.ActiveWorkspace.ComposerText = "Line 1";
 
-            KeyEventArgs plainEnter = new()
-            {
-                RoutedEvent = InputElement.KeyDownEvent,
-                Key = Key.Enter,
-                KeyModifiers = KeyModifiers.None,
-            };
-            ComposerKeyboardBehavior.HandleComposerKeyDown(
-                textBox,
-                plainEnter,
-                shell.ActiveWorkspace.SendMessageCommand,
-                shell.ActiveWorkspace.CancelQuoteReplyCommand,
-                shell.ActiveWorkspace.SendOnEnter);
-            Assert.False(plainEnter.Handled);
-            Assert.Equal(beforeCount, shell.ActiveWorkspace.TimelineEntries.OfType<MessageEntryViewModel>().Count());
+                    KeyEventArgs plainEnter = new()
+                    {
+                        RoutedEvent = InputElement.KeyDownEvent,
+                        Key = Key.Enter,
+                        KeyModifiers = KeyModifiers.None,
+                    };
+                    ComposerKeyboardBehavior.HandleComposerKeyDown(
+                        textBox,
+                        plainEnter,
+                        shell.ActiveWorkspace.SendMessageCommand,
+                        shell.ActiveWorkspace.CancelQuoteReplyCommand,
+                        shell.ActiveWorkspace.SendOnEnter);
+                    Assert.False(plainEnter.Handled);
+                    Assert.Equal(beforeCount, shell.ActiveWorkspace.TimelineEntries.OfType<MessageEntryViewModel>().Count());
 
-            KeyEventArgs ctrlEnter = new()
-            {
-                RoutedEvent = InputElement.KeyDownEvent,
-                Key = Key.Enter,
-                KeyModifiers = KeyModifiers.Control,
-            };
-            ComposerKeyboardBehavior.HandleComposerKeyDown(
-                textBox,
-                ctrlEnter,
-                shell.ActiveWorkspace.SendMessageCommand,
-                shell.ActiveWorkspace.CancelQuoteReplyCommand,
-                shell.ActiveWorkspace.SendOnEnter);
-            Assert.True(ctrlEnter.Handled);
-            Assert.Equal(beforeCount + 1, shell.ActiveWorkspace.TimelineEntries.OfType<MessageEntryViewModel>().Count());
+                    KeyEventArgs ctrlEnter = new()
+                    {
+                        RoutedEvent = InputElement.KeyDownEvent,
+                        Key = Key.Enter,
+                        KeyModifiers = KeyModifiers.Control,
+                    };
+                    ComposerKeyboardBehavior.HandleComposerKeyDown(
+                        textBox,
+                        ctrlEnter,
+                        shell.ActiveWorkspace.SendMessageCommand,
+                        shell.ActiveWorkspace.CancelQuoteReplyCommand,
+                        shell.ActiveWorkspace.SendOnEnter);
+                    Assert.True(ctrlEnter.Handled);
+                    Assert.Equal(beforeCount + 1, shell.ActiveWorkspace.TimelineEntries.OfType<MessageEntryViewModel>().Count());
+                },
+                CancellationToken.None).ConfigureAwait(true);
 
             // 7. Verify preferences persisted in store.
             UserPreferences saved = await prefStore.LoadAsync().ConfigureAwait(true);
