@@ -28,8 +28,8 @@ namespace Nx.Host;
 /// </summary>
 internal static partial class Startup
 {
-    internal static NxHostRuntime BuildHost(
-        NxHostOptions options,
+    internal static HostRuntime BuildHost(
+        HostOptions options,
         ILogger logger,
         Func<IRealtimePublisher, (IIdentitySessionService Service, Action<ulong>? OnConnectionRemoved)>? identityFactory = null,
         Action<INetworkApplicationBuilder>? configureExtraHandlers = null,
@@ -43,8 +43,8 @@ internal static partial class Startup
         GroupMembershipObserver groupObserver = new(connectionHub, groupStore);
 
         Action<ulong>? onConnectionRemoved = null;
-        NxConnectionRegistry registry = new(connectionHub, id => onConnectionRemoved?.Invoke(id));
-        NxRealtimePublisher realtimePublisher = new(connectionHub, connectionHub, groupStore, registry);
+        ConnectionRegistry registry = new(connectionHub, id => onConnectionRemoved?.Invoke(id));
+        RealtimePublisher realtimePublisher = new(connectionHub, connectionHub, groupStore, registry);
 
         IIdentitySessionService? identityService = null;
         if (identityFactory is not null)
@@ -64,7 +64,7 @@ internal static partial class Startup
             realtimePublisher,
             configureExtraHandlers);
 
-        return new NxHostRuntime
+        return new HostRuntime
         {
             Application = app,
             ConnectionHub = connectionHub,
@@ -75,16 +75,16 @@ internal static partial class Startup
     }
 
     private static NetworkApplication BuildCore(
-        NxHostOptions options,
+        HostOptions options,
         ILogger logger,
         ConnectionHub connectionHub,
-        NxConnectionRegistry registry,
+        ConnectionRegistry registry,
         IIdentitySessionService? identityService,
         IChatRoomService? chatService,
-        NxRealtimePublisher? realtimePublisher,
+        RealtimePublisher? realtimePublisher,
         Action<INetworkApplicationBuilder>? configureExtraHandlers)
     {
-        string normalizedPath = NxHostOptions.NormalizeWebSocketPath(options.WebSocketPath);
+        string normalizedPath = HostOptions.NormalizeWebSocketPath(options.WebSocketPath);
 
         INetworkApplicationBuilder builder = NetworkApplication.CreateBuilder()
             .UseLogger(logger)
@@ -121,7 +121,7 @@ internal static partial class Startup
                  .WithMiddleware(new ProtocolGateMiddleware(registry, logger))
                  .WithMiddleware(new RateLimitMiddleware())
                  .WithMiddleware(new TimeoutMiddleware())
-                 .WithMiddleware(new OrganizationScopeMiddleware(registry, logger))
+                 .WithMiddleware(new OrganizationScopeMiddleware(registry, logger, identityService))
                  .WithMiddleware(new HandlerFaultMiddleware(logger))
                  .WithErrorHandling((ex, opcode) =>
                      LogDispatchFault(logger, ex, Guid.CreateVersion7(), opcode));

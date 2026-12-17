@@ -22,9 +22,9 @@ namespace Nx.Handlers.Protocol;
 [PacketHandler("Nx.Protocol")]
 public sealed class WireHelloHandlers
 {
-    private readonly NxConnectionRegistry _registry;
+    private readonly ConnectionRegistry _registry;
 
-    internal WireHelloHandlers(NxConnectionRegistry registry)
+    internal WireHelloHandlers(ConnectionRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(registry);
         _registry = registry;

@@ -47,7 +47,7 @@
                 </Border>
 
                 <StackPanel Spacing="4">
-                    <TextBlock Text="HỒ SƠ HỢP NHẤT"
+                    <TextBlock Text="{Binding L.DetailsMergedProfileHeader}"
                                FontSize="11"
                                FontWeight="Bold"
                                Foreground="{DynamicResource Nx.TextMuted}" />
@@ -70,7 +70,7 @@
                 </StackPanel>
 
                 <StackPanel Spacing="4">
-                    <TextBlock Text="NHÂN VIÊN PHỤ TRÁCH"
+                    <TextBlock Text="{Binding L.DetailsAssigneeHeader}"
                                FontSize="11"
                                FontWeight="Bold"
                                Foreground="{DynamicResource Nx.TextMuted}" />
@@ -85,7 +85,7 @@
                 </StackPanel>
 
                 <StackPanel Spacing="6">
-                    <TextBlock Text="NHÃN PHÂN LOẠI"
+                    <TextBlock Text="{Binding L.DetailsTagsHeader}"
                                FontSize="11"
                                FontWeight="Bold"
                                Foreground="{DynamicResource Nx.TextMuted}" />
@@ -112,7 +112,7 @@
                 </StackPanel>
 
                 <StackPanel Spacing="6">
-                    <TextBlock Text="MẪU CÂU NHANH (/)"
+                    <TextBlock Text="{Binding L.DetailsQuickRepliesHeader}"
                                FontSize="11"
                                FontWeight="Bold"
                                Foreground="{DynamicResource Nx.TextMuted}" />
@@ -149,7 +149,7 @@
 
             <!-- Internal Chat Members Directory -->
             <StackPanel IsVisible="{Binding !IsOmnichannelRoom}" Spacing="8">
-                <TextBlock Text="THÀNH VIÊN TRONG PHÒNG"
+                <TextBlock Text="{Binding L.DetailsRoomMembersHeader}"
                            FontSize="11"
                            FontWeight="Bold"
                            Foreground="{DynamicResource Nx.TextMuted}" />

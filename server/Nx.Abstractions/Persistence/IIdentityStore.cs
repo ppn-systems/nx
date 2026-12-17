@@ -34,6 +34,15 @@ public interface IIdentityStore
     /// <summary>Gets an organization by identifier.</summary>
     Task<OrganizationRecord?> GetOrganizationAsync(OrganizationId organizationId, CancellationToken ct = default);
 
+    /// <summary>Gets an organization by unique lowercase slug.</summary>
+    Task<OrganizationRecord?> GetOrganizationBySlugAsync(string slug, CancellationToken ct = default);
+
+    /// <summary>Finds a member by normalized email strictly inside <paramref name="organizationId"/>.</summary>
+    Task<MemberRecord?> FindMemberByEmailAsync(
+        OrganizationId organizationId,
+        string normalizedEmail,
+        CancellationToken ct = default);
+
     /// <summary>Resolves the owning organization and device session identifier for a presented token hash.</summary>
     Task<DeviceSessionTokenMatch?> ResolveSessionByTokenHashAsync(byte[] tokenHash, CancellationToken ct = default);
 
@@ -141,5 +150,88 @@ public interface IIdentityStore
     Task<IReadOnlyList<AuditLogEntry>> ListAuditLogsAsync(
         OrganizationId organizationId,
         int limit,
+        CancellationToken ct = default);
+
+    /// <summary>Creates a pre-provisioned member with password hash, optional invite, and RBAC roles inside <paramref name="organizationId"/>.</summary>
+    Task CreateProvisionedMemberAsync(
+        OrganizationId organizationId,
+        MemberRecord member,
+        IReadOnlyList<MemberRoleAssignment> roleAssignments,
+        AccountInviteRecord? optionalInvite,
+        AuditLogEntry auditEntry,
+        CancellationToken ct = default);
+
+    /// <summary>Activates an invited member if needed, creates/replaces a device session, and records an audit entry.</summary>
+    Task<DeviceSessionRecord> CompletePasswordSignInAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        bool activateMember,
+        DeviceSessionRecord newSession,
+        AuditLogEntry auditEntry,
+        CancellationToken ct = default);
+
+    /// <summary>Updates a member's password hash and clears/sets <c>must_change_password</c> inside <paramref name="organizationId"/>.</summary>
+    Task UpdateMemberPasswordAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        string newPasswordHash,
+        bool mustChangePassword,
+        AuditLogEntry auditEntry,
+        CancellationToken ct = default);
+
+    /// <summary>Seeds built-in system RBAC roles idempotently for <paramref name="organizationId"/>.</summary>
+    Task EnsureSystemRolesSeededAsync(
+        OrganizationId organizationId,
+        IReadOnlyList<OrganizationRoleDefinition> systemRoles,
+        CancellationToken ct = default);
+
+    /// <summary>Lists all system and custom RBAC roles in <paramref name="organizationId"/>.</summary>
+    Task<IReadOnlyList<OrganizationRoleDefinition>> ListOrganizationRolesAsync(
+        OrganizationId organizationId,
+        CancellationToken ct = default);
+
+    /// <summary>Lists all RBAC role assignments (including optional expiration timestamps) for <paramref name="memberId"/> in <paramref name="organizationId"/>.</summary>
+    Task<IReadOnlyList<MemberAssignedRole>> ListMemberRoleAssignmentsAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        CancellationToken ct = default);
+
+    /// <summary>Lists distinct member identifiers in <paramref name="organizationId"/> holding a live assignment to any role in <paramref name="roleIds"/>.</summary>
+    Task<IReadOnlyList<MemberId>> ListMembersByRolesAsync(
+        OrganizationId organizationId,
+        IReadOnlyList<RoleId> roleIds,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default);
+
+    /// <summary>Updates a member's summary role/capabilities and bumps <c>permission_epoch</c> without altering <c>member_role</c>.</summary>
+    Task<int> UpdateMemberRoleSummaryAndBumpEpochAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        OrganizationRole summaryRole,
+        OrganizationCapabilities summaryCapabilities,
+        CancellationToken ct = default);
+
+    /// <summary>Creates or updates a custom RBAC role inside <paramref name="organizationId"/>.</summary>
+    Task<OrganizationRoleDefinition> UpsertOrganizationRoleAsync(
+        OrganizationId organizationId,
+        OrganizationRoleDefinition role,
+        AuditLogEntry auditEntry,
+        CancellationToken ct = default);
+
+    /// <summary>Deletes a non-system custom RBAC role inside <paramref name="organizationId"/>.</summary>
+    Task<bool> DeleteCustomOrganizationRoleAsync(
+        OrganizationId organizationId,
+        string slug,
+        AuditLogEntry auditEntry,
+        CancellationToken ct = default);
+
+    /// <summary>Replaces all RBAC roles assigned to <paramref name="targetMemberId"/> and bumps <c>permission_epoch</c>.</summary>
+    Task<int> SetMemberRolesAsync(
+        OrganizationId organizationId,
+        MemberId targetMemberId,
+        IReadOnlyList<MemberRoleAssignment> roleAssignments,
+        OrganizationRole summaryRole,
+        OrganizationCapabilities summaryCapabilities,
+        AuditLogEntry auditEntry,
         CancellationToken ct = default);
 }

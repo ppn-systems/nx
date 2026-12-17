@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Net.Http;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -12,6 +11,7 @@ using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
 using Nx.UI.Core.Services;
 using Nx.UI.Core.Text;
+using Nx.UI.Core.Trust;
 using Nx.UI.ViewModels.Collections;
 using Nx.UI.ViewModels.Onboarding;
 using Nx.UI.ViewModels.Workspace;
@@ -20,46 +20,53 @@ namespace Nx.UI.ViewModels.Shell;
 
 /// <summary>
 /// Top-level application ViewModel managing isolated <see cref="WorkspaceViewModel"/> scopes,
-/// the Choose-Server onboarding screen, global unread badges, theme preference, and localization.
+/// the Choose-Server / SSH TOFU / Sign-In screen, global unread badges, theme preference, and localization.
 /// </summary>
 public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposable
 {
     private readonly IUiDispatcher _dispatcher;
-    private readonly NxLocalizationService _loc;
+    private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
     private readonly Dictionary<string, WorkspaceViewModel> _scopes = new(StringComparer.Ordinal);
-    private HttpClient? _ownedHttpClient;
     private bool _disposed;
 
     /// <summary>Initializes a new <see cref="AppShellViewModel"/>.</summary>
     public AppShellViewModel(
         IUiDispatcher dispatcher,
-        IServerDiscoveryGateway discoveryGateway,
-        NxLocalizationService localization,
+        IServerConnectionGateway connectionGateway,
+        LocalizationService localization,
         TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(dispatcher);
-        ArgumentNullException.ThrowIfNull(discoveryGateway);
+        ArgumentNullException.ThrowIfNull(connectionGateway);
         ArgumentNullException.ThrowIfNull(localization);
 
         _dispatcher = dispatcher;
         _loc = localization;
         _time = time ?? TimeProvider.System;
 
-        _loc.LocaleChanged += () => this.OnPropertyChanged(nameof(this.LocaleLabel));
+        _loc.LocaleChanged += () =>
+        {
+            this.OnPropertyChanged(nameof(this.LocaleLabel));
+            this.OnPropertyChanged(nameof(this.ThemeLabel));
+        };
 
         this.ChooseServer = new ChooseServerViewModel(
-            discoveryGateway,
+            connectionGateway,
             _loc,
+            this.AttachSessionAsync,
             this.HandleOidcSignInRequestedAsync,
             this.OpenShowcaseAsync,
             this.CancelAddServer);
     }
 
+    /// <summary>Localized resource accessor.</summary>
+    public LocalizationService L => _loc;
+
     /// <summary>Servers/accounts pinned on the navigation rail.</summary>
     public ObservableRangeList<ServerRailItemViewModel> Servers { get; } = [];
 
-    /// <summary>Choose-Server &amp; OIDC sign-in ViewModel.</summary>
+    /// <summary>Choose-Server, SSH TOFU, and Sign-In ViewModel.</summary>
     public ChooseServerViewModel ChooseServer { get; }
 
     /// <summary>Active workspace scope, or <see langword="null"/> when onboarding.</summary>
@@ -73,7 +80,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     /// <summary>Selected Light/Dark/System theme preference.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ThemeLabel))]
-    public partial NxThemePreference ThemePreference { get; set; } = NxThemePreference.Dark;
+    public partial ThemePreference ThemePreference { get; set; } = ThemePreference.Dark;
 
     /// <summary>Sum of priority unread badges across all active server scopes.</summary>
     [ObservableProperty]
@@ -82,14 +89,14 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     /// <summary>Short label for the theme toggle button.</summary>
     public string ThemeLabel => this.ThemePreference switch
     {
-        NxThemePreference.System => _loc.Pick("Hệ thống", "System"),
-        NxThemePreference.Dark => _loc.Pick("Tối", "Dark"),
-        NxThemePreference.Light => _loc.Pick("Sáng", "Light"),
-        _ => _loc.Pick("Hệ thống", "System"),
+        ThemePreference.System => _loc.Get("ThemeSystemLabel"),
+        ThemePreference.Dark => _loc.Get("ThemeDarkLabel"),
+        ThemePreference.Light => _loc.Get("ThemeLightLabel"),
+        _ => _loc.Get("ThemeSystemLabel"),
     };
 
     /// <summary>Short label for the language toggle button.</summary>
-    public string LocaleLabel => _loc.Locale == NxLocale.Vietnamese ? "VI" : "EN";
+    public string LocaleLabel => _loc.Locale == AppLocale.Vietnamese ? "VI" : "EN";
 
     /// <summary>Creates a ready-to-use shell with an optional pre-loaded Showcase workspace.</summary>
     public static AppShellViewModel CreateShowcaseShell(
@@ -97,13 +104,9 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         TimeProvider? time = null,
         bool startInWorkspace = true)
     {
-        HttpClient httpClient = new();
-        HttpServerDiscoveryGateway gateway = new(httpClient, time);
-        NxLocalizationService loc = new();
-        AppShellViewModel shell = new(dispatcher, gateway, loc, time)
-        {
-            _ownedHttpClient = httpClient,
-        };
+        NalixServerConnectionGateway gateway = new(new InMemoryKnownHostStore(), time);
+        LocalizationService loc = new();
+        AppShellViewModel shell = new(dispatcher, gateway, loc, time);
 
         if (startInWorkspace)
         {
@@ -147,10 +150,10 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     private void CycleTheme()
         => this.ThemePreference = this.ThemePreference switch
         {
-            NxThemePreference.System => NxThemePreference.Dark,
-            NxThemePreference.Dark => NxThemePreference.Light,
-            NxThemePreference.Light => NxThemePreference.Dark,
-            _ => NxThemePreference.Dark,
+            ThemePreference.System => ThemePreference.Dark,
+            ThemePreference.Dark => ThemePreference.Light,
+            ThemePreference.Light => ThemePreference.Dark,
+            _ => ThemePreference.Dark,
         };
 
     /// <summary>Toggles between Vietnamese and English localization live.</summary>
@@ -212,8 +215,6 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         }
 
         _scopes.Clear();
-        _ownedHttpClient?.Dispose();
-        _ownedHttpClient = null;
     }
 
     private void ActivateScope(string scopeKey)
@@ -243,35 +244,34 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     private async void OpenShowcaseAsync()
         => await this.AttachSessionAsync(new ShowcaseWorkspaceSession(_time)).ConfigureAwait(true);
 
-    private Task HandleOidcSignInRequestedAsync(VerifiedServerProfile profile, string provider)
+    private Task HandleOidcSignInRequestedAsync(PinnedServerEndpoint endpoint, string provider)
     {
-        _ = profile;
+        _ = endpoint;
         _ = provider;
         this.ChooseServer.HasError = true;
-        this.ChooseServer.ErrorTitle = _loc.Pick("Chờ luồng OIDC trình duyệt hệ thống", "System browser OIDC pending");
-        this.ChooseServer.ErrorMessage = _loc.Pick(
-            "Máy chủ đã được xác minh và ghim khóa X25519 thành công. Nhấn \"Trải nghiệm Giao diện Mẫu (Showcase)\" để xem toàn bộ giao diện chat ngay lập tức.",
-            "Server verified and X25519 key pinned. Use Interactive Showcase to explore the workspace immediately.");
+        this.ChooseServer.ErrorTitle = _loc.Get("ErrorSignInTitle");
+        this.ChooseServer.ErrorMessage = _loc.Get("ErrorOidcNotConfiguredMessage");
         return Task.CompletedTask;
     }
 
-    private void RebuildServerRail(string selectedScopeKey)
+    private void RebuildServerRail(string activeScopeKey)
     {
         List<ServerRailItemViewModel> items = new(_scopes.Count);
-        foreach (KeyValuePair<string, WorkspaceViewModel> kv in _scopes)
+        foreach (KeyValuePair<string, WorkspaceViewModel> kvp in _scopes)
         {
-            ServerAccountDescriptor acc = kv.Value.Account;
+            ServerAccountDescriptor account = kvp.Value.Account;
+            string initials = VietnameseTextFolder.ExtractInitials(account.OrganizationName);
             items.Add(new ServerRailItemViewModel(
-                acc.ScopeKey,
-                VietnameseTextFolder.ExtractInitials(acc.OrganizationName),
-                acc.Server.DisplayName,
-                acc.OrganizationName,
-                acc.IsShowcase,
+                account.ScopeKey,
+                initials,
+                account.Server.HostKey,
+                account.OrganizationName,
+                account.IsShowcase,
                 this.ActivateScope)
             {
-                IsSelected = string.Equals(acc.ScopeKey, selectedScopeKey, StringComparison.Ordinal),
-                BadgeCount = kv.Value.ScopePriorityBadgeCount,
-                HasPlainUnreadDot = kv.Value.ScopeHasPlainUnread,
+                IsSelected = string.Equals(kvp.Key, activeScopeKey, StringComparison.Ordinal),
+                BadgeCount = kvp.Value.ScopePriorityBadgeCount,
+                HasPlainUnreadDot = kvp.Value.ScopeHasPlainUnread,
             });
         }
 
@@ -280,18 +280,18 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
     private void RefreshRailBadges()
     {
-        int total = 0;
+        int globalCount = 0;
         for (int i = 0; i < this.Servers.Count; i++)
         {
-            ServerRailItemViewModel rail = this.Servers[i];
-            if (_scopes.TryGetValue(rail.ScopeKey, out WorkspaceViewModel? vm))
+            ServerRailItemViewModel item = this.Servers[i];
+            if (_scopes.TryGetValue(item.ScopeKey, out WorkspaceViewModel? workspace))
             {
-                rail.BadgeCount = vm.ScopePriorityBadgeCount;
-                rail.HasPlainUnreadDot = vm.ScopeHasPlainUnread;
-                total += vm.ScopePriorityBadgeCount;
+                item.BadgeCount = workspace.ScopePriorityBadgeCount;
+                item.HasPlainUnreadDot = workspace.ScopeHasPlainUnread;
+                globalCount += workspace.ScopePriorityBadgeCount;
             }
         }
 
-        this.GlobalBadgeCount = total;
+        this.GlobalBadgeCount = globalCount;
     }
 }

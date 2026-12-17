@@ -6,7 +6,19 @@
 0x1005 Nx.Contracts.Identity.S2C.AuthenticateSessionReply | 0:Status:OpStatus | 1:Failure:IdentityAuthFailure | 2:RotatedSessionToken:String | 3:OrganizationId:Guid | 4:MemberId:Guid | 5:DeviceSessionId:Guid | 6:DisplayName:String | 7:Role:OrganizationRoleWire | 8:Capabilities:OrganizationCapabilitiesWire
 0x1006 Nx.Contracts.Identity.C2S.SignOutSession | 0:AllDevices:Boolean
 0x1008 Nx.Contracts.Identity.C2S.RevokeDeviceSession | 0:TargetMemberId:Guid | 1:TargetDeviceSessionId:Guid
+0x100A Nx.Contracts.Identity.C2S.SignInWithPassword | 0:OrganizationSlug:String | 1:Email:String | 2:Password:String | 3:DeviceId:Guid | 4:DeviceName:String
+0x100B Nx.Contracts.Identity.S2C.SignInWithPasswordReply | 0:Status:OpStatus | 1:Failure:IdentityAuthFailure | 2:SessionToken:String | 3:OrganizationId:Guid | 4:MemberId:Guid | 5:DeviceSessionId:Guid | 6:DisplayName:String | 7:Role:OrganizationRoleWire | 8:Capabilities:OrganizationCapabilitiesWire | 9:RoleSlugs:String[] | 10:EffectivePermissions:String[] | 11:MustChangePassword:Boolean | 12:HomeNodeWebSocketUrl:String
+0x100C Nx.Contracts.Identity.C2S.ProvisionMember | 0:Email:String | 1:DisplayName:String | 2:InitialPassword:String | 3:MustChangePassword:Boolean | 4:RoleSlugs:String[] | 5:RoleExpiresAtUnixMs:Int64[]
+0x100D Nx.Contracts.Identity.S2C.ProvisionMemberReply | 0:Status:OpStatus | 1:MemberId:Guid | 2:InviteToken:String
+0x100E Nx.Contracts.Identity.C2S.ChangeOwnPassword | 0:CurrentPassword:String | 1:NewPassword:String | 2:RevokeOtherSessions:Boolean
+0x1010 Nx.Contracts.Identity.C2S.ListOrganizationRoles | 
+0x1011 Nx.Contracts.Identity.S2C.ListOrganizationRolesReply | 0:Status:OpStatus | 1:Roles:OrganizationRoleDefinitionWire[]
+0x1012 Nx.Contracts.Identity.C2S.UpsertCustomRole | 0:Slug:String | 1:DisplayName:String | 2:RolePriority:Int16 | 3:Permissions:String[] | 4:Inherits:String[]
+0x1013 Nx.Contracts.Identity.S2C.UpsertCustomRoleReply | 0:Status:OpStatus | 1:RoleId:Guid
+0x1014 Nx.Contracts.Identity.C2S.DeleteCustomRole | 0:Slug:String
+0x1016 Nx.Contracts.Identity.C2S.SetMemberRoles | 0:TargetMemberId:Guid | 1:RoleSlugs:String[] | 2:RoleExpiresAtUnixMs:Int64[]
 0x1200 Nx.Contracts.Identity.S2C.SessionRevoked | 0:DeviceSessionId:Guid | 1:Reason:SessionRevokeReasonWire
+0x1202 Nx.Contracts.Identity.S2C.MemberPermissionsChanged | 0:RoleSlugs:String[] | 1:EffectivePermissions:String[] | 2:PermissionEpoch:Int32
 0x2000 Nx.Contracts.Chat.C2S.OpenDirectRoom | 0:PeerMemberId:Guid
 0x2001 Nx.Contracts.Chat.S2C.OpenRoomReply | 0:Status:OpStatus | 1:RoomId:Guid | 2:Kind:RoomKindWire | 3:Created:Boolean | 4:LastSeq:Int64 | 5:MetadataVersion:Int32
 0x2002 Nx.Contracts.Chat.C2S.CreateChannel | 0:Kind:RoomKindWire | 1:Name:String | 2:Topic:String | 3:PostPolicy:RoomPostPolicyWire | 4:InitialMemberIds:Guid[]

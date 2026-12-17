@@ -8,7 +8,7 @@ using Nx.Contracts.Identity;
 namespace Nx.Socket.Identity;
 
 /// <summary>
-/// Client-side result of <see cref="Session.NxSocketSession.AuthenticateSessionAsync"/>.
+/// Client-side result of <see cref="Session.SocketSession.AuthenticateSessionAsync"/>.
 /// </summary>
 public readonly record struct SessionAuthOutcome(
     OpStatus Status,

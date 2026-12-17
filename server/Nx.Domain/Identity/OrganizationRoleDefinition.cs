@@ -1,0 +1,44 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using Nx.Domain.Identifiers;
+
+namespace Nx.Domain.Identity;
+
+/// <summary>
+/// Persisted organization-scoped RBAC role definition (built-in system role or org-admin custom role).
+/// </summary>
+public sealed record OrganizationRoleDefinition
+{
+    /// <summary>Unique role identifier.</summary>
+    public required RoleId Id { get; init; }
+
+    /// <summary>Owning organization identifier.</summary>
+    public required OrganizationId OrganizationId { get; init; }
+
+    /// <summary>Canonical lowercase slug (unique per organization).</summary>
+    public required string Slug { get; init; }
+
+    /// <summary>Human-readable display name.</summary>
+    public required string DisplayName { get; init; }
+
+    /// <summary>Numeric priority rank used for anti-escalation (<c>0..255</c>).</summary>
+    public required short Priority { get; init; }
+
+    /// <summary>Coarse Nalix transport tier associated with this role.</summary>
+    public required TransportAuthorityTier AuthorityTier { get; init; }
+
+    /// <summary>True for built-in system roles seeded per organization.</summary>
+    public bool IsSystem { get; init; }
+
+    /// <summary>Granted permission nodes and wildcards.</summary>
+    public IReadOnlyList<string> Permissions { get; init; } = [];
+
+    /// <summary>Canonical lowercase parent role slugs inherited by this role.</summary>
+    public IReadOnlyList<string> Inherits { get; init; } = [];
+
+    /// <summary>Creation timestamp (UTC).</summary>
+    public DateTimeOffset CreatedAt { get; init; }
+}

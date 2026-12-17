@@ -8,14 +8,15 @@ namespace Nx.Handlers.Security;
 
 internal static class PermissionLevelMapper
 {
-    public static PermissionLevel ToNalixLevel(OrganizationRole role, OrganizationCapabilities capabilities)
-        => role switch
+    public static PermissionLevel ToNalixLevel(EffectivePermissionSet permissions)
+        => permissions.AuthorityTier switch
         {
-            OrganizationRole.Guest => PermissionLevel.GUEST,
-            OrganizationRole.Member => (capabilities & (OrganizationCapabilities.OmniSupervisor | OrganizationCapabilities.Oversee)) != 0
-                ? PermissionLevel.SUPERVISOR
-                : PermissionLevel.USER,
-            OrganizationRole.Admin or OrganizationRole.Owner => PermissionLevel.TENANT_ADMINISTRATOR,
-            _ => PermissionLevel.GUEST,
+            TransportAuthorityTier.Owner => PermissionLevel.OWNER,
+            TransportAuthorityTier.SystemAdministrator => PermissionLevel.SYSTEM_ADMINISTRATOR,
+            TransportAuthorityTier.TenantAdministrator => PermissionLevel.TENANT_ADMINISTRATOR,
+            TransportAuthorityTier.Supervisor => PermissionLevel.SUPERVISOR,
+            TransportAuthorityTier.User => PermissionLevel.USER,
+            TransportAuthorityTier.ReadOnly => PermissionLevel.READ_ONLY,
+            TransportAuthorityTier.Guest or _ => PermissionLevel.GUEST,
         };
 }

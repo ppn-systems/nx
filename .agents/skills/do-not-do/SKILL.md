@@ -20,9 +20,9 @@ The full mechanics live in the owning skill. Where an owner reads "… domain sk
 | Read, write, join, search, count, or fan out across organizations. That includes cross-org DMs, friending, shared channels, and a global user directory | Scope everything by the session's `OrgId`. The directory is the members of that org | `identity-and-deployment`, `testing` |
 | Trust an `OrgId`, `UserId`, or role sent by the client | Derive them from the authenticated Nalix session. Re-check resource membership in the service | `review-gates` Gate 4 |
 | Write a SQL statement without `organization_id` scoping, or grow the allowlist silently | Scope the statement, or add an allowlist entry with a reason and get a security review | `testing` (isolation reference) |
-| Add self sign-up, public registration, or invite-by-anyone | Org admins create and invite accounts. Sign-in is Google/Entra, then the Tenant Registry registry check | `identity-and-deployment` |
-| Accept a server in "choose server" that Tenant Registry does not list as activated, or skip key pinning | Discovery checks Tenant Registry registration and pins the server key | `identity-and-deployment` |
-| Implement an Tenant Registry service, or hardcode its behavior beyond the contract | Code against the abstract Tenant Registry contract and fake it in tests | `identity-and-deployment` |
+| Add self sign-up, public registration, or invite-by-anyone | Organizations are created via bootstrap/system admin; org admins pre-provision members before Email+Password or Google/Entra sign-in | `identity-and-deployment` |
+| Pin a server key silently on first use or ignore a `HostKeyMismatch` | Probe unknown hosts with `AllowTofu = true, PersistTofuKey = false`, require explicit user SSH-fingerprint confirmation before pinning, and hard-fail on key change (`AllowTofu = false`) | `identity-and-deployment`, `avalonia-client` |
+| Prefix any C# class, struct, record, interface, or enum name with `Nx` | Keep `Nx.*` for namespaces/assemblies only; use clean domain type names (`SocketSession`, `LocalizationService`, `RequestContext`, etc.) | `csharp-aot`, `Nx.Architecture.Tests` |
 | Keep per-org state in statics, or assume multi-node for one org | Use injected per-org services. Keep the backplane seam and do not build Redis/Valkey | architecture domain skill |
 
 ## Data access & serialization
@@ -52,7 +52,7 @@ The full mechanics live in the owning skill. Where an owner reads "… domain sk
 
 | Do not | Instead | Owner |
 |:--|:--|:--|
-| Add any HTTP/REST endpoint beyond the sidecar allowlist (FB webhook, file presign, server discovery `/.well-known/nx-chat`) | Put the app command over a Nalix packet. A new route needs an ADR | `review-gates` Gate 6 |
+| Add any HTTP/REST endpoint beyond the sidecar allowlist (FB webhook, file presign, `/healthz`) | Put the app command over a Nalix packet. Server key probing uses direct Nalix WebSocket TOFU (`ServerProbeClient`) | `review-gates` Gate 6 |
 | Add a second realtime framework (SignalR, gRPC streaming, raw WebSocket server, MQTT) | Nalix only | architecture domain skill |
 | Reorder, renumber, retype, or remove a shipped `[SerializeOrder]` field, or reuse or change an opcode | Append fields with higher order keys, add new opcodes in the band, retire old ones forever | `review-gates` protocol rules, `testing` |
 | Leave a non-wire public/internal member on a `[GenerateFormatter]` type unattributed | Mark it `[SerializeIgnore]` (unattributed members serialize at `int.MaxValue`) | protocol domain skill |

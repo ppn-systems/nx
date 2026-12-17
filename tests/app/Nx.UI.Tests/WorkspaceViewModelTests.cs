@@ -20,7 +20,7 @@ public sealed class WorkspaceViewModelTests
 {
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 17, 13, 30, 0, TimeSpan.Zero));
     private readonly SynchronousUiDispatcher _dispatcher = new();
-    private readonly NxLocalizationService _loc = new();
+    private readonly LocalizationService _loc = new();
 
     [Fact]
     public async Task ShowcaseWorkspace_SupportsUnaccentedSearch_DraftRestore_OverseeLock_AndOmnichannelQuickReplies()

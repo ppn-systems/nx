@@ -7,7 +7,7 @@ using Nx.Contracts.Identity;
 namespace Nx.Socket.Identity;
 
 /// <summary>
-/// Client-side result of <see cref="Session.NxSocketSession.BeginOidcSignInAsync"/>.
+/// Client-side result of <see cref="Session.SocketSession.BeginOidcSignInAsync"/>.
 /// </summary>
 public readonly record struct BeginSignInOutcome(
     OpStatus Status,

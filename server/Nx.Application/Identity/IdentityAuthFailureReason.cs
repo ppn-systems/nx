@@ -46,4 +46,13 @@ public enum IdentityAuthFailureReason
 
     /// <summary>Too many active nonces or failed attempts.</summary>
     RateLimited = 12,
+
+    /// <summary>Email or password is invalid.</summary>
+    InvalidCredentials = 13,
+
+    /// <summary>Member must change their temporary password.</summary>
+    PasswordChangeRequired = 14,
+
+    /// <summary>Caller lacks sufficient RBAC priority for this operation.</summary>
+    InsufficientRolePriority = 15,
 }

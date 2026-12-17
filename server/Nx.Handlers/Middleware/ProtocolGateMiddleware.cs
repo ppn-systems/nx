@@ -18,12 +18,12 @@ namespace Nx.Handlers.Middleware;
 /// </summary>
 [MiddlewareOrder(10)]
 [MiddlewareStage(MiddlewareStage.Inbound)]
-internal sealed partial class ProtocolGateMiddleware(NxConnectionRegistry registry, ILogger logger)
+internal sealed partial class ProtocolGateMiddleware(ConnectionRegistry registry, ILogger logger)
     : IPacketMiddleware<IPacket>
 {
     private const ushort NalixFrameworkOpCodeMax = 0x00FF;
 
-    private readonly NxConnectionRegistry _registry = registry ?? throw new ArgumentNullException(nameof(registry));
+    private readonly ConnectionRegistry _registry = registry ?? throw new ArgumentNullException(nameof(registry));
     private readonly ILogger _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
     public async ValueTask InvokeAsync(IPacketContext<IPacket> context, Func<CancellationToken, ValueTask> next)

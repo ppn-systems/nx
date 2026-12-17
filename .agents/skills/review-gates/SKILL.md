@@ -58,8 +58,7 @@ Tests are deterministic: no fixed ports, no sleeps, injected time and ids.
 
 ## Gate 6 — Surface area
 
-- **HTTP**: `Nx.Sidecar` exposes only (a) Facebook webhook verify and receive, (b) file presign for upload and download, and (c) server discovery (`/.well-known/nx-chat`).
-  A new route requires an ADR. App commands go over Nalix packets. TBD: whether health/readiness probes count as an allowed sidecar route (it is recommended to allow `GET /healthz` without data).
+- **HTTP**: `Nx.Sidecar` exposes only (a) Facebook webhook verify and receive, (b) file presign for upload and download, and (c) `/healthz`. Server discovery/pinning uses direct Nalix WebSocket TOFU (`ServerProbeClient`) without HTTP.
 - **Protocol**: apply the version rules below.
 
 ## Protocol version rules

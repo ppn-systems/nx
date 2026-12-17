@@ -34,20 +34,17 @@ public sealed class ShowcaseWorkspaceSession : IWorkspaceSession
         DateTimeOffset now = _time.GetUtcNow();
 
         Guid orgId = Guid.Parse("01930000-0000-7000-8000-000000000001");
-        VerifiedServerProfile server = new()
+        PinnedServerEndpoint server = new()
         {
-            ServerId = "srv-nx-showcase-01",
-            DisplayName = "PPN Systems Workspace",
-            OriginUrl = "https://chat.ppnsystems.vn",
+            HostKey = "chat.ppnsystems.vn:443",
             WebSocketUrl = "wss://chat.ppnsystems.vn/ws/",
             ServerPublicKeyHex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
-            Deployment = "saas",
-            VerifiedAtUtc = now,
+            SshFingerprint = "SHA256:showcasePinKeyFingerprint",
         };
 
         this.Account = new ServerAccountDescriptor
         {
-            ScopeKey = ServerScopeKey.Compute(server.ServerId, orgId, _meId),
+            ScopeKey = ServerScopeKey.Compute(server.HostKey, orgId, _meId),
             Server = server,
             OrganizationId = orgId,
             OrganizationName = "PPN Systems",

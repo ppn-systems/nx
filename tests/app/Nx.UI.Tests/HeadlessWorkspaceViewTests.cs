@@ -19,6 +19,7 @@ using Nx.UI.Components.Behaviors;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
+using Nx.UI.ViewModels.Onboarding;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Timeline;
 using Xunit;
@@ -30,7 +31,7 @@ public sealed class HeadlessWorkspaceViewTests
     [Fact]
     public async Task RenderedViews_DarkLightMobileAndOmnichannel_AndVietnameseImeGuard_WorkCorrectly()
     {
-        using HeadlessUnitTestSession session = HeadlessUnitTestSession.StartNew(typeof(NxHeadlessTestApp));
+        using HeadlessUnitTestSession session = HeadlessUnitTestSession.StartNew(typeof(HeadlessTestApp));
 
         _ = await session.Dispatch(
             async () =>
@@ -56,6 +57,23 @@ public sealed class HeadlessWorkspaceViewTests
                     using WriteableBitmap? chooseFrame = window.CaptureRenderedFrame();
                     Assert.NotNull(chooseFrame);
                     SaveScreenshotIfConfigured(chooseFrame, "01-choose-server-dark.png");
+
+                    // 1b. SSH TOFU Confirmation Modal inside ChooseServerView
+                    if (shell.ChooseServer is ChooseServerViewModel chooseVm)
+                    {
+                        chooseVm.PendingTofuServer = new PinnedServerEndpoint
+                        {
+                            HostKey = "chat.ppnsystems.vn:443",
+                            WebSocketUrl = "wss://chat.ppnsystems.vn/ws/",
+                            ServerPublicKeyHex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
+                            SshFingerprint = "SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU",
+                        };
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                        using WriteableBitmap? tofuFrame = window.CaptureRenderedFrame();
+                        Assert.NotNull(tofuFrame);
+                        SaveScreenshotIfConfigured(tofuFrame, "01b-choose-server-tofu-dark.png");
+                        chooseVm.PendingTofuServer = null;
+                    }
 
                     // 2. Enter Showcase Workspace (Internal Chat Dark)
                     shell.ChooseServer.EnterShowcaseCommand.Execute(null);
@@ -156,12 +174,12 @@ public sealed class HeadlessWorkspaceViewTests
     }
 }
 
-internal sealed class NxHeadlessTestApp : Application
+internal sealed class HeadlessTestApp : Application
 {
     public override void Initialize() => this.Styles.Add(new FluentTheme());
 
     public static AppBuilder BuildAvaloniaApp()
-        => AppBuilder.Configure<NxHeadlessTestApp>()
+        => AppBuilder.Configure<HeadlessTestApp>()
             .UseSkia()
             .WithInterFont()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions

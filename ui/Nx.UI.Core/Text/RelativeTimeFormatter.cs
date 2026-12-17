@@ -13,7 +13,7 @@ namespace Nx.UI.Core.Text;
 public static class RelativeTimeFormatter
 {
     /// <summary>Formats a compact timestamp for the conversation list sidebar.</summary>
-    public static string FormatShort(DateTimeOffset timestampUtc, DateTimeOffset nowUtc, NxLocale locale)
+    public static string FormatShort(DateTimeOffset timestampUtc, DateTimeOffset nowUtc, AppLocale locale)
     {
         DateTimeOffset local = timestampUtc.ToLocalTime();
         DateTimeOffset localNow = nowUtc.ToLocalTime();
@@ -21,13 +21,13 @@ public static class RelativeTimeFormatter
 
         if (elapsed.TotalMinutes < 1)
         {
-            return locale == NxLocale.Vietnamese ? "Vừa xong" : "Just now";
+            return locale == AppLocale.Vietnamese ? "Vừa xong" : "Just now";
         }
 
         if (elapsed.TotalMinutes < 60 && local.Date == localNow.Date)
         {
             int minutes = Math.Max(1, (int)elapsed.TotalMinutes);
-            return locale == NxLocale.Vietnamese
+            return locale == AppLocale.Vietnamese
                 ? string.Create(CultureInfo.InvariantCulture, $"{minutes} phút")
                 : string.Create(CultureInfo.InvariantCulture, $"{minutes}m");
         }
@@ -39,34 +39,34 @@ public static class RelativeTimeFormatter
 
         if (local.Date == localNow.Date.AddDays(-1))
         {
-            return locale == NxLocale.Vietnamese ? "Hôm qua" : "Yesterday";
+            return locale == AppLocale.Vietnamese ? "Hôm qua" : "Yesterday";
         }
 
-        return local.ToString(locale == NxLocale.Vietnamese ? "dd/MM" : "MM/dd", CultureInfo.InvariantCulture);
+        return local.ToString(locale == AppLocale.Vietnamese ? "dd/MM" : "MM/dd", CultureInfo.InvariantCulture);
     }
 
     /// <summary>Formats a date-separator pill inside the message timeline.</summary>
-    public static string FormatDateHeader(DateTimeOffset timestampUtc, DateTimeOffset nowUtc, NxLocale locale)
+    public static string FormatDateHeader(DateTimeOffset timestampUtc, DateTimeOffset nowUtc, AppLocale locale)
     {
         DateTimeOffset local = timestampUtc.ToLocalTime();
         DateTimeOffset localNow = nowUtc.ToLocalTime();
 
         if (local.Date == localNow.Date)
         {
-            return locale == NxLocale.Vietnamese
+            return locale == AppLocale.Vietnamese
                 ? string.Create(CultureInfo.InvariantCulture, $"Hôm nay, {local:dd/MM}")
                 : string.Create(CultureInfo.InvariantCulture, $"Today, {local:MMM dd}");
         }
 
         if (local.Date == localNow.Date.AddDays(-1))
         {
-            return locale == NxLocale.Vietnamese
+            return locale == AppLocale.Vietnamese
                 ? string.Create(CultureInfo.InvariantCulture, $"Hôm qua, {local:dd/MM}")
                 : string.Create(CultureInfo.InvariantCulture, $"Yesterday, {local:MMM dd}");
         }
 
         return local.ToString(
-            locale == NxLocale.Vietnamese ? "dd 'tháng' MM, yyyy" : "MMM dd, yyyy",
+            locale == AppLocale.Vietnamese ? "dd 'tháng' MM, yyyy" : "MMM dd, yyyy",
             CultureInfo.InvariantCulture);
     }
 

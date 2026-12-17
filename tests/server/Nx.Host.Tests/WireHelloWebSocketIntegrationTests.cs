@@ -23,6 +23,7 @@ using Nx.Contracts.Common.C2S;
 using Nx.Contracts.Common.S2C;
 using Nx.Host.Configuration;
 using Nx.Socket.Session;
+using Nx.Socket.Trust;
 using Xunit;
 
 namespace Nx.Host.Tests;
@@ -34,7 +35,7 @@ public sealed partial class WireHelloWebSocketIntegrationTests : IAsyncLifetime
     private const ushort TestPingReplyOpCode = 0xF002;
 
     private string _tempDir = string.Empty;
-    private NxHostRuntime? _runtime;
+    private HostRuntime? _runtime;
     private Uri _wsUri = new("ws://127.0.0.1:57300/ws/");
     private string _serverPublicKeyHex = string.Empty;
     private int _pingCount;
@@ -47,7 +48,7 @@ public sealed partial class WireHelloWebSocketIntegrationTests : IAsyncLifetime
         ushort port = AllocateFreeTcpPort();
         _wsUri = new Uri($"ws://127.0.0.1:{port}/ws/");
 
-        NxHostOptions options = new()
+        HostOptions options = new()
         {
             WebSocketHost = "127.0.0.1",
             WebSocketPort = port,
@@ -90,7 +91,7 @@ public sealed partial class WireHelloWebSocketIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task ConnectAndNegotiate_ValidKeyAndProtocolVersion_SucceedsAndAllowsSubsequentRequests()
     {
-        NxSocketSession session = new(new NxSocketOptions
+        SocketSession session = new(new SocketSessionOptions
         {
             WebSocketUri = _wsUri,
             ServerPublicKeyHex = _serverPublicKeyHex,
@@ -121,7 +122,7 @@ public sealed partial class WireHelloWebSocketIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task ConnectAndNegotiate_VersionMismatch_ReturnsMismatchAndDisconnects()
     {
-        NxSocketSession session = new(new NxSocketOptions
+        SocketSession session = new(new SocketSessionOptions
         {
             WebSocketUri = _wsUri,
             ServerPublicKeyHex = _serverPublicKeyHex,
@@ -147,7 +148,7 @@ public sealed partial class WireHelloWebSocketIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task WireHello_SentTwiceOnSameConnection_ReturnsAlreadyNegotiated()
     {
-        NxSocketSession session = new(new NxSocketOptions
+        SocketSession session = new(new SocketSessionOptions
         {
             WebSocketUri = _wsUri,
             ServerPublicKeyHex = _serverPublicKeyHex,
@@ -225,7 +226,7 @@ public sealed partial class WireHelloWebSocketIntegrationTests : IAsyncLifetime
         char flipped = _serverPublicKeyHex[0] == '0' ? '1' : '0';
         string wrongKey = flipped + _serverPublicKeyHex[1..];
 
-        NxSocketSession session = new(new NxSocketOptions
+        SocketSession session = new(new SocketSessionOptions
         {
             WebSocketUri = _wsUri,
             ServerPublicKeyHex = wrongKey,
@@ -303,5 +304,32 @@ public sealed partial class WireHelloWebSocketIntegrationTests : IAsyncLifetime
                 throw;
             }
         }
+    }
+
+    [Fact]
+    public async Task ServerProbeClient_UnknownPinnedAndMismatchedKeys_ReturnExpectedStatus()
+    {
+        ServerProbeOutcome unknown = await ServerProbeClient.ProbeAsync(_wsUri.ToString()).ConfigureAwait(true);
+        Assert.True(
+            unknown.Status == ServerProbeStatus.TofuConfirmationRequired,
+            $"Expected TofuConfirmationRequired, got {unknown.Status}: {unknown.Detail}");
+        Assert.Equal(_serverPublicKeyHex, unknown.ServerPublicKeyHex, ignoreCase: true);
+        Assert.StartsWith("SHA256:", unknown.SshFingerprint, StringComparison.Ordinal);
+
+        ServerProbeOutcome pinned = await ServerProbeClient.ProbeAsync(
+            _wsUri.ToString(),
+            pinnedPublicKeyHex: unknown.ServerPublicKeyHex).ConfigureAwait(true);
+        Assert.Equal(ServerProbeStatus.TrustedPinned, pinned.Status);
+
+        string wrongKey = new('f', 64);
+        if (string.Equals(wrongKey, unknown.ServerPublicKeyHex, StringComparison.OrdinalIgnoreCase))
+        {
+            wrongKey = new string('a', 64);
+        }
+
+        ServerProbeOutcome mismatch = await ServerProbeClient.ProbeAsync(
+            _wsUri.ToString(),
+            pinnedPublicKeyHex: wrongKey).ConfigureAwait(true);
+        Assert.Equal(ServerProbeStatus.HostKeyMismatch, mismatch.Status);
     }
 }

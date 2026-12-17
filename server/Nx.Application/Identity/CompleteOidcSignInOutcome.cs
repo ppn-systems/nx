@@ -46,6 +46,9 @@ public sealed record CompleteOidcSignInOutcome
     /// <summary>Member capability flags.</summary>
     public OrganizationCapabilities Capabilities { get; init; }
 
+    /// <summary>Compiled O(1) RBAC permissions for the member.</summary>
+    public EffectivePermissionSet Permissions { get; init; } = EffectivePermissionSet.Empty;
+
     /// <summary>Monotonic revocation epoch of the session.</summary>
     public int RevocationEpoch { get; init; }
 

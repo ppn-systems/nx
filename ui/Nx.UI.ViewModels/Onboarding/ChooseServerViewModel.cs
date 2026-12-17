@@ -2,11 +2,12 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Nx.Contracts.Identity;
+using Nx.Socket.Trust;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Services;
@@ -14,32 +15,37 @@ using Nx.UI.Core.Services;
 namespace Nx.UI.ViewModels.Onboarding;
 
 /// <summary>
-/// ViewModel for the Choose Server &amp; Tenant Registry verification flow before OIDC sign-in.
+/// ViewModel for direct Nalix WebSocket probing, SSH-style TOFU key-pin confirmation,
+/// and standalone Email+Password / OIDC sign-in for pre-provisioned organizations and members.
 /// </summary>
 public sealed partial class ChooseServerViewModel : ObservableObject
 {
-    private readonly IServerDiscoveryGateway _discoveryGateway;
-    private readonly NxLocalizationService _loc;
-    private readonly Func<VerifiedServerProfile, string, Task> _onOidcSignInRequested;
+    private readonly IServerConnectionGateway _gateway;
+    private readonly LocalizationService _loc;
+    private readonly Func<IWorkspaceSession, Task> _onSessionSignedIn;
+    private readonly Func<PinnedServerEndpoint, string, Task> _onOidcSignInRequested;
     private readonly Action _onShowcaseRequested;
     private readonly Action _onCancelRequested;
 
     /// <summary>Initializes a new <see cref="ChooseServerViewModel"/>.</summary>
     public ChooseServerViewModel(
-        IServerDiscoveryGateway discoveryGateway,
-        NxLocalizationService localization,
-        Func<VerifiedServerProfile, string, Task> onOidcSignInRequested,
+        IServerConnectionGateway gateway,
+        LocalizationService localization,
+        Func<IWorkspaceSession, Task> onSessionSignedIn,
+        Func<PinnedServerEndpoint, string, Task> onOidcSignInRequested,
         Action onShowcaseRequested,
         Action onCancelRequested)
     {
-        ArgumentNullException.ThrowIfNull(discoveryGateway);
+        ArgumentNullException.ThrowIfNull(gateway);
         ArgumentNullException.ThrowIfNull(localization);
+        ArgumentNullException.ThrowIfNull(onSessionSignedIn);
         ArgumentNullException.ThrowIfNull(onOidcSignInRequested);
         ArgumentNullException.ThrowIfNull(onShowcaseRequested);
         ArgumentNullException.ThrowIfNull(onCancelRequested);
 
-        _discoveryGateway = discoveryGateway;
+        _gateway = gateway;
         _loc = localization;
+        _onSessionSignedIn = onSessionSignedIn;
         _onOidcSignInRequested = onOidcSignInRequested;
         _onShowcaseRequested = onShowcaseRequested;
         _onCancelRequested = onCancelRequested;
@@ -47,12 +53,31 @@ public sealed partial class ChooseServerViewModel : ObservableObject
         _loc.LocaleChanged += this.OnLocaleChanged;
     }
 
-    /// <summary>Server URL or hostname input entered by the user.</summary>
+    /// <summary>Localized resource accessor.</summary>
+    public LocalizationService L => _loc;
+
+    /// <summary>Server WebSocket address or host input entered by the user.</summary>
     [ObservableProperty]
     public partial string ServerUrlInput { get; set; } = string.Empty;
 
-    /// <summary>Whether discovery or sign-in is in flight.</summary>
+    /// <summary>Target organization slug for pre-provisioned account sign-in.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanSignInWithPassword))]
+    public partial string OrganizationSlugInput { get; set; } = string.Empty;
+
+    /// <summary>Member email address.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanSignInWithPassword))]
+    public partial string EmailInput { get; set; } = string.Empty;
+
+    /// <summary>Member password.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanSignInWithPassword))]
+    public partial string PasswordInput { get; set; } = string.Empty;
+
+    /// <summary>Whether probing or sign-in is currently in flight.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanSignInWithPassword))]
     public partial bool IsBusy { get; set; }
 
     /// <summary>Whether an error banner should be shown.</summary>
@@ -67,104 +92,104 @@ public sealed partial class ChooseServerViewModel : ObservableObject
     [ObservableProperty]
     public partial string ErrorMessage { get; set; } = string.Empty;
 
-    /// <summary>Verified server profile ready for OIDC sign-in.</summary>
+    /// <summary>Pinned server endpoint ready for authentication.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasVerifiedServer))]
-    [NotifyPropertyChangedFor(nameof(VerifiedServerName))]
-    [NotifyPropertyChangedFor(nameof(VerifiedServerHost))]
-    [NotifyPropertyChangedFor(nameof(VerifiedServerId))]
-    [NotifyPropertyChangedFor(nameof(VerifiedKeyFingerprint))]
-    [NotifyPropertyChangedFor(nameof(VerifiedDeploymentBadge))]
-    public partial VerifiedServerProfile? VerifiedServer { get; set; }
+    [NotifyPropertyChangedFor(nameof(HasPinnedServer))]
+    [NotifyPropertyChangedFor(nameof(PinnedHostKey))]
+    [NotifyPropertyChangedFor(nameof(PinnedWebSocketUrl))]
+    [NotifyPropertyChangedFor(nameof(PinnedSshFingerprint))]
+    [NotifyPropertyChangedFor(nameof(CanSignInWithPassword))]
+    public partial PinnedServerEndpoint? PinnedServer { get; set; }
 
-    /// <summary>Whether a user already has at least one active server scope and can cancel.</summary>
+    /// <summary>Pending unknown server awaiting SSH-style TOFU user confirmation.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsTofuPromptOpen))]
+    [NotifyPropertyChangedFor(nameof(TofuPromptHostKey))]
+    [NotifyPropertyChangedFor(nameof(TofuPromptWebSocketUrl))]
+    [NotifyPropertyChangedFor(nameof(TofuPromptFingerprint))]
+    [NotifyPropertyChangedFor(nameof(TofuPromptPublicKeyHex))]
+    [NotifyPropertyChangedFor(nameof(TofuModalDescription))]
+    public partial PinnedServerEndpoint? PendingTofuServer { get; set; }
+
+    /// <summary>Whether a user already has at least one active workspace scope and can cancel.</summary>
     [ObservableProperty]
     public partial bool CanCancel { get; set; }
 
-    /// <summary>True when <see cref="VerifiedServer"/> has passed activation and key-pin checks.</summary>
-    public bool HasVerifiedServer => this.VerifiedServer is not null;
+    /// <summary>True when <see cref="PinnedServer"/> is trusted and pinned in <c>IKnownHostStore</c>.</summary>
+    public bool HasPinnedServer => this.PinnedServer is not null;
 
-    /// <summary>Display name of the verified server.</summary>
-    public string VerifiedServerName => this.VerifiedServer?.DisplayName ?? string.Empty;
+    /// <summary>True when the SSH TOFU fingerprint confirmation modal should be visible.</summary>
+    public bool IsTofuPromptOpen => this.PendingTofuServer is not null;
 
-    /// <summary>Origin host of the verified server.</summary>
-    public string VerifiedServerHost => this.VerifiedServer?.OriginUrl ?? string.Empty;
+    /// <summary>Pinned host key (<c>host:port</c>).</summary>
+    public string PinnedHostKey => this.PinnedServer?.HostKey ?? string.Empty;
 
-    /// <summary>Tenant Registry server identifier.</summary>
-    public string VerifiedServerId => this.VerifiedServer?.ServerId ?? string.Empty;
+    /// <summary>Pinned WebSocket URL.</summary>
+    public string PinnedWebSocketUrl => this.PinnedServer?.WebSocketUrl ?? string.Empty;
 
-    /// <summary>Shortened pinned X25519 key fingerprint shown for verification.</summary>
-    public string VerifiedKeyFingerprint
-    {
-        get
-        {
-            string? key = this.VerifiedServer?.ServerPublicKeyHex;
-            if (string.IsNullOrEmpty(key) || key.Length < 16)
-            {
-                return string.Empty;
-            }
+    /// <summary>Pinned SSH SHA-256 fingerprint.</summary>
+    public string PinnedSshFingerprint => this.PinnedServer?.SshFingerprint ?? string.Empty;
 
-            return string.Create(
-                CultureInfo.InvariantCulture,
-                $"{key[..8]}…{key[^8..]}");
-        }
-    }
+    /// <summary>Pending TOFU host key.</summary>
+    public string TofuPromptHostKey => this.PendingTofuServer?.HostKey ?? string.Empty;
 
-    /// <summary>Deployment badge (<c>SaaS</c> or <c>Self-host</c>).</summary>
-    public string VerifiedDeploymentBadge
-        => string.Equals(this.VerifiedServer?.Deployment, "selfhost", StringComparison.OrdinalIgnoreCase)
-            ? "Self-host"
-            : "SaaS Cloud";
+    /// <summary>Pending TOFU WebSocket URL.</summary>
+    public string TofuPromptWebSocketUrl => this.PendingTofuServer?.WebSocketUrl ?? string.Empty;
 
-    /// <summary>Localized hero headline.</summary>
-    public string HeroTitle => _loc.Pick(
-        "Kết nối máy chủ tổ chức của bạn",
-        "Connect to your organization server");
+    /// <summary>Pending TOFU SSH SHA-256 fingerprint.</summary>
+    public string TofuPromptFingerprint => this.PendingTofuServer?.SshFingerprint ?? string.Empty;
 
-    /// <summary>Localized hero subtitle.</summary>
-    public string HeroSubtitle => _loc.Pick(
-        "Chat nội bộ chuẩn doanh nghiệp & hộp thư đa kênh Zalo / Facebook trên cùng một giao diện bảo mật.",
-        "Internal team messaging & Zalo / Facebook omnichannel inbox in one pinned workspace.");
+    /// <summary>Shortened hex preview of the pending TOFU X25519 key.</summary>
+    public string TofuPromptPublicKeyHex
+        => ServerKeyFingerprint.FormatShortHex(this.PendingTofuServer?.ServerPublicKeyHex);
 
-    /// <summary>Localized input label.</summary>
-    public string ServerInputLabel => _loc.Pick("Địa chỉ máy chủ (HTTPS)", "Server address (HTTPS)");
+    /// <summary>Localized SSH TOFU warning description formatted with the pending host key.</summary>
+    public string TofuModalDescription
+        => this.PendingTofuServer is null
+            ? string.Empty
+            : _loc.Format("TofuModalDescriptionFormat", this.PendingTofuServer.HostKey);
 
-    /// <summary>Localized verify button label.</summary>
-    public string VerifyButtonLabel => _loc.Pick("Xác minh máy chủ", "Verify server");
+    /// <summary>True when the server is pinned and Email+Password credentials are non-empty.</summary>
+    public bool CanSignInWithPassword
+        => !this.IsBusy
+           && this.PinnedServer is not null
+           && !string.IsNullOrWhiteSpace(this.OrganizationSlugInput)
+           && !string.IsNullOrWhiteSpace(this.EmailInput)
+           && !string.IsNullOrEmpty(this.PasswordInput);
 
-    /// <summary>Localized Google sign-in button label.</summary>
-    public string GoogleButtonLabel => _loc.Pick("Đăng nhập với Google", "Continue with Google");
-
-    /// <summary>Localized Entra sign-in button label.</summary>
-    public string EntraButtonLabel => _loc.Pick("Đăng nhập với Microsoft Entra", "Continue with Microsoft Entra");
-
-    /// <summary>Localized showcase button label.</summary>
-    public string ShowcaseButtonLabel => _loc.Pick("Trải nghiệm Giao diện Mẫu (Showcase)", "Explore Interactive Showcase");
-
-    /// <summary>Verifies discovery and activation proof without allowing any key-pin bypass.</summary>
+    /// <summary>
+    /// Probes the Nalix WebSocket endpoint. Opens the SSH TOFU modal for unknown hosts,
+    /// or loads the pinned server for sign-in, or blocks with a security warning on key mismatch.
+    /// </summary>
     [RelayCommand(AllowConcurrentExecutions = false)]
-    private async Task VerifyServerAsync(CancellationToken ct)
+    private async Task ProbeServerAsync(CancellationToken ct)
     {
-        this.HasError = false;
-        this.ErrorTitle = string.Empty;
-        this.ErrorMessage = string.Empty;
-        this.VerifiedServer = null;
+        this.ClearError();
+        this.PinnedServer = null;
+        this.PendingTofuServer = null;
 
         this.IsBusy = true;
         try
         {
-            ServerVerificationOutcome outcome = await _discoveryGateway
-                .VerifyServerAsync(this.ServerUrlInput, ct)
+            ServerConnectionOutcome outcome = await _gateway
+                .ProbeServerAsync(this.ServerUrlInput, ct)
                 .ConfigureAwait(true);
 
-            if (outcome.Succeeded && outcome.Profile is not null)
+            if (outcome.Succeeded && outcome.PinnedServer is not null)
             {
-                this.VerifiedServer = outcome.Profile;
+                this.PinnedServer = outcome.PinnedServer;
+                return;
+            }
+
+            if (outcome.Failure == ServerConnectionFailure.TofuConfirmationRequired
+                && outcome.PendingTofuServer is not null)
+            {
+                this.PendingTofuServer = outcome.PendingTofuServer;
                 return;
             }
 
             this.HasError = true;
-            (this.ErrorTitle, this.ErrorMessage) = this.DescribeFailure(outcome.Failure, outcome.Detail);
+            (this.ErrorTitle, this.ErrorMessage) = this.DescribeConnectionFailure(outcome);
         }
         finally
         {
@@ -172,15 +197,88 @@ public sealed partial class ChooseServerViewModel : ObservableObject
         }
     }
 
-    /// <summary>Starts Google OIDC + PKCE sign-in for the verified server.</summary>
+    /// <summary>User confirmed the SSH TOFU fingerprint: pins the host key and reveals the sign-in form.</summary>
+    [RelayCommand(AllowConcurrentExecutions = false)]
+    private async Task AcceptTofuAsync(CancellationToken ct)
+    {
+        if (this.PendingTofuServer is null)
+        {
+            return;
+        }
+
+        PinnedServerEndpoint pending = this.PendingTofuServer;
+        this.IsBusy = true;
+        try
+        {
+            PinnedServerEndpoint pinned = await _gateway
+                .TrustAndPinHostAsync(pending, ct)
+                .ConfigureAwait(true);
+
+            this.PendingTofuServer = null;
+            this.PinnedServer = pinned;
+        }
+        finally
+        {
+            this.IsBusy = false;
+        }
+    }
+
+    /// <summary>User rejected the SSH TOFU fingerprint: closes modal without pinning.</summary>
+    [RelayCommand]
+    private void RejectTofu()
+    {
+        this.PendingTofuServer = null;
+        this.PinnedServer = null;
+    }
+
+    /// <summary>Signs in with pre-provisioned organization slug, email, and password over pinned Nalix WebSocket.</summary>
+    [RelayCommand(AllowConcurrentExecutions = false)]
+    private async Task SignInPasswordAsync(CancellationToken ct)
+    {
+        if (this.PinnedServer is null)
+        {
+            return;
+        }
+
+        this.ClearError();
+        this.IsBusy = true;
+        try
+        {
+            PasswordSignInOutcome outcome = await _gateway
+                .SignInWithPasswordAsync(
+                    this.PinnedServer,
+                    this.OrganizationSlugInput,
+                    this.EmailInput,
+                    this.PasswordInput,
+                    ct)
+                .ConfigureAwait(true);
+
+            if (outcome.Succeeded && outcome.Session is not null)
+            {
+                this.PasswordInput = string.Empty;
+                await _onSessionSignedIn(outcome.Session).ConfigureAwait(true);
+                return;
+            }
+
+            this.HasError = true;
+            this.ErrorTitle = _loc.Get("ErrorSignInTitle");
+            this.ErrorMessage = this.DescribeSignInFailure(outcome.Failure);
+        }
+        finally
+        {
+            this.IsBusy = false;
+        }
+    }
+
+    /// <summary>Starts Google OIDC + PKCE sign-in for the pinned server.</summary>
     [RelayCommand(AllowConcurrentExecutions = false)]
     private Task SignInGoogleAsync()
-        => this.VerifiedServer is null ? Task.CompletedTask : _onOidcSignInRequested(this.VerifiedServer, "google");
+        => this.PinnedServer is null ? Task.CompletedTask : _onOidcSignInRequested(this.PinnedServer, "google");
 
-    /// <summary>Starts Microsoft Entra OIDC + PKCE sign-in for the verified server.</summary>
+    /// <summary>Starts Microsoft Entra OIDC + PKCE sign-in for the pinned server.</summary>
     [RelayCommand(AllowConcurrentExecutions = false)]
     private Task SignInEntraAsync()
-        => this.VerifiedServer is null ? Task.CompletedTask : _onOidcSignInRequested(this.VerifiedServer, "entra");
+        => this.PinnedServer is null ? Task.CompletedTask : _onOidcSignInRequested(this.PinnedServer, "entra");
 
     /// <summary>Opens the rich offline Vietnamese + Omnichannel showcase workspace.</summary>
     [RelayCommand]
@@ -190,40 +288,59 @@ public sealed partial class ChooseServerViewModel : ObservableObject
     [RelayCommand]
     private void Cancel() => _onCancelRequested();
 
-    private void OnLocaleChanged()
+    private void ClearError()
     {
-        this.OnPropertyChanged(nameof(this.HeroTitle));
-        this.OnPropertyChanged(nameof(this.HeroSubtitle));
-        this.OnPropertyChanged(nameof(this.ServerInputLabel));
-        this.OnPropertyChanged(nameof(this.VerifyButtonLabel));
-        this.OnPropertyChanged(nameof(this.GoogleButtonLabel));
-        this.OnPropertyChanged(nameof(this.EntraButtonLabel));
-        this.OnPropertyChanged(nameof(this.ShowcaseButtonLabel));
+        this.HasError = false;
+        this.ErrorTitle = string.Empty;
+        this.ErrorMessage = string.Empty;
     }
 
-    private (string Title, string Message) DescribeFailure(ServerVerificationFailure failure, string detail)
+    private void OnLocaleChanged()
+        => this.OnPropertyChanged(nameof(this.TofuModalDescription));
+
+    private (string Title, string Message) DescribeConnectionFailure(ServerConnectionOutcome outcome)
+        => outcome.Failure switch
+        {
+            ServerConnectionFailure.None => (string.Empty, string.Empty),
+            ServerConnectionFailure.InvalidEndpoint => (
+                _loc.Get("ErrorInvalidEndpointTitle"),
+                _loc.Get("ErrorInvalidEndpointMessage")),
+            ServerConnectionFailure.TlsRequired => (
+                _loc.Get("ErrorTlsRequiredTitle"),
+                _loc.Get("ErrorTlsRequiredMessage")),
+            ServerConnectionFailure.HostKeyMismatch => (
+                _loc.Get("ErrorHostKeyChangedTitle"),
+                _loc.Format("ErrorHostKeyChangedMessageFormat", this.ServerUrlInput.Trim())),
+            ServerConnectionFailure.ClientUpgradeRequired => (
+                _loc.Get("ErrorUpgradeRequiredTitle"),
+                _loc.Format("ErrorUpgradeRequiredMessageFormat", outcome.RequiredProtocolVersion)),
+            ServerConnectionFailure.TofuConfirmationRequired => (string.Empty, string.Empty),
+            ServerConnectionFailure.NetworkError or _ => (
+                _loc.Get("ErrorNetworkTitle"),
+                string.IsNullOrWhiteSpace(outcome.Detail)
+                    ? _loc.Get("ErrorNetworkDefaultMessage")
+                    : outcome.Detail),
+        };
+
+    private string DescribeSignInFailure(IdentityAuthFailure failure)
         => failure switch
         {
-            ServerVerificationFailure.None => (string.Empty, string.Empty),
-            ServerVerificationFailure.InvalidUrl => (
-                _loc.Pick("Địa chỉ không hợp lệ", "Invalid server address"),
-                _loc.Pick("Vui lòng nhập tên miền hợp lệ, ví dụ chat.congty.vn", "Please enter a valid hostname such as chat.company.com.")),
-            ServerVerificationFailure.HttpsRequired => (
-                _loc.Pick("Yêu cầu kết nối HTTPS", "HTTPS required"),
-                _loc.Pick("Máy chủ sản phẩm bắt buộc sử dụng HTTPS để bảo vệ thông tin định danh.", "Production servers must use HTTPS.")),
-            ServerVerificationFailure.UnactivatedOrInvalidSignature => (
-                _loc.Pick("Máy chủ chưa được kích hoạt", "Server not activated"),
-                _loc.Pick("Chứng thực kích hoạt Tenant Registry không hợp lệ hoặc đã hết hạn. Kết nối bị từ chối.", "Tenant Registry activation proof is invalid or expired. Connection rejected.")),
-            ServerVerificationFailure.InvalidPublicKey => (
-                _loc.Pick("Khóa công khai X25519 không khớp", "Invalid server public key"),
-                _loc.Pick("Khóa định danh máy chủ không hợp lệ. Không thể bỏ qua bước ghim khóa.", "Server X25519 key is invalid. Key pinning cannot be bypassed.")),
-            ServerVerificationFailure.ClientUpgradeRequired => (
-                _loc.Pick("Cần cập nhật ứng dụng", "Client update required"),
-                _loc.Pick("Phiên bản ứng dụng hiện tại không khớp giao thức máy chủ.", "Please update Nx to match the server wire protocol.")),
-            ServerVerificationFailure.NetworkError or _ => (
-                _loc.Pick("Không thể kết nối máy chủ", "Could not reach server"),
-                string.IsNullOrWhiteSpace(detail)
-                    ? _loc.Pick("Không tải được tài liệu khám phá /.well-known/nx-chat.", "Failed to fetch /.well-known/nx-chat.")
-                    : detail),
+            IdentityAuthFailure.NotProvisioned => _loc.Get("ErrorNotProvisionedMessage"),
+            IdentityAuthFailure.InvalidCredentials => _loc.Get("ErrorInvalidCredentialsMessage"),
+            IdentityAuthFailure.AccountDisabled => _loc.Get("ErrorAccountDisabledMessage"),
+            IdentityAuthFailure.OrganizationSuspended => _loc.Get("ErrorOrganizationSuspendedMessage"),
+            IdentityAuthFailure.None
+                or IdentityAuthFailure.InvalidRequest
+                or IdentityAuthFailure.InvalidToken
+                or IdentityAuthFailure.NonceMismatch
+                or IdentityAuthFailure.TenantNotAllowed
+                or IdentityAuthFailure.ServerUnactivated
+                or IdentityAuthFailure.RegistryUnavailable
+                or IdentityAuthFailure.SessionExpired
+                or IdentityAuthFailure.SessionRevoked
+                or IdentityAuthFailure.RateLimited
+                or IdentityAuthFailure.PasswordChangeRequired
+                or IdentityAuthFailure.InsufficientRolePriority
+                or _ => _loc.Get("ErrorNetworkDefaultMessage"),
         };
 }

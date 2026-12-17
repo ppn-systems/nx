@@ -1,0 +1,27 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System.Collections.Generic;
+
+namespace Nx.Application.Identity;
+
+/// <summary>
+/// Command to create or update a custom RBAC role inside an organization.
+/// </summary>
+public sealed record UpsertCustomRoleCommand
+{
+    /// <summary>Canonical lowercase slug.</summary>
+    public required string Slug { get; init; }
+
+    /// <summary>Display name.</summary>
+    public required string DisplayName { get; init; }
+
+    /// <summary>Numeric priority rank.</summary>
+    public required short Priority { get; init; }
+
+    /// <summary>Granted permission nodes.</summary>
+    public required IReadOnlyList<string> Permissions { get; init; }
+
+    /// <summary>Optional parent role slugs inherited by this custom role.</summary>
+    public IReadOnlyList<string> Inherits { get; init; } = [];
+}

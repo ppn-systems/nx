@@ -245,6 +245,49 @@ public sealed class ProtocolContractGuardTests
         using SessionRevoked revokedCopy = SessionRevoked.Deserialize(revoked.Serialize());
         Assert.Equal(sessionId, revokedCopy.DeviceSessionId);
         Assert.Equal(SessionRevokeReasonWire.TokenReuseDetected, revokedCopy.Reason);
+        using MemberPermissionsChanged permChanged = new()
+        {
+            RoleSlugs = ["admin", "auditor"],
+            EffectivePermissions = ["chat.*", "compliance.oversee.read"],
+            PermissionEpoch = 3,
+        };
+        using MemberPermissionsChanged permCopy = MemberPermissionsChanged.Deserialize(permChanged.Serialize());
+        Assert.Equal(["admin", "auditor"], permCopy.RoleSlugs);
+        Assert.Equal(["chat.*", "compliance.oversee.read"], permCopy.EffectivePermissions);
+        Assert.Equal(3, permCopy.PermissionEpoch);
+
+        using SignInWithPassword pwdSignIn = new()
+        {
+            OrganizationSlug = "acme-vn",
+            Email = "an@acme.vn",
+            Password = "secret-password",
+            DeviceId = deviceId,
+            DeviceName = "WinDesktop",
+        };
+        using SignInWithPassword pwdSignInCopy = SignInWithPassword.Deserialize(pwdSignIn.Serialize());
+        Assert.Equal("acme-vn", pwdSignInCopy.OrganizationSlug);
+        Assert.Equal("an@acme.vn", pwdSignInCopy.Email);
+
+        using UpsertCustomRole upsertRole = new()
+        {
+            Slug = "lead-agent",
+            DisplayName = "Lead Agent",
+            RolePriority = 150,
+            Permissions = ["chat.message.pin"],
+            Inherits = ["omni-agent", "member"],
+        };
+        using UpsertCustomRole upsertRoleCopy = UpsertCustomRole.Deserialize(upsertRole.Serialize());
+        Assert.Equal(["omni-agent", "member"], upsertRoleCopy.Inherits);
+
+        using SetMemberRoles setRoles = new()
+        {
+            TargetMemberId = memberId,
+            RoleSlugs = ["auditor"],
+            RoleExpiresAtUnixMs = [1_798_000_000_000L],
+        };
+        using SetMemberRoles setRolesCopy = SetMemberRoles.Deserialize(setRoles.Serialize());
+        Assert.Equal(["auditor"], setRolesCopy.RoleSlugs);
+        Assert.Equal([1_798_000_000_000L], setRolesCopy.RoleExpiresAtUnixMs);
     }
 
     [Fact]

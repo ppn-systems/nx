@@ -33,6 +33,42 @@ public static class IdentityOpCode
     /// <summary>Client request revoking a specific device session (own or org-admin authorized).</summary>
     public const ushort RevokeDeviceSession = 0x1008;
 
+    /// <summary>Client request signing in with pre-provisioned organization slug, email, and password.</summary>
+    public const ushort SignInWithPassword = 0x100A;
+
+    /// <summary>Server reply carrying the device session token, principal, and compiled RBAC permissions.</summary>
+    public const ushort SignInWithPasswordReply = 0x100B;
+
+    /// <summary>Organization-admin request pre-provisioning a member account with password/invite and roles.</summary>
+    public const ushort ProvisionMember = 0x100C;
+
+    /// <summary>Server reply confirming member provisioning.</summary>
+    public const ushort ProvisionMemberReply = 0x100D;
+
+    /// <summary>Authenticated member request changing their own password.</summary>
+    public const ushort ChangeOwnPassword = 0x100E;
+
+    /// <summary>Client request listing all system and custom RBAC roles in the caller's organization.</summary>
+    public const ushort ListOrganizationRoles = 0x1010;
+
+    /// <summary>Server reply carrying all role definitions in the caller's organization.</summary>
+    public const ushort ListOrganizationRolesReply = 0x1011;
+
+    /// <summary>Organization-admin request creating or updating a custom RBAC role.</summary>
+    public const ushort UpsertCustomRole = 0x1012;
+
+    /// <summary>Server reply confirming custom role creation or update.</summary>
+    public const ushort UpsertCustomRoleReply = 0x1013;
+
+    /// <summary>Organization-admin request deleting a custom RBAC role.</summary>
+    public const ushort DeleteCustomRole = 0x1014;
+
+    /// <summary>Organization-admin request replacing the RBAC roles assigned to a member.</summary>
+    public const ushort SetMemberRoles = 0x1016;
+
     /// <summary>Unsolicited server push notifying a live connection that its device session was revoked.</summary>
     public const ushort SessionRevoked = 0x1200;
+
+    /// <summary>Unsolicited server push updating the live connection's effective RBAC permissions.</summary>
+    public const ushort MemberPermissionsChanged = 0x1202;
 }

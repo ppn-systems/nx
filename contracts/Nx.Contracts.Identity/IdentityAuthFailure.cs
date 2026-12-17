@@ -32,10 +32,10 @@ public enum IdentityAuthFailure : byte
     /// <summary>The organization is suspended.</summary>
     OrganizationSuspended = 7,
 
-    /// <summary>The server has not been activated with the tenant registry.</summary>
+    /// <summary>Retired wire value (formerly external server activation check).</summary>
     ServerUnactivated = 8,
 
-    /// <summary>Tenant registry was unavailable when required (fail-closed).</summary>
+    /// <summary>Retired wire value (formerly external registry availability check).</summary>
     RegistryUnavailable = 9,
 
     /// <summary>The device session token is unknown or expired.</summary>
@@ -46,4 +46,13 @@ public enum IdentityAuthFailure : byte
 
     /// <summary>Too many concurrent nonces or authentication attempts.</summary>
     RateLimited = 12,
+
+    /// <summary>The supplied email or password is invalid.</summary>
+    InvalidCredentials = 13,
+
+    /// <summary>The member must change their temporary password before continuing.</summary>
+    PasswordChangeRequired = 14,
+
+    /// <summary>The caller lacks sufficient role priority to perform the requested RBAC change.</summary>
+    InsufficientRolePriority = 15,
 }

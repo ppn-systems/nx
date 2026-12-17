@@ -82,7 +82,7 @@ public sealed partial class ChatRoomService : IChatRoomService
     }
 
     /// <inheritdoc />
-    public async Task BindConnectionRoomsAsync(NxRequestContext context, CancellationToken ct = default)
+    public async Task BindConnectionRoomsAsync(RequestContext context, CancellationToken ct = default)
     {
         if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty || context.ConnectionKey == 0)
         {
@@ -108,10 +108,15 @@ public sealed partial class ChatRoomService : IChatRoomService
 
     /// <inheritdoc />
     public async Task<OpenRoomResult> OpenDirectRoomAsync(
-        NxRequestContext context,
+        RequestContext context,
         MemberId peerMemberId,
         CancellationToken ct = default)
     {
+        if (!context.Permissions.HasPermission(Permissions.ChatDirectOpen))
+        {
+            return new OpenRoomResult { Status = ChatOperationStatus.Forbidden };
+        }
+
         if (peerMemberId.IsEmpty || peerMemberId == context.MemberId)
         {
             return new OpenRoomResult { Status = ChatOperationStatus.Invalid };
@@ -189,20 +194,24 @@ public sealed partial class ChatRoomService : IChatRoomService
 
     /// <inheritdoc />
     public async Task<OpenRoomResult> CreateChannelAsync(
-        NxRequestContext context,
+        RequestContext context,
         CreateChannelCommand command,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        if (context.Role == OrganizationRole.Guest)
-        {
-            return new OpenRoomResult { Status = ChatOperationStatus.Forbidden };
-        }
-
         if (command.Kind is not (RoomKind.PublicChannel or RoomKind.PrivateChannel))
         {
             return new OpenRoomResult { Status = ChatOperationStatus.Invalid };
+        }
+
+        string requiredPermission = command.Kind == RoomKind.PublicChannel
+            ? Permissions.ChatChannelCreatePublic
+            : Permissions.ChatChannelCreatePrivate;
+
+        if (!context.Permissions.HasPermission(requiredPermission))
+        {
+            return new OpenRoomResult { Status = ChatOperationStatus.Forbidden };
         }
 
         string trimmedName = (command.Name ?? string.Empty).Trim();
@@ -319,7 +328,7 @@ public sealed partial class ChatRoomService : IChatRoomService
 
     /// <inheritdoc />
     public async Task<ChatOperationStatus> JoinPublicChannelAsync(
-        NxRequestContext context,
+        RequestContext context,
         RoomId roomId,
         CancellationToken ct = default)
     {
@@ -328,7 +337,7 @@ public sealed partial class ChatRoomService : IChatRoomService
             return ChatOperationStatus.Invalid;
         }
 
-        if (context.Role == OrganizationRole.Guest)
+        if (!context.Permissions.HasPermission(Permissions.ChatChannelJoinPublic))
         {
             return ChatOperationStatus.Forbidden;
         }
@@ -378,7 +387,7 @@ public sealed partial class ChatRoomService : IChatRoomService
 
     /// <inheritdoc />
     public async Task<ChatOperationStatus> AddRoomMembersAsync(
-        NxRequestContext context,
+        RequestContext context,
         RoomId roomId,
         IReadOnlyList<MemberId> memberIds,
         CancellationToken ct = default)
@@ -485,7 +494,7 @@ public sealed partial class ChatRoomService : IChatRoomService
 
     /// <inheritdoc />
     public async Task<ChatOperationStatus> LeaveRoomAsync(
-        NxRequestContext context,
+        RequestContext context,
         RoomId roomId,
         CancellationToken ct = default)
     {
@@ -548,7 +557,7 @@ public sealed partial class ChatRoomService : IChatRoomService
 
     /// <inheritdoc />
     public async Task<SendMessageResult> SendMessageAsync(
-        NxRequestContext context,
+        RequestContext context,
         SendMessageCommand command,
         CancellationToken ct = default)
     {
@@ -592,8 +601,7 @@ public sealed partial class ChatRoomService : IChatRoomService
             return new SendMessageResult { Status = ChatOperationStatus.Forbidden };
         }
 
-        if (room.PostPolicy == RoomPostPolicy.ModeratorsOnly
-            && membership.Role == RoomMemberRole.Member)
+        if (!RoomAuthorizer.CanPostMessage(context.Permissions, room, membership))
         {
             return new SendMessageResult { Status = ChatOperationStatus.Forbidden };
         }
@@ -605,8 +613,7 @@ public sealed partial class ChatRoomService : IChatRoomService
                 return new SendMessageResult { Status = ChatOperationStatus.Invalid };
             }
 
-            if (room.MemberCount >= LargeChannelMemberThreshold
-                && membership.Role == RoomMemberRole.Member
+            if (!RoomAuthorizer.CanMentionAll(context.Permissions, membership, room.MemberCount, LargeChannelMemberThreshold)
                 && context.Role is not (OrganizationRole.Admin or OrganizationRole.Owner))
             {
                 return new SendMessageResult { Status = ChatOperationStatus.Forbidden };
@@ -716,7 +723,7 @@ public sealed partial class ChatRoomService : IChatRoomService
 
     /// <inheritdoc />
     public async Task<ChatOperationStatus> MarkRoomReadAsync(
-        NxRequestContext context,
+        RequestContext context,
         RoomId roomId,
         long upToRoomSeq,
         CancellationToken ct = default)
@@ -763,7 +770,7 @@ public sealed partial class ChatRoomService : IChatRoomService
     }
 
     /// <inheritdoc />
-    public async Task<SyncRoomsResult> SyncRoomsAsync(NxRequestContext context, CancellationToken ct = default)
+    public async Task<SyncRoomsResult> SyncRoomsAsync(RequestContext context, CancellationToken ct = default)
     {
         MemberRecord? caller = await this.GetActiveCallerAsync(context, ct).ConfigureAwait(false);
         if (caller is null)
@@ -797,7 +804,7 @@ public sealed partial class ChatRoomService : IChatRoomService
 
     /// <inheritdoc />
     public async Task<SyncRoomResult> SyncRoomAsync(
-        NxRequestContext context,
+        RequestContext context,
         RoomId roomId,
         long sinceModSeq,
         int limit,
@@ -852,7 +859,7 @@ public sealed partial class ChatRoomService : IChatRoomService
 
     /// <inheritdoc />
     public async Task<GetRoomHistoryResult> GetRoomHistoryAsync(
-        NxRequestContext context,
+        RequestContext context,
         RoomId roomId,
         long beforeRoomSeq,
         int limit,
@@ -904,7 +911,7 @@ public sealed partial class ChatRoomService : IChatRoomService
         };
     }
 
-    private async Task<MemberRecord?> GetActiveCallerAsync(NxRequestContext context, CancellationToken ct)
+    private async Task<MemberRecord?> GetActiveCallerAsync(RequestContext context, CancellationToken ct)
     {
         if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
         {

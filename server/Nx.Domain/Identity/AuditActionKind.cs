@@ -22,4 +22,25 @@ public enum AuditActionKind : short
 
     /// <summary>A member account was disabled or observed disabled.</summary>
     AccountDisabled = 5,
+
+    /// <summary>A pre-provisioned member completed password sign-in.</summary>
+    PasswordSignInSucceeded = 6,
+
+    /// <summary>A member changed their own password.</summary>
+    PasswordChanged = 7,
+
+    /// <summary>An organization administrator pre-provisioned a member account.</summary>
+    MemberProvisioned = 8,
+
+    /// <summary>An organization administrator created or updated a custom RBAC role.</summary>
+    CustomRoleUpserted = 9,
+
+    /// <summary>An organization administrator deleted a custom RBAC role.</summary>
+    CustomRoleDeleted = 10,
+
+    /// <summary>An organization administrator updated a member's assigned RBAC roles.</summary>
+    MemberRolesUpdated = 11,
+
+    /// <summary>An organization and initial owner were bootstrapped on the server.</summary>
+    OrganizationBootstrapped = 12,
 }

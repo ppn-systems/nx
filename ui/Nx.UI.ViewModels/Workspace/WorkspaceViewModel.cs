@@ -25,7 +25,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 {
     private readonly IWorkspaceSession _session;
     private readonly IUiDispatcher _dispatcher;
-    private readonly NxLocalizationService _loc;
+    private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
     private readonly Action? _onBadgeCountsChanged;
 
@@ -41,7 +41,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     public WorkspaceViewModel(
         IWorkspaceSession session,
         IUiDispatcher dispatcher,
-        NxLocalizationService localization,
+        LocalizationService localization,
         TimeProvider? time = null,
         Action? onBadgeCountsChanged = null)
     {
@@ -65,6 +65,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     /// <summary>Raised when the View should scroll a specific timeline entry into view.</summary>
     public event Action<TimelineEntryViewModel>? ScrollToEntryRequested;
+
+    /// <summary>Localized resource accessor.</summary>
+    public LocalizationService L => _loc;
 
     /// <summary>Signed-in account and server descriptor for this scope.</summary>
     public ServerAccountDescriptor Account => _session.Account;

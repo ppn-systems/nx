@@ -8,8 +8,8 @@
     <UserControl.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <ResourceInclude Source="avares://Nx.UI.Components/Themes/NxThemeResources.axaml" />
-                <ResourceInclude Source="avares://Nx.UI.Components/Themes/NxIcons.axaml" />
+                <ResourceInclude Source="avares://Nx.UI.Components/Themes/ThemeResources.axaml" />
+                <ResourceInclude Source="avares://Nx.UI.Components/Themes/Icons.axaml" />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </UserControl.Resources>

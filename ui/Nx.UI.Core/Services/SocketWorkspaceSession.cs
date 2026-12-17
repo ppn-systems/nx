@@ -14,11 +14,11 @@ using Nx.UI.Core.Models;
 namespace Nx.UI.Core.Services;
 
 /// <summary>
-/// Live <see cref="IWorkspaceSession"/> wrapping a key-pinned <see cref="NxSocketSession"/> over Nalix WebSocket.
+/// Live <see cref="IWorkspaceSession"/> wrapping a key-pinned <see cref="SocketSession"/> over Nalix WebSocket.
 /// </summary>
 public sealed class SocketWorkspaceSession : IWorkspaceSession
 {
-    private readonly NxSocketSession _socket;
+    private readonly SocketSession _socket;
     private readonly TimeProvider _time;
     private readonly IDisposable _timelineSub;
     private readonly IDisposable _listSub;
@@ -27,7 +27,7 @@ public sealed class SocketWorkspaceSession : IWorkspaceSession
     /// <summary>Initializes a new <see cref="SocketWorkspaceSession"/>.</summary>
     public SocketWorkspaceSession(
         ServerAccountDescriptor account,
-        NxSocketSession socket,
+        SocketSession socket,
         TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(account);

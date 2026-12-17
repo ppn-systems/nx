@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="WindowTitle" xml:space="preserve"><value>Nx — Tin nhắn nội bộ &amp; Đa kênh</value></data>
+  <data name="BrandSubtitle" xml:space="preserve"><value>Nalix WebSocket · X25519 SSH Pinning</value></data>
+  <data name="HeroTitle" xml:space="preserve"><value>Kết nối máy chủ tổ chức của bạn</value></data>
+  <data name="HeroSubtitle" xml:space="preserve"><value>Chat nội bộ chuẩn doanh nghiệp &amp; hộp thư đa kênh Zalo / Facebook trên cùng một kết nối mã hóa đầu cuối Nalix.</value></data>
+  <data name="GuaranteePinTitle" xml:space="preserve"><value>Kết nối trực tiếp WebSocket &amp; ghim khóa X25519 kiểu SSH (TOFU)</value></data>
+  <data name="GuaranteeOmniTitle" xml:space="preserve"><value>Chat nội bộ &amp; Hộp thư đa kênh Zalo / Facebook Messenger</value></data>
+  <data name="ServerAddressLabel" xml:space="preserve"><value>Địa chỉ máy chủ (WSS / Host:Port)</value></data>
+  <data name="ServerAddressPlaceholder" xml:space="preserve"><value>chat.congty.vn hoặc ws://127.0.0.1:57300/ws/</value></data>
+  <data name="ConnectProbeButton" xml:space="preserve"><value>Kết nối &amp; kiểm tra khóa</value></data>
+  <data name="CloseButton" xml:space="preserve"><value>Đóng</value></data>
+  <data name="CancelButton" xml:space="preserve"><value>Hủy</value></data>
+  <data name="PinnedBadgeLabel" xml:space="preserve"><value>Đã ghim khóa X25519</value></data>
+  <data name="OrganizationSlugLabel" xml:space="preserve"><value>Mã tổ chức (Organization Slug)</value></data>
+  <data name="OrganizationSlugPlaceholder" xml:space="preserve"><value>ví dụ: acme-vn</value></data>
+  <data name="EmailLabel" xml:space="preserve"><value>Email tài khoản đã cấp</value></data>
+  <data name="EmailPlaceholder" xml:space="preserve"><value>ten@congty.vn</value></data>
+  <data name="PasswordLabel" xml:space="preserve"><value>Mật khẩu</value></data>
+  <data name="PasswordPlaceholder" xml:space="preserve"><value>Nhập mật khẩu tài khoản</value></data>
+  <data name="SignInPasswordButton" xml:space="preserve"><value>Đăng nhập bằng Email &amp; Mật khẩu</value></data>
+  <data name="OrDividerLabel" xml:space="preserve"><value>hoặc đăng nhập SSO tổ chức</value></data>
+  <data name="GoogleButtonLabel" xml:space="preserve"><value>Đăng nhập với Google</value></data>
+  <data name="EntraButtonLabel" xml:space="preserve"><value>Đăng nhập với Microsoft Entra</value></data>
+  <data name="PreProvisionedNotice" xml:space="preserve"><value>Tổ chức và tài khoản nhân sự phải được quản trị viên tạo sẵn trên máy chủ trước khi đăng nhập.</value></data>
+  <data name="ShowcaseButtonLabel" xml:space="preserve"><value>Trải nghiệm Giao diện Mẫu (Showcase)</value></data>
+  <data name="TofuModalTitle" xml:space="preserve"><value>Xác nhận danh tính máy chủ (SSH TOFU)</value></data>
+  <data name="TofuModalDescriptionFormat" xml:space="preserve"><value>Không thể xác minh tự động tính xác thực của máy chủ '{0}'. Vui lòng kiểm tra dấu vân tay khóa X25519 trước khi tin cậy.</value></data>
+  <data name="TofuEndpointLabel" xml:space="preserve"><value>ĐỊA CHỈ WEBSOCKET</value></data>
+  <data name="TofuFingerprintLabel" xml:space="preserve"><value>VÂN TAY SHA-256</value></data>
+  <data name="TofuPublicKeyLabel" xml:space="preserve"><value>KHÓA CÔNG KHAI X25519</value></data>
+  <data name="TofuRiskQuestion" xml:space="preserve"><value>Bạn có chắc chắn muốn tin cậy và ghim khóa máy chủ này vào danh sách Known Hosts không? Các lần kết nối sau sẽ chặn ngay nếu khóa thay đổi.</value></data>
+  <data name="TofuTrustAndPinButton" xml:space="preserve"><value>Tin cậy &amp; Ghim khóa</value></data>
+  <data name="TofuRejectButton" xml:space="preserve"><value>Từ chối</value></data>
+  <data name="ErrorInvalidEndpointTitle" xml:space="preserve"><value>Địa chỉ máy chủ không hợp lệ</value></data>
+  <data name="ErrorInvalidEndpointMessage" xml:space="preserve"><value>Vui lòng nhập tên miền hợp lệ, ví dụ chat.congty.vn hoặc 127.0.0.1:57300.</value></data>
+  <data name="ErrorTlsRequiredTitle" xml:space="preserve"><value>Yêu cầu kết nối WSS (TLS)</value></data>
+  <data name="ErrorTlsRequiredMessage" xml:space="preserve"><value>Máy chủ sản phẩm bắt buộc sử dụng wss://. Chỉ cho phép ws:// trên localhost.</value></data>
+  <data name="ErrorHostKeyChangedTitle" xml:space="preserve"><value>CẢNH BÁO: KHÓA MÁY CHỦ ĐÃ THAY ĐỔI</value></data>
+  <data name="ErrorHostKeyChangedMessageFormat" xml:space="preserve"><value>Khóa X25519 của '{0}' không khớp với khóa đã ghim trước đó! Có nguy cơ tấn công giả mạo (MitM). Kết nối đã bị chặn.</value></data>
+  <data name="ErrorUpgradeRequiredTitle" xml:space="preserve"><value>Cần cập nhật ứng dụng</value></data>
+  <data name="ErrorUpgradeRequiredMessageFormat" xml:space="preserve"><value>Máy chủ yêu cầu giao thức phiên bản {0}. Vui lòng cập nhật ứng dụng Nx.</value></data>
+  <data name="ErrorNetworkTitle" xml:space="preserve"><value>Không thể kết nối máy chủ</value></data>
+  <data name="ErrorNetworkDefaultMessage" xml:space="preserve"><value>Không thể bắt tay Nalix WebSocket tới máy chủ đã chọn.</value></data>
+  <data name="ErrorSignInTitle" xml:space="preserve"><value>Đăng nhập thất bại</value></data>
+  <data name="ErrorNotProvisionedMessage" xml:space="preserve"><value>Tổ chức hoặc tài khoản chưa được quản trị viên tạo sẵn trên máy chủ này.</value></data>
+  <data name="ErrorInvalidCredentialsMessage" xml:space="preserve"><value>Email hoặc mật khẩu không chính xác.</value></data>
+  <data name="ErrorAccountDisabledMessage" xml:space="preserve"><value>Tài khoản đã bị vô hiệu hóa.</value></data>
+  <data name="ErrorOrganizationSuspendedMessage" xml:space="preserve"><value>Tổ chức hiện đang bị tạm ngưng.</value></data>
+  <data name="ErrorOidcNotConfiguredMessage" xml:space="preserve"><value>Luồng OIDC qua trình duyệt hệ thống chưa được cấu hình trên phiên bản xem trước này. Vui lòng dùng Email &amp; Mật khẩu hoặc Giao diện Mẫu.</value></data>
+  <data name="RailAddServerTooltip" xml:space="preserve"><value>Thêm máy chủ</value></data>
+  <data name="RailInternalChatTooltip" xml:space="preserve"><value>Chat nội bộ</value></data>
+  <data name="RailOmnichannelTooltip" xml:space="preserve"><value>Hộp thư đa kênh Zalo / Facebook</value></data>
+  <data name="RailToggleLocaleTooltip" xml:space="preserve"><value>Đổi ngôn ngữ VI / EN</value></data>
+  <data name="RailToggleThemeTooltip" xml:space="preserve"><value>Đổi giao diện Sáng / Tối</value></data>
+  <data name="RailSignOutTooltip" xml:space="preserve"><value>Đăng xuất</value></data>
+  <data name="CreateChannelTooltip" xml:space="preserve"><value>Tạo kênh mới</value></data>
+  <data name="SearchPlaceholder" xml:space="preserve"><value>Tìm hội thoại, kênh, khách hàng...</value></data>
+  <data name="DraftBadgePrefix" xml:space="preserve"><value>[Nháp] </value></data>
+  <data name="PinnedBannerPrefix" xml:space="preserve"><value>Ghim: </value></data>
+  <data name="BackTooltip" xml:space="preserve"><value>Quay lại</value></data>
+  <data name="DetailsTooltip" xml:space="preserve"><value>Thông tin hội thoại</value></data>
+  <data name="PublicReplyModeButton" xml:space="preserve"><value>Trả lời khách hàng</value></data>
+  <data name="InternalNoteModeButton" xml:space="preserve"><value>Ghi chú nội bộ (Không gửi khách)</value></data>
+  <data name="QuotingPrefix" xml:space="preserve"><value>Đang trả lời </value></data>
+  <data name="CancelQuoteTooltip" xml:space="preserve"><value>Hủy trả lời trích dẫn</value></data>
+  <data name="SendButtonAccessibleName" xml:space="preserve"><value>Gửi tin nhắn</value></data>
+  <data name="ComposerPublicPlaceholder" xml:space="preserve"><value>Nhập tin nhắn (@ để nhắc tên, / để chọn mẫu câu)...</value></data>
+  <data name="ComposerNotePlaceholder" xml:space="preserve"><value>Viết ghi chú nội bộ (chỉ nhân viên xem, không gửi ra Zalo/FB)...</value></data>
+  <data name="SendActionLabel" xml:space="preserve"><value>Gửi</value></data>
+  <data name="SaveNoteActionLabel" xml:space="preserve"><value>Lưu ghi chú</value></data>
+  <data name="OverseeBannerText" xml:space="preserve"><value>Chế độ giám sát chỉ đọc — mọi lượt xem nội dung đều được ghi nhật ký kiểm toán.</value></data>
+  <data name="CreateChannelModalTitle" xml:space="preserve"><value>Tạo kênh trò chuyện mới</value></data>
+  <data name="ChannelNameLabel" xml:space="preserve"><value>Tên kênh</value></data>
+  <data name="ChannelNamePlaceholder" xml:space="preserve"><value>ví dụ: dự-án-nx-mobile</value></data>
+  <data name="ChannelTopicLabel" xml:space="preserve"><value>Chủ đề (tùy chọn)</value></data>
+  <data name="ChannelTopicPlaceholder" xml:space="preserve"><value>Mô tả ngắn gọn mục đích của kênh</value></data>
+  <data name="ChannelPrivateCheckbox" xml:space="preserve"><value>Kênh riêng tư (chỉ thành viên được mời mới thấy)</value></data>
+  <data name="CreateChannelConfirmButton" xml:space="preserve"><value>Tạo kênh</value></data>
+  <data name="DetailsMergedProfileHeader" xml:space="preserve"><value>HỒ SƠ HỢP NHẤT</value></data>
+  <data name="DetailsAssigneeHeader" xml:space="preserve"><value>NHÂN VIÊN PHỤ TRÁCH</value></data>
+  <data name="DetailsTagsHeader" xml:space="preserve"><value>NHÃN PHÂN LOẠI</value></data>
+  <data name="DetailsQuickRepliesHeader" xml:space="preserve"><value>MẪU CÂU NHANH (/)</value></data>
+  <data name="DetailsRoomMembersHeader" xml:space="preserve"><value>THÀNH VIÊN TRONG PHÒNG</value></data>
+  <data name="FilterAll" xml:space="preserve"><value>Tất cả</value></data>
+  <data name="FilterUnread" xml:space="preserve"><value>Chưa đọc</value></data>
+  <data name="FilterMentions" xml:space="preserve"><value>Nhắc tên</value></data>
+  <data name="FilterChannels" xml:space="preserve"><value>Kênh</value></data>
+  <data name="FilterDirect" xml:space="preserve"><value>Cá nhân</value></data>
+  <data name="FilterUnassigned" xml:space="preserve"><value>Chưa nhận</value></data>
+  <data name="FilterMine" xml:space="preserve"><value>Của tôi</value></data>
+  <data name="FilterZalo" xml:space="preserve"><value>Zalo</value></data>
+  <data name="FilterMessenger" xml:space="preserve"><value>Messenger</value></data>
+  <data name="ThemeSystemLabel" xml:space="preserve"><value>Hệ thống</value></data>
+  <data name="ThemeDarkLabel" xml:space="preserve"><value>Tối</value></data>
+  <data name="ThemeLightLabel" xml:space="preserve"><value>Sáng</value></data>
+  <data name="NewMessagesPillFormat" xml:space="preserve"><value>{0} tin nhắn mới</value></data>
+  <data name="MemberCountFormat" xml:space="preserve"><value>{0} thành viên</value></data>
+  <data name="MemberCountSingularFormat" xml:space="preserve"><value>{0} thành viên</value></data>
+</root>

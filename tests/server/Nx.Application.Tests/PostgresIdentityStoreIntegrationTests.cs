@@ -122,7 +122,6 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
         await store.UpsertOrganizationAsync(new OrganizationRecord
         {
             Id = orgA,
-            RegistryOrganizationId = "reg-pg-a",
             Slug = "pg-a",
             Name = "PG Org A",
             Status = OrganizationStatus.Active,
@@ -133,7 +132,6 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
         await store.UpsertOrganizationAsync(new OrganizationRecord
         {
             Id = orgB,
-            RegistryOrganizationId = "reg-pg-b",
             Slug = "pg-b",
             Name = "PG Org B",
             Status = OrganizationStatus.Active,
@@ -267,5 +265,126 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
 
         IReadOnlyList<AuditLogEntry> orgBAudits = await store.ListAuditLogsAsync(orgB, 50).ConfigureAwait(true);
         _ = Assert.Single(orgBAudits);
+    }
+
+    [Fact]
+    public async Task StandaloneAuthAndRbac_RolesAndMembersAreTenantIsolated()
+    {
+        PostgresIdentityStore store = new(_runtimeDataSource!);
+        DateTimeOffset now = new(2026, 12, 17, 13, 0, 0, TimeSpan.Zero);
+
+        OrganizationId orgA = OrganizationId.NewVersion7();
+        OrganizationId orgB = OrganizationId.NewVersion7();
+
+        await store.UpsertOrganizationAsync(new OrganizationRecord
+        {
+            Id = orgA,
+            Slug = "rbac-org-a",
+            Name = "RBAC Org A",
+            Status = OrganizationStatus.Active,
+            CreatedAt = now,
+        }).ConfigureAwait(true);
+
+        await store.UpsertOrganizationAsync(new OrganizationRecord
+        {
+            Id = orgB,
+            Slug = "rbac-org-b",
+            Name = "RBAC Org B",
+            Status = OrganizationStatus.Active,
+            CreatedAt = now,
+        }).ConfigureAwait(true);
+
+        OrganizationRecord? bySlug = await store.GetOrganizationBySlugAsync("RBAC-ORG-A").ConfigureAwait(true);
+        Assert.NotNull(bySlug);
+        Assert.Equal(orgA, bySlug.Id);
+
+        IReadOnlyList<OrganizationRoleDefinition> systemRolesA = SystemRoleCatalog.CreateSystemRoles(orgA, now);
+        await store.EnsureSystemRolesSeededAsync(orgA, systemRolesA).ConfigureAwait(true);
+
+        IReadOnlyList<OrganizationRoleDefinition> rolesA = await store.ListOrganizationRolesAsync(orgA).ConfigureAwait(true);
+        IReadOnlyList<OrganizationRoleDefinition> rolesB = await store.ListOrganizationRolesAsync(orgB).ConfigureAwait(true);
+        Assert.Equal(8, rolesA.Count);
+        Assert.Empty(rolesB);
+
+        RoleId memberRoleA = rolesA[0].Id;
+        MemberId aliceId = MemberId.NewVersion7();
+        await store.CreateProvisionedMemberAsync(
+            orgA,
+            new MemberRecord
+            {
+                OrganizationId = orgA,
+                Id = aliceId,
+                DisplayName = "Alice",
+                EmailNormalized = "alice@a.vn",
+                Role = OrganizationRole.Member,
+                Status = MemberStatus.Invited,
+                PasswordHash = "pbkdf2-sha512$1000$abc$def",
+                MustChangePassword = true,
+                CreatedAt = now,
+            },
+            [new MemberRoleAssignment(memberRoleA, null)],
+            null,
+            new AuditLogEntry
+            {
+                OrganizationId = orgA,
+                Id = Guid.CreateVersion7(),
+                TargetMemberId = aliceId,
+                Action = AuditActionKind.MemberProvisioned,
+                CreatedAt = now,
+            }).ConfigureAwait(true);
+
+        Assert.NotNull(await store.FindMemberByEmailAsync(orgA, "alice@a.vn").ConfigureAwait(true));
+        Assert.Null(await store.FindMemberByEmailAsync(orgB, "alice@a.vn").ConfigureAwait(true));
+        Assert.Empty(await store.ListMemberRoleAssignmentsAsync(orgB, aliceId).ConfigureAwait(true));
+
+        OrganizationRoleDefinition customA = await store.UpsertOrganizationRoleAsync(
+            orgA,
+            new OrganizationRoleDefinition
+            {
+                Id = new RoleId(Guid.CreateVersion7()),
+                OrganizationId = orgA,
+                Slug = "support-lead",
+                DisplayName = "Support Lead",
+                Priority = 120,
+                AuthorityTier = TransportAuthorityTier.User,
+                IsSystem = false,
+                Permissions = ["chat.*", "omnichannel.assign"],
+                Inherits = ["omni-agent"],
+                CreatedAt = now,
+            },
+            new AuditLogEntry
+            {
+                OrganizationId = orgA,
+                Id = Guid.CreateVersion7(),
+                Action = AuditActionKind.CustomRoleUpserted,
+                CreatedAt = now,
+            }).ConfigureAwait(true);
+
+        DateTimeOffset expiresAt = now.AddHours(2);
+        int epoch = await store.SetMemberRolesAsync(
+            orgA,
+            aliceId,
+            [new MemberRoleAssignment(customA.Id, expiresAt)],
+            OrganizationRole.Member,
+            OrganizationCapabilities.None,
+            new AuditLogEntry
+            {
+                OrganizationId = orgA,
+                Id = Guid.CreateVersion7(),
+                TargetMemberId = aliceId,
+                Action = AuditActionKind.MemberRolesUpdated,
+                CreatedAt = now,
+            }).ConfigureAwait(true);
+        Assert.Equal(2, epoch);
+
+        IReadOnlyList<MemberAssignedRole> aliceRoles = await store.ListMemberRoleAssignmentsAsync(orgA, aliceId).ConfigureAwait(true);
+        _ = Assert.Single(aliceRoles);
+        Assert.Equal("support-lead", aliceRoles[0].Role.Slug);
+        Assert.Equal(["omni-agent"], aliceRoles[0].Role.Inherits);
+        Assert.Equal(expiresAt, aliceRoles[0].ExpiresAtUtc);
+
+        IReadOnlyList<MemberId> liveHolders = await store.ListMembersByRolesAsync(orgA, [customA.Id], now.AddHours(1)).ConfigureAwait(true);
+        _ = Assert.Single(liveHolders);
+        Assert.Empty(await store.ListMembersByRolesAsync(orgA, [customA.Id], now.AddHours(2)).ConfigureAwait(true));
     }
 }

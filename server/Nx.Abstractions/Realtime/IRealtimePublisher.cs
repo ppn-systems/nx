@@ -95,4 +95,14 @@ public interface IRealtimePublisher
         OrganizationId organizationId,
         SessionRevokeReason reason,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Updates live connections for <paramref name="memberId"/> with newly compiled RBAC permissions and pushes <c>MemberPermissionsChanged</c>.
+    /// </summary>
+    Task NotifyMemberPermissionsChangedAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        EffectivePermissionSet permissions,
+        int permissionEpoch,
+        CancellationToken ct = default);
 }

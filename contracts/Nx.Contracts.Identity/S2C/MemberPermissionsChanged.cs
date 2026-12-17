@@ -1,0 +1,32 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using Nalix.Abstractions.Networking.Packets;
+using Nalix.Abstractions.Serialization;
+using Nalix.Codec.DataFrames;
+
+namespace Nx.Contracts.Identity.S2C;
+
+/// <summary>
+/// Unsolicited server push updating a connected member's live RBAC permissions after role changes.
+/// </summary>
+[Packet]
+[GenerateFormatter]
+[SerializePackable(SerializeLayout.Explicit)]
+public sealed partial class MemberPermissionsChanged : PacketBase<MemberPermissionsChanged>, IPacketStaticOpcode
+{
+    /// <inheritdoc />
+    public static ushort StaticOpCode => IdentityOpCode.MemberPermissionsChanged;
+
+    /// <summary>Updated assigned role slugs.</summary>
+    [SerializeOrder(0)]
+    public string[] RoleSlugs { get; set; } = [];
+
+    /// <summary>Updated flattened effective permission nodes.</summary>
+    [SerializeOrder(1)]
+    public string[] EffectivePermissions { get; set; } = [];
+
+    /// <summary>New monotonic permission epoch.</summary>
+    [SerializeOrder(2)]
+    public int PermissionEpoch { get; set; }
+}

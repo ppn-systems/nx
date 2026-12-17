@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="WindowTitle" xml:space="preserve"><value>Nx — Internal Chat &amp; Omnichannel Inbox</value></data>
+  <data name="BrandSubtitle" xml:space="preserve"><value>Nalix WebSocket · X25519 SSH Pinning</value></data>
+  <data name="HeroTitle" xml:space="preserve"><value>Connect to your organization server</value></data>
+  <data name="HeroSubtitle" xml:space="preserve"><value>Enterprise internal chat &amp; Zalo / Facebook omnichannel inbox over a single encrypted Nalix connection.</value></data>
+  <data name="GuaranteePinTitle" xml:space="preserve"><value>Direct Nalix WebSocket &amp; SSH-style X25519 key pinning (TOFU)</value></data>
+  <data name="GuaranteeOmniTitle" xml:space="preserve"><value>Internal team chat &amp; Zalo / Facebook Messenger omnichannel inbox</value></data>
+  <data name="ServerAddressLabel" xml:space="preserve"><value>Server address (WSS / Host:Port)</value></data>
+  <data name="ServerAddressPlaceholder" xml:space="preserve"><value>chat.company.com or ws://127.0.0.1:57300/ws/</value></data>
+  <data name="ConnectProbeButton" xml:space="preserve"><value>Connect &amp; verify key</value></data>
+  <data name="CloseButton" xml:space="preserve"><value>Close</value></data>
+  <data name="CancelButton" xml:space="preserve"><value>Cancel</value></data>
+  <data name="PinnedBadgeLabel" xml:space="preserve"><value>X25519 Key Pinned</value></data>
+  <data name="OrganizationSlugLabel" xml:space="preserve"><value>Organization Slug</value></data>
+  <data name="OrganizationSlugPlaceholder" xml:space="preserve"><value>e.g. acme-vn</value></data>
+  <data name="EmailLabel" xml:space="preserve"><value>Provisioned Account Email</value></data>
+  <data name="EmailPlaceholder" xml:space="preserve"><value>name@company.com</value></data>
+  <data name="PasswordLabel" xml:space="preserve"><value>Password</value></data>
+  <data name="PasswordPlaceholder" xml:space="preserve"><value>Enter your password</value></data>
+  <data name="SignInPasswordButton" xml:space="preserve"><value>Sign in with Email &amp; Password</value></data>
+  <data name="OrDividerLabel" xml:space="preserve"><value>or sign in with organization SSO</value></data>
+  <data name="GoogleButtonLabel" xml:space="preserve"><value>Continue with Google</value></data>
+  <data name="EntraButtonLabel" xml:space="preserve"><value>Continue with Microsoft Entra</value></data>
+  <data name="PreProvisionedNotice" xml:space="preserve"><value>Organizations and member accounts must be pre-provisioned by an administrator before sign-in.</value></data>
+  <data name="ShowcaseButtonLabel" xml:space="preserve"><value>Explore Interactive Showcase</value></data>
+  <data name="TofuModalTitle" xml:space="preserve"><value>Verify Server Identity (SSH TOFU)</value></data>
+  <data name="TofuModalDescriptionFormat" xml:space="preserve"><value>The authenticity of host '{0}' cannot be established automatically. Verify its X25519 key fingerprint before trusting.</value></data>
+  <data name="TofuEndpointLabel" xml:space="preserve"><value>WEBSOCKET ENDPOINT</value></data>
+  <data name="TofuFingerprintLabel" xml:space="preserve"><value>SHA-256 FINGERPRINT</value></data>
+  <data name="TofuPublicKeyLabel" xml:space="preserve"><value>X25519 PUBLIC KEY</value></data>
+  <data name="TofuRiskQuestion" xml:space="preserve"><value>Are you sure you want to trust and pin this host key? Future connections will fail hard if the key changes.</value></data>
+  <data name="TofuTrustAndPinButton" xml:space="preserve"><value>Trust &amp; Pin Key</value></data>
+  <data name="TofuRejectButton" xml:space="preserve"><value>Reject</value></data>
+  <data name="ErrorInvalidEndpointTitle" xml:space="preserve"><value>Invalid server address</value></data>
+  <data name="ErrorInvalidEndpointMessage" xml:space="preserve"><value>Please enter a valid hostname such as chat.company.com or 127.0.0.1:57300.</value></data>
+  <data name="ErrorTlsRequiredTitle" xml:space="preserve"><value>WSS (TLS) required</value></data>
+  <data name="ErrorTlsRequiredMessage" xml:space="preserve"><value>Production servers require wss://. Plain ws:// is only allowed on localhost.</value></data>
+  <data name="ErrorHostKeyChangedTitle" xml:space="preserve"><value>WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED</value></data>
+  <data name="ErrorHostKeyChangedMessageFormat" xml:space="preserve"><value>The X25519 key for '{0}' does not match the previously pinned key! A MitM attack may be in progress. Connection blocked.</value></data>
+  <data name="ErrorUpgradeRequiredTitle" xml:space="preserve"><value>Client update required</value></data>
+  <data name="ErrorUpgradeRequiredMessageFormat" xml:space="preserve"><value>Server requires wire protocol version {0}. Please update Nx.</value></data>
+  <data name="ErrorNetworkTitle" xml:space="preserve"><value>Could not reach server</value></data>
+  <data name="ErrorNetworkDefaultMessage" xml:space="preserve"><value>Failed to complete Nalix WebSocket handshake with the selected server.</value></data>
+  <data name="ErrorSignInTitle" xml:space="preserve"><value>Sign-in failed</value></data>
+  <data name="ErrorNotProvisionedMessage" xml:space="preserve"><value>This organization or account has not been pre-provisioned by an administrator on this server.</value></data>
+  <data name="ErrorInvalidCredentialsMessage" xml:space="preserve"><value>Incorrect email or password.</value></data>
+  <data name="ErrorAccountDisabledMessage" xml:space="preserve"><value>This account has been disabled.</value></data>
+  <data name="ErrorOrganizationSuspendedMessage" xml:space="preserve"><value>This organization is currently suspended.</value></data>
+  <data name="ErrorOidcNotConfiguredMessage" xml:space="preserve"><value>System-browser OIDC flow is not wired in this desktop preview. Please use Email &amp; Password or Interactive Showcase.</value></data>
+  <data name="RailAddServerTooltip" xml:space="preserve"><value>Add server</value></data>
+  <data name="RailInternalChatTooltip" xml:space="preserve"><value>Internal chat</value></data>
+  <data name="RailOmnichannelTooltip" xml:space="preserve"><value>Zalo / Facebook omnichannel inbox</value></data>
+  <data name="RailToggleLocaleTooltip" xml:space="preserve"><value>Switch language VI / EN</value></data>
+  <data name="RailToggleThemeTooltip" xml:space="preserve"><value>Toggle Light / Dark theme</value></data>
+  <data name="RailSignOutTooltip" xml:space="preserve"><value>Sign out</value></data>
+  <data name="CreateChannelTooltip" xml:space="preserve"><value>Create channel</value></data>
+  <data name="SearchPlaceholder" xml:space="preserve"><value>Search conversations, channels, customers...</value></data>
+  <data name="DraftBadgePrefix" xml:space="preserve"><value>[Draft] </value></data>
+  <data name="PinnedBannerPrefix" xml:space="preserve"><value>Pinned: </value></data>
+  <data name="BackTooltip" xml:space="preserve"><value>Back</value></data>
+  <data name="DetailsTooltip" xml:space="preserve"><value>Conversation details</value></data>
+  <data name="PublicReplyModeButton" xml:space="preserve"><value>Reply to customer</value></data>
+  <data name="InternalNoteModeButton" xml:space="preserve"><value>Internal note (Staff only)</value></data>
+  <data name="QuotingPrefix" xml:space="preserve"><value>Replying to </value></data>
+  <data name="CancelQuoteTooltip" xml:space="preserve"><value>Cancel quote reply</value></data>
+  <data name="SendButtonAccessibleName" xml:space="preserve"><value>Send message</value></data>
+  <data name="ComposerPublicPlaceholder" xml:space="preserve"><value>Write a message (@ to mention, / for quick replies)...</value></data>
+  <data name="ComposerNotePlaceholder" xml:space="preserve"><value>Write an internal note (staff only, never sent to customer)...</value></data>
+  <data name="SendActionLabel" xml:space="preserve"><value>Send</value></data>
+  <data name="SaveNoteActionLabel" xml:space="preserve"><value>Save note</value></data>
+  <data name="OverseeBannerText" xml:space="preserve"><value>Read-only audited Oversee mode — every view is recorded in the compliance audit log.</value></data>
+  <data name="CreateChannelModalTitle" xml:space="preserve"><value>Create new channel</value></data>
+  <data name="ChannelNameLabel" xml:space="preserve"><value>Channel name</value></data>
+  <data name="ChannelNamePlaceholder" xml:space="preserve"><value>e.g. project-nx-mobile</value></data>
+  <data name="ChannelTopicLabel" xml:space="preserve"><value>Topic (optional)</value></data>
+  <data name="ChannelTopicPlaceholder" xml:space="preserve"><value>Short description of this channel</value></data>
+  <data name="ChannelPrivateCheckbox" xml:space="preserve"><value>Private channel (invite-only members)</value></data>
+  <data name="CreateChannelConfirmButton" xml:space="preserve"><value>Create channel</value></data>
+  <data name="DetailsMergedProfileHeader" xml:space="preserve"><value>UNIFIED PROFILE</value></data>
+  <data name="DetailsAssigneeHeader" xml:space="preserve"><value>ASSIGNEE</value></data>
+  <data name="DetailsTagsHeader" xml:space="preserve"><value>TAGS</value></data>
+  <data name="DetailsQuickRepliesHeader" xml:space="preserve"><value>QUICK REPLIES (/)</value></data>
+  <data name="DetailsRoomMembersHeader" xml:space="preserve"><value>ROOM MEMBERS</value></data>
+  <data name="FilterAll" xml:space="preserve"><value>All</value></data>
+  <data name="FilterUnread" xml:space="preserve"><value>Unread</value></data>
+  <data name="FilterMentions" xml:space="preserve"><value>Mentions</value></data>
+  <data name="FilterChannels" xml:space="preserve"><value>Channels</value></data>
+  <data name="FilterDirect" xml:space="preserve"><value>Direct</value></data>
+  <data name="FilterUnassigned" xml:space="preserve"><value>Unassigned</value></data>
+  <data name="FilterMine" xml:space="preserve"><value>Mine</value></data>
+  <data name="FilterZalo" xml:space="preserve"><value>Zalo</value></data>
+  <data name="FilterMessenger" xml:space="preserve"><value>Messenger</value></data>
+  <data name="ThemeSystemLabel" xml:space="preserve"><value>System</value></data>
+  <data name="ThemeDarkLabel" xml:space="preserve"><value>Dark</value></data>
+  <data name="ThemeLightLabel" xml:space="preserve"><value>Light</value></data>
+  <data name="NewMessagesPillFormat" xml:space="preserve"><value>{0} new messages</value></data>
+  <data name="MemberCountFormat" xml:space="preserve"><value>{0} members</value></data>
+  <data name="MemberCountSingularFormat" xml:space="preserve"><value>{0} member</value></data>
+</root>

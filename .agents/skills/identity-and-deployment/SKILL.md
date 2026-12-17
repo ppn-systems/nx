@@ -11,26 +11,27 @@ description: >-
   obligations (consent, retention, breach notification, cross-border transfer).
 ---
 
-# Identity, Tenancy & Deployment
+# Identity, Tenancy, Standalone Auth & RBAC
 
-Nx has no self sign-up and no cross-org anything. A user exists only because an org admin
-provisioned them, the org exists only because Tenant Registry says it is registered, and a server is
-trusted only because Tenant Registry activated it. Every rule below follows from that chain.
+Nx is completely standalone (no external tenant registry or central activation proof). A user exists only because an organization admin pre-provisioned them (with password or OIDC invite) inside an existing organization in PostgreSQL.
 
 ## Trust chain (memorize)
 
 ```
-Tenant Registry root key (compiled into clients) ─signs→ server activation proof
-  └→ discovery doc (`Nx.Sidecar` `/.well-known/nx-chat`) carries: server X25519 public key + proof
-       └→ client pins that key (Nalix TransportOptions.ServerPublicKey, AllowTofu=false)
-            └→ Nalix handshake (X25519 EE+SE) → C2S/WireHello (WireProtocol.Version ==) → S2C/WireHelloReply
-                 └→ OIDC (Google/Entra) proves the person → Tenant Registry confirms org + account
-                      └→ Nx issues opaque per-device session token → connection.Level raised
+Client connects directly to WebSocket (`wss://host/ws/` or loopback `ws://`)
+  └→ Unknown host: temporary `AllowTofu = true, PersistTofuKey = false` probe → `WireHello` → disconnect
+       └→ SSH-style confirmation modal (`SHA256:<base64>` fingerprint) → user clicks Trust & Pin → `IKnownHostStore`
+  └→ Known host: `AllowTofu = false`, `ServerPublicKey = pinnedKeyHex` (hard-fail on `HostKeyMismatch`)
+       └→ Nalix handshake (X25519 EE+SE) → C2S/WireHello → S2C/WireHelloReply
+            └→ Pre-provisioned Email+Password (PBKDF2-HMAC-SHA512) or OIDC (Google/Entra)
+                 └→ Nx issues opaque per-device session token + compiles 2-tier RBAC `EffectivePermissionSet`
 ```
 
 ## Non-negotiables — Sign-in
 
-- Only Google and Microsoft Entra. No passwords, no magic links, no local accounts. TBD: break-glass local admin for self-host when IdP is unreachable.
+- Both **Email + Password** (`Pbkdf2PasswordHasher`, HMAC-SHA512, 210k iterations) and **Google / Microsoft Entra OIDC** (PKCE S256 + connection-bound nonce) are supported.
+- **Pre-provisioned invariant:** Organizations are created via `ServerBootstrapService` / System Admin; members MUST already exist (active password account or pending invite) inside that organization. Never auto-create members by email domain.
+- Constant-time dummy password verification runs on unknown org/email to prevent account enumeration.
 - Native clients (Windows, macOS, Android, iOS) use authorization code + **PKCE S256** via the system browser (never an embedded WebView). Send `state` and a **server-issued nonce**.
 - Nonce is minted by the Nx server over the pre-auth Nalix connection, single-use, bound to that connection, TTL 5 min. Reject an ID token whose `nonce` is missing, unknown, reused, or bound to another connection.
 - The server validates every ID token itself via `IOidcTokenVerifier`: signature via the provider JWKS (cache by `kid`, refetch on unknown `kid` with rate limit), `alg` allow-list (RS256 only), `iss`, `aud` ∈ configured client IDs, `exp`/`nbf`/`iat` with ≤ 5 min skew. Never trust a client-side "validated" flag.

@@ -13,8 +13,8 @@ public sealed record ServerAccountDescriptor
     /// <summary>Deterministic isolated scope key.</summary>
     public required string ScopeKey { get; init; }
 
-    /// <summary>Verified server profile.</summary>
-    public required VerifiedServerProfile Server { get; init; }
+    /// <summary>Pinned Nalix WebSocket server endpoint.</summary>
+    public required PinnedServerEndpoint Server { get; init; }
 
     /// <summary>Authenticated organization identifier.</summary>
     public required Guid OrganizationId { get; init; }

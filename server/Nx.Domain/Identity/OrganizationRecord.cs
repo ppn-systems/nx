@@ -13,11 +13,8 @@ namespace Nx.Domain.Identity;
 /// </summary>
 public sealed record OrganizationRecord
 {
-    /// <summary>Nx organization identifier.</summary>
+    /// <summary>Organization identifier.</summary>
     public required OrganizationId Id { get; init; }
-
-    /// <summary>External tenant registry organization identifier.</summary>
-    public required string RegistryOrganizationId { get; init; }
 
     /// <summary>Unique URL-safe organization slug.</summary>
     public required string Slug { get; init; }
@@ -27,6 +24,9 @@ public sealed record OrganizationRecord
 
     /// <summary>Lifecycle status.</summary>
     public required OrganizationStatus Status { get; init; }
+
+    /// <summary>Monotonic RBAC permission epoch bumped when organization roles change.</summary>
+    public int PermissionEpoch { get; init; } = 1;
 
     /// <summary>Allowed Google Workspace domains (`hd` claim) when domain-restricted.</summary>
     public IReadOnlyList<string> AllowedGoogleDomains { get; init; } = [];

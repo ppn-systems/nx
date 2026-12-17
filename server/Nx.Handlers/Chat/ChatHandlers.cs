@@ -32,9 +32,9 @@ namespace Nx.Handlers.Chat;
 public sealed class ChatHandlers
 {
     private readonly IChatRoomService _chatService;
-    private readonly NxConnectionRegistry _registry;
+    private readonly ConnectionRegistry _registry;
 
-    internal ChatHandlers(IChatRoomService chatService, NxConnectionRegistry registry)
+    internal ChatHandlers(IChatRoomService chatService, ConnectionRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(chatService);
         ArgumentNullException.ThrowIfNull(registry);
@@ -48,7 +48,7 @@ public sealed class ChatHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
-    [NxRequire(NxPermissionKind.RoomPost)]
+    [RequirePermission(Permissions.ChatMessagePost)]
     public async ValueTask HandleOpenDirectRoomAsync(IPacketContext<OpenDirectRoom> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -58,7 +58,7 @@ public sealed class ChatHandlers
         CancellationToken ct = context.CancellationToken;
         MemberId peerMemberId = new(context.Packet.PeerMemberId);
 
-        if (!_registry.TryBuildRequestContext(connection, ct, out NxRequestContext rc))
+        if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
         {
             await SendOpenRoomErrorAsync(sender, OpStatus.Unauthorized, ct).ConfigureAwait(false);
             return;
@@ -74,7 +74,7 @@ public sealed class ChatHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(10, 5)]
     [PacketTimeout(5_000)]
-    [NxRequire(NxPermissionKind.RoomPost)]
+    [RequirePermission(Permissions.ChatMessagePost)]
     public async ValueTask HandleCreateChannelAsync(IPacketContext<CreateChannel> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -84,7 +84,7 @@ public sealed class ChatHandlers
         CancellationToken ct = context.CancellationToken;
         CreateChannelCommand command = BuildCreateChannelCommand(context.Packet);
 
-        if (!_registry.TryBuildRequestContext(connection, ct, out NxRequestContext rc))
+        if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
         {
             await SendOpenRoomErrorAsync(sender, OpStatus.Unauthorized, ct).ConfigureAwait(false);
             return;
@@ -100,7 +100,7 @@ public sealed class ChatHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
-    [NxRequire(NxPermissionKind.RoomPost)]
+    [RequirePermission(Permissions.ChatMessagePost)]
     public async ValueTask HandleJoinPublicChannelAsync(IPacketContext<JoinPublicChannel> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -110,7 +110,7 @@ public sealed class ChatHandlers
         CancellationToken ct = context.CancellationToken;
         RoomId roomId = new(context.Packet.RoomId);
 
-        if (!_registry.TryBuildRequestContext(connection, ct, out NxRequestContext rc))
+        if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
         {
             await PacketReplies.SendMutationAsync(sender, OpStatus.Unauthorized, ChatOpCode.JoinPublicChannel, ct)
                 .ConfigureAwait(false);
@@ -128,7 +128,7 @@ public sealed class ChatHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
-    [NxRequire(NxPermissionKind.RoomPost)]
+    [RequirePermission(Permissions.ChatMessagePost)]
     public async ValueTask HandleAddRoomMembersAsync(IPacketContext<AddRoomMembers> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -139,7 +139,7 @@ public sealed class ChatHandlers
         RoomId roomId = new(context.Packet.RoomId);
         IReadOnlyList<MemberId> memberIds = ToMemberIdList(context.Packet.MemberIds);
 
-        if (!_registry.TryBuildRequestContext(connection, ct, out NxRequestContext rc))
+        if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
         {
             await PacketReplies.SendMutationAsync(sender, OpStatus.Unauthorized, ChatOpCode.AddRoomMembers, ct)
                 .ConfigureAwait(false);
@@ -157,7 +157,7 @@ public sealed class ChatHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
-    [NxRequire(NxPermissionKind.RoomPost)]
+    [RequirePermission(Permissions.ChatMessagePost)]
     public async ValueTask HandleLeaveRoomAsync(IPacketContext<LeaveRoom> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -167,7 +167,7 @@ public sealed class ChatHandlers
         CancellationToken ct = context.CancellationToken;
         RoomId roomId = new(context.Packet.RoomId);
 
-        if (!_registry.TryBuildRequestContext(connection, ct, out NxRequestContext rc))
+        if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
         {
             await PacketReplies.SendMutationAsync(sender, OpStatus.Unauthorized, ChatOpCode.LeaveRoom, ct)
                 .ConfigureAwait(false);
@@ -185,7 +185,7 @@ public sealed class ChatHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(30, 15)]
     [PacketTimeout(5_000)]
-    [NxRequire(NxPermissionKind.RoomPost)]
+    [RequirePermission(Permissions.ChatMessagePost)]
     public async ValueTask HandleSendMessageAsync(IPacketContext<SendMessage> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -197,7 +197,7 @@ public sealed class ChatHandlers
         Guid clientMsgGuid = context.Packet.ClientMessageId;
         SendMessageCommand command = BuildSendMessageCommand(context.Packet);
 
-        if (!_registry.TryBuildRequestContext(connection, ct, out NxRequestContext rc))
+        if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
         {
             await SendMessageErrorAsync(sender, OpStatus.Unauthorized, roomGuid, clientMsgGuid, ct)
                 .ConfigureAwait(false);
@@ -231,7 +231,7 @@ public sealed class ChatHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(30, 15)]
     [PacketTimeout(5_000)]
-    [NxRequire(NxPermissionKind.SessionManageOwn)]
+    [RequirePermission(Permissions.SessionManageOwn)]
     public async ValueTask HandleMarkRoomReadAsync(IPacketContext<MarkRoomRead> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -242,7 +242,7 @@ public sealed class ChatHandlers
         RoomId roomId = new(context.Packet.RoomId);
         long upToSeq = context.Packet.UpToRoomSeq;
 
-        if (!_registry.TryBuildRequestContext(connection, ct, out NxRequestContext rc))
+        if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
         {
             await PacketReplies.SendMutationAsync(sender, OpStatus.Unauthorized, ChatOpCode.MarkRoomRead, ct)
                 .ConfigureAwait(false);
@@ -260,7 +260,7 @@ public sealed class ChatHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(20, 10)]
     [PacketTimeout(10_000)]
-    [NxRequire(NxPermissionKind.SessionManageOwn)]
+    [RequirePermission(Permissions.SessionManageOwn)]
     public async ValueTask HandleSyncRoomsAsync(IPacketContext<SyncRooms> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -269,7 +269,7 @@ public sealed class ChatHandlers
         IPacketSender sender = context.Sender;
         CancellationToken ct = context.CancellationToken;
 
-        if (!_registry.TryBuildRequestContext(connection, ct, out NxRequestContext rc))
+        if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
         {
             await SendSyncRoomsErrorAsync(sender, OpStatus.Unauthorized, ct).ConfigureAwait(false);
             return;
@@ -298,7 +298,7 @@ public sealed class ChatHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(30, 15)]
     [PacketTimeout(10_000)]
-    [NxRequire(NxPermissionKind.SessionManageOwn)]
+    [RequirePermission(Permissions.SessionManageOwn)]
     public async ValueTask HandleSyncRoomAsync(IPacketContext<SyncRoom> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -311,7 +311,7 @@ public sealed class ChatHandlers
         long sinceModSeq = context.Packet.SinceModSeq;
         int limit = context.Packet.Limit;
 
-        if (!_registry.TryBuildRequestContext(connection, ct, out NxRequestContext rc))
+        if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
         {
             await SendSyncRoomErrorAsync(sender, OpStatus.Unauthorized, roomGuid, ct).ConfigureAwait(false);
             return;
@@ -343,7 +343,7 @@ public sealed class ChatHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(30, 15)]
     [PacketTimeout(10_000)]
-    [NxRequire(NxPermissionKind.SessionManageOwn)]
+    [RequirePermission(Permissions.SessionManageOwn)]
     public async ValueTask HandleGetRoomHistoryAsync(IPacketContext<GetRoomHistory> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -356,7 +356,7 @@ public sealed class ChatHandlers
         long beforeRoomSeq = context.Packet.BeforeRoomSeq;
         int limit = context.Packet.Limit;
 
-        if (!_registry.TryBuildRequestContext(connection, ct, out NxRequestContext rc))
+        if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
         {
             await SendHistoryErrorAsync(sender, OpStatus.Unauthorized, roomGuid, ct).ConfigureAwait(false);
             return;

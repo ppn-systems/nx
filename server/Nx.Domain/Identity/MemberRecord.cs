@@ -23,6 +23,15 @@ public sealed record MemberRecord
     /// <summary>Normalized email address.</summary>
     public string? EmailNormalized { get; init; }
 
+    /// <summary>Encoded PBKDF2 password hash (<c>nxp1$...</c>), or <see langword="null"/> for OIDC-only members.</summary>
+    public string? PasswordHash { get; init; }
+
+    /// <summary>True when the member must rotate their temporary password on next sign-in.</summary>
+    public bool MustChangePassword { get; init; }
+
+    /// <summary>Monotonic RBAC permission epoch bumped when this member's roles change.</summary>
+    public int PermissionEpoch { get; init; } = 1;
+
     /// <summary>Coarse organization role.</summary>
     public required OrganizationRole Role { get; init; }
 

@@ -15,14 +15,14 @@ internal static class IdentitySql
     public const string UpsertOrganization =
         """
         INSERT INTO organization (
-            id, registry_organization_id, slug, name, status,
+            id, slug, name, status, permission_epoch,
             allowed_google_domains, allowed_entra_tenants, allow_consumer_google, home_websocket_url, created_at)
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
         ON CONFLICT (id) DO UPDATE SET
-            registry_organization_id = EXCLUDED.registry_organization_id,
             slug = EXCLUDED.slug,
             name = EXCLUDED.name,
             status = EXCLUDED.status,
+            permission_epoch = EXCLUDED.permission_epoch,
             allowed_google_domains = EXCLUDED.allowed_google_domains,
             allowed_entra_tenants = EXCLUDED.allowed_entra_tenants,
             allow_consumer_google = EXCLUDED.allow_consumer_google,
@@ -31,15 +31,24 @@ internal static class IdentitySql
 
     public const string GetOrganizationById =
         """
-        SELECT id, registry_organization_id, slug, name, status,
+        SELECT id, slug, name, status, permission_epoch,
                allowed_google_domains, allowed_entra_tenants, allow_consumer_google, home_websocket_url, created_at
         FROM organization
         WHERE id = $1;
         """;
 
+    public const string GetOrganizationBySlug =
+        """
+        SELECT id, slug, name, status, permission_epoch,
+               allowed_google_domains, allowed_entra_tenants, allow_consumer_google, home_websocket_url, created_at
+        FROM organization
+        WHERE lower(slug) = lower($1)
+        LIMIT 1;
+        """;
+
     public const string ListOrganizationsBySlugHint =
         """
-        SELECT id, registry_organization_id, slug, name, status,
+        SELECT id, slug, name, status, permission_epoch,
                allowed_google_domains, allowed_entra_tenants, allow_consumer_google, home_websocket_url, created_at
         FROM organization
         WHERE lower(slug) = lower($1);
@@ -47,7 +56,7 @@ internal static class IdentitySql
 
     public const string ListCandidateOrganizations =
         """
-        SELECT id, registry_organization_id, slug, name, status,
+        SELECT id, slug, name, status, permission_epoch,
                allowed_google_domains, allowed_entra_tenants, allow_consumer_google, home_websocket_url, created_at
         FROM organization
         ORDER BY created_at ASC;
@@ -69,15 +78,119 @@ internal static class IdentitySql
 
     public const string GetMember =
         """
-        SELECT organization_id, id, display_name, email_normalized, organization_role, capabilities, status, last_seen_at, created_at
+        SELECT organization_id, id, display_name, email_normalized, password_hash, must_change_password, permission_epoch,
+               organization_role, capabilities, status, last_seen_at, created_at
         FROM member
         WHERE organization_id = $1 AND id = $2;
         """;
 
+    public const string FindMemberByEmail =
+        """
+        SELECT organization_id, id, display_name, email_normalized, password_hash, must_change_password, permission_epoch,
+               organization_role, capabilities, status, last_seen_at, created_at
+        FROM member
+        WHERE organization_id = $1 AND email_normalized = $2
+        LIMIT 1;
+        """;
+
     public const string CreateInvitedMember =
         """
-        INSERT INTO member (organization_id, id, display_name, email_normalized, organization_role, capabilities, status, created_at)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8);
+        INSERT INTO member (
+            organization_id, id, display_name, email_normalized, password_hash, must_change_password, permission_epoch,
+            organization_role, capabilities, status, created_at)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11);
+        """;
+
+    public const string UpdateMemberPassword =
+        """
+        UPDATE member
+        SET password_hash = $3, must_change_password = $4
+        WHERE organization_id = $1 AND id = $2;
+        """;
+
+    public const string UpdateMemberLastSeen =
+        """
+        UPDATE member
+        SET last_seen_at = $3
+        WHERE organization_id = $1 AND id = $2;
+        """;
+
+    public const string UpdateMemberRoleSummaryAndEpoch =
+        """
+        UPDATE member
+        SET organization_role = $3, capabilities = $4, permission_epoch = permission_epoch + 1
+        WHERE organization_id = $1 AND id = $2
+        RETURNING permission_epoch;
+        """;
+
+    public const string EnsureSystemRole =
+        """
+        INSERT INTO organization_role (
+            organization_id, id, slug, display_name, priority, authority_tier, is_system, permissions, inherits, created_at)
+        VALUES ($1, $2, $3, $4, $5, $6, true, $7, $8, $9)
+        ON CONFLICT (organization_id, slug) DO NOTHING;
+        """;
+
+    public const string ListOrganizationRoles =
+        """
+        SELECT organization_id, id, slug, display_name, priority, authority_tier, is_system, permissions, inherits, created_at
+        FROM organization_role
+        WHERE organization_id = $1
+        ORDER BY priority DESC, slug ASC;
+        """;
+
+    public const string ListMemberRoleAssignments =
+        """
+        SELECT r.organization_id, r.id, r.slug, r.display_name, r.priority, r.authority_tier, r.is_system, r.permissions, r.inherits, r.created_at, mr.expires_at
+        FROM member_role mr
+        INNER JOIN organization_role r
+            ON r.organization_id = mr.organization_id AND r.id = mr.role_id
+        WHERE mr.organization_id = $1 AND mr.member_id = $2
+        ORDER BY r.priority DESC, r.slug ASC;
+        """;
+
+    public const string ListMembersByRoles =
+        """
+        SELECT DISTINCT member_id
+        FROM member_role
+        WHERE organization_id = $1
+          AND role_id = ANY($2)
+          AND (expires_at IS NULL OR expires_at > $3);
+        """;
+
+    public const string UpsertCustomOrganizationRole =
+        """
+        INSERT INTO organization_role (
+            organization_id, id, slug, display_name, priority, authority_tier, is_system, permissions, inherits, created_at)
+        VALUES ($1, $2, $3, $4, $5, $6, false, $7, $8, $9)
+        ON CONFLICT (organization_id, slug) DO UPDATE SET
+            display_name = EXCLUDED.display_name,
+            priority = EXCLUDED.priority,
+            authority_tier = EXCLUDED.authority_tier,
+            permissions = EXCLUDED.permissions,
+            inherits = EXCLUDED.inherits
+        WHERE organization_role.is_system = false
+        RETURNING organization_id, id, slug, display_name, priority, authority_tier, is_system, permissions, inherits, created_at;
+        """;
+
+    public const string DeleteCustomOrganizationRole =
+        """
+        DELETE FROM organization_role
+        WHERE organization_id = $1 AND slug = $2 AND is_system = false;
+        """;
+
+    public const string DeleteMemberRoles =
+        """
+        DELETE FROM member_role
+        WHERE organization_id = $1 AND member_id = $2;
+        """;
+
+    public const string InsertMemberRole =
+        """
+        INSERT INTO member_role (organization_id, member_id, role_id, assigned_at, expires_at)
+        VALUES ($1, $2, $3, $4, $5)
+        ON CONFLICT (organization_id, member_id, role_id) DO UPDATE SET
+            expires_at = EXCLUDED.expires_at;
         """;
 
     public const string CreateAccountInvite =

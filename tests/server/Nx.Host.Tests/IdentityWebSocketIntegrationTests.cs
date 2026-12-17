@@ -19,7 +19,6 @@ using Nalix.Codec.DataFrames;
 using Nalix.Codec.Extensions;
 using Nalix.Codec.Pooling;
 using Nx.Abstractions.Identifiers;
-using Nx.Abstractions.Registry;
 using Nx.Application.Identity;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
@@ -29,7 +28,7 @@ using Nx.Domain.Identity;
 using Nx.Handlers.Security;
 using Nx.Host.Configuration;
 using Nx.Infrastructure.Oidc;
-using Nx.Infrastructure.Registry;
+using Nx.Infrastructure.Security;
 using Nx.Socket.Identity;
 using Nx.Socket.Session;
 using Xunit;
@@ -47,7 +46,7 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 17, 12, 0, 0, TimeSpan.Zero));
     private readonly TestIdentityStore _store = new();
     private string _tempDir = string.Empty;
-    private NxHostRuntime? _runtime;
+    private HostRuntime? _runtime;
     private Uri _wsUri = new("ws://127.0.0.1:57310/ws/");
     private string _serverPublicKeyHex = string.Empty;
 
@@ -73,7 +72,6 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
         await _store.UpsertOrganizationAsync(new OrganizationRecord
         {
             Id = _orgId,
-            RegistryOrganizationId = "reg-ws-org",
             Slug = "ws-org",
             Name = "WS Org",
             Status = OrganizationStatus.Active,
@@ -85,25 +83,10 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
         await this.SeedMemberAsync(_guestId, "guest@ws.vn", "Guest", OrganizationRole.Guest, now).ConfigureAwait(false);
         await this.SeedMemberAsync(_adminId, "admin@ws.vn", "Admin", OrganizationRole.Admin, now).ConfigureAwait(false);
 
-        InMemoryTenantRegistry registry = new("Development", _time);
-        registry.RegisterOrganization(new RegistryOrganization
-        {
-            RegistryOrganizationId = "reg-ws-org",
-            Status = RegistryOrganizationStatus.Registered,
-            DisplayName = "WS Org",
-            Mode = RegistryDeploymentMode.Saas,
-            Entitlements = new RegistryEntitlements(100, true, 365),
-            IssuedAt = now,
-        });
-        RegisterMember(registry, "sub-member");
-        RegisterMember(registry, "sub-guest");
-        RegisterMember(registry, "sub-admin");
-
-        CachingTenantRegistryDecorator cachingRegistry = new(registry, _time);
         ConnectionNonceStore nonceStore = new(_time);
         SandboxOidcVerifier oidc = new("Development");
 
-        NxHostOptions options = new()
+        HostOptions options = new()
         {
             EnvironmentName = "Development",
             WebSocketHost = "127.0.0.1",
@@ -111,7 +94,6 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
             WebSocketPath = "/ws/",
             CertificatePath = Path.Combine(_tempDir, "host.cert"),
             MaxConnections = 128,
-            ServerId = "srv-ws-1",
         };
 
         ILogger logger = NullLogger.Instance;
@@ -123,13 +105,12 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
                 IdentitySessionService service = new(
                     _store,
                     oidc,
-                    cachingRegistry,
+                    new Pbkdf2PasswordHasher(iterations: 1_000),
                     nonceStore,
                     realtime,
                     new UuidV7IdGenerator(),
                     _time,
-                    NullLogger<IdentitySessionService>.Instance,
-                    "srv-ws-1");
+                    NullLogger<IdentitySessionService>.Instance);
                 return (service, nonceStore.ClearConnection);
             },
             b => _ = b.MapHandlers(static () => new TestProtectedHandlers()));
@@ -165,7 +146,7 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
         Guid deviceId = Guid.NewGuid();
         string sessionToken;
 
-        NxSocketSession session1 = this.CreateClient();
+        SocketSession session1 = this.CreateClient();
         try
         {
             WireHelloOutcome hello = await session1.ConnectAndNegotiateAsync().ConfigureAwait(true);
@@ -205,7 +186,7 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
         }
 
         // Reconnect on fresh WebSocket, run WireHello, then AuthenticateSession -> rotates token and unlocks handlers.
-        NxSocketSession session2 = this.CreateClient();
+        SocketSession session2 = this.CreateClient();
         try
         {
             Assert.True((await session2.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
@@ -249,8 +230,8 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task AdminRevokeDeviceSession_SendsSessionRevokedPushAndDisconnectsTarget()
     {
-        NxSocketSession target = this.CreateClient();
-        NxSocketSession admin = this.CreateClient();
+        SocketSession target = this.CreateClient();
+        SocketSession admin = this.CreateClient();
         try
         {
             Assert.True((await target.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
@@ -298,8 +279,8 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
         }
     }
 
-    private NxSocketSession CreateClient()
-        => new(new NxSocketOptions
+    private SocketSession CreateClient()
+        => new(new SocketSessionOptions
         {
             WebSocketUri = _wsUri,
             ServerPublicKeyHex = _serverPublicKeyHex,
@@ -336,14 +317,6 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
                 CreatedBy = memberId,
                 CreatedAt = now,
             }).ConfigureAwait(false);
-
-    private static void RegisterMember(InMemoryTenantRegistry registry, string subject)
-        => registry.RegisterAccount("reg-ws-org", "google", subject, new RegistryAccount
-        {
-            RegistryAccountId = subject,
-            Status = RegistryAccountStatus.Registered,
-            IssuedAt = DateTimeOffset.UtcNow,
-        });
 
     private static ushort AllocateFreeTcpPort()
     {
@@ -398,7 +371,7 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
         [PacketOpcode(ProtectedRoomOpCode)]
         [PacketPermission(PermissionLevel.USER)]
         [PacketEncryption(true)]
-        [NxRequire(NxPermissionKind.RoomPost)]
+        [RequirePermission(Permissions.ChatMessagePost)]
         public static ValueTask HandleEchoAsync(IPacketContext<TestRoomEchoRequest> context)
         {
             ArgumentNullException.ThrowIfNull(context);
@@ -422,7 +395,7 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
         [PacketOpcode(ProtectedAdminOpCode)]
         [PacketPermission(PermissionLevel.USER)]
         [PacketEncryption(true)]
-        [NxRequire(NxPermissionKind.MemberManage)]
+        [RequirePermission(Permissions.OrganizationMemberCreate)]
         public static ValueTask HandleAdminOnlyAsync(IPacketContext<TestAdminOnlyRequest> context)
         {
             ArgumentNullException.ThrowIfNull(context);

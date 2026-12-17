@@ -21,6 +21,8 @@ internal sealed class TestIdentityStore : IIdentityStore
     private readonly Dictionary<(IdentityProviderKind Provider, string IssuerKey, string Subject), ExternalIdentityRecord> _identities = new();
     private readonly Dictionary<(OrganizationId Org, InviteId Invite), AccountInviteRecord> _invites = new();
     private readonly Dictionary<(OrganizationId Org, DeviceSessionId Session), DeviceSessionRecord> _sessions = new();
+    private readonly Dictionary<(OrganizationId Org, RoleId Role), OrganizationRoleDefinition> _roles = new();
+    private readonly Dictionary<(OrganizationId Org, MemberId Member), List<MemberRoleAssignment>> _memberRoles = new();
     private readonly List<(string HashKey, OrganizationId Org, DeviceSessionId Session)> _tokenLookup = [];
     private readonly List<AuditLogEntry> _audits = [];
 
@@ -76,6 +78,34 @@ internal sealed class TestIdentityStore : IIdentityStore
         lock (_gate)
         {
             return Task.FromResult(_organizations.GetValueOrDefault(organizationId));
+        }
+    }
+
+    public Task<OrganizationRecord?> GetOrganizationBySlugAsync(string slug, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(slug);
+        string normalized = slug.Trim();
+        lock (_gate)
+        {
+            OrganizationRecord? match = _organizations.Values.FirstOrDefault(
+                o => string.Equals(o.Slug, normalized, StringComparison.OrdinalIgnoreCase));
+            return Task.FromResult(match);
+        }
+    }
+
+    public Task<MemberRecord?> FindMemberByEmailAsync(
+        OrganizationId organizationId,
+        string normalizedEmail,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(normalizedEmail);
+        string target = normalizedEmail.Trim();
+        lock (_gate)
+        {
+            MemberRecord? match = _members.Values.FirstOrDefault(
+                m => m.OrganizationId == organizationId
+                    && string.Equals(m.EmailNormalized, target, StringComparison.OrdinalIgnoreCase));
+            return Task.FromResult(match);
         }
     }
 
@@ -391,6 +421,310 @@ internal sealed class TestIdentityStore : IIdentityStore
                     .Take(limit),
             ];
             return Task.FromResult(result);
+        }
+    }
+
+    public Task CreateProvisionedMemberAsync(
+        OrganizationId organizationId,
+        MemberRecord member,
+        IReadOnlyList<MemberRoleAssignment> roleAssignments,
+        AccountInviteRecord? optionalInvite,
+        AuditLogEntry auditEntry,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(member);
+        ArgumentNullException.ThrowIfNull(roleAssignments);
+        ArgumentNullException.ThrowIfNull(auditEntry);
+
+        lock (_gate)
+        {
+            _members[(organizationId, member.Id)] = member;
+            _memberRoles[(organizationId, member.Id)] = [.. roleAssignments.DistinctBy(static a => a.RoleId)];
+            if (optionalInvite is not null)
+            {
+                _invites[(organizationId, optionalInvite.Id)] = optionalInvite;
+            }
+
+            _audits.Add(auditEntry);
+            return Task.CompletedTask;
+        }
+    }
+
+    public Task<DeviceSessionRecord> CompletePasswordSignInAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        bool activateMember,
+        DeviceSessionRecord newSession,
+        AuditLogEntry auditEntry,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(newSession);
+        ArgumentNullException.ThrowIfNull(auditEntry);
+
+        lock (_gate)
+        {
+            if (!_members.TryGetValue((organizationId, memberId), out MemberRecord? member))
+            {
+                throw new InvalidOperationException($"Member {memberId} does not exist in organization {organizationId}.");
+            }
+
+            if (activateMember && member.Status == MemberStatus.Invited)
+            {
+                _members[(organizationId, memberId)] = member with
+                {
+                    Status = MemberStatus.Active,
+                };
+            }
+
+            if (_invites.Values.FirstOrDefault(i => i.OrganizationId == organizationId && i.MemberId == memberId && i.ConsumedAt is null) is { } pendingInvite)
+            {
+                _invites[(organizationId, pendingInvite.Id)] = pendingInvite with { ConsumedAt = newSession.CreatedAt };
+            }
+
+            this.InsertSessionLocked(organizationId, newSession);
+            _audits.Add(auditEntry);
+            return Task.FromResult(newSession);
+        }
+    }
+
+    public Task UpdateMemberPasswordAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        string newPasswordHash,
+        bool mustChangePassword,
+        AuditLogEntry auditEntry,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(auditEntry);
+
+        lock (_gate)
+        {
+            if (_members.TryGetValue((organizationId, memberId), out MemberRecord? member))
+            {
+                _members[(organizationId, memberId)] = member with
+                {
+                    PasswordHash = newPasswordHash,
+                    MustChangePassword = mustChangePassword,
+                };
+            }
+
+            _audits.Add(auditEntry);
+            return Task.CompletedTask;
+        }
+    }
+
+    public Task EnsureSystemRolesSeededAsync(
+        OrganizationId organizationId,
+        IReadOnlyList<OrganizationRoleDefinition> systemRoles,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(systemRoles);
+
+        lock (_gate)
+        {
+            for (int i = 0; i < systemRoles.Count; i++)
+            {
+                OrganizationRoleDefinition role = systemRoles[i];
+                bool exists = _roles.Values.Any(
+                    r => r.OrganizationId == organizationId
+                        && string.Equals(r.Slug, role.Slug, StringComparison.OrdinalIgnoreCase));
+                if (!exists)
+                {
+                    _roles[(organizationId, role.Id)] = role;
+                }
+            }
+
+            return Task.CompletedTask;
+        }
+    }
+
+    public Task<IReadOnlyList<OrganizationRoleDefinition>> ListOrganizationRolesAsync(
+        OrganizationId organizationId,
+        CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            IReadOnlyList<OrganizationRoleDefinition> result =
+            [
+                .. _roles.Values
+                    .Where(r => r.OrganizationId == organizationId)
+                    .OrderByDescending(static r => r.Priority)
+                    .ThenBy(static r => r.Slug, StringComparer.Ordinal),
+            ];
+            return Task.FromResult(result);
+        }
+    }
+
+    public Task<IReadOnlyList<MemberAssignedRole>> ListMemberRoleAssignmentsAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            if (_memberRoles.TryGetValue((organizationId, memberId), out List<MemberRoleAssignment>? assignments)
+                && assignments.Count > 0)
+            {
+                List<MemberAssignedRole> result = [];
+                for (int i = 0; i < assignments.Count; i++)
+                {
+                    if (_roles.TryGetValue((organizationId, assignments[i].RoleId), out OrganizationRoleDefinition? def))
+                    {
+                        result.Add(new MemberAssignedRole(def, assignments[i].ExpiresAtUtc));
+                    }
+                }
+
+                return Task.FromResult<IReadOnlyList<MemberAssignedRole>>(
+                    [.. result.OrderByDescending(static r => r.Role.Priority).ThenBy(static r => r.Role.Slug, StringComparer.Ordinal)]);
+            }
+
+            return Task.FromResult<IReadOnlyList<MemberAssignedRole>>([]);
+        }
+    }
+
+    public Task<IReadOnlyList<MemberId>> ListMembersByRolesAsync(
+        OrganizationId organizationId,
+        IReadOnlyList<RoleId> roleIds,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(roleIds);
+        HashSet<RoleId> targetSet = [.. roleIds];
+
+        lock (_gate)
+        {
+            List<MemberId> matches = [];
+            foreach (KeyValuePair<(OrganizationId Org, MemberId Member), List<MemberRoleAssignment>> kv in _memberRoles)
+            {
+                if (kv.Key.Org != organizationId)
+                {
+                    continue;
+                }
+
+                for (int i = 0; i < kv.Value.Count; i++)
+                {
+                    MemberRoleAssignment a = kv.Value[i];
+                    if (targetSet.Contains(a.RoleId) && a.IsLiveAt(nowUtc))
+                    {
+                        matches.Add(kv.Key.Member);
+                        break;
+                    }
+                }
+            }
+
+            return Task.FromResult<IReadOnlyList<MemberId>>(matches);
+        }
+    }
+
+    public Task<int> UpdateMemberRoleSummaryAndBumpEpochAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        OrganizationRole summaryRole,
+        OrganizationCapabilities summaryCapabilities,
+        CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            if (!_members.TryGetValue((organizationId, memberId), out MemberRecord? member))
+            {
+                return Task.FromResult(1);
+            }
+
+            int nextEpoch = member.PermissionEpoch + 1;
+            _members[(organizationId, memberId)] = member with
+            {
+                Role = summaryRole,
+                Capabilities = summaryCapabilities,
+                PermissionEpoch = nextEpoch,
+            };
+            return Task.FromResult(nextEpoch);
+        }
+    }
+
+    public Task<OrganizationRoleDefinition> UpsertOrganizationRoleAsync(
+        OrganizationId organizationId,
+        OrganizationRoleDefinition role,
+        AuditLogEntry auditEntry,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(role);
+        ArgumentNullException.ThrowIfNull(auditEntry);
+
+        lock (_gate)
+        {
+            OrganizationRoleDefinition? existing = _roles.Values.FirstOrDefault(
+                r => r.OrganizationId == organizationId
+                    && string.Equals(r.Slug, role.Slug, StringComparison.OrdinalIgnoreCase));
+
+            OrganizationRoleDefinition stored = existing is not null
+                ? role with { Id = existing.Id, IsSystem = existing.IsSystem, CreatedAt = existing.CreatedAt }
+                : role;
+
+            _roles[(organizationId, stored.Id)] = stored;
+            _audits.Add(auditEntry);
+            return Task.FromResult(stored);
+        }
+    }
+
+    public Task<bool> DeleteCustomOrganizationRoleAsync(
+        OrganizationId organizationId,
+        string slug,
+        AuditLogEntry auditEntry,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(auditEntry);
+
+        lock (_gate)
+        {
+            OrganizationRoleDefinition? existing = _roles.Values.FirstOrDefault(
+                r => r.OrganizationId == organizationId
+                    && string.Equals(r.Slug, slug, StringComparison.OrdinalIgnoreCase));
+
+            if (existing is null || existing.IsSystem)
+            {
+                return Task.FromResult(false);
+            }
+
+            _ = _roles.Remove((organizationId, existing.Id));
+            foreach (List<MemberRoleAssignment> assigned in _memberRoles.Values)
+            {
+                _ = assigned.RemoveAll(a => a.RoleId == existing.Id);
+            }
+
+            _audits.Add(auditEntry);
+            return Task.FromResult(true);
+        }
+    }
+
+    public Task<int> SetMemberRolesAsync(
+        OrganizationId organizationId,
+        MemberId targetMemberId,
+        IReadOnlyList<MemberRoleAssignment> roleAssignments,
+        OrganizationRole summaryRole,
+        OrganizationCapabilities summaryCapabilities,
+        AuditLogEntry auditEntry,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(roleAssignments);
+        ArgumentNullException.ThrowIfNull(auditEntry);
+
+        lock (_gate)
+        {
+            if (!_members.TryGetValue((organizationId, targetMemberId), out MemberRecord? member))
+            {
+                return Task.FromResult(0);
+            }
+
+            int nextEpoch = member.PermissionEpoch + 1;
+            _memberRoles[(organizationId, targetMemberId)] = [.. roleAssignments.DistinctBy(static a => a.RoleId)];
+            _members[(organizationId, targetMemberId)] = member with
+            {
+                Role = summaryRole,
+                Capabilities = summaryCapabilities,
+                PermissionEpoch = nextEpoch,
+            };
+            _audits.Add(auditEntry);
+            return Task.FromResult(nextEpoch);
         }
     }
 

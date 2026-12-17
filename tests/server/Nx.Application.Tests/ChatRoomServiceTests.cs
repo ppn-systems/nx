@@ -390,7 +390,6 @@ public sealed class ChatRoomServiceTests
         _identityStore.UpsertOrganizationAsync(new OrganizationRecord
         {
             Id = orgId,
-            RegistryOrganizationId = $"reg-{orgId.Value:N}",
             Slug = $"slug-{orgId.Value:N}",
             Name = "Test Org",
             Status = OrganizationStatus.Active,
@@ -461,21 +460,36 @@ public sealed class ChatRoomServiceTests
             }).GetAwaiter().GetResult();
     }
 
-    private static NxRequestContext CreateContext(
+    private static RequestContext CreateContext(
         OrganizationId organizationId,
         MemberId memberId,
         OrganizationRole role,
         ulong connectionKey)
-        => new(
+    {
+        string targetSlug = role switch
+        {
+            OrganizationRole.Owner => SystemRoleCatalog.OwnerSlug,
+            OrganizationRole.Admin => SystemRoleCatalog.AdminSlug,
+            OrganizationRole.Guest => SystemRoleCatalog.GuestSlug,
+            OrganizationRole.Member => SystemRoleCatalog.MemberSlug,
+            _ => SystemRoleCatalog.MemberSlug,
+        };
+        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(organizationId, DateTimeOffset.UtcNow);
+        OrganizationRoleDefinition[] assigned = [.. systemRoles.Where(r => string.Equals(r.Slug, targetSlug, StringComparison.Ordinal))];
+        EffectivePermissionSet permissions = EffectivePermissionSet.FromDefinitions(assigned);
+
+        return new RequestContext(
             organizationId,
             memberId,
             DeviceSessionId.NewVersion7(),
             Guid.NewGuid(),
             role,
             OrganizationCapabilities.None,
+            permissions,
             1,
             connectionKey,
             CancellationToken.None);
+    }
 
     private sealed class RecordingRealtimePublisher : IRealtimePublisher
     {
@@ -522,6 +536,14 @@ public sealed class ChatRoomServiceTests
             => Task.CompletedTask;
 
         public Task DisconnectOrganizationAsync(OrganizationId organizationId, SessionRevokeReason reason, CancellationToken ct = default)
+            => Task.CompletedTask;
+
+        public Task NotifyMemberPermissionsChangedAsync(
+            OrganizationId organizationId,
+            MemberId memberId,
+            EffectivePermissionSet permissions,
+            int permissionEpoch,
+            CancellationToken ct = default)
             => Task.CompletedTask;
     }
 }

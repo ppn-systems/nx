@@ -216,7 +216,6 @@ public sealed class PostgresChatStoreIntegrationTests : IAsyncLifetime
         await identityStore.UpsertOrganizationAsync(new OrganizationRecord
         {
             Id = orgId,
-            RegistryOrganizationId = $"reg-{slug}",
             Slug = slug,
             Name = slug,
             Status = OrganizationStatus.Active,

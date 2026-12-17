@@ -17,8 +17,8 @@
                 <Button x:Name="MobileBackButton"
                         Grid.Column="0"
                         Command="{Binding BackToConversationListCommand}"
-                        AutomationProperties.Name="Quay lại danh sách"
-                        ToolTip.Tip="Quay lại"
+                        AutomationProperties.Name="{Binding L.BackTooltip}"
+                        ToolTip.Tip="{Binding L.BackTooltip}"
                         Width="34"
                         Height="34"
                         Margin="0,0,8,0"
@@ -52,8 +52,8 @@
 
                 <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                     <Button Command="{Binding ToggleDetailsPaneCommand}"
-                            AutomationProperties.Name="Thông tin hội thoại"
-                            ToolTip.Tip="Thông tin hội thoại"
+                            AutomationProperties.Name="{Binding L.DetailsTooltip}"
+                            ToolTip.Tip="{Binding L.DetailsTooltip}"
                             Width="36"
                             Height="36"
                             Padding="0"
@@ -89,7 +89,7 @@
                                FontSize="12.5"
                                TextTrimming="CharacterEllipsis"
                                Foreground="{DynamicResource Nx.TextSecondary}">
-                        <Run Text="Ghim: " FontWeight="SemiBold" Foreground="{DynamicResource Nx.Accent}" />
+                        <Run Text="{Binding L.PinnedBannerPrefix}" FontWeight="SemiBold" Foreground="{DynamicResource Nx.Accent}" />
                         <Run Text="{Binding PinnedBannerText}" />
                     </TextBlock>
                 </Grid>
@@ -563,7 +563,7 @@
                                 <Setter Property="Foreground" Value="{DynamicResource Nx.TextOnAccent}" />
                             </Style>
                         </Button.Styles>
-                        <TextBlock Text="Trả lời khách hàng" />
+                        <TextBlock Text="{Binding L.PublicReplyModeButton}" />
                     </Button>
 
                     <Button Command="{Binding SetInternalNoteModeCommand}"
@@ -585,7 +585,7 @@
                         </Button.Styles>
                         <StackPanel Orientation="Horizontal" Spacing="5">
                             <PathIcon Data="{DynamicResource Nx.Icon.Lock}" Width="12" Height="12" />
-                            <TextBlock Text="Ghi chú nội bộ (Không gửi khách)" />
+                            <TextBlock Text="{Binding L.InternalNoteModeButton}" />
                         </StackPanel>
                     </Button>
                 </WrapPanel>
@@ -601,7 +601,7 @@
                         <Border Grid.Column="0" Background="{DynamicResource Nx.Accent}" CornerRadius="2" />
                         <StackPanel Grid.Column="2" Spacing="1">
                             <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Nx.Accent}">
-                                <Run Text="Đang trả lời " />
+                                <Run Text="{Binding L.QuotingPrefix}" />
                                 <Run Text="{Binding QuoteReplyAuthor}" />
                             </TextBlock>
                             <TextBlock Text="{Binding QuoteReplySnippet}"
@@ -611,7 +611,7 @@
                         </StackPanel>
                         <Button Grid.Column="3"
                                 Command="{Binding CancelQuoteReplyCommand}"
-                                AutomationProperties.Name="Hủy trả lời trích dẫn"
+                                AutomationProperties.Name="{Binding L.CancelQuoteTooltip}"
                                 Width="28"
                                 Height="28"
                                 Padding="0"
@@ -698,7 +698,7 @@
                         <Button Grid.Column="2"
                                 Command="{Binding SendMessageCommand}"
                                 IsEnabled="{Binding CanSendMessage}"
-                                AutomationProperties.Name="Gửi tin nhắn"
+                                AutomationProperties.Name="{Binding L.SendButtonAccessibleName}"
                                 VerticalAlignment="Bottom"
                                 Padding="14,8"
                                 CornerRadius="10"

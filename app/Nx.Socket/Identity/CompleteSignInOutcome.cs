@@ -9,7 +9,7 @@ using Nx.Contracts.Identity;
 namespace Nx.Socket.Identity;
 
 /// <summary>
-/// Client-side result of <see cref="Session.NxSocketSession.CompleteOidcSignInAsync"/>.
+/// Client-side result of <see cref="Session.SocketSession.CompleteOidcSignInAsync"/>.
 /// </summary>
 public readonly record struct CompleteSignInOutcome(
     OpStatus Status,

@@ -9,14 +9,13 @@ using Microsoft.Extensions.Logging;
 using Npgsql;
 using Nx.Abstractions.Identifiers;
 using Nx.Abstractions.Oidc;
-using Nx.Abstractions.Registry;
 using Nx.Application.Chat;
 using Nx.Application.Identity;
 using Nx.Host.Configuration;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Oidc;
 using Nx.Infrastructure.Persistence;
-using Nx.Infrastructure.Registry;
+using Nx.Infrastructure.Security;
 
 namespace Nx.Host;
 
@@ -37,7 +36,7 @@ public static partial class Program
             _ = b.SetMinimumLevel(LogLevel.Information).AddConsole());
 
         ILogger logger = loggerFactory.CreateLogger("Nx.Host");
-        NxHostOptions options = NxHostOptions.FromEnvironment();
+        HostOptions options = HostOptions.FromEnvironment();
 
         if (options.UseSandboxAuth
             && !string.Equals(options.EnvironmentName, "Development", StringComparison.Ordinal))
@@ -54,7 +53,7 @@ public static partial class Program
 
         if (string.IsNullOrWhiteSpace(options.PostgresConnectionString))
         {
-            NxHostRuntime runtime = Startup.BuildHost(options, logger);
+            HostRuntime runtime = Startup.BuildHost(options, logger);
             await using (runtime.ConfigureAwait(false))
             {
                 await RunRuntimeAsync(runtime, options, logger, cts.Token).ConfigureAwait(false);
@@ -75,28 +74,41 @@ public static partial class Program
             PostgresChatStore chatStore = new(dataSource);
             ConnectionNonceStore nonceStore = new(TimeProvider.System);
             UuidV7IdGenerator idGenerator = new();
+            Pbkdf2PasswordHasher passwordHasher = new();
+
+            if (!string.IsNullOrWhiteSpace(options.BootstrapOrganizationSlug)
+                && !string.IsNullOrWhiteSpace(options.BootstrapOwnerEmail)
+                && !string.IsNullOrWhiteSpace(options.BootstrapOwnerPassword))
+            {
+                ServerBootstrapService bootstrapper = new(store, passwordHasher, idGenerator, TimeProvider.System);
+                _ = await bootstrapper.BootstrapAsync(
+                    new BootstrapOrganizationCommand
+                    {
+                        OrganizationSlug = options.BootstrapOrganizationSlug,
+                        OrganizationName = options.BootstrapOrganizationName ?? options.BootstrapOrganizationSlug,
+                        OwnerEmail = options.BootstrapOwnerEmail,
+                        OwnerDisplayName = options.BootstrapOwnerDisplayName ?? "Owner",
+                        OwnerPassword = options.BootstrapOwnerPassword,
+                    },
+                    cts.Token).ConfigureAwait(false);
+            }
 
             using HttpClient httpClient = new();
             OidcVerifierOptions oidcOptions = new();
             using HttpJwksProvider jwksProvider = new(httpClient, oidcOptions, TimeProvider.System);
 
             IOidcTokenVerifier oidcVerifier;
-            ITenantRegistry rawRegistry;
             if (options.UseSandboxAuth)
             {
                 oidcVerifier = new SandboxOidcVerifier(options.EnvironmentName);
-                rawRegistry = new InMemoryTenantRegistry(options.EnvironmentName, TimeProvider.System);
             }
             else
             {
                 HttpOidcCodeExchanger codeExchanger = new(httpClient, oidcOptions);
                 oidcVerifier = new OidcJwtVerifier(jwksProvider, oidcOptions, codeExchanger, TimeProvider.System);
-                rawRegistry = new UnconfiguredTenantRegistry();
             }
 
-            CachingTenantRegistryDecorator tenantRegistry = new(rawRegistry, TimeProvider.System);
-
-            NxHostRuntime runtime = Startup.BuildHost(
+            HostRuntime runtime = Startup.BuildHost(
                 options,
                 logger,
                 realtime =>
@@ -104,13 +116,12 @@ public static partial class Program
                     IdentitySessionService service = new(
                         store,
                         oidcVerifier,
-                        tenantRegistry,
+                        passwordHasher,
                         nonceStore,
                         realtime,
                         idGenerator,
                         TimeProvider.System,
-                        loggerFactory.CreateLogger<IdentitySessionService>(),
-                        options.ServerId);
+                        loggerFactory.CreateLogger<IdentitySessionService>());
                     return (service, nonceStore.ClearConnection);
                 },
                 chatFactory: realtime => new ChatRoomService(
@@ -129,8 +140,8 @@ public static partial class Program
     }
 
     private static async Task RunRuntimeAsync(
-        NxHostRuntime runtime,
-        NxHostOptions options,
+        HostRuntime runtime,
+        HostOptions options,
         ILogger logger,
         CancellationToken ct)
     {

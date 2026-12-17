@@ -12,7 +12,6 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using Nx.Abstractions.Identifiers;
-using Nx.Abstractions.Registry;
 using Nx.Application.Identity;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
@@ -22,7 +21,7 @@ using Nx.Host.Configuration;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Oidc;
 using Nx.Infrastructure.Persistence;
-using Nx.Infrastructure.Registry;
+using Nx.Infrastructure.Security;
 using Nx.Socket.Identity;
 using Nx.Socket.Session;
 using Testcontainers.PostgreSql;
@@ -41,7 +40,7 @@ public sealed class PostgresHostWebSocketIntegrationTests : IAsyncLifetime
     private string _tempDir = string.Empty;
     private NpgsqlDataSource? _adminDataSource;
     private NpgsqlDataSource? _runtimeDataSource;
-    private NxHostRuntime? _runtime;
+    private HostRuntime? _runtime;
     private Uri _wsUri = new("ws://127.0.0.1:57320/ws/");
     private string _serverPublicKeyHex = string.Empty;
 
@@ -83,7 +82,6 @@ public sealed class PostgresHostWebSocketIntegrationTests : IAsyncLifetime
         await store.UpsertOrganizationAsync(new OrganizationRecord
         {
             Id = orgId,
-            RegistryOrganizationId = "reg-pg-ws",
             Slug = "pg-ws",
             Name = "PG WS Org",
             Status = OrganizationStatus.Active,
@@ -115,39 +113,20 @@ public sealed class PostgresHostWebSocketIntegrationTests : IAsyncLifetime
                 CreatedAt = now,
             }).ConfigureAwait(false);
 
-        InMemoryTenantRegistry registry = new("Development", TimeProvider.System);
-        registry.RegisterOrganization(new RegistryOrganization
-        {
-            RegistryOrganizationId = "reg-pg-ws",
-            Status = RegistryOrganizationStatus.Registered,
-            DisplayName = "PG WS Org",
-            Mode = RegistryDeploymentMode.Saas,
-            Entitlements = new RegistryEntitlements(100, true, 365),
-            IssuedAt = now,
-        });
-        registry.RegisterAccount("reg-pg-ws", "google", "sub-pgws", new RegistryAccount
-        {
-            RegistryAccountId = "sub-pgws",
-            Status = RegistryAccountStatus.Registered,
-            IssuedAt = now,
-        });
-
         _tempDir = Path.Combine(Path.GetTempPath(), "nx-pg-host-" + Guid.NewGuid().ToString("N"));
         _ = Directory.CreateDirectory(_tempDir);
         ushort port = AllocateFreeTcpPort();
         _wsUri = new Uri($"ws://127.0.0.1:{port}/ws/");
 
-        NxHostOptions options = new()
+        HostOptions options = new()
         {
             EnvironmentName = "Development",
             WebSocketHost = "127.0.0.1",
             WebSocketPort = port,
             WebSocketPath = "/ws/",
             CertificatePath = Path.Combine(_tempDir, "host.cert"),
-            ServerId = "srv-pg-ws",
         };
 
-        CachingTenantRegistryDecorator cachingRegistry = new(registry, TimeProvider.System);
         ConnectionNonceStore nonceStore = new(TimeProvider.System);
         SandboxOidcVerifier oidc = new("Development");
 
@@ -159,13 +138,12 @@ public sealed class PostgresHostWebSocketIntegrationTests : IAsyncLifetime
                 IdentitySessionService service = new(
                     store,
                     oidc,
-                    cachingRegistry,
+                    new Pbkdf2PasswordHasher(iterations: 1_000),
                     nonceStore,
                     realtime,
                     new UuidV7IdGenerator(),
                     TimeProvider.System,
-                    NullLogger<IdentitySessionService>.Instance,
-                    "srv-pg-ws");
+                    NullLogger<IdentitySessionService>.Instance);
                 return (service, nonceStore.ClearConnection);
             });
 
@@ -212,7 +190,7 @@ public sealed class PostgresHostWebSocketIntegrationTests : IAsyncLifetime
         Guid deviceId = Guid.NewGuid();
         string token1;
 
-        NxSocketSession c1 = new(new NxSocketOptions
+        SocketSession c1 = new(new SocketSessionOptions
         {
             WebSocketUri = _wsUri,
             ServerPublicKeyHex = _serverPublicKeyHex,
@@ -241,7 +219,7 @@ public sealed class PostgresHostWebSocketIntegrationTests : IAsyncLifetime
             await c1.DisposeAsync().ConfigureAwait(true);
         }
 
-        NxSocketSession c2 = new(new NxSocketOptions
+        SocketSession c2 = new(new SocketSessionOptions
         {
             WebSocketUri = _wsUri,
             ServerPublicKeyHex = _serverPublicKeyHex,

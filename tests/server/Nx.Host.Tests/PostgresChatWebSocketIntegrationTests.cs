@@ -12,7 +12,6 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using Nx.Abstractions.Identifiers;
-using Nx.Abstractions.Registry;
 using Nx.Application.Chat;
 using Nx.Application.Identity;
 using Nx.Contracts.Common;
@@ -23,7 +22,7 @@ using Nx.Host.Configuration;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Oidc;
 using Nx.Infrastructure.Persistence;
-using Nx.Infrastructure.Registry;
+using Nx.Infrastructure.Security;
 using Nx.Socket.Chat;
 using Nx.Socket.Identity;
 using Nx.Socket.Session;
@@ -43,7 +42,7 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
     private string _tempDir = string.Empty;
     private NpgsqlDataSource? _adminDataSource;
     private NpgsqlDataSource? _runtimeDataSource;
-    private NxHostRuntime? _runtime;
+    private HostRuntime? _runtime;
     private Uri _wsUri = new("ws://127.0.0.1:57340/ws/");
     private string _serverPublicKeyHex = string.Empty;
     private MemberId _aliceId;
@@ -91,7 +90,6 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
         await identityStore.UpsertOrganizationAsync(new OrganizationRecord
         {
             Id = orgId,
-            RegistryOrganizationId = "reg-pg-chat",
             Slug = "pg-chat",
             Name = "PG Chat Org",
             Status = OrganizationStatus.Active,
@@ -102,45 +100,20 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
         await SeedInvitedAsync(identityStore, orgId, _aliceId, "alice@pgchat.vn", "Alice", now).ConfigureAwait(false);
         await SeedInvitedAsync(identityStore, orgId, _bobId, "bob@pgchat.vn", "Bob", now).ConfigureAwait(false);
 
-        InMemoryTenantRegistry registry = new("Development", TimeProvider.System);
-        registry.RegisterOrganization(new RegistryOrganization
-        {
-            RegistryOrganizationId = "reg-pg-chat",
-            Status = RegistryOrganizationStatus.Registered,
-            DisplayName = "PG Chat Org",
-            Mode = RegistryDeploymentMode.Saas,
-            Entitlements = new RegistryEntitlements(100, true, 365),
-            IssuedAt = now,
-        });
-        registry.RegisterAccount("reg-pg-chat", "google", "sub-pg-alice", new RegistryAccount
-        {
-            RegistryAccountId = "sub-pg-alice",
-            Status = RegistryAccountStatus.Registered,
-            IssuedAt = now,
-        });
-        registry.RegisterAccount("reg-pg-chat", "google", "sub-pg-bob", new RegistryAccount
-        {
-            RegistryAccountId = "sub-pg-bob",
-            Status = RegistryAccountStatus.Registered,
-            IssuedAt = now,
-        });
-
         _tempDir = Path.Combine(Path.GetTempPath(), "nx-pg-chat-" + Guid.NewGuid().ToString("N"));
         _ = Directory.CreateDirectory(_tempDir);
         ushort port = AllocateFreeTcpPort();
         _wsUri = new Uri($"ws://127.0.0.1:{port}/ws/");
 
-        NxHostOptions options = new()
+        HostOptions options = new()
         {
             EnvironmentName = "Development",
             WebSocketHost = "127.0.0.1",
             WebSocketPort = port,
             WebSocketPath = "/ws/",
             CertificatePath = Path.Combine(_tempDir, "host.cert"),
-            ServerId = "srv-pg-chat",
         };
 
-        CachingTenantRegistryDecorator cachingRegistry = new(registry, TimeProvider.System);
         ConnectionNonceStore nonceStore = new(TimeProvider.System);
         SandboxOidcVerifier oidc = new("Development");
         UuidV7IdGenerator idGenerator = new();
@@ -153,13 +126,12 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
                 IdentitySessionService service = new(
                     identityStore,
                     oidc,
-                    cachingRegistry,
+                    new Pbkdf2PasswordHasher(iterations: 1_000),
                     nonceStore,
                     realtime,
                     idGenerator,
                     TimeProvider.System,
-                    NullLogger<IdentitySessionService>.Instance,
-                    "srv-pg-chat");
+                    NullLogger<IdentitySessionService>.Instance);
                 return (service, nonceStore.ClearConnection);
             },
             chatFactory: realtime => new ChatRoomService(
@@ -210,8 +182,8 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task DirectChatAndHistory_WithRealPostgres_WorksEndToEndOverWebSocket()
     {
-        NxSocketSession alice = this.CreateClient();
-        NxSocketSession bob = this.CreateClient();
+        SocketSession alice = this.CreateClient();
+        SocketSession bob = this.CreateClient();
 
         try
         {
@@ -253,8 +225,8 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
         }
     }
 
-    private NxSocketSession CreateClient()
-        => new(new NxSocketOptions
+    private SocketSession CreateClient()
+        => new(new SocketSessionOptions
         {
             WebSocketUri = _wsUri,
             ServerPublicKeyHex = _serverPublicKeyHex,
@@ -262,7 +234,7 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
             Build = "pg-chat-e2e",
         });
 
-    private static async Task SignInAsync(NxSocketSession session, string subject, string email, string displayName)
+    private static async Task SignInAsync(SocketSession session, string subject, string email, string displayName)
     {
         Assert.True((await session.ConnectAndNegotiateAsync().ConfigureAwait(false)).IsOk);
         BeginSignInOutcome begin = await session.BeginOidcSignInAsync(OidcProvider.Google).ConfigureAwait(false);
