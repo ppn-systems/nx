@@ -1,0 +1,81 @@
+# .github/labels.yml
+# Source of truth for repository labels, synced by repo-label-sync.yml.
+
+# ── Type ─────────────────────────────────────────────────────────────────────
+- name: "bug"
+  color: "d73a4a"
+  description: "Something isn't working"
+
+- name: "feature"
+  color: "a2eeef"
+  description: "New feature proposal or request"
+
+- name: "enhancement"
+  color: "84b6eb"
+  description: "Improvement to an existing feature"
+
+- name: "breaking-change"
+  color: "d93f0b"
+  description: "Change that breaks wire or backward compatibility"
+
+- name: "documentation"
+  color: "0075ca"
+  description: "Improvements or additions to documentation or skills"
+
+- name: "refactor"
+  color: "c5def5"
+  description: "Code refactoring without changing behavior"
+
+- name: "performance"
+  color: "0e8a16"
+  description: "Performance or AOT/allocation optimization"
+
+- name: "test"
+  color: "bfd4f2"
+  description: "Tests and verification"
+
+- name: "security"
+  color: "e11d48"
+  description: "Security, privacy, or tenant-isolation issue"
+
+- name: "dependencies"
+  color: "0366d6"
+  description: "Dependency updates"
+
+- name: "ci"
+  color: "ededed"
+  description: "CI/CD workflows and tooling"
+
+# ── Area ─────────────────────────────────────────────────────────────────────
+- name: "area: server"
+  color: "5319e7"
+  description: "Core Nalix server, domain, handlers, and database"
+
+- name: "area: satellites"
+  color: "7057ff"
+  description: "Nx.Sidecar, Nx.Connector.Zalo, Nx.Connector.Messenger"
+
+- name: "area: app"
+  color: "006b75"
+  description: "Avalonia client heads and Nx.Socket"
+
+- name: "area: ui"
+  color: "0e8a16"
+  description: "Nx.UI.Core, ViewModels, and Components"
+
+- name: "area: contracts"
+  color: "d93f0b"
+  description: "Wire packets and opcodes in Nx.Contracts.*"
+
+# ── Status ───────────────────────────────────────────────────────────────────
+- name: "in progress"
+  color: "fbca04"
+  description: "Work is currently in progress"
+
+- name: "needs review"
+  color: "f9a825"
+  description: "Requires maintainer review"
+
+- name: "blocked"
+  color: "b60205"
+  description: "Blocked on another task or decision"

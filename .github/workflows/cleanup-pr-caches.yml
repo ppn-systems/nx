@@ -1,0 +1,21 @@
+name: Cleanup PR Caches
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  actions: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete caches for closed PR branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          gh cache list --ref "refs/heads/$BRANCH" --json id --jq '.[].id' | while read -r id; do
+            gh cache delete "$id" || true
+          done

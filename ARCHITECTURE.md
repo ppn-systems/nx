@@ -1,0 +1,34 @@
+# Architecture
+
+## System Topology
+
+```mermaid
+flowchart LR
+    APP["Avalonia Client<br/>(Desktop / Android / iOS)"] -->|"HTTPS: discovery, presign"| SIDECAR["Nx.Sidecar<br/>(ASP.NET Core Slim AOT)"]
+    APP -->|"TCP / WSS (Nalix X25519 + ChaCha20)"| HOST["Nx.Host<br/>(Nalix Realtime Server)"]
+    HOST --> DB[("PostgreSQL<br/>(Npgsql + Dapper.AOT)")]
+    SIDECAR --> DB
+    SIDECAR --> S3[("S3 / R2 / MinIO<br/>(Private + Presigned)")]
+    FB["Facebook Messenger"] -->|"Webhook (X-Hub-Signature-256)"| SIDECAR
+    ZALO["Zalo"] <-->|"Zalo.Net"| ZCONN["Nx.Connector.Zalo"]
+    FBGRAPH["Meta Graph API"] <-- "Outbound" --> MCONN["Nx.Connector.Messenger"]
+    ZCONN <-->|"Inbox/Outbox + LISTEN/NOTIFY"| DB
+    MCONN <-- "Outbox + LISTEN/NOTIFY" --> DB
+```
+
+## Core Principles
+
+1. **Nalix for realtime, slim HTTP sidecar only for HTTP boundaries:**
+   - All application commands travel over Nalix binary packets (`contracts/` → `server/Nx.Handlers`).
+   - `satellites/Nx.Sidecar` handles **only** inbound Facebook webhooks, S3 presigned URL handoff, and the server discovery document (`/.well-known/nx-chat`).
+2. **Isolated channel connectors (`satellites/`):**
+   - `Nx.Connector.Zalo` and `Nx.Connector.Messenger` run as separate processes communicating with `Nx.Host` durably through PostgreSQL inbox/outbox tables and `LISTEN`/`NOTIFY`.
+3. **Native AOT & zero reflection:**
+   - Server and satellites target `PublishAot=true` with warnings as errors, using source generators (`Nalix.Codec`, `Dapper.AOT`, `System.Text.Json` contexts, `[LoggerMessage]`) instead of reflection.
+4. **Organization isolation & EYC verification:**
+   - Every table and query is scoped by `organization_id` (fail-closed).
+   - Sign-in uses Google / Microsoft Entra OIDC followed by the `IEycRegistry` verification contract.
+   - Clients verify server EYC activation and pin the server public key during the "choose server" flow.
+5. **Privacy & security:**
+   - Encrypted in transit and at rest; no E2EE (required for server-side search, audit, and omnichannel).
+   - Push notification payloads (FCM/APNs/desktop) never contain message text.
