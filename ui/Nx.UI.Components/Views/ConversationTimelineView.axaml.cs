@@ -107,6 +107,7 @@ public sealed partial class ConversationTimelineView : UserControl
             this.ComposerInput,
             e,
             _attachedVm.SendMessageCommand,
-            _attachedVm.CancelQuoteReplyCommand);
+            _attachedVm.CancelQuoteReplyCommand,
+            _attachedVm.SendOnEnter);
     }
 }

@@ -33,7 +33,7 @@ public sealed class WorkspaceViewModelTests
             {
                 await vm.InitializeAsync().ConfigureAwait(true);
 
-                // Initial room is #kỹ-thuật-backend with consecutive-sender grouping (Minh Anh sent seq 4 and 5 within 1 min).
+                // Initial room is #điều-phối-dự-án with consecutive-sender grouping (Minh Anh sent seq 4 and 5 within 1 min).
                 MessageEntryViewModel[] messages = [.. vm.TimelineEntries.OfType<MessageEntryViewModel>()];
                 Assert.Equal(5, messages.Length);
                 Assert.False(messages[3].ShowAvatar);
@@ -60,8 +60,8 @@ public sealed class WorkspaceViewModelTests
                 Assert.True(lastSent.Body.IsNormalized(NormalizationForm.FormC));
                 Assert.Equal("Nháp chưa gửi", lastSent.Body);
 
-                // Diacritic-insensitive search finds #kỹ-thuật-backend for "ky thuat".
-                vm.SearchQuery = "ky thuat";
+                // Diacritic-insensitive search finds #điều-phối-dự-án for "dieu phoi".
+                vm.SearchQuery = "dieu phoi";
                 _ = Assert.Single(vm.Conversations);
                 vm.SearchQuery = string.Empty;
 

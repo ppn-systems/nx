@@ -17,5 +17,7 @@
         <views:WorkspaceView IsVisible="{Binding !IsShowingChooseServer}" />
         <views:ChooseServerView DataContext="{Binding ChooseServer}"
                                 IsVisible="{Binding $parent[UserControl].((shell:AppShellViewModel)DataContext).IsShowingChooseServer}" />
+        <views:SettingsModalView DataContext="{Binding Settings}"
+                                 IsVisible="{Binding $parent[UserControl].((shell:AppShellViewModel)DataContext).Settings.IsOpen}" />
     </Grid>
 </UserControl>

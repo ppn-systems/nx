@@ -1,0 +1,110 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System.Text.Json.Serialization;
+using Nx.UI.Core.Platform;
+
+namespace Nx.UI.Core.Models;
+
+/// <summary>
+/// Persisted user preferences for language, appearance, privacy, notifications, messaging, and shortcuts.
+/// </summary>
+public sealed record UserPreferences
+{
+    /// <summary>Preferred UI language.</summary>
+    public AppLocale Locale { get; init; } = AppLocale.Vietnamese;
+
+    /// <summary>Whether to start automatically when the OS boots.</summary>
+    public bool StartOnSystemStartup { get; init; }
+
+    /// <summary>Whether to remember the last signed-in organization and email.</summary>
+    public bool RememberLastSignIn { get; init; } = true;
+
+    /// <summary>Whether to lock the workspace automatically when idle.</summary>
+    public bool LockOnIdle { get; init; }
+
+    /// <summary>Whether to broadcast online presence status to teammates.</summary>
+    public bool ShowOnlineStatus { get; init; } = true;
+
+    /// <summary>Whether to send read receipts when viewing rooms.</summary>
+    public bool SendReadReceipts { get; init; } = true;
+
+    /// <summary>Whether to send typing indicators while composing.</summary>
+    public bool SendTypingIndicator { get; init; } = true;
+
+    /// <summary>Whether to preload image previews during sync.</summary>
+    public bool AutoPreloadMediaOnSync { get; init; } = true;
+
+    /// <summary>Preferred Light/Dark/System theme.</summary>
+    public ThemePreference Theme { get; init; } = ThemePreference.Dark;
+
+    /// <summary>Whether to tint the timeline background subtly per conversation.</summary>
+    public bool UseConversationTintBackground { get; init; }
+
+    /// <summary>Whether desktop/in-app message notifications are enabled.</summary>
+    public bool EnableNotifications { get; init; } = true;
+
+    /// <summary>Whether incoming message notification sounds are enabled.</summary>
+    public bool EnableNotificationSound { get; init; } = true;
+
+    /// <summary>When <see langword="true"/>, Enter sends; when <see langword="false"/>, Ctrl+Enter sends.</summary>
+    public bool SendOnEnter { get; init; } = true;
+
+    /// <summary>Whether unsent drafts are automatically saved and restored per room.</summary>
+    public bool AutoRestoreDrafts { get; init; } = true;
+
+    /// <summary>Quick search shortcut uses Ctrl modifier.</summary>
+    public bool QuickSearchCtrl { get; init; } = true;
+
+    /// <summary>Quick search shortcut uses Alt modifier.</summary>
+    public bool QuickSearchAlt { get; init; }
+
+    /// <summary>Quick search shortcut uses Shift modifier.</summary>
+    public bool QuickSearchShift { get; init; }
+
+    /// <summary>Quick search shortcut primary key.</summary>
+    public string QuickSearchKey { get; init; } = "K";
+
+    /// <summary>Capture-with-window shortcut uses Ctrl modifier.</summary>
+    public bool CaptureWindowCtrl { get; init; } = true;
+
+    /// <summary>Capture-with-window shortcut uses Alt modifier.</summary>
+    public bool CaptureWindowAlt { get; init; } = true;
+
+    /// <summary>Capture-with-window shortcut uses Shift modifier.</summary>
+    public bool CaptureWindowShift { get; init; }
+
+    /// <summary>Capture-with-window shortcut primary key.</summary>
+    public string CaptureWindowKey { get; init; } = "S";
+
+    /// <summary>Capture-without-window shortcut uses Ctrl modifier.</summary>
+    public bool CaptureCleanCtrl { get; init; } = true;
+
+    /// <summary>Capture-without-window shortcut uses Alt modifier.</summary>
+    public bool CaptureCleanAlt { get; init; } = true;
+
+    /// <summary>Capture-without-window shortcut uses Shift modifier.</summary>
+    public bool CaptureCleanShift { get; init; }
+
+    /// <summary>Capture-without-window shortcut primary key.</summary>
+    public string CaptureCleanKey { get; init; } = "A";
+
+    /// <summary>Whether to suggest links copied to the clipboard.</summary>
+    public bool SuggestClipboardLinks { get; init; }
+
+    /// <summary>Whether to show <c>@</c> member mention suggestions in the composer.</summary>
+    public bool EnableMentionSuggestions { get; init; } = true;
+
+    /// <summary>Whether to show <c>/</c> quick-reply suggestions in omnichannel rooms.</summary>
+    public bool EnableQuickReplySuggestions { get; init; } = true;
+
+    /// <summary>Whether to convert common emoticons such as <c>&lt;3</c> and <c>:)</c> on send.</summary>
+    public bool EnableEmojiShortcuts { get; init; } = true;
+
+    /// <summary>Whether to suggest stickers from typed keywords.</summary>
+    public bool EnableStickerKeywords { get; init; }
+}
+
+[JsonSourceGenerationOptions(WriteIndented = true)]
+[JsonSerializable(typeof(UserPreferences))]
+internal sealed partial class UserPreferencesJsonContext : JsonSerializerContext;

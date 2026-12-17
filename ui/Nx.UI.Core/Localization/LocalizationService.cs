@@ -105,6 +105,9 @@ public sealed class LocalizationService : ILocalizationService
     /// <summary>Localized connect/probe button label.</summary>
     public string ConnectProbeButton => this.Get(nameof(this.ConnectProbeButton));
 
+    /// <summary>Localized change-server button label.</summary>
+    public string ChangeServerButton => this.Get(nameof(this.ChangeServerButton));
+
     /// <summary>Localized close button label.</summary>
     public string CloseButton => this.Get(nameof(this.CloseButton));
 
@@ -245,4 +248,253 @@ public sealed class LocalizationService : ILocalizationService
 
     /// <summary>Localized details room members header.</summary>
     public string DetailsRoomMembersHeader => this.Get(nameof(this.DetailsRoomMembersHeader));
+
+    /// <summary>Localized rail settings tooltip.</summary>
+    public string RailSettingsTooltip => this.Get(nameof(this.RailSettingsTooltip));
+
+    /// <summary>Localized appearance menu label.</summary>
+    public string MenuAppearanceLabel => this.Get(nameof(this.MenuAppearanceLabel));
+
+    /// <summary>Localized language menu label.</summary>
+    public string MenuLanguageLabel => this.Get(nameof(this.MenuLanguageLabel));
+
+    /// <summary>Localized details drawer header title.</summary>
+    public string DetailsHeaderTitle => this.Get(nameof(this.DetailsHeaderTitle));
+
+    /// <summary>Localized display name of the active language.</summary>
+    public string CurrentLanguageDisplayName => this.Get(nameof(this.CurrentLanguageDisplayName));
+
+    /// <summary>Localized Light theme label.</summary>
+    public string ThemeLightLabel => this.Get(nameof(this.ThemeLightLabel));
+
+    /// <summary>Localized Dark theme label.</summary>
+    public string ThemeDarkLabel => this.Get(nameof(this.ThemeDarkLabel));
+
+    /// <summary>Localized System theme label.</summary>
+    public string ThemeSystemLabel => this.Get(nameof(this.ThemeSystemLabel));
+
+    /// <summary>Localized account info menu label.</summary>
+    public string MenuAccountInfoLabel => this.Get(nameof(this.MenuAccountInfoLabel));
+
+    /// <summary>Localized settings menu label.</summary>
+    public string MenuSettingsLabel => this.Get(nameof(this.MenuSettingsLabel));
+
+    /// <summary>Localized data menu label.</summary>
+    public string MenuDataLabel => this.Get(nameof(this.MenuDataLabel));
+
+    /// <summary>Localized quit menu label.</summary>
+    public string MenuQuitLabel => this.Get(nameof(this.MenuQuitLabel));
+
+    /// <summary>Localized settings modal title.</summary>
+    public string SettingsModalTitle => this.Get(nameof(this.SettingsModalTitle));
+
+    /// <summary>Localized settings General nav label.</summary>
+    public string SettingsNavGeneral => this.Get(nameof(this.SettingsNavGeneral));
+
+    /// <summary>Localized settings Account nav label.</summary>
+    public string SettingsNavAccount => this.Get(nameof(this.SettingsNavAccount));
+
+    /// <summary>Localized settings Privacy nav label.</summary>
+    public string SettingsNavPrivacy => this.Get(nameof(this.SettingsNavPrivacy));
+
+    /// <summary>Localized settings Sync nav label.</summary>
+    public string SettingsNavSync => this.Get(nameof(this.SettingsNavSync));
+
+    /// <summary>Localized settings Storage nav label.</summary>
+    public string SettingsNavStorage => this.Get(nameof(this.SettingsNavStorage));
+
+    /// <summary>Localized settings Theme nav label.</summary>
+    public string SettingsNavTheme => this.Get(nameof(this.SettingsNavTheme));
+
+    /// <summary>Localized settings Notification nav label.</summary>
+    public string SettingsNavNotification => this.Get(nameof(this.SettingsNavNotification));
+
+    /// <summary>Localized settings Message nav label.</summary>
+    public string SettingsNavMessage => this.Get(nameof(this.SettingsNavMessage));
+
+    /// <summary>Localized settings Utilities nav label.</summary>
+    public string SettingsNavUtilities => this.Get(nameof(this.SettingsNavUtilities));
+
+    /// <summary>Localized language header.</summary>
+    public string SettingsLanguageHeader => this.Get(nameof(this.SettingsLanguageHeader));
+
+    /// <summary>Localized change language label.</summary>
+    public string SettingsChangeLanguageLabel => this.Get(nameof(this.SettingsChangeLanguageLabel));
+
+    /// <summary>Localized Vietnamese language option.</summary>
+    public string LanguageOptionVietnamese => this.Get(nameof(this.LanguageOptionVietnamese));
+
+    /// <summary>Localized English language option.</summary>
+    public string LanguageOptionEnglish => this.Get(nameof(this.LanguageOptionEnglish));
+
+    /// <summary>Localized startup header.</summary>
+    public string SettingsStartupHeader => this.Get(nameof(this.SettingsStartupHeader));
+
+    /// <summary>Localized start-on-boot label.</summary>
+    public string SettingsStartOnBootLabel => this.Get(nameof(this.SettingsStartOnBootLabel));
+
+    /// <summary>Localized remember-account label.</summary>
+    public string SettingsRememberAccountLabel => this.Get(nameof(this.SettingsRememberAccountLabel));
+
+    /// <summary>Localized signed-in account header.</summary>
+    public string SettingsAccountActiveHeader => this.Get(nameof(this.SettingsAccountActiveHeader));
+
+    /// <summary>Localized server prefix.</summary>
+    public string SettingsAccountServerPrefix => this.Get(nameof(this.SettingsAccountServerPrefix));
+
+    /// <summary>Localized session security header.</summary>
+    public string SettingsSecurityHeader => this.Get(nameof(this.SettingsSecurityHeader));
+
+    /// <summary>Localized lock-on-idle label.</summary>
+    public string SettingsLockOnIdleLabel => this.Get(nameof(this.SettingsLockOnIdleLabel));
+
+    /// <summary>Localized add-workspace button.</summary>
+    public string SettingsAddWorkspaceButton => this.Get(nameof(this.SettingsAddWorkspaceButton));
+
+    /// <summary>Localized privacy activity header.</summary>
+    public string SettingsPrivacyActivityHeader => this.Get(nameof(this.SettingsPrivacyActivityHeader));
+
+    /// <summary>Localized show-online label.</summary>
+    public string SettingsShowOnlineLabel => this.Get(nameof(this.SettingsShowOnlineLabel));
+
+    /// <summary>Localized read-receipts label.</summary>
+    public string SettingsReadReceiptsLabel => this.Get(nameof(this.SettingsReadReceiptsLabel));
+
+    /// <summary>Localized typing-indicator label.</summary>
+    public string SettingsTypingIndicatorLabel => this.Get(nameof(this.SettingsTypingIndicatorLabel));
+
+    /// <summary>Localized sync header.</summary>
+    public string SettingsSyncHeader => this.Get(nameof(this.SettingsSyncHeader));
+
+    /// <summary>Localized sync description.</summary>
+    public string SettingsSyncDescription => this.Get(nameof(this.SettingsSyncDescription));
+
+    /// <summary>Localized preload-media label.</summary>
+    public string SettingsAutoPreloadMediaLabel => this.Get(nameof(this.SettingsAutoPreloadMediaLabel));
+
+    /// <summary>Localized sync-now button.</summary>
+    public string SettingsSyncNowButton => this.Get(nameof(this.SettingsSyncNowButton));
+
+    /// <summary>Localized storage data title.</summary>
+    public string SettingsStorageDataTitle => this.Get(nameof(this.SettingsStorageDataTitle));
+
+    /// <summary>Localized storage location label.</summary>
+    public string SettingsStorageLocationLabel => this.Get(nameof(this.SettingsStorageLocationLabel));
+
+    /// <summary>Localized storage app legend.</summary>
+    public string SettingsStorageLegendApp => this.Get(nameof(this.SettingsStorageLegendApp));
+
+    /// <summary>Localized storage other-apps legend.</summary>
+    public string SettingsStorageLegendOther => this.Get(nameof(this.SettingsStorageLegendOther));
+
+    /// <summary>Localized storage media title.</summary>
+    public string SettingsStorageMediaTitle => this.Get(nameof(this.SettingsStorageMediaTitle));
+
+    /// <summary>Localized storage media description.</summary>
+    public string SettingsStorageMediaDesc => this.Get(nameof(this.SettingsStorageMediaDesc));
+
+    /// <summary>Localized storage cache title.</summary>
+    public string SettingsStorageCacheTitle => this.Get(nameof(this.SettingsStorageCacheTitle));
+
+    /// <summary>Localized storage cache description.</summary>
+    public string SettingsStorageCacheDesc => this.Get(nameof(this.SettingsStorageCacheDesc));
+
+    /// <summary>Localized clear-cache tooltip.</summary>
+    public string SettingsStorageClearCacheTooltip => this.Get(nameof(this.SettingsStorageClearCacheTooltip));
+
+    /// <summary>Localized storage system data title.</summary>
+    public string SettingsStorageSystemTitle => this.Get(nameof(this.SettingsStorageSystemTitle));
+
+    /// <summary>Localized storage system data description.</summary>
+    public string SettingsStorageSystemDesc => this.Get(nameof(this.SettingsStorageSystemDesc));
+
+    /// <summary>Localized storage other-data section header.</summary>
+    public string SettingsStorageOtherSection => this.Get(nameof(this.SettingsStorageOtherSection));
+
+    /// <summary>Localized storage other-accounts title.</summary>
+    public string SettingsStorageOtherAccountsTitle => this.Get(nameof(this.SettingsStorageOtherAccountsTitle));
+
+    /// <summary>Localized storage other-accounts description.</summary>
+    public string SettingsStorageOtherAccountsDesc => this.Get(nameof(this.SettingsStorageOtherAccountsDesc));
+
+    /// <summary>Localized storage refresh link.</summary>
+    public string SettingsStorageRefreshLink => this.Get(nameof(this.SettingsStorageRefreshLink));
+
+    /// <summary>Localized theme setup header.</summary>
+    public string SettingsThemeSetupHeader => this.Get(nameof(this.SettingsThemeSetupHeader));
+
+    /// <summary>Localized chat background header.</summary>
+    public string SettingsChatBgHeader => this.Get(nameof(this.SettingsChatBgHeader));
+
+    /// <summary>Localized chat background tint toggle label.</summary>
+    public string SettingsChatBgTintLabel => this.Get(nameof(this.SettingsChatBgTintLabel));
+
+    /// <summary>Localized notification header.</summary>
+    public string SettingsNotifHeader => this.Get(nameof(this.SettingsNotifHeader));
+
+    /// <summary>Localized notification subtitle.</summary>
+    public string SettingsNotifSubtitle => this.Get(nameof(this.SettingsNotifSubtitle));
+
+    /// <summary>Localized notification On label.</summary>
+    public string SettingsNotifOnLabel => this.Get(nameof(this.SettingsNotifOnLabel));
+
+    /// <summary>Localized notification Off label.</summary>
+    public string SettingsNotifOffLabel => this.Get(nameof(this.SettingsNotifOffLabel));
+
+    /// <summary>Localized notification sound header.</summary>
+    public string SettingsNotifSoundHeader => this.Get(nameof(this.SettingsNotifSoundHeader));
+
+    /// <summary>Localized notification sound toggle label.</summary>
+    public string SettingsNotifSoundLabel => this.Get(nameof(this.SettingsNotifSoundLabel));
+
+    /// <summary>Localized message composer header.</summary>
+    public string SettingsMessageComposerHeader => this.Get(nameof(this.SettingsMessageComposerHeader));
+
+    /// <summary>Localized send-on-enter label.</summary>
+    public string SettingsSendOnEnterLabel => this.Get(nameof(this.SettingsSendOnEnterLabel));
+
+    /// <summary>Localized send-on-enter description.</summary>
+    public string SettingsSendOnEnterDesc => this.Get(nameof(this.SettingsSendOnEnterDesc));
+
+    /// <summary>Localized auto-drafts label.</summary>
+    public string SettingsAutoDraftsLabel => this.Get(nameof(this.SettingsAutoDraftsLabel));
+
+    /// <summary>Localized utilities shortcut header.</summary>
+    public string SettingsUtilitiesShortcutHeader => this.Get(nameof(this.SettingsUtilitiesShortcutHeader));
+
+    /// <summary>Localized capture-window shortcut label.</summary>
+    public string SettingsShortcutCaptureWindowLabel => this.Get(nameof(this.SettingsShortcutCaptureWindowLabel));
+
+    /// <summary>Localized capture-clean shortcut label.</summary>
+    public string SettingsShortcutCaptureCleanLabel => this.Get(nameof(this.SettingsShortcutCaptureCleanLabel));
+
+    /// <summary>Localized quick-search shortcut label.</summary>
+    public string SettingsShortcutQuickSearchLabel => this.Get(nameof(this.SettingsShortcutQuickSearchLabel));
+
+    /// <summary>Localized suggested-link header.</summary>
+    public string SettingsSuggestedLinkHeader => this.Get(nameof(this.SettingsSuggestedLinkHeader));
+
+    /// <summary>Localized suggested-link toggle label.</summary>
+    public string SettingsSuggestedLinkLabel => this.Get(nameof(this.SettingsSuggestedLinkLabel));
+
+    /// <summary>Localized typing shortcuts header.</summary>
+    public string SettingsAtShortcutsHeader => this.Get(nameof(this.SettingsAtShortcutsHeader));
+
+    /// <summary>Localized suggest-mention title.</summary>
+    public string SettingsSuggestMentionTitle => this.Get(nameof(this.SettingsSuggestMentionTitle));
+
+    /// <summary>Localized suggest-mention description.</summary>
+    public string SettingsSuggestMentionDesc => this.Get(nameof(this.SettingsSuggestMentionDesc));
+
+    /// <summary>Localized quick-reply shortcut title.</summary>
+    public string SettingsQuickReplyShortcutTitle => this.Get(nameof(this.SettingsQuickReplyShortcutTitle));
+
+    /// <summary>Localized quick-reply shortcut description.</summary>
+    public string SettingsQuickReplyShortcutDesc => this.Get(nameof(this.SettingsQuickReplyShortcutDesc));
+
+    /// <summary>Localized emoji shortcut title.</summary>
+    public string SettingsEmojiShortcutTitle => this.Get(nameof(this.SettingsEmojiShortcutTitle));
+
+    /// <summary>Localized emoji shortcut description.</summary>
+    public string SettingsEmojiShortcutDesc => this.Get(nameof(this.SettingsEmojiShortcutDesc));
 }

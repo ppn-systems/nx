@@ -121,28 +121,31 @@
     <value>Nx</value>
   </data>
   <data name="BrandSubtitle" xml:space="preserve">
-    <value>Nalix WebSocket · X25519 SSH Pinning</value>
+    <value>Team Messaging &amp; Customer Inbox</value>
   </data>
   <data name="HeroTitle" xml:space="preserve">
-    <value>Connect to your organization server</value>
+    <value>Connect to your organization's workspace</value>
   </data>
   <data name="HeroSubtitle" xml:space="preserve">
-    <value>Enterprise internal chat &amp; Zalo / Facebook omnichannel inbox over a single encrypted Nalix connection.</value>
+    <value>Collaborate with your team and manage customer conversations from Zalo and Facebook in one unified place.</value>
   </data>
   <data name="GuaranteePinTitle" xml:space="preserve">
-    <value>Direct Nalix WebSocket &amp; SSH-style X25519 key pinning (TOFU)</value>
+    <value>Dedicated, secure workspace isolated for your organization</value>
   </data>
   <data name="GuaranteeOmniTitle" xml:space="preserve">
-    <value>Internal team chat &amp; Zalo / Facebook Messenger omnichannel inbox</value>
+    <value>Team messaging &amp; unified Zalo, Messenger customer inbox</value>
   </data>
   <data name="ServerAddressLabel" xml:space="preserve">
-    <value>Server address (WSS / Host:Port)</value>
+    <value>Server</value>
   </data>
   <data name="ServerAddressPlaceholder" xml:space="preserve">
-    <value>chat.company.com or ws://127.0.0.1:57300/ws/</value>
+    <value>chat.company.com</value>
   </data>
   <data name="ConnectProbeButton" xml:space="preserve">
-    <value>Connect &amp; verify key</value>
+    <value>Continue</value>
+  </data>
+  <data name="ChangeServerButton" xml:space="preserve">
+    <value>Change</value>
   </data>
   <data name="CloseButton" xml:space="preserve">
     <value>Close</value>
@@ -151,16 +154,16 @@
     <value>Cancel</value>
   </data>
   <data name="PinnedBadgeLabel" xml:space="preserve">
-    <value>X25519 Key Pinned</value>
+    <value>Connected</value>
   </data>
   <data name="OrganizationSlugLabel" xml:space="preserve">
-    <value>Organization Slug</value>
+    <value>Organization code</value>
   </data>
   <data name="OrganizationSlugPlaceholder" xml:space="preserve">
-    <value>e.g. acme-vn</value>
+    <value>e.g. acme</value>
   </data>
   <data name="EmailLabel" xml:space="preserve">
-    <value>Provisioned Account Email</value>
+    <value>Work email</value>
   </data>
   <data name="EmailPlaceholder" xml:space="preserve">
     <value>name@company.com</value>
@@ -172,70 +175,70 @@
     <value>Enter your password</value>
   </data>
   <data name="SignInPasswordButton" xml:space="preserve">
-    <value>Sign in with Email &amp; Password</value>
+    <value>Sign in</value>
   </data>
   <data name="PreProvisionedNotice" xml:space="preserve">
-    <value>Organizations and member accounts must be pre-provisioned by an administrator before sign-in.</value>
+    <value>Sign in using the account provided by your organization administrator.</value>
   </data>
   <data name="ShowcaseButtonLabel" xml:space="preserve">
-    <value>Explore Interactive Showcase</value>
+    <value>Preview sample workspace</value>
   </data>
   <data name="TofuModalTitle" xml:space="preserve">
-    <value>Verify Server Identity (SSH TOFU)</value>
+    <value>Confirm new server connection</value>
   </data>
   <data name="TofuModalDescriptionFormat" xml:space="preserve">
-    <value>The authenticity of host '{0}' cannot be established automatically. Verify its X25519 key fingerprint before trusting.</value>
+    <value>This is your first time connecting to '{0}' on this device. Please make sure you entered your organization's server name correctly before continuing.</value>
   </data>
   <data name="TofuEndpointLabel" xml:space="preserve">
-    <value>WEBSOCKET ENDPOINT</value>
+    <value>SERVER</value>
   </data>
   <data name="TofuPublicKeyLabel" xml:space="preserve">
-    <value>X25519 PUBLIC KEY</value>
+    <value>SECURITY VERIFICATION CODE</value>
   </data>
   <data name="TofuRiskQuestion" xml:space="preserve">
-    <value>Are you sure you want to trust and pin this host key? Future connections will fail hard if the key changes.</value>
+    <value>Once confirmed, the app will remember this server and automatically protect your account on future sign-ins.</value>
   </data>
   <data name="TofuTrustAndPinButton" xml:space="preserve">
-    <value>Trust &amp; Pin Key</value>
+    <value>Trust &amp; Continue</value>
   </data>
   <data name="TofuRejectButton" xml:space="preserve">
-    <value>Reject</value>
+    <value>Cancel</value>
   </data>
   <data name="ErrorInvalidEndpointTitle" xml:space="preserve">
-    <value>Invalid server address</value>
+    <value>Invalid server name</value>
   </data>
   <data name="ErrorInvalidEndpointMessage" xml:space="preserve">
-    <value>Please enter a valid hostname such as chat.company.com or 127.0.0.1:57300.</value>
+    <value>Please enter a valid server name, for example: chat.company.com.</value>
   </data>
   <data name="ErrorTlsRequiredTitle" xml:space="preserve">
-    <value>WSS (TLS) required</value>
+    <value>Secure connection required</value>
   </data>
   <data name="ErrorTlsRequiredMessage" xml:space="preserve">
-    <value>Production servers require wss://. Plain ws:// is only allowed on localhost.</value>
+    <value>This server requires a secure connection. Please enter the server name directly (for example: chat.company.com) or contact your administrator.</value>
   </data>
   <data name="ErrorHostKeyChangedTitle" xml:space="preserve">
-    <value>WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED</value>
+    <value>Server security verification failed</value>
   </data>
   <data name="ErrorHostKeyChangedMessageFormat" xml:space="preserve">
-    <value>The X25519 key for '{0}' does not match the previously pinned key! A MitM attack may be in progress. Connection blocked.</value>
+    <value>The security identity of '{0}' has changed since your last connection. To protect your account, the connection was stopped. Please contact your organization administrator.</value>
   </data>
   <data name="ErrorUpgradeRequiredTitle" xml:space="preserve">
-    <value>Client update required</value>
+    <value>App update required</value>
   </data>
   <data name="ErrorUpgradeRequiredMessageFormat" xml:space="preserve">
-    <value>Server requires wire protocol version {0}. Please update Nx.</value>
+    <value>Your current app version is no longer compatible with this server (release {0}). Please update the app to the latest version.</value>
   </data>
   <data name="ErrorNetworkTitle" xml:space="preserve">
-    <value>Could not reach server</value>
+    <value>Unable to connect to server</value>
   </data>
   <data name="ErrorNetworkDefaultMessage" xml:space="preserve">
-    <value>Failed to complete Nalix WebSocket handshake with the selected server.</value>
+    <value>Could not reach the server. Please check the server name or your internet connection and try again.</value>
   </data>
   <data name="ErrorSignInTitle" xml:space="preserve">
     <value>Sign-in failed</value>
   </data>
   <data name="ErrorNotProvisionedMessage" xml:space="preserve">
-    <value>This organization or account has not been pre-provisioned by an administrator on this server.</value>
+    <value>We couldn't find this organization code or account on the server. Please double-check or contact your administrator.</value>
   </data>
   <data name="ErrorInvalidCredentialsMessage" xml:space="preserve">
     <value>Incorrect email or password.</value>
@@ -310,7 +313,7 @@
     <value>Save note</value>
   </data>
   <data name="OverseeBannerText" xml:space="preserve">
-    <value>Read-only audited Oversee mode — every view is recorded in the compliance audit log.</value>
+    <value>Read-only review mode — viewing activity is recorded according to organization policy.</value>
   </data>
   <data name="CreateChannelModalTitle" xml:space="preserve">
     <value>Create new channel</value>
@@ -319,7 +322,7 @@
     <value>Channel name</value>
   </data>
   <data name="ChannelNamePlaceholder" xml:space="preserve">
-    <value>e.g. project-nx-mobile</value>
+    <value>e.g. q4-planning</value>
   </data>
   <data name="ChannelTopicLabel" xml:space="preserve">
     <value>Topic (optional)</value>
@@ -415,7 +418,7 @@
     <value>You: </value>
   </data>
   <data name="OverseeRoomSubtitle" xml:space="preserve">
-    <value>Audited read-only Oversee</value>
+    <value>Read-only review · Activity recorded</value>
   </data>
   <data name="PresenceOnline" xml:space="preserve">
     <value>Online</value>
@@ -470,5 +473,254 @@
   </data>
   <data name="QuoteOriginalSnippetFallback" xml:space="preserve">
     <value>View quoted message</value>
+  </data>
+  <data name="RailSettingsTooltip" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="MenuAppearanceLabel" xml:space="preserve">
+    <value>Appearance</value>
+  </data>
+  <data name="MenuLanguageLabel" xml:space="preserve">
+    <value>Language</value>
+  </data>
+  <data name="DetailsHeaderTitle" xml:space="preserve">
+    <value>Conversation Info</value>
+  </data>
+  <data name="CurrentLanguageDisplayName" xml:space="preserve">
+    <value>English</value>
+  </data>
+  <data name="MenuAccountInfoLabel" xml:space="preserve">
+    <value>Account information</value>
+  </data>
+  <data name="MenuSettingsLabel" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="MenuDataLabel" xml:space="preserve">
+    <value>Data</value>
+  </data>
+  <data name="MenuQuitLabel" xml:space="preserve">
+    <value>Quit</value>
+  </data>
+  <data name="SettingsModalTitle" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="SettingsNavGeneral" xml:space="preserve">
+    <value>General Settings</value>
+  </data>
+  <data name="SettingsNavAccount" xml:space="preserve">
+    <value>Account and security</value>
+  </data>
+  <data name="SettingsNavPrivacy" xml:space="preserve">
+    <value>Privacy</value>
+  </data>
+  <data name="SettingsNavSync" xml:space="preserve">
+    <value>Sync and Backup</value>
+  </data>
+  <data name="SettingsNavStorage" xml:space="preserve">
+    <value>Storage management</value>
+  </data>
+  <data name="SettingsNavTheme" xml:space="preserve">
+    <value>Theme</value>
+  </data>
+  <data name="SettingsNavNotification" xml:space="preserve">
+    <value>Notification</value>
+  </data>
+  <data name="SettingsNavMessage" xml:space="preserve">
+    <value>Message</value>
+  </data>
+  <data name="SettingsNavUtilities" xml:space="preserve">
+    <value>Utilities</value>
+  </data>
+  <data name="SettingsLanguageHeader" xml:space="preserve">
+    <value>Language</value>
+  </data>
+  <data name="SettingsChangeLanguageLabel" xml:space="preserve">
+    <value>Change language</value>
+  </data>
+  <data name="LanguageOptionVietnamese" xml:space="preserve">
+    <value>Vietnamese (Tiếng Việt)</value>
+  </data>
+  <data name="LanguageOptionEnglish" xml:space="preserve">
+    <value>English</value>
+  </data>
+  <data name="SettingsStartupHeader" xml:space="preserve">
+    <value>Startup &amp; remember account</value>
+  </data>
+  <data name="SettingsStartOnBootLabel" xml:space="preserve">
+    <value>Start Nx on system startup</value>
+  </data>
+  <data name="SettingsRememberAccountLabel" xml:space="preserve">
+    <value>Remember last sign-in</value>
+  </data>
+  <data name="SettingsAccountActiveHeader" xml:space="preserve">
+    <value>Signed-in account</value>
+  </data>
+  <data name="SettingsAccountServerPrefix" xml:space="preserve">
+    <value>Server: </value>
+  </data>
+  <data name="SettingsSecurityHeader" xml:space="preserve">
+    <value>Session security</value>
+  </data>
+  <data name="SettingsLockOnIdleLabel" xml:space="preserve">
+    <value>Automatically lock app when idle</value>
+  </data>
+  <data name="SettingsAddWorkspaceButton" xml:space="preserve">
+    <value>Add another workspace</value>
+  </data>
+  <data name="SettingsPrivacyActivityHeader" xml:space="preserve">
+    <value>Activity &amp; read status</value>
+  </data>
+  <data name="SettingsShowOnlineLabel" xml:space="preserve">
+    <value>Show online status</value>
+  </data>
+  <data name="SettingsReadReceiptsLabel" xml:space="preserve">
+    <value>Send read receipts</value>
+  </data>
+  <data name="SettingsTypingIndicatorLabel" xml:space="preserve">
+    <value>Show typing indicator</value>
+  </data>
+  <data name="SettingsSyncHeader" xml:space="preserve">
+    <value>Conversation sync</value>
+  </data>
+  <data name="SettingsSyncDescription" xml:space="preserve">
+    <value>Automatically keep your conversations up to date across desktop and mobile devices.</value>
+  </data>
+  <data name="SettingsAutoPreloadMediaLabel" xml:space="preserve">
+    <value>Automatically preload image previews on sync</value>
+  </data>
+  <data name="SettingsSyncNowButton" xml:space="preserve">
+    <value>Sync now</value>
+  </data>
+  <data name="SettingsLastSyncedFormat" xml:space="preserve">
+    <value>Last synced at {0}</value>
+  </data>
+  <data name="SettingsStorageDataTitle" xml:space="preserve">
+    <value>Nx Data</value>
+  </data>
+  <data name="SettingsStorageLocationLabel" xml:space="preserve">
+    <value>Storage location</value>
+  </data>
+  <data name="SettingsStorageLegendApp" xml:space="preserve">
+    <value>Nx</value>
+  </data>
+  <data name="SettingsStorageLegendOther" xml:space="preserve">
+    <value>Other apps</value>
+  </data>
+  <data name="SettingsStorageFreeFormat" xml:space="preserve">
+    <value>{0} free</value>
+  </data>
+  <data name="SettingsStorageMediaTitle" xml:space="preserve">
+    <value>Media &amp; files</value>
+  </data>
+  <data name="SettingsStorageMediaDesc" xml:space="preserve">
+    <value>Photos, videos, and documents downloaded on this computer</value>
+  </data>
+  <data name="SettingsStorageCacheTitle" xml:space="preserve">
+    <value>Cache</value>
+  </data>
+  <data name="SettingsStorageCacheDesc" xml:space="preserve">
+    <value>Temporary data used to speed up the app, safe to clear to free up space</value>
+  </data>
+  <data name="SettingsStorageClearCacheTooltip" xml:space="preserve">
+    <value>Clear cache</value>
+  </data>
+  <data name="SettingsStorageSystemTitle" xml:space="preserve">
+    <value>System data</value>
+  </data>
+  <data name="SettingsStorageSystemDesc" xml:space="preserve">
+    <value>Text messages and essential settings required for the app</value>
+  </data>
+  <data name="SettingsStorageOtherSection" xml:space="preserve">
+    <value>Other data</value>
+  </data>
+  <data name="SettingsStorageOtherAccountsTitle" xml:space="preserve">
+    <value>Other accounts</value>
+  </data>
+  <data name="SettingsStorageOtherAccountsDesc" xml:space="preserve">
+    <value>Data belonging to other accounts signed in on this device</value>
+  </data>
+  <data name="SettingsStorageUpdatedFormat" xml:space="preserve">
+    <value>Last updated at {0}.</value>
+  </data>
+  <data name="SettingsStorageRefreshLink" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="SettingsThemeSetupHeader" xml:space="preserve">
+    <value>Set up theme</value>
+  </data>
+  <data name="SettingsChatBgHeader" xml:space="preserve">
+    <value>Chat background</value>
+  </data>
+  <data name="SettingsChatBgTintLabel" xml:space="preserve">
+    <value>Subtly tint chat background by conversation</value>
+  </data>
+  <data name="SettingsNotifHeader" xml:space="preserve">
+    <value>Turn on notification</value>
+  </data>
+  <data name="SettingsNotifSubtitle" xml:space="preserve">
+    <value>Display a notification when a new message arrives</value>
+  </data>
+  <data name="SettingsNotifOnLabel" xml:space="preserve">
+    <value>On</value>
+  </data>
+  <data name="SettingsNotifOffLabel" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="SettingsNotifSoundHeader" xml:space="preserve">
+    <value>Notification sound</value>
+  </data>
+  <data name="SettingsNotifSoundLabel" xml:space="preserve">
+    <value>Turn on sound for new messages &amp; notifications</value>
+  </data>
+  <data name="SettingsMessageComposerHeader" xml:space="preserve">
+    <value>Composing messages</value>
+  </data>
+  <data name="SettingsSendOnEnterLabel" xml:space="preserve">
+    <value>Press Enter to send messages</value>
+  </data>
+  <data name="SettingsSendOnEnterDesc" xml:space="preserve">
+    <value>When turned off, press Ctrl + Enter to send and Enter for a new line</value>
+  </data>
+  <data name="SettingsAutoDraftsLabel" xml:space="preserve">
+    <value>Automatically save and restore unsent drafts across rooms</value>
+  </data>
+  <data name="SettingsUtilitiesShortcutHeader" xml:space="preserve">
+    <value>Screenshot &amp; quick search shortcuts</value>
+  </data>
+  <data name="SettingsShortcutCaptureWindowLabel" xml:space="preserve">
+    <value>Screenshot with Nx window</value>
+  </data>
+  <data name="SettingsShortcutCaptureCleanLabel" xml:space="preserve">
+    <value>Screenshot without Nx window</value>
+  </data>
+  <data name="SettingsShortcutQuickSearchLabel" xml:space="preserve">
+    <value>Quick conversation search</value>
+  </data>
+  <data name="SettingsSuggestedLinkHeader" xml:space="preserve">
+    <value>Suggested Link</value>
+  </data>
+  <data name="SettingsSuggestedLinkLabel" xml:space="preserve">
+    <value>Display link suggestions from clipboard</value>
+  </data>
+  <data name="SettingsAtShortcutsHeader" xml:space="preserve">
+    <value>Typing shortcuts</value>
+  </data>
+  <data name="SettingsSuggestMentionTitle" xml:space="preserve">
+    <value>Suggest mention</value>
+  </data>
+  <data name="SettingsSuggestMentionDesc" xml:space="preserve">
+    <value>Suggest room members while typing @</value>
+  </data>
+  <data name="SettingsQuickReplyShortcutTitle" xml:space="preserve">
+    <value>Find quick replies</value>
+  </data>
+  <data name="SettingsQuickReplyShortcutDesc" xml:space="preserve">
+    <value>Enter / to find and insert quick reply templates</value>
+  </data>
+  <data name="SettingsEmojiShortcutTitle" xml:space="preserve">
+    <value>Emoji shortcuts</value>
+  </data>
+  <data name="SettingsEmojiShortcutDesc" xml:space="preserve">
+    <value>Convert common emoticons like &lt;3 or :) while typing</value>
   </data>
 </root>

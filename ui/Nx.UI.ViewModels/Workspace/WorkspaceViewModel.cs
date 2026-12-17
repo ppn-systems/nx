@@ -34,6 +34,11 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private readonly List<ConversationMemberItem> _activeMembers = [];
     private readonly List<QuickReplyTemplate> _quickReplies = [];
     private readonly List<Guid> _pendingMentionIds = [];
+    private bool _autoRestoreDrafts = true;
+    private bool _sendReadReceipts = true;
+    private bool _enableMentionSuggestions = true;
+    private bool _enableQuickReplySuggestions = true;
+    private bool _enableEmojiShortcuts = true;
     private bool _disposed;
 
     /// <summary>Initializes a new <see cref="WorkspaceViewModel"/>.</summary>
@@ -247,6 +252,34 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     [ObservableProperty]
     public partial bool NewChannelIsPrivate { get; set; }
 
+    /// <summary>When <see langword="true"/>, Enter sends messages; when <see langword="false"/>, Ctrl+Enter sends.</summary>
+    [ObservableProperty]
+    public partial bool SendOnEnter { get; set; } = true;
+
+    /// <summary>Whether to apply a subtle tint to the timeline background.</summary>
+    [ObservableProperty]
+    public partial bool UseConversationTintBackground { get; set; }
+
+    /// <summary>Applies live user preferences from <see cref="Settings.SettingsViewModel"/>.</summary>
+    public void ApplyPreferences(UserPreferences preferences)
+    {
+        ArgumentNullException.ThrowIfNull(preferences);
+        this.SendOnEnter = preferences.SendOnEnter;
+        this.UseConversationTintBackground = preferences.UseConversationTintBackground;
+        _autoRestoreDrafts = preferences.AutoRestoreDrafts;
+        _sendReadReceipts = preferences.SendReadReceipts;
+        _enableMentionSuggestions = preferences.EnableMentionSuggestions;
+        _enableQuickReplySuggestions = preferences.EnableQuickReplySuggestions;
+        _enableEmojiShortcuts = preferences.EnableEmojiShortcuts;
+
+        if (!_autoRestoreDrafts)
+        {
+            _drafts.Clear();
+        }
+
+        this.UpdateSuggestions(this.ComposerText);
+    }
+
     /// <summary>True when <see cref="ActiveSection"/> is <see cref="WorkspaceSection.InternalChat"/>.</summary>
     public bool IsInternalChatSection => this.ActiveSection == WorkspaceSection.InternalChat;
 
@@ -414,7 +447,11 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
         if (room.UnreadCount > 0 || room.MentionCount > 0)
         {
-            await _session.MarkReadAsync(roomId, room.LastSeq, ct).ConfigureAwait(true);
+            if (_sendReadReceipts)
+            {
+                await _session.MarkReadAsync(roomId, room.LastSeq, ct).ConfigureAwait(true);
+            }
+
             this.UpdateRoomReadStateLocal(roomId, room.LastSeq, 0);
         }
     }
@@ -438,6 +475,11 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         if (string.IsNullOrEmpty(normalizedBody))
         {
             return;
+        }
+
+        if (_enableEmojiShortcuts)
+        {
+            normalizedBody = ExpandEmojiShortcuts(normalizedBody);
         }
 
         Guid clientMsgId = Guid.CreateVersion7();
@@ -633,7 +675,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             return;
         }
 
-        if (this.IsOmnichannelRoom && text.StartsWith('/'))
+        if (_enableQuickReplySuggestions && this.IsOmnichannelRoom && text.StartsWith('/'))
         {
             string filter = text.Trim();
             List<ComposerSuggestionItemViewModel> matches = [];
@@ -657,7 +699,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             return;
         }
 
-        int atIdx = text.LastIndexOf('@');
+        int atIdx = _enableMentionSuggestions ? text.LastIndexOf('@') : -1;
         if (atIdx >= 0 && (atIdx == 0 || char.IsWhiteSpace(text[atIdx - 1])))
         {
             string query = text[(atIdx + 1)..];
@@ -696,6 +738,12 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             return;
         }
 
+        if (!_autoRestoreDrafts)
+        {
+            _ = _drafts.Remove(this.ActiveRoomId);
+            return;
+        }
+
         bool hasText = !string.IsNullOrWhiteSpace(this.ComposerText);
         if (!hasText && this.ActiveQuoteReply is null && this.ActiveComposerMode == ComposerMode.PublicReply)
         {
@@ -714,7 +762,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     private void RestoreDraftForRoom(Guid roomId)
     {
-        if (_drafts.TryGetValue(roomId, out RoomDraftState? draft))
+        if (_autoRestoreDrafts && _drafts.TryGetValue(roomId, out RoomDraftState? draft))
         {
             this.ComposerText = draft.Text;
             this.ActiveQuoteReply = draft.QuoteReply;
@@ -1217,4 +1265,10 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
         return list;
     }
+
+    private static string ExpandEmojiShortcuts(string text)
+        => text
+            .Replace("<3", "❤️", StringComparison.Ordinal)
+            .Replace(":)", "😊", StringComparison.Ordinal)
+            .Replace(":D", "😄", StringComparison.Ordinal);
 }

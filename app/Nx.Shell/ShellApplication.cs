@@ -7,6 +7,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Media;
+using Avalonia.Platform;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 using Nx.Shell.Platform;
@@ -14,6 +15,7 @@ using Nx.Shell.Services;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Platform;
+using Nx.UI.Core.Preferences;
 using Nx.UI.Core.Trust;
 using Nx.UI.ViewModels.Shell;
 
@@ -37,11 +39,16 @@ public sealed class ShellApplication : Application
         LocalizationService localization = new();
         InMemoryKnownHostStore knownHosts = new();
         ServerConnectionGateway gateway = new(knownHosts, localization: localization);
+        JsonFileUserPreferencesStore preferencesStore = new();
+        LocalStorageUsageService storageService = new();
         _shellViewModel = AppShellViewModel.CreateShowcaseShell(
             dispatcher,
             startInWorkspace: true,
             connectionGateway: gateway,
-            localization: localization);
+            localization: localization,
+            preferencesStore: preferencesStore,
+            storageService: storageService);
+        _ = _shellViewModel.Settings.LoadAsync();
         _shellViewModel.PropertyChanged += this.OnShellPropertyChanged;
         _shellViewModel.L.LocaleChanged += this.OnLocaleChanged;
         this.ApplyThemePreference(_shellViewModel.ThemePreference);
@@ -55,9 +62,12 @@ public sealed class ShellApplication : Application
 
         if (this.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            _shellViewModel.QuitRequested = () => desktop.Shutdown();
+            _shellViewModel.CanQuit = true;
             _mainWindow = new Window
             {
                 Title = _shellViewModel.L.WindowTitle,
+                Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://Nx.UI.Components/Assets/logo.png"))),
                 Width = 1320,
                 Height = 840,
                 MinWidth = 420,

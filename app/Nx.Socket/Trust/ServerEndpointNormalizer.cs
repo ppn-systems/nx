@@ -18,6 +18,9 @@ public readonly record struct NormalizedServerEndpoint(Uri WebSocketUri, string 
 /// </summary>
 public static class ServerEndpointNormalizer
 {
+    /// <summary>Default local server WebSocket port when connecting to loopback without an explicit port.</summary>
+    public const int DefaultLocalPort = 57300;
+
     /// <summary>Attempts to normalize a host, host:port, https://, wss://, or ws:// input.</summary>
     public static bool TryNormalize(string? rawInput, out NormalizedServerEndpoint endpoint)
     {
@@ -61,7 +64,9 @@ public static class ServerEndpointNormalizer
         }
 
         int port = parsed.IsDefaultPort
-            ? (parsed.Scheme == "wss" ? 443 : 80)
+            ? (parsed.Scheme == "wss"
+                ? 443
+                : (parsed.IsLoopback && !HasExplicitPort80(trimmed) ? DefaultLocalPort : 80))
             : parsed.Port;
 
         string path = string.IsNullOrWhiteSpace(parsed.AbsolutePath) || parsed.AbsolutePath == "/"
@@ -79,5 +84,18 @@ public static class ServerEndpointNormalizer
 
         endpoint = new NormalizedServerEndpoint(builder.Uri, hostKey);
         return true;
+    }
+
+    private static bool HasExplicitPort80(string normalizedWithScheme)
+    {
+        int schemeIdx = normalizedWithScheme.IndexOf("://", StringComparison.Ordinal);
+        string afterScheme = schemeIdx >= 0
+            ? normalizedWithScheme[(schemeIdx + 3)..]
+            : normalizedWithScheme;
+
+        int slashIdx = afterScheme.IndexOf('/', StringComparison.Ordinal);
+        string authority = slashIdx >= 0 ? afterScheme[..slashIdx] : afterScheme;
+
+        return authority.EndsWith(":80", StringComparison.Ordinal);
     }
 }

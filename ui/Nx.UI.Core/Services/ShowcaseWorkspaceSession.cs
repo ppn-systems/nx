@@ -311,11 +311,11 @@ public sealed class ShowcaseWorkspaceSession : IWorkspaceSession
         [
             new QuickReplyTemplate("/chaomung", "Lời chào chuẩn", "Dạ em chào anh/chị ạ! Em là Đạt từ bộ phận hỗ trợ PPN Systems, em xin phép kiểm tra thông tin cho mình ngay nhé."),
             new QuickReplyTemplate("/baogia", "Gửi bảng giá v2", "Em gửi anh/chị bảng giá gói Doanh nghiệp & Tự vận hành mới nhất. Anh/chị cần tư vấn gói nào để em hỗ trợ chi tiết ạ?"),
-            new QuickReplyTemplate("/kythuat", "Chuyển bộ phận kỹ thuật", "Em đã ghi nhận mã yêu cầu và chuyển sang đội Kỹ thuật kiểm tra log. Dự kiến phản hồi trong 15 phút ạ."),
+            new QuickReplyTemplate("/kythuat", "Chuyển bộ phận chuyên môn", "Dạ em đã ghi nhận yêu cầu và chuyển bộ phận chuyên môn hỗ trợ ngay. Bên em sẽ phản hồi anh/chị trong khoảng 15 phút ạ."),
             new QuickReplyTemplate("/camon", "Kết thúc hỗ trợ", "Dạ cảm ơn anh/chị đã tin tưởng sử dụng dịch vụ. Nếu cần hỗ trợ thêm anh/chị cứ nhắn tin cho bên em nhé!"),
         ]);
 
-        // 1. Primary Engineering Channel (with quote-reply, reactions, unread divider)
+        // 1. Primary Coordination Channel (with quote-reply, reactions, unread divider)
         Guid backendId = Guid.Parse("01930000-0000-7000-8000-000000001001");
         Guid backendMsg2Id = Guid.Parse("01930000-0000-7000-8000-000000002002");
         _rooms[backendId] = new ConversationRoomItem
@@ -323,8 +323,8 @@ public sealed class ShowcaseWorkspaceSession : IWorkspaceSession
             RoomId = backendId,
             Section = WorkspaceSection.InternalChat,
             Kind = ConversationKind.PublicChannel,
-            Title = "kỹ-thuật-backend",
-            Topic = "Nalix WebSocket · PostgreSQL RLS · Native AOT",
+            Title = "điều-phối-dự-án",
+            Topic = "Kế hoạch triển khai & Phối hợp liên phòng ban",
             AvatarColorIndex = 1,
             IsPinned = true,
             LastSeq = 5,
@@ -333,10 +333,10 @@ public sealed class ShowcaseWorkspaceSession : IWorkspaceSession
             MentionCount = 1,
             MemberCount = 24,
             LastMessageSenderPrefix = "Minh Anh: ",
-            LastMessagePreview = "@Đạt bản Native AOT Linux đã pass toàn bộ Testcontainers rồi nhé!",
+            LastMessagePreview = "@Nguyễn Văn Đạt bảng tổng hợp chi phí và tiến độ tháng này đã sẵn sàng rồi nhé!",
             LastActivityAtUtc = now.AddMinutes(-2),
             PinnedMessageId = backendMsg2Id,
-            PinnedMessagePreview = "Chốt lịch release Core Chat MVP v1.2 lúc 17:00 hôm nay.",
+            PinnedMessagePreview = "Chốt lịch họp tổng kết tiến độ dự án lúc 17:00 hôm nay.",
         };
         _members[backendId] = teamMembers;
         _messages[backendId] =
@@ -349,7 +349,7 @@ public sealed class ShowcaseWorkspaceSession : IWorkspaceSession
                 SenderId = _quocBaoId,
                 SenderName = "Trần Quốc Bảo",
                 SenderColorIndex = 2,
-                Body = "Anh em kiểm tra giúp mình migration 0002_chat_core.sql trên Postgres 17 với user nx_runtime nhé.",
+                Body = "Mọi người rà soát giúp mình danh sách hạng mục bàn giao đợt 2 trước buổi chiều nhé.",
                 CreatedAtUtc = now.AddHours(-3),
                 Reactions = [new ReactionSummaryItem("👍", 3, false)],
             },
@@ -362,7 +362,7 @@ public sealed class ShowcaseWorkspaceSession : IWorkspaceSession
                 SenderName = "Nguyễn Văn Đạt",
                 SenderColorIndex = 0,
                 IsMine = true,
-                Body = "Chốt lịch release Core Chat MVP v1.2 lúc 17:00 hôm nay. Mọi người hoàn tất review PR trước 16:00 giúp mình nha!",
+                Body = "Chốt lịch họp tổng kết tiến độ dự án lúc 17:00 hôm nay. Các nhóm gửi báo cáo tóm tắt trước 16:00 giúp mình nha!",
                 DeliveryState = MessageDeliveryState.Seen,
                 CreatedAtUtc = now.AddHours(-2).AddMinutes(10),
                 Reactions = [new ReactionSummaryItem("🚀", 4, true), new ReactionSummaryItem("❤️", 2, false)],
@@ -375,7 +375,7 @@ public sealed class ShowcaseWorkspaceSession : IWorkspaceSession
                 SenderId = _thaoVyId,
                 SenderName = "Lê Thảo Vy",
                 SenderColorIndex = 3,
-                Body = "Mình vừa test Telex/VNI trên Avalonia 12, chuyển sang cửa sổ chat gõ rất mượt.",
+                Body = "Nhóm mình đã hoàn thiện xong bộ tài liệu hướng dẫn cho khách hàng mới rồi nhé.",
                 CreatedAtUtc = now.AddMinutes(-18),
             },
             new ChatMessageItem
@@ -386,8 +386,8 @@ public sealed class ShowcaseWorkspaceSession : IWorkspaceSession
                 SenderId = _minhAnhId,
                 SenderName = "Nguyễn Minh Anh",
                 SenderColorIndex = 1,
-                Body = "Đã kiểm tra xong phần fan-out đa thiết bị và reconnect SyncRoom.",
-                QuoteReply = new QuoteReplyPreview(backendMsg2Id, "Nguyễn Văn Đạt", "Chốt lịch release Core Chat MVP v1.2 lúc 17:00 hôm nay."),
+                Body = "Bên điều phối đã xác nhận đầy đủ lịch hẹn với các bộ phận liên quan.",
+                QuoteReply = new QuoteReplyPreview(backendMsg2Id, "Nguyễn Văn Đạt", "Chốt lịch họp tổng kết tiến độ dự án lúc 17:00 hôm nay."),
                 CreatedAtUtc = now.AddMinutes(-3),
                 Reactions = [new ReactionSummaryItem("🔥", 2, false)],
             },
@@ -400,7 +400,7 @@ public sealed class ShowcaseWorkspaceSession : IWorkspaceSession
                 SenderName = "Nguyễn Minh Anh",
                 SenderColorIndex = 1,
                 MentionsMe = true,
-                Body = "@Nguyễn Văn Đạt bản Native AOT Linux đã pass toàn bộ Testcontainers rồi nhé!",
+                Body = "@Nguyễn Văn Đạt bảng tổng hợp chi phí và tiến độ tháng này đã sẵn sàng rồi nhé!",
                 CreatedAtUtc = now.AddMinutes(-2),
             },
         ];
@@ -420,7 +420,7 @@ public sealed class ShowcaseWorkspaceSession : IWorkspaceSession
             LastReadSeq = 2,
             MemberCount = 2,
             LastMessageSenderPrefix = "Bạn: ",
-            LastMessagePreview = "Ok để mình tinh chỉnh lại giao diện bong bóng chat cho nét như Telegram!",
+            LastMessagePreview = "Vâng chị, em đã chuẩn bị đầy đủ hồ sơ và bảng kế hoạch chi tiết rồi ạ!",
             LastActivityAtUtc = now.AddMinutes(-9),
         };
         _members[dmMinhAnhId] = [teamMembers[0], teamMembers[1]];
@@ -434,7 +434,7 @@ public sealed class ShowcaseWorkspaceSession : IWorkspaceSession
                 SenderId = _minhAnhId,
                 SenderName = "Nguyễn Minh Anh",
                 SenderColorIndex = 1,
-                Body = "Đạt ơi xem giúp anh màu nền Dark Mode và Light Mode của khung chat mới nhé.",
+                Body = "Đạt ơi chiều nay 15:00 mình trao đổi nhanh về lịch bàn giao cho bên Minh Tâm nhé.",
                 CreatedAtUtc = now.AddMinutes(-12),
             },
             new ChatMessageItem
@@ -447,7 +447,7 @@ public sealed class ShowcaseWorkspaceSession : IWorkspaceSession
                 SenderColorIndex = 0,
                 IsMine = true,
                 DeliveryState = MessageDeliveryState.Seen,
-                Body = "Ok để mình tinh chỉnh lại giao diện bong bóng chat cho nét như Telegram!",
+                Body = "Vâng chị, em đã chuẩn bị đầy đủ hồ sơ và bảng kế hoạch chi tiết rồi ạ!",
                 CreatedAtUtc = now.AddMinutes(-9),
                 Reactions = [new ReactionSummaryItem("❤️", 1, false)],
             },
@@ -487,22 +487,22 @@ public sealed class ShowcaseWorkspaceSession : IWorkspaceSession
             },
         ];
 
-        // 4. Private design channel
+        // 4. Private design & communications channel
         Guid designId = Guid.Parse("01930000-0000-7000-8000-000000001004");
         _rooms[designId] = new ConversationRoomItem
         {
             RoomId = designId,
             Section = WorkspaceSection.InternalChat,
             Kind = ConversationKind.PrivateChannel,
-            Title = "thiết-kế-ui-ux",
-            Topic = "Avalonia 12 Design System & Tokens",
+            Title = "truyền-thông-sự-kiện",
+            Topic = "Ấn phẩm truyền thông & Sự kiện khách hàng",
             AvatarColorIndex = 3,
             LastSeq = 1,
             LastReadSeq = 0,
             UnreadCount = 1,
             MemberCount = 6,
             LastMessageSenderPrefix = "Thảo Vy: ",
-            LastMessagePreview = "Đã cập nhật bộ token màu gradient xanh Zalo & bo góc 16px.",
+            LastMessagePreview = "Đã cập nhật bộ tài liệu giới thiệu dịch vụ quý mới, mọi người xem góp ý giúp mình nhé.",
             LastActivityAtUtc = now.AddMinutes(-35),
         };
         _members[designId] = [teamMembers[0], teamMembers[3]];
@@ -516,20 +516,20 @@ public sealed class ShowcaseWorkspaceSession : IWorkspaceSession
                 SenderId = _thaoVyId,
                 SenderName = "Lê Thảo Vy",
                 SenderColorIndex = 3,
-                Body = "Đã cập nhật bộ token màu gradient xanh Zalo & bo góc 16px cho cả Light/Dark theme.",
+                Body = "Đã cập nhật bộ tài liệu giới thiệu dịch vụ quý mới, mọi người xem góp ý giúp mình nhé.",
                 CreatedAtUtc = now.AddMinutes(-35),
             },
         ];
 
-        // 5. Audited Read-Only Oversee Room
+        // 5. Read-Only Review Room
         Guid overseeId = Guid.Parse("01930000-0000-7000-8000-000000001005");
         _rooms[overseeId] = new ConversationRoomItem
         {
             RoomId = overseeId,
             Section = WorkspaceSection.InternalChat,
             Kind = ConversationKind.PrivateChannel,
-            Title = "tài-chính-kiểm-toán",
-            Topic = "Chế độ giám sát chỉ đọc (Audited Oversee)",
+            Title = "tài-chính-nội-bộ",
+            Topic = "Đối soát chứng từ & Thanh toán",
             AvatarColorIndex = 5,
             IsOverseeReadOnly = true,
             LastSeq = 1,
@@ -550,7 +550,7 @@ public sealed class ShowcaseWorkspaceSession : IWorkspaceSession
                 SenderId = _quocBaoId,
                 SenderName = "Trần Quốc Bảo",
                 SenderColorIndex = 2,
-                Body = "Đối soát hóa đơn quý IV hoàn tất. Mọi chứng từ lưu trên kho S3 riêng tư.",
+                Body = "Đối soát hóa đơn quý IV đã hoàn tất và lưu trữ đầy đủ hồ sơ chứng từ.",
                 CreatedAtUtc = now.AddDays(-1),
             },
         ];
@@ -603,7 +603,7 @@ public sealed class ShowcaseWorkspaceSession : IWorkspaceSession
                 SenderName = "Nguyễn Minh Anh",
                 SenderColorIndex = 1,
                 IsInternalNote = true,
-                Body = "Ghi chú nội bộ: Khách hàng cũ từ hệ thống đối tác, ưu tiên tư vấn gói Tự vận hành (Self-host) + hỗ trợ SSO Microsoft Entra.",
+                Body = "Ghi chú nội bộ: Khách hàng doanh nghiệp do đối tác giới thiệu, ưu tiên tư vấn gói 150 nhân sự kèm hỗ trợ triển khai tận nơi.",
                 CreatedAtUtc = now.AddMinutes(-8),
             },
             new ChatMessageItem
@@ -629,19 +629,19 @@ public sealed class ShowcaseWorkspaceSession : IWorkspaceSession
             Kind = ConversationKind.ExternalCustomer,
             ExternalChannel = ExternalChannelKind.FacebookMessenger,
             Title = "Anh Tuấn Kiệt",
-            Topic = "Facebook Page Messenger · PPN Systems Official",
+            Topic = "Facebook Messenger · Trang chính thức",
             AvatarColorIndex = 3,
             IsOnline = true,
             LastSeq = 2,
             LastReadSeq = 2,
             LastMessageSenderPrefix = "Bạn: ",
-            LastMessagePreview = "Dạ em đã gửi hướng dẫn cài đặt chi tiết qua tin nhắn cho mình rồi ạ.",
+            LastMessagePreview = "Dạ có ạ! Nhân sự bên mình có thể đăng nhập và trao đổi công việc đồng bộ trên cả máy tính lẫn điện thoại rất thuận tiện ạ.",
             LastActivityAtUtc = now.AddMinutes(-24),
             AssigneeName = "Nguyễn Văn Đạt",
             CustomerHandle = "FB Page: PPN Systems",
             LinkedChannelsSummary = "Facebook Messenger",
-            MessengerWindowStatus = "Còn 23 giờ phản hồi (Meta 24h)",
-            Tags = ["Hỗ trợ kỹ thuật"],
+            MessengerWindowStatus = "Còn 23 giờ phản hồi tiêu chuẩn",
+            Tags = ["Tư vấn dịch vụ"],
         };
         _members[omniFbId] = [teamMembers[0]];
         _messages[omniFbId] =
@@ -654,7 +654,7 @@ public sealed class ShowcaseWorkspaceSession : IWorkspaceSession
                 SenderId = custFbId,
                 SenderName = "Anh Tuấn Kiệt",
                 SenderColorIndex = 3,
-                Body = "App trên macOS hỗ trợ gõ Telex mặc định của Apple luôn đúng không shop?",
+                Body = "Cho mình hỏi dịch vụ bên bạn có hỗ trợ nhân viên làm việc trên cả máy tính và điện thoại luôn không shop?",
                 CreatedAtUtc = now.AddMinutes(-27),
             },
             new ChatMessageItem
@@ -667,7 +667,7 @@ public sealed class ShowcaseWorkspaceSession : IWorkspaceSession
                 SenderColorIndex = 0,
                 IsMine = true,
                 DeliveryState = MessageDeliveryState.Seen,
-                Body = "Dạ đúng rồi ạ! App hỗ trợ mượt cả bộ gõ Apple Telex/VNI và UniKey/EVKey trên Windows ạ.",
+                Body = "Dạ có ạ! Nhân sự bên mình có thể đăng nhập và trao đổi công việc đồng bộ trên cả máy tính lẫn điện thoại rất thuận tiện ạ.",
                 CreatedAtUtc = now.AddMinutes(-24),
             },
         ];

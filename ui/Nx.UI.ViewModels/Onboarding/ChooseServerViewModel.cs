@@ -93,6 +93,7 @@ public sealed partial class ChooseServerViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasPinnedServer))]
     [NotifyPropertyChangedFor(nameof(PinnedHostKey))]
+    [NotifyPropertyChangedFor(nameof(PinnedDisplayHost))]
     [NotifyPropertyChangedFor(nameof(PinnedWebSocketUrl))]
     [NotifyPropertyChangedFor(nameof(PinnedPublicKeyHex))]
     [NotifyPropertyChangedFor(nameof(CanSignInWithPassword))]
@@ -102,8 +103,10 @@ public sealed partial class ChooseServerViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsTofuPromptOpen))]
     [NotifyPropertyChangedFor(nameof(TofuPromptHostKey))]
+    [NotifyPropertyChangedFor(nameof(TofuPromptDisplayHost))]
     [NotifyPropertyChangedFor(nameof(TofuPromptWebSocketUrl))]
     [NotifyPropertyChangedFor(nameof(TofuPromptPublicKeyHex))]
+    [NotifyPropertyChangedFor(nameof(TofuPromptVerificationCode))]
     [NotifyPropertyChangedFor(nameof(TofuModalDescription))]
     public partial PinnedServerEndpoint? PendingTofuServer { get; set; }
 
@@ -120,6 +123,9 @@ public sealed partial class ChooseServerViewModel : ObservableObject
     /// <summary>Pinned host key (<c>host:port</c>).</summary>
     public string PinnedHostKey => this.PinnedServer?.HostKey ?? string.Empty;
 
+    /// <summary>Clean pinned hostname for UI display.</summary>
+    public string PinnedDisplayHost => this.PinnedServer?.DisplayHost ?? string.Empty;
+
     /// <summary>Pinned WebSocket URL.</summary>
     public string PinnedWebSocketUrl => this.PinnedServer?.WebSocketUrl ?? string.Empty;
 
@@ -129,6 +135,9 @@ public sealed partial class ChooseServerViewModel : ObservableObject
     /// <summary>Pending TOFU host key.</summary>
     public string TofuPromptHostKey => this.PendingTofuServer?.HostKey ?? string.Empty;
 
+    /// <summary>Clean pending hostname for UI display.</summary>
+    public string TofuPromptDisplayHost => this.PendingTofuServer?.DisplayHost ?? string.Empty;
+
     /// <summary>Pending TOFU WebSocket URL.</summary>
     public string TofuPromptWebSocketUrl => this.PendingTofuServer?.WebSocketUrl ?? string.Empty;
 
@@ -136,11 +145,15 @@ public sealed partial class ChooseServerViewModel : ObservableObject
     public string TofuPromptPublicKeyHex
         => this.PendingTofuServer?.ServerPublicKeyHex ?? string.Empty;
 
-    /// <summary>Localized SSH TOFU warning description formatted with the pending host key.</summary>
+    /// <summary>Formatted security verification code for the pending server confirmation modal.</summary>
+    public string TofuPromptVerificationCode
+        => this.PendingTofuServer?.VerificationCode ?? string.Empty;
+
+    /// <summary>Localized first-time server confirmation description formatted with the clean hostname.</summary>
     public string TofuModalDescription
         => this.PendingTofuServer is null
             ? string.Empty
-            : _loc.Format("TofuModalDescriptionFormat", this.PendingTofuServer.HostKey);
+            : _loc.Format("TofuModalDescriptionFormat", this.PendingTofuServer.DisplayHost);
 
     /// <summary>True when the server is pinned and Email+Password credentials are non-empty.</summary>
     public bool CanSignInWithPassword
@@ -263,6 +276,19 @@ public sealed partial class ChooseServerViewModel : ObservableObject
         }
     }
 
+    /// <summary>Clears the currently selected server so the user can enter a different hostname.</summary>
+    [RelayCommand]
+    private void ChangeServer()
+    {
+        this.PinnedServer = null;
+        this.PendingTofuServer = null;
+        this.ClearError();
+    }
+
+    /// <summary>Toggles between Vietnamese and English on the onboarding screen.</summary>
+    [RelayCommand]
+    private void ToggleLocale() => _loc.ToggleLocale();
+
     /// <summary>Opens the rich offline Vietnamese + Omnichannel showcase workspace.</summary>
     [RelayCommand]
     private void EnterShowcase() => _onShowcaseRequested();
@@ -300,9 +326,7 @@ public sealed partial class ChooseServerViewModel : ObservableObject
             ServerProbeStatus.TofuConfirmationRequired => (string.Empty, string.Empty),
             ServerProbeStatus.NetworkError or _ => (
                 _loc.Get("ErrorNetworkTitle"),
-                string.IsNullOrWhiteSpace(outcome.Detail)
-                    ? _loc.Get("ErrorNetworkDefaultMessage")
-                    : outcome.Detail),
+                _loc.Get("ErrorNetworkDefaultMessage")),
         };
 
     private string DescribeSignInFailure(IdentityAuthFailure failure)

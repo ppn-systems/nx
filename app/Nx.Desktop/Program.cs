@@ -15,6 +15,7 @@ internal static class Program
     public static AppBuilder BuildAvaloniaApp()
         => AppBuilder.Configure<ShellApplication>()
             .UsePlatformDetect()
+            .With(new Win32PlatformOptions { OverlayPopups = true })
             .WithInterFont()
             .LogToTrace();
 }

@@ -4,6 +4,9 @@
 using System;
 using System.ComponentModel;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Nx.UI.ViewModels.Settings;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
 
@@ -16,6 +19,7 @@ public sealed partial class WorkspaceView : UserControl
 {
     private const double CompactBreakpointWidth = 780.0;
     private AppShellViewModel? _shell;
+    private SettingsViewModel? _settings;
     private WorkspaceViewModel? _workspace;
 
     /// <summary>Initializes a new <see cref="WorkspaceView"/>.</summary>
@@ -24,17 +28,55 @@ public sealed partial class WorkspaceView : UserControl
         this.InitializeComponent();
         this.DataContextChanged += this.OnDataContextChanged;
         this.SizeChanged += this.OnSizeChanged;
+        this.AddHandler(KeyDownEvent, this.OnWorkspaceKeyDown, RoutingStrategies.Tunnel);
     }
 
     private void OnDataContextChanged(object? sender, EventArgs e)
     {
         _shell?.PropertyChanged -= this.OnShellPropertyChanged;
+        _settings?.PropertyChanged -= this.OnSettingsPropertyChanged;
 
         _shell = this.DataContext as AppShellViewModel;
         _shell?.PropertyChanged += this.OnShellPropertyChanged;
 
+        _settings = _shell?.Settings;
+        _settings?.PropertyChanged += this.OnSettingsPropertyChanged;
+
         this.HookWorkspace(_shell?.ActiveWorkspace);
         this.UpdateResponsiveLayout();
+    }
+
+    private void OnSettingsPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (string.Equals(e.PropertyName, nameof(SettingsViewModel.IsOpen), StringComparison.Ordinal)
+            && _settings?.IsOpen == true)
+        {
+            this.SettingsGearButton.Flyout?.Hide();
+        }
+    }
+
+    private void OnWorkspaceKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (_settings is null || _settings.IsOpen)
+        {
+            return;
+        }
+
+        string targetKey = string.IsNullOrWhiteSpace(_settings.QuickSearchKey)
+            ? "K"
+            : _settings.QuickSearchKey.Trim().ToUpperInvariant()[..1];
+
+        bool ctrlMatch = e.KeyModifiers.HasFlag(KeyModifiers.Control) == _settings.QuickSearchCtrl;
+        bool altMatch = e.KeyModifiers.HasFlag(KeyModifiers.Alt) == _settings.QuickSearchAlt;
+        bool shiftMatch = e.KeyModifiers.HasFlag(KeyModifiers.Shift) == _settings.QuickSearchShift;
+
+        if (ctrlMatch && altMatch && shiftMatch && string.Equals(e.Key.ToString(), targetKey, StringComparison.OrdinalIgnoreCase))
+        {
+            TextBox? searchInput = this.ListPaneHost.FindControl<ConversationListView>("ConversationListControl")?
+                .FindControl<TextBox>("SearchInput");
+            _ = searchInput?.Focus();
+            e.Handled = true;
+        }
     }
 
     private void OnShellPropertyChanged(object? sender, PropertyChangedEventArgs e)

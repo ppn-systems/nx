@@ -10,10 +10,12 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
+using Nx.UI.Core.Preferences;
 using Nx.UI.Core.Services;
 using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Collections;
 using Nx.UI.ViewModels.Onboarding;
+using Nx.UI.ViewModels.Settings;
 using Nx.UI.ViewModels.Workspace;
 
 namespace Nx.UI.ViewModels.Shell;
@@ -35,7 +37,9 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         IUIDispatcher dispatcher,
         IServerConnectionGateway connectionGateway,
         LocalizationService localization,
-        TimeProvider? time = null)
+        TimeProvider? time = null,
+        IUserPreferencesStore? preferencesStore = null,
+        IStorageUsageService? storageService = null)
     {
         ArgumentNullException.ThrowIfNull(dispatcher);
         ArgumentNullException.ThrowIfNull(connectionGateway);
@@ -48,6 +52,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         _loc.LocaleChanged += () =>
         {
             this.OnPropertyChanged(nameof(this.LocaleLabel));
+            this.OnPropertyChanged(nameof(this.LocaleDisplayName));
             this.OnPropertyChanged(nameof(this.ThemeLabel));
         };
 
@@ -57,6 +62,17 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             this.AttachSessionAsync,
             this.OpenShowcaseAsync,
             this.CancelAddServer);
+
+        this.Settings = new SettingsViewModel(
+            _loc,
+            preferencesStore ?? new InMemoryUserPreferencesStore(),
+            storageService ?? new SimulatedStorageUsageService(_time),
+            _time,
+            () => Math.Max(0, _scopes.Count - 1),
+            this.ShowAddServer,
+            this.SignOutActiveScopeAsync,
+            this.SyncActiveWorkspaceAsync);
+        this.Settings.PreferencesChanged += this.OnPreferencesChanged;
     }
 
     /// <summary>Localized resource accessor.</summary>
@@ -68,8 +84,13 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     /// <summary>Choose-Server, SSH TOFU, and Sign-In ViewModel.</summary>
     public ChooseServerViewModel ChooseServer { get; }
 
+    /// <summary>Multi-category Settings modal ViewModel.</summary>
+    public SettingsViewModel Settings { get; }
+
     /// <summary>Active workspace scope, or <see langword="null"/> when onboarding.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ActiveAccountDisplayName))]
+    [NotifyPropertyChangedFor(nameof(ActiveOrganizationName))]
     public partial WorkspaceViewModel? ActiveWorkspace { get; set; }
 
     /// <summary>True when showing the Choose-Server onboarding screen.</summary>
@@ -85,6 +106,13 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     [ObservableProperty]
     public partial int GlobalBadgeCount { get; set; }
 
+    /// <summary>True when running in a desktop lifetime that supports quitting.</summary>
+    [ObservableProperty]
+    public partial bool CanQuit { get; set; }
+
+    /// <summary>Optional desktop shutdown callback invoked by <see cref="QuitApplicationCommand"/>.</summary>
+    public Action? QuitRequested { get; set; }
+
     /// <summary>Short label for the theme toggle button.</summary>
     public string ThemeLabel => this.ThemePreference switch
     {
@@ -97,17 +125,28 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     /// <summary>Short label for the language toggle button.</summary>
     public string LocaleLabel => _loc.Locale == AppLocale.Vietnamese ? "VI" : "EN";
 
+    /// <summary>Full localized name of the active language.</summary>
+    public string LocaleDisplayName => _loc.Get("CurrentLanguageDisplayName");
+
+    /// <summary>Display name of the signed-in user in the active workspace.</summary>
+    public string ActiveAccountDisplayName => this.ActiveWorkspace?.Account.DisplayName ?? string.Empty;
+
+    /// <summary>Organization name of the active workspace.</summary>
+    public string ActiveOrganizationName => this.ActiveWorkspace?.Account.OrganizationName ?? string.Empty;
+
     /// <summary>Creates a ready-to-use shell with an optional pre-loaded Showcase workspace.</summary>
     public static AppShellViewModel CreateShowcaseShell(
         IUIDispatcher dispatcher,
         TimeProvider? time = null,
         bool startInWorkspace = true,
         IServerConnectionGateway? connectionGateway = null,
-        LocalizationService? localization = null)
+        LocalizationService? localization = null,
+        IUserPreferencesStore? preferencesStore = null,
+        IStorageUsageService? storageService = null)
     {
         IServerConnectionGateway gateway = connectionGateway ?? new ShowcaseServerConnectionGateway();
         LocalizationService loc = localization ?? new();
-        AppShellViewModel shell = new(dispatcher, gateway, loc, time);
+        AppShellViewModel shell = new(dispatcher, gateway, loc, time, preferencesStore, storageService);
 
         if (startInWorkspace)
         {
@@ -135,16 +174,26 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             _loc,
             _time,
             this.RefreshRailBadges);
+        workspace.ApplyPreferences(this.Settings.ToPreferences());
 
         _scopes[scopeKey] = workspace;
         await workspace.InitializeAsync().ConfigureAwait(true);
 
         this.RebuildServerRail(scopeKey);
         this.ActiveWorkspace = workspace;
+        this.UpdateSettingsAccountSummary(workspace);
         this.IsShowingChooseServer = false;
         this.ChooseServer.CanCancel = _scopes.Count > 0;
         this.RefreshRailBadges();
     }
+
+    /// <summary>Opens the Settings modal at the specified <paramref name="section"/>.</summary>
+    [RelayCommand]
+    private void OpenSettingsSection(SettingsSection section) => this.Settings.OpenAt(section);
+
+    /// <summary>Exits the desktop application when supported.</summary>
+    [RelayCommand]
+    private void QuitApplication() => this.QuitRequested?.Invoke();
 
     /// <summary>Cycles between Dark, Light, and System themes.</summary>
     [RelayCommand]
@@ -156,6 +205,8 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             ThemePreference.Light => ThemePreference.Dark,
             _ => ThemePreference.Dark,
         };
+
+    partial void OnThemePreferenceChanged(ThemePreference value) => this.Settings.SyncThemeFromShell(value);
 
     /// <summary>Toggles between Vietnamese and English localization live.</summary>
     [RelayCommand]
@@ -226,11 +277,43 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         }
 
         this.ActiveWorkspace = target;
+        this.UpdateSettingsAccountSummary(target);
         this.IsShowingChooseServer = false;
 
         for (int i = 0; i < this.Servers.Count; i++)
         {
             this.Servers[i].IsSelected = string.Equals(this.Servers[i].ScopeKey, scopeKey, StringComparison.Ordinal);
+        }
+    }
+
+    private void OnPreferencesChanged(UserPreferences prefs)
+    {
+        if (this.ThemePreference != prefs.Theme)
+        {
+            this.ThemePreference = prefs.Theme;
+        }
+
+        foreach (WorkspaceViewModel workspace in _scopes.Values)
+        {
+            workspace.ApplyPreferences(prefs);
+        }
+    }
+
+    private void UpdateSettingsAccountSummary(WorkspaceViewModel workspace)
+    {
+        ServerAccountDescriptor account = workspace.Account;
+        this.Settings.UpdateActiveAccount(
+            account.DisplayName,
+            account.OrganizationName,
+            VietnameseTextFolder.ExtractInitials(account.DisplayName),
+            account.Server.DisplayHost);
+    }
+
+    private async Task SyncActiveWorkspaceAsync()
+    {
+        if (this.ActiveWorkspace is not null)
+        {
+            await this.ActiveWorkspace.InitializeAsync().ConfigureAwait(true);
         }
     }
 
@@ -255,7 +338,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             items.Add(new ServerRailItemViewModel(
                 account.ScopeKey,
                 initials,
-                account.Server.HostKey,
+                account.Server.DisplayHost,
                 account.OrganizationName,
                 account.IsShowcase,
                 this.ActivateScope)

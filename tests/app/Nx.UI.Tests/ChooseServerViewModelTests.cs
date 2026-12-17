@@ -42,12 +42,14 @@ public sealed class ChooseServerViewModelTests
             ServerUrlInput = "chat.ppnsystems.vn",
         };
 
-        // 1. Unknown host -> opens SSH TOFU modal; rejecting does NOT pin.
+        // 1. Unknown host -> opens confirmation modal with clean hostname & grouped verification code; rejecting does NOT pin.
         await vm.ProbeServerCommand.ExecuteAsync(null).ConfigureAwait(true);
 
         Assert.True(vm.IsTofuPromptOpen);
         Assert.False(vm.HasPinnedServer);
         Assert.Equal("chat.ppnsystems.vn:443", vm.TofuPromptHostKey);
+        Assert.Equal("chat.ppnsystems.vn", vm.TofuPromptDisplayHost);
+        Assert.Equal("A1B2-C3D4-E5F6-0718-293A-4B5C", vm.TofuPromptVerificationCode);
         Assert.Equal(SampleKeyHex, vm.TofuPromptPublicKeyHex);
 
         vm.RejectTofuCommand.Execute(null);
@@ -55,7 +57,7 @@ public sealed class ChooseServerViewModelTests
         Assert.False(vm.HasPinnedServer);
         Assert.Null(await knownHosts.GetAsync("chat.ppnsystems.vn:443").ConfigureAwait(true));
 
-        // 2. Re-probe & Accept -> pins in IKnownHostStore and unlocks sign-in.
+        // 2. Re-probe & Accept -> pins in IKnownHostStore and unlocks sign-in with clean DisplayHost.
         await vm.ProbeServerCommand.ExecuteAsync(null).ConfigureAwait(true);
         Assert.True(vm.IsTofuPromptOpen);
 
@@ -63,7 +65,12 @@ public sealed class ChooseServerViewModelTests
         Assert.False(vm.IsTofuPromptOpen);
         Assert.True(vm.HasPinnedServer);
         Assert.Equal("chat.ppnsystems.vn:443", vm.PinnedHostKey);
+        Assert.Equal("chat.ppnsystems.vn", vm.PinnedDisplayHost);
         Assert.NotNull(await knownHosts.GetAsync("chat.ppnsystems.vn:443").ConfigureAwait(true));
+
+        // 2b. ChangeServerCommand clears current pinned server cleanly.
+        vm.ChangeServerCommand.Execute(null);
+        Assert.False(vm.HasPinnedServer);
 
         // 3. Second probe on pinned host skips TOFU modal.
         await vm.ProbeServerCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -96,17 +103,37 @@ public sealed class ChooseServerViewModelTests
         Assert.False(vm.HasPinnedServer);
         Assert.True(vm.HasError);
         Assert.Equal(loc.Get("ErrorHostKeyChangedTitle"), vm.ErrorTitle);
+
+        // 6. Network error with raw technical Detail must NOT leak technical detail into ErrorMessage.
+        gateway.ForceMismatch = false;
+        gateway.ForceTechnicalNetworkError = true;
+        await vm.ProbeServerCommand.ExecuteAsync(null).ConfigureAwait(true);
+        Assert.True(vm.HasError);
+        Assert.Equal(loc.Get("ErrorNetworkDefaultMessage"), vm.ErrorMessage);
+        Assert.DoesNotContain("WebSocket", vm.ErrorMessage, StringComparison.OrdinalIgnoreCase);
     }
 
     private sealed class FakeConnectionGateway(IKnownHostStore knownHosts) : IServerConnectionGateway
     {
         public bool ForceMismatch { get; set; }
 
+        public bool ForceTechnicalNetworkError { get; set; }
+
         public PasswordSignInOutcome NextPasswordOutcome { get; set; } = new(false, IdentityAuthFailure.InvalidCredentials, null);
 
         public async Task<ServerConnectionOutcome> ProbeServerAsync(string rawServerInput, CancellationToken ct = default)
         {
             _ = rawServerInput;
+            if (this.ForceTechnicalNetworkError)
+            {
+                return new ServerConnectionOutcome(
+                    false,
+                    ServerProbeStatus.NetworkError,
+                    null,
+                    null,
+                    Detail: "System.Net.WebSockets.WebSocketException: Unable to connect");
+            }
+
             if (this.ForceMismatch)
             {
                 return new ServerConnectionOutcome(false, ServerProbeStatus.HostKeyMismatch, null, null);

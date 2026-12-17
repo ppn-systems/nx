@@ -72,6 +72,18 @@ public sealed class HeadlessWorkspaceViewTests
                         Assert.NotNull(tofuFrame);
                         SaveScreenshotIfConfigured(tofuFrame, "01b-choose-server-tofu-dark.png");
                         chooseVm.PendingTofuServer = null;
+
+                        chooseVm.PinnedServer = new PinnedServerEndpoint
+                        {
+                            HostKey = "chat.ppnsystems.vn:443",
+                            WebSocketUrl = "wss://chat.ppnsystems.vn/ws/",
+                            ServerPublicKeyHex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
+                        };
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                        using WriteableBitmap? signInFrame = window.CaptureRenderedFrame();
+                        Assert.NotNull(signInFrame);
+                        SaveScreenshotIfConfigured(signInFrame, "01c-choose-server-signin-dark.png");
+                        chooseVm.PinnedServer = null;
                     }
 
                     // 2. Enter Showcase Workspace (Internal Chat Dark)
@@ -81,6 +93,56 @@ public sealed class HeadlessWorkspaceViewTests
                     using WriteableBitmap? chatDarkFrame = window.CaptureRenderedFrame();
                     Assert.NotNull(chatDarkFrame);
                     SaveScreenshotIfConfigured(chatDarkFrame, "02-internal-chat-dark.png");
+
+                    // 2a. Gear Flyout Open Above Button (Dark)
+                    Button? gearButton = view.GetVisualDescendants()
+                        .OfType<Button>()
+                        .FirstOrDefault(static b => b.Name == "SettingsGearButton");
+                    if (gearButton?.Flyout is not null)
+                    {
+                        gearButton.Flyout.ShowAt(gearButton);
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                        using WriteableBitmap? flyoutFrame = window.CaptureRenderedFrame();
+                        Assert.NotNull(flyoutFrame);
+                        SaveScreenshotIfConfigured(flyoutFrame, "11-gear-flyout-open-dark.png");
+                        gearButton.Flyout.Hide();
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                    }
+
+                    // 2b. Settings Modal Screenshots (General, Storage, Theme, Notification, Utilities)
+                    await shell.Settings.LoadAsync().ConfigureAwait(true);
+                    shell.OpenSettingsSectionCommand.Execute(SettingsSection.General);
+                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                    using WriteableBitmap? settingsGeneral = window.CaptureRenderedFrame();
+                    Assert.NotNull(settingsGeneral);
+                    SaveScreenshotIfConfigured(settingsGeneral, "06-settings-general-dark.png");
+
+                    shell.OpenSettingsSectionCommand.Execute(SettingsSection.Storage);
+                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                    using WriteableBitmap? settingsStorage = window.CaptureRenderedFrame();
+                    Assert.NotNull(settingsStorage);
+                    SaveScreenshotIfConfigured(settingsStorage, "07-settings-storage-dark.png");
+
+                    shell.OpenSettingsSectionCommand.Execute(SettingsSection.Theme);
+                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                    using WriteableBitmap? settingsTheme = window.CaptureRenderedFrame();
+                    Assert.NotNull(settingsTheme);
+                    SaveScreenshotIfConfigured(settingsTheme, "08-settings-theme-dark.png");
+
+                    shell.OpenSettingsSectionCommand.Execute(SettingsSection.Notification);
+                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                    using WriteableBitmap? settingsNotif = window.CaptureRenderedFrame();
+                    Assert.NotNull(settingsNotif);
+                    SaveScreenshotIfConfigured(settingsNotif, "09-settings-notification-dark.png");
+
+                    shell.OpenSettingsSectionCommand.Execute(SettingsSection.Utilities);
+                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                    using WriteableBitmap? settingsUtil = window.CaptureRenderedFrame();
+                    Assert.NotNull(settingsUtil);
+                    SaveScreenshotIfConfigured(settingsUtil, "10-settings-utilities-dark.png");
+
+                    shell.Settings.CloseCommand.Execute(null);
+                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
 
                     // 3. Switch to Light Theme
                     shell.CycleThemeCommand.Execute(null);
@@ -100,6 +162,17 @@ public sealed class HeadlessWorkspaceViewTests
                     using WriteableBitmap? omniFrame = window.CaptureRenderedFrame();
                     Assert.NotNull(omniFrame);
                     SaveScreenshotIfConfigured(omniFrame, "04-omnichannel-light.png");
+
+                    // 4b. Omnichannel Dark Theme
+                    shell.CycleThemeCommand.Execute(null);
+                    window.RequestedThemeVariant = ThemeVariant.Dark;
+                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
+                    using WriteableBitmap? omniDarkFrame = window.CaptureRenderedFrame();
+                    Assert.NotNull(omniDarkFrame);
+                    SaveScreenshotIfConfigured(omniDarkFrame, "04b-omnichannel-dark.png");
+                    shell.CycleThemeCommand.Execute(null);
+                    window.RequestedThemeVariant = ThemeVariant.Light;
+                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
 
                     // 5. Narrow Mobile Viewport (< 780px)
                     window.Width = 420;

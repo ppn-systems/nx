@@ -6,8 +6,23 @@
              x:Class="Nx.UI.Components.Views.ConversationDetailsView"
              x:DataType="vm:WorkspaceViewModel"
              Background="{DynamicResource Nx.SidebarBg}">
-    <ScrollViewer Padding="16">
-        <StackPanel Spacing="18">
+    <Grid RowDefinitions="58,*">
+        <!-- Aligned Details Header Bar -->
+        <Border Grid.Row="0"
+                Background="{DynamicResource Nx.SidebarBg}"
+                BorderBrush="{DynamicResource Nx.Border}"
+                BorderThickness="0,0,0,1"
+                Padding="16,0">
+            <TextBlock Text="{Binding L.DetailsHeaderTitle}"
+                       FontSize="15"
+                       FontWeight="Bold"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"
+                       Foreground="{DynamicResource Nx.TextPrimary}" />
+        </Border>
+
+        <ScrollViewer Grid.Row="1" Padding="16">
+            <StackPanel Spacing="18">
             <!-- Header Identity -->
             <StackPanel HorizontalAlignment="Center" Spacing="10" Margin="0,6,0,0">
                 <controls:AvatarBadgeControl Initials="{Binding ActiveRoomInitials}"
@@ -180,5 +195,6 @@
                 </ItemsControl>
             </StackPanel>
         </StackPanel>
-    </ScrollViewer>
+        </ScrollViewer>
+    </Grid>
 </UserControl>

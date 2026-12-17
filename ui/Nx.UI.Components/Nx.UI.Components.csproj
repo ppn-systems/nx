@@ -14,4 +14,9 @@
         <ProjectReference Include="..\Nx.UI.ViewModels\Nx.UI.ViewModels.csproj" />
     </ItemGroup>
 
+    <ItemGroup>
+        <AvaloniaResource Include="..\..\docs\assets\logo.png" Link="Assets\logo.png" />
+        <AvaloniaResource Include="..\..\docs\assets\logo-transparent.png" Link="Assets\logo-transparent.png" />
+    </ItemGroup>
+
 </Project>

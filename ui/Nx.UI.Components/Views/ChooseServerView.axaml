@@ -9,29 +9,56 @@
             <Grid HorizontalAlignment="Center"
                   VerticalAlignment="Center"
                   Margin="24"
-                  MaxWidth="980">
-                <Border Background="{DynamicResource Nx.SurfaceRaised}"
+                  MaxWidth="940">
+                <Border Background="{DynamicResource Nx.SidebarBg}"
                         BorderBrush="{DynamicResource Nx.Border}"
                         BorderThickness="1"
-                        CornerRadius="20"
-                        Padding="36"
-                        BoxShadow="0 20 60 0 #33000000">
-                    <Grid ColumnDefinitions="1.05*,32,1.15*">
-                        <!-- Left: Brand Story & Direct Nalix Pinning Guarantees -->
-                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="20">
+                        CornerRadius="14"
+                        Padding="32"
+                        BoxShadow="0 16 48 0 #28000000">
+                    <Grid RowDefinitions="Auto,*" ColumnDefinitions="1.05*,32,1.15*">
+                        <!-- Top-right Language Switcher & Close Button -->
+                        <StackPanel Grid.Row="0"
+                                    Grid.ColumnSpan="3"
+                                    Orientation="Horizontal"
+                                    HorizontalAlignment="Right"
+                                    Spacing="8"
+                                    Margin="0,0,0,12">
+                            <Button Command="{Binding ToggleLocaleCommand}"
+                                    Padding="10,5"
+                                    CornerRadius="7"
+                                    Background="{DynamicResource Nx.SurfacePill}"
+                                    Foreground="{DynamicResource Nx.TextSecondary}">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <PathIcon Data="{DynamicResource Nx.Icon.Globe}" Width="14" Height="14" />
+                                    <TextBlock Text="{Binding L.CurrentLanguageDisplayName}" FontSize="12" FontWeight="SemiBold" />
+                                </StackPanel>
+                            </Button>
+
+                            <Button Content="{Binding L.CloseButton}"
+                                    IsVisible="{Binding CanCancel}"
+                                    Command="{Binding CancelCommand}"
+                                    Padding="10,5"
+                                    CornerRadius="7"
+                                    Background="Transparent"
+                                    Foreground="{DynamicResource Nx.TextMuted}" />
+                        </StackPanel>
+
+                        <!-- Left: Brand Story & Product Value -->
+                        <StackPanel Grid.Row="1" Grid.Column="0" VerticalAlignment="Center" Spacing="18">
                             <StackPanel Orientation="Horizontal" Spacing="12">
-                                <Border Width="44"
-                                        Height="44"
-                                        CornerRadius="13"
-                                        Background="{DynamicResource Nx.Accent}">
-                                    <TextBlock Text="Nx"
-                                               FontSize="19"
-                                               FontWeight="Bold"
-                                               HorizontalAlignment="Center"
-                                               VerticalAlignment="Center"
-                                               Foreground="{DynamicResource Nx.TextOnAccent}" />
+                                <Border Width="46"
+                                        Height="46"
+                                        CornerRadius="12"
+                                        ClipToBounds="True"
+                                        Background="#000000"
+                                        BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                        BorderThickness="1">
+                                    <Image Source="avares://Nx.UI.Components/Assets/logo.png"
+                                           Stretch="UniformToFill"
+                                           RenderOptions.BitmapInterpolationMode="HighQuality" />
                                 </Border>
-                                <StackPanel VerticalAlignment="Center">
+                                <StackPanel VerticalAlignment="Center" Spacing="1">
                                     <TextBlock Text="Nx Workspace"
                                                FontSize="18"
                                                FontWeight="Bold"
@@ -43,22 +70,24 @@
                             </StackPanel>
 
                             <TextBlock Text="{Binding L.HeroTitle}"
-                                       FontSize="26"
+                                       FontSize="24"
                                        FontWeight="Bold"
                                        TextWrapping="Wrap"
-                                       LineHeight="34"
+                                       LineHeight="32"
                                        Foreground="{DynamicResource Nx.TextPrimary}" />
 
                             <TextBlock Text="{Binding L.HeroSubtitle}"
-                                       FontSize="14"
+                                       FontSize="13.5"
                                        TextWrapping="Wrap"
-                                       LineHeight="22"
+                                       LineHeight="21"
                                        Foreground="{DynamicResource Nx.TextSecondary}" />
 
-                            <StackPanel Spacing="12" Margin="0,4,0,0">
+                            <StackPanel Spacing="10" Margin="0,4,0,0">
                                 <Border Background="{DynamicResource Nx.Surface}"
-                                        CornerRadius="12"
-                                        Padding="14,12">
+                                        BorderBrush="{DynamicResource Nx.Border}"
+                                        BorderThickness="1"
+                                        CornerRadius="10"
+                                        Padding="14,11">
                                     <Grid ColumnDefinitions="Auto,10,*">
                                         <PathIcon Grid.Column="0"
                                                   Data="{DynamicResource Nx.Icon.ShieldCheck}"
@@ -76,8 +105,10 @@
                                 </Border>
 
                                 <Border Background="{DynamicResource Nx.Surface}"
-                                        CornerRadius="12"
-                                        Padding="14,12">
+                                        BorderBrush="{DynamicResource Nx.Border}"
+                                        BorderThickness="1"
+                                        CornerRadius="10"
+                                        Padding="14,11">
                                     <Grid ColumnDefinitions="Auto,10,*">
                                         <PathIcon Grid.Column="0"
                                                   Data="{DynamicResource Nx.Icon.Headset}"
@@ -96,57 +127,49 @@
                             </StackPanel>
                         </StackPanel>
 
-                        <!-- Right: Direct WebSocket Probe & Pre-Provisioned Account Sign-In -->
-                        <Border Grid.Column="2"
+                        <!-- Right: Clean Hostname Step -> Account Sign-In Step -->
+                        <Border Grid.Row="1" Grid.Column="2"
                                 Background="{DynamicResource Nx.Surface}"
                                 BorderBrush="{DynamicResource Nx.Border}"
                                 BorderThickness="1"
-                                CornerRadius="16"
+                                CornerRadius="12"
                                 Padding="24">
                             <StackPanel Spacing="14">
-                                <Grid ColumnDefinitions="*,Auto">
+                                <!-- Step 1: Enter Server Hostname -->
+                                <StackPanel IsVisible="{Binding !HasPinnedServer}" Spacing="12">
                                     <TextBlock Text="{Binding L.ServerAddressLabel}"
                                                FontSize="13"
                                                FontWeight="SemiBold"
-                                               VerticalAlignment="Center"
                                                Foreground="{DynamicResource Nx.TextSecondary}" />
-                                    <Button Grid.Column="1"
-                                            Content="{Binding L.CloseButton}"
-                                            IsVisible="{Binding CanCancel}"
-                                            Command="{Binding CancelCommand}"
-                                            Padding="10,4"
+
+                                    <TextBox Text="{Binding ServerUrlInput, Mode=TwoWay}"
+                                             PlaceholderText="{Binding L.ServerAddressPlaceholder}"
+                                             Padding="13,10"
+                                             CornerRadius="8"
+                                             FontSize="14"
+                                             Background="{DynamicResource Nx.SurfaceRaised}"
+                                             BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                             Foreground="{DynamicResource Nx.TextPrimary}" />
+
+                                    <Button Command="{Binding ProbeServerCommand}"
+                                            IsEnabled="{Binding !IsBusy}"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Center"
+                                            Padding="16,11"
                                             CornerRadius="8"
-                                            Background="Transparent"
-                                            Foreground="{DynamicResource Nx.TextMuted}" />
-                                </Grid>
+                                            FontWeight="SemiBold"
+                                            FontSize="14"
+                                            Background="{DynamicResource Nx.PrimaryButtonBg}"
+                                            Foreground="{DynamicResource Nx.TextOnAccent}"
+                                            Content="{Binding L.ConnectProbeButton}" />
+                                </StackPanel>
 
-                                <TextBox Text="{Binding ServerUrlInput, Mode=TwoWay}"
-                                         PlaceholderText="{Binding L.ServerAddressPlaceholder}"
-                                         Padding="14,11"
-                                         CornerRadius="10"
-                                         FontSize="14"
-                                         Background="{DynamicResource Nx.SurfaceRaised}"
-                                         BorderBrush="{DynamicResource Nx.BorderStrong}"
-                                         Foreground="{DynamicResource Nx.TextPrimary}" />
-
-                                <Button Command="{Binding ProbeServerCommand}"
-                                        IsEnabled="{Binding !IsBusy}"
-                                        HorizontalAlignment="Stretch"
-                                        HorizontalContentAlignment="Center"
-                                        Padding="16,11"
-                                        CornerRadius="10"
-                                        FontWeight="SemiBold"
-                                        FontSize="14"
-                                        Background="{DynamicResource Nx.Accent}"
-                                        Foreground="{DynamicResource Nx.TextOnAccent}"
-                                        Content="{Binding L.ConnectProbeButton}" />
-
-                                <!-- Error / Host Key Mismatch Banner -->
+                                <!-- Error Banner -->
                                 <Border IsVisible="{Binding HasError}"
                                         Background="{DynamicResource Nx.DangerBg}"
                                         BorderBrush="{DynamicResource Nx.Danger}"
                                         BorderThickness="1"
-                                        CornerRadius="10"
+                                        CornerRadius="8"
                                         Padding="12">
                                     <StackPanel Spacing="4">
                                         <TextBlock Text="{Binding ErrorTitle}"
@@ -160,112 +183,115 @@
                                     </StackPanel>
                                 </Border>
 
-                                <!-- Pinned Server + Email/Password & OIDC Sign-In -->
-                                <Border IsVisible="{Binding HasPinnedServer}"
-                                        Background="{DynamicResource Nx.SurfaceRaised}"
-                                        BorderBrush="{DynamicResource Nx.Success}"
-                                        BorderThickness="1"
-                                        CornerRadius="12"
-                                        Padding="16">
-                                    <StackPanel Spacing="12">
-                                        <Grid ColumnDefinitions="*,Auto">
-                                            <StackPanel Spacing="2">
-                                                <TextBlock Text="{Binding PinnedHostKey}"
-                                                           FontWeight="Bold"
-                                                           FontSize="15"
-                                                           Foreground="{DynamicResource Nx.TextPrimary}" />
-                                                <TextBlock Text="{Binding PinnedWebSocketUrl}"
-                                                           FontSize="11.5"
-                                                           TextTrimming="CharacterEllipsis"
-                                                           Foreground="{DynamicResource Nx.TextMuted}" />
-                                            </StackPanel>
-                                            <Border Grid.Column="1"
+                                <!-- Step 2: Connected Hostname Summary + Email/Password Sign-In -->
+                                <StackPanel IsVisible="{Binding HasPinnedServer}" Spacing="12">
+                                    <Border Background="{DynamicResource Nx.SurfaceRaised}"
+                                            BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                            BorderThickness="1"
+                                            CornerRadius="8"
+                                            Padding="12,10">
+                                        <Grid ColumnDefinitions="Auto,8,*,Auto,8,Auto">
+                                            <Border Grid.Column="0"
+                                                    Width="8"
+                                                    Height="8"
+                                                    CornerRadius="999"
+                                                    VerticalAlignment="Center"
+                                                    Background="{DynamicResource Nx.Online}" />
+                                            <TextBlock Grid.Column="2"
+                                                       Text="{Binding PinnedDisplayHost}"
+                                                       FontWeight="SemiBold"
+                                                       FontSize="13.5"
+                                                       VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            <Border Grid.Column="3"
                                                     Background="{DynamicResource Nx.SuccessBg}"
-                                                    CornerRadius="6"
-                                                    Padding="8,3"
-                                                    VerticalAlignment="Top">
+                                                    CornerRadius="5"
+                                                    Padding="7,2"
+                                                    VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding L.PinnedBadgeLabel}"
                                                            FontSize="11"
                                                            FontWeight="SemiBold"
                                                            Foreground="{DynamicResource Nx.Success}" />
                                             </Border>
+                                            <Button Grid.Column="5"
+                                                    Command="{Binding ChangeServerCommand}"
+                                                    Content="{Binding L.ChangeServerButton}"
+                                                    Padding="8,4"
+                                                    CornerRadius="6"
+                                                    FontSize="11.5"
+                                                    Background="{DynamicResource Nx.SurfacePill}"
+                                                    Foreground="{DynamicResource Nx.TextSecondary}" />
                                         </Grid>
+                                    </Border>
 
-                                        <TextBlock Text="{Binding PinnedPublicKeyHex}"
-                                                   FontSize="11"
-                                                   FontFamily="Consolas, monospace"
-                                                   TextTrimming="CharacterEllipsis"
-                                                   Foreground="{DynamicResource Nx.Success}" />
+                                    <TextBlock Text="{Binding L.PreProvisionedNotice}"
+                                               FontSize="12"
+                                               TextWrapping="Wrap"
+                                               Foreground="{DynamicResource Nx.TextMuted}" />
 
-                                        <TextBlock Text="{Binding L.PreProvisionedNotice}"
-                                                   FontSize="11.5"
-                                                   TextWrapping="Wrap"
-                                                   Foreground="{DynamicResource Nx.TextMuted}" />
-
-                                        <!-- Organization Slug + Email + Password -->
-                                        <StackPanel Spacing="6">
-                                            <TextBlock Text="{Binding L.OrganizationSlugLabel}"
-                                                       FontSize="12"
-                                                       FontWeight="SemiBold"
-                                                       Foreground="{DynamicResource Nx.TextSecondary}" />
-                                            <TextBox Text="{Binding OrganizationSlugInput, Mode=TwoWay}"
-                                                     PlaceholderText="{Binding L.OrganizationSlugPlaceholder}"
-                                                     Padding="12,9"
-                                                     CornerRadius="9"
-                                                     Background="{DynamicResource Nx.Surface}"
-                                                     BorderBrush="{DynamicResource Nx.BorderStrong}"
-                                                     Foreground="{DynamicResource Nx.TextPrimary}" />
-                                        </StackPanel>
-
-                                        <StackPanel Spacing="6">
-                                            <TextBlock Text="{Binding L.EmailLabel}"
-                                                       FontSize="12"
-                                                       FontWeight="SemiBold"
-                                                       Foreground="{DynamicResource Nx.TextSecondary}" />
-                                            <TextBox Text="{Binding EmailInput, Mode=TwoWay}"
-                                                     PlaceholderText="{Binding L.EmailPlaceholder}"
-                                                     Padding="12,9"
-                                                     CornerRadius="9"
-                                                     Background="{DynamicResource Nx.Surface}"
-                                                     BorderBrush="{DynamicResource Nx.BorderStrong}"
-                                                     Foreground="{DynamicResource Nx.TextPrimary}" />
-                                        </StackPanel>
-
-                                        <StackPanel Spacing="6">
-                                            <TextBlock Text="{Binding L.PasswordLabel}"
-                                                       FontSize="12"
-                                                       FontWeight="SemiBold"
-                                                       Foreground="{DynamicResource Nx.TextSecondary}" />
-                                            <TextBox Text="{Binding PasswordInput, Mode=TwoWay}"
-                                                     PlaceholderText="{Binding L.PasswordPlaceholder}"
-                                                     PasswordChar="•"
-                                                     Padding="12,9"
-                                                     CornerRadius="9"
-                                                     Background="{DynamicResource Nx.Surface}"
-                                                     BorderBrush="{DynamicResource Nx.BorderStrong}"
-                                                     Foreground="{DynamicResource Nx.TextPrimary}" />
-                                        </StackPanel>
-
-                                        <Button Command="{Binding SignInPasswordCommand}"
-                                                IsEnabled="{Binding CanSignInWithPassword}"
-                                                HorizontalAlignment="Stretch"
-                                                HorizontalContentAlignment="Center"
-                                                Padding="14,10"
-                                                CornerRadius="10"
-                                                FontWeight="SemiBold"
-                                                Background="{DynamicResource Nx.Accent}"
-                                                Foreground="{DynamicResource Nx.TextOnAccent}"
-                                                Content="{Binding L.SignInPasswordButton}" />
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Text="{Binding L.OrganizationSlugLabel}"
+                                                   FontSize="12"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource Nx.TextSecondary}" />
+                                        <TextBox Text="{Binding OrganizationSlugInput, Mode=TwoWay}"
+                                                 PlaceholderText="{Binding L.OrganizationSlugPlaceholder}"
+                                                 Padding="12,9"
+                                                 CornerRadius="8"
+                                                 Background="{DynamicResource Nx.SurfaceRaised}"
+                                                 BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                                 Foreground="{DynamicResource Nx.TextPrimary}" />
                                     </StackPanel>
-                                </Border>
+
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Text="{Binding L.EmailLabel}"
+                                                   FontSize="12"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource Nx.TextSecondary}" />
+                                        <TextBox Text="{Binding EmailInput, Mode=TwoWay}"
+                                                 PlaceholderText="{Binding L.EmailPlaceholder}"
+                                                 Padding="12,9"
+                                                 CornerRadius="8"
+                                                 Background="{DynamicResource Nx.SurfaceRaised}"
+                                                 BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                                 Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    </StackPanel>
+
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Text="{Binding L.PasswordLabel}"
+                                                   FontSize="12"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource Nx.TextSecondary}" />
+                                        <TextBox Text="{Binding PasswordInput, Mode=TwoWay}"
+                                                 PlaceholderText="{Binding L.PasswordPlaceholder}"
+                                                 PasswordChar="•"
+                                                 Padding="12,9"
+                                                 CornerRadius="8"
+                                                 Background="{DynamicResource Nx.SurfaceRaised}"
+                                                 BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                                 Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    </StackPanel>
+
+                                    <Button Command="{Binding SignInPasswordCommand}"
+                                            IsEnabled="{Binding CanSignInWithPassword}"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Center"
+                                            Padding="14,10"
+                                            CornerRadius="8"
+                                            FontWeight="SemiBold"
+                                            Background="{DynamicResource Nx.PrimaryButtonBg}"
+                                            Foreground="{DynamicResource Nx.TextOnAccent}"
+                                            Content="{Binding L.SignInPasswordButton}" />
+                                </StackPanel>
 
                                 <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="0,2" />
 
                                 <Button Command="{Binding EnterShowcaseCommand}"
                                         HorizontalAlignment="Stretch"
                                         HorizontalContentAlignment="Center"
-                                        Padding="14,11"
-                                        CornerRadius="10"
+                                        Padding="14,10"
+                                        CornerRadius="8"
                                         FontWeight="SemiBold"
                                         FontSize="13"
                                         Background="{DynamicResource Nx.SurfacePill}"
@@ -278,27 +304,27 @@
             </Grid>
         </ScrollViewer>
 
-        <!-- SSH-style TOFU Fingerprint Confirmation Modal -->
+        <!-- First-Time Server Confirmation Modal -->
         <Border IsVisible="{Binding IsTofuPromptOpen}"
                 Background="{DynamicResource Nx.BackdropScrim}">
             <Border Background="{DynamicResource Nx.SurfaceRaised}"
                     BorderBrush="{DynamicResource Nx.BorderStrong}"
                     BorderThickness="1"
-                    CornerRadius="18"
-                    Padding="28"
-                    Width="480"
+                    CornerRadius="14"
+                    Padding="26"
+                    Width="460"
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center"
-                    BoxShadow="0 24 64 0 #66000000">
-                <StackPanel Spacing="16">
+                    BoxShadow="0 20 56 0 #55000000">
+                <StackPanel Spacing="14">
                     <StackPanel Orientation="Horizontal" Spacing="10">
                         <PathIcon Data="{DynamicResource Nx.Icon.ShieldCheck}"
-                                  Width="22"
-                                  Height="22"
+                                  Width="20"
+                                  Height="20"
                                   VerticalAlignment="Center"
                                   Foreground="{DynamicResource Nx.Accent}" />
                         <TextBlock Text="{Binding L.TofuModalTitle}"
-                                   FontSize="17"
+                                   FontSize="16"
                                    FontWeight="Bold"
                                    VerticalAlignment="Center"
                                    Foreground="{DynamicResource Nx.TextPrimary}" />
@@ -313,16 +339,17 @@
                     <Border Background="{DynamicResource Nx.Surface}"
                             BorderBrush="{DynamicResource Nx.Border}"
                             BorderThickness="1"
-                            CornerRadius="12"
+                            CornerRadius="10"
                             Padding="14">
-                        <StackPanel Spacing="8">
+                        <StackPanel Spacing="10">
                             <StackPanel Spacing="2">
                                 <TextBlock Text="{Binding L.TofuEndpointLabel}"
                                            FontSize="10.5"
                                            FontWeight="Bold"
                                            Foreground="{DynamicResource Nx.TextMuted}" />
-                                <TextBlock Text="{Binding TofuPromptWebSocketUrl}"
-                                           FontSize="12.5"
+                                <TextBlock Text="{Binding TofuPromptDisplayHost}"
+                                           FontSize="13.5"
+                                           FontWeight="SemiBold"
                                            TextWrapping="Wrap"
                                            Foreground="{DynamicResource Nx.TextPrimary}" />
                             </StackPanel>
@@ -332,8 +359,8 @@
                                            FontSize="10.5"
                                            FontWeight="Bold"
                                            Foreground="{DynamicResource Nx.TextMuted}" />
-                                <TextBlock Text="{Binding TofuPromptPublicKeyHex}"
-                                           FontSize="12"
+                                <TextBlock Text="{Binding TofuPromptVerificationCode}"
+                                           FontSize="12.5"
                                            FontWeight="SemiBold"
                                            FontFamily="Consolas, monospace"
                                            TextWrapping="Wrap"
@@ -352,16 +379,16 @@
                         <Button Command="{Binding RejectTofuCommand}"
                                 Content="{Binding L.TofuRejectButton}"
                                 Padding="16,9"
-                                CornerRadius="10"
+                                CornerRadius="8"
                                 Background="{DynamicResource Nx.SurfacePill}"
                                 Foreground="{DynamicResource Nx.TextPrimary}" />
                         <Button Command="{Binding AcceptTofuCommand}"
                                 IsEnabled="{Binding !IsBusy}"
                                 Content="{Binding L.TofuTrustAndPinButton}"
                                 Padding="18,9"
-                                CornerRadius="10"
+                                CornerRadius="8"
                                 FontWeight="SemiBold"
-                                Background="{DynamicResource Nx.Accent}"
+                                Background="{DynamicResource Nx.PrimaryButtonBg}"
                                 Foreground="{DynamicResource Nx.TextOnAccent}" />
                     </StackPanel>
                 </StackPanel>

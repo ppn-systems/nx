@@ -8,8 +8,11 @@ using System.Globalization;
 using System.IO;
 using System.Resources;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 using Nx.UI.Core.Localization;
+using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
+using Nx.UI.Core.Services;
 using Xunit;
 
 namespace Nx.UI.Tests;
@@ -126,6 +129,112 @@ public sealed partial class LocalizationResxTests
         Assert.True(
             violations.Count == 0,
             $"UI C# files must read localized text from .resx instead of hardcoded Vietnamese strings:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
+    }
+
+    [Fact]
+    public async System.Threading.Tasks.Task NoUserFacingStringsOrShowcaseData_ContainTechnicalJargon()
+    {
+        string[] bannedTerms =
+        [
+            "Nalix",
+            "WebSocket",
+            "wss://",
+            "ws://",
+            "X25519",
+            "TOFU",
+            "Known Hosts",
+            "MitM",
+            "Slug",
+            "PostgreSQL",
+            "Postgres",
+            "Native AOT",
+            "Testcontainers",
+            "Avalonia",
+            "SyncRoom",
+            "fan-out",
+            "0002_chat_core",
+            "nx_runtime",
+            "Entra",
+            "mã hóa đầu cuối",
+            "encrypted Nalix",
+        ];
+
+        ResourceManager rm = new("Nx.UI.Core.Resources.Strings", typeof(LocalizationService).Assembly);
+        ResourceSet? viSet = rm.GetResourceSet(CultureInfo.GetCultureInfo("vi-VN"), createIfNotExists: true, tryParents: true);
+        ResourceSet? enSet = rm.GetResourceSet(CultureInfo.GetCultureInfo("en"), createIfNotExists: true, tryParents: false);
+        Assert.NotNull(viSet);
+        Assert.NotNull(enSet);
+
+        List<string> violations = [];
+        CheckResourceDictionary("Strings.resx", ReadEntries(viSet), bannedTerms, violations);
+        CheckResourceDictionary("Strings.en.resx", ReadEntries(enSet), bannedTerms, violations);
+
+        ShowcaseWorkspaceSession showcase = new();
+        await using (showcase.ConfigureAwait(true))
+        {
+            IReadOnlyList<ConversationRoomItem> rooms = await showcase.LoadRoomsAsync().ConfigureAwait(true);
+            foreach (ConversationRoomItem room in rooms)
+            {
+                CheckText($"Room[{room.Title}].Title", room.Title, bannedTerms, violations);
+                CheckText($"Room[{room.Title}].Topic", room.Topic, bannedTerms, violations);
+                CheckText($"Room[{room.Title}].LastMessagePreview", room.LastMessagePreview, bannedTerms, violations);
+                CheckText($"Room[{room.Title}].PinnedMessagePreview", room.PinnedMessagePreview, bannedTerms, violations);
+                CheckText($"Room[{room.Title}].MessengerWindowStatus", room.MessengerWindowStatus, bannedTerms, violations);
+
+                IReadOnlyList<ChatMessageItem> messages = await showcase.LoadMessagesAsync(room.RoomId).ConfigureAwait(true);
+                foreach (ChatMessageItem msg in messages)
+                {
+                    CheckText($"Room[{room.Title}].Msg[{msg.RoomSeq}]", msg.Body, bannedTerms, violations);
+                }
+            }
+
+            IReadOnlyList<QuickReplyTemplate> quickReplies = await showcase.LoadQuickRepliesAsync().ConfigureAwait(true);
+            foreach (QuickReplyTemplate qr in quickReplies)
+            {
+                CheckText($"QuickReply[{qr.Shortcut}].Title", qr.Title, bannedTerms, violations);
+                CheckText($"QuickReply[{qr.Shortcut}].Content", qr.Content, bannedTerms, violations);
+            }
+        }
+
+        Assert.True(
+            violations.Count == 0,
+            $"User-facing strings and showcase content must not contain technical jargon:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
+    }
+
+    private static void CheckText(string label, string? value, string[] bannedTerms, List<string> violations)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return;
+        }
+
+        for (int i = 0; i < bannedTerms.Length; i++)
+        {
+            string term = bannedTerms[i];
+            if (value.Contains(term, StringComparison.OrdinalIgnoreCase))
+            {
+                violations.Add($"{label} contains '{term}': {value}");
+            }
+        }
+    }
+
+    private static void CheckResourceDictionary(
+        string fileName,
+        Dictionary<string, string> entries,
+        string[] bannedTerms,
+        List<string> violations)
+    {
+        foreach (KeyValuePair<string, string> kv in entries)
+        {
+            for (int i = 0; i < bannedTerms.Length; i++)
+            {
+                string term = bannedTerms[i];
+                if (kv.Value.Contains(term, StringComparison.OrdinalIgnoreCase))
+                {
+                    violations.Add($"{fileName}[{kv.Key}] contains '{term}': {kv.Value}");
+                }
+            }
+        }
     }
 
     private static string FindRepoRoot()
