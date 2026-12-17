@@ -10,6 +10,7 @@ using Npgsql;
 using Nx.Abstractions.Identifiers;
 using Nx.Abstractions.Oidc;
 using Nx.Abstractions.Registry;
+using Nx.Application.Chat;
 using Nx.Application.Identity;
 using Nx.Host.Configuration;
 using Nx.Infrastructure.Migrations;
@@ -71,6 +72,7 @@ public static partial class Program
             }
 
             PostgresIdentityStore store = new(dataSource);
+            PostgresChatStore chatStore = new(dataSource);
             ConnectionNonceStore nonceStore = new(TimeProvider.System);
             UuidV7IdGenerator idGenerator = new();
 
@@ -110,7 +112,14 @@ public static partial class Program
                         loggerFactory.CreateLogger<IdentitySessionService>(),
                         options.ServerId);
                     return (service, nonceStore.ClearConnection);
-                });
+                },
+                chatFactory: realtime => new ChatRoomService(
+                    chatStore,
+                    store,
+                    realtime,
+                    idGenerator,
+                    TimeProvider.System,
+                    loggerFactory.CreateLogger<ChatRoomService>()));
 
             await using (runtime.ConfigureAwait(false))
             {

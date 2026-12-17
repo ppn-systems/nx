@@ -8,6 +8,9 @@ using System.Linq;
 using System.Reflection;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
+using Nx.Contracts.Chat;
+using Nx.Contracts.Chat.C2S;
+using Nx.Contracts.Chat.S2C;
 using Nx.Contracts.Common;
 using Nx.Contracts.Common.C2S;
 using Nx.Contracts.Common.S2C;
@@ -26,6 +29,8 @@ public sealed class ProtocolContractGuardTests
     private const ushort NalixReservedMax = 0x00FF;
     private const ushort IdentityBandStart = 0x1000;
     private const ushort IdentityBandEnd = 0x13FF;
+    private const ushort ChatBandStart = 0x2000;
+    private const ushort ChatBandEnd = 0x2FFF;
     private const ushort SharedBandStart = 0x7F00;
     private const ushort SharedBandEnd = 0x7FFF;
 
@@ -240,6 +245,226 @@ public sealed class ProtocolContractGuardTests
         using SessionRevoked revokedCopy = SessionRevoked.Deserialize(revoked.Serialize());
         Assert.Equal(sessionId, revokedCopy.DeviceSessionId);
         Assert.Equal(SessionRevokeReasonWire.TokenReuseDetected, revokedCopy.Reason);
+    }
+
+    [Fact]
+    public void ChatOpCode_StaysWithinChatBandAndBindsEveryConstant()
+    {
+        (Type Type, ushort OpCode)[] packets = [.. GetPacketOpCodes(typeof(ChatOpCode).Assembly)];
+        Assert.NotEmpty(packets);
+
+        foreach ((Type type, ushort opCode) in packets)
+        {
+            Assert.True(
+                opCode >= ChatBandStart && opCode <= ChatBandEnd,
+                $"{type.Name} uses 0x{opCode:X4}, outside 0x{ChatBandStart:X4}-0x{ChatBandEnd:X4}.");
+        }
+
+        HashSet<ushort> used = [.. packets.Select(static p => p.OpCode)];
+        ushort[] declared =
+        [
+            .. typeof(ChatOpCode)
+                .GetFields(BindingFlags.Public | BindingFlags.Static)
+                .Where(static f => f.IsLiteral && f.FieldType == typeof(ushort))
+                .Select(static f => (ushort)f.GetValue(null)!),
+        ];
+
+        Assert.NotEmpty(declared);
+        Assert.All(declared, op => Assert.Contains(op, used));
+    }
+
+    [Fact]
+    public void ChatPackets_RoundTrip_PreservesPayloads()
+    {
+        Guid roomId = Guid.Parse("01930000-0000-7000-8000-000000000010");
+        Guid member1 = Guid.Parse("01930000-0000-7000-8000-000000000011");
+        Guid member2 = Guid.Parse("01930000-0000-7000-8000-000000000012");
+        Guid messageId = Guid.Parse("01930000-0000-7000-8000-000000000013");
+        Guid replyToId = Guid.Parse("01930000-0000-7000-8000-000000000014");
+        Guid clientMsgId = Guid.Parse("01930000-0000-7000-8000-000000000015");
+
+        using OpenDirectRoom openDm = new() { PeerMemberId = member2 };
+        using OpenDirectRoom openDmCopy = OpenDirectRoom.Deserialize(openDm.Serialize());
+        Assert.Equal(member2, openDmCopy.PeerMemberId);
+
+        using CreateChannel createChannel = new()
+        {
+            Kind = RoomKindWire.PrivateChannel,
+            Name = "Kỹ thuật",
+            Topic = "Trao đổi nội bộ",
+            PostPolicy = RoomPostPolicyWire.ModeratorsOnly,
+            InitialMemberIds = [member1, member2],
+        };
+        using CreateChannel createChannelCopy = CreateChannel.Deserialize(createChannel.Serialize());
+        Assert.Equal(RoomKindWire.PrivateChannel, createChannelCopy.Kind);
+        Assert.Equal("Kỹ thuật", createChannelCopy.Name);
+        Assert.Equal(RoomPostPolicyWire.ModeratorsOnly, createChannelCopy.PostPolicy);
+        Assert.Equal([member1, member2], createChannelCopy.InitialMemberIds);
+
+        using OpenRoomReply openReply = new()
+        {
+            Status = OpStatus.Ok,
+            RoomId = roomId,
+            Kind = RoomKindWire.PublicChannel,
+            Created = true,
+            LastSeq = 42,
+            MetadataVersion = 3,
+        };
+        using OpenRoomReply openReplyCopy = OpenRoomReply.Deserialize(openReply.Serialize());
+        Assert.Equal(roomId, openReplyCopy.RoomId);
+        Assert.True(openReplyCopy.Created);
+        Assert.Equal(42, openReplyCopy.LastSeq);
+
+        using JoinPublicChannel join = new() { RoomId = roomId };
+        using JoinPublicChannel joinCopy = JoinPublicChannel.Deserialize(join.Serialize());
+        Assert.Equal(roomId, joinCopy.RoomId);
+
+        using AddRoomMembers addMembers = new() { RoomId = roomId, MemberIds = [member2] };
+        using AddRoomMembers addMembersCopy = AddRoomMembers.Deserialize(addMembers.Serialize());
+        Assert.Equal([member2], addMembersCopy.MemberIds);
+
+        using LeaveRoom leave = new() { RoomId = roomId };
+        using LeaveRoom leaveCopy = LeaveRoom.Deserialize(leave.Serialize());
+        Assert.Equal(roomId, leaveCopy.RoomId);
+
+        using SendMessage send = new()
+        {
+            RoomId = roomId,
+            ClientMessageId = clientMsgId,
+            ReplyToMessageId = replyToId,
+            Body = "Xin chào @all",
+            MentionIds = [member2],
+            MentionAll = true,
+        };
+        using SendMessage sendCopy = SendMessage.Deserialize(send.Serialize());
+        Assert.Equal(clientMsgId, sendCopy.ClientMessageId);
+        Assert.Equal(replyToId, sendCopy.ReplyToMessageId);
+        Assert.Equal("Xin chào @all", sendCopy.Body);
+        Assert.Equal([member2], sendCopy.MentionIds);
+        Assert.True(sendCopy.MentionAll);
+
+        using SendMessageReply sendReply = new()
+        {
+            Status = OpStatus.Ok,
+            RoomId = roomId,
+            ClientMessageId = clientMsgId,
+            MessageId = messageId,
+            RoomSeq = 7,
+            CreatedAtUnixMs = 1_797_000_001_000L,
+        };
+        using SendMessageReply sendReplyCopy = SendMessageReply.Deserialize(sendReply.Serialize());
+        Assert.Equal(messageId, sendReplyCopy.MessageId);
+        Assert.Equal(7, sendReplyCopy.RoomSeq);
+
+        using MarkRoomRead markRead = new() { RoomId = roomId, UpToRoomSeq = 7 };
+        using MarkRoomRead markReadCopy = MarkRoomRead.Deserialize(markRead.Serialize());
+        Assert.Equal(7, markReadCopy.UpToRoomSeq);
+
+        using SyncRooms syncRooms = new();
+        using SyncRooms syncRoomsCopy = SyncRooms.Deserialize(syncRooms.Serialize());
+        Assert.Equal(ChatOpCode.SyncRooms, syncRoomsCopy.OpCode);
+
+        using SyncRoomsReply syncRoomsReply = new()
+        {
+            Status = OpStatus.Ok,
+            Rooms =
+            [
+                new RoomSummaryWire
+                {
+                    RoomId = roomId,
+                    Kind = RoomKindWire.PublicChannel,
+                    Name = "chung",
+                    Topic = "Chung",
+                    PeerMemberId = Guid.Empty,
+                    LastSeq = 7,
+                    MetadataVersion = 1,
+                    MemberCount = 5,
+                    MyRole = RoomMemberRoleWire.Owner,
+                    LastReadSeq = 5,
+                    MentionCount = 1,
+                    UnreadCountCapped = 2,
+                    AllMentionCountCapped = 1,
+                },
+            ],
+        };
+        using SyncRoomsReply syncRoomsReplyCopy = SyncRoomsReply.Deserialize(syncRoomsReply.Serialize());
+        _ = Assert.Single(syncRoomsReplyCopy.Rooms);
+        Assert.Equal("chung", syncRoomsReplyCopy.Rooms[0].Name);
+        Assert.Equal(2, syncRoomsReplyCopy.Rooms[0].UnreadCountCapped);
+
+        MessageWire wireMessage = new()
+        {
+            MessageId = messageId,
+            RoomId = roomId,
+            RoomSeq = 7,
+            ModSeq = 7,
+            SenderId = member1,
+            ClientMessageId = clientMsgId,
+            Kind = MessageKindWire.User,
+            ReplyToMessageId = replyToId,
+            Body = "Nội dung tiếng Việt",
+            MentionIds = [member2],
+            MentionAll = false,
+            CreatedAtUnixMs = 1_797_000_001_000L,
+            EditedAtUnixMs = 0L,
+            IsRecalled = false,
+        };
+
+        using SyncRoom syncRoom = new() { RoomId = roomId, SinceModSeq = 3, Limit = 200 };
+        using SyncRoom syncRoomCopy = SyncRoom.Deserialize(syncRoom.Serialize());
+        Assert.Equal(3, syncRoomCopy.SinceModSeq);
+        Assert.Equal(200, syncRoomCopy.Limit);
+
+        using SyncRoomReply syncRoomReply = new()
+        {
+            Status = OpStatus.Ok,
+            RoomId = roomId,
+            HeadSeq = 7,
+            Limited = false,
+            Messages = [wireMessage],
+        };
+        using SyncRoomReply syncRoomReplyCopy = SyncRoomReply.Deserialize(syncRoomReply.Serialize());
+        Assert.Equal(7, syncRoomReplyCopy.HeadSeq);
+        _ = Assert.Single(syncRoomReplyCopy.Messages);
+        Assert.Equal("Nội dung tiếng Việt", syncRoomReplyCopy.Messages[0].Body);
+
+        using GetRoomHistory history = new() { RoomId = roomId, BeforeRoomSeq = 7, Limit = 50 };
+        using GetRoomHistory historyCopy = GetRoomHistory.Deserialize(history.Serialize());
+        Assert.Equal(7, historyCopy.BeforeRoomSeq);
+
+        using GetRoomHistoryReply historyReply = new()
+        {
+            Status = OpStatus.Ok,
+            RoomId = roomId,
+            HasMore = true,
+            Messages = [wireMessage],
+        };
+        using GetRoomHistoryReply historyReplyCopy = GetRoomHistoryReply.Deserialize(historyReply.Serialize());
+        Assert.True(historyReplyCopy.HasMore);
+        _ = Assert.Single(historyReplyCopy.Messages);
+
+        using RoomTimelineEvent timelineEvent = new()
+        {
+            RoomId = roomId,
+            RoomSeq = 7,
+            Kind = RoomTimelineEventKindWire.MessageCreated,
+            Message = wireMessage,
+        };
+        using RoomTimelineEvent timelineEventCopy = RoomTimelineEvent.Deserialize(timelineEvent.Serialize());
+        Assert.Equal(7, timelineEventCopy.RoomSeq);
+        Assert.Equal(messageId, timelineEventCopy.Message.MessageId);
+
+        using RoomListChangedEvent listChanged = new()
+        {
+            RoomId = roomId,
+            ChangeKind = RoomListChangeKindWire.ReadStateUpdated,
+            LastReadSeq = 7,
+            MentionCount = 0,
+            MetadataVersion = 1,
+        };
+        using RoomListChangedEvent listChangedCopy = RoomListChangedEvent.Deserialize(listChanged.Serialize());
+        Assert.Equal(RoomListChangeKindWire.ReadStateUpdated, listChangedCopy.ChangeKind);
+        Assert.Equal(7, listChangedCopy.LastReadSeq);
     }
 
     [Fact]

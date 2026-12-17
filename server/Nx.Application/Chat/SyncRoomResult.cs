@@ -1,0 +1,29 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System.Collections.Generic;
+using Nx.Domain.Chat;
+using Nx.Domain.Identifiers;
+
+namespace Nx.Application.Chat;
+
+/// <summary>
+/// Outcome of <see cref="IChatRoomService.SyncRoomAsync"/>.
+/// </summary>
+public sealed record SyncRoomResult
+{
+    /// <summary>Operation status.</summary>
+    public required ChatOperationStatus Status { get; init; }
+
+    /// <summary>Target room identifier.</summary>
+    public RoomId RoomId { get; init; }
+
+    /// <summary>Current room head sequence at read time.</summary>
+    public long HeadSeq { get; init; }
+
+    /// <summary>Whether pending changes exceeded the page limit and the newest page was returned.</summary>
+    public bool Limited { get; init; }
+
+    /// <summary>Returned messages ordered by ascending <see cref="MessageRecord.RoomSeq"/>.</summary>
+    public IReadOnlyList<MessageRecord> Messages { get; init; } = [];
+}

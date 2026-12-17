@@ -1,0 +1,26 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System.Collections.Generic;
+using Nx.Domain.Chat;
+using Nx.Domain.Identifiers;
+
+namespace Nx.Application.Chat;
+
+/// <summary>
+/// Outcome of <see cref="IChatRoomService.GetRoomHistoryAsync"/>.
+/// </summary>
+public sealed record GetRoomHistoryResult
+{
+    /// <summary>Operation status.</summary>
+    public required ChatOperationStatus Status { get; init; }
+
+    /// <summary>Target room identifier.</summary>
+    public RoomId RoomId { get; init; }
+
+    /// <summary>Whether older messages exist before the earliest returned item.</summary>
+    public bool HasMore { get; init; }
+
+    /// <summary>Returned messages ordered by ascending <see cref="MessageRecord.RoomSeq"/>.</summary>
+    public IReadOnlyList<MessageRecord> Messages { get; init; } = [];
+}
