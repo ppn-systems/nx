@@ -11,7 +11,9 @@ using Nalix.Runtime.Groups;
 using Nalix.Runtime.Handlers;
 using Nalix.Runtime.Middleware.Standard;
 using Nx.Abstractions.Realtime;
+using Nx.Application.Chat;
 using Nx.Application.Identity;
+using Nx.Handlers.Chat;
 using Nx.Handlers.Identity;
 using Nx.Handlers.Middleware;
 using Nx.Handlers.Protocol;
@@ -30,7 +32,8 @@ internal static partial class Startup
         NxHostOptions options,
         ILogger logger,
         Func<IRealtimePublisher, (IIdentitySessionService Service, Action<ulong>? OnConnectionRemoved)>? identityFactory = null,
-        Action<INetworkApplicationBuilder>? configureExtraHandlers = null)
+        Action<INetworkApplicationBuilder>? configureExtraHandlers = null,
+        Func<IRealtimePublisher, IChatRoomService>? chatFactory = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(logger);
@@ -41,7 +44,7 @@ internal static partial class Startup
 
         Action<ulong>? onConnectionRemoved = null;
         NxConnectionRegistry registry = new(connectionHub, id => onConnectionRemoved?.Invoke(id));
-        NxRealtimePublisher realtimePublisher = new(connectionHub, groupStore, registry);
+        NxRealtimePublisher realtimePublisher = new(connectionHub, connectionHub, groupStore, registry);
 
         IIdentitySessionService? identityService = null;
         if (identityFactory is not null)
@@ -49,12 +52,15 @@ internal static partial class Startup
             (identityService, onConnectionRemoved) = identityFactory(realtimePublisher);
         }
 
+        IChatRoomService? chatService = chatFactory is not null ? chatFactory(realtimePublisher) : null;
+
         NetworkApplication app = BuildCore(
             options,
             logger,
             connectionHub,
             registry,
             identityService,
+            chatService,
             realtimePublisher,
             configureExtraHandlers);
 
@@ -74,6 +80,7 @@ internal static partial class Startup
         ConnectionHub connectionHub,
         NxConnectionRegistry registry,
         IIdentitySessionService? identityService,
+        IChatRoomService? chatService,
         NxRealtimePublisher? realtimePublisher,
         Action<INetworkApplicationBuilder>? configureExtraHandlers)
     {
@@ -98,7 +105,12 @@ internal static partial class Startup
 
         if (identityService is not null && realtimePublisher is not null)
         {
-            _ = builder.MapHandlers(() => new IdentityHandlers(identityService, registry, realtimePublisher));
+            _ = builder.MapHandlers(() => new IdentityHandlers(identityService, registry, realtimePublisher, chatService));
+        }
+
+        if (chatService is not null)
+        {
+            _ = builder.MapHandlers(() => new ChatHandlers(chatService, registry));
         }
 
         configureExtraHandlers?.Invoke(builder);

@@ -1,0 +1,22 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+namespace Nx.Contracts.Chat;
+
+/// <summary>
+/// Wire representation of a member room-list or read-state change event kind.
+/// </summary>
+public enum RoomListChangeKindWire : byte
+{
+    /// <summary>Member joined or was added to a room.</summary>
+    Joined = 1,
+
+    /// <summary>Member left or was removed from a room.</summary>
+    Left = 2,
+
+    /// <summary>Member's read cursor or mention badge count changed on another device.</summary>
+    ReadStateUpdated = 3,
+
+    /// <summary>Room metadata (name, topic, or policy) was updated.</summary>
+    MetadataUpdated = 4,
+}

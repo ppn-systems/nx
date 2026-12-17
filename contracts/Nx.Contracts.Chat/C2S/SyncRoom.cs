@@ -1,0 +1,34 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using Nalix.Abstractions.Networking.Packets;
+using Nalix.Abstractions.Serialization;
+using Nalix.Codec.DataFrames;
+
+namespace Nx.Contracts.Chat.C2S;
+
+/// <summary>
+/// Requests state-based timeline catch-up (<c>mod_seq &gt; SinceModSeq</c>) for a room.
+/// </summary>
+[Packet]
+[PacketIdempotent]
+[GenerateFormatter]
+[SerializePackable(SerializeLayout.Explicit)]
+public sealed partial class SyncRoom : PacketBase<SyncRoom>, IPacketStaticOpcode
+{
+    /// <inheritdoc />
+    public static ushort StaticOpCode => ChatOpCode.SyncRoom;
+
+    /// <summary>Target room identifier.</summary>
+    [SerializeOrder(0)]
+    public Guid RoomId { get; set; }
+
+    /// <summary>Last applied modification sequence on this client.</summary>
+    [SerializeOrder(1)]
+    public long SinceModSeq { get; set; }
+
+    /// <summary>Maximum number of messages requested (server clamps to <c>1..500</c>).</summary>
+    [SerializeOrder(2)]
+    public int Limit { get; set; }
+}

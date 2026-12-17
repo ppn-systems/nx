@@ -1,0 +1,43 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using Nx.Domain.Identifiers;
+
+namespace Nx.Domain.Chat;
+
+/// <summary>
+/// Domain representation of a member's participation and read state in a room.
+/// </summary>
+public sealed record RoomMemberRecord
+{
+    /// <summary>Owning organization identifier.</summary>
+    public required OrganizationId OrganizationId { get; init; }
+
+    /// <summary>Room identifier.</summary>
+    public required RoomId RoomId { get; init; }
+
+    /// <summary>Member identifier.</summary>
+    public required MemberId MemberId { get; init; }
+
+    /// <summary>Role inside the room.</summary>
+    public RoomMemberRole Role { get; init; } = RoomMemberRole.Member;
+
+    /// <summary>UTC timestamp when the member joined.</summary>
+    public DateTimeOffset JoinedAt { get; init; }
+
+    /// <summary>Room sequence when the member joined.</summary>
+    public long JoinedSeq { get; init; }
+
+    /// <summary>Highest room sequence acknowledged as read by this member.</summary>
+    public long LastReadSeq { get; init; }
+
+    /// <summary>Direct <c>@user</c> mention count since <see cref="LastReadSeq"/>.</summary>
+    public int MentionCount { get; init; }
+
+    /// <summary>Notification preference.</summary>
+    public NotifyLevel NotifyLevel { get; init; } = NotifyLevel.Default;
+
+    /// <summary>Optional UTC timestamp until which notifications are muted.</summary>
+    public DateTimeOffset? MutedUntil { get; init; }
+}

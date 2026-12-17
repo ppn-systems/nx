@@ -37,7 +37,7 @@ public sealed class WireHelloHandlers
     [PacketOpcode(SharedOpCode.WireHello)]
     [PacketPermission(PermissionLevel.NONE)]
     [PacketEncryption(true)]
-    [PacketRateLimit(5, 5)]
+    [PacketRateLimit(120, 60)]
     [PacketTimeout(5_000)]
     public async ValueTask HandleWireHelloAsync(IPacketContext<WireHello> context)
     {

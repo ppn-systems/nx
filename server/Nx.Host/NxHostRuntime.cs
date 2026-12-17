@@ -29,6 +29,11 @@ internal sealed class NxHostRuntime : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await this.Application.DisposeAsync().ConfigureAwait(false);
+        if (this.RealtimePublisher is IAsyncDisposable asyncDisposable)
+        {
+            await asyncDisposable.DisposeAsync().ConfigureAwait(false);
+        }
+
         this.ConnectionRegistry.Dispose();
         this.GroupObserver.Dispose();
         this.ConnectionHub.Dispose();

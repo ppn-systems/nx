@@ -14,6 +14,7 @@ using Nx.Abstractions.Identifiers;
 using Nx.Abstractions.Realtime;
 using Nx.Abstractions.Registry;
 using Nx.Application.Identity;
+using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Infrastructure.Oidc;
@@ -438,6 +439,29 @@ public sealed class IdentitySessionServiceTests
         public List<(OrganizationId OrgId, MemberId MemberId, DeviceSessionId SessionId, SessionRevokeReason Reason)> DisconnectedSessions { get; } = [];
 
         public Task JoinAuthenticatedGroupsAsync(ulong connectionKey, OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+            => Task.CompletedTask;
+
+        public Task JoinRoomGroupsAsync(ulong connectionKey, OrganizationId organizationId, IReadOnlyList<RoomId> roomIds, CancellationToken ct = default)
+            => Task.CompletedTask;
+
+        public Task AddMemberToRoomGroupAsync(OrganizationId organizationId, MemberId memberId, RoomId roomId, CancellationToken ct = default)
+            => Task.CompletedTask;
+
+        public Task RemoveMemberFromRoomGroupAsync(OrganizationId organizationId, MemberId memberId, RoomId roomId, CancellationToken ct = default)
+            => Task.CompletedTask;
+
+        public Task PublishRoomMessageCreatedAsync(OrganizationId organizationId, MessageRecord message, ulong? excludeConnectionKey = null, CancellationToken ct = default)
+            => Task.CompletedTask;
+
+        public Task PublishRoomListChangedAsync(
+            OrganizationId organizationId,
+            MemberId memberId,
+            RoomId roomId,
+            RoomListChangeKind changeKind,
+            long lastReadSeq = 0,
+            int mentionCount = 0,
+            int metadataVersion = 0,
+            CancellationToken ct = default)
             => Task.CompletedTask;
 
         public Task DisconnectDeviceSessionAsync(OrganizationId organizationId, MemberId memberId, DeviceSessionId sessionId, SessionRevokeReason reason, CancellationToken ct = default)

@@ -11,6 +11,7 @@ using Nalix.Codec.Extensions;
 using Nalix.Codec.Pooling;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Realtime;
+using Nx.Application.Chat;
 using Nx.Application.Identity;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
@@ -33,11 +34,13 @@ public sealed class IdentityHandlers
     private readonly IIdentitySessionService _identityService;
     private readonly NxConnectionRegistry _registry;
     private readonly IRealtimePublisher _realtime;
+    private readonly IChatRoomService? _chatService;
 
     internal IdentityHandlers(
         IIdentitySessionService identityService,
         NxConnectionRegistry registry,
-        IRealtimePublisher realtime)
+        IRealtimePublisher realtime,
+        IChatRoomService? chatService = null)
     {
         ArgumentNullException.ThrowIfNull(identityService);
         ArgumentNullException.ThrowIfNull(registry);
@@ -46,13 +49,14 @@ public sealed class IdentityHandlers
         _identityService = identityService;
         _registry = registry;
         _realtime = realtime;
+        _chatService = chatService;
     }
 
     /// <summary>Opcode <c>0x1000</c>. Mints a single-use OIDC nonce bound to this connection.</summary>
     [PacketOpcode(IdentityOpCode.BeginOidcSignIn)]
     [PacketPermission(PermissionLevel.ESTABLISHED)]
     [PacketEncryption(true)]
-    [PacketRateLimit(10, 5)]
+    [PacketRateLimit(60, 60)]
     [PacketTimeout(5_000)]
     public ValueTask HandleBeginOidcSignInAsync(IPacketContext<BeginOidcSignIn> context)
     {
@@ -83,7 +87,7 @@ public sealed class IdentityHandlers
     [PacketOpcode(IdentityOpCode.CompleteOidcSignIn)]
     [PacketPermission(PermissionLevel.ESTABLISHED)]
     [PacketEncryption(true)]
-    [PacketRateLimit(10, 5)]
+    [PacketRateLimit(60, 60)]
     [PacketTimeout(10_000)]
     public async ValueTask HandleCompleteOidcSignInAsync(IPacketContext<CompleteOidcSignIn> context)
     {
@@ -114,6 +118,11 @@ public sealed class IdentityHandlers
             await _realtime
                 .JoinAuthenticatedGroupsAsync(connection.ConnectionId, outcome.OrganizationId, outcome.MemberId, ct)
                 .ConfigureAwait(false);
+
+            if (_chatService is not null && _registry.TryBuildRequestContext(connection, ct, out NxRequestContext rc))
+            {
+                await _chatService.BindConnectionRoomsAsync(rc, ct).ConfigureAwait(false);
+            }
         }
 
         PacketScope<CompleteOidcSignInReply> lease = PacketFactory<CompleteOidcSignInReply>.Acquire();
@@ -179,6 +188,11 @@ public sealed class IdentityHandlers
             await _realtime
                 .JoinAuthenticatedGroupsAsync(connection.ConnectionId, outcome.OrganizationId, outcome.MemberId, ct)
                 .ConfigureAwait(false);
+
+            if (_chatService is not null && _registry.TryBuildRequestContext(connection, ct, out NxRequestContext rc))
+            {
+                await _chatService.BindConnectionRoomsAsync(rc, ct).ConfigureAwait(false);
+            }
         }
 
         PacketScope<AuthenticateSessionReply> lease = PacketFactory<AuthenticateSessionReply>.Acquire();

@@ -1,0 +1,25 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+namespace Nx.Domain.Chat;
+
+/// <summary>
+/// Coarse push notification trigger reason stored in <c>notification_outbox</c> (no message text).
+/// </summary>
+public enum NotificationReason : short
+{
+    /// <summary>New message in a 1-1 direct message room.</summary>
+    DirectMessage = 1,
+
+    /// <summary>Member was directly mentioned (<c>@user</c>).</summary>
+    DirectMention = 2,
+
+    /// <summary>Channel-wide <c>@all</c> mention.</summary>
+    MentionAll = 3,
+
+    /// <summary>Inline quote-reply to the member's message.</summary>
+    QuoteReply = 4,
+
+    /// <summary>New message in a channel with <see cref="NotifyLevel.All"/>.</summary>
+    ChannelMessage = 5,
+}

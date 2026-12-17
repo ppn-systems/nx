@@ -7,6 +7,23 @@
 0x1006 Nx.Contracts.Identity.C2S.SignOutSession | 0:AllDevices:Boolean
 0x1008 Nx.Contracts.Identity.C2S.RevokeDeviceSession | 0:TargetMemberId:Guid | 1:TargetDeviceSessionId:Guid
 0x1200 Nx.Contracts.Identity.S2C.SessionRevoked | 0:DeviceSessionId:Guid | 1:Reason:SessionRevokeReasonWire
+0x2000 Nx.Contracts.Chat.C2S.OpenDirectRoom | 0:PeerMemberId:Guid
+0x2001 Nx.Contracts.Chat.S2C.OpenRoomReply | 0:Status:OpStatus | 1:RoomId:Guid | 2:Kind:RoomKindWire | 3:Created:Boolean | 4:LastSeq:Int64 | 5:MetadataVersion:Int32
+0x2002 Nx.Contracts.Chat.C2S.CreateChannel | 0:Kind:RoomKindWire | 1:Name:String | 2:Topic:String | 3:PostPolicy:RoomPostPolicyWire | 4:InitialMemberIds:Guid[]
+0x2004 Nx.Contracts.Chat.C2S.JoinPublicChannel | 0:RoomId:Guid
+0x2006 Nx.Contracts.Chat.C2S.AddRoomMembers | 0:RoomId:Guid | 1:MemberIds:Guid[]
+0x2008 Nx.Contracts.Chat.C2S.LeaveRoom | 0:RoomId:Guid
+0x2010 Nx.Contracts.Chat.C2S.SendMessage | 0:RoomId:Guid | 1:ClientMessageId:Guid | 2:ReplyToMessageId:Guid | 3:Body:String | 4:MentionIds:Guid[] | 5:MentionAll:Boolean
+0x2011 Nx.Contracts.Chat.S2C.SendMessageReply | 0:Status:OpStatus | 1:RoomId:Guid | 2:ClientMessageId:Guid | 3:MessageId:Guid | 4:RoomSeq:Int64 | 5:CreatedAtUnixMs:Int64
+0x2012 Nx.Contracts.Chat.C2S.MarkRoomRead | 0:RoomId:Guid | 1:UpToRoomSeq:Int64
+0x2020 Nx.Contracts.Chat.C2S.SyncRooms | 
+0x2021 Nx.Contracts.Chat.S2C.SyncRoomsReply | 0:Status:OpStatus | 1:Rooms:RoomSummaryWire[]
+0x2022 Nx.Contracts.Chat.C2S.SyncRoom | 0:RoomId:Guid | 1:SinceModSeq:Int64 | 2:Limit:Int32
+0x2023 Nx.Contracts.Chat.S2C.SyncRoomReply | 0:Status:OpStatus | 1:RoomId:Guid | 2:HeadSeq:Int64 | 3:Limited:Boolean | 4:Messages:MessageWire[]
+0x2024 Nx.Contracts.Chat.C2S.GetRoomHistory | 0:RoomId:Guid | 1:BeforeRoomSeq:Int64 | 2:Limit:Int32
+0x2025 Nx.Contracts.Chat.S2C.GetRoomHistoryReply | 0:Status:OpStatus | 1:RoomId:Guid | 2:HasMore:Boolean | 3:Messages:MessageWire[]
+0x2800 Nx.Contracts.Chat.S2C.RoomTimelineEvent | 0:RoomId:Guid | 1:RoomSeq:Int64 | 2:Kind:RoomTimelineEventKindWire | 3:Message:MessageWire
+0x2801 Nx.Contracts.Chat.S2C.RoomListChangedEvent | 0:RoomId:Guid | 1:ChangeKind:RoomListChangeKindWire | 2:LastReadSeq:Int64 | 3:MentionCount:Int32 | 4:MetadataVersion:Int32
 0x7F00 Nx.Contracts.Common.MutationResult | 0:Status:OpStatus | 1:RequestOpCode:UInt16
 0x7F01 Nx.Contracts.Common.C2S.WireHello | 0:ProtocolVersion:UInt16 | 1:Platform:ClientPlatform | 2:Build:String
 0x7F02 Nx.Contracts.Common.S2C.WireHelloReply | 0:Status:WireHelloStatus | 1:RequiredVersion:UInt16

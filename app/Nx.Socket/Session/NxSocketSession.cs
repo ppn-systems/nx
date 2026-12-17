@@ -24,7 +24,7 @@ namespace Nx.Socket.Session;
 /// Single-flight encrypted WebSocket transport wrapper around Nalix <see cref="WebSocketSession"/>
 /// with mandatory X25519 key pinning (<c>AllowTofu = false</c>) and <see cref="WireHello"/> negotiation.
 /// </summary>
-public sealed class NxSocketSession : IAsyncDisposable
+public sealed partial class NxSocketSession : IAsyncDisposable
 {
     private const int DefaultHelloTimeoutMs = 5_000;
     private const int DefaultAuthTimeoutMs = 10_000;

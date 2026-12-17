@@ -1,0 +1,18 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using Nx.Domain.Chat;
+
+namespace Nx.Abstractions.Persistence;
+
+/// <summary>
+/// Result of <see cref="IChatStore.AppendMessageAsync"/>.
+/// </summary>
+public sealed record ChatStoreAppendResult
+{
+    /// <summary>Transaction outcome status.</summary>
+    public required ChatStoreAppendStatus Status { get; init; }
+
+    /// <summary>Committed or idempotently matched message when <see cref="Status"/> is <see cref="ChatStoreAppendStatus.Appended"/> or <see cref="ChatStoreAppendStatus.Duplicate"/>.</summary>
+    public MessageRecord? Message { get; init; }
+}

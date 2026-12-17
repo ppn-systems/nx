@@ -1,0 +1,59 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using Nx.Domain.Identifiers;
+
+namespace Nx.Domain.Chat;
+
+/// <summary>
+/// Domain representation of a committed message in a room timeline.
+/// </summary>
+public sealed record MessageRecord
+{
+    /// <summary>Owning organization identifier.</summary>
+    public required OrganizationId OrganizationId { get; init; }
+
+    /// <summary>Unique message identifier (UUIDv7).</summary>
+    public required MessageId Id { get; init; }
+
+    /// <summary>Owning room identifier.</summary>
+    public required RoomId RoomId { get; init; }
+
+    /// <summary>Immutable per-room timeline sequence number.</summary>
+    public long RoomSeq { get; init; }
+
+    /// <summary>Per-room sequence of the latest mutation applied to this message.</summary>
+    public long ModSeq { get; init; }
+
+    /// <summary>Sender member identifier.</summary>
+    public required MemberId SenderId { get; init; }
+
+    /// <summary>Client-generated UUIDv7 idempotency key, or <see langword="null"/> for system messages.</summary>
+    public Guid? ClientMessageId { get; init; }
+
+    /// <summary>Message kind.</summary>
+    public MessageKind Kind { get; init; }
+
+    /// <summary>Inline quote-reply target in the same room, or <see langword="null"/> for top-level messages.</summary>
+    public MessageId? ReplyToMessageId { get; init; }
+
+    /// <summary>Message body text, or <see langword="null"/> after recall/purge.</summary>
+    public string? Body { get; init; }
+
+    /// <summary>Structured direct mention member identifiers.</summary>
+    public IReadOnlyList<MemberId> MentionIds { get; init; } = [];
+
+    /// <summary>Whether the message mentions all room members (<c>@all</c>).</summary>
+    public bool MentionAll { get; init; }
+
+    /// <summary>UTC creation timestamp.</summary>
+    public DateTimeOffset CreatedAt { get; init; }
+
+    /// <summary>UTC timestamp of last edit, or <see langword="null"/>.</summary>
+    public DateTimeOffset? EditedAt { get; init; }
+
+    /// <summary>UTC timestamp of recall/removal, or <see langword="null"/>.</summary>
+    public DateTimeOffset? RecalledAt { get; init; }
+}
