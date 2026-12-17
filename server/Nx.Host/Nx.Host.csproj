@@ -11,6 +11,10 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <InternalsVisibleTo Include="Nx.Host.Tests" />
+    </ItemGroup>
+
+    <ItemGroup>
         <PackageReference Include="Microsoft.Extensions.Logging.Console" />
         <PackageReference Include="Nalix.Abstractions" />
         <PackageReference Include="Nalix.Codec" />

@@ -2,8 +2,8 @@
 name: chat-domain
 description: >-
   Use when designing, implementing, reviewing or debugging the Nx internal-chat domain:
-  organizations, members, rooms (DM, public/private channel, thread), messages, the
-  per-room sequence (room_seq), client_msg_id idempotency, acks, reconnect catch-up and
+  organizations, members, rooms (DM, public/private channel), messages (with inline
+  quote-replies), the per-room sequence (room_seq), client_msg_id idempotency, acks, reconnect catch-up and
   gap detection, edit/recall, reactions, mentions and notification rules, read receipts
   and unread counts, typing/presence, pins, attachment metadata, Vietnamese-aware message
   search, retention/purge, audited "oversee" reads, in-node fan-out, large channels, or
@@ -21,8 +21,9 @@ numbers are assigned by whoever owns the protocol catalog.
 ## Model (hierarchy)
 
 `Organization` → `Member` → `Room` (`dm` | `channel_public` | `channel_private`) → `Message`.
-A **thread** is a child of a room, identified by its root message; replies are messages
-in the same room with `thread_root_seq` set. All rows carry `org_id`.
+Replies are **inline quote-replies** in the same room's main timeline
+(`reply_to_message_id` / `ReplyToMessageId`, Zalo/Telegram style) — no child thread
+rooms. All entities use `Guid` (`Guid.CreateVersion7()`) primary keys and carry `org_id`.
 
 ## Non-negotiables
 
@@ -34,9 +35,15 @@ in the same room with `thread_root_seq` set. All rows carry `org_id`.
   last_seq`. Never order by timestamps, never let a client pick a seq, never use a
   global sequence (holes on rollback; contention across rooms).
 - **Every timeline change consumes one room_seq** (new message, edit, recall, reaction
-  change, pin/unpin, thread summary change). New message: `seq = mod_seq = n`. Mutation:
+  change, pin/unpin). New message: `seq = mod_seq = n`. Mutation:
   `mod_seq = n` on the affected row(s). The room event stream is therefore **gapless**
   (rollback also rolls back the counter), which is what makes gap detection exact.
+- **Per-verb C2S write packets and typed replies.** Every write is an individual per-verb
+  C2S packet (`SendMessage`, `EditMessage`, `RecallMessage`, `ToggleReaction`,
+  `MarkRoomRead`, etc.) — never a multiplexed `ChatCommand`. Status-only writes return
+  minimal `MutationResult` (`Status`, `RequestOpCode`); writes returning created `Guid`
+  IDs or `long RoomSeq` return dedicated `*Reply` packets (`SendMessageReply`,
+  `OpenRoomReply`).
 - **Idempotent send.** Client generates `client_msg_id` (UUIDv7) once per logical
   message and reuses it on every retry. `UNIQUE (org_id, sender_id, client_msg_id)`.
   Duplicate → return the original ack (same `id`, `seq`, `created_at`), never a second
@@ -69,8 +76,10 @@ in the same room with `thread_root_seq` set. All rows carry `org_id`.
 | Decision | Rationale |
 | :--- | :--- |
 | One counter per room (`room.last_seq`) serialized by the room row lock | Gapless per-room stream; commit order == seq order; chat write rates per room are low. |
-| Threads share the parent room's seq space | One cursor per room covers replies; no per-thread sync machinery (Mattermost/Rocket.Chat lesson: `RootId`/`tmid` on the message). |
-| PK `(room_id, seq)`, public id `id` = UUIDv7 | Range scans by room are the hot path; UUIDv7 is stable, time-ordered, safe to expose. |
+| Inline quote-replies (`reply_to_message_id` / `ReplyToMessageId`) in the main timeline | Zalo/Telegram style; one timeline and one cursor per room with no child thread rooms or separate thread sync/unread state. |
+| `Guid` (`Guid.CreateVersion7()`) PK on all entities + per-room monotonic `long RoomSeq` (1, 2, 3...) | Time-ordered, globally unique PKs safe to expose; `(room_id, seq)` unique index serves hot-path range scans. |
+| Individual per-verb C2S write packets (`SendMessage`, `EditMessage`, `RecallMessage`, `ToggleReaction`, `MarkRoomRead`, etc.) | Explicit typed contracts and opcode routing; never a multiplexed `ChatCommand`. |
+| `MutationResult` (`Status`, `RequestOpCode`) vs dedicated `*Reply` packets | Minimal `MutationResult` for status-only writes; dedicated `SendMessageReply` / `OpenRoomReply` when returning created `Guid` IDs or `long RoomSeq`. |
 | DM = room with `(dm_low, dm_high)` + partial unique index | Exactly one DM per pair; create = insert-on-conflict then select. |
 | "Group chat" = private channel | One model; EYC "group" maps here. Auto-groups = **managed channels** (membership synced from directory, users cannot leave). |
 | Read state = `room_member.last_read_seq` (monotonic, `GREATEST`) | Mattermost `LastViewedAt`/Rocket.Chat `ls` lesson, but seq-based so it is exact. |
@@ -96,6 +105,8 @@ in the same room with `thread_root_seq` set. All rows carry `org_id`.
 - Storing presigned URLs in the DB or in message payloads (they expire; issue on demand).
 - Push notification payload containing body, preview, file name or channel name.
 - Any table, cache or index without `org_id` as the leading tenant key.
+- Multiplexing writes through a generic `ChatCommand` packet, or returning `MutationResult` when the client needs created `Guid` IDs or `long RoomSeq`.
+- Modelling replies as child thread rooms instead of inline `reply_to_message_id` quote-replies.
 
 ## Fan-out rules (Nalix, verified APIs)
 

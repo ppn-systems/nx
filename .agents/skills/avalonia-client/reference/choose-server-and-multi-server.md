@@ -45,7 +45,7 @@ flowchart TD
   - `schemaVersion`
   - `serverId`: EYC-issued and stable. It is the local identity of the server.
   - `displayName`, `logoFileUrl?`
-  - `nalix`: a list of endpoints `{ transport: "ws"|"tcp", url|host, port, path?, tls }`.
+  - `webSocketUrl`: Nalix `WebSocketSession` endpoint URL (`wss://` in production; `ws://` allowed only in local development).
   - `serverPublicKey`: X25519 hex, the key the Nalix handshake will prove.
   - `signIn`: a list of `{ provider: "google"|"entra", clientId, tenant?, scopes }`.
   - `minClientVersion`, `latestClientVersion`
@@ -101,7 +101,7 @@ flowchart TD
   - account disabled
   - EYC unavailable (retry later)
   - clock skew
-- **Protocol handshake:** immediately after connecting, `Nx.Socket` sends `C2S/WireHello`
+- **Protocol handshake:** immediately after connecting via `WebSocketSession` (`wss://` in production; `ws://` allowed only in local development), `Nx.Socket` sends `C2S/WireHello`
   (`0x7F01`, `ProtocolVersion`, `ClientPlatform`, `Build`) and expects `S2C/WireHelloReply`
   (`0x7F02`) with an exact `WireProtocol.Version ==` match before any auth or app opcode. On
   `VersionMismatch`, the server disconnects; prompt the user to update.
@@ -115,7 +115,7 @@ flowchart TD
 ## Multi-server / multi-account
 
 - **Registry:** an app-scope `servers.db` (or JSON with a source-gen context).
-  - Fields: list of servers (`serverId`, displayName, origin, endpoints, pinned key, order,
+  - Fields: list of servers (`serverId`, displayName, origin, `webSocketUrl`, pinned key, order,
     lastDiscoveryAt, lastEycCheckAt) plus the accounts per server (`orgId`, `accountId`, display
     name, avatar file id).
   - It contains no messages and no tokens.

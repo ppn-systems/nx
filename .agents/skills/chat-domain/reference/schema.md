@@ -6,8 +6,10 @@ belong to the auth domain and are only referenced here.
 
 ## Conventions
 
-- IDs: `uuid` generated in the app with `Guid.CreateVersion7()` (time-ordered). Never
-  expose `room_seq` alone as an identity; message identity is `id` or `(room_id, seq)`.
+- IDs: `uuid` primary keys (`id uuid PRIMARY KEY`) generated in the app with
+  `Guid.CreateVersion7()` (time-ordered) for all entities, plus per-room monotonic
+  `long RoomSeq` (`seq bigint`, 1, 2, 3...) for timeline ordering. Never expose
+  `room_seq` alone as an identity; message identity is `id` or `(room_id, seq)`.
 - `org_id uuid NOT NULL` on every table, first column of every secondary index that
   serves a tenant query. Every statement includes `org_id = @OrgId`.
 - Times: `timestamptz`, server clock, UTC. Enums: `smallint` with C# enums (no PG enums;
@@ -115,40 +117,38 @@ TBD: whether a new member of a private channel sees history before `joined_seq`
 
 ```sql
 CREATE TABLE message (
-  org_id          uuid NOT NULL,
-  room_id         uuid NOT NULL REFERENCES room(id),
-  seq             bigint NOT NULL,            -- position; room_seq at creation
-  mod_seq         bigint NOT NULL,            -- room_seq of the latest change to this row
-  id              uuid NOT NULL UNIQUE,       -- public id (UUIDv7)
-  sender_id       uuid NOT NULL,
-  client_msg_id   uuid,                       -- NULL for system messages
-  kind            smallint NOT NULL,          -- 0 user, 1 system
-  thread_root_seq bigint,                     -- NULL = top level
-  body            text,                       -- NULL after recall / purge
-  body_format     smallint NOT NULL DEFAULT 0,-- plain+mention tokens; markdown subset TBD
-  mention_all     boolean NOT NULL DEFAULT false,
+  org_id           uuid NOT NULL,
+  id               uuid PRIMARY KEY,             -- Guid.CreateVersion7()
+  room_id          uuid NOT NULL REFERENCES room(id),
+  seq              bigint NOT NULL,              -- per-room monotonic RoomSeq (1, 2, 3...)
+  mod_seq          bigint NOT NULL,              -- room_seq of the latest change to this row
+  sender_id        uuid NOT NULL,
+  client_msg_id    uuid,                         -- NULL for system messages
+  kind             smallint NOT NULL,            -- 0 user, 1 system
+  reply_to_message_id uuid REFERENCES message(id), -- inline quote-reply in same room; NULL = top level
+  body             text,                         -- NULL after recall / purge
+  body_format      smallint NOT NULL DEFAULT 0,  -- plain+mention tokens; markdown subset TBD
+  mention_all      boolean NOT NULL DEFAULT false,
   attachment_count smallint NOT NULL DEFAULT 0,
-  reply_count     integer NOT NULL DEFAULT 0, -- root only
-  last_reply_seq  bigint,                     -- root only
-  edited_at       timestamptz,
-  recalled_at     timestamptz,
-  recalled_by     uuid,                       -- sender (recall) or moderator (removal)
-  pinned_at       timestamptz,
-  pinned_by       uuid,
-  created_at      timestamptz NOT NULL DEFAULT now(),
-  search_tsv      tsvector GENERATED ALWAYS AS
-                    (to_tsvector('nx_vi'::regconfig, coalesce(body, ''))) STORED,
-  PRIMARY KEY (room_id, seq),
+  edited_at        timestamptz,
+  recalled_at      timestamptz,
+  recalled_by      uuid,                         -- sender (recall) or moderator (removal)
+  pinned_at        timestamptz,
+  pinned_by        uuid,
+  created_at       timestamptz NOT NULL DEFAULT now(),
+  search_tsv       tsvector GENERATED ALWAYS AS
+                     (to_tsvector('nx_vi'::regconfig, coalesce(body, ''))) STORED,
+  UNIQUE (room_id, seq),
   CHECK (mod_seq >= seq)
 );
 CREATE UNIQUE INDEX ux_message_idem ON message (org_id, sender_id, client_msg_id)
   WHERE client_msg_id IS NOT NULL;
-CREATE INDEX ix_message_sync    ON message (room_id, mod_seq);
-CREATE INDEX ix_message_thread  ON message (room_id, thread_root_seq, seq)
-  WHERE thread_root_seq IS NOT NULL;
-CREATE INDEX ix_message_pinned  ON message (room_id, seq) WHERE pinned_at IS NOT NULL;
-CREATE INDEX ix_message_fts     ON message USING gin (search_tsv);
-CREATE INDEX ix_message_created ON message (org_id, created_at); -- retention sweeps
+CREATE INDEX ix_message_sync     ON message (room_id, mod_seq);
+CREATE INDEX ix_message_reply_to ON message (room_id, reply_to_message_id)
+  WHERE reply_to_message_id IS NOT NULL;
+CREATE INDEX ix_message_pinned   ON message (room_id, seq) WHERE pinned_at IS NOT NULL;
+CREATE INDEX ix_message_fts      ON message USING gin (search_tsv);
+CREATE INDEX ix_message_created  ON message (org_id, created_at); -- retention sweeps
 ```
 
 Body is plain text with inline mention tokens (format TBD, e.g. `<@member-uuid>` /
@@ -208,25 +208,15 @@ CREATE TABLE attachment (
 CREATE INDEX ix_attachment_msg ON attachment (room_id, seq) WHERE room_id IS NOT NULL;
 CREATE INDEX ix_attachment_orphan ON attachment (created_at) WHERE room_id IS NULL;
 
-CREATE TABLE thread_follow (
-  org_id        uuid NOT NULL,
-  room_id       uuid NOT NULL,
-  root_seq      bigint NOT NULL,
-  member_id     uuid NOT NULL,
-  following     boolean NOT NULL DEFAULT true,
-  last_read_seq bigint NOT NULL DEFAULT 0,
-  PRIMARY KEY (room_id, root_seq, member_id)
-);
-CREATE INDEX ix_thread_follow_member ON thread_follow (org_id, member_id) WHERE following;
-
 CREATE TABLE draft (
-  org_id          uuid NOT NULL,
-  member_id       uuid NOT NULL,
-  room_id         uuid NOT NULL,
-  thread_root_seq bigint NOT NULL DEFAULT 0, -- 0 = room composer
-  body            text NOT NULL,
-  updated_at      timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (member_id, room_id, thread_root_seq)
+  org_id              uuid NOT NULL,
+  id                  uuid PRIMARY KEY,         -- Guid.CreateVersion7()
+  member_id           uuid NOT NULL,
+  room_id             uuid NOT NULL,
+  reply_to_message_id uuid,                     -- optional quoted message
+  body                text NOT NULL,
+  updated_at          timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (member_id, room_id)
 );
 
 CREATE TABLE privileged_read_audit (      -- append-only
@@ -249,7 +239,7 @@ CREATE TABLE notification_outbox (        -- written in the send tx; drained by 
   member_id  uuid NOT NULL,
   room_id    uuid NOT NULL,
   seq        bigint NOT NULL,
-  reason     smallint NOT NULL,             -- dm / mention / all / thread_reply / keyword
+  reason     smallint NOT NULL,             -- dm / mention / all / quote_reply / keyword
   attempts   smallint NOT NULL DEFAULT 0,
   due_at     timestamptz NOT NULL DEFAULT now()
 );
@@ -273,22 +263,24 @@ CREATE INDEX ix_outbox_due ON notification_outbox (due_at);
    INSERT INTO message_mention ...;                    -- direct mentions only
    UPDATE room_member SET mention_count = mention_count + 1
      WHERE room_id=@RoomId AND member_id = ANY(@Mentioned) AND member_id <> @Me;
-   -- thread reply: UPDATE message SET reply_count=reply_count+1, last_reply_seq=@Seq,
-   --               mod_seq=@Seq WHERE room_id=@RoomId AND seq=@RootSeq;
-   --               upsert thread_follow for sender (+ root author on first reply)
+   -- quote-reply: if @ReplyToMessageId IS NOT NULL, verify it exists in (@OrgId, @RoomId).
    INSERT INTO notification_outbox ...;                -- offline/eligible recipients
    COMMIT
    on 23505 (ux_message_idem): ROLLBACK, re-run step 2, return that ack.
 4. Enqueue the event on the room's single-writer fan-out queue.
 ```
 
-Mutations (edit, recall, react, pin) follow the same pattern: lock+bump `room.last_seq`,
-update the target row(s) setting `mod_seq = @Seq`, write revision rows, commit, fan out.
+`SendMessage` returns `SendMessageReply` (`MessageId`, `RoomSeq`, `CreatedAt`);
+`OpenRoom` returns `OpenRoomReply`. Status-only per-verb mutations (`EditMessage`,
+`RecallMessage`, `ToggleReaction`, `MarkRoomRead`, etc.) follow the same transaction
+pattern (lock+bump `room.last_seq`, update target row(s) setting `mod_seq = @Seq`, write
+revision rows, commit, fan out) and return minimal `MutationResult` (`Status`,
+`RequestOpCode`).
 
 ## Read-state and room list
 
 ```sql
--- MarkRead (clamped, monotonic)
+-- MarkRoomRead (clamped, monotonic)
 UPDATE room_member rm
    SET last_read_seq = GREATEST(rm.last_read_seq, LEAST(@Seq, r.last_seq)),
        mention_count = (SELECT count(*) FROM message_mention mm
@@ -302,7 +294,7 @@ RETURNING rm.last_read_seq, rm.mention_count;
 SELECT rm.room_id, r.kind, r.name, r.last_seq, r.meta_ver, rm.last_read_seq, rm.mention_count,
        (SELECT count(*) FROM (SELECT 1 FROM message m
           WHERE m.room_id = rm.room_id AND m.seq > rm.last_read_seq
-            AND m.thread_root_seq IS NULL AND m.kind = 0
+            AND m.kind = 0
             AND m.recalled_at IS NULL AND m.sender_id <> rm.member_id
           LIMIT 100) x) AS unread_capped,
        (SELECT count(*) FROM (SELECT 1 FROM message m
@@ -320,7 +312,7 @@ owns the org) and compute unread only for rooms where `last_seq > last_read_seq`
 ```sql
 -- Backfill older page
 SELECT ... FROM message WHERE room_id=@RoomId AND org_id=@OrgId
-   AND thread_root_seq IS NULL AND seq < @BeforeSeq ORDER BY seq DESC LIMIT @Limit;
+   AND seq < @BeforeSeq ORDER BY seq DESC LIMIT @Limit;
 -- Delta since cursor (new + changed rows, state-based)
 SELECT ... FROM message WHERE room_id=@RoomId AND org_id=@OrgId
    AND mod_seq > @Since ORDER BY mod_seq LIMIT @Limit + 1;   -- +1 detects "limited"

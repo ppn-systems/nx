@@ -1,6 +1,6 @@
 # Client SDK lifecycle (Avalonia: Windows, macOS, Android, iOS)
 
-Verified against Nalix `src/Nalix.SDK/Transport/*` (`TcpSession`, `WebSocketSession`, `TransportSession`,
+Verified against Nalix `src/Nalix.SDK/Transport/*` (`WebSocketSession`, `TransportSession`,
 `Internal/ReconnectSupervisor.cs`), `Options/TransportOptions.cs`, and `Options/WebSocketTransportOptions.cs`.
 Supported client platforms are **Windows, macOS, Android, and iOS only** (no Browser WASM head).
 
@@ -20,7 +20,7 @@ Supported client platforms are **Windows, macOS, Android, and iOS only** (no Bro
 TransportOptions t = new()
 {
     Address = server.Host,
-    Port = server.TcpPort,
+    Port = server.WsPort,                         // 443 in production (wss://host/ws/)
     ServerPublicKey = server.PinnedPublicKeyHex,  // from the EYC-verified server record, never user input
     AllowTofu = false,
     PersistTofuKey = false,
@@ -36,15 +36,19 @@ TransportOptions t = new()
     ConnectTimeoutMillis = 10_000,
 };
 
-// Primary transport for Windows, macOS, Android, and iOS:
-TransportSession session = new TcpSession(t);
+WebSocketTransportOptions ws = new()
+{
+    Path = "/ws/",
+    UseTls = true,
+};
+
+// Sole realtime transport across Windows, macOS, Android, and iOS:
+TransportSession session = new WebSocketSession(t, ws);
 ```
 
-- `TcpSession` is the primary transport for all supported platforms.
-- Optional WSS proxy fallback: after 2 consecutive TCP connect failures (not handshake/pin failures) when a
-  proxy `wss://` endpoint is configured, `Nx.Socket` may rebuild the session as
-  `new WebSocketSession(t, new WebSocketTransportOptions { Path = "/ws/", UseTls = true })`; retry TCP on next
-  app start. Pin failures never fall back.
+- `WebSocketSession` (connecting to `MapWebSocket<DefaultProtocol>()` on `/ws/`) is the **sole** realtime
+  transport across all 4 client platforms (Windows, macOS, Android, iOS) — works uniformly through Cloudflare
+  Tunnel, L7 proxies, firewalls, and mobile NATs.
 - `TimeSyncEnabled` (default true) gives a server clock offset; use it for "x minutes ago" and typing expiry, never
   for ordering (ordering = server sequence numbers).
 

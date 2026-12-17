@@ -39,16 +39,17 @@ Rules for everything that happens to a message after send, plus per-member state
 - Effect: copy body to `message_revision`, set `body = NULL`, `recalled_at/by`, unbind
   attachments (schedule object deletion per retention TBD), delete reactions and
   mentions rows, clear pin, decrement nothing historical. Row stays as tombstone so the
-  seq stream and thread structure stay intact; clients render "message recalled".
-- Recalling a thread root keeps replies; root shows tombstone.
+  seq stream and quote-reply references stay intact; clients render "message recalled".
+- Recalling a quoted message keeps replies; the quote snippet shows "message recalled".
 - Push notifications already delivered cannot be unsent; since pushes carry no text
   this leaks nothing. Clients must drop local copies of body/attachments on tombstone.
 - "Delete for me" (per-member hide) — TBD v1.
 
 ## Reactions
 
-- Set semantics per `(message, emoji, member)`; `React{on}` is idempotent (insert on
-  conflict do nothing / delete). No-op does not consume a seq.
+- Set semantics per `(message, emoji, member)`; `ToggleReaction` is an individual per-verb
+  C2S write packet returning `MutationResult` (`Status`, `RequestOpCode`). No-op does
+  not consume a seq.
 - Limits (TBD): ≤ 20 distinct emojis per message, ≤ 3 per member per message. Emoji
   normalized (strip skin-tone variation only if product decides — TBD), validated
   against an allowlist of Unicode emoji sequences; custom org emoji later.
@@ -61,17 +62,14 @@ Rules for everything that happens to a message after send, plus per-member state
   (bumps `mod_seq`) and emits a system message ("X pinned a message"). Cap pins per room
   (TBD 50). Pinned list = `ix_message_pinned` scan.
 
-## Threads
+## Inline quote-replies
 
-- Reply = message with `thread_root_seq` (root must be top-level, same room, not recalled
-  at reply time). No nested threads.
-- Root carries `reply_count`, `last_reply_seq`; updating them bumps the root's `mod_seq`
-  in the same `n` as the reply.
-- Followers (`thread_follow`): root author and every replier auto-follow; mentioned
-  members auto-follow; users can unfollow. Thread unread = replies with
-  `seq > thread_follow.last_read_seq`.
-- Thread replies do not increment room unread; they surface in a "Threads" view.
-- TBD: "also send to channel" checkbox.
+- Reply = message in the same room's main timeline with `reply_to_message_id` /
+  `ReplyToMessageId` set (Zalo/Telegram style) — no child thread rooms.
+- Target message must exist in the same `(org_id, room_id)`; quoting a recalled message
+  is allowed (quote preview renders "message recalled" and never leaks recalled content).
+- Quote-replies are regular timeline messages: they consume `room_seq`, increment room
+  unread, and require no separate thread-follow or thread-unread state.
 
 ## Mentions and notifications
 
@@ -89,7 +87,7 @@ Rules for everything that happens to a message after send, plus per-member state
 | Channel message | push | badge only | — | badge only |
 | `@user` | push | push | push (TBD) | badge + mention count, no push |
 | `@all` | push | push | — | badge only |
-| Thread reply (following) | push | push | — | badge only |
+| Quote-reply to your message | push | push | badge only (TBD) | badge only |
 
 - Defaults (TBD): DM/private ≤ threshold → `all`; public and large channels → `mentions`.
 - Push only when the member has no foreground-active connection (presence ≠ active) or
@@ -100,9 +98,10 @@ Rules for everything that happens to a message after send, plus per-member state
 
 ## Read receipts and unread
 
-- `MarkRead{room_id, seq}`: client sends when the newest visible message has been on
-  screen ≥ ~1 s, debounced (≤ 1 per room per 2 s). Server clamps to head, applies
-  `GREATEST`, recomputes `mention_count`, pushes own-device sync to `m:` group.
+- `MarkRoomRead{room_id, seq}` (per-verb packet returning `MutationResult`): client sends
+  when the newest visible message has been on screen ≥ ~1 s, debounced (≤ 1 per room per
+  2 s). Server clamps to head, applies `GREATEST`, recomputes `mention_count`, pushes
+  own-device sync to `m:` group.
 - Receipt visibility: DM → peer's `last_read_seq` ("seen"); channels ≤ threshold →
   "seen by" computed on demand from `room_member.last_read_seq >= seq`; channels above
   threshold → no seen-by. Receipt pushes to others are coalesced per room (≤ 1 per 2 s).
@@ -114,7 +113,7 @@ Rules for everything that happens to a message after send, plus per-member state
 ## Typing and presence (ephemeral, in memory on the org's node)
 
 - Typing: client sends `Typing{on}` at most every 3 s while composing, `off` on send/clear/
-  blur. Server keeps `(room, thread?, member) → expires_at` (TTL 6 s), relays to the `r:`
+  blur. Server keeps `(room, member) → expires_at` (TTL 6 s), relays to the `r:`
   group except sender, rate-limited per member. Disabled above the large-channel threshold
   (TBD: show "several people are typing" from count only).
 - Presence: derived from live connections per member (`active` / `away` (client idle
@@ -126,9 +125,9 @@ Rules for everything that happens to a message after send, plus per-member state
 
 ## Drafts
 
-- Stored per `(member, room, thread_root_seq)`; client saves after ~2 s idle, on room
-  switch and on app background; empty body deletes. Not sent over typing path. Max size
-  = message limit.
+- Stored per `(member, room)` (with optional `reply_to_message_id`); client saves after ~2 s
+  idle, on room switch and on app background; empty body deletes. Not sent over typing
+  path. Max size = message limit.
 
 ## Attachments (metadata side only)
 

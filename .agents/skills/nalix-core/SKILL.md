@@ -2,13 +2,12 @@
 name: nalix-core
 description: >-
   Use when writing or reviewing anything that touches Nalix in Nx: server hosting
-  (NetworkApplication builder, TCP/optional WebSocket bindings, options), handshake/
+  (NetworkApplication builder, WebSocket binding on /ws/, options), handshake/
   encryption/server key pinning, session resume, packet classes and opcodes (band
   table, wire compatibility), handlers and the Nx middleware order, ReplyAsync vs
   SendAsync, pooling/lifetime, fan-out groups, the Nx protocol-version handshake
-  (WireHello), the Avalonia client SDK connection lifecycle (native TCP + optional
-  WebSocket proxy fallback) and reconnect, or the internal seam that keeps Nalix
-  types out of domain code.
+  (WireHello), the Avalonia client SDK connection lifecycle (WebSocketSession) and
+  reconnect, or the internal seam that keeps Nalix types out of domain code.
 ---
 
 # Nalix Core — how Nx uses Nalix
@@ -93,9 +92,10 @@ the built-ins to re-order. Detail: `reference/handlers-and-middleware.md`.
 
 ## Decisions (with one-line rationale)
 
-- **Transports:** `TcpSession` is primary for all supported clients (Windows, macOS, Android, iOS — no
-  Browser WASM head). `WebSocketSession` is optional fallback (e.g., WSS on 443 through reverse proxies when
-  TCP is blocked). *School/enterprise firewalls often block non-443 ports.*
+- **Transports:** WebSocket (`MapWebSocket<DefaultProtocol>()` on `/ws/` on server, `WebSocketSession` in
+  `app/Nx.Socket` on client) is the **sole** realtime transport across all 4 client platforms (Windows,
+  macOS, Android, iOS — no Browser WASM head). *Works uniformly through Cloudflare Tunnel, L7 proxies,
+  firewalls, and mobile NATs.*
 - **TLS for WSS ends at the reverse proxy.** The Nalix WS listener has no TLS. Nalix AEAD still runs inside.
   *Pinning, not TLS, is what stops a fake server.*
 - **App auth never depends on Nalix resume.** Resume is a latency optimisation (`SessionTtl` default 5 min,

@@ -16,6 +16,9 @@
 - **Stable keys:** item identity is the server message id. For optimistic items it is the
   client message id until the server ack arrives. Then replace the item in place. Never
   remove+add, because that resets the container and loses the anchor.
+- **Replies:** inline quote-replies (Zalo/Telegram style via `ReplyToMessageId`) in the main
+  timeline instead of a separate Slack-style thread side pane. Tapping the quote header jumps to
+  the referenced message.
 - Set `VirtualizingStackPanel.CacheLength` modestly (e.g. 1–2 viewport heights) so fast scroll
   stays smooth without realizing hundreds of containers. Tune per head; mobile uses less.
 
@@ -140,7 +143,8 @@
   Avalonia 12's data-transfer APIs. The legacy `IDataObject` is gone in 12. Large pasted text
   stays text.
 - **Edit mode:** Up-arrow on an empty composer edits your last message (desktop). Esc cancels.
-- **Reply/thread:** shown as a quote header above the composer.
+- **Inline quote-reply:** shown as a quote header above the composer (sets `ReplyToMessageId`;
+  no separate thread side pane).
 - **Oversee (read-only) mode:** hide the composer entirely and show the audit banner.
 - **Omnichannel:** a reply/note toggle with distinct background color and a label. Notes never
   leave Nx. Quick replies open with `/` and expand into the composer for review before send.
