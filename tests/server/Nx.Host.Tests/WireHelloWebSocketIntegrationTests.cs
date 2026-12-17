@@ -1,3 +1,6 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
 using System;
 using System.IO;
 using System.Net;
@@ -12,7 +15,6 @@ using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
 using Nalix.Codec.Extensions;
 using Nalix.Codec.Pooling;
-using Nalix.Hosting;
 using Nalix.SDK.Options;
 using Nalix.SDK.Transport;
 using Nalix.SDK.Transport.Extensions;
@@ -32,7 +34,7 @@ public sealed partial class WireHelloWebSocketIntegrationTests : IAsyncLifetime
     private const ushort TestPingReplyOpCode = 0xF002;
 
     private string _tempDir = string.Empty;
-    private NetworkApplication? _app;
+    private NxHostRuntime? _runtime;
     private Uri _wsUri = new("ws://127.0.0.1:57300/ws/");
     private string _serverPublicKeyHex = string.Empty;
     private int _pingCount;
@@ -55,21 +57,21 @@ public sealed partial class WireHelloWebSocketIntegrationTests : IAsyncLifetime
         };
 
         ILogger logger = NullLogger.Instance;
-        _app = Startup.Build(
+        _runtime = Startup.BuildHost(
             options,
             logger,
-            b => _ = b.MapHandlers(() => new TestPingHandlers(() => Interlocked.Increment(ref _pingCount))));
+            configureExtraHandlers: b => _ = b.MapHandlers(() => new TestPingHandlers(() => Interlocked.Increment(ref _pingCount))));
 
-        await _app.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
+        await _runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
         _serverPublicKeyHex = Startup.GetServerPublicKeyHex();
     }
 
     public async Task DisposeAsync()
     {
-        if (_app is not null)
+        if (_runtime is not null)
         {
-            await _app.DeactivateAsync(CancellationToken.None).ConfigureAwait(false);
-            await _app.DisposeAsync().ConfigureAwait(false);
+            await _runtime.Application.DeactivateAsync(CancellationToken.None).ConfigureAwait(false);
+            await _runtime.DisposeAsync().ConfigureAwait(false);
         }
 
         if (!string.IsNullOrEmpty(_tempDir) && Directory.Exists(_tempDir))

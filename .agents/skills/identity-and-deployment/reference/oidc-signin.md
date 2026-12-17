@@ -112,7 +112,5 @@ the coarse class.
 - Rate-limit `AuthBegin`/`AuthComplete` per IP and per connection (Nalix `[PacketRateLimit]`,
   `PacketRateLimitAttribute` read by `RateLimitMiddleware` — verify constructor args in Nalix source) and keep Nalix PoW enabled on the pre-auth path.
 - Outstanding nonces per connection ≤ 3. Close the connection after 5 failed completions.
-- AOT: parse JWT/JWKS with `System.Text.Json` source-generated contexts and
-  `System.Security.Cryptography.RSA` (BCL). TBD: hand-rolled minimal JWS validator vs
-  `Microsoft.IdentityModel.JsonWebTokens` — adopt the library only if it is trim/AOT-clean
-  (verify warnings in a Native AOT publish).
+- AOT: parse JWT/JWKS with `System.Text.Json` source-generated contexts (`OidcJsonContext`) and
+  `System.Security.Cryptography.RSA` (BCL RS256 in `OidcJwtVerifier`) — zero external JWT libraries.

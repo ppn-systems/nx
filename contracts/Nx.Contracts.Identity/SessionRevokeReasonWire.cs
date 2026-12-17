@@ -1,0 +1,28 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+namespace Nx.Contracts.Identity;
+
+/// <summary>
+/// Reason a device session was revoked on the server.
+/// </summary>
+public enum SessionRevokeReasonWire : byte
+{
+    /// <summary>The user signed out explicitly.</summary>
+    UserSignOut = 1,
+
+    /// <summary>The session was revoked from another device or by an organization admin.</summary>
+    AdminRevoked = 2,
+
+    /// <summary>The member account was disabled or deprovisioned.</summary>
+    AccountDisabled = 3,
+
+    /// <summary>The organization was suspended.</summary>
+    OrganizationSuspended = 4,
+
+    /// <summary>A retired session token was presented after rotation (possible theft).</summary>
+    TokenReuseDetected = 5,
+
+    /// <summary>Privileged role downgrade requires re-authentication.</summary>
+    RoleChanged = 6,
+}

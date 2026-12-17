@@ -149,7 +149,7 @@ unread capped; fan-out batched through the room queue; announcement mode (post p
 - TBD: whether recalled content is retained in `message_revision` until retention expiry
   (compliance) or erased immediately (privacy) — needs legal review under Law 91/2025.
 - TBD: partitioning strategy for `message` (none / range by UUIDv7 id / hash by org).
-- TBD: PostgreSQL row-level security in addition to app-level `org_id` filtering.
+- PostgreSQL row-level security (`ENABLE ROW LEVEL SECURITY; FORCE ROW LEVEL SECURITY` on `organization_id = current_setting('nx.organization_id')::uuid`) is active in addition to app-level `organization_id` filtering.
 - TBD: "delete for me" (per-member hide) in v1 or later; self-DM ("notes to self").
 - TBD: whether oversee is disclosed to members (room banner / org policy notice).
 - TBD: max message length (proposed 8 KB UTF-8), max attachments per message (proposed 10).

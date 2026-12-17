@@ -1,3 +1,6 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -278,5 +281,48 @@ public sealed class LayerDependencyTests
         }
 
         Assert.True(violations.Count == 0, $"Package quarantine violations:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
+    }
+
+    [Fact]
+    public void AllCSharpSourceFiles_StartWithRequiredApacheLicenseHeader()
+    {
+        const string line1 = "// Copyright (c) 2026 PPN Systems. All rights reserved.";
+        const string line2 = "// Licensed under the Apache License, Version 2.0.";
+
+        string[] roots = ["contracts", "server", "satellites", "ui", "app", "tests"];
+        List<string> violations = [];
+
+        foreach (string root in roots)
+        {
+            string dir = Path.Combine(RepositoryLayout.Root, root);
+            if (!Directory.Exists(dir))
+            {
+                continue;
+            }
+
+            foreach (string file in Directory.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories)
+                .OrderBy(static p => p, StringComparer.Ordinal))
+            {
+                string normalizedPath = file.Replace('\\', '/');
+                if (normalizedPath.Contains("/bin/", StringComparison.OrdinalIgnoreCase)
+                    || normalizedPath.Contains("/obj/", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                using StreamReader reader = new(file);
+                string? first = reader.ReadLine();
+                string? second = reader.ReadLine();
+                if (!string.Equals(first, line1, StringComparison.Ordinal)
+                    || !string.Equals(second, line2, StringComparison.Ordinal))
+                {
+                    violations.Add(RepositoryLayout.Relative(file));
+                }
+            }
+        }
+
+        Assert.True(
+            violations.Count == 0,
+            $"Missing required 2-line PPN Systems Apache-2.0 header in:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
     }
 }

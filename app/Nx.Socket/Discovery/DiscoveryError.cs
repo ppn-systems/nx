@@ -1,3 +1,6 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
 namespace Nx.Socket.Discovery;
 
 /// <summary>
@@ -28,4 +31,7 @@ public enum DiscoveryError : byte
 
     /// <summary>The server requires a different <c>WireProtocol.Version</c>.</summary>
     ProtocolVersionMismatch = 7,
+
+    /// <summary>The server activation proof failed EYC ECDSA P-256 signature or field verification.</summary>
+    UntrustedActivationProof = 8,
 }

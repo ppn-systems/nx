@@ -16,8 +16,7 @@ belong to the auth domain and are only referenced here.
   they are painful to migrate).
 - Soft state columns (`recalled_at`, `archived_at`, `left_at`) instead of deletes where
   the seq stream or audit depends on the row.
-- Migrations: plain versioned `.sql` files applied by a small migrator (no EF). TBD:
-  tool choice (custom runner vs. a SQL-file migrator that is AOT-friendly).
+- Migrations: plain versioned `.sql` files embedded in `Nx.Infrastructure` and applied by `SqlMigrationRunner` (`pg_advisory_lock` + SHA-256 checksums in `schema_migrations`, 100% Native AOT-safe).
 
 ## Extensions and text search config
 

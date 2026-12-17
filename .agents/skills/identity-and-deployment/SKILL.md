@@ -111,4 +111,4 @@ EYC root key (compiled into clients) ─signs→ server activation proof
 - `UseSecureConnections(string? certificatePath = null)` (`Nalix.Hosting`) maps handshake + PoW + system control and loads the server identity via `ICertificateStore` (default `FileCertificateStore`). `HandshakeHandlers.ServerPublicKey` exposes the X25519 public key.
 - `Nalix.SDK` `TransportOptions.ServerPublicKey` (hex X25519) pins identity; `AllowTofu` defaults to `true`.
 - `IConnection.Level` (`PermissionLevel`) is the coarse authority used by `PermissionMiddleware`.
-- `SessionHandlers` resume tokens are single-use (atomic consume). Nalix has no Ed25519 primitive — TBD: activation-proof signature algorithm (ECDSA P-256 from .NET BCL is the AOT-safe default).
+- `SessionHandlers` resume tokens are single-use (atomic consume). Activation-proof signature algorithm: **ECDSA P-256 (`ECDsa` + SHA-256)** from .NET BCL (Native AOT-safe across server and all 4 client platforms).

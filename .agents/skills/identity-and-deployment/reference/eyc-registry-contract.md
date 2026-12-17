@@ -106,7 +106,7 @@ Canonical proof payload (signed bytes, deterministic encoding — TBD: canonical
 fixed binary layout):
 `{ v, server_id, eyc_org_id|null (SaaS shared = null), hostname, x25519_pub, endpoints_hash,
 wire_protocol_version, not_before, not_after, key_id }`.
-Signature algorithm TBD: ECDSA P-256/SHA-256 (BCL, AOT-safe) recommended; Nalix ships no Ed25519.
+Signature algorithm: **ECDSA P-256 (`ECDsa` + SHA-256)** via .NET BCL (`EycActivationProofVerifier`), AOT-safe across all targets.
 Client embeds EYC root public keys (≥ 2, for rotation) and rejects unknown `key_id`.
 
 ## 7. Open questions for the EYC team

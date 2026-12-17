@@ -1,9 +1,21 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
 using System;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
-using Nalix.Hosting;
+using Npgsql;
+using Nx.Abstractions.Eyc;
+using Nx.Abstractions.Identifiers;
+using Nx.Abstractions.Oidc;
+using Nx.Application.Identity;
 using Nx.Host.Configuration;
+using Nx.Infrastructure.Eyc;
+using Nx.Infrastructure.Migrations;
+using Nx.Infrastructure.Oidc;
+using Nx.Infrastructure.Persistence;
 
 namespace Nx.Host;
 
@@ -26,28 +38,100 @@ public static partial class Program
         ILogger logger = loggerFactory.CreateLogger("Nx.Host");
         NxHostOptions options = NxHostOptions.FromEnvironment();
 
-        NetworkApplication app = Startup.Build(options, logger);
-        try
+        if (options.UseSandboxAuth
+            && !string.Equals(options.EnvironmentName, "Development", StringComparison.Ordinal))
         {
-            if (logger.IsEnabled(LogLevel.Information))
+            throw new InvalidOperationException("NX_USE_SANDBOX_AUTH is strictly forbidden outside NX_ENVIRONMENT=Development.");
+        }
+
+        using CancellationTokenSource cts = new();
+        Console.CancelKeyPress += (_, e) =>
+        {
+            e.Cancel = true;
+            cts.Cancel();
+        };
+
+        if (string.IsNullOrWhiteSpace(options.PostgresConnectionString))
+        {
+            NxHostRuntime runtime = Startup.BuildHost(options, logger);
+            await using (runtime.ConfigureAwait(false))
             {
-                string publicKeyHex = Startup.GetServerPublicKeyHex();
-                LogStarting(logger, options.WebSocketHost, options.WebSocketPort, options.WebSocketPath, publicKeyHex);
+                await RunRuntimeAsync(runtime, options, logger, cts.Token).ConfigureAwait(false);
             }
 
-            using CancellationTokenSource cts = new();
-            Console.CancelKeyPress += (_, e) =>
-            {
-                e.Cancel = true;
-                cts.Cancel();
-            };
+            return;
+        }
 
-            await app.RunAsync(cts.Token).ConfigureAwait(false);
-        }
-        finally
+        NpgsqlDataSource dataSource = PostgresDataSourceFactory.Create(options.PostgresConnectionString);
+        await using (dataSource.ConfigureAwait(false))
         {
-            await app.DisposeAsync().ConfigureAwait(false);
+            if (options.AutoMigrate)
+            {
+                await SqlMigrationRunner.MigrateAsync(dataSource, cts.Token).ConfigureAwait(false);
+            }
+
+            PostgresIdentityStore store = new(dataSource);
+            ConnectionNonceStore nonceStore = new(TimeProvider.System);
+            UuidV7IdGenerator idGenerator = new();
+
+            using HttpClient httpClient = new();
+            OidcVerifierOptions oidcOptions = new();
+            using HttpJwksProvider jwksProvider = new(httpClient, oidcOptions, TimeProvider.System);
+
+            IOidcTokenVerifier oidcVerifier;
+            IEycRegistry rawEyc;
+            if (options.UseSandboxAuth)
+            {
+                oidcVerifier = new SandboxOidcVerifier(options.EnvironmentName);
+                rawEyc = new InMemoryEycRegistry(options.EnvironmentName, TimeProvider.System);
+            }
+            else
+            {
+                HttpOidcCodeExchanger codeExchanger = new(httpClient, oidcOptions);
+                oidcVerifier = new OidcJwtVerifier(jwksProvider, oidcOptions, codeExchanger, TimeProvider.System);
+                rawEyc = new UnconfiguredEycRegistry();
+            }
+
+            CachingEycRegistryDecorator eycRegistry = new(rawEyc, TimeProvider.System);
+
+            NxHostRuntime runtime = Startup.BuildHost(
+                options,
+                logger,
+                realtime =>
+                {
+                    IdentitySessionService service = new(
+                        store,
+                        oidcVerifier,
+                        eycRegistry,
+                        nonceStore,
+                        realtime,
+                        idGenerator,
+                        TimeProvider.System,
+                        loggerFactory.CreateLogger<IdentitySessionService>(),
+                        options.ServerId);
+                    return (service, nonceStore.ClearConnection);
+                });
+
+            await using (runtime.ConfigureAwait(false))
+            {
+                await RunRuntimeAsync(runtime, options, logger, cts.Token).ConfigureAwait(false);
+            }
         }
+    }
+
+    private static async Task RunRuntimeAsync(
+        NxHostRuntime runtime,
+        NxHostOptions options,
+        ILogger logger,
+        CancellationToken ct)
+    {
+        if (logger.IsEnabled(LogLevel.Information))
+        {
+            string publicKeyHex = Startup.GetServerPublicKeyHex();
+            LogStarting(logger, options.WebSocketHost, options.WebSocketPort, options.WebSocketPath, publicKeyHex);
+        }
+
+        await runtime.Application.RunAsync(ct).ConfigureAwait(false);
     }
 
     [LoggerMessage(
