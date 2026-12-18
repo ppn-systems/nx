@@ -51,7 +51,7 @@ Organization admins need a change history: who did what, to whom, and when. Nx a
 - Verified: no caller passes `detailJson:` today (`git grep -n "detailJson:" server/` is empty), so `detail_json` is always NULL.
 - Verified: `IIdentityAuditReader.ListAuditLogsAsync(organizationId, limit)` is used only by `PostgresIdentityStore`, `InMemoryIdentityStore` and `PostgresIdentityStoreIntegrationTests`; SQL at `server/Nx.Infrastructure/Persistence/IdentitySql.cs:319-326`.
 - Verified: `Permissions.ComplianceAuditRead = "compliance.audit.read"` exists and is in two system roles — `server/Nx.Domain/Identity/SystemRoleCatalog.cs:77,117`.
-- Verified: identity opcodes end at `0x101D`; `0x1020–0x1021` are free — `contracts/Nx.Contracts.Identity/IdentityOpCode.cs`.
+- Verified: identity opcodes end at `0x101D`; `0x1020–0x1022` are taken by prompt 20 (push device registration); `0x1030–0x1031` are free — `contracts/Nx.Contracts.Identity/IdentityOpCode.cs`.
 - Verified: handler pattern (`[PacketHandler]`, `[PacketOpcode]`, `[PacketPermission(PermissionLevel.GUEST)]`, `[PacketEncryption(true)]`, `[PacketRateLimit]`, `[PacketTimeout]`, `[RequirePermission]`, `_registry.TryBuildRequestContext`) — `server/Nx.Handlers/Identity/OrganizationRbacHandlers.cs:40-68`.
 - Verified: migrations run in ordinal file-name order and are tracked per version, so `0010` may merge before `0006–0009` — `server/Nx.Infrastructure/Migrations/SqlMigrationRunner.cs:64-139`. Numbers `0006–0009` are reserved by prompts 16–19.
 - Verified: `RequestContext` carries no client network address, so this prompt stores none.
@@ -92,7 +92,7 @@ Organization admins need a change history: who did what, to whom, and when. Nx a
    - returns `OpStatus.Invalid` when `FromUtc >= ToUtc` (both set) or `Limit < 1`;
    - asks the store for `Limit + 1` rows (cap `Limit` at 100 first) and sets `HasMore` when the extra row came back.
 7. **Wire contracts:**
-   - `IdentityOpCode.ListAuditLog = 0x1020`, `ListAuditLogReply = 0x1021`.
+   - `IdentityOpCode.ListAuditLog = 0x1030`, `ListAuditLogReply = 0x1031`.
    - `C2S/ListAuditLog`: `0 ActorMemberId:Guid`, `1 Action:AuditAction`, `2 TargetMemberId:Guid`, `3 FromUnixMs:Int64`, `4 ToUnixMs:Int64`, `5 BeforeId:Guid`, `6 Limit:Int32`. `Guid.Empty` and `0` mean "not set".
    - `AuditEntryWire`: `0 Id:Guid`, `1 CreatedAtUnixMs:Int64`, `2 Action:AuditAction`, `3 ActorMemberId:Guid`, `4 ActorDisplayName:String`, `5 TargetKind:AuditTargetKind`, `6 TargetId:Guid`, `7 TargetMemberId:Guid`, `8 TargetDisplayName:String`, `9 Detail:String`.
    - `S2C/ListAuditLogReply`: `0 Status:OpStatus`, `1 Entries:AuditEntryWire[]`, `2 HasMore:Boolean`.
@@ -119,12 +119,12 @@ Organization admins need a change history: who did what, to whom, and when. Nx a
 
 ## Definition of done
 
-- [ ] `ListAuditLog` (`0x1020`) sent by a session whose roles lack `compliance.audit.read` gets `ListAuditLogReply` with `Status = OpStatus.Forbidden` and `Entries.Length == 0`.
+- [ ] `ListAuditLog` (`0x1030`) sent by a session whose roles lack `compliance.audit.read` gets `ListAuditLogReply` with `Status = OpStatus.Forbidden` and `Entries.Length == 0`.
 - [ ] After an owner provisions a member, `ListAuditLog` with `Action = MemberProvisioned` returns one entry whose `ActorDisplayName` is the owner's display name, `TargetKind = Member` and `TargetId` = the new member id.
 - [ ] After `UpsertCustomRole`, the newest entry has `TargetKind = Role` and `Detail` containing the role slug and its permission nodes.
 - [ ] With 3 entries and `Limit = 2`, the reply has 2 entries and `HasMore = true`; a second call with `BeforeId` = the last entry's `Id` returns the remaining entry and `HasMore = false`.
 - [ ] `git grep -n "AuditActionKind" -- server tests` prints nothing.
-- [ ] `wire-manifest.v1.txt` gains exactly the lines for `0x1020` and `0x1021`; no existing line changes.
+- [ ] `wire-manifest.v1.txt` gains exactly the lines for `0x1030` and `0x1031`; no existing line changes.
 - [ ] All tests named in Task 10 pass, and all `Verification` commands exit `0` with `0 Warning(s), 0 Error(s)`.
 
 ## Verification
