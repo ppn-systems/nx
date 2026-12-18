@@ -86,25 +86,26 @@ services:
       NX_OMNI_SECRET_KEY: ${NX_OMNI_SECRET_KEY:-}
       FACEBOOK_APP_SECRET: ${FACEBOOK_APP_SECRET:-}
 
-  # Reserved for Nx.FCM (push satellite); enable when its image exists.
-  # fcm:
-  #   <<: *satellite
-  #   profiles: ["push"]
-  #   image: ghcr.io/ppn-systems/nx-fcm:${NX_IMAGE_TAG:?}
-  #   depends_on:
-  #     postgres:
-  #       condition: service_healthy
-  #   environment:
-  #     NX_POSTGRES_CONNECTION_STRING: Host=postgres;Port=5432;Database=nx;Username=nx;Password=${POSTGRES_PASSWORD?}
-  #     FCM_PROJECT_ID: ${FCM_PROJECT_ID:-}
-  #     FCM_SERVICE_ACCOUNT_JSON_B64: ${FCM_SERVICE_ACCOUNT_JSON_B64:-}
-  #     APNS_AUTH_KEY_P8_B64: ${APNS_AUTH_KEY_P8_B64:-}
-  #     APNS_KEY_ID: ${APNS_KEY_ID:-}
-  #     APNS_TEAM_ID: ${APNS_TEAM_ID:-}
-  #     APNS_BUNDLE_ID: ${APNS_BUNDLE_ID:-}
-  #     APNS_USE_SANDBOX: ${APNS_USE_SANDBOX:-false}
-  #     WNS_CLIENT_ID: ${WNS_CLIENT_ID:-}
-  #     WNS_CLIENT_SECRET: ${WNS_CLIENT_SECRET:-}
+  # Push satellite: outbound-only (no ports). Providers without credentials stay disabled.
+  fcm:
+    <<: *satellite
+    profiles: ["push"]
+    image: ghcr.io/ppn-systems/nx-fcm:${NX_IMAGE_TAG:?}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NX_ENVIRONMENT: ${NX_ENVIRONMENT:-Production}
+      NX_POSTGRES_CONNECTION_STRING: Host=postgres;Port=5432;Database=nx;Username=nx;Password=${POSTGRES_PASSWORD?}
+      NX_FCM_PROJECT_ID: ${FCM_PROJECT_ID:-}
+      NX_FCM_SERVICE_ACCOUNT_JSON_B64: ${FCM_SERVICE_ACCOUNT_JSON_B64:-}
+      NX_APNS_KEY_P8_B64: ${APNS_AUTH_KEY_P8_B64:-}
+      NX_APNS_KEY_ID: ${APNS_KEY_ID:-}
+      NX_APNS_TEAM_ID: ${APNS_TEAM_ID:-}
+      NX_APNS_BUNDLE_ID: ${APNS_BUNDLE_ID:-}
+      NX_APNS_USE_SANDBOX: ${APNS_USE_SANDBOX:-false}
+      NX_WNS_CLIENT_ID: ${WNS_CLIENT_ID:-}
+      NX_WNS_CLIENT_SECRET: ${WNS_CLIENT_SECRET:-}
 
   cloudflared:
     image: cloudflare/cloudflared:${CLOUDFLARED_VERSION:-2025.11.1}

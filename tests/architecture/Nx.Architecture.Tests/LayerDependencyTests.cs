@@ -43,6 +43,7 @@ public sealed partial class LayerDependencyTests
         ["Nx.Sidecar"] = ["Nx.Domain", "Nx.Abstractions", "Nx.Infrastructure"],
         ["Nx.Connector.Zalo"] = ["Nx.Domain", "Nx.Abstractions", "Nx.Infrastructure"],
         ["Nx.Connector.Messenger"] = ["Nx.Domain", "Nx.Abstractions", "Nx.Infrastructure"],
+        ["Nx.FCM"] = ["Nx.Domain", "Nx.Abstractions", "Nx.Infrastructure"],
     };
 
     private static readonly Dictionary<string, string[]> s_allowedClientReferences = new(StringComparer.Ordinal)

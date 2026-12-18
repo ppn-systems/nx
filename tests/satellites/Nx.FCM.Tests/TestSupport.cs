@@ -1,0 +1,198 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Net;
+using System.Net.Http;
+using System.Security.Cryptography;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Abstractions.Persistence;
+using Nx.Domain.Chat;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Push;
+using Nx.FCM.Providers;
+
+namespace Nx.FCM.Tests;
+
+internal sealed record CapturedRequest(HttpMethod Method, Uri Uri, IReadOnlyDictionary<string, string> Headers, string Body);
+
+/// <summary>Fake <see cref="HttpMessageHandler"/> that records requests and returns scripted responses.</summary>
+internal sealed class FakeHandler : HttpMessageHandler
+{
+    private readonly Func<CapturedRequest, HttpResponseMessage> _respond;
+
+    public FakeHandler(Func<CapturedRequest, HttpResponseMessage> respond) => _respond = respond;
+
+    public ConcurrentQueue<CapturedRequest> Requests { get; } = new();
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        Dictionary<string, string> headers = new(StringComparer.OrdinalIgnoreCase);
+        foreach (KeyValuePair<string, IEnumerable<string>> header in request.Headers)
+        {
+            headers[header.Key] = string.Join(",", header.Value);
+        }
+
+        string body = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        CapturedRequest captured = new(request.Method, request.RequestUri!, headers, body);
+        this.Requests.Enqueue(captured);
+        return _respond(captured);
+    }
+
+    public static HttpResponseMessage Json(HttpStatusCode status, string json)
+        => new(status) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
+}
+
+internal sealed class StaticTokenSource : IAccessTokenSource
+{
+    public int Invalidations { get; private set; }
+
+    public ValueTask<string> GetTokenAsync(CancellationToken ct) => ValueTask.FromResult("test-bearer");
+
+    public void Invalidate() => this.Invalidations++;
+}
+
+internal static class Samples
+{
+    public static readonly OrganizationId Org = new(Guid.Parse("11111111-1111-1111-1111-111111111111"));
+
+    public static NotificationOutboxEntry Entry(NotificationReason reason = NotificationReason.DirectMessage, short attempts = 1) => new()
+    {
+        OrganizationId = Org,
+        Id = Guid.Parse("22222222-2222-2222-2222-222222222222"),
+        MemberId = new MemberId(Guid.Parse("33333333-3333-3333-3333-333333333333")),
+        RoomId = new RoomId(Guid.Parse("44444444-4444-4444-4444-444444444444")),
+        RoomSeq = 42,
+        Reason = reason,
+        Attempts = attempts,
+        DueAt = DateTimeOffset.UnixEpoch,
+    };
+
+    public static PushDeviceRecord Device(PushProvider provider, PushPlatform platform, string token, string locale = "vi-VN") => new()
+    {
+        OrganizationId = Org,
+        Id = Guid.NewGuid(),
+        MemberId = new MemberId(Guid.Parse("33333333-3333-3333-3333-333333333333")),
+        Provider = provider,
+        Platform = platform,
+        Token = token,
+        Locale = locale,
+    };
+
+    public static string ServiceAccountBase64(string tokenUri)
+    {
+        using RSA rsa = RSA.Create(2048);
+        string pem = rsa.ExportPkcs8PrivateKeyPem();
+        string json = System.Text.Json.JsonSerializer.Serialize(
+            new Dictionary<string, string> { ["client_email"] = "svc@example.iam.gserviceaccount.com", ["private_key"] = pem, ["token_uri"] = tokenUri },
+            TestJson.Context.DictionaryStringString);
+        return Convert.ToBase64String(Encoding.UTF8.GetBytes(json));
+    }
+
+    public static string ApnsKeyBase64()
+    {
+        using ECDsa ecdsa = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        return Convert.ToBase64String(Encoding.UTF8.GetBytes(ecdsa.ExportPkcs8PrivateKeyPem()));
+    }
+}
+
+[System.Text.Json.Serialization.JsonSerializable(typeof(Dictionary<string, string>))]
+internal sealed partial class TestJson : System.Text.Json.Serialization.JsonSerializerContext
+{
+    public static TestJson Context => Default;
+}
+
+/// <summary>Recording in-memory <see cref="IPushDeliveryStore"/>.</summary>
+internal sealed class FakePushStore : IPushDeliveryStore
+{
+    public List<string> Calls { get; } = [];
+
+    public List<(Guid Id, string Code)> NoDevice { get; } = [];
+
+    public List<(Guid Id, string Code)> Failed { get; } = [];
+
+    public List<(Guid Id, DateTimeOffset DueAt)> Retried { get; } = [];
+
+    public List<Guid> Sent { get; } = [];
+
+    public List<Guid> Invalidated { get; } = [];
+
+    public List<Guid> Succeeded { get; } = [];
+
+    public Task<IReadOnlyList<OrganizationId>> ListOrganizationIdsAsync(CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<OrganizationId>>([Samples.Org]);
+
+    public Task<IReadOnlyList<PushJob>> ClaimPushJobsAsync(OrganizationId organizationId, int limit, CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<PushJob>>([]);
+
+    public Task<IReadOnlyList<PushDeviceRecord>> ListActiveDevicesAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<PushDeviceRecord>>([]);
+
+    public Task MarkPushJobSentAsync(OrganizationId organizationId, Guid outboxId, CancellationToken ct = default)
+    {
+        this.Sent.Add(outboxId);
+        return Task.CompletedTask;
+    }
+
+    public Task MarkPushJobNoDeviceAsync(OrganizationId organizationId, Guid outboxId, string failureCode, CancellationToken ct = default)
+    {
+        this.NoDevice.Add((outboxId, failureCode));
+        return Task.CompletedTask;
+    }
+
+    public Task RetryPushJobAsync(OrganizationId organizationId, Guid outboxId, string failureCode, DateTimeOffset dueAt, CancellationToken ct = default)
+    {
+        this.Retried.Add((outboxId, dueAt));
+        return Task.CompletedTask;
+    }
+
+    public Task FailPushJobAsync(OrganizationId organizationId, Guid outboxId, string failureCode, CancellationToken ct = default)
+    {
+        this.Failed.Add((outboxId, failureCode));
+        return Task.CompletedTask;
+    }
+
+    public Task MarkDeviceSuccessAsync(OrganizationId organizationId, Guid deviceId, CancellationToken ct = default)
+    {
+        this.Succeeded.Add(deviceId);
+        return Task.CompletedTask;
+    }
+
+    public Task InvalidateDeviceAsync(OrganizationId organizationId, Guid deviceId, CancellationToken ct = default)
+    {
+        this.Invalidated.Add(deviceId);
+        return Task.CompletedTask;
+    }
+
+    public Task<PushDeviceRecord> UpsertDeviceAsync(PushDeviceRecord device, CancellationToken ct = default)
+        => Task.FromResult(device);
+
+    public Task<int> ReleaseStaleClaimsAsync(OrganizationId organizationId, TimeSpan olderThan, CancellationToken ct = default)
+        => Task.FromResult(0);
+}
+
+/// <summary>Scripted <see cref="IPushSender"/>.</summary>
+internal sealed class ScriptedSender : IPushSender
+{
+    private readonly Func<PushDeviceRecord, PushSendResult> _result;
+
+    public ScriptedSender(PushProvider provider, Func<PushDeviceRecord, PushSendResult> result)
+    {
+        this.Provider = provider;
+        _result = result;
+    }
+
+    public PushProvider Provider { get; }
+
+    public int Sends { get; private set; }
+
+    public Task<PushSendResult> SendAsync(Nx.FCM.Payload.PushMessage message, PushDeviceRecord device, CancellationToken ct)
+    {
+        this.Sends++;
+        return Task.FromResult(_result(device));
+    }
+}

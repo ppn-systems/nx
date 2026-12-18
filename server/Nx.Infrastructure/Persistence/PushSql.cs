@@ -1,0 +1,111 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+namespace Nx.Infrastructure.Persistence;
+
+/// <summary>
+/// Hand-written PostgreSQL statements for the push delivery store. Every tenant statement is scoped by
+/// <c>organization_id</c>; the single global read is allowlisted in the tenant isolation guard test.
+/// Outbox state: 1 pending, 2 sending, 3 sent, 4 failed, 5 no_device.
+/// </summary>
+internal static class PushSql
+{
+    private const string DeviceColumns = """
+        organization_id, id, member_id, device_session_id, provider, platform, token, app_id, locale,
+               created_at, updated_at, last_success_at, invalidated_at
+        """;
+
+    // ---- Global (no RLS) registry read: allowlisted in SqlTenantIsolationGuardTests ----
+
+    internal const string ListOrganizationIds = """
+        SELECT id
+        FROM organization
+        ORDER BY id;
+        """;
+
+    // ---- Outbox ----
+
+    internal const string ClaimPushJobs = """
+        WITH due AS (
+            SELECT organization_id, id
+            FROM notification_outbox
+            WHERE organization_id = $1 AND state = 1 AND due_at <= $2
+            ORDER BY due_at, id
+            LIMIT $3
+            FOR UPDATE SKIP LOCKED
+        )
+        UPDATE notification_outbox o
+        SET state = 2, claimed_at = $2, attempts = o.attempts + 1
+        FROM due
+        WHERE o.organization_id = due.organization_id AND o.id = due.id
+        RETURNING o.organization_id, o.id, o.member_id, o.room_id, o.seq, o.reason, o.attempts, o.due_at;
+        """;
+
+    internal const string ListActiveDevicesForMembers = $"""
+        SELECT {DeviceColumns}
+        FROM push_device
+        WHERE organization_id = $1 AND member_id = ANY($2) AND invalidated_at IS NULL
+        ORDER BY member_id, created_at, id;
+        """;
+
+    internal const string ListActiveDevices = $"""
+        SELECT {DeviceColumns}
+        FROM push_device
+        WHERE organization_id = $1 AND member_id = $2 AND invalidated_at IS NULL
+        ORDER BY created_at, id;
+        """;
+
+    internal const string MarkPushJobSent = """
+        UPDATE notification_outbox
+        SET state = 3, sent_at = $3, last_error = ''
+        WHERE organization_id = $1 AND id = $2 AND state = 2;
+        """;
+
+    internal const string MarkPushJobTerminal = """
+        UPDATE notification_outbox
+        SET state = $3, last_error = $4
+        WHERE organization_id = $1 AND id = $2 AND state = 2;
+        """;
+
+    internal const string RetryPushJob = """
+        UPDATE notification_outbox
+        SET state = 1, claimed_at = NULL, due_at = $3, last_error = $4
+        WHERE organization_id = $1 AND id = $2 AND state = 2;
+        """;
+
+    internal const string ReleaseStaleClaims = """
+        UPDATE notification_outbox
+        SET state = 1, claimed_at = NULL, last_error = 'stale_claim'
+        WHERE organization_id = $1 AND state = 2 AND claimed_at < $2;
+        """;
+
+    // ---- Devices ----
+
+    internal const string MarkDeviceSuccess = """
+        UPDATE push_device
+        SET last_success_at = $3
+        WHERE organization_id = $1 AND id = $2;
+        """;
+
+    internal const string InvalidateDevice = """
+        UPDATE push_device
+        SET invalidated_at = $3, updated_at = $3
+        WHERE organization_id = $1 AND id = $2 AND invalidated_at IS NULL;
+        """;
+
+    internal const string UpsertDevice = $"""
+        INSERT INTO push_device (
+            organization_id, id, member_id, device_session_id, provider, platform, token, app_id, locale,
+            created_at, updated_at)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
+        ON CONFLICT (organization_id, provider, token) DO UPDATE
+            SET member_id = EXCLUDED.member_id,
+                device_session_id = EXCLUDED.device_session_id,
+                platform = EXCLUDED.platform,
+                app_id = EXCLUDED.app_id,
+                locale = EXCLUDED.locale,
+                updated_at = EXCLUDED.updated_at,
+                invalidated_at = NULL
+        RETURNING {DeviceColumns};
+        """;
+}

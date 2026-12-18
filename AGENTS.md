@@ -12,6 +12,7 @@ Nx is an internal-team chat and omnichannel inbox platform built on **Nalix** an
     3. Health/readiness (`GET /healthz`)
     No other HTTP/REST endpoints; server discovery uses direct Nalix WebSocket TOFU (`ServerProbeClient`), and all application commands travel over Nalix packets.
   - `satellites/Nx.Connector.Zalo` (`Zalo.Net`) and `satellites/Nx.Connector.Messenger` (Meta Graph API outbound) run as isolated satellite processes communicating with `Nx.Host` via PostgreSQL inbox/outbox tables + `LISTEN/NOTIFY` (+ periodic fallback sweep).
+  - `satellites/Nx.FCM` (push delivery via FCM for Android/iOS, APNs for macOS, WNS for Windows; outbound HTTPS only, no listener) runs as an isolated satellite process communicating with `Nx.Host` only through PostgreSQL (`notification_outbox` + `LISTEN/NOTIFY` on `nx_push`, + periodic sweep).
 - **Wire protocol:** `WireProtocol.Version` (`ushort`) in `Nx.Contracts.Common`, compared for **exact equality (`==`)** via `C2S/WireHello` (`0x7F01`) and `S2C/WireHelloReply` (`0x7F02`) before any other app opcode.
 - **Runtime & AOT:** .NET 10, **Native AOT** and trimming-safe on server and satellites (`PublishAot=true`, warnings as errors). Source generators only — no reflection serializers, no EF Core. Server projects (`server/`) strictly forbid `System.Security.Cryptography` and use Nalix cryptography (`Nalix.Codec.Security.Hashing.Pbkdf2`, `Keccak256`, `Csprng`, `BitwiseOperations.FixedTimeEquals`, `MemorySecurity.ZeroMemory`).
 - **Data & storage:** **PostgreSQL** via **Npgsql + hand-written SQL / Dapper.AOT**. Object storage via **S3-compatible** private buckets (Cloudflare R2 for SaaS, MinIO/disk for self-host) with short-lived presigned URLs.
@@ -29,7 +30,7 @@ There is `Nx.sln` at root containing production projects only (no `tests/`), plu
 
 - `contracts/`: `Nx.Contracts.{Common,Identity,Chat,Omnichannel,Storage}`
 - `server/`: `Nx.{Domain,Abstractions,Application,Infrastructure,Handlers,Host}`
-- `satellites/`: `Nx.{Sidecar,Connector.Zalo,Connector.Messenger}`
+- `satellites/`: `Nx.{Sidecar,Connector.Zalo,Connector.Messenger,FCM}`
 - `ui/`: `Nx.UI.{Core,ViewModels,Components}`
 - `app/`: `Nx.{Socket,Shell,Desktop,Android,iOS}`
 - `tests/`: `architecture/Nx.Architecture.Tests`, `contracts/Nx.Contracts.Tests`, `server/Nx.{Application,Host}.Tests`, `app/Nx.{Socket,UI}.Tests`

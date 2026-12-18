@@ -12,7 +12,7 @@ on:
         required: true
         type: string
       services:
-        description: "Comma list of host,sidecar,connector-zalo,connector-messenger — or all"
+        description: "Comma list of host,sidecar,connector-zalo,connector-messenger,fcm — or all"
         required: false
         default: all
         type: string
@@ -23,8 +23,7 @@ permissions:
 env:
   # Single source of truth for the image matrix. Adding a service = one line here
   # plus its deploy/docker/<name>.Dockerfile.
-  # Reserved: ,"fcm"   (Nx.FCM push satellite — its prompt adds the Dockerfile)
-  ALL_SERVICES: '["host","sidecar","connector-zalo","connector-messenger"]'
+  ALL_SERVICES: '["host","sidecar","connector-zalo","connector-messenger","fcm"]'
 
 jobs:
   plan:
