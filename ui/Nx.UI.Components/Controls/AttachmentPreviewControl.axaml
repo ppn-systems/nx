@@ -24,9 +24,11 @@
                         HorizontalContentAlignment="Center"
                         Background="Transparent"
                         BorderThickness="0">
-                    <Image Source="{Binding AttachmentImageBytes, Converter={x:Static conv:ByteArrayToBitmapConverter.Instance}}"
-                           MaxHeight="220"
-                           Stretch="Uniform" />
+                    <controls:ThumbnailImage Bytes="{Binding AttachmentImageBytes}"
+                                             ObjectId="{Binding AttachmentObjectId}"
+                                             DecodeWidth="344"
+                                             MaxHeight="220"
+                                             Stretch="Uniform" />
                 </Button>
 
                 <!-- Document / Cloud Placeholder Canvas (Zalo Desktop Style) -->
