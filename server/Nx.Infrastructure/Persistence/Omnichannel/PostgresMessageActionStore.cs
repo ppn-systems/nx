@@ -5,14 +5,28 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 
-namespace Nx.Infrastructure.Persistence;
+namespace Nx.Infrastructure.Persistence.Omnichannel;
 
-public sealed partial class PostgresOmnichannelStore
+/// <summary>
+/// PostgreSQL implementation of <see cref="IMessageActionStore"/> for queued recall and reaction actions, using hand-written AOT-safe Npgsql commands
+/// and transaction-scoped <c>FORCE ROW LEVEL SECURITY</c> via <see cref="OrganizationDbSession"/>.
+/// </summary>
+public sealed class PostgresMessageActionStore : IMessageActionStore
 {
+    private readonly NpgsqlDataSource _dataSource;
+
+    /// <summary>Initializes a new <see cref="PostgresMessageActionStore"/>.</summary>
+    public PostgresMessageActionStore(NpgsqlDataSource dataSource)
+    {
+        ArgumentNullException.ThrowIfNull(dataSource);
+        _dataSource = dataSource;
+    }
+
     /// <inheritdoc />
     public async Task<EnqueueActionResult?> EnqueueRecallAsync(
         OrganizationId organizationId,
@@ -85,38 +99,6 @@ public sealed partial class PostgresOmnichannelStore
     }
 
     /// <inheritdoc />
-    public async Task<QuoteDispatch?> GetQuoteDispatchAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default)
-    {
-        OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
-            .ConfigureAwait(false);
-        await using (session.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(OmnichannelSql.GetQuoteDispatch, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, jobId);
-
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
-            await using (reader.ConfigureAwait(false))
-            {
-                if (!await reader.ReadAsync(ct).ConfigureAwait(false))
-                {
-                    return null;
-                }
-
-                return new QuoteDispatch(
-                    reader.GetGuid(0),
-                    reader.GetString(1),
-                    reader.GetString(2),
-                    reader.GetString(3),
-                    reader.GetString(4),
-                    reader.GetString(5),
-                    reader.GetInt64(6));
-            }
-        }
-    }
-
-    /// <inheritdoc />
     public async Task<ActionDispatch?> GetActionDispatchAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
@@ -150,87 +132,7 @@ public sealed partial class PostgresOmnichannelStore
 
     /// <inheritdoc />
     public async Task CompleteActionJobAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default)
-        => _ = await this.ExecuteFlagAsync(OmnichannelSql.CompleteActionJob, organizationId, ct, jobId).ConfigureAwait(false);
-
-    /// <inheritdoc />
-    public Task<bool> MarkRecalledAsync(OrganizationId organizationId, Guid messageId, DateTimeOffset at, CancellationToken ct = default)
-        => this.ExecuteFlagAsync(
-            OmnichannelSql.MarkRecalled,
-            organizationId,
-            ct,
-            messageId,
-            at.ToUniversalTime());
-
-    /// <inheritdoc />
-    public Task<bool> SetReactionAsync(
-        OrganizationId organizationId,
-        Guid messageId,
-        Reaction reaction,
-        bool byCustomer,
-        CancellationToken ct = default)
-        => this.ExecuteFlagAsync(
-            OmnichannelSql.SetReaction,
-            organizationId,
-            ct,
-            messageId,
-            (short)reaction,
-            byCustomer);
-
-    /// <inheritdoc />
-    public Task<bool> MarkRecalledByProviderIdAsync(
-        OrganizationId organizationId,
-        Guid channelAccountId,
-        string providerThreadId,
-        string providerMessageId,
-        DateTimeOffset at,
-        CancellationToken ct = default)
-        => this.ExecuteFlagAsync(
-            OmnichannelSql.MarkRecalledByProviderId,
-            organizationId,
-            ct,
-            channelAccountId,
-            providerThreadId,
-            providerMessageId,
-            at.ToUniversalTime());
-
-    /// <inheritdoc />
-    public Task<bool> SetReactionByProviderIdAsync(
-        OrganizationId organizationId,
-        Guid channelAccountId,
-        string providerThreadId,
-        string providerMessageId,
-        Reaction reaction,
-        CancellationToken ct = default)
-        => this.ExecuteFlagAsync(
-            OmnichannelSql.SetCustomerReactionByProviderId,
-            organizationId,
-            ct,
-            channelAccountId,
-            providerThreadId,
-            providerMessageId,
-            (short)reaction);
-
-    /// <inheritdoc />
-    public async Task<string?> GetLatestInboundProviderMessageIdAsync(
-        OrganizationId organizationId,
-        Guid conversationId,
-        long afterSeq,
-        long upToSeq,
-        CancellationToken ct = default)
-    {
-        OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
-            .ConfigureAwait(false);
-        await using (session.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(OmnichannelSql.GetLatestInboundProviderMessageId, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, conversationId);
-            Add(cmd, afterSeq);
-            Add(cmd, upToSeq);
-            return await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) as string;
-        }
-    }
+        => _ = await OmnichannelSessionQueries.ExecuteFlagAsync(_dataSource, OmnichannelSql.CompleteActionJob, organizationId, ct, jobId).ConfigureAwait(false);
 
     private static async Task<bool> MessageInConversationAsync(
         OrganizationDbSession session,
@@ -248,25 +150,6 @@ public sealed partial class PostgresOmnichannelStore
         Add(cmd, messageId);
         return await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is not null;
     }
-
-    // Runs a single-statement update whose first parameter is the organization; the remaining values follow in order.
-    private async Task<bool> ExecuteFlagAsync(string sql, OrganizationId organizationId, CancellationToken ct, params object[] values)
-    {
-        OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
-            .ConfigureAwait(false);
-        await using (session.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(sql, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            foreach (object value in values)
-            {
-                Add(cmd, value);
-            }
-
-            bool changed = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is not null;
-            await session.CommitAsync(ct).ConfigureAwait(false);
-            return changed;
-        }
-    }
+    private static void Add(NpgsqlCommand cmd, object? value)
+        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }

@@ -147,6 +147,12 @@ public sealed class OmnichannelInboundContactTests
     private OmnichannelInboundWorker CreateWorker()
         => new(
             _store,
+            _store,
+            _store,
+            _store,
+            _store,
+            _store,
+            _store,
             new IdleListener(),
             _realtime,
             _time,

@@ -5,7 +5,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Context;
@@ -619,7 +618,7 @@ public sealed class OmnichannelServiceTests
         _ = _store.SeedInboundMessage(s_orgA, s_conversationId, "first", _time.GetUtcNow());
         _ = _store.SeedInboundMessage(s_orgA, s_conversationId, "second", _time.GetUtcNow());
 
-        _service = new OmnichannelService(_store, _identity, _realtime, _time, NullLogger<OmnichannelService>.Instance);
+        _service = OmnichannelServiceComposer.Create(_store, _identity, _realtime, _time);
         return _service;
     }
 

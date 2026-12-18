@@ -5,7 +5,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
-using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Zalo.Internal;
 using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
@@ -26,25 +26,25 @@ internal sealed class ZaloMediaRehoster
 {
     private readonly ZaloMediaDownloader _downloader;
     private readonly IMediaBlobStore _blobs;
-    private readonly IOmnichannelStore _store;
+    private readonly IMediaObjectStore _media;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
 
     public ZaloMediaRehoster(
         ZaloMediaDownloader downloader,
         IMediaBlobStore blobs,
-        IOmnichannelStore store,
+        IMediaObjectStore media,
         TimeProvider time,
         ILogger logger)
     {
         ArgumentNullException.ThrowIfNull(downloader);
         ArgumentNullException.ThrowIfNull(blobs);
-        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(media);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
         _downloader = downloader;
         _blobs = blobs;
-        _store = store;
+        _media = media;
         _time = time;
         _logger = logger;
     }
@@ -87,7 +87,7 @@ internal sealed class ZaloMediaRehoster
         try
         {
             await _blobs.PutAsync(key, download.Bytes, download.ContentType, ct).ConfigureAwait(false);
-            await _store.InsertOmniMediaObjectAsync(
+            await _media.InsertOmniMediaObjectAsync(
                 organizationId,
                 new StorageObjectRecord
                 {

@@ -11,6 +11,7 @@ using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Application.Omnichannel.Tags;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
@@ -51,7 +52,7 @@ public sealed class OmniInboxService : IOmniInboxService
     public const int MaxLimit = 100;
 
     private readonly IOmniInboxQueryStore _inbox;
-    private readonly IOmnichannelStore _store;
+    private readonly IConversationStore _conversations;
     private readonly IOmniRoutingStore _routing;
     private readonly IMemberDirectoryReader _members;
     private readonly IOmnichannelRealtimeNotifier _realtime;
@@ -61,7 +62,7 @@ public sealed class OmniInboxService : IOmniInboxService
     /// <summary>Initializes a new <see cref="OmniInboxService"/>.</summary>
     public OmniInboxService(
         IOmniInboxQueryStore inbox,
-        IOmnichannelStore store,
+        IConversationStore conversations,
         IOmniRoutingStore routing,
         IMemberDirectoryReader members,
         IOmnichannelRealtimeNotifier realtime,
@@ -69,7 +70,7 @@ public sealed class OmniInboxService : IOmniInboxService
         ILogger<OmniInboxService> logger)
     {
         ArgumentNullException.ThrowIfNull(inbox);
-        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(conversations);
         ArgumentNullException.ThrowIfNull(routing);
         ArgumentNullException.ThrowIfNull(members);
         ArgumentNullException.ThrowIfNull(realtime);
@@ -77,7 +78,7 @@ public sealed class OmniInboxService : IOmniInboxService
         ArgumentNullException.ThrowIfNull(logger);
 
         _inbox = inbox;
-        _store = store;
+        _conversations = conversations;
         _routing = routing;
         _members = members;
         _realtime = realtime;
@@ -238,7 +239,7 @@ public sealed class OmniInboxService : IOmniInboxService
         List<Guid> visible = new(ids.Length);
         for (int i = 0; i < ids.Length; i++)
         {
-            OmniConversationRecord? conversation = await _store
+            OmniConversationRecord? conversation = await _conversations
                 .GetConversationAsync(context.OrganizationId, ids[i], ct)
                 .ConfigureAwait(false);
             if (conversation is not null && await OmniAccess.CanSeeAsync(_routing, context, conversation, ct).ConfigureAwait(false))
@@ -298,7 +299,7 @@ public sealed class OmniInboxService : IOmniInboxService
 
         for (int i = 0; i < profile.ConversationIds.Count; i++)
         {
-            OmniConversationRecord? conversation = await _store
+            OmniConversationRecord? conversation = await _conversations
                 .GetConversationAsync(context.OrganizationId, profile.ConversationIds[i], ct)
                 .ConfigureAwait(false);
             if (conversation is not null && await OmniAccess.CanSeeAsync(_routing, context, conversation, ct).ConfigureAwait(false))

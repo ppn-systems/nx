@@ -7,58 +7,25 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
-using Nx.Contracts.Omnichannel;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 
-namespace Nx.Infrastructure.Persistence;
+namespace Nx.Infrastructure.Persistence.Omnichannel;
 
-public sealed partial class PostgresOmnichannelStore
+/// <summary>
+/// PostgreSQL implementation of <see cref="IOutboundJobStore"/> for the outbound delivery job queue, using hand-written AOT-safe Npgsql commands
+/// and transaction-scoped <c>FORCE ROW LEVEL SECURITY</c> via <see cref="OrganizationDbSession"/>.
+/// </summary>
+public sealed class PostgresOutboundJobStore : IOutboundJobStore
 {
-    /// <inheritdoc />
-    public Task<AppendOutboundResult?> AppendOutboundMessageAsync(
-        OrganizationId organizationId,
-        Guid conversationId,
-        Guid clientMessageId,
-        MemberId senderMemberId,
-        string body,
-        OmniAttachment? attachment,
-        Guid? quotedMessageId = null,
-        CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(body);
-        return this.AppendAuthoredAsync(
-            organizationId,
-            conversationId,
-            clientMessageId,
-            senderMemberId,
-            body,
-            attachment,
-            MessageDirection.Outbound,
-            quotedMessageId,
-            ct);
-    }
+    private readonly NpgsqlDataSource _dataSource;
 
-    /// <inheritdoc />
-    public Task<AppendOutboundResult?> AppendInternalNoteAsync(
-        OrganizationId organizationId,
-        Guid conversationId,
-        Guid clientMessageId,
-        MemberId senderMemberId,
-        string body,
-        CancellationToken ct = default)
+    /// <summary>Initializes a new <see cref="PostgresOutboundJobStore"/>.</summary>
+    public PostgresOutboundJobStore(NpgsqlDataSource dataSource)
     {
-        ArgumentNullException.ThrowIfNull(body);
-        return this.AppendAuthoredAsync(
-            organizationId,
-            conversationId,
-            clientMessageId,
-            senderMemberId,
-            body,
-            null,
-            MessageDirection.InternalNote,
-            null,
-            ct);
+        ArgumentNullException.ThrowIfNull(dataSource);
+        _dataSource = dataSource;
     }
 
     /// <inheritdoc />
@@ -128,6 +95,38 @@ public sealed partial class PostgresOmnichannelStore
                     reader.GetString(5),
                     attachment,
                     await reader.ReadNullableGuidAsync(7, ct).ConfigureAwait(false));
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<QuoteDispatch?> GetQuoteDispatchAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default)
+    {
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(OmnichannelSql.GetQuoteDispatch, session.Connection, session.Transaction);
+            Add(cmd, organizationId.Value);
+            Add(cmd, jobId);
+
+            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                if (!await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    return null;
+                }
+
+                return new QuoteDispatch(
+                    reader.GetGuid(0),
+                    reader.GetString(1),
+                    reader.GetString(2),
+                    reader.GetString(3),
+                    reader.GetString(4),
+                    reader.GetString(5),
+                    reader.GetInt64(6));
             }
         }
     }
@@ -339,129 +338,6 @@ public sealed partial class PostgresOmnichannelStore
         Add(cmd, sendLease.TotalSeconds);
         Add(cmd, maxAttempts);
     }
-
-    private async Task<AppendOutboundResult?> AppendAuthoredAsync(
-        OrganizationId organizationId,
-        Guid conversationId,
-        Guid clientMessageId,
-        MemberId senderMemberId,
-        string body,
-        OmniAttachment? attachment,
-        MessageDirection direction,
-        Guid? quotedMessageId,
-        CancellationToken ct)
-    {
-        OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
-            .ConfigureAwait(false);
-        await using (session.ConfigureAwait(false))
-        {
-            DateTimeOffset now = _timeProvider.GetUtcNow();
-            bool isOutbound = direction == MessageDirection.Outbound;
-
-            Guid channelAccountId;
-            long lastSeq;
-            using (NpgsqlCommand lockCmd = new(OmnichannelSql.LockConversationById, session.Connection, session.Transaction))
-            {
-                Add(lockCmd, organizationId.Value);
-                Add(lockCmd, conversationId);
-
-                NpgsqlDataReader lockReader = await lockCmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
-                await using (lockReader.ConfigureAwait(false))
-                {
-                    if (!await lockReader.ReadAsync(ct).ConfigureAwait(false))
-                    {
-                        return null;
-                    }
-
-                    channelAccountId = lockReader.GetGuid(0);
-                    lastSeq = lockReader.GetInt64(1);
-                }
-            }
-
-            long seq = lastSeq + 1;
-            Guid messageId = Guid.CreateVersion7();
-            bool created;
-            using (NpgsqlCommand insert = new(OmnichannelSql.InsertAuthoredMessage, session.Connection, session.Transaction))
-            {
-                Add(insert, organizationId.Value);
-                Add(insert, conversationId);
-                Add(insert, seq);
-                Add(insert, messageId);
-                Add(insert, (short)direction);
-                Add(insert, clientMessageId);
-                Add(insert, senderMemberId.Value);
-                Add(insert, body);
-                Add(insert, attachment?.ObjectId);
-                Add(insert, attachment?.FileName ?? string.Empty);
-                Add(insert, attachment?.ContentType ?? string.Empty);
-                Add(insert, attachment?.SizeBytes ?? 0L);
-                Add(insert, (short)(isOutbound ? DeliveryState.Pending : DeliveryState.None));
-                Add(insert, now);
-                Add(insert, quotedMessageId);
-                created = await insert.ExecuteScalarAsync(ct).ConfigureAwait(false) is not null;
-            }
-
-            if (!created)
-            {
-                using NpgsqlCommand find = new(OmnichannelSql.FindMessageByClientId, session.Connection, session.Transaction);
-                Add(find, organizationId.Value);
-                Add(find, conversationId);
-                Add(find, clientMessageId);
-
-                long existingSeq;
-                Guid existingId;
-                NpgsqlDataReader findReader = await find.ExecuteReaderAsync(ct).ConfigureAwait(false);
-                await using (findReader.ConfigureAwait(false))
-                {
-                    _ = await findReader.ReadAsync(ct).ConfigureAwait(false);
-                    existingSeq = findReader.GetInt64(0);
-                    existingId = findReader.GetGuid(1);
-                }
-
-                Guid? existingJob = null;
-                if (isOutbound)
-                {
-                    using NpgsqlCommand jobCmd = new(OmnichannelSql.FindJobIdForMessage, session.Connection, session.Transaction);
-                    Add(jobCmd, organizationId.Value);
-                    Add(jobCmd, existingId);
-                    object? scalar = await jobCmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
-                    existingJob = scalar is Guid jobId ? jobId : null;
-                }
-
-                return new AppendOutboundResult(false, existingSeq, existingId, existingJob);
-            }
-
-            Guid? newJobId = null;
-            if (isOutbound)
-            {
-                newJobId = Guid.CreateVersion7();
-                using NpgsqlCommand job = new(OmnichannelSql.InsertOutboundJob, session.Connection, session.Transaction);
-                Add(job, organizationId.Value);
-                Add(job, newJobId.Value);
-                Add(job, channelAccountId);
-                Add(job, conversationId);
-                Add(job, messageId);
-                Add(job, now);
-                Add(job, (short)OutboundJobKind.Send);
-                Add(job, (short)0);
-                _ = await job.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-            }
-
-            using (NpgsqlCommand update = new(OmnichannelSql.UpdateConversationAfterMessage, session.Connection, session.Transaction))
-            {
-                Add(update, organizationId.Value);
-                Add(update, conversationId);
-                Add(update, seq);
-                Add(update, now);
-                Add(update, false);
-                Add(update, now);
-                Add(update, isOutbound);
-                _ = await update.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-            }
-
-            await session.CommitAsync(ct).ConfigureAwait(false);
-            return new AppendOutboundResult(true, seq, messageId, newJobId);
-        }
-    }
+    private static void Add(NpgsqlCommand cmd, object? value)
+        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }

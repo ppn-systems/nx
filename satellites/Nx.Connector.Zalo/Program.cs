@@ -16,6 +16,7 @@ using Nx.Connector.Zalo.Outbound;
 using Nx.Connector.Zalo.Runtime;
 using Nx.Connector.Zalo.Security;
 using Nx.Infrastructure.Persistence;
+using Nx.Infrastructure.Persistence.Omnichannel;
 
 namespace Nx.Connector.Zalo;
 
@@ -59,7 +60,15 @@ public static class Program
         NpgsqlDataSource dataSource = PostgresDataSourceFactory.Create(options.ConnectionString);
         await using (dataSource.ConfigureAwait(false))
         {
-            PostgresOmnichannelStore store = new(dataSource);
+            PostgresChannelRegistryStore channelRegistry = new(dataSource);
+            PostgresChannelAccountStore accounts = new(dataSource);
+            PostgresConnectorCommandStore connectorCommands = new(dataSource);
+            PostgresInboundEventStore inboundEvents = new(dataSource);
+            PostgresOutboundJobStore outboundJobs = new(dataSource);
+            PostgresMessageActionStore messageActions = new(dataSource);
+            PostgresMessageStateStore messageStates = new(dataSource);
+            PostgresMediaObjectStore mediaObjects = new(dataSource);
+            PostgresContactAvatarStore contactAvatars = new(dataSource);
             using SessionMaterialProtector protector = new(options.SecretKey);
             PostgresNotificationListener listener = new(options.ConnectionString);
             ZaloLeaseManager leases = new(dataSource);
@@ -71,17 +80,17 @@ public static class Program
                     : null;
                 using S3MediaBlobStore? blobs = options.Media is { } s3 ? new S3MediaBlobStore(s3) : null;
                 ZaloMediaRehoster? rehoster = downloader is not null && blobs is not null
-                    ? new ZaloMediaRehoster(downloader, blobs, store, TimeProvider.System, logger)
+                    ? new ZaloMediaRehoster(downloader, blobs, mediaObjects, TimeProvider.System, logger)
                     : null;
                 ZaloAvatarRefresher? avatars = rehoster is not null
-                    ? new ZaloAvatarRefresher(store, sessionApi, rehoster, TimeProvider.System, logger)
+                    ? new ZaloAvatarRefresher(contactAvatars, sessionApi, rehoster, TimeProvider.System, logger)
                     : null;
-                ZaloInboundMapper inbound = new(store, logger, rehoster, avatars);
-                ZaloRuntimeServices services = new(store, protector, new ZaloClientFactory(), sessionApi, inbound, TimeProvider.System, logger);
+                ZaloInboundMapper inbound = new(inboundEvents, logger, rehoster, avatars);
+                ZaloRuntimeServices services = new(accounts, protector, new ZaloClientFactory(), sessionApi, inbound, TimeProvider.System, logger);
                 using ZaloRuntimeRegistry registry = new(services, leases, options.MaxAccounts);
-                ZaloCommandProcessor commands = new(store, services.ClientFactory, services.SessionApi, protector, registry, TimeProvider.System, logger, registry);
-                ZaloOutboundSender sender = new(store, registry, services.SessionApi, TimeProvider.System, options.SendMinInterval, logger, blobs, options.Media?.MaxBytes ?? ZaloMediaOptions.DefaultMaxBytes);
-                using ZaloConnectorSupervisor supervisor = new(store, listener, registry, commands, sender, leases, options.SweepInterval, TimeProvider.System, logger);
+                ZaloCommandProcessor commands = new(accounts, connectorCommands, services.ClientFactory, services.SessionApi, protector, registry, TimeProvider.System, logger, registry);
+                ZaloOutboundSender sender = new(outboundJobs, messageActions, messageStates, accounts, mediaObjects, registry, services.SessionApi, TimeProvider.System, options.SendMinInterval, logger, blobs, options.Media?.MaxBytes ?? ZaloMediaOptions.DefaultMaxBytes);
+                using ZaloConnectorSupervisor supervisor = new(accounts, channelRegistry, listener, registry, commands, sender, leases, options.SweepInterval, TimeProvider.System, logger);
 
                 logger.Started(options.Environment);
                 Task avatarTask = avatars?.RunAsync(shutdown.Token) ?? Task.CompletedTask;

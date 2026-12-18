@@ -6,14 +6,30 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 
-namespace Nx.Infrastructure.Persistence;
+namespace Nx.Infrastructure.Persistence.Omnichannel;
 
-public sealed partial class PostgresOmnichannelStore
+/// <summary>
+/// PostgreSQL implementation of <see cref="IChannelAccountStore"/> for channel accounts and their session material, using hand-written AOT-safe Npgsql commands
+/// and transaction-scoped <c>FORCE ROW LEVEL SECURITY</c> via <see cref="OrganizationDbSession"/>.
+/// </summary>
+public sealed class PostgresChannelAccountStore : IChannelAccountStore
 {
+    private readonly NpgsqlDataSource _dataSource;
+    private readonly TimeProvider _timeProvider;
+
+    /// <summary>Initializes a new <see cref="PostgresChannelAccountStore"/>.</summary>
+    public PostgresChannelAccountStore(NpgsqlDataSource dataSource, TimeProvider? timeProvider = null)
+    {
+        ArgumentNullException.ThrowIfNull(dataSource);
+        _dataSource = dataSource;
+        _timeProvider = timeProvider ?? TimeProvider.System;
+    }
+
     /// <inheritdoc />
     public async Task<ChannelAccountRecord> UpsertChannelAccountAsync(
         ChannelAccountRecord account,
@@ -215,4 +231,6 @@ public sealed partial class PostgresOmnichannelStore
             return scalar as byte[];
         }
     }
+    private static void Add(NpgsqlCommand cmd, object? value)
+        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }

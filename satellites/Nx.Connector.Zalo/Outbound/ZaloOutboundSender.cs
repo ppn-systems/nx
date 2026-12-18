@@ -11,7 +11,7 @@ using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
-using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Zalo.Internal;
 using Nx.Connector.Zalo.Media;
 using Nx.Connector.Zalo.Runtime;
@@ -38,7 +38,11 @@ internal sealed class ZaloOutboundSender
 
     private static readonly TimeSpan[] s_retryDelays = [TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2), TimeSpan.FromMinutes(10)];
 
-    private readonly IOmnichannelStore _store;
+    private readonly IOutboundJobStore _jobs;
+    private readonly IMessageActionStore _actions;
+    private readonly IMessageStateStore _states;
+    private readonly IChannelAccountStore _accounts;
+    private readonly IMediaObjectStore _media;
     private readonly IZaloSessionProvider _sessions;
     private readonly IZaloSessionApi _api;
     private readonly TimeProvider _time;
@@ -50,7 +54,11 @@ internal sealed class ZaloOutboundSender
     private readonly ConcurrentDictionary<Guid, DateTimeOffset> _lastSend = new();
 
     public ZaloOutboundSender(
-        IOmnichannelStore store,
+        IOutboundJobStore jobs,
+        IMessageActionStore actions,
+        IMessageStateStore states,
+        IChannelAccountStore accounts,
+        IMediaObjectStore media,
         IZaloSessionProvider sessions,
         IZaloSessionApi api,
         TimeProvider time,
@@ -59,12 +67,20 @@ internal sealed class ZaloOutboundSender
         IMediaBlobStore? blobs = null,
         long maxMediaBytes = ZaloMediaOptions.DefaultMaxBytes)
     {
-        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(jobs);
+        ArgumentNullException.ThrowIfNull(actions);
+        ArgumentNullException.ThrowIfNull(states);
+        ArgumentNullException.ThrowIfNull(accounts);
+        ArgumentNullException.ThrowIfNull(media);
         ArgumentNullException.ThrowIfNull(sessions);
         ArgumentNullException.ThrowIfNull(api);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
-        _store = store;
+        _jobs = jobs;
+        _actions = actions;
+        _states = states;
+        _accounts = accounts;
+        _media = media;
         _sessions = sessions;
         _api = api;
         _time = time;
@@ -81,7 +97,7 @@ internal sealed class ZaloOutboundSender
         await gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            OutboundReclaimResult reclaimed = await _store
+            OutboundReclaimResult reclaimed = await _jobs
                 .ReclaimStaleOutboundJobsAsync(organizationId, channelAccountId, s_claimLease, s_sendLease, MaxAttempts, ct)
                 .ConfigureAwait(false);
             if (reclaimed.Requeued > 0 || reclaimed.Failed > 0)
@@ -89,7 +105,7 @@ internal sealed class ZaloOutboundSender
                 _logger.OutboundJobsReclaimed(channelAccountId, reclaimed.Requeued, reclaimed.Failed);
             }
 
-            IReadOnlyList<OutboundJobRecord> jobs = await _store
+            IReadOnlyList<OutboundJobRecord> jobs = await _jobs
                 .ClaimOutboundJobsAsync(organizationId, channelAccountId, ClaimLimit, ct)
                 .ConfigureAwait(false);
             if (jobs.Count == 0)
@@ -100,7 +116,7 @@ internal sealed class ZaloOutboundSender
             List<OutboundJobRecord> unfinished = [.. jobs];
             try
             {
-                ChannelAccountRecord? account = await _store.GetChannelAccountAsync(organizationId, channelAccountId, ct).ConfigureAwait(false);
+                ChannelAccountRecord? account = await _accounts.GetChannelAccountAsync(organizationId, channelAccountId, ct).ConfigureAwait(false);
                 foreach (OutboundJobRecord job in jobs)
                 {
                     await this.DeliverGuardedAsync(organizationId, account, job, ct).ConfigureAwait(false);
@@ -131,7 +147,7 @@ internal sealed class ZaloOutboundSender
         await gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            IReadOnlyList<OutboundJobRecord> jobs = await _store
+            IReadOnlyList<OutboundJobRecord> jobs = await _jobs
                 .ClaimOutboundJobsAsync(organizationId, channelAccountId, ClaimLimit, ct)
                 .ConfigureAwait(false);
             foreach (OutboundJobRecord job in jobs)
@@ -156,7 +172,7 @@ internal sealed class ZaloOutboundSender
         try
         {
             Guid[] ids = [.. unfinished.Select(static j => j.Id)];
-            await _store.ReleaseUnstartedOutboundJobsAsync(organizationId, ids, CancellationToken.None).ConfigureAwait(false);
+            await _jobs.ReleaseUnstartedOutboundJobsAsync(organizationId, ids, CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -194,7 +210,7 @@ internal sealed class ZaloOutboundSender
 
     private async Task<bool> TryStartSendAsync(OrganizationId organizationId, OutboundJobRecord job, DeliveryProgress progress, CancellationToken ct)
     {
-        bool owned = await _store.MarkOutboundSendStartedAsync(organizationId, job.Id, ct).ConfigureAwait(false);
+        bool owned = await _jobs.MarkOutboundSendStartedAsync(organizationId, job.Id, ct).ConfigureAwait(false);
         if (!owned)
         {
             _logger.OutboundClaimLost(job.Id);
@@ -220,7 +236,7 @@ internal sealed class ZaloOutboundSender
             return;
         }
 
-        OutboundDispatch? dispatch = await _store.GetOutboundDispatchAsync(organizationId, job.Id, ct).ConfigureAwait(false);
+        OutboundDispatch? dispatch = await _jobs.GetOutboundDispatchAsync(organizationId, job.Id, ct).ConfigureAwait(false);
         if (dispatch is null)
         {
             await this.FailAsync(organizationId, job, "dispatch_not_found", false, ct).ConfigureAwait(false);
@@ -230,7 +246,7 @@ internal sealed class ZaloOutboundSender
         OutboundAttachment? attachment = null;
         if (dispatch.AttachmentObjectId is not null)
         {
-            attachment = await _store.GetOutboundAttachmentAsync(organizationId, job.Id, ct).ConfigureAwait(false);
+            attachment = await _media.GetOutboundAttachmentAsync(organizationId, job.Id, ct).ConfigureAwait(false);
             if (attachment is null)
             {
                 await this.FailAsync(organizationId, job, "attachment_not_found", false, ct).ConfigureAwait(false);
@@ -267,7 +283,7 @@ internal sealed class ZaloOutboundSender
                 return;
             }
 
-            quote = await _store.GetQuoteDispatchAsync(organizationId, job.Id, ct).ConfigureAwait(false);
+            quote = await _jobs.GetQuoteDispatchAsync(organizationId, job.Id, ct).ConfigureAwait(false);
             if (quote is null)
             {
                 await this.FailAsync(organizationId, job, "quote_target_not_found", false, ct).ConfigureAwait(false);
@@ -307,7 +323,7 @@ internal sealed class ZaloOutboundSender
             }
 
             _lastSend[job.ChannelAccountId] = _time.GetUtcNow();
-            await _store.CompleteOutboundJobAsync(organizationId, job.Id, result.MsgId, result.CliMsgId ?? string.Empty, ct).ConfigureAwait(false);
+            await _jobs.CompleteOutboundJobAsync(organizationId, job.Id, result.MsgId, result.CliMsgId ?? string.Empty, ct).ConfigureAwait(false);
             _logger.OutboundFinished(job.Id, "sent");
         }
         catch (ZaloApiException)
@@ -326,7 +342,7 @@ internal sealed class ZaloOutboundSender
     // Recall and react jobs reference the TARGET message; failures never touch the target message's delivery state.
     private async Task DeliverActionAsync(OrganizationId organizationId, OutboundJobRecord job, ZaloSession session, DeliveryProgress progress, CancellationToken ct)
     {
-        ActionDispatch? action = await _store.GetActionDispatchAsync(organizationId, job.Id, ct).ConfigureAwait(false);
+        ActionDispatch? action = await _actions.GetActionDispatchAsync(organizationId, job.Id, ct).ConfigureAwait(false);
         if (action is null)
         {
             await this.FailAsync(organizationId, job, "dispatch_not_found", false, ct).ConfigureAwait(false);
@@ -352,15 +368,15 @@ internal sealed class ZaloOutboundSender
             {
                 await _api.UndoMessageAsync(session, action.ProviderThreadId, action.ProviderMessageId, action.ProviderCliMessageId, ct).ConfigureAwait(false);
                 _lastSend[job.ChannelAccountId] = _time.GetUtcNow();
-                await _store.CompleteActionJobAsync(organizationId, job.Id, ct).ConfigureAwait(false);
-                _ = await _store.MarkRecalledAsync(organizationId, action.MessageId, _time.GetUtcNow(), ct).ConfigureAwait(false);
+                await _actions.CompleteActionJobAsync(organizationId, job.Id, ct).ConfigureAwait(false);
+                _ = await _states.MarkRecalledAsync(organizationId, action.MessageId, _time.GetUtcNow(), ct).ConfigureAwait(false);
             }
             else
             {
                 await _api.AddReactionAsync(session, action.ProviderThreadId, action.ProviderMessageId, action.ProviderCliMessageId, mapped!.Value, ct).ConfigureAwait(false);
                 _lastSend[job.ChannelAccountId] = _time.GetUtcNow();
-                await _store.CompleteActionJobAsync(organizationId, job.Id, ct).ConfigureAwait(false);
-                _ = await _store.SetReactionAsync(organizationId, action.MessageId, action.Reaction, false, ct).ConfigureAwait(false);
+                await _actions.CompleteActionJobAsync(organizationId, job.Id, ct).ConfigureAwait(false);
+                _ = await _states.SetReactionAsync(organizationId, action.MessageId, action.Reaction, false, ct).ConfigureAwait(false);
             }
 
             _logger.OutboundFinished(job.Id, action.Kind == OutboundJobKind.Recall ? "recalled" : "reacted");
@@ -399,7 +415,7 @@ internal sealed class ZaloOutboundSender
             retryAt = _time.GetUtcNow() + s_retryDelays[Math.Clamp(job.Attempts - 1, 0, s_retryDelays.Length - 1)];
         }
 
-        await _store.FailOutboundJobAsync(organizationId, job.Id, reason, retryAt, ct).ConfigureAwait(false);
+        await _jobs.FailOutboundJobAsync(organizationId, job.Id, reason, retryAt, ct).ConfigureAwait(false);
         _logger.OutboundFinished(job.Id, retryAt is null ? "failed:" + reason : "retry:" + reason);
     }
 }

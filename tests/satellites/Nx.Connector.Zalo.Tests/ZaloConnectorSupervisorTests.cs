@@ -10,6 +10,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Zalo.Commands;
 using Nx.Connector.Zalo.Inbound;
 using Nx.Connector.Zalo.Outbound;
@@ -28,7 +29,14 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable
     private readonly OrganizationId _org = OrganizationId.NewVersion7();
     private readonly Guid _account = Guid.CreateVersion7();
     private readonly SessionMaterialProtector _protector = new(TestData.NewKey());
-    private readonly IOmnichannelStore _store = Substitute.For<IOmnichannelStore>();
+    private readonly IChannelAccountStore _accounts = Substitute.For<IChannelAccountStore>();
+    private readonly IChannelRegistryStore _channelRegistry = Substitute.For<IChannelRegistryStore>();
+    private readonly IConnectorCommandStore _commands = Substitute.For<IConnectorCommandStore>();
+    private readonly IInboundEventStore _inboundEvents = Substitute.For<IInboundEventStore>();
+    private readonly IOutboundJobStore _jobs = Substitute.For<IOutboundJobStore>();
+    private readonly IMessageActionStore _actions = Substitute.For<IMessageActionStore>();
+    private readonly IMessageStateStore _states = Substitute.For<IMessageStateStore>();
+    private readonly IMediaObjectStore _media = Substitute.For<IMediaObjectStore>();
     private readonly IZaloSessionApi _api = Substitute.For<IZaloSessionApi>();
     private readonly IZaloClient _client = Substitute.For<IZaloClient>();
     private readonly IZaloLeaseManager _leases = Substitute.For<IZaloLeaseManager>();
@@ -41,18 +49,19 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable
         IZaloClientFactory factory = Substitute.For<IZaloClientFactory>();
         _ = factory.Create(Arg.Any<IWebProxy?>()).Returns(_client);
         ZaloRuntimeServices services = new(
-            _store,
+            _accounts,
             _protector,
             factory,
             _api,
-            new ZaloInboundMapper(_store, NullLogger.Instance),
+            new ZaloInboundMapper(_inboundEvents, NullLogger.Instance),
             _time,
             NullLogger.Instance);
         _registry = new ZaloRuntimeRegistry(services, _leases, 10);
-        ZaloCommandProcessor commands = new(_store, factory, _api, _protector, _registry, _time, NullLogger.Instance);
-        ZaloOutboundSender sender = new(_store, _registry, _api, _time, TimeSpan.Zero, NullLogger.Instance);
+        ZaloCommandProcessor commands = new(_accounts, _commands, factory, _api, _protector, _registry, _time, NullLogger.Instance);
+        ZaloOutboundSender sender = new(_jobs, _actions, _states, _accounts, _media, _registry, _api, _time, TimeSpan.Zero, NullLogger.Instance);
         _supervisor = new ZaloConnectorSupervisor(
-            _store,
+            _accounts,
+            _channelRegistry,
             Substitute.For<IPostgresNotificationListener>(),
             _registry,
             commands,
@@ -62,10 +71,10 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable
             _time,
             NullLogger.Instance);
 
-        _ = _store.ListOrganizationIdsAsync(Arg.Any<CancellationToken>()).Returns(Array.Empty<OrganizationId>());
-        _ = _store.ListRegisteredChannelAccountsAsync(ChannelKind.ZaloPersonal, Arg.Any<CancellationToken>())
+        _ = _channelRegistry.ListOrganizationIdsAsync(Arg.Any<CancellationToken>()).Returns(Array.Empty<OrganizationId>());
+        _ = _channelRegistry.ListRegisteredChannelAccountsAsync(ChannelKind.ZaloPersonal, Arg.Any<CancellationToken>())
             .Returns(new List<(OrganizationId, Guid)> { (_org, _account) });
-        _ = _store.GetSessionMaterialAsync(_org, _account, Arg.Any<CancellationToken>())
+        _ = _accounts.GetSessionMaterialAsync(_org, _account, Arg.Any<CancellationToken>())
             .Returns(_protector.Protect(_org, _account, TestData.Material()));
         _ = _leases.TryAcquireAsync("uid-1", Arg.Any<CancellationToken>()).Returns(true);
         _ = _api.LoginWithSessionAsync(Arg.Any<ZaloSessionMaterial>(), Arg.Any<IWebProxy?>(), Arg.Any<CancellationToken>())
@@ -87,14 +96,14 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable
     [InlineData(ChannelAccountState.Disabled)]
     public async Task Sweep_UnmanagedAccountLoggedOut_FailsItsPendingJobs_AndStartsNothing(ChannelAccountState state)
     {
-        _ = _store.GetChannelAccountAsync(_org, _account, Arg.Any<CancellationToken>())
+        _ = _accounts.GetChannelAccountAsync(_org, _account, Arg.Any<CancellationToken>())
             .Returns(TestData.Account(_org, _account, state));
         OutboundJobRecord job = NewJob(_org, _account);
-        _ = _store.ClaimOutboundJobsAsync(_org, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([job]);
+        _ = _jobs.ClaimOutboundJobsAsync(_org, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([job]);
 
         await _supervisor.SweepAsync(default).ConfigureAwait(true);
 
-        _ = _store.Received(1).FailOutboundJobAsync(_org, job.Id, "account_not_active", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_org, job.Id, "account_not_active", null, Arg.Any<CancellationToken>());
         _ = _leases.DidNotReceiveWithAnyArgs().TryAcquireAsync(default!, default);
         Assert.False(_registry.IsManaged(_account));
     }
@@ -102,14 +111,14 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable
     [Fact]
     public async Task Sweep_UnmanagedActiveAccount_IsStarted_AndItsJobsAreNotFailedByTheDrain()
     {
-        _ = _store.GetChannelAccountAsync(_org, _account, Arg.Any<CancellationToken>())
+        _ = _accounts.GetChannelAccountAsync(_org, _account, Arg.Any<CancellationToken>())
             .Returns(TestData.Account(_org, _account));
-        _ = _store.ClaimOutboundJobsAsync(_org, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
+        _ = _jobs.ClaimOutboundJobsAsync(_org, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
 
         await _supervisor.SweepAsync(default).ConfigureAwait(true);
 
         Assert.True(_registry.IsManaged(_account));
-        _ = _store.DidNotReceiveWithAnyArgs().FailOutboundJobAsync(default, default, default!, default, default);
+        _ = _jobs.DidNotReceiveWithAnyArgs().FailOutboundJobAsync(default, default, default!, default, default);
 
         await _registry.StopAllAsync(TimeSpan.FromSeconds(15)).ConfigureAwait(true);
     }

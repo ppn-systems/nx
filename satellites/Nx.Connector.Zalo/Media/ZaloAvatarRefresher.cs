@@ -11,7 +11,7 @@ using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
-using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Zalo.Internal;
 using Nx.Connector.Zalo.Runtime;
 using Nx.Domain.Identifiers;
@@ -32,7 +32,7 @@ internal sealed class ZaloAvatarRefresher
     private static readonly TimeSpan s_recheck = TimeSpan.FromDays(7);
     private static readonly TimeSpan[] s_contactRetryDelays = [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)];
 
-    private readonly IOmnichannelStore _store;
+    private readonly IContactAvatarStore _avatars;
     private readonly IZaloSessionApi _api;
     private readonly ZaloMediaRehoster _rehoster;
     private readonly TimeProvider _time;
@@ -41,14 +41,14 @@ internal sealed class ZaloAvatarRefresher
     private readonly Channel<AvatarJob> _queue = Channel.CreateBounded<AvatarJob>(
         new BoundedChannelOptions(QueueCapacity) { FullMode = BoundedChannelFullMode.DropWrite, SingleReader = true });
 
-    public ZaloAvatarRefresher(IOmnichannelStore store, IZaloSessionApi api, ZaloMediaRehoster rehoster, TimeProvider time, ILogger logger)
+    public ZaloAvatarRefresher(IContactAvatarStore avatars, IZaloSessionApi api, ZaloMediaRehoster rehoster, TimeProvider time, ILogger logger)
     {
-        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(avatars);
         ArgumentNullException.ThrowIfNull(api);
         ArgumentNullException.ThrowIfNull(rehoster);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
-        _store = store;
+        _avatars = avatars;
         _api = api;
         _rehoster = rehoster;
         _time = time;
@@ -127,7 +127,7 @@ internal sealed class ZaloAvatarRefresher
 
     private async Task<string> CheckAsync(AvatarJob job, CancellationToken ct)
     {
-        ContactAvatarState? state = await _store
+        ContactAvatarState? state = await _avatars
             .GetContactAvatarStateAsync(job.OrganizationId, job.ChannelAccountId, job.ProviderUserId, ct)
             .ConfigureAwait(false);
         if (state is null)
@@ -154,7 +154,7 @@ internal sealed class ZaloAvatarRefresher
             return "failed";
         }
 
-        return await _store
+        return await _avatars
             .SetContactAvatarAsync(job.OrganizationId, state.ContactId, media.ObjectId.Value, hash, ct)
             .ConfigureAwait(false)
             ? "updated"

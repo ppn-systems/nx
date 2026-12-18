@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
@@ -18,10 +18,23 @@ using Nx.Domain.Storage;
 namespace Nx.Server.TestDoubles;
 
 /// <summary>
-/// In-memory <see cref="IOmnichannelStore"/> for application-layer tests. It models the inbox, outbound job, and
+/// In-memory implementation of every omnichannel persistence port for application-layer tests. It models the inbox, outbound job, and
 /// connector-command behavior the omnichannel service relies on; connector-only operations are intentionally unsupported.
 /// </summary>
-public sealed class InMemoryOmnichannelStore : IOmnichannelStore
+public sealed class InMemoryOmnichannelStore :
+    IChannelRegistryStore,
+    IChannelAccountStore,
+    IConnectorCommandStore,
+    IInboundEventStore,
+    IInboundMessageStore,
+    IConversationStore,
+    IMessageStore,
+    IOutboundMessageStore,
+    IOutboundJobStore,
+    IMessageActionStore,
+    IMessageStateStore,
+    IMediaObjectStore,
+    IContactAvatarStore
 {
     private readonly System.Threading.Lock _gate = new();
     private readonly Dictionary<(OrganizationId OrgId, Guid Id), ChannelAccountRecord> _accounts = [];

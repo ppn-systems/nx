@@ -6,6 +6,7 @@ using Npgsql;
 using Nx.Domain.Identifiers;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
+using Nx.Infrastructure.Persistence.Omnichannel;
 using Testcontainers.PostgreSql;
 using Xunit;
 
@@ -27,7 +28,27 @@ public sealed class PostgresFixture : IAsyncLifetime
     private NpgsqlDataSource? _admin;
     private NpgsqlDataSource? _runtime;
 
-    internal PostgresOmnichannelStore Store { get; private set; } = null!;
+    internal PostgresChannelRegistryStore Registry { get; private set; } = null!;
+
+    internal PostgresChannelAccountStore Accounts { get; private set; } = null!;
+
+    internal PostgresConnectorCommandStore Commands { get; private set; } = null!;
+
+    internal PostgresInboundEventStore InboundEvents { get; private set; } = null!;
+
+    internal PostgresInboundMessageStore InboundMessages { get; private set; } = null!;
+
+    internal PostgresConversationStore Conversations { get; private set; } = null!;
+
+    internal PostgresOutboundJobStore OutboundJobs { get; private set; } = null!;
+
+    internal PostgresMessageActionStore MessageActions { get; private set; } = null!;
+
+    internal PostgresMessageStateStore MessageStates { get; private set; } = null!;
+
+    internal PostgresMediaObjectStore Media { get; private set; } = null!;
+
+    internal PostgresContactAvatarStore ContactAvatars { get; private set; } = null!;
 
     public async Task InitializeAsync()
     {
@@ -49,7 +70,17 @@ public sealed class PostgresFixture : IAsyncLifetime
 
         NpgsqlConnectionStringBuilder runtime = new(adminConnection) { Username = "nx_runtime", Password = "nx_runtime_test" };
         _runtime = PostgresDataSourceFactory.Create(runtime.ConnectionString);
-        this.Store = new PostgresOmnichannelStore(_runtime);
+        this.Registry = new PostgresChannelRegistryStore(_runtime);
+        this.Accounts = new PostgresChannelAccountStore(_runtime);
+        this.Commands = new PostgresConnectorCommandStore(_runtime);
+        this.InboundEvents = new PostgresInboundEventStore(_runtime);
+        this.InboundMessages = new PostgresInboundMessageStore(_runtime);
+        this.Conversations = new PostgresConversationStore(_runtime);
+        this.OutboundJobs = new PostgresOutboundJobStore(_runtime);
+        this.MessageActions = new PostgresMessageActionStore(_runtime);
+        this.MessageStates = new PostgresMessageStateStore(_runtime);
+        this.Media = new PostgresMediaObjectStore(_runtime);
+        this.ContactAvatars = new PostgresContactAvatarStore(_runtime);
     }
 
     public async Task DisposeAsync()

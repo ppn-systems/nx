@@ -28,6 +28,7 @@ using Nx.Contracts.Omnichannel.S2C;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
+using Nx.Host.Composition;
 using Nx.Host.Configuration;
 using Nx.Host.Omnichannel;
 using Nx.Infrastructure.Omnichannel;
@@ -52,6 +53,24 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
     private readonly InMemoryIdentityStore _identityStore = new();
     private readonly InMemoryOmnichannelStore _omniStore = new();
+
+    private static OmnichannelStores AllStores(InMemoryOmnichannelStore x)
+        => new()
+        {
+            Registry = x,
+            Accounts = x,
+            Commands = x,
+            InboundEvents = x,
+            InboundMessages = x,
+            Conversations = x,
+            Messages = x,
+            OutboundMessages = x,
+            OutboundJobs = x,
+            MessageActions = x,
+            MessageStates = x,
+            Media = x,
+            ContactAvatars = x,
+        };
     private InMemoryOmniRoutingStore? _routingStore;
     private string _tempDir = string.Empty;
     private HostRuntime? _runtime;
@@ -129,14 +148,15 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
                     NullLogger<IdentitySessionService>.Instance);
                 return (service, rbac, authThrottle.ClearConnection);
             },
-            omnichannelFactory: notifier => new OmnichannelService(
-                _omniStore,
+            omnichannelFactory: notifier => OmnichannelComposition.CreateOmnichannelService(
+                AllStores(_omniStore),
                 _identityStore,
                 notifier,
                 _time,
                 NullLogger<OmnichannelService>.Instance,
                 _routingStore),
             omniRoutingFactory: (notifier, presence) => new OmniRoutingService(
+                _omniStore,
                 _omniStore,
                 _routingStore,
                 _identityStore,
@@ -361,6 +381,7 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
         Assert.True(await _omniStore.TryEnqueueInboundEventAsync(_org, _accountId, "msg:" + providerMessageId, payload).ConfigureAwait(false));
         IOmniRoutingService routing = new OmniRoutingService(
             _omniStore,
+            _omniStore,
             _routingStore!,
             _identityStore,
             (IOmnichannelRealtimeNotifier)_runtime!.RealtimePublisher,
@@ -368,6 +389,12 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
             _time,
             NullLogger<OmniRoutingService>.Instance);
         using OmnichannelInboundWorker worker = new(
+            _omniStore,
+            _omniStore,
+            _omniStore,
+            _omniStore,
+            _omniStore,
+            _omniStore,
             _omniStore,
             new NoopListener(),
             (IOmnichannelRealtimeNotifier)_runtime.RealtimePublisher,

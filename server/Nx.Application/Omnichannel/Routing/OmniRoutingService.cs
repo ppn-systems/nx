@@ -10,6 +10,7 @@ using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Application.Chat;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
@@ -34,7 +35,8 @@ public sealed class OmniRoutingService : IOmniRoutingService
     private const int MaxEscalationMinutes = 7 * 24 * 60;
     private const int MaxEscalationAgents = 10;
 
-    private readonly IOmnichannelStore _store;
+    private readonly IChannelAccountStore _accounts;
+    private readonly IConversationStore _conversations;
     private readonly IOmniRoutingStore _routing;
     private readonly IMemberDirectoryReader _members;
     private readonly IOmnichannelRealtimeNotifier _realtime;
@@ -44,7 +46,8 @@ public sealed class OmniRoutingService : IOmniRoutingService
 
     /// <summary>Initializes a new <see cref="OmniRoutingService"/>.</summary>
     public OmniRoutingService(
-        IOmnichannelStore store,
+        IChannelAccountStore accounts,
+        IConversationStore conversations,
         IOmniRoutingStore routing,
         IMemberDirectoryReader members,
         IOmnichannelRealtimeNotifier realtime,
@@ -52,7 +55,8 @@ public sealed class OmniRoutingService : IOmniRoutingService
         TimeProvider time,
         ILogger<OmniRoutingService> logger)
     {
-        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(accounts);
+        ArgumentNullException.ThrowIfNull(conversations);
         ArgumentNullException.ThrowIfNull(routing);
         ArgumentNullException.ThrowIfNull(members);
         ArgumentNullException.ThrowIfNull(realtime);
@@ -60,7 +64,8 @@ public sealed class OmniRoutingService : IOmniRoutingService
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
 
-        _store = store;
+        _accounts = accounts;
+        _conversations = conversations;
         _routing = routing;
         _members = members;
         _realtime = realtime;
@@ -80,7 +85,7 @@ public sealed class OmniRoutingService : IOmniRoutingService
 
         ChannelAccountRecord? account = channelAccountId == Guid.Empty
             ? null
-            : await _store.GetChannelAccountAsync(context.OrganizationId, channelAccountId, ct).ConfigureAwait(false);
+            : await _accounts.GetChannelAccountAsync(context.OrganizationId, channelAccountId, ct).ConfigureAwait(false);
         if (account is null)
         {
             return new OmniRoutingSettingsResult(OpStatus.NotFound, RoutingSettings.CreateDefault(channelAccountId), []);
@@ -145,7 +150,7 @@ public sealed class OmniRoutingService : IOmniRoutingService
 
         ChannelAccountRecord? account = channelAccountId == Guid.Empty
             ? null
-            : await _store.GetChannelAccountAsync(context.OrganizationId, channelAccountId, ct).ConfigureAwait(false);
+            : await _accounts.GetChannelAccountAsync(context.OrganizationId, channelAccountId, ct).ConfigureAwait(false);
         if (account is null)
         {
             return OpStatus.NotFound;
@@ -166,7 +171,7 @@ public sealed class OmniRoutingService : IOmniRoutingService
         }
 
         HashSet<Guid> memberIds = [context.MemberId.Value];
-        IReadOnlyList<ChannelAccountRecord> accounts = await _store.ListChannelAccountsAsync(context.OrganizationId, ct).ConfigureAwait(false);
+        IReadOnlyList<ChannelAccountRecord> accounts = await _accounts.ListChannelAccountsAsync(context.OrganizationId, ct).ConfigureAwait(false);
         for (int i = 0; i < accounts.Count; i++)
         {
             IReadOnlyList<RoutingAgent> pool = await _routing.GetAgentsAsync(context.OrganizationId, accounts[i].Id, ct).ConfigureAwait(false);
@@ -288,7 +293,7 @@ public sealed class OmniRoutingService : IOmniRoutingService
             return OpStatus.Invalid;
         }
 
-        OmniConversationRecord? conversation = await _store
+        OmniConversationRecord? conversation = await _conversations
             .GetConversationAsync(context.OrganizationId, conversationId, ct)
             .ConfigureAwait(false);
         if (conversation is null)
@@ -314,7 +319,7 @@ public sealed class OmniRoutingService : IOmniRoutingService
                 return OpStatus.Forbidden;
             }
 
-            bool replaced = await _store
+            bool replaced = await _conversations
                 .SetConversationAssigneesAsync(context.OrganizationId, conversationId, [context.MemberId.Value], ct)
                 .ConfigureAwait(false);
             if (!replaced)
@@ -326,7 +331,7 @@ public sealed class OmniRoutingService : IOmniRoutingService
             return OpStatus.Ok;
         }
 
-        OpStatus claimed = await OmniClaim.TryClaimAsync(_store, _routing, context.OrganizationId, conversation, context.MemberId, ct).ConfigureAwait(false);
+        OpStatus claimed = await OmniClaim.TryClaimAsync(_conversations, _routing, context.OrganizationId, conversation, context.MemberId, ct).ConfigureAwait(false);
         if (claimed == OpStatus.Ok)
         {
             await this.PublishConversationChangedAsync(context.OrganizationId, conversationId, ct).ConfigureAwait(false);
@@ -338,7 +343,7 @@ public sealed class OmniRoutingService : IOmniRoutingService
     /// <inheritdoc />
     public async Task<MemberId?> RouteConversationAsync(OrganizationId organizationId, Guid conversationId, CancellationToken ct = default)
     {
-        OmniConversationRecord? conversation = await _store.GetConversationAsync(organizationId, conversationId, ct).ConfigureAwait(false);
+        OmniConversationRecord? conversation = await _conversations.GetConversationAsync(organizationId, conversationId, ct).ConfigureAwait(false);
         if (conversation is null
             || conversation.State != ConversationState.Open
             || conversation.AssigneeMemberIds.Count > 0)
@@ -443,7 +448,7 @@ public sealed class OmniRoutingService : IOmniRoutingService
         {
             ct.ThrowIfCancellationRequested();
             EscalationCandidate candidate = candidates[i];
-            OmniConversationRecord? conversation = await _store
+            OmniConversationRecord? conversation = await _conversations
                 .GetConversationAsync(organizationId, candidate.ConversationId, ct)
                 .ConfigureAwait(false);
             if (conversation is null || conversation.State != ConversationState.Open || conversation.AssigneeMemberIds.Count == 0)
@@ -738,7 +743,7 @@ public sealed class OmniRoutingService : IOmniRoutingService
     {
         try
         {
-            OmniConversationSummary? summary = await _store
+            OmniConversationSummary? summary = await _conversations
                 .GetConversationSummaryAsync(organizationId, MemberId.Empty, conversationId, ct)
                 .ConfigureAwait(false);
             if (summary is not null)

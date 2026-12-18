@@ -6,14 +6,30 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 
-namespace Nx.Infrastructure.Persistence;
+namespace Nx.Infrastructure.Persistence.Omnichannel;
 
-public sealed partial class PostgresOmnichannelStore
+/// <summary>
+/// PostgreSQL implementation of <see cref="IConnectorCommandStore"/> for connector commands, using hand-written AOT-safe Npgsql commands
+/// and transaction-scoped <c>FORCE ROW LEVEL SECURITY</c> via <see cref="OrganizationDbSession"/>.
+/// </summary>
+public sealed class PostgresConnectorCommandStore : IConnectorCommandStore
 {
+    private readonly NpgsqlDataSource _dataSource;
+    private readonly TimeProvider _timeProvider;
+
+    /// <summary>Initializes a new <see cref="PostgresConnectorCommandStore"/>.</summary>
+    public PostgresConnectorCommandStore(NpgsqlDataSource dataSource, TimeProvider? timeProvider = null)
+    {
+        ArgumentNullException.ThrowIfNull(dataSource);
+        _dataSource = dataSource;
+        _timeProvider = timeProvider ?? TimeProvider.System;
+    }
+
     /// <inheritdoc />
     public async Task<ConnectorCommandRecord> CreateConnectorCommandAsync(
         ConnectorCommandRecord command,
@@ -162,4 +178,6 @@ public sealed partial class PostgresOmnichannelStore
             }
         }
     }
+    private static void Add(NpgsqlCommand cmd, object? value)
+        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }

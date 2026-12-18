@@ -9,7 +9,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
-using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Zalo.Internal;
 using Nx.Connector.Zalo.Runtime;
 using Nx.Connector.Zalo.Security;
@@ -32,7 +32,8 @@ internal sealed class ZaloCommandProcessor
 
     private static readonly TimeSpan s_pollInterval = TimeSpan.FromSeconds(2);
 
-    private readonly IOmnichannelStore _store;
+    private readonly IChannelAccountStore _accounts;
+    private readonly IConnectorCommandStore _commands;
     private readonly IZaloClientFactory _clients;
     private readonly IZaloSessionApi _api;
     private readonly SessionMaterialProtector _protector;
@@ -44,7 +45,8 @@ internal sealed class ZaloCommandProcessor
     private readonly ConcurrentDictionary<Guid, Task> _running = new();
 
     public ZaloCommandProcessor(
-        IOmnichannelStore store,
+        IChannelAccountStore accounts,
+        IConnectorCommandStore commands,
         IZaloClientFactory clients,
         IZaloSessionApi api,
         SessionMaterialProtector protector,
@@ -53,14 +55,16 @@ internal sealed class ZaloCommandProcessor
         ILogger logger,
         IZaloSessionProvider? sessions = null)
     {
-        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(accounts);
+        ArgumentNullException.ThrowIfNull(commands);
         ArgumentNullException.ThrowIfNull(clients);
         ArgumentNullException.ThrowIfNull(api);
         ArgumentNullException.ThrowIfNull(protector);
         ArgumentNullException.ThrowIfNull(runtimes);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
-        _store = store;
+        _accounts = accounts;
+        _commands = commands;
         _clients = clients;
         _api = api;
         _protector = protector;
@@ -73,7 +77,7 @@ internal sealed class ZaloCommandProcessor
     /// <summary>Claims pending commands of one organization and starts handling them (QR polls continue in the background).</summary>
     public async Task ProcessOrganizationAsync(OrganizationId organizationId, CancellationToken ct)
     {
-        int expired = await _store
+        int expired = await _commands
             .ExpireStaleConnectorCommandsAsync(organizationId, ChannelKind.ZaloPersonal, TimeSpan.FromSeconds(60), ct)
             .ConfigureAwait(false);
         if (expired > 0)
@@ -81,7 +85,7 @@ internal sealed class ZaloCommandProcessor
             _logger.CommandsExpired(expired);
         }
 
-        IReadOnlyList<ConnectorCommandRecord> commands = await _store
+        IReadOnlyList<ConnectorCommandRecord> commands = await _commands
             .ClaimConnectorCommandsAsync(organizationId, ChannelKind.ZaloPersonal, ClaimLimit, ct)
             .ConfigureAwait(false);
         foreach (ConnectorCommandRecord command in commands)
@@ -292,7 +296,7 @@ internal sealed class ZaloCommandProcessor
         ChannelAccountRecord? existing;
         if (command.ChannelAccountId is { } targetId)
         {
-            existing = await _store.GetChannelAccountAsync(command.OrganizationId, targetId, ct).ConfigureAwait(false);
+            existing = await _accounts.GetChannelAccountAsync(command.OrganizationId, targetId, ct).ConfigureAwait(false);
             if (existing is null)
             {
                 await this.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "account_not_found")).ConfigureAwait(false);
@@ -310,7 +314,7 @@ internal sealed class ZaloCommandProcessor
         {
             // A scan of a Zalo account that already has a row in this organization restores that row, so its
             // conversations stay attached and the unique uid index is never violated.
-            existing = await _store.FindChannelAccountByExternalUidAsync(command.OrganizationId, ChannelKind.ZaloPersonal, confirmed.Uid, ct).ConfigureAwait(false);
+            existing = await _accounts.FindChannelAccountByExternalUidAsync(command.OrganizationId, ChannelKind.ZaloPersonal, confirmed.Uid, ct).ConfigureAwait(false);
         }
 
         Guid accountId;
@@ -325,7 +329,7 @@ internal sealed class ZaloCommandProcessor
         {
             accountId = Guid.CreateVersion7();
             accountName = string.IsNullOrWhiteSpace(displayName) ? "Zalo" : displayName;
-            _ = await _store.UpsertChannelAccountAsync(
+            _ = await _accounts.UpsertChannelAccountAsync(
                 new ChannelAccountRecord
                 {
                     OrganizationId = command.OrganizationId,
@@ -340,8 +344,8 @@ internal sealed class ZaloCommandProcessor
         }
 
         byte[] blob = _protector.Protect(command.OrganizationId, accountId, confirmed);
-        await _store.SaveSessionMaterialAsync(command.OrganizationId, accountId, blob, confirmed.Uid, accountName, ct).ConfigureAwait(false);
-        await _store.SetChannelAccountStateAsync(command.OrganizationId, accountId, ChannelAccountState.Connecting, relogin ? "relogin" : string.Empty, ct).ConfigureAwait(false);
+        await _accounts.SaveSessionMaterialAsync(command.OrganizationId, accountId, blob, confirmed.Uid, accountName, ct).ConfigureAwait(false);
+        await _accounts.SetChannelAccountStateAsync(command.OrganizationId, accountId, ChannelAccountState.Connecting, relogin ? "relogin" : string.Empty, ct).ConfigureAwait(false);
         bool started = await _runtimes.StartAsync(command.OrganizationId, accountId, relogin, ct).ConfigureAwait(false);
         if (!started)
         {
@@ -383,14 +387,14 @@ internal sealed class ZaloCommandProcessor
         }
 
         // Fail closed: the account must belong to the command's organization before anything is stopped.
-        if (await _store.GetChannelAccountAsync(command.OrganizationId, accountId, ct).ConfigureAwait(false) is null)
+        if (await _accounts.GetChannelAccountAsync(command.OrganizationId, accountId, ct).ConfigureAwait(false) is null)
         {
             await this.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "account_not_found")).ConfigureAwait(false);
             return;
         }
 
         await _runtimes.StopAsync(accountId, ct).ConfigureAwait(false);
-        await _store.SetChannelAccountStateAsync(command.OrganizationId, accountId, ChannelAccountState.Disabled, "disconnected", ct).ConfigureAwait(false);
+        await _accounts.SetChannelAccountStateAsync(command.OrganizationId, accountId, ChannelAccountState.Disabled, "disconnected", ct).ConfigureAwait(false);
         await this.FinishAsync(command, ConnectorCommandState.Succeeded, new ConnectorCommandResultPayload("disconnected", null, 0, accountId, null, null)).ConfigureAwait(false);
     }
 
@@ -402,7 +406,7 @@ internal sealed class ZaloCommandProcessor
             return;
         }
 
-        ChannelAccountRecord? account = await _store.GetChannelAccountAsync(command.OrganizationId, accountId, ct).ConfigureAwait(false);
+        ChannelAccountRecord? account = await _accounts.GetChannelAccountAsync(command.OrganizationId, accountId, ct).ConfigureAwait(false);
         if (account is not { State: ChannelAccountState.Degraded })
         {
             await this.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, accountId, null, "not_degraded")).ConfigureAwait(false);
@@ -417,7 +421,7 @@ internal sealed class ZaloCommandProcessor
     }
 
     private Task WriteAsync(ConnectorCommandRecord command, ConnectorCommandState state, ConnectorCommandResultPayload result, CancellationToken ct)
-        => _store.UpdateConnectorCommandAsync(
+        => _commands.UpdateConnectorCommandAsync(
             command.OrganizationId,
             command.Id,
             state,

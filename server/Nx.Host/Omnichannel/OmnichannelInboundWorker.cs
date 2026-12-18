@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
@@ -32,7 +33,13 @@ internal sealed class OmnichannelInboundWorker : IDisposable
 
     private const int ClaimBatchSize = 50;
 
-    private readonly IOmnichannelStore _store;
+    private readonly IChannelRegistryStore _registry;
+    private readonly IInboundEventStore _inboundEvents;
+    private readonly IInboundMessageStore _inboundMessages;
+    private readonly IMediaObjectStore _media;
+    private readonly IConversationStore _conversations;
+    private readonly IMessageStore _messages;
+    private readonly IMessageStateStore _messageStates;
     private readonly IPostgresNotificationListener _listener;
     private readonly IOmnichannelRealtimeNotifier _realtime;
     private readonly TimeProvider _time;
@@ -44,7 +51,13 @@ internal sealed class OmnichannelInboundWorker : IDisposable
 
     /// <summary>Initializes a new <see cref="OmnichannelInboundWorker"/>.</summary>
     public OmnichannelInboundWorker(
-        IOmnichannelStore store,
+        IChannelRegistryStore registry,
+        IInboundEventStore inboundEvents,
+        IInboundMessageStore inboundMessages,
+        IMediaObjectStore media,
+        IConversationStore conversations,
+        IMessageStore messages,
+        IMessageStateStore messageStates,
         IPostgresNotificationListener listener,
         IOmnichannelRealtimeNotifier realtime,
         TimeProvider time,
@@ -53,14 +66,26 @@ internal sealed class OmnichannelInboundWorker : IDisposable
         IOmniRoutingService? routing = null,
         IOmniInboxQueryStore? inbox = null)
     {
-        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(registry);
+        ArgumentNullException.ThrowIfNull(inboundEvents);
+        ArgumentNullException.ThrowIfNull(inboundMessages);
+        ArgumentNullException.ThrowIfNull(media);
+        ArgumentNullException.ThrowIfNull(conversations);
+        ArgumentNullException.ThrowIfNull(messages);
+        ArgumentNullException.ThrowIfNull(messageStates);
         ArgumentNullException.ThrowIfNull(listener);
         ArgumentNullException.ThrowIfNull(realtime);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(sweepInterval, TimeSpan.Zero);
 
-        _store = store;
+        _registry = registry;
+        _inboundEvents = inboundEvents;
+        _inboundMessages = inboundMessages;
+        _media = media;
+        _conversations = conversations;
+        _messages = messages;
+        _messageStates = messageStates;
         _listener = listener;
         _realtime = realtime;
         _time = time;
@@ -88,7 +113,7 @@ internal sealed class OmnichannelInboundWorker : IDisposable
     /// <summary>Processes the pending events of every organization.</summary>
     public async Task SweepAsync(CancellationToken ct)
     {
-        IReadOnlyList<OrganizationId> organizations = await _store.ListOrganizationIdsAsync(ct).ConfigureAwait(false);
+        IReadOnlyList<OrganizationId> organizations = await _registry.ListOrganizationIdsAsync(ct).ConfigureAwait(false);
         for (int i = 0; i < organizations.Count; i++)
         {
             _ = await this.ProcessOrganizationAsync(organizations[i], ct).ConfigureAwait(false);
@@ -108,7 +133,7 @@ internal sealed class OmnichannelInboundWorker : IDisposable
             int created = 0;
             while (true)
             {
-                IReadOnlyList<InboundEventRecord> batch = await _store
+                IReadOnlyList<InboundEventRecord> batch = await _inboundEvents
                     .ClaimInboundEventsAsync(organizationId, ClaimBatchSize, ct)
                     .ConfigureAwait(false);
                 if (batch.Count == 0)
@@ -173,12 +198,12 @@ internal sealed class OmnichannelInboundWorker : IDisposable
             Guid mediaId = ZaloInboundTranslator.MediaObjectId(payload);
             if (mediaId != Guid.Empty)
             {
-                StorageObjectRecord? found = await _store.GetMediaObjectAsync(organizationId, mediaId, ct).ConfigureAwait(false);
+                StorageObjectRecord? found = await _media.GetMediaObjectAsync(organizationId, mediaId, ct).ConfigureAwait(false);
                 media = found is { Purpose: StorageObjectPurpose.OmniMedia, Status: StorageObjectStatus.Committed } ? found : null;
             }
 
             InboundMessageInput input = ZaloInboundTranslator.Build(inbound, payload, _time, media);
-            result = await _store.ApplyInboundMessageAsync(organizationId, input, ct).ConfigureAwait(false);
+            result = await _inboundMessages.ApplyInboundMessageAsync(organizationId, input, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
         {
@@ -187,7 +212,7 @@ internal sealed class OmnichannelInboundWorker : IDisposable
         }
 
         // The row is committed; mark the event processed before fanning out so a push failure never replays the apply.
-        await _store.MarkInboundEventProcessedAsync(organizationId, inbound.Id, ct).ConfigureAwait(false);
+        await _inboundEvents.MarkInboundEventProcessedAsync(organizationId, inbound.Id, ct).ConfigureAwait(false);
         if (!result.Created)
         {
             return ProcessOutcome.Replayed;
@@ -217,10 +242,10 @@ internal sealed class OmnichannelInboundWorker : IDisposable
         try
         {
             bool changed = string.Equals(payload.Kind, ZaloInboundPayload.KindRecall, StringComparison.Ordinal)
-                ? await _store
+                ? await _messageStates
                     .MarkRecalledByProviderIdAsync(organizationId, inbound.ChannelAccountId, payload.ThreadId, payload.TargetMsgId, _time.GetUtcNow(), ct)
                     .ConfigureAwait(false)
-                : await _store
+                : await _messageStates
                     .SetReactionByProviderIdAsync(
                         organizationId,
                         inbound.ChannelAccountId,
@@ -229,7 +254,7 @@ internal sealed class OmnichannelInboundWorker : IDisposable
                         Enum.IsDefined((Reaction)payload.Reaction) ? (Reaction)payload.Reaction : Reaction.None,
                         ct)
                     .ConfigureAwait(false);
-            await _store.MarkInboundEventProcessedAsync(organizationId, inbound.Id, ct).ConfigureAwait(false);
+            await _inboundEvents.MarkInboundEventProcessedAsync(organizationId, inbound.Id, ct).ConfigureAwait(false);
             return changed ? ProcessOutcome.Created : ProcessOutcome.Replayed;
         }
         catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
@@ -270,7 +295,7 @@ internal sealed class OmnichannelInboundWorker : IDisposable
     {
         try
         {
-            OmniMessageRecord? message = await _store
+            OmniMessageRecord? message = await _messages
                 .GetMessageBySeqAsync(organizationId, result.ConversationId, result.Seq, ct)
                 .ConfigureAwait(false);
             if (message is not null)
@@ -278,7 +303,7 @@ internal sealed class OmnichannelInboundWorker : IDisposable
                 await _realtime.PublishOmniMessageAsync(organizationId, message, ct).ConfigureAwait(false);
             }
 
-            OmniConversationSummary? summary = await _store
+            OmniConversationSummary? summary = await _conversations
                 .GetConversationSummaryAsync(organizationId, MemberId.Empty, result.ConversationId, ct)
                 .ConfigureAwait(false);
             if (summary is not null)
@@ -307,7 +332,7 @@ internal sealed class OmnichannelInboundWorker : IDisposable
 
         try
         {
-            OmniConversationRecord? conversation = await _store
+            OmniConversationRecord? conversation = await _conversations
                 .GetConversationAsync(organizationId, result.ConversationId, ct)
                 .ConfigureAwait(false);
             OmniContactProfile? contact = conversation is null
@@ -332,7 +357,7 @@ internal sealed class OmnichannelInboundWorker : IDisposable
     private async Task FailAsync(OrganizationId organizationId, InboundEventRecord inbound, string reason, CancellationToken ct)
     {
         _logger.InboundEventFailed(organizationId.Value, inbound.Id, inbound.Attempts, reason);
-        await _store.MarkInboundEventFailedAsync(organizationId, inbound.Id, reason, ct).ConfigureAwait(false);
+        await _inboundEvents.MarkInboundEventFailedAsync(organizationId, inbound.Id, reason, ct).ConfigureAwait(false);
     }
 
     // Payloads are "<organization>:<event>" routing hints; the sweep logic re-reads the tables.

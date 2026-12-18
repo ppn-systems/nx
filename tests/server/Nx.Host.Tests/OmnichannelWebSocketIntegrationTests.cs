@@ -28,6 +28,7 @@ using Nx.Contracts.Omnichannel.S2C;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
+using Nx.Host.Composition;
 using Nx.Host.Configuration;
 using Nx.Host.Omnichannel;
 using Nx.Infrastructure.Migrations;
@@ -61,7 +62,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
     private string _adminConnectionString = string.Empty;
     private NpgsqlDataSource? _adminDataSource;
     private NpgsqlDataSource? _runtimeDataSource;
-    private PostgresOmnichannelStore? _store;
+    private OmnichannelStores? _stores;
 
     public async Task InitializeAsync()
     {
@@ -87,7 +88,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
             Password = "nx_runtime_test",
         };
         _runtimeDataSource = PostgresDataSourceFactory.Create(runtimeBuilder.ConnectionString);
-        _store = new PostgresOmnichannelStore(_runtimeDataSource);
+        _stores = OmnichannelComposition.CreateStores(_runtimeDataSource);
     }
 
     public async Task DisposeAsync()
@@ -129,7 +130,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
     {
         (OrganizationId org, Guid account) = await this.SeedAccountAsync("inbound-a").ConfigureAwait(true);
         using OmnichannelInboundWorker worker = this.CreateWorker();
-        Assert.True(await _store!.TryEnqueueInboundEventAsync(org, account, "msg:1", Payload("m1", "Xin chào", "chat.text")).ConfigureAwait(true));
+        Assert.True(await _stores!.InboundEvents.TryEnqueueInboundEventAsync(org, account, "msg:1", Payload("m1", "Xin chào", "chat.text")).ConfigureAwait(true));
 
         int created = await worker.ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true);
 
@@ -150,11 +151,11 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
     {
         (OrganizationId org, Guid account) = await this.SeedAccountAsync("replay-w").ConfigureAwait(true);
         using OmnichannelInboundWorker worker = this.CreateWorker();
-        _ = await _store!.TryEnqueueInboundEventAsync(org, account, "msg:1", Payload("m1", "một lần", "chat.text")).ConfigureAwait(true);
+        _ = await _stores!.InboundEvents.TryEnqueueInboundEventAsync(org, account, "msg:1", Payload("m1", "một lần", "chat.text")).ConfigureAwait(true);
         _ = await worker.ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true);
 
         // A second event row for the same provider message (for example a history backfill under a different key).
-        _ = await _store.TryEnqueueInboundEventAsync(org, account, "history:m1", Payload("m1", "một lần", "chat.text")).ConfigureAwait(true);
+        _ = await _stores.InboundEvents.TryEnqueueInboundEventAsync(org, account, "history:m1", Payload("m1", "một lần", "chat.text")).ConfigureAwait(true);
         int created = await worker.ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(0, created);
@@ -172,7 +173,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
         string payload = JsonSerializer.Serialize(
             new ZaloInboundPayload(99, "thread", "uid", "Khách", "m1", "c1", "chat.text", 0, false, "hi", []),
             OmnichannelPayloadJsonContext.Default.ZaloInboundPayload);
-        _ = await _store!.TryEnqueueInboundEventAsync(org, account, "msg:v99", payload).ConfigureAwait(true);
+        _ = await _stores!.InboundEvents.TryEnqueueInboundEventAsync(org, account, "msg:v99", payload).ConfigureAwait(true);
 
         int created = await worker.ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true);
 
@@ -193,7 +194,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
         string payload = JsonSerializer.Serialize(
             new ZaloInboundPayload(3, "thread", "uid", "Khách", "m1", "c1", "chat.text", 0, false, "hi", []),
             OmnichannelPayloadJsonContext.Default.ZaloInboundPayload);
-        _ = await _store!.TryEnqueueInboundEventAsync(org, account, "msg:v3-nokind", payload).ConfigureAwait(true);
+        _ = await _stores!.InboundEvents.TryEnqueueInboundEventAsync(org, account, "msg:v3-nokind", payload).ConfigureAwait(true);
 
         int created = await worker.ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true);
 
@@ -210,10 +211,10 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
     {
         (OrganizationId org, Guid account) = await this.SeedAccountAsync("recall-a").ConfigureAwait(true);
         using OmnichannelInboundWorker worker = this.CreateWorker();
-        _ = await _store!.TryEnqueueInboundEventAsync(org, account, "msg:r1", Payload("r1", "xin chào", "chat.text")).ConfigureAwait(true);
+        _ = await _stores!.InboundEvents.TryEnqueueInboundEventAsync(org, account, "msg:r1", Payload("r1", "xin chào", "chat.text")).ConfigureAwait(true);
         _ = await worker.ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true);
 
-        _ = await _store.TryEnqueueInboundEventAsync(org, account, "recall:r1", ActionPayload(ZaloInboundPayload.KindRecall, "r1", 0)).ConfigureAwait(true);
+        _ = await _stores.InboundEvents.TryEnqueueInboundEventAsync(org, account, "recall:r1", ActionPayload(ZaloInboundPayload.KindRecall, "r1", 0)).ConfigureAwait(true);
         _ = await worker.ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(1, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_message WHERE organization_id = '{org.Value}';").ConfigureAwait(true));
@@ -226,10 +227,10 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
     {
         (OrganizationId org, Guid account) = await this.SeedAccountAsync("react-a").ConfigureAwait(true);
         using OmnichannelInboundWorker worker = this.CreateWorker();
-        _ = await _store!.TryEnqueueInboundEventAsync(org, account, "msg:x1", Payload("x1", "xin chào", "chat.text")).ConfigureAwait(true);
+        _ = await _stores!.InboundEvents.TryEnqueueInboundEventAsync(org, account, "msg:x1", Payload("x1", "xin chào", "chat.text")).ConfigureAwait(true);
         _ = await worker.ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true);
 
-        _ = await _store.TryEnqueueInboundEventAsync(org, account, "react:x1", ActionPayload(ZaloInboundPayload.KindReaction, "x1", (int)Reaction.Heart)).ConfigureAwait(true);
+        _ = await _stores.InboundEvents.TryEnqueueInboundEventAsync(org, account, "react:x1", ActionPayload(ZaloInboundPayload.KindReaction, "x1", (int)Reaction.Heart)).ConfigureAwait(true);
         _ = await worker.ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal((short)Reaction.Heart, await this.ScalarAsync<short>($"SELECT customer_reaction FROM omni_message WHERE organization_id = '{org.Value}';").ConfigureAwait(true));
@@ -242,10 +243,10 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
         (OrganizationId orgA, Guid accountA) = await this.SeedAccountAsync("recall-iso-a").ConfigureAwait(true);
         (OrganizationId orgB, Guid accountB) = await this.SeedAccountAsync("recall-iso-b").ConfigureAwait(true);
         using OmnichannelInboundWorker worker = this.CreateWorker();
-        _ = await _store!.TryEnqueueInboundEventAsync(orgA, accountA, "msg:s1", Payload("s1", "của A", "chat.text")).ConfigureAwait(true);
+        _ = await _stores!.InboundEvents.TryEnqueueInboundEventAsync(orgA, accountA, "msg:s1", Payload("s1", "của A", "chat.text")).ConfigureAwait(true);
         _ = await worker.ProcessOrganizationAsync(orgA, CancellationToken.None).ConfigureAwait(true);
 
-        _ = await _store.TryEnqueueInboundEventAsync(orgB, accountB, "recall:s1", ActionPayload(ZaloInboundPayload.KindRecall, "s1", 0)).ConfigureAwait(true);
+        _ = await _stores.InboundEvents.TryEnqueueInboundEventAsync(orgB, accountB, "recall:s1", ActionPayload(ZaloInboundPayload.KindRecall, "s1", 0)).ConfigureAwait(true);
         _ = await worker.ProcessOrganizationAsync(orgB, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(0, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_message WHERE recalled_at IS NOT NULL;").ConfigureAwait(true));
@@ -256,7 +257,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
     {
         (OrganizationId org, Guid account) = await this.SeedAccountAsync("placeholder-a").ConfigureAwait(true);
         using OmnichannelInboundWorker worker = this.CreateWorker();
-        _ = await _store!.TryEnqueueInboundEventAsync(org, account, "msg:photo", Payload("p1", null, "chat.photo")).ConfigureAwait(true);
+        _ = await _stores!.InboundEvents.TryEnqueueInboundEventAsync(org, account, "msg:photo", Payload("p1", null, "chat.photo")).ConfigureAwait(true);
 
         _ = await worker.ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true);
 
@@ -270,8 +271,8 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
         (OrganizationId orgA, Guid accountA) = await this.SeedAccountAsync("iso-wa").ConfigureAwait(true);
         (OrganizationId orgB, Guid accountB) = await this.SeedAccountAsync("iso-wb").ConfigureAwait(true);
         using OmnichannelInboundWorker worker = this.CreateWorker();
-        _ = await _store!.TryEnqueueInboundEventAsync(orgA, accountA, "msg:a", Payload("ma", "của A", "chat.text")).ConfigureAwait(true);
-        _ = await _store.TryEnqueueInboundEventAsync(orgB, accountB, "msg:b", Payload("mb", "của B", "chat.text")).ConfigureAwait(true);
+        _ = await _stores!.InboundEvents.TryEnqueueInboundEventAsync(orgA, accountA, "msg:a", Payload("ma", "của A", "chat.text")).ConfigureAwait(true);
+        _ = await _stores.InboundEvents.TryEnqueueInboundEventAsync(orgB, accountB, "msg:b", Payload("mb", "của B", "chat.text")).ConfigureAwait(true);
 
         int createdA = await worker.ProcessOrganizationAsync(orgA, CancellationToken.None).ConfigureAwait(true);
 
@@ -292,7 +293,13 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
     {
         (OrganizationId org, Guid account) = await this.SeedAccountAsync("run-a").ConfigureAwait(true);
         using OmnichannelInboundWorker worker = new(
-            _store!,
+            _stores!.Registry,
+            _stores.InboundEvents,
+            _stores.InboundMessages,
+            _stores.Media,
+            _stores.Conversations,
+            _stores.Messages,
+            _stores.MessageStates,
             new PostgresNotificationListener(_adminConnectionString),
             _realtime,
             TimeProvider.System,
@@ -301,7 +308,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
         using CancellationTokenSource stop = new();
         Task running = worker.RunAsync(stop.Token);
 
-        _ = await _store!.TryEnqueueInboundEventAsync(org, account, "msg:live", Payload("live-1", "đến ngay", "chat.text")).ConfigureAwait(true);
+        _ = await _stores!.InboundEvents.TryEnqueueInboundEventAsync(org, account, "msg:live", Payload("live-1", "đến ngay", "chat.text")).ConfigureAwait(true);
         bool delivered = await _realtime.WaitForAsync(static r => r.Messages.Count == 1, TimeSpan.FromSeconds(20)).ConfigureAwait(true);
 
         await stop.CancelAsync().ConfigureAwait(true);
@@ -317,7 +324,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
         OmnichannelEventRelay relay = this.CreateRelay();
         MemberId admin = MemberId.NewVersion7();
         Guid loginId = Guid.CreateVersion7();
-        _ = await _store!.CreateConnectorCommandAsync(new ConnectorCommandRecord
+        _ = await _stores!.Commands.CreateConnectorCommandAsync(new ConnectorCommandRecord
         {
             OrganizationId = org,
             Id = loginId,
@@ -327,7 +334,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
             RequestedByMemberId = admin,
             ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(3),
         }).ConfigureAwait(true);
-        _ = await _store.CreateConnectorCommandAsync(new ConnectorCommandRecord
+        _ = await _stores.Commands.CreateConnectorCommandAsync(new ConnectorCommandRecord
         {
             OrganizationId = org,
             Id = Guid.CreateVersion7(),
@@ -338,7 +345,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
             ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(3),
         }).ConfigureAwait(true);
 
-        await _store.UpdateConnectorCommandAsync(
+        await _stores.Commands.UpdateConnectorCommandAsync(
             org,
             loginId,
             ConnectorCommandState.Running,
@@ -354,7 +361,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
         Assert.Equal(1_800_000_000_000, pending.ExpiresAtUnixMs);
 
         Guid connectedAccount = Guid.CreateVersion7();
-        await _store.UpdateConnectorCommandAsync(
+        await _stores.Commands.UpdateConnectorCommandAsync(
             org,
             loginId,
             ConnectorCommandState.Succeeded,
@@ -370,7 +377,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
         Assert.All(_realtime.QrUpdates, update => Assert.Equal(admin, update.RequestedBy));
 
         // Cancel/disconnect/reconnect commands are never relayed as QR login updates.
-        Guid cancelId = _store is null ? Guid.Empty : (await this.CommandIdAsync(org, ConnectorCommandKind.CancelQrLogin).ConfigureAwait(true));
+        Guid cancelId = _stores is null ? Guid.Empty : (await this.CommandIdAsync(org, ConnectorCommandKind.CancelQrLogin).ConfigureAwait(true));
         await relay.OnNotificationAsync(OmnichannelEventRelay.CommandResultChannel, $"{org.Value}:{cancelId}", CancellationToken.None).ConfigureAwait(true);
         Assert.Equal(2, _realtime.QrUpdates.Count);
     }
@@ -382,7 +389,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
         (OrganizationId orgB, _) = await this.SeedAccountAsync("qr-iso-b").ConfigureAwait(true);
         OmnichannelEventRelay relay = this.CreateRelay();
         Guid loginId = Guid.CreateVersion7();
-        _ = await _store!.CreateConnectorCommandAsync(new ConnectorCommandRecord
+        _ = await _stores!.Commands.CreateConnectorCommandAsync(new ConnectorCommandRecord
         {
             OrganizationId = orgA,
             Id = loginId,
@@ -406,7 +413,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
         OmnichannelEventRelay relay = this.CreateRelay();
         MemberId admin = MemberId.NewVersion7();
         Guid loginId = Guid.CreateVersion7();
-        _ = await _store!.CreateConnectorCommandAsync(new ConnectorCommandRecord
+        _ = await _stores!.Commands.CreateConnectorCommandAsync(new ConnectorCommandRecord
         {
             OrganizationId = org,
             Id = loginId,
@@ -418,7 +425,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
             ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(3),
         }).ConfigureAwait(true);
 
-        await _store.UpdateConnectorCommandAsync(
+        await _stores.Commands.UpdateConnectorCommandAsync(
             org,
             loginId,
             ConnectorCommandState.Failed,
@@ -437,10 +444,10 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
     {
         (OrganizationId org, Guid account) = await this.SeedAccountAsync("relay-a").ConfigureAwait(true);
         OmnichannelEventRelay relay = this.CreateRelay();
-        ApplyInboundResult inbound = await _store!.ApplyInboundMessageAsync(org, InboundInput(account, "t", "m1", "hi")).ConfigureAwait(true);
-        AppendOutboundResult? reply = await _store.AppendOutboundMessageAsync(org, inbound.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "trả lời", null).ConfigureAwait(true);
+        ApplyInboundResult inbound = await _stores!.InboundMessages.ApplyInboundMessageAsync(org, InboundInput(account, "t", "m1", "hi")).ConfigureAwait(true);
+        AppendOutboundResult? reply = await _stores.OutboundMessages.AppendOutboundMessageAsync(org, inbound.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "trả lời", null).ConfigureAwait(true);
 
-        await _store.SetChannelAccountStateAsync(org, account, ChannelAccountState.Degraded, "listener_down").ConfigureAwait(true);
+        await _stores.Accounts.SetChannelAccountStateAsync(org, account, ChannelAccountState.Degraded, "listener_down").ConfigureAwait(true);
         await relay.OnNotificationAsync(OmnichannelEventRelay.AccountChannel, $"{org.Value}:{account}", CancellationToken.None).ConfigureAwait(true);
 
         await this.ExecAsync($"UPDATE omni_message SET delivery_state = 2 WHERE organization_id = '{org.Value}' AND id = '{reply!.Value.MessageId}';").ConfigureAwait(true);
@@ -459,7 +466,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
     public async Task EventRelay_Run_RelaysRealNotificationsFromTheConnectorTables()
     {
         (OrganizationId org, Guid account) = await this.SeedAccountAsync("relay-live").ConfigureAwait(true);
-        OmnichannelEventRelay relay = new(_store!, new PostgresNotificationListener(_adminConnectionString), _realtime, NullLogger.Instance);
+        OmnichannelEventRelay relay = new(_stores!.Accounts, _stores.Commands, _stores.Messages, new PostgresNotificationListener(_adminConnectionString), _realtime, NullLogger.Instance);
         using CancellationTokenSource stop = new();
         Task running = relay.RunAsync(stop.Token);
 
@@ -470,7 +477,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
         while (!seen && !deadline.IsCancellationRequested)
         {
             round++;
-            await _store!.SetChannelAccountStateAsync(
+            await _stores!.Accounts.SetChannelAccountStateAsync(
                 org,
                 account,
                 round % 2 == 0 ? ChannelAccountState.Active : ChannelAccountState.Degraded,
@@ -510,10 +517,22 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
         };
 
     private OmnichannelInboundWorker CreateWorker()
-        => new(_store!, new IdleListener(), _realtime, _time, s_sweepInterval, NullLogger.Instance);
+        => new(
+            _stores!.Registry,
+            _stores.InboundEvents,
+            _stores.InboundMessages,
+            _stores.Media,
+            _stores.Conversations,
+            _stores.Messages,
+            _stores.MessageStates,
+            new IdleListener(),
+            _realtime,
+            _time,
+            s_sweepInterval,
+            NullLogger.Instance);
 
     private OmnichannelEventRelay CreateRelay()
-        => new(_store!, new IdleListener(), _realtime, NullLogger.Instance);
+        => new(_stores!.Accounts, _stores.Commands, _stores.Messages, new IdleListener(), _realtime, NullLogger.Instance);
 
     private async Task<Guid> CommandIdAsync(OrganizationId org, ConnectorCommandKind kind)
         => await this.ScalarAsync<Guid>(
@@ -527,7 +546,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
             .ConfigureAwait(false);
 
         Guid accountId = Guid.CreateVersion7();
-        _ = await _store!.UpsertChannelAccountAsync(new ChannelAccountRecord
+        _ = await _stores!.Accounts.UpsertChannelAccountAsync(new ChannelAccountRecord
         {
             OrganizationId = org,
             Id = accountId,
@@ -583,6 +602,24 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
     private readonly InMemoryIdentityStore _identityStore = new();
     private readonly InMemoryOmnichannelStore _omniStore = new();
+
+    private static OmnichannelStores AllStores(InMemoryOmnichannelStore x)
+        => new()
+        {
+            Registry = x,
+            Accounts = x,
+            Commands = x,
+            InboundEvents = x,
+            InboundMessages = x,
+            Conversations = x,
+            Messages = x,
+            OutboundMessages = x,
+            OutboundJobs = x,
+            MessageActions = x,
+            MessageStates = x,
+            Media = x,
+            ContactAvatars = x,
+        };
     private string _tempDir = string.Empty;
     private HostRuntime? _runtime;
     private Uri _wsUri = new("ws://127.0.0.1:57350/ws/");
@@ -662,8 +699,8 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
                     NullLogger<IdentitySessionService>.Instance);
                 return (service, rbac, authThrottle.ClearConnection);
             },
-            omnichannelFactory: notifier => new OmnichannelService(
-                _omniStore,
+            omnichannelFactory: notifier => OmnichannelComposition.CreateOmnichannelService(
+                AllStores(_omniStore),
                 _identityStore,
                 notifier,
                 _time,
@@ -726,7 +763,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
                 JsonSerializer.Serialize(
                     new Nx.Infrastructure.Omnichannel.ConnectorCommandResultPayload("pending", "QRBASE64", 1_800_000_000_000, null, null, null),
                     OmnichannelPayloadJsonContext.Default.ConnectorCommandResultPayload)).ConfigureAwait(true);
-            OmnichannelEventRelay relay = new(_omniStore, new NoopListener(), (IOmnichannelRealtimeNotifier)_runtime!.RealtimePublisher, NullLogger.Instance);
+            OmnichannelEventRelay relay = new(_omniStore, _omniStore, _omniStore, new NoopListener(), (IOmnichannelRealtimeNotifier)_runtime!.RealtimePublisher, NullLogger.Instance);
             await relay.OnNotificationAsync(OmnichannelEventRelay.CommandResultChannel, $"{_orgA.Value}:{loginId}", CancellationToken.None).ConfigureAwait(true);
 
             ZaloQrLoginUpdatedEvent received = await ownerEvent.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
@@ -772,6 +809,12 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
                 OmnichannelPayloadJsonContext.Default.ZaloInboundPayload);
             Assert.True(await _omniStore.TryEnqueueInboundEventAsync(_orgA, _accountId, "msg:1", payload).ConfigureAwait(true));
             using OmnichannelInboundWorker worker = new(
+                _omniStore,
+                _omniStore,
+                _omniStore,
+                _omniStore,
+                _omniStore,
+                _omniStore,
                 _omniStore,
                 new NoopListener(),
                 (IOmnichannelRealtimeNotifier)_runtime!.RealtimePublisher,
@@ -1316,7 +1359,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
 
     private Task RelayAccountChangeAsync()
     {
-        OmnichannelEventRelay relay = new(_omniStore, new NoopListener(), (IOmnichannelRealtimeNotifier)_runtime!.RealtimePublisher, NullLogger.Instance);
+        OmnichannelEventRelay relay = new(_omniStore, _omniStore, _omniStore, new NoopListener(), (IOmnichannelRealtimeNotifier)_runtime!.RealtimePublisher, NullLogger.Instance);
         return relay.OnNotificationAsync(OmnichannelEventRelay.AccountChannel, $"{_orgA.Value}:{_accountId}", CancellationToken.None);
     }
 

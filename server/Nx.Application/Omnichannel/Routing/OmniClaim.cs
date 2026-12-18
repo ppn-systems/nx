@@ -4,6 +4,7 @@
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
@@ -20,7 +21,7 @@ internal static class OmniClaim
     /// Returns <see cref="OpStatus.Conflict"/> when someone else won the race.
     /// </summary>
     public static async Task<OpStatus> TryClaimAsync(
-        IOmnichannelStore store,
+        IConversationStore conversations,
         IOmniRoutingStore routing,
         OrganizationId organizationId,
         OmniConversationRecord conversation,
@@ -29,7 +30,7 @@ internal static class OmniClaim
     {
         if (conversation.State != ConversationState.Open)
         {
-            bool updated = await store
+            bool updated = await conversations
                 .SetConversationAssigneesAsync(organizationId, conversation.Id, [memberId.Value], ct)
                 .ConfigureAwait(false);
             return updated ? OpStatus.Ok : OpStatus.NotFound;
@@ -50,7 +51,7 @@ internal static class OmniClaim
             return OpStatus.Ok;
         }
 
-        OmniConversationRecord? current = await store.GetConversationAsync(organizationId, conversation.Id, ct).ConfigureAwait(false);
+        OmniConversationRecord? current = await conversations.GetConversationAsync(organizationId, conversation.Id, ct).ConfigureAwait(false);
         if (current is null)
         {
             return OpStatus.NotFound;

@@ -9,7 +9,7 @@ using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
-using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Zalo.Inbound;
 using Nx.Connector.Zalo.Internal;
 using Nx.Connector.Zalo.Security;
@@ -23,7 +23,7 @@ namespace Nx.Connector.Zalo.Runtime;
 
 /// <summary>Shared services of every account runtime.</summary>
 internal sealed record ZaloRuntimeServices(
-    IOmnichannelStore Store,
+    IChannelAccountStore Accounts,
     SessionMaterialProtector Protector,
     IZaloClientFactory ClientFactory,
     IZaloSessionApi SessionApi,
@@ -145,7 +145,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
             messageTask = Task.Run(() => this.ReadMessagesAsync(ct), CancellationToken.None);
             statusTask = Task.Run(() => this.ReadStatusesAsync(ct), CancellationToken.None);
 
-            await _services.Store
+            await _services.Accounts
                 .SetChannelAccountStateAsync(_organizationId, _channelAccountId, ChannelAccountState.Active, string.Empty, ct)
                 .ConfigureAwait(false);
 
@@ -195,7 +195,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
 
     private async Task<ZaloSessionMaterial?> LoadMaterialAsync(CancellationToken ct)
     {
-        byte[]? blob = await _services.Store.GetSessionMaterialAsync(_organizationId, _channelAccountId, ct).ConfigureAwait(false);
+        byte[]? blob = await _services.Accounts.GetSessionMaterialAsync(_organizationId, _channelAccountId, ct).ConfigureAwait(false);
         if (blob is null)
         {
             await this.EnterTerminalAsync("session_unreadable", CancellationToken.None).ConfigureAwait(false);
@@ -215,7 +215,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
 
     private async Task<IWebProxy?> LoadProxyAsync(CancellationToken ct)
     {
-        ChannelAccountRecord? account = await _services.Store
+        ChannelAccountRecord? account = await _services.Accounts
             .GetChannelAccountAsync(_organizationId, _channelAccountId, ct)
             .ConfigureAwait(false);
         return account?.ProxyUrl is { Length: > 0 } url && Uri.TryCreate(url, UriKind.Absolute, out Uri? uri)
@@ -240,7 +240,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
             }
             catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TimeoutException)
             {
-                await _services.Store
+                await _services.Accounts
                     .SetChannelAccountStateAsync(_organizationId, _channelAccountId, ChannelAccountState.Degraded, "connect_failed", ct)
                     .ConfigureAwait(false);
                 await Task.Delay(delay, _services.Time, ct).ConfigureAwait(false);
@@ -256,7 +256,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
             return;
         }
 
-        ChannelAccountRecord? account = await _services.Store
+        ChannelAccountRecord? account = await _services.Accounts
             .GetChannelAccountAsync(_organizationId, _channelAccountId, ct)
             .ConfigureAwait(false);
         if (account is null)
@@ -265,7 +265,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
         }
 
         byte[] blob = _services.Protector.Protect(_organizationId, _channelAccountId, after);
-        await _services.Store
+        await _services.Accounts
             .SaveSessionMaterialAsync(_organizationId, _channelAccountId, blob, after.Uid, account.DisplayName, ct)
             .ConfigureAwait(false);
     }
@@ -379,7 +379,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
 
     private async Task SetStateAsync(ChannelAccountState state, string reason, CancellationToken ct)
     {
-        await _services.Store
+        await _services.Accounts
             .SetChannelAccountStateAsync(_organizationId, _channelAccountId, state, reason, ct)
             .ConfigureAwait(false);
         if (state != ChannelAccountState.Active)

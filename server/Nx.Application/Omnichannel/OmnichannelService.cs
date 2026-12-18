@@ -10,6 +10,7 @@ using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Application.Chat;
 using Nx.Application.Omnichannel.Routing;
 using Nx.Contracts.Common;
@@ -38,7 +39,13 @@ public sealed partial class OmnichannelService : IOmnichannelService
     private const int MaxPageSize = 200;
     private static readonly TimeSpan s_qrLoginLifetime = TimeSpan.FromMinutes(3);
 
-    private readonly IOmnichannelStore _store;
+    private readonly IChannelAccountStore _accounts;
+    private readonly IConnectorCommandStore _commands;
+    private readonly IConversationStore _conversations;
+    private readonly IMessageStore _messages;
+    private readonly IOutboundMessageStore _outbound;
+    private readonly IMessageActionStore _actions;
+    private readonly IMediaObjectStore _media;
     private readonly IMemberDirectoryReader _memberDirectory;
     private readonly IOmnichannelRealtimeNotifier _realtime;
     private readonly IOmniRoutingStore? _routing;
@@ -47,20 +54,38 @@ public sealed partial class OmnichannelService : IOmnichannelService
 
     /// <summary>Initializes a new <see cref="OmnichannelService"/>.</summary>
     public OmnichannelService(
-        IOmnichannelStore store,
+        IChannelAccountStore accounts,
+        IConnectorCommandStore commands,
+        IConversationStore conversations,
+        IMessageStore messages,
+        IOutboundMessageStore outbound,
+        IMessageActionStore actions,
+        IMediaObjectStore media,
         IMemberDirectoryReader memberDirectory,
         IOmnichannelRealtimeNotifier realtime,
         TimeProvider time,
         ILogger<OmnichannelService> logger,
         IOmniRoutingStore? routing = null)
     {
-        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(accounts);
+        ArgumentNullException.ThrowIfNull(commands);
+        ArgumentNullException.ThrowIfNull(conversations);
+        ArgumentNullException.ThrowIfNull(messages);
+        ArgumentNullException.ThrowIfNull(outbound);
+        ArgumentNullException.ThrowIfNull(actions);
+        ArgumentNullException.ThrowIfNull(media);
         ArgumentNullException.ThrowIfNull(memberDirectory);
         ArgumentNullException.ThrowIfNull(realtime);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
 
-        _store = store;
+        _accounts = accounts;
+        _commands = commands;
+        _conversations = conversations;
+        _messages = messages;
+        _outbound = outbound;
+        _actions = actions;
+        _media = media;
         _memberDirectory = memberDirectory;
         _realtime = realtime;
         _routing = routing;
@@ -79,7 +104,7 @@ public sealed partial class OmnichannelService : IOmnichannelService
 
         if (channelAccountId != Guid.Empty)
         {
-            ChannelAccountRecord? target = await _store
+            ChannelAccountRecord? target = await _accounts
                 .GetChannelAccountAsync(context.OrganizationId, channelAccountId, ct)
                 .ConfigureAwait(false);
             if (target is null || target.Kind != ChannelKind.ZaloPersonal)
@@ -90,7 +115,7 @@ public sealed partial class OmnichannelService : IOmnichannelService
 
         // The wire packet carries no acknowledgement field, so the server records "an admin started a login
         // after the client showed warning version N" on the command row.
-        ConnectorCommandRecord command = await _store.CreateConnectorCommandAsync(
+        ConnectorCommandRecord command = await _commands.CreateConnectorCommandAsync(
             new ConnectorCommandRecord
             {
                 OrganizationId = context.OrganizationId,
@@ -120,7 +145,7 @@ public sealed partial class OmnichannelService : IOmnichannelService
 
         ConnectorCommandRecord? login = loginId == Guid.Empty
             ? null
-            : await _store.GetConnectorCommandAsync(context.OrganizationId, loginId, ct).ConfigureAwait(false);
+            : await _commands.GetConnectorCommandAsync(context.OrganizationId, loginId, ct).ConfigureAwait(false);
         if (login is null
             || login.Kind != ConnectorCommandKind.StartQrLogin
             || login.RequestedByMemberId != context.MemberId)
@@ -128,7 +153,7 @@ public sealed partial class OmnichannelService : IOmnichannelService
             return OpStatus.NotFound;
         }
 
-        _ = await _store.CreateConnectorCommandAsync(
+        _ = await _commands.CreateConnectorCommandAsync(
             new ConnectorCommandRecord
             {
                 OrganizationId = context.OrganizationId,
@@ -153,7 +178,7 @@ public sealed partial class OmnichannelService : IOmnichannelService
         }
 
         bool canManage = context.Permissions.HasPermission(Permissions.OmnichannelChannelAccountManage);
-        IReadOnlyList<ChannelAccountRecord> accounts = await _store
+        IReadOnlyList<ChannelAccountRecord> accounts = await _accounts
             .ListChannelAccountsAsync(context.OrganizationId, ct)
             .ConfigureAwait(false);
         if (!canManage)
@@ -188,7 +213,7 @@ public sealed partial class OmnichannelService : IOmnichannelService
             return new SyncOmniConversationsResult(gate, []);
         }
 
-        IReadOnlyList<OmniConversationSummary> conversations = await _store
+        IReadOnlyList<OmniConversationSummary> conversations = await _conversations
             .ListConversationsForMemberAsync(
                 context.OrganizationId,
                 context.MemberId,
@@ -218,7 +243,7 @@ public sealed partial class OmnichannelService : IOmnichannelService
             return new SyncOmniConversationResult(OpStatus.Invalid, conversationId, 0, false, []);
         }
 
-        OmniConversationRecord? conversation = await _store
+        OmniConversationRecord? conversation = await _conversations
             .GetConversationAsync(context.OrganizationId, conversationId, ct)
             .ConfigureAwait(false);
         if (conversation is null || !await this.CanSeeAsync(context, conversation, ct).ConfigureAwait(false))
@@ -227,7 +252,7 @@ public sealed partial class OmnichannelService : IOmnichannelService
         }
 
         int page = ClampPage(limit);
-        IReadOnlyList<OmniMessageRecord> rows = await _store
+        IReadOnlyList<OmniMessageRecord> rows = await _messages
             .GetConversationMessagesAsync(context.OrganizationId, conversationId, afterSeq, page + 1, ct)
             .ConfigureAwait(false);
 
@@ -278,7 +303,7 @@ public sealed partial class OmnichannelService : IOmnichannelService
             }
         }
 
-        OmniConversationRecord? conversation = await _store
+        OmniConversationRecord? conversation = await _conversations
             .GetConversationAsync(context.OrganizationId, command.ConversationId, ct)
             .ConfigureAwait(false);
         if (conversation is null || !await this.CanSeeAsync(context, conversation, ct).ConfigureAwait(false))
@@ -290,7 +315,7 @@ public sealed partial class OmnichannelService : IOmnichannelService
         if (command.QuotedMessageId != Guid.Empty)
         {
             // A quote must target a delivered, non-recalled, non-note message of the same conversation that the provider can address.
-            OmniMessageRecord? quoted = await _store
+            OmniMessageRecord? quoted = await _messages
                 .GetMessageAsync(context.OrganizationId, command.QuotedMessageId, ct)
                 .ConfigureAwait(false);
             if (quoted is null || !IsQuotable(quoted, conversation.Id))
@@ -312,7 +337,7 @@ public sealed partial class OmnichannelService : IOmnichannelService
             }
 
             OpStatus claimed = await OmniClaim
-                .TryClaimAsync(_store, _routing!, context.OrganizationId, conversation, context.MemberId, ct)
+                .TryClaimAsync(_conversations, _routing!, context.OrganizationId, conversation, context.MemberId, ct)
                 .ConfigureAwait(false);
             if (claimed != OpStatus.Ok)
             {
@@ -322,7 +347,7 @@ public sealed partial class OmnichannelService : IOmnichannelService
             await this.PublishConversationChangedAsync(context.OrganizationId, conversation.Id, ct).ConfigureAwait(false);
         }
 
-        ChannelAccountRecord? account = await _store
+        ChannelAccountRecord? account = await _accounts
             .GetChannelAccountAsync(context.OrganizationId, conversation.ChannelAccountId, ct)
             .ConfigureAwait(false);
         if (account is null)
@@ -335,7 +360,7 @@ public sealed partial class OmnichannelService : IOmnichannelService
             return Failed(OpStatus.Unavailable);
         }
 
-        AppendOutboundResult? appended = await _store
+        AppendOutboundResult? appended = await _outbound
             .AppendOutboundMessageAsync(
                 context.OrganizationId,
                 conversation.Id,
@@ -379,7 +404,7 @@ public sealed partial class OmnichannelService : IOmnichannelService
             return Failed(OpStatus.NotFound);
         }
 
-        AppendOutboundResult? appended = await _store
+        AppendOutboundResult? appended = await _outbound
             .AppendInternalNoteAsync(context.OrganizationId, conversationId, clientMessageId, context.MemberId, trimmed, ct)
             .ConfigureAwait(false);
         return await this.FinishAppendAsync(context, conversationId, appended, ct).ConfigureAwait(false);
@@ -425,7 +450,7 @@ public sealed partial class OmnichannelService : IOmnichannelService
             ids.Add(active[i].Value);
         }
 
-        bool updated = await _store
+        bool updated = await _conversations
             .SetConversationAssigneesAsync(context.OrganizationId, conversationId, ids, ct)
             .ConfigureAwait(false);
         if (!updated)
@@ -455,7 +480,7 @@ public sealed partial class OmnichannelService : IOmnichannelService
             return OpStatus.Invalid;
         }
 
-        OmniConversationRecord? conversation = await _store
+        OmniConversationRecord? conversation = await _conversations
             .GetConversationAsync(context.OrganizationId, conversationId, ct)
             .ConfigureAwait(false);
         if (conversation is null || !await this.CanSeeAsync(context, conversation, ct).ConfigureAwait(false))
@@ -471,7 +496,7 @@ public sealed partial class OmnichannelService : IOmnichannelService
             return OpStatus.Forbidden;
         }
 
-        bool updated = await _store
+        bool updated = await _conversations
             .SetConversationStateAsync(context.OrganizationId, conversationId, state, ct)
             .ConfigureAwait(false);
         if (!updated)
@@ -502,10 +527,10 @@ public sealed partial class OmnichannelService : IOmnichannelService
             return OpStatus.NotFound;
         }
 
-        OmniConversationSummary? before = await _store
+        OmniConversationSummary? before = await _conversations
             .GetConversationSummaryAsync(context.OrganizationId, context.MemberId, conversationId, ct)
             .ConfigureAwait(false);
-        long? stored = await _store
+        long? stored = await _conversations
             .MarkConversationReadAsync(context.OrganizationId, conversationId, context.MemberId, upToSeq, ct)
             .ConfigureAwait(false);
         if (stored is not { } position)
@@ -523,7 +548,7 @@ public sealed partial class OmnichannelService : IOmnichannelService
 
     private async Task<OmniAttachment?> ResolveOutboundImageAsync(RequestContext context, Guid objectId, CancellationToken ct)
     {
-        StorageObjectRecord? stored = await _store.GetMediaObjectAsync(context.OrganizationId, objectId, ct).ConfigureAwait(false);
+        StorageObjectRecord? stored = await _media.GetMediaObjectAsync(context.OrganizationId, objectId, ct).ConfigureAwait(false);
         bool usable = stored is { Status: StorageObjectStatus.Committed }
             && stored.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase)
             && (stored.Purpose == StorageObjectPurpose.OmniMedia
@@ -571,7 +596,7 @@ public sealed partial class OmnichannelService : IOmnichannelService
             return true;
         }
 
-        OmniConversationRecord? conversation = await _store
+        OmniConversationRecord? conversation = await _conversations
             .GetConversationAsync(context.OrganizationId, conversationId, ct)
             .ConfigureAwait(false);
         // A missing conversation is reported by the store call itself.
@@ -618,13 +643,13 @@ public sealed partial class OmnichannelService : IOmnichannelService
 
         ChannelAccountRecord? account = channelAccountId == Guid.Empty
             ? null
-            : await _store.GetChannelAccountAsync(context.OrganizationId, channelAccountId, ct).ConfigureAwait(false);
+            : await _accounts.GetChannelAccountAsync(context.OrganizationId, channelAccountId, ct).ConfigureAwait(false);
         if (account is null)
         {
             return OpStatus.NotFound;
         }
 
-        _ = await _store.CreateConnectorCommandAsync(
+        _ = await _commands.CreateConnectorCommandAsync(
             new ConnectorCommandRecord
             {
                 OrganizationId = context.OrganizationId,
@@ -651,7 +676,7 @@ public sealed partial class OmnichannelService : IOmnichannelService
             return Failed(OpStatus.NotFound);
         }
 
-        OmniMessageRecord? message = await _store
+        OmniMessageRecord? message = await _messages
             .GetMessageBySeqAsync(context.OrganizationId, conversationId, result.Seq, ct)
             .ConfigureAwait(false);
         if (message is null)
@@ -695,7 +720,7 @@ public sealed partial class OmnichannelService : IOmnichannelService
     {
         try
         {
-            OmniConversationSummary? summary = await _store
+            OmniConversationSummary? summary = await _conversations
                 .GetConversationSummaryAsync(organizationId, MemberId.Empty, conversationId, ct)
                 .ConfigureAwait(false);
             if (summary is not null)

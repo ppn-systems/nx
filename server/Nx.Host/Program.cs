@@ -78,13 +78,13 @@ public static class Program
             PostgresMemberDirectory store = identity.Members;
             ChatStores chatStores = ChatComposition.CreateStores(dataSource);
             PostgresStorageObjectStore storageObjectStore = new(dataSource);
-            PostgresOmnichannelStore omnichannelStore = new(dataSource);
+            OmnichannelStores omnichannelStores = OmnichannelComposition.CreateStores(dataSource);
             PostgresOmniRoutingStore omniRoutingStore = new(dataSource);
             PostgresOmniTagStore omniTagStore = new(dataSource);
             PostgresOmniQuickReplyStore omniQuickReplyStore = new(dataSource);
             PostgresOmniInboxQueryStore omniInboxQueryStore = new(dataSource);
             PostgresPushDeliveryStore pushStore = new(dataSource);
-            OmniAudienceResolver omniAudienceResolver = new(omnichannelStore, omniRoutingStore);
+            OmniAudienceResolver omniAudienceResolver = new(omnichannelStores.Conversations, omniRoutingStore);
             IOmniRoutingService? omniRoutingService = null;
             string storageSecret = options.StorageTicketSecret
                 ?? (string.Equals(options.EnvironmentName, "Development", StringComparison.OrdinalIgnoreCase)
@@ -99,7 +99,7 @@ public static class Program
                     new HmacKeccakStorageTicketSigner(storageSecret),
                     TimeProvider.System,
                     options.SidecarPublicUrl,
-                    new OmniMediaAccess(omnichannelStore, omniRoutingStore));
+                    new OmniMediaAccess(omnichannelStores.Media, omniRoutingStore));
             ConnectionAuthThrottle authThrottle = new();
 
             if (!string.IsNullOrWhiteSpace(options.BootstrapOrganizationSlug)
@@ -160,15 +160,16 @@ public static class Program
                     loggerFactory.CreateLogger<ChatRoomService>(),
                     storageObjectStore),
                 storageService: storageService,
-                omnichannelFactory: notifier => new OmnichannelService(
-                    omnichannelStore,
+                omnichannelFactory: notifier => OmnichannelComposition.CreateOmnichannelService(
+                    omnichannelStores,
                     store,
                     notifier,
                     TimeProvider.System,
                     loggerFactory.CreateLogger<OmnichannelService>(),
                     omniRoutingStore),
                 omniRoutingFactory: (notifier, presence) => omniRoutingService = new OmniRoutingService(
-                    omnichannelStore,
+                    omnichannelStores.Accounts,
+                    omnichannelStores.Conversations,
                     omniRoutingStore,
                     store,
                     notifier,
@@ -178,7 +179,7 @@ public static class Program
                 omniAudienceResolver: omniAudienceResolver,
                 omniTagFactory: notifier => new OmniTagService(
                     omniTagStore,
-                    omnichannelStore,
+                    omnichannelStores.Conversations,
                     omniRoutingStore,
                     store,
                     notifier,
@@ -203,7 +204,7 @@ public static class Program
                     pushStore),
                 omniInboxFactory: notifier => new OmniInboxService(
                     omniInboxQueryStore,
-                    omnichannelStore,
+                    omnichannelStores.Conversations,
                     omniRoutingStore,
                     store,
                     notifier,
@@ -215,7 +216,13 @@ public static class Program
                 IOmnichannelRealtimeNotifier omnichannelNotifier = runtime.RealtimePublisher as IOmnichannelRealtimeNotifier
                     ?? throw new InvalidOperationException("The realtime publisher must implement the omnichannel notifier.");
                 using OmnichannelInboundWorker inboundWorker = new(
-                    omnichannelStore,
+                    omnichannelStores.Registry,
+                    omnichannelStores.InboundEvents,
+                    omnichannelStores.InboundMessages,
+                    omnichannelStores.Media,
+                    omnichannelStores.Conversations,
+                    omnichannelStores.Messages,
+                    omnichannelStores.MessageStates,
                     new PostgresNotificationListener(options.PostgresConnectionString),
                     omnichannelNotifier,
                     TimeProvider.System,
@@ -224,13 +231,15 @@ public static class Program
                     omniRoutingService,
                     omniInboxQueryStore);
                 OmnichannelRoutingWorker routingWorker = new(
-                    omnichannelStore,
+                    omnichannelStores.Registry,
                     omniRoutingService ?? throw new InvalidOperationException("The omnichannel routing service must be composed."),
                     TimeProvider.System,
                     TimeSpan.FromSeconds(15),
                     loggerFactory.CreateLogger<OmnichannelRoutingWorker>());
                 OmnichannelEventRelay eventRelay = new(
-                    omnichannelStore,
+                    omnichannelStores.Accounts,
+                    omnichannelStores.Commands,
+                    omnichannelStores.Messages,
                     new PostgresNotificationListener(options.PostgresConnectionString),
                     omnichannelNotifier,
                     loggerFactory.CreateLogger<OmnichannelEventRelay>());

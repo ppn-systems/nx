@@ -9,7 +9,7 @@ using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 
-namespace Nx.Infrastructure.Persistence;
+namespace Nx.Infrastructure.Persistence.Omnichannel;
 
 /// <summary>
 /// Maps <see cref="NpgsqlDataReader"/> rows into <c>Nx.Domain.Omnichannel</c> records.

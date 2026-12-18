@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
@@ -21,20 +22,20 @@ namespace Nx.Application.Storage;
 /// </summary>
 public sealed class OmniMediaAccess
 {
-    private readonly IOmnichannelStore _store;
+    private readonly IMediaObjectStore _media;
     private readonly IOmniRoutingStore? _routing;
 
     /// <summary>Initializes a new <see cref="OmniMediaAccess"/>.</summary>
-    public OmniMediaAccess(IOmnichannelStore store, IOmniRoutingStore? routing = null)
+    public OmniMediaAccess(IMediaObjectStore media, IOmniRoutingStore? routing = null)
     {
-        ArgumentNullException.ThrowIfNull(store);
-        _store = store;
+        ArgumentNullException.ThrowIfNull(media);
+        _media = media;
         _routing = routing;
     }
 
     /// <summary>Finds a committed <c>ChatAttachment</c> or <c>OmniMedia</c> object of the caller's organization (null-uploader safe).</summary>
     public Task<StorageObjectRecord?> FindAsync(RequestContext context, StorageObjectId objectId, CancellationToken ct = default)
-        => _store.GetMediaObjectAsync(context.OrganizationId, objectId.Value, ct);
+        => _media.GetMediaObjectAsync(context.OrganizationId, objectId.Value, ct);
 
     /// <summary>Returns whether the caller may read the object through an omnichannel conversation they can see.</summary>
     public async Task<bool> CanReadAsync(RequestContext context, StorageObjectId objectId, CancellationToken ct = default)
@@ -44,7 +45,7 @@ public sealed class OmniMediaAccess
             return false;
         }
 
-        IReadOnlyList<OmniMediaReference> references = await _store
+        IReadOnlyList<OmniMediaReference> references = await _media
             .ListMediaReferencesAsync(context.OrganizationId, objectId.Value, ct)
             .ConfigureAwait(false);
         bool canSeeAll = context.Permissions.HasPermission(Permissions.OmnichannelConversationAssign);

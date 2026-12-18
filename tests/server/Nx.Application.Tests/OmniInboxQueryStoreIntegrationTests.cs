@@ -33,7 +33,7 @@ public sealed class OmniInboxQueryStoreIntegrationTests : IAsyncLifetime
 
     private NpgsqlDataSource? _adminDataSource;
     private NpgsqlDataSource? _runtimeDataSource;
-    private PostgresOmnichannelStore? _store;
+    private PostgresOmnichannelTestStores? _stores;
     private PostgresOmniInboxQueryStore? _query;
     private PostgresOmniTagStore? _tags;
     private PostgresOmniRoutingStore? _routing;
@@ -63,7 +63,7 @@ public sealed class OmniInboxQueryStoreIntegrationTests : IAsyncLifetime
             MaxPoolSize = 100,
         };
         _runtimeDataSource = PostgresDataSourceFactory.Create(runtimeBuilder.ConnectionString);
-        _store = new PostgresOmnichannelStore(_runtimeDataSource);
+        _stores = new PostgresOmnichannelTestStores(_runtimeDataSource);
         _query = new PostgresOmniInboxQueryStore(_runtimeDataSource);
         _tags = new PostgresOmniTagStore(_runtimeDataSource);
         _routing = new PostgresOmniRoutingStore(_runtimeDataSource);
@@ -176,7 +176,7 @@ public sealed class OmniInboxQueryStoreIntegrationTests : IAsyncLifetime
     public async Task Search_UnaccentedNamePhoneDigitsAndMessageBodies_AndLikeWildcardsAreLiteral()
     {
         Fixture f = await this.SeedFixtureAsync("search").ConfigureAwait(true);
-        _ = await _store!.AppendInternalNoteAsync(f.Org, f.C4, Guid.CreateVersion7(), s_m1, "ghi chú nội bộ: khách quen").ConfigureAwait(true);
+        _ = await _stores!.OutboundMessages.AppendInternalNoteAsync(f.Org, f.C4, Guid.CreateVersion7(), s_m1, "ghi chú nội bộ: khách quen").ConfigureAwait(true);
 
         Assert.Equal(Set(f.C1), await this.SetAsync(f.Org, new OmniInboxQuery { Text = "nguyen" }).ConfigureAwait(true));
         Assert.Equal(Set(f.C1), await this.SetAsync(f.Org, new OmniInboxQuery { Text = "NGUYỄN văn" }).ConfigureAwait(true));
@@ -349,7 +349,7 @@ public sealed class OmniInboxQueryStoreIntegrationTests : IAsyncLifetime
         Assert.Empty(await this.SetAsync(orgB, new OmniInboxQuery { ChannelAccountIds = [f.AccountA] }).ConfigureAwait(true));
         Assert.Empty(await this.SetAsync(orgB, new OmniInboxQuery { TagIds = [f.TagVip] }).ConfigureAwait(true));
 
-        Guid contactA = (await _store!.GetConversationAsync(f.Org, f.C1).ConfigureAwait(true))!.ContactId;
+        Guid contactA = (await _stores!.Conversations.GetConversationAsync(f.Org, f.C1).ConfigureAwait(true))!.ContactId;
         Assert.Null(await _query!.GetContactAsync(orgB, contactA).ConfigureAwait(true));
         Assert.Null(await _query.UpdateContactAsync(orgB, contactA, "Hijack", "0912345678", At(9)).ConfigureAwait(true));
         Assert.Empty(await _query.BulkMarkReadAsync(orgB, s_m2, [f.C1, f.C2, f.C3]).ConfigureAwait(true));
@@ -368,7 +368,7 @@ public sealed class OmniInboxQueryStoreIntegrationTests : IAsyncLifetime
 
         // Customer message with a number: detected, phone_source = 1.
         Guid conversation = await this.ReceiveAsync(org, account, "t1", "u1", "Lan", "m1", "gọi em 0912 345 678 nhé", At(0)).ConfigureAwait(true);
-        Guid contact = (await _store!.GetConversationAsync(org, conversation).ConfigureAwait(true))!.ContactId;
+        Guid contact = (await _stores!.Conversations.GetConversationAsync(org, conversation).ConfigureAwait(true))!.ContactId;
         OmniContactProfile detected = (await _query!.GetContactAsync(org, contact).ConfigureAwait(true))!;
         Assert.Equal("0912345678", detected.Phone);
         Assert.Equal(1, detected.PhoneSource);
@@ -394,20 +394,20 @@ public sealed class OmniInboxQueryStoreIntegrationTests : IAsyncLifetime
 
         // The shop's own messages (is_self) never feed detection: the hotline is not the customer's phone.
         Guid ownConversation = await this.ReceiveAsync(org, account, "t2", "u2", "Mai", "n1", "chào bạn", At(6)).ConfigureAwait(true);
-        _ = await _store.ApplyInboundMessageAsync(
+        _ = await _stores.InboundMessages.ApplyInboundMessageAsync(
             org,
             Inbound(account, "t2", "u2", "Mai", "n2", "hotline 0911 222 333 ạ", At(7)) with { IsSelf = true }).ConfigureAwait(true);
-        Guid ownContact = (await _store.GetConversationAsync(org, ownConversation).ConfigureAwait(true))!.ContactId;
+        Guid ownContact = (await _stores.Conversations.GetConversationAsync(org, ownConversation).ConfigureAwait(true))!.ContactId;
         OmniContactProfile own = (await _query.GetContactAsync(org, ownContact).ConfigureAwait(true))!;
         Assert.Equal(string.Empty, own.Phone);
         Assert.Equal(0, own.PhoneSource);
 
         // A replayed provider message has no derived effect, even if its body would now match.
         InboundMessageInput first = Inbound(account, "t3", "u3", "Hà", "r1", "không có số", At(8));
-        _ = await _store.ApplyInboundMessageAsync(org, first).ConfigureAwait(true);
-        ApplyInboundResult replay = await _store.ApplyInboundMessageAsync(org, first with { Body = "0912345678" }).ConfigureAwait(true);
+        _ = await _stores.InboundMessages.ApplyInboundMessageAsync(org, first).ConfigureAwait(true);
+        ApplyInboundResult replay = await _stores.InboundMessages.ApplyInboundMessageAsync(org, first with { Body = "0912345678" }).ConfigureAwait(true);
         Assert.False(replay.Created);
-        Guid replayContact = (await _store.GetConversationAsync(org, replay.ConversationId).ConfigureAwait(true))!.ContactId;
+        Guid replayContact = (await _stores.Conversations.GetConversationAsync(org, replay.ConversationId).ConfigureAwait(true))!.ContactId;
         Assert.Equal(string.Empty, (await _query.GetContactAsync(org, replayContact).ConfigureAwait(true))!.Phone);
     }
 
@@ -417,27 +417,27 @@ public sealed class OmniInboxQueryStoreIntegrationTests : IAsyncLifetime
         OrganizationId org = await this.SeedOrgAsync("contactchanged").ConfigureAwait(true);
         Guid account = await this.NewAccountAsync(org).ConfigureAwait(true);
 
-        ApplyInboundResult none = await _store!.ApplyInboundMessageAsync(org, Inbound(account, "t1", "u1", "Lan", "m1", "chào shop", At(0))).ConfigureAwait(true);
+        ApplyInboundResult none = await _stores!.InboundMessages.ApplyInboundMessageAsync(org, Inbound(account, "t1", "u1", "Lan", "m1", "chào shop", At(0))).ConfigureAwait(true);
         Assert.False(none.ContactChanged);
-        Assert.False((await _store.GetConversationSummaryAsync(org, MemberId.Empty, none.ConversationId).ConfigureAwait(true))!.HasPhone);
+        Assert.False((await _stores.Conversations.GetConversationSummaryAsync(org, MemberId.Empty, none.ConversationId).ConfigureAwait(true))!.HasPhone);
 
-        ApplyInboundResult set = await _store.ApplyInboundMessageAsync(org, Inbound(account, "t1", "u1", "Lan", "m2", "gọi 0912 345 678", At(1))).ConfigureAwait(true);
+        ApplyInboundResult set = await _stores.InboundMessages.ApplyInboundMessageAsync(org, Inbound(account, "t1", "u1", "Lan", "m2", "gọi 0912 345 678", At(1))).ConfigureAwait(true);
         Assert.True(set.ContactChanged);
-        OmniConversationSummary summary = (await _store.GetConversationSummaryAsync(org, MemberId.Empty, set.ConversationId).ConfigureAwait(true))!;
+        OmniConversationSummary summary = (await _stores.Conversations.GetConversationSummaryAsync(org, MemberId.Empty, set.ConversationId).ConfigureAwait(true))!;
         Assert.True(summary.HasPhone);
         Assert.Contains(
-            await _store.ListConversationsForMemberAsync(org, MemberId.Empty, 10, false).ConfigureAwait(true),
+            await _stores.Conversations.ListConversationsForMemberAsync(org, MemberId.Empty, 10, false).ConfigureAwait(true),
             r => r.Conversation.Id == set.ConversationId && r.HasPhone);
 
-        ApplyInboundResult same = await _store.ApplyInboundMessageAsync(org, Inbound(account, "t1", "u1", "Lan", "m3", "vẫn 0912345678", At(2))).ConfigureAwait(true);
+        ApplyInboundResult same = await _stores.InboundMessages.ApplyInboundMessageAsync(org, Inbound(account, "t1", "u1", "Lan", "m3", "vẫn 0912345678", At(2))).ConfigureAwait(true);
         Assert.False(same.ContactChanged);
 
-        Guid contact = (await _store.GetConversationAsync(org, set.ConversationId).ConfigureAwait(true))!.ContactId;
+        Guid contact = (await _stores.Conversations.GetConversationAsync(org, set.ConversationId).ConfigureAwait(true))!.ContactId;
         Assert.NotNull(await _query!.UpdateContactAsync(org, contact, null, "0377654321", At(3)).ConfigureAwait(true));
-        ApplyInboundResult agentSet = await _store.ApplyInboundMessageAsync(org, Inbound(account, "t1", "u1", "Lan", "m4", "số khác 0911222333", At(4))).ConfigureAwait(true);
+        ApplyInboundResult agentSet = await _stores.InboundMessages.ApplyInboundMessageAsync(org, Inbound(account, "t1", "u1", "Lan", "m4", "số khác 0911222333", At(4))).ConfigureAwait(true);
         Assert.False(agentSet.ContactChanged);
 
-        ApplyInboundResult self = await _store.ApplyInboundMessageAsync(
+        ApplyInboundResult self = await _stores.InboundMessages.ApplyInboundMessageAsync(
             org,
             Inbound(account, "t2", "u2", "Mai", "n1", "hotline 0911 222 333", At(5)) with { IsSelf = true }).ConfigureAwait(true);
         Assert.False(self.ContactChanged);
@@ -449,7 +449,7 @@ public sealed class OmniInboxQueryStoreIntegrationTests : IAsyncLifetime
         OrganizationId org = await this.SeedOrgAsync("names").ConfigureAwait(true);
         Guid account = await this.NewAccountAsync(org).ConfigureAwait(true);
         Guid conversation = await this.ReceiveAsync(org, account, "t1", "u1", "Nguyễn Văn An", "m1", "xin chào", At(0)).ConfigureAwait(true);
-        Guid contact = (await _store!.GetConversationAsync(org, conversation).ConfigureAwait(true))!.ContactId;
+        Guid contact = (await _stores!.Conversations.GetConversationAsync(org, conversation).ConfigureAwait(true))!.ContactId;
 
         OmniContactProfile edited = (await _query!.UpdateContactAsync(org, contact, "Anh An VIP", null, At(1)).ConfigureAwait(true))!;
         Assert.Equal("Anh An VIP", edited.DisplayName);
@@ -472,8 +472,8 @@ public sealed class OmniInboxQueryStoreIntegrationTests : IAsyncLifetime
     public async Task Contact_FollowsMergedIntoAndListsIdentitiesAndConversations()
     {
         Fixture f = await this.SeedFixtureAsync("merge").ConfigureAwait(true);
-        Guid stale = (await _store!.GetConversationAsync(f.Org, f.C1).ConfigureAwait(true))!.ContactId;
-        Guid survivor = (await _store.GetConversationAsync(f.Org, f.C3).ConfigureAwait(true))!.ContactId;
+        Guid stale = (await _stores!.Conversations.GetConversationAsync(f.Org, f.C1).ConfigureAwait(true))!.ContactId;
+        Guid survivor = (await _stores.Conversations.GetConversationAsync(f.Org, f.C3).ConfigureAwait(true))!.ContactId;
         await this.ExecAsync($"UPDATE omni_contact SET merged_into_id = '{survivor}' WHERE organization_id = '{f.Org.Value}' AND id = '{stale}';").ConfigureAwait(true);
 
         OmniContactProfile viaStale = (await _query!.GetContactAsync(f.Org, stale).ConfigureAwait(true))!;
@@ -535,16 +535,16 @@ public sealed class OmniInboxQueryStoreIntegrationTests : IAsyncLifetime
 
         Guid c1 = await this.ReceiveAsync(org, accountA, "t1", "u1", "Nguyễn Văn An", "m1", "xin chào shop", At(0)).ConfigureAwait(false);
         Guid c2 = await this.ReceiveAsync(org, accountA, "t2", "u2", "Trần Thị Bích", "m2", "mình cần tư vấn áo khoác", At(1)).ConfigureAwait(false);
-        _ = await _store!.ApplyInboundMessageAsync(
+        _ = await _stores!.InboundMessages.ApplyInboundMessageAsync(
             org,
             Inbound(accountA, "t2", "u2", "Trần Thị Bích", "m2-reply", "đã gửi hàng cho bạn", At(2)) with { IsSelf = true }).ConfigureAwait(false);
         Guid c3 = await this.ReceiveAsync(org, accountB, "t3", "u3", "Lê Hoàng Cường", "m3", "số của mình 0912 345 678", At(3)).ConfigureAwait(false);
         Guid c4 = await this.ReceiveAsync(org, accountB, "t4", "u4", "Phạm Dung", "m4", "đơn hàng DH1234 ở đâu", At(4)).ConfigureAwait(false);
         Guid c5 = await this.ReceiveAsync(org, accountA, "t5", "u5", "Hoàng Em", "m5", "ok", At(5)).ConfigureAwait(false);
 
-        Assert.True(await _store.SetConversationStateAsync(org, c2, ConversationState.Pending).ConfigureAwait(false));
-        Assert.True(await _store.SetConversationAssigneesAsync(org, c4, [s_m1.Value]).ConfigureAwait(false));
-        _ = await _store.MarkConversationReadAsync(org, c5, s_m1, long.MaxValue).ConfigureAwait(false);
+        Assert.True(await _stores.Conversations.SetConversationStateAsync(org, c2, ConversationState.Pending).ConfigureAwait(false));
+        Assert.True(await _stores.Conversations.SetConversationAssigneesAsync(org, c4, [s_m1.Value]).ConfigureAwait(false));
+        _ = await _stores.Conversations.MarkConversationReadAsync(org, c5, s_m1, long.MaxValue).ConfigureAwait(false);
 
         Guid tagVip = (await _tags!.UpsertAsync(org, Guid.Empty, "VIP", 0xFFFF0000, s_m1, 200, At(0)).ConfigureAwait(false)).Tag!.Id;
         Guid tagNew = (await _tags.UpsertAsync(org, Guid.Empty, "Khách mới", 0xFF00FF00, s_m1, 200, At(0)).ConfigureAwait(false)).Tag!.Id;
@@ -556,7 +556,7 @@ public sealed class OmniInboxQueryStoreIntegrationTests : IAsyncLifetime
 
     private async Task<Guid> NewAccountAsync(OrganizationId org)
     {
-        ChannelAccountRecord account = await _store!.UpsertChannelAccountAsync(new ChannelAccountRecord
+        ChannelAccountRecord account = await _stores!.Accounts.UpsertChannelAccountAsync(new ChannelAccountRecord
         {
             OrganizationId = org,
             Id = Guid.CreateVersion7(),
@@ -578,7 +578,7 @@ public sealed class OmniInboxQueryStoreIntegrationTests : IAsyncLifetime
         string body,
         DateTimeOffset at)
     {
-        ApplyInboundResult result = await _store!
+        ApplyInboundResult result = await _stores!.InboundMessages
             .ApplyInboundMessageAsync(org, Inbound(account, thread, user, name, messageId, body, at))
             .ConfigureAwait(false);
         return result.ConversationId;

@@ -15,6 +15,7 @@ using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Storage;
+using Nx.Host.Composition;
 using Nx.Host.Omnichannel;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Omnichannel;
@@ -43,7 +44,7 @@ public sealed class OmnichannelInboundMediaTests : IAsyncLifetime
 
     private NpgsqlDataSource? _adminDataSource;
     private NpgsqlDataSource? _runtimeDataSource;
-    private PostgresOmnichannelStore? _store;
+    private OmnichannelStores? _stores;
 
     public async Task InitializeAsync()
     {
@@ -63,7 +64,7 @@ public sealed class OmnichannelInboundMediaTests : IAsyncLifetime
             """).ConfigureAwait(false);
         NpgsqlConnectionStringBuilder runtime = new(admin) { Username = "nx_runtime", Password = "nx_runtime_test" };
         _runtimeDataSource = PostgresDataSourceFactory.Create(runtime.ConnectionString);
-        _store = new PostgresOmnichannelStore(_runtimeDataSource);
+        _stores = OmnichannelComposition.CreateStores(_runtimeDataSource);
     }
 
     public async Task DisposeAsync()
@@ -175,15 +176,23 @@ public sealed class OmnichannelInboundMediaTests : IAsyncLifetime
             OmnichannelPayloadJsonContext.Default.ZaloInboundPayload);
 
     private OmnichannelInboundWorker CreateWorker()
-        => new(_store!, new IdleListener(), _realtime, _time, s_sweepInterval, NullLogger.Instance);
+        => new(
+            _stores!.Registry,
+            _stores.InboundEvents,
+            _stores.InboundMessages,
+            _stores.Media,
+            _stores.Conversations,
+            _stores.Messages,
+            _stores.MessageStates,
+            new IdleListener(), _realtime, _time, s_sweepInterval, NullLogger.Instance);
 
     private async Task EnqueueAsync(OrganizationId org, Guid account, string key, string payload)
-        => Assert.True(await _store!.TryEnqueueInboundEventAsync(org, account, "msg:" + key, payload).ConfigureAwait(false));
+        => Assert.True(await _stores!.InboundEvents.TryEnqueueInboundEventAsync(org, account, "msg:" + key, payload).ConfigureAwait(false));
 
     private async Task<StorageObjectId> InsertOmniMediaAsync(OrganizationId org)
     {
         StorageObjectId id = StorageObjectId.NewVersion7();
-        await _store!.InsertOmniMediaObjectAsync(
+        await _stores!.Media.InsertOmniMediaObjectAsync(
             org,
             new StorageObjectRecord
             {
@@ -208,7 +217,7 @@ public sealed class OmnichannelInboundMediaTests : IAsyncLifetime
             $"INSERT INTO organization (id, slug, name, status) VALUES ('{org.Value}', '{slug}-{org.Value:N}', 'Org {slug}', 1);")
             .ConfigureAwait(false);
         Guid accountId = Guid.CreateVersion7();
-        _ = await _store!.UpsertChannelAccountAsync(new ChannelAccountRecord
+        _ = await _stores!.Accounts.UpsertChannelAccountAsync(new ChannelAccountRecord
         {
             OrganizationId = org,
             Id = accountId,

@@ -29,7 +29,7 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
 
     private NpgsqlDataSource? _adminDataSource;
     private NpgsqlDataSource? _runtimeDataSource;
-    private PostgresOmnichannelStore? _store;
+    private PostgresOmnichannelTestStores? _stores;
 
     public async Task InitializeAsync()
     {
@@ -49,7 +49,7 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
             """).ConfigureAwait(false);
         NpgsqlConnectionStringBuilder runtime = new(adminConnStr) { Username = "nx_runtime", Password = "nx_runtime_test" };
         _runtimeDataSource = PostgresDataSourceFactory.Create(runtime.ConnectionString);
-        _store = new PostgresOmnichannelStore(_runtimeDataSource);
+        _stores = new PostgresOmnichannelTestStores(_runtimeDataSource);
     }
 
     public async Task DisposeAsync()
@@ -93,7 +93,7 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
     public async Task RecallOrReactJobOnANote_FailsAtTheDatabaseLevel()
     {
         Seeded s = await this.SeedConversationAsync("note").ConfigureAwait(true);
-        AppendOutboundResult note = (await _store!.AppendInternalNoteAsync(s.Org, s.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "ghi chú").ConfigureAwait(true))!.Value;
+        AppendOutboundResult note = (await _stores!.OutboundMessages.AppendInternalNoteAsync(s.Org, s.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "ghi chú").ConfigureAwait(true))!.Value;
 
         foreach (int kind in new[] { 2, 3 })
         {
@@ -102,8 +102,8 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
         }
 
         // The store refuses the same way (the guard trigger fires inside the transaction).
-        _ = await Assert.ThrowsAsync<PostgresException>(() => _store.EnqueueRecallAsync(s.Org, s.ConversationId, note.MessageId, MemberId.NewVersion7(), DateTimeOffset.UtcNow)).ConfigureAwait(true);
-        _ = await Assert.ThrowsAsync<PostgresException>(() => _store.EnqueueReactionAsync(s.Org, s.ConversationId, note.MessageId, MemberId.NewVersion7(), Reaction.Heart, DateTimeOffset.UtcNow)).ConfigureAwait(true);
+        _ = await Assert.ThrowsAsync<PostgresException>(() => _stores.MessageActions.EnqueueRecallAsync(s.Org, s.ConversationId, note.MessageId, MemberId.NewVersion7(), DateTimeOffset.UtcNow)).ConfigureAwait(true);
+        _ = await Assert.ThrowsAsync<PostgresException>(() => _stores.MessageActions.EnqueueReactionAsync(s.Org, s.ConversationId, note.MessageId, MemberId.NewVersion7(), Reaction.Heart, DateTimeOffset.UtcNow)).ConfigureAwait(true);
         Assert.Equal(0, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_outbound_job WHERE message_id = '{note.MessageId}';").ConfigureAwait(true));
     }
 
@@ -123,20 +123,20 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
     public async Task CliId_IsPersistedOnInbound_OnOutboundCompletion_AndBackfilledOnReplay()
     {
         Seeded s = await this.SeedConversationAsync("cli").ConfigureAwait(true);
-        OmniMessageRecord inbound = (await _store!.GetMessageAsync(s.Org, s.InboundMessageId).ConfigureAwait(true))!;
+        OmniMessageRecord inbound = (await _stores!.Messages.GetMessageAsync(s.Org, s.InboundMessageId).ConfigureAwait(true))!;
         Assert.Equal("cli-in-1", inbound.ProviderCliMessageId);
 
         (AppendOutboundResult reply, OutboundJobRecord job) = await this.ReplyAsync(s, null).ConfigureAwait(true);
-        await _store.CompleteOutboundJobAsync(s.Org, job.Id, "prov-out-1", "cli-out-1").ConfigureAwait(true);
-        OmniMessageRecord sent = (await _store.GetMessageAsync(s.Org, reply.MessageId).ConfigureAwait(true))!;
+        await _stores.OutboundJobs.CompleteOutboundJobAsync(s.Org, job.Id, "prov-out-1", "cli-out-1").ConfigureAwait(true);
+        OmniMessageRecord sent = (await _stores.Messages.GetMessageAsync(s.Org, reply.MessageId).ConfigureAwait(true))!;
         Assert.Equal("prov-out-1", sent.ProviderMessageId);
         Assert.Equal("cli-out-1", sent.ProviderCliMessageId);
 
         // A quote send returns no cli id; the account's own echo of that message back-fills it.
         (AppendOutboundResult quoted, OutboundJobRecord quoteJob) = await this.ReplyAsync(s, null).ConfigureAwait(true);
-        await _store.CompleteOutboundJobAsync(s.Org, quoteJob.Id, "prov-out-2").ConfigureAwait(true);
-        Assert.Null((await _store.GetMessageAsync(s.Org, quoted.MessageId).ConfigureAwait(true))!.ProviderCliMessageId);
-        ApplyInboundResult echo = await _store.ApplyInboundMessageAsync(
+        await _stores.OutboundJobs.CompleteOutboundJobAsync(s.Org, quoteJob.Id, "prov-out-2").ConfigureAwait(true);
+        Assert.Null((await _stores.Messages.GetMessageAsync(s.Org, quoted.MessageId).ConfigureAwait(true))!.ProviderCliMessageId);
+        ApplyInboundResult echo = await _stores.InboundMessages.ApplyInboundMessageAsync(
             s.Org,
             new InboundMessageInput
             {
@@ -151,7 +151,7 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
                 IsSelf = true,
             }).ConfigureAwait(true);
         Assert.False(echo.Created);
-        Assert.Equal("cli-out-2", (await _store.GetMessageAsync(s.Org, quoted.MessageId).ConfigureAwait(true))!.ProviderCliMessageId);
+        Assert.Equal("cli-out-2", (await _stores.Messages.GetMessageAsync(s.Org, quoted.MessageId).ConfigureAwait(true))!.ProviderCliMessageId);
     }
 
     [Fact]
@@ -162,9 +162,9 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
 
         (AppendOutboundResult reply, OutboundJobRecord job) = await this.ReplyAsync(s, s.InboundMessageId).ConfigureAwait(true);
 
-        OmniMessageRecord stored = (await _store!.GetMessageAsync(s.Org, reply.MessageId).ConfigureAwait(true))!;
+        OmniMessageRecord stored = (await _stores!.Messages.GetMessageAsync(s.Org, reply.MessageId).ConfigureAwait(true))!;
         Assert.Equal(s.InboundMessageId, stored.QuotedMessageId);
-        QuoteDispatch quote = (await _store.GetQuoteDispatchAsync(s.Org, job.Id).ConfigureAwait(true))!;
+        QuoteDispatch quote = (await _stores.OutboundJobs.GetQuoteDispatchAsync(s.Org, job.Id).ConfigureAwait(true))!;
         Assert.Equal("thread-1", quote.ProviderThreadId);
         Assert.Equal("prov-in-1", quote.QuotedProviderMessageId);
         Assert.Equal("cli-in-1", quote.QuotedProviderCliMessageId);
@@ -172,11 +172,11 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
         Assert.Equal(QuoteDispatch.MaxQuoteContentLength, quote.QuoteContent.Length);
         Assert.True(quote.QuotedAtUnixMs > 0);
 
-        Assert.Null(await _store.GetQuoteDispatchAsync(other.Org, job.Id).ConfigureAwait(true));
+        Assert.Null(await _stores.OutboundJobs.GetQuoteDispatchAsync(other.Org, job.Id).ConfigureAwait(true));
 
         // A quote of a message of another organization is dropped by the tenant-scoped insert.
         (AppendOutboundResult foreign, _) = await this.ReplyAsync(s, other.InboundMessageId).ConfigureAwait(true);
-        Assert.Null((await _store.GetMessageAsync(s.Org, foreign.MessageId).ConfigureAwait(true))!.QuotedMessageId);
+        Assert.Null((await _stores.Messages.GetMessageAsync(s.Org, foreign.MessageId).ConfigureAwait(true))!.QuotedMessageId);
     }
 
     [Fact]
@@ -184,31 +184,31 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
     {
         Seeded s = await this.SeedConversationAsync("recall").ConfigureAwait(true);
         (AppendOutboundResult reply, OutboundJobRecord sendJob) = await this.ReplyAsync(s, null).ConfigureAwait(true);
-        await _store!.CompleteOutboundJobAsync(s.Org, sendJob.Id, "prov-out-1", "cli-out-1").ConfigureAwait(true);
+        await _stores!.OutboundJobs.CompleteOutboundJobAsync(s.Org, sendJob.Id, "prov-out-1", "cli-out-1").ConfigureAwait(true);
 
-        EnqueueActionResult first = (await _store.EnqueueRecallAsync(s.Org, s.ConversationId, reply.MessageId, MemberId.NewVersion7(), DateTimeOffset.UtcNow).ConfigureAwait(true))!.Value;
-        EnqueueActionResult second = (await _store.EnqueueRecallAsync(s.Org, s.ConversationId, reply.MessageId, MemberId.NewVersion7(), DateTimeOffset.UtcNow).ConfigureAwait(true))!.Value;
+        EnqueueActionResult first = (await _stores.MessageActions.EnqueueRecallAsync(s.Org, s.ConversationId, reply.MessageId, MemberId.NewVersion7(), DateTimeOffset.UtcNow).ConfigureAwait(true))!.Value;
+        EnqueueActionResult second = (await _stores.MessageActions.EnqueueRecallAsync(s.Org, s.ConversationId, reply.MessageId, MemberId.NewVersion7(), DateTimeOffset.UtcNow).ConfigureAwait(true))!.Value;
         Assert.True(first.Created);
         Assert.False(second.Created);
-        Assert.Null(await _store.EnqueueRecallAsync(s.Org, Guid.CreateVersion7(), reply.MessageId, MemberId.NewVersion7(), DateTimeOffset.UtcNow).ConfigureAwait(true));
+        Assert.Null(await _stores.MessageActions.EnqueueRecallAsync(s.Org, Guid.CreateVersion7(), reply.MessageId, MemberId.NewVersion7(), DateTimeOffset.UtcNow).ConfigureAwait(true));
 
-        ActionDispatch action = (await _store.GetActionDispatchAsync(s.Org, first.JobId).ConfigureAwait(true))!;
+        ActionDispatch action = (await _stores.MessageActions.GetActionDispatchAsync(s.Org, first.JobId).ConfigureAwait(true))!;
         Assert.Equal(OutboundJobKind.Recall, action.Kind);
         Assert.Equal("prov-out-1", action.ProviderMessageId);
         Assert.Equal("cli-out-1", action.ProviderCliMessageId);
         Assert.Equal(reply.MessageId, action.MessageId);
 
         // The send job lookup is unaffected by the recall job on the same message.
-        Assert.Equal(sendJob.Id, (await _store.AppendOutboundMessageAsync(s.Org, s.ConversationId, (await _store.GetMessageAsync(s.Org, reply.MessageId).ConfigureAwait(true))!.ClientMessageId!.Value, MemberId.NewVersion7(), "x", null).ConfigureAwait(true))!.Value.JobId);
+        Assert.Equal(sendJob.Id, (await _stores.OutboundMessages.AppendOutboundMessageAsync(s.Org, s.ConversationId, (await _stores.Messages.GetMessageAsync(s.Org, reply.MessageId).ConfigureAwait(true))!.ClientMessageId!.Value, MemberId.NewVersion7(), "x", null).ConfigureAwait(true))!.Value.JobId);
 
-        await _store.CompleteActionJobAsync(s.Org, first.JobId).ConfigureAwait(true);
-        Assert.True(await _store.MarkRecalledAsync(s.Org, reply.MessageId, DateTimeOffset.UtcNow).ConfigureAwait(true));
-        Assert.False(await _store.MarkRecalledAsync(s.Org, reply.MessageId, DateTimeOffset.UtcNow).ConfigureAwait(true));
-        OmniMessageRecord recalled = (await _store.GetMessageAsync(s.Org, reply.MessageId).ConfigureAwait(true))!;
+        await _stores.MessageActions.CompleteActionJobAsync(s.Org, first.JobId).ConfigureAwait(true);
+        Assert.True(await _stores.MessageStates.MarkRecalledAsync(s.Org, reply.MessageId, DateTimeOffset.UtcNow).ConfigureAwait(true));
+        Assert.False(await _stores.MessageStates.MarkRecalledAsync(s.Org, reply.MessageId, DateTimeOffset.UtcNow).ConfigureAwait(true));
+        OmniMessageRecord recalled = (await _stores.Messages.GetMessageAsync(s.Org, reply.MessageId).ConfigureAwait(true))!;
         _ = Assert.NotNull(recalled.RecalledAt);
         Assert.Equal("trả lời", recalled.Body);
         Assert.Equal(DeliveryState.Sent, recalled.DeliveryState);
-        Assert.False(await _store.MarkRecalledAsync(OrganizationId.NewVersion7(), reply.MessageId, DateTimeOffset.UtcNow).ConfigureAwait(true));
+        Assert.False(await _stores.MessageStates.MarkRecalledAsync(OrganizationId.NewVersion7(), reply.MessageId, DateTimeOffset.UtcNow).ConfigureAwait(true));
     }
 
     [Fact]
@@ -216,20 +216,20 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
     {
         Seeded s = await this.SeedConversationAsync("failrecall").ConfigureAwait(true);
         (AppendOutboundResult reply, OutboundJobRecord sendJob) = await this.ReplyAsync(s, null).ConfigureAwait(true);
-        await _store!.CompleteOutboundJobAsync(s.Org, sendJob.Id, "prov-out-1", "cli-out-1").ConfigureAwait(true);
-        EnqueueActionResult recall = (await _store.EnqueueRecallAsync(s.Org, s.ConversationId, reply.MessageId, MemberId.NewVersion7(), DateTimeOffset.UtcNow).ConfigureAwait(true))!.Value;
+        await _stores!.OutboundJobs.CompleteOutboundJobAsync(s.Org, sendJob.Id, "prov-out-1", "cli-out-1").ConfigureAwait(true);
+        EnqueueActionResult recall = (await _stores.MessageActions.EnqueueRecallAsync(s.Org, s.ConversationId, reply.MessageId, MemberId.NewVersion7(), DateTimeOffset.UtcNow).ConfigureAwait(true))!.Value;
 
-        await _store.FailOutboundJobAsync(s.Org, recall.JobId, "zalo_api_error", null).ConfigureAwait(true);
+        await _stores.OutboundJobs.FailOutboundJobAsync(s.Org, recall.JobId, "zalo_api_error", null).ConfigureAwait(true);
 
-        Assert.Equal(DeliveryState.Sent, (await _store.GetMessageAsync(s.Org, reply.MessageId).ConfigureAwait(true))!.DeliveryState);
+        Assert.Equal(DeliveryState.Sent, (await _stores.Messages.GetMessageAsync(s.Org, reply.MessageId).ConfigureAwait(true))!.DeliveryState);
     }
 
     [Fact]
     public async Task ReactionUpdate_FiresDeliveryNotify_AndANoOpDoesNot()
     {
         Seeded s = await this.SeedConversationAsync("react").ConfigureAwait(true);
-        EnqueueActionResult job = (await _store!.EnqueueReactionAsync(s.Org, s.ConversationId, s.InboundMessageId, MemberId.NewVersion7(), Reaction.Heart, DateTimeOffset.UtcNow).ConfigureAwait(true))!.Value;
-        ActionDispatch action = (await _store.GetActionDispatchAsync(s.Org, job.JobId).ConfigureAwait(true))!;
+        EnqueueActionResult job = (await _stores!.MessageActions.EnqueueReactionAsync(s.Org, s.ConversationId, s.InboundMessageId, MemberId.NewVersion7(), Reaction.Heart, DateTimeOffset.UtcNow).ConfigureAwait(true))!.Value;
+        ActionDispatch action = (await _stores.MessageActions.GetActionDispatchAsync(s.Org, job.JobId).ConfigureAwait(true))!;
         Assert.Equal(OutboundJobKind.React, action.Kind);
         Assert.Equal(Reaction.Heart, action.Reaction);
 
@@ -243,9 +243,9 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
                 _ = await listen.ExecuteNonQueryAsync().ConfigureAwait(true);
             }
 
-            Assert.True(await _store.SetReactionAsync(s.Org, s.InboundMessageId, Reaction.Heart, false).ConfigureAwait(true));
-            Assert.False(await _store.SetReactionAsync(s.Org, s.InboundMessageId, Reaction.Heart, false).ConfigureAwait(true));
-            Assert.True(await _store.SetReactionAsync(s.Org, s.InboundMessageId, Reaction.Wow, true).ConfigureAwait(true));
+            Assert.True(await _stores.MessageStates.SetReactionAsync(s.Org, s.InboundMessageId, Reaction.Heart, false).ConfigureAwait(true));
+            Assert.False(await _stores.MessageStates.SetReactionAsync(s.Org, s.InboundMessageId, Reaction.Heart, false).ConfigureAwait(true));
+            Assert.True(await _stores.MessageStates.SetReactionAsync(s.Org, s.InboundMessageId, Reaction.Wow, true).ConfigureAwait(true));
 
             using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(15));
             while (received.Count < 2)
@@ -259,7 +259,7 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
             Assert.All(received, r => Assert.StartsWith("nx_omni_delivery|" + s.Org.Value + ":" + s.ConversationId + ":", r, StringComparison.Ordinal));
         }
 
-        OmniMessageRecord message = (await _store.GetMessageAsync(s.Org, s.InboundMessageId).ConfigureAwait(true))!;
+        OmniMessageRecord message = (await _stores.Messages.GetMessageAsync(s.Org, s.InboundMessageId).ConfigureAwait(true))!;
         Assert.Equal(Reaction.Heart, message.AgentReaction);
         Assert.Equal(Reaction.Wow, message.CustomerReaction);
     }
@@ -269,14 +269,14 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
     {
         Seeded s = await this.SeedConversationAsync("byprovider").ConfigureAwait(true);
 
-        Assert.False(await _store!.MarkRecalledByProviderIdAsync(s.Org, s.AccountId, "thread-1", "nope", DateTimeOffset.UtcNow).ConfigureAwait(true));
-        Assert.False(await _store.MarkRecalledByProviderIdAsync(s.Org, s.AccountId, "other-thread", "prov-in-1", DateTimeOffset.UtcNow).ConfigureAwait(true));
-        Assert.True(await _store.MarkRecalledByProviderIdAsync(s.Org, s.AccountId, "thread-1", "prov-in-1", DateTimeOffset.UtcNow).ConfigureAwait(true));
-        Assert.False(await _store.MarkRecalledByProviderIdAsync(s.Org, s.AccountId, "thread-1", "prov-in-1", DateTimeOffset.UtcNow).ConfigureAwait(true));
-        Assert.True(await _store.SetReactionByProviderIdAsync(s.Org, s.AccountId, "thread-1", "prov-in-1", Reaction.Cry).ConfigureAwait(true));
-        Assert.False(await _store.SetReactionByProviderIdAsync(s.Org, s.AccountId, "thread-1", "prov-in-1", Reaction.Cry).ConfigureAwait(true));
+        Assert.False(await _stores!.MessageStates.MarkRecalledByProviderIdAsync(s.Org, s.AccountId, "thread-1", "nope", DateTimeOffset.UtcNow).ConfigureAwait(true));
+        Assert.False(await _stores.MessageStates.MarkRecalledByProviderIdAsync(s.Org, s.AccountId, "other-thread", "prov-in-1", DateTimeOffset.UtcNow).ConfigureAwait(true));
+        Assert.True(await _stores.MessageStates.MarkRecalledByProviderIdAsync(s.Org, s.AccountId, "thread-1", "prov-in-1", DateTimeOffset.UtcNow).ConfigureAwait(true));
+        Assert.False(await _stores.MessageStates.MarkRecalledByProviderIdAsync(s.Org, s.AccountId, "thread-1", "prov-in-1", DateTimeOffset.UtcNow).ConfigureAwait(true));
+        Assert.True(await _stores.MessageStates.SetReactionByProviderIdAsync(s.Org, s.AccountId, "thread-1", "prov-in-1", Reaction.Cry).ConfigureAwait(true));
+        Assert.False(await _stores.MessageStates.SetReactionByProviderIdAsync(s.Org, s.AccountId, "thread-1", "prov-in-1", Reaction.Cry).ConfigureAwait(true));
 
-        OmniMessageRecord message = (await _store.GetMessageAsync(s.Org, s.InboundMessageId).ConfigureAwait(true))!;
+        OmniMessageRecord message = (await _stores.Messages.GetMessageAsync(s.Org, s.InboundMessageId).ConfigureAwait(true))!;
         _ = Assert.NotNull(message.RecalledAt);
         Assert.Equal(Reaction.Cry, message.CustomerReaction);
     }
@@ -285,13 +285,13 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
     public async Task LatestInboundProviderMessageId_ReturnsNewestInboundInTheWindow()
     {
         Seeded s = await this.SeedConversationAsync("latest").ConfigureAwait(true);
-        ApplyInboundResult second = await _store!.ApplyInboundMessageAsync(s.Org, Inbound(s.AccountId, "prov-in-2", "cli-in-2", "hai")).ConfigureAwait(true);
-        _ = await _store.AppendOutboundMessageAsync(s.Org, s.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "out", null).ConfigureAwait(true);
+        ApplyInboundResult second = await _stores!.InboundMessages.ApplyInboundMessageAsync(s.Org, Inbound(s.AccountId, "prov-in-2", "cli-in-2", "hai")).ConfigureAwait(true);
+        _ = await _stores.OutboundMessages.AppendOutboundMessageAsync(s.Org, s.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "out", null).ConfigureAwait(true);
 
-        Assert.Equal("prov-in-2", await _store.GetLatestInboundProviderMessageIdAsync(s.Org, s.ConversationId, 0, 3).ConfigureAwait(true));
-        Assert.Equal("prov-in-1", await _store.GetLatestInboundProviderMessageIdAsync(s.Org, s.ConversationId, 0, 1).ConfigureAwait(true));
-        Assert.Null(await _store.GetLatestInboundProviderMessageIdAsync(s.Org, s.ConversationId, second.Seq, 3).ConfigureAwait(true));
-        Assert.Null(await _store.GetLatestInboundProviderMessageIdAsync(OrganizationId.NewVersion7(), s.ConversationId, 0, 3).ConfigureAwait(true));
+        Assert.Equal("prov-in-2", await _stores.Messages.GetLatestInboundProviderMessageIdAsync(s.Org, s.ConversationId, 0, 3).ConfigureAwait(true));
+        Assert.Equal("prov-in-1", await _stores.Messages.GetLatestInboundProviderMessageIdAsync(s.Org, s.ConversationId, 0, 1).ConfigureAwait(true));
+        Assert.Null(await _stores.Messages.GetLatestInboundProviderMessageIdAsync(s.Org, s.ConversationId, second.Seq, 3).ConfigureAwait(true));
+        Assert.Null(await _stores.Messages.GetLatestInboundProviderMessageIdAsync(OrganizationId.NewVersion7(), s.ConversationId, 0, 3).ConfigureAwait(true));
     }
 
     private static InboundMessageInput Inbound(Guid account, string providerId, string cliId, string body)
@@ -309,9 +309,9 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
 
     private async Task<(AppendOutboundResult Reply, OutboundJobRecord Job)> ReplyAsync(Seeded s, Guid? quoted)
     {
-        AppendOutboundResult reply = (await _store!.AppendOutboundMessageAsync(
+        AppendOutboundResult reply = (await _stores!.OutboundMessages.AppendOutboundMessageAsync(
             s.Org, s.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "trả lời", null, quoted).ConfigureAwait(false))!.Value;
-        IReadOnlyList<OutboundJobRecord> claimed = await _store.ClaimOutboundJobsAsync(s.Org, s.AccountId, 50).ConfigureAwait(false);
+        IReadOnlyList<OutboundJobRecord> claimed = await _stores.OutboundJobs.ClaimOutboundJobsAsync(s.Org, s.AccountId, 50).ConfigureAwait(false);
         OutboundJobRecord job = Assert.Single(claimed, j => j.Id == reply.JobId);
         return (reply, job);
     }
@@ -321,7 +321,7 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
         OrganizationId org = OrganizationId.NewVersion7();
         await this.ExecAsync($"INSERT INTO organization (id, slug, name, status) VALUES ('{org.Value}', '{slug}-{org.Value:N}', 'Org {slug}', 1);").ConfigureAwait(false);
         Guid accountId = Guid.CreateVersion7();
-        _ = await _store!.UpsertChannelAccountAsync(new ChannelAccountRecord
+        _ = await _stores!.Accounts.UpsertChannelAccountAsync(new ChannelAccountRecord
         {
             OrganizationId = org,
             Id = accountId,
@@ -331,7 +331,7 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
             State = ChannelAccountState.Active,
             CreatedByMemberId = MemberId.NewVersion7(),
         }).ConfigureAwait(false);
-        ApplyInboundResult inbound = await _store.ApplyInboundMessageAsync(org, Inbound(accountId, "prov-in-1", "cli-in-1", body ?? "xin chào")).ConfigureAwait(false);
+        ApplyInboundResult inbound = await _stores.InboundMessages.ApplyInboundMessageAsync(org, Inbound(accountId, "prov-in-1", "cli-in-1", body ?? "xin chào")).ConfigureAwait(false);
         return new Seeded(org, accountId, inbound.ConversationId, inbound.MessageId);
     }
 

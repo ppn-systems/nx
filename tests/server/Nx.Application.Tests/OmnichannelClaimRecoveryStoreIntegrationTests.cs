@@ -25,7 +25,7 @@ public sealed class OmnichannelClaimRecoveryStoreIntegrationTests : IAsyncLifeti
 
     private NpgsqlDataSource? _adminDataSource;
     private NpgsqlDataSource? _runtimeDataSource;
-    private PostgresOmnichannelStore? _store;
+    private PostgresOmnichannelTestStores? _stores;
 
     public async Task InitializeAsync()
     {
@@ -45,7 +45,7 @@ public sealed class OmnichannelClaimRecoveryStoreIntegrationTests : IAsyncLifeti
             """).ConfigureAwait(false);
         NpgsqlConnectionStringBuilder runtime = new(adminConnStr) { Username = "nx_runtime", Password = "nx_runtime_test" };
         _runtimeDataSource = PostgresDataSourceFactory.Create(runtime.ConnectionString);
-        _store = new PostgresOmnichannelStore(_runtimeDataSource);
+        _stores = new PostgresOmnichannelTestStores(_runtimeDataSource);
     }
 
     public async Task DisposeAsync()
@@ -72,12 +72,12 @@ public sealed class OmnichannelClaimRecoveryStoreIntegrationTests : IAsyncLifeti
         (_, OutboundJobRecord job) = await this.ReplyAndClaimAsync(s).ConfigureAwait(true);
         Assert.Equal(1, job.Attempts);
 
-        OutboundReclaimResult result = await _store!.ReclaimStaleOutboundJobsAsync(s.Org, s.AccountId, s_zero, s_zero, 4).ConfigureAwait(true);
+        OutboundReclaimResult result = await _stores!.OutboundJobs.ReclaimStaleOutboundJobsAsync(s.Org, s.AccountId, s_zero, s_zero, 4).ConfigureAwait(true);
 
         Assert.Equal(new OutboundReclaimResult(1, 0), result);
         Assert.Equal(1, await this.ScalarAsync<short>($"SELECT state FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true));
         Assert.Equal("lease_expired", await this.ScalarAsync<string>($"SELECT last_error FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true));
-        OutboundJobRecord again = Assert.Single(await _store.ClaimOutboundJobsAsync(s.Org, s.AccountId, 10).ConfigureAwait(true));
+        OutboundJobRecord again = Assert.Single(await _stores.OutboundJobs.ClaimOutboundJobsAsync(s.Org, s.AccountId, 10).ConfigureAwait(true));
         Assert.Equal(job.Id, again.Id);
         Assert.Equal(2, again.Attempts);
     }
@@ -88,12 +88,12 @@ public sealed class OmnichannelClaimRecoveryStoreIntegrationTests : IAsyncLifeti
         Seeded s = await this.SeedConversationAsync("claimexpired").ConfigureAwait(true);
         (AppendOutboundResult reply, OutboundJobRecord job) = await this.ReplyAndClaimAsync(s).ConfigureAwait(true);
 
-        OutboundReclaimResult result = await _store!.ReclaimStaleOutboundJobsAsync(s.Org, s.AccountId, s_zero, s_zero, 1).ConfigureAwait(true);
+        OutboundReclaimResult result = await _stores!.OutboundJobs.ReclaimStaleOutboundJobsAsync(s.Org, s.AccountId, s_zero, s_zero, 1).ConfigureAwait(true);
 
         Assert.Equal(new OutboundReclaimResult(0, 1), result);
         Assert.Equal(4, await this.ScalarAsync<short>($"SELECT state FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true));
         Assert.Equal("claim_expired", await this.ScalarAsync<string>($"SELECT last_error FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true));
-        Assert.Equal(DeliveryState.Failed, (await _store.GetMessageAsync(s.Org, reply.MessageId).ConfigureAwait(true))!.DeliveryState);
+        Assert.Equal(DeliveryState.Failed, (await _stores.Messages.GetMessageAsync(s.Org, reply.MessageId).ConfigureAwait(true))!.DeliveryState);
     }
 
     [Fact]
@@ -101,15 +101,15 @@ public sealed class OmnichannelClaimRecoveryStoreIntegrationTests : IAsyncLifeti
     {
         Seeded s = await this.SeedConversationAsync("unknown").ConfigureAwait(true);
         (AppendOutboundResult reply, OutboundJobRecord job) = await this.ReplyAndClaimAsync(s).ConfigureAwait(true);
-        Assert.True(await _store!.MarkOutboundSendStartedAsync(s.Org, job.Id).ConfigureAwait(true));
+        Assert.True(await _stores!.OutboundJobs.MarkOutboundSendStartedAsync(s.Org, job.Id).ConfigureAwait(true));
 
-        OutboundReclaimResult result = await _store.ReclaimStaleOutboundJobsAsync(s.Org, s.AccountId, s_zero, s_zero, 10).ConfigureAwait(true);
+        OutboundReclaimResult result = await _stores.OutboundJobs.ReclaimStaleOutboundJobsAsync(s.Org, s.AccountId, s_zero, s_zero, 10).ConfigureAwait(true);
 
         Assert.Equal(new OutboundReclaimResult(0, 1), result);
         Assert.Equal(4, await this.ScalarAsync<short>($"SELECT state FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true));
         Assert.Equal("send_outcome_unknown", await this.ScalarAsync<string>($"SELECT last_error FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true));
-        Assert.Equal(DeliveryState.Failed, (await _store.GetMessageAsync(s.Org, reply.MessageId).ConfigureAwait(true))!.DeliveryState);
-        Assert.Empty(await _store.ClaimOutboundJobsAsync(s.Org, s.AccountId, 10).ConfigureAwait(true));
+        Assert.Equal(DeliveryState.Failed, (await _stores.Messages.GetMessageAsync(s.Org, reply.MessageId).ConfigureAwait(true))!.DeliveryState);
+        Assert.Empty(await _stores.OutboundJobs.ClaimOutboundJobsAsync(s.Org, s.AccountId, 10).ConfigureAwait(true));
     }
 
     [Fact]
@@ -117,19 +117,19 @@ public sealed class OmnichannelClaimRecoveryStoreIntegrationTests : IAsyncLifeti
     {
         Seeded s = await this.SeedConversationAsync("actions").ConfigureAwait(true);
         (AppendOutboundResult reply, OutboundJobRecord sendJob) = await this.ReplyAndClaimAsync(s).ConfigureAwait(true);
-        await _store!.CompleteOutboundJobAsync(s.Org, sendJob.Id, "prov-out-1", "cli-out-1").ConfigureAwait(true);
-        EnqueueActionResult recall = (await _store.EnqueueRecallAsync(s.Org, s.ConversationId, reply.MessageId, MemberId.NewVersion7(), DateTimeOffset.UtcNow).ConfigureAwait(true))!.Value;
-        EnqueueActionResult react = (await _store.EnqueueReactionAsync(s.Org, s.ConversationId, reply.MessageId, MemberId.NewVersion7(), Reaction.Heart, DateTimeOffset.UtcNow).ConfigureAwait(true))!.Value;
-        IReadOnlyList<OutboundJobRecord> claimed = await _store.ClaimOutboundJobsAsync(s.Org, s.AccountId, 10).ConfigureAwait(true);
+        await _stores!.OutboundJobs.CompleteOutboundJobAsync(s.Org, sendJob.Id, "prov-out-1", "cli-out-1").ConfigureAwait(true);
+        EnqueueActionResult recall = (await _stores.MessageActions.EnqueueRecallAsync(s.Org, s.ConversationId, reply.MessageId, MemberId.NewVersion7(), DateTimeOffset.UtcNow).ConfigureAwait(true))!.Value;
+        EnqueueActionResult react = (await _stores.MessageActions.EnqueueReactionAsync(s.Org, s.ConversationId, reply.MessageId, MemberId.NewVersion7(), Reaction.Heart, DateTimeOffset.UtcNow).ConfigureAwait(true))!.Value;
+        IReadOnlyList<OutboundJobRecord> claimed = await _stores.OutboundJobs.ClaimOutboundJobsAsync(s.Org, s.AccountId, 10).ConfigureAwait(true);
         Assert.Equal(2, claimed.Count);
-        Assert.True(await _store.MarkOutboundSendStartedAsync(s.Org, recall.JobId).ConfigureAwait(true));
-        Assert.True(await _store.MarkOutboundSendStartedAsync(s.Org, react.JobId).ConfigureAwait(true));
+        Assert.True(await _stores.OutboundJobs.MarkOutboundSendStartedAsync(s.Org, recall.JobId).ConfigureAwait(true));
+        Assert.True(await _stores.OutboundJobs.MarkOutboundSendStartedAsync(s.Org, react.JobId).ConfigureAwait(true));
 
-        OutboundReclaimResult result = await _store.ReclaimStaleOutboundJobsAsync(s.Org, s.AccountId, s_zero, s_zero, 10).ConfigureAwait(true);
+        OutboundReclaimResult result = await _stores.OutboundJobs.ReclaimStaleOutboundJobsAsync(s.Org, s.AccountId, s_zero, s_zero, 10).ConfigureAwait(true);
 
         Assert.Equal(new OutboundReclaimResult(2, 0), result);
-        Assert.Equal(DeliveryState.Sent, (await _store.GetMessageAsync(s.Org, reply.MessageId).ConfigureAwait(true))!.DeliveryState);
-        Assert.Equal(2, (await _store.ClaimOutboundJobsAsync(s.Org, s.AccountId, 10).ConfigureAwait(true)).Count);
+        Assert.Equal(DeliveryState.Sent, (await _stores.Messages.GetMessageAsync(s.Org, reply.MessageId).ConfigureAwait(true))!.DeliveryState);
+        Assert.Equal(2, (await _stores.OutboundJobs.ClaimOutboundJobsAsync(s.Org, s.AccountId, 10).ConfigureAwait(true)).Count);
     }
 
     [Fact]
@@ -139,13 +139,13 @@ public sealed class OmnichannelClaimRecoveryStoreIntegrationTests : IAsyncLifeti
         Seeded other = await this.SeedConversationAsync("fence-other").ConfigureAwait(true);
         (_, OutboundJobRecord job) = await this.ReplyAndClaimAsync(s).ConfigureAwait(true);
 
-        Assert.False(await _store!.MarkOutboundSendStartedAsync(other.Org, job.Id).ConfigureAwait(true));
-        Assert.True(await _store.MarkOutboundSendStartedAsync(s.Org, job.Id).ConfigureAwait(true));
-        Assert.False(await _store.MarkOutboundSendStartedAsync(s.Org, job.Id).ConfigureAwait(true));
+        Assert.False(await _stores!.OutboundJobs.MarkOutboundSendStartedAsync(other.Org, job.Id).ConfigureAwait(true));
+        Assert.True(await _stores.OutboundJobs.MarkOutboundSendStartedAsync(s.Org, job.Id).ConfigureAwait(true));
+        Assert.False(await _stores.OutboundJobs.MarkOutboundSendStartedAsync(s.Org, job.Id).ConfigureAwait(true));
 
         (_, OutboundJobRecord second) = await this.ReplyAndClaimAsync(s).ConfigureAwait(true);
-        _ = await _store.ReclaimStaleOutboundJobsAsync(s.Org, s.AccountId, s_zero, s_zero, 4).ConfigureAwait(true);
-        Assert.False(await _store.MarkOutboundSendStartedAsync(s.Org, second.Id).ConfigureAwait(true));
+        _ = await _stores.OutboundJobs.ReclaimStaleOutboundJobsAsync(s.Org, s.AccountId, s_zero, s_zero, 4).ConfigureAwait(true);
+        Assert.False(await _stores.OutboundJobs.MarkOutboundSendStartedAsync(s.Org, second.Id).ConfigureAwait(true));
     }
 
     [Fact]
@@ -153,9 +153,9 @@ public sealed class OmnichannelClaimRecoveryStoreIntegrationTests : IAsyncLifeti
     {
         Seeded s = await this.SeedConversationAsync("fresh").ConfigureAwait(true);
         (_, OutboundJobRecord job) = await this.ReplyAndClaimAsync(s).ConfigureAwait(true);
-        Assert.True(await _store!.MarkOutboundSendStartedAsync(s.Org, job.Id).ConfigureAwait(true));
+        Assert.True(await _stores!.OutboundJobs.MarkOutboundSendStartedAsync(s.Org, job.Id).ConfigureAwait(true));
 
-        OutboundReclaimResult result = await _store.ReclaimStaleOutboundJobsAsync(s.Org, s.AccountId, TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(10), 4).ConfigureAwait(true);
+        OutboundReclaimResult result = await _stores.OutboundJobs.ReclaimStaleOutboundJobsAsync(s.Org, s.AccountId, TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(10), 4).ConfigureAwait(true);
 
         Assert.Equal(new OutboundReclaimResult(0, 0), result);
         Assert.Equal(2, await this.ScalarAsync<short>($"SELECT state FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true));
@@ -167,9 +167,9 @@ public sealed class OmnichannelClaimRecoveryStoreIntegrationTests : IAsyncLifeti
         Seeded s = await this.SeedConversationAsync("release").ConfigureAwait(true);
         (_, OutboundJobRecord unstarted) = await this.ReplyAndClaimAsync(s).ConfigureAwait(true);
         (_, OutboundJobRecord started) = await this.ReplyAndClaimAsync(s).ConfigureAwait(true);
-        Assert.True(await _store!.MarkOutboundSendStartedAsync(s.Org, started.Id).ConfigureAwait(true));
+        Assert.True(await _stores!.OutboundJobs.MarkOutboundSendStartedAsync(s.Org, started.Id).ConfigureAwait(true));
 
-        await _store.ReleaseUnstartedOutboundJobsAsync(s.Org, [unstarted.Id, started.Id]).ConfigureAwait(true);
+        await _stores.OutboundJobs.ReleaseUnstartedOutboundJobsAsync(s.Org, [unstarted.Id, started.Id]).ConfigureAwait(true);
 
         Assert.Equal(1, await this.ScalarAsync<short>($"SELECT state FROM omni_outbound_job WHERE id = '{unstarted.Id}';").ConfigureAwait(true));
         Assert.Equal((short)0, await this.ScalarAsync<short>($"SELECT attempts FROM omni_outbound_job WHERE id = '{unstarted.Id}';").ConfigureAwait(true));
@@ -182,13 +182,13 @@ public sealed class OmnichannelClaimRecoveryStoreIntegrationTests : IAsyncLifeti
     {
         Seeded s = await this.SeedConversationAsync("late").ConfigureAwait(true);
         (AppendOutboundResult reply, OutboundJobRecord job) = await this.ReplyAndClaimAsync(s).ConfigureAwait(true);
-        Assert.True(await _store!.MarkOutboundSendStartedAsync(s.Org, job.Id).ConfigureAwait(true));
-        _ = await _store.ReclaimStaleOutboundJobsAsync(s.Org, s.AccountId, s_zero, s_zero, 4).ConfigureAwait(true);
-        Assert.Equal(DeliveryState.Failed, (await _store.GetMessageAsync(s.Org, reply.MessageId).ConfigureAwait(true))!.DeliveryState);
+        Assert.True(await _stores!.OutboundJobs.MarkOutboundSendStartedAsync(s.Org, job.Id).ConfigureAwait(true));
+        _ = await _stores.OutboundJobs.ReclaimStaleOutboundJobsAsync(s.Org, s.AccountId, s_zero, s_zero, 4).ConfigureAwait(true);
+        Assert.Equal(DeliveryState.Failed, (await _stores.Messages.GetMessageAsync(s.Org, reply.MessageId).ConfigureAwait(true))!.DeliveryState);
 
-        await _store.CompleteOutboundJobAsync(s.Org, job.Id, "prov-late", "cli-late").ConfigureAwait(true);
+        await _stores.OutboundJobs.CompleteOutboundJobAsync(s.Org, job.Id, "prov-late", "cli-late").ConfigureAwait(true);
 
-        Assert.Equal(DeliveryState.Sent, (await _store.GetMessageAsync(s.Org, reply.MessageId).ConfigureAwait(true))!.DeliveryState);
+        Assert.Equal(DeliveryState.Sent, (await _stores.Messages.GetMessageAsync(s.Org, reply.MessageId).ConfigureAwait(true))!.DeliveryState);
     }
 
     [Fact]
@@ -198,7 +198,7 @@ public sealed class OmnichannelClaimRecoveryStoreIntegrationTests : IAsyncLifeti
         Seeded b = await this.SeedConversationAsync("iso-b").ConfigureAwait(true);
         (_, OutboundJobRecord jobB) = await this.ReplyAndClaimAsync(b).ConfigureAwait(true);
 
-        OutboundReclaimResult forA = await _store!.ReclaimStaleOutboundJobsAsync(a.Org, b.AccountId, s_zero, s_zero, 1).ConfigureAwait(true);
+        OutboundReclaimResult forA = await _stores!.OutboundJobs.ReclaimStaleOutboundJobsAsync(a.Org, b.AccountId, s_zero, s_zero, 1).ConfigureAwait(true);
 
         Assert.Equal(new OutboundReclaimResult(0, 0), forA);
         Assert.Equal(2, await this.ScalarAsync<short>($"SELECT state FROM omni_outbound_job WHERE id = '{jobB.Id}';").ConfigureAwait(true));
@@ -215,7 +215,7 @@ public sealed class OmnichannelClaimRecoveryStoreIntegrationTests : IAsyncLifeti
         Guid fresh = await this.InsertCommandAsync(a.Org, 2, "now() + interval '5 minutes'").ConfigureAwait(true);
         Guid otherOrg = await this.InsertCommandAsync(b.Org, 2, "now() - interval '5 minutes'").ConfigureAwait(true);
 
-        int expired = await _store!.ExpireStaleConnectorCommandsAsync(a.Org, ChannelKind.ZaloPersonal, TimeSpan.FromSeconds(60)).ConfigureAwait(true);
+        int expired = await _stores!.Commands.ExpireStaleConnectorCommandsAsync(a.Org, ChannelKind.ZaloPersonal, TimeSpan.FromSeconds(60)).ConfigureAwait(true);
 
         Assert.Equal(2, expired);
         foreach (Guid id in new[] { runningOverdue, pendingOverdue })
@@ -243,9 +243,9 @@ public sealed class OmnichannelClaimRecoveryStoreIntegrationTests : IAsyncLifeti
 
     private async Task<(AppendOutboundResult Reply, OutboundJobRecord Job)> ReplyAndClaimAsync(Seeded s)
     {
-        AppendOutboundResult reply = (await _store!.AppendOutboundMessageAsync(
+        AppendOutboundResult reply = (await _stores!.OutboundMessages.AppendOutboundMessageAsync(
             s.Org, s.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "trả lời", null).ConfigureAwait(false))!.Value;
-        IReadOnlyList<OutboundJobRecord> claimed = await _store.ClaimOutboundJobsAsync(s.Org, s.AccountId, 50).ConfigureAwait(false);
+        IReadOnlyList<OutboundJobRecord> claimed = await _stores.OutboundJobs.ClaimOutboundJobsAsync(s.Org, s.AccountId, 50).ConfigureAwait(false);
         OutboundJobRecord job = Assert.Single(claimed, j => j.Id == reply.JobId);
         return (reply, job);
     }
@@ -268,7 +268,7 @@ public sealed class OmnichannelClaimRecoveryStoreIntegrationTests : IAsyncLifeti
         OrganizationId org = OrganizationId.NewVersion7();
         await this.ExecAsync($"INSERT INTO organization (id, slug, name, status) VALUES ('{org.Value}', '{slug}-{org.Value:N}', 'Org {slug}', 1);").ConfigureAwait(false);
         Guid accountId = Guid.CreateVersion7();
-        _ = await _store!.UpsertChannelAccountAsync(new ChannelAccountRecord
+        _ = await _stores!.Accounts.UpsertChannelAccountAsync(new ChannelAccountRecord
         {
             OrganizationId = org,
             Id = accountId,
@@ -278,7 +278,7 @@ public sealed class OmnichannelClaimRecoveryStoreIntegrationTests : IAsyncLifeti
             State = ChannelAccountState.Active,
             CreatedByMemberId = MemberId.NewVersion7(),
         }).ConfigureAwait(false);
-        ApplyInboundResult inbound = await _store.ApplyInboundMessageAsync(org, Inbound(accountId, "prov-in-1", "cli-in-1", body ?? "xin chào")).ConfigureAwait(false);
+        ApplyInboundResult inbound = await _stores.InboundMessages.ApplyInboundMessageAsync(org, Inbound(accountId, "prov-in-1", "cli-in-1", body ?? "xin chào")).ConfigureAwait(false);
         return new Seeded(org, accountId, inbound.ConversationId, inbound.MessageId);
     }
 
