@@ -33,6 +33,8 @@ public sealed partial class ContactsViewModel : ObservableObject
     private readonly Func<Guid, Task> _onOpenGroupRoom;
     private readonly Func<Guid, Task> _onLeaveGroupRoom;
     private readonly Action _onSnapshotApplied;
+    private readonly Action<Guid, Action<byte[]>>? _requestAvatar;
+    private readonly Func<Guid, byte[]?>? _tryGetAvatar;
 
     private readonly List<FriendContactItem> _allFriends = [];
     private readonly List<FriendRequestItem> _allIncoming = [];
@@ -51,7 +53,9 @@ public sealed partial class ContactsViewModel : ObservableObject
         Func<Guid, Task> onOpenMemberProfile,
         Func<Guid, Task> onOpenGroupRoom,
         Func<Guid, Task> onLeaveGroupRoom,
-        Action onSnapshotApplied)
+        Action onSnapshotApplied,
+        Action<Guid, Action<byte[]>>? requestAvatar = null,
+        Func<Guid, byte[]?>? tryGetAvatar = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(localization);
@@ -73,6 +77,8 @@ public sealed partial class ContactsViewModel : ObservableObject
         _onOpenMemberProfile = onOpenMemberProfile;
         _onOpenGroupRoom = onOpenGroupRoom;
         _onLeaveGroupRoom = onLeaveGroupRoom;
+        _requestAvatar = requestAvatar;
+        _tryGetAvatar = tryGetAvatar;
         _onSnapshotApplied = onSnapshotApplied;
     }
 
@@ -470,16 +476,22 @@ public sealed partial class ContactsViewModel : ObservableObject
                 currentBucket = [];
             }
 
-            currentBucket!.Add(new FriendContactItemViewModel(
+            FriendContactItemViewModel friendItem = new(
                 f.MemberId,
                 f.DisplayName,
                 f.Email,
                 f.AvatarColorIndex,
-                f.AvatarBytes,
+                f.AvatarBytes ?? this.TryGetCachedAvatar(f.AvatarObjectId),
                 _loc,
                 _onOpenDirectChat,
                 _onOpenMemberProfile,
-                this.RemoveFriendCoreAsync));
+                this.RemoveFriendCoreAsync);
+            if (friendItem.AvatarBytes is null)
+            {
+                this.RequestAvatarInto(f.AvatarObjectId, b => friendItem.AvatarBytes = b);
+            }
+
+            currentBucket!.Add(friendItem);
         }
 
         if (currentLetter is not null && currentBucket is not null)
@@ -574,22 +586,39 @@ public sealed partial class ContactsViewModel : ObservableObject
         {
             ConversationRoomItem g = groups[i];
             bool hasLabel = TryFindPrimaryLabel(g.RoomId, labels, out int labelColor, out string labelName);
-            items.Add(new JoinedGroupContactItemViewModel(
+            JoinedGroupContactItemViewModel groupItem = new(
                 g.RoomId,
                 g.Title,
                 _loc.FormatMemberCount(g.MemberCount),
                 g.AvatarColorIndex,
-                g.AvatarBytes,
+                g.AvatarBytes ?? this.TryGetCachedAvatar(g.AvatarObjectId),
                 hasLabel,
                 labelColor,
                 labelName,
                 _loc,
                 _onOpenGroupRoom,
-                _onLeaveGroupRoom));
+                _onLeaveGroupRoom);
+            if (groupItem.AvatarBytes is null)
+            {
+                this.RequestAvatarInto(g.AvatarObjectId, b => groupItem.AvatarBytes = b);
+            }
+
+            items.Add(groupItem);
         }
 
         this.JoinedGroups.ReplaceAll(items);
         this.OnPropertyChanged(nameof(this.HasNoFilteredGroups));
+    }
+
+    private byte[]? TryGetCachedAvatar(Guid objectId)
+        => objectId == Guid.Empty ? null : _tryGetAvatar?.Invoke(objectId);
+
+    private void RequestAvatarInto(Guid objectId, Action<byte[]> onReady)
+    {
+        if (objectId != Guid.Empty)
+        {
+            _requestAvatar?.Invoke(objectId, onReady);
+        }
     }
 
     private void RebuildRequests()

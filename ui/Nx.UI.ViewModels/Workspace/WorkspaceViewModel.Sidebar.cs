@@ -213,7 +213,7 @@ public sealed partial class WorkspaceViewModel
                     ? this.OmnichannelLabels
                     : this.Labels;
                 bool hasLabel = manager.TryResolvePrimaryLabel(r.RoomId, out int labelColor);
-                items.Add(new ConversationListItemViewModel(
+                ConversationListItemViewModel item = new(
                     r.RoomId,
                     r.Kind,
                     r.ExternalChannel,
@@ -233,7 +233,18 @@ public sealed partial class WorkspaceViewModel
                     IsSelected = r.RoomId == this.ActiveRoomId,
                     HasPrimaryLabel = hasLabel,
                     PrimaryLabelColorIndex = labelColor,
-                });
+                    AvatarObjectId = r.AvatarObjectId,
+                };
+                if (r.AvatarObjectId != Guid.Empty)
+                {
+                    item.AvatarBytes = this.TryGetAvatar(r.AvatarObjectId);
+                    if (item.AvatarBytes is null)
+                    {
+                        this.RequestAvatar(r.AvatarObjectId, bytes => item.AvatarBytes = bytes);
+                    }
+                }
+
+                items.Add(item);
             }
 
             _suppressSelectionCallback = true;

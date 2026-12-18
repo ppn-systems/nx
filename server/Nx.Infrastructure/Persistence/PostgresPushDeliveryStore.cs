@@ -1,0 +1,280 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Npgsql;
+using Nx.Abstractions.Persistence;
+using Nx.Domain.Chat;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Push;
+
+namespace Nx.Infrastructure.Persistence;
+
+/// <summary>
+/// PostgreSQL implementation of <see cref="IPushDeliveryStore"/> using hand-written AOT-safe Npgsql commands
+/// and transaction-scoped <c>FORCE ROW LEVEL SECURITY</c> via <see cref="OrganizationDbSession"/>.
+/// </summary>
+public sealed class PostgresPushDeliveryStore : IPushDeliveryStore
+{
+    private const short StateFailed = (short)PushDeliveryState.Failed;
+    private const short StateNoDevice = (short)PushDeliveryState.NoDevice;
+
+    private readonly NpgsqlDataSource _dataSource;
+    private readonly TimeProvider _timeProvider;
+
+    /// <summary>Initializes a new <see cref="PostgresPushDeliveryStore"/>.</summary>
+    public PostgresPushDeliveryStore(NpgsqlDataSource dataSource, TimeProvider? timeProvider = null)
+    {
+        ArgumentNullException.ThrowIfNull(dataSource);
+        _dataSource = dataSource;
+        _timeProvider = timeProvider ?? TimeProvider.System;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<OrganizationId>> ListOrganizationIdsAsync(CancellationToken ct = default)
+    {
+        NpgsqlConnection connection = await _dataSource.OpenConnectionAsync(ct).ConfigureAwait(false);
+        await using (connection.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(PushSql.ListOrganizationIds, connection);
+            List<OrganizationId> ids = [];
+            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    ids.Add(new OrganizationId(reader.GetGuid(0)));
+                }
+            }
+
+            return ids;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<PushJob>> ClaimPushJobsAsync(OrganizationId organizationId, int limit, CancellationToken ct = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+
+        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            List<NotificationOutboxEntry> entries = [];
+            using (NpgsqlCommand claim = new(PushSql.ClaimPushJobs, session.Connection, session.Transaction))
+            {
+                Add(claim, organizationId.Value);
+                Add(claim, _timeProvider.GetUtcNow());
+                Add(claim, limit);
+
+                NpgsqlDataReader reader = await claim.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                await using (reader.ConfigureAwait(false))
+                {
+                    while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                    {
+                        entries.Add(new NotificationOutboxEntry
+                        {
+                            OrganizationId = new OrganizationId(reader.GetGuid(0)),
+                            Id = reader.GetGuid(1),
+                            MemberId = new MemberId(reader.GetGuid(2)),
+                            RoomId = new RoomId(reader.GetGuid(3)),
+                            RoomSeq = reader.GetInt64(4),
+                            Reason = (NotificationReason)reader.GetInt16(5),
+                            Attempts = reader.GetInt16(6),
+                            DueAt = await reader.GetFieldValueAsync<DateTimeOffset>(7, ct).ConfigureAwait(false),
+                        });
+                    }
+                }
+            }
+
+            Dictionary<Guid, List<PushDeviceRecord>> devicesByMember = [];
+            if (entries.Count > 0)
+            {
+                HashSet<Guid> memberIds = [];
+                foreach (NotificationOutboxEntry entry in entries)
+                {
+                    _ = memberIds.Add(entry.MemberId.Value);
+                }
+
+                Guid[] members = [.. memberIds];
+                using NpgsqlCommand devices = new(PushSql.ListActiveDevicesForMembers, session.Connection, session.Transaction);
+                Add(devices, organizationId.Value);
+                Add(devices, members);
+
+                NpgsqlDataReader reader = await devices.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                await using (reader.ConfigureAwait(false))
+                {
+                    while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                    {
+                        PushDeviceRecord device = await ReadDeviceAsync(reader, ct).ConfigureAwait(false);
+                        if (!devicesByMember.TryGetValue(device.MemberId.Value, out List<PushDeviceRecord>? list))
+                        {
+                            list = [];
+                            devicesByMember[device.MemberId.Value] = list;
+                        }
+
+                        list.Add(device);
+                    }
+                }
+            }
+
+            await session.CommitAsync(ct).ConfigureAwait(false);
+
+            List<PushJob> jobs = new(entries.Count);
+            foreach (NotificationOutboxEntry entry in entries)
+            {
+                IReadOnlyList<PushDeviceRecord> targets = devicesByMember.TryGetValue(entry.MemberId.Value, out List<PushDeviceRecord>? found)
+                    ? found
+                    : [];
+                jobs.Add(new PushJob { Entry = entry, Devices = targets });
+            }
+
+            return jobs;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<PushDeviceRecord>> ListActiveDevicesAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+    {
+        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(PushSql.ListActiveDevices, session.Connection, session.Transaction);
+            Add(cmd, organizationId.Value);
+            Add(cmd, memberId.Value);
+
+            List<PushDeviceRecord> rows = [];
+            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    rows.Add(await ReadDeviceAsync(reader, ct).ConfigureAwait(false));
+                }
+            }
+
+            return rows;
+        }
+    }
+
+    /// <inheritdoc />
+    public Task MarkPushJobSentAsync(OrganizationId organizationId, Guid outboxId, CancellationToken ct = default)
+        => this.ExecuteAsync(organizationId, PushSql.MarkPushJobSent, ct, outboxId, _timeProvider.GetUtcNow());
+
+    /// <inheritdoc />
+    public Task MarkPushJobNoDeviceAsync(OrganizationId organizationId, Guid outboxId, string failureCode, CancellationToken ct = default)
+        => this.ExecuteAsync(organizationId, PushSql.MarkPushJobTerminal, ct, outboxId, StateNoDevice, Truncate(failureCode));
+
+    /// <inheritdoc />
+    public Task RetryPushJobAsync(OrganizationId organizationId, Guid outboxId, string failureCode, DateTimeOffset dueAt, CancellationToken ct = default)
+        => this.ExecuteAsync(organizationId, PushSql.RetryPushJob, ct, outboxId, dueAt.ToUniversalTime(), Truncate(failureCode));
+
+    /// <inheritdoc />
+    public Task FailPushJobAsync(OrganizationId organizationId, Guid outboxId, string failureCode, CancellationToken ct = default)
+        => this.ExecuteAsync(organizationId, PushSql.MarkPushJobTerminal, ct, outboxId, StateFailed, Truncate(failureCode));
+
+    /// <inheritdoc />
+    public Task MarkDeviceSuccessAsync(OrganizationId organizationId, Guid deviceId, CancellationToken ct = default)
+        => this.ExecuteAsync(organizationId, PushSql.MarkDeviceSuccess, ct, deviceId, _timeProvider.GetUtcNow());
+
+    /// <inheritdoc />
+    public Task InvalidateDeviceAsync(OrganizationId organizationId, Guid deviceId, CancellationToken ct = default)
+        => this.ExecuteAsync(organizationId, PushSql.InvalidateDevice, ct, deviceId, _timeProvider.GetUtcNow());
+
+    /// <inheritdoc />
+    public async Task<int> ReleaseStaleClaimsAsync(OrganizationId organizationId, TimeSpan olderThan, CancellationToken ct = default)
+    {
+        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(PushSql.ReleaseStaleClaims, session.Connection, session.Transaction);
+            Add(cmd, organizationId.Value);
+            Add(cmd, (_timeProvider.GetUtcNow() - olderThan).ToUniversalTime());
+            int rows = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            await session.CommitAsync(ct).ConfigureAwait(false);
+            return rows;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<PushDeviceRecord> UpsertDeviceAsync(PushDeviceRecord device, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(device);
+        ArgumentException.ThrowIfNullOrWhiteSpace(device.Token);
+        if (device.Provider == PushProvider.Wns && !WnsChannelUri.IsValid(device.Token))
+        {
+            throw new ArgumentException("WNS channel URI must be https on *.notify.windows.com.", nameof(device));
+        }
+
+        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, device.OrganizationId, ct).ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(PushSql.UpsertDevice, session.Connection, session.Transaction);
+            Add(cmd, device.OrganizationId.Value);
+            Add(cmd, device.Id == Guid.Empty ? Guid.CreateVersion7() : device.Id);
+            Add(cmd, device.MemberId.Value);
+            Add(cmd, device.DeviceSessionId);
+            Add(cmd, (short)device.Provider);
+            Add(cmd, (short)device.Platform);
+            Add(cmd, device.Token);
+            Add(cmd, device.AppId ?? string.Empty);
+            Add(cmd, string.IsNullOrWhiteSpace(device.Locale) ? "vi-VN" : device.Locale);
+            Add(cmd, _timeProvider.GetUtcNow());
+
+            PushDeviceRecord saved;
+            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                _ = await reader.ReadAsync(ct).ConfigureAwait(false);
+                saved = await ReadDeviceAsync(reader, ct).ConfigureAwait(false);
+            }
+
+            await session.CommitAsync(ct).ConfigureAwait(false);
+            return saved;
+        }
+    }
+
+    private static async ValueTask<PushDeviceRecord> ReadDeviceAsync(NpgsqlDataReader reader, CancellationToken ct)
+        => new()
+        {
+            OrganizationId = new OrganizationId(reader.GetGuid(0)),
+            Id = reader.GetGuid(1),
+            MemberId = new MemberId(reader.GetGuid(2)),
+            DeviceSessionId = await reader.ReadNullableGuidAsync(3, ct).ConfigureAwait(false),
+            Provider = (PushProvider)reader.GetInt16(4),
+            Platform = (PushPlatform)reader.GetInt16(5),
+            Token = reader.GetString(6),
+            AppId = reader.GetString(7),
+            Locale = reader.GetString(8),
+            CreatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(9, ct).ConfigureAwait(false),
+            UpdatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(10, ct).ConfigureAwait(false),
+            LastSuccessAt = await reader.ReadNullableDateTimeOffsetAsync(11, ct).ConfigureAwait(false),
+            InvalidatedAt = await reader.ReadNullableDateTimeOffsetAsync(12, ct).ConfigureAwait(false),
+        };
+
+    private static string Truncate(string? error)
+        => string.IsNullOrEmpty(error) ? string.Empty : error.Length <= 200 ? error : error[..200];
+
+    private static void Add(NpgsqlCommand cmd, object? value)
+        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
+
+    /// <summary>Runs a tenant statement whose parameters are $1 = organization id, then <paramref name="args"/> from $2.</summary>
+    private async Task ExecuteAsync(OrganizationId organizationId, string sql, CancellationToken ct, params object[] args)
+    {
+        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(sql, session.Connection, session.Transaction);
+            Add(cmd, organizationId.Value);
+            foreach (object arg in args)
+            {
+                Add(cmd, arg);
+            }
+
+            _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            await session.CommitAsync(ct).ConfigureAwait(false);
+        }
+    }
+}
