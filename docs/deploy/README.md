@@ -44,4 +44,4 @@ scripts/gh-bootstrap-environments.sh --list                # chỉ in tên
 
 Script yêu cầu `gh` đã đăng nhập; bỏ trống = bỏ qua; không bao giờ in giá trị.
 
-Chi tiết release/image: `packages.md`. Push (FCM/APNs/WNS): `push-providers.md`.
+Chi tiết release/image: `packages.md`. Push (FCM/APNs/WNS): `push-providers.md`. Cổng quản trị (Cloudflare Pages, `deploy-admin.yml`): `admin-portal.md`.
