@@ -240,7 +240,7 @@ public sealed class OmnichannelDetailsAndToolbarTests
     [Fact]
     public async Task Omnichannel_CompactSvgToolbarAndDetailsDrawer_RenderCleanlyInBothModes()
     {
-        using HeadlessUnitTestSession headless = HeadlessUnitTestSession.StartNew(typeof(HeadlessTestApp));
+        HeadlessUnitTestSession headless = SharedHeadlessSession.Instance;
 
         _ = await headless.Dispatch(
             async () =>
