@@ -103,9 +103,12 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
             realtime =>
             {
                 TestPbkdf2Config.EnsureFastIterations();
-                OrganizationRbacService rbac = new(_store, realtime, _time);
+                OrganizationRbacService rbac = new(_store, _store, new MemberPermissionResolver(_store, _store, realtime, _time), realtime, _time);
                 IdentitySessionService service = new(
                     _store,
+                    _store,
+                    _store,
+                    new MemberAccountService(_store, _store, _store, _store, realtime, _time),
                     authThrottle,
                     rbac,
                     realtime,

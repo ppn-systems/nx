@@ -6,12 +6,12 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
-using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Push;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Push;
 
-namespace Nx.Infrastructure.Persistence;
+namespace Nx.Infrastructure.Persistence.Push;
 
 /// <summary>
 /// PostgreSQL implementation of <see cref="IPushDeliveryStore"/> and <see cref="IPushDeviceRegistry"/> using hand-written AOT-safe Npgsql commands

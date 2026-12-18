@@ -9,7 +9,7 @@ using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 
-namespace Nx.Abstractions.Persistence;
+namespace Nx.Abstractions.Persistence.Identity;
 
 /// <summary>
 /// Segregated persistence port for device session authentication, token rotation, and revocation.

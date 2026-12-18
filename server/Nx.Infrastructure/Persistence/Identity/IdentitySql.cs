@@ -1,7 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
-namespace Nx.Infrastructure.Persistence;
+namespace Nx.Infrastructure.Persistence.Identity;
 
 /// <summary>
 /// Centralized constant SQL statements for identity, device sessions, and tenant isolation.
@@ -26,9 +26,6 @@ internal static class IdentitySql
                created_at, last_seen_at, idle_expires_at, absolute_expires_at,
                revoked_at, revoke_reason, revocation_epoch
         """;
-
-    public const string SetTenantOrganizationContext =
-        "SELECT set_config('nx.organization_id', $1, true);";
 
     public const string UpsertOrganization =
         """

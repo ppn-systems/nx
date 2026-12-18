@@ -10,6 +10,7 @@ using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Infrastructure.Migrations;
+using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence;
 using Testcontainers.PostgreSql;
 using Xunit;
@@ -66,7 +67,7 @@ public sealed class OrganizationDbSessionIntegrationTests : IAsyncLifetime
             runtimeBuilder.ConnectionString,
             new PostgresDataSourceOptions { MaxAutoPrepare = 16, AutoPrepareMinUsages = 2 });
 
-        PostgresIdentityStore identityStore = new(_runtimeDataSource);
+        PostgresIdentityStores identityStore = new(_runtimeDataSource);
         DateTimeOffset now = new(2026, 12, 17, 12, 0, 0, TimeSpan.Zero);
         _orgA = OrganizationId.NewVersion7();
         _orgB = OrganizationId.NewVersion7();
@@ -329,14 +330,14 @@ public sealed class OrganizationDbSessionIntegrationTests : IAsyncLifetime
     }
 
     private static async Task SeedActiveMemberAsync(
-        PostgresIdentityStore identityStore,
+        PostgresIdentityStores identityStore,
         OrganizationId orgId,
         string slug,
         MemberId memberId,
         string displayName,
         DateTimeOffset now)
     {
-        await identityStore.UpsertOrganizationAsync(new OrganizationRecord
+        await identityStore.Organizations.UpsertOrganizationAsync(new OrganizationRecord
         {
             Id = orgId,
             Slug = slug,
@@ -346,10 +347,10 @@ public sealed class OrganizationDbSessionIntegrationTests : IAsyncLifetime
         }).ConfigureAwait(false);
 
         IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(orgId, now);
-        await identityStore.EnsureSystemRolesSeededAsync(orgId, systemRoles).ConfigureAwait(false);
+        await identityStore.Roles.EnsureSystemRolesSeededAsync(orgId, systemRoles).ConfigureAwait(false);
         RoleId memberRoleId = systemRoles.First(static r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal)).Id;
 
-        await identityStore.CreateProvisionedMemberAsync(
+        await identityStore.Credentials.CreateProvisionedMemberAsync(
             orgId,
             new MemberRecord
             {

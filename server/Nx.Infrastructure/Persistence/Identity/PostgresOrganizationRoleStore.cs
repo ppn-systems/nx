@@ -1,0 +1,310 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Npgsql;
+using NpgsqlTypes;
+using Nx.Abstractions.Persistence.Identity;
+using Nx.Contracts.Identity;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
+
+namespace Nx.Infrastructure.Persistence.Identity;
+
+/// <summary>
+/// PostgreSQL implementation of <see cref="IOrganizationRoleStore"/> using hand-written AOT-safe Npgsql commands
+/// and transaction-scoped <c>FORCE ROW LEVEL SECURITY</c> via <see cref="OrganizationDbSession"/>.
+/// </summary>
+public sealed class PostgresOrganizationRoleStore : IOrganizationRoleStore
+{
+    private readonly NpgsqlDataSource _dataSource;
+
+    /// <summary>Initializes a new <see cref="PostgresOrganizationRoleStore"/>.</summary>
+    public PostgresOrganizationRoleStore(NpgsqlDataSource dataSource)
+    {
+        ArgumentNullException.ThrowIfNull(dataSource);
+        _dataSource = dataSource;
+    }
+
+    /// <inheritdoc />
+    public async Task EnsureSystemRolesSeededAsync(
+        OrganizationId organizationId,
+        IReadOnlyList<OrganizationRoleDefinition> systemRoles,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(systemRoles);
+
+        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            for (int i = 0; i < systemRoles.Count; i++)
+            {
+                OrganizationRoleDefinition role = systemRoles[i];
+                using NpgsqlCommand cmd = new(IdentitySql.EnsureSystemRole, db.Connection, db.Transaction);
+                _ = cmd.Parameters.AddWithValue(organizationId.Value);
+                _ = cmd.Parameters.AddWithValue(role.Id.Value);
+                _ = cmd.Parameters.AddWithValue(role.Slug);
+                _ = cmd.Parameters.AddWithValue(role.DisplayName);
+                _ = cmd.Parameters.AddWithValue(role.Priority);
+                _ = cmd.Parameters.AddWithValue((short)role.AuthorityTier);
+                _ = cmd.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Text, IdentityDataReaderMapper.ToStringArray(role.Permissions));
+                _ = cmd.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Text, IdentityDataReaderMapper.ToStringArray(role.Inherits));
+                _ = cmd.Parameters.AddWithValue(role.CreatedAt);
+                _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            await db.CommitAsync(ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<OrganizationRoleDefinition>> ListOrganizationRolesAsync(
+        OrganizationId organizationId,
+        CancellationToken ct = default)
+    {
+        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(IdentitySql.ListOrganizationRoles, db.Connection, db.Transaction);
+            _ = cmd.Parameters.AddWithValue(organizationId.Value);
+
+            List<OrganizationRoleDefinition> roles = [];
+            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    roles.Add(await IdentityDataReaderMapper.ReadRoleDefinitionAsync(reader, ct).ConfigureAwait(false));
+                }
+            }
+
+            return roles;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<MemberAssignedRole>> ListMemberRoleAssignmentsAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        CancellationToken ct = default)
+    {
+        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(IdentitySql.ListMemberRoleAssignments, db.Connection, db.Transaction);
+            _ = cmd.Parameters.AddWithValue(organizationId.Value);
+            _ = cmd.Parameters.AddWithValue(memberId.Value);
+
+            List<MemberAssignedRole> assignments = [];
+            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    OrganizationRoleDefinition role = await IdentityDataReaderMapper.ReadRoleDefinitionAsync(reader, ct).ConfigureAwait(false);
+                    DateTimeOffset? expiresAt = await reader.IsDBNullAsync(10, ct).ConfigureAwait(false)
+                        ? null
+                        : await reader.GetFieldValueAsync<DateTimeOffset>(10, ct).ConfigureAwait(false);
+                    assignments.Add(new MemberAssignedRole(role, expiresAt));
+                }
+            }
+
+            return assignments;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<MemberId>> ListMembersByRolesAsync(
+        OrganizationId organizationId,
+        IReadOnlyList<RoleId> roleIds,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(roleIds);
+
+        if (roleIds.Count == 0)
+        {
+            return [];
+        }
+
+        Guid[] rawIds = new Guid[roleIds.Count];
+        for (int i = 0; i < roleIds.Count; i++)
+        {
+            rawIds[i] = roleIds[i].Value;
+        }
+
+        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(IdentitySql.ListMembersByRoles, db.Connection, db.Transaction);
+            _ = cmd.Parameters.AddWithValue(organizationId.Value);
+            _ = cmd.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Uuid, rawIds);
+            _ = cmd.Parameters.AddWithValue(nowUtc);
+
+            List<MemberId> members = [];
+            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    members.Add(new MemberId(reader.GetGuid(0)));
+                }
+            }
+
+            return members;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<int> UpdateMemberRoleSummaryAndBumpEpochAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        OrganizationRole summaryRole,
+        OrganizationCapabilities summaryCapabilities,
+        CancellationToken ct = default)
+    {
+        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(IdentitySql.UpdateMemberRoleSummaryAndEpoch, db.Connection, db.Transaction);
+            _ = cmd.Parameters.AddWithValue(organizationId.Value);
+            _ = cmd.Parameters.AddWithValue(memberId.Value);
+            _ = cmd.Parameters.AddWithValue((short)summaryRole);
+            _ = cmd.Parameters.AddWithValue((int)summaryCapabilities);
+            object? epochObj = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
+            await db.CommitAsync(ct).ConfigureAwait(false);
+            return epochObj is int epoch ? epoch : 1;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<OrganizationRoleDefinition> UpsertOrganizationRoleAsync(
+        OrganizationId organizationId,
+        OrganizationRoleDefinition role,
+        AuditLogEntry auditEntry,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(role);
+        ArgumentNullException.ThrowIfNull(auditEntry);
+
+        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            OrganizationRoleDefinition saved;
+            using (NpgsqlCommand cmd = new(IdentitySql.UpsertCustomOrganizationRole, db.Connection, db.Transaction))
+            {
+                _ = cmd.Parameters.AddWithValue(organizationId.Value);
+                _ = cmd.Parameters.AddWithValue(role.Id.Value);
+                _ = cmd.Parameters.AddWithValue(role.Slug);
+                _ = cmd.Parameters.AddWithValue(role.DisplayName);
+                _ = cmd.Parameters.AddWithValue(role.Priority);
+                _ = cmd.Parameters.AddWithValue((short)role.AuthorityTier);
+                _ = cmd.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Text, IdentityDataReaderMapper.ToStringArray(role.Permissions));
+                _ = cmd.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Text, IdentityDataReaderMapper.ToStringArray(role.Inherits));
+                _ = cmd.Parameters.AddWithValue(role.CreatedAt);
+
+                NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                await using (reader.ConfigureAwait(false))
+                {
+                    if (!await reader.ReadAsync(ct).ConfigureAwait(false))
+                    {
+                        throw new InvalidOperationException($"System role '{role.Slug}' cannot be overwritten.");
+                    }
+
+                    saved = await IdentityDataReaderMapper.ReadRoleDefinitionAsync(reader, ct).ConfigureAwait(false);
+                }
+            }
+
+            await AuditLogWriter.InsertAuditLogAsync(db, organizationId, auditEntry, ct).ConfigureAwait(false);
+            await db.CommitAsync(ct).ConfigureAwait(false);
+            return saved;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> DeleteCustomOrganizationRoleAsync(
+        OrganizationId organizationId,
+        string slug,
+        AuditLogEntry auditEntry,
+        CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(slug);
+        ArgumentNullException.ThrowIfNull(auditEntry);
+
+        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            int affected;
+            using (NpgsqlCommand cmd = new(IdentitySql.DeleteCustomOrganizationRole, db.Connection, db.Transaction))
+            {
+                _ = cmd.Parameters.AddWithValue(organizationId.Value);
+                _ = cmd.Parameters.AddWithValue(slug);
+                affected = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            if (affected == 0)
+            {
+                return false;
+            }
+
+            await AuditLogWriter.InsertAuditLogAsync(db, organizationId, auditEntry, ct).ConfigureAwait(false);
+            await db.CommitAsync(ct).ConfigureAwait(false);
+            return true;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<int> SetMemberRolesAsync(
+        OrganizationId organizationId,
+        MemberId targetMemberId,
+        IReadOnlyList<MemberRoleAssignment> roleAssignments,
+        OrganizationRole summaryRole,
+        OrganizationCapabilities summaryCapabilities,
+        AuditLogEntry auditEntry,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(roleAssignments);
+        ArgumentNullException.ThrowIfNull(auditEntry);
+
+        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            using (NpgsqlCommand delCmd = new(IdentitySql.DeleteMemberRoles, db.Connection, db.Transaction))
+            {
+                _ = delCmd.Parameters.AddWithValue(organizationId.Value);
+                _ = delCmd.Parameters.AddWithValue(targetMemberId.Value);
+                _ = await delCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            for (int i = 0; i < roleAssignments.Count; i++)
+            {
+                MemberRoleAssignment assignment = roleAssignments[i];
+                using NpgsqlCommand insCmd = new(IdentitySql.InsertMemberRole, db.Connection, db.Transaction);
+                _ = insCmd.Parameters.AddWithValue(organizationId.Value);
+                _ = insCmd.Parameters.AddWithValue(targetMemberId.Value);
+                _ = insCmd.Parameters.AddWithValue(assignment.RoleId.Value);
+                _ = insCmd.Parameters.AddWithValue(auditEntry.CreatedAt);
+                _ = insCmd.Parameters.AddWithValue((object?)assignment.ExpiresAtUtc ?? DBNull.Value);
+                _ = await insCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            int newEpoch;
+            using (NpgsqlCommand sumCmd = new(IdentitySql.UpdateMemberRoleSummaryAndEpoch, db.Connection, db.Transaction))
+            {
+                _ = sumCmd.Parameters.AddWithValue(organizationId.Value);
+                _ = sumCmd.Parameters.AddWithValue(targetMemberId.Value);
+                _ = sumCmd.Parameters.AddWithValue((short)summaryRole);
+                _ = sumCmd.Parameters.AddWithValue((int)summaryCapabilities);
+                object? epochObj = await sumCmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
+                newEpoch = epochObj is int epoch ? epoch : 1;
+            }
+
+            await AuditLogWriter.InsertAuditLogAsync(db, organizationId, auditEntry, ct).ConfigureAwait(false);
+            await db.CommitAsync(ct).ConfigureAwait(false);
+            return newEpoch;
+        }
+    }
+}

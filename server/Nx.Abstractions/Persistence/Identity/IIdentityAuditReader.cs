@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 
-namespace Nx.Abstractions.Persistence;
+namespace Nx.Abstractions.Persistence.Identity;
 
 /// <summary>
 /// Segregated read-only persistence port for organization-scoped identity audit logs.

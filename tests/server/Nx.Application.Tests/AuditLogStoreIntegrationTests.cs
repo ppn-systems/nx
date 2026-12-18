@@ -9,6 +9,7 @@ using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Infrastructure.Migrations;
+using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence;
 using Testcontainers.PostgreSql;
 using Xunit;
@@ -79,7 +80,7 @@ public sealed class AuditLogStoreIntegrationTests : IAsyncLifetime
     {
         Seeded seeded = await this.SeedAsync("al-actor").ConfigureAwait(true);
 
-        IReadOnlyList<AuditLogListItem> rows = await seeded.Store
+        IReadOnlyList<AuditLogListItem> rows = await seeded.Store.Audit
             .ListAuditLogAsync(seeded.Org, new AuditLogQuery { ActorMemberId = seeded.ActorB, Limit = 50 })
             .ConfigureAwait(true);
 
@@ -93,7 +94,7 @@ public sealed class AuditLogStoreIntegrationTests : IAsyncLifetime
     {
         Seeded seeded = await this.SeedAsync("al-action").ConfigureAwait(true);
 
-        IReadOnlyList<AuditLogListItem> rows = await seeded.Store
+        IReadOnlyList<AuditLogListItem> rows = await seeded.Store.Audit
             .ListAuditLogAsync(seeded.Org, new AuditLogQuery { Action = AuditAction.CustomRoleUpserted, Limit = 50 })
             .ConfigureAwait(true);
 
@@ -106,13 +107,13 @@ public sealed class AuditLogStoreIntegrationTests : IAsyncLifetime
     {
         Seeded seeded = await this.SeedAsync("al-before").ConfigureAwait(true);
 
-        IReadOnlyList<AuditLogListItem> all = await seeded.Store
+        IReadOnlyList<AuditLogListItem> all = await seeded.Store.Audit
             .ListAuditLogAsync(seeded.Org, new AuditLogQuery { Limit = 50 })
             .ConfigureAwait(true);
         Assert.True(all.Count >= 3);
         Assert.Equal(seeded.NewestId, all[0].Entry.Id);
 
-        IReadOnlyList<AuditLogListItem> older = await seeded.Store
+        IReadOnlyList<AuditLogListItem> older = await seeded.Store.Audit
             .ListAuditLogAsync(seeded.Org, new AuditLogQuery { BeforeId = all[1].Entry.Id, Limit = 50 })
             .ConfigureAwait(true);
 
@@ -125,7 +126,7 @@ public sealed class AuditLogStoreIntegrationTests : IAsyncLifetime
     {
         Seeded seeded = await this.SeedAsync("al-iso-a").ConfigureAwait(true);
         OrganizationId other = OrganizationId.NewVersion7();
-        await seeded.Store.UpsertOrganizationAsync(new OrganizationRecord
+        await seeded.Store.Organizations.UpsertOrganizationAsync(new OrganizationRecord
         {
             Id = other,
             Slug = "al-iso-b",
@@ -134,7 +135,7 @@ public sealed class AuditLogStoreIntegrationTests : IAsyncLifetime
             CreatedAt = s_now,
         }).ConfigureAwait(true);
 
-        IReadOnlyList<AuditLogListItem> rows = await seeded.Store
+        IReadOnlyList<AuditLogListItem> rows = await seeded.Store.Audit
             .ListAuditLogAsync(other, new AuditLogQuery { Limit = 50 })
             .ConfigureAwait(true);
 
@@ -161,12 +162,12 @@ public sealed class AuditLogStoreIntegrationTests : IAsyncLifetime
 
     private async Task<Seeded> SeedAsync(string slug)
     {
-        PostgresIdentityStore store = new(_runtimeDataSource!);
+        PostgresIdentityStores store = new(_runtimeDataSource!);
         OrganizationId org = OrganizationId.NewVersion7();
         MemberId actorA = MemberId.NewVersion7();
         MemberId actorB = MemberId.NewVersion7();
 
-        await store.UpsertOrganizationAsync(new OrganizationRecord
+        await store.Organizations.UpsertOrganizationAsync(new OrganizationRecord
         {
             Id = org,
             Slug = slug,
@@ -176,7 +177,7 @@ public sealed class AuditLogStoreIntegrationTests : IAsyncLifetime
         }).ConfigureAwait(true);
 
         IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(org, s_now);
-        await store.EnsureSystemRolesSeededAsync(org, roles).ConfigureAwait(true);
+        await store.Roles.EnsureSystemRolesSeededAsync(org, roles).ConfigureAwait(true);
         RoleId memberRole = roles[2].Id;
 
         Guid newest = Guid.Empty;
@@ -193,7 +194,7 @@ public sealed class AuditLogStoreIntegrationTests : IAsyncLifetime
             Guid auditId = Guid.CreateVersion7(s_now.AddSeconds(i));
             newest = auditId;
             AuditAction action = plan[i].Action;
-            await store.CreateProvisionedMemberAsync(
+            await store.Credentials.CreateProvisionedMemberAsync(
                 org,
                 new MemberRecord
                 {
@@ -223,5 +224,5 @@ public sealed class AuditLogStoreIntegrationTests : IAsyncLifetime
         return new Seeded(store, org, actorA, actorB, newest);
     }
 
-    private sealed record Seeded(PostgresIdentityStore Store, OrganizationId Org, MemberId ActorA, MemberId ActorB, Guid NewestId);
+    private sealed record Seeded(PostgresIdentityStores Store, OrganizationId Org, MemberId ActorA, MemberId ActorB, Guid NewestId);
 }

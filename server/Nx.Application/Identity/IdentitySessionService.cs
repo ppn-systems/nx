@@ -11,8 +11,9 @@ using Nalix.Codec.Security.Primitives;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Identity;
+using Nx.Abstractions.Persistence.Push;
 using Nx.Abstractions.Realtime;
-using Nx.Abstractions.Storage;
 using Nx.Application.Internal;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
@@ -41,32 +42,37 @@ public sealed class IdentitySessionService : IIdentitySessionService
 
     /// <summary>Initializes a new <see cref="IdentitySessionService"/>.</summary>
     public IdentitySessionService(
-        IIdentityStore store,
+        IOrganizationStore organizationStore,
+        IMemberDirectoryReader memberDirectory,
+        IDeviceSessionStore sessionStore,
+        IMemberAccountService memberAccountService,
         ConnectionAuthThrottle authThrottle,
         IMemberPermissionResolver permissionResolver,
         ISessionRealtimeControl realtimeControl,
         TimeProvider timeProvider,
         ILogger<IdentitySessionService> logger,
-        IStorageObjectStore? storageStore = null,
         IPushDeviceRegistry? pushDevices = null)
     {
-        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(organizationStore);
+        ArgumentNullException.ThrowIfNull(memberDirectory);
+        ArgumentNullException.ThrowIfNull(sessionStore);
+        ArgumentNullException.ThrowIfNull(memberAccountService);
         ArgumentNullException.ThrowIfNull(authThrottle);
         ArgumentNullException.ThrowIfNull(permissionResolver);
         ArgumentNullException.ThrowIfNull(realtimeControl);
         ArgumentNullException.ThrowIfNull(timeProvider);
         ArgumentNullException.ThrowIfNull(logger);
 
-        _organizationStore = store;
-        _memberDirectory = store;
-        _sessionStore = store;
+        _organizationStore = organizationStore;
+        _memberDirectory = memberDirectory;
+        _sessionStore = sessionStore;
+        _memberAccountService = memberAccountService;
         _authThrottle = authThrottle;
         _permissionResolver = permissionResolver;
         _realtimeControl = realtimeControl;
         _timeProvider = timeProvider;
         _logger = logger;
         _pushDevices = pushDevices;
-        _memberAccountService = new MemberAccountService(store, store, store, store, realtimeControl, timeProvider, storageStore, pushDevices);
         _dummyPasswordHash = Pbkdf2.Encoded.Hash("nx-constant-time-dummy-password-guard");
     }
 
