@@ -30,7 +30,7 @@ public sealed class ZaloInboundMapperTests
 
         Assert.NotNull(payload);
         Assert.Equal("chào bạn", payload.Text);
-        Assert.Equal(1, payload.V);
+        Assert.Equal(2, payload.V);
         Assert.Equal("m-42", payload.MsgId);
         Assert.Equal(1700000000000L, payload.TimestampMs);
         Assert.Equal("msg:m-42", ZaloInboundMapper.ProviderEventKey(message));

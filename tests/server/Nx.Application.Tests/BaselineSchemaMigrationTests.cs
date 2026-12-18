@@ -20,6 +20,7 @@ public sealed class BaselineSchemaMigrationTests
     private const string OmnichannelRoutingResourceName = "Nx.Infrastructure.Migrations.Scripts.0005_omnichannel_routing.sql";
     private const string OmnichannelTagsQuickRepliesResourceName = "Nx.Infrastructure.Migrations.Scripts.0006_omnichannel_tags_quick_replies.sql";
     private const string OmnichannelInboxQueryResourceName = "Nx.Infrastructure.Migrations.Scripts.0007_omnichannel_inbox_query.sql";
+    private const string OmnichannelMediaResourceName = "Nx.Infrastructure.Migrations.Scripts.0008_omnichannel_media.sql";
     private const string AuditLogTargetsResourceName = "Nx.Infrastructure.Migrations.Scripts.0010_audit_log_targets.sql";
 
     private static readonly string[] s_omnichannelTenantTables =
@@ -89,7 +90,7 @@ public sealed class BaselineSchemaMigrationTests
                 .OrderBy(static name => name, StringComparer.Ordinal),
         ];
 
-        Assert.Equal([BaselineResourceName, OmnichannelResourceName, PushResourceName, OmnichannelRealtimeResourceName, OmnichannelRoutingResourceName, OmnichannelTagsQuickRepliesResourceName, OmnichannelInboxQueryResourceName, AuditLogTargetsResourceName], sqlResources);
+        Assert.Equal([BaselineResourceName, OmnichannelResourceName, PushResourceName, OmnichannelRealtimeResourceName, OmnichannelRoutingResourceName, OmnichannelTagsQuickRepliesResourceName, OmnichannelInboxQueryResourceName, OmnichannelMediaResourceName, AuditLogTargetsResourceName], sqlResources);
 
         using Stream? stream = infrastructureAssembly.GetManifestResourceStream(BaselineResourceName);
         Assert.NotNull(stream);
@@ -252,6 +253,27 @@ public sealed class BaselineSchemaMigrationTests
         Assert.Contains("ON omni_conversation (organization_id, last_message_at DESC, id DESC)", sql, StringComparison.Ordinal);
 
         // No new table, so forced RLS from 0002 is untouched; nothing destructive.
+        Assert.DoesNotContain("CREATE TABLE", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("DISABLE ROW LEVEL SECURITY", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("DROP TABLE", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("DROP COLUMN", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("pg_notify", sql, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void OmnichannelMediaMigration_RelaxesUploaderOnlyForOmniMedia_AddsAvatarHash_AndIsIdempotent()
+    {
+        Assembly infrastructureAssembly = typeof(SqlMigrationRunner).Assembly;
+        using Stream? stream = infrastructureAssembly.GetManifestResourceStream(OmnichannelMediaResourceName);
+        Assert.NotNull(stream);
+
+        using StreamReader reader = new(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        string sql = reader.ReadToEnd();
+
+        Assert.Contains("ALTER COLUMN uploader_id DROP NOT NULL", sql, StringComparison.Ordinal);
+        Assert.Contains("CHECK (uploader_id IS NOT NULL OR purpose = 5)", sql, StringComparison.Ordinal);
+        Assert.Contains("ADD COLUMN IF NOT EXISTS avatar_source_hash text NULL", sql, StringComparison.Ordinal);
+        Assert.Contains("CREATE INDEX IF NOT EXISTS ix_omni_message_attachment_object", sql, StringComparison.Ordinal);
         Assert.DoesNotContain("CREATE TABLE", sql, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("DISABLE ROW LEVEL SECURITY", sql, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("DROP TABLE", sql, StringComparison.OrdinalIgnoreCase);

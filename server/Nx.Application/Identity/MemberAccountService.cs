@@ -312,7 +312,8 @@ public sealed class MemberAccountService : IMemberAccountService
                 StorageObjectRecord? avatarObj = await _storageStore
                     .GetObjectAsync(context.OrganizationId, avatarId, ct)
                     .ConfigureAwait(false);
-                if (!StorageDomainPolicy.IsValidCommittedObject(avatarObj, StorageObjectPurpose.UserAvatar))
+                if (avatarObj?.Purpose == StorageObjectPurpose.OmniMedia
+                    || !StorageDomainPolicy.IsValidCommittedObject(avatarObj, StorageObjectPurpose.UserAvatar))
                 {
                     return new MemberProfileOutcome { Status = OpStatus.Invalid };
                 }
@@ -323,7 +324,8 @@ public sealed class MemberAccountService : IMemberAccountService
                 StorageObjectRecord? coverObj = await _storageStore
                     .GetObjectAsync(context.OrganizationId, coverId, ct)
                     .ConfigureAwait(false);
-                if (!StorageDomainPolicy.IsValidCommittedObject(coverObj, StorageObjectPurpose.UserCover))
+                if (coverObj?.Purpose == StorageObjectPurpose.OmniMedia
+                    || !StorageDomainPolicy.IsValidCommittedObject(coverObj, StorageObjectPurpose.UserCover))
                 {
                     return new MemberProfileOutcome { Status = OpStatus.Invalid };
                 }

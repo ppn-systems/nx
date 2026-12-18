@@ -4,15 +4,19 @@
 using System;
 using System.Text.Json;
 using Nx.Domain.Omnichannel;
+using Nx.Domain.Storage;
 using Nx.Infrastructure.Omnichannel;
 
 namespace Nx.Host.Omnichannel;
 
-/// <summary>Translates a versioned Zalo inbound payload into an <see cref="InboundMessageInput"/>.</summary>
+/// <summary>Translates a versioned Zalo inbound payload (versions 1 and 2) into an <see cref="InboundMessageInput"/>.</summary>
 internal static class ZaloInboundTranslator
 {
-    /// <summary>The only payload schema version this host understands.</summary>
-    public const int SupportedVersion = 1;
+    /// <summary>Payload version carrying provider attachment URLs (no re-hosted media).</summary>
+    public const int LegacyVersion = 1;
+
+    /// <summary>Payload version carrying re-hosted attachments (<c>OmniMedia</c> objects, no provider URL).</summary>
+    public const int MediaVersion = 2;
 
     /// <summary>Failure code recorded when the payload version is unknown.</summary>
     public const string UnsupportedVersionError = "unsupported_payload_version";
@@ -20,11 +24,10 @@ internal static class ZaloInboundTranslator
     /// <summary>Failure code recorded when the payload cannot be parsed.</summary>
     public const string InvalidPayloadError = "invalid_payload";
 
-    /// <summary>Parses and maps one event; returns <see langword="null"/> and an error code on failure.</summary>
-    public static InboundMessageInput? TryTranslate(InboundEventRecord inbound, TimeProvider time, out string error)
+    /// <summary>Parses and validates one event payload; returns <see langword="null"/> and an error code on failure.</summary>
+    public static ZaloInboundPayload? TryParse(InboundEventRecord inbound, out string error)
     {
         ArgumentNullException.ThrowIfNull(inbound);
-        ArgumentNullException.ThrowIfNull(time);
 
         ZaloInboundPayload? payload;
         try
@@ -43,7 +46,7 @@ internal static class ZaloInboundTranslator
             return null;
         }
 
-        if (payload.V != SupportedVersion)
+        if (payload.V is not (LegacyVersion or MediaVersion))
         {
             error = UnsupportedVersionError;
             return null;
@@ -55,12 +58,51 @@ internal static class ZaloInboundTranslator
             return null;
         }
 
+        error = string.Empty;
+        return payload;
+    }
+
+    /// <summary>Gets the re-hosted object a version 2 payload wants attached, or <see cref="Guid.Empty"/> when there is none.</summary>
+    public static Guid MediaObjectId(ZaloInboundPayload payload)
+    {
+        ArgumentNullException.ThrowIfNull(payload);
+        if (payload.V != MediaVersion || payload.Attachments is null)
+        {
+            return Guid.Empty;
+        }
+
+        for (int i = 0; i < payload.Attachments.Count; i++)
+        {
+            if (payload.Attachments[i].ObjectId != Guid.Empty)
+            {
+                return payload.Attachments[i].ObjectId;
+            }
+        }
+
+        return Guid.Empty;
+    }
+
+    /// <summary>
+    /// Maps a parsed payload to the input applied to the inbox. <paramref name="media"/> is the verified <c>OmniMedia</c>
+    /// object of the organization, or <see langword="null"/> when the payload has none or it could not be verified (the placeholder
+    /// body is kept then, so a missing or foreign object never produces an attachment).
+    /// </summary>
+    public static InboundMessageInput Build(InboundEventRecord inbound, ZaloInboundPayload payload, TimeProvider time, StorageObjectRecord? media)
+    {
+        ArgumentNullException.ThrowIfNull(inbound);
+        ArgumentNullException.ThrowIfNull(payload);
+        ArgumentNullException.ThrowIfNull(time);
+
         // Direct threads are keyed by the peer uid; for the account's own messages UidFrom is the account itself.
         string displayName = payload.IsSelf || string.IsNullOrWhiteSpace(payload.DisplayName)
             ? payload.ThreadId
             : payload.DisplayName;
 
-        error = string.Empty;
+        bool hasText = !string.IsNullOrEmpty(payload.Text);
+        string body = hasText
+            ? payload.Text!
+            : media is null ? string.Concat("[", payload.MsgType, "]") : string.Empty;
+
         return new InboundMessageInput
         {
             ChannelAccountId = inbound.ChannelAccountId,
@@ -68,9 +110,13 @@ internal static class ZaloInboundTranslator
             ProviderUserId = payload.ThreadId,
             DisplayName = displayName,
             ProviderMessageId = payload.MsgId,
-            Body = string.IsNullOrEmpty(payload.Text) ? string.Concat("[", payload.MsgType, "]") : payload.Text,
+            Body = body,
             SentAt = payload.TimestampMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(payload.TimestampMs) : time.GetUtcNow(),
             IsSelf = payload.IsSelf,
+            AttachmentObjectId = media?.Id.Value,
+            AttachmentFileName = media?.OriginalFileName ?? string.Empty,
+            AttachmentContentType = media?.ContentType ?? string.Empty,
+            AttachmentSizeBytes = media?.SizeBytes ?? 0,
         };
     }
 }

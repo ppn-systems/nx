@@ -21,6 +21,10 @@ internal interface IZaloSessionApi
     Task<ZaloSession> LoginWithSessionAsync(ZaloSessionMaterial material, IWebProxy? proxy, CancellationToken ct);
 
     Task<ZaloSendResult> SendTextAsync(ZaloSession session, string threadId, string text, CancellationToken ct);
+
+    Task<ZaloSendResult> SendImageAsync(ZaloSession session, string threadId, byte[] bytes, string fileName, string? caption, CancellationToken ct);
+
+    Task<ZaloUserProfile> GetUserProfileAsync(ZaloSession session, string userId, CancellationToken ct);
 }
 
 internal sealed class ZaloClientFactory : IZaloClientFactory
@@ -35,4 +39,10 @@ internal sealed class ZaloSessionApi : IZaloSessionApi
 
     public Task<ZaloSendResult> SendTextAsync(ZaloSession session, string threadId, string text, CancellationToken ct)
         => ZaloWebClient.SendTextAsync(session, threadId, ZaloThreadType.User, text, ct);
+
+    public Task<ZaloSendResult> SendImageAsync(ZaloSession session, string threadId, byte[] bytes, string fileName, string? caption, CancellationToken ct)
+        => ZaloWebClient.SendAttachmentAsync(session, threadId, ZaloThreadType.User, bytes, fileName, caption, ct);
+
+    public Task<ZaloUserProfile> GetUserProfileAsync(ZaloSession session, string userId, CancellationToken ct)
+        => ZaloWebClient.GetUserInfoAsync(session, userId, ct);
 }

@@ -19,4 +19,7 @@ public enum StorageObjectPurpose : byte
 
     /// <summary>Image, video, or file attachment shared inside a room.</summary>
     ChatAttachment = 4,
+
+    /// <summary>Provider media (inbound attachment or contact avatar) re-hosted by a satellite; never uploaded by a client.</summary>
+    OmniMedia = 5,
 }
