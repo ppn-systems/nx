@@ -33,8 +33,24 @@ internal static class OmnichannelHostLogging
         new EventId(3104, nameof(RelayFailed)),
         "Omnichannel event relay failed Channel={Channel}.");
 
+    private static readonly Action<ILogger, Guid, Guid, int, string, Exception?> s_inboundEventDeadLettered = LoggerMessage.Define<Guid, Guid, int, string>(
+        LogLevel.Warning,
+        new EventId(3105, nameof(InboundEventDeadLettered)),
+        "Omnichannel inbound event dead-lettered OrganizationId={OrganizationId}, EventId={EventId}, Attempts={Attempts}, Code={Code}.");
+
+    private static readonly Action<ILogger, Guid, int, Exception?> s_inboundDeadLetterBacklog = LoggerMessage.Define<Guid, int>(
+        LogLevel.Warning,
+        new EventId(3106, nameof(InboundDeadLetterBacklog)),
+        "Omnichannel inbound dead-letter backlog OrganizationId={OrganizationId}, Count={Count}.");
+
     public static void InboundEventFailed(this ILogger logger, Guid organizationId, Guid eventId, int attempts, string reason)
         => s_inboundEventFailed(logger, organizationId, eventId, attempts, reason, null);
+
+    public static void InboundEventDeadLettered(this ILogger logger, Guid organizationId, Guid eventId, int attempts, string code)
+        => s_inboundEventDeadLettered(logger, organizationId, eventId, attempts, code, null);
+
+    public static void InboundDeadLetterBacklog(this ILogger logger, Guid organizationId, int count)
+        => s_inboundDeadLetterBacklog(logger, organizationId, count, null);
 
     public static void InboundBatch(this ILogger logger, Guid organizationId, int processed, int created)
         => s_inboundBatch(logger, organizationId, processed, created, null);

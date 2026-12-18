@@ -109,4 +109,20 @@ public sealed class OmnichannelInboundWorkerStructureTests
             Assert.DoesNotContain("Core", name, StringComparison.Ordinal);
         }
     }
+
+    [Fact]
+    public void InboundRetryPolicy_IsPure()
+    {
+        string file = Path.Combine(OmnichannelFolder, "InboundRetryPolicy.cs");
+        Assert.True(File.Exists(file), "InboundRetryPolicy.cs must exist.");
+
+        int lines = File.ReadLines(file).Count();
+        Assert.True(lines <= 90, $"InboundRetryPolicy.cs has {lines} lines (max 90).");
+
+        string text = File.ReadAllText(file);
+        foreach (string word in new[] { "Npgsql", "ILogger", "DateTime.", "System.Security.Cryptography" })
+        {
+            Assert.DoesNotContain(word, text, StringComparison.Ordinal);
+        }
+    }
 }

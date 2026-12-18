@@ -27,6 +27,7 @@ internal sealed class OmnichannelInboundWorker : IDisposable
     public const string InboundChannel = "nx_omni_inbound";
 
     private const int ClaimBatchSize = 50;
+    private static readonly TimeSpan s_deadLetterReportInterval = TimeSpan.FromHours(1);
 
     private readonly IChannelRegistryStore _registry;
     private readonly IInboundEventStore _inboundEvents;
@@ -36,6 +37,7 @@ internal sealed class OmnichannelInboundWorker : IDisposable
     private readonly TimeSpan _sweepInterval;
     private readonly ILogger _logger;
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly Dictionary<OrganizationId, DateTimeOffset> _lastBacklogReport = [];
 
     /// <summary>Initializes a new <see cref="OmnichannelInboundWorker"/>.</summary>
     public OmnichannelInboundWorker(
@@ -56,13 +58,7 @@ internal sealed class OmnichannelInboundWorker : IDisposable
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(inboundEvents);
-        ArgumentNullException.ThrowIfNull(inboundMessages);
-        ArgumentNullException.ThrowIfNull(media);
-        ArgumentNullException.ThrowIfNull(conversations);
-        ArgumentNullException.ThrowIfNull(messages);
-        ArgumentNullException.ThrowIfNull(messageStates);
         ArgumentNullException.ThrowIfNull(listener);
-        ArgumentNullException.ThrowIfNull(realtime);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(sweepInterval, TimeSpan.Zero);
@@ -73,18 +69,15 @@ internal sealed class OmnichannelInboundWorker : IDisposable
         _time = time;
         _sweepInterval = sweepInterval;
         _logger = logger;
-        _processor = new InboundEventProcessor(
-            inboundEvents, inboundMessages, media, conversations, messages, messageStates, realtime, time, logger, routing, inbox);
+        _processor = new InboundEventProcessor(inboundEvents, inboundMessages, media, conversations, messages, messageStates, realtime, time, logger, routing, inbox);
     }
 
     /// <summary>Runs until <paramref name="ct"/> is cancelled.</summary>
     public async Task RunAsync(CancellationToken ct)
     {
-        Task listen = _listener.RunAsync([InboundChannel], this.OnNotificationAsync, this.SweepAsync, ct);
-        Task periodic = this.PeriodicSweepAsync(ct);
         try
         {
-            await Task.WhenAll(listen, periodic).ConfigureAwait(false);
+            await Task.WhenAll(_listener.RunAsync([InboundChannel], this.OnNotificationAsync, this.SweepAsync, ct), this.PeriodicSweepAsync(ct)).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -99,6 +92,7 @@ internal sealed class OmnichannelInboundWorker : IDisposable
         for (int i = 0; i < organizations.Count; i++)
         {
             _ = await this.ProcessOrganizationAsync(organizations[i], ct).ConfigureAwait(false);
+            await this.ReportDeadLetterBacklogAsync(organizations[i], ct).ConfigureAwait(false);
         }
     }
 
@@ -115,42 +109,63 @@ internal sealed class OmnichannelInboundWorker : IDisposable
             int created = 0;
             while (true)
             {
-                IReadOnlyList<InboundEventRecord> batch = await _inboundEvents
-                    .ClaimInboundEventsAsync(organizationId, ClaimBatchSize, ct)
-                    .ConfigureAwait(false);
+                IReadOnlyList<InboundEventRecord> batch = await _inboundEvents.ClaimInboundEventsAsync(organizationId, ClaimBatchSize, ct).ConfigureAwait(false);
                 if (batch.Count == 0)
                 {
                     break;
                 }
 
                 int succeeded = 0;
+                int progressed = 0;
                 for (int i = 0; i < batch.Count; i++)
                 {
                     InboundEventOutcome outcome = await _processor.ProcessAsync(organizationId, batch[i], ct).ConfigureAwait(false);
-                    if (outcome != InboundEventOutcome.Failed)
-                    {
-                        succeeded++;
-                    }
-
-                    if (outcome == InboundEventOutcome.Created)
-                    {
-                        created++;
-                    }
+                    succeeded += outcome is InboundEventOutcome.Created or InboundEventOutcome.Replayed ? 1 : 0;
+                    progressed += outcome != InboundEventOutcome.Failed ? 1 : 0;
+                    created += outcome == InboundEventOutcome.Created ? 1 : 0;
                 }
 
                 _logger.InboundBatch(organizationId.Value, succeeded, created);
-                if (succeeded == 0)
+                if (progressed == 0)
                 {
-                    // Failed events were released for retry; the next notification or sweep picks them up again.
+                    // Every event was released with a delay; the next notification or sweep picks them up when due.
                     break;
                 }
             }
-
             return created;
         }
         finally
         {
             _ = _gate.Release();
+        }
+    }
+
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "A failing backlog count must not stop the sweep of other organizations.")]
+    private async Task ReportDeadLetterBacklogAsync(OrganizationId organizationId, CancellationToken ct)
+    {
+        try
+        {
+            int count = await _inboundEvents.CountDeadLetteredInboundEventsAsync(organizationId, ct).ConfigureAwait(false);
+            DateTimeOffset now = _time.GetUtcNow();
+            bool due;
+            lock (_lastBacklogReport)
+            {
+                due = count > 0
+                    && (!_lastBacklogReport.TryGetValue(organizationId, out DateTimeOffset last) || now - last >= s_deadLetterReportInterval);
+                if (due)
+                {
+                    _lastBacklogReport[organizationId] = now;
+                }
+            }
+
+            if (due)
+            {
+                _logger.InboundDeadLetterBacklog(organizationId.Value, count);
+            }
+        }
+        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
+        {
+            _logger.SweepFailed(ex);
         }
     }
 
@@ -166,10 +181,7 @@ internal sealed class OmnichannelInboundWorker : IDisposable
         }
     }
 
-    [SuppressMessage(
-        "Design",
-        "CA1031:Do not catch general exception types",
-        Justification = "A failing sweep must not stop the periodic loop.")]
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "A failing sweep must not stop the periodic loop.")]
     private async Task PeriodicSweepAsync(CancellationToken ct)
     {
         using PeriodicTimer timer = new(_sweepInterval, _time);

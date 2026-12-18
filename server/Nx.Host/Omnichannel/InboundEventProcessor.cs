@@ -25,6 +25,7 @@ internal enum InboundEventOutcome
     Created,
     Replayed,
     Failed,
+    DeadLettered,
 }
 
 /// <summary>Turns one claimed <c>omni_inbound_event</c> row into a conversation message (or recall/reaction) and fans it out.</summary>
@@ -41,6 +42,7 @@ internal sealed class InboundEventProcessor
     private readonly ILogger _logger;
     private readonly IRoutingService? _routing;
     private readonly IInboxQueryStore? _inbox;
+    private readonly InboundRetryPolicy _policy;
 
     /// <summary>Initializes a new <see cref="InboundEventProcessor"/>.</summary>
     public InboundEventProcessor(
@@ -54,7 +56,8 @@ internal sealed class InboundEventProcessor
         TimeProvider time,
         ILogger logger,
         IRoutingService? routing = null,
-        IInboxQueryStore? inbox = null)
+        IInboxQueryStore? inbox = null,
+        InboundRetryPolicy? policy = null)
     {
         ArgumentNullException.ThrowIfNull(inboundEvents);
         ArgumentNullException.ThrowIfNull(inboundMessages);
@@ -77,6 +80,7 @@ internal sealed class InboundEventProcessor
         _logger = logger;
         _routing = routing;
         _inbox = inbox;
+        _policy = policy ?? InboundRetryPolicy.Default;
     }
 
     [SuppressMessage(
@@ -85,11 +89,19 @@ internal sealed class InboundEventProcessor
         Justification = "A poisonous event must be recorded and retried without stopping the worker.")]
     public async Task<InboundEventOutcome> ProcessAsync(OrganizationId organizationId, InboundEventRecord inbound, CancellationToken ct)
     {
+        if (_policy.IsAlreadyExhausted(inbound.Attempts))
+        {
+            // Crash-loop guard: stale-lease reclaims also count as attempts, so a payload that kills the process ends here.
+            await this.DeadLetterAsync(organizationId, inbound, "retry_exhausted", ct).ConfigureAwait(false);
+            return InboundEventOutcome.DeadLettered;
+        }
+
         ZaloInboundPayload? payload = ZaloInboundTranslator.TryParse(inbound, out string error);
         if (payload is null)
         {
-            await this.FailAsync(organizationId, inbound, error, ct).ConfigureAwait(false);
-            return InboundEventOutcome.Failed;
+            // A structurally invalid payload can never succeed; retrying would only hide the lost message.
+            await this.DeadLetterAsync(organizationId, inbound, error, ct).ConfigureAwait(false);
+            return InboundEventOutcome.DeadLettered;
         }
 
         if (ZaloInboundTranslator.IsAction(payload))
@@ -114,8 +126,7 @@ internal sealed class InboundEventProcessor
         }
         catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
         {
-            await this.FailAsync(organizationId, inbound, ex.GetType().Name, ct).ConfigureAwait(false);
-            return InboundEventOutcome.Failed;
+            return await this.FailTransientAsync(organizationId, inbound, ex.GetType().Name, ct).ConfigureAwait(false);
         }
 
         // The row is committed; mark the event processed before fanning out so a push failure never replays the apply.
@@ -166,8 +177,7 @@ internal sealed class InboundEventProcessor
         }
         catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
         {
-            await this.FailAsync(organizationId, inbound, ex.GetType().Name, ct).ConfigureAwait(false);
-            return InboundEventOutcome.Failed;
+            return await this.FailTransientAsync(organizationId, inbound, ex.GetType().Name, ct).ConfigureAwait(false);
         }
     }
 
@@ -261,9 +271,29 @@ internal sealed class InboundEventProcessor
         }
     }
 
-    private async Task FailAsync(OrganizationId organizationId, InboundEventRecord inbound, string reason, CancellationToken ct)
+    // Only the exception type name reaches last_error and the log; never a message, payload fragment or name.
+    private async Task<InboundEventOutcome> FailTransientAsync(
+        OrganizationId organizationId,
+        InboundEventRecord inbound,
+        string typeName,
+        CancellationToken ct)
     {
-        _logger.InboundEventFailed(organizationId.Value, inbound.Id, inbound.Attempts, reason);
-        await _inboundEvents.MarkInboundEventFailedAsync(organizationId, inbound.Id, reason, ct).ConfigureAwait(false);
+        if (_policy.IsExhaustedAfterFailure(inbound.Attempts))
+        {
+            await this.DeadLetterAsync(organizationId, inbound, "retry_exhausted:" + typeName, ct).ConfigureAwait(false);
+            return InboundEventOutcome.DeadLettered;
+        }
+
+        _logger.InboundEventFailed(organizationId.Value, inbound.Id, inbound.Attempts, typeName);
+        await _inboundEvents
+            .ReleaseInboundEventAsync(organizationId, inbound.Id, typeName, _policy.DelayAfterAttempt(inbound.Attempts), ct)
+            .ConfigureAwait(false);
+        return InboundEventOutcome.Failed;
+    }
+
+    private async Task DeadLetterAsync(OrganizationId organizationId, InboundEventRecord inbound, string code, CancellationToken ct)
+    {
+        await _inboundEvents.DeadLetterInboundEventAsync(organizationId, inbound.Id, code, ct).ConfigureAwait(false);
+        _logger.InboundEventDeadLettered(organizationId.Value, inbound.Id, inbound.Attempts, code);
     }
 }

@@ -141,7 +141,8 @@ internal static class OmnichannelSql
               FROM omni_inbound_event AS c
               WHERE c.organization_id = $1
                 AND c.processed_at IS NULL
-                AND c.attempts < 5
+                AND c.dead_lettered_at IS NULL
+                AND (c.next_attempt_at IS NULL OR c.next_attempt_at <= now())
                 AND (c.claimed_at IS NULL OR c.claimed_at < now() - interval '5 minutes')
               ORDER BY c.received_at, c.id
               LIMIT $2
@@ -155,10 +156,21 @@ internal static class OmnichannelSql
         WHERE organization_id = $1 AND id = $2;
         """;
 
-    internal const string MarkInboundEventFailed = """
+    internal const string ReleaseInboundEvent = """
         UPDATE omni_inbound_event
-        SET claimed_at = NULL, last_error = $3
-        WHERE organization_id = $1 AND id = $2;
+        SET claimed_at = NULL, last_error = $3, next_attempt_at = now() + make_interval(secs => $4)
+        WHERE organization_id = $1 AND id = $2 AND processed_at IS NULL AND dead_lettered_at IS NULL;
+        """;
+
+    internal const string DeadLetterInboundEvent = """
+        UPDATE omni_inbound_event
+        SET claimed_at = NULL, next_attempt_at = NULL, dead_lettered_at = now(), last_error = $3
+        WHERE organization_id = $1 AND id = $2 AND processed_at IS NULL AND dead_lettered_at IS NULL;
+        """;
+
+    internal const string CountDeadLetteredInboundEvents = """
+        SELECT count(*) FROM omni_inbound_event
+        WHERE organization_id = $1 AND dead_lettered_at IS NOT NULL AND processed_at IS NULL;
         """;
 
     // ---- Inbound message pipeline ----
