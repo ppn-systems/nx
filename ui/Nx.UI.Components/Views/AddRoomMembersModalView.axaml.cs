@@ -17,9 +17,9 @@ public sealed partial class AddRoomMembersModalView : UserControl
 
     private void OnBackdropPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (ReferenceEquals(e.Source, sender) && this.DataContext is WorkspaceViewModel vm)
+        if (ReferenceEquals(e.Source, sender) && this.DataContext is AddRoomMembersModalViewModel vm)
         {
-            vm.CloseAddMembersCommand.Execute(null);
+            vm.CloseCommand.Execute(null);
         }
     }
 }

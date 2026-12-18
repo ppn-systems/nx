@@ -11,14 +11,11 @@ using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
-using Nx.UI.ViewModels.Collections;
 
 namespace Nx.UI.ViewModels.Workspace;
 
 public sealed partial class WorkspaceViewModel
 {
-    private readonly List<AddMemberCandidateViewModel> _allAddCandidates = [];
-
     /// <summary>True when the Mute Conversation duration modal is visible.</summary>
     [ObservableProperty]
     public partial bool IsMuteModalOpen { get; set; }
@@ -26,25 +23,6 @@ public sealed partial class WorkspaceViewModel
     /// <summary>Selected mute duration index (<c>0</c>=1h, <c>1</c>=4h, <c>2</c>=8AM, <c>3</c>=Until on).</summary>
     [ObservableProperty]
     public partial int SelectedMuteOptionIndex { get; set; }
-
-    /// <summary>True when the Add Members modal is visible.</summary>
-    [ObservableProperty]
-    public partial bool IsAddMembersOpen { get; set; }
-
-    /// <summary>Search query inside the Add Members modal.</summary>
-    [ObservableProperty]
-    public partial string AddMembersSearchQuery { get; set; } = string.Empty;
-
-    /// <summary>Number of newly selected candidates to add.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanConfirmAddMembers))]
-    public partial int SelectedAddMembersCount { get; set; }
-
-    /// <summary>True when at least one candidate is checked in the Add Members modal.</summary>
-    public bool CanConfirmAddMembers => this.SelectedAddMembersCount > 0;
-
-    /// <summary>Filtered candidates inside the Add Members modal.</summary>
-    public ObservableRangeList<AddMemberCandidateViewModel> AddMemberCandidates { get; } = [];
 
     /// <summary>True when the Edit Group Profile modal is visible.</summary>
     [ObservableProperty]
@@ -65,12 +43,6 @@ public sealed partial class WorkspaceViewModel
     /// <summary>Preview bytes for the edited group avatar.</summary>
     [ObservableProperty]
     public partial byte[]? EditRoomAvatarBytes { get; set; }
-
-    partial void OnAddMembersSearchQueryChanged(string value)
-    {
-        _ = value;
-        this.FilterAddMemberCandidates();
-    }
 
     [RelayCommand]
     private async Task OpenMuteOrUnmuteAsync()
@@ -137,78 +109,6 @@ public sealed partial class WorkspaceViewModel
             _cache.UpdateRoom(room with { MutedUntilUtc = mutedUntilUtc, IsMuted = true });
             this.IsActiveRoomMuted = true;
             this.RefreshConversationList();
-        }
-    }
-
-    [RelayCommand(AllowConcurrentExecutions = false)]
-    private async Task OpenAddMembersAsync(CancellationToken ct)
-    {
-        ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
-        if (room is null || !this.IsGroupOrChannel)
-        {
-            return;
-        }
-
-        this.AddMembersSearchQuery = string.Empty;
-        this.IsAddMembersOpen = true;
-
-        HashSet<Guid> joined = [];
-        for (int i = 0; i < _cache.ActiveMembers.Count; i++)
-        {
-            _ = joined.Add(_cache.ActiveMembers[i].MemberId);
-        }
-
-        List<AddMemberCandidateViewModel> loaded = await MemberDirectoryPicker
-            .LoadCandidatesAsync(
-                _session,
-                this.Account.MemberId,
-                joined,
-                preselectedPeerId: null,
-                _loc.AddMembersJoinedLabel,
-                this.UpdateSelectedAddMembersCount,
-                ct)
-            .ConfigureAwait(true);
-
-        _allAddCandidates.Clear();
-        _allAddCandidates.AddRange(loaded);
-
-        this.UpdateSelectedAddMembersCount();
-        this.FilterAddMemberCandidates();
-    }
-
-    [RelayCommand]
-    private void CloseAddMembers() => this.IsAddMembersOpen = false;
-
-    [RelayCommand(AllowConcurrentExecutions = false)]
-    private async Task ConfirmAddMembersAsync(CancellationToken ct)
-    {
-        if (this.ActiveRoomId == Guid.Empty)
-        {
-            this.IsAddMembersOpen = false;
-            return;
-        }
-
-        List<Guid> toAdd = [];
-        for (int i = 0; i < _allAddCandidates.Count; i++)
-        {
-            if (_allAddCandidates[i].IsSelected && _allAddCandidates[i].CanSelect)
-            {
-                toAdd.Add(_allAddCandidates[i].MemberId);
-            }
-        }
-
-        if (toAdd.Count == 0)
-        {
-            this.IsAddMembersOpen = false;
-            return;
-        }
-
-        OpStatus status = await _session.AddRoomMembersAsync(this.ActiveRoomId, toAdd, ct).ConfigureAwait(true);
-        this.IsAddMembersOpen = false;
-        if (status == OpStatus.Ok)
-        {
-            IReadOnlyList<ConversationMemberItem> members = await this.ReloadActiveRoomMembersAsync(ct).ConfigureAwait(true);
-            this.ActiveRoomMemberCountText = _loc.FormatMemberCount(members.Count);
         }
     }
 
@@ -540,38 +440,6 @@ public sealed partial class WorkspaceViewModel
         }
 
         return admins;
-    }
-
-    private void FilterAddMemberCandidates()
-    {
-        List<AddMemberCandidateViewModel> filtered = [];
-        for (int i = 0; i < _allAddCandidates.Count; i++)
-        {
-            AddMemberCandidateViewModel c = _allAddCandidates[i];
-            if (!VietnameseTextFolder.ContainsFolded(c.DisplayName, this.AddMembersSearchQuery)
-                && !VietnameseTextFolder.ContainsFolded(c.RoleLabel, this.AddMembersSearchQuery))
-            {
-                continue;
-            }
-
-            filtered.Add(c);
-        }
-
-        this.AddMemberCandidates.ReplaceAll(filtered);
-    }
-
-    private void UpdateSelectedAddMembersCount()
-    {
-        int count = 0;
-        for (int i = 0; i < _allAddCandidates.Count; i++)
-        {
-            if (_allAddCandidates[i].IsSelected && _allAddCandidates[i].CanSelect)
-            {
-                count++;
-            }
-        }
-
-        this.SelectedAddMembersCount = count;
     }
 
     private static DateTimeOffset ComputeNext8AmUtc(DateTimeOffset nowUtc)
