@@ -37,6 +37,7 @@ public sealed class IdentitySessionService : IIdentitySessionService
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<IdentitySessionService> _logger;
     private readonly string _dummyPasswordHash;
+    private readonly IPushDeviceRegistry? _pushDevices;
 
     /// <summary>Initializes a new <see cref="IdentitySessionService"/>.</summary>
     public IdentitySessionService(
@@ -46,7 +47,8 @@ public sealed class IdentitySessionService : IIdentitySessionService
         ISessionRealtimeControl realtimeControl,
         TimeProvider timeProvider,
         ILogger<IdentitySessionService> logger,
-        IStorageObjectStore? storageStore = null)
+        IStorageObjectStore? storageStore = null,
+        IPushDeviceRegistry? pushDevices = null)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(authThrottle);
@@ -63,7 +65,8 @@ public sealed class IdentitySessionService : IIdentitySessionService
         _realtimeControl = realtimeControl;
         _timeProvider = timeProvider;
         _logger = logger;
-        _memberAccountService = new MemberAccountService(store, store, store, store, realtimeControl, timeProvider, storageStore);
+        _pushDevices = pushDevices;
+        _memberAccountService = new MemberAccountService(store, store, store, store, realtimeControl, timeProvider, storageStore, pushDevices);
         _dummyPasswordHash = Pbkdf2.Encoded.Hash("nx-constant-time-dummy-password-guard");
     }
 
@@ -233,6 +236,13 @@ public sealed class IdentitySessionService : IIdentitySessionService
                 theftAudit,
                 ct).ConfigureAwait(false);
 
+            if (_pushDevices is not null)
+            {
+                _ = await _pushDevices
+                    .InvalidateDevicesForSessionAsync(organizationId, session.Id.Value, ct)
+                    .ConfigureAwait(false);
+            }
+
             await _realtimeControl.DisconnectDeviceSessionAsync(
                 organizationId,
                 session.MemberId,
@@ -342,6 +352,13 @@ public sealed class IdentitySessionService : IIdentitySessionService
                 audit,
                 ct).ConfigureAwait(false);
 
+            if (_pushDevices is not null)
+            {
+                _ = await _pushDevices
+                    .InvalidateDevicesForMemberAsync(context.OrganizationId, context.MemberId, ct)
+                    .ConfigureAwait(false);
+            }
+
             await _realtimeControl.DisconnectMemberAsync(
                 context.OrganizationId,
                 context.MemberId,
@@ -358,6 +375,13 @@ public sealed class IdentitySessionService : IIdentitySessionService
             now,
             audit,
             ct).ConfigureAwait(false);
+
+        if (_pushDevices is not null)
+        {
+            _ = await _pushDevices
+                .InvalidateDevicesForSessionAsync(context.OrganizationId, context.DeviceSessionId.Value, ct)
+                .ConfigureAwait(false);
+        }
 
         await _realtimeControl.DisconnectDeviceSessionAsync(
             context.OrganizationId,
@@ -407,6 +431,13 @@ public sealed class IdentitySessionService : IIdentitySessionService
         if (!revoked)
         {
             return OpStatus.NotFound;
+        }
+
+        if (_pushDevices is not null)
+        {
+            _ = await _pushDevices
+                .InvalidateDevicesForSessionAsync(context.OrganizationId, targetSessionId.Value, ct)
+                .ConfigureAwait(false);
         }
 
         await _realtimeControl.DisconnectDeviceSessionAsync(

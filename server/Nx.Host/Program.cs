@@ -78,6 +78,7 @@ public static class Program
             PostgresOmniTagStore omniTagStore = new(dataSource);
             PostgresOmniQuickReplyStore omniQuickReplyStore = new(dataSource);
             OmniQuickReplyContractRules omniQuickReplyRules = new();
+            PostgresPushDeliveryStore pushStore = new(dataSource);
             OmniAudienceResolver omniAudienceResolver = new(omnichannelStore, omniRoutingStore);
             IOmniRoutingService? omniRoutingService = null;
             string storageSecret = options.StorageTicketSecret
@@ -125,7 +126,8 @@ public static class Program
                         realtime,
                         TimeProvider.System,
                         loggerFactory.CreateLogger<IdentitySessionService>(),
-                        storageObjectStore);
+                        storageObjectStore,
+                        pushStore);
                     return (service, rbacService, authThrottle.ClearConnection);
                 },
                 chatFactory: realtime => new ChatRoomService(
@@ -168,7 +170,8 @@ public static class Program
                     store,
                     notifier,
                     TimeProvider.System,
-                    loggerFactory.CreateLogger<OmniQuickReplyService>()));
+                    loggerFactory.CreateLogger<OmniQuickReplyService>()),
+                pushDeviceService: new PushDeviceService(pushStore));
 
             await using (runtime.ConfigureAwait(false))
             {

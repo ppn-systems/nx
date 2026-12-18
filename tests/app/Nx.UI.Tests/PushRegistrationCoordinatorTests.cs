@@ -1,0 +1,319 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Time.Testing;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
+using Nx.Shell.Push;
+using Nx.Socket.Abstractions;
+using Nx.UI.Core.Abstractions;
+using Xunit;
+
+namespace Nx.UI.Tests;
+
+public sealed class PushRegistrationCoordinatorTests : IAsyncLifetime
+{
+    private readonly List<PushRegistrationCoordinator> _created = [];
+
+    private const string Scope = "0123456789abcdef";
+
+    private readonly FakeTokenSource _source = new();
+    private readonly FakeClient _client = new();
+    private readonly InMemoryPushDeviceIdStore _ids = new();
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
+
+    [Fact]
+    public async Task RegistersAfterStart_AndPersistsTheDeviceId()
+    {
+        _source.Token = "fcm-1";
+        PushRegistrationCoordinator coordinator = this.Create();
+
+        Assert.True(await coordinator.RegisterNowAsync());
+
+        (PushDeviceProvider provider, PushDevicePlatform platform, string token, string appId, string locale) = Assert.Single(_client.Registered);
+        Assert.Equal(PushDeviceProvider.Fcm, provider);
+        Assert.Equal(PushDevicePlatform.Android, platform);
+        Assert.Equal("fcm-1", token);
+        Assert.Equal("com.nx.chat", appId);
+        Assert.Equal("vi-VN", locale);
+        Assert.Equal(_client.NextDeviceId, await _ids.LoadAsync(Scope));
+    }
+
+    [Fact]
+    public async Task Start_RegistersInBackground()
+    {
+        _source.Token = "fcm-bg";
+        PushRegistrationCoordinator coordinator = this.Create();
+
+        coordinator.Start();
+        await _client.WaitForRegistrationsAsync(1);
+
+        Assert.Equal("fcm-bg", Assert.Single(_client.Registered).Token);
+    }
+
+    [Fact]
+    public async Task ReRegistersOnTokenChange_AndUnregistersTheRotatedDevice()
+    {
+        _source.Token = "fcm-1";
+        PushRegistrationCoordinator coordinator = this.Create();
+        coordinator.Start();
+        await _client.WaitForRegistrationsAsync(1);
+        Guid first = _client.LastDeviceId;
+
+        _client.NextDeviceId = Guid.NewGuid();
+        _source.Raise("fcm-2");
+        await _client.WaitForRegistrationsAsync(2);
+
+        Assert.Equal(["fcm-1", "fcm-2"], [.. _client.Registered.Select(r => r.Token)]);
+        await WaitUntilAsync(() => _client.Unregistered.Contains(first));
+        Assert.Equal(_client.NextDeviceId, await _ids.LoadAsync(Scope));
+    }
+
+    [Fact]
+    public async Task SignOut_UnregistersAndClearsTheStoredDeviceId()
+    {
+        _source.Token = "fcm-1";
+        PushRegistrationCoordinator coordinator = this.Create();
+        Assert.True(await coordinator.RegisterNowAsync());
+        Guid deviceId = _client.LastDeviceId;
+
+        await coordinator.SignOutAsync();
+
+        Assert.Equal(deviceId, Assert.Single(_client.Unregistered));
+        Assert.Null(await _ids.LoadAsync(Scope));
+
+        // After sign-out, token rotation no longer registers.
+        _source.Raise("fcm-2");
+        await Task.Delay(50).ConfigureAwait(true);
+        _ = Assert.Single(_client.Registered);
+    }
+
+    [Fact]
+    public async Task SignOut_SwallowsServerFailures()
+    {
+        _source.Token = "fcm-1";
+        PushRegistrationCoordinator coordinator = this.Create();
+        Assert.True(await coordinator.RegisterNowAsync());
+        _client.ThrowOnUnregister = true;
+
+        await coordinator.SignOutAsync();
+
+        Assert.Null(await _ids.LoadAsync(Scope));
+    }
+
+    [Fact]
+    public async Task NullToken_DoesNothing()
+    {
+        _source.Token = null;
+        PushRegistrationCoordinator coordinator = this.Create();
+
+        Assert.False(await coordinator.RegisterNowAsync());
+
+        Assert.Empty(_client.Registered);
+        Assert.Null(await _ids.LoadAsync(Scope));
+    }
+
+    [Fact]
+    public async Task TransientFailures_RetryWithBackoff_WithoutThrowing()
+    {
+        _source.Token = "fcm-1";
+        _client.FailuresBeforeSuccess = 2;
+        PushRegistrationCoordinator coordinator = this.Create();
+
+        Task<bool> register = coordinator.RegisterNowAsync();
+        await this.AdvanceUntilAsync(register).ConfigureAwait(true);
+
+        Assert.True(await register.ConfigureAwait(true));
+        Assert.Equal(3, _client.Attempts);
+        _ = Assert.Single(_client.Registered);
+    }
+
+    [Fact]
+    public async Task PermanentRefusal_IsNotRetried()
+    {
+        _source.Token = "fcm-1";
+        _client.StatusToReturn = OpStatus.Invalid;
+        PushRegistrationCoordinator coordinator = this.Create();
+
+        Assert.False(await coordinator.RegisterNowAsync());
+
+        Assert.Equal(1, _client.Attempts);
+        Assert.Null(await _ids.LoadAsync(Scope));
+    }
+
+    [Fact]
+    public async Task ExhaustedRetries_GiveUpWithoutThrowing()
+    {
+        _source.Token = "fcm-1";
+        _client.FailuresBeforeSuccess = int.MaxValue;
+        PushRegistrationCoordinator coordinator = this.Create();
+
+        Task<bool> register = coordinator.RegisterNowAsync();
+        await this.AdvanceUntilAsync(register).ConfigureAwait(true);
+
+        Assert.False(await register.ConfigureAwait(true));
+        Assert.Equal(3, _client.Attempts);
+    }
+
+    [Fact]
+    public async Task NullPushTokenSource_NeverYieldsAToken()
+    {
+        NullPushTokenSource source = new();
+        source.TokenChanged += static (_, _) => { };
+        Assert.Null(await source.GetTokenAsync());
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        foreach (PushRegistrationCoordinator coordinator in _created)
+        {
+            await coordinator.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    private PushRegistrationCoordinator Create()
+    {
+        PushRegistrationCoordinator coordinator = new(
+            _source,
+            _client,
+            _ids,
+            Scope,
+            "com.nx.chat",
+            "vi-VN",
+            _time,
+            [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5)]);
+        _created.Add(coordinator);
+        return coordinator;
+    }
+
+    // Advances the fake clock until the backoff timers (registered asynchronously) release the pending registration.
+    private async Task AdvanceUntilAsync(Task pending)
+    {
+        DateTime deadline = DateTime.UtcNow.AddSeconds(10);
+        while (!pending.IsCompleted)
+        {
+            Assert.True(DateTime.UtcNow < deadline, "Registration did not finish in time.");
+            _time.Advance(TimeSpan.FromSeconds(10));
+            await Task.Delay(5).ConfigureAwait(true);
+        }
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        DateTime deadline = DateTime.UtcNow.AddSeconds(5);
+        while (!condition())
+        {
+            Assert.True(DateTime.UtcNow < deadline, "Condition was not met in time.");
+            await Task.Delay(5).ConfigureAwait(true);
+        }
+    }
+
+    private sealed class FakeTokenSource : IPushTokenSource
+    {
+        public string? Token { get; set; }
+
+        public PushDeviceProvider Provider => PushDeviceProvider.Fcm;
+
+        public PushDevicePlatform Platform => PushDevicePlatform.Android;
+
+        public event EventHandler<string>? TokenChanged;
+
+        public ValueTask<string?> GetTokenAsync(CancellationToken ct = default) => ValueTask.FromResult(this.Token);
+
+        public void Raise(string token)
+        {
+            this.Token = token;
+            this.TokenChanged?.Invoke(this, token);
+        }
+    }
+
+    private sealed class FakeClient : IPushDeviceSocketClient
+    {
+        private readonly Lock _gate = new();
+        private int _attempts;
+
+        public List<(PushDeviceProvider Provider, PushDevicePlatform Platform, string Token, string AppId, string Locale)> Registered { get; } = [];
+
+        public List<Guid> Unregistered { get; } = [];
+
+        public Guid NextDeviceId { get; set; } = Guid.NewGuid();
+
+        public Guid LastDeviceId { get; private set; }
+
+        public int FailuresBeforeSuccess { get; set; }
+
+        public OpStatus StatusToReturn { get; set; } = OpStatus.Ok;
+
+        public bool ThrowOnUnregister { get; set; }
+
+        public int Attempts => Volatile.Read(ref _attempts);
+
+        public Task<(OpStatus Status, Guid DeviceId)> RegisterPushDeviceAsync(
+            PushDeviceProvider provider,
+            PushDevicePlatform platform,
+            string token,
+            string appId,
+            string locale,
+            CancellationToken ct = default)
+        {
+            int attempt = Interlocked.Increment(ref _attempts);
+            if (attempt <= this.FailuresBeforeSuccess)
+            {
+                throw new InvalidOperationException("transient");
+            }
+
+            if (this.StatusToReturn != OpStatus.Ok)
+            {
+                return Task.FromResult((this.StatusToReturn, Guid.Empty));
+            }
+
+            lock (_gate)
+            {
+                this.Registered.Add((provider, platform, token, appId, locale));
+                this.LastDeviceId = this.NextDeviceId;
+            }
+
+            return Task.FromResult((OpStatus.Ok, this.NextDeviceId));
+        }
+
+        public Task<OpStatus> UnregisterPushDeviceAsync(Guid deviceId, CancellationToken ct = default)
+        {
+            if (this.ThrowOnUnregister)
+            {
+                throw new InvalidOperationException("offline");
+            }
+
+            lock (_gate)
+            {
+                this.Unregistered.Add(deviceId);
+            }
+
+            return Task.FromResult(OpStatus.Ok);
+        }
+
+        public async Task WaitForRegistrationsAsync(int count)
+        {
+            DateTime deadline = DateTime.UtcNow.AddSeconds(5);
+            while (true)
+            {
+                lock (_gate)
+                {
+                    if (this.Registered.Count >= count)
+                    {
+                        return;
+                    }
+                }
+
+                Assert.True(DateTime.UtcNow < deadline, "Registration did not happen in time.");
+                await Task.Delay(5).ConfigureAwait(true);
+            }
+        }
+    }
+}

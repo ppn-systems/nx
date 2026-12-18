@@ -14,10 +14,10 @@ using Nx.Domain.Push;
 namespace Nx.Infrastructure.Persistence;
 
 /// <summary>
-/// PostgreSQL implementation of <see cref="IPushDeliveryStore"/> using hand-written AOT-safe Npgsql commands
+/// PostgreSQL implementation of <see cref="IPushDeliveryStore"/> and <see cref="IPushDeviceRegistry"/> using hand-written AOT-safe Npgsql commands
 /// and transaction-scoped <c>FORCE ROW LEVEL SECURITY</c> via <see cref="OrganizationDbSession"/>.
 /// </summary>
-public sealed class PostgresPushDeliveryStore : IPushDeliveryStore
+public sealed class PostgresPushDeliveryStore : IPushDeliveryStore, IPushDeviceRegistry
 {
     private const short StateFailed = (short)PushDeliveryState.Failed;
     private const short StateNoDevice = (short)PushDeliveryState.NoDevice;
@@ -236,6 +236,25 @@ public sealed class PostgresPushDeliveryStore : IPushDeliveryStore
         }
     }
 
+    /// <inheritdoc />
+    public Task<int> InvalidateDevicesForSessionAsync(OrganizationId organizationId, Guid deviceSessionId, CancellationToken ct = default)
+        => this.ExecuteCountAsync(organizationId, PushSql.InvalidateDevicesForSession, ct, deviceSessionId, _timeProvider.GetUtcNow());
+
+    /// <inheritdoc />
+    public Task<int> InvalidateDevicesForMemberAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+        => this.ExecuteCountAsync(organizationId, PushSql.InvalidateDevicesForMember, ct, memberId.Value, _timeProvider.GetUtcNow());
+
+    /// <inheritdoc />
+    public async Task<bool> InvalidateOwnedDeviceAsync(OrganizationId organizationId, MemberId memberId, Guid deviceId, CancellationToken ct = default)
+        => await this.ExecuteCountAsync(organizationId, PushSql.InvalidateOwnedDevice, ct, deviceId, memberId.Value, _timeProvider.GetUtcNow()).ConfigureAwait(false) > 0;
+
+    /// <inheritdoc />
+    public Task<int> TrimActiveDevicesAsync(OrganizationId organizationId, MemberId memberId, int maxActive, CancellationToken ct = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(maxActive);
+        return this.ExecuteCountAsync(organizationId, PushSql.TrimActiveDevices, ct, memberId.Value, _timeProvider.GetUtcNow(), (long)maxActive);
+    }
+
     private static async ValueTask<PushDeviceRecord> ReadDeviceAsync(NpgsqlDataReader reader, CancellationToken ct)
         => new()
         {
@@ -275,6 +294,24 @@ public sealed class PostgresPushDeliveryStore : IPushDeliveryStore
 
             _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
+        }
+    }
+
+    private async Task<int> ExecuteCountAsync(OrganizationId organizationId, string sql, CancellationToken ct, params object[] args)
+    {
+        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(sql, session.Connection, session.Transaction);
+            Add(cmd, organizationId.Value);
+            foreach (object arg in args)
+            {
+                Add(cmd, arg);
+            }
+
+            int rows = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            await session.CommitAsync(ct).ConfigureAwait(false);
+            return rows;
         }
     }
 }

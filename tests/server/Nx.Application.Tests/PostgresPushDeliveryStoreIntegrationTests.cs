@@ -248,6 +248,68 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(4, await this.StateAsync(org, e).ConfigureAwait(true));
     }
 
+    [Fact]
+    public async Task InvalidateDevicesForSession_TouchesOnlyThatSessionAndOrganization()
+    {
+        (OrganizationId orgA, MemberId memberA, _) = await this.SeedOrganizationAsync("sessa").ConfigureAwait(true);
+        (OrganizationId orgB, MemberId memberB, _) = await this.SeedOrganizationAsync("sessb").ConfigureAwait(true);
+        Guid sessionOne = Guid.CreateVersion7();
+        Guid sessionTwo = Guid.CreateVersion7();
+
+        PushDeviceRecord inSession = await _store!.UpsertDeviceAsync(NewDevice(orgA, memberA, PushProvider.Fcm, PushPlatform.Android, "s1") with { DeviceSessionId = sessionOne }).ConfigureAwait(true);
+        PushDeviceRecord otherSession = await _store.UpsertDeviceAsync(NewDevice(orgA, memberA, PushProvider.Fcm, PushPlatform.Android, "s2") with { DeviceSessionId = sessionTwo }).ConfigureAwait(true);
+        PushDeviceRecord otherOrg = await _store.UpsertDeviceAsync(NewDevice(orgB, memberB, PushProvider.Fcm, PushPlatform.Android, "s3") with { DeviceSessionId = sessionOne }).ConfigureAwait(true);
+
+        Assert.Equal(1, await _store.InvalidateDevicesForSessionAsync(orgA, sessionOne).ConfigureAwait(true));
+
+        IReadOnlyList<PushDeviceRecord> activeA = await _store.ListActiveDevicesAsync(orgA, memberA).ConfigureAwait(true);
+        Assert.Equal(otherSession.Id, Assert.Single(activeA).Id);
+        _ = Assert.Single(await _store.ListActiveDevicesAsync(orgB, memberB).ConfigureAwait(true));
+        Assert.Equal(otherOrg.Id, (await _store.ListActiveDevicesAsync(orgB, memberB).ConfigureAwait(true))[0].Id);
+
+        // Invalidated, never deleted.
+        Assert.Equal(1, await this.ScalarAsync<long>($"SELECT count(*) FROM push_device WHERE organization_id = '{orgA.Value}' AND id = '{inSession.Id}' AND invalidated_at IS NOT NULL;").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task InvalidateOwnedDevice_RequiresOwnerAndOrganization()
+    {
+        (OrganizationId org, MemberId owner, _) = await this.SeedOrganizationAsync("own").ConfigureAwait(true);
+        (OrganizationId otherOrg, _, _) = await this.SeedOrganizationAsync("own2").ConfigureAwait(true);
+        MemberId stranger = MemberId.NewVersion7();
+        await this.ExecAsync($"INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{org.Value}', '{stranger.Value}', 'Other', 1, 1);").ConfigureAwait(true);
+        PushDeviceRecord device = await _store!.UpsertDeviceAsync(NewDevice(org, owner, PushProvider.Fcm, PushPlatform.Android, "own-token")).ConfigureAwait(true);
+
+        Assert.False(await _store.InvalidateOwnedDeviceAsync(org, stranger, device.Id).ConfigureAwait(true));
+        Assert.False(await _store.InvalidateOwnedDeviceAsync(otherOrg, owner, device.Id).ConfigureAwait(true));
+        _ = Assert.Single(await _store.ListActiveDevicesAsync(org, owner).ConfigureAwait(true));
+
+        Assert.True(await _store.InvalidateOwnedDeviceAsync(org, owner, device.Id).ConfigureAwait(true));
+        Assert.Empty(await _store.ListActiveDevicesAsync(org, owner).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task TrimActiveDevices_KeepsNewestAndMemberInvalidationIsScoped()
+    {
+        (OrganizationId org, MemberId member, _) = await this.SeedOrganizationAsync("trim").ConfigureAwait(true);
+        (OrganizationId otherOrg, MemberId otherMember, _) = await this.SeedOrganizationAsync("trim2").ConfigureAwait(true);
+        for (int i = 0; i < 5; i++)
+        {
+            _ = await _store!.UpsertDeviceAsync(NewDevice(org, member, PushProvider.Fcm, PushPlatform.Android, $"t{i}")).ConfigureAwait(true);
+            await Task.Delay(5).ConfigureAwait(true);
+        }
+
+        _ = await _store!.UpsertDeviceAsync(NewDevice(otherOrg, otherMember, PushProvider.Fcm, PushPlatform.Android, "t0")).ConfigureAwait(true);
+
+        Assert.Equal(2, await _store.TrimActiveDevicesAsync(org, member, 3).ConfigureAwait(true));
+        IReadOnlyList<PushDeviceRecord> active = await _store.ListActiveDevicesAsync(org, member).ConfigureAwait(true);
+        Assert.Equal(["t2", "t3", "t4"], [.. active.Select(d => d.Token).Order()]);
+
+        Assert.Equal(3, await _store.InvalidateDevicesForMemberAsync(org, member).ConfigureAwait(true));
+        Assert.Empty(await _store.ListActiveDevicesAsync(org, member).ConfigureAwait(true));
+        _ = Assert.Single(await _store.ListActiveDevicesAsync(otherOrg, otherMember).ConfigureAwait(true));
+    }
+
     private static PushDeviceRecord NewDevice(OrganizationId org, MemberId member, PushProvider provider, PushPlatform platform, string token) => new()
     {
         OrganizationId = org,

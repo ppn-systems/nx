@@ -63,3 +63,29 @@ Satellite dùng luồng `client_credentials` của `https://login.live.com/acces
 ## Thử lại
 
 Mỗi job tối đa 5 lần: sau lần thất bại thứ 1, 2, 3, 4 chờ 10 giây, 1 phút, 5 phút, 30 phút; lần thứ 5 thất bại thì job chuyển `failed`. Job là `sent` khi ít nhất một thiết bị nhận.
+
+## Client setup (đăng ký thiết bị push)
+
+Client đăng ký token qua gói Nalix `RegisterPushDevice` (`0x1020`) **sau khi đăng nhập**; không có endpoint HTTP nào. Server gắn token với thành viên và device session hiện tại, và vô hiệu hóa (không xóa) các thiết bị của session khi đăng xuất hoặc khi session bị thu hồi. Tối đa 20 thiết bị hoạt động cho mỗi thành viên; thiết bị cũ nhất bị vô hiệu hóa khi vượt quá.
+
+### Android (FCM)
+
+- File `google-services.json` **không bao giờ được commit**. `app/Nx.Android/Nx.Android.csproj` chỉ đưa file vào build khi nó tồn tại cạnh csproj (`Condition="Exists('google-services.json')"`). Không có file: app vẫn build và chạy, nhưng nguồn token trả về `null` và ghi log một lần (không có push).
+- Trên CI, lưu nội dung file làm GitHub secret và ghi ra file trước bước build, ví dụ:
+
+  ```bash
+  echo "$GOOGLE_SERVICES_JSON_B64" | base64 -d > app/Nx.Android/google-services.json
+  dotnet build app/Nx.Android/Nx.Android.csproj -c Release
+  ```
+
+  `ApplicationId` (`com.nx.chat`) phải khớp tên package đã đăng ký trong Firebase.
+- Android 13+ hỏi quyền `POST_NOTIFICATIONS` lúc chạy; kênh thông báo là `nx_messages`.
+
+### iOS (APNs trực tiếp, không dùng Firebase)
+
+- iOS đăng ký **token APNs gốc** (`provider = apns`, `platform = ios`), không nhúng Firebase iOS SDK. `Nx.FCM` gửi tới token này bằng `ApnsSender`.
+- Vì vậy `NX_APNS_BUNDLE_ID` (`APNS_BUNDLE_ID`) **phải bằng bundle id của app iOS** (đây là `apns-topic`), và `APNS_KEY_ID` / `APNS_TEAM_ID` / `.p8` phải thuộc cùng Apple Developer team. Dùng `APNS_USE_SANDBOX=true` với build `aps-environment = development`.
+- `app/Nx.iOS/Entitlements.plist` khai báo `aps-environment` (`development`); đổi thành `production` cho bản phát hành. File chỉ được tham chiếu cho build thiết bị (`ios-arm64`), simulator không dùng.
+- Cần App ID bật capability *Push Notifications* và provisioning profile tương ứng.
+
+Desktop (Windows WNS, macOS APNs) chưa nằm trong phạm vi này.
