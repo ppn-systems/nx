@@ -1,12 +1,12 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
-using Nx.Contracts.Omnichannel;
+using Nx.Application.Omnichannel;
 using Xunit;
 
-namespace Nx.Contracts.Tests;
+namespace Nx.Application.Tests;
 
-public sealed class OmniQuickReplyTemplateTests
+public sealed class QuickReplyTemplateRendererTests
 {
     [Fact]
     public void Render_ReplacesEveryVariable()

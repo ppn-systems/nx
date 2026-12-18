@@ -38,7 +38,6 @@ public sealed class OmniTagService : IOmniTagService
     /// <summary>Maximum tags on one conversation.</summary>
     public const int MaxTagsPerConversation = 50;
 
-    private readonly IOmniQuickReplyRules _rules;
     private readonly IOmniTagStore _tags;
     private readonly IOmnichannelStore _store;
     private readonly IOmniRoutingStore _routing;
@@ -49,7 +48,6 @@ public sealed class OmniTagService : IOmniTagService
 
     /// <summary>Initializes a new <see cref="OmniTagService"/>.</summary>
     public OmniTagService(
-        IOmniQuickReplyRules rules,
         IOmniTagStore tags,
         IOmnichannelStore store,
         IOmniRoutingStore routing,
@@ -58,7 +56,6 @@ public sealed class OmniTagService : IOmniTagService
         TimeProvider time,
         ILogger<OmniTagService> logger)
     {
-        ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(tags);
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(routing);
@@ -67,7 +64,6 @@ public sealed class OmniTagService : IOmniTagService
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
 
-        _rules = rules;
         _tags = tags;
         _store = store;
         _routing = routing;
@@ -100,7 +96,7 @@ public sealed class OmniTagService : IOmniTagService
         }
 
         string trimmed = (name ?? string.Empty).Trim();
-        if (trimmed.Length < _rules.TagNameMinLength || trimmed.Length > _rules.TagNameMaxLength)
+        if (trimmed.Length < QuickReplyTemplateRenderer.TagNameMinLength || trimmed.Length > QuickReplyTemplateRenderer.TagNameMaxLength)
         {
             return new OmniTagUpsertOutcome(OpStatus.Invalid, Guid.Empty);
         }

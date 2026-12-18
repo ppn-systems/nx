@@ -4,10 +4,10 @@
 using System;
 using System.Text;
 
-namespace Nx.Contracts.Omnichannel;
+namespace Nx.Application.Omnichannel;
 
 /// <summary>
-/// Pure helpers for quick-reply templates, shared by server validation and the client composer.
+/// Pure helpers for quick-reply templates, used by server validation of quick replies and tags.
 /// </summary>
 public static class QuickReplyTemplateRenderer
 {

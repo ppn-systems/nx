@@ -117,7 +117,6 @@ public sealed class OmnichannelTagsWebSocketIntegrationTests : IAsyncLifetime
                 NullLogger<OmnichannelService>.Instance,
                 routingStore),
             omniTagFactory: notifier => new OmniTagService(
-                new OmniQuickReplyContractRules(),
                 tagStore,
                 _omniStore,
                 routingStore,
@@ -126,7 +125,6 @@ public sealed class OmnichannelTagsWebSocketIntegrationTests : IAsyncLifetime
                 _time,
                 NullLogger<OmniTagService>.Instance),
             omniQuickReplyFactory: notifier => new OmniQuickReplyService(
-                new OmniQuickReplyContractRules(),
                 quickReplyStore,
                 storage,
                 _identityStore,

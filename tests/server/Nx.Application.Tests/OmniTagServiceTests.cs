@@ -329,7 +329,7 @@ public sealed class OmniTagServiceTests
             UpdatedAt = _time.GetUtcNow(),
         });
 
-        _service = new OmniTagService(new TestOmniQuickReplyRules(), _tags, _store, _routing, _identity, _realtime, _time, NullLogger<OmniTagService>.Instance);
+        _service = new OmniTagService(_tags, _store, _routing, _identity, _realtime, _time, NullLogger<OmniTagService>.Instance);
         return _service;
     }
 

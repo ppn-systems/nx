@@ -40,7 +40,6 @@ public sealed class OmniQuickReplyService : IOmniQuickReplyService
     /// <summary>Maximum topic name length.</summary>
     public const int TopicNameMaxLength = 40;
 
-    private readonly IOmniQuickReplyRules _rules;
     private readonly IOmniQuickReplyStore _quickReplies;
     private readonly IStorageObjectStore _storage;
     private readonly IMemberDirectoryReader _members;
@@ -50,7 +49,6 @@ public sealed class OmniQuickReplyService : IOmniQuickReplyService
 
     /// <summary>Initializes a new <see cref="OmniQuickReplyService"/>.</summary>
     public OmniQuickReplyService(
-        IOmniQuickReplyRules rules,
         IOmniQuickReplyStore quickReplies,
         IStorageObjectStore storage,
         IMemberDirectoryReader members,
@@ -58,7 +56,6 @@ public sealed class OmniQuickReplyService : IOmniQuickReplyService
         TimeProvider time,
         ILogger<OmniQuickReplyService> logger)
     {
-        ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(quickReplies);
         ArgumentNullException.ThrowIfNull(storage);
         ArgumentNullException.ThrowIfNull(members);
@@ -66,7 +63,6 @@ public sealed class OmniQuickReplyService : IOmniQuickReplyService
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
 
-        _rules = rules;
         _quickReplies = quickReplies;
         _storage = storage;
         _members = members;
@@ -138,7 +134,7 @@ public sealed class OmniQuickReplyService : IOmniQuickReplyService
             Scope = command.Scope,
             OwnerMemberId = personal ? context.MemberId.Value : null,
             TopicId = command.TopicId == Guid.Empty ? null : command.TopicId,
-            Shortcut = _rules.FoldShortcut(command.Shortcut),
+            Shortcut = QuickReplyTemplateRenderer.FoldShortcut(command.Shortcut),
             Title = command.Title.Trim(),
             Body = command.Body,
             AttachmentObjectIds = [.. command.AttachmentObjectIds],
@@ -274,11 +270,11 @@ public sealed class OmniQuickReplyService : IOmniQuickReplyService
         ArgumentNullException.ThrowIfNull(command.AttachmentObjectIds);
 
         string title = command.Title.Trim();
-        if (!_rules.IsValidShortcut(command.Shortcut)
+        if (!QuickReplyTemplateRenderer.IsValidShortcut(command.Shortcut)
             || title.Length is < 1 or > TitleMaxLength
-            || command.Body.Length > _rules.BodyMaxLength
-            || !_rules.IsValidBody(command.Body)
-            || command.AttachmentObjectIds.Count > _rules.MaxAttachments
+            || command.Body.Length > QuickReplyTemplateRenderer.BodyMaxLength
+            || !QuickReplyTemplateRenderer.TryValidate(command.Body, out _)
+            || command.AttachmentObjectIds.Count > QuickReplyTemplateRenderer.MaxAttachments
             || command.AttachmentObjectIds.Distinct().Count() != command.AttachmentObjectIds.Count
             || (command.Body.Trim().Length == 0 && command.AttachmentObjectIds.Count == 0))
         {

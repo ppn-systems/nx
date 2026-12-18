@@ -77,7 +77,6 @@ public static class Program
             PostgresOmniRoutingStore omniRoutingStore = new(dataSource);
             PostgresOmniTagStore omniTagStore = new(dataSource);
             PostgresOmniQuickReplyStore omniQuickReplyStore = new(dataSource);
-            OmniQuickReplyContractRules omniQuickReplyRules = new();
             PostgresPushDeliveryStore pushStore = new(dataSource);
             OmniAudienceResolver omniAudienceResolver = new(omnichannelStore, omniRoutingStore);
             IOmniRoutingService? omniRoutingService = null;
@@ -155,7 +154,6 @@ public static class Program
                     loggerFactory.CreateLogger<OmniRoutingService>()),
                 omniAudienceResolver: omniAudienceResolver,
                 omniTagFactory: notifier => new OmniTagService(
-                    omniQuickReplyRules,
                     omniTagStore,
                     omnichannelStore,
                     omniRoutingStore,
@@ -164,7 +162,6 @@ public static class Program
                     TimeProvider.System,
                     loggerFactory.CreateLogger<OmniTagService>()),
                 omniQuickReplyFactory: notifier => new OmniQuickReplyService(
-                    omniQuickReplyRules,
                     omniQuickReplyStore,
                     storageObjectStore,
                     store,

@@ -20,34 +20,6 @@ using Nx.Handlers.Session;
 namespace Nx.Handlers.Omnichannel;
 
 /// <summary>
-/// <see cref="IOmniQuickReplyRules"/> backed by the shared <see cref="QuickReplyTemplateRenderer"/> contract, so the
-/// server and the client composer validate shortcuts, variables and limits identically.
-/// </summary>
-public sealed class OmniQuickReplyContractRules : IOmniQuickReplyRules
-{
-    /// <inheritdoc />
-    public int BodyMaxLength => QuickReplyTemplateRenderer.BodyMaxLength;
-
-    /// <inheritdoc />
-    public int MaxAttachments => QuickReplyTemplateRenderer.MaxAttachments;
-
-    /// <inheritdoc />
-    public int TagNameMinLength => QuickReplyTemplateRenderer.TagNameMinLength;
-
-    /// <inheritdoc />
-    public int TagNameMaxLength => QuickReplyTemplateRenderer.TagNameMaxLength;
-
-    /// <inheritdoc />
-    public bool IsValidShortcut(string? shortcut) => QuickReplyTemplateRenderer.IsValidShortcut(shortcut);
-
-    /// <inheritdoc />
-    public string FoldShortcut(string? shortcut) => QuickReplyTemplateRenderer.FoldShortcut(shortcut);
-
-    /// <inheritdoc />
-    public bool IsValidBody(string body) => QuickReplyTemplateRenderer.TryValidate(body, out _);
-}
-
-/// <summary>
 /// Handles quick-reply packets (<c>0x4040–0x4048</c>). Organization scope is gated by
 /// <c>omnichannel.quick_reply.manage</c> and personal scope by <c>omnichannel.conversation.handle</c> inside the
 /// service (scope is part of the payload), so the packet floor is <c>omnichannel.conversation.read</c>.

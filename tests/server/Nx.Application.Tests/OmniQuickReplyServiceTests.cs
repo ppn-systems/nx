@@ -282,7 +282,7 @@ public sealed class OmniQuickReplyServiceTests
         await this.SeedMemberAsync(s_org, s_a2).ConfigureAwait(false);
         await this.SeedMemberAsync(s_otherOrg, s_foreign).ConfigureAwait(false);
 
-        _service = new OmniQuickReplyService(new TestOmniQuickReplyRules(), _store, _storage, _identity, _realtime, _time, NullLogger<OmniQuickReplyService>.Instance);
+        _service = new OmniQuickReplyService(_store, _storage, _identity, _realtime, _time, NullLogger<OmniQuickReplyService>.Instance);
         return _service;
     }
 
