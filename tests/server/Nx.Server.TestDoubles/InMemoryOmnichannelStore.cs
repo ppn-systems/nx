@@ -344,8 +344,9 @@ public sealed class InMemoryOmnichannelStore : IOmnichannelStore
         MemberId senderMemberId,
         string body,
         OmniAttachment? attachment,
+        Guid? quotedMessageId = null,
         CancellationToken ct = default)
-        => Task.FromResult(this.Append(organizationId, conversationId, clientMessageId, senderMemberId, body, MessageDirection.Outbound, attachment));
+        => Task.FromResult(this.Append(organizationId, conversationId, clientMessageId, senderMemberId, body, MessageDirection.Outbound, attachment, quotedMessageId));
 
     public Task<AppendOutboundResult?> AppendInternalNoteAsync(
         OrganizationId organizationId,
@@ -354,7 +355,7 @@ public sealed class InMemoryOmnichannelStore : IOmnichannelStore
         MemberId senderMemberId,
         string body,
         CancellationToken ct = default)
-        => Task.FromResult(this.Append(organizationId, conversationId, clientMessageId, senderMemberId, body, MessageDirection.InternalNote, null));
+        => Task.FromResult(this.Append(organizationId, conversationId, clientMessageId, senderMemberId, body, MessageDirection.InternalNote, null, null));
 
     public Task<IReadOnlyList<OutboundJobRecord>> ClaimOutboundJobsAsync(
         OrganizationId organizationId,
@@ -392,6 +393,97 @@ public sealed class InMemoryOmnichannelStore : IOmnichannelStore
     public Task InsertOmniMediaObjectAsync(OrganizationId organizationId, StorageObjectRecord record, CancellationToken ct = default)
         => throw new NotSupportedException("Connector-only operation.");
 
+    public Task CompleteActionJobAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default)
+        => throw new NotSupportedException("Connector-only operation.");
+
+    public Task<QuoteDispatch?> GetQuoteDispatchAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default)
+        => throw new NotSupportedException("Connector-only operation.");
+
+    public Task<ActionDispatch?> GetActionDispatchAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default)
+        => throw new NotSupportedException("Connector-only operation.");
+
+    public Task<bool> MarkRecalledByProviderIdAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        string providerThreadId,
+        string providerMessageId,
+        DateTimeOffset at,
+        CancellationToken ct = default)
+        => throw new NotSupportedException("Connector-only operation.");
+
+    public Task<bool> SetReactionByProviderIdAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        string providerThreadId,
+        string providerMessageId,
+        Reaction reaction,
+        CancellationToken ct = default)
+        => throw new NotSupportedException("Connector-only operation.");
+
+    public Task<bool> MarkRecalledAsync(OrganizationId organizationId, Guid messageId, DateTimeOffset at, CancellationToken ct = default)
+        => Task.FromResult(this.Mutate(organizationId, messageId, m => m.RecalledAt is null ? m with { RecalledAt = at } : null));
+
+    public Task<bool> SetReactionAsync(OrganizationId organizationId, Guid messageId, Reaction reaction, bool byCustomer, CancellationToken ct = default)
+        => Task.FromResult(this.Mutate(
+            organizationId,
+            messageId,
+            m => (byCustomer ? m.CustomerReaction : m.AgentReaction) == reaction
+                ? null
+                : byCustomer ? m with { CustomerReaction = reaction } : m with { AgentReaction = reaction }));
+
+    public Task<string?> GetLatestInboundProviderMessageIdAsync(
+        OrganizationId organizationId,
+        Guid conversationId,
+        long afterSeq,
+        long upToSeq,
+        CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            string? id = _messages.TryGetValue((organizationId, conversationId), out List<OmniMessageRecord>? list)
+                ? list
+                    .Where(m => m.Direction == MessageDirection.Inbound && m.ProviderMessageId is not null && m.Seq > afterSeq && m.Seq <= upToSeq)
+                    .OrderByDescending(static m => m.Seq)
+                    .Select(static m => m.ProviderMessageId)
+                    .FirstOrDefault()
+                : null;
+            return Task.FromResult(id);
+        }
+    }
+
+    public Task<EnqueueActionResult?> EnqueueRecallAsync(
+        OrganizationId organizationId,
+        Guid conversationId,
+        Guid messageId,
+        MemberId requestedByMemberId,
+        DateTimeOffset now,
+        CancellationToken ct = default)
+        => Task.FromResult(this.EnqueueAction(organizationId, conversationId, messageId, OutboundJobKind.Recall, Reaction.None, now));
+
+    public Task<EnqueueActionResult?> EnqueueReactionAsync(
+        OrganizationId organizationId,
+        Guid conversationId,
+        Guid messageId,
+        MemberId requestedByMemberId,
+        Reaction reaction,
+        DateTimeOffset now,
+        CancellationToken ct = default)
+        => Task.FromResult(this.EnqueueAction(organizationId, conversationId, messageId, OutboundJobKind.React, reaction, now));
+
+    /// <summary>Seeds a fully specified message and advances the conversation head.</summary>
+    public OmniMessageRecord SeedMessage(OmniMessageRecord message)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        lock (_gate)
+        {
+            OmniConversationRecord conversation = _conversations[(message.OrganizationId, message.ConversationId)];
+            OmniMessageRecord stored = message with { Seq = conversation.LastSeq + 1 };
+            _messages[(message.OrganizationId, message.ConversationId)].Add(stored);
+            _conversations[(message.OrganizationId, message.ConversationId)] = conversation with { LastSeq = stored.Seq, LastMessageAt = stored.CreatedAt };
+            return stored;
+        }
+    }
+
     public Task<ContactAvatarState?> GetContactAvatarStateAsync(OrganizationId organizationId, Guid channelAccountId, string providerUserId, CancellationToken ct = default)
         => throw new NotSupportedException("Connector-only operation.");
 
@@ -417,7 +509,7 @@ public sealed class InMemoryOmnichannelStore : IOmnichannelStore
         }
     }
 
-    public Task CompleteOutboundJobAsync(OrganizationId organizationId, Guid jobId, string providerMessageId, CancellationToken ct = default)
+    public Task CompleteOutboundJobAsync(OrganizationId organizationId, Guid jobId, string providerMessageId, string providerCliMessageId = "", CancellationToken ct = default)
         => throw new NotSupportedException("Connector-only operation.");
 
     public Task FailOutboundJobAsync(OrganizationId organizationId, Guid jobId, string errorMessage, DateTimeOffset? retryAt, CancellationToken ct = default)
@@ -694,6 +786,84 @@ public sealed class InMemoryOmnichannelStore : IOmnichannelStore
         return OmniVisibilityPolicy.CanSee(mode, false, conversation.AssigneeMemberIds, memberId.Value);
     }
 
+    private bool Mutate(OrganizationId organizationId, Guid messageId, Func<OmniMessageRecord, OmniMessageRecord?> change)
+    {
+        lock (_gate)
+        {
+            foreach (((OrganizationId org, Guid conversationId), List<OmniMessageRecord> list) in _messages)
+            {
+                if (org != organizationId)
+                {
+                    continue;
+                }
+
+                int index = list.FindIndex(m => m.Id == messageId);
+                if (index < 0)
+                {
+                    continue;
+                }
+
+                if (list[index].Direction == MessageDirection.InternalNote || change(list[index]) is not { } updated)
+                {
+                    return false;
+                }
+
+                list[index] = updated;
+                return true;
+            }
+
+            return false;
+        }
+    }
+
+    private EnqueueActionResult? EnqueueAction(
+        OrganizationId organizationId,
+        Guid conversationId,
+        Guid messageId,
+        OutboundJobKind kind,
+        Reaction reaction,
+        DateTimeOffset now)
+    {
+        lock (_gate)
+        {
+            if (!_conversations.TryGetValue((organizationId, conversationId), out OmniConversationRecord? conversation)
+                || !_messages.TryGetValue((organizationId, conversationId), out List<OmniMessageRecord>? list)
+                || list.FirstOrDefault(m => m.Id == messageId) is not { } message)
+            {
+                return null;
+            }
+
+            bool allowed = kind == OutboundJobKind.Recall
+                ? message.Direction == MessageDirection.Outbound
+                : message.Direction != MessageDirection.InternalNote;
+            if (!allowed)
+            {
+                throw new InvalidOperationException("check_violation: message cannot be the target of this job kind.");
+            }
+
+            if (kind == OutboundJobKind.Recall
+                && (message.RecalledAt is not null || _jobs.Any(j => j.MessageId == messageId && j.Kind == OutboundJobKind.Recall && j.State != OutboundJobState.Failed)))
+            {
+                return new EnqueueActionResult(false, Guid.Empty);
+            }
+
+            Guid jobId = Guid.CreateVersion7();
+            _jobs.Add(new OutboundJobRecord
+            {
+                OrganizationId = organizationId,
+                Id = jobId,
+                ChannelAccountId = conversation.ChannelAccountId,
+                ConversationId = conversationId,
+                MessageId = messageId,
+                State = OutboundJobState.Pending,
+                DueAt = now,
+                Kind = kind,
+                Reaction = reaction,
+            });
+            return new EnqueueActionResult(true, jobId);
+        }
+    }
+
     private AppendOutboundResult? Append(
         OrganizationId organizationId,
         Guid conversationId,
@@ -701,7 +871,8 @@ public sealed class InMemoryOmnichannelStore : IOmnichannelStore
         MemberId senderMemberId,
         string body,
         MessageDirection direction,
-        OmniAttachment? attachment)
+        OmniAttachment? attachment,
+        Guid? quotedMessageId)
     {
         lock (_gate)
         {
@@ -714,7 +885,7 @@ public sealed class InMemoryOmnichannelStore : IOmnichannelStore
             OmniMessageRecord? existing = list.FirstOrDefault(m => m.ClientMessageId == clientMessageId);
             if (existing is not null)
             {
-                Guid? existingJob = _jobs.FirstOrDefault(j => j.MessageId == existing.Id)?.Id;
+                Guid? existingJob = _jobs.FirstOrDefault(j => j.MessageId == existing.Id && j.Kind == OutboundJobKind.Send)?.Id;
                 return new AppendOutboundResult(false, existing.Seq, existing.Id, existingJob);
             }
 
@@ -736,6 +907,7 @@ public sealed class InMemoryOmnichannelStore : IOmnichannelStore
                 AttachmentSizeBytes = attachment?.SizeBytes ?? 0,
                 DeliveryState = direction == MessageDirection.Outbound ? DeliveryState.Pending : DeliveryState.None,
                 CreatedAt = now,
+                QuotedMessageId = quotedMessageId,
             };
             list.Add(message);
             _conversations[(organizationId, conversationId)] = conversation with

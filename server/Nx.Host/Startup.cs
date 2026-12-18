@@ -194,6 +194,7 @@ internal static class Startup
         if (omnichannelService is not null)
         {
             _ = builder.MapHandlers(() => new OmnichannelHandlers(omnichannelService, registry));
+            _ = builder.MapHandlers(() => new OmnichannelMessageActionHandlers(omnichannelService, registry));
         }
 
         if (omniRoutingService is not null)

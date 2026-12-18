@@ -20,6 +20,9 @@ namespace Nx.Infrastructure.Omnichannel;
 /// <param name="IsSelf">True when the message was sent by the connected account itself.</param>
 /// <param name="Text">Message text; <see langword="null"/> when the content is not plain text.</param>
 /// <param name="Attachments">Attachments: provider references in version 1, re-hosted objects in version 2.</param>
+/// <param name="Kind">Version 3: <c>message</c> (or empty), <c>recall</c> or <c>reaction</c>.</param>
+/// <param name="TargetMsgId">Version 3 recall and reaction: provider id of the target message.</param>
+/// <param name="Reaction">Version 3 reaction: the <c>Reaction</c> contract value.</param>
 public sealed record ZaloInboundPayload(
     int V,
     string ThreadId,
@@ -31,7 +34,20 @@ public sealed record ZaloInboundPayload(
     long TimestampMs,
     bool IsSelf,
     string? Text,
-    IReadOnlyList<ZaloInboundAttachment> Attachments);
+    IReadOnlyList<ZaloInboundAttachment> Attachments,
+    string Kind = "",
+    string TargetMsgId = "",
+    int Reaction = 0)
+{
+    /// <summary><see cref="Kind"/> of a customer message (also the meaning of an empty kind and of versions 1 and 2).</summary>
+    public const string KindMessage = "message";
+
+    /// <summary><see cref="Kind"/> of a customer recall (undo) of <see cref="TargetMsgId"/> (version 3).</summary>
+    public const string KindRecall = "recall";
+
+    /// <summary><see cref="Kind"/> of a customer reaction to <see cref="TargetMsgId"/> (version 3); <see cref="Reaction"/> is the contract value.</summary>
+    public const string KindReaction = "reaction";
+}
 
 /// <summary>
 /// One attachment carried by <see cref="ZaloInboundPayload"/>. Version 1 carries <paramref name="Url"/> only; version 2 carries

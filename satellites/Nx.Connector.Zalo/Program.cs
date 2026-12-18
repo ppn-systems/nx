@@ -79,7 +79,7 @@ public static class Program
                 ZaloInboundMapper inbound = new(store, logger, rehoster, avatars);
                 ZaloRuntimeServices services = new(store, protector, new ZaloClientFactory(), sessionApi, inbound, TimeProvider.System, logger);
                 using ZaloRuntimeRegistry registry = new(services, leases, options.MaxAccounts);
-                ZaloCommandProcessor commands = new(store, services.ClientFactory, services.SessionApi, protector, registry, TimeProvider.System, logger);
+                ZaloCommandProcessor commands = new(store, services.ClientFactory, services.SessionApi, protector, registry, TimeProvider.System, logger, registry);
                 ZaloOutboundSender sender = new(store, registry, services.SessionApi, TimeProvider.System, options.SendMinInterval, logger, blobs, options.Media?.MaxBytes ?? ZaloMediaOptions.DefaultMaxBytes);
                 using ZaloConnectorSupervisor supervisor = new(store, listener, registry, commands, sender, leases, options.SweepInterval, TimeProvider.System, logger);
 

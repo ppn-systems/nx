@@ -9,5 +9,6 @@ namespace Nx.Abstractions.Omnichannel;
 /// <param name="ConversationId">The target conversation.</param>
 /// <param name="ClientMessageId">Client-generated idempotency id.</param>
 /// <param name="Body">Message text (trimmed, 1–4000 characters).</param>
-/// <param name="AttachmentObjectId">Attachment object id; must be <see cref="Guid.Empty"/> until media is supported.</param>
-public sealed record SendOmniReplyCommand(Guid ConversationId, Guid ClientMessageId, string Body, Guid AttachmentObjectId);
+/// <param name="AttachmentObjectId">Optional image object the organization already holds, or <see cref="Guid.Empty"/>.</param>
+/// <param name="QuotedMessageId">Message of the same conversation to quote, or <see cref="Guid.Empty"/>.</param>
+public sealed record SendOmniReplyCommand(Guid ConversationId, Guid ClientMessageId, string Body, Guid AttachmentObjectId, Guid QuotedMessageId = default);

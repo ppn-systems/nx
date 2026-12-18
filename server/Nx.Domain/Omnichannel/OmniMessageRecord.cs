@@ -54,4 +54,19 @@ public sealed record OmniMessageRecord
 
     /// <summary>UTC creation time.</summary>
     public DateTimeOffset CreatedAt { get; init; }
+
+    /// <summary>Provider client message identifier (needed with <see cref="ProviderMessageId"/> to quote, recall or react).</summary>
+    public string? ProviderCliMessageId { get; init; }
+
+    /// <summary>Quoted message in the same conversation, when this message quotes one.</summary>
+    public Guid? QuotedMessageId { get; init; }
+
+    /// <summary>UTC time the message was recalled, or <see langword="null"/>. The body is kept for history and audit.</summary>
+    public DateTimeOffset? RecalledAt { get; init; }
+
+    /// <summary>The customer's reaction to this message.</summary>
+    public Reaction CustomerReaction { get; init; }
+
+    /// <summary>The agents' reaction to this message.</summary>
+    public Reaction AgentReaction { get; init; }
 }

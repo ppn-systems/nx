@@ -269,11 +269,6 @@ public sealed class OmnichannelHandlers
         {
             result = new OmniAppendMessageResult(OpStatus.Unauthorized, Guid.Empty, 0, 0);
         }
-        else if (packet.QuotedMessageId != Guid.Empty)
-        {
-            // Quoted replies are not implemented yet; reject rather than silently dropping the quote.
-            result = new OmniAppendMessageResult(OpStatus.Invalid, Guid.Empty, 0, 0);
-        }
         else
         {
             SendOmniReplyCommand command = OmnichannelWireMapper.ToSendReplyCommand(packet);

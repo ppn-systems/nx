@@ -22,6 +22,7 @@ public sealed partial class PostgresOmnichannelStore
         MemberId senderMemberId,
         string body,
         OmniAttachment? attachment,
+        Guid? quotedMessageId = null,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(body);
@@ -33,6 +34,7 @@ public sealed partial class PostgresOmnichannelStore
             body,
             attachment,
             MessageDirection.Outbound,
+            quotedMessageId,
             ct);
     }
 
@@ -54,6 +56,7 @@ public sealed partial class PostgresOmnichannelStore
             body,
             null,
             MessageDirection.InternalNote,
+            null,
             ct);
     }
 
@@ -122,7 +125,8 @@ public sealed partial class PostgresOmnichannelStore
                     reader.GetGuid(3),
                     reader.GetString(4),
                     reader.GetString(5),
-                    attachment);
+                    attachment,
+                    await reader.ReadNullableGuidAsync(7, ct).ConfigureAwait(false));
             }
         }
     }
@@ -132,9 +136,11 @@ public sealed partial class PostgresOmnichannelStore
         OrganizationId organizationId,
         Guid jobId,
         string providerMessageId,
+        string providerCliMessageId = "",
         CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(providerMessageId);
+        ArgumentNullException.ThrowIfNull(providerCliMessageId);
 
         OrganizationDbSession session = await OrganizationDbSession
             .OpenAsync(_dataSource, organizationId, ct)
@@ -157,6 +163,7 @@ public sealed partial class PostgresOmnichannelStore
                 Add(sent, organizationId.Value);
                 Add(sent, message);
                 Add(sent, providerMessageId);
+                Add(sent, providerCliMessageId);
                 _ = await sent.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
@@ -181,6 +188,7 @@ public sealed partial class PostgresOmnichannelStore
         {
             Guid? messageId = null;
             bool permanent = false;
+            bool isSend = true;
             using (NpgsqlCommand cmd = new(OmnichannelSql.FailOutboundJob, session.Connection, session.Transaction))
             {
                 Add(cmd, organizationId.Value);
@@ -195,11 +203,13 @@ public sealed partial class PostgresOmnichannelStore
                     {
                         messageId = reader.GetGuid(0);
                         permanent = (OutboundJobState)reader.GetInt16(1) == OutboundJobState.Failed;
+                        isSend = (OutboundJobKind)reader.GetInt16(2) == OutboundJobKind.Send;
                     }
                 }
             }
 
-            if (permanent && messageId is { } message)
+            // A failed recall or reaction never marks the target message as failed.
+            if (permanent && isSend && messageId is { } message)
             {
                 using NpgsqlCommand failed = new(OmnichannelSql.MarkMessageFailed, session.Connection, session.Transaction);
                 Add(failed, organizationId.Value);
@@ -219,6 +229,7 @@ public sealed partial class PostgresOmnichannelStore
         string body,
         OmniAttachment? attachment,
         MessageDirection direction,
+        Guid? quotedMessageId,
         CancellationToken ct)
     {
         OrganizationDbSession session = await OrganizationDbSession
@@ -268,6 +279,7 @@ public sealed partial class PostgresOmnichannelStore
                 Add(insert, attachment?.SizeBytes ?? 0L);
                 Add(insert, (short)(isOutbound ? DeliveryState.Pending : DeliveryState.None));
                 Add(insert, now);
+                Add(insert, quotedMessageId);
                 created = await insert.ExecuteScalarAsync(ct).ConfigureAwait(false) is not null;
             }
 
@@ -312,6 +324,8 @@ public sealed partial class PostgresOmnichannelStore
                 Add(job, conversationId);
                 Add(job, messageId);
                 Add(job, now);
+                Add(job, (short)OutboundJobKind.Send);
+                Add(job, (short)0);
                 _ = await job.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
