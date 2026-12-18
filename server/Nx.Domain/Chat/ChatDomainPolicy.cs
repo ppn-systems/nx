@@ -27,6 +27,15 @@ public static class ChatDomainPolicy
     /// <summary>Maximum number of personal conversation labels per member.</summary>
     public const int MaxLabelsPerMember = 32;
 
+    /// <summary>Maximum number of member ids accepted in one create-channel or add-members request (default; the owner may change it).</summary>
+    public const int MaxMemberIdsPerRequest = 200;
+
+    /// <summary>Maximum trimmed character length of a <c>SearchRoomMessages</c> query (default; the owner may change it).</summary>
+    public const int MaxSearchQueryLength = 200;
+
+    /// <summary>Maximum number of rooms one conversation label may be applied to in a single upsert (default; the owner may change it).</summary>
+    public const int MaxRoomsPerLabel = 1_000;
+
     /// <summary>Maximum valid palette color index (<c>0..7</c>) for conversation labels.</summary>
     public const byte MaxLabelColorIndex = 7;
 
