@@ -30,7 +30,7 @@
         <ProjectReference Include="..\..\..\ui\Nx.UI.ViewModels\Nx.UI.ViewModels.csproj" />
         <ProjectReference Include="..\..\..\app\Nx.Desktop\Nx.Desktop.csproj" />
         <ProjectReference Include="..\..\..\app\Nx.Shell\Nx.Shell.csproj" />
-        <ProjectReference Include="..\..\..\app\Nx.Socket\Nx.Socket.csproj" />
+        <ProjectReference Include="..\..\..\client\Nx.Socket\Nx.Socket.csproj" />
     </ItemGroup>
 
 </Project>

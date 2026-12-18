@@ -22,6 +22,8 @@
 0x1020 Nx.Contracts.Identity.C2S.RegisterPushDevice | 0:Provider:PushDeviceProvider | 1:Platform:PushDevicePlatform | 2:Token:String | 3:AppId:String | 4:Locale:String
 0x1021 Nx.Contracts.Identity.S2C.RegisterPushDeviceReply | 0:Status:OpStatus | 1:DeviceId:Guid
 0x1022 Nx.Contracts.Identity.C2S.UnregisterPushDevice | 0:DeviceId:Guid
+0x1030 Nx.Contracts.Identity.C2S.ListAuditLog | 0:ActorMemberId:Guid | 1:Action:AuditAction | 2:TargetMemberId:Guid | 3:FromUnixMs:Int64 | 4:ToUnixMs:Int64 | 5:BeforeId:Guid | 6:Limit:Int32
+0x1031 Nx.Contracts.Identity.S2C.ListAuditLogReply | 0:Status:OpStatus | 1:Entries:AuditEntryWire[] | 2:HasMore:Boolean
 0x1200 Nx.Contracts.Identity.S2C.SessionRevoked | 0:DeviceSessionId:Guid | 1:Reason:SessionRevokeReason
 0x1202 Nx.Contracts.Identity.S2C.MemberPermissionsChanged | 0:RoleSlugs:String[] | 1:EffectivePermissions:String[] | 2:PermissionEpoch:Int32
 0x2000 Nx.Contracts.Chat.C2S.OpenDirectRoom | 0:PeerMemberId:Guid

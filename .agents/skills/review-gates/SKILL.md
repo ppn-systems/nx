@@ -33,7 +33,7 @@ Run this whenever `Nx.Host`, `Nx.Sidecar`, `Nx.Connector.*`, `Nx.Infrastructure`
 
 - `dotnet publish -c Release -r <rid>` of `Nx.Host` and `Nx.Sidecar` produces **no IL2xxx/IL3xxx/DAP warnings**, and the binary starts and answers a smoke check (handshake or discovery).
 - A new package went through the admission checklist (`csharp-aot` reference).
-- Native mobile client heads that trim (`Nx.iOS`, `Nx.Android`) and `Nx.Desktop` (`PublishAot=true`) publish without new trim/AOT warnings. (No Browser/WASM head exists.)
+- Native mobile client heads that trim (`Nx.iOS`, `Nx.Android`) and `Nx.Desktop` (`PublishAot=true`) publish without new trim/AOT warnings. (The chat client has no Browser/WASM head; the admin portal under `wasm/` is Blazor WebAssembly.)
 
 ## Gate 3 — Tests present
 

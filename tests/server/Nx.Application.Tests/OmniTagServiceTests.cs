@@ -354,7 +354,7 @@ public sealed class OmniTagServiceTests
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = member,
                 TargetMemberId = member,
-                Action = AuditActionKind.MemberProvisioned,
+                Action = AuditAction.MemberProvisioned,
                 CreatedAt = _time.GetUtcNow(),
             });
 }

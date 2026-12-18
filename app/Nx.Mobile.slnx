@@ -13,6 +13,6 @@
   </Folder>
   <Project Path="Nx.Android/Nx.Android.csproj" />
   <Project Path="Nx.Shell/Nx.Shell.csproj" />
-  <Project Path="Nx.Socket/Nx.Socket.csproj" />
+  <Project Path="../client/Nx.Socket/Nx.Socket.csproj" />
   <Project Path="Nx.iOS/Nx.iOS.csproj" />
 </Solution>

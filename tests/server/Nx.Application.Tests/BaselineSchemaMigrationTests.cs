@@ -19,6 +19,7 @@ public sealed class BaselineSchemaMigrationTests
     private const string OmnichannelRealtimeResourceName = "Nx.Infrastructure.Migrations.Scripts.0004_omnichannel_realtime.sql";
     private const string OmnichannelRoutingResourceName = "Nx.Infrastructure.Migrations.Scripts.0005_omnichannel_routing.sql";
     private const string OmnichannelTagsQuickRepliesResourceName = "Nx.Infrastructure.Migrations.Scripts.0006_omnichannel_tags_quick_replies.sql";
+    private const string AuditLogTargetsResourceName = "Nx.Infrastructure.Migrations.Scripts.0010_audit_log_targets.sql";
 
     private static readonly string[] s_omnichannelTenantTables =
     [
@@ -87,7 +88,7 @@ public sealed class BaselineSchemaMigrationTests
                 .OrderBy(static name => name, StringComparer.Ordinal),
         ];
 
-        Assert.Equal([BaselineResourceName, OmnichannelResourceName, PushResourceName, OmnichannelRealtimeResourceName, OmnichannelRoutingResourceName, OmnichannelTagsQuickRepliesResourceName], sqlResources);
+        Assert.Equal([BaselineResourceName, OmnichannelResourceName, PushResourceName, OmnichannelRealtimeResourceName, OmnichannelRoutingResourceName, OmnichannelTagsQuickRepliesResourceName, AuditLogTargetsResourceName], sqlResources);
 
         using Stream? stream = infrastructureAssembly.GetManifestResourceStream(BaselineResourceName);
         Assert.NotNull(stream);

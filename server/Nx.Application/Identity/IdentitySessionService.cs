@@ -135,7 +135,7 @@ public sealed class IdentitySessionService : IIdentitySessionService
         AuditLogEntry audit = AuditLogEntry.Create(
             organization.Id,
             member.Id,
-            AuditActionKind.PasswordSignInSucceeded,
+            AuditAction.PasswordSignInSucceeded,
             now,
             targetMemberId: member.Id,
             targetSessionId: newSession.Id);
@@ -222,7 +222,7 @@ public sealed class IdentitySessionService : IIdentitySessionService
             AuditLogEntry theftAudit = AuditLogEntry.Create(
                 organizationId,
                 session.MemberId,
-                AuditActionKind.TokenReuseDetected,
+                AuditAction.TokenReuseDetected,
                 now,
                 targetMemberId: session.MemberId,
                 targetSessionId: session.Id);
@@ -337,7 +337,7 @@ public sealed class IdentitySessionService : IIdentitySessionService
         AuditLogEntry audit = AuditLogEntry.Create(
             context.OrganizationId,
             context.MemberId,
-            AuditActionKind.SessionRevoked,
+            AuditAction.SessionRevoked,
             now,
             targetMemberId: context.MemberId,
             targetSessionId: allDevices ? null : context.DeviceSessionId);
@@ -414,7 +414,7 @@ public sealed class IdentitySessionService : IIdentitySessionService
         AuditLogEntry audit = AuditLogEntry.Create(
             context.OrganizationId,
             context.MemberId,
-            AuditActionKind.SessionRevoked,
+            AuditAction.SessionRevoked,
             now,
             targetMemberId: effectiveTarget,
             targetSessionId: targetSessionId);

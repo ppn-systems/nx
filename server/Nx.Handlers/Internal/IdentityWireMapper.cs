@@ -60,6 +60,53 @@ internal static class IdentityWireMapper
         return wireRoles;
     }
 
+    private const long MaxUnixMs = 253_402_300_799_999L; // 9999-12-31T23:59:59.999Z
+
+    public static bool TryToAuditLogQuery(ListAuditLog packet, out AuditLogQuery query)
+    {
+        query = new AuditLogQuery();
+        if (packet.FromUnixMs < 0 || packet.FromUnixMs > MaxUnixMs || packet.ToUnixMs < 0 || packet.ToUnixMs > MaxUnixMs)
+        {
+            return false;
+        }
+
+        query = new AuditLogQuery
+        {
+            ActorMemberId = packet.ActorMemberId == Guid.Empty ? null : new MemberId(packet.ActorMemberId),
+            Action = packet.Action,
+            TargetMemberId = packet.TargetMemberId == Guid.Empty ? null : new MemberId(packet.TargetMemberId),
+            FromUtc = packet.FromUnixMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(packet.FromUnixMs) : null,
+            ToUtc = packet.ToUnixMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(packet.ToUnixMs) : null,
+            BeforeId = packet.BeforeId == Guid.Empty ? null : packet.BeforeId,
+            Limit = packet.Limit,
+        };
+        return true;
+    }
+
+    public static AuditEntryWire[] ToWireAuditEntries(IReadOnlyList<AuditLogListItem> items)
+    {
+        AuditEntryWire[] wire = new AuditEntryWire[items.Count];
+        for (int i = 0; i < items.Count; i++)
+        {
+            AuditLogEntry e = items[i].Entry;
+            wire[i] = new AuditEntryWire
+            {
+                Id = e.Id,
+                CreatedAtUnixMs = e.CreatedAt.ToUnixTimeMilliseconds(),
+                Action = e.Action,
+                ActorMemberId = e.ActorMemberId?.Value ?? Guid.Empty,
+                ActorDisplayName = items[i].ActorDisplayName,
+                TargetKind = e.TargetKind,
+                TargetId = e.TargetId ?? Guid.Empty,
+                TargetMemberId = e.TargetMemberId?.Value ?? Guid.Empty,
+                TargetDisplayName = items[i].TargetMemberDisplayName,
+                Detail = e.DetailJson ?? string.Empty,
+            };
+        }
+
+        return wire;
+    }
+
     public static OrganizationMemberWire[] ToWireMembers(IReadOnlyList<MemberRecord> members)
     {
         if (members.Count == 0)

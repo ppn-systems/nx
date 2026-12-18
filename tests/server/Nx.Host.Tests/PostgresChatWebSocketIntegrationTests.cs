@@ -284,7 +284,7 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = memberId,
                 TargetMemberId = memberId,
-                Action = AuditActionKind.MemberProvisioned,
+                Action = AuditAction.MemberProvisioned,
                 CreatedAt = now,
             }).ConfigureAwait(false);
     }

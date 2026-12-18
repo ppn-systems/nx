@@ -14,8 +14,8 @@ description: >-
 # Nx Avalonia Client
 
 One shared codebase, three heads for four platforms: Windows and macOS (`app/Nx.Desktop`), Android
-(`app/Nx.Android`), and iOS (`app/Nx.iOS`). Linux and Browser (WASM) are not targets.
-Avalonia **12.1.x**, .NET 10, CommunityToolkit.Mvvm **8.4.x**, Nalix.SDK (`WebSocketSession` wrapped in `app/Nx.Socket`; `wss://` in production, `ws://` allowed only in local development) for all app traffic. Server-side message/room semantics belong to the `chat-domain` skill.
+(`app/Nx.Android`), and iOS (`app/Nx.iOS`). Linux and Browser (WASM) are not targets for the chat client; the admin portal under `wasm/` is Blazor WebAssembly.
+Avalonia **12.1.x**, .NET 10, CommunityToolkit.Mvvm **8.4.x**, Nalix.SDK (`WebSocketSession` wrapped in `client/Nx.Socket`; `wss://` in production, `ws://` allowed only in local development) for all app traffic. Server-side message/room semantics belong to the `chat-domain` skill.
 Packets, `WireHello`/`WireHelloReply` (`WireProtocol.Version ==`), and opcodes belong to the
 `nalix-core` skill and `contracts/Nx.Contracts.*`. This skill covers only how the client consumes
 them.
@@ -81,14 +81,14 @@ directly. Shared packet contracts come from `contracts/Nx.Contracts.*`. Details 
 
 ```
 contracts/Nx.Contracts.*   Common (WireProtocol.Version, SharedOpCode), Identity, Chat, Omnichannel, Storage
-app/Nx.Socket              Nalix.SDK wrapper, WireHello/WireHelloReply handshake, typed request APIs, reconnect/resume (no UI)
+client/Nx.Socket              Nalix.SDK wrapper, WireHello/WireHelloReply handshake, typed request APIs, reconnect/resume (no UI)
 ui/Nx.UI.Core              local store (SQLite), media cache, server registry, discovery+Tenant Registry verify, platform interfaces (no Avalonia)
 ui/Nx.UI.ViewModels        CommunityToolkit.Mvvm VMs; depends on Nx.UI.Core only (no Avalonia controls)
 ui/Nx.UI.Components        AXAML views, controls, themes, converters, DataTemplates (Avalonia)
 app/Nx.Shell               shared Avalonia Application, composition root, FluentTheme, Inter font
 app/Nx.Desktop             Windows + macOS head (Native AOT)
 app/Nx.Android / app/Nx.iOS   thin mobile heads: lifetime, push, secure store, deep links
-tests/app/Nx.Socket.Tests  Nx.Socket unit and protocol tests
+tests/client/Nx.Socket.Tests  Nx.Socket unit and protocol tests
 tests/app/Nx.UI.Tests      xunit 2.9.x + Avalonia.Headless + Avalonia.Skia view and ViewModel tests
 ```
 

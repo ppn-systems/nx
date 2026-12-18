@@ -1,13 +1,16 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
-namespace Nx.Domain.Identity;
+namespace Nx.Contracts.Identity;
 
 /// <summary>
 /// Append-only audit action recorded for identity and session lifecycle events.
 /// </summary>
-public enum AuditActionKind : short
+public enum AuditAction : byte
 {
+    /// <summary>No action (used as "any" in filters).</summary>
+    None = 0,
+
     /// <summary>One or more device sessions were revoked.</summary>
     SessionRevoked = 3,
 

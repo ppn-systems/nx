@@ -1,0 +1,21 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Abstractions.Context;
+using Nx.Contracts.Common;
+using Nx.Domain.Identity;
+
+namespace Nx.Abstractions.Identity;
+
+/// <summary>Application service exposing the organization audit log to holders of <c>compliance.audit.read</c>.</summary>
+public interface IAuditLogService
+{
+    /// <summary>Lists one page of audit entries; <c>HasMore</c> is true when older entries remain.</summary>
+    Task<(OpStatus Status, IReadOnlyList<AuditLogListItem> Items, bool HasMore)> ListAsync(
+        RequestContext context,
+        AuditLogQuery query,
+        CancellationToken ct = default);
+}

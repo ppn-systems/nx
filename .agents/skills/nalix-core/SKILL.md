@@ -21,7 +21,7 @@ inbox/outbox tables + `LISTEN/NOTIFY` (+ periodic sweep).
 ## Non-negotiables
 
 - **Nalix stays behind the seam.** Only the adapter layers (`server/Nx.Handlers` and `server/Nx.Host` on the
-  server; `app/Nx.Socket` on the client) may reference `Nalix.*`. Domain, application, and UI layers
+  server; `client/Nx.Socket` on the client) may reference `Nalix.*`. Domain, application, and UI layers
   (`Nx.Domain`, `Nx.Abstractions`, `Nx.Application`, `Nx.UI.*`, `Nx.Shell`) never reference `Nalix.*`.
   Contracts (`Nx.Contracts.*`) hold the shared packets, `*OpCode` constants, `OpStatus`, `MutationResult`,
   and `WireProtocol.Version`.
@@ -93,8 +93,8 @@ the built-ins to re-order. Detail: `reference/handlers-and-middleware.md`.
 ## Decisions (with one-line rationale)
 
 - **Transports:** WebSocket (`MapWebSocket<DefaultProtocol>()` on `/ws/` on server, `WebSocketSession` in
-  `app/Nx.Socket` on client) is the **sole** realtime transport across all 4 client platforms (Windows,
-  macOS, Android, iOS — no Browser WASM head). *Works uniformly through Cloudflare Tunnel, L7 proxies,
+  `client/Nx.Socket` on client) is the **sole** realtime transport across all 4 client platforms (Windows,
+  macOS, Android, iOS — the chat client has no Browser WASM head; the admin portal under `wasm/` is Blazor WebAssembly). *Works uniformly through Cloudflare Tunnel, L7 proxies,
   firewalls, and mobile NATs.*
 - **TLS for WSS ends at the reverse proxy.** The Nalix WS listener has no TLS. Nalix AEAD still runs inside.
   *Pinning, not TLS, is what stops a fake server.*

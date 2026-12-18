@@ -139,7 +139,7 @@ public sealed class ServerBootstrapService
         AuditLogEntry audit = AuditLogEntry.Create(
             organization.Id,
             ownerMemberId,
-            AuditActionKind.OrganizationBootstrapped,
+            AuditAction.OrganizationBootstrapped,
             now,
             targetMemberId: ownerMemberId);
 

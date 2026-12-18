@@ -171,7 +171,8 @@ public static class Program
                     notifier,
                     TimeProvider.System,
                     loggerFactory.CreateLogger<OmniQuickReplyService>()),
-                pushDeviceService: new PushDeviceService(pushStore));
+                pushDeviceService: new PushDeviceService(pushStore),
+                auditLogService: new AuditLogService(store));
 
             await using (runtime.ConfigureAwait(false))
             {

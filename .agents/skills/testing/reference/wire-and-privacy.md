@@ -29,7 +29,7 @@
 
 - `WireProtocol.Version` (`public const ushort Version = 1;` in `Nx.Contracts.Common`) is compared strictly for **exact equality (`==`)** in `C2S/WireHello` (`ProtocolVersion`, `ClientPlatform`, `Build`) → `S2C/WireHelloReply` (`WireHelloStatus`, `RequiredVersion`), never `>=` or `min..max` ranges.
 - Handshake tests: matching `WireProtocol.Version` succeeds; mismatch returns `WireHelloReply` with `VersionMismatch` and `RequiredVersion` and disconnects; repeat `WireHello` returns `WireHelloStatus.AlreadyNegotiated`; `ProtocolGateMiddleware` (order 10) allows only Nalix `<0x0100`, `WireHello`, and negotiated connections, disconnecting otherwise.
-- `Nx.Socket.Tests` tests server→client packets and `WireHello` handshake handling. (No Browser/WASM head or TS SDK exists.)
+- `Nx.Socket.Tests` tests server→client packets and `WireHello` handshake handling. (The chat client has no Browser/WASM head; the admin portal under `wasm/` is Blazor WebAssembly. No TS SDK exists.)
 
 ## Push payload privacy
 

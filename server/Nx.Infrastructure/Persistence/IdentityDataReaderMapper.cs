@@ -145,6 +145,7 @@ internal static class IdentityDataReaderMapper
         Guid? actorGuid = await reader.ReadNullableGuidAsync(2, ct).ConfigureAwait(false);
         Guid? targetGuid = await reader.ReadNullableGuidAsync(3, ct).ConfigureAwait(false);
         Guid? sessionGuid = await reader.ReadNullableGuidAsync(4, ct).ConfigureAwait(false);
+        Guid? targetId = await reader.ReadNullableGuidAsync(9, ct).ConfigureAwait(false);
         string? detailJson = await reader.ReadNullableStringAsync(6, ct).ConfigureAwait(false);
         DateTimeOffset createdAt = await reader.GetFieldValueAsync<DateTimeOffset>(7, ct).ConfigureAwait(false);
 
@@ -155,9 +156,22 @@ internal static class IdentityDataReaderMapper
             ActorMemberId = actorGuid is { } a ? new MemberId(a) : null,
             TargetMemberId = targetGuid is { } t ? new MemberId(t) : null,
             TargetSessionId = sessionGuid is { } s ? new DeviceSessionId(s) : null,
-            Action = (AuditActionKind)reader.GetInt16(5),
+            Action = (AuditAction)(byte)reader.GetInt16(5),
             DetailJson = detailJson,
             CreatedAt = createdAt,
+            TargetKind = (AuditTargetKind)(byte)reader.GetInt16(8),
+            TargetId = targetId,
+        };
+    }
+
+    public static async Task<AuditLogListItem> ReadAuditLogListItemAsync(NpgsqlDataReader reader, CancellationToken ct)
+    {
+        AuditLogEntry entry = await ReadAuditLogEntryAsync(reader, ct).ConfigureAwait(false);
+        return new AuditLogListItem
+        {
+            Entry = entry,
+            ActorDisplayName = reader.GetString(10),
+            TargetMemberDisplayName = reader.GetString(11),
         };
     }
 }
