@@ -130,6 +130,27 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.PollModal = new CreatePollModalViewModel(
             _loc,
             this.SendPlainMessageDirectAsync);
+        this.QuickReplyLibrary = new QuickReplyLibraryViewModel(
+            _session,
+            () => _cache.QuickReplies,
+            this.ApplyUpdatedQuickReplies,
+            this.InsertQuickReply,
+            () => this.CanHandleOmnichannel,
+            () => this.CanManageSharedQuickReplies,
+            () => this.OmnichannelErrorText = string.Empty,
+            status => this.FailOmnichannelAction(status, OmnichannelErrorKind.QuickReply));
+        this.AddMembersModal = new AddRoomMembersModalViewModel(
+            _session,
+            _loc,
+            () => _cache.FindRoom(this.ActiveRoomId) is not null && this.IsGroupOrChannel,
+            () => this.ActiveRoomId,
+            () => this.Account.MemberId,
+            () => _cache.ActiveMembers,
+            async ct =>
+            {
+                IReadOnlyList<ConversationMemberItem> members = await this.ReloadActiveRoomMembersAsync(ct).ConfigureAwait(true);
+                this.ActiveRoomMemberCountText = _loc.FormatMemberCount(members.Count);
+            });
         _avatars = new AvatarBytesHydrator(_session, _dispatcher);
         this.Contacts = new ContactsViewModel(
             _session,
@@ -207,6 +228,12 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     /// <summary>Create Poll modal controller.</summary>
     public CreatePollModalViewModel PollModal { get; }
+
+    /// <summary>Quick-reply library: toolbar flyout list, search and create/edit/delete editor.</summary>
+    public QuickReplyLibraryViewModel QuickReplyLibrary { get; }
+
+    /// <summary>Add Members modal controller for the active group or channel.</summary>
+    public AddRoomMembersModalViewModel AddMembersModal { get; }
 
     /// <summary>Intra-organization Contacts, Joined Groups, Friend Requests &amp; Group Invitations controller.</summary>
     public ContactsViewModel Contacts { get; }
@@ -855,7 +882,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.ApplyOmnichannelPermissions(_session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty);
         _cache.ReplaceMetadata(rooms, replies);
         this.DrawerQuickReplies.ReplaceAll(replies);
-        this.RebuildQuickReplyEntries(replies);
+        this.QuickReplyLibrary.Rebuild(replies);
         this.Labels.ApplyLabels(labels);
         this.OmnichannelLabels.ApplyLabels(omnichannelLabels);
         await this.Contacts.RefreshAsync(ct).ConfigureAwait(true);

@@ -123,7 +123,7 @@ public sealed partial class WorkspaceViewModel
             this.DeleteMessageForMeCore,
             this.OpenPhotoViewer,
             room.AvatarBytes ?? this.ActiveRoomAvatarBytes,
-            () => this.OpenAddMembersCommand.Execute(null),
+            () => this.AddMembersModal.OpenCommand.Execute(null),
             this.DownloadMessageAttachmentAsync,
             this.OpenAttachmentFolderAsync,
             msgId => _cache.TryGetSavedAttachmentPath(msgId, out string? saved) ? saved : null,

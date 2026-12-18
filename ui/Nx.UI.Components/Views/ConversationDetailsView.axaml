@@ -279,7 +279,7 @@
                         </Button>
 
                         <!-- Add members (Group only) -->
-                        <Button Command="{Binding OpenAddMembersCommand}"
+                        <Button Command="{Binding AddMembersModal.OpenCommand}"
                                 IsVisible="{Binding IsGroupOrChannel}"
                                 Width="64"
                                 Padding="4,6"
@@ -1165,7 +1165,7 @@
 
                 <!-- 2. < Members Sub-Pane -->
                 <StackPanel IsVisible="{Binding IsDetailsMembers}" Spacing="10" Margin="14,12">
-                    <Button Command="{Binding OpenAddMembersCommand}"
+                    <Button Command="{Binding AddMembersModal.OpenCommand}"
                             HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Center"
                             Padding="10,8"

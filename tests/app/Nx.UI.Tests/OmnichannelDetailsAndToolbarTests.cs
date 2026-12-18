@@ -200,23 +200,23 @@ public sealed class OmnichannelDetailsAndToolbarTests
 
                 await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
 
-                int originalCount = vm.QuickReplyEntries.Count;
-                vm.OpenNewQuickReplyEditorCommand.Execute(null);
-                Assert.True(vm.IsQuickReplyEditorOpen);
+                int originalCount = vm.QuickReplyLibrary.QuickReplyEntries.Count;
+                vm.QuickReplyLibrary.OpenNewQuickReplyEditorCommand.Execute(null);
+                Assert.True(vm.QuickReplyLibrary.IsQuickReplyEditorOpen);
 
-                vm.QuickReplyShortcutInput = "lichhen";
-                vm.QuickReplyTitleInput = "Appointment";
-                vm.QuickReplyContentInput = "We confirmed your demo slot at 14:00.";
-                await vm.SaveQuickReplyCommand.ExecuteAsync(null).ConfigureAwait(true);
+                vm.QuickReplyLibrary.QuickReplyShortcutInput = "lichhen";
+                vm.QuickReplyLibrary.QuickReplyTitleInput = "Appointment";
+                vm.QuickReplyLibrary.QuickReplyContentInput = "We confirmed your demo slot at 14:00.";
+                await vm.QuickReplyLibrary.SaveQuickReplyCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-                Assert.False(vm.IsQuickReplyEditorOpen);
-                Assert.Equal(originalCount + 1, vm.QuickReplyEntries.Count);
+                Assert.False(vm.QuickReplyLibrary.IsQuickReplyEditorOpen);
+                Assert.Equal(originalCount + 1, vm.QuickReplyLibrary.QuickReplyEntries.Count);
 
                 // Search filter inside toolbar flyout.
-                vm.QuickReplySearchQuery = "lichhen";
-                _ = Assert.Single(vm.FilteredQuickReplyEntries);
-                Assert.True(vm.HasFilteredQuickReplies);
-                vm.QuickReplySearchQuery = string.Empty;
+                vm.QuickReplyLibrary.QuickReplySearchQuery = "lichhen";
+                _ = Assert.Single(vm.QuickReplyLibrary.FilteredQuickReplyEntries);
+                Assert.True(vm.QuickReplyLibrary.HasFilteredQuickReplies);
+                vm.QuickReplyLibrary.QuickReplySearchQuery = string.Empty;
 
                 // Slash autocomplete picks up the new quick reply immediately.
                 vm.ComposerText = "/lich";
@@ -224,19 +224,19 @@ public sealed class OmnichannelDetailsAndToolbarTests
                 Assert.Contains(vm.Suggestions, s => string.Equals(s.TriggerToken, "/lichhen", StringComparison.Ordinal));
 
                 // Edit and insert into composer.
-                QuickReplyEntryViewModel added = vm.QuickReplyEntries.First(q => q.Shortcut == "/lichhen");
+                QuickReplyEntryViewModel added = vm.QuickReplyLibrary.QuickReplyEntries.First(q => q.Shortcut == "/lichhen");
                 added.EditCommand.Execute(null);
-                Assert.True(vm.IsQuickReplyEditorOpen);
-                vm.QuickReplyContentInput = "Updated demo slot at 15:30.";
-                await vm.SaveQuickReplyCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.True(vm.QuickReplyLibrary.IsQuickReplyEditorOpen);
+                vm.QuickReplyLibrary.QuickReplyContentInput = "Updated demo slot at 15:30.";
+                await vm.QuickReplyLibrary.SaveQuickReplyCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-                QuickReplyEntryViewModel edited = vm.QuickReplyEntries.First(q => q.Shortcut == "/lichhen");
+                QuickReplyEntryViewModel edited = vm.QuickReplyLibrary.QuickReplyEntries.First(q => q.Shortcut == "/lichhen");
                 edited.InsertCommand.Execute(null);
                 Assert.Equal("Updated demo slot at 15:30.", vm.ComposerText);
 
                 // Delete template.
                 await edited.DeleteCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.Equal(originalCount, vm.QuickReplyEntries.Count);
+                Assert.Equal(originalCount, vm.QuickReplyLibrary.QuickReplyEntries.Count);
             }
         }
     }
