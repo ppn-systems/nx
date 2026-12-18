@@ -16,7 +16,7 @@ namespace Nx.Sidecar.Tests;
 [Trait("Category", "Integration")]
 public sealed class AwsS3ObjectUrlPresignerMinioTests : IAsyncLifetime
 {
-    private readonly MinioContainer _minio = new MinioBuilder().WithImage("minio/minio:RELEASE.2024-12-18T13-15-44Z").Build();
+    private readonly MinioContainer _minio = new MinioBuilder().WithImage("quay.io/minio/minio:RELEASE.2024-12-18T13-15-44Z").Build();
 
     public Task InitializeAsync() => _minio.StartAsync();
 
