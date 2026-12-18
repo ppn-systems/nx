@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -26,6 +27,7 @@ public sealed partial class ConversationLabelManagerViewModel : ObservableObject
     private readonly Action _onLabelsOrFiltersChanged;
     private readonly HashSet<Guid> _checkedFilterLabelIds = [];
     private Guid _editingLabelId;
+    private readonly Func<OpStatus, string>? _saveFailureText;
     private bool _suppressFilterCallback;
 
     /// <summary>Initializes a new <see cref="ConversationLabelManagerViewModel"/>.</summary>
@@ -34,7 +36,8 @@ public sealed partial class ConversationLabelManagerViewModel : ObservableObject
         LocalizationService localization,
         Func<IReadOnlyList<ConversationRoomItem>> getRooms,
         Action onLabelsOrFiltersChanged,
-        bool isOrganizationScoped = false)
+        bool isOrganizationScoped = false,
+        Func<OpStatus, string>? saveFailureText = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(localization);
@@ -46,6 +49,7 @@ public sealed partial class ConversationLabelManagerViewModel : ObservableObject
         _getRooms = getRooms;
         _onLabelsOrFiltersChanged = onLabelsOrFiltersChanged;
         this.IsOrganizationScoped = isOrganizationScoped;
+        _saveFailureText = saveFailureText;
 
         for (byte i = 0; i < 8; i++)
         {
@@ -124,6 +128,18 @@ public sealed partial class ConversationLabelManagerViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasValidationError))]
     public partial string ValidationError { get; set; } = string.Empty;
+
+    /// <summary>Whether the member may create, edit and archive labels. Defaults to <see langword="true"/> for personal labels.</summary>
+    [ObservableProperty]
+    public partial bool CanManage { get; set; } = true;
+
+    /// <summary>Neutral localized error from the last list action (archive), or empty.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasActionError))]
+    public partial string ActionError { get; set; } = string.Empty;
+
+    /// <summary>True when <see cref="ActionError"/> is non-empty.</summary>
+    public bool HasActionError => !string.IsNullOrEmpty(this.ActionError);
 
     /// <summary>True when <see cref="ValidationError"/> is non-empty.</summary>
     public bool HasValidationError => !string.IsNullOrEmpty(this.ValidationError);
@@ -235,6 +251,7 @@ public sealed partial class ConversationLabelManagerViewModel : ObservableObject
         this.IsEditing = false;
         this.IsExistingLabel = false;
         this.ValidationError = string.Empty;
+        this.ActionError = string.Empty;
         this.IsModalOpen = true;
     }
 
@@ -299,6 +316,11 @@ public sealed partial class ConversationLabelManagerViewModel : ObservableObject
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task SaveLabelAsync(CancellationToken ct)
     {
+        if (!this.CanManage)
+        {
+            return;
+        }
+
         string trimmed = (this.DraftName ?? string.Empty).Trim();
         if (string.IsNullOrEmpty(trimmed))
         {
@@ -331,7 +353,9 @@ public sealed partial class ConversationLabelManagerViewModel : ObservableObject
 
         if (status != OpStatus.Ok || saved is null)
         {
-            this.ValidationError = _loc.Get("LabelDuplicateOrFailedError");
+            this.ValidationError = _saveFailureText is not null
+                ? _saveFailureText(status == OpStatus.Ok ? OpStatus.Fault : status)
+                : _loc.Get("LabelDuplicateOrFailedError");
             return;
         }
 
@@ -371,9 +395,29 @@ public sealed partial class ConversationLabelManagerViewModel : ObservableObject
 
     private async Task DeleteLabelAsync(Guid labelId)
     {
+        if (!this.CanManage)
+        {
+            return;
+        }
+
+        // Optimistic removal; the exact previous items are restored when the server refuses.
+        List<ConversationLabelOptionViewModel> previous = [.. this.Items];
+        this.ActionError = string.Empty;
+        _suppressFilterCallback = true;
+        this.Items.ReplaceAll([.. previous.Where(o => o.LabelId != labelId)]);
+        _suppressFilterCallback = false;
+
         OpStatus status = await _session.DeleteLabelAsync(labelId).ConfigureAwait(true);
         if (status != OpStatus.Ok)
         {
+            _suppressFilterCallback = true;
+            this.Items.ReplaceAll(previous);
+            _suppressFilterCallback = false;
+            if (_saveFailureText is not null)
+            {
+                this.ActionError = _saveFailureText(status);
+            }
+
             return;
         }
 

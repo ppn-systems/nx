@@ -18,17 +18,28 @@ public sealed class QuickReplyEntryViewModel
         QuickReplyTemplate template,
         Action<QuickReplyTemplate> onInsert,
         Action<QuickReplyTemplate> onEdit,
-        Func<string, Task> onDelete)
+        Func<Guid, Task> onDelete,
+        bool canModify = true)
     {
         ArgumentNullException.ThrowIfNull(template);
         this.Template = template;
         this.InsertCommand = new RelayCommand(() => onInsert(this.Template));
-        this.EditCommand = new RelayCommand(() => onEdit(this.Template));
-        this.DeleteCommand = new AsyncRelayCommand(() => onDelete(this.Template.Shortcut));
+        this.CanModify = canModify;
+        this.EditCommand = new RelayCommand(() => onEdit(this.Template), () => this.CanModify);
+        this.DeleteCommand = new AsyncRelayCommand(() => onDelete(this.Template.Id), () => this.CanModify);
     }
 
     /// <summary>Underlying quick-reply template.</summary>
     public QuickReplyTemplate Template { get; }
+
+    /// <summary>
+    /// Whether the signed-in member may edit or delete this reply (organization replies need the manage permission,
+    /// every write needs the handle permission). The edit and delete actions are hidden and disabled otherwise.
+    /// </summary>
+    public bool CanModify { get; }
+
+    /// <summary>Whether this reply is shared with the whole organization.</summary>
+    public bool IsShared => this.Template.Scope == Nx.Contracts.Omnichannel.QuickReplyScope.Organization;
 
     /// <summary>Trigger shortcut (for example <c>/chaomung</c>).</summary>
     public string Shortcut => this.Template.Shortcut;

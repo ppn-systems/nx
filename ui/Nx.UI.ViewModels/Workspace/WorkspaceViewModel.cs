@@ -96,6 +96,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _session.LabelsChanged += this.OnSessionLabelsChanged;
         _session.OmnichannelLabelsChanged += this.OnSessionOmnichannelLabelsChanged;
         _session.OmnichannelConversationChanged += this.OnSessionOmnichannelConversationChanged;
+        _session.QuickRepliesChanged += this.OnSessionQuickRepliesChanged;
+        _session.OmnichannelPermissionsChanged += this.OnSessionOmnichannelPermissionsChanged;
+        _omniPermissions = _session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty;
         _session.ContactsChanged += this.OnSessionContactsChanged;
         _loc.LocaleChanged += this.OnLocaleChanged;
 
@@ -109,7 +112,11 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             _loc,
             () => this.GetRoomsForSection(WorkspaceSection.Omnichannel),
             this.OnOmnichannelLabelsOrFiltersChanged,
-            isOrganizationScoped: true);
+            isOrganizationScoped: true,
+            saveFailureText: status => this.OmnichannelErrorFor(status, OmnichannelErrorKind.Tag))
+        {
+            CanManage = _omniPermissions.CanAssign,
+        };
         this.ShareModal = new ShareMessageModalViewModel(
             _loc,
             this.ForwardMessageToRoomsCoreAsync);
@@ -797,6 +804,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         IReadOnlyList<ConversationLabelItem> labels = await _session.LoadLabelsAsync(ct).ConfigureAwait(true);
         IReadOnlyList<ConversationLabelItem> omnichannelLabels = await _session.LoadOmnichannelLabelsAsync(ct).ConfigureAwait(true);
 
+        this.ApplyOmnichannelPermissions(_session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty);
         _cache.ReplaceMetadata(rooms, replies);
         this.DrawerQuickReplies.ReplaceAll(replies);
         this.RebuildQuickReplyEntries(replies);
@@ -993,6 +1001,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _session.LabelsChanged -= this.OnSessionLabelsChanged;
         _session.OmnichannelLabelsChanged -= this.OnSessionOmnichannelLabelsChanged;
         _session.OmnichannelConversationChanged -= this.OnSessionOmnichannelConversationChanged;
+        _session.QuickRepliesChanged -= this.OnSessionQuickRepliesChanged;
+        _session.OmnichannelPermissionsChanged -= this.OnSessionOmnichannelPermissionsChanged;
         _session.ContactsChanged -= this.OnSessionContactsChanged;
         _loc.LocaleChanged -= this.OnLocaleChanged;
         await _session.DisposeAsync().ConfigureAwait(true);
