@@ -26,6 +26,12 @@ public static class IdentityValidationPolicy
     /// <summary>Maximum allowed character length for a member phone number.</summary>
     public const int MaxPhoneNumberLength = 32;
 
+    /// <summary>Maximum allowed character length for a member password (bounds PBKDF2 input cost).</summary>
+    public const int MaxPasswordLength = 256;
+
+    /// <summary>Maximum stored character length for a device name.</summary>
+    public const int MaxDeviceNameLength = 80;
+
     /// <summary>Minimum allowed character length for a member password.</summary>
     public const int MinPasswordLength = 8;
 
@@ -64,7 +70,7 @@ public static class IdentityValidationPolicy
 
     /// <summary>Returns <see langword="true"/> if <paramref name="password"/> meets minimum non-whitespace length requirements.</summary>
     public static bool IsValidPassword(string? password)
-        => !string.IsNullOrWhiteSpace(password) && password.Length >= MinPasswordLength;
+        => !string.IsNullOrWhiteSpace(password) && password.Length >= MinPasswordLength && password.Length <= MaxPasswordLength;
 
     /// <summary>Attempts to trim and validate a member display name.</summary>
     public static bool TryNormalizeDisplayName(string? raw, out string normalized)

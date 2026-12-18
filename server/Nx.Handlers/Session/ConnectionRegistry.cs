@@ -40,6 +40,18 @@ internal sealed class ConnectionRegistry : IDisposable
         return _states.TryAdd(connection.ConnectionId, state);
     }
 
+    public bool TryGetAuthGate(ulong connectionId, out SemaphoreSlim gate)
+    {
+        if (_states.TryGetValue(connectionId, out ConnectionState? state))
+        {
+            gate = state.AuthGate;
+            return true;
+        }
+
+        gate = null!;
+        return false;
+    }
+
     public bool HasNegotiated(ulong connectionId) => _states.ContainsKey(connectionId);
 
     public void BindPrincipal(IConnection connection, AuthenticatedPrincipal principal)
