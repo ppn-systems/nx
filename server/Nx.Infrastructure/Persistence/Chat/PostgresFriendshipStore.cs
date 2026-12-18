@@ -49,16 +49,16 @@ public sealed class PostgresFriendshipStore : IFriendshipStore
         CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(ChatSql.ListFriends, session.Connection, session.Transaction);
-            _ = cmd.Parameters.AddWithValue(organizationId.Value);
-            _ = cmd.Parameters.AddWithValue(memberId.Value);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.ListFriends);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(memberId.Value);
 
             List<FriendContactRecord> list = [];
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
                 while (await reader.ReadAsync(ct).ConfigureAwait(false))
@@ -192,18 +192,18 @@ public sealed class PostgresFriendshipStore : IFriendshipStore
         CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
             string sql = accept ? ChatSql.AcceptFriendRequestById : ChatSql.RejectFriendRequestById;
-            using NpgsqlCommand cmd = new(sql, session.Connection, session.Transaction);
-            _ = cmd.Parameters.AddWithValue(organizationId.Value);
-            _ = cmd.Parameters.AddWithValue(requestId.Value);
-            _ = cmd.Parameters.AddWithValue(recipientId.Value);
-            _ = cmd.Parameters.AddWithValue(nowUtc);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(sql);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(requestId.Value);
+            _ = first.Parameters.AddWithValue(recipientId.Value);
+            _ = first.Parameters.AddWithValue(nowUtc);
 
-            object? scalar = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
+            object? scalar = await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false);
             if (scalar is not Guid senderGuid)
             {
                 return (false, MemberId.Empty);
@@ -234,17 +234,17 @@ public sealed class PostgresFriendshipStore : IFriendshipStore
         CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(ChatSql.CancelFriendRequestById, session.Connection, session.Transaction);
-            _ = cmd.Parameters.AddWithValue(organizationId.Value);
-            _ = cmd.Parameters.AddWithValue(requestId.Value);
-            _ = cmd.Parameters.AddWithValue(senderId.Value);
-            _ = cmd.Parameters.AddWithValue(nowUtc);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.CancelFriendRequestById);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(requestId.Value);
+            _ = first.Parameters.AddWithValue(senderId.Value);
+            _ = first.Parameters.AddWithValue(nowUtc);
 
-            object? scalar = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
+            object? scalar = await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false);
             if (scalar is not Guid recipientGuid)
             {
                 return (false, MemberId.Empty);
@@ -263,16 +263,16 @@ public sealed class PostgresFriendshipStore : IFriendshipStore
         CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(ChatSql.DeleteFriendship, session.Connection, session.Transaction);
-            _ = cmd.Parameters.AddWithValue(organizationId.Value);
-            _ = cmd.Parameters.AddWithValue(memberId.Value);
-            _ = cmd.Parameters.AddWithValue(peerMemberId.Value);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.DeleteFriendship);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(memberId.Value);
+            _ = first.Parameters.AddWithValue(peerMemberId.Value);
 
-            int rows = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            int rows = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
             return rows > 0;
         }
@@ -285,17 +285,17 @@ public sealed class PostgresFriendshipStore : IFriendshipStore
         CancellationToken ct)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
             string sql = isIncoming ? ChatSql.ListIncomingFriendRequests : ChatSql.ListOutgoingFriendRequests;
-            using NpgsqlCommand cmd = new(sql, session.Connection, session.Transaction);
-            _ = cmd.Parameters.AddWithValue(organizationId.Value);
-            _ = cmd.Parameters.AddWithValue(memberId.Value);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(sql);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(memberId.Value);
 
             List<FriendRequestRecord> list = [];
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
                 while (await reader.ReadAsync(ct).ConfigureAwait(false))

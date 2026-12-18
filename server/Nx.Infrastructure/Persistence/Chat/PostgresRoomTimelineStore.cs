@@ -329,18 +329,18 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
         CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(ChatSql.MarkRoomRead, session.Connection, session.Transaction);
-            _ = cmd.Parameters.AddWithValue(organizationId.Value);
-            _ = cmd.Parameters.AddWithValue(roomId.Value);
-            _ = cmd.Parameters.AddWithValue(memberId.Value);
-            _ = cmd.Parameters.AddWithValue(upToRoomSeq);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.MarkRoomRead);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(roomId.Value);
+            _ = first.Parameters.AddWithValue(memberId.Value);
+            _ = first.Parameters.AddWithValue(upToRoomSeq);
 
             (long LastReadSeq, int MentionCount)? result = null;
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
                 if (await reader.ReadAsync(ct).ConfigureAwait(false))
@@ -361,16 +361,16 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
         CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(ChatSql.SyncRooms, session.Connection, session.Transaction);
-            _ = cmd.Parameters.AddWithValue(organizationId.Value);
-            _ = cmd.Parameters.AddWithValue(memberId.Value);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.SyncRooms);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(memberId.Value);
 
             List<RoomSummaryRecord> summaries = [];
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
                 while (await reader.ReadAsync(ct).ConfigureAwait(false))
@@ -392,16 +392,16 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
         CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
             long headSeq;
-            using (NpgsqlCommand headCmd = new(ChatSql.GetRoomHeadSeq, session.Connection, session.Transaction))
             {
-                _ = headCmd.Parameters.AddWithValue(organizationId.Value);
-                _ = headCmd.Parameters.AddWithValue(roomId.Value);
-                object? scalar = await headCmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
+                NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.GetRoomHeadSeq);
+                _ = first.Parameters.AddWithValue(organizationId.Value);
+                _ = first.Parameters.AddWithValue(roomId.Value);
+                object? scalar = await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false);
                 headSeq = scalar is long value ? value : 0L;
             }
 
@@ -465,19 +465,19 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
         CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
             List<MessageRecord> rows = [];
-            using (NpgsqlCommand cmd = new(ChatSql.GetRoomHistoryBefore, session.Connection, session.Transaction))
             {
-                _ = cmd.Parameters.AddWithValue(organizationId.Value);
-                _ = cmd.Parameters.AddWithValue(roomId.Value);
-                _ = cmd.Parameters.AddWithValue(beforeRoomSeq);
-                _ = cmd.Parameters.AddWithValue(limit + 1);
+                NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.GetRoomHistoryBefore);
+                _ = first.Parameters.AddWithValue(organizationId.Value);
+                _ = first.Parameters.AddWithValue(roomId.Value);
+                _ = first.Parameters.AddWithValue(beforeRoomSeq);
+                _ = first.Parameters.AddWithValue(limit + 1);
 
-                NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
                 {
                     while (await reader.ReadAsync(ct).ConfigureAwait(false))

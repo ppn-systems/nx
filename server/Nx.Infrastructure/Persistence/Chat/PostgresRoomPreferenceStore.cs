@@ -38,20 +38,20 @@ public sealed class PostgresRoomPreferenceStore : IRoomPreferenceStore
         CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(ChatSql.UpdateRoomPreference, session.Connection, session.Transaction);
-            _ = cmd.Parameters.AddWithValue(organizationId.Value);
-            _ = cmd.Parameters.AddWithValue(roomId.Value);
-            _ = cmd.Parameters.AddWithValue(memberId.Value);
-            _ = cmd.Parameters.AddWithValue(isPinned);
-            _ = cmd.Parameters.AddWithValue((object?)pinnedAtUtc ?? DBNull.Value);
-            _ = cmd.Parameters.AddWithValue((object?)mutedUntilUtc ?? DBNull.Value);
-            _ = cmd.Parameters.AddWithValue(isHidden);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.UpdateRoomPreference);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(roomId.Value);
+            _ = first.Parameters.AddWithValue(memberId.Value);
+            _ = first.Parameters.AddWithValue(isPinned);
+            _ = first.Parameters.AddWithValue((object?)pinnedAtUtc ?? DBNull.Value);
+            _ = first.Parameters.AddWithValue((object?)mutedUntilUtc ?? DBNull.Value);
+            _ = first.Parameters.AddWithValue(isHidden);
 
-            object? scalar = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
+            object? scalar = await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
             return scalar is not null;
         }
@@ -66,17 +66,17 @@ public sealed class PostgresRoomPreferenceStore : IRoomPreferenceStore
         CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(ChatSql.ClearRoomHistory, session.Connection, session.Transaction);
-            _ = cmd.Parameters.AddWithValue(organizationId.Value);
-            _ = cmd.Parameters.AddWithValue(roomId.Value);
-            _ = cmd.Parameters.AddWithValue(memberId.Value);
-            _ = cmd.Parameters.AddWithValue(upToRoomSeq);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.ClearRoomHistory);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(roomId.Value);
+            _ = first.Parameters.AddWithValue(memberId.Value);
+            _ = first.Parameters.AddWithValue(upToRoomSeq);
 
-            object? scalar = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
+            object? scalar = await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
             return scalar is not null;
         }
@@ -90,17 +90,17 @@ public sealed class PostgresRoomPreferenceStore : IRoomPreferenceStore
         CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(ChatSql.ListMutualGroups, session.Connection, session.Transaction);
-            _ = cmd.Parameters.AddWithValue(organizationId.Value);
-            _ = cmd.Parameters.AddWithValue(callerId.Value);
-            _ = cmd.Parameters.AddWithValue(peerId.Value);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.ListMutualGroups);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(callerId.Value);
+            _ = first.Parameters.AddWithValue(peerId.Value);
 
             List<RoomSummaryRecord> rooms = [];
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
                 while (await reader.ReadAsync(ct).ConfigureAwait(false))
