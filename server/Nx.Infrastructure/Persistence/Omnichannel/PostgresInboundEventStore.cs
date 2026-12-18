@@ -41,19 +41,19 @@ public sealed class PostgresInboundEventStore : IInboundEventStore
         ArgumentException.ThrowIfNullOrWhiteSpace(payloadJson);
 
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(OmnichannelSql.TryEnqueueInboundEvent, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, Guid.CreateVersion7());
-            Add(cmd, channelAccountId);
-            Add(cmd, providerEventKey);
-            Add(cmd, payloadJson);
-            Add(cmd, _timeProvider.GetUtcNow());
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.TryEnqueueInboundEvent);
+            Add(first, organizationId.Value);
+            Add(first, Guid.CreateVersion7());
+            Add(first, channelAccountId);
+            Add(first, providerEventKey);
+            Add(first, payloadJson);
+            Add(first, _timeProvider.GetUtcNow());
 
-            int rows = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            int rows = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
             return rows == 1;
         }
@@ -98,14 +98,14 @@ public sealed class PostgresInboundEventStore : IInboundEventStore
         CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(OmnichannelSql.MarkInboundEventProcessed, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, eventId);
-            _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.MarkInboundEventProcessed);
+            Add(first, organizationId.Value);
+            Add(first, eventId);
+            _ = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
         }
     }
@@ -120,18 +120,21 @@ public sealed class PostgresInboundEventStore : IInboundEventStore
         ArgumentNullException.ThrowIfNull(errorMessage);
 
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(OmnichannelSql.MarkInboundEventFailed, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, eventId);
-            Add(cmd, errorMessage);
-            _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.MarkInboundEventFailed);
+            Add(first, organizationId.Value);
+            Add(first, eventId);
+            Add(first, errorMessage);
+            _ = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
         }
     }
     private static void Add(NpgsqlCommand cmd, object? value)
+        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
+
+    private static void Add(NpgsqlBatchCommand cmd, object? value)
         => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }

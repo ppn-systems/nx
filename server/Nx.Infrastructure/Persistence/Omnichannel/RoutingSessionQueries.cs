@@ -122,4 +122,7 @@ internal static class RoutingSessionQueries
 
     internal static void Add(NpgsqlCommand cmd, object? value)
         => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
+
+    internal static void Add(NpgsqlBatchCommand cmd, object? value)
+        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }

@@ -152,15 +152,15 @@ public sealed class PostgresTagStore : ITagStore
     {
         ArgumentNullException.ThrowIfNull(orderedTagIds);
 
-        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
             Guid[] ids = [.. orderedTagIds];
-            using NpgsqlCommand cmd = new(TagSql.Reorder, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, ids);
-            Add(cmd, now);
-            int updated = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(TagSql.Reorder);
+            Add(first, organizationId.Value);
+            Add(first, ids);
+            Add(first, now);
+            int updated = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
             if (updated != ids.Length)
             {
                 return false;
@@ -179,14 +179,14 @@ public sealed class PostgresTagStore : ITagStore
     {
         ArgumentNullException.ThrowIfNull(conversationIds);
 
-        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
             Dictionary<Guid, List<Guid>> grouped = [];
-            using NpgsqlCommand cmd = new(TagSql.GetConversationTagIds, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, conversationIds.ToArray());
-            using NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(TagSql.GetConversationTagIds);
+            Add(first, organizationId.Value);
+            Add(first, conversationIds.ToArray());
+            using NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             while (await reader.ReadAsync(ct).ConfigureAwait(false))
             {
                 Guid conversationId = reader.GetGuid(0);
@@ -307,6 +307,9 @@ public sealed class PostgresTagStore : ITagStore
     }
 
     private static void Add(NpgsqlCommand cmd, object value)
+        => _ = cmd.Parameters.AddWithValue(value);
+
+    private static void Add(NpgsqlBatchCommand cmd, object value)
         => _ = cmd.Parameters.AddWithValue(value);
 
     private static async Task<long> CountActiveAsync(OrganizationDbSession session, OrganizationId organizationId, CancellationToken ct)

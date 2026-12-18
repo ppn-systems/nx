@@ -32,12 +32,12 @@ public sealed class PostgresQuickReplyStore : IQuickReplyStore
     /// <inheritdoc />
     public async Task<IReadOnlyList<QuickReplyTopicRecord>> ListTopicsAsync(OrganizationId organizationId, CancellationToken ct = default)
     {
-        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(QuickReplySql.ListTopics, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            return await ReadTopicsAsync(cmd, ct).ConfigureAwait(false);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(QuickReplySql.ListTopics);
+            Add(first, organizationId.Value);
+            return await ReadTopicsAsync(session, ct).ConfigureAwait(false);
         }
     }
 
@@ -142,13 +142,13 @@ public sealed class PostgresQuickReplyStore : IQuickReplyStore
     /// <inheritdoc />
     public async Task<bool> DeleteAsync(OrganizationId organizationId, Guid quickReplyId, CancellationToken ct = default)
     {
-        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(QuickReplySql.DeleteQuickReply, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, quickReplyId);
-            int deleted = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(QuickReplySql.DeleteQuickReply);
+            Add(first, organizationId.Value);
+            Add(first, quickReplyId);
+            int deleted = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
             return deleted > 0;
         }
@@ -157,13 +157,13 @@ public sealed class PostgresQuickReplyStore : IQuickReplyStore
     /// <inheritdoc />
     public async Task<QuickReplyTopicRecord?> GetTopicAsync(OrganizationId organizationId, Guid topicId, CancellationToken ct = default)
     {
-        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(QuickReplySql.GetTopic, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, topicId);
-            IReadOnlyList<QuickReplyTopicRecord> rows = await ReadTopicsAsync(cmd, ct).ConfigureAwait(false);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(QuickReplySql.GetTopic);
+            Add(first, organizationId.Value);
+            Add(first, topicId);
+            IReadOnlyList<QuickReplyTopicRecord> rows = await ReadTopicsAsync(session, ct).ConfigureAwait(false);
             return rows.Count == 0 ? null : rows[0];
         }
     }
@@ -177,17 +177,17 @@ public sealed class PostgresQuickReplyStore : IQuickReplyStore
     {
         ArgumentNullException.ThrowIfNull(topic);
 
-        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(QuickReplySql.UpsertTopic, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, topic.Id == Guid.Empty ? Guid.CreateVersion7() : topic.Id);
-            Add(cmd, topic.Name);
-            Add(cmd, (long)topic.ColorArgb);
-            Add(cmd, topic.SortOrder);
-            Add(cmd, now);
-            QuickReplyTopicRecord stored = (await ReadTopicsAsync(cmd, ct).ConfigureAwait(false))[0];
+            NpgsqlBatchCommand first = session.CreateFirstCommand(QuickReplySql.UpsertTopic);
+            Add(first, organizationId.Value);
+            Add(first, topic.Id == Guid.Empty ? Guid.CreateVersion7() : topic.Id);
+            Add(first, topic.Name);
+            Add(first, (long)topic.ColorArgb);
+            Add(first, topic.SortOrder);
+            Add(first, now);
+            QuickReplyTopicRecord stored = (await ReadTopicsAsync(session, ct).ConfigureAwait(false))[0];
             await session.CommitAsync(ct).ConfigureAwait(false);
             return stored;
         }
@@ -196,15 +196,13 @@ public sealed class PostgresQuickReplyStore : IQuickReplyStore
     /// <inheritdoc />
     public async Task<bool> DeleteTopicAsync(OrganizationId organizationId, Guid topicId, CancellationToken ct = default)
     {
-        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using (NpgsqlCommand clear = new(QuickReplySql.ClearTopicOnQuickReplies, session.Connection, session.Transaction))
-            {
-                Add(clear, organizationId.Value);
-                Add(clear, topicId);
-                _ = await clear.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-            }
+            NpgsqlBatchCommand first = session.CreateFirstCommand(QuickReplySql.ClearTopicOnQuickReplies);
+            Add(first, organizationId.Value);
+            Add(first, topicId);
+            _ = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
 
             using NpgsqlCommand delete = new(QuickReplySql.DeleteTopic, session.Connection, session.Transaction);
             Add(delete, organizationId.Value);
@@ -216,6 +214,9 @@ public sealed class PostgresQuickReplyStore : IQuickReplyStore
     }
 
     private static void Add(NpgsqlCommand cmd, object value)
+        => _ = cmd.Parameters.AddWithValue(value);
+
+    private static void Add(NpgsqlBatchCommand cmd, object value)
         => _ = cmd.Parameters.AddWithValue(value);
 
     private static void AddNullable(NpgsqlCommand cmd, Guid? value, NpgsqlDbType type)
@@ -259,10 +260,10 @@ public sealed class PostgresQuickReplyStore : IQuickReplyStore
         return rows.Count == 0 ? null : rows[0];
     }
 
-    private static async Task<IReadOnlyList<QuickReplyTopicRecord>> ReadTopicsAsync(NpgsqlCommand cmd, CancellationToken ct)
+    private static async Task<IReadOnlyList<QuickReplyTopicRecord>> ReadTopicsAsync(OrganizationDbSession session, CancellationToken ct)
     {
         List<QuickReplyTopicRecord> rows = [];
-        using NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        using NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
         while (await reader.ReadAsync(ct).ConfigureAwait(false))
         {
             rows.Add(new QuickReplyTopicRecord

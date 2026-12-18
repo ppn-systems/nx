@@ -69,15 +69,15 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
         CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(OmnichannelSql.GetOutboundDispatch, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, jobId);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.GetOutboundDispatch);
+            Add(first, organizationId.Value);
+            Add(first, jobId);
 
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
                 if (!await reader.ReadAsync(ct).ConfigureAwait(false))
@@ -103,15 +103,15 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
     public async Task<QuoteDispatch?> GetQuoteDispatchAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(OmnichannelSql.GetQuoteDispatch, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, jobId);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.GetQuoteDispatch);
+            Add(first, organizationId.Value);
+            Add(first, jobId);
 
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
                 if (!await reader.ReadAsync(ct).ConfigureAwait(false))
@@ -143,19 +143,17 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
         ArgumentNullException.ThrowIfNull(providerCliMessageId);
 
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
             Guid? messageId;
-            using (NpgsqlCommand cmd = new(OmnichannelSql.CompleteOutboundJob, session.Connection, session.Transaction))
-            {
-                Add(cmd, organizationId.Value);
-                Add(cmd, jobId);
-                Add(cmd, providerMessageId);
-                object? scalar = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
-                messageId = scalar is Guid id ? id : null;
-            }
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.CompleteOutboundJob);
+            Add(first, organizationId.Value);
+            Add(first, jobId);
+            Add(first, providerMessageId);
+            object? scalar = await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false);
+            messageId = scalar is Guid id ? id : null;
 
             if (messageId is { } message)
             {
@@ -182,29 +180,27 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
         ArgumentNullException.ThrowIfNull(errorMessage);
 
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
             Guid? messageId = null;
             bool permanent = false;
             bool isSend = true;
-            using (NpgsqlCommand cmd = new(OmnichannelSql.FailOutboundJob, session.Connection, session.Transaction))
-            {
-                Add(cmd, organizationId.Value);
-                Add(cmd, jobId);
-                Add(cmd, errorMessage);
-                Add(cmd, retryAt?.ToUniversalTime());
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.FailOutboundJob);
+            Add(first, organizationId.Value);
+            Add(first, jobId);
+            Add(first, errorMessage);
+            Add(first, retryAt?.ToUniversalTime());
 
-                NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
-                await using (reader.ConfigureAwait(false))
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                if (await reader.ReadAsync(ct).ConfigureAwait(false))
                 {
-                    if (await reader.ReadAsync(ct).ConfigureAwait(false))
-                    {
-                        messageId = reader.GetGuid(0);
-                        permanent = (OutboundJobState)reader.GetInt16(1) == OutboundJobState.Failed;
-                        isSend = (OutboundJobKind)reader.GetInt16(2) == OutboundJobKind.Send;
-                    }
+                    messageId = reader.GetGuid(0);
+                    permanent = (OutboundJobState)reader.GetInt16(1) == OutboundJobState.Failed;
+                    isSend = (OutboundJobKind)reader.GetInt16(2) == OutboundJobKind.Send;
                 }
             }
 
@@ -225,14 +221,14 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
     public async Task<bool> MarkOutboundSendStartedAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(OmnichannelSql.MarkOutboundSendStarted, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, jobId);
-            object? scalar = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.MarkOutboundSendStarted);
+            Add(first, organizationId.Value);
+            Add(first, jobId);
+            object? scalar = await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
             return scalar is not null;
         }
@@ -248,14 +244,14 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
         }
 
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(OmnichannelSql.ReleaseUnstartedOutboundJobs, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, jobIds.ToArray());
-            _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.ReleaseUnstartedOutboundJobs);
+            Add(first, organizationId.Value);
+            Add(first, jobIds.ToArray());
+            _ = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
         }
     }
@@ -339,5 +335,8 @@ public sealed class PostgresOutboundJobStore : IOutboundJobStore
         Add(cmd, maxAttempts);
     }
     private static void Add(NpgsqlCommand cmd, object? value)
+        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
+
+    private static void Add(NpgsqlBatchCommand cmd, object? value)
         => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }

@@ -38,23 +38,23 @@ public sealed class PostgresConnectorCommandStore : IConnectorCommandStore
         ArgumentNullException.ThrowIfNull(command);
 
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, command.OrganizationId, ct)
+            .OpenDeferredAsync(_dataSource, command.OrganizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
             DateTimeOffset now = _timeProvider.GetUtcNow();
-            using NpgsqlCommand cmd = new(OmnichannelSql.InsertConnectorCommand, session.Connection, session.Transaction);
-            Add(cmd, command.OrganizationId.Value);
-            Add(cmd, command.Id);
-            Add(cmd, (short)command.ChannelKind);
-            Add(cmd, command.ChannelAccountId);
-            Add(cmd, (short)command.Kind);
-            Add(cmd, (short)command.State);
-            Add(cmd, command.RequestedByMemberId.Value);
-            Add(cmd, command.ResultJson);
-            Add(cmd, now);
-            Add(cmd, command.ExpiresAt.ToUniversalTime());
-            _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.InsertConnectorCommand);
+            Add(first, command.OrganizationId.Value);
+            Add(first, command.Id);
+            Add(first, (short)command.ChannelKind);
+            Add(first, command.ChannelAccountId);
+            Add(first, (short)command.Kind);
+            Add(first, (short)command.State);
+            Add(first, command.RequestedByMemberId.Value);
+            Add(first, command.ResultJson);
+            Add(first, now);
+            Add(first, command.ExpiresAt.ToUniversalTime());
+            _ = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
 
             return command with { CreatedAt = now, UpdatedAt = now };
@@ -105,17 +105,17 @@ public sealed class PostgresConnectorCommandStore : IConnectorCommandStore
         ArgumentOutOfRangeException.ThrowIfLessThan(grace, TimeSpan.Zero);
 
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(OmnichannelSql.ExpireStaleConnectorCommands, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, (short)kind);
-            Add(cmd, grace.TotalSeconds);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.ExpireStaleConnectorCommands);
+            Add(first, organizationId.Value);
+            Add(first, (short)kind);
+            Add(first, grace.TotalSeconds);
 
             int expired = 0;
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
                 while (await reader.ReadAsync(ct).ConfigureAwait(false))
@@ -140,16 +140,16 @@ public sealed class PostgresConnectorCommandStore : IConnectorCommandStore
         ArgumentException.ThrowIfNullOrWhiteSpace(resultJson);
 
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(OmnichannelSql.UpdateConnectorCommand, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, commandId);
-            Add(cmd, (short)state);
-            Add(cmd, resultJson);
-            _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.UpdateConnectorCommand);
+            Add(first, organizationId.Value);
+            Add(first, commandId);
+            Add(first, (short)state);
+            Add(first, resultJson);
+            _ = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
         }
     }
@@ -161,15 +161,15 @@ public sealed class PostgresConnectorCommandStore : IConnectorCommandStore
         CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(OmnichannelSql.GetConnectorCommand, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, commandId);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.GetConnectorCommand);
+            Add(first, organizationId.Value);
+            Add(first, commandId);
 
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
                 return await reader.ReadAsync(ct).ConfigureAwait(false)
@@ -179,5 +179,8 @@ public sealed class PostgresConnectorCommandStore : IConnectorCommandStore
         }
     }
     private static void Add(NpgsqlCommand cmd, object? value)
+        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
+
+    private static void Add(NpgsqlBatchCommand cmd, object? value)
         => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }

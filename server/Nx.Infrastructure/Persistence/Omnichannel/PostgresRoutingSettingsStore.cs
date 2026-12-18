@@ -65,17 +65,15 @@ public sealed class PostgresRoutingSettingsStore : IRoutingSettingsStore
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(agents);
 
-        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using (NpgsqlCommand exists = new(RoutingSql.ChannelAccountExists, session.Connection, session.Transaction))
+            NpgsqlBatchCommand first = session.CreateFirstCommand(RoutingSql.ChannelAccountExists);
+            RoutingSessionQueries.Add(first, organizationId.Value);
+            RoutingSessionQueries.Add(first, settings.ChannelAccountId);
+            if (await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false) is null)
             {
-                RoutingSessionQueries.Add(exists, organizationId.Value);
-                RoutingSessionQueries.Add(exists, settings.ChannelAccountId);
-                if (await exists.ExecuteScalarAsync(ct).ConfigureAwait(false) is null)
-                {
-                    return null;
-                }
+                return null;
             }
 
             // Same advisory lock as assignment: a settings change never interleaves with a pick.

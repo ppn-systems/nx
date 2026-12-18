@@ -59,21 +59,19 @@ public sealed class PostgresAutoAssignStore : IAutoAssignStore
         bool escalate,
         CancellationToken ct)
     {
-        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
             Guid channelAccountId;
-            using (NpgsqlCommand account = new(RoutingSql.GetConversationAccount, session.Connection, session.Transaction))
+            NpgsqlBatchCommand first = session.CreateFirstCommand(RoutingSql.GetConversationAccount);
+            RoutingSessionQueries.Add(first, organizationId.Value);
+            RoutingSessionQueries.Add(first, conversationId);
+            if (await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false) is not Guid found)
             {
-                RoutingSessionQueries.Add(account, organizationId.Value);
-                RoutingSessionQueries.Add(account, conversationId);
-                if (await account.ExecuteScalarAsync(ct).ConfigureAwait(false) is not Guid found)
-                {
-                    return new AutoAssignResult(null);
-                }
-
-                channelAccountId = found;
+                return new AutoAssignResult(null);
             }
+
+            channelAccountId = found;
 
             // One inbox is serialized on one node: concurrent attempts queue here and see each other's result.
             await RoutingSessionQueries.LockAccountAsync(session, organizationId, channelAccountId, ct).ConfigureAwait(false);

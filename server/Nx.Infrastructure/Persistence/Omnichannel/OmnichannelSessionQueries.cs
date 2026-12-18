@@ -16,23 +16,23 @@ internal static class OmnichannelSessionQueries
     internal static async Task<bool> ExecuteFlagAsync(NpgsqlDataSource dataSource, string sql, OrganizationId organizationId, CancellationToken ct, params object[] values)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(dataSource, organizationId, ct)
+            .OpenDeferredAsync(dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(sql, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(sql);
+            Add(first, organizationId.Value);
             foreach (object value in values)
             {
-                Add(cmd, value);
+                Add(first, value);
             }
 
-            bool changed = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is not null;
+            bool changed = await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false) is not null;
             await session.CommitAsync(ct).ConfigureAwait(false);
             return changed;
         }
     }
 
-    private static void Add(NpgsqlCommand cmd, object? value)
+    private static void Add(NpgsqlBatchCommand cmd, object? value)
         => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }
