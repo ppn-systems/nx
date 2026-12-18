@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using Npgsql;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Abstractions.Storage;
 using Nx.Application.Omnichannel;
 using Nx.Application.Omnichannel.Accounts;
@@ -51,7 +52,7 @@ internal static class OmnichannelComposition
         IOmnichannelRealtimeNotifier realtime,
         TimeProvider time,
         ILogger<OmnichannelService> logger,
-        IOmniRoutingStore? routing = null)
+        IRoutingStore? routing = null)
     {
         ArgumentNullException.ThrowIfNull(stores);
 
@@ -84,19 +85,19 @@ internal static class OmnichannelComposition
     }
 
     /// <summary>Creates the routing service.</summary>
-    internal static OmniRoutingService CreateRoutingService(
+    internal static RoutingService CreateRoutingService(
         OmnichannelStores stores,
-        IOmniRoutingStore routing,
+        IRoutingStore routing,
         IMemberDirectoryReader members,
         IOmnichannelRealtimeNotifier realtime,
-        IOmniPresence presence,
+        IAgentPresence presence,
         TimeProvider time,
         ILoggerFactory loggerFactory)
     {
         ArgumentNullException.ThrowIfNull(stores);
         ArgumentNullException.ThrowIfNull(loggerFactory);
 
-        return new OmniRoutingService(
+        return new RoutingService(
             stores.Accounts,
             stores.Conversations,
             routing,
@@ -104,14 +105,14 @@ internal static class OmnichannelComposition
             realtime,
             presence,
             time,
-            loggerFactory.CreateLogger<OmniRoutingService>());
+            loggerFactory.CreateLogger<RoutingService>());
     }
 
     /// <summary>Creates the tag service.</summary>
-    internal static OmniTagService CreateTagService(
+    internal static TagService CreateTagService(
         OmnichannelStores stores,
-        IOmniTagStore tags,
-        IOmniRoutingStore routing,
+        ITagStore tags,
+        IRoutingStore routing,
         IMemberDirectoryReader members,
         IOmnichannelRealtimeNotifier realtime,
         TimeProvider time,
@@ -120,20 +121,20 @@ internal static class OmnichannelComposition
         ArgumentNullException.ThrowIfNull(stores);
         ArgumentNullException.ThrowIfNull(loggerFactory);
 
-        return new OmniTagService(
+        return new TagService(
             tags,
             stores.Conversations,
             routing,
             members,
             realtime,
             time,
-            loggerFactory.CreateLogger<OmniTagService>());
+            loggerFactory.CreateLogger<TagService>());
     }
 
     /// <summary>Creates the quick-reply service.</summary>
-    internal static OmniQuickReplyService CreateQuickReplyService(
+    internal static QuickReplyService CreateQuickReplyService(
         OmnichannelStores stores,
-        IOmniQuickReplyStore quickReplies,
+        IQuickReplyStore quickReplies,
         IStorageObjectStore storage,
         IMemberDirectoryReader members,
         IOmnichannelRealtimeNotifier realtime,
@@ -143,20 +144,20 @@ internal static class OmnichannelComposition
         ArgumentNullException.ThrowIfNull(stores);
         ArgumentNullException.ThrowIfNull(loggerFactory);
 
-        return new OmniQuickReplyService(
+        return new QuickReplyService(
             quickReplies,
             storage,
             members,
             realtime,
             time,
-            loggerFactory.CreateLogger<OmniQuickReplyService>());
+            loggerFactory.CreateLogger<QuickReplyService>());
     }
 
     /// <summary>Creates the inbox service.</summary>
-    internal static OmniInboxService CreateInboxService(
+    internal static InboxService CreateInboxService(
         OmnichannelStores stores,
-        IOmniInboxQueryStore inbox,
-        IOmniRoutingStore routing,
+        IInboxQueryStore inbox,
+        IRoutingStore routing,
         IMemberDirectoryReader members,
         IOmnichannelRealtimeNotifier realtime,
         TimeProvider time,
@@ -165,29 +166,29 @@ internal static class OmnichannelComposition
         ArgumentNullException.ThrowIfNull(stores);
         ArgumentNullException.ThrowIfNull(loggerFactory);
 
-        return new OmniInboxService(
+        return new InboxService(
             inbox,
             stores.Conversations,
             routing,
             members,
             realtime,
             time,
-            loggerFactory.CreateLogger<OmniInboxService>());
+            loggerFactory.CreateLogger<InboxService>());
     }
 
     /// <summary>Creates the realtime audience resolver.</summary>
-    internal static OmniAudienceResolver CreateAudienceResolver(OmnichannelStores stores, IOmniRoutingStore routing)
+    internal static AudienceResolver CreateAudienceResolver(OmnichannelStores stores, IRoutingStore routing)
     {
         ArgumentNullException.ThrowIfNull(stores);
 
-        return new OmniAudienceResolver(stores.Conversations, routing);
+        return new AudienceResolver(stores.Conversations, routing);
     }
 
     /// <summary>Creates the storage media-access policy for omnichannel media.</summary>
-    internal static OmniMediaAccess CreateMediaAccess(OmnichannelStores stores, IOmniRoutingStore routing)
+    internal static MediaAccess CreateMediaAccess(OmnichannelStores stores, IRoutingStore routing)
     {
         ArgumentNullException.ThrowIfNull(stores);
 
-        return new OmniMediaAccess(stores.Media, routing);
+        return new MediaAccess(stores.Media, routing);
     }
 }

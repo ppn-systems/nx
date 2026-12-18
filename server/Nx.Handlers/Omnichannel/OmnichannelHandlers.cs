@@ -172,7 +172,7 @@ public sealed class OmnichannelHandlers
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelConversationRead)]
-    public async ValueTask HandleSyncOmniConversationsAsync(IPacketContext<SyncConversations> context)
+    public async ValueTask HandleSyncConversationsAsync(IPacketContext<SyncConversations> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
@@ -188,10 +188,10 @@ public sealed class OmnichannelHandlers
             return;
         }
 
-        SyncOmniConversationsResult result = await _service
+        SyncConversationsResult result = await _service
             .SyncConversationsAsync(rc, context.Packet.Limit, ct)
             .ConfigureAwait(false);
-        await PacketReplies.ReplyAsync<SyncConversationsReply, SyncOmniConversationsResult>(
+        await PacketReplies.ReplyAsync<SyncConversationsReply, SyncConversationsResult>(
             sender,
             result,
             static (reply, state) =>
@@ -211,7 +211,7 @@ public sealed class OmnichannelHandlers
     [PacketRateLimit(40, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelConversationRead)]
-    public async ValueTask HandleSyncOmniConversationAsync(IPacketContext<SyncConversation> context)
+    public async ValueTask HandleSyncConversationAsync(IPacketContext<SyncConversation> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
@@ -233,10 +233,10 @@ public sealed class OmnichannelHandlers
             return;
         }
 
-        SyncOmniConversationResult result = await _service
+        SyncConversationResult result = await _service
             .SyncConversationAsync(rc, conversationId, packet.AfterSeq, packet.Limit, ct)
             .ConfigureAwait(false);
-        await PacketReplies.ReplyAsync<SyncConversationReply, SyncOmniConversationResult>(
+        await PacketReplies.ReplyAsync<SyncConversationReply, SyncConversationResult>(
             sender,
             result,
             static (reply, state) =>
@@ -259,25 +259,25 @@ public sealed class OmnichannelHandlers
     [PacketRateLimit(30, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelConversationHandle)]
-    public async ValueTask HandleSendOmniReplyAsync(IPacketContext<SendReply> context)
+    public async ValueTask HandleSendReplyAsync(IPacketContext<SendReply> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
         IPacketSender sender = context.Sender;
         CancellationToken ct = context.CancellationToken;
         SendReply packet = context.Packet;
-        OmniAppendMessageResult result;
+        AppendMessageResult result;
         if (!_registry.TryBuildRequestContext(context.Connection, ct, out RequestContext rc))
         {
-            result = new OmniAppendMessageResult(OpStatus.Unauthorized, Guid.Empty, 0, 0);
+            result = new AppendMessageResult(OpStatus.Unauthorized, Guid.Empty, 0, 0);
         }
         else
         {
-            SendOmniReplyCommand command = OmnichannelWireMapper.ToSendReplyCommand(packet);
+            SendReplyCommand command = OmnichannelWireMapper.ToSendReplyCommand(packet);
             result = await _service.SendReplyAsync(rc, command, ct).ConfigureAwait(false);
         }
 
-        await PacketReplies.ReplyAsync<PostMessageReply, OmniAppendMessageResult>(
+        await PacketReplies.ReplyAsync<PostMessageReply, AppendMessageResult>(
             sender,
             result,
             static (reply, state) =>
@@ -297,14 +297,14 @@ public sealed class OmnichannelHandlers
     [PacketRateLimit(30, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelNoteWrite)]
-    public async ValueTask HandleAddOmniInternalNoteAsync(IPacketContext<AddInternalNote> context)
+    public async ValueTask HandleAddInternalNoteAsync(IPacketContext<AddInternalNote> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
         IPacketSender sender = context.Sender;
         CancellationToken ct = context.CancellationToken;
         AddInternalNote packet = context.Packet;
-        OmniAppendMessageResult result;
+        AppendMessageResult result;
         if (_registry.TryBuildRequestContext(context.Connection, ct, out RequestContext rc))
         {
             result = await _service
@@ -313,10 +313,10 @@ public sealed class OmnichannelHandlers
         }
         else
         {
-            result = new OmniAppendMessageResult(OpStatus.Unauthorized, Guid.Empty, 0, 0);
+            result = new AppendMessageResult(OpStatus.Unauthorized, Guid.Empty, 0, 0);
         }
 
-        await PacketReplies.ReplyAsync<PostMessageReply, OmniAppendMessageResult>(
+        await PacketReplies.ReplyAsync<PostMessageReply, AppendMessageResult>(
             sender,
             result,
             static (reply, state) =>
@@ -336,7 +336,7 @@ public sealed class OmnichannelHandlers
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelConversationAssign)]
-    public ValueTask HandleSetOmniConversationAssigneesAsync(IPacketContext<SetConversationAssignees> context)
+    public ValueTask HandleSetConversationAssigneesAsync(IPacketContext<SetConversationAssignees> context)
     {
         ArgumentNullException.ThrowIfNull(context);
         Guid conversationId = context.Packet.ConversationId;
@@ -355,7 +355,7 @@ public sealed class OmnichannelHandlers
     [PacketRateLimit(30, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelConversationRead)]
-    public ValueTask HandleSetOmniConversationStateAsync(IPacketContext<SetConversationState> context)
+    public ValueTask HandleSetConversationStateAsync(IPacketContext<SetConversationState> context)
     {
         ArgumentNullException.ThrowIfNull(context);
         Guid conversationId = context.Packet.ConversationId;
@@ -374,7 +374,7 @@ public sealed class OmnichannelHandlers
     [PacketRateLimit(60, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelConversationRead)]
-    public ValueTask HandleMarkOmniConversationReadAsync(IPacketContext<MarkConversationRead> context)
+    public ValueTask HandleMarkConversationReadAsync(IPacketContext<MarkConversationRead> context)
     {
         ArgumentNullException.ThrowIfNull(context);
         Guid conversationId = context.Packet.ConversationId;

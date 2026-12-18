@@ -85,13 +85,13 @@ public sealed class MessageActionService : IMessageActionService
             return OpStatus.Invalid;
         }
 
-        OmniConversationRecord? conversation = await _conversations.GetConversationAsync(context.OrganizationId, conversationId, ct).ConfigureAwait(false);
+        ConversationRecord? conversation = await _conversations.GetConversationAsync(context.OrganizationId, conversationId, ct).ConfigureAwait(false);
         if (conversation is null || !await _guard.CanSeeAsync(context, conversation, ct).ConfigureAwait(false))
         {
             return OpStatus.NotFound;
         }
 
-        OmniMessageRecord? message = await _messages.GetMessageAsync(context.OrganizationId, messageId, ct).ConfigureAwait(false);
+        ChannelMessageRecord? message = await _messages.GetMessageAsync(context.OrganizationId, messageId, ct).ConfigureAwait(false);
         if (message is null || message.ConversationId != conversationId)
         {
             return OpStatus.NotFound;
@@ -156,7 +156,7 @@ public sealed class MessageActionService : IMessageActionService
             return OpStatus.Invalid;
         }
 
-        OmniConversationRecord? conversation = await _conversations.GetConversationAsync(context.OrganizationId, conversationId, ct).ConfigureAwait(false);
+        ConversationRecord? conversation = await _conversations.GetConversationAsync(context.OrganizationId, conversationId, ct).ConfigureAwait(false);
         if (conversation is null || !await _guard.CanSeeAsync(context, conversation, ct).ConfigureAwait(false))
         {
             return OpStatus.NotFound;
@@ -167,7 +167,7 @@ public sealed class MessageActionService : IMessageActionService
             return OpStatus.Forbidden;
         }
 
-        OmniMessageRecord? message = await _messages.GetMessageAsync(context.OrganizationId, messageId, ct).ConfigureAwait(false);
+        ChannelMessageRecord? message = await _messages.GetMessageAsync(context.OrganizationId, messageId, ct).ConfigureAwait(false);
         if (message is null || message.ConversationId != conversationId)
         {
             return OpStatus.NotFound;
@@ -204,7 +204,7 @@ public sealed class MessageActionService : IMessageActionService
             return OpStatus.Invalid;
         }
 
-        OmniConversationRecord? conversation = await _conversations.GetConversationAsync(context.OrganizationId, conversationId, ct).ConfigureAwait(false);
+        ConversationRecord? conversation = await _conversations.GetConversationAsync(context.OrganizationId, conversationId, ct).ConfigureAwait(false);
         if (conversation is null || !await _guard.CanSeeAsync(context, conversation, ct).ConfigureAwait(false))
         {
             return OpStatus.NotFound;
@@ -269,7 +269,7 @@ public sealed class MessageActionService : IMessageActionService
             return OpStatus.NotFound;
         }
 
-        OmniConversationSummary? before = await _conversations
+        ConversationSummary? before = await _conversations
             .GetConversationSummaryAsync(context.OrganizationId, context.MemberId, conversationId, ct)
             .ConfigureAwait(false);
         long? stored = await _conversations
@@ -292,7 +292,7 @@ public sealed class MessageActionService : IMessageActionService
     // inbound message, and at most once per SeenThrottle per conversation. It is never sent on inbound receipt.
     private async Task TryEnqueueSeenAsync(
         RequestContext context,
-        OmniConversationRecord conversation,
+        ConversationRecord conversation,
         long previousReadSeq,
         long newReadSeq,
         CancellationToken ct)
@@ -338,7 +338,7 @@ public sealed class MessageActionService : IMessageActionService
             ct).ConfigureAwait(false);
     }
 
-    private async Task<OpStatus> RequireActiveAccountAsync(RequestContext context, OmniConversationRecord conversation, CancellationToken ct)
+    private async Task<OpStatus> RequireActiveAccountAsync(RequestContext context, ConversationRecord conversation, CancellationToken ct)
     {
         ChannelAccountRecord? account = await _accounts.GetChannelAccountAsync(context.OrganizationId, conversation.ChannelAccountId, ct).ConfigureAwait(false);
         if (account is null)
@@ -349,13 +349,13 @@ public sealed class MessageActionService : IMessageActionService
         return account.State == ChannelAccountState.Active ? OpStatus.Ok : OpStatus.Unavailable;
     }
 
-    internal static bool IsQuotable(OmniMessageRecord message, Guid conversationId)
+    internal static bool IsQuotable(ChannelMessageRecord message, Guid conversationId)
         => message.ConversationId == conversationId
            && message.Direction != MessageDirection.InternalNote
            && message.RecalledAt is null
            && HasProviderIds(message);
 
-    internal static bool HasProviderIds(OmniMessageRecord message)
+    internal static bool HasProviderIds(ChannelMessageRecord message)
         => !string.IsNullOrEmpty(message.ProviderMessageId) && !string.IsNullOrEmpty(message.ProviderCliMessageId);
 
     // Provider ids only (thread and message identifiers); never message text. AOT-safe: no reflection serializer.

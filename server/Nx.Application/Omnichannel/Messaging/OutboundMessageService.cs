@@ -7,7 +7,6 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
-using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Application.Omnichannel.Routing;
 using Nx.Contracts.Common;
@@ -29,7 +28,7 @@ public sealed class OutboundMessageService : IOutboundMessageService
     private readonly IOutboundMessageStore _outbound;
     private readonly IMediaObjectStore _media;
     private readonly IChannelAccountStore _accounts;
-    private readonly IOmniRoutingStore? _routing;
+    private readonly IRoutingStore? _routing;
     private readonly CallerAccessGuard _guard;
     private readonly ConversationEventPublisher _publisher;
     private readonly ILogger _logger;
@@ -41,7 +40,7 @@ public sealed class OutboundMessageService : IOutboundMessageService
         IOutboundMessageStore outbound,
         IMediaObjectStore media,
         IChannelAccountStore accounts,
-        IOmniRoutingStore? routing,
+        IRoutingStore? routing,
         CallerAccessGuard guard,
         ConversationEventPublisher publisher,
         ILogger logger)
@@ -67,9 +66,9 @@ public sealed class OutboundMessageService : IOutboundMessageService
     }
 
     /// <inheritdoc />
-    public async Task<OmniAppendMessageResult> SendReplyAsync(
+    public async Task<AppendMessageResult> SendReplyAsync(
         RequestContext context,
-        SendOmniReplyCommand command,
+        SendReplyCommand command,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(command);
@@ -93,7 +92,7 @@ public sealed class OutboundMessageService : IOutboundMessageService
 
         // Only an image the organization already holds (an agent upload or re-hosted provider media) may be sent; an
         // object of another organization is invisible to the tenant-scoped lookup and therefore invalid.
-        OmniAttachment? attachment = null;
+        ChannelAttachment? attachment = null;
         if (hasAttachment)
         {
             attachment = await this.ResolveOutboundImageAsync(context, command.AttachmentObjectId, ct).ConfigureAwait(false);
@@ -103,7 +102,7 @@ public sealed class OutboundMessageService : IOutboundMessageService
             }
         }
 
-        OmniConversationRecord? conversation = await _conversations
+        ConversationRecord? conversation = await _conversations
             .GetConversationAsync(context.OrganizationId, command.ConversationId, ct)
             .ConfigureAwait(false);
         if (conversation is null || !await _guard.CanSeeAsync(context, conversation, ct).ConfigureAwait(false))
@@ -115,7 +114,7 @@ public sealed class OutboundMessageService : IOutboundMessageService
         if (command.QuotedMessageId != Guid.Empty)
         {
             // A quote must target a delivered, non-recalled, non-note message of the same conversation that the provider can address.
-            OmniMessageRecord? quoted = await _messages
+            ChannelMessageRecord? quoted = await _messages
                 .GetMessageAsync(context.OrganizationId, command.QuotedMessageId, ct)
                 .ConfigureAwait(false);
             if (quoted is null || !MessageActionService.IsQuotable(quoted, conversation.Id))
@@ -136,7 +135,7 @@ public sealed class OutboundMessageService : IOutboundMessageService
                 return Failed(OpStatus.Forbidden);
             }
 
-            OpStatus claimed = await OmniClaim
+            OpStatus claimed = await ConversationClaim
                 .TryClaimAsync(_conversations, _routing!, context.OrganizationId, conversation, context.MemberId, ct)
                 .ConfigureAwait(false);
             if (claimed != OpStatus.Ok)
@@ -175,7 +174,7 @@ public sealed class OutboundMessageService : IOutboundMessageService
     }
 
     /// <inheritdoc />
-    public async Task<OmniAppendMessageResult> AddInternalNoteAsync(
+    public async Task<AppendMessageResult> AddInternalNoteAsync(
         RequestContext context,
         Guid conversationId,
         Guid clientMessageId,
@@ -210,19 +209,19 @@ public sealed class OutboundMessageService : IOutboundMessageService
         return await this.FinishAppendAsync(context, conversationId, appended, ct).ConfigureAwait(false);
     }
 
-    private async Task<OmniAttachment?> ResolveOutboundImageAsync(RequestContext context, Guid objectId, CancellationToken ct)
+    private async Task<ChannelAttachment?> ResolveOutboundImageAsync(RequestContext context, Guid objectId, CancellationToken ct)
     {
         StorageObjectRecord? stored = await _media.GetMediaObjectAsync(context.OrganizationId, objectId, ct).ConfigureAwait(false);
         bool usable = stored is { Status: StorageObjectStatus.Committed }
             && stored.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase)
             && (stored.Purpose == StorageObjectPurpose.OmniMedia
                 || (stored.Purpose == StorageObjectPurpose.ChatAttachment && stored.RoomId is null));
-        return usable ? new OmniAttachment(objectId, stored!.OriginalFileName, stored.ContentType, stored.SizeBytes) : null;
+        return usable ? new ChannelAttachment(objectId, stored!.OriginalFileName, stored.ContentType, stored.SizeBytes) : null;
     }
 
-    private static OmniAppendMessageResult Failed(OpStatus status) => new(status, Guid.Empty, 0, 0);
+    private static AppendMessageResult Failed(OpStatus status) => new(status, Guid.Empty, 0, 0);
 
-    private async Task<OmniAppendMessageResult> FinishAppendAsync(
+    private async Task<AppendMessageResult> FinishAppendAsync(
         RequestContext context,
         Guid conversationId,
         AppendOutboundResult? appended,
@@ -233,7 +232,7 @@ public sealed class OutboundMessageService : IOutboundMessageService
             return Failed(OpStatus.NotFound);
         }
 
-        OmniMessageRecord? message = await _messages
+        ChannelMessageRecord? message = await _messages
             .GetMessageBySeqAsync(context.OrganizationId, conversationId, result.Seq, ct)
             .ConfigureAwait(false);
         if (message is null)
@@ -250,6 +249,6 @@ public sealed class OutboundMessageService : IOutboundMessageService
             await _publisher.PublishConversationChangedAsync(context.OrganizationId, conversationId, ct).ConfigureAwait(false);
         }
 
-        return new OmniAppendMessageResult(OpStatus.Ok, message.Id, message.Seq, message.CreatedAt.ToUnixTimeMilliseconds());
+        return new AppendMessageResult(OpStatus.Ok, message.Id, message.Seq, message.CreatedAt.ToUnixTimeMilliseconds());
     }
 }

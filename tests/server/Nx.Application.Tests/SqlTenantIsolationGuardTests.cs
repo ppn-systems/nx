@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using Nx.Infrastructure.Persistence.Identity;
-using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Omnichannel;
 using Xunit;
 
@@ -23,7 +22,7 @@ public sealed class SqlTenantIsolationGuardTests
         ["OmnichannelSql.ListRegisteredChannelAccounts"] = "Global omni_channel_account_registry read (ids only, no PII) so satellites can discover accounts before entering an organization session.",
         ["OmnichannelSql.ListOrganizationIds"] = "Global organization registry read used by satellite fallback sweeps; returns ids only.",
         ["PushSql.ListOrganizationIds"] = "Global organization registry read used by the Nx.FCM push sweep; returns ids only (notification_outbox is RLS-forced and needs a tenant GUC).",
-        ["OmniRoutingSql.AdvisoryLock"] = "Transaction-scoped advisory lock keyed by organization and channel account ids; it reads and writes no tenant rows.",
+        ["RoutingSql.AdvisoryLock"] = "Transaction-scoped advisory lock keyed by organization and channel account ids; it reads and writes no tenant rows.",
         ["OmnichannelSql.InsertRegistryRow"] = "Global omni_channel_account_registry insert (ids only) written in the same transaction as the tenant account row.",
     };
 
@@ -97,15 +96,15 @@ public sealed class SqlTenantIsolationGuardTests
     {
         (Type Owner, string Name)[] inboxStatements =
         [
-            (typeof(OmniInboxQuerySql), nameof(OmniInboxQuerySql.QueryByLastMessage)),
-            (typeof(OmniInboxQuerySql), nameof(OmniInboxQuerySql.QueryByWaiting)),
-            (typeof(OmniInboxQuerySql), nameof(OmniInboxQuerySql.GetRows)),
-            (typeof(OmniInboxQuerySql), nameof(OmniInboxQuerySql.ResolveContact)),
-            (typeof(OmniInboxQuerySql), nameof(OmniInboxQuerySql.GetContact)),
-            (typeof(OmniInboxQuerySql), nameof(OmniInboxQuerySql.ListContactIdentities)),
-            (typeof(OmniInboxQuerySql), nameof(OmniInboxQuerySql.ListContactConversationIds)),
-            (typeof(OmniInboxQuerySql), nameof(OmniInboxQuerySql.UpdateContact)),
-            (typeof(OmniInboxQuerySql), nameof(OmniInboxQuerySql.BulkMarkRead)),
+            (typeof(InboxQuerySql), nameof(InboxQuerySql.QueryByLastMessage)),
+            (typeof(InboxQuerySql), nameof(InboxQuerySql.QueryByWaiting)),
+            (typeof(InboxQuerySql), nameof(InboxQuerySql.GetRows)),
+            (typeof(InboxQuerySql), nameof(InboxQuerySql.ResolveContact)),
+            (typeof(InboxQuerySql), nameof(InboxQuerySql.GetContact)),
+            (typeof(InboxQuerySql), nameof(InboxQuerySql.ListContactIdentities)),
+            (typeof(InboxQuerySql), nameof(InboxQuerySql.ListContactConversationIds)),
+            (typeof(InboxQuerySql), nameof(InboxQuerySql.UpdateContact)),
+            (typeof(InboxQuerySql), nameof(InboxQuerySql.BulkMarkRead)),
             (typeof(OmnichannelSql), nameof(OmnichannelSql.UpdateContactProviderName)),
             (typeof(OmnichannelSql), nameof(OmnichannelSql.SetDetectedPhone)),
         ];
@@ -121,10 +120,10 @@ public sealed class SqlTenantIsolationGuardTests
         }
 
         // The search text reaches SQL only as parameter $15 (folded and LIKE-escaped by the database).
-        Assert.Contains("$15::text", OmniInboxQuerySql.QueryByLastMessage, StringComparison.Ordinal);
-        Assert.Contains("$15::text", OmniInboxQuerySql.QueryByWaiting, StringComparison.Ordinal);
-        Assert.DoesNotContain("OFFSET", OmniInboxQuerySql.QueryByLastMessage, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("OFFSET", OmniInboxQuerySql.QueryByWaiting, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("$15::text", InboxQuerySql.QueryByLastMessage, StringComparison.Ordinal);
+        Assert.Contains("$15::text", InboxQuerySql.QueryByWaiting, StringComparison.Ordinal);
+        Assert.DoesNotContain("OFFSET", InboxQuerySql.QueryByLastMessage, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("OFFSET", InboxQuerySql.QueryByWaiting, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -132,34 +131,34 @@ public sealed class SqlTenantIsolationGuardTests
     {
         string[] routingStatements =
         [
-            nameof(OmniRoutingSql.GetSettings),
-            nameof(OmniRoutingSql.UpsertSettings),
-            nameof(OmniRoutingSql.GetAgents),
-            nameof(OmniRoutingSql.DeleteRemovedAgents),
-            nameof(OmniRoutingSql.UpsertAgent),
-            nameof(OmniRoutingSql.DeleteCycle),
-            nameof(OmniRoutingSql.GetCycle),
-            nameof(OmniRoutingSql.InsertCycleSlot),
-            nameof(OmniRoutingSql.ConsumeCycleSlot),
-            nameof(OmniRoutingSql.GetAvailability),
-            nameof(OmniRoutingSql.UpsertAvailability),
-            nameof(OmniRoutingSql.ListAvailability),
-            nameof(OmniRoutingSql.GetLoads),
-            nameof(OmniRoutingSql.LockConversationForRouting),
-            nameof(OmniRoutingSql.AssignConversation),
-            nameof(OmniRoutingSql.AddEscalationAssignee),
-            nameof(OmniRoutingSql.ListQueuedConversations),
-            nameof(OmniRoutingSql.ListAutoRoutedAccounts),
-            nameof(OmniRoutingSql.ListEscalationCandidates),
+            nameof(RoutingSql.GetSettings),
+            nameof(RoutingSql.UpsertSettings),
+            nameof(RoutingSql.GetAgents),
+            nameof(RoutingSql.DeleteRemovedAgents),
+            nameof(RoutingSql.UpsertAgent),
+            nameof(RoutingSql.DeleteCycle),
+            nameof(RoutingSql.GetCycle),
+            nameof(RoutingSql.InsertCycleSlot),
+            nameof(RoutingSql.ConsumeCycleSlot),
+            nameof(RoutingSql.GetAvailability),
+            nameof(RoutingSql.UpsertAvailability),
+            nameof(RoutingSql.ListAvailability),
+            nameof(RoutingSql.GetLoads),
+            nameof(RoutingSql.LockConversationForRouting),
+            nameof(RoutingSql.AssignConversation),
+            nameof(RoutingSql.AddEscalationAssignee),
+            nameof(RoutingSql.ListQueuedConversations),
+            nameof(RoutingSql.ListAutoRoutedAccounts),
+            nameof(RoutingSql.ListEscalationCandidates),
         ];
 
         foreach (string name in routingStatements)
         {
-            FieldInfo? field = typeof(OmniRoutingSql).GetField(name, BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
+            FieldInfo? field = typeof(RoutingSql).GetField(name, BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
             Assert.NotNull(field);
             string sql = (string)field.GetValue(null)!;
 
-            Assert.False(s_globalSqlAllowlist.ContainsKey($"OmniRoutingSql.{name}"), $"{name} must not be allowlisted.");
+            Assert.False(s_globalSqlAllowlist.ContainsKey($"RoutingSql.{name}"), $"{name} must not be allowlisted.");
             Assert.Contains("organization_id", sql, StringComparison.OrdinalIgnoreCase);
             Assert.Contains("$1", sql, StringComparison.Ordinal);
         }
@@ -168,7 +167,7 @@ public sealed class SqlTenantIsolationGuardTests
     [Fact]
     public void OmniTagAndQuickReplyStatements_AreScopedByOrganizationAndNeverAllowlisted()
     {
-        foreach (Type sqlType in new[] { typeof(OmniTagSql), typeof(OmniQuickReplySql) })
+        foreach (Type sqlType in new[] { typeof(TagSql), typeof(QuickReplySql) })
         {
             FieldInfo[] statements = [.. sqlType.GetFields(BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public)
                 .Where(static f => f.IsLiteral && f.FieldType == typeof(string))];

@@ -40,15 +40,15 @@ public sealed class ConversationSyncService : IConversationSyncService
     }
 
     /// <inheritdoc />
-    public async Task<SyncOmniConversationsResult> SyncConversationsAsync(RequestContext context, int limit, CancellationToken ct = default)
+    public async Task<SyncConversationsResult> SyncConversationsAsync(RequestContext context, int limit, CancellationToken ct = default)
     {
         OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
-            return new SyncOmniConversationsResult(gate, []);
+            return new SyncConversationsResult(gate, []);
         }
 
-        IReadOnlyList<OmniConversationSummary> conversations = await _conversations
+        IReadOnlyList<ConversationSummary> conversations = await _conversations
             .ListConversationsForMemberAsync(
                 context.OrganizationId,
                 context.MemberId,
@@ -56,11 +56,11 @@ public sealed class ConversationSyncService : IConversationSyncService
                 _guard.AppliesVisibility(context),
                 ct)
             .ConfigureAwait(false);
-        return new SyncOmniConversationsResult(OpStatus.Ok, conversations);
+        return new SyncConversationsResult(OpStatus.Ok, conversations);
     }
 
     /// <inheritdoc />
-    public async Task<SyncOmniConversationResult> SyncConversationAsync(
+    public async Task<SyncConversationResult> SyncConversationAsync(
         RequestContext context,
         Guid conversationId,
         long afterSeq,
@@ -70,35 +70,35 @@ public sealed class ConversationSyncService : IConversationSyncService
         OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
-            return new SyncOmniConversationResult(gate, conversationId, 0, false, []);
+            return new SyncConversationResult(gate, conversationId, 0, false, []);
         }
 
         if (afterSeq < 0)
         {
-            return new SyncOmniConversationResult(OpStatus.Invalid, conversationId, 0, false, []);
+            return new SyncConversationResult(OpStatus.Invalid, conversationId, 0, false, []);
         }
 
-        OmniConversationRecord? conversation = await _conversations
+        ConversationRecord? conversation = await _conversations
             .GetConversationAsync(context.OrganizationId, conversationId, ct)
             .ConfigureAwait(false);
         if (conversation is null || !await _guard.CanSeeAsync(context, conversation, ct).ConfigureAwait(false))
         {
-            return new SyncOmniConversationResult(OpStatus.NotFound, conversationId, 0, false, []);
+            return new SyncConversationResult(OpStatus.NotFound, conversationId, 0, false, []);
         }
 
         int page = ClampPage(limit);
-        IReadOnlyList<OmniMessageRecord> rows = await _messages
+        IReadOnlyList<ChannelMessageRecord> rows = await _messages
             .GetConversationMessagesAsync(context.OrganizationId, conversationId, afterSeq, page + 1, ct)
             .ConfigureAwait(false);
 
         bool limited = rows.Count > page;
-        List<OmniMessageRecord> messages = new(Math.Min(rows.Count, page));
+        List<ChannelMessageRecord> messages = new(Math.Min(rows.Count, page));
         for (int i = 0; i < rows.Count && i < page; i++)
         {
             messages.Add(rows[i]);
         }
 
-        return new SyncOmniConversationResult(OpStatus.Ok, conversationId, conversation.LastSeq, limited, messages);
+        return new SyncConversationResult(OpStatus.Ok, conversationId, conversation.LastSeq, limited, messages);
     }
 
     private static int ClampPage(int limit) => limit <= 0 ? DefaultPageSize : Math.Min(limit, MaxPageSize);

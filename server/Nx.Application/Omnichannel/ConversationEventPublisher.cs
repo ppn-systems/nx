@@ -37,13 +37,13 @@ public sealed class ConversationEventPublisher
         "Design",
         "CA1031:Do not catch general exception types",
         Justification = "Realtime push is best-effort; clients converge through the sync operations.")]
-    public async Task PublishMessageAsync(OrganizationId organizationId, OmniMessageRecord message, CancellationToken ct)
+    public async Task PublishMessageAsync(OrganizationId organizationId, ChannelMessageRecord message, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(message);
 
         try
         {
-            await _realtime.PublishOmniMessageAsync(organizationId, message, ct).ConfigureAwait(false);
+            await _realtime.PublishChannelMessageAsync(organizationId, message, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -60,12 +60,12 @@ public sealed class ConversationEventPublisher
     {
         try
         {
-            OmniConversationSummary? summary = await _conversations
+            ConversationSummary? summary = await _conversations
                 .GetConversationSummaryAsync(organizationId, MemberId.Empty, conversationId, ct)
                 .ConfigureAwait(false);
             if (summary is not null)
             {
-                await _realtime.PublishOmniConversationChangedAsync(organizationId, summary, ct).ConfigureAwait(false);
+                await _realtime.PublishConversationChangedAsync(organizationId, summary, ct).ConfigureAwait(false);
             }
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)

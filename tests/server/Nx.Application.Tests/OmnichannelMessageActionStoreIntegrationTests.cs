@@ -123,12 +123,12 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
     public async Task CliId_IsPersistedOnInbound_OnOutboundCompletion_AndBackfilledOnReplay()
     {
         Seeded s = await this.SeedConversationAsync("cli").ConfigureAwait(true);
-        OmniMessageRecord inbound = (await _stores!.Messages.GetMessageAsync(s.Org, s.InboundMessageId).ConfigureAwait(true))!;
+        ChannelMessageRecord inbound = (await _stores!.Messages.GetMessageAsync(s.Org, s.InboundMessageId).ConfigureAwait(true))!;
         Assert.Equal("cli-in-1", inbound.ProviderCliMessageId);
 
         (AppendOutboundResult reply, OutboundJobRecord job) = await this.ReplyAsync(s, null).ConfigureAwait(true);
         await _stores.OutboundJobs.CompleteOutboundJobAsync(s.Org, job.Id, "prov-out-1", "cli-out-1").ConfigureAwait(true);
-        OmniMessageRecord sent = (await _stores.Messages.GetMessageAsync(s.Org, reply.MessageId).ConfigureAwait(true))!;
+        ChannelMessageRecord sent = (await _stores.Messages.GetMessageAsync(s.Org, reply.MessageId).ConfigureAwait(true))!;
         Assert.Equal("prov-out-1", sent.ProviderMessageId);
         Assert.Equal("cli-out-1", sent.ProviderCliMessageId);
 
@@ -162,7 +162,7 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
 
         (AppendOutboundResult reply, OutboundJobRecord job) = await this.ReplyAsync(s, s.InboundMessageId).ConfigureAwait(true);
 
-        OmniMessageRecord stored = (await _stores!.Messages.GetMessageAsync(s.Org, reply.MessageId).ConfigureAwait(true))!;
+        ChannelMessageRecord stored = (await _stores!.Messages.GetMessageAsync(s.Org, reply.MessageId).ConfigureAwait(true))!;
         Assert.Equal(s.InboundMessageId, stored.QuotedMessageId);
         QuoteDispatch quote = (await _stores.OutboundJobs.GetQuoteDispatchAsync(s.Org, job.Id).ConfigureAwait(true))!;
         Assert.Equal("thread-1", quote.ProviderThreadId);
@@ -204,7 +204,7 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
         await _stores.MessageActions.CompleteActionJobAsync(s.Org, first.JobId).ConfigureAwait(true);
         Assert.True(await _stores.MessageStates.MarkRecalledAsync(s.Org, reply.MessageId, DateTimeOffset.UtcNow).ConfigureAwait(true));
         Assert.False(await _stores.MessageStates.MarkRecalledAsync(s.Org, reply.MessageId, DateTimeOffset.UtcNow).ConfigureAwait(true));
-        OmniMessageRecord recalled = (await _stores.Messages.GetMessageAsync(s.Org, reply.MessageId).ConfigureAwait(true))!;
+        ChannelMessageRecord recalled = (await _stores.Messages.GetMessageAsync(s.Org, reply.MessageId).ConfigureAwait(true))!;
         _ = Assert.NotNull(recalled.RecalledAt);
         Assert.Equal("trả lời", recalled.Body);
         Assert.Equal(DeliveryState.Sent, recalled.DeliveryState);
@@ -259,7 +259,7 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
             Assert.All(received, r => Assert.StartsWith("nx_omni_delivery|" + s.Org.Value + ":" + s.ConversationId + ":", r, StringComparison.Ordinal));
         }
 
-        OmniMessageRecord message = (await _stores.Messages.GetMessageAsync(s.Org, s.InboundMessageId).ConfigureAwait(true))!;
+        ChannelMessageRecord message = (await _stores.Messages.GetMessageAsync(s.Org, s.InboundMessageId).ConfigureAwait(true))!;
         Assert.Equal(Reaction.Heart, message.AgentReaction);
         Assert.Equal(Reaction.Wow, message.CustomerReaction);
     }
@@ -276,7 +276,7 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
         Assert.True(await _stores.MessageStates.SetReactionByProviderIdAsync(s.Org, s.AccountId, "thread-1", "prov-in-1", Reaction.Cry).ConfigureAwait(true));
         Assert.False(await _stores.MessageStates.SetReactionByProviderIdAsync(s.Org, s.AccountId, "thread-1", "prov-in-1", Reaction.Cry).ConfigureAwait(true));
 
-        OmniMessageRecord message = (await _stores.Messages.GetMessageAsync(s.Org, s.InboundMessageId).ConfigureAwait(true))!;
+        ChannelMessageRecord message = (await _stores.Messages.GetMessageAsync(s.Org, s.InboundMessageId).ConfigureAwait(true))!;
         _ = Assert.NotNull(message.RecalledAt);
         Assert.Equal(Reaction.Cry, message.CustomerReaction);
     }

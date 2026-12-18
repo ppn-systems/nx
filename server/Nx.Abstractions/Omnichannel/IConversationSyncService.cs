@@ -12,10 +12,10 @@ namespace Nx.Abstractions.Omnichannel;
 public interface IConversationSyncService
 {
     /// <summary>Synchronizes the caller's conversation list.</summary>
-    Task<SyncOmniConversationsResult> SyncConversationsAsync(RequestContext context, int limit, CancellationToken ct = default);
+    Task<SyncConversationsResult> SyncConversationsAsync(RequestContext context, int limit, CancellationToken ct = default);
 
     /// <summary>Synchronizes messages of one conversation after a sequence.</summary>
-    Task<SyncOmniConversationResult> SyncConversationAsync(
+    Task<SyncConversationResult> SyncConversationAsync(
         RequestContext context,
         Guid conversationId,
         long afterSeq,

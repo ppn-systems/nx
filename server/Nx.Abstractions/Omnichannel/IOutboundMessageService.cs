@@ -12,10 +12,10 @@ namespace Nx.Abstractions.Omnichannel;
 public interface IOutboundMessageService
 {
     /// <summary>Sends an agent reply (queues an outbound job).</summary>
-    Task<OmniAppendMessageResult> SendReplyAsync(RequestContext context, SendOmniReplyCommand command, CancellationToken ct = default);
+    Task<AppendMessageResult> SendReplyAsync(RequestContext context, SendReplyCommand command, CancellationToken ct = default);
 
     /// <summary>Adds an internal note; never queues outbound delivery.</summary>
-    Task<OmniAppendMessageResult> AddInternalNoteAsync(
+    Task<AppendMessageResult> AddInternalNoteAsync(
         RequestContext context,
         Guid conversationId,
         Guid clientMessageId,

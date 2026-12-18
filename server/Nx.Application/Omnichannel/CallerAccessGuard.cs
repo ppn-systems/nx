@@ -24,10 +24,10 @@ public sealed class CallerAccessGuard
 {
     private readonly IMemberDirectoryReader _memberDirectory;
     private readonly IConversationStore _conversations;
-    private readonly IOmniRoutingStore? _routing;
+    private readonly IRoutingStore? _routing;
 
     /// <summary>Initializes a new <see cref="CallerAccessGuard"/>.</summary>
-    public CallerAccessGuard(IMemberDirectoryReader memberDirectory, IConversationStore conversations, IOmniRoutingStore? routing)
+    public CallerAccessGuard(IMemberDirectoryReader memberDirectory, IConversationStore conversations, IRoutingStore? routing)
     {
         ArgumentNullException.ThrowIfNull(memberDirectory);
         ArgumentNullException.ThrowIfNull(conversations);
@@ -45,7 +45,7 @@ public sealed class CallerAccessGuard
         => context.Permissions.HasPermission(Permissions.OmnichannelConversationAssign);
 
     /// <summary>Whether the caller is one of the conversation assignees.</summary>
-    public static bool IsAssignee(OmniConversationRecord conversation, RequestContext context)
+    public static bool IsAssignee(ConversationRecord conversation, RequestContext context)
     {
         ArgumentNullException.ThrowIfNull(conversation);
 
@@ -75,7 +75,7 @@ public sealed class CallerAccessGuard
     }
 
     /// <summary>Whether the caller may see the conversation under the routing visibility policy.</summary>
-    public async Task<bool> CanSeeAsync(RequestContext context, OmniConversationRecord conversation, CancellationToken ct)
+    public async Task<bool> CanSeeAsync(RequestContext context, ConversationRecord conversation, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(conversation);
 
@@ -87,7 +87,7 @@ public sealed class CallerAccessGuard
         RoutingSettings settings = await _routing
             .GetSettingsAsync(context.OrganizationId, conversation.ChannelAccountId, ct)
             .ConfigureAwait(false);
-        return OmniVisibilityPolicy.CanSee(settings.Visibility, false, conversation.AssigneeMemberIds, context.MemberId.Value);
+        return VisibilityPolicy.CanSee(settings.Visibility, false, conversation.AssigneeMemberIds, context.MemberId.Value);
     }
 
     /// <summary>Whether the caller may see the conversation with the given id; a missing conversation is reported by the store call itself.</summary>
@@ -98,7 +98,7 @@ public sealed class CallerAccessGuard
             return true;
         }
 
-        OmniConversationRecord? conversation = await _conversations
+        ConversationRecord? conversation = await _conversations
             .GetConversationAsync(context.OrganizationId, conversationId, ct)
             .ConfigureAwait(false);
         // A missing conversation is reported by the store call itself.
@@ -106,7 +106,7 @@ public sealed class CallerAccessGuard
     }
 
     /// <summary>Whether the first replier of an unassigned conversation claims it under the routing settings.</summary>
-    public async Task<bool> IsFirstReplierClaimEnabledAsync(RequestContext context, OmniConversationRecord conversation, CancellationToken ct)
+    public async Task<bool> IsFirstReplierClaimEnabledAsync(RequestContext context, ConversationRecord conversation, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(conversation);
 

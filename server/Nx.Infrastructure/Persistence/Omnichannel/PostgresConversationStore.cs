@@ -31,7 +31,7 @@ public sealed class PostgresConversationStore : IConversationStore
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<OmniConversationRecord>> ListConversationsAsync(
+    public async Task<IReadOnlyList<ConversationRecord>> ListConversationsAsync(
         OrganizationId organizationId,
         int limit,
         CancellationToken ct = default)
@@ -47,7 +47,7 @@ public sealed class PostgresConversationStore : IConversationStore
             Add(cmd, organizationId.Value);
             Add(cmd, limit);
 
-            List<OmniConversationRecord> rows = [];
+            List<ConversationRecord> rows = [];
             NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
@@ -62,7 +62,7 @@ public sealed class PostgresConversationStore : IConversationStore
     }
 
     /// <inheritdoc />
-    public async Task<OmniConversationRecord?> GetConversationAsync(
+    public async Task<ConversationRecord?> GetConversationAsync(
         OrganizationId organizationId,
         Guid conversationId,
         CancellationToken ct = default)
@@ -87,7 +87,7 @@ public sealed class PostgresConversationStore : IConversationStore
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<OmniConversationSummary>> ListConversationsForMemberAsync(
+    public async Task<IReadOnlyList<ConversationSummary>> ListConversationsForMemberAsync(
         OrganizationId organizationId,
         MemberId memberId,
         int limit,
@@ -107,7 +107,7 @@ public sealed class PostgresConversationStore : IConversationStore
             Add(cmd, limit);
             Add(cmd, applyVisibility);
 
-            List<OmniConversationSummary> rows = [];
+            List<ConversationSummary> rows = [];
             NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
@@ -122,7 +122,7 @@ public sealed class PostgresConversationStore : IConversationStore
     }
 
     /// <inheritdoc />
-    public async Task<OmniConversationSummary?> GetConversationSummaryAsync(
+    public async Task<ConversationSummary?> GetConversationSummaryAsync(
         OrganizationId organizationId,
         MemberId memberId,
         Guid conversationId,

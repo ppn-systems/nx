@@ -237,7 +237,7 @@ public sealed class ZaloCommandProcessorTests : IDisposable
         Assert.Equal(accountId, restored.Id);
         Assert.Equal(uid, restored.ExternalAccountUid);
         Assert.Equal(ChannelAccountState.Connecting, restored.State);
-        OmniConversationRecord? conversation = await _db.Conversations.GetConversationAsync(org, conversationId).ConfigureAwait(false);
+        ConversationRecord? conversation = await _db.Conversations.GetConversationAsync(org, conversationId).ConfigureAwait(false);
         Assert.NotNull(conversation);
         Assert.Equal(accountId, conversation.ChannelAccountId);
         long rows = await _db.ScalarAsync<long>($"SELECT count(*) FROM omni_channel_account WHERE organization_id = '{org.Value}' AND external_account_uid = '{uid}';").ConfigureAwait(false);

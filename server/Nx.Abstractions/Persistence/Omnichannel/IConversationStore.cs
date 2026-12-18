@@ -18,16 +18,16 @@ namespace Nx.Abstractions.Persistence.Omnichannel;
 public interface IConversationStore
 {
     /// <summary>Lists the most recent conversations.</summary>
-    Task<IReadOnlyList<OmniConversationRecord>> ListConversationsAsync(OrganizationId organizationId, int limit, CancellationToken ct = default);
+    Task<IReadOnlyList<ConversationRecord>> ListConversationsAsync(OrganizationId organizationId, int limit, CancellationToken ct = default);
 
     /// <summary>Gets one conversation, or <see langword="null"/>.</summary>
-    Task<OmniConversationRecord?> GetConversationAsync(OrganizationId organizationId, Guid conversationId, CancellationToken ct = default);
+    Task<ConversationRecord?> GetConversationAsync(OrganizationId organizationId, Guid conversationId, CancellationToken ct = default);
 
     /// <summary>
     /// Lists recent conversations with the member's read position, unread count, and last-message preview.
     /// With <paramref name="applyVisibility"/> the inbox visibility mode of each channel account is enforced for the member.
     /// </summary>
-    Task<IReadOnlyList<OmniConversationSummary>> ListConversationsForMemberAsync(
+    Task<IReadOnlyList<ConversationSummary>> ListConversationsForMemberAsync(
         OrganizationId organizationId,
         MemberId memberId,
         int limit,
@@ -35,7 +35,7 @@ public interface IConversationStore
         CancellationToken ct = default);
 
     /// <summary>Gets one conversation summary for a member, or <see langword="null"/>.</summary>
-    Task<OmniConversationSummary?> GetConversationSummaryAsync(
+    Task<ConversationSummary?> GetConversationSummaryAsync(
         OrganizationId organizationId,
         MemberId memberId,
         Guid conversationId,

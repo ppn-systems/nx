@@ -45,8 +45,8 @@ internal sealed class OmnichannelInboundWorker : IDisposable
     private readonly TimeProvider _time;
     private readonly TimeSpan _sweepInterval;
     private readonly ILogger _logger;
-    private readonly IOmniRoutingService? _routing;
-    private readonly IOmniInboxQueryStore? _inbox;
+    private readonly IRoutingService? _routing;
+    private readonly IInboxQueryStore? _inbox;
     private readonly SemaphoreSlim _gate = new(1, 1);
 
     /// <summary>Initializes a new <see cref="OmnichannelInboundWorker"/>.</summary>
@@ -63,8 +63,8 @@ internal sealed class OmnichannelInboundWorker : IDisposable
         TimeProvider time,
         TimeSpan sweepInterval,
         ILogger logger,
-        IOmniRoutingService? routing = null,
-        IOmniInboxQueryStore? inbox = null)
+        IRoutingService? routing = null,
+        IInboxQueryStore? inbox = null)
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(inboundEvents);
@@ -295,20 +295,20 @@ internal sealed class OmnichannelInboundWorker : IDisposable
     {
         try
         {
-            OmniMessageRecord? message = await _messages
+            ChannelMessageRecord? message = await _messages
                 .GetMessageBySeqAsync(organizationId, result.ConversationId, result.Seq, ct)
                 .ConfigureAwait(false);
             if (message is not null)
             {
-                await _realtime.PublishOmniMessageAsync(organizationId, message, ct).ConfigureAwait(false);
+                await _realtime.PublishChannelMessageAsync(organizationId, message, ct).ConfigureAwait(false);
             }
 
-            OmniConversationSummary? summary = await _conversations
+            ConversationSummary? summary = await _conversations
                 .GetConversationSummaryAsync(organizationId, MemberId.Empty, result.ConversationId, ct)
                 .ConfigureAwait(false);
             if (summary is not null)
             {
-                await _realtime.PublishOmniConversationChangedAsync(organizationId, summary, ct).ConfigureAwait(false);
+                await _realtime.PublishConversationChangedAsync(organizationId, summary, ct).ConfigureAwait(false);
             }
         }
         catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
@@ -332,10 +332,10 @@ internal sealed class OmnichannelInboundWorker : IDisposable
 
         try
         {
-            OmniConversationRecord? conversation = await _conversations
+            ConversationRecord? conversation = await _conversations
                 .GetConversationAsync(organizationId, result.ConversationId, ct)
                 .ConfigureAwait(false);
-            OmniContactProfile? contact = conversation is null
+            ContactProfile? contact = conversation is null
                 ? null
                 : await _inbox.GetContactAsync(organizationId, conversation.ContactId, ct).ConfigureAwait(false);
             if (contact is null)
@@ -343,10 +343,10 @@ internal sealed class OmnichannelInboundWorker : IDisposable
                 return;
             }
 
-            IReadOnlyList<OmniConversationSummary> rows = await _inbox
+            IReadOnlyList<ConversationSummary> rows = await _inbox
                 .GetRowsAsync(organizationId, MemberId.Empty, contact.ConversationIds, ct)
                 .ConfigureAwait(false);
-            await _realtime.PublishOmniContactChangedAsync(organizationId, contact, rows, ct).ConfigureAwait(false);
+            await _realtime.PublishChannelContactChangedAsync(organizationId, contact, rows, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
         {

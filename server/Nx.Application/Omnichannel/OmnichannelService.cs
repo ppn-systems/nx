@@ -66,11 +66,11 @@ public sealed class OmnichannelService : IOmnichannelService
         => _accounts.ReconnectChannelAccountAsync(context, channelAccountId, ct);
 
     /// <inheritdoc />
-    public Task<SyncOmniConversationsResult> SyncConversationsAsync(RequestContext context, int limit, CancellationToken ct = default)
+    public Task<SyncConversationsResult> SyncConversationsAsync(RequestContext context, int limit, CancellationToken ct = default)
         => _sync.SyncConversationsAsync(context, limit, ct);
 
     /// <inheritdoc />
-    public Task<SyncOmniConversationResult> SyncConversationAsync(
+    public Task<SyncConversationResult> SyncConversationAsync(
         RequestContext context,
         Guid conversationId,
         long afterSeq,
@@ -79,11 +79,11 @@ public sealed class OmnichannelService : IOmnichannelService
         => _sync.SyncConversationAsync(context, conversationId, afterSeq, limit, ct);
 
     /// <inheritdoc />
-    public Task<OmniAppendMessageResult> SendReplyAsync(RequestContext context, SendOmniReplyCommand command, CancellationToken ct = default)
+    public Task<AppendMessageResult> SendReplyAsync(RequestContext context, SendReplyCommand command, CancellationToken ct = default)
         => _outbound.SendReplyAsync(context, command, ct);
 
     /// <inheritdoc />
-    public Task<OmniAppendMessageResult> AddInternalNoteAsync(
+    public Task<AppendMessageResult> AddInternalNoteAsync(
         RequestContext context,
         Guid conversationId,
         Guid clientMessageId,

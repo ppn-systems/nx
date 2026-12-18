@@ -43,14 +43,14 @@ internal static class Startup
         Func<IRealtimePublisher, IChatRoomService>? chatFactory = null,
         IStorageService? storageService = null,
         Func<IOmnichannelRealtimeNotifier, IOmnichannelService>? omnichannelFactory = null,
-        Func<IOmnichannelRealtimeNotifier, IOmniPresence, IOmniRoutingService>? omniRoutingFactory = null,
-        IOmniAudienceResolver? omniAudienceResolver = null,
-        Func<IOmnichannelRealtimeNotifier, IOmniTagService>? omniTagFactory = null,
-        Func<IOmnichannelRealtimeNotifier, IOmniQuickReplyService>? omniQuickReplyFactory = null,
+        Func<IOmnichannelRealtimeNotifier, IAgentPresence, IRoutingService>? omniRoutingFactory = null,
+        IAudienceResolver? omniAudienceResolver = null,
+        Func<IOmnichannelRealtimeNotifier, ITagService>? omniTagFactory = null,
+        Func<IOmnichannelRealtimeNotifier, IQuickReplyService>? omniQuickReplyFactory = null,
         IPushDeviceService? pushDeviceService = null,
         IAuditLogService? auditLogService = null,
         Func<IRealtimePublisher, IMemberAdminService>? memberAdminFactory = null,
-        Func<IOmnichannelRealtimeNotifier, IOmniInboxService>? omniInboxFactory = null)
+        Func<IOmnichannelRealtimeNotifier, IInboxService>? omniInboxFactory = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(logger);
@@ -80,12 +80,12 @@ internal static class Startup
         IChatRoomService? chatService = chatFactory is not null ? chatFactory(realtimePublisher) : null;
         IOmnichannelService? omnichannelService = omnichannelFactory is not null ? omnichannelFactory(realtimePublisher) : null;
         IMemberAdminService? memberAdminService = memberAdminFactory is not null ? memberAdminFactory(realtimePublisher) : null;
-        IOmniRoutingService? omniRoutingService = omniRoutingFactory is not null
-            ? omniRoutingFactory(realtimePublisher, new ConnectionRegistryOmniPresence(registry))
+        IRoutingService? omniRoutingService = omniRoutingFactory is not null
+            ? omniRoutingFactory(realtimePublisher, new ConnectionRegistryAgentPresence(registry))
             : null;
-        IOmniTagService? omniTagService = omniTagFactory is not null ? omniTagFactory(realtimePublisher) : null;
-        IOmniQuickReplyService? omniQuickReplyService = omniQuickReplyFactory is not null ? omniQuickReplyFactory(realtimePublisher) : null;
-        IOmniInboxService? omniInboxService = omniInboxFactory is not null ? omniInboxFactory(realtimePublisher) : null;
+        ITagService? omniTagService = omniTagFactory is not null ? omniTagFactory(realtimePublisher) : null;
+        IQuickReplyService? omniQuickReplyService = omniQuickReplyFactory is not null ? omniQuickReplyFactory(realtimePublisher) : null;
+        IInboxService? omniInboxService = omniInboxFactory is not null ? omniInboxFactory(realtimePublisher) : null;
 
         NetworkApplication app = BuildCore(
             options,
@@ -127,10 +127,10 @@ internal static class Startup
         IChatRoomService? chatService,
         IStorageService? storageService,
         IOmnichannelService? omnichannelService,
-        IOmniRoutingService? omniRoutingService,
-        IOmniTagService? omniTagService,
-        IOmniQuickReplyService? omniQuickReplyService,
-        IOmniInboxService? omniInboxService,
+        IRoutingService? omniRoutingService,
+        ITagService? omniTagService,
+        IQuickReplyService? omniQuickReplyService,
+        IInboxService? omniInboxService,
         RealtimePublisher? realtimePublisher,
         Action<INetworkApplicationBuilder>? configureExtraHandlers,
         IPushDeviceService? pushDeviceService,

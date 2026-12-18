@@ -147,7 +147,7 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
 
         long rows = await this.ScalarAsync<long>($"SELECT count(*) FROM omni_message WHERE organization_id = '{org.Value}';").ConfigureAwait(true);
         Assert.Equal(1, rows);
-        OmniConversationRecord? conversation = await _stores.Conversations.GetConversationAsync(org, first.ConversationId).ConfigureAwait(true);
+        ConversationRecord? conversation = await _stores.Conversations.GetConversationAsync(org, first.ConversationId).ConfigureAwait(true);
         Assert.NotNull(conversation);
         Assert.Equal(1, conversation.LastSeq);
 
@@ -163,13 +163,13 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
         ApplyInboundResult first = await _stores!.InboundMessages.ApplyInboundMessageAsync(org, NewInbound(account, "t", "u", "m1", "a")).ConfigureAwait(true);
 
         await this.ExecAsync($"UPDATE omni_conversation SET state = 3 WHERE organization_id = '{org.Value}' AND id = '{first.ConversationId}';").ConfigureAwait(true);
-        OmniConversationRecord? resolved = await _stores.Conversations.GetConversationAsync(org, first.ConversationId).ConfigureAwait(true);
+        ConversationRecord? resolved = await _stores.Conversations.GetConversationAsync(org, first.ConversationId).ConfigureAwait(true);
         Assert.Equal(ConversationState.Resolved, resolved!.State);
 
         ApplyInboundResult second = await _stores.InboundMessages.ApplyInboundMessageAsync(org, NewInbound(account, "t", "u", "m2", "b")).ConfigureAwait(true);
 
         Assert.Equal(first.ConversationId, second.ConversationId);
-        OmniConversationRecord? reopened = await _stores.Conversations.GetConversationAsync(org, first.ConversationId).ConfigureAwait(true);
+        ConversationRecord? reopened = await _stores.Conversations.GetConversationAsync(org, first.ConversationId).ConfigureAwait(true);
         Assert.Equal(ConversationState.Open, reopened!.State);
     }
 
@@ -181,11 +181,11 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
 
         ApplyInboundResult result = await _stores!.InboundMessages.ApplyInboundMessageAsync(org, input).ConfigureAwait(true);
 
-        OmniMessageRecord? message = await _stores.Messages.GetMessageAsync(org, result.MessageId).ConfigureAwait(true);
+        ChannelMessageRecord? message = await _stores.Messages.GetMessageAsync(org, result.MessageId).ConfigureAwait(true);
         Assert.NotNull(message);
         Assert.Equal(MessageDirection.Outbound, message.Direction);
         Assert.Equal(DeliveryState.Sent, message.DeliveryState);
-        OmniConversationRecord? conversation = await _stores.Conversations.GetConversationAsync(org, result.ConversationId).ConfigureAwait(true);
+        ConversationRecord? conversation = await _stores.Conversations.GetConversationAsync(org, result.ConversationId).ConfigureAwait(true);
         Assert.Null(conversation!.LastInboundAt);
     }
 
@@ -240,7 +240,7 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
         OutboundJobRecord job = Assert.Single(claimed);
         await _stores.OutboundJobs.CompleteOutboundJobAsync(org, job.Id, "zalo-msg-9").ConfigureAwait(true);
 
-        OmniMessageRecord? sent = await _stores.Messages.GetMessageAsync(org, first.Value.MessageId).ConfigureAwait(true);
+        ChannelMessageRecord? sent = await _stores.Messages.GetMessageAsync(org, first.Value.MessageId).ConfigureAwait(true);
         Assert.Equal(DeliveryState.Sent, sent!.DeliveryState);
         Assert.Equal("zalo-msg-9", sent.ProviderMessageId);
         Assert.Empty(await _stores.OutboundJobs.ClaimOutboundJobsAsync(org, account, 10).ConfigureAwait(true));
@@ -285,7 +285,7 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
         (OrganizationId org, Guid accountA) = await this.SeedAccountAsync("job-acct").ConfigureAwait(true);
         _ = await this.SeedSecondAccountAsync(org).ConfigureAwait(true);
         ApplyInboundResult inbound = await _stores!.InboundMessages.ApplyInboundMessageAsync(org, NewInbound(accountA, "t", "u", "m1", "hi")).ConfigureAwait(true);
-        OmniConversationRecord? conversation = await _stores.Conversations.GetConversationAsync(org, inbound.ConversationId).ConfigureAwait(true);
+        ConversationRecord? conversation = await _stores.Conversations.GetConversationAsync(org, inbound.ConversationId).ConfigureAwait(true);
         _ = await _stores.OutboundMessages.AppendOutboundMessageAsync(org, inbound.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "reply", null).ConfigureAwait(true);
 
         OutboundJobRecord job = Assert.Single(await _stores.OutboundJobs.ClaimOutboundJobsAsync(org, accountA, 20).ConfigureAwait(true));
@@ -465,21 +465,21 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
         _ = await _stores.OutboundMessages.AppendInternalNoteAsync(org, first.ConversationId, Guid.CreateVersion7(), alice, "ghi chú không hiện trong preview").ConfigureAwait(true);
 
         long? aliceRead = await _stores.Conversations.MarkConversationReadAsync(org, first.ConversationId, alice, 1).ConfigureAwait(true);
-        IReadOnlyList<OmniConversationSummary> forAlice = await _stores.Conversations.ListConversationsForMemberAsync(org, alice, 10).ConfigureAwait(true);
-        IReadOnlyList<OmniConversationSummary> forBob = await _stores.Conversations.ListConversationsForMemberAsync(org, bob, 10).ConfigureAwait(true);
+        IReadOnlyList<ConversationSummary> forAlice = await _stores.Conversations.ListConversationsForMemberAsync(org, alice, 10).ConfigureAwait(true);
+        IReadOnlyList<ConversationSummary> forBob = await _stores.Conversations.ListConversationsForMemberAsync(org, bob, 10).ConfigureAwait(true);
 
         Assert.Equal(1L, aliceRead);
-        OmniConversationSummary a = Assert.Single(forAlice);
+        ConversationSummary a = Assert.Single(forAlice);
         Assert.Equal(1, a.LastReadSeq);
         Assert.Equal(1, a.UnreadCount);
         Assert.Equal(3, a.Conversation.LastSeq);
         Assert.Equal(120, a.LastMessagePreview.Length);
         Assert.Equal("Nguyễn Văn A", a.ContactDisplayName);
-        OmniConversationSummary b = Assert.Single(forBob);
+        ConversationSummary b = Assert.Single(forBob);
         Assert.Equal(0, b.LastReadSeq);
         Assert.Equal(2, b.UnreadCount);
 
-        OmniConversationSummary? single = await _stores.Conversations.GetConversationSummaryAsync(org, alice, first.ConversationId).ConfigureAwait(true);
+        ConversationSummary? single = await _stores.Conversations.GetConversationSummaryAsync(org, alice, first.ConversationId).ConfigureAwait(true);
         Assert.Equal(1, single!.UnreadCount);
     }
 
@@ -514,7 +514,7 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
 
         Assert.False(await _stores.Conversations.SetConversationAssigneesAsync(orgB, first.ConversationId, [assignee]).ConfigureAwait(true));
         Assert.False(await _stores.Conversations.SetConversationStateAsync(orgB, first.ConversationId, ConversationState.Resolved).ConfigureAwait(true));
-        OmniConversationRecord? untouched = await _stores.Conversations.GetConversationAsync(orgA, first.ConversationId).ConfigureAwait(true);
+        ConversationRecord? untouched = await _stores.Conversations.GetConversationAsync(orgA, first.ConversationId).ConfigureAwait(true);
         Assert.Empty(untouched!.AssigneeMemberIds);
         Assert.Equal(ConversationState.Open, untouched.State);
 
@@ -522,12 +522,12 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
         Assert.True(await _stores.Conversations.SetConversationStateAsync(orgA, first.ConversationId, ConversationState.Pending).ConfigureAwait(true));
         Assert.False(await _stores.Conversations.SetConversationStateAsync(orgA, Guid.CreateVersion7(), ConversationState.Pending).ConfigureAwait(true));
 
-        OmniConversationRecord? updated = await _stores.Conversations.GetConversationAsync(orgA, first.ConversationId).ConfigureAwait(true);
+        ConversationRecord? updated = await _stores.Conversations.GetConversationAsync(orgA, first.ConversationId).ConfigureAwait(true);
         Assert.Equal([assignee], updated!.AssigneeMemberIds);
         Assert.Equal(ConversationState.Pending, updated.State);
 
         Assert.True(await _stores.Conversations.SetConversationAssigneesAsync(orgA, first.ConversationId, []).ConfigureAwait(true));
-        OmniConversationRecord? cleared = await _stores.Conversations.GetConversationAsync(orgA, first.ConversationId).ConfigureAwait(true);
+        ConversationRecord? cleared = await _stores.Conversations.GetConversationAsync(orgA, first.ConversationId).ConfigureAwait(true);
         Assert.Empty(cleared!.AssigneeMemberIds);
     }
 
@@ -538,9 +538,9 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
         (OrganizationId orgB, _) = await this.SeedAccountAsync("seq-b").ConfigureAwait(true);
         ApplyInboundResult first = await _stores!.InboundMessages.ApplyInboundMessageAsync(orgA, NewInbound(accountA, "t", "u", "m1", "nội dung")).ConfigureAwait(true);
 
-        OmniMessageRecord? own = await _stores.Messages.GetMessageBySeqAsync(orgA, first.ConversationId, first.Seq).ConfigureAwait(true);
-        OmniMessageRecord? foreign = await _stores.Messages.GetMessageBySeqAsync(orgB, first.ConversationId, first.Seq).ConfigureAwait(true);
-        OmniMessageRecord? missing = await _stores.Messages.GetMessageBySeqAsync(orgA, first.ConversationId, 99).ConfigureAwait(true);
+        ChannelMessageRecord? own = await _stores.Messages.GetMessageBySeqAsync(orgA, first.ConversationId, first.Seq).ConfigureAwait(true);
+        ChannelMessageRecord? foreign = await _stores.Messages.GetMessageBySeqAsync(orgB, first.ConversationId, first.Seq).ConfigureAwait(true);
+        ChannelMessageRecord? missing = await _stores.Messages.GetMessageBySeqAsync(orgA, first.ConversationId, 99).ConfigureAwait(true);
 
         Assert.Equal(first.MessageId, own!.Id);
         Assert.Null(foreign);
@@ -679,7 +679,7 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
         (OrganizationId org, Guid account) = await this.SeedAccountAsync("avatar-a").ConfigureAwait(true);
         (OrganizationId otherOrg, _) = await this.SeedAccountAsync("avatar-b").ConfigureAwait(true);
         ApplyInboundResult inbound = await _stores!.InboundMessages.ApplyInboundMessageAsync(org, NewInbound(account, "thread-av", "user-av", "m1", "hi")).ConfigureAwait(true);
-        OmniConversationRecord conversation = (await _stores.Conversations.GetConversationAsync(org, inbound.ConversationId).ConfigureAwait(true))!;
+        ConversationRecord conversation = (await _stores.Conversations.GetConversationAsync(org, inbound.ConversationId).ConfigureAwait(true))!;
         StorageObjectId media = StorageObjectId.NewVersion7();
         await _stores.Media.InsertOmniMediaObjectAsync(org, NewMedia(org, media, StorageObjectPurpose.OmniMedia, "image/jpeg")).ConfigureAwait(true);
 
@@ -711,7 +711,7 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
 
         AppendOutboundResult? textOnly = await _stores.OutboundMessages.AppendOutboundMessageAsync(org, inbound.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "text", null).ConfigureAwait(true);
         AppendOutboundResult? withImage = await _stores.OutboundMessages.AppendOutboundMessageAsync(
-            org, inbound.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), string.Empty, new OmniAttachment(media.Value, "a.png", "image/png", 5)).ConfigureAwait(true);
+            org, inbound.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), string.Empty, new ChannelAttachment(media.Value, "a.png", "image/png", 5)).ConfigureAwait(true);
 
         Assert.Null(await _stores.Media.GetOutboundAttachmentAsync(org, textOnly!.Value.JobId!.Value).ConfigureAwait(true));
         OutboundAttachment? attachment = await _stores.Media.GetOutboundAttachmentAsync(org, withImage!.Value.JobId!.Value).ConfigureAwait(true);
@@ -745,10 +745,10 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
         MemberId agent = MemberId.NewVersion7();
         Assert.True(await _stores.Conversations.SetConversationAssigneesAsync(org, inbound.ConversationId, [agent.Value]).ConfigureAwait(true));
 
-        IReadOnlyList<OmniMediaReference> byMessage = await _stores.Media.ListMediaReferencesAsync(org, photo.Value).ConfigureAwait(true);
-        IReadOnlyList<OmniMediaReference> byAvatar = await _stores.Media.ListMediaReferencesAsync(org, avatar.Value).ConfigureAwait(true);
+        IReadOnlyList<MediaReference> byMessage = await _stores.Media.ListMediaReferencesAsync(org, photo.Value).ConfigureAwait(true);
+        IReadOnlyList<MediaReference> byAvatar = await _stores.Media.ListMediaReferencesAsync(org, avatar.Value).ConfigureAwait(true);
 
-        OmniMediaReference message = Assert.Single(byMessage);
+        MediaReference message = Assert.Single(byMessage);
         Assert.Equal(account, message.ChannelAccountId);
         Assert.Equal([agent.Value], message.AssigneeMemberIds);
         _ = Assert.Single(byAvatar);

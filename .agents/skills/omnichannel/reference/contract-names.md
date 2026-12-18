@@ -3,8 +3,7 @@
 One-time pre-release cleanup: the redundant `Omni` prefix was dropped from every contract type, file and
 `OmnichannelOpCode` constant. Opcode numbers are unchanged except the retired `0x4017`, `0x4060` and `0x4061`.
 Namespaces are unchanged (`Nx.Contracts.Omnichannel`, `.C2S`, `.S2C`); folders (`Accounts/`, `Inbox/`,
-`Routing/`, `Tags/`, `QuickReplies/`, `Contacts/`) only group files. Server-internal types
-(`OmniConversationRecord`, `OmniMessageRecord`, `IOmnichannelStore`, `IOmnichannelService`, ...) keep their prefix.
+`Routing/`, `Tags/`, `QuickReplies/`, `Contacts/`) only group files. Prompt 52 later dropped the `Omni` prefix from the server-internal types as well; `Omnichannel*` names and `omni:` strings were kept, and the persisted `OmniMedia`/`OmniAgent` values were kept.
 
 | Old | New | Note |
 |:--|:--|:--|

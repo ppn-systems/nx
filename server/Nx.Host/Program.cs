@@ -22,6 +22,7 @@ using Nx.Host.Omnichannel;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Identity;
+using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Infrastructure.Persistence.Push;
 using Nx.Infrastructure.Storage;
 
@@ -117,13 +118,13 @@ public static class Program
             ChatStores chatStores = ChatComposition.CreateStores(dataSource);
             PostgresStorageObjectStore storageObjectStore = new(dataSource);
             OmnichannelStores omnichannelStores = OmnichannelComposition.CreateStores(dataSource);
-            PostgresOmniRoutingStore omniRoutingStore = new(dataSource);
-            PostgresOmniTagStore omniTagStore = new(dataSource);
-            PostgresOmniQuickReplyStore omniQuickReplyStore = new(dataSource);
-            PostgresOmniInboxQueryStore omniInboxQueryStore = new(dataSource);
+            PostgresRoutingStore omniRoutingStore = new(dataSource);
+            PostgresTagStore omniTagStore = new(dataSource);
+            PostgresQuickReplyStore omniQuickReplyStore = new(dataSource);
+            PostgresInboxQueryStore omniInboxQueryStore = new(dataSource);
             PostgresPushDeliveryStore pushStore = new(dataSource);
-            OmniAudienceResolver omniAudienceResolver = OmnichannelComposition.CreateAudienceResolver(omnichannelStores, omniRoutingStore);
-            IOmniRoutingService? omniRoutingService = null;
+            AudienceResolver omniAudienceResolver = OmnichannelComposition.CreateAudienceResolver(omnichannelStores, omniRoutingStore);
+            IRoutingService? omniRoutingService = null;
             string storageSecret = options.StorageTicketSecret
                 ?? (string.Equals(options.EnvironmentName, "Development", StringComparison.OrdinalIgnoreCase)
                     ? HmacKeccakStorageTicketSigner.DeriveDevelopmentDefaultSecret()

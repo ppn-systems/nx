@@ -332,7 +332,7 @@ public sealed class StorageAndManagementTests
         Guid account = Guid.CreateVersion7();
         Guid conversationId = Guid.CreateVersion7();
         InMemoryOmnichannelStore omni = new();
-        InMemoryOmniRoutingStore routing = new(omni);
+        InMemoryRoutingStore routing = new(omni);
         StorageObjectId photo = this.SeedOmniPhoto(omni, account, conversationId, assignee: _bob);
         _ = await routing.SaveSettingsAsync(
             _orgA,
@@ -341,7 +341,7 @@ public sealed class StorageAndManagementTests
             resetCycle: false,
             _alice).ConfigureAwait(true);
         StorageService storage = new(
-            _storageStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", new OmniMediaAccess(omni, routing));
+            _storageStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", new MediaAccess(omni, routing));
         StorageService withoutAccess = new(_storageStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080");
         MemberId stranger = MemberId.NewVersion7();
         this.SeedMember(_orgA, stranger, "Stranger", OrganizationRole.Member);
@@ -375,7 +375,7 @@ public sealed class StorageAndManagementTests
         StorageObjectId orphan = StorageObjectId.NewVersion7();
         omni.SeedMediaObject(this.NewOmniMedia(orphan));
         StorageService storage = new(
-            _storageStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", new OmniMediaAccess(omni));
+            _storageStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", new MediaAccess(omni));
 
         RequestObjectDownloadOutcome outcome = await storage
             .RequestDownloadAsync(WithPermissions(_orgA, _bob, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign), orphan)
@@ -396,7 +396,7 @@ public sealed class StorageAndManagementTests
             CreatedByMemberId = _alice,
         });
         omni.SeedConversation(
-            new OmniConversationRecord
+            new ConversationRecord
             {
                 OrganizationId = _orgA,
                 Id = conversationId,
@@ -410,7 +410,7 @@ public sealed class StorageAndManagementTests
         StorageObjectId photo = StorageObjectId.NewVersion7();
         omni.SeedMediaObject(this.NewOmniMedia(photo));
         _ = omni.AppendOutboundMessageAsync(
-            _orgA, conversationId, Guid.CreateVersion7(), _alice, string.Empty, new OmniAttachment(photo.Value, "p.png", "image/png", 5)).GetAwaiter().GetResult();
+            _orgA, conversationId, Guid.CreateVersion7(), _alice, string.Empty, new ChannelAttachment(photo.Value, "p.png", "image/png", 5)).GetAwaiter().GetResult();
         return photo;
     }
 

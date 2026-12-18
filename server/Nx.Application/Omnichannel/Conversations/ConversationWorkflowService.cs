@@ -116,7 +116,7 @@ public sealed class ConversationWorkflowService : IConversationWorkflowService
             return OpStatus.Invalid;
         }
 
-        OmniConversationRecord? conversation = await _conversations
+        ConversationRecord? conversation = await _conversations
             .GetConversationAsync(context.OrganizationId, conversationId, ct)
             .ConfigureAwait(false);
         if (conversation is null || !await _guard.CanSeeAsync(context, conversation, ct).ConfigureAwait(false))
