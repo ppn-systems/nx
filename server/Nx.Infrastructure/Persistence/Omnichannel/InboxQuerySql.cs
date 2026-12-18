@@ -134,6 +134,22 @@ internal static class InboxQuerySql
         ORDER BY c.id;
         """;
 
+    // $1 org, $2 member, $3 apply visibility, $4 conversation ids. The visibility predicate is the twin of `Filters`:
+    // a change to one must change the other (the integration parity test enforces it).
+    internal const string ListVisibleConversationIds = """
+        SELECT c.id
+        FROM omni_conversation AS c
+        LEFT JOIN omni_routing_settings AS rs
+          ON rs.organization_id = c.organization_id AND rs.channel_account_id = c.channel_account_id
+        WHERE c.organization_id = $1
+          AND c.id = ANY($4::uuid[])
+          AND (NOT $3::boolean
+               OR COALESCE(rs.visibility, 1) = 1
+               OR c.assignee_member_ids @> ARRAY[$2::uuid]
+               OR (COALESCE(rs.visibility, 1) = 2 AND cardinality(c.assignee_member_ids) = 0))
+        ORDER BY c.id;
+        """;
+
     internal const string ResolveContact = """
         WITH RECURSIVE chain AS (
             SELECT c.id, c.merged_into_id, 0 AS depth

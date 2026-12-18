@@ -21,6 +21,7 @@ namespace Nx.Infrastructure.Persistence.Omnichannel;
 public sealed class PostgresInboxQueryStore : IInboxQueryStore
 {
     private const int MaxLimit = 100;
+    private const int MaxVisibilityIds = 100;
 
     private readonly NpgsqlDataSource _dataSource;
 
@@ -111,6 +112,44 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
             Add(first, memberId.Value);
             Add(first, (Guid[])[.. conversationIds]);
             return await ReadRowsAsync(session, ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<Guid>> ListVisibleConversationIdsAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        bool applyVisibility,
+        IReadOnlyList<Guid> conversationIds,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(conversationIds);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(conversationIds.Count, MaxVisibilityIds);
+        if (conversationIds.Count == 0)
+        {
+            return [];
+        }
+
+        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand first = session.CreateFirstCommand(InboxQuerySql.ListVisibleConversationIds);
+            Add(first, organizationId.Value);
+            Add(first, memberId.Value);
+            Add(first, applyVisibility);
+            Add(first, (Guid[])[.. conversationIds]);
+
+            List<Guid> ids = new(conversationIds.Count);
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    ids.Add(reader.GetGuid(0));
+                }
+            }
+
+            return ids;
         }
     }
 

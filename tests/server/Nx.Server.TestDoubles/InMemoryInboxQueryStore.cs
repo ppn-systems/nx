@@ -7,9 +7,11 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Inbox;
+using Nx.Domain.Omnichannel.Routing;
 
 namespace Nx.Server.TestDoubles;
 
@@ -37,6 +39,12 @@ public sealed class InMemoryInboxQueryStore : IInboxQueryStore
 
     /// <summary>Gets the domain query of the last query.</summary>
     public InboxQuery? LastQuery { get; private set; }
+
+    /// <summary>Gets how many visibility queries reached evaluation.</summary>
+    public int VisibleConversationQueries { get; private set; }
+
+    /// <summary>Gets the ids of the last visibility query.</summary>
+    public IReadOnlyList<Guid>? LastVisibleProbeIds { get; private set; }
 
     /// <summary>Seeds a contact.</summary>
     public void SeedContact(OrganizationId organizationId, ContactProfile contact)
@@ -113,6 +121,44 @@ public sealed class InMemoryInboxQueryStore : IInboxQueryStore
         }
 
         return rows;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<Guid>> ListVisibleConversationIdsAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        bool applyVisibility,
+        IReadOnlyList<Guid> conversationIds,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(conversationIds);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(conversationIds.Count, 100);
+        if (conversationIds.Count == 0)
+        {
+            return [];
+        }
+
+        this.VisibleConversationQueries++;
+        this.LastVisibleProbeIds = [.. conversationIds];
+        List<Guid> visible = [];
+        for (int i = 0; i < conversationIds.Count; i++)
+        {
+            ConversationRecord? conversation = await _conversations
+                .GetConversationAsync(organizationId, conversationIds[i], ct)
+                .ConfigureAwait(false);
+            if (conversation is null)
+            {
+                continue;
+            }
+
+            VisibilityMode mode = _conversations.Routing?.VisibilityOf(organizationId, conversation.ChannelAccountId) ?? VisibilityMode.All;
+            if (!applyVisibility || VisibilityPolicy.CanSee(mode, false, conversation.AssigneeMemberIds, memberId.Value))
+            {
+                visible.Add(conversationIds[i]);
+            }
+        }
+
+        return visible;
     }
 
     /// <inheritdoc />
