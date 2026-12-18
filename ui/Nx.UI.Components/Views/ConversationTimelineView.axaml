@@ -1813,6 +1813,19 @@
                     </Grid>
                 </Border>
 
+                <!-- Neutral line when replies cannot be sent; names no state and no reason -->
+                <Border IsVisible="{Binding IsSendBlocked}"
+                        Background="{DynamicResource Nx.OverseeBannerBg}"
+                        BorderBrush="{DynamicResource Nx.OverseeBannerBorder}"
+                        BorderThickness="0,1,0,0"
+                        Padding="16,8">
+                    <TextBlock Text="{Binding SendUnavailableText}"
+                               FontSize="12.5"
+                               FontWeight="SemiBold"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource Nx.OverseeText}" />
+                </Border>
+
                 <!-- Multiline IME-Safe Composer Input + Mobile Inline Actions / Desktop Send Button -->
                 <Border Padding="12,6,12,8"
                         Classes.note="{Binding IsInternalNoteMode}">
@@ -1879,6 +1892,7 @@
                         <TextBox x:Name="ComposerInput"
                                  Grid.Column="1"
                                  Text="{Binding ComposerText, Mode=TwoWay}"
+                                 IsEnabled="{Binding IsComposerInputEnabled}"
                                  PlaceholderText="{Binding ComposerWatermark}"
                                  AcceptsReturn="True"
                                  TextWrapping="Wrap"

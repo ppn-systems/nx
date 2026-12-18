@@ -474,7 +474,7 @@ public sealed partial class WorkspaceViewModel
     private async Task SendPlainMessageDirectAsync(string body)
     {
         ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
-        if (room is null || room.IsOverseeReadOnly || string.IsNullOrWhiteSpace(body))
+        if (room is null || room.IsOverseeReadOnly || this.IsSendBlocked || string.IsNullOrWhiteSpace(body))
         {
             return;
         }

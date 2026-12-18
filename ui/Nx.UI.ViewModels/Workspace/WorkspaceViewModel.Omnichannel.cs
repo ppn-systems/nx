@@ -641,6 +641,7 @@ public sealed partial class WorkspaceViewModel
             this.RefreshConversationList();
             if (room.RoomId == this.ActiveRoomId)
             {
+                this.IsExternalSendUnavailable = room.IsExternalSendUnavailable;
                 if (!this.IsEditingCustomerInfo)
                 {
                     this.ActiveRoomTitle = room.Title;
@@ -653,6 +654,22 @@ public sealed partial class WorkspaceViewModel
                 this.OnPropertyChanged(nameof(this.ActiveOmnichannelStateText));
             }
         });
+
+    private void OnSessionChannelAccountNoticesChanged(IReadOnlyList<ChannelAccountNoticeItem> notices)
+        => _dispatcher.Post(() =>
+        {
+            if (!_disposed)
+            {
+                this.ApplyChannelAccountNotices(notices);
+            }
+        });
+
+    private void ApplyChannelAccountNotices(IReadOnlyList<ChannelAccountNoticeItem> notices)
+    {
+        _channelAccountNotices = notices ?? [];
+        this.OnPropertyChanged(nameof(this.HasChannelAccountNotice));
+        this.OnPropertyChanged(nameof(this.ChannelAccountNoticeText));
+    }
 
     private async Task ApplyOmnichannelAssigneesAsync(ConversationRoomItem room, List<Guid> nextIds)
     {

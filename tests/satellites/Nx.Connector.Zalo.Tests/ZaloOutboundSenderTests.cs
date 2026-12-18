@@ -167,6 +167,83 @@ public sealed class ZaloOutboundSenderTests
         _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default!, default);
     }
 
+    [Fact]
+    public async Task JobOfAccountA_WhenANeedsRelogin_IsNeverSentWithAccountBsSession()
+    {
+        Guid accountB = this.AddAccountB(ChannelAccountState.Active, withSession: true);
+        _ = _store.GetChannelAccountAsync(_org, _account, Arg.Any<CancellationToken>())
+            .Returns(TestData.Account(_org, _account, ChannelAccountState.NeedsRelogin));
+        OutboundJobRecord jobA = this.QueueJob(attempts: 1, attachment: null);
+        _ = _store.ClaimOutboundJobsAsync(_org, accountB, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
+
+        await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+        await _sender.ProcessAccountAsync(_org, accountB, default).ConfigureAwait(true);
+
+        _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default!, default);
+        _ = _api.DidNotReceiveWithAnyArgs().SendImageAsync(default!, default!, default!, default!, default, default);
+        _ = _store.Received(1).FailOutboundJobAsync(_org, jobA.Id, "account_not_active", null, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task JobOfAccountA_WhenAHasNoSessionHere_IsNotSentWithAccountBsSession()
+    {
+        Guid accountB = this.AddAccountB(ChannelAccountState.Active, withSession: true);
+        _ = _sessions.GetSession(_account).Returns((ZaloSession?)null);
+        OutboundJobRecord jobA = this.QueueJob(attempts: 1, attachment: null);
+        _ = _store.ClaimOutboundJobsAsync(_org, accountB, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
+
+        await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+
+        _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default!, default);
+        _ = _store.Received(1).FailOutboundJobAsync(_org, jobA.Id, "account_not_active", null, Arg.Any<CancellationToken>());
+        _ = _sessions.DidNotReceive().GetSession(accountB);
+    }
+
+    [Fact]
+    public async Task JobOfAccountA_IsSentWithAccountAsSession()
+    {
+        Guid accountB = this.AddAccountB(ChannelAccountState.Active, withSession: true);
+        ZaloSession sessionA = TestData.Session(TestData.Material("uid-1"));
+        _ = _sessions.GetSession(_account).Returns(sessionA);
+        _ = this.QueueJob(attempts: 1, attachment: null);
+        _ = _store.ClaimOutboundJobsAsync(_org, accountB, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
+
+        await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+
+        _ = _api.Received(1).SendTextAsync(Arg.Is<ZaloSession>(session => ReferenceEquals(session, sessionA)), "thread-9", "xin chào", Arg.Any<CancellationToken>());
+        _ = _sessions.DidNotReceive().GetSession(accountB);
+    }
+
+    [Fact]
+    public async Task FailPending_FailsEveryClaimedJob_WithoutTouchingZalo()
+    {
+        OutboundJobRecord first = this.QueueJob(attempts: 1, attachment: null);
+        OutboundJobRecord second = first with { Id = Guid.CreateVersion7() };
+        _ = _store.ClaimOutboundJobsAsync(_org, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([first, second]);
+        _sessions.ClearReceivedCalls();
+
+        await _sender.FailPendingAsync(_org, _account, default).ConfigureAwait(true);
+
+        _ = _store.Received(1).FailOutboundJobAsync(_org, first.Id, "account_not_active", null, Arg.Any<CancellationToken>());
+        _ = _store.Received(1).FailOutboundJobAsync(_org, second.Id, "account_not_active", null, Arg.Any<CancellationToken>());
+        _ = _sessions.DidNotReceiveWithAnyArgs().GetSession(default);
+        _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default!, default);
+        _ = _api.DidNotReceiveWithAnyArgs().SendImageAsync(default!, default!, default!, default!, default, default);
+    }
+
+    private Guid AddAccountB(ChannelAccountState state, bool withSession)
+    {
+        Guid accountB = Guid.CreateVersion7();
+        _ = _store.GetChannelAccountAsync(_org, accountB, Arg.Any<CancellationToken>())
+            .Returns(TestData.Account(_org, accountB, state, "uid-2"));
+        if (withSession)
+        {
+            _ = _sessions.GetSession(accountB).Returns(TestData.Session(TestData.Material("uid-2")));
+        }
+
+        return accountB;
+    }
+
     private OutboundJobRecord QueueJob(int attempts, Guid? attachment)
     {
         OutboundJobRecord job = new()

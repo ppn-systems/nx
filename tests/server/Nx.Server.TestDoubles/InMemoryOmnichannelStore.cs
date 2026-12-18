@@ -144,6 +144,23 @@ public sealed class InMemoryOmnichannelStore : IOmnichannelStore
         }
     }
 
+    public Task<ChannelAccountRecord?> FindChannelAccountByExternalUidAsync(
+        OrganizationId organizationId,
+        ChannelKind kind,
+        string externalAccountUid,
+        CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            ChannelAccountRecord? found = _accounts.Values.FirstOrDefault(a =>
+                a.OrganizationId == organizationId
+                && a.Kind == kind
+                && string.Equals(a.ExternalAccountUid, externalAccountUid, StringComparison.Ordinal));
+            return Task.FromResult(found);
+        }
+    }
+
     public Task<IReadOnlyList<ChannelAccountRecord>> ListChannelAccountsAsync(OrganizationId organizationId, CancellationToken ct = default)
     {
         _ = ct;

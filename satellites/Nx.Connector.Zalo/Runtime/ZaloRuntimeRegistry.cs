@@ -49,7 +49,7 @@ internal sealed class ZaloRuntimeRegistry : IZaloSessionProvider, IZaloRuntimeCo
         _leases.Lost += this.OnLeasesLost;
     }
 
-    /// <summary>Accounts this process manages (running or stopped in needs_relogin), for outbound sweeps.</summary>
+    /// <summary>Accounts with a running runtime in this process, for outbound sweeps. A runtime that ended is removed.</summary>
     public IReadOnlyList<(OrganizationId OrganizationId, Guid ChannelAccountId)> ManagedAccounts
         => [.. _entries.Values.Select(static e => (e.Runtime.OrganizationId, e.Runtime.ChannelAccountId))];
 
@@ -99,9 +99,11 @@ internal sealed class ZaloRuntimeRegistry : IZaloSessionProvider, IZaloRuntimeCo
             // Ownership moves to the registry entry; StopCoreAsync disposes it.
 #pragma warning disable CA2000
             ZaloAccountRuntime runtime = new(_services, organizationId, channelAccountId, backfill);
-            _entries[channelAccountId] = new Entry(runtime, uid);
+            Entry entry = new(runtime, uid);
+            _entries[channelAccountId] = entry;
             runtime.Start();
 #pragma warning restore CA2000
+            _ = this.ObserveCompletionAsync(entry);
             return true;
         }
         finally
@@ -144,6 +146,45 @@ internal sealed class ZaloRuntimeRegistry : IZaloSessionProvider, IZaloRuntimeCo
             }
 
             _entries.Clear();
+        }
+        finally
+        {
+            _ = _gate.Release();
+        }
+    }
+
+    // A runtime that ends itself (terminal state, failed state write) is removed and its uid lease released, so
+    // another replica can take the account. The reference check makes this a no-op when the entry was already
+    // replaced or removed by Start, Stop, StopAll or a lost lease connection.
+    private async Task ObserveCompletionAsync(Entry entry)
+    {
+        try
+        {
+            await entry.Runtime.Completion.ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // The runtime reports its own failures; only its end matters here.
+        }
+
+        try
+        {
+            await _gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (ObjectDisposedException)
+        {
+            return;
+        }
+
+        try
+        {
+            Guid id = entry.Runtime.ChannelAccountId;
+            if (_entries.TryGetValue(id, out Entry? current) && ReferenceEquals(current, entry))
+            {
+                _ = _entries.TryRemove(id, out _);
+                await this.StopCoreAsync(entry, CancellationToken.None).ConfigureAwait(false);
+                _services.Logger.RuntimeRemoved(id);
+            }
         }
         finally
         {

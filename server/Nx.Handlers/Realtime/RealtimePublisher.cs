@@ -83,6 +83,11 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
             {
                 await _groups.AddToGroupAsync(FormatOmnichannelManagerGroup(organizationId), connection, ct).ConfigureAwait(false);
             }
+
+            if (principal.Permissions.HasPermission(Permissions.OmnichannelChannelAccountManage))
+            {
+                await _groups.AddToGroupAsync(FormatOmnichannelAccountManagerGroup(organizationId), connection, ct).ConfigureAwait(false);
+            }
         }
     }
 
@@ -338,6 +343,16 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
                     await _groups.RemoveFromGroupAsync(FormatOmnichannelManagerGroup(organizationId), connection, ct).ConfigureAwait(false);
                 }
 
+                if (permissions.HasPermission(Permissions.OmnichannelConversationRead)
+                    && permissions.HasPermission(Permissions.OmnichannelChannelAccountManage))
+                {
+                    await _groups.AddToGroupAsync(FormatOmnichannelAccountManagerGroup(organizationId), connection, ct).ConfigureAwait(false);
+                }
+                else
+                {
+                    await _groups.RemoveFromGroupAsync(FormatOmnichannelAccountManagerGroup(organizationId), connection, ct).ConfigureAwait(false);
+                }
+
                 using PacketScope<MemberPermissionsChanged> lease = PacketFactory<MemberPermissionsChanged>.Acquire();
                 lease.Value.RoleSlugs = roleSlugs;
                 lease.Value.EffectivePermissions = effectivePermissions;
@@ -445,6 +460,12 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
         }
     }
 
+    /// <summary>
+    /// Publishes a channel account change. Every omnichannel reader receives the account with the state reason and
+    /// last connection time cleared; connections that also hold channel account management receive a second event with
+    /// the full account. Both events carry the same state, so managers get the redacted event first and the full one second.
+    /// The full account is never sent to the reader group.
+    /// </summary>
     [SuppressMessage(
         "Design",
         "CA1031:Do not catch general exception types",
@@ -458,10 +479,18 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
 
         try
         {
-            using PacketScope<ChannelAccountStatusChangedEvent> lease = PacketFactory<ChannelAccountStatusChangedEvent>.Acquire();
-            lease.Value.Account = OmnichannelWireMapper.ToWire(account);
+            using (PacketScope<ChannelAccountStatusChangedEvent> redacted = PacketFactory<ChannelAccountStatusChangedEvent>.Acquire())
+            {
+                redacted.Value.Account = OmnichannelWireMapper.ToWire(account with { StateReason = string.Empty, LastConnectedAt = null });
+                await _broadcaster
+                    .MulticastAsync(_groups, FormatOmnichannelGroup(organizationId), redacted.Value, true, ct)
+                    .ConfigureAwait(false);
+            }
+
+            using PacketScope<ChannelAccountStatusChangedEvent> full = PacketFactory<ChannelAccountStatusChangedEvent>.Acquire();
+            full.Value.Account = OmnichannelWireMapper.ToWire(account);
             await _broadcaster
-                .MulticastAsync(_groups, FormatOmnichannelGroup(organizationId), lease.Value, true, ct)
+                .MulticastAsync(_groups, FormatOmnichannelAccountManagerGroup(organizationId), full.Value, true, ct)
                 .ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -748,6 +777,10 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
     // Readers who also hold omnichannel.conversation.assign: they see every conversation regardless of visibility mode.
     private static string FormatOmnichannelManagerGroup(OrganizationId organizationId)
         => string.Concat("omni-mgr:", organizationId.Value.ToString("N"));
+
+    // Readers who also hold omnichannel.channel_account.manage: the only connections that receive the state reason.
+    private static string FormatOmnichannelAccountManagerGroup(OrganizationId organizationId)
+        => string.Concat("omni-acct-mgr:", organizationId.Value.ToString("N"));
 
     private async Task<OmniAudience> ResolveAudienceAsync(OrganizationId organizationId, Guid conversationId, CancellationToken ct)
     {

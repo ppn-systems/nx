@@ -384,6 +384,245 @@ public sealed class SocketWorkspaceOmnichannelTests
         }
     }
 
+    private static readonly Guid s_accountA = Guid.Parse("01930000-0000-7000-8000-00000000e001");
+    private static readonly Guid s_accountB = Guid.Parse("01930000-0000-7000-8000-00000000e002");
+    private static readonly Guid s_omniB = Guid.Parse("01930000-0000-7000-8000-00000000d301");
+
+    [Fact]
+    public async Task LoadRooms_AccountNeedsRelogin_MarksItsConversationsSendUnavailable_AndOthersAvailable()
+    {
+        ISocketSession socket = CreateSocket(out _, out _);
+        ArrangeChatRooms(socket);
+        ArrangeOmniRooms(socket, Conv(s_omni, 3, account: s_accountA), Conv(s_omniB, 3, account: s_accountB));
+        ArrangeAccounts(socket, false, Account(s_accountA, "A", ChannelAccountState.NeedsRelogin), Account(s_accountB, "B", ChannelAccountState.Active));
+
+        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        await using (session.ConfigureAwait(true))
+        {
+            IReadOnlyList<ConversationRoomItem> rooms = await session.LoadRoomsAsync().ConfigureAwait(true);
+
+            ConversationRoomItem blocked = Assert.Single(rooms, r => r.RoomId == s_omni);
+            ConversationRoomItem open = Assert.Single(rooms, r => r.RoomId == s_omniB);
+            Assert.True(blocked.IsExternalSendUnavailable);
+            Assert.Equal(s_accountA, blocked.OmniChannelAccountId);
+            Assert.False(open.IsExternalSendUnavailable);
+        }
+    }
+
+    [Fact]
+    public async Task LoadRooms_AccountListFails_RoomsStillLoad_AndAreSendAvailable()
+    {
+        ISocketSession socket = CreateSocket(out _, out _);
+        ArrangeChatRooms(socket);
+        ArrangeOmniRooms(socket, Conv(s_omni, 3, account: s_accountA));
+        _ = socket.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).Returns<ListChannelAccountsOutcome>(_ => throw new InvalidOperationException("down"));
+
+        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        await using (session.ConfigureAwait(true))
+        {
+            IReadOnlyList<ConversationRoomItem> rooms = await session.LoadRoomsAsync().ConfigureAwait(true);
+
+            ConversationRoomItem room = Assert.Single(rooms, r => r.Section == WorkspaceSection.Omnichannel);
+            Assert.False(room.IsExternalSendUnavailable);
+        }
+    }
+
+    [Fact]
+    public async Task ChannelAccountPush_ToNeedsRelogin_RaisesConversationChangedWithSendUnavailable()
+    {
+        ISocketSession socket = CreateSocket(out _, out _);
+        Action<ChannelAccountSnapshot> push = CaptureAccountPush(socket);
+        ArrangeChatRooms(socket);
+        ArrangeOmniRooms(socket, Conv(s_omni, 3, account: s_accountA));
+        ArrangeAccounts(socket, false, Account(s_accountA, "A", ChannelAccountState.Active));
+
+        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        await using (session.ConfigureAwait(true))
+        {
+            _ = await session.LoadRoomsAsync().ConfigureAwait(true);
+            List<ConversationRoomItem> changed = [];
+            session.OmnichannelConversationChanged += changed.Add;
+
+            push(Account(s_accountA, "A", ChannelAccountState.NeedsRelogin));
+
+            ConversationRoomItem room = Assert.Single(changed);
+            Assert.Equal(s_omni, room.RoomId);
+            Assert.True(room.IsExternalSendUnavailable);
+        }
+    }
+
+    [Fact]
+    public async Task ChannelAccountPush_BackToActive_ClearsIt()
+    {
+        ISocketSession socket = CreateSocket(out _, out _);
+        Action<ChannelAccountSnapshot> push = CaptureAccountPush(socket);
+        ArrangeChatRooms(socket);
+        ArrangeOmniRooms(socket, Conv(s_omni, 3, account: s_accountA));
+        ArrangeAccounts(socket, false, Account(s_accountA, "A", ChannelAccountState.NeedsRelogin));
+
+        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        await using (session.ConfigureAwait(true))
+        {
+            _ = await session.LoadRoomsAsync().ConfigureAwait(true);
+            List<ConversationRoomItem> changed = [];
+            session.OmnichannelConversationChanged += changed.Add;
+
+            push(Account(s_accountA, "A", ChannelAccountState.Active));
+
+            Assert.False(Assert.Single(changed).IsExternalSendUnavailable);
+        }
+    }
+
+    [Fact]
+    public async Task SendReply_Unavailable_MarksRoomSendUnavailable()
+    {
+        ISocketSession socket = CreateSocket(out _, out _);
+        ArrangeChatRooms(socket);
+        ArrangeOmniRooms(socket, Conv(s_omni, 3, account: s_accountA));
+        Guid clientId = Guid.NewGuid();
+        _ = socket.SendOmniReplyAsync(s_omni, clientId, "hi", Arg.Any<CancellationToken>())
+            .Returns(new SendOmniMessageOutcome(OpStatus.Unavailable, Guid.Empty, 0, 0));
+
+        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        await using (session.ConfigureAwait(true))
+        {
+            _ = await session.LoadRoomsAsync().ConfigureAwait(true);
+            List<ConversationRoomItem> changed = [];
+            session.OmnichannelConversationChanged += changed.Add;
+
+            ChatMessageItem sent = await session.SendMessageAsync(s_omni, clientId, "hi", null, false, []).ConfigureAwait(true);
+
+            Assert.Equal(MessageDeliveryState.Failed, sent.DeliveryState);
+            Assert.True(Assert.Single(changed).IsExternalSendUnavailable);
+        }
+    }
+
+    [Fact]
+    public async Task AddInternalNote_WhileSendUnavailable_IsSentAndStaysOk()
+    {
+        ISocketSession socket = CreateSocket(out _, out _);
+        ArrangeChatRooms(socket);
+        ArrangeOmniRooms(socket, Conv(s_omni, 3, account: s_accountA));
+        ArrangeAccounts(socket, false, Account(s_accountA, "A", ChannelAccountState.NeedsRelogin));
+        Guid clientId = Guid.NewGuid();
+        _ = socket.AddOmniInternalNoteAsync(s_omni, clientId, "note", Arg.Any<CancellationToken>())
+            .Returns(new SendOmniMessageOutcome(OpStatus.Ok, Guid.NewGuid(), 4, 1_700_000_000_000));
+
+        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        await using (session.ConfigureAwait(true))
+        {
+            _ = await session.LoadRoomsAsync().ConfigureAwait(true);
+
+            ChatMessageItem note = await session.SendMessageAsync(s_omni, clientId, "note", null, true, []).ConfigureAwait(true);
+
+            Assert.Equal(MessageDeliveryState.Sent, note.DeliveryState);
+            _ = await socket.DidNotReceiveWithAnyArgs().SendOmniReplyAsync(default, default, default!, default).ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task Notices_CallerCannotManage_AreAlwaysEmpty()
+    {
+        ISocketSession socket = CreateSocket(out _, out _);
+        Action<ChannelAccountSnapshot> push = CaptureAccountPush(socket);
+        ArrangeChatRooms(socket);
+        ArrangeOmniRooms(socket, Conv(s_omni, 3, account: s_accountA));
+        ArrangeAccounts(socket, false, Account(s_accountA, "A", ChannelAccountState.NeedsRelogin));
+
+        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        await using (session.ConfigureAwait(true))
+        {
+            _ = await session.LoadRoomsAsync().ConfigureAwait(true);
+            push(Account(s_accountB, "B", ChannelAccountState.NeedsRelogin));
+
+            Assert.Empty(await session.LoadChannelAccountNoticesAsync().ConfigureAwait(true));
+        }
+    }
+
+    [Fact]
+    public async Task Notices_CallerCanManage_ListZaloAccountsInNeedsRelogin()
+    {
+        ISocketSession socket = CreateSocket(out _, out _);
+        Action<ChannelAccountSnapshot> push = CaptureAccountPush(socket);
+        ArrangeChatRooms(socket);
+        ArrangeOmniRooms(socket, Conv(s_omni, 3, account: s_accountA));
+        ArrangeAccounts(
+            socket,
+            true,
+            Account(s_accountB, "Beta", ChannelAccountState.NeedsRelogin),
+            Account(s_accountA, "Alpha", ChannelAccountState.NeedsRelogin),
+            Account(Guid.NewGuid(), "Fine", ChannelAccountState.Active),
+            Account(Guid.NewGuid(), "Page", ChannelAccountState.NeedsRelogin) with { Kind = ChannelKind.FacebookPage });
+
+        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        await using (session.ConfigureAwait(true))
+        {
+            List<IReadOnlyList<ChannelAccountNoticeItem>> raised = [];
+            session.ChannelAccountNoticesChanged += raised.Add;
+            _ = await session.LoadRoomsAsync().ConfigureAwait(true);
+
+            IReadOnlyList<ChannelAccountNoticeItem> notices = await session.LoadChannelAccountNoticesAsync().ConfigureAwait(true);
+            Assert.Equal(["Alpha", "Beta"], [.. notices.Select(n => n.DisplayName)]);
+            Assert.NotEmpty(raised);
+
+            push(Account(s_accountB, "Beta", ChannelAccountState.Active));
+            Assert.Equal("Alpha", Assert.Single(await session.LoadChannelAccountNoticesAsync().ConfigureAwait(true)).DisplayName);
+        }
+    }
+
+    [Fact]
+    public async Task NoReasonReachesUiModels()
+    {
+        ISocketSession socket = CreateSocket(out _, out _);
+        Action<ChannelAccountSnapshot> push = CaptureAccountPush(socket);
+        ArrangeChatRooms(socket);
+        ArrangeOmniRooms(socket, Conv(s_omni, 3, account: s_accountA));
+        ChannelAccountSnapshot withReason = Account(s_accountA, "A", ChannelAccountState.NeedsRelogin) with { StateReason = "session_expired" };
+        ArrangeAccounts(socket, true, withReason);
+
+        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        await using (session.ConfigureAwait(true))
+        {
+            List<ConversationRoomItem> produced = [];
+            List<ChannelAccountNoticeItem> notices = [];
+            session.OmnichannelConversationChanged += produced.Add;
+            session.ChannelAccountNoticesChanged += notices.AddRange;
+            produced.AddRange(await session.LoadRoomsAsync().ConfigureAwait(true));
+            push(withReason with { State = ChannelAccountState.Active });
+            push(withReason);
+            notices.AddRange(await session.LoadChannelAccountNoticesAsync().ConfigureAwait(true));
+
+            Assert.NotEmpty(notices);
+            foreach (ConversationRoomItem room in produced)
+            {
+                string text = room.ToString() + System.Text.Json.JsonSerializer.Serialize(room);
+                Assert.DoesNotContain("session_expired", text, StringComparison.Ordinal);
+                Assert.DoesNotContain("NeedsRelogin", text, StringComparison.Ordinal);
+            }
+
+            foreach (ChannelAccountNoticeItem notice in notices)
+            {
+                string text = notice.ToString() + System.Text.Json.JsonSerializer.Serialize(notice);
+                Assert.DoesNotContain("session_expired", text, StringComparison.Ordinal);
+                Assert.DoesNotContain("NeedsRelogin", text, StringComparison.Ordinal);
+            }
+        }
+    }
+
+    private static ChannelAccountSnapshot Account(Guid id, string name, ChannelAccountState state)
+        => new(id, ChannelKind.ZaloPersonal, name, state, string.Empty, 0);
+
+    private static void ArrangeAccounts(ISocketSession socket, bool canManage, params ChannelAccountSnapshot[] accounts)
+        => _ = socket.ListChannelAccountsAsync(Arg.Any<CancellationToken>())
+            .Returns(new ListChannelAccountsOutcome(OpStatus.Ok, accounts, canManage));
+
+    private static Action<ChannelAccountSnapshot> CaptureAccountPush(ISocketSession socket)
+    {
+        Action<ChannelAccountSnapshot>? callback = null;
+        _ = socket.SubscribeChannelAccountStatusChanges(Arg.Do<Action<ChannelAccountSnapshot>>(cb => callback = cb)).Returns(Substitute.For<IDisposable>());
+        return account => callback!(account);
+    }
+
     private static void ArrangeChatRooms(ISocketSession socket)
         => _ = socket.SyncRoomsAsync(Arg.Any<CancellationToken>())
             .Returns(new SyncRoomsOutcome(OpStatus.Ok, [ChatRoom(s_chatA), ChatRoom(s_chatB)]));
@@ -395,10 +634,10 @@ public sealed class SocketWorkspaceOmnichannelTests
     private static ChatRoomSummarySnapshot ChatRoom(Guid id)
         => new(id, RoomKind.PublicChannel, "Chat", string.Empty, Guid.Empty, 5, 1, 1, RoomMemberRole.Member, 5, 0, 0, 0);
 
-    private static OmniConversationSnapshot Conv(Guid id, long lastSeq, long lastReadSeq = 0, int unread = 0)
+    private static OmniConversationSnapshot Conv(Guid id, long lastSeq, long lastReadSeq = 0, int unread = 0, Guid? account = null)
         => new(
             id,
-            Guid.NewGuid(),
+            account ?? Guid.NewGuid(),
             ChannelKind.ZaloPersonal,
             s_contact,
             "Khách",
