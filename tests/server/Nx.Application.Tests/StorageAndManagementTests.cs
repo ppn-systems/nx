@@ -375,13 +375,43 @@ public sealed class StorageAndManagementTests
         StorageObjectId orphan = StorageObjectId.NewVersion7();
         omni.SeedMediaObject(this.NewOmniMedia(orphan));
         StorageService storage = new(
-            _storageStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", new MediaAccess(omni));
+            _storageStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", new MediaAccess(omni, new InMemoryRoutingStore(omni)));
 
         RequestObjectDownloadOutcome outcome = await storage
             .RequestDownloadAsync(WithPermissions(_orgA, _bob, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign), orphan)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, outcome.Status);
+    }
+
+    [Fact]
+    public void MediaAccess_NullRoutingStore_Throws()
+        => _ = Assert.Throws<ArgumentNullException>(() => new MediaAccess(new InMemoryOmnichannelStore(), null!));
+
+    [Fact]
+    public async Task MediaAccess_CanRead_WithoutAssignPermission_FollowsVisibility_NeverOpen()
+    {
+        Guid account = Guid.CreateVersion7();
+        InMemoryOmnichannelStore omni = new();
+        InMemoryRoutingStore routing = new(omni);
+        StorageObjectId photo = this.SeedOmniPhoto(omni, account, Guid.CreateVersion7(), assignee: _bob);
+        StorageObjectId orphan = StorageObjectId.NewVersion7();
+        omni.SeedMediaObject(this.NewOmniMedia(orphan));
+        _ = await routing.SaveSettingsAsync(
+            _orgA,
+            RoutingSettings.CreateDefault(account) with { Visibility = VisibilityMode.AssignedOnly },
+            [],
+            resetCycle: false,
+            _alice).ConfigureAwait(true);
+        MediaAccess access = new(omni, routing);
+        MemberId stranger = MemberId.NewVersion7();
+
+        Assert.False(await access.CanReadAsync(WithPermissions(_orgA, stranger, Permissions.OmnichannelConversationRead), photo).ConfigureAwait(true));
+        Assert.True(await access.CanReadAsync(WithPermissions(_orgA, _bob, Permissions.OmnichannelConversationRead), photo).ConfigureAwait(true));
+        Assert.True(await access.CanReadAsync(
+            WithPermissions(_orgA, stranger, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign), photo).ConfigureAwait(true));
+        Assert.False(await access.CanReadAsync(
+            WithPermissions(_orgA, stranger, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign), orphan).ConfigureAwait(true));
     }
 
     private StorageObjectId SeedOmniPhoto(InMemoryOmnichannelStore omni, Guid account, Guid conversationId, MemberId assignee)

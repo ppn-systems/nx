@@ -335,7 +335,7 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
         Assert.All(results[0], static e => Assert.Equal(1, e.Attempts));
 
         await _stores.InboundEvents.MarkInboundEventProcessedAsync(org, results[0][0].Id).ConfigureAwait(true);
-        await _stores.InboundEvents.MarkInboundEventFailedAsync(org, results[1][0].Id, "boom").ConfigureAwait(true);
+        await _stores.InboundEvents.ReleaseInboundEventAsync(org, results[1][0].Id, "boom", TimeSpan.Zero).ConfigureAwait(true);
         IReadOnlyList<InboundEventRecord> retry = await _stores.InboundEvents.ClaimInboundEventsAsync(org, 50).ConfigureAwait(true);
         InboundEventRecord retried = Assert.Single(retry);
         Assert.Equal(results[1][0].Id, retried.Id);
@@ -594,26 +594,6 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
             Assert.DoesNotContain("bí mật", deliveryPayload, StringComparison.Ordinal);
             Assert.DoesNotContain("listener_down", accountPayload, StringComparison.Ordinal);
         }
-    }
-
-    [Fact]
-    public async Task ClaimInboundEvents_AfterFiveFailedAttempts_IsNoLongerClaimed()
-    {
-        (OrganizationId org, Guid account) = await this.SeedAccountAsync("attempts-a").ConfigureAwait(true);
-        Assert.True(await _stores!.InboundEvents.TryEnqueueInboundEventAsync(org, account, "poison", /*lang=json,strict*/ "{\"v\":99}").ConfigureAwait(true));
-
-        for (int attempt = 1; attempt <= 5; attempt++)
-        {
-            IReadOnlyList<InboundEventRecord> claimed = await _stores.InboundEvents.ClaimInboundEventsAsync(org, 10).ConfigureAwait(true);
-            InboundEventRecord one = Assert.Single(claimed);
-            Assert.Equal(attempt, one.Attempts);
-            await _stores.InboundEvents.MarkInboundEventFailedAsync(org, one.Id, "unsupported_payload_version").ConfigureAwait(true);
-        }
-
-        Assert.Empty(await _stores.InboundEvents.ClaimInboundEventsAsync(org, 10).ConfigureAwait(true));
-        Assert.Equal(
-            "unsupported_payload_version",
-            await this.ScalarAsync<string>($"SELECT last_error FROM omni_inbound_event WHERE organization_id = '{org.Value}';").ConfigureAwait(true));
     }
 
     [Fact]

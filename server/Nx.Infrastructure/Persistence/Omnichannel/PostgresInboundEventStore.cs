@@ -111,27 +111,70 @@ public sealed class PostgresInboundEventStore : IInboundEventStore
     }
 
     /// <inheritdoc />
-    public async Task MarkInboundEventFailedAsync(
+    public async Task ReleaseInboundEventAsync(
         OrganizationId organizationId,
         Guid eventId,
-        string errorMessage,
+        string errorCode,
+        TimeSpan retryDelay,
         CancellationToken ct = default)
     {
-        ArgumentNullException.ThrowIfNull(errorMessage);
+        ArgumentException.ThrowIfNullOrWhiteSpace(errorCode);
+        ArgumentOutOfRangeException.ThrowIfLessThan(retryDelay, TimeSpan.Zero);
 
         OrganizationDbSession session = await OrganizationDbSession
             .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.MarkInboundEventFailed);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.ReleaseInboundEvent);
             Add(first, organizationId.Value);
             Add(first, eventId);
-            Add(first, errorMessage);
+            Add(first, errorCode);
+            Add(first, retryDelay.TotalSeconds);
             _ = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
         }
     }
+
+    /// <inheritdoc />
+    public async Task DeadLetterInboundEventAsync(
+        OrganizationId organizationId,
+        Guid eventId,
+        string errorCode,
+        CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(errorCode);
+
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.DeadLetterInboundEvent);
+            Add(first, organizationId.Value);
+            Add(first, eventId);
+            Add(first, errorCode);
+            _ = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
+            await session.CommitAsync(ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<int> CountDeadLetteredInboundEventsAsync(OrganizationId organizationId, CancellationToken ct = default)
+    {
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(OmnichannelSql.CountDeadLetteredInboundEvents, session.Connection, session.Transaction);
+            Add(cmd, organizationId.Value);
+            object? scalar = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
+            await session.CommitAsync(ct).ConfigureAwait(false);
+            return Convert.ToInt32(scalar, System.Globalization.CultureInfo.InvariantCulture);
+        }
+    }
+
     private static void Add(NpgsqlCommand cmd, object? value)
         => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 
