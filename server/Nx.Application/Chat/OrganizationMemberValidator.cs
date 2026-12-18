@@ -82,4 +82,46 @@ internal static class OrganizationMemberValidator
 
         return (OpStatus.Ok, activeIds);
     }
+
+    public static (OpStatus Status, List<MemberId> ActiveMemberIds) ValidateTargetMembers(
+        IReadOnlyList<MemberId> candidateIds,
+        IReadOnlyDictionary<MemberId, MemberStatus> knownStatuses,
+        bool rejectInactiveTargets)
+    {
+        List<MemberId> activeIds = new(candidateIds.Count);
+        HashSet<MemberId> seen = [];
+
+        for (int i = 0; i < candidateIds.Count; i++)
+        {
+            MemberId candidate = candidateIds[i];
+            if (candidate.IsEmpty)
+            {
+                return (OpStatus.Invalid, []);
+            }
+
+            if (!seen.Add(candidate))
+            {
+                continue;
+            }
+
+            if (!knownStatuses.TryGetValue(candidate, out MemberStatus status))
+            {
+                return (rejectInactiveTargets ? OpStatus.NotFound : OpStatus.Invalid, []);
+            }
+
+            if (status != MemberStatus.Active)
+            {
+                if (rejectInactiveTargets)
+                {
+                    return (OpStatus.Forbidden, []);
+                }
+
+                continue;
+            }
+
+            activeIds.Add(candidate);
+        }
+
+        return (OpStatus.Ok, activeIds);
+    }
 }

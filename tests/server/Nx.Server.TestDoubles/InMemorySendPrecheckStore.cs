@@ -1,0 +1,90 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Chat;
+using Nx.Contracts.Chat;
+using Nx.Contracts.Identity;
+using Nx.Domain.Chat;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
+
+namespace Nx.Server.TestDoubles;
+
+/// <summary>Composes the in-memory room, direct-message policy and member doubles into one <see cref="IRoomSendPrecheckStore"/>.</summary>
+public sealed class InMemorySendPrecheckStore : IRoomSendPrecheckStore
+{
+    private readonly IRoomStore _rooms;
+    private readonly IDirectMessagePolicyStore _directMessagePolicy;
+    private readonly IMemberDirectoryReader _members;
+
+    /// <summary>Initializes a new <see cref="InMemorySendPrecheckStore"/>.</summary>
+    public InMemorySendPrecheckStore(IRoomStore rooms, IDirectMessagePolicyStore directMessagePolicy, IMemberDirectoryReader members)
+    {
+        ArgumentNullException.ThrowIfNull(rooms);
+        ArgumentNullException.ThrowIfNull(directMessagePolicy);
+        ArgumentNullException.ThrowIfNull(members);
+        _rooms = rooms;
+        _directMessagePolicy = directMessagePolicy;
+        _members = members;
+    }
+
+    /// <inheritdoc />
+    public async Task<RoomSendPrecheck> GetSendPrecheckAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId callerId,
+        IReadOnlyList<MemberId> mentionCandidates,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(mentionCandidates);
+        RoomRecord? room = await _rooms.GetRoomAsync(organizationId, roomId, ct).ConfigureAwait(false);
+        RoomMemberRecord? membership = await _rooms.GetRoomMemberAsync(organizationId, roomId, callerId, ct).ConfigureAwait(false);
+
+        Dictionary<MemberId, MemberStatus> statuses = [];
+        MemberRecord? caller = await _members.GetMemberAsync(organizationId, callerId, ct).ConfigureAwait(false);
+        if (caller is not null)
+        {
+            statuses[callerId] = caller.Status;
+        }
+
+        for (int i = 0; i < mentionCandidates.Count; i++)
+        {
+            MemberId id = mentionCandidates[i];
+            if (statuses.ContainsKey(id))
+            {
+                continue;
+            }
+
+            MemberRecord? member = await _members.GetMemberAsync(organizationId, id, ct).ConfigureAwait(false);
+            if (member is not null)
+            {
+                statuses[id] = member.Status;
+            }
+        }
+
+        bool? directAllowed = null;
+        if (room is { Kind: RoomKind.Direct })
+        {
+            MemberId? peerId = room.DirectLowMemberId == callerId ? room.DirectHighMemberId : room.DirectLowMemberId;
+            if (peerId is { IsEmpty: false } recipientId)
+            {
+                directAllowed = await _directMessagePolicy
+                    .CanSendDirectMessageAsync(organizationId, callerId, recipientId, ct)
+                    .ConfigureAwait(false);
+            }
+        }
+
+        return new RoomSendPrecheck
+        {
+            Room = room,
+            Membership = membership,
+            DirectMessageAllowed = directAllowed,
+            MemberStatuses = statuses,
+        };
+    }
+}

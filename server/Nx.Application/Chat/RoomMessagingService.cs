@@ -15,6 +15,7 @@ using Nx.Abstractions.Storage;
 using Nx.Application.Internal;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
 using Nx.Contracts.Storage;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
@@ -33,7 +34,7 @@ public sealed class RoomMessagingService : IRoomMessagingService
     private readonly IMemberDirectoryReader _memberDirectory;
     private readonly IChatRealtimeNotifier _chatNotifier;
     private readonly IStorageObjectStore? _storageStore;
-    private readonly IDirectMessagePolicyStore? _directMessagePolicyStore;
+    private readonly IRoomSendPrecheckStore _sendPrecheckStore;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
 
@@ -45,8 +46,8 @@ public sealed class RoomMessagingService : IRoomMessagingService
         IChatRealtimeNotifier chatNotifier,
         TimeProvider time,
         ILogger logger,
-        IStorageObjectStore? storageStore = null,
-        IDirectMessagePolicyStore? directMessagePolicyStore = null)
+        IStorageObjectStore? storageStore,
+        IRoomSendPrecheckStore sendPrecheckStore)
     {
         ArgumentNullException.ThrowIfNull(roomStore);
         ArgumentNullException.ThrowIfNull(timelineStore);
@@ -54,6 +55,7 @@ public sealed class RoomMessagingService : IRoomMessagingService
         ArgumentNullException.ThrowIfNull(chatNotifier);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
+        ArgumentNullException.ThrowIfNull(sendPrecheckStore);
 
         _roomStore = roomStore;
         _timelineStore = timelineStore;
@@ -62,7 +64,7 @@ public sealed class RoomMessagingService : IRoomMessagingService
         _time = time;
         _logger = logger;
         _storageStore = storageStore;
-        _directMessagePolicyStore = directMessagePolicyStore;
+        _sendPrecheckStore = sendPrecheckStore;
     }
 
     /// <inheritdoc />
@@ -83,24 +85,42 @@ public sealed class RoomMessagingService : IRoomMessagingService
             return new SendMessageResult { Status = OpStatus.Invalid };
         }
 
-        MemberRecord? caller = await OrganizationMemberValidator
-            .GetActiveCallerAsync(_memberDirectory, context, ct)
-            .ConfigureAwait(false);
-        if (caller is null)
+        if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
         {
             return new SendMessageResult { Status = OpStatus.Forbidden };
         }
 
-        RoomRecord? room = await _roomStore.GetRoomAsync(context.OrganizationId, command.RoomId, ct).ConfigureAwait(false);
+        bool hasEmptyMention = false;
+        List<MemberId> mentionCandidates = new(command.MentionIds.Count);
+        for (int i = 0; i < command.MentionIds.Count; i++)
+        {
+            MemberId mentionId = command.MentionIds[i];
+            if (mentionId.IsEmpty)
+            {
+                hasEmptyMention = true;
+                continue;
+            }
+
+            mentionCandidates.Add(mentionId);
+        }
+
+        RoomSendPrecheck precheck = await _sendPrecheckStore
+            .GetSendPrecheckAsync(context.OrganizationId, command.RoomId, context.MemberId, mentionCandidates, ct)
+            .ConfigureAwait(false);
+
+        if (!precheck.MemberStatuses.TryGetValue(context.MemberId, out MemberStatus callerStatus)
+            || callerStatus != MemberStatus.Active)
+        {
+            return new SendMessageResult { Status = OpStatus.Forbidden };
+        }
+
+        RoomRecord? room = precheck.Room;
         if (room is null)
         {
             return new SendMessageResult { Status = OpStatus.NotFound };
         }
 
-        RoomMemberRecord? membership = await _roomStore
-            .GetRoomMemberAsync(context.OrganizationId, command.RoomId, context.MemberId, ct)
-            .ConfigureAwait(false);
-
+        RoomMemberRecord? membership = precheck.Membership;
         if (membership is null)
         {
             return new SendMessageResult { Status = ChatDomainPolicy.ResolveNonMemberStatus(room.Kind) };
@@ -116,22 +136,9 @@ public sealed class RoomMessagingService : IRoomMessagingService
             return new SendMessageResult { Status = OpStatus.Forbidden };
         }
 
-        if (room.Kind == RoomKind.Direct && _directMessagePolicyStore is not null)
+        if (room.Kind == RoomKind.Direct && precheck.DirectMessageAllowed == false)
         {
-            MemberId? peerId = room.DirectLowMemberId == context.MemberId
-                ? room.DirectHighMemberId
-                : room.DirectLowMemberId;
-
-            if (peerId is { IsEmpty: false } recipientId)
-            {
-                bool allowed = await _directMessagePolicyStore
-                    .CanSendDirectMessageAsync(context.OrganizationId, context.MemberId, recipientId, ct)
-                    .ConfigureAwait(false);
-                if (!allowed)
-                {
-                    return new SendMessageResult { Status = OpStatus.Forbidden };
-                }
-            }
+            return new SendMessageResult { Status = OpStatus.Forbidden };
         }
 
         if (command.MentionAll)
@@ -152,17 +159,18 @@ public sealed class RoomMessagingService : IRoomMessagingService
             }
         }
 
-        List<MemberId> validatedMentions = [];
-        if (command.MentionIds.Count > 0)
+        if (hasEmptyMention)
         {
-            (OpStatus mentionStatus, validatedMentions) = await OrganizationMemberValidator
-                .ValidateTargetMembersAsync(
-                    _memberDirectory,
-                    context.OrganizationId,
-                    command.MentionIds,
-                    rejectInactiveTargets: false,
-                    ct)
-                .ConfigureAwait(false);
+            return new SendMessageResult { Status = OpStatus.Invalid };
+        }
+
+        List<MemberId> validatedMentions = [];
+        if (mentionCandidates.Count > 0)
+        {
+            (OpStatus mentionStatus, validatedMentions) = OrganizationMemberValidator.ValidateTargetMembers(
+                mentionCandidates,
+                precheck.MemberStatuses,
+                rejectInactiveTargets: false);
             if (mentionStatus != OpStatus.Ok)
             {
                 return new SendMessageResult { Status = mentionStatus };

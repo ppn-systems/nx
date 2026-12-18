@@ -35,6 +35,9 @@ internal sealed record ChatStores
     /// <summary>Gets the direct-message policy store.</summary>
     public required IDirectMessagePolicyStore DirectMessagePolicy { get; init; }
 
+    /// <summary>Gets the batched pre-send read store.</summary>
+    public required IRoomSendPrecheckStore SendPrecheck { get; init; }
+
     /// <summary>Gets the friendship store.</summary>
     public required IFriendshipStore Friendships { get; init; }
 

@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
+using NpgsqlTypes;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Contracts.Chat;
 using Nx.Domain.Chat;
@@ -31,6 +32,11 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Statements: (1) idempotency lookup before the lock; (2) room row lock, then (2a) the sender membership read under the lock;
+    /// (2b) reply target lookup when replying; (3) sequence allocation and message insert in one statement;
+    /// (4) member listing; (5) one fan-out statement for mentions and notification outbox rows, skipped when empty.
+    /// </remarks>
     public async Task<ChatStoreAppendResult> AppendMessageAsync(
         OrganizationId organizationId,
         ChatStoreAppendRequest request,
@@ -68,8 +74,9 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
                 DateTimeOffset? archivedAt;
                 RoomMemberPermissions memberPermissions;
                 int disappearingSeconds;
+                RoomMemberRole? senderRole;
 
-                using (NpgsqlCommand lockCmd = new(ChatSql.LockRoomForSend, session.Connection, session.Transaction))
+                using (NpgsqlCommand lockCmd = new(ChatSql.LockRoomRowForSend, session.Connection, session.Transaction))
                 {
                     _ = lockCmd.Parameters.AddWithValue(organizationId.Value);
                     _ = lockCmd.Parameters.AddWithValue(request.RoomId.Value);
@@ -97,21 +104,23 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
                     return new ChatStoreAppendResult { Status = ChatStoreAppendStatus.RoomArchived };
                 }
 
-                RoomMemberRecord? senderMembership = await ChatSessionQueries.GetRoomMemberCoreAsync(
-                    session,
-                    organizationId,
-                    request.RoomId,
-                    request.SenderId,
-                    ct).ConfigureAwait(false);
+                using (NpgsqlCommand roleCmd = new(ChatSql.GetSenderRoleForSend, session.Connection, session.Transaction))
+                {
+                    _ = roleCmd.Parameters.AddWithValue(organizationId.Value);
+                    _ = roleCmd.Parameters.AddWithValue(request.RoomId.Value);
+                    _ = roleCmd.Parameters.AddWithValue(request.SenderId.Value);
+                    object? roleScalar = await roleCmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
+                    senderRole = roleScalar is short roleValue ? (RoomMemberRole)roleValue : null;
+                }
 
-                if (senderMembership is null)
+                if (senderRole is not { } role)
                 {
                     return new ChatStoreAppendResult { Status = ChatStoreAppendStatus.NotMember };
                 }
 
                 if (request.Kind == MessageKind.User
-                    && ((postPolicy == RoomPostPolicy.ModeratorsOnly && senderMembership.Role == RoomMemberRole.Member)
-                        || (roomKind != RoomKind.Direct && senderMembership.Role == RoomMemberRole.Member && !memberPermissions.HasFlag(RoomMemberPermissions.SendMessages))))
+                    && ((postPolicy == RoomPostPolicy.ModeratorsOnly && role == RoomMemberRole.Member)
+                        || (roomKind != RoomKind.Direct && role == RoomMemberRole.Member && !memberPermissions.HasFlag(RoomMemberPermissions.SendMessages))))
                 {
                     return new ChatStoreAppendResult { Status = ChatStoreAppendStatus.PostForbidden };
                 }
@@ -139,23 +148,11 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
                 }
 
                 long assignedSeq;
-                using (NpgsqlCommand seqCmd = new(ChatSql.AllocateNextRoomSeq, session.Connection, session.Transaction))
-                {
-                    _ = seqCmd.Parameters.AddWithValue(organizationId.Value);
-                    _ = seqCmd.Parameters.AddWithValue(request.RoomId.Value);
-
-                    object? scalar = await seqCmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
-                    assignedSeq = scalar is long seqValue
-                        ? seqValue
-                        : throw new InvalidOperationException("Failed to allocate room sequence.");
-                }
-
-                using (NpgsqlCommand insertCmd = new(ChatSql.InsertMessage, session.Connection, session.Transaction))
+                using (NpgsqlCommand insertCmd = new(ChatSql.AllocateSeqAndInsertMessage, session.Connection, session.Transaction))
                 {
                     _ = insertCmd.Parameters.AddWithValue(organizationId.Value);
                     _ = insertCmd.Parameters.AddWithValue(request.CandidateMessageId.Value);
                     _ = insertCmd.Parameters.AddWithValue(request.RoomId.Value);
-                    _ = insertCmd.Parameters.AddWithValue(assignedSeq);
                     _ = insertCmd.Parameters.AddWithValue(request.SenderId.Value);
                     _ = insertCmd.Parameters.AddWithValue((object?)request.ClientMessageId ?? DBNull.Value);
                     _ = insertCmd.Parameters.AddWithValue((short)request.Kind);
@@ -172,7 +169,11 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
                     _ = insertCmd.Parameters.AddWithValue(request.AttachmentSizeBytes);
                     _ = insertCmd.Parameters.AddWithValue(request.AttachmentWidth);
                     _ = insertCmd.Parameters.AddWithValue(request.AttachmentHeight);
-                    _ = await insertCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+
+                    object? scalar = await insertCmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
+                    assignedSeq = scalar is long seqValue
+                        ? seqValue
+                        : throw new InvalidOperationException("Failed to allocate room sequence.");
                 }
 
                 IReadOnlyList<RoomMemberRecord> members = await ChatSessionQueries.ListRoomMembersCoreAsync(
@@ -203,24 +204,11 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
                     }
 
                     appliedMentions.Add(mentionedId);
-
-                    using (NpgsqlCommand mentionCmd = new(ChatSql.InsertMessageMention, session.Connection, session.Transaction))
-                    {
-                        _ = mentionCmd.Parameters.AddWithValue(organizationId.Value);
-                        _ = mentionCmd.Parameters.AddWithValue(request.RoomId.Value);
-                        _ = mentionCmd.Parameters.AddWithValue(assignedSeq);
-                        _ = mentionCmd.Parameters.AddWithValue(mentionedId.Value);
-                        _ = mentionCmd.Parameters.AddWithValue(request.NowUtc);
-                        _ = await mentionCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-                    }
-
-                    using NpgsqlCommand incMentionCmd = new(ChatSql.IncrementMemberMentionCount, session.Connection, session.Transaction);
-                    _ = incMentionCmd.Parameters.AddWithValue(organizationId.Value);
-                    _ = incMentionCmd.Parameters.AddWithValue(request.RoomId.Value);
-                    _ = incMentionCmd.Parameters.AddWithValue(mentionedId.Value);
-                    _ = await incMentionCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
                 }
 
+                List<Guid> outboxIds = new(members.Count);
+                List<Guid> outboxMembers = new(members.Count);
+                List<short> outboxReasons = new(members.Count);
                 for (int i = 0; i < members.Count; i++)
                 {
                     RoomMemberRecord recipient = members[i];
@@ -246,15 +234,29 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
                         continue;
                     }
 
-                    using NpgsqlCommand outboxCmd = new(ChatSql.InsertNotificationOutbox, session.Connection, session.Transaction);
-                    _ = outboxCmd.Parameters.AddWithValue(organizationId.Value);
-                    _ = outboxCmd.Parameters.AddWithValue(Guid.CreateVersion7());
-                    _ = outboxCmd.Parameters.AddWithValue(recipient.MemberId.Value);
-                    _ = outboxCmd.Parameters.AddWithValue(request.RoomId.Value);
-                    _ = outboxCmd.Parameters.AddWithValue(assignedSeq);
-                    _ = outboxCmd.Parameters.AddWithValue((short)reason.Value);
-                    _ = outboxCmd.Parameters.AddWithValue(request.NowUtc);
-                    _ = await outboxCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                    outboxIds.Add(Guid.CreateVersion7());
+                    outboxMembers.Add(recipient.MemberId.Value);
+                    outboxReasons.Add((short)reason.Value);
+                }
+
+                if (appliedMentions.Count > 0 || outboxIds.Count > 0)
+                {
+                    Guid[] mentionedIds = new Guid[appliedMentions.Count];
+                    for (int i = 0; i < mentionedIds.Length; i++)
+                    {
+                        mentionedIds[i] = appliedMentions[i].Value;
+                    }
+
+                    using NpgsqlCommand fanOutCmd = new(ChatSql.FanOutMessage, session.Connection, session.Transaction);
+                    _ = fanOutCmd.Parameters.AddWithValue(organizationId.Value);
+                    _ = fanOutCmd.Parameters.AddWithValue(request.RoomId.Value);
+                    _ = fanOutCmd.Parameters.AddWithValue(assignedSeq);
+                    _ = fanOutCmd.Parameters.AddWithValue(request.NowUtc);
+                    _ = fanOutCmd.Parameters.Add(new NpgsqlParameter { Value = mentionedIds, NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Uuid });
+                    _ = fanOutCmd.Parameters.Add(new NpgsqlParameter { Value = outboxIds.ToArray(), NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Uuid });
+                    _ = fanOutCmd.Parameters.Add(new NpgsqlParameter { Value = outboxMembers.ToArray(), NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Uuid });
+                    _ = fanOutCmd.Parameters.Add(new NpgsqlParameter { Value = outboxReasons.ToArray(), NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Smallint });
+                    _ = await fanOutCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
                 }
 
                 await session.CommitAsync(ct).ConfigureAwait(false);

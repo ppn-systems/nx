@@ -133,6 +133,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
                     Search = _chatStore,
                     Board = _chatStore,
                     DirectMessagePolicy = _chatStore,
+                    SendPrecheck = new InMemorySendPrecheckStore(_chatStore, _chatStore, _identityStore),
                     Friendships = _chatStore,
                     Invitations = _chatStore,
                 },
