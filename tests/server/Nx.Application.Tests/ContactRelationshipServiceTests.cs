@@ -279,7 +279,7 @@ public sealed class ContactRelationshipServiceTests
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = memberId,
                 TargetMemberId = memberId,
-                Action = AuditActionKind.MemberProvisioned,
+                Action = AuditAction.MemberProvisioned,
                 CreatedAt = time.GetUtcNow(),
             });
 
