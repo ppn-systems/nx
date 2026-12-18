@@ -25,6 +25,7 @@ public sealed class BaselineSchemaMigrationTests
     private const string AuditLogTargetsResourceName = "Nx.Infrastructure.Migrations.Scripts.0010_audit_log_targets.sql";
     private const string OmnichannelClaimLeaseResourceName = "Nx.Infrastructure.Migrations.Scripts.0011_omni_outbound_claim_lease.sql";
     private const string OmnichannelAccountManagerResourceName = "Nx.Infrastructure.Migrations.Scripts.0012_omni_channel_account_manager.sql";
+    private const string OmnichannelInboundBackoffResourceName = "Nx.Infrastructure.Migrations.Scripts.0013_omni_inbound_event_backoff.sql";
 
     private static readonly string[] s_omnichannelTenantTables =
     [
@@ -93,7 +94,7 @@ public sealed class BaselineSchemaMigrationTests
                 .OrderBy(static name => name, StringComparer.Ordinal),
         ];
 
-        Assert.Equal([BaselineResourceName, OmnichannelResourceName, PushResourceName, OmnichannelRealtimeResourceName, OmnichannelRoutingResourceName, OmnichannelTagsQuickRepliesResourceName, OmnichannelInboxQueryResourceName, OmnichannelMediaResourceName, OmnichannelMessageActionsResourceName, AuditLogTargetsResourceName, OmnichannelClaimLeaseResourceName, OmnichannelAccountManagerResourceName], sqlResources);
+        Assert.Equal([BaselineResourceName, OmnichannelResourceName, PushResourceName, OmnichannelRealtimeResourceName, OmnichannelRoutingResourceName, OmnichannelTagsQuickRepliesResourceName, OmnichannelInboxQueryResourceName, OmnichannelMediaResourceName, OmnichannelMessageActionsResourceName, AuditLogTargetsResourceName, OmnichannelClaimLeaseResourceName, OmnichannelAccountManagerResourceName, OmnichannelInboundBackoffResourceName], sqlResources);
 
         using Stream? stream = infrastructureAssembly.GetManifestResourceStream(BaselineResourceName);
         Assert.NotNull(stream);
@@ -328,5 +329,26 @@ public sealed class BaselineSchemaMigrationTests
         Assert.Contains("NEW.organization_id", sql, StringComparison.Ordinal);
         Assert.DoesNotContain("SECURITY DEFINER", sql, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("DISABLE ROW LEVEL SECURITY", sql, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void OmnichannelInboundBackoffMigration_AddsNullableColumnsAndIndexesOnly()
+    {
+        Assembly infrastructureAssembly = typeof(SqlMigrationRunner).Assembly;
+        using Stream? stream = infrastructureAssembly.GetManifestResourceStream(OmnichannelInboundBackoffResourceName);
+        Assert.NotNull(stream);
+
+        using StreamReader reader = new(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        string sql = string.Join(
+            '\n',
+            reader.ReadToEnd().Split('\n').Where(static line => !line.TrimStart().StartsWith("--", StringComparison.Ordinal)));
+
+        Assert.Contains("next_attempt_at   timestamptz NULL", sql, StringComparison.Ordinal);
+        Assert.Contains("dead_lettered_at timestamptz NULL", sql, StringComparison.Ordinal);
+        Assert.Contains("ix_omni_inbound_event_claimable", sql, StringComparison.Ordinal);
+        foreach (string forbidden in new[] { "CREATE TABLE", "DISABLE ROW LEVEL SECURITY", "DROP TABLE", "DROP COLUMN", "pg_notify", "INSERT", "UPDATE omni_inbound_event" })
+        {
+            Assert.DoesNotContain(forbidden, sql, StringComparison.OrdinalIgnoreCase);
+        }
     }
 }

@@ -310,8 +310,14 @@ public sealed class InMemoryOmnichannelStore :
         return Task.CompletedTask;
     }
 
-    public Task MarkInboundEventFailedAsync(OrganizationId organizationId, Guid eventId, string errorMessage, CancellationToken ct = default)
+    public Task ReleaseInboundEventAsync(OrganizationId organizationId, Guid eventId, string errorCode, TimeSpan retryDelay, CancellationToken ct = default)
         => this.MarkInboundEventProcessedAsync(organizationId, eventId, ct);
+
+    public Task DeadLetterInboundEventAsync(OrganizationId organizationId, Guid eventId, string errorCode, CancellationToken ct = default)
+        => this.MarkInboundEventProcessedAsync(organizationId, eventId, ct);
+
+    public Task<int> CountDeadLetteredInboundEventsAsync(OrganizationId organizationId, CancellationToken ct = default)
+        => Task.FromResult(0);
 
     public Task<ApplyInboundResult> ApplyInboundMessageAsync(OrganizationId organizationId, InboundMessageInput input, CancellationToken ct = default)
     {

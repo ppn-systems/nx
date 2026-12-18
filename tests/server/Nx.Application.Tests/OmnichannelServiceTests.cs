@@ -429,6 +429,66 @@ public sealed class OmnichannelServiceTests
     }
 
     [Fact]
+    public async Task SendReply_RoomlessAttachmentUploadedByCaller_IsAccepted()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        StorageObjectId media = this.SeedRoomlessAttachment(s_orgA, s_agent);
+
+        AppendMessageResult result = await service
+            .SendReplyAsync(Ctx(s_agent, Permissions.OmnichannelConversationHandle), new SendReplyCommand(s_conversationId, Guid.CreateVersion7(), "hi", media.Value))
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, result.Status);
+        _ = Assert.Single(_store.OutboundJobs);
+    }
+
+    [Fact]
+    public async Task SendReply_RoomlessAttachmentUploadedByOtherMemberOfSameOrganization_IsInvalidWithoutSideEffects()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        StorageObjectId media = this.SeedRoomlessAttachment(s_orgA, MemberId.NewVersion7());
+        ConversationRecord before = (await _store.GetConversationAsync(s_orgA, s_conversationId).ConfigureAwait(true))!;
+
+        AppendMessageResult result = await service
+            .SendReplyAsync(Ctx(s_agent, Permissions.OmnichannelConversationHandle), new SendReplyCommand(s_conversationId, Guid.CreateVersion7(), "hi", media.Value))
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Invalid, result.Status);
+        Assert.Empty(_store.OutboundJobs);
+        Assert.Empty(_realtime.Messages);
+        ConversationRecord after = (await _store.GetConversationAsync(s_orgA, s_conversationId).ConfigureAwait(true))!;
+        Assert.Equal(before.AssigneeMemberIds, after.AssigneeMemberIds);
+    }
+
+    [Fact]
+    public async Task SendReply_RoomlessAttachmentOfOtherOrganization_IsInvalidWithoutSideEffects()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        StorageObjectId media = this.SeedRoomlessAttachment(s_orgB, s_agent);
+
+        AppendMessageResult result = await service
+            .SendReplyAsync(Ctx(s_agent, Permissions.OmnichannelConversationHandle), new SendReplyCommand(s_conversationId, Guid.CreateVersion7(), "hi", media.Value))
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Invalid, result.Status);
+        Assert.Empty(_store.OutboundJobs);
+        Assert.Empty(_realtime.Messages);
+    }
+
+    [Fact]
+    public async Task SendReply_OmniMediaWithoutUploader_StillAccepted()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        StorageObjectId media = this.SeedMedia(s_orgA, StorageObjectPurpose.OmniMedia, "image/png");
+
+        AppendMessageResult result = await service
+            .SendReplyAsync(Ctx(s_agent, Permissions.OmnichannelConversationHandle), new SendReplyCommand(s_conversationId, Guid.CreateVersion7(), "hi", media.Value))
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, result.Status);
+    }
+
+    [Fact]
     public async Task InternalNote_NeverCarriesMedia()
     {
         OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
@@ -794,6 +854,26 @@ public sealed class OmnichannelServiceTests
                 Action = AuditAction.MemberProvisioned,
                 CreatedAt = _time.GetUtcNow(),
             });
+
+    private StorageObjectId SeedRoomlessAttachment(OrganizationId org, MemberId uploader)
+    {
+        StorageObjectId id = StorageObjectId.NewVersion7();
+        _store.SeedMediaObject(new StorageObjectRecord
+        {
+            OrganizationId = org,
+            Id = id,
+            UploaderId = uploader,
+            RoomId = null,
+            Purpose = StorageObjectPurpose.ChatAttachment,
+            ObjectKey = StorageDomainPolicy.BuildObjectKey(org, StorageObjectPurpose.ChatAttachment, id),
+            OriginalFileName = "x.png",
+            ContentType = "image/png",
+            SizeBytes = 7,
+            Status = StorageObjectStatus.Committed,
+            CreatedAt = _time.GetUtcNow(),
+        });
+        return id;
+    }
 
     private StorageObjectId SeedMedia(
         OrganizationId org,

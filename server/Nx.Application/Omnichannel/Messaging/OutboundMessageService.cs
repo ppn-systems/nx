@@ -125,7 +125,9 @@ public sealed class OutboundMessageService : IOutboundMessageService
             quotedMessageId = quoted.Id;
         }
 
-        if (!CallerAccessGuard.IsAssignee(conversation, context) && !CallerAccessGuard.HasAssign(context))
+        // Everything that can reject the send runs before the claim; the claim is the first side effect.
+        bool needsClaim = !CallerAccessGuard.IsAssignee(conversation, context) && !CallerAccessGuard.HasAssign(context);
+        if (needsClaim)
         {
             // Self-claim inbox: the first agent who replies to an unassigned conversation becomes its assignee.
             bool firstReplier = conversation.AssigneeMemberIds.Count == 0
@@ -134,16 +136,6 @@ public sealed class OutboundMessageService : IOutboundMessageService
             {
                 return Failed(OpStatus.Forbidden);
             }
-
-            OpStatus claimed = await ConversationClaim
-                .TryClaimAsync(_conversations, _autoAssign!, context.OrganizationId, conversation, context.MemberId, ct)
-                .ConfigureAwait(false);
-            if (claimed != OpStatus.Ok)
-            {
-                return Failed(claimed == OpStatus.Conflict ? OpStatus.Forbidden : claimed);
-            }
-
-            await _publisher.PublishConversationChangedAsync(context.OrganizationId, conversation.Id, ct).ConfigureAwait(false);
         }
 
         ChannelAccountRecord? account = await _accounts
@@ -157,6 +149,19 @@ public sealed class OutboundMessageService : IOutboundMessageService
         if (account.State != ChannelAccountState.Active)
         {
             return Failed(OpStatus.Unavailable);
+        }
+
+        if (needsClaim)
+        {
+            OpStatus claimed = await ConversationClaim
+                .TryClaimAsync(_conversations, _autoAssign!, context.OrganizationId, conversation, context.MemberId, ct)
+                .ConfigureAwait(false);
+            if (claimed != OpStatus.Ok)
+            {
+                return Failed(claimed == OpStatus.Conflict ? OpStatus.Forbidden : claimed);
+            }
+
+            await _publisher.PublishConversationChangedAsync(context.OrganizationId, conversation.Id, ct).ConfigureAwait(false);
         }
 
         AppendOutboundResult? appended = await _outbound
@@ -215,7 +220,8 @@ public sealed class OutboundMessageService : IOutboundMessageService
         bool usable = stored is { Status: StorageObjectStatus.Committed }
             && stored.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase)
             && (stored.Purpose == StorageObjectPurpose.OmniMedia
-                || (stored.Purpose == StorageObjectPurpose.ChatAttachment && stored.RoomId is null));
+                || (stored.Purpose == StorageObjectPurpose.ChatAttachment && stored.RoomId is null && stored.UploaderId == context.MemberId));
+        // A colleague's unsent roomless upload is private; unusable stays Invalid (not NotFound) so it is indistinguishable from a missing object.
         return usable ? new ChannelAttachment(objectId, stored!.OriginalFileName, stored.ContentType, stored.SizeBytes) : null;
     }
 
