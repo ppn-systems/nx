@@ -520,6 +520,7 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
             500,
             200,
             now).ConfigureAwait(false);
+        Assert.Equal(QuickReplyWriteStatus.Ok, reply.Status);
         _quickReply = reply.QuickReply!.Id;
 
         PostgresRoutingSettingsStore seedSettings = new(runtime);
