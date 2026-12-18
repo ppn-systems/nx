@@ -107,6 +107,8 @@ jobs:
             --arg org "${ADMIN_ORGANIZATION_SLUG:-}" \
             '{Server: {WebSocketUrl: $url, PublicKeyHex: $key, OrganizationSlug: $org}}' \
             > out/wwwroot/appsettings.json
+          # Precompressed copies were made before the file above was rewritten; Pages compresses on its own.
+          find out/wwwroot \( -name '*.br' -o -name '*.gz' \) -delete
 
       - name: Validate output
         run: |
@@ -133,20 +135,23 @@ jobs:
 
       - name: Deploy to Cloudflare Pages
         id: pages
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: >-
-            pages deploy out/wwwroot
-            --project-name=${{ vars.ADMIN_PAGES_PROJECT }}
-            --branch=${{ inputs.target == 'production' && 'main' || 'staging' }}
-            --commit-hash=${{ env.COMMIT_SHA }}
-            --commit-dirty=true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_VERSION: "4.20.0"
+        run: |
+          set -euo pipefail
+          if [ "$TARGET" = "production" ]; then pages_branch=main; else pages_branch=staging; fi
+          npx --yes "wrangler@${WRANGLER_VERSION}" pages deploy out/wwwroot \
+            --project-name="$ADMIN_PAGES_PROJECT" \
+            --branch="$pages_branch" \
+            --commit-hash="$COMMIT_SHA" \
+            --commit-dirty=true 2>&1 | tee wrangler.log
+          url="$(grep -oE 'https://[A-Za-z0-9.-]+\.pages\.dev[^[:space:]]*' wrangler.log | tail -n 1 || true)"
+          echo "DEPLOYMENT_URL=$url" >> "$GITHUB_ENV"
 
       - name: Job summary
         env:
-          DEPLOYMENT_URL: ${{ steps.pages.outputs.deployment-url }}
           REF_INPUT: ${{ inputs.ref }}
         run: |
           {
