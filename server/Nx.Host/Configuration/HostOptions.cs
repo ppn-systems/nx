@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 
 namespace Nx.Host.Configuration;
@@ -11,6 +12,8 @@ namespace Nx.Host.Configuration;
 /// </summary>
 internal sealed class HostOptions
 {
+    internal const string AllowedOriginsVariable = "NX_WS_ALLOWED_ORIGINS";
+
     public string EnvironmentName { get; init; } = "Production";
 
     public string WebSocketHost { get; init; } = "*";
@@ -40,6 +43,12 @@ internal sealed class HostOptions
     public string SidecarPublicUrl { get; init; } = "http://localhost:57301";
 
     public string? StorageTicketSecret { get; init; }
+
+    /// <summary>
+    /// Exact browser origins (<c>scheme://host[:port]</c>) allowed to open a WebSocket upgrade, read from
+    /// <c>NX_WS_ALLOWED_ORIGINS</c>. Empty means the origin check is disabled.
+    /// </summary>
+    public IReadOnlyList<string> WebSocketAllowedOrigins { get; init; } = [];
 
     public static HostOptions FromEnvironment()
     {
@@ -82,8 +91,80 @@ internal sealed class HostOptions
             BootstrapOwnerPassword = ReadOptional("NX_BOOTSTRAP_OWNER_PASSWORD"),
             SidecarPublicUrl = ReadOptional("NX_SIDECAR_PUBLIC_URL") ?? "http://localhost:57301",
             StorageTicketSecret = ReadOptional("NX_STORAGE_TICKET_SECRET"),
+            WebSocketAllowedOrigins = ParseAllowedOrigins(Environment.GetEnvironmentVariable(AllowedOriginsVariable)),
         };
     }
+
+    /// <summary>
+    /// Parses a comma-separated list of exact origins. Entries are trimmed, lower-cased, stripped of one
+    /// trailing slash and de-duplicated; wildcards, paths, non-http(s) schemes and plain <c>http</c> for
+    /// non-loopback hosts are rejected.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">An entry is not a valid exact origin.</exception>
+    internal static IReadOnlyList<string> ParseAllowedOrigins(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return [];
+        }
+
+        List<string> result = [];
+        HashSet<string> seen = new(StringComparer.Ordinal);
+        foreach (string part in raw.Split(','))
+        {
+            string entry = part.Trim();
+            if (entry.Length == 0)
+            {
+                continue;
+            }
+
+            string origin = NormalizeOrigin(entry);
+            if (seen.Add(origin))
+            {
+                result.Add(origin);
+            }
+        }
+
+        return result;
+    }
+
+    private static string NormalizeOrigin(string entry)
+    {
+        if (entry.Contains('*', StringComparison.Ordinal))
+        {
+            throw Invalid("wildcards are not supported");
+        }
+
+        string candidate = entry.EndsWith('/') ? entry[..^1] : entry;
+        if (!Uri.TryCreate(candidate, UriKind.Absolute, out Uri? uri)
+            || candidate.Contains('?', StringComparison.Ordinal)
+            || candidate.Contains('#', StringComparison.Ordinal)
+            || candidate.Contains('@', StringComparison.Ordinal)
+            || uri.AbsolutePath != "/"
+            || candidate.AsSpan(candidate.IndexOf("://", StringComparison.Ordinal) + 3).Contains('/'))
+        {
+            throw Invalid("each entry must be an exact origin of the form scheme://host[:port] without path, query or fragment");
+        }
+
+        string scheme = uri.Scheme.ToLowerInvariant();
+        if (scheme is not ("http" or "https"))
+        {
+            throw Invalid("only http and https origins are supported");
+        }
+
+        string hostName = uri.Host.ToLowerInvariant();
+        if (scheme == "http" && hostName is not ("localhost" or "127.0.0.1" or "[::1]"))
+        {
+            throw Invalid("http origins are only allowed for localhost, 127.0.0.1 and [::1]");
+        }
+
+        return uri.IsDefaultPort
+            ? scheme + "://" + hostName
+            : scheme + "://" + hostName + ":" + uri.Port.ToString(CultureInfo.InvariantCulture);
+    }
+
+    private static InvalidOperationException Invalid(string reason)
+        => new($"Invalid {AllowedOriginsVariable}: {reason}.");
 
     internal static string NormalizeWebSocketPath(string path)
     {

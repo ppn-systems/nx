@@ -52,6 +52,13 @@ internal static class Startup
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(logger);
 
+        if (options.WebSocketAllowedOrigins.Count == 0
+            && (string.Equals(options.EnvironmentName, "Production", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(options.EnvironmentName, "Staging", StringComparison.OrdinalIgnoreCase)))
+        {
+            logger.AllowedOriginsNotConfigured(HostOptions.AllowedOriginsVariable);
+        }
+
         ConnectionHub connectionHub = new();
         InMemoryGroupStore groupStore = new();
         GroupMembershipObserver groupObserver = new(connectionHub, groupStore);
@@ -139,6 +146,7 @@ internal static class Startup
                 o.Host = options.WebSocketHost;
                 o.Port = options.WebSocketPort;
                 o.Path = normalizedPath;
+                o.AllowedOrigins = string.Join(',', options.WebSocketAllowedOrigins);
             })
             .Configure<ConnectionGuardOptions>(o => o.MaxConnections = options.MaxConnections)
             .MapHandlers(() => new WireHelloHandlers(registry));
@@ -228,4 +236,18 @@ internal static class Startup
 
     internal static string GetServerPublicKeyHex()
         => Convert.ToHexStringLower(HandshakeHandlers.ServerPublicKey.AsSpan());
+}
+
+/// <summary>
+/// AOT-safe <see cref="LoggerMessage.Define(LogLevel, EventId, string)"/> delegate for WebSocket origin configuration.
+/// </summary>
+internal static class OriginLogging
+{
+    private static readonly Action<ILogger, string, Exception?> s_allowedOriginsNotConfigured = LoggerMessage.Define<string>(
+        LogLevel.Warning,
+        new EventId(3, nameof(AllowedOriginsNotConfigured)),
+        "Browser clients from any origin are accepted until {VariableName} is set.");
+
+    public static void AllowedOriginsNotConfigured(this ILogger logger, string variableName)
+        => s_allowedOriginsNotConfigured(logger, variableName, null);
 }

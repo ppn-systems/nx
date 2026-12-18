@@ -62,6 +62,8 @@ CSP: `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'
 
 `index.html` ships the splash (no inline script or style), styled by `css/boot.css` and driven by `js/boot.js` from `--blazor-load-percentage`. Revealed after 300 ms, indeterminate at 100 %, static under `prefers-reduced-motion`, a "Tải lại" button if `Blazor.start()` rejects. `Layout/Splash.razor` renders the same markup while the session restores.
 
+- Origin allow-list: `Nx.Host` accepts browser upgrades only from origins listed in `NX_WS_ALLOWED_ORIGINS` (exact `scheme://host[:port]`, no wildcard); set it to the portal's exact Pages origin per environment (`docs/deploy/admin-portal.md`).
+
 ## Proof
 
 `node wasm/Nx.Web/e2e/smoke.mjs` must print `SMOKE PASSED` before a portal change is reported done.
