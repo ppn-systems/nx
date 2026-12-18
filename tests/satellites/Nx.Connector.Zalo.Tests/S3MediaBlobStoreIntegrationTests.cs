@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using System;
 using System.Text;
 using System.Threading.Tasks;
 using Amazon.Runtime;
@@ -47,9 +48,10 @@ public sealed class S3MediaBlobStoreIntegrationTests : IAsyncLifetime
                 _ = await admin.PutBucketAsync(Bucket).ConfigureAwait(false);
                 return;
             }
-            catch (AmazonS3Exception) when (attempt < 20)
+            catch (Exception ex) when (attempt < 60 && ex is AmazonClientException or System.IO.IOException or System.Net.Http.HttpRequestException)
             {
-                await Task.Delay(500).ConfigureAwait(false);
+                // SeaweedFS accepts the S3 port before master/volume/filer are fully ready.
+                await Task.Delay(TimeSpan.FromSeconds(1)).ConfigureAwait(false);
             }
         }
     }
