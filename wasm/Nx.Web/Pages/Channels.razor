@@ -23,14 +23,12 @@
 }
 
 <div class="table-wrap">
-    <table class="grid" id="channels-table">
+    <table class="grid grid--compact" id="channels-table">
         <thead>
             <tr>
                 <th>@L["Channels_Col_Name"]</th>
-                <th>@L["Channels_Col_Kind"]</th>
                 <th>@L["Channels_Col_State"]</th>
-                <th>@L["Channels_Col_LastConnected"]</th>
-                <th></th>
+                <th><span class="visually-hidden">@L["Channels_Col_Actions"]</span></th>
             </tr>
         </thead>
         <tbody>
@@ -39,8 +37,10 @@
                 (string modifier, string labelKey) = ChannelAccountsScreen.StateBadge(row.State);
                 string? reasonKey = ChannelAccountsScreen.ReasonKey(row.StateReason);
                 <tr @key="row.ChannelAccountId">
-                    <td class="channel-name">@row.DisplayName</td>
-                    <td>@(row.Kind == ChannelKind.FacebookPage ? L["Channels_Kind_Messenger"] : L["Channels_Kind_Zalo"])</td>
+                    <td class="channel-name">
+                        @row.DisplayName
+                        <p class="field__help">@(row.Kind == ChannelKind.FacebookPage ? L["Channels_Kind_Messenger"] : L["Channels_Kind_Zalo"])</p>
+                    </td>
                     <td>
                         <span class="@("badge badge--" + modifier)">@L[labelKey]</span>
                         @if (reasonKey is not null)
@@ -51,8 +51,8 @@
                         {
                             <p class="field__help">@L["Channels_ReloginUnavailable"]</p>
                         }
+                        <p class="field__help">@(row.LastConnectedAtUnixMs == 0 ? L["Channels_NeverConnected"].Value : string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Channels_LastConnected"].Value, TimeText.Format(row.LastConnectedAtUnixMs, TimeZoneInfo.Local)))</p>
                     </td>
-                    <td>@(row.LastConnectedAtUnixMs == 0 ? L["Channels_NeverConnected"].Value : TimeText.Format(row.LastConnectedAtUnixMs, TimeZoneInfo.Local))</td>
                     <td class="actions">
                         @if (Screen.CanManage && ChannelAccountsScreen.CanRelogin(row))
                         {

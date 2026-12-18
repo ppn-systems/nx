@@ -184,9 +184,7 @@
   <data name="Channels_Title" xml:space="preserve"><value>Channel accounts</value></data>
   <data name="Channels_AddZalo" xml:space="preserve"><value>Add a Zalo account</value></data>
   <data name="Channels_Col_Name" xml:space="preserve"><value>Account</value></data>
-  <data name="Channels_Col_Kind" xml:space="preserve"><value>Channel</value></data>
   <data name="Channels_Col_State" xml:space="preserve"><value>Status</value></data>
-  <data name="Channels_Col_LastConnected" xml:space="preserve"><value>Last connected</value></data>
   <data name="Channels_Kind_Zalo" xml:space="preserve"><value>Zalo</value></data>
   <data name="Channels_Kind_Messenger" xml:space="preserve"><value>Messenger</value></data>
   <data name="Channels_NeverConnected" xml:space="preserve"><value>Never connected</value></data>
@@ -285,4 +283,6 @@
   <data name="Routing_Error_Duplicate" xml:space="preserve"><value>A member can appear only once in the pool.</value></data>
   <data name="Toast_RoutingSaved" xml:space="preserve"><value>Routing settings saved.</value></data>
   <data name="Toast_RoutingCycleReset" xml:space="preserve"><value>The cycle was restarted.</value></data>
+  <data name="Channels_Col_Actions" xml:space="preserve"><value>Actions</value></data>
+  <data name="Channels_LastConnected" xml:space="preserve"><value>Last connected: {0}</value></data>
 </root>

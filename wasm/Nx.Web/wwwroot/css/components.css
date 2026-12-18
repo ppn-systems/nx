@@ -152,6 +152,8 @@ table.grid tbody tr:last-child td { border-bottom: 0; }
 table.grid tbody tr:hover td { background: var(--surface-2); }
 table.grid td.actions { text-align: right; min-width: 150px; }
 table.grid td.actions .btn { margin: 2px 0 2px var(--space-1); }
+table.grid.grid--compact { min-width: 0; }
+table.grid.grid--compact td.actions { min-width: 0; }
 table.grid td.cell-num { font-variant-numeric: tabular-nums; }
 table.grid td.cell-mono { font-family: var(--font-mono); font-size: 0.92em; }
 table.grid tr.audit-detail td { background: var(--surface-2); color: var(--fg); }

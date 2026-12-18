@@ -565,8 +565,8 @@ async function main() {
                 "SELECT o.id, gen_random_uuid(), 1, 'Zalo Smoke', 'smoke-uid', 4, 'session_expired', m.id " +
                 `FROM organization o JOIN member m ON m.organization_id = o.id WHERE o.slug = '${ORG}' AND m.email_normalized = '${OWNER_EMAIL}'`);
             await page.reload();
-            await page.waitForSelector('tr:has(td.channel-name:text-is("Zalo Smoke"))', { timeout: 60000 });
-            const channelRow = page.locator('tr:has(td.channel-name:text-is("Zalo Smoke"))');
+            await page.waitForSelector('tr:has(td.channel-name:has-text("Zalo Smoke"))', { timeout: 60000 });
+            const channelRow = page.locator('tr:has(td.channel-name:has-text("Zalo Smoke"))');
             check('the account row shows the danger badge "Cần đăng nhập lại" with the reason text',
                 (await channelRow.locator('.badge--danger').innerText()).trim() === 'Cần đăng nhập lại'
                 && (await channelRow.innerText()).includes('Phiên Zalo đã hết hạn'));
@@ -605,6 +605,30 @@ async function main() {
 
             const qrPng = standInQrPngBase64();
             await qrLoginFlow(page, pg, null, qrPng);
+
+
+            // Routing settings: edit, save, reload and see the saved values come back from the real server.
+            await page.click('tr:has(td.channel-name:has-text("Zalo Smoke")) .act-routing');
+            await page.waitForSelector('#routing-form', { timeout: 30000 });
+            check('the routing page opens at /channels/{id}/routing', /\/channels\/[0-9a-f-]{36}\/routing$/.test(page.url()));
+            await page.check('#routing-mode-LoadBalanced');
+            await page.selectOption('#routing-add-member', { label: 'Smoke Member' });
+            await page.click('#routing-add-agent');
+            await page.fill('#routing-max-unreplied', '7');
+            await page.locator('#routing-pool .agent-weight').first().fill('3');
+            await page.click('#routing-save');
+            await page.waitForSelector('.toast--success', { timeout: 15000 });
+            check('saving the routing settings shows the success toast', true);
+            await page.reload();
+            await page.waitForSelector('#routing-form', { timeout: 60000 });
+            check('the saved routing settings come back from the server',
+                await page.locator('#routing-mode-LoadBalanced').isChecked()
+                && (await page.inputValue('#routing-max-unreplied')) === '7'
+                && (await page.locator('#routing-pool tbody tr').count()) === 1
+                && (await page.locator('#routing-pool tbody tr').innerText()).includes('Smoke Member')
+                && (await page.locator('#routing-pool .agent-weight').inputValue()) === '3');
+            await page.click('nav a[href="channels"]');
+            await page.waitForSelector('#channels-table');
 
             // Responsive navigation: nothing past the viewport edge, no horizontal scroll, breakpoint exactly at 900 px.
             for (const [width, height] of [[360, 700], [400, 800]]) {
@@ -794,6 +818,14 @@ async function main() {
                         const overflow = await shot.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
                         check(`${name} ${route}: no horizontal page overflow`, overflow <= 0, `overflow ${overflow}px`);
                     }
+                    await shot.click('nav a[href="channels"]');
+                    await shot.waitForSelector('.act-routing');
+                    await shot.click('.act-routing');
+                    await shot.waitForSelector('#routing-form');
+                    await sleep(400);
+                    await shot.screenshot({ path: join(dir, `${name}-routing.png`), fullPage: true });
+                    const routingOverflow = await shot.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+                    check(`${name} routing: no horizontal page overflow`, routingOverflow <= 0, `overflow ${routingOverflow}px`);
                     await shot.click('nav a[href="members"]');
                     await shot.waitForSelector('#members-add');
                     await shot.click('#members-add');

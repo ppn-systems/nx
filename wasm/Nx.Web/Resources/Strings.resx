@@ -183,10 +183,8 @@
   <data name="Layout_ReloginNotice_Action" xml:space="preserve"><value>Đăng nhập lại</value></data>
   <data name="Channels_Title" xml:space="preserve"><value>Tài khoản kênh</value></data>
   <data name="Channels_AddZalo" xml:space="preserve"><value>Thêm tài khoản Zalo</value></data>
-  <data name="Channels_Col_Name" xml:space="preserve"><value>Tên tài khoản</value></data>
-  <data name="Channels_Col_Kind" xml:space="preserve"><value>Kênh</value></data>
+  <data name="Channels_Col_Name" xml:space="preserve"><value>Tài khoản</value></data>
   <data name="Channels_Col_State" xml:space="preserve"><value>Trạng thái</value></data>
-  <data name="Channels_Col_LastConnected" xml:space="preserve"><value>Kết nối gần nhất</value></data>
   <data name="Channels_Kind_Zalo" xml:space="preserve"><value>Zalo</value></data>
   <data name="Channels_Kind_Messenger" xml:space="preserve"><value>Messenger</value></data>
   <data name="Channels_NeverConnected" xml:space="preserve"><value>Chưa từng kết nối</value></data>
@@ -285,4 +283,6 @@
   <data name="Routing_Error_Duplicate" xml:space="preserve"><value>Một thành viên chỉ xuất hiện một lần trong danh sách.</value></data>
   <data name="Toast_RoutingSaved" xml:space="preserve"><value>Đã lưu cấu hình chia hội thoại.</value></data>
   <data name="Toast_RoutingCycleReset" xml:space="preserve"><value>Đã bắt đầu lại vòng xoay.</value></data>
+  <data name="Channels_Col_Actions" xml:space="preserve"><value>Thao tác</value></data>
+  <data name="Channels_LastConnected" xml:space="preserve"><value>Kết nối gần nhất: {0}</value></data>
 </root>
