@@ -166,8 +166,8 @@ public sealed partial class PhotoViewerAndScreenSnipTests
                 Assert.False(vm.PhotoViewer.IsOpen);
 
                 // Clicking thumbnail inside Details Drawer re-opens PhotoViewer on that photo.
-                Assert.NotEmpty(vm.SharedPhotosVideosPreview);
-                vm.SharedPhotosVideosPreview[0].OpenItemCommand.Execute(null);
+                Assert.NotEmpty(vm.SharedMedia.PhotosVideosPreview);
+                vm.SharedMedia.PhotosVideosPreview[0].OpenItemCommand.Execute(null);
                 Assert.True(vm.PhotoViewer.IsOpen);
             }
         }

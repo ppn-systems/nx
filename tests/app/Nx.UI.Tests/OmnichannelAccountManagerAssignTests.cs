@@ -65,8 +65,8 @@ public sealed class OmnichannelAccountManagerAssignTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            Assert.True(vm.CanAssignActiveOmnichannelRoom);
-            Assert.True(vm.CanAssignOmnichannelToSelf);
+            Assert.True(vm.OmnichannelAssignment.CanAssignActiveRoom);
+            Assert.True(vm.OmnichannelAssignment.CanAssignToSelf);
         }
     }
 
@@ -77,8 +77,8 @@ public sealed class OmnichannelAccountManagerAssignTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            Assert.False(vm.CanAssignActiveOmnichannelRoom);
-            Assert.False(vm.CanAssignOmnichannelToSelf);
+            Assert.False(vm.OmnichannelAssignment.CanAssignActiveRoom);
+            Assert.False(vm.OmnichannelAssignment.CanAssignToSelf);
         }
     }
 
@@ -89,8 +89,8 @@ public sealed class OmnichannelAccountManagerAssignTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            Assert.True(vm.CanAssignActiveOmnichannelRoom);
-            Assert.True(vm.CanAssignOmnichannelToSelf);
+            Assert.True(vm.OmnichannelAssignment.CanAssignActiveRoom);
+            Assert.True(vm.OmnichannelAssignment.CanAssignToSelf);
         }
     }
 
@@ -101,7 +101,7 @@ public sealed class OmnichannelAccountManagerAssignTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            Assert.False(vm.CanAssignActiveOmnichannelRoom);
+            Assert.False(vm.OmnichannelAssignment.CanAssignActiveRoom);
         }
     }
 
@@ -113,17 +113,17 @@ public sealed class OmnichannelAccountManagerAssignTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            Assert.True(vm.CanAssignActiveOmnichannelRoom);
+            Assert.True(vm.OmnichannelAssignment.CanAssignActiveRoom);
             List<string?> raised = [];
-            vm.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+            vm.OmnichannelAssignment.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
 
             manager = false;
             IReadOnlyList<ChannelAccountNoticeItem> none = [];
             session.ChannelAccountNoticesChanged += Raise.Event<Action<IReadOnlyList<ChannelAccountNoticeItem>>>(none);
 
-            Assert.False(vm.CanAssignActiveOmnichannelRoom);
-            Assert.Contains(nameof(WorkspaceViewModel.CanAssignActiveOmnichannelRoom), raised);
-            Assert.Contains(nameof(WorkspaceViewModel.CanAssignOmnichannelToSelf), raised);
+            Assert.False(vm.OmnichannelAssignment.CanAssignActiveRoom);
+            Assert.Contains(nameof(OmnichannelAssignmentViewModel.CanAssignActiveRoom), raised);
+            Assert.Contains(nameof(OmnichannelAssignmentViewModel.CanAssignToSelf), raised);
         }
     }
 
@@ -134,8 +134,8 @@ public sealed class OmnichannelAccountManagerAssignTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            await vm.AssignOmnichannelToMeCommand.ExecuteAsync(null).ConfigureAwait(true);
-            await vm.UnassignAllOmnichannelAgentsCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.OmnichannelAssignment.AssignToMeCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.OmnichannelAssignment.UnassignAllCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             _ = await session.DidNotReceive().SetOmnichannelAssigneesAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
@@ -148,7 +148,7 @@ public sealed class OmnichannelAccountManagerAssignTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            await vm.AssignOmnichannelToMeCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.OmnichannelAssignment.AssignToMeCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             _ = await session.Received(1).SetOmnichannelAssigneesAsync(
                 ChannelVmFixture.Room,

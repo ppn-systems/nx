@@ -233,7 +233,7 @@ public sealed partial class WorkspaceViewModel
         if (_cache.RemoveMessageLocal(room.RoomId, messageId, _loc))
         {
             this.RebuildTimeline(room);
-            this.RebuildSharedMediaCollections(room);
+            this.SharedMedia.Rebuild(room.RoomId);
             this.RefreshConversationList();
         }
     }
