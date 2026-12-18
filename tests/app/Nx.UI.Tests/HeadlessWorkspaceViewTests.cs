@@ -225,10 +225,10 @@ public sealed class HeadlessWorkspaceViewTests
                             shell.ActiveWorkspace.Labels.CloseModalCommand.Execute(null);
                             AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
 
-                            await shell.ActiveWorkspace.OpenNewDirectChatCommand.ExecuteAsync(null).ConfigureAwait(true);
-                            Assert.True(shell.ActiveWorkspace.IsNewDirectChatOpen);
-                            Assert.NotEmpty(shell.ActiveWorkspace.DirectoryColleagues);
-                            shell.ActiveWorkspace.CloseNewDirectChatCommand.Execute(null);
+                            await shell.ActiveWorkspace.NewDirectChatModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+                            Assert.True(shell.ActiveWorkspace.NewDirectChatModal.IsOpen);
+                            Assert.NotEmpty(shell.ActiveWorkspace.NewDirectChatModal.Colleagues);
+                            shell.ActiveWorkspace.NewDirectChatModal.CloseCommand.Execute(null);
 
                             // 2a-ter. Strangers Filter Pill & Contacts 4-tab view render cleanly
                             await shell.ActiveWorkspace.OpenStrangersFilterCommand.ExecuteAsync(null).ConfigureAwait(true);
