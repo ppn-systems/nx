@@ -165,7 +165,7 @@ public sealed class ProfileAndRoomDetailsTests
     [Trait("Category", "Headless")]
     public async Task ProfileModalAndDetailsViews_RenderWithoutBindingErrors()
     {
-        using HeadlessUnitTestSession headless = HeadlessUnitTestSession.StartNew(typeof(HeadlessTestApp));
+        HeadlessUnitTestSession headless = SharedHeadlessSession.Instance;
         _ = await headless.Dispatch(
             async () =>
             {
@@ -231,7 +231,7 @@ public sealed class ProfileAndRoomDetailsTests
     [Trait("Category", "Headless")]
     public async Task LabelTagAndAvatarControls_RenderDistinctPaletteColors()
     {
-        using HeadlessUnitTestSession headless = HeadlessUnitTestSession.StartNew(typeof(HeadlessTestApp));
+        HeadlessUnitTestSession headless = SharedHeadlessSession.Instance;
         _ = await headless.Dispatch(
             () =>
             {
@@ -295,7 +295,7 @@ public sealed class ProfileAndRoomDetailsTests
     [Trait("Category", "Headless")]
     public async Task ConversationDetails_CollapsibleSectionsAndFileBadges_ToggleAndRenderCleanly()
     {
-        using HeadlessUnitTestSession headless = HeadlessUnitTestSession.StartNew(typeof(HeadlessTestApp));
+        HeadlessUnitTestSession headless = SharedHeadlessSession.Instance;
         _ = await headless.Dispatch(
             async () =>
             {

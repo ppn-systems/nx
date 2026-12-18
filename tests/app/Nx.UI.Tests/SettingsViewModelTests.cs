@@ -87,7 +87,7 @@ public sealed class SettingsViewModelTests
             shell.Settings.SendOnEnter = false;
             Assert.False(shell.ActiveWorkspace.SendOnEnter);
 
-            using HeadlessUnitTestSession headless = HeadlessUnitTestSession.StartNew(typeof(HeadlessTestApp));
+            HeadlessUnitTestSession headless = SharedHeadlessSession.Instance;
             await headless.Dispatch(
                 () =>
                 {
