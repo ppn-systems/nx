@@ -53,7 +53,8 @@ internal static class ChatComposition
         RoomModerationService moderation = new(stores.Rooms, stores.Moderation, memberDirectory, realtime, realtime, time, storageStore);
         RoomPreferenceService preferences = new(stores.Rooms, stores.Preferences, stores.Pins, stores.Search, memberDirectory, realtime, time);
         RoomBoardService board = new(stores.Rooms, stores.Board, memberDirectory, time);
-        ContactRelationshipService contacts = new(stores.Friendships, stores.DirectMessagePolicy, stores.Invitations, stores.Rooms, memberDirectory, realtime, realtime, time, stores.Preferences);
+        RoomInvitationService invitations = new(stores.Invitations, stores.Rooms, memberDirectory, realtime, realtime, time, stores.Preferences);
+        ContactRelationshipService contacts = new(stores.Friendships, stores.DirectMessagePolicy, stores.Invitations, memberDirectory, realtime, invitations, time);
         return new ChatRoomService(lifecycle, lifecycle, messaging, sync, labels, moderation, preferences, board, contacts);
     }
 }
