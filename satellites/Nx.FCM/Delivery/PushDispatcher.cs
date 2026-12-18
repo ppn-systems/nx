@@ -5,7 +5,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -152,7 +151,7 @@ internal sealed class PushDispatcher
                 result.Code);
             return result;
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException && !ct.IsCancellationRequested)
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
         {
             // Transient transport failure: never log ex.Message (it may echo request URLs containing tokens).
             _logger.LogWarning(

@@ -78,6 +78,22 @@ public sealed class DispatcherTests
     }
 
     [Fact]
+    public async Task SenderThrowingUnexpectedException_DoesNotLoseSiblingResults()
+    {
+        PushDeviceRecord good = Samples.Device(PushProvider.Fcm, PushPlatform.Android, "good");
+        PushDeviceRecord bad = Samples.Device(PushProvider.Fcm, PushPlatform.Ios, "bad");
+        ScriptedSender sender = new(
+            PushProvider.Fcm,
+            d => d.Token == "good" ? PushSendResult.Accepted(200) : throw new System.Text.Json.JsonException("boom"));
+        FakePushStore store = new();
+
+        await new PushDispatcherHarness(store, sender).DispatchAsync(Samples.Entry(), good, bad);
+
+        Assert.Equal([Samples.Entry().Id], store.Sent);
+        Assert.Equal([good.Id], store.Succeeded);
+    }
+
+    [Fact]
     public async Task NoProviderConfigured_MarksNoDevice_ProviderDisabled_WithoutThrowing()
     {
         FakePushStore store = new();

@@ -73,9 +73,12 @@ internal static class PushSql
         WHERE organization_id = $1 AND id = $2 AND state = 2;
         """;
 
+    // Rows that already used the 5-attempt budget fail instead of being re-queued forever.
     internal const string ReleaseStaleClaims = """
         UPDATE notification_outbox
-        SET state = 1, claimed_at = NULL, last_error = 'stale_claim'
+        SET state = CASE WHEN attempts >= 5 THEN 4 ELSE 1 END,
+            claimed_at = NULL,
+            last_error = CASE WHEN attempts >= 5 THEN 'retries_exhausted' ELSE 'stale_claim' END
         WHERE organization_id = $1 AND state = 2 AND claimed_at < $2;
         """;
 

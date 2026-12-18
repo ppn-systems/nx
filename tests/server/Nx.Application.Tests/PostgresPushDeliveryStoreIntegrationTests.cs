@@ -241,6 +241,11 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
         await this.ExecAsync($"UPDATE notification_outbox SET claimed_at = now() - interval '1 hour' WHERE organization_id = '{org.Value}' AND id = '{d}';").ConfigureAwait(true);
         Assert.Equal(1, await _store.ReleaseStaleClaimsAsync(org, TimeSpan.FromMinutes(5)).ConfigureAwait(true));
         Assert.Equal(1, await this.StateAsync(org, d).ConfigureAwait(true));
+
+        Guid e = await this.InsertOutboxAsync(org, member, room, seq: 5).ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE notification_outbox SET state = 2, attempts = 5, claimed_at = now() - interval '1 hour' WHERE organization_id = '{org.Value}' AND id = '{e}';").ConfigureAwait(true);
+        _ = await _store.ReleaseStaleClaimsAsync(org, TimeSpan.FromMinutes(5)).ConfigureAwait(true);
+        Assert.Equal(4, await this.StateAsync(org, e).ConfigureAwait(true));
     }
 
     private static PushDeviceRecord NewDevice(OrganizationId org, MemberId member, PushProvider provider, PushPlatform platform, string token) => new()
