@@ -30,6 +30,16 @@
 > - `.agents/skills/omnichannel/reference/routing-and-inbox.md`
 > - `.agents/skills/omnichannel/reference/contacts-and-merge.md`
 > - `docs/execution/17-omnichannel-inbox-query-and-contact-profile.md`
+> - Coordinator amendment (issue #52):
+> - `server/Nx.Domain/Omnichannel/OmniConversationSummary.cs`
+> - `server/Nx.Domain/Omnichannel/ApplyInboundResult.cs`
+> - `server/Nx.Domain/Omnichannel/Inbox/VietnamesePhoneDetector.cs` (the detector lives in Domain, not Application)
+> - `server/Nx.Infrastructure/Persistence/OmnichannelDataReaderMapper.cs`
+> - `server/Nx.Handlers/Omnichannel/OmnichannelHandlers.cs`
+> - `server/Nx.Host/Omnichannel/OmnichannelInboundWorker.cs`
+> - `tests/server/Nx.Application.Tests/**`, `tests/server/Nx.Host.Tests/Omnichannel*Tests.cs` (tests for the two items below)
+>
+> **Coordinator decision (issue #52):** (1) Option A — add `HasPhone` and `LastOutboundAt` to `OmniConversationSummary` (`ct.phone_digits <> ''`, `c.last_outbound_at` in `SummarySelect`), so `SyncConversations`, `SyncConversation` and every `ConversationChangedEvent` carry `HasPhone`, `WaitingSinceUnixMs` and `LastOutboundAtUnixMs`; remove any duplicate mapping the parallel `OmniInboxRow` then makes redundant. (2) Add `bool ContactChanged` to `ApplyInboundResult`; `OmnichannelInboundWorker` publishes `ContactChangedEvent` after commit, after the message publish, only when it is true. The event and any log line never carry the phone into push, logs or NOTIFY beyond what the prompt already allows. Add a test for each: sync wire carries the three fields; inbound message with a phone publishes exactly one `ContactChangedEvent`, and none when the phone is unchanged or agent-set.
 
 ## Context
 
