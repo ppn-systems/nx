@@ -1,0 +1,240 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
+using NSubstitute.ExceptionExtensions;
+using Nx.Abstractions.Persistence;
+using Nx.Connector.Zalo.Commands;
+using Nx.Connector.Zalo.Outbound;
+using Nx.Connector.Zalo.Runtime;
+using Nx.Connector.Zalo.Security;
+using Nx.Contracts.Omnichannel;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Omnichannel;
+using Xunit;
+using Zalo.Net.Contracts;
+using Zalo.Net.Contracts.Exceptions;
+using Zalo.Net.Endpoints;
+
+namespace Nx.Connector.Zalo.Tests;
+
+/// <summary>Quote, recall, reaction, typing and seen reach the matching Zalo.Net calls (fake <see cref="IZaloSessionApi"/> seam).</summary>
+public sealed class ZaloMessageActionTests : IDisposable
+{
+    private readonly OrganizationId _org = OrganizationId.NewVersion7();
+    private readonly Guid _account = Guid.CreateVersion7();
+    private readonly IOmnichannelStore _store = Substitute.For<IOmnichannelStore>();
+    private readonly IZaloSessionProvider _sessions = Substitute.For<IZaloSessionProvider>();
+    private readonly IZaloSessionApi _api = Substitute.For<IZaloSessionApi>();
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
+    private readonly ZaloOutboundSender _sender;
+    private readonly SessionMaterialProtector _protector = new(TestData.NewKey());
+
+    public ZaloMessageActionTests()
+    {
+        _sender = new ZaloOutboundSender(_store, _sessions, _api, _time, TimeSpan.Zero, NullLogger.Instance);
+        _ = _store.GetChannelAccountAsync(_org, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_org, _account));
+        _ = _sessions.GetSession(_account).Returns(TestData.Session(TestData.Material()));
+    }
+
+    public void Dispose() => _protector.Dispose();
+
+    [Fact]
+    public async Task QuoteJob_CallsQuoteApiWithBothQuotedIds_AndStoresCliId()
+    {
+        Guid quotedId = Guid.CreateVersion7();
+        OutboundJobRecord job = this.Queue(OutboundJobKind.Send, Reaction.None);
+        _ = _store.GetOutboundDispatchAsync(_org, job.Id, Arg.Any<CancellationToken>())
+            .Returns(new OutboundDispatch(job.Id, _account, job.ConversationId, job.MessageId, "thread-9", "trả lời", null, quotedId));
+        QuoteDispatch quote = new(job.Id, "thread-9", "msg-q", "cli-q", "uid-customer", "câu hỏi gốc", 1_766_000_000_000);
+        _ = _store.GetQuoteDispatchAsync(_org, job.Id, Arg.Any<CancellationToken>()).Returns(quote);
+        _ = _api.SendQuoteAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<QuoteDispatch>(), Arg.Any<CancellationToken>())
+            .Returns(new ZaloSendResult("zalo-out-1", "cli-out-1"));
+
+        await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+
+        _ = _api.Received(1).SendQuoteAsync(
+            Arg.Any<ZaloSession>(),
+            "thread-9",
+            "trả lời",
+            Arg.Is<QuoteDispatch>(q => q.QuotedProviderMessageId == "msg-q" && q.QuotedProviderCliMessageId == "cli-q" && q.QuotedSenderUid == "uid-customer"),
+            Arg.Any<CancellationToken>());
+        _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default!, default);
+        _ = _store.Received(1).CompleteOutboundJobAsync(_org, job.Id, "zalo-out-1", "cli-out-1", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task QuoteJob_WithoutUsableQuoteTarget_FailsPermanently_WithoutSending()
+    {
+        OutboundJobRecord job = this.Queue(OutboundJobKind.Send, Reaction.None);
+        _ = _store.GetOutboundDispatchAsync(_org, job.Id, Arg.Any<CancellationToken>())
+            .Returns(new OutboundDispatch(job.Id, _account, job.ConversationId, job.MessageId, "thread-9", "trả lời", null, Guid.CreateVersion7()));
+        _ = _store.GetQuoteDispatchAsync(_org, job.Id, Arg.Any<CancellationToken>()).Returns((QuoteDispatch?)null);
+
+        await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+
+        _ = _store.Received(1).FailOutboundJobAsync(_org, job.Id, "quote_target_not_found", null, Arg.Any<CancellationToken>());
+        _ = _api.DidNotReceiveWithAnyArgs().SendQuoteAsync(default!, default!, default!, default!, default);
+    }
+
+    [Fact]
+    public async Task RecallJob_CallsUndoWithBothIds_AndMarksTargetRecalled()
+    {
+        OutboundJobRecord job = this.Queue(OutboundJobKind.Recall, Reaction.None);
+        _ = _store.GetActionDispatchAsync(_org, job.Id, Arg.Any<CancellationToken>())
+            .Returns(new ActionDispatch(job.Id, OutboundJobKind.Recall, job.MessageId, "thread-9", "msg-1", "cli-1", Reaction.None));
+
+        await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+
+        _ = _api.Received(1).UndoMessageAsync(Arg.Any<ZaloSession>(), "thread-9", "msg-1", "cli-1", Arg.Any<CancellationToken>());
+        _ = _store.Received(1).CompleteActionJobAsync(_org, job.Id, Arg.Any<CancellationToken>());
+        _ = _store.Received(1).MarkRecalledAsync(_org, job.MessageId, _time.GetUtcNow(), Arg.Any<CancellationToken>());
+        _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default!, default);
+        _ = _store.DidNotReceiveWithAnyArgs().CompleteOutboundJobAsync(default, default, default!, default!, default);
+    }
+
+    [Fact]
+    public async Task RecallJob_ProviderFailure_RetriesWithoutMarkingRecalled()
+    {
+        OutboundJobRecord job = this.Queue(OutboundJobKind.Recall, Reaction.None);
+        _ = _store.GetActionDispatchAsync(_org, job.Id, Arg.Any<CancellationToken>())
+            .Returns(new ActionDispatch(job.Id, OutboundJobKind.Recall, job.MessageId, "thread-9", "msg-1", "cli-1", Reaction.None));
+        _ = _api.UndoMessageAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new ZaloApiException("boom", 5));
+
+        await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+
+        _ = _store.Received(1).FailOutboundJobAsync(_org, job.Id, "zalo_api_error", _time.GetUtcNow().AddSeconds(30), Arg.Any<CancellationToken>());
+        _ = _store.DidNotReceiveWithAnyArgs().MarkRecalledAsync(default, default, default, default);
+    }
+
+    [Theory]
+    [InlineData(Reaction.Like, ZaloReactionType.Like)]
+    [InlineData(Reaction.Heart, ZaloReactionType.Heart)]
+    [InlineData(Reaction.Haha, ZaloReactionType.Haha)]
+    [InlineData(Reaction.Wow, ZaloReactionType.Wow)]
+    [InlineData(Reaction.Cry, ZaloReactionType.Cry)]
+    [InlineData(Reaction.Angry, ZaloReactionType.Angry)]
+    public async Task ReactJob_CallsReactionApiWithMappedType_AndSetsAgentReaction(Reaction reaction, ZaloReactionType expected)
+    {
+        OutboundJobRecord job = this.Queue(OutboundJobKind.React, reaction);
+        _ = _store.GetActionDispatchAsync(_org, job.Id, Arg.Any<CancellationToken>())
+            .Returns(new ActionDispatch(job.Id, OutboundJobKind.React, job.MessageId, "thread-9", "msg-1", "cli-1", reaction));
+
+        await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+
+        _ = _api.Received(1).AddReactionAsync(Arg.Any<ZaloSession>(), "thread-9", "msg-1", "cli-1", expected, Arg.Any<CancellationToken>());
+        _ = _store.Received(1).SetReactionAsync(_org, job.MessageId, reaction, false, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ReactJob_WithNoneReaction_FailsPermanently_WithoutCallingZalo()
+    {
+        OutboundJobRecord job = this.Queue(OutboundJobKind.React, Reaction.None);
+        _ = _store.GetActionDispatchAsync(_org, job.Id, Arg.Any<CancellationToken>())
+            .Returns(new ActionDispatch(job.Id, OutboundJobKind.React, job.MessageId, "thread-9", "msg-1", "cli-1", Reaction.None));
+
+        await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+
+        _ = _store.Received(1).FailOutboundJobAsync(_org, job.Id, "reaction_not_supported", null, Arg.Any<CancellationToken>());
+        _ = _api.DidNotReceiveWithAnyArgs().AddReactionAsync(default!, default!, default!, default!, default, default);
+    }
+
+    [Fact]
+    public async Task ExpiredTypingCommand_MakesNoProviderCall()
+    {
+        ConnectorCommandRecord command = this.Command(ConnectorCommandKind.Typing, "{\"threadId\":\"thread-9\"}", _time.GetUtcNow().AddSeconds(-1));
+        ZaloCommandProcessor processor = this.Processor(command);
+
+        await processor.ProcessOrganizationAsync(_org, default).ConfigureAwait(true);
+        await processor.WhenIdleAsync().ConfigureAwait(true);
+
+        _ = _api.DidNotReceiveWithAnyArgs().SendTypingAsync(default!, default!, default);
+        _ = _store.Received(1).UpdateConnectorCommandAsync(_org, command.Id, ConnectorCommandState.Expired, Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task TypingCommand_CallsTyping_AndSeenCommand_CallsSeenOnce_WithoutRetryOnFailure()
+    {
+        ConnectorCommandRecord typing = this.Command(ConnectorCommandKind.Typing, "{\"threadId\":\"thread-9\"}", _time.GetUtcNow().AddSeconds(10));
+        ConnectorCommandRecord seen = this.Command(ConnectorCommandKind.Seen, "{\"threadId\":\"thread-9\",\"msgId\":\"msg-77\"}", _time.GetUtcNow().AddSeconds(10));
+        _ = _api.SendSeenAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new ZaloApiException("boom", 5));
+        ZaloCommandProcessor processor = this.Processor(typing, seen);
+
+        await processor.ProcessOrganizationAsync(_org, default).ConfigureAwait(true);
+        await processor.WhenIdleAsync().ConfigureAwait(true);
+
+        _ = _api.Received(1).SendTypingAsync(Arg.Any<ZaloSession>(), "thread-9", Arg.Any<CancellationToken>());
+        _ = _api.Received(1).SendSeenAsync(Arg.Any<ZaloSession>(), "thread-9", "msg-77", Arg.Any<CancellationToken>());
+        _ = _store.Received(1).UpdateConnectorCommandAsync(_org, typing.Id, ConnectorCommandState.Succeeded, Arg.Any<string>(), Arg.Any<CancellationToken>());
+        _ = _store.Received(1).UpdateConnectorCommandAsync(_org, seen.Id, ConnectorCommandState.Failed, Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public void InboundMapper_DoesNotEmitRecallOrReactionPayloads_BecauseZaloNetDoesNotSurfaceThem()
+    {
+        // Zalo.Net raises MessageReceived and StatusChanged only; customer undo and reaction events are not surfaced, so
+        // every mapped payload is an ordinary message (version 2, no kind).
+        ZaloMessageEvent message = new(
+            "m1", "c1", "webchat", "uid", "me", "Khách", "uid", ZaloThreadType.User, "1766000000000", "xin chào", [], false, "{}", [], false);
+
+        Nx.Infrastructure.Omnichannel.ZaloInboundPayload? payload = Nx.Connector.Zalo.Inbound.ZaloInboundMapper.ToPayload(message);
+
+        Assert.NotNull(payload);
+        Assert.Equal(2, payload.V);
+        Assert.Equal(string.Empty, payload.Kind);
+        Assert.Equal("c1", payload.CliMsgId);
+    }
+
+    private OutboundJobRecord Queue(OutboundJobKind kind, Reaction reaction)
+    {
+        OutboundJobRecord job = new()
+        {
+            OrganizationId = _org,
+            Id = Guid.CreateVersion7(),
+            ChannelAccountId = _account,
+            ConversationId = Guid.CreateVersion7(),
+            MessageId = Guid.CreateVersion7(),
+            State = OutboundJobState.Sending,
+            Attempts = 1,
+            Kind = kind,
+            Reaction = reaction,
+        };
+        _ = _store.ClaimOutboundJobsAsync(_org, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([job]);
+        return job;
+    }
+
+    private ConnectorCommandRecord Command(ConnectorCommandKind kind, string json, DateTimeOffset expiresAt)
+        => new()
+        {
+            OrganizationId = _org,
+            Id = Guid.CreateVersion7(),
+            ChannelKind = ChannelKind.ZaloPersonal,
+            ChannelAccountId = _account,
+            Kind = kind,
+            State = ConnectorCommandState.Running,
+            RequestedByMemberId = MemberId.NewVersion7(),
+            ResultJson = json,
+            ExpiresAt = expiresAt,
+        };
+
+    private ZaloCommandProcessor Processor(params ConnectorCommandRecord[] commands)
+    {
+        _ = _store.ClaimConnectorCommandsAsync(_org, ChannelKind.ZaloPersonal, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(commands);
+        return new ZaloCommandProcessor(
+            _store,
+            Substitute.For<IZaloClientFactory>(),
+            _api,
+            _protector,
+            Substitute.For<IZaloRuntimeController>(),
+            _time,
+            NullLogger.Instance,
+            _sessions);
+    }
+}

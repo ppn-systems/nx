@@ -17,4 +17,10 @@ public enum ConnectorCommandKind : short
 
     /// <summary>Reconnect a channel account.</summary>
     ReconnectAccount = 4,
+
+    /// <summary>Send a typing indicator to a customer thread (ephemeral, never retried).</summary>
+    Typing = 10,
+
+    /// <summary>Mark a customer thread seen up to a provider message (ephemeral, never retried).</summary>
+    Seen = 11,
 }

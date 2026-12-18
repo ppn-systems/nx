@@ -45,7 +45,7 @@ public sealed class ZaloOutboundSenderTests
         await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
 
         _ = _api.Received(1).SendTextAsync(Arg.Any<ZaloSession>(), "thread-9", "xin chào", Arg.Any<CancellationToken>());
-        _ = _store.Received(1).CompleteOutboundJobAsync(_org, job.Id, "zalo-msg-1", Arg.Any<CancellationToken>());
+        _ = _store.Received(1).CompleteOutboundJobAsync(_org, job.Id, "zalo-msg-1", "cli-1", Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -105,7 +105,7 @@ public sealed class ZaloOutboundSenderTests
 
         _ = _api.Received(1).SendImageAsync(Arg.Any<ZaloSession>(), "thread-9", Arg.Is<byte[]>(b => System.Linq.Enumerable.SequenceEqual(b, bytes)), "a.png", "xin chào", Arg.Any<CancellationToken>());
         _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default!, default);
-        _ = _store.Received(1).CompleteOutboundJobAsync(_org, job.Id, "zalo-img-1", Arg.Any<CancellationToken>());
+        _ = _store.Received(1).CompleteOutboundJobAsync(_org, job.Id, "zalo-img-1", "cli-img-1", Arg.Any<CancellationToken>());
     }
 
     [Theory]

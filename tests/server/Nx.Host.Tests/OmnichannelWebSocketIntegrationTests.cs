@@ -170,9 +170,9 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
         (OrganizationId org, Guid account) = await this.SeedAccountAsync("version-a").ConfigureAwait(true);
         using OmnichannelInboundWorker worker = this.CreateWorker();
         string payload = JsonSerializer.Serialize(
-            new ZaloInboundPayload(3, "thread", "uid", "Khách", "m1", "c1", "chat.text", 0, false, "hi", []),
+            new ZaloInboundPayload(99, "thread", "uid", "Khách", "m1", "c1", "chat.text", 0, false, "hi", []),
             OmnichannelPayloadJsonContext.Default.ZaloInboundPayload);
-        _ = await _store!.TryEnqueueInboundEventAsync(org, account, "msg:v3", payload).ConfigureAwait(true);
+        _ = await _store!.TryEnqueueInboundEventAsync(org, account, "msg:v99", payload).ConfigureAwait(true);
 
         int created = await worker.ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true);
 
@@ -183,6 +183,72 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
             await this.ScalarAsync<string>($"SELECT last_error FROM omni_inbound_event WHERE organization_id = '{org.Value}';").ConfigureAwait(true));
         Assert.Equal(0, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_inbound_event WHERE organization_id = '{org.Value}' AND processed_at IS NOT NULL;").ConfigureAwait(true));
         Assert.Empty(_realtime.Messages);
+    }
+
+    [Fact]
+    public async Task InboundWorker_V3PayloadWithoutAKnownKind_IsMarkedFailedWithItsOwnReason()
+    {
+        (OrganizationId org, Guid account) = await this.SeedAccountAsync("kind-a").ConfigureAwait(true);
+        using OmnichannelInboundWorker worker = this.CreateWorker();
+        string payload = JsonSerializer.Serialize(
+            new ZaloInboundPayload(3, "thread", "uid", "Khách", "m1", "c1", "chat.text", 0, false, "hi", []),
+            OmnichannelPayloadJsonContext.Default.ZaloInboundPayload);
+        _ = await _store!.TryEnqueueInboundEventAsync(org, account, "msg:v3-nokind", payload).ConfigureAwait(true);
+
+        int created = await worker.ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(0, created);
+        Assert.Equal(0, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_message WHERE organization_id = '{org.Value}';").ConfigureAwait(true));
+        Assert.Equal(
+            "invalid_payload_kind",
+            await this.ScalarAsync<string>($"SELECT last_error FROM omni_inbound_event WHERE organization_id = '{org.Value}';").ConfigureAwait(true));
+        Assert.Empty(_realtime.Messages);
+    }
+
+    [Fact]
+    public async Task InboundWorker_CustomerRecall_MarksTheTargetMessageRecalledByProviderId()
+    {
+        (OrganizationId org, Guid account) = await this.SeedAccountAsync("recall-a").ConfigureAwait(true);
+        using OmnichannelInboundWorker worker = this.CreateWorker();
+        _ = await _store!.TryEnqueueInboundEventAsync(org, account, "msg:r1", Payload("r1", "xin chào", "chat.text")).ConfigureAwait(true);
+        _ = await worker.ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true);
+
+        _ = await _store.TryEnqueueInboundEventAsync(org, account, "recall:r1", ActionPayload(ZaloInboundPayload.KindRecall, "r1", 0)).ConfigureAwait(true);
+        _ = await worker.ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(1, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_message WHERE organization_id = '{org.Value}';").ConfigureAwait(true));
+        Assert.Equal(1, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_message WHERE organization_id = '{org.Value}' AND recalled_at IS NOT NULL;").ConfigureAwait(true));
+        Assert.Equal(2, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_inbound_event WHERE organization_id = '{org.Value}' AND processed_at IS NOT NULL;").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task InboundWorker_CustomerReaction_SetsTheCustomerReactionOnTheTargetMessage()
+    {
+        (OrganizationId org, Guid account) = await this.SeedAccountAsync("react-a").ConfigureAwait(true);
+        using OmnichannelInboundWorker worker = this.CreateWorker();
+        _ = await _store!.TryEnqueueInboundEventAsync(org, account, "msg:x1", Payload("x1", "xin chào", "chat.text")).ConfigureAwait(true);
+        _ = await worker.ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true);
+
+        _ = await _store.TryEnqueueInboundEventAsync(org, account, "react:x1", ActionPayload(ZaloInboundPayload.KindReaction, "x1", (int)Reaction.Heart)).ConfigureAwait(true);
+        _ = await worker.ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal((short)Reaction.Heart, await this.ScalarAsync<short>($"SELECT customer_reaction FROM omni_message WHERE organization_id = '{org.Value}';").ConfigureAwait(true));
+        Assert.Equal(2, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_inbound_event WHERE organization_id = '{org.Value}' AND processed_at IS NOT NULL;").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task InboundWorker_RecallOfAnotherOrganizationsMessage_ChangesNothing()
+    {
+        (OrganizationId orgA, Guid accountA) = await this.SeedAccountAsync("recall-iso-a").ConfigureAwait(true);
+        (OrganizationId orgB, Guid accountB) = await this.SeedAccountAsync("recall-iso-b").ConfigureAwait(true);
+        using OmnichannelInboundWorker worker = this.CreateWorker();
+        _ = await _store!.TryEnqueueInboundEventAsync(orgA, accountA, "msg:s1", Payload("s1", "của A", "chat.text")).ConfigureAwait(true);
+        _ = await worker.ProcessOrganizationAsync(orgA, CancellationToken.None).ConfigureAwait(true);
+
+        _ = await _store.TryEnqueueInboundEventAsync(orgB, accountB, "recall:s1", ActionPayload(ZaloInboundPayload.KindRecall, "s1", 0)).ConfigureAwait(true);
+        _ = await worker.ProcessOrganizationAsync(orgB, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(0, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_message WHERE recalled_at IS NOT NULL;").ConfigureAwait(true));
     }
 
     [Fact]
@@ -388,6 +454,11 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
     private static string Payload(string messageId, string? text, string msgType)
         => JsonSerializer.Serialize(
             new ZaloInboundPayload(1, "thread-1", "uid-1", "Khách Hàng", messageId, "cli-" + messageId, msgType, 1_800_000_000_000, false, text, []),
+            OmnichannelPayloadJsonContext.Default.ZaloInboundPayload);
+
+    private static string ActionPayload(string kind, string targetMsgId, int reaction)
+        => JsonSerializer.Serialize(
+            new ZaloInboundPayload(3, "thread-1", "uid-1", "Khách Hàng", "act-" + targetMsgId + "-" + kind, "", "action", 1_800_000_001_000, false, null, [], kind, targetMsgId, reaction),
             OmnichannelPayloadJsonContext.Default.ZaloInboundPayload);
 
     private static string Result(ConnectorCommandResultPayload payload)
@@ -697,6 +768,107 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task MessageActions_AllowedForTheAssignee_DeniedForOtherAgents_AndQuotedRepliesAreValidated()
+    {
+        OmniConversationRecord conversation = this.SeedConversation(_orgA, _accountId);
+        OmniConversationRecord other = this.SeedConversation(_orgA, _accountId);
+        OmniMessageRecord inbound = this.SeedFull(conversation.Id, MessageDirection.Inbound, null, DeliveryState.None, true);
+        OmniMessageRecord sent = this.SeedFull(conversation.Id, MessageDirection.Outbound, _agentA.Value, DeliveryState.Sent, true);
+        OmniMessageRecord note = this.SeedFull(conversation.Id, MessageDirection.InternalNote, _agentA.Value, DeliveryState.None, false);
+        OmniMessageRecord recalled = this.SeedFull(conversation.Id, MessageDirection.Inbound, null, DeliveryState.None, true, recalled: true);
+        OmniMessageRecord foreign = this.SeedFull(other.Id, MessageDirection.Inbound, null, DeliveryState.None, true);
+
+        SocketSession owner = this.CreateClient();
+        SocketSession agent = this.CreateClient();
+        try
+        {
+            await SignInAsync(owner, "omni-a", "owner1@omni-a.vn").ConfigureAwait(true);
+            await SignInAsync(agent, "omni-a", "agent@omni-a.vn").ConfigureAwait(true);
+
+            // Not yet assigned: the agent holds the handle permission but is neither assignee nor assigner.
+            using MutationResult unassignedReact = await CallAsync<ReactMessage, MutationResult>(agent, p =>
+            {
+                p.ConversationId = conversation.Id;
+                p.MessageId = inbound.Id;
+                p.Reaction = Reaction.Heart;
+            }).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Forbidden, unassignedReact.Status);
+            Assert.Equal(OmnichannelOpCode.ReactMessage, unassignedReact.RequestOpCode);
+
+            using MutationResult assigned = await CallAsync<SetConversationAssignees, MutationResult>(owner, p =>
+            {
+                p.ConversationId = conversation.Id;
+                p.AssigneeMemberIds = [_agentA.Value];
+            }).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, assigned.Status);
+
+            using MutationResult react = await CallAsync<ReactMessage, MutationResult>(agent, p =>
+            {
+                p.ConversationId = conversation.Id;
+                p.MessageId = inbound.Id;
+                p.Reaction = Reaction.Heart;
+            }).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, react.Status);
+            Assert.Equal(OmnichannelOpCode.ReactMessage, react.RequestOpCode);
+
+            using MutationResult badReact = await CallAsync<ReactMessage, MutationResult>(agent, p =>
+            {
+                p.ConversationId = conversation.Id;
+                p.MessageId = inbound.Id;
+                p.Reaction = Reaction.None;
+            }).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Invalid, badReact.Status);
+
+            using MutationResult recall = await CallAsync<RecallMessage, MutationResult>(agent, p =>
+            {
+                p.ConversationId = conversation.Id;
+                p.MessageId = sent.Id;
+            }).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, recall.Status);
+            Assert.Equal(OmnichannelOpCode.RecallMessage, recall.RequestOpCode);
+
+            using MutationResult recallInbound = await CallAsync<RecallMessage, MutationResult>(agent, p =>
+            {
+                p.ConversationId = conversation.Id;
+                p.MessageId = inbound.Id;
+            }).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Invalid, recallInbound.Status);
+
+            using MutationResult typing = await CallAsync<SendTyping, MutationResult>(agent, p => p.ConversationId = conversation.Id).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, typing.Status);
+            Assert.Equal(OmnichannelOpCode.SendTyping, typing.RequestOpCode);
+
+            // Quoted replies: a valid quote is accepted; notes, other conversations and recalled messages are refused.
+            using PostMessageReply quoted = await CallAsync<SendReply, PostMessageReply>(agent, p =>
+            {
+                p.ConversationId = conversation.Id;
+                p.ClientMessageId = Guid.CreateVersion7();
+                p.Body = "dạ vâng";
+                p.QuotedMessageId = inbound.Id;
+            }).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, quoted.Status);
+            Assert.Equal(inbound.Id, (await _omniStore.GetMessageAsync(_orgA, quoted.MessageId).ConfigureAwait(true))!.QuotedMessageId);
+
+            foreach (OmniMessageRecord target in new[] { note, foreign, recalled })
+            {
+                using PostMessageReply refused = await CallAsync<SendReply, PostMessageReply>(agent, p =>
+                {
+                    p.ConversationId = conversation.Id;
+                    p.ClientMessageId = Guid.CreateVersion7();
+                    p.Body = "dạ vâng";
+                    p.QuotedMessageId = target.Id;
+                }).ConfigureAwait(true);
+                Assert.Equal(OpStatus.Invalid, refused.Status);
+            }
+        }
+        finally
+        {
+            await owner.DisposeAsync().ConfigureAwait(true);
+            await agent.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
     public async Task EveryRequestOpcode_MemberWithoutOmnichannelPermissions_IsForbidden()
     {
         SocketSession plain = this.CreateClient();
@@ -727,6 +899,18 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             await ExpectForbiddenAsync<SetConversationAssignees>(plain, OmnichannelOpCode.SetConversationAssignees, p => p.ConversationId = id).ConfigureAwait(true);
             await ExpectForbiddenAsync<SetConversationState>(plain, OmnichannelOpCode.SetConversationState, p => p.ConversationId = id).ConfigureAwait(true);
             await ExpectForbiddenAsync<MarkConversationRead>(plain, OmnichannelOpCode.MarkConversationRead, p => p.ConversationId = id).ConfigureAwait(true);
+            await ExpectForbiddenAsync<RecallMessage>(plain, OmnichannelOpCode.RecallMessage, p =>
+            {
+                p.ConversationId = id;
+                p.MessageId = id;
+            }).ConfigureAwait(true);
+            await ExpectForbiddenAsync<ReactMessage>(plain, OmnichannelOpCode.ReactMessage, p =>
+            {
+                p.ConversationId = id;
+                p.MessageId = id;
+                p.Reaction = Reaction.Heart;
+            }).ConfigureAwait(true);
+            await ExpectForbiddenAsync<SendTyping>(plain, OmnichannelOpCode.SendTyping, p => p.ConversationId = id).ConfigureAwait(true);
         }
         finally
         {
@@ -810,15 +994,6 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             }).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, replayed.Status);
             Assert.Equal(reply.MessageId, replayed.MessageId);
-
-            using PostMessageReply quoted = await CallAsync<SendReply, PostMessageReply>(agent, p =>
-            {
-                p.ConversationId = conversation.Id;
-                p.ClientMessageId = Guid.CreateVersion7();
-                p.Body = "Dạ em chào anh";
-                p.QuotedMessageId = Guid.CreateVersion7();
-            }).ConfigureAwait(true);
-            Assert.Equal(OpStatus.Invalid, quoted.Status);
 
             using PostMessageReply note = await CallAsync<AddInternalNote, PostMessageReply>(agent, p =>
             {
@@ -908,6 +1083,32 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
         };
         _omniStore.SeedConversation(conversation, "Khách Hàng");
         return conversation;
+    }
+
+    private OmniMessageRecord SeedFull(
+        Guid conversationId,
+        MessageDirection direction,
+        Guid? sender,
+        DeliveryState state,
+        bool providerIds,
+        bool recalled = false)
+    {
+        string id = Guid.NewGuid().ToString("N");
+        return _omniStore.SeedMessage(new OmniMessageRecord
+        {
+            OrganizationId = _orgA,
+            ConversationId = conversationId,
+            Id = Guid.CreateVersion7(),
+            Direction = direction,
+            SenderMemberId = sender,
+            ClientMessageId = sender is null ? null : Guid.CreateVersion7(),
+            Body = "nội dung",
+            DeliveryState = state,
+            CreatedAt = _time.GetUtcNow(),
+            ProviderMessageId = providerIds ? "msg-" + id : null,
+            ProviderCliMessageId = providerIds ? "cli-" + id : null,
+            RecalledAt = recalled ? _time.GetUtcNow() : null,
+        });
     }
 
     private static async Task<TReply> CallAsync<TRequest, TReply>(SocketSession session, Action<TRequest> populate)

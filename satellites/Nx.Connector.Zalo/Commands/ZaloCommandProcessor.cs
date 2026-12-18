@@ -37,6 +37,7 @@ internal sealed class ZaloCommandProcessor
     private readonly IZaloSessionApi _api;
     private readonly SessionMaterialProtector _protector;
     private readonly IZaloRuntimeController _runtimes;
+    private readonly IZaloSessionProvider? _sessions;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
     private readonly ConcurrentDictionary<(OrganizationId Organization, MemberId Member), CancellationTokenSource> _inFlight = new();
@@ -49,7 +50,8 @@ internal sealed class ZaloCommandProcessor
         SessionMaterialProtector protector,
         IZaloRuntimeController runtimes,
         TimeProvider time,
-        ILogger logger)
+        ILogger logger,
+        IZaloSessionProvider? sessions = null)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(clients);
@@ -63,6 +65,7 @@ internal sealed class ZaloCommandProcessor
         _api = api;
         _protector = protector;
         _runtimes = runtimes;
+        _sessions = sessions;
         _time = time;
         _logger = logger;
     }
@@ -75,7 +78,14 @@ internal sealed class ZaloCommandProcessor
             .ConfigureAwait(false);
         foreach (ConnectorCommandRecord command in commands)
         {
-            _running[command.Id] = this.HandleSafelyAsync(command, ct);
+            Task handling = this.HandleSafelyAsync(command, ct);
+            _running[command.Id] = handling;
+
+            // A handler that finished synchronously already ran its own cleanup before the entry existed.
+            if (handling.IsCompleted)
+            {
+                _ = _running.TryRemove(command.Id, out _);
+            }
         }
     }
 
@@ -84,9 +94,10 @@ internal sealed class ZaloCommandProcessor
     {
         while (!_running.IsEmpty)
         {
-            foreach (Task task in _running.Values)
+            foreach (KeyValuePair<Guid, Task> running in _running)
             {
-                await task.ConfigureAwait(false);
+                await running.Value.ConfigureAwait(false);
+                _ = _running.TryRemove(running.Key, out _);
             }
         }
     }
@@ -120,8 +131,64 @@ internal sealed class ZaloCommandProcessor
             ConnectorCommandKind.CancelQrLogin => this.CancelQrLoginAsync(command),
             ConnectorCommandKind.DisconnectAccount => this.DisconnectAsync(command, ct),
             ConnectorCommandKind.ReconnectAccount => this.ReconnectAsync(command, ct),
+            ConnectorCommandKind.Typing => this.EphemeralAsync(command, false, ct),
+            ConnectorCommandKind.Seen => this.EphemeralAsync(command, true, ct),
             _ => this.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "unsupported_command")),
         };
+
+    // Typing and seen are best-effort: an expired command makes no provider call and a failure is never retried.
+    private async Task EphemeralAsync(ConnectorCommandRecord command, bool seen, CancellationToken ct)
+    {
+        if (command.ExpiresAt <= _time.GetUtcNow())
+        {
+            await this.FinishAsync(command, ConnectorCommandState.Expired, new ConnectorCommandResultPayload("expired", null, 0, null, null, null)).ConfigureAwait(false);
+            return;
+        }
+
+        ThreadActionRequest? request = ParseRequest(command.ResultJson);
+        ZaloSession? session = command.ChannelAccountId is { } accountId ? _sessions?.GetSession(accountId) : null;
+        if (request is null || string.IsNullOrEmpty(request.ThreadId) || (seen && string.IsNullOrEmpty(request.MsgId)))
+        {
+            await this.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "invalid_request")).ConfigureAwait(false);
+            return;
+        }
+
+        if (session is null)
+        {
+            await this.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "account_not_active")).ConfigureAwait(false);
+            return;
+        }
+
+        try
+        {
+            if (seen)
+            {
+                await _api.SendSeenAsync(session, request.ThreadId, request.MsgId!, ct).ConfigureAwait(false);
+            }
+            else
+            {
+                await _api.SendTypingAsync(session, request.ThreadId, ct).ConfigureAwait(false);
+            }
+
+            await this.FinishAsync(command, ConnectorCommandState.Succeeded, new ConnectorCommandResultPayload(seen ? "seen" : "typing", null, 0, null, null, null)).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is ZaloApiException or System.Net.Http.HttpRequestException or TimeoutException or System.IO.IOException)
+        {
+            await this.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "provider_error")).ConfigureAwait(false);
+        }
+    }
+
+    private static ThreadActionRequest? ParseRequest(string json)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize(json, OmnichannelPayloadJsonContext.Default.ThreadActionRequest);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
 
     private async Task StartQrLoginAsync(ConnectorCommandRecord command, CancellationToken ct)
     {

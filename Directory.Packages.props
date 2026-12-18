@@ -49,6 +49,9 @@
     <!-- Android push (FCM token source; net10.0-android36.0) -->
     <ItemGroup>
         <PackageVersion Include="Xamarin.Firebase.Messaging" Version="126.0.2" />
+        <!-- Pin the Lifecycle family to one version: Lifecycle.Process 2.10.0.2 caps Runtime below 2.10.1 while
+             Activity/Core/Fragment need 2.11.x (NU1608). Process 2.11.0.1 lifts the cap. -->
+        <PackageVersion Include="Xamarin.AndroidX.Lifecycle.Process" Version="2.11.0.1" />
     </ItemGroup>
 
     <!-- Avalonia 12 & MVVM -->

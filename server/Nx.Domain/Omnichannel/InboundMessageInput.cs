@@ -26,6 +26,9 @@ public sealed record InboundMessageInput
     /// <summary>Provider message identifier used for dedupe.</summary>
     public required string ProviderMessageId { get; init; }
 
+    /// <summary>Provider client message identifier, needed later to quote, recall or react.</summary>
+    public string ProviderCliMessageId { get; init; } = string.Empty;
+
     /// <summary>Message text.</summary>
     public string Body { get; init; } = string.Empty;
 
