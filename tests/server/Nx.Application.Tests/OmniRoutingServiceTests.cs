@@ -1,0 +1,604 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
+using Nalix.Abstractions.Security;
+using Nx.Abstractions.Context;
+using Nx.Abstractions.Omnichannel;
+using Nx.Application.Omnichannel;
+using Nx.Application.Omnichannel.Routing;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
+using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Routing;
+using Nx.Server.TestDoubles;
+using Xunit;
+
+namespace Nx.Application.Tests;
+
+public sealed class OmniRoutingServiceTests
+{
+    private static readonly OrganizationId s_org = new(Guid.Parse("01930000-0000-7000-8000-00000000e001"));
+    private static readonly OrganizationId s_otherOrg = new(Guid.Parse("01930000-0000-7000-8000-00000000f001"));
+    private static readonly MemberId s_admin = new(Guid.Parse("01930000-0000-7000-8000-00000000e100"));
+    private static readonly MemberId s_a1 = new(Guid.Parse("01930000-0000-7000-8000-00000000e101"));
+    private static readonly MemberId s_a2 = new(Guid.Parse("01930000-0000-7000-8000-00000000e102"));
+    private static readonly MemberId s_a3 = new(Guid.Parse("01930000-0000-7000-8000-00000000e103"));
+    private static readonly MemberId s_disabled = new(Guid.Parse("01930000-0000-7000-8000-00000000e104"));
+    private static readonly MemberId s_foreign = new(Guid.Parse("01930000-0000-7000-8000-00000000f101"));
+    private static readonly Guid s_account = Guid.Parse("01930000-0000-7000-8000-00000000e201");
+
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 3, 0, 0, TimeSpan.Zero));
+    private readonly InMemoryIdentityStore _identity = new();
+    private readonly InMemoryOmnichannelStore _store = new();
+    private readonly InMemoryOmniRoutingStore _routing;
+    private readonly RecordingOmnichannelRealtimeNotifier _realtime = new();
+    private readonly FakePresence _presence = new();
+
+    private OmniRoutingService? _service;
+    private OmnichannelService? _inbox;
+
+    public OmniRoutingServiceTests() => _routing = new InMemoryOmniRoutingStore(_store, _time);
+
+    private static RequestContext AdminCtx => Ctx(s_admin, Permissions.OmnichannelChannelAccountManage, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationHandle, Permissions.OmnichannelConversationAssign);
+
+    private static RequestContext AgentCtx(MemberId member) => Ctx(member, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationHandle, Permissions.OmnichannelNoteWrite);
+
+    [Fact]
+    public async Task EveryRequest_WithoutPermissions_IsForbidden()
+    {
+        OmniRoutingService service = await this.CreateAsync().ConfigureAwait(true);
+        RequestContext none = Ctx(s_a1);
+        RequestContext readOnly = Ctx(s_a1, Permissions.OmnichannelConversationRead);
+        SetOmniRoutingSettingsCommand command = this.Command(RoutingMode.RoundRobin, [new RoutingAgent(s_a1.Value, 1, 0)]);
+
+        Assert.Equal(OpStatus.Forbidden, (await service.GetSettingsAsync(readOnly, s_account).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Forbidden, await service.SetSettingsAsync(readOnly, command).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Forbidden, await service.ResetCycleAsync(readOnly, s_account).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Forbidden, (await service.ListAvailabilityAsync(none).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Forbidden, await service.SetAvailabilityAsync(none, Guid.Empty, AgentAvailability.Away).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Forbidden, await service.TakeConversationAsync(readOnly, Guid.CreateVersion7()).ConfigureAwait(true));
+
+        Assert.Empty(_realtime.RoutingSettingsChanges);
+        Assert.Empty(_realtime.AvailabilityChanges);
+    }
+
+    [Fact]
+    public async Task SetSettings_ValidatesAgentsWeightsAndHours()
+    {
+        OmniRoutingService service = await this.CreateAsync().ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Invalid, await service.SetSettingsAsync(AdminCtx, this.Command(RoutingMode.RoundRobin, [new RoutingAgent(s_a1.Value, 0, 0)])).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await service.SetSettingsAsync(AdminCtx, this.Command(RoutingMode.RoundRobin, [new RoutingAgent(s_a1.Value, 101, 0)])).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await service.SetSettingsAsync(AdminCtx, this.Command(RoutingMode.RoundRobin, [new RoutingAgent(s_a1.Value, 1, 0), new RoutingAgent(s_a1.Value, 1, 1)])).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await service.SetSettingsAsync(AdminCtx, this.Command(RoutingMode.RoundRobin, [.. Enumerable.Range(0, 201).Select(i => new RoutingAgent(Guid.CreateVersion7(), 1, i))])).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await service.SetSettingsAsync(AdminCtx, this.Command(RoutingMode.RoundRobin, [], settings => settings with { WorkingDays = [new WorkingDay(7, 0, 60)] })).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await service.SetSettingsAsync(AdminCtx, this.Command(RoutingMode.RoundRobin, [], settings => settings with { WorkingDays = [new WorkingDay(1, 0, 1441)] })).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await service.SetSettingsAsync(AdminCtx, this.Command(RoutingMode.RoundRobin, [], settings => settings with { UtcOffsetMinutes = 841 })).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await service.SetSettingsAsync(AdminCtx, this.Command(RoutingMode.RoundRobin, [], settings => settings with { UtcOffsetMinutes = -721 })).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await service.SetSettingsAsync(AdminCtx, this.Command(RoutingMode.RoundRobin, [new RoutingAgent(s_disabled.Value, 1, 0)])).ConfigureAwait(true));
+        Assert.Equal(OpStatus.NotFound, await service.SetSettingsAsync(AdminCtx, this.Command(RoutingMode.RoundRobin, [new RoutingAgent(s_foreign.Value, 1, 0)])).ConfigureAwait(true));
+
+        Assert.Equal(OpStatus.Ok, await service.SetSettingsAsync(AdminCtx, this.Command(RoutingMode.RoundRobin, [new RoutingAgent(s_a1.Value, 5, 0)])).ConfigureAwait(true));
+        OmniRoutingSettingsResult read = await service.GetSettingsAsync(AdminCtx, s_account).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, read.Status);
+        Assert.Equal(RoutingMode.RoundRobin, read.Settings.Mode);
+        Assert.Equal(5, Assert.Single(read.Agents).Weight);
+        _ = Assert.Single(_realtime.RoutingSettingsChanges);
+    }
+
+    [Fact]
+    public async Task Availability_SelfCannotUnlockOrLock_AdminCan()
+    {
+        OmniRoutingService service = await this.CreateAsync().ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, await service.SetAvailabilityAsync(AgentCtx(s_a1), Guid.Empty, AgentAvailability.Away).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.SetAvailabilityAsync(AgentCtx(s_a1), s_a1.Value, AgentAvailability.Available).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Forbidden, await service.SetAvailabilityAsync(AgentCtx(s_a1), Guid.Empty, AgentAvailability.Locked).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Forbidden, await service.SetAvailabilityAsync(AgentCtx(s_a1), s_a2.Value, AgentAvailability.Away).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await service.SetAvailabilityAsync(AgentCtx(s_a1), Guid.Empty, (AgentAvailability)42).ConfigureAwait(true));
+
+        Assert.Equal(OpStatus.Ok, await service.SetAvailabilityAsync(AdminCtx, s_a1.Value, AgentAvailability.Locked).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Forbidden, await service.SetAvailabilityAsync(AgentCtx(s_a1), Guid.Empty, AgentAvailability.Available).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.SetAvailabilityAsync(AdminCtx, s_a1.Value, AgentAvailability.Available).ConfigureAwait(true));
+        Assert.Equal(OpStatus.NotFound, await service.SetAvailabilityAsync(AdminCtx, s_foreign.Value, AgentAvailability.Away).ConfigureAwait(true));
+
+        OmniAgentAvailabilityResult list = await service.ListAvailabilityAsync(AgentCtx(s_a1)).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, list.Status);
+        Assert.Contains(list.Agents, row => row.MemberId == s_a1.Value && row.Availability == AgentAvailability.Available);
+        Assert.NotEmpty(_realtime.AvailabilityChanges);
+    }
+
+    [Fact]
+    public async Task RoundRobin_AwayAndLockedAgentsAreSkipped()
+    {
+        OmniRoutingService service = await this.CreateAsync().ConfigureAwait(true);
+        await this.ConfigureAsync(service, RoutingMode.RoundRobin, [(s_a1, 1), (s_a2, 1), (s_a3, 1)]).ConfigureAwait(true);
+        _ = await service.SetAvailabilityAsync(AgentCtx(s_a1), Guid.Empty, AgentAvailability.Away).ConfigureAwait(true);
+        _ = await service.SetAvailabilityAsync(AdminCtx, s_a2.Value, AgentAvailability.Locked).ConfigureAwait(true);
+
+        for (int i = 0; i < 3; i++)
+        {
+            Guid conversation = this.SeedQueued();
+            Assert.Equal(s_a3, await service.RouteConversationAsync(s_org, conversation).ConfigureAwait(true));
+        }
+    }
+
+    [Fact]
+    public async Task OnlineOnly_NobodyOnline_StaysQueuedUntilSomeoneComesOnline()
+    {
+        OmniRoutingService service = await this.CreateAsync().ConfigureAwait(true);
+        await this.ConfigureAsync(service, RoutingMode.RoundRobin, [(s_a1, 1), (s_a2, 1)], settings => settings with { OnlinePolicy = OnlinePolicy.OnlineOnly }).ConfigureAwait(true);
+        Guid conversation = this.SeedQueued();
+
+        Assert.Null(await service.RouteConversationAsync(s_org, conversation).ConfigureAwait(true));
+        Assert.Empty((await this.GetAsync(conversation).ConfigureAwait(true)).AssigneeMemberIds);
+        Assert.Equal(0, await service.DrainQueueAsync(s_org).ConfigureAwait(true));
+
+        _presence.SetOnline(s_a2);
+        Assert.Equal(1, await service.DrainQueueAsync(s_org).ConfigureAwait(true));
+        Assert.Equal([s_a2.Value], (await this.GetAsync(conversation).ConfigureAwait(true)).AssigneeMemberIds);
+    }
+
+    [Fact]
+    public async Task PreferOnline_UsesOnlineAgentsAndFallsBackToOffline()
+    {
+        OmniRoutingService service = await this.CreateAsync().ConfigureAwait(true);
+        await this.ConfigureAsync(service, RoutingMode.RoundRobin, [(s_a1, 1), (s_a2, 1)], settings => settings with { OnlinePolicy = OnlinePolicy.PreferOnline }).ConfigureAwait(true);
+        _presence.SetOnline(s_a2);
+
+        Assert.Equal(s_a2, await service.RouteConversationAsync(s_org, this.SeedQueued()).ConfigureAwait(true));
+        Assert.Equal(s_a2, await service.RouteConversationAsync(s_org, this.SeedQueued()).ConfigureAwait(true));
+
+        _presence.Clear();
+        MemberId? fallback = await service.RouteConversationAsync(s_org, this.SeedQueued()).ConfigureAwait(true);
+        Assert.True(fallback.HasValue);
+    }
+
+    [Fact]
+    public async Task RoundRobin_Weights321_GiveThreeTwoOneOverSixPicks()
+    {
+        OmniRoutingService service = await this.CreateAsync().ConfigureAwait(true);
+        await this.ConfigureAsync(service, RoutingMode.RoundRobin, [(s_a1, 3), (s_a2, 2), (s_a3, 1)]).ConfigureAwait(true);
+
+        List<Guid> picks = [];
+        for (int i = 0; i < 6; i++)
+        {
+            MemberId? member = await service.RouteConversationAsync(s_org, this.SeedQueued()).ConfigureAwait(true);
+            picks.Add(member!.Value.Value);
+        }
+
+        Assert.Equal(3, picks.Count(p => p == s_a1.Value));
+        Assert.Equal(2, picks.Count(p => p == s_a2.Value));
+        Assert.Equal(1, picks.Count(p => p == s_a3.Value));
+    }
+
+    [Fact]
+    public async Task ResetCycle_AppliesNewWeightsImmediately_WithoutResetTheOldCycleFinishesFirst()
+    {
+        OmniRoutingService service = await this.CreateAsync().ConfigureAwait(true);
+        await this.ConfigureAsync(service, RoutingMode.RoundRobin, [(s_a1, 1), (s_a2, 1)]).ConfigureAwait(true);
+        Assert.Equal(s_a1, await service.RouteConversationAsync(s_org, this.SeedQueued()).ConfigureAwait(true));
+
+        // Without a reset the old cycle (a2 still has one unit) finishes before the new weights apply.
+        Assert.Equal(OpStatus.Ok, await service.SetSettingsAsync(AdminCtx, this.Command(RoutingMode.RoundRobin, [new RoutingAgent(s_a1.Value, 1, 0), new RoutingAgent(s_a2.Value, 3, 1)])).ConfigureAwait(true));
+        Assert.Equal(s_a2, await service.RouteConversationAsync(s_org, this.SeedQueued()).ConfigureAwait(true));
+
+        // With a reset the new weights apply at once: a fresh cycle starts at the first agent.
+        Assert.Equal(OpStatus.Ok, await service.SetSettingsAsync(AdminCtx, this.Command(RoutingMode.RoundRobin, [new RoutingAgent(s_a1.Value, 1, 0), new RoutingAgent(s_a2.Value, 3, 1)], applyNow: true)).ConfigureAwait(true));
+        Assert.Equal(s_a1, await service.RouteConversationAsync(s_org, this.SeedQueued()).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.ResetCycleAsync(AdminCtx, s_account).ConfigureAwait(true));
+        Assert.Empty(await _routing.GetCycleAsync(s_org, s_account).ConfigureAwait(true));
+        Assert.Equal(s_a1, await service.RouteConversationAsync(s_org, this.SeedQueued()).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task LoadBalanced_PicksTheAgentWithTheLowestOpenLoad()
+    {
+        OmniRoutingService service = await this.CreateAsync().ConfigureAwait(true);
+        await this.ConfigureAsync(service, RoutingMode.LoadBalanced, [(s_a1, 1), (s_a2, 1), (s_a3, 1)]).ConfigureAwait(true);
+        _ = this.SeedAssigned(s_a1);
+        _ = this.SeedAssigned(s_a1);
+        _ = this.SeedAssigned(s_a2);
+
+        Assert.Equal(s_a3, await service.RouteConversationAsync(s_org, this.SeedQueued()).ConfigureAwait(true));
+        Assert.Equal(s_a2, await service.RouteConversationAsync(s_org, this.SeedQueued()).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task MaxUnreplied_SkipsFullAgents_ButAReturningCustomerStaysWithTheirAgent()
+    {
+        OmniRoutingService service = await this.CreateAsync().ConfigureAwait(true);
+        await this.ConfigureAsync(service, RoutingMode.RoundRobin, [(s_a1, 1), (s_a2, 1)], settings => settings with { MaxUnrepliedPerAgent = 1 }).ConfigureAwait(true);
+        _ = this.SeedAssigned(s_a1);
+
+        // a1 already has one unanswered conversation: the cap skips them.
+        Assert.Equal(s_a2, await service.RouteConversationAsync(s_org, this.SeedQueued()).ConfigureAwait(true));
+
+        // A returning customer goes back to a1 even though the cap is reached.
+        Guid returning = this.SeedQueued(previous: [s_a1.Value]);
+        Assert.Equal(s_a1, await service.RouteConversationAsync(s_org, returning).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task ReturningCustomer_LockedPreviousAgentIsNotKept()
+    {
+        OmniRoutingService service = await this.CreateAsync().ConfigureAwait(true);
+        await this.ConfigureAsync(service, RoutingMode.RoundRobin, [(s_a1, 1), (s_a2, 1)]).ConfigureAwait(true);
+        _ = await service.SetAvailabilityAsync(AdminCtx, s_a1.Value, AgentAvailability.Locked).ConfigureAwait(true);
+
+        Assert.Equal(s_a2, await service.RouteConversationAsync(s_org, this.SeedQueued(previous: [s_a1.Value])).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task OffHours_QueuePolicy_MakesNoAssignment_AnywayAssigns()
+    {
+        OmniRoutingService service = await this.CreateAsync().ConfigureAwait(true);
+
+        // 2026-12-18 03:00 UTC is Friday 10:00 in UTC+7; the only working day is Monday.
+        WorkingDay[] monday = [new WorkingDay(1, 9 * 60, 17 * 60)];
+        await this.ConfigureAsync(service, RoutingMode.RoundRobin, [(s_a1, 1)], settings => settings with { UseWorkingHours = true, WorkingDays = monday, OffHoursPolicy = OffHoursPolicy.Queue }).ConfigureAwait(true);
+        Guid queued = this.SeedQueued();
+        Assert.Null(await service.RouteConversationAsync(s_org, queued).ConfigureAwait(true));
+
+        await this.ConfigureAsync(service, RoutingMode.RoundRobin, [(s_a1, 1)], settings => settings with { UseWorkingHours = true, WorkingDays = monday, OffHoursPolicy = OffHoursPolicy.AssignAnyway }).ConfigureAwait(true);
+        Assert.Equal(s_a1, await service.RouteConversationAsync(s_org, queued).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task OffHours_OnlineOnlyPolicy_RequiresAnOnlineAgent()
+    {
+        OmniRoutingService service = await this.CreateAsync().ConfigureAwait(true);
+        WorkingDay[] monday = [new WorkingDay(1, 9 * 60, 17 * 60)];
+        await this.ConfigureAsync(service, RoutingMode.RoundRobin, [(s_a1, 1), (s_a2, 1)], settings => settings with { OnlinePolicy = OnlinePolicy.IgnoreOnline, UseWorkingHours = true, WorkingDays = monday, OffHoursPolicy = OffHoursPolicy.OnlineOnly }).ConfigureAwait(true);
+        Guid queued = this.SeedQueued();
+
+        Assert.Null(await service.RouteConversationAsync(s_org, queued).ConfigureAwait(true));
+        _presence.SetOnline(s_a2);
+        Assert.Equal(s_a2, await service.RouteConversationAsync(s_org, queued).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task ManualMode_NeverAutoAssigns_AndAssignedConversationsAreNotRerouted()
+    {
+        OmniRoutingService service = await this.CreateAsync().ConfigureAwait(true);
+        await this.ConfigureAsync(service, RoutingMode.Manual, [(s_a1, 1)]).ConfigureAwait(true);
+        Assert.Null(await service.RouteConversationAsync(s_org, this.SeedQueued()).ConfigureAwait(true));
+
+        await this.ConfigureAsync(service, RoutingMode.RoundRobin, [(s_a1, 1), (s_a2, 1)]).ConfigureAwait(true);
+        Guid assigned = this.SeedAssigned(s_a2);
+        Assert.Null(await service.RouteConversationAsync(s_org, assigned).ConfigureAwait(true));
+        Assert.Equal([s_a2.Value], (await this.GetAsync(assigned).ConfigureAwait(true)).AssigneeMemberIds);
+    }
+
+    [Fact]
+    public async Task Take_UnassignedIsClaimedOnce_IdempotentForTheOwner_ForbiddenForOthers()
+    {
+        OmniRoutingService service = await this.CreateAsync().ConfigureAwait(true);
+        Guid conversation = this.SeedQueued();
+
+        Assert.Equal(OpStatus.Ok, await service.TakeConversationAsync(AgentCtx(s_a1), conversation).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.TakeConversationAsync(AgentCtx(s_a1), conversation).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Forbidden, await service.TakeConversationAsync(AgentCtx(s_a2), conversation).ConfigureAwait(true));
+        Assert.Equal([s_a1.Value], (await this.GetAsync(conversation).ConfigureAwait(true)).AssigneeMemberIds);
+
+        // The assign permission may take over an assigned conversation.
+        Assert.Equal(OpStatus.Ok, await service.TakeConversationAsync(AdminCtx, conversation).ConfigureAwait(true));
+        Assert.Equal([s_admin.Value], (await this.GetAsync(conversation).ConfigureAwait(true)).AssigneeMemberIds);
+        Assert.Equal(OpStatus.NotFound, await service.TakeConversationAsync(AgentCtx(s_a1), Guid.CreateVersion7()).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await service.TakeConversationAsync(AgentCtx(s_a1), Guid.Empty).ConfigureAwait(true));
+        Assert.NotEmpty(_realtime.Conversations);
+    }
+
+    [Fact]
+    public async Task Take_ConcurrentClaims_ProduceExactlyOneOwner()
+    {
+        OmniRoutingService service = await this.CreateAsync().ConfigureAwait(true);
+        Guid conversation = this.SeedQueued();
+        MemberId[] members = [s_a1, s_a2, s_a3];
+
+        OpStatus[] results = await Task.WhenAll(members.Select(m => service.TakeConversationAsync(AgentCtx(m), conversation))).ConfigureAwait(true);
+
+        Assert.Single(results, OpStatus.Ok);
+        Assert.Equal(2, results.Count(r => r == OpStatus.Forbidden));
+        _ = Assert.Single((await this.GetAsync(conversation).ConfigureAwait(true)).AssigneeMemberIds);
+    }
+
+    [Fact]
+    public async Task SelfClaim_FirstReplierBecomesTheAssignee()
+    {
+        OmniRoutingService service = await this.CreateAsync().ConfigureAwait(true);
+        await this.ConfigureAsync(service, RoutingMode.SelfClaim, [(s_a1, 1), (s_a2, 1)]).ConfigureAwait(true);
+        Guid conversation = this.SeedQueued();
+
+        OmniAppendMessageResult first = await _inbox!
+            .SendReplyAsync(AgentCtx(s_a1), new SendOmniReplyCommand(conversation, Guid.CreateVersion7(), "hello", Guid.Empty))
+            .ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, first.Status);
+        Assert.Equal([s_a1.Value], (await this.GetAsync(conversation).ConfigureAwait(true)).AssigneeMemberIds);
+
+        OmniAppendMessageResult second = await _inbox
+            .SendReplyAsync(AgentCtx(s_a2), new SendOmniReplyCommand(conversation, Guid.CreateVersion7(), "me too", Guid.Empty))
+            .ConfigureAwait(true);
+        Assert.Equal(OpStatus.Forbidden, second.Status);
+        Assert.Null((await this.GetAsync(conversation).ConfigureAwait(true)).WaitingSince);
+    }
+
+    [Fact]
+    public async Task ManualMode_FirstReplyToAnUnassignedConversation_IsStillForbidden()
+    {
+        _ = await this.CreateAsync().ConfigureAwait(true);
+        Guid conversation = this.SeedQueued();
+
+        OmniAppendMessageResult reply = await _inbox!
+            .SendReplyAsync(AgentCtx(s_a1), new SendOmniReplyCommand(conversation, Guid.CreateVersion7(), "hello", Guid.Empty))
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Forbidden, reply.Status);
+        Assert.Empty((await this.GetAsync(conversation).ConfigureAwait(true)).AssigneeMemberIds);
+    }
+
+    [Fact]
+    public async Task Visibility_AssignedOnly_HidesForeignAndUnassignedConversations()
+    {
+        OmniRoutingService service = await this.CreateAsync().ConfigureAwait(true);
+        await this.ConfigureAsync(service, RoutingMode.Manual, [(s_a1, 1), (s_a2, 1)], settings => settings with { Visibility = VisibilityMode.AssignedOnly }).ConfigureAwait(true);
+        Guid mine = this.SeedAssigned(s_a1);
+        Guid theirs = this.SeedAssigned(s_a2);
+        Guid unassigned = this.SeedQueued();
+
+        await this.AssertVisibleAsync(AgentCtx(s_a1), [mine], hidden: [theirs, unassigned]).ConfigureAwait(true);
+        await this.AssertVisibleAsync(AgentCtx(s_a2), [theirs], hidden: [mine, unassigned]).ConfigureAwait(true);
+        await this.AssertVisibleAsync(AdminCtx, [mine, theirs, unassigned], hidden: []).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Visibility_AssignedAndUnassigned_ShowsOwnAndUnassigned()
+    {
+        OmniRoutingService service = await this.CreateAsync().ConfigureAwait(true);
+        await this.ConfigureAsync(service, RoutingMode.Manual, [(s_a1, 1), (s_a2, 1)], settings => settings with { Visibility = VisibilityMode.AssignedAndUnassigned }).ConfigureAwait(true);
+        Guid mine = this.SeedAssigned(s_a1);
+        Guid theirs = this.SeedAssigned(s_a2);
+        Guid unassigned = this.SeedQueued();
+
+        await this.AssertVisibleAsync(AgentCtx(s_a1), [mine, unassigned], hidden: [theirs]).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Visibility_All_ShowsEverything()
+    {
+        OmniRoutingService service = await this.CreateAsync().ConfigureAwait(true);
+        await this.ConfigureAsync(service, RoutingMode.Manual, [(s_a1, 1)], settings => settings with { Visibility = VisibilityMode.All }).ConfigureAwait(true);
+        Guid mine = this.SeedAssigned(s_a1);
+        Guid theirs = this.SeedAssigned(s_a2);
+
+        await this.AssertVisibleAsync(AgentCtx(s_a1), [mine, theirs], hidden: []).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Escalation_AddsAnExtraAgent_AndKeepsTheOriginalAssignee()
+    {
+        OmniRoutingService service = await this.CreateAsync().ConfigureAwait(true);
+        await this.ConfigureAsync(
+            service,
+            RoutingMode.RoundRobin,
+            [(s_a1, 1), (s_a2, 1)],
+            settings => settings with { EscalateUnreadAfterMinutes = 10, EscalationMaxExtraAgents = 1 }).ConfigureAwait(true);
+        Guid conversation = this.SeedAssigned(s_a1, waitingSince: _time.GetUtcNow().AddMinutes(-30));
+        Guid fresh = this.SeedAssigned(s_a1, waitingSince: _time.GetUtcNow().AddMinutes(-2));
+
+        Assert.Equal(1, await service.EscalateAsync(s_org).ConfigureAwait(true));
+
+        OmniConversationRecord escalated = await this.GetAsync(conversation).ConfigureAwait(true);
+        Assert.Equal([s_a1.Value, s_a2.Value], escalated.AssigneeMemberIds);
+        Assert.Equal(1, escalated.EscalationCount);
+        _ = Assert.Single((await this.GetAsync(fresh).ConfigureAwait(true)).AssigneeMemberIds);
+
+        // The maximum of extra agents is respected on the next pass.
+        Assert.Equal(0, await service.EscalateAsync(s_org).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Escalation_ReadByAnAssignee_IsNotEscalated()
+    {
+        OmniRoutingService service = await this.CreateAsync().ConfigureAwait(true);
+        await this.ConfigureAsync(service, RoutingMode.RoundRobin, [(s_a1, 1), (s_a2, 1)], settings => settings with { EscalateUnreadAfterMinutes = 10 }).ConfigureAwait(true);
+        Guid conversation = this.SeedAssigned(s_a1, waitingSince: _time.GetUtcNow().AddMinutes(-30));
+        _ = await _store.MarkConversationReadAsync(s_org, conversation, s_a1, long.MaxValue).ConfigureAwait(true);
+
+        Assert.Equal(0, await service.EscalateAsync(s_org).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task OtherOrganization_CannotBeConfiguredOrRouted()
+    {
+        OmniRoutingService service = await this.CreateAsync().ConfigureAwait(true);
+        RequestContext foreignAdmin = Ctx(s_foreign, Permissions.OmnichannelChannelAccountManage, Permissions.OmnichannelConversationRead);
+
+        Assert.Equal(OpStatus.NotFound, (await service.GetSettingsAsync(foreignAdmin, s_account).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.NotFound, await service.ResetCycleAsync(foreignAdmin, s_account).ConfigureAwait(true));
+        Assert.Null(await service.RouteConversationAsync(s_otherOrg, this.SeedQueued()).ConfigureAwait(true));
+    }
+
+    private static RequestContext Ctx(MemberId member, params string[] permissions)
+    {
+        OrganizationId org = member == s_foreign ? s_otherOrg : s_org;
+        return new RequestContext
+        {
+            OrganizationId = org,
+            MemberId = member,
+            ConnectionKey = 1,
+            Permissions = EffectivePermissionSet.FromDefinitions(
+            [
+                new OrganizationRoleDefinition
+                {
+                    OrganizationId = org,
+                    Id = RoleId.NewVersion7(),
+                    Slug = "test",
+                    DisplayName = "Test",
+                    Priority = 10,
+                    AuthorityTier = PermissionLevel.USER,
+                    IsSystem = false,
+                    Permissions = [.. permissions],
+                    Inherits = [],
+                    CreatedAt = DateTimeOffset.UnixEpoch,
+                },
+            ]),
+        };
+    }
+
+    private SetOmniRoutingSettingsCommand Command(
+        RoutingMode mode,
+        IReadOnlyList<RoutingAgent> agents,
+        Func<RoutingSettings, RoutingSettings>? customize = null,
+        bool applyNow = false)
+    {
+        RoutingSettings settings = new() { ChannelAccountId = s_account, Mode = mode, OnlinePolicy = OnlinePolicy.IgnoreOnline };
+        return new SetOmniRoutingSettingsCommand(customize is null ? settings : customize(settings), agents, applyNow);
+    }
+
+    private async Task ConfigureAsync(
+        OmniRoutingService service,
+        RoutingMode mode,
+        IReadOnlyList<(MemberId Member, int Weight)> agents,
+        Func<RoutingSettings, RoutingSettings>? customize = null)
+    {
+        List<RoutingAgent> pool = [];
+        for (int i = 0; i < agents.Count; i++)
+        {
+            pool.Add(new RoutingAgent(agents[i].Member.Value, agents[i].Weight, i));
+        }
+
+        OpStatus status = await service.SetSettingsAsync(AdminCtx, this.Command(mode, pool, customize, applyNow: true)).ConfigureAwait(false);
+        Assert.Equal(OpStatus.Ok, status);
+    }
+
+    private Guid SeedQueued(IReadOnlyList<Guid>? previous = null)
+        => this.Seed([], previous ?? [], _time.GetUtcNow());
+
+    private Guid SeedAssigned(MemberId member, DateTimeOffset? waitingSince = null)
+        => this.Seed([member.Value], [], waitingSince ?? _time.GetUtcNow());
+
+    private Guid Seed(IReadOnlyList<Guid> assignees, IReadOnlyList<Guid> previous, DateTimeOffset waitingSince)
+    {
+        Guid id = Guid.CreateVersion7();
+        _store.SeedConversation(
+            new OmniConversationRecord
+            {
+                OrganizationId = s_org,
+                Id = id,
+                ChannelAccountId = s_account,
+                ContactId = Guid.CreateVersion7(),
+                ProviderThreadId = "thread-" + id.ToString("N"),
+                State = ConversationState.Open,
+                AssigneeMemberIds = assignees,
+                PreviousAssigneeMemberIds = previous,
+                WaitingSince = waitingSince,
+                CreatedAt = _time.GetUtcNow(),
+                UpdatedAt = _time.GetUtcNow(),
+            },
+            "Khách");
+        _ = _store.SeedInboundMessage(s_org, id, "hello", waitingSince);
+        return id;
+    }
+
+    private async Task<OmniConversationRecord> GetAsync(Guid id)
+        => (await _store.GetConversationAsync(s_org, id).ConfigureAwait(false))!;
+
+    private async Task AssertVisibleAsync(RequestContext caller, IReadOnlyList<Guid> visible, IReadOnlyList<Guid> hidden)
+    {
+        _ = await this.CreateAsync().ConfigureAwait(false);
+        SyncOmniConversationsResult listed = await _inbox!.SyncConversationsAsync(caller, 100).ConfigureAwait(false);
+        HashSet<Guid> ids = [.. listed.Conversations.Select(static c => c.Conversation.Id)];
+        foreach (Guid id in visible)
+        {
+            Assert.Contains(id, ids);
+            Assert.Equal(OpStatus.Ok, (await _inbox.SyncConversationAsync(caller, id, 0, 10).ConfigureAwait(false)).Status);
+        }
+
+        foreach (Guid id in hidden)
+        {
+            Assert.DoesNotContain(id, ids);
+            Assert.Equal(OpStatus.NotFound, (await _inbox.SyncConversationAsync(caller, id, 0, 10).ConfigureAwait(false)).Status);
+            Assert.Equal(
+                OpStatus.NotFound,
+                (await _inbox.SendReplyAsync(caller, new SendOmniReplyCommand(id, Guid.CreateVersion7(), "x", Guid.Empty)).ConfigureAwait(false)).Status);
+            Assert.Equal(OpStatus.NotFound, (await _inbox.AddInternalNoteAsync(caller, id, Guid.CreateVersion7(), "x").ConfigureAwait(false)).Status);
+            Assert.Equal(OpStatus.NotFound, await _inbox.MarkReadAsync(caller, id, 1).ConfigureAwait(false));
+        }
+    }
+
+    private async Task<OmniRoutingService> CreateAsync()
+    {
+        if (_service is not null)
+        {
+            return _service;
+        }
+
+        await this.SeedMemberAsync(s_org, s_admin, MemberStatus.Active).ConfigureAwait(false);
+        await this.SeedMemberAsync(s_org, s_a1, MemberStatus.Active).ConfigureAwait(false);
+        await this.SeedMemberAsync(s_org, s_a2, MemberStatus.Active).ConfigureAwait(false);
+        await this.SeedMemberAsync(s_org, s_a3, MemberStatus.Active).ConfigureAwait(false);
+        await this.SeedMemberAsync(s_org, s_disabled, MemberStatus.Disabled).ConfigureAwait(false);
+        await this.SeedMemberAsync(s_otherOrg, s_foreign, MemberStatus.Active).ConfigureAwait(false);
+
+        _store.SeedAccount(new ChannelAccountRecord
+        {
+            OrganizationId = s_org,
+            Id = s_account,
+            Kind = ChannelKind.ZaloPersonal,
+            DisplayName = "Shop",
+            State = ChannelAccountState.Active,
+            CreatedByMemberId = s_admin,
+            CreatedAt = _time.GetUtcNow(),
+            UpdatedAt = _time.GetUtcNow(),
+        });
+
+        _service = new OmniRoutingService(_store, _routing, _identity, _realtime, _presence, _time, NullLogger<OmniRoutingService>.Instance);
+        _inbox = new OmnichannelService(_store, _identity, _realtime, _time, NullLogger<OmnichannelService>.Instance, _routing);
+        return _service;
+    }
+
+    private Task SeedMemberAsync(OrganizationId org, MemberId member, MemberStatus status)
+        => _identity.CreateProvisionedMemberAsync(
+            org,
+            new MemberRecord
+            {
+                OrganizationId = org,
+                Id = member,
+                DisplayName = "Member",
+                EmailNormalized = $"{member.Value:N}@example.test",
+                PasswordHash = "unused",
+                Role = OrganizationRole.Member,
+                Status = status,
+                CreatedAt = _time.GetUtcNow(),
+            },
+            [],
+            new AuditLogEntry
+            {
+                OrganizationId = org,
+                Id = Guid.CreateVersion7(),
+                ActorMemberId = member,
+                TargetMemberId = member,
+                Action = AuditActionKind.MemberProvisioned,
+                CreatedAt = _time.GetUtcNow(),
+            });
+
+    private sealed class FakePresence : IOmniPresence
+    {
+        private readonly HashSet<MemberId> _online = [];
+
+        public void SetOnline(MemberId member) => _ = _online.Add(member);
+
+        public void Clear() => _online.Clear();
+
+        public bool IsOnline(OrganizationId organizationId, MemberId memberId) => _online.Contains(memberId);
+    }
+}

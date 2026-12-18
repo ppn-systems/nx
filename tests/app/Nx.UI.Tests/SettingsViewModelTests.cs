@@ -749,6 +749,16 @@ public sealed class SettingsViewModelTests
             remove => _inner.OmnichannelLabelsChanged -= value;
         }
 
+#pragma warning disable CS0067 // The second scope never raises omnichannel conversation changes.
+        public event Action<ConversationRoomItem>? OmnichannelConversationChanged;
+#pragma warning restore CS0067
+
+        public Task<OpStatus> SetOmnichannelStateAsync(
+            Guid roomId,
+            Nx.Contracts.Omnichannel.OmniConversationState state,
+            CancellationToken ct = default)
+            => Task.FromResult(OpStatus.Ok);
+
         public Task<(OpStatus Status, System.Collections.Generic.IReadOnlyList<Guid> AssigneeIds, string AssigneeSummary)> SetOmnichannelAssigneesAsync(
             Guid roomId,
             System.Collections.Generic.IReadOnlyList<Guid> assigneeMemberIds,

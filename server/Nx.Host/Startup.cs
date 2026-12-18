@@ -40,7 +40,9 @@ internal static class Startup
         Action<INetworkApplicationBuilder>? configureExtraHandlers = null,
         Func<IRealtimePublisher, IChatRoomService>? chatFactory = null,
         IStorageService? storageService = null,
-        Func<IOmnichannelRealtimeNotifier, IOmnichannelService>? omnichannelFactory = null)
+        Func<IOmnichannelRealtimeNotifier, IOmnichannelService>? omnichannelFactory = null,
+        Func<IOmnichannelRealtimeNotifier, IOmniPresence, IOmniRoutingService>? omniRoutingFactory = null,
+        IOmniAudienceResolver? omniAudienceResolver = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(logger);
@@ -51,7 +53,7 @@ internal static class Startup
 
         Action<ulong>? onConnectionRemoved = null;
         ConnectionRegistry registry = new(connectionHub, id => onConnectionRemoved?.Invoke(id));
-        RealtimePublisher realtimePublisher = new(connectionHub, connectionHub, groupStore, registry);
+        RealtimePublisher realtimePublisher = new(connectionHub, connectionHub, groupStore, registry, omniAudienceResolver);
 
         IIdentitySessionService? identityService = null;
         IOrganizationRbacService? rbacService = null;
@@ -62,6 +64,9 @@ internal static class Startup
 
         IChatRoomService? chatService = chatFactory is not null ? chatFactory(realtimePublisher) : null;
         IOmnichannelService? omnichannelService = omnichannelFactory is not null ? omnichannelFactory(realtimePublisher) : null;
+        IOmniRoutingService? omniRoutingService = omniRoutingFactory is not null
+            ? omniRoutingFactory(realtimePublisher, new ConnectionRegistryOmniPresence(registry))
+            : null;
 
         NetworkApplication app = BuildCore(
             options,
@@ -73,6 +78,7 @@ internal static class Startup
             chatService,
             storageService,
             omnichannelService,
+            omniRoutingService,
             realtimePublisher,
             configureExtraHandlers);
 
@@ -96,6 +102,7 @@ internal static class Startup
         IChatRoomService? chatService,
         IStorageService? storageService,
         IOmnichannelService? omnichannelService,
+        IOmniRoutingService? omniRoutingService,
         RealtimePublisher? realtimePublisher,
         Action<INetworkApplicationBuilder>? configureExtraHandlers)
     {
@@ -141,6 +148,11 @@ internal static class Startup
         if (omnichannelService is not null)
         {
             _ = builder.MapHandlers(() => new OmnichannelHandlers(omnichannelService, registry));
+        }
+
+        if (omniRoutingService is not null)
+        {
+            _ = builder.MapHandlers(() => new OmnichannelRoutingHandlers(omniRoutingService, registry));
         }
 
         configureExtraHandlers?.Invoke(builder);

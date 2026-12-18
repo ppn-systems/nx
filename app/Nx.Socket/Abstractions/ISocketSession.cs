@@ -11,6 +11,7 @@ public interface ISocketSession :
     ISocketConnection,
     IIdentitySocketClient,
     IChatSocketClient,
+    IOmnichannelSocketClient,
     IRoomManagementSocketClient,
     IConversationLabelSocketClient,
     IContactSocketClient,

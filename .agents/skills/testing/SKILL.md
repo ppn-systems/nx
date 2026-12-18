@@ -3,7 +3,7 @@ name: testing
 description: >-
   Use when writing, changing, or reviewing Nx tests, or deciding what a feature
   must be tested with — xUnit 2.9.x conventions, unit vs integration split,
-  Testcontainers PostgreSQL/MinIO, in-process Nalix server tests, Avalonia
+  Testcontainers PostgreSQL/SeaweedFS, in-process Nalix server tests, Avalonia
   headless UI tests, opcode uniqueness and wire-compat golden tests, mandatory
   per-query organization-isolation tests, permission tests, deterministic
   time/ids, and the per-feature test matrix.
@@ -36,7 +36,7 @@ Tests are the only proof that org isolation, the wire contract, and the push-pri
 | Time | `Microsoft.Extensions.Time.Testing.FakeTimeProvider` injected as `TimeProvider` | Advance time explicitly |
 | Ids | Inject an id generator. Tests use a sequential deterministic generator | Stable ordering and snapshots |
 | DB | Testcontainers.PostgreSql, real schema via the real migrations | Exercise SQL, `unaccent`, indexes, constraints |
-| Object storage | Testcontainers.Minio (S3 API) | Exercise presign and expiry against a real S3 API |
+| Object storage | Testcontainers generic `chrislusf/seaweedfs:4.58` (`server -s3`, S3 API) | Exercise presign and expiry against a real S3 API |
 | UI | `Avalonia.Headless` + `Avalonia.Skia` for headless view tests. ViewModels are plain unit tests | No display server in CI |
 
 ## Projects & naming
@@ -53,7 +53,7 @@ Tests are the only proof that org isolation, the wire contract, and the push-pri
 - **PostgreSQL**: one container per test assembly (`IAsyncLifetime` collection fixture). Each test runs in its own
   **fresh database cloned from a migrated template** (`CREATE DATABASE t_x TEMPLATE nx_template`), or in a transaction that is rolled back.
   Never truncate shared tables between parallel tests. The container image pins the same major version as production. TBD: the PG major version (17 or 18).
-- **MinIO**: one container per assembly, with a unique bucket per test. Assert that the bucket is private (anonymous GET → 403) and that presigned URLs expire.
+- **SeaweedFS**: one container per assembly, with a unique bucket per test. Assert that the bucket is private (anonymous GET → 403) and that presigned URLs expire.
 - **In-process Nalix server**: build a real host with the real handlers via
   `NetworkApplication.CreateBuilder()` → `UseLogger(...)` → `MapTcp<TProtocol>().OnPort(port)` → `MapHandlers<TController>()` → `Build()` → `await ActivateAsync()`.
   Connect with the Nalix SDK `TcpSession` (pattern verified in Nalix integration tests; check signatures before copying).

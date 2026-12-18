@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using Nx.Contracts.Chat;
+using Nx.Contracts.Omnichannel;
 
 namespace Nx.UI.Core.Models;
 
@@ -80,6 +81,12 @@ public sealed record ConversationRoomItem
 
     /// <summary>Assigned agent display summary (omnichannel).</summary>
     public string AssigneeName { get; init; } = string.Empty;
+
+    /// <summary>Omnichannel conversation state; <c>0</c> when the room is not an omnichannel conversation.</summary>
+    public OmniConversationState OmniState { get; init; }
+
+    /// <summary>Unified omnichannel contact identifier, or <see cref="Guid.Empty"/>.</summary>
+    public Guid OmniContactId { get; init; }
 
     /// <summary>Customer phone or external handle (omnichannel).</summary>
     public string CustomerHandle { get; init; } = string.Empty;

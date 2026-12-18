@@ -15,6 +15,8 @@ using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Routing;
+using Nx.Application.Omnichannel.Routing;
 
 namespace Nx.Application.Omnichannel;
 
@@ -36,6 +38,7 @@ public sealed class OmnichannelService : IOmnichannelService
     private readonly IOmnichannelStore _store;
     private readonly IMemberDirectoryReader _memberDirectory;
     private readonly IOmnichannelRealtimeNotifier _realtime;
+    private readonly IOmniRoutingStore? _routing;
     private readonly TimeProvider _time;
     private readonly ILogger<OmnichannelService> _logger;
 
@@ -45,7 +48,8 @@ public sealed class OmnichannelService : IOmnichannelService
         IMemberDirectoryReader memberDirectory,
         IOmnichannelRealtimeNotifier realtime,
         TimeProvider time,
-        ILogger<OmnichannelService> logger)
+        ILogger<OmnichannelService> logger,
+        IOmniRoutingStore? routing = null)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(memberDirectory);
@@ -56,6 +60,7 @@ public sealed class OmnichannelService : IOmnichannelService
         _store = store;
         _memberDirectory = memberDirectory;
         _realtime = realtime;
+        _routing = routing;
         _time = time;
         _logger = logger;
     }
@@ -156,7 +161,12 @@ public sealed class OmnichannelService : IOmnichannelService
         }
 
         IReadOnlyList<OmniConversationSummary> conversations = await _store
-            .ListConversationsForMemberAsync(context.OrganizationId, context.MemberId, ClampPage(limit), ct)
+            .ListConversationsForMemberAsync(
+                context.OrganizationId,
+                context.MemberId,
+                ClampPage(limit),
+                _routing is not null && !HasAssign(context),
+                ct)
             .ConfigureAwait(false);
         return new SyncOmniConversationsResult(OpStatus.Ok, conversations);
     }
@@ -183,7 +193,7 @@ public sealed class OmnichannelService : IOmnichannelService
         OmniConversationRecord? conversation = await _store
             .GetConversationAsync(context.OrganizationId, conversationId, ct)
             .ConfigureAwait(false);
-        if (conversation is null)
+        if (conversation is null || !await this.CanSeeAsync(context, conversation, ct).ConfigureAwait(false))
         {
             return new SyncOmniConversationResult(OpStatus.NotFound, conversationId, 0, false, []);
         }
@@ -229,14 +239,30 @@ public sealed class OmnichannelService : IOmnichannelService
         OmniConversationRecord? conversation = await _store
             .GetConversationAsync(context.OrganizationId, command.ConversationId, ct)
             .ConfigureAwait(false);
-        if (conversation is null)
+        if (conversation is null || !await this.CanSeeAsync(context, conversation, ct).ConfigureAwait(false))
         {
             return Failed(OpStatus.NotFound);
         }
 
-        if (!IsAssignee(conversation, context) && !context.Permissions.HasPermission(Permissions.OmnichannelConversationAssign))
+        if (!IsAssignee(conversation, context) && !HasAssign(context))
         {
-            return Failed(OpStatus.Forbidden);
+            // Self-claim inbox: the first agent who replies to an unassigned conversation becomes its assignee.
+            bool firstReplier = conversation.AssigneeMemberIds.Count == 0
+                && await this.IsFirstReplierClaimEnabledAsync(context, conversation, ct).ConfigureAwait(false);
+            if (!firstReplier)
+            {
+                return Failed(OpStatus.Forbidden);
+            }
+
+            OpStatus claimed = await OmniClaim
+                .TryClaimAsync(_store, _routing!, context.OrganizationId, conversation, context.MemberId, ct)
+                .ConfigureAwait(false);
+            if (claimed != OpStatus.Ok)
+            {
+                return Failed(claimed == OpStatus.Conflict ? OpStatus.Forbidden : claimed);
+            }
+
+            await this.PublishConversationChangedAsync(context.OrganizationId, conversation.Id, ct).ConfigureAwait(false);
         }
 
         ChannelAccountRecord? account = await _store
@@ -288,6 +314,11 @@ public sealed class OmnichannelService : IOmnichannelService
         if (conversationId == Guid.Empty || clientMessageId == Guid.Empty || trimmed.Length is 0 or > MaxBodyLength)
         {
             return Failed(OpStatus.Invalid);
+        }
+
+        if (!await this.CanSeeConversationAsync(context, conversationId, ct).ConfigureAwait(false))
+        {
+            return Failed(OpStatus.NotFound);
         }
 
         AppendOutboundResult? appended = await _store
@@ -369,12 +400,12 @@ public sealed class OmnichannelService : IOmnichannelService
         OmniConversationRecord? conversation = await _store
             .GetConversationAsync(context.OrganizationId, conversationId, ct)
             .ConfigureAwait(false);
-        if (conversation is null)
+        if (conversation is null || !await this.CanSeeAsync(context, conversation, ct).ConfigureAwait(false))
         {
             return OpStatus.NotFound;
         }
 
-        bool mayAssign = context.Permissions.HasPermission(Permissions.OmnichannelConversationAssign);
+        bool mayAssign = HasAssign(context);
         bool assigneeWithHandle = IsAssignee(conversation, context)
             && context.Permissions.HasPermission(Permissions.OmnichannelConversationHandle);
         if (!mayAssign && !assigneeWithHandle)
@@ -408,11 +439,19 @@ public sealed class OmnichannelService : IOmnichannelService
             return OpStatus.Invalid;
         }
 
+        if (!await this.CanSeeConversationAsync(context, conversationId, ct).ConfigureAwait(false))
+        {
+            return OpStatus.NotFound;
+        }
+
         long? stored = await _store
             .MarkConversationReadAsync(context.OrganizationId, conversationId, context.MemberId, upToSeq, ct)
             .ConfigureAwait(false);
         return stored is null ? OpStatus.NotFound : OpStatus.Ok;
     }
+
+    private static bool HasAssign(RequestContext context)
+        => context.Permissions.HasPermission(Permissions.OmnichannelConversationAssign);
 
     private static OmniAppendMessageResult Failed(OpStatus status) => new(status, Guid.Empty, 0, 0);
 
@@ -429,6 +468,46 @@ public sealed class OmnichannelService : IOmnichannelService
         }
 
         return false;
+    }
+
+    private async Task<bool> CanSeeAsync(RequestContext context, OmniConversationRecord conversation, CancellationToken ct)
+    {
+        if (_routing is null || HasAssign(context))
+        {
+            return true;
+        }
+
+        RoutingSettings settings = await _routing
+            .GetSettingsAsync(context.OrganizationId, conversation.ChannelAccountId, ct)
+            .ConfigureAwait(false);
+        return OmniVisibilityPolicy.CanSee(settings.Visibility, false, conversation.AssigneeMemberIds, context.MemberId.Value);
+    }
+
+    private async Task<bool> CanSeeConversationAsync(RequestContext context, Guid conversationId, CancellationToken ct)
+    {
+        if (_routing is null || HasAssign(context))
+        {
+            return true;
+        }
+
+        OmniConversationRecord? conversation = await _store
+            .GetConversationAsync(context.OrganizationId, conversationId, ct)
+            .ConfigureAwait(false);
+        // A missing conversation is reported by the store call itself.
+        return conversation is null || await this.CanSeeAsync(context, conversation, ct).ConfigureAwait(false);
+    }
+
+    private async Task<bool> IsFirstReplierClaimEnabledAsync(RequestContext context, OmniConversationRecord conversation, CancellationToken ct)
+    {
+        if (_routing is null)
+        {
+            return false;
+        }
+
+        RoutingSettings settings = await _routing
+            .GetSettingsAsync(context.OrganizationId, conversation.ChannelAccountId, ct)
+            .ConfigureAwait(false);
+        return settings.Mode == RoutingMode.SelfClaim && settings.AutoAssignFirstReplier;
     }
 
     private async Task<OpStatus> GateAsync(RequestContext context, string permission, CancellationToken ct)

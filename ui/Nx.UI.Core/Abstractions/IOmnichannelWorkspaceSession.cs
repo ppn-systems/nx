@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Models;
 
 namespace Nx.UI.Core.Abstractions;
@@ -17,6 +18,15 @@ public interface IOmnichannelWorkspaceSession
 {
     /// <summary>Raised when organization-shared omnichannel labels are updated.</summary>
     event Action<IReadOnlyList<ConversationLabelItem>>? OmnichannelLabelsChanged;
+
+    /// <summary>Raised when an omnichannel conversation is created or changed by the server.</summary>
+    event Action<ConversationRoomItem>? OmnichannelConversationChanged;
+
+    /// <summary>Sets the open/pending/resolved state of an omnichannel conversation.</summary>
+    Task<OpStatus> SetOmnichannelStateAsync(
+        Guid roomId,
+        OmniConversationState state,
+        CancellationToken ct = default);
 
     /// <summary>Loads omnichannel quick replies triggered by <c>/</c>.</summary>
     Task<IReadOnlyList<QuickReplyTemplate>> LoadQuickRepliesAsync(CancellationToken ct = default);

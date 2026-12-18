@@ -53,7 +53,8 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `NX_S3_PUBLIC_ENDPOINT` | Variable | Required now | sidecar | Endpoint mà client dùng cho presigned URL (có thể trùng endpoint) | `https://<account>.r2.cloudflarestorage.com` |
 | `NX_S3_BUCKET` | Variable | Required now | sidecar | Tên bucket private | `nx-staging` |
 | `NX_S3_REGION` | Variable | Required now | sidecar | R2: `auto` | `auto` |
-| `NX_S3_FORCE_PATH_STYLE` | Variable | Required now | sidecar | `true` cho MinIO, `false`/`true` cho R2 theo endpoint | `true` |
+| `NX_S3_FORCE_PATH_STYLE` | Variable | Required now | sidecar | `true` cho SeaweedFS (self-host), `false`/`true` cho R2 theo endpoint | `true` |
+| `NX_SELF_HOST_STORAGE` | Variable | Optional | deploy/remote-deploy.sh | `true` để bật compose profile `self-host-storage` (SeaweedFS); bỏ trống với R2 | `true` |
 | `NX_BOOTSTRAP_ORG_SLUG` | Variable | Required now | host | Slug tổ chức đầu tiên | `acme` |
 | `NX_BOOTSTRAP_ORG_NAME` | Variable | Required now | host | Tên hiển thị tổ chức | `Acme Corp` |
 | `NX_BOOTSTRAP_OWNER_EMAIL` | Variable | Required now | host | Email chủ sở hữu tổ chức | `owner@example.com` |
@@ -105,7 +106,8 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `NX_S3_PUBLIC_ENDPOINT` | Variable | Required now | sidecar | Endpoint mà client dùng cho presigned URL (có thể trùng endpoint) | `https://<account>.r2.cloudflarestorage.com` |
 | `NX_S3_BUCKET` | Variable | Required now | sidecar | Tên bucket private | `nx-staging` |
 | `NX_S3_REGION` | Variable | Required now | sidecar | R2: `auto` | `auto` |
-| `NX_S3_FORCE_PATH_STYLE` | Variable | Required now | sidecar | `true` cho MinIO, `false`/`true` cho R2 theo endpoint | `true` |
+| `NX_S3_FORCE_PATH_STYLE` | Variable | Required now | sidecar | `true` cho SeaweedFS (self-host), `false`/`true` cho R2 theo endpoint | `true` |
+| `NX_SELF_HOST_STORAGE` | Variable | Optional | deploy/remote-deploy.sh | `true` để bật compose profile `self-host-storage` (SeaweedFS); bỏ trống với R2 | `true` |
 | `NX_BOOTSTRAP_ORG_SLUG` | Variable | Required now | host | Slug tổ chức đầu tiên | `acme` |
 | `NX_BOOTSTRAP_ORG_NAME` | Variable | Required now | host | Tên hiển thị tổ chức | `Acme Corp` |
 | `NX_BOOTSTRAP_OWNER_EMAIL` | Variable | Required now | host | Email chủ sở hữu tổ chức | `owner@example.com` |

@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
 
@@ -18,6 +19,27 @@ public sealed partial class ShowcaseWorkspaceSession
 
     /// <inheritdoc />
     public event Action<IReadOnlyList<ConversationLabelItem>>? OmnichannelLabelsChanged;
+
+    /// <inheritdoc />
+    public event Action<ConversationRoomItem>? OmnichannelConversationChanged;
+
+    /// <inheritdoc />
+    public Task<OpStatus> SetOmnichannelStateAsync(
+        Guid roomId,
+        OmniConversationState state,
+        CancellationToken ct = default)
+    {
+        _ = ct;
+        if (!_rooms.TryGetValue(roomId, out ConversationRoomItem? room))
+        {
+            return Task.FromResult(OpStatus.NotFound);
+        }
+
+        ConversationRoomItem updated = room with { OmniState = state };
+        _rooms[roomId] = updated;
+        this.OmnichannelConversationChanged?.Invoke(updated);
+        return Task.FromResult(OpStatus.Ok);
+    }
 
     /// <inheritdoc />
     public Task<(OpStatus Status, IReadOnlyList<Guid> AssigneeIds, string AssigneeSummary)> SetOmnichannelAssigneesAsync(

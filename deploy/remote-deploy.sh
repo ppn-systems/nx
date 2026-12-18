@@ -31,11 +31,18 @@ rm -f .env.fragment
 printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin >/dev/null
 rm -f .ghcr-login
 
-compose() { docker compose -f docker-compose.yml --env-file .env "$@"; }
+# Optional self-host object storage (SeaweedFS): NX_SELF_HOST_STORAGE=true in .env.
+profile_args=()
+if grep -Eq "^NX_SELF_HOST_STORAGE='?true'?$" .env; then
+  profile_args=(--profile self-host-storage)
+fi
+compose() { docker compose -f docker-compose.yml --env-file .env ${profile_args[@]+"${profile_args[@]}"} "$@"; }
 
 healthy() {
   local svc cid state restarts health
   for svc in $(compose config --services); do
+    # One-shot init containers exit by design.
+    case "$svc" in *-init) continue ;; esac
     cid="$(compose ps -q "$svc")"
     [ -n "$cid" ] || return 1
     state="$(docker inspect -f '{{.State.Status}}' "$cid")"

@@ -19,29 +19,22 @@
 - Every transition writes an activity row (system message in the thread: "Assigned to X by Y", "Resolved by Z") — visible to agents only, never sent outward (same rule as notes).
 - Optimistic concurrency: commands carry the conversation `version`; stale → reject with current state (two agents clicking "take" at once).
 
-## Assignment
+## Assignment & auto-distribution
 
-- Manual: agent "take" (self-assign from Unassigned) or supervisor assign/reassign. Assignment commands are idempotent (`assign(conv, agent)` when already assigned to that agent → no-op success).
-- Auto-distribution runs on: new unassigned conversation, reopen to queue, agent becoming available (drain queue), assignee going offline beyond grace (TBD: auto-reassign after N minutes offline, default off).
-- Queue order: oldest `waiting_since` first (longest waiting).
+UX reference: Pancake-style auto distribution (per channel account). Settings live in `omni_routing_settings` / `omni_routing_agent` / `omni_routing_cycle` / `omni_agent_status` (migration `0005`), all `organization_id`-first with forced RLS. Wire: opcodes `0x4020`–`0x402A` (Get/Set settings, List/Set agent availability, Take, Reset cycle); server code in `Nx.Application/Omnichannel/Routing`, store `PostgresOmniRoutingStore`.
 
-### Eligibility (all must hold)
-
-1. Member of the inbox and has `agent` role active.
-2. Availability = `online` (explicit agent toggle "accepting conversations") **and** at least one live Nalix session (presence). `away`/`busy`/`offline` are skipped.
-3. Current load < capacity. Load = count of assigned conversations in `open`. Capacity: agent override > inbox default > org default; `0`/null = unlimited.
-
-### Algorithms (per inbox setting)
-
-| Mode | Pick | Notes |
-| :--- | :--- | :--- |
-| `manual` | none; goes to Unassigned | Agents take. |
-| `round_robin` | eligible agent with the oldest `last_assigned_at` in this inbox | Rotation persisted in DB (survives restart); equivalent to Rocket.Chat "Load Rotation". |
-| `load_balanced` | eligible agent with the lowest current load; tie → oldest `last_assigned_at` | Equivalent to Rocket.Chat "Load Balancing" / Chatwoot balanced assignment. |
-
-- Implementation: single SQL statement per assignment under a per-inbox advisory lock (`pg_advisory_xact_lock(inbox_key)`), selecting candidate and updating conversation + `last_assigned_at` atomically. Single node per org means no cross-node race; the lock covers concurrent workers on that node.
-- No eligible agent → stay in queue; notify supervisors if waiting > threshold (TBD default).
-- Seam: `IRoutingStrategy { ValueTask<AgentId?> PickAsync(InboxId, ConversationId, CancellationToken) }` so a future "external/skills-based" strategy plugs in.
+- **Modes** (`RoutingMode`): `Manual` (queue; supervisors assign), `SelfClaim` (agents `Take`; optional `AutoAssignFirstReplier` claims on first reply), `RoundRobin` (weighted, persisted cycle), `LoadBalanced` (lowest open load, tie → oldest `last_assigned_at`).
+- **Weighted cycle:** each pool agent has `Weight` 1–100; the cycle expands to `weight` slots (optionally shuffled per refill with `Random.Shared`, never `System.Security.Cryptography` in `server/`), is consumed one slot per assignment and persisted so it survives restarts. Saving settings keeps the remaining cycle unless `ApplyNewWeightsNow` / Reset is requested.
+- **Availability** (`AgentAvailability`): `Available`, `Away` (agent self-service), `Locked` (admin only). Only `Available` agents are candidates. Self-service cannot lift a `Locked` status.
+- **Online policy:** `IgnoreOnline`, `OnlineOnly`, `PreferOnline` (online candidates first, fall back to all). Presence = at least one live Nalix connection (`IOmniPresence`).
+- **Max unreplied cap** per agent (`MaxUnrepliedPerAgent`, 0 = unlimited): counted from open conversations with `waiting_since` set; enforced again inside the assignment transaction.
+- **Returning customers** (`KeepReturningCustomerAgent`): a reopened conversation under automatic routing is cleared of assignees but remembers `previous_assignee_member_ids`; the sticky agent gets it back if still eligible, ignoring the cap.
+- **Working hours:** `UseWorkingHours` + `WorkingDays` (minutes of day, overnight ranges supported) + `UtcOffsetMinutes`; outside hours `OffHoursPolicy` = `AssignAnyway` / `OnlineOnly` / `Queue`.
+- **Escalation:** after `EscalateUnreadAfterMinutes` of unread waiting, up to `EscalationMaxExtraAgents` extra agents are added; the original assignee is kept (`escalation_count`, `last_escalated_at`).
+- **Visibility** (`VisibilityMode`, enforced server-side in list/sync/reply/note/state/mark-read and realtime fan-out): `All`, `AssignedAndUnassigned`, `AssignedOnly`. Holders of `omnichannel.conversation.assign` always see everything. Invisible conversations answer `NotFound`.
+- **Atomicity:** one transaction per assignment under `pg_advisory_xact_lock(hashtextextended('omni-route:' || org || ':' || account, 0))`, re-checking the conversation (`FOR UPDATE`) so concurrent attempts yield exactly one assignee.
+- **Triggers:** inbound worker after a created inbound message, plus a 15 s sweep per organization (`OmnichannelRoutingWorker`) that drains the unassigned queue (oldest `waiting_since` first) and runs escalation.
+- Logs and push payloads carry ids and counts only, never message text.
 
 ## Tags
 
