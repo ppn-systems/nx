@@ -47,7 +47,8 @@ internal static class Startup
         Func<IOmnichannelRealtimeNotifier, IOmniQuickReplyService>? omniQuickReplyFactory = null,
         IPushDeviceService? pushDeviceService = null,
         IAuditLogService? auditLogService = null,
-        Func<IRealtimePublisher, IMemberAdminService>? memberAdminFactory = null)
+        Func<IRealtimePublisher, IMemberAdminService>? memberAdminFactory = null,
+        Func<IOmnichannelRealtimeNotifier, IOmniInboxService>? omniInboxFactory = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(logger);
@@ -82,6 +83,7 @@ internal static class Startup
             : null;
         IOmniTagService? omniTagService = omniTagFactory is not null ? omniTagFactory(realtimePublisher) : null;
         IOmniQuickReplyService? omniQuickReplyService = omniQuickReplyFactory is not null ? omniQuickReplyFactory(realtimePublisher) : null;
+        IOmniInboxService? omniInboxService = omniInboxFactory is not null ? omniInboxFactory(realtimePublisher) : null;
 
         NetworkApplication app = BuildCore(
             options,
@@ -96,6 +98,7 @@ internal static class Startup
             omniRoutingService,
             omniTagService,
             omniQuickReplyService,
+            omniInboxService,
             realtimePublisher,
             configureExtraHandlers,
             pushDeviceService,
@@ -125,6 +128,7 @@ internal static class Startup
         IOmniRoutingService? omniRoutingService,
         IOmniTagService? omniTagService,
         IOmniQuickReplyService? omniQuickReplyService,
+        IOmniInboxService? omniInboxService,
         RealtimePublisher? realtimePublisher,
         Action<INetworkApplicationBuilder>? configureExtraHandlers,
         IPushDeviceService? pushDeviceService,
@@ -204,6 +208,11 @@ internal static class Startup
         if (omniQuickReplyService is not null)
         {
             _ = builder.MapHandlers(() => new OmnichannelQuickReplyHandlers(omniQuickReplyService, registry));
+        }
+
+        if (omniInboxService is not null)
+        {
+            _ = builder.MapHandlers(() => new OmnichannelInboxHandlers(omniInboxService, registry));
         }
 
         configureExtraHandlers?.Invoke(builder);

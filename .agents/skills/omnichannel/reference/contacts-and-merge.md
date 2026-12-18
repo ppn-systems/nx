@@ -18,6 +18,14 @@ omni_contact_merge_log  (id, org_id, survivor_id, merged_id, actor_user_id?, rul
 - Display name precedence: agent-edited name > most recent provider display name. Never overwrite an agent-edited field from provider data.
 - Search contacts with `unaccent` + lowercase (Vietnamese diacritics) on name; phone search on normalized E.164 digits.
 
+## Profile: names and phone (migration 0007)
+
+- `omni_contact.display_name` is the **effective name**, maintained by the store as `COALESCE(display_name_override, provider_display_name)`. `provider_display_name` is the latest name reported by the provider; `display_name_override` is the agent-edited name. Provider data (the inbound path) writes `provider_display_name` only and recomputes `display_name` — it never overwrites an override. Clearing the override (empty string in `UpdateContact`) reverts to the provider name.
+- `phone_source`: `0` none, `1` detected from a customer message, `2` entered by an agent. `phone_digits` is a stored generated column (`regexp_replace(phone, '\D', '', 'g')`) used for digit search and the has/no-phone filter.
+- **Detection** (`VietnamesePhoneDetector`, pure and AOT-safe): the first VN mobile number in customer text (`0` / `84` / `+84` then 9 digits starting 3/5/7/8/9, optional single spaces, dots or dashes), normalized to `0xxxxxxxxx`. Digit runs longer than a phone number (order codes) and landlines are ignored. It runs inside the inbound transaction, only for a freshly created (non-replay) message that is **not** `is_self` (otherwise the shop's own hotline would become the customer's phone), and only while `phone_source <> 2` — an agent phone is never overwritten. The number is never logged.
+- **Agent edit** (`UpdateContact`, `omnichannel.conversation.handle` plus visibility of one of the contact's conversations, or assign): name 0–100 chars; a non-empty phone must parse as a VN or E.164 number and gets `phone_source = 2`; an empty phone clears it and resets `phone_source = 0`. Publishes `ContactChangedEvent` and `ConversationChangedEvent` (with `HasPhone`) per conversation, honouring per-connection visibility.
+- `GetContact` follows `merged_into_id` (bounded chain) and returns the surviving contact. `ContactWire.Phone` is shown to readers allowed to see one of the contact's conversations and is never put in push, logs or NOTIFY.
+
 ## Creation
 
 - First inbound from an unknown `(channel_account_id, provider_user_id)` creates a contact + identity in the same transaction (see pipeline step 2). Fill name/avatar lazily via `GetProfileAsync` (media re-hosted).

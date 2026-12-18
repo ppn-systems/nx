@@ -23,6 +23,7 @@ using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Inbox;
 using Nx.Domain.Omnichannel.Routing;
 using Nx.Domain.Omnichannel.Tags;
 using Nx.Handlers.Internal;
@@ -562,6 +563,45 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
             wire.TagIds = ids;
             lease.Value.Conversation = wire;
             await this.FanOutOmniAsync(organizationId, audience, lease.Value, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Best-effort realtime notification.
+        }
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Best-effort omnichannel push; clients converge via GetContact and SyncConversations.")]
+    public async Task PublishOmniContactChangedAsync(
+        OrganizationId organizationId,
+        OmniContactProfile contact,
+        IReadOnlyList<OmniConversationSummary> conversations,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(contact);
+        ArgumentNullException.ThrowIfNull(conversations);
+
+        try
+        {
+            using PacketScope<ContactChangedEvent> contactLease = PacketFactory<ContactChangedEvent>.Acquire();
+            contactLease.Value.Contact = OmnichannelWireMapper.ToWire(contact);
+            if (conversations.Count == 0)
+            {
+                // No conversation grants visibility: only managers receive the contact.
+                await this.FanOutOmniAsync(organizationId, new OmniAudience(VisibilityMode.AssignedOnly, []), contactLease.Value, ct).ConfigureAwait(false);
+            }
+
+            for (int i = 0; i < conversations.Count; i++)
+            {
+                OmniAudience audience = await this.ResolveAudienceAsync(organizationId, conversations[i].Conversation.Id, ct).ConfigureAwait(false);
+                await this.FanOutOmniAsync(organizationId, audience, contactLease.Value, ct).ConfigureAwait(false);
+
+                using PacketScope<ConversationChangedEvent> lease = PacketFactory<ConversationChangedEvent>.Acquire();
+                lease.Value.Conversation = OmnichannelWireMapper.ToGroupEventWire(conversations[i]);
+                await this.FanOutOmniAsync(organizationId, audience, lease.Value, ct).ConfigureAwait(false);
+            }
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

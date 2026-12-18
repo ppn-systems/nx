@@ -2,12 +2,24 @@
 @implements IDisposable
 @inject AdminSession Session
 @inject UpdateBridge Updates
+@inject NavigationManager Nav
 @inject IStringLocalizer<Strings> L
+@using Nx.Contracts.Identity
+@using Nx.Web.ViewModels.Text
 
 <h1>@L["Members_Title"]</h1>
 
 <div class="toolbar">
     <input id="members-filter" type="search" placeholder="@L["Members_Filter"]" value="@_screen.Query" @oninput="OnFilter" />
+    @if (_screen.IsAdminList)
+    {
+        <select id="members-status-filter" aria-label="@L["Members_Status"]" @onchange="OnStatusFilter">
+            <option value="">@L["Members_StatusAll"]</option>
+            <option value="Active">@L["Members_Status_Active"]</option>
+            <option value="Invited">@L["Members_Status_Invited"]</option>
+            <option value="Disabled">@L["Members_Status_Disabled"]</option>
+        </select>
+    }
     @if (_screen.CanProvision)
     {
         <button id="members-add" class="primary" type="button" @onclick="OpenProvision">@L["Members_Add"]</button>
@@ -21,18 +33,49 @@
 
 <table class="grid" id="members-table">
     <thead>
-        <tr><th>@L["Members_Name"]</th><th>@L["Members_Email"]</th><th></th></tr>
+        <tr>
+            <th>@L["Members_Name"]</th>
+            <th>@L["Members_Email"]</th>
+            @if (_screen.IsAdminList)
+            {
+                <th>@L["Members_Status"]</th>
+                <th>@L["Members_RolesColumn"]</th>
+                <th>@L["Members_LastSeen"]</th>
+                <th>@L["Members_Devices"]</th>
+            }
+            <th></th>
+        </tr>
     </thead>
     <tbody>
-        @foreach (var member in _screen.Visible)
+        @foreach (MemberRow member in _screen.Visible)
         {
             <tr>
                 <td class="member-name">@member.DisplayName</td>
                 <td>@member.Email</td>
+                @if (_screen.IsAdminList)
+                {
+                    <td class="member-status">@(member.StatusKey is null ? string.Empty : L[member.StatusKey].Value)</td>
+                    <td class="member-roles">@string.Join(", ", member.RoleSlugs)</td>
+                    <td>@(member.LastSeenAtUnixMs <= 0 ? L["Members_Never"].Value : TimeText.Format(member.LastSeenAtUnixMs, TimeZoneInfo.Local))</td>
+                    <td>@member.ActiveSessionCount</td>
+                }
                 <td class="actions">
                     @if (_screen.CanAssignRoles)
                     {
                         <button type="button" @onclick="() => _screen.OpenRoles(member)">@L["Members_Roles"]</button>
+                    }
+                    @if (_screen.CanEdit(member))
+                    {
+                        <button type="button" class="act-edit" @onclick="() => _screen.OpenEdit(member)">@L["Members_Edit"]</button>
+                        <button type="button" class="act-reset" @onclick="() => _screen.OpenReset(member)">@L["Members_Reset"]</button>
+                    }
+                    @if (_screen.CanLock(member))
+                    {
+                        <button type="button" class="act-lock" @onclick="() => _screen.OpenLock(member)">@(member.Status == MemberStatus.Disabled ? L["Members_Unlock"] : L["Members_Lock"])</button>
+                    }
+                    @if (_screen.CanSeeDevices)
+                    {
+                        <button type="button" class="act-devices" @onclick="() => OpenDevices(member)">@L["Members_DeviceAction"]</button>
                     }
                 </td>
             </tr>
@@ -108,19 +151,110 @@
     </div>
 }
 
+@if (_screen.LockTarget is not null)
+{
+    bool unlock = _screen.LockTarget.Status == MemberStatus.Disabled;
+    <div class="backdrop">
+        <form class="dialog" role="dialog" aria-modal="true" @onsubmit="ConfirmLockAsync" @onsubmit:preventDefault>
+            <h2>@(unlock ? L["MemberAdmin_UnlockTitle"] : L["MemberAdmin_LockTitle"])</h2>
+            <p>@string.Format(System.Globalization.CultureInfo.CurrentCulture, (unlock ? L["MemberAdmin_UnlockBody"] : L["MemberAdmin_LockBody"]).Value, _screen.LockTarget.DisplayName)</p>
+            @if (_screen.LockErrorKey is not null)
+            {
+                <p class="error" role="alert">@L[_screen.LockErrorKey]</p>
+            }
+            <div class="buttons">
+                <button type="button" @onclick="_screen.CloseLock">@L["Common_Cancel"]</button>
+                <button id="lock-confirm" class="primary" type="submit" disabled="@_screen.IsBusy">@(unlock ? L["Members_Unlock"] : L["Members_Lock"])</button>
+            </div>
+        </form>
+    </div>
+}
+
+@if (_screen.EditTarget is not null)
+{
+    <div class="backdrop">
+        <form class="dialog" role="dialog" aria-modal="true" @onsubmit="SubmitEditAsync" @onsubmit:preventDefault autocomplete="off">
+            <h2>@L["MemberAdmin_EditTitle"]</h2>
+            <label for="ed-name">@L["Provision_Name"]</label>
+            <input id="ed-name" type="text" @bind="_screen.EditDraft.DisplayName" @bind:event="oninput" />
+            <label for="ed-email">@L["Provision_Email"]</label>
+            <input id="ed-email" type="email" @bind="_screen.EditDraft.Email" @bind:event="oninput" />
+            @if (_screen.EditErrorKey is not null)
+            {
+                <p class="error" role="alert">@L[_screen.EditErrorKey]</p>
+            }
+            <div class="buttons">
+                <button type="button" @onclick="_screen.CloseEdit">@L["Common_Cancel"]</button>
+                <button id="edit-save" class="primary" type="submit" disabled="@_screen.IsBusy">@L["Common_Save"]</button>
+            </div>
+        </form>
+    </div>
+}
+
+@if (_screen.ResetTarget is not null)
+{
+    <div class="backdrop">
+        <form class="dialog" role="dialog" aria-modal="true" @onsubmit="SubmitResetAsync" @onsubmit:preventDefault autocomplete="off">
+            <h2>@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["MemberAdmin_ResetTitle"].Value, _screen.ResetTarget.DisplayName)</h2>
+            <p class="muted">@L["MemberAdmin_ResetBody"]</p>
+            <label for="rs-password">@L["MemberAdmin_NewPassword"]</label>
+            <input id="rs-password" type="password" autocomplete="new-password" @bind="_screen.ResetPassword" @bind:event="oninput" />
+            <label for="rs-repeat">@L["MemberAdmin_RepeatPassword"]</label>
+            <input id="rs-repeat" type="password" autocomplete="new-password" @bind="_screen.ResetPasswordRepeat" @bind:event="oninput" />
+            @if (_screen.ResetErrorKey is not null)
+            {
+                <p class="error" role="alert">@L[_screen.ResetErrorKey]</p>
+            }
+            <div class="buttons">
+                <button type="button" @onclick="_screen.CloseReset">@L["Common_Cancel"]</button>
+                <button id="reset-submit" class="primary" type="submit" disabled="@_screen.IsBusy">@L["Members_Reset"]</button>
+            </div>
+        </form>
+    </div>
+}
+
 @code {
     private MembersScreen _screen = default!;
     private bool _wasOffline;
 
     protected override async Task OnInitializedAsync()
     {
-        _screen = new MembersScreen(() => Session.Client, Session.Can);
+        _screen = new MembersScreen(() => Session.Client, Session.Can, () => Session.MemberId);
         Session.Changed += OnSessionChanged;
         await _screen.LoadAsync();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
         => await Updates.SetBusyAsync("members", _screen.HasOpenDialog || _screen.IsBusy);
+
+    private void OnStatusFilter(ChangeEventArgs e)
+        => _screen.StatusFilter = e.Value?.ToString() switch
+        {
+            "Active" => MemberStatus.Active,
+            "Invited" => MemberStatus.Invited,
+            "Disabled" => MemberStatus.Disabled,
+            _ => null,
+        };
+
+    private void OpenDevices(MemberRow member) => Nav.NavigateTo($"members/{member.MemberId}/sessions");
+
+    private async Task ConfirmLockAsync()
+    {
+        await _screen.ConfirmLockAsync();
+        StateHasChanged();
+    }
+
+    private async Task SubmitEditAsync()
+    {
+        await _screen.SubmitEditAsync();
+        StateHasChanged();
+    }
+
+    private async Task SubmitResetAsync()
+    {
+        await _screen.SubmitResetAsync();
+        StateHasChanged();
+    }
 
     private void OnFilter(ChangeEventArgs e) => _screen.Query = e.Value?.ToString() ?? string.Empty;
 

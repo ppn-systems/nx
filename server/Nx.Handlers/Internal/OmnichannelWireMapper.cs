@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using Nx.Abstractions.Omnichannel;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Inbox;
 using Nx.Domain.Omnichannel.QuickReplies;
 using Nx.Domain.Omnichannel.Routing;
 using Nx.Domain.Omnichannel.Tags;
@@ -19,6 +20,9 @@ namespace Nx.Handlers.Internal;
 /// </summary>
 internal static class OmnichannelWireMapper
 {
+    // Largest Unix millisecond value DateTimeOffset can represent (9999-12-31T23:59:59.999Z).
+    private const long MaxUnixMs = 253_402_300_799_999L;
+
     /// <summary>Maps a wire conversation state to itself when it is a known state; unknown values become <c>0</c>.</summary>
     public static ConversationState ToDomainState(ConversationState state)
         => state is ConversationState.Open or ConversationState.Pending or ConversationState.Resolved ? state : 0;
@@ -122,6 +126,83 @@ internal static class OmnichannelWireMapper
             AssigneeMemberIds = assignees,
             LastInboundAtUnixMs = c.LastInboundAt?.ToUnixTimeMilliseconds() ?? 0,
             TagIds = tagIds,
+            WaitingSinceUnixMs = c.WaitingSince?.ToUnixTimeMilliseconds() ?? 0,
+            HasPhone = summary.HasPhone,
+            LastOutboundAtUnixMs = summary.LastOutboundAt?.ToUnixTimeMilliseconds() ?? 0,
+        };
+    }
+
+    public static ConversationWire[] ToWire(IReadOnlyList<OmniConversationSummary> rows)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        ConversationWire[] result = new ConversationWire[rows.Count];
+        for (int i = 0; i < result.Length; i++)
+        {
+            result[i] = ToWire(rows[i]);
+        }
+
+        return result;
+    }
+
+    /// <summary>Maps a contact profile. The phone is personal data: callers must have checked conversation visibility.</summary>
+    public static ContactWire ToWire(OmniContactProfile contact)
+    {
+        ArgumentNullException.ThrowIfNull(contact);
+        ContactIdentityWire[] identities = new ContactIdentityWire[contact.Identities.Count];
+        for (int i = 0; i < identities.Length; i++)
+        {
+            OmniContactIdentity identity = contact.Identities[i];
+            identities[i] = new ContactIdentityWire
+            {
+                ChannelAccountId = identity.ChannelAccountId,
+                Channel = identity.Channel,
+                ProviderDisplayName = identity.ProviderDisplayName,
+                FirstSeenAtUnixMs = identity.FirstSeenAt.ToUnixTimeMilliseconds(),
+            };
+        }
+
+        Guid[] conversationIds = new Guid[contact.ConversationIds.Count];
+        for (int i = 0; i < conversationIds.Length; i++)
+        {
+            conversationIds[i] = contact.ConversationIds[i];
+        }
+
+        return new ContactWire
+        {
+            ContactId = contact.Id,
+            DisplayName = contact.DisplayName,
+            ProviderDisplayName = contact.ProviderDisplayName,
+            Phone = contact.Phone,
+            AvatarObjectId = contact.AvatarObjectId ?? Guid.Empty,
+            Identities = identities,
+            ConversationIds = conversationIds,
+            UpdatedAtUnixMs = contact.UpdatedAt.ToUnixTimeMilliseconds(),
+        };
+    }
+
+    /// <summary>Maps the wire query to the validated-by-service domain query (unknown enum values are rejected by the service).</summary>
+    public static OmniInboxQuery ToDomain(ConversationQueryWire? wire)
+    {
+        if (wire is null)
+        {
+            return new OmniInboxQuery();
+        }
+
+        return new OmniInboxQuery
+        {
+            ChannelAccountIds = wire.ChannelAccountIds ?? [],
+            States = wire.States ?? [],
+            Assignee = wire.Assignee,
+            AssigneeMemberId = wire.AssigneeMemberId,
+            TagIds = wire.TagIds ?? [],
+            TagMatchAll = wire.TagMatchAll,
+            UnreadOnly = wire.UnreadOnly,
+            Reply = wire.Reply,
+            Phone = wire.Phone,
+            From = wire.FromUnixMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(Math.Min(wire.FromUnixMs, MaxUnixMs)) : null,
+            To = wire.ToUnixMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(Math.Min(wire.ToUnixMs, MaxUnixMs)) : null,
+            Text = wire.Text ?? string.Empty,
+            Sort = wire.Sort == 0 ? ConversationSort.LastMessageDesc : wire.Sort,
         };
     }
 
@@ -136,18 +217,6 @@ internal static class OmnichannelWireMapper
         wire.LastReadSeq = 0;
         wire.UnreadCount = 0;
         return wire;
-    }
-
-    public static ConversationWire[] ToWire(IReadOnlyList<OmniConversationSummary> summaries)
-    {
-        ArgumentNullException.ThrowIfNull(summaries);
-        ConversationWire[] result = new ConversationWire[summaries.Count];
-        for (int i = 0; i < result.Length; i++)
-        {
-            result[i] = ToWire(summaries[i]);
-        }
-
-        return result;
     }
 
     public static RoutingSettingsWire ToWire(RoutingSettings settings, IReadOnlyList<RoutingAgent> agents)

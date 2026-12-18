@@ -1,0 +1,152 @@
+@page "/audit"
+@implements IDisposable
+@inject AdminSession Session
+@inject NavigationManager Nav
+@inject TimeProvider Time
+@inject IStringLocalizer<Strings> L
+@using Nx.Contracts.Identity
+@using Nx.Web.ViewModels.Text
+
+<h1>@L["Audit_Title"]</h1>
+
+@if (_screen is not null && _screen.CanView)
+{
+    <form class="toolbar audit-filters" @onsubmit="ApplyAsync" @onsubmit:preventDefault>
+        <label for="au-actor">@L["Audit_Actor"]</label>
+        <select id="au-actor" @onchange="e => _screen.SetActor(e.Value?.ToString())">
+            <option value="">@L["Audit_Any"]</option>
+            @foreach (var member in _screen.Members)
+            {
+                <option value="@member.MemberId" selected="@(member.MemberId == _screen.ActorMemberId)">@member.DisplayName</option>
+            }
+        </select>
+        <label for="au-action">@L["Audit_Action"]</label>
+        <select id="au-action" @onchange="e => _screen.SetAction(e.Value?.ToString())">
+            <option value="">@L["Audit_Any"]</option>
+            @foreach (AuditAction action in AuditText.KnownActions)
+            {
+                <option value="@((byte)action)" selected="@(action == _screen.Action)">@L[AuditText.NameKey(action)]</option>
+            }
+        </select>
+        <label for="au-target">@L["Audit_Target"]</label>
+        <select id="au-target" @onchange="e => _screen.SetTarget(e.Value?.ToString())">
+            <option value="">@L["Audit_Any"]</option>
+            @foreach (var member in _screen.Members)
+            {
+                <option value="@member.MemberId" selected="@(member.MemberId == _screen.TargetMemberId)">@member.DisplayName</option>
+            }
+        </select>
+        <label for="au-from">@L["Audit_From"]</label>
+        <input id="au-from" type="date" value="@_screen.FromDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)" @onchange="e => _screen.SetFrom(e.Value?.ToString())" />
+        <label for="au-to">@L["Audit_To"]</label>
+        <input id="au-to" type="date" value="@_screen.ToDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)" @onchange="e => _screen.SetTo(e.Value?.ToString())" />
+        <button id="audit-apply" class="primary" type="submit" disabled="@_screen.IsLoading">@L["Audit_Apply"]</button>
+    </form>
+
+    @if (_screen.ErrorKey is not null)
+    {
+        <p class="error" role="alert">@L[_screen.ErrorKey]</p>
+    }
+
+    <table class="grid" id="audit-table">
+        <thead>
+            <tr><th>@L["Audit_Time"]</th><th>@L["Members_Name"]</th><th>@L["Audit_What"]</th><th></th></tr>
+        </thead>
+        <tbody>
+            @foreach (AuditRow row in _screen.Rows)
+            {
+                <tr class="audit-row">
+                    <td>@TimeText.Format(row.Entry.CreatedAtUnixMs, TimeZoneInfo.Local)</td>
+                    <td class="audit-actor">@row.Entry.ActorDisplayName</td>
+                    <td class="audit-what">@Sentence(row)</td>
+                    <td class="actions">
+                        @if (row.Detail.Length > 0)
+                        {
+                            <button type="button" class="link" @onclick="() => row.IsExpanded = !row.IsExpanded">@(row.IsExpanded ? L["Audit_Collapse"] : L["Audit_Expand"])</button>
+                        }
+                    </td>
+                </tr>
+                @if (row.IsExpanded)
+                {
+                    <tr class="audit-detail">
+                        <td colspan="4">
+                            @foreach (AuditDetailItem item in row.Detail)
+                            {
+                                <div>
+                                    @if (item.IsKnown)
+                                    {
+                                        <strong>@L["Audit_Detail_" + item.Key]</strong>
+                                        <span>: @string.Join(", ", item.Values)</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="muted">@(item.Key.Length == 0 ? string.Empty : item.Key + ": ")@string.Join(", ", item.Values)</span>
+                                    }
+                                </div>
+                            }
+                        </td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+    @if (!_screen.IsLoading && _screen.Rows.Count == 0 && _screen.ErrorKey is null)
+    {
+        <p class="muted">@L["Audit_Empty"]</p>
+    }
+
+    @if (_screen.HasMore)
+    {
+        <p><button id="audit-more" type="button" disabled="@_screen.IsLoading" @onclick="LoadMoreAsync">@L["Audit_LoadMore"]</button></p>
+    }
+}
+
+@code {
+    private AuditLogScreen? _screen;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Session.Can(AdminPermissions.AuditRead))
+        {
+            Nav.NavigateTo("members", replace: true);
+            return;
+        }
+
+        _screen = new AuditLogScreen(() => Session.Client, Session.Can, Time, TimeZoneInfo.Local);
+        await _screen.LoadAsync();
+    }
+
+    private async Task ApplyAsync()
+    {
+        await _screen!.ApplyAsync();
+        StateHasChanged();
+    }
+
+    private async Task LoadMoreAsync()
+    {
+        await _screen!.LoadMoreAsync();
+        StateHasChanged();
+    }
+
+    // The target name is data: it is emitted as an escaped text node inside <strong>, never as markup.
+    private RenderFragment Sentence(AuditRow row) => builder =>
+    {
+        string template = L[row.SentenceKey].Value.Replace("{1}", row.ActionNumber.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        int index = template.IndexOf("{0}", StringComparison.Ordinal);
+        if (index < 0)
+        {
+            builder.AddContent(0, template);
+            return;
+        }
+
+        builder.AddContent(0, template[..index]);
+        builder.OpenElement(1, "strong");
+        builder.AddContent(2, row.Entry.TargetDisplayName);
+        builder.CloseElement();
+        builder.AddContent(3, template[(index + 3)..]);
+    };
+
+    public void Dispose()
+    {
+    }
+}

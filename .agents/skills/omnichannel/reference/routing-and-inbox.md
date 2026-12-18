@@ -60,6 +60,22 @@ UX reference: Pancake-style auto distribution (per channel account). Settings li
 - Composer: `/` trigger with prefix + `unaccent` fuzzy search on the folded title (Vietnamese users type without diacritics); variables are rendered client-side by `QuickReplyTemplateRenderer.Render`.
 - Realtime: `QuickRepliesChangedEvent(scope)` — org scope to every inbox reader, personal scope only to the owner's connections. Not synced with Zalo quick messages (`GetQuickMessagesAsync` etc. unused). Logs never carry bodies.
 
+## Filters & search
+
+`QueryConversations` (`0x4050`, `omnichannel.conversation.read`; typed reply, so the service — not `[RequirePermission]` — enforces the permission and answers `Forbidden`) returns one keyset-paged page of `ConversationWire` (with `HasPhone` and `LastOutboundAtUnixMs` filled). The criteria in `ConversationQueryWire` combine with AND; each is neutral when empty:
+
+- **Channel accounts** (≤ 20) and **states**; **assignee** `Me` / `Unassigned` / `Member`; **tags** ANY (default) or ALL (`TagMatchAll`, ≤ 20).
+- **Unread only**: `last_seq > coalesce(read.last_read_seq, 0)` for the caller.
+- **Reply**: `Unreplied` = `waiting_since IS NOT NULL` (customer message not answered by an agent or from the phone); `ReadNotReplied` = unreplied **and** the caller's read position is at the head. `ReadNotReplied` is a strict subset of `Unreplied` and depends on who asks.
+- **Phone**: has / has no phone (`phone_digits <> ''`), where the phone is agent-entered or auto-detected.
+- **Time range** on `last_message_at` (`From <= To`, inclusive).
+- **Text** (≤ 100 chars): customer name (unaccented trigram + substring), phone digits (only when the text holds ≥ 4 digits), or message text of any direction including internal notes (agent-only, so agents may search them). The text is folded by the database (`nx_unaccent(lower(...))`), LIKE metacharacters are escaped, and it is only ever a parameter. Unlike Pancake, search combines with every filter.
+- The inbox **visibility mode** predicate applies to every query for callers without `omnichannel.conversation.assign`.
+
+**Sort and paging** (never `OFFSET`): `LastMessageDesc` keysets on `(last_message_at, id) <` the cursor; `WaitingLongest` keysets on `(waiting_since, id) >` and implies `waiting_since IS NOT NULL` (longest-waiting customer first). The wire cursor key is Unix milliseconds, so the SQL sort key is truncated to the millisecond and ties break on the conversation id; the reply carries the next cursor and `HasMore`. Limit 1–100 (default 50). A row inserted between pages sorts before the cursor (newest-first) or after the last row (waiting-longest) and never duplicates or skips a row.
+
+`BulkMarkConversationsRead` (`0x4056`) accepts ≤ 100 ids; unknown or invisible ids are skipped (not an error) and `Updated` counts the conversations whose read position actually moved. Logs carry ids and counts only — never search text, names or phones.
+
 ## Typing, read state, unread
 
 - Agent typing → `SendTypingAsync` throttled (≥ 3 s between calls); best-effort.

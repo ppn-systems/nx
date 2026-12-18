@@ -25,6 +25,12 @@ public static class AdminPermissions
     /// <summary>Assign roles to members.</summary>
     public const string RoleAssign = "organization.role.assign";
 
+    /// <summary>Edit a member's name and email and reset a member's password.</summary>
+    public const string MemberUpdate = "organization.member.update";
+
+    /// <summary>Disable and re-enable member accounts.</summary>
+    public const string MemberDisable = "organization.member.disable";
+
     /// <summary>Read the audit log.</summary>
     public const string AuditRead = "compliance.audit.read";
 

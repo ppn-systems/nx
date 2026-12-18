@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Inbox;
 using Nx.Domain.Omnichannel.Tags;
 
 namespace Nx.Abstractions.Omnichannel;
@@ -55,5 +56,15 @@ public interface IOmnichannelRealtimeNotifier
         OrganizationId organizationId,
         QuickReplyScope scope,
         MemberId? ownerMemberId,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Publishes a changed contact (name or phone) and, for each of its conversations, the conversation honouring per-connection visibility. The phone is personal data and only reaches
+    /// connections allowed to see at least one of the contact's conversations.
+    /// </summary>
+    Task PublishOmniContactChangedAsync(
+        OrganizationId organizationId,
+        OmniContactProfile contact,
+        IReadOnlyList<OmniConversationSummary> conversations,
         CancellationToken ct = default);
 }

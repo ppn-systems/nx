@@ -284,6 +284,160 @@ public sealed partial class SocketSession
         return (reply.Status, snapshots);
     }
 
+    /// <summary>Lists every member (any status) with roles, last seen and active device count.</summary>
+    public Task<(OpStatus Status, IReadOnlyList<AdminMemberSnapshot> Members)> ListMembersForAdminAsync(
+        CancellationToken ct = default)
+        => this.RequestPooledAsync<ListMembersForAdmin, ListMembersForAdminReply, (OpStatus, IReadOnlyList<AdminMemberSnapshot>)>(
+            static _ => { },
+            static reply => (reply.Status, CopyAdminMembers(reply.Members)),
+            ct);
+
+    /// <summary>Disables or re-enables a member account (disabling signs out all of its devices).</summary>
+    public Task<OpStatus> SetMemberDisabledAsync(Guid memberId, bool disabled, CancellationToken ct = default)
+        => this.SendMutationAsync<SetMemberDisabled>(packet => PopulateSetMemberDisabled(packet, memberId, disabled), ct);
+
+    /// <summary>Changes a member's display name and email.</summary>
+    public Task<OpStatus> UpdateMemberByAdminAsync(
+        Guid memberId,
+        string displayName,
+        string email,
+        CancellationToken ct = default)
+        => this.SendMutationAsync<UpdateMemberByAdmin>(
+            packet => PopulateUpdateMemberByAdmin(packet, memberId, displayName, email),
+            ct);
+
+    /// <summary>Sets a new password for a member (forces a change at next sign-in and signs out all devices).</summary>
+    public Task<OpStatus> ResetMemberPasswordAsync(Guid memberId, string newPassword, CancellationToken ct = default)
+        => this.SendMutationAsync<ResetMemberPassword>(
+            packet => PopulateResetMemberPassword(packet, memberId, newPassword),
+            ct);
+
+    /// <summary>Lists a member's device sessions.</summary>
+    public Task<(OpStatus Status, IReadOnlyList<DeviceSessionSnapshot> Sessions)> ListMemberDeviceSessionsAsync(
+        Guid memberId,
+        CancellationToken ct = default)
+        => this.RequestPooledAsync<ListMemberDeviceSessions, ListMemberDeviceSessionsReply, (OpStatus, IReadOnlyList<DeviceSessionSnapshot>)>(
+            packet => packet.TargetMemberId = memberId,
+            static reply => (reply.Status, CopyDeviceSessions(reply.Sessions)),
+            ct);
+
+    /// <summary>Reads one page of the organization audit log, newest first.</summary>
+    public Task<(OpStatus Status, IReadOnlyList<AuditEntrySnapshot> Entries, bool HasMore)> ListAuditLogAsync(
+        AuditLogFilter filter,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(filter);
+        return this.RequestPooledAsync<ListAuditLog, ListAuditLogReply, (OpStatus, IReadOnlyList<AuditEntrySnapshot>, bool)>(
+            packet => PopulateListAuditLog(packet, filter),
+            static reply => (reply.Status, CopyAuditEntries(reply.Entries), reply.HasMore),
+            ct);
+    }
+
+    internal static void PopulateSetMemberDisabled(SetMemberDisabled packet, Guid memberId, bool disabled)
+    {
+        packet.TargetMemberId = memberId;
+        packet.Disabled = disabled;
+    }
+
+    internal static void PopulateUpdateMemberByAdmin(UpdateMemberByAdmin packet, Guid memberId, string? displayName, string? email)
+    {
+        packet.TargetMemberId = memberId;
+        packet.DisplayName = displayName ?? string.Empty;
+        packet.Email = email ?? string.Empty;
+    }
+
+    internal static void PopulateResetMemberPassword(ResetMemberPassword packet, Guid memberId, string? newPassword)
+    {
+        packet.TargetMemberId = memberId;
+        packet.NewPassword = newPassword ?? string.Empty;
+    }
+
+    internal static void PopulateListAuditLog(ListAuditLog packet, AuditLogFilter filter)
+    {
+        packet.ActorMemberId = filter.ActorMemberId;
+        packet.Action = filter.Action;
+        packet.TargetMemberId = filter.TargetMemberId;
+        packet.FromUnixMs = filter.FromUnixMs;
+        packet.ToUnixMs = filter.ToUnixMs;
+        packet.BeforeId = filter.BeforeId;
+        packet.Limit = filter.Limit;
+    }
+
+    internal static AdminMemberSnapshot[] CopyAdminMembers(AdminMemberWire[]? wires)
+    {
+        if (wires is null || wires.Length == 0)
+        {
+            return [];
+        }
+
+        AdminMemberSnapshot[] result = new AdminMemberSnapshot[wires.Length];
+        for (int i = 0; i < result.Length; i++)
+        {
+            AdminMemberWire wire = wires[i];
+            result[i] = new AdminMemberSnapshot(
+                wire.MemberId,
+                wire.DisplayName ?? string.Empty,
+                wire.Email ?? string.Empty,
+                wire.Status,
+                wire.MustChangePassword,
+                wire.RoleSlugs is null ? [] : [.. wire.RoleSlugs],
+                wire.LastSeenAtUnixMs,
+                wire.CreatedAtUnixMs,
+                wire.ActiveSessionCount);
+        }
+
+        return result;
+    }
+
+    internal static DeviceSessionSnapshot[] CopyDeviceSessions(DeviceSessionWire[]? wires)
+    {
+        if (wires is null || wires.Length == 0)
+        {
+            return [];
+        }
+
+        DeviceSessionSnapshot[] result = new DeviceSessionSnapshot[wires.Length];
+        for (int i = 0; i < result.Length; i++)
+        {
+            DeviceSessionWire wire = wires[i];
+            result[i] = new DeviceSessionSnapshot(
+                wire.DeviceSessionId,
+                wire.DeviceName ?? string.Empty,
+                wire.CreatedAtUnixMs,
+                wire.LastSeenAtUnixMs,
+                wire.IsCurrent);
+        }
+
+        return result;
+    }
+
+    internal static AuditEntrySnapshot[] CopyAuditEntries(AuditEntryWire[]? wires)
+    {
+        if (wires is null || wires.Length == 0)
+        {
+            return [];
+        }
+
+        AuditEntrySnapshot[] result = new AuditEntrySnapshot[wires.Length];
+        for (int i = 0; i < result.Length; i++)
+        {
+            AuditEntryWire wire = wires[i];
+            result[i] = new AuditEntrySnapshot(
+                wire.Id,
+                wire.CreatedAtUnixMs,
+                wire.Action,
+                wire.ActorMemberId,
+                wire.ActorDisplayName ?? string.Empty,
+                wire.TargetKind,
+                wire.TargetId,
+                wire.TargetMemberId,
+                wire.TargetDisplayName ?? string.Empty,
+                wire.Detail ?? string.Empty);
+        }
+
+        return result;
+    }
+
     /// <summary>Gets a member's profile inside the caller's organization.</summary>
     public async Task<(OpStatus Status, MemberProfileSnapshot? Profile)> GetMemberProfileAsync(
         Guid targetMemberId = default,

@@ -1,0 +1,38 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using Nx.Web.ViewModels.Session;
+
+namespace Nx.Web.ViewModels.Screens;
+
+/// <summary>
+/// One navigation entry of the portal shell.
+/// </summary>
+public sealed record NavItem(string Href, string LabelKey)
+{
+    /// <summary>Returns the entries the signed-in member may see, in display order.</summary>
+    public static NavItem[] For(Func<string, bool> can)
+    {
+        ArgumentNullException.ThrowIfNull(can);
+        List<NavItem> items = [];
+        if (can(AdminPermissions.MemberRead))
+        {
+            items.Add(new NavItem("members", "Nav_Members"));
+        }
+
+        if (can(AdminPermissions.RoleRead))
+        {
+            items.Add(new NavItem("roles", "Nav_Roles"));
+        }
+
+        if (can(AdminPermissions.AuditRead))
+        {
+            items.Add(new NavItem("audit", "Nav_Audit"));
+        }
+
+        items.Add(new NavItem("sessions", "Nav_MySessions"));
+        return [.. items];
+    }
+}

@@ -739,6 +739,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
     {
         OmniConversationRecord conversation = this.SeedConversation(_orgA, _accountId);
         _ = _omniStore.SeedInboundMessage(_orgA, conversation.Id, "Xin chào", _time.GetUtcNow());
+        _omniStore.SetAgentPhone(_orgA, conversation.ContactId, "0912345678");
 
         SocketSession owner = this.CreateClient();
         SocketSession agent = this.CreateClient();
@@ -777,6 +778,9 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             WireOmni.ConversationWire listed = Assert.Single(list.Conversations);
             Assert.Equal(conversation.Id, listed.ConversationId);
             Assert.Contains(_agentA.Value, listed.AssigneeMemberIds);
+            Assert.True(listed.HasPhone);
+            Assert.Equal(_time.GetUtcNow().ToUnixTimeMilliseconds(), listed.WaitingSinceUnixMs);
+            Assert.Equal(0L, listed.LastOutboundAtUnixMs);
 
             using SyncConversationReply sync = await CallAsync<SyncConversation, SyncConversationReply>(agent, p =>
             {
@@ -900,6 +904,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             State = ConversationState.Open,
             CreatedAt = _time.GetUtcNow(),
             UpdatedAt = _time.GetUtcNow(),
+            WaitingSince = _time.GetUtcNow(),
         };
         _omniStore.SeedConversation(conversation, "Khách Hàng");
         return conversation;

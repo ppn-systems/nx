@@ -91,6 +91,41 @@ public sealed class SqlTenantIsolationGuardTests
     }
 
     [Fact]
+    public void OmniInboxQueryStatements_AreScopedByOrganization_NotAllowlisted_AndTakeSearchTextOnlyAsAParameter()
+    {
+        (Type Owner, string Name)[] inboxStatements =
+        [
+            (typeof(OmniInboxQuerySql), nameof(OmniInboxQuerySql.QueryByLastMessage)),
+            (typeof(OmniInboxQuerySql), nameof(OmniInboxQuerySql.QueryByWaiting)),
+            (typeof(OmniInboxQuerySql), nameof(OmniInboxQuerySql.GetRows)),
+            (typeof(OmniInboxQuerySql), nameof(OmniInboxQuerySql.ResolveContact)),
+            (typeof(OmniInboxQuerySql), nameof(OmniInboxQuerySql.GetContact)),
+            (typeof(OmniInboxQuerySql), nameof(OmniInboxQuerySql.ListContactIdentities)),
+            (typeof(OmniInboxQuerySql), nameof(OmniInboxQuerySql.ListContactConversationIds)),
+            (typeof(OmniInboxQuerySql), nameof(OmniInboxQuerySql.UpdateContact)),
+            (typeof(OmniInboxQuerySql), nameof(OmniInboxQuerySql.BulkMarkRead)),
+            (typeof(OmnichannelSql), nameof(OmnichannelSql.UpdateContactProviderName)),
+            (typeof(OmnichannelSql), nameof(OmnichannelSql.SetDetectedPhone)),
+        ];
+
+        foreach ((Type owner, string name) in inboxStatements)
+        {
+            FieldInfo? field = owner.GetField(name, BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
+            Assert.NotNull(field);
+            string sql = (string)field.GetValue(null)!;
+
+            Assert.False(s_globalSqlAllowlist.ContainsKey($"{owner.Name}.{name}"), $"{name} must not be allowlisted.");
+            Assert.Contains("organization_id", sql, StringComparison.OrdinalIgnoreCase);
+        }
+
+        // The search text reaches SQL only as parameter $15 (folded and LIKE-escaped by the database).
+        Assert.Contains("$15::text", OmniInboxQuerySql.QueryByLastMessage, StringComparison.Ordinal);
+        Assert.Contains("$15::text", OmniInboxQuerySql.QueryByWaiting, StringComparison.Ordinal);
+        Assert.DoesNotContain("OFFSET", OmniInboxQuerySql.QueryByLastMessage, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("OFFSET", OmniInboxQuerySql.QueryByWaiting, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void OmniRoutingStatements_AreScopedByOrganizationAndNotAllowlistedExceptTheLockKey()
     {
         string[] routingStatements =

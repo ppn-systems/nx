@@ -28,13 +28,9 @@
             <aside class="nav">
                 <div class="brand">@L["App_Title"]</div>
                 <nav>
-                    @if (Session.Can(AdminPermissions.MemberRead))
+                    @foreach (NavItem item in NavItem.For(Session.Can))
                     {
-                        <NavLink href="members" Match="NavLinkMatch.Prefix">@L["Nav_Members"]</NavLink>
-                    }
-                    @if (Session.Can(AdminPermissions.RoleRead))
-                    {
-                        <NavLink href="roles" Match="NavLinkMatch.Prefix">@L["Nav_Roles"]</NavLink>
+                        <NavLink href="@item.Href" Match="NavLinkMatch.Prefix">@L[item.LabelKey]</NavLink>
                     }
                 </nav>
                 <div class="who">
@@ -92,7 +88,11 @@
         }
         else if (Session.State == AdminState.SignedIn && relative is "" or "login")
         {
-            Nav.NavigateTo(Session.Can(AdminPermissions.MemberRead) ? "members" : "roles", replace: true);
+            Nav.NavigateTo(NavItem.For(Session.Can)[0].Href, replace: true);
+        }
+        else if (Session.State == AdminState.SignedIn && relative == "audit" && !Session.Can(AdminPermissions.AuditRead))
+        {
+            Nav.NavigateTo(NavItem.For(Session.Can)[0].Href, replace: true);
         }
     }
 

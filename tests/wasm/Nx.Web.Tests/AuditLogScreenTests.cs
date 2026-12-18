@@ -1,0 +1,174 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Time.Testing;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
+using Nx.Socket.Abstractions;
+using Nx.Socket.Identity;
+using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Session;
+using NSubstitute;
+using Xunit;
+
+namespace Nx.Web.Tests;
+
+public sealed class AuditLogScreenTests
+{
+    private static readonly TimeZoneInfo s_zone = TimeZoneInfo.CreateCustomTimeZone("utc+7", TimeSpan.FromHours(7), "utc+7", "utc+7");
+
+    private static AuditEntrySnapshot Entry(AuditAction action = AuditAction.MemberDisabled, string detail = "")
+        => new(Guid.CreateVersion7(), 1_700_000_000_000, action, Guid.CreateVersion7(), "Owner", AuditTargetKind.Member, Guid.CreateVersion7(), Guid.CreateVersion7(), "An", detail);
+
+    private static (AuditLogScreen Screen, IIdentitySocketClient Client) Create(IReadOnlyList<AuditEntrySnapshot> entries, bool hasMore, Func<string, bool>? can = null)
+    {
+        IIdentitySocketClient client = Substitute.For<IIdentitySocketClient>();
+        IReadOnlyList<OrganizationMemberSnapshot> members = [];
+        _ = client.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, members)));
+        _ = client.ListAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult((OpStatus.Ok, entries, hasMore)));
+        // 2026-03-10 20:30 UTC is 2026-03-11 03:30 in UTC+7.
+        FakeTimeProvider time = new(new DateTimeOffset(2026, 3, 10, 20, 30, 0, TimeSpan.Zero));
+        return (new AuditLogScreen(() => client, can ?? (static _ => true), time, s_zone), client);
+    }
+
+    [Fact]
+    public async Task DefaultFilter_IsLastSevenDays()
+    {
+        (AuditLogScreen screen, IIdentitySocketClient client) = Create([], false);
+
+        Assert.Equal(new DateOnly(2026, 3, 5), screen.FromDate);
+        Assert.Equal(new DateOnly(2026, 3, 11), screen.ToDate);
+
+        await screen.LoadAsync();
+
+        DateTimeOffset from = new(2026, 3, 5, 0, 0, 0, TimeSpan.FromHours(7));
+        DateTimeOffset to = new(2026, 3, 12, 0, 0, 0, TimeSpan.FromHours(7));
+        _ = await client.Received(1).ListAuditLogAsync(
+            Arg.Is<AuditLogFilter>(f => f.FromUnixMs == from.ToUnixTimeMilliseconds()
+                && f.ToUnixMs == to.ToUnixTimeMilliseconds()
+                && f.Limit == 50
+                && f.BeforeId == Guid.Empty),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task LoadMore_SendsLastIdAsBeforeId()
+    {
+        AuditEntrySnapshot first = Entry();
+        AuditEntrySnapshot last = Entry();
+        (AuditLogScreen screen, IIdentitySocketClient client) = Create([first, last], true);
+        await screen.LoadAsync();
+
+        await screen.LoadMoreAsync();
+
+        _ = await client.Received(1).ListAuditLogAsync(Arg.Is<AuditLogFilter>(f => f.BeforeId == last.Id), Arg.Any<CancellationToken>());
+        Assert.Equal(4, screen.Rows.Count);
+    }
+
+    [Fact]
+    public async Task HasMoreFalse_HidesLoadMore()
+    {
+        (AuditLogScreen screen, IIdentitySocketClient client) = Create([Entry()], false);
+        await screen.LoadAsync();
+
+        await screen.LoadMoreAsync();
+
+        Assert.False(screen.HasMore);
+        _ = await client.Received(1).ListAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task UnknownAction_ShowsNumberedFallback()
+    {
+        (AuditLogScreen screen, _) = Create([Entry((AuditAction)200)], false);
+
+        await screen.LoadAsync();
+
+        AuditRow row = Assert.Single(screen.Rows);
+        Assert.Equal("Audit_Sentence_Unknown", row.SentenceKey);
+        Assert.Equal(200, row.ActionNumber);
+        Assert.Equal("Audit_Sentence_13", AuditText.SentenceKey(AuditAction.MemberDisabled));
+    }
+
+    [Fact]
+    public void Detail_UnknownKey_IsShownAsEscapedText()
+    {
+        AuditDetailItem[] items = AuditDetail.Parse("{\"slug\":\"support-lead\",\"permissions\":[\"a.b\",\"c.d\"],\"x\":\"<img src=x onerror=alert(1)>\"}");
+
+        Assert.Equal(3, items.Length);
+        Assert.True(items[0].IsKnown);
+        Assert.Equal(["support-lead"], items[0].Values);
+        Assert.Equal(["a.b", "c.d"], items[1].Values);
+        AuditDetailItem unknown = items[2];
+        Assert.False(unknown.IsKnown);
+        Assert.Equal("x", unknown.Key);
+        Assert.Equal("<img src=x onerror=alert(1)>", Assert.Single(unknown.Values));
+
+        AuditDetailItem notJson = Assert.Single(AuditDetail.Parse("<b>not json</b>"));
+        Assert.False(notJson.IsKnown);
+        Assert.Equal("<b>not json</b>", Assert.Single(notJson.Values));
+        Assert.Empty(AuditDetail.Parse(""));
+    }
+
+    [Fact]
+    public void WithoutAuditRead_NavigationItemHidden()
+    {
+        Assert.DoesNotContain(NavItem.For(static node => node != AdminPermissions.AuditRead), static i => i.Href == "audit");
+        Assert.Contains(NavItem.For(static _ => true), static i => i.Href == "audit" && i.LabelKey == "Nav_Audit");
+
+        (AuditLogScreen screen, _) = Create([], false, static node => node != AdminPermissions.AuditRead);
+        Assert.False(screen.CanView);
+    }
+
+    [Fact]
+    public async Task LoadMore_UsesAppliedFilterNotEditedFields()
+    {
+        Guid actor = Guid.CreateVersion7();
+        (AuditLogScreen screen, IIdentitySocketClient client) = Create([Entry()], true);
+        screen.ActorMemberId = actor;
+        await screen.LoadAsync();
+
+        screen.ActorMemberId = Guid.CreateVersion7();
+        screen.Action = AuditAction.PasswordChanged;
+        screen.SetFrom("2026-01-01");
+        await screen.LoadMoreAsync();
+
+        _ = await client.Received(1).ListAuditLogAsync(
+            Arg.Is<AuditLogFilter>(f => f.ActorMemberId == actor && f.Action == AuditAction.None && f.BeforeId != Guid.Empty
+                && f.FromUnixMs == new DateTimeOffset(2026, 3, 5, 0, 0, 0, TimeSpan.FromHours(7)).ToUnixTimeMilliseconds()),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ApplyAsync_FromAfterTo_ShowsInvalidAndSendsNothing()
+    {
+        (AuditLogScreen screen, IIdentitySocketClient client) = Create([], false);
+        screen.SetFrom("2026-03-11");
+        screen.SetTo("2026-03-01");
+
+        await screen.ApplyAsync();
+
+        Assert.Equal("Error_Invalid", screen.ErrorKey);
+        _ = await client.DidNotReceive().ListAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ApplyAsync_ExtremeDate_ShowsInvalidAndSendsNothing()
+    {
+        (AuditLogScreen screen, IIdentitySocketClient client) = Create([], false);
+        screen.ToDate = DateOnly.MaxValue;
+        await screen.ApplyAsync();
+        Assert.Equal("Error_Invalid", screen.ErrorKey);
+
+        screen.ToDate = new DateOnly(2026, 3, 11);
+        screen.FromDate = DateOnly.MinValue;
+        await screen.ApplyAsync();
+        Assert.Equal("Error_Invalid", screen.ErrorKey);
+        _ = await client.DidNotReceive().ListAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>());
+    }
+}
