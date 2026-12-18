@@ -81,7 +81,7 @@ public sealed class OmnichannelInboundWorkerStructureTests
         Assert.True(File.Exists(file), "InboundEventProcessor.cs must exist.");
 
         int lines = File.ReadLines(file).Count();
-        Assert.True(lines <= 200, $"InboundEventProcessor.cs has {lines} lines (max 200).");
+        Assert.True(lines <= 197, $"InboundEventProcessor.cs has {lines} lines (max 197).");
 
         string text = File.ReadAllText(file);
         string[] forbidden = ["PeriodicTimer", "IPostgresNotificationListener", "ClaimInboundEventsAsync", "SemaphoreSlim"];
