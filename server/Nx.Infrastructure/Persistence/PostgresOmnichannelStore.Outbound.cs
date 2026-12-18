@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
@@ -219,6 +220,124 @@ public sealed partial class PostgresOmnichannelStore
 
             await session.CommitAsync(ct).ConfigureAwait(false);
         }
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> MarkOutboundSendStartedAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default)
+    {
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(OmnichannelSql.MarkOutboundSendStarted, session.Connection, session.Transaction);
+            Add(cmd, organizationId.Value);
+            Add(cmd, jobId);
+            object? scalar = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
+            await session.CommitAsync(ct).ConfigureAwait(false);
+            return scalar is not null;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task ReleaseUnstartedOutboundJobsAsync(OrganizationId organizationId, IReadOnlyCollection<Guid> jobIds, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(jobIds);
+        if (jobIds.Count == 0)
+        {
+            return;
+        }
+
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(OmnichannelSql.ReleaseUnstartedOutboundJobs, session.Connection, session.Transaction);
+            Add(cmd, organizationId.Value);
+            Add(cmd, jobIds.ToArray());
+            _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            await session.CommitAsync(ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<OutboundReclaimResult> ReclaimStaleOutboundJobsAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        TimeSpan claimLease,
+        TimeSpan sendLease,
+        int maxAttempts,
+        CancellationToken ct = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxAttempts);
+        ArgumentOutOfRangeException.ThrowIfLessThan(claimLease, TimeSpan.Zero);
+        ArgumentOutOfRangeException.ThrowIfLessThan(sendLease, TimeSpan.Zero);
+
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            int requeued = 0;
+            using (NpgsqlCommand requeue = new(OmnichannelSql.RequeueStaleOutboundJobs, session.Connection, session.Transaction))
+            {
+                AddReclaimParameters(requeue, organizationId, channelAccountId, claimLease, sendLease, maxAttempts);
+                NpgsqlDataReader reader = await requeue.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                await using (reader.ConfigureAwait(false))
+                {
+                    while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                    {
+                        requeued++;
+                    }
+                }
+            }
+
+            int failed = 0;
+            List<Guid> failedSendMessages = [];
+            using (NpgsqlCommand fail = new(OmnichannelSql.FailStaleOutboundJobs, session.Connection, session.Transaction))
+            {
+                AddReclaimParameters(fail, organizationId, channelAccountId, claimLease, sendLease, maxAttempts);
+                NpgsqlDataReader reader = await fail.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                await using (reader.ConfigureAwait(false))
+                {
+                    while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                    {
+                        failed++;
+                        if ((OutboundJobKind)reader.GetInt16(1) == OutboundJobKind.Send)
+                        {
+                            failedSendMessages.Add(reader.GetGuid(0));
+                        }
+                    }
+                }
+            }
+
+            if (failedSendMessages.Count > 0)
+            {
+                using NpgsqlCommand messages = new(OmnichannelSql.MarkMessagesFailed, session.Connection, session.Transaction);
+                Add(messages, organizationId.Value);
+                Add(messages, failedSendMessages.ToArray());
+                _ = await messages.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            await session.CommitAsync(ct).ConfigureAwait(false);
+            return new OutboundReclaimResult(requeued, failed);
+        }
+    }
+
+    private static void AddReclaimParameters(
+        NpgsqlCommand cmd,
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        TimeSpan claimLease,
+        TimeSpan sendLease,
+        int maxAttempts)
+    {
+        Add(cmd, organizationId.Value);
+        Add(cmd, channelAccountId);
+        Add(cmd, claimLease.TotalSeconds);
+        Add(cmd, sendLease.TotalSeconds);
+        Add(cmd, maxAttempts);
     }
 
     private async Task<AppendOutboundResult?> AppendAuthoredAsync(

@@ -40,6 +40,7 @@ public sealed class ZaloMessageActionTests : IDisposable
         _sender = new ZaloOutboundSender(_store, _sessions, _api, _time, TimeSpan.Zero, NullLogger.Instance);
         _ = _store.GetChannelAccountAsync(_org, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_org, _account));
         _ = _sessions.GetSession(_account).Returns(TestData.Session(TestData.Material()));
+        _ = _store.MarkOutboundSendStartedAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
     }
 
     public void Dispose() => _protector.Dispose();

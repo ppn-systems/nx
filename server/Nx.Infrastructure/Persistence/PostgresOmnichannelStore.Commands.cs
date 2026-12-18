@@ -80,6 +80,40 @@ public sealed partial class PostgresOmnichannelStore
     }
 
     /// <inheritdoc />
+    public async Task<int> ExpireStaleConnectorCommandsAsync(
+        OrganizationId organizationId,
+        ChannelKind kind,
+        TimeSpan grace,
+        CancellationToken ct = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(grace, TimeSpan.Zero);
+
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(OmnichannelSql.ExpireStaleConnectorCommands, session.Connection, session.Transaction);
+            Add(cmd, organizationId.Value);
+            Add(cmd, (short)kind);
+            Add(cmd, grace.TotalSeconds);
+
+            int expired = 0;
+            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    expired++;
+                }
+            }
+
+            await session.CommitAsync(ct).ConfigureAwait(false);
+            return expired;
+        }
+    }
+
+    /// <inheritdoc />
     public async Task UpdateConnectorCommandAsync(
         OrganizationId organizationId,
         Guid commandId,

@@ -15,11 +15,10 @@ internal sealed partial class SidecarJsonContext : JsonSerializerContext;
 - Facebook webhook payloads: model only the fields Nx consumes, keep `JsonUnmappedMemberHandling.Skip`, and read the raw body bytes **before** deserializing so the `X-Hub-Signature-256` HMAC is computed over the exact bytes.
 - Never return entity or row types as JSON. Use dedicated `sealed record` DTOs.
 
-## Dapper.AOT
+## Npgsql data access
 
-- In `Nx.Infrastructure`, `[module: DapperAot]` goes in one file, and the `.csproj` sets `<InterceptorsNamespaces>$(InterceptorsNamespaces);Dapper.AOT</InterceptorsNamespaces>`.
-- Results map to `sealed record` / `sealed class` types with settable or constructor-bound members. Do not use `dynamic`, tuples-as-rows, or `Query<object>`.
-- Parameters are anonymous objects or named types. Each SQL statement is a `const string` in a per-aggregate static class, which keeps it greppable for the tenant-scope guard test (`testing`).
+- Results are read with hand-written `NpgsqlDataReader` mappers into `sealed record` / `sealed class` types. Do not use `dynamic`, tuples-as-rows, or `object` rows, and add no mapper library.
+- Parameters are bound explicitly as typed `NpgsqlParameter` values. Each SQL statement is a `const string` in a per-aggregate static class, which keeps it greppable for the tenant-scope guard test (`testing`).
 - `NpgsqlDataSource` is a singleton built with `NpgsqlDataSourceBuilder`. Use `NpgsqlSlimDataSourceBuilder` if AOT size or warnings require it, and enable only the features you use (verify feature methods in the Npgsql docs).
 - Bulk paths (import, search reindex) may use Npgsql `COPY` binary import directly.
 - Every tenant-data statement has `organization_id = @OrgId` in its `WHERE`/`JOIN` clause, or inserts `organization_id`. No exceptions without an allowlist entry and a reason.
@@ -45,7 +44,6 @@ internal sealed partial class SidecarJsonContext : JsonSerializerContext;
 | IL3050 | Calls a `[RequiresDynamicCode]` member | Same as IL2026 |
 | IL2070–IL2075, IL2087–IL2091 | Reflection over a `Type` without DAM annotation | Annotate with `[DynamicallyAccessedMembers]` or remove the reflection |
 | IL2104 / IL3053 | A referenced assembly produced warnings | Identify the package and replace or isolate it (admission checklist) |
-| DAP0xx (Dapper.AOT) | A call cannot be intercepted | Make the row type concrete and the SQL constant |
 | SYSLIB1xxx (STJ / LoggerMessage gen) | Generator cannot handle the shape | Fix the type shape. Do not fall back to reflection |
 
 Suppression (`UnconditionalSuppressMessage`) is allowed only when you can prove the members are preserved. Write that proof in the `Justification` and get a reviewer to sign off on it.

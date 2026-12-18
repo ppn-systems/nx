@@ -7,7 +7,7 @@ Nothing here exists yet. These are the rules for when the build files are create
 | Project (namespace = assembly) | Kind | AOT setting |
 |:--|:--|:--|
 | `contracts/Nx.Contracts.{Common,Identity,Chat,Omnichannel,Storage}` | Packets, per-module `*OpCode` static classes, enums, and ids shared by server, satellites, and `Nx.Socket` | `IsAotCompatible=true` |
-| `server/Nx.{Domain,Abstractions,Application,Infrastructure,Handlers}` | Domain, ports, use cases, Npgsql + Dapper.AOT + S3 + Tenant Registry, and Nalix handlers | `IsAotCompatible=true` |
+| `server/Nx.{Domain,Abstractions,Application,Infrastructure,Handlers}` | Domain, ports, use cases, Npgsql (hand-written SQL and readers) + S3 + Tenant Registry, and Nalix handlers | `IsAotCompatible=true` |
 | `server/Nx.Host` | Nalix host entrypoint | `PublishAot=true` |
 | `satellites/Nx.Sidecar` | ASP.NET Core slim host: FB webhook, S3 presign, `/.well-known/nx-chat` | `PublishAot=true` |
 | `satellites/Nx.Connector.{Zalo,Messenger}` | Isolated Zalo (`Zalo.Net`) and Meta Graph API outbound satellites (PG inbox/outbox + `LISTEN/NOTIFY`) | `PublishAot=true` (TBD: verify `Zalo.Net` AOT-cleanliness) |
@@ -42,7 +42,7 @@ There is **no root `.slnx`** file; build and test target `.csproj` files directl
 ## Directory.Packages.props
 
 - `ManagePackageVersionsCentrally=true` and `CentralPackageTransitivePinningEnabled=true`.
-- Group the entries with comments: Nalix, data (Npgsql, Dapper.AOT), sidecar (ASP.NET Core is a framework reference, not a package),
+- Group the entries with comments: Nalix, data (Npgsql), sidecar (ASP.NET Core is a framework reference, not a package),
   storage (S3 SDK — TBD: AWSSDK.S3 vs a minimal SigV4 presigner; check AOT warnings first), client (Avalonia 12.x — all Avalonia packages on one version),
   test (xunit 2.9.x, xunit.runner.visualstudio, Testcontainers.PostgreSql, Testcontainers (generic, SeaweedFS), Avalonia.Headless, Avalonia.Skia, Microsoft.Extensions.TimeProvider.Testing).
 - Nalix references: TBD whether to use NuGet packages from Nalix releases or a `ProjectReference` to `E:\Cs\nalix` during co-development.
