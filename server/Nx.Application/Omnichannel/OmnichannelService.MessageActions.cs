@@ -44,13 +44,13 @@ public sealed partial class OmnichannelService
             return OpStatus.Invalid;
         }
 
-        OmniConversationRecord? conversation = await _store.GetConversationAsync(context.OrganizationId, conversationId, ct).ConfigureAwait(false);
+        OmniConversationRecord? conversation = await _conversations.GetConversationAsync(context.OrganizationId, conversationId, ct).ConfigureAwait(false);
         if (conversation is null || !await this.CanSeeAsync(context, conversation, ct).ConfigureAwait(false))
         {
             return OpStatus.NotFound;
         }
 
-        OmniMessageRecord? message = await _store.GetMessageAsync(context.OrganizationId, messageId, ct).ConfigureAwait(false);
+        OmniMessageRecord? message = await _messages.GetMessageAsync(context.OrganizationId, messageId, ct).ConfigureAwait(false);
         if (message is null || message.ConversationId != conversationId)
         {
             return OpStatus.NotFound;
@@ -89,7 +89,7 @@ public sealed partial class OmnichannelService
             return account;
         }
 
-        EnqueueActionResult? queued = await _store
+        EnqueueActionResult? queued = await _actions
             .EnqueueRecallAsync(context.OrganizationId, conversationId, messageId, context.MemberId, now, ct)
             .ConfigureAwait(false);
         return queued is null ? OpStatus.NotFound : OpStatus.Ok;
@@ -115,7 +115,7 @@ public sealed partial class OmnichannelService
             return OpStatus.Invalid;
         }
 
-        OmniConversationRecord? conversation = await _store.GetConversationAsync(context.OrganizationId, conversationId, ct).ConfigureAwait(false);
+        OmniConversationRecord? conversation = await _conversations.GetConversationAsync(context.OrganizationId, conversationId, ct).ConfigureAwait(false);
         if (conversation is null || !await this.CanSeeAsync(context, conversation, ct).ConfigureAwait(false))
         {
             return OpStatus.NotFound;
@@ -126,7 +126,7 @@ public sealed partial class OmnichannelService
             return OpStatus.Forbidden;
         }
 
-        OmniMessageRecord? message = await _store.GetMessageAsync(context.OrganizationId, messageId, ct).ConfigureAwait(false);
+        OmniMessageRecord? message = await _messages.GetMessageAsync(context.OrganizationId, messageId, ct).ConfigureAwait(false);
         if (message is null || message.ConversationId != conversationId)
         {
             return OpStatus.NotFound;
@@ -143,7 +143,7 @@ public sealed partial class OmnichannelService
             return account;
         }
 
-        EnqueueActionResult? queued = await _store
+        EnqueueActionResult? queued = await _actions
             .EnqueueReactionAsync(context.OrganizationId, conversationId, messageId, context.MemberId, reaction, _time.GetUtcNow(), ct)
             .ConfigureAwait(false);
         return queued is null ? OpStatus.NotFound : OpStatus.Ok;
@@ -163,7 +163,7 @@ public sealed partial class OmnichannelService
             return OpStatus.Invalid;
         }
 
-        OmniConversationRecord? conversation = await _store.GetConversationAsync(context.OrganizationId, conversationId, ct).ConfigureAwait(false);
+        OmniConversationRecord? conversation = await _conversations.GetConversationAsync(context.OrganizationId, conversationId, ct).ConfigureAwait(false);
         if (conversation is null || !await this.CanSeeAsync(context, conversation, ct).ConfigureAwait(false))
         {
             return OpStatus.NotFound;
@@ -181,7 +181,7 @@ public sealed partial class OmnichannelService
             return OpStatus.Ok;
         }
 
-        ChannelAccountRecord? account = await _store.GetChannelAccountAsync(context.OrganizationId, conversation.ChannelAccountId, ct).ConfigureAwait(false);
+        ChannelAccountRecord? account = await _accounts.GetChannelAccountAsync(context.OrganizationId, conversation.ChannelAccountId, ct).ConfigureAwait(false);
         if (account is null)
         {
             return OpStatus.NotFound;
@@ -192,7 +192,7 @@ public sealed partial class OmnichannelService
             return OpStatus.Unavailable;
         }
 
-        _ = await _store.CreateConnectorCommandAsync(
+        _ = await _commands.CreateConnectorCommandAsync(
             new ConnectorCommandRecord
             {
                 OrganizationId = context.OrganizationId,
@@ -223,7 +223,7 @@ public sealed partial class OmnichannelService
             return;
         }
 
-        string? lastInbound = await _store
+        string? lastInbound = await _messages
             .GetLatestInboundProviderMessageIdAsync(context.OrganizationId, conversation.Id, previousReadSeq, newReadSeq, ct)
             .ConfigureAwait(false);
         if (string.IsNullOrEmpty(lastInbound))
@@ -231,7 +231,7 @@ public sealed partial class OmnichannelService
             return;
         }
 
-        ChannelAccountRecord? account = await _store.GetChannelAccountAsync(context.OrganizationId, conversation.ChannelAccountId, ct).ConfigureAwait(false);
+        ChannelAccountRecord? account = await _accounts.GetChannelAccountAsync(context.OrganizationId, conversation.ChannelAccountId, ct).ConfigureAwait(false);
         if (account is not { State: ChannelAccountState.Active })
         {
             return;
@@ -243,7 +243,7 @@ public sealed partial class OmnichannelService
             return;
         }
 
-        _ = await _store.CreateConnectorCommandAsync(
+        _ = await _commands.CreateConnectorCommandAsync(
             new ConnectorCommandRecord
             {
                 OrganizationId = context.OrganizationId,
@@ -261,7 +261,7 @@ public sealed partial class OmnichannelService
 
     private async Task<OpStatus> RequireActiveAccountAsync(RequestContext context, OmniConversationRecord conversation, CancellationToken ct)
     {
-        ChannelAccountRecord? account = await _store.GetChannelAccountAsync(context.OrganizationId, conversation.ChannelAccountId, ct).ConfigureAwait(false);
+        ChannelAccountRecord? account = await _accounts.GetChannelAccountAsync(context.OrganizationId, conversation.ChannelAccountId, ct).ConfigureAwait(false);
         if (account is null)
         {
             return OpStatus.NotFound;

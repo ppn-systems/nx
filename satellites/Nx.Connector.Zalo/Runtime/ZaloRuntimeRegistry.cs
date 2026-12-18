@@ -82,7 +82,7 @@ internal sealed class ZaloRuntimeRegistry : IZaloSessionProvider, IZaloRuntimeCo
                 return false;
             }
 
-            ChannelAccountRecord? account = await _services.Store
+            ChannelAccountRecord? account = await _services.Accounts
                 .GetChannelAccountAsync(organizationId, channelAccountId, ct)
                 .ConfigureAwait(false);
             if (account is not { ExternalAccountUid: { Length: > 0 } uid } || account.State == ChannelAccountState.Disabled)

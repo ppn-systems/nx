@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Connector.Zalo.Internal;
 using Nx.Connector.Zalo.Media;
-using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Infrastructure.Omnichannel;
 using Zalo.Net.Contracts;
@@ -31,7 +31,7 @@ internal enum InboundOutcome
 /// </summary>
 internal sealed class ZaloInboundMapper
 {
-    private readonly IOmnichannelStore _store;
+    private readonly IInboundEventStore _inboundEvents;
     private readonly ILogger _logger;
     private readonly ZaloMediaRehoster? _media;
     private readonly ZaloAvatarRefresher? _avatars;
@@ -39,15 +39,15 @@ internal sealed class ZaloInboundMapper
     private long _duplicates;
     private long _droppedGroups;
 
-    /// <param name="store">Inbox store.</param>
+    /// <param name="inboundEvents">Inbound event inbox store.</param>
     /// <param name="logger">Logger.</param>
     /// <param name="media">Re-hosts attachments; when <see langword="null"/> attachments keep their type but no object (placeholder).</param>
     /// <param name="avatars">Keeps contact avatars re-hosted; optional.</param>
-    public ZaloInboundMapper(IOmnichannelStore store, ILogger logger, ZaloMediaRehoster? media = null, ZaloAvatarRefresher? avatars = null)
+    public ZaloInboundMapper(IInboundEventStore inboundEvents, ILogger logger, ZaloMediaRehoster? media = null, ZaloAvatarRefresher? avatars = null)
     {
-        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(inboundEvents);
         ArgumentNullException.ThrowIfNull(logger);
-        _store = store;
+        _inboundEvents = inboundEvents;
         _logger = logger;
         _media = media;
         _avatars = avatars;
@@ -164,7 +164,7 @@ internal sealed class ZaloInboundMapper
         ZaloInboundPayload payload = ToPayload(message, rehosted)!;
 
         string json = JsonSerializer.Serialize(payload, OmnichannelPayloadJsonContext.Default.ZaloInboundPayload);
-        bool created = await _store
+        bool created = await _inboundEvents
             .TryEnqueueInboundEventAsync(organizationId, channelAccountId, ProviderEventKey(message), json, ct)
             .ConfigureAwait(false);
         if (created)

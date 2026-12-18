@@ -29,7 +29,7 @@ public sealed class OmniTagStoreIntegrationTests : IAsyncLifetime
 
     private NpgsqlDataSource? _adminDataSource;
     private NpgsqlDataSource? _runtimeDataSource;
-    private PostgresOmnichannelStore? _inbox;
+    private PostgresOmnichannelTestStores? _stores;
     private PostgresOmniTagStore? _tags;
 
     public async Task InitializeAsync()
@@ -57,7 +57,7 @@ public sealed class OmniTagStoreIntegrationTests : IAsyncLifetime
             MaxPoolSize = 100,
         };
         _runtimeDataSource = PostgresDataSourceFactory.Create(runtimeBuilder.ConnectionString);
-        _inbox = new PostgresOmnichannelStore(_runtimeDataSource);
+        _stores = new PostgresOmnichannelTestStores(_runtimeDataSource);
         _tags = new PostgresOmniTagStore(_runtimeDataSource);
     }
 
@@ -172,18 +172,18 @@ public sealed class OmniTagStoreIntegrationTests : IAsyncLifetime
         _ = await this.NewConversationAsync(other, "foreign").ConfigureAwait(true);
         Assert.True(await _tags.SetConversationTagsAsync(org, tagged, [a, b], by, At(1)).ConfigureAwait(true));
 
-        IReadOnlyList<OmniConversationSummary> list = await _inbox!.ListConversationsForMemberAsync(org, viewer, 50).ConfigureAwait(true);
+        IReadOnlyList<OmniConversationSummary> list = await _stores!.Conversations.ListConversationsForMemberAsync(org, viewer, 50).ConfigureAwait(true);
         Assert.Equal(2, list.Count);
         Assert.Equal([.. new[] { a, b }.OrderBy(static id => id)], [.. list.Single(r => r.Conversation.Id == tagged).TagIds]);
         Assert.Empty(list.Single(r => r.Conversation.Id == untagged).TagIds);
 
-        OmniConversationSummary? single = await _inbox.GetConversationSummaryAsync(org, viewer, tagged).ConfigureAwait(true);
+        OmniConversationSummary? single = await _stores.Conversations.GetConversationSummaryAsync(org, viewer, tagged).ConfigureAwait(true);
         Assert.Equal(2, single!.TagIds.Count);
 
         // Archiving a tag keeps it attached, so lists keep reporting it.
         Assert.Equal(OmniTagWriteStatus.Ok, await _tags.SetArchivedAsync(org, b, true, 200, At(2)).ConfigureAwait(true));
-        Assert.Equal(2, (await _inbox.GetConversationSummaryAsync(org, viewer, tagged).ConfigureAwait(true))!.TagIds.Count);
-        _ = Assert.Single(await _inbox.ListConversationsForMemberAsync(other, viewer, 50).ConfigureAwait(true));
+        Assert.Equal(2, (await _stores.Conversations.GetConversationSummaryAsync(org, viewer, tagged).ConfigureAwait(true))!.TagIds.Count);
+        _ = Assert.Single(await _stores.Conversations.ListConversationsForMemberAsync(other, viewer, 50).ConfigureAwait(true));
     }
 
     [Fact]
@@ -211,7 +211,7 @@ public sealed class OmniTagStoreIntegrationTests : IAsyncLifetime
 
     private async Task<Guid> NewConversationAsync(OrganizationId org, string thread)
     {
-        ChannelAccountRecord account = await _inbox!.UpsertChannelAccountAsync(new ChannelAccountRecord
+        ChannelAccountRecord account = await _stores!.Accounts.UpsertChannelAccountAsync(new ChannelAccountRecord
         {
             OrganizationId = org,
             Id = Guid.CreateVersion7(),
@@ -220,7 +220,7 @@ public sealed class OmniTagStoreIntegrationTests : IAsyncLifetime
             State = ChannelAccountState.Active,
             CreatedByMemberId = MemberId.NewVersion7(),
         }).ConfigureAwait(false);
-        ApplyInboundResult result = await _inbox.ApplyInboundMessageAsync(
+        ApplyInboundResult result = await _stores.InboundMessages.ApplyInboundMessageAsync(
             org,
             new InboundMessageInput
             {

@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Zalo.Commands;
 using Nx.Connector.Zalo.Internal;
 using Nx.Connector.Zalo.Outbound;
@@ -28,7 +29,8 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
 
     private static readonly TimeSpan s_shutdownBudget = TimeSpan.FromSeconds(10);
 
-    private readonly IOmnichannelStore _store;
+    private readonly IChannelAccountStore _accounts;
+    private readonly IChannelRegistryStore _channelRegistry;
     private readonly IPostgresNotificationListener _listener;
     private readonly ZaloRuntimeRegistry _registry;
     private readonly ZaloCommandProcessor _commands;
@@ -40,7 +42,8 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
     private readonly SemaphoreSlim _sweepGate = new(1, 1);
 
     public ZaloConnectorSupervisor(
-        IOmnichannelStore store,
+        IChannelAccountStore accounts,
+        IChannelRegistryStore channelRegistry,
         IPostgresNotificationListener listener,
         ZaloRuntimeRegistry registry,
         ZaloCommandProcessor commands,
@@ -50,7 +53,8 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
         TimeProvider time,
         ILogger logger)
     {
-        _store = store;
+        _accounts = accounts;
+        _channelRegistry = channelRegistry;
         _listener = listener;
         _registry = registry;
         _commands = commands;
@@ -91,7 +95,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
             await _leases.PingAsync(ct).ConfigureAwait(false);
             await this.RestoreRuntimesAsync(ct).ConfigureAwait(false);
 
-            foreach (OrganizationId organizationId in await _store.ListOrganizationIdsAsync(ct).ConfigureAwait(false))
+            foreach (OrganizationId organizationId in await _channelRegistry.ListOrganizationIdsAsync(ct).ConfigureAwait(false))
             {
                 await _commands.ProcessOrganizationAsync(organizationId, ct).ConfigureAwait(false);
             }
@@ -125,7 +129,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
 
     private async Task RestoreRuntimesAsync(CancellationToken ct)
     {
-        IReadOnlyList<(OrganizationId OrganizationId, Guid ChannelAccountId)> registered = await _store
+        IReadOnlyList<(OrganizationId OrganizationId, Guid ChannelAccountId)> registered = await _channelRegistry
             .ListRegisteredChannelAccountsAsync(ChannelKind.ZaloPersonal, ct)
             .ConfigureAwait(false);
         foreach ((OrganizationId organizationId, Guid accountId) in registered)
@@ -135,7 +139,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
                 continue;
             }
 
-            ChannelAccountRecord? account = await _store.GetChannelAccountAsync(organizationId, accountId, ct).ConfigureAwait(false);
+            ChannelAccountRecord? account = await _accounts.GetChannelAccountAsync(organizationId, accountId, ct).ConfigureAwait(false);
             if (account is { State: ChannelAccountState.Active or ChannelAccountState.Degraded or ChannelAccountState.Connecting })
             {
                 _ = await _registry.StartAsync(organizationId, accountId, false, ct).ConfigureAwait(false);

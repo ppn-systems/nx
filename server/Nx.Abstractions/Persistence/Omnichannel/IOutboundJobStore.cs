@@ -1,0 +1,65 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Omnichannel;
+
+namespace Nx.Abstractions.Persistence.Omnichannel;
+
+/// <summary>
+/// Persistence port for the outbound delivery job queue of the connectors.
+/// Every tenant method takes <see cref="OrganizationId"/> first and runs under forced row-level security.
+/// </summary>
+public interface IOutboundJobStore
+{
+    /// <summary>Claims due outbound jobs of one channel account.</summary>
+    Task<IReadOnlyList<OutboundJobRecord>> ClaimOutboundJobsAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        int limit,
+        CancellationToken ct = default);
+
+    /// <summary>Gets the provider thread, body, and attachment reference needed to deliver one job, or <see langword="null"/>.</summary>
+    Task<OutboundDispatch?> GetOutboundDispatchAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default);
+
+    /// <summary>Gets the quote data of a send job (connector only), or <see langword="null"/> when the job quotes nothing usable.</summary>
+    Task<QuoteDispatch?> GetQuoteDispatchAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default);
+
+    /// <summary>Marks a job and its message as sent.</summary>
+    Task CompleteOutboundJobAsync(
+        OrganizationId organizationId,
+        Guid jobId,
+        string providerMessageId,
+        string providerCliMessageId = "",
+        CancellationToken ct = default);
+
+    /// <summary>Fails a job permanently (<paramref name="retryAt"/> null) or schedules a retry.</summary>
+    Task FailOutboundJobAsync(OrganizationId organizationId, Guid jobId, string errorMessage, DateTimeOffset? retryAt, CancellationToken ct = default);
+
+    /// <summary>
+    /// Fencing token: records that the provider call of a claimed job is about to start. Returns <see langword="true"/> only
+    /// when this call moved a job that is still sending and had not started; <see langword="false"/> means the job was
+    /// reclaimed, finished or started elsewhere and the caller must not send.
+    /// </summary>
+    Task<bool> MarkOutboundSendStartedAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default);
+
+    /// <summary>Returns claimed jobs whose send never started to pending and refunds the attempt. Started jobs are untouched.</summary>
+    Task ReleaseUnstartedOutboundJobsAsync(OrganizationId organizationId, IReadOnlyCollection<Guid> jobIds, CancellationToken ct = default);
+
+    /// <summary>
+    /// Recovers stale sending jobs of one account. Never-started claims and idempotent recall/reaction jobs are requeued up to
+    /// <paramref name="maxAttempts"/>; a user-visible send that had started is failed as <c>send_outcome_unknown</c>
+    /// (at-most-once across a crash) and its message is marked failed.
+    /// </summary>
+    Task<OutboundReclaimResult> ReclaimStaleOutboundJobsAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        TimeSpan claimLease,
+        TimeSpan sendLease,
+        int maxAttempts,
+        CancellationToken ct = default);
+}

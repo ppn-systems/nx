@@ -12,7 +12,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
-using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Zalo.Inbound;
 using Nx.Connector.Zalo.Media;
 using Nx.Connector.Zalo.Runtime;
@@ -32,7 +32,9 @@ public sealed class ZaloMediaPipelineTests
 
     private readonly OrganizationId _org = OrganizationId.NewVersion7();
     private readonly Guid _account = Guid.CreateVersion7();
-    private readonly IOmnichannelStore _store = Substitute.For<IOmnichannelStore>();
+    private readonly IInboundEventStore _inboundEvents = Substitute.For<IInboundEventStore>();
+    private readonly IMediaObjectStore _media = Substitute.For<IMediaObjectStore>();
+    private readonly IContactAvatarStore _avatars = Substitute.For<IContactAvatarStore>();
     private readonly FakeBlobStore _blobs = new();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
 
@@ -40,7 +42,7 @@ public sealed class ZaloMediaPipelineTests
         => new(["zadn.vn"], 1024 * 1024, TimeSpan.FromSeconds(5), handler, (_, _) => Task.FromResult(new[] { IPAddress.Parse("8.8.8.8") }));
 
     private ZaloMediaRehoster Rehoster(ScriptedHandler handler)
-        => new(Downloader(handler), _blobs, _store, _time, NullLogger.Instance);
+        => new(Downloader(handler), _blobs, _media, _time, NullLogger.Instance);
 
     [Fact]
     public void ObjectKey_UsesTheServerFormat()
@@ -57,11 +59,11 @@ public sealed class ZaloMediaPipelineTests
     {
         ScriptedHandler handler = new ScriptedHandler().Route(PhotoUrl, () => MediaBytes.Ok(MediaBytes.Png));
         string? enqueued = null;
-        _ = _store.TryEnqueueInboundEventAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Do<string>(j => enqueued = j), Arg.Any<CancellationToken>())
+        _ = _inboundEvents.TryEnqueueInboundEventAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Do<string>(j => enqueued = j), Arg.Any<CancellationToken>())
             .Returns(true);
         StorageObjectRecord? stored = null;
-        await _store.InsertOmniMediaObjectAsync(_org, Arg.Do<StorageObjectRecord>(r => stored = r), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        ZaloInboundMapper mapper = new(_store, NullLogger.Instance, this.Rehoster(handler));
+        await _media.InsertOmniMediaObjectAsync(_org, Arg.Do<StorageObjectRecord>(r => stored = r), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        ZaloInboundMapper mapper = new(_inboundEvents, NullLogger.Instance, this.Rehoster(handler));
         ZaloMessageEvent message = TestData.Message() with { Attachments = [new ZaloAttachment(PhotoUrl, "cat.jpg", "chat.photo")] };
 
         InboundOutcome outcome = await mapper.HandleAsync(_org, _account, message, default).ConfigureAwait(true);
@@ -92,9 +94,9 @@ public sealed class ZaloMediaPipelineTests
     {
         ScriptedHandler handler = new();
         string? enqueued = null;
-        _ = _store.TryEnqueueInboundEventAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Do<string>(j => enqueued = j), Arg.Any<CancellationToken>())
+        _ = _inboundEvents.TryEnqueueInboundEventAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Do<string>(j => enqueued = j), Arg.Any<CancellationToken>())
             .Returns(true);
-        ZaloInboundMapper mapper = new(_store, NullLogger.Instance, this.Rehoster(handler));
+        ZaloInboundMapper mapper = new(_inboundEvents, NullLogger.Instance, this.Rehoster(handler));
         ZaloMessageEvent message = TestData.Message() with { Attachments = [new ZaloAttachment(PhotoUrl, "cat.jpg", "chat.photo")] };
 
         InboundOutcome outcome = await mapper.HandleAsync(_org, _account, message, default).ConfigureAwait(true);
@@ -112,9 +114,9 @@ public sealed class ZaloMediaPipelineTests
     public async Task WithoutBucket_AttachmentsKeepTheirTypeButNeverTheUrl()
     {
         string? enqueued = null;
-        _ = _store.TryEnqueueInboundEventAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Do<string>(j => enqueued = j), Arg.Any<CancellationToken>())
+        _ = _inboundEvents.TryEnqueueInboundEventAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Do<string>(j => enqueued = j), Arg.Any<CancellationToken>())
             .Returns(true);
-        ZaloInboundMapper mapper = new(_store, NullLogger.Instance);
+        ZaloInboundMapper mapper = new(_inboundEvents, NullLogger.Instance);
         ZaloMessageEvent message = TestData.Message() with { Attachments = [new ZaloAttachment(PhotoUrl, "cat.jpg", "chat.photo")] };
 
         _ = await mapper.HandleAsync(_org, _account, message, default).ConfigureAwait(true);
@@ -129,17 +131,17 @@ public sealed class ZaloMediaPipelineTests
         string avatarUrl = "https://s120-ava-talk.zadn.vn/a/b/c.jpg?ts=1";
         ScriptedHandler handler = new ScriptedHandler().Route(avatarUrl, () => MediaBytes.Ok(MediaBytes.Png));
         Guid contactId = Guid.CreateVersion7();
-        _ = _store.GetContactAvatarStateAsync(_org, _account, "peer-1", Arg.Any<CancellationToken>()).Returns(new ContactAvatarState(contactId, null));
-        _ = _store.SetContactAvatarAsync(_org, contactId, Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
+        _ = _avatars.GetContactAvatarStateAsync(_org, _account, "peer-1", Arg.Any<CancellationToken>()).Returns(new ContactAvatarState(contactId, null));
+        _ = _avatars.SetContactAvatarAsync(_org, contactId, Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
         IZaloSessionApi api = Substitute.For<IZaloSessionApi>();
         _ = api.GetUserProfileAsync(Arg.Any<ZaloSession>(), "peer-1", Arg.Any<CancellationToken>()).Returns(new ZaloUserProfile("peer-1", "Peer", avatarUrl));
-        ZaloAvatarRefresher refresher = new(_store, api, this.Rehoster(handler), _time, NullLogger.Instance);
+        ZaloAvatarRefresher refresher = new(_avatars, api, this.Rehoster(handler), _time, NullLogger.Instance);
 
         string outcome = await refresher.ProcessAsync(this.Job("peer-1"), default).ConfigureAwait(true);
 
         Assert.Equal("updated", outcome);
         Assert.Equal(1, _blobs.Puts);
-        _ = _store.Received(1).SetContactAvatarAsync(_org, contactId, Arg.Any<Guid>(), ZaloAvatarRefresher.HashSource(avatarUrl), Arg.Any<CancellationToken>());
+        _ = _avatars.Received(1).SetContactAvatarAsync(_org, contactId, Arg.Any<Guid>(), ZaloAvatarRefresher.HashSource(avatarUrl), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -149,27 +151,27 @@ public sealed class ZaloMediaPipelineTests
         ScriptedHandler handler = new ScriptedHandler().Route(avatarUrl, () => MediaBytes.Ok(MediaBytes.Png));
         string rotatedQuery = "https://s120-ava-talk.zadn.vn/a/b/c.jpg?ts=999";
         Guid contactId = Guid.CreateVersion7();
-        _ = _store.GetContactAvatarStateAsync(_org, _account, "peer-1", Arg.Any<CancellationToken>())
+        _ = _avatars.GetContactAvatarStateAsync(_org, _account, "peer-1", Arg.Any<CancellationToken>())
             .Returns(new ContactAvatarState(contactId, ZaloAvatarRefresher.HashSource(avatarUrl)));
         IZaloSessionApi api = Substitute.For<IZaloSessionApi>();
         _ = api.GetUserProfileAsync(Arg.Any<ZaloSession>(), "peer-1", Arg.Any<CancellationToken>()).Returns(new ZaloUserProfile("peer-1", "Peer", rotatedQuery));
-        ZaloAvatarRefresher refresher = new(_store, api, this.Rehoster(handler), _time, NullLogger.Instance);
+        ZaloAvatarRefresher refresher = new(_avatars, api, this.Rehoster(handler), _time, NullLogger.Instance);
 
         string outcome = await refresher.ProcessAsync(this.Job("peer-1"), default).ConfigureAwait(true);
 
         Assert.Equal("unchanged", outcome);
         Assert.Equal(0, _blobs.Puts);
         Assert.Empty(handler.Requested);
-        _ = _store.DidNotReceiveWithAnyArgs().SetContactAvatarAsync(default, default, default, default!, default);
+        _ = _avatars.DidNotReceiveWithAnyArgs().SetContactAvatarAsync(default, default, default, default!, default);
     }
 
     [Fact]
     public async Task Avatar_IsCheckedAtMostOncePerWeek()
     {
         IZaloSessionApi api = Substitute.For<IZaloSessionApi>();
-        _ = _store.GetContactAvatarStateAsync(_org, _account, "peer-1", Arg.Any<CancellationToken>()).Returns(new ContactAvatarState(Guid.CreateVersion7(), "h"));
+        _ = _avatars.GetContactAvatarStateAsync(_org, _account, "peer-1", Arg.Any<CancellationToken>()).Returns(new ContactAvatarState(Guid.CreateVersion7(), "h"));
         _ = api.GetUserProfileAsync(Arg.Any<ZaloSession>(), "peer-1", Arg.Any<CancellationToken>()).Returns(new ZaloUserProfile("peer-1", "Peer", string.Empty));
-        ZaloAvatarRefresher refresher = new(_store, api, this.Rehoster(new ScriptedHandler()), _time, NullLogger.Instance);
+        ZaloAvatarRefresher refresher = new(_avatars, api, this.Rehoster(new ScriptedHandler()), _time, NullLogger.Instance);
         ZaloSession session = TestData.Session(TestData.Material());
 
         Assert.True(refresher.Enqueue(_org, _account, "peer-1", session));
@@ -184,19 +186,19 @@ public sealed class ZaloMediaPipelineTests
     public async Task Avatar_DatabaseFailure_DoesNotStopTheWorker()
     {
         IZaloSessionApi api = Substitute.For<IZaloSessionApi>();
-        _ = _store.GetContactAvatarStateAsync(_org, _account, "peer-1", Arg.Any<CancellationToken>())
+        _ = _avatars.GetContactAvatarStateAsync(_org, _account, "peer-1", Arg.Any<CancellationToken>())
             .Returns<Task<ContactAvatarState?>>(_ => throw new FakeDbException());
-        _ = _store.GetContactAvatarStateAsync(_org, _account, "peer-2", Arg.Any<CancellationToken>())
+        _ = _avatars.GetContactAvatarStateAsync(_org, _account, "peer-2", Arg.Any<CancellationToken>())
             .Returns(new ContactAvatarState(Guid.CreateVersion7(), "h"));
         _ = api.GetUserProfileAsync(Arg.Any<ZaloSession>(), "peer-2", Arg.Any<CancellationToken>()).Returns(new ZaloUserProfile("peer-2", "Peer", string.Empty));
-        ZaloAvatarRefresher refresher = new(_store, api, this.Rehoster(new ScriptedHandler()), _time, NullLogger.Instance);
+        ZaloAvatarRefresher refresher = new(_avatars, api, this.Rehoster(new ScriptedHandler()), _time, NullLogger.Instance);
         ZaloSession session = TestData.Session(TestData.Material());
         using CancellationTokenSource stop = new();
         Task worker = refresher.RunAsync(stop.Token);
 
         Assert.True(refresher.Enqueue(_org, _account, "peer-1", session));
         Assert.True(refresher.Enqueue(_org, _account, "peer-2", session));
-        await WaitUntilAsync(() => _store.ReceivedCalls().Count(c => c.GetMethodInfo().Name == nameof(IOmnichannelStore.GetContactAvatarStateAsync)) >= 2).ConfigureAwait(true);
+        await WaitUntilAsync(() => _avatars.ReceivedCalls().Count(c => c.GetMethodInfo().Name == nameof(IContactAvatarStore.GetContactAvatarStateAsync)) >= 2).ConfigureAwait(true);
 
         Assert.False(worker.IsCompleted);
         await stop.CancelAsync().ConfigureAwait(true);

@@ -27,6 +27,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
 using Nx.Handlers.Internal;
+using Nx.Host.Composition;
 using Nx.Host.Configuration;
 using Nx.Server.TestDoubles;
 using Nx.Socket.Identity;
@@ -49,6 +50,24 @@ public sealed class OmnichannelTagsWebSocketIntegrationTests : IAsyncLifetime
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
     private readonly InMemoryIdentityStore _identityStore = new();
     private readonly InMemoryOmnichannelStore _omniStore = new();
+
+    private static OmnichannelStores AllStores(InMemoryOmnichannelStore x)
+        => new()
+        {
+            Registry = x,
+            Accounts = x,
+            Commands = x,
+            InboundEvents = x,
+            InboundMessages = x,
+            Conversations = x,
+            Messages = x,
+            OutboundMessages = x,
+            OutboundJobs = x,
+            MessageActions = x,
+            MessageStates = x,
+            Media = x,
+            ContactAvatars = x,
+        };
     private string _tempDir = string.Empty;
     private HostRuntime? _runtime;
     private Uri _wsUri = new("ws://127.0.0.1:57352/ws/");
@@ -112,8 +131,8 @@ public sealed class OmnichannelTagsWebSocketIntegrationTests : IAsyncLifetime
                     NullLogger<IdentitySessionService>.Instance);
                 return (service, rbac, authThrottle.ClearConnection);
             },
-            omnichannelFactory: notifier => new OmnichannelService(
-                _omniStore,
+            omnichannelFactory: notifier => OmnichannelComposition.CreateOmnichannelService(
+                AllStores(_omniStore),
                 _identityStore,
                 notifier,
                 _time,

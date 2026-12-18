@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
-using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Zalo.Outbound;
 using Nx.Connector.Zalo.Runtime;
 using Nx.Contracts.Omnichannel;
@@ -24,7 +24,11 @@ public sealed class ZaloOutboundSenderTests
 {
     private readonly OrganizationId _org = OrganizationId.NewVersion7();
     private readonly Guid _account = Guid.CreateVersion7();
-    private readonly IOmnichannelStore _store = Substitute.For<IOmnichannelStore>();
+    private readonly IChannelAccountStore _accounts = Substitute.For<IChannelAccountStore>();
+    private readonly IOutboundJobStore _jobs = Substitute.For<IOutboundJobStore>();
+    private readonly IMessageActionStore _actions = Substitute.For<IMessageActionStore>();
+    private readonly IMessageStateStore _states = Substitute.For<IMessageStateStore>();
+    private readonly IMediaObjectStore _media = Substitute.For<IMediaObjectStore>();
     private readonly IZaloSessionProvider _sessions = Substitute.For<IZaloSessionProvider>();
     private readonly IZaloSessionApi _api = Substitute.For<IZaloSessionApi>();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
@@ -32,10 +36,10 @@ public sealed class ZaloOutboundSenderTests
 
     public ZaloOutboundSenderTests()
     {
-        _sender = new ZaloOutboundSender(_store, _sessions, _api, _time, TimeSpan.Zero, NullLogger.Instance);
-        _ = _store.GetChannelAccountAsync(_org, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_org, _account));
+        _sender = new ZaloOutboundSender(_jobs, _actions, _states, _accounts, _media, _sessions, _api, _time, TimeSpan.Zero, NullLogger.Instance);
+        _ = _accounts.GetChannelAccountAsync(_org, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_org, _account));
         _ = _sessions.GetSession(_account).Returns(TestData.Session(TestData.Material()));
-        _ = _store.MarkOutboundSendStartedAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
+        _ = _jobs.MarkOutboundSendStartedAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
     }
 
     [Fact]
@@ -46,7 +50,7 @@ public sealed class ZaloOutboundSenderTests
         await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
 
         _ = _api.Received(1).SendTextAsync(Arg.Any<ZaloSession>(), "thread-9", "xin chào", Arg.Any<CancellationToken>());
-        _ = _store.Received(1).CompleteOutboundJobAsync(_org, job.Id, "zalo-msg-1", "cli-1", Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).CompleteOutboundJobAsync(_org, job.Id, "zalo-msg-1", "cli-1", Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -62,7 +66,7 @@ public sealed class ZaloOutboundSenderTests
         await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
 
         DateTimeOffset expected = _time.GetUtcNow().AddSeconds(seconds);
-        _ = _store.Received(1).FailOutboundJobAsync(_org, job.Id, "zalo_api_error", expected, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_org, job.Id, "zalo_api_error", expected, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -74,7 +78,7 @@ public sealed class ZaloOutboundSenderTests
 
         await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
 
-        _ = _store.Received(1).FailOutboundJobAsync(_org, job.Id, "transport_error", _time.GetUtcNow().AddSeconds(30), Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_org, job.Id, "transport_error", _time.GetUtcNow().AddSeconds(30), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -86,18 +90,18 @@ public sealed class ZaloOutboundSenderTests
 
         await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
 
-        _ = _store.Received(1).FailOutboundJobAsync(_org, job.Id, "zalo_api_error", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_org, job.Id, "zalo_api_error", null, Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task ImageJob_SendsTheBytesFromTheBucket_WithBodyAsCaption()
     {
         FakeBlobStore blobs = new();
-        ZaloOutboundSender sender = new(_store, _sessions, _api, _time, TimeSpan.Zero, NullLogger.Instance, blobs);
+        ZaloOutboundSender sender = new(_jobs, _actions, _states, _accounts, _media, _sessions, _api, _time, TimeSpan.Zero, NullLogger.Instance, blobs);
         byte[] bytes = MediaBytes.Png;
         blobs.Objects["org/omni-media/obj"] = (bytes, "image/png");
         OutboundJobRecord job = this.QueueJob(attempts: 1, attachment: Guid.CreateVersion7());
-        _ = _store.GetOutboundAttachmentAsync(_org, job.Id, Arg.Any<CancellationToken>())
+        _ = _media.GetOutboundAttachmentAsync(_org, job.Id, Arg.Any<CancellationToken>())
             .Returns(new OutboundAttachment("org/omni-media/obj", "a.png", "image/png", bytes.Length));
         _ = _api.SendImageAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<byte[]>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(new ZaloSendResult("zalo-img-1", "cli-img-1"));
@@ -106,7 +110,7 @@ public sealed class ZaloOutboundSenderTests
 
         _ = _api.Received(1).SendImageAsync(Arg.Any<ZaloSession>(), "thread-9", Arg.Is<byte[]>(b => System.Linq.Enumerable.SequenceEqual(b, bytes)), "a.png", "xin chào", Arg.Any<CancellationToken>());
         _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default!, default);
-        _ = _store.Received(1).CompleteOutboundJobAsync(_org, job.Id, "zalo-img-1", "cli-img-1", Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).CompleteOutboundJobAsync(_org, job.Id, "zalo-img-1", "cli-img-1", Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -116,14 +120,14 @@ public sealed class ZaloOutboundSenderTests
     public async Task NonImageJob_FailsWithAttachmentKindNotSupported(string contentType)
     {
         FakeBlobStore blobs = new();
-        ZaloOutboundSender sender = new(_store, _sessions, _api, _time, TimeSpan.Zero, NullLogger.Instance, blobs);
+        ZaloOutboundSender sender = new(_jobs, _actions, _states, _accounts, _media, _sessions, _api, _time, TimeSpan.Zero, NullLogger.Instance, blobs);
         OutboundJobRecord job = this.QueueJob(attempts: 1, attachment: Guid.CreateVersion7());
-        _ = _store.GetOutboundAttachmentAsync(_org, job.Id, Arg.Any<CancellationToken>())
+        _ = _media.GetOutboundAttachmentAsync(_org, job.Id, Arg.Any<CancellationToken>())
             .Returns(new OutboundAttachment("org/omni-media/obj", "a.bin", contentType, 10));
 
         await sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
 
-        _ = _store.Received(1).FailOutboundJobAsync(_org, job.Id, "attachment_kind_not_supported", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_org, job.Id, "attachment_kind_not_supported", null, Arg.Any<CancellationToken>());
         _ = _api.DidNotReceiveWithAnyArgs().SendImageAsync(default!, default!, default!, default!, default, default);
         _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default!, default);
     }
@@ -132,12 +136,12 @@ public sealed class ZaloOutboundSenderTests
     public async Task ImageJob_WithoutConfiguredBucket_FailsWithoutCallingZalo()
     {
         OutboundJobRecord job = this.QueueJob(attempts: 1, attachment: Guid.CreateVersion7());
-        _ = _store.GetOutboundAttachmentAsync(_org, job.Id, Arg.Any<CancellationToken>())
+        _ = _media.GetOutboundAttachmentAsync(_org, job.Id, Arg.Any<CancellationToken>())
             .Returns(new OutboundAttachment("k", "a.png", "image/png", 10));
 
         await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
 
-        _ = _store.Received(1).FailOutboundJobAsync(_org, job.Id, "media_not_configured", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_org, job.Id, "media_not_configured", null, Arg.Any<CancellationToken>());
         _ = _api.DidNotReceiveWithAnyArgs().SendImageAsync(default!, default!, default!, default!, default, default);
     }
 
@@ -145,26 +149,26 @@ public sealed class ZaloOutboundSenderTests
     public async Task ImageJob_BucketReadFailure_IsRetried()
     {
         FakeBlobStore blobs = new();
-        ZaloOutboundSender sender = new(_store, _sessions, _api, _time, TimeSpan.Zero, NullLogger.Instance, blobs);
+        ZaloOutboundSender sender = new(_jobs, _actions, _states, _accounts, _media, _sessions, _api, _time, TimeSpan.Zero, NullLogger.Instance, blobs);
         OutboundJobRecord job = this.QueueJob(attempts: 1, attachment: Guid.CreateVersion7());
-        _ = _store.GetOutboundAttachmentAsync(_org, job.Id, Arg.Any<CancellationToken>())
+        _ = _media.GetOutboundAttachmentAsync(_org, job.Id, Arg.Any<CancellationToken>())
             .Returns(new OutboundAttachment("missing-key", "a.png", "image/png", 10));
 
         await sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
 
-        _ = _store.Received(1).FailOutboundJobAsync(_org, job.Id, "transport_error", _time.GetUtcNow().AddSeconds(30), Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_org, job.Id, "transport_error", _time.GetUtcNow().AddSeconds(30), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task AccountNotActive_FailsWithoutCallingZalo()
     {
         OutboundJobRecord job = this.QueueJob(attempts: 1, attachment: null);
-        _ = _store.GetChannelAccountAsync(_org, _account, Arg.Any<CancellationToken>())
+        _ = _accounts.GetChannelAccountAsync(_org, _account, Arg.Any<CancellationToken>())
             .Returns(TestData.Account(_org, _account, ChannelAccountState.NeedsRelogin));
 
         await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
 
-        _ = _store.Received(1).FailOutboundJobAsync(_org, job.Id, "account_not_active", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_org, job.Id, "account_not_active", null, Arg.Any<CancellationToken>());
         _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default!, default);
     }
 
@@ -172,17 +176,17 @@ public sealed class ZaloOutboundSenderTests
     public async Task JobOfAccountA_WhenANeedsRelogin_IsNeverSentWithAccountBsSession()
     {
         Guid accountB = this.AddAccountB(ChannelAccountState.Active, withSession: true);
-        _ = _store.GetChannelAccountAsync(_org, _account, Arg.Any<CancellationToken>())
+        _ = _accounts.GetChannelAccountAsync(_org, _account, Arg.Any<CancellationToken>())
             .Returns(TestData.Account(_org, _account, ChannelAccountState.NeedsRelogin));
         OutboundJobRecord jobA = this.QueueJob(attempts: 1, attachment: null);
-        _ = _store.ClaimOutboundJobsAsync(_org, accountB, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
+        _ = _jobs.ClaimOutboundJobsAsync(_org, accountB, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
 
         await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
         await _sender.ProcessAccountAsync(_org, accountB, default).ConfigureAwait(true);
 
         _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default!, default);
         _ = _api.DidNotReceiveWithAnyArgs().SendImageAsync(default!, default!, default!, default!, default, default);
-        _ = _store.Received(1).FailOutboundJobAsync(_org, jobA.Id, "account_not_active", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_org, jobA.Id, "account_not_active", null, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -191,12 +195,12 @@ public sealed class ZaloOutboundSenderTests
         Guid accountB = this.AddAccountB(ChannelAccountState.Active, withSession: true);
         _ = _sessions.GetSession(_account).Returns((ZaloSession?)null);
         OutboundJobRecord jobA = this.QueueJob(attempts: 1, attachment: null);
-        _ = _store.ClaimOutboundJobsAsync(_org, accountB, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
+        _ = _jobs.ClaimOutboundJobsAsync(_org, accountB, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
 
         await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
 
         _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default!, default);
-        _ = _store.Received(1).FailOutboundJobAsync(_org, jobA.Id, "account_not_active", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_org, jobA.Id, "account_not_active", null, Arg.Any<CancellationToken>());
         _ = _sessions.DidNotReceive().GetSession(accountB);
     }
 
@@ -207,7 +211,7 @@ public sealed class ZaloOutboundSenderTests
         ZaloSession sessionA = TestData.Session(TestData.Material("uid-1"));
         _ = _sessions.GetSession(_account).Returns(sessionA);
         _ = this.QueueJob(attempts: 1, attachment: null);
-        _ = _store.ClaimOutboundJobsAsync(_org, accountB, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
+        _ = _jobs.ClaimOutboundJobsAsync(_org, accountB, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<OutboundJobRecord>());
 
         await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
 
@@ -220,13 +224,13 @@ public sealed class ZaloOutboundSenderTests
     {
         OutboundJobRecord first = this.QueueJob(attempts: 1, attachment: null);
         OutboundJobRecord second = first with { Id = Guid.CreateVersion7() };
-        _ = _store.ClaimOutboundJobsAsync(_org, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([first, second]);
+        _ = _jobs.ClaimOutboundJobsAsync(_org, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([first, second]);
         _sessions.ClearReceivedCalls();
 
         await _sender.FailPendingAsync(_org, _account, default).ConfigureAwait(true);
 
-        _ = _store.Received(1).FailOutboundJobAsync(_org, first.Id, "account_not_active", null, Arg.Any<CancellationToken>());
-        _ = _store.Received(1).FailOutboundJobAsync(_org, second.Id, "account_not_active", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_org, first.Id, "account_not_active", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_org, second.Id, "account_not_active", null, Arg.Any<CancellationToken>());
         _ = _sessions.DidNotReceiveWithAnyArgs().GetSession(default);
         _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default!, default);
         _ = _api.DidNotReceiveWithAnyArgs().SendImageAsync(default!, default!, default!, default!, default, default);
@@ -235,7 +239,7 @@ public sealed class ZaloOutboundSenderTests
     private Guid AddAccountB(ChannelAccountState state, bool withSession)
     {
         Guid accountB = Guid.CreateVersion7();
-        _ = _store.GetChannelAccountAsync(_org, accountB, Arg.Any<CancellationToken>())
+        _ = _accounts.GetChannelAccountAsync(_org, accountB, Arg.Any<CancellationToken>())
             .Returns(TestData.Account(_org, accountB, state, "uid-2"));
         if (withSession)
         {
@@ -257,9 +261,9 @@ public sealed class ZaloOutboundSenderTests
             State = OutboundJobState.Sending,
             Attempts = attempts,
         };
-        _ = _store.ClaimOutboundJobsAsync(_org, _account, Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _ = _jobs.ClaimOutboundJobsAsync(_org, _account, Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns([job]);
-        _ = _store.GetOutboundDispatchAsync(_org, job.Id, Arg.Any<CancellationToken>())
+        _ = _jobs.GetOutboundDispatchAsync(_org, job.Id, Arg.Any<CancellationToken>())
             .Returns(new OutboundDispatch(job.Id, _account, job.ConversationId, job.MessageId, "thread-9", "xin chào", attachment));
         _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(new ZaloSendResult("zalo-msg-1", "cli-1"));

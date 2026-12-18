@@ -3,7 +3,6 @@
 
 using System;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Context;
@@ -341,7 +340,7 @@ public sealed class OmnichannelMessageActionServiceTests
         _store.SeedAccount(this.Account());
         _store.SeedConversation(this.Conversation(s_conversationId, [s_agent.Value]), "Khách");
         _store.SeedConversation(this.Conversation(s_otherConversationId, [s_agent.Value]), "Khách khác");
-        _service = new OmnichannelService(_store, _identity, _realtime, _time, NullLogger<OmnichannelService>.Instance);
+        _service = OmnichannelServiceComposer.Create(_store, _identity, _realtime, _time);
         return _service;
     }
 

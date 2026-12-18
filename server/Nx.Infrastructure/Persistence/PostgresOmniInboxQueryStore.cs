@@ -11,6 +11,7 @@ using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Inbox;
+using Nx.Infrastructure.Persistence.Omnichannel;
 
 namespace Nx.Infrastructure.Persistence;
 

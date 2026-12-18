@@ -29,7 +29,7 @@ public sealed class OmniRoutingStoreIntegrationTests : IAsyncLifetime
 
     private NpgsqlDataSource? _adminDataSource;
     private NpgsqlDataSource? _runtimeDataSource;
-    private PostgresOmnichannelStore? _inbox;
+    private PostgresOmnichannelTestStores? _stores;
     private PostgresOmniRoutingStore? _routing;
 
     public async Task InitializeAsync()
@@ -57,7 +57,7 @@ public sealed class OmniRoutingStoreIntegrationTests : IAsyncLifetime
             MaxPoolSize = 100,
         };
         _runtimeDataSource = PostgresDataSourceFactory.Create(runtimeBuilder.ConnectionString);
-        _inbox = new PostgresOmnichannelStore(_runtimeDataSource);
+        _stores = new PostgresOmnichannelTestStores(_runtimeDataSource);
         _routing = new PostgresOmniRoutingStore(_runtimeDataSource);
     }
 
@@ -140,7 +140,7 @@ public sealed class OmniRoutingStoreIntegrationTests : IAsyncLifetime
             Enumerable.Range(0, 8).Select(_ => _routing!.TryAutoAssignAsync(org, conversation, request))).ConfigureAwait(true);
 
         _ = Assert.Single(results, r => r.AssignedMemberId is not null);
-        OmniConversationRecord? stored = await _inbox!.GetConversationAsync(org, conversation).ConfigureAwait(true);
+        OmniConversationRecord? stored = await _stores!.Conversations.GetConversationAsync(org, conversation).ConfigureAwait(true);
         _ = Assert.Single(stored!.AssigneeMemberIds);
         Assert.Equal(results.Single(r => r.AssignedMemberId is not null).AssignedMemberId, stored.AssigneeMemberIds[0]);
         Assert.Equal(stored.AssigneeMemberIds, stored.PreviousAssigneeMemberIds);
@@ -193,28 +193,28 @@ public sealed class OmniRoutingStoreIntegrationTests : IAsyncLifetime
     {
         (OrganizationId org, Guid account) = await this.SeedAccountAsync("waiting").ConfigureAwait(true);
         MemberId agent = MemberId.NewVersion7();
-        ApplyInboundResult first = await _inbox!.ApplyInboundMessageAsync(org, NewInbound(account, "w", "u", "m1", "hi", sentAt: At(0))).ConfigureAwait(true);
+        ApplyInboundResult first = await _stores!.InboundMessages.ApplyInboundMessageAsync(org, NewInbound(account, "w", "u", "m1", "hi", sentAt: At(0))).ConfigureAwait(true);
 
-        OmniConversationRecord? afterInbound = await _inbox.GetConversationAsync(org, first.ConversationId).ConfigureAwait(true);
+        OmniConversationRecord? afterInbound = await _stores.Conversations.GetConversationAsync(org, first.ConversationId).ConfigureAwait(true);
         Assert.Equal(At(0), afterInbound!.WaitingSince);
 
         // A second customer message keeps the original waiting time.
-        _ = await _inbox.ApplyInboundMessageAsync(org, NewInbound(account, "w", "u", "m2", "hi again", sentAt: At(5))).ConfigureAwait(true);
-        Assert.Equal(At(0), (await _inbox.GetConversationAsync(org, first.ConversationId).ConfigureAwait(true))!.WaitingSince);
+        _ = await _stores.InboundMessages.ApplyInboundMessageAsync(org, NewInbound(account, "w", "u", "m2", "hi again", sentAt: At(5))).ConfigureAwait(true);
+        Assert.Equal(At(0), (await _stores.Conversations.GetConversationAsync(org, first.ConversationId).ConfigureAwait(true))!.WaitingSince);
 
         // Notes never change it.
-        _ = await _inbox.AppendInternalNoteAsync(org, first.ConversationId, Guid.CreateVersion7(), agent, "note").ConfigureAwait(true);
-        Assert.Equal(At(0), (await _inbox.GetConversationAsync(org, first.ConversationId).ConfigureAwait(true))!.WaitingSince);
+        _ = await _stores.OutboundMessages.AppendInternalNoteAsync(org, first.ConversationId, Guid.CreateVersion7(), agent, "note").ConfigureAwait(true);
+        Assert.Equal(At(0), (await _stores.Conversations.GetConversationAsync(org, first.ConversationId).ConfigureAwait(true))!.WaitingSince);
 
         // An agent reply clears it.
-        _ = await _inbox.AppendOutboundMessageAsync(org, first.ConversationId, Guid.CreateVersion7(), agent, "reply", null).ConfigureAwait(true);
-        Assert.Null((await _inbox.GetConversationAsync(org, first.ConversationId).ConfigureAwait(true))!.WaitingSince);
+        _ = await _stores.OutboundMessages.AppendOutboundMessageAsync(org, first.ConversationId, Guid.CreateVersion7(), agent, "reply", null).ConfigureAwait(true);
+        Assert.Null((await _stores.Conversations.GetConversationAsync(org, first.ConversationId).ConfigureAwait(true))!.WaitingSince);
 
         // A new customer message starts waiting again; a reply sent from the phone (is_self) clears it.
-        _ = await _inbox.ApplyInboundMessageAsync(org, NewInbound(account, "w", "u", "m3", "again", sentAt: At(10))).ConfigureAwait(true);
-        Assert.Equal(At(10), (await _inbox.GetConversationAsync(org, first.ConversationId).ConfigureAwait(true))!.WaitingSince);
-        _ = await _inbox.ApplyInboundMessageAsync(org, NewInbound(account, "w", "u", "self-1", "from phone", sentAt: At(12)) with { IsSelf = true }).ConfigureAwait(true);
-        Assert.Null((await _inbox.GetConversationAsync(org, first.ConversationId).ConfigureAwait(true))!.WaitingSince);
+        _ = await _stores.InboundMessages.ApplyInboundMessageAsync(org, NewInbound(account, "w", "u", "m3", "again", sentAt: At(10))).ConfigureAwait(true);
+        Assert.Equal(At(10), (await _stores.Conversations.GetConversationAsync(org, first.ConversationId).ConfigureAwait(true))!.WaitingSince);
+        _ = await _stores.InboundMessages.ApplyInboundMessageAsync(org, NewInbound(account, "w", "u", "self-1", "from phone", sentAt: At(12)) with { IsSelf = true }).ConfigureAwait(true);
+        Assert.Null((await _stores.Conversations.GetConversationAsync(org, first.ConversationId).ConfigureAwait(true))!.WaitingSince);
     }
 
     [Fact]
@@ -226,10 +226,10 @@ public sealed class OmniRoutingStoreIntegrationTests : IAsyncLifetime
         Guid conversation = await this.NewConversationAsync(org, account, "reopen-thread").ConfigureAwait(true);
         Assert.Equal(a, (await _routing!.TryAutoAssignAsync(org, conversation, new AutoAssignRequest { Mode = RoutingMode.RoundRobin, Candidates = [a] }).ConfigureAwait(true)).AssignedMemberId);
 
-        _ = await _inbox!.SetConversationStateAsync(org, conversation, ConversationState.Resolved).ConfigureAwait(true);
-        _ = await _inbox.ApplyInboundMessageAsync(org, NewInbound(account, "reopen-thread", "u", "reopen-2", "tôi quay lại", sentAt: At(30))).ConfigureAwait(true);
+        _ = await _stores!.Conversations.SetConversationStateAsync(org, conversation, ConversationState.Resolved).ConfigureAwait(true);
+        _ = await _stores.InboundMessages.ApplyInboundMessageAsync(org, NewInbound(account, "reopen-thread", "u", "reopen-2", "tôi quay lại", sentAt: At(30))).ConfigureAwait(true);
 
-        OmniConversationRecord? reopened = await _inbox.GetConversationAsync(org, conversation).ConfigureAwait(true);
+        OmniConversationRecord? reopened = await _stores.Conversations.GetConversationAsync(org, conversation).ConfigureAwait(true);
         Assert.Equal(ConversationState.Open, reopened!.State);
         Assert.Empty(reopened.AssigneeMemberIds);
         Assert.Equal([a], reopened.PreviousAssigneeMemberIds);
@@ -253,8 +253,8 @@ public sealed class OmniRoutingStoreIntegrationTests : IAsyncLifetime
         Guid first = await this.NewConversationAsync(org, account, "l1").ConfigureAwait(true);
         Guid second = await this.NewConversationAsync(org, account, "l2").ConfigureAwait(true);
         Guid third = await this.NewConversationAsync(org, account, "l3").ConfigureAwait(true);
-        _ = await _inbox!.SetConversationAssigneesAsync(org, first, [a]).ConfigureAwait(true);
-        _ = await _inbox.SetConversationAssigneesAsync(org, second, [b]).ConfigureAwait(true);
+        _ = await _stores!.Conversations.SetConversationAssigneesAsync(org, first, [a]).ConfigureAwait(true);
+        _ = await _stores.Conversations.SetConversationAssigneesAsync(org, second, [b]).ConfigureAwait(true);
 
         // a has one unreplied conversation: a cap of 1 makes only b eligible for the next pick.
         AutoAssignResult capped = await _routing!.TryAutoAssignAsync(org, third, new AutoAssignRequest { Mode = RoutingMode.RoundRobin, Candidates = [a], MaxUnrepliedPerAgent = 1 }).ConfigureAwait(true);
@@ -264,13 +264,13 @@ public sealed class OmniRoutingStoreIntegrationTests : IAsyncLifetime
 
         // Visibility modes apply per channel account.
         _ = await _routing.SaveSettingsAsync(org, new RoutingSettings { ChannelAccountId = account, Mode = RoutingMode.Manual, Visibility = VisibilityMode.AssignedAndUnassigned }, [], false, MemberId.NewVersion7()).ConfigureAwait(true);
-        IReadOnlyList<OmniConversationSummary> forA = await _inbox.ListConversationsForMemberAsync(org, new MemberId(a), 10, applyVisibility: true).ConfigureAwait(true);
+        IReadOnlyList<OmniConversationSummary> forA = await _stores.Conversations.ListConversationsForMemberAsync(org, new MemberId(a), 10, applyVisibility: true).ConfigureAwait(true);
         Assert.Equal(new HashSet<Guid> { first, third }, [.. forA.Select(static c => c.Conversation.Id)]);
 
         _ = await _routing.SaveSettingsAsync(org, new RoutingSettings { ChannelAccountId = account, Mode = RoutingMode.Manual, Visibility = VisibilityMode.AssignedOnly }, [], false, MemberId.NewVersion7()).ConfigureAwait(true);
-        IReadOnlyList<OmniConversationSummary> onlyA = await _inbox.ListConversationsForMemberAsync(org, new MemberId(a), 10, applyVisibility: true).ConfigureAwait(true);
+        IReadOnlyList<OmniConversationSummary> onlyA = await _stores.Conversations.ListConversationsForMemberAsync(org, new MemberId(a), 10, applyVisibility: true).ConfigureAwait(true);
         Assert.Equal([first], onlyA.Select(static c => c.Conversation.Id));
-        Assert.Equal(3, (await _inbox.ListConversationsForMemberAsync(org, new MemberId(a), 10).ConfigureAwait(true)).Count);
+        Assert.Equal(3, (await _stores.Conversations.ListConversationsForMemberAsync(org, new MemberId(a), 10).ConfigureAwait(true)).Count);
     }
 
     [Fact]
@@ -286,8 +286,8 @@ public sealed class OmniRoutingStoreIntegrationTests : IAsyncLifetime
             [new RoutingAgent(a, 1, 0), new RoutingAgent(b, 1, 1)],
             true,
             actor).ConfigureAwait(true);
-        ApplyInboundResult inbound = await _inbox!.ApplyInboundMessageAsync(org, NewInbound(account, "esc", "u", "e1", "hi", sentAt: At(0))).ConfigureAwait(true);
-        _ = await _inbox.SetConversationAssigneesAsync(org, inbound.ConversationId, [a]).ConfigureAwait(true);
+        ApplyInboundResult inbound = await _stores!.InboundMessages.ApplyInboundMessageAsync(org, NewInbound(account, "esc", "u", "e1", "hi", sentAt: At(0))).ConfigureAwait(true);
+        _ = await _stores.Conversations.SetConversationAssigneesAsync(org, inbound.ConversationId, [a]).ConfigureAwait(true);
 
         Assert.Empty(await _routing.ListEscalationCandidatesAsync(org, At(5), 10).ConfigureAwait(true));
         EscalationCandidate candidate = Assert.Single(await _routing.ListEscalationCandidatesAsync(org, At(15), 10).ConfigureAwait(true));
@@ -295,15 +295,15 @@ public sealed class OmniRoutingStoreIntegrationTests : IAsyncLifetime
 
         AutoAssignResult extra = await _routing.TryEscalateAsync(org, inbound.ConversationId, new AutoAssignRequest { Mode = RoutingMode.RoundRobin, Candidates = [a, b] }).ConfigureAwait(true);
         Assert.Equal(b, extra.AssignedMemberId);
-        OmniConversationRecord? stored = await _inbox.GetConversationAsync(org, inbound.ConversationId).ConfigureAwait(true);
+        OmniConversationRecord? stored = await _stores.Conversations.GetConversationAsync(org, inbound.ConversationId).ConfigureAwait(true);
         Assert.Equal([a, b], stored!.AssigneeMemberIds);
         Assert.Equal(1, stored.EscalationCount);
         Assert.Empty(await _routing.ListEscalationCandidatesAsync(org, At(60), 10).ConfigureAwait(true));
 
         // A read by an assignee also removes a conversation from the candidate list.
-        ApplyInboundResult second = await _inbox.ApplyInboundMessageAsync(org, NewInbound(account, "esc2", "u2", "e2", "hi", sentAt: At(0))).ConfigureAwait(true);
-        _ = await _inbox.SetConversationAssigneesAsync(org, second.ConversationId, [a]).ConfigureAwait(true);
-        _ = await _inbox.MarkConversationReadAsync(org, second.ConversationId, new MemberId(a), second.Seq).ConfigureAwait(true);
+        ApplyInboundResult second = await _stores.InboundMessages.ApplyInboundMessageAsync(org, NewInbound(account, "esc2", "u2", "e2", "hi", sentAt: At(0))).ConfigureAwait(true);
+        _ = await _stores.Conversations.SetConversationAssigneesAsync(org, second.ConversationId, [a]).ConfigureAwait(true);
+        _ = await _stores.Conversations.MarkConversationReadAsync(org, second.ConversationId, new MemberId(a), second.Seq).ConfigureAwait(true);
         Assert.DoesNotContain(await _routing.ListEscalationCandidatesAsync(org, At(60), 10).ConfigureAwait(true), c => c.ConversationId == second.ConversationId);
     }
 
@@ -385,7 +385,7 @@ public sealed class OmniRoutingStoreIntegrationTests : IAsyncLifetime
 
     private async Task<Guid> NewConversationAsync(OrganizationId org, Guid account, string thread)
     {
-        ApplyInboundResult result = await _inbox!.ApplyInboundMessageAsync(org, NewInbound(account, thread, "user-" + thread, "msg-" + thread, "xin chào")).ConfigureAwait(false);
+        ApplyInboundResult result = await _stores!.InboundMessages.ApplyInboundMessageAsync(org, NewInbound(account, thread, "user-" + thread, "msg-" + thread, "xin chào")).ConfigureAwait(false);
         return result.ConversationId;
     }
 
@@ -397,7 +397,7 @@ public sealed class OmniRoutingStoreIntegrationTests : IAsyncLifetime
             .ConfigureAwait(false);
 
         Guid accountId = Guid.CreateVersion7();
-        ChannelAccountRecord saved = await _inbox!.UpsertChannelAccountAsync(new ChannelAccountRecord
+        ChannelAccountRecord saved = await _stores!.Accounts.UpsertChannelAccountAsync(new ChannelAccountRecord
         {
             OrganizationId = org,
             Id = accountId,

@@ -562,8 +562,8 @@ public sealed class OmniRoutingServiceTests
             UpdatedAt = _time.GetUtcNow(),
         });
 
-        _service = new OmniRoutingService(_store, _routing, _identity, _realtime, _presence, _time, NullLogger<OmniRoutingService>.Instance);
-        _inbox = new OmnichannelService(_store, _identity, _realtime, _time, NullLogger<OmnichannelService>.Instance, _routing);
+        _service = new OmniRoutingService(_store, _store, _routing, _identity, _realtime, _presence, _time, NullLogger<OmniRoutingService>.Instance);
+        _inbox = OmnichannelServiceComposer.Create(_store, _identity, _realtime, _time, _routing);
         return _service;
     }
 

@@ -7,6 +7,7 @@ using System.Linq;
 using System.Reflection;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence;
+using Nx.Infrastructure.Persistence.Omnichannel;
 using Xunit;
 
 namespace Nx.Application.Tests;

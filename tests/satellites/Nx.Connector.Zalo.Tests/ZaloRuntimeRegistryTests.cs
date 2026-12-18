@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
-using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Zalo.Inbound;
 using Nx.Connector.Zalo.Runtime;
 using Nx.Connector.Zalo.Security;
@@ -27,7 +27,8 @@ public sealed class ZaloRuntimeRegistryTests : IDisposable
     private readonly OrganizationId _org = OrganizationId.NewVersion7();
     private readonly Guid _account = Guid.CreateVersion7();
     private readonly SessionMaterialProtector _protector = new(TestData.NewKey());
-    private readonly IOmnichannelStore _store = Substitute.For<IOmnichannelStore>();
+    private readonly IChannelAccountStore _accounts = Substitute.For<IChannelAccountStore>();
+    private readonly IInboundEventStore _inboundEvents = Substitute.For<IInboundEventStore>();
     private readonly IZaloSessionApi _api = Substitute.For<IZaloSessionApi>();
     private readonly IZaloClient _client = Substitute.For<IZaloClient>();
     private readonly IZaloLeaseManager _leases = Substitute.For<IZaloLeaseManager>();
@@ -40,17 +41,17 @@ public sealed class ZaloRuntimeRegistryTests : IDisposable
         IZaloClientFactory factory = Substitute.For<IZaloClientFactory>();
         _ = factory.Create(Arg.Any<IWebProxy?>()).Returns(_client);
         ZaloRuntimeServices services = new(
-            _store,
+            _accounts,
             _protector,
             factory,
             _api,
-            new ZaloInboundMapper(_store, NullLogger.Instance),
+            new ZaloInboundMapper(_inboundEvents, NullLogger.Instance),
             _time,
             NullLogger.Instance);
 
-        _ = _store.GetSessionMaterialAsync(_org, _account, Arg.Any<CancellationToken>())
+        _ = _accounts.GetSessionMaterialAsync(_org, _account, Arg.Any<CancellationToken>())
             .Returns(_protector.Protect(_org, _account, TestData.Material()));
-        _ = _store.GetChannelAccountAsync(_org, _account, Arg.Any<CancellationToken>())
+        _ = _accounts.GetChannelAccountAsync(_org, _account, Arg.Any<CancellationToken>())
             .Returns(TestData.Account(_org, _account));
         _ = _leases.TryAcquireAsync("uid-1", Arg.Any<CancellationToken>()).Returns(true);
         _ = _leases.ReleaseAsync("uid-1", Arg.Any<CancellationToken>()).Returns(call =>

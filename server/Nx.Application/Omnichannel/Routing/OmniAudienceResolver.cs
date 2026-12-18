@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Routing;
@@ -15,22 +16,22 @@ namespace Nx.Application.Omnichannel.Routing;
 /// <summary>Resolves the visibility mode and assignees of a conversation for per-connection realtime filtering.</summary>
 public sealed class OmniAudienceResolver : IOmniAudienceResolver
 {
-    private readonly IOmnichannelStore _store;
+    private readonly IConversationStore _conversations;
     private readonly IOmniRoutingStore _routing;
 
     /// <summary>Initializes a new <see cref="OmniAudienceResolver"/>.</summary>
-    public OmniAudienceResolver(IOmnichannelStore store, IOmniRoutingStore routing)
+    public OmniAudienceResolver(IConversationStore conversations, IOmniRoutingStore routing)
     {
-        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(conversations);
         ArgumentNullException.ThrowIfNull(routing);
-        _store = store;
+        _conversations = conversations;
         _routing = routing;
     }
 
     /// <inheritdoc />
     public async Task<OmniAudience> ResolveAsync(OrganizationId organizationId, Guid conversationId, CancellationToken ct = default)
     {
-        OmniConversationRecord? conversation = await _store
+        OmniConversationRecord? conversation = await _conversations
             .GetConversationAsync(organizationId, conversationId, ct)
             .ConfigureAwait(false);
         if (conversation is null)

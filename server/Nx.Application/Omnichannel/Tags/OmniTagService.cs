@@ -11,6 +11,7 @@ using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
@@ -39,7 +40,7 @@ public sealed class OmniTagService : IOmniTagService
     public const int MaxTagsPerConversation = 50;
 
     private readonly IOmniTagStore _tags;
-    private readonly IOmnichannelStore _store;
+    private readonly IConversationStore _conversations;
     private readonly IOmniRoutingStore _routing;
     private readonly IMemberDirectoryReader _members;
     private readonly IOmnichannelRealtimeNotifier _realtime;
@@ -49,7 +50,7 @@ public sealed class OmniTagService : IOmniTagService
     /// <summary>Initializes a new <see cref="OmniTagService"/>.</summary>
     public OmniTagService(
         IOmniTagStore tags,
-        IOmnichannelStore store,
+        IConversationStore conversations,
         IOmniRoutingStore routing,
         IMemberDirectoryReader members,
         IOmnichannelRealtimeNotifier realtime,
@@ -57,7 +58,7 @@ public sealed class OmniTagService : IOmniTagService
         ILogger<OmniTagService> logger)
     {
         ArgumentNullException.ThrowIfNull(tags);
-        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(conversations);
         ArgumentNullException.ThrowIfNull(routing);
         ArgumentNullException.ThrowIfNull(members);
         ArgumentNullException.ThrowIfNull(realtime);
@@ -65,7 +66,7 @@ public sealed class OmniTagService : IOmniTagService
         ArgumentNullException.ThrowIfNull(logger);
 
         _tags = tags;
-        _store = store;
+        _conversations = conversations;
         _routing = routing;
         _members = members;
         _realtime = realtime;
@@ -295,7 +296,7 @@ public sealed class OmniTagService : IOmniTagService
     {
         for (int i = 0; i < conversationIds.Count; i++)
         {
-            OmniConversationRecord? conversation = await _store
+            OmniConversationRecord? conversation = await _conversations
                 .GetConversationAsync(context.OrganizationId, conversationIds[i], ct)
                 .ConfigureAwait(false);
             if (conversation is null || !await OmniAccess.CanSeeAsync(_routing, context, conversation, ct).ConfigureAwait(false))
@@ -342,7 +343,7 @@ public sealed class OmniTagService : IOmniTagService
                 .ConfigureAwait(false);
             for (int i = 0; i < conversationIds.Count; i++)
             {
-                OmniConversationSummary? summary = await _store
+                OmniConversationSummary? summary = await _conversations
                     .GetConversationSummaryAsync(organizationId, MemberId.Empty, conversationIds[i], ct)
                     .ConfigureAwait(false);
                 if (summary is null)

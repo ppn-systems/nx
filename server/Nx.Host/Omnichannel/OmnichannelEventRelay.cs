@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
@@ -33,24 +34,32 @@ internal sealed class OmnichannelEventRelay
     /// <summary>Notification channel fired when a message's delivery state changes.</summary>
     public const string DeliveryChannel = "nx_omni_delivery";
 
-    private readonly IOmnichannelStore _store;
+    private readonly IChannelAccountStore _accounts;
+    private readonly IConnectorCommandStore _commands;
+    private readonly IMessageStore _messages;
     private readonly IPostgresNotificationListener _listener;
     private readonly IOmnichannelRealtimeNotifier _realtime;
     private readonly ILogger _logger;
 
     /// <summary>Initializes a new <see cref="OmnichannelEventRelay"/>.</summary>
     public OmnichannelEventRelay(
-        IOmnichannelStore store,
+        IChannelAccountStore accounts,
+        IConnectorCommandStore commands,
+        IMessageStore messages,
         IPostgresNotificationListener listener,
         IOmnichannelRealtimeNotifier realtime,
         ILogger logger)
     {
-        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(accounts);
+        ArgumentNullException.ThrowIfNull(commands);
+        ArgumentNullException.ThrowIfNull(messages);
         ArgumentNullException.ThrowIfNull(listener);
         ArgumentNullException.ThrowIfNull(realtime);
         ArgumentNullException.ThrowIfNull(logger);
 
-        _store = store;
+        _accounts = accounts;
+        _commands = commands;
+        _messages = messages;
         _listener = listener;
         _realtime = realtime;
         _logger = logger;
@@ -137,7 +146,7 @@ internal sealed class OmnichannelEventRelay
 
     private async Task RelayCommandResultAsync(OrganizationId organizationId, Guid commandId, CancellationToken ct)
     {
-        ConnectorCommandRecord? command = await _store.GetConnectorCommandAsync(organizationId, commandId, ct).ConfigureAwait(false);
+        ConnectorCommandRecord? command = await _commands.GetConnectorCommandAsync(organizationId, commandId, ct).ConfigureAwait(false);
         if (command is null
             || command.Kind != ConnectorCommandKind.StartQrLogin
             || command.ChannelKind != ChannelKind.ZaloPersonal)
@@ -179,7 +188,7 @@ internal sealed class OmnichannelEventRelay
 
     private async Task RelayAccountAsync(OrganizationId organizationId, Guid accountId, CancellationToken ct)
     {
-        ChannelAccountRecord? account = await _store.GetChannelAccountAsync(organizationId, accountId, ct).ConfigureAwait(false);
+        ChannelAccountRecord? account = await _accounts.GetChannelAccountAsync(organizationId, accountId, ct).ConfigureAwait(false);
         if (account is not null)
         {
             await _realtime.PublishChannelAccountStatusChangedAsync(organizationId, account, ct).ConfigureAwait(false);
@@ -188,7 +197,7 @@ internal sealed class OmnichannelEventRelay
 
     private async Task RelayDeliveryAsync(OrganizationId organizationId, Guid conversationId, long seq, CancellationToken ct)
     {
-        OmniMessageRecord? message = await _store
+        OmniMessageRecord? message = await _messages
             .GetMessageBySeqAsync(organizationId, conversationId, seq, ct)
             .ConfigureAwait(false);
         if (message is { Direction: MessageDirection.Outbound })

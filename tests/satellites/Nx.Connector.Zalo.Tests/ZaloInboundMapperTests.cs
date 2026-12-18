@@ -6,7 +6,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
-using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Zalo.Inbound;
 using Nx.Domain.Identifiers;
 using Nx.Infrastructure.Omnichannel;
@@ -52,7 +52,7 @@ public sealed class ZaloInboundMapperTests
     [Fact]
     public async Task RawJson_IsNeverSerialized()
     {
-        IOmnichannelStore store = Substitute.For<IOmnichannelStore>();
+        IInboundEventStore store = Substitute.For<IInboundEventStore>();
         string? captured = null;
         _ = store.TryEnqueueInboundEventAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Do<string>(j => captured = j), Arg.Any<System.Threading.CancellationToken>())
             .Returns(true);
@@ -71,7 +71,7 @@ public sealed class ZaloInboundMapperTests
     [Fact]
     public async Task GroupEvent_IsCounted_AndNeverEnqueued()
     {
-        IOmnichannelStore store = Substitute.For<IOmnichannelStore>();
+        IInboundEventStore store = Substitute.For<IInboundEventStore>();
         ZaloInboundMapper mapper = new(store, NullLogger.Instance);
 
         InboundOutcome outcome = await mapper
