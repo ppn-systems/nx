@@ -169,39 +169,45 @@ public sealed class MessageActionsAndMentionTests
                     };
 
                     window.Show();
-                    window.UpdateLayout();
+                    try
+                    {
+                        window.UpdateLayout();
 
-                    msg.ShareCommand!.Execute(null);
-                    Assert.True(ws.ShareModal.IsOpen);
-                    window.UpdateLayout();
-                    ws.ShareModal.CloseCommand.Execute(null);
+                        msg.ShareCommand!.Execute(null);
+                        Assert.True(ws.ShareModal.IsOpen);
+                        window.UpdateLayout();
+                        ws.ShareModal.CloseCommand.Execute(null);
 
-                    msg.ViewDetailsCommand!.Execute(null);
-                    Assert.True(ws.IsMessageDetailsOpen);
-                    window.UpdateLayout();
-                    ws.CloseMessageDetailsCommand.Execute(null);
+                        msg.ViewDetailsCommand!.Execute(null);
+                        Assert.True(ws.IsMessageDetailsOpen);
+                        window.UpdateLayout();
+                        ws.CloseMessageDetailsCommand.Execute(null);
 
-                    ws.ToggleFormattingToolbarCommand.Execute(null);
-                    Assert.True(ws.IsFormattingToolbarOpen);
-                    ws.PollModal.Open();
-                    Assert.True(ws.PollModal.IsOpen);
-                    window.UpdateLayout();
-                    ws.PollModal.CloseCommand.Execute(null);
+                        ws.ToggleFormattingToolbarCommand.Execute(null);
+                        Assert.True(ws.IsFormattingToolbarOpen);
+                        ws.PollModal.Open();
+                        Assert.True(ws.PollModal.IsOpen);
+                        window.UpdateLayout();
+                        ws.PollModal.CloseCommand.Execute(null);
 
-                    ws.AttachCapturedScreenshot(
-                        ChatAttachmentPreview.Create(Guid.Empty, "clip.png", "image/png", 8, [1, 2, 3, 4], 10, 10),
-                        null);
-                    Assert.True(ws.HasPendingAttachment);
-                    window.UpdateLayout();
-                    ws.ClearPendingAttachmentCommand.Execute(null);
+                        ws.AttachCapturedScreenshot(
+                            ChatAttachmentPreview.Create(Guid.Empty, "clip.png", "image/png", 8, [1, 2, 3, 4], 10, 10),
+                            null);
+                        Assert.True(ws.HasPendingAttachment);
+                        window.UpdateLayout();
+                        ws.ClearPendingAttachmentCommand.Execute(null);
 
-                    await ws.OpenSendContactModalCommand.ExecuteAsync(null).ConfigureAwait(true);
-                    Assert.True(ws.IsSendContactOpen);
-                    window.UpdateLayout();
-                    ws.CloseSendContactModalCommand.Execute(null);
+                        await ws.OpenSendContactModalCommand.ExecuteAsync(null).ConfigureAwait(true);
+                        Assert.True(ws.IsSendContactOpen);
+                        window.UpdateLayout();
+                        ws.CloseSendContactModalCommand.Execute(null);
 
-                    Assert.True(view.Bounds.Width > 0);
-                    window.Close();
+                        Assert.True(view.Bounds.Width > 0);
+                    }
+                    finally
+                    {
+                        window.Close();
+                    }
                 }
 
                 return true;
@@ -358,100 +364,105 @@ public sealed class MessageActionsAndMentionTests
                             Content = view,
                         };
                         window.Show();
-                        Dispatcher.UIThread.RunJobs();
+                        try
+                        {
+                            Dispatcher.UIThread.RunJobs();
 
-                        WorkspaceViewModel? ws = shell.ActiveWorkspace;
-                        Assert.NotNull(ws);
-                        ws.ComposerText = "Check https://tai-lieu.ppnsystems.vn/tien-do-thang";
-                        await ws.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
-                        Dispatcher.UIThread.RunJobs();
-                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
-                        window.UpdateLayout();
+                            WorkspaceViewModel? ws = shell.ActiveWorkspace;
+                            Assert.NotNull(ws);
+                            ws.ComposerText = "Check https://tai-lieu.ppnsystems.vn/tien-do-thang";
+                            await ws.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+                            Dispatcher.UIThread.RunJobs();
+                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
+                            window.UpdateLayout();
 
-                        RichMessageTextControl? richCtrl = view.GetVisualDescendants()
-                            .OfType<RichMessageTextControl>()
-                            .FirstOrDefault(static c => c.Spans is not null
-                                && c.Spans.Any(static s => s.Kind == MessageTextSpanKind.Link
-                                    && s.Text.Contains("tai-lieu.ppnsystems.vn/tien-do-thang", StringComparison.Ordinal)));
-                        Assert.NotNull(richCtrl);
+                            RichMessageTextControl? richCtrl = view.GetVisualDescendants()
+                                .OfType<RichMessageTextControl>()
+                                .FirstOrDefault(static c => c.Spans is not null
+                                    && c.Spans.Any(static s => s.Kind == MessageTextSpanKind.Link
+                                        && s.Text.Contains("tai-lieu.ppnsystems.vn/tien-do-thang", StringComparison.Ordinal)));
+                            Assert.NotNull(richCtrl);
 
-                        SelectableTextBlock? textHost = richCtrl.FindControl<SelectableTextBlock>("TextHost");
-                        Assert.NotNull(textHost);
+                            SelectableTextBlock? textHost = richCtrl.FindControl<SelectableTextBlock>("TextHost");
+                            Assert.NotNull(textHost);
 
-                        Rect linkRect = textHost.TextLayout.HitTestTextPosition(10);
-                        Point linkPoint = new(
-                            linkRect.X + Math.Max(2.0, linkRect.Width * 0.5) + textHost.Padding.Left,
-                            linkRect.Y + (linkRect.Height * 0.5) + textHost.Padding.Top);
+                            Rect linkRect = textHost.TextLayout.HitTestTextPosition(10);
+                            Point linkPoint = new(
+                                linkRect.X + Math.Max(2.0, linkRect.Width * 0.5) + textHost.Padding.Left,
+                                linkRect.Y + (linkRect.Height * 0.5) + textHost.Padding.Top);
 
-                        Point linkRootPoint = textHost.TranslatePoint(linkPoint, window) ?? linkPoint;
-                        Pointer pointer = new(1, PointerType.Mouse, isPrimary: true);
-                        textHost.RaiseEvent(new PointerEventArgs(
-                            InputElement.PointerMovedEvent,
-                            textHost,
-                            pointer,
-                            window,
-                            linkRootPoint,
-                            timestamp: 1,
-                            new PointerPointProperties(),
-                            KeyModifiers.None));
-                        Assert.Equal(StandardCursorType.Hand.ToString(), textHost.Cursor?.ToString());
+                            Point linkRootPoint = textHost.TranslatePoint(linkPoint, window) ?? linkPoint;
+                            Pointer pointer = new(1, PointerType.Mouse, isPrimary: true);
+                            textHost.RaiseEvent(new PointerEventArgs(
+                                InputElement.PointerMovedEvent,
+                                textHost,
+                                pointer,
+                                window,
+                                linkRootPoint,
+                                timestamp: 1,
+                                new PointerPointProperties(),
+                                KeyModifiers.None));
+                            Assert.Equal(StandardCursorType.Hand.ToString(), textHost.Cursor?.ToString());
 
-                        textHost.RaiseEvent(new PointerPressedEventArgs(
-                            textHost,
-                            pointer,
-                            window,
-                            linkRootPoint,
-                            timestamp: 2,
-                            new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed),
-                            KeyModifiers.None,
-                            clickCount: 1));
-                        textHost.RaiseEvent(new PointerReleasedEventArgs(
-                            textHost,
-                            pointer,
-                            window,
-                            linkRootPoint,
-                            timestamp: 3,
-                            new PointerPointProperties(RawInputModifiers.None, PointerUpdateKind.LeftButtonReleased),
-                            KeyModifiers.None,
-                            MouseButton.Left));
+                            textHost.RaiseEvent(new PointerPressedEventArgs(
+                                textHost,
+                                pointer,
+                                window,
+                                linkRootPoint,
+                                timestamp: 2,
+                                new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed),
+                                KeyModifiers.None,
+                                clickCount: 1));
+                            textHost.RaiseEvent(new PointerReleasedEventArgs(
+                                textHost,
+                                pointer,
+                                window,
+                                linkRootPoint,
+                                timestamp: 3,
+                                new PointerPointProperties(RawInputModifiers.None, PointerUpdateKind.LeftButtonReleased),
+                                KeyModifiers.None,
+                                MouseButton.Left));
 
-                        _ = Assert.Single(launched);
-                        Assert.Equal("https://tai-lieu.ppnsystems.vn/tien-do-thang", launched[0].AbsoluteUri);
+                            _ = Assert.Single(launched);
+                            Assert.Equal("https://tai-lieu.ppnsystems.vn/tien-do-thang", launched[0].AbsoluteUri);
 
-                        // Clicking plain prefix character 0 must not launch a link.
-                        Rect plainRect = textHost.TextLayout.HitTestTextPosition(0);
-                        Point plainPoint = new(
-                            plainRect.X + 1.0 + textHost.Padding.Left,
-                            plainRect.Y + (plainRect.Height * 0.5) + textHost.Padding.Top);
-                        Point plainRootPoint = textHost.TranslatePoint(plainPoint, window) ?? plainPoint;
-                        textHost.RaiseEvent(new PointerPressedEventArgs(
-                            textHost,
-                            pointer,
-                            window,
-                            plainRootPoint,
-                            timestamp: 4,
-                            new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed),
-                            KeyModifiers.None,
-                            clickCount: 1));
-                        textHost.RaiseEvent(new PointerReleasedEventArgs(
-                            textHost,
-                            pointer,
-                            window,
-                            plainRootPoint,
-                            timestamp: 5,
-                            new PointerPointProperties(RawInputModifiers.None, PointerUpdateKind.LeftButtonReleased),
-                            KeyModifiers.None,
-                            MouseButton.Left));
-                        _ = Assert.Single(launched);
+                            // Clicking plain prefix character 0 must not launch a link.
+                            Rect plainRect = textHost.TextLayout.HitTestTextPosition(0);
+                            Point plainPoint = new(
+                                plainRect.X + 1.0 + textHost.Padding.Left,
+                                plainRect.Y + (plainRect.Height * 0.5) + textHost.Padding.Top);
+                            Point plainRootPoint = textHost.TranslatePoint(plainPoint, window) ?? plainPoint;
+                            textHost.RaiseEvent(new PointerPressedEventArgs(
+                                textHost,
+                                pointer,
+                                window,
+                                plainRootPoint,
+                                timestamp: 4,
+                                new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed),
+                                KeyModifiers.None,
+                                clickCount: 1));
+                            textHost.RaiseEvent(new PointerReleasedEventArgs(
+                                textHost,
+                                pointer,
+                                window,
+                                plainRootPoint,
+                                timestamp: 5,
+                                new PointerPointProperties(RawInputModifiers.None, PointerUpdateKind.LeftButtonReleased),
+                                KeyModifiers.None,
+                                MouseButton.Left));
+                            _ = Assert.Single(launched);
 
-                        // SharedLinks drawer item opens external link via OpenExternalLinkCommand.
-                        SharedMediaEntryViewModel? sharedLink = ws.SharedLinksPreview
-                            .FirstOrDefault(static l => l.FileName.Contains("tai-lieu.ppnsystems.vn", StringComparison.Ordinal));
-                        Assert.NotNull(sharedLink);
-                        sharedLink.OpenExternalLinkCommand.Execute(null);
-                        Assert.Equal(2, launched.Count);
-
-                        window.Close();
+                            // SharedLinks drawer item opens external link via OpenExternalLinkCommand.
+                            SharedMediaEntryViewModel? sharedLink = ws.SharedLinksPreview
+                                .FirstOrDefault(static l => l.FileName.Contains("tai-lieu.ppnsystems.vn", StringComparison.Ordinal));
+                            Assert.NotNull(sharedLink);
+                            sharedLink.OpenExternalLinkCommand.Execute(null);
+                            Assert.Equal(2, launched.Count);
+                        }
+                        finally
+                        {
+                            window.Close();
+                        }
                     }
                 }
                 finally

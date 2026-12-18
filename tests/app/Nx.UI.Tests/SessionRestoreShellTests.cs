@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.ComponentModel;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading;
@@ -99,8 +100,33 @@ public sealed class SessionRestoreShellTests
             await shell.RestoreLastSessionAsync().ConfigureAwait(true);
             Assert.NotNull(shell.ActiveWorkspace);
 
-            connection.SessionEnded += Raise.Event<Action>();
-            await Spin(() => shell.ActiveWorkspace is null).ConfigureAwait(true);
+            // HasError is the last state RemoveScopeAsync produces, so everything asserted below is settled once it is set.
+            TaskCompletionSource ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            void Handler(object? sender, PropertyChangedEventArgs e)
+            {
+                if (shell.ChooseServer.HasError)
+                {
+                    _ = ended.TrySetResult();
+                }
+            }
+
+            shell.ChooseServer.PropertyChanged += Handler;
+            try
+            {
+                if (shell.ChooseServer.HasError)
+                {
+                    _ = ended.TrySetResult();
+                }
+
+                connection.SessionEnded += Raise.Event<Action>();
+                await ended.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+            }
+            finally
+            {
+                shell.ChooseServer.PropertyChanged -= Handler;
+            }
+
+            Assert.Null(shell.ActiveWorkspace);
 
             Assert.True(shell.IsShowingChooseServer);
             Assert.True(shell.ChooseServer.HasError);
@@ -132,16 +158,6 @@ public sealed class SessionRestoreShellTests
 #pragma warning restore CA2012
             Assert.True(shell.IsShowingChooseServer);
             Assert.False(shell.ChooseServer.HasError);
-        }
-    }
-
-    private static async Task Spin(Func<bool> condition)
-    {
-        System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
-        while (!condition())
-        {
-            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), "timed out");
-            await Task.Yield();
         }
     }
 

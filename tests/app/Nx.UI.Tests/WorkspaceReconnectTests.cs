@@ -4,7 +4,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
@@ -51,7 +50,31 @@ public sealed class WorkspaceReconnectTests
     [Fact]
     public async Task ConnectionRestored_RunsNetworkSyncOnce()
     {
-        IWorkspaceSession session = CreateSession(withConnection: true);
+        int loadRoomsCalls = 0;
+        TaskCompletionSource firstCall = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource syncFinished = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        IWorkspaceSession session = CreateSession(
+            withConnection: true,
+            loadRooms: async () =>
+            {
+                if (Interlocked.Increment(ref loadRoomsCalls) == 1)
+                {
+                    _ = firstCall.TrySetResult();
+                    await release.Task.ConfigureAwait(false);
+                }
+
+                return [CreateRoom()];
+            });
+
+        // LoadMembersAsync is the last unconditional session call of the network sync; nothing after it awaits.
+        _ = session.LoadMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(callInfo =>
+        {
+            _ = syncFinished.TrySetResult();
+            return Task.FromResult<IReadOnlyList<ConversationMemberItem>>([]);
+        });
+
         ISessionConnectionWorkspaceSession connection = (ISessionConnectionWorkspaceSession)session;
         _ = connection.ConnectionState.Returns(WorkspaceConnectionState.Reconnecting);
 
@@ -59,16 +82,20 @@ public sealed class WorkspaceReconnectTests
         await using (vm.ConfigureAwait(true))
         {
             await vm.InitializeAsync().ConfigureAwait(true);
+            // Initialization while reconnecting must not hit the network; start counting from the restore.
+            Assert.Equal(0, Volatile.Read(ref loadRoomsCalls));
 
             _ = connection.ConnectionState.Returns(WorkspaceConnectionState.Connected);
             connection.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Connected);
-            await Spin(() => session.ReceivedCalls().Any(IsLoadRooms)).ConfigureAwait(true);
-            for (int i = 0; i < 200; i++)
-            {
-                await Task.Yield();
-            }
+            await firstCall.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
 
-            Assert.Equal(1, session.ReceivedCalls().Count(IsLoadRooms));
+            // A second restore while the first resync is still in flight must be swallowed by the guard.
+            connection.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Connected);
+
+            release.SetResult();
+            await syncFinished.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+
+            Assert.Equal(1, Volatile.Read(ref loadRoomsCalls));
             Assert.False(vm.IsReconnecting);
         }
     }
@@ -108,27 +135,11 @@ public sealed class WorkspaceReconnectTests
         }
     }
 
-    private static bool IsLoadRooms(NSubstitute.Core.ICall call) => call.GetMethodInfo().Name == nameof(IWorkspaceSession.LoadRoomsAsync);
-
-    private static async Task Spin(Func<bool> condition)
-    {
-        System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
-        while (!condition())
-        {
-            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), "timed out");
-            await Task.Yield();
-        }
-    }
-
     private WorkspaceViewModel Create(IWorkspaceSession session)
         => new(session, new SynchronousUIDispatcher(), _loc, new InMemoryFilePickerService(), _time);
 
-    private static IWorkspaceSession CreateSession(bool withConnection)
-    {
-        IWorkspaceSession session = withConnection
-            ? Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>()
-            : Substitute.For<IWorkspaceSession>();
-        ConversationRoomItem room = new()
+    private static ConversationRoomItem CreateRoom()
+        => new()
         {
             RoomId = s_room,
             Section = WorkspaceSection.InternalChat,
@@ -137,6 +148,13 @@ public sealed class WorkspaceReconnectTests
             LastSeq = 1,
             LastActivityAtUtc = new DateTimeOffset(2026, 12, 18, 13, 0, 0, TimeSpan.Zero),
         };
+
+    private static IWorkspaceSession CreateSession(bool withConnection, Func<Task<IReadOnlyList<ConversationRoomItem>>>? loadRooms = null)
+    {
+        IWorkspaceSession session = withConnection
+            ? Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>()
+            : Substitute.For<IWorkspaceSession>();
+        ConversationRoomItem room = CreateRoom();
         _ = session.Account.Returns(new ServerAccountDescriptor
         {
             ScopeKey = "0123456789abcdef",
@@ -157,7 +175,9 @@ public sealed class WorkspaceReconnectTests
         _ = session.LoadSavedAttachmentPathsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyDictionary<Guid, string>>(new Dictionary<Guid, string>()));
         _ = session.LoadCachedMessagesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([]));
         _ = session.LoadCachedMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationMemberItem>>([]));
-        _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));
+        _ = loadRooms is null
+            ? session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]))
+            : session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(_ => loadRooms());
         _ = session.LoadMessagesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([]));
         _ = session.LoadMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationMemberItem>>([]));
         _ = session.LoadQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new LoadQuickRepliesResult(OpStatus.Ok, [])));
