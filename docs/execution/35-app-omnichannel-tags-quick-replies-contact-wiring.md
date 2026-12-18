@@ -32,6 +32,12 @@
 > - `tests/app/Nx.UI.Tests/Omnichannel*Tests.cs` (new files `OmnichannelTagsWiringTests.cs`, `OmnichannelQuickReplyWiringTests.cs`, `OmnichannelContactWiringTests.cs`)
 > - `tests/app/Nx.UI.Tests/SocketWorkspaceOmnichannelTests.cs`, `tests/app/Nx.UI.Tests/OmnichannelDetailsAndToolbarTests.cs`, `tests/app/Nx.UI.Tests/LocalizationResxTests.cs` (only to adapt existing assertions)
 > - `docs/execution/35-app-omnichannel-tags-quick-replies-contact-wiring.md`
+> - Coordinator amendment (issue #64):
+> - `tests/app/Nx.UI.Tests/SettingsViewModelTests.cs`
+> - `ui/Nx.UI.Core/Services/ShowcaseWorkspaceSession.cs`
+> - `ui/Nx.UI.Components/Views/ConversationListView.axaml`
+>
+> **Coordinator decision (issue #64):** all three items are in scope. (1) Update the `SecondScopeSession` wrapper in `SettingsViewModelTests.cs`. (2) Change `LoadQuickRepliesAsync` to the typed result everywhere, including `ShowcaseWorkspaceSession.cs`, and surface the `OmnichannelLoadFailed` line, with a view-model test. (3) Hide the manage-labels entry button in `ConversationListView.axaml` when the caller cannot manage, with a view-model test for the bound property.
 >
 > Note: the task brief named `tests/app/Nx.Socket.Tests`; that project does not exist. The client socket tests live in `tests/client/Nx.Socket.Tests` (moved by prompt 25), and that is the path declared here.
 
