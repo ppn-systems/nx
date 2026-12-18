@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Collections.Concurrent;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
@@ -19,6 +20,7 @@ internal sealed class WorkspaceObjectTransferService : IDisposable
 {
     private readonly IStorageSocketClient _socket;
     private readonly SidecarStorageHttpClient _storageClient;
+    private readonly ConcurrentDictionary<Guid, Task<byte[]?>> _inflight = new();
 
     public WorkspaceObjectTransferService(
         IStorageSocketClient socket,
@@ -70,6 +72,13 @@ internal sealed class WorkspaceObjectTransferService : IDisposable
         return (commitStatus, commitStatus == OpStatus.Ok ? ticket.ObjectId : Guid.Empty);
     }
 
+    public bool IsCached(Guid objectId) => _storageClient.Cache.Contains(objectId);
+
+    public Task<byte[]?> TryReadCachedAsync(Guid objectId, CancellationToken ct = default)
+        => objectId == Guid.Empty
+            ? Task.FromResult<byte[]?>(null)
+            : _storageClient.Cache.TryReadAsync(objectId, ct);
+
     public Task<byte[]?> DownloadBytesAsync(Guid objectId, CancellationToken ct = default)
     {
         if (objectId == Guid.Empty)
@@ -77,21 +86,35 @@ internal sealed class WorkspaceObjectTransferService : IDisposable
             return Task.FromResult<byte[]?>(null);
         }
 
-        return _storageClient.DownloadAsync(
-            objectId,
-            async token =>
-            {
-                ObjectDownloadTicketOutcome ticket = await _socket
-                    .RequestObjectDownloadAsync(objectId, token)
-                    .ConfigureAwait(false);
-                if (!ticket.IsOk || string.IsNullOrWhiteSpace(ticket.SidecarBaseUrl) || string.IsNullOrWhiteSpace(ticket.PresignTicket))
-                {
-                    return null;
-                }
+        return _inflight.GetOrAdd(objectId, id => this.RunDownloadAsync(id, ct));
+    }
 
-                return (ticket.SidecarBaseUrl, ticket.PresignTicket);
-            },
-            ct);
+    private async Task<byte[]?> RunDownloadAsync(Guid objectId, CancellationToken ct)
+    {
+        try
+        {
+            // Yield so the dictionary entry exists before any synchronous completion removes it.
+            await Task.Yield();
+            return await _storageClient.DownloadAsync(
+                objectId,
+                async token =>
+                {
+                    ObjectDownloadTicketOutcome ticket = await _socket
+                        .RequestObjectDownloadAsync(objectId, token)
+                        .ConfigureAwait(false);
+                    if (!ticket.IsOk || string.IsNullOrWhiteSpace(ticket.SidecarBaseUrl) || string.IsNullOrWhiteSpace(ticket.PresignTicket))
+                    {
+                        return null;
+                    }
+
+                    return (ticket.SidecarBaseUrl, ticket.PresignTicket);
+                },
+                ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _ = _inflight.TryRemove(objectId, out _);
+        }
     }
 
     public async Task<(byte[]? AvatarBytes, byte[]? CoverBytes)> DownloadProfileMediaAsync(
