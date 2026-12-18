@@ -844,6 +844,80 @@ async function main() {
             }
         }
 
+        // ---- Optional (NX_SMOKE_SHOTS): every channel state at 360 / 768 / 1280 px in light and dark: empty list, Active,
+        // NeedsRelogin and Disabled rows, the QR dialog (pending, expired, account mismatch), routing and the splash.
+        if (process.env.NX_SMOKE_SHOTS) {
+            const dir = process.env.NX_SMOKE_SHOTS;
+            const insertAccount = (name, uid, state, reason) => psql(pg, 'nx_admin_smoke',
+                "INSERT INTO omni_channel_account (organization_id, id, channel_kind, display_name, external_account_uid, state, state_reason, created_by_member_id) " +
+                `SELECT o.id, gen_random_uuid(), 1, '${name}', '${uid}', ${state}, '${reason ?? ''}', m.id ` +
+                `FROM organization o JOIN member m ON m.organization_id = o.id WHERE o.slug = '${ORG}' AND m.email_normalized = '${OWNER_EMAIL}'`);
+            for (const scheme of ['light', 'dark']) {
+                for (const width of [360, 768, 1280]) {
+                    const name = `states-${scheme}-${width}`;
+                    const ctx = await browser.newContext({ locale: 'vi-VN', colorScheme: scheme, viewport: { width, height: 800 } });
+                    const sp = await ctx.newPage();
+                    watch(sp);
+                    const overflowOf = () => sp.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+                    const snap = async (label, full = true) => {
+                        await sleep(500);
+                        await sp.screenshot({ path: join(dir, `${name}-${label}.png`), fullPage: full });
+                        const overflow = await overflowOf();
+                        check(`${name} ${label}: no horizontal page overflow`, overflow <= 0, `overflow ${overflow}px`);
+                    };
+                    await sp.goto(`${site.base}/login`);
+                    await sp.waitForSelector('#login-submit', { timeout: 60000 });
+                    await signIn(sp, site.base);
+                    await sp.waitForSelector(`td.member-name:has-text("${OWNER_NAME}")`, { timeout: 60000 });
+                    psql(pg, 'nx_admin_smoke', 'TRUNCATE omni_channel_account CASCADE');
+                    await sp.goto(`${site.base}/channels`);
+                    await sp.waitForSelector('.state--empty', { timeout: 60000 });
+                    await snap('channels-empty');
+                    insertAccount('Zalo Hoat Dong', 'shot-active', 2, null);
+                    insertAccount('Zalo Het Phien', 'shot-relogin', 4, 'session_expired');
+                    insertAccount('Zalo Da Tat', 'shot-disabled', 5, null);
+                    await sp.reload();
+                    await sp.waitForSelector('tr:has(td.channel-name:has-text("Zalo Het Phien"))', { timeout: 60000 });
+                    await snap('channels-rows');
+                    await sp.click('tr:has(td.channel-name:has-text("Zalo Het Phien")) .act-relogin');
+                    await sp.waitForSelector('#zalo-start');
+                    await snap('qr-warning', false);
+                    const before = commandCount(pg);
+                    await sp.check('#zalo-ack');
+                    await sp.click('#zalo-start');
+                    await waitForNewCommand(pg, before);
+                    emulateConnector(pg, { status: 'PENDING', qrImageBase64: standInQrPngBase64(), expiresAtUnixMs: Date.now() + 170000 });
+                    await sp.waitForSelector('#zalo-qr', { timeout: 15000 });
+                    await snap('qr-pending', false);
+                    emulateConnector(pg, { status: 'EXPIRED' }, 3);
+                    await sp.waitForSelector('#zalo-retry', { timeout: 15000 });
+                    await snap('qr-expired', false);
+                    await sp.click('#zalo-retry');
+                    await waitForNewCommand(pg, before + 1);
+                    emulateConnector(pg, { status: 'ACCOUNT_MISMATCH' }, 3);
+                    await sp.waitForFunction(() => /Channels_Login_AccountMismatch|khác|không khớp/i.test(document.getElementById('zalo-login-status')?.textContent ?? ''), null, { timeout: 15000 });
+                    await snap('qr-mismatch', false);
+                    await sp.click('#zalo-close');
+                    await sp.waitForSelector('.backdrop', { state: 'detached', timeout: 10000 });
+                    await sp.click('tr:has(td.channel-name:has-text("Zalo Hoat Dong")) .act-routing');
+                    await sp.waitForSelector('#routing-form', { timeout: 30000 });
+                    await snap('routing');
+                    await ctx.close();
+
+                    const splashCtx = await browser.newContext({ locale: 'vi-VN', colorScheme: scheme, viewport: { width, height: 800 } });
+                    const splash = await splashCtx.newPage();
+                    await splash.route('**/_framework/**', () => { /* never answered: the app stays on the splash */ });
+                    await splash.goto(`${site.base}/`, { waitUntil: 'commit' });
+                    await splash.waitForSelector('#boot-text', { state: 'attached', timeout: 30000 });
+                    await splash.evaluate(() => { document.documentElement.classList.add('boot-visible'); document.getElementById('boot-text').textContent = 'Đang khởi động… 40%'; document.getElementById('boot-fill').style.width = '40%'; });
+                    await sleep(700);
+                    await splash.screenshot({ path: join(dir, `${name}-splash.png`) });
+                    await splashCtx.close();
+                }
+            }
+            psql(pg, 'nx_admin_smoke', 'TRUNCATE omni_channel_account CASCADE');
+        }
+
         const bad = consoleLines.filter(line => /OWNER_PASSWORD|Smoke-Owner/.test(line));
         check('the browser console never shows the password', bad.length === 0);
         log('SMOKE PASSED');

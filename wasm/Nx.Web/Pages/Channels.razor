@@ -157,6 +157,7 @@
     public void Dispose()
     {
         Screen.Changed -= OnChanged;
+        _ = Screen.ZaloLogin.CloseAsync();
         _ = Updates.SetBusyAsync("channels", false);
     }
 }

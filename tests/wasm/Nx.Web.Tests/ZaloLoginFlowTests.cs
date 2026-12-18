@@ -312,6 +312,24 @@ public sealed class ZaloLoginFlowTests
     }
 
     [Fact]
+    public async Task NavigatingAway_CancelsOnceAndStopsTheTick()
+    {
+        Harness h = new();
+        await h.DriveToAsync(ZaloLoginPhase.Pending);
+        int changes = 0;
+        h.Flow.Changed += () => changes++;
+
+        await h.Flow.CloseAsync();
+        int afterClose = changes;
+        h.Time.Advance(TimeSpan.FromSeconds(30));
+
+        _ = await h.Client.Received(1).CancelZaloQrLoginAsync(h.LoginId, Arg.Any<CancellationToken>());
+        Assert.Equal(afterClose, changes);
+        Assert.Equal(ZaloLoginPhase.Closed, h.Flow.Phase);
+        Assert.Equal(0, h.Flow.SecondsLeft);
+    }
+
+    [Fact]
     public async Task ConnectionReplaced_WhilePending_BecomesConnectionLostWithoutQr()
     {
         Harness h = new();
