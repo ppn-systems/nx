@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Session;
 using Nx.Contracts.Common;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
@@ -26,7 +27,7 @@ public sealed class MembersScreenTests
             new(Guid.CreateVersion7(), "Trần Văn An", "an@acme.vn"),
         ];
         _ = client.ListOrganizationMembersAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, members)));
-        MembersScreen screen = new(() => client, static _ => true);
+        MembersScreen screen = new(() => client, static node => node != AdminPermissions.MemberRead);
         await screen.LoadAsync();
 
         screen.Query = "nguyen duc";
