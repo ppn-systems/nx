@@ -14,6 +14,9 @@ namespace Nx.UI.ViewModels.Workspace;
 
 public sealed partial class WorkspaceViewModel
 {
+    private MessageMediaHydrator? _mediaHydrator;
+    private bool _mediaRebuildPending;
+
     /// <summary>True when the Message Details modal overlay is visible.</summary>
     [ObservableProperty]
     public partial bool IsMessageDetailsOpen { get; set; }
@@ -123,9 +126,65 @@ public sealed partial class WorkspaceViewModel
             () => this.OpenAddMembersCommand.Execute(null),
             this.DownloadMessageAttachmentAsync,
             this.OpenAttachmentFolderAsync,
-            msgId => _cache.TryGetSavedAttachmentPath(msgId, out string? saved) ? saved : null);
+            msgId => _cache.TryGetSavedAttachmentPath(msgId, out string? saved) ? saved : null,
+            _session.IsObjectCachedLocally);
 
         this.TimelineEntries.ReplaceAll(entries);
+
+        _mediaHydrator ??= new MessageMediaHydrator(_session, _dispatcher);
+        _mediaHydrator.Hydrate(room.RoomId, messages, _autoPreloadMediaOnSync, this.OnMessageMediaBytesReady);
+    }
+
+    private void OnMessageMediaBytesReady(Guid roomId, Guid messageId, byte[] bytes, bool loadedFromDisk)
+    {
+        if (_disposed || !_cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? messages) || messages is null)
+        {
+            return;
+        }
+
+        bool updated = false;
+        for (int i = 0; i < messages.Count; i++)
+        {
+            ChatMessageItem msg = messages[i];
+            if (msg.MessageId == messageId && msg.Attachment is { } att)
+            {
+                messages[i] = msg with { Attachment = att with { ImageBytes = bytes } };
+                updated = true;
+                break;
+            }
+        }
+
+        if (!updated)
+        {
+            return;
+        }
+
+        if (loadedFromDisk)
+        {
+            // Cached images always show, even when auto-preload is off; network downloads never override the preference.
+            _cache.MarkAttachmentLoaded(messageId);
+        }
+
+        if (roomId != this.ActiveRoomId || _mediaRebuildPending)
+        {
+            return;
+        }
+
+        _mediaRebuildPending = true;
+        _dispatcher.Post(() =>
+        {
+            _mediaRebuildPending = false;
+            if (_disposed)
+            {
+                return;
+            }
+
+            ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
+            if (room is not null)
+            {
+                this.RebuildTimeline(room);
+            }
+        });
     }
 
     private Task CopyMessageTextCoreAsync(string text)

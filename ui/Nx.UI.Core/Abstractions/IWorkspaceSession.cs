@@ -13,6 +13,7 @@ public interface IWorkspaceSession
       IConversationLabelWorkspaceSession,
       IProfileWorkspaceSession,
       IRoomManagementWorkspaceSession,
-      IContactWorkspaceSession
+      IContactWorkspaceSession,
+      ILocalCacheWorkspaceSession
 {
 }
