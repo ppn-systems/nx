@@ -45,7 +45,7 @@ internal static partial class ChatSql
         SELECT
             CASE WHEN f.member_low_id = $2 THEN f.member_high_id ELSE f.member_low_id END AS peer_id,
             m.display_name,
-            m.email,
+            COALESCE(m.email_normalized, '') AS email,
             m.avatar_object_id,
             f.created_at
         FROM friendship f
@@ -54,14 +54,14 @@ internal static partial class ChatSql
          AND m.id = CASE WHEN f.member_low_id = $2 THEN f.member_high_id ELSE f.member_low_id END
         WHERE f.organization_id = $1
           AND (f.member_low_id = $2 OR f.member_high_id = $2)
-          AND m.status = 1
+          AND m.status = 2
         ORDER BY m.display_name ASC;
         """;
 
     internal const string ListIncomingFriendRequests = """
         SELECT
             r.id, r.sender_id, r.recipient_id,
-            m.display_name, m.email, m.avatar_object_id,
+            m.display_name, COALESCE(m.email_normalized, '') AS email, m.avatar_object_id,
             r.greeting, r.source, r.status, r.created_at
         FROM friend_request r
         JOIN member m
@@ -70,14 +70,14 @@ internal static partial class ChatSql
         WHERE r.organization_id = $1
           AND r.recipient_id = $2
           AND r.status = 1
-          AND m.status = 1
+          AND m.status = 2
         ORDER BY r.created_at DESC;
         """;
 
     internal const string ListOutgoingFriendRequests = """
         SELECT
             r.id, r.sender_id, r.recipient_id,
-            m.display_name, m.email, m.avatar_object_id,
+            m.display_name, COALESCE(m.email_normalized, '') AS email, m.avatar_object_id,
             r.greeting, r.source, r.status, r.created_at
         FROM friend_request r
         JOIN member m
@@ -86,7 +86,7 @@ internal static partial class ChatSql
         WHERE r.organization_id = $1
           AND r.sender_id = $2
           AND r.status = 1
-          AND m.status = 1
+          AND m.status = 2
         ORDER BY r.created_at DESC;
         """;
 
@@ -96,7 +96,8 @@ internal static partial class ChatSql
         WHERE organization_id = $1
           AND status = 1
           AND ((sender_id = $2 AND recipient_id = $3) OR (sender_id = $3 AND recipient_id = $2))
-        LIMIT 1;
+        LIMIT 1
+        FOR UPDATE;
         """;
 
     internal const string InsertFriendRequest = """
@@ -109,6 +110,7 @@ internal static partial class ChatSql
         UPDATE friend_request
         SET status = 2, updated_at = $4
         WHERE organization_id = $1 AND id = $2 AND recipient_id = $3 AND status = 1
+          AND EXISTS (SELECT 1 FROM member s WHERE s.organization_id = $1 AND s.id = friend_request.sender_id AND s.status = 2)
         RETURNING sender_id;
         """;
 
@@ -168,5 +170,18 @@ internal static partial class ChatSql
         SET status = $4, updated_at = $5
         WHERE organization_id = $1 AND id = $2 AND invitee_id = $3 AND status = 1
         RETURNING room_id, inviter_id;
+        """;
+
+    internal const string FindPendingRoomInvitationRoom = """
+        SELECT room_id
+        FROM room_invitation
+        WHERE organization_id = $1 AND id = $2 AND invitee_id = $3 AND status = 1;
+        """;
+
+    internal const string LockRoomForInvitationAccept = """
+        SELECT last_seq, meta_ver, archived_at IS NOT NULL, allow_new_member_history
+        FROM room
+        WHERE organization_id = $1 AND id = $2
+        FOR UPDATE;
         """;
 }

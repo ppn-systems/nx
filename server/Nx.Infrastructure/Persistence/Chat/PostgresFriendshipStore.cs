@@ -112,11 +112,6 @@ public sealed class PostgresFriendshipStore : IFriendshipStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            if (await AreFriendsCoreAsync(session, organizationId, senderId, recipientId, ct).ConfigureAwait(false))
-            {
-                return (false, false, true, FriendRequestId.Empty);
-            }
-
             FriendRequestId existingId = FriendRequestId.Empty;
             MemberId existingSender = MemberId.Empty;
             using (NpgsqlCommand findCmd = new(ChatSql.FindPendingFriendRequestBetween, session.Connection, session.Transaction))
@@ -136,6 +131,12 @@ public sealed class PostgresFriendshipStore : IFriendshipStore
                 }
             }
 
+            if (existingId.IsEmpty
+                && await AreFriendsCoreAsync(session, organizationId, senderId, recipientId, ct).ConfigureAwait(false))
+            {
+                return (false, false, true, FriendRequestId.Empty);
+            }
+
             if (!existingId.IsEmpty)
             {
                 if (existingSender == recipientId)
@@ -146,7 +147,11 @@ public sealed class PostgresFriendshipStore : IFriendshipStore
                         _ = acceptCmd.Parameters.AddWithValue(existingId.Value);
                         _ = acceptCmd.Parameters.AddWithValue(senderId.Value);
                         _ = acceptCmd.Parameters.AddWithValue(nowUtc);
-                        _ = await acceptCmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
+                        object? accepted = await acceptCmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
+                        if (accepted is not Guid)
+                        {
+                            return (false, false, false, FriendRequestId.Empty);
+                        }
                     }
 
                     using (NpgsqlCommand friendCmd = new(ChatSql.InsertFriendship, session.Connection, session.Transaction))

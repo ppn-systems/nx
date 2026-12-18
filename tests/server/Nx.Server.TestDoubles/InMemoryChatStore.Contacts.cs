@@ -6,6 +6,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Abstractions.Persistence.Chat;
+using Nx.Contracts.Chat;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 
@@ -368,6 +370,58 @@ public sealed partial class InMemoryChatStore
             };
 
             return Task.FromResult((true, existing.RoomId, existing.InviterId));
+        }
+    }
+
+    public Task<RoomInvitationAcceptResult> AcceptRoomInvitationAsync(
+        OrganizationId organizationId,
+        RoomInvitationId invitationId,
+        MemberId inviteeId,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            if (!_roomInvitations.TryGetValue((organizationId, invitationId), out RoomInvitationRecord? existing)
+                || existing.InviteeId != inviteeId
+                || existing.Status != FriendRequestStatus.Pending)
+            {
+                return Task.FromResult(RoomInvitationAcceptResult.NotFound);
+            }
+
+            if (!_rooms.TryGetValue((organizationId, existing.RoomId), out RoomRecord? room) || room.ArchivedAt is not null)
+            {
+                return Task.FromResult(RoomInvitationAcceptResult.RoomUnavailable);
+            }
+
+            _roomInvitations[(organizationId, invitationId)] = existing with { Status = FriendRequestStatus.Accepted };
+
+            bool added = !_members.ContainsKey((organizationId, existing.RoomId, inviteeId));
+            if (added)
+            {
+                _members[(organizationId, existing.RoomId, inviteeId)] = new RoomMemberRecord
+                {
+                    OrganizationId = organizationId,
+                    RoomId = existing.RoomId,
+                    MemberId = inviteeId,
+                    Role = RoomMemberRole.Member,
+                    JoinedAt = nowUtc,
+                    JoinedSeq = room.LastSeq,
+                };
+                _rooms[(organizationId, existing.RoomId)] = room with { MemberCount = room.MemberCount + 1 };
+            }
+
+            return Task.FromResult(new RoomInvitationAcceptResult
+            {
+                Status = RoomInvitationAcceptStatus.Accepted,
+                RoomId = existing.RoomId,
+                InviterId = existing.InviterId,
+                MemberAdded = added,
+                RoomLastSeq = room.LastSeq,
+                RoomMetadataVersion = room.MetadataVersion,
+                AllowNewMemberHistory = room.AllowNewMemberHistory,
+            });
         }
     }
 }
