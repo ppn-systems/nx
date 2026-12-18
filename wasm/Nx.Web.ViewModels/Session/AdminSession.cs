@@ -379,7 +379,8 @@ public sealed class AdminSession : IAsyncDisposable
         {
             await _vault.WriteAsync(entry with
             {
-                Token = auth.RotatedSessionToken,
+                // The rotation-overlap branch answers OK with an empty token: keep the stored one then.
+                Token = string.IsNullOrEmpty(auth.RotatedSessionToken) ? entry.Token : auth.RotatedSessionToken,
                 MemberId = auth.MemberId.ToString(),
                 DisplayName = auth.DisplayName,
             }).ConfigureAwait(false);

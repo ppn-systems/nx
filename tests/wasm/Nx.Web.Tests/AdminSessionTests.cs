@@ -109,6 +109,23 @@ public sealed class AdminSessionTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Restore_OverlapReplyWithEmptyToken_KeepsStoredToken()
+    {
+        this._vault.Local = new VaultEntry("nxs_stored", "acme", s_member.ToString(), "Owner");
+        ISocketSession session = SessionFactoryFake.NewSession();
+        _ = session.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(AuthOk(string.Empty)));
+        this._factory.Enqueue(session);
+
+        AdminSession admin = this.Create();
+        await admin.StartAsync();
+
+        Assert.Equal(AdminState.SignedIn, admin.State);
+        Assert.NotNull(this._vault.Local);
+        Assert.Equal("nxs_stored", this._vault.Local!.Token);
+    }
+
+    [Fact]
     public async Task Restore_NetworkFailure_KeepsVault()
     {
         this._vault.Local = new VaultEntry("nxs_keep", "acme", s_member.ToString(), "Owner");
