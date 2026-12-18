@@ -69,7 +69,10 @@
                 </div>
             </div>
             <div class="dialog__footer">
-                <button id="zalo-close" type="button" class="btn btn--secondary" @onclick="Flow.CloseAsync">@L["Common_Close"]</button>
+                @if (Flow.Phase != ZaloLoginPhase.Connected)
+                {
+                    <button id="zalo-close" type="button" class="btn btn--secondary" @onclick="Flow.CloseAsync">@L["Common_Close"]</button>
+                }
                 @if (Flow.Phase == ZaloLoginPhase.Warning)
                 {
                     <button id="zalo-start" type="button" class="btn btn--primary" disabled="@(!Flow.Acknowledged)" @onclick="Flow.StartAsync">@L["Channels_Login_Start"]</button>

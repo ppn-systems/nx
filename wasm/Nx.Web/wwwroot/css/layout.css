@@ -34,6 +34,8 @@
 .who__actions .btn { flex: 1 1 auto; }
 .content { grid-row: 2; min-width: 0; padding: var(--space-6) var(--space-6) var(--space-7); }
 .content > * { max-width: var(--content-max); margin-left: auto; margin-right: auto; }
+/* A dialog backdrop is fixed to the viewport: it must not inherit the content column width. */
+.content > .backdrop { max-width: none; margin: 0; }
 
 /* Below 900 px the sidebar becomes a top bar: brand, a scrollable row of links, then the user block. */
 @media (max-width: 899.98px) {

@@ -53,11 +53,13 @@ else if (_screen is not null)
                 <legend>@L["Routing_Mode"]</legend>
                 @foreach ((RoutingMode mode, string key) in s_modes)
                 {
-                    <label class="check">
-                        <input type="radio" name="routing-mode" id="@("routing-mode-" + key)" checked="@(_screen.Mode == mode)" @onchange="() => SetMode(mode)" />
-                        <span>@L["Routing_Mode_" + key]</span>
-                    </label>
-                    <p class="field__help">@L["Routing_Mode_" + key + "_Help"]</p>
+                    <div class="field">
+                        <label class="check">
+                            <input type="radio" name="routing-mode" id="@("routing-mode-" + key)" checked="@(_screen.Mode == mode)" @onchange="() => SetMode(mode)" />
+                            <span>@L["Routing_Mode_" + key]</span>
+                        </label>
+                        <p class="field__help">@L["Routing_Mode_" + key + "_Help"]</p>
+                    </div>
                 }
             </fieldset>
 
@@ -91,7 +93,7 @@ else if (_screen is not null)
                 <div id="routing-empty-warning" class="notice notice--warning" role="status">@L["Routing_EmptyPoolWarning"]</div>
             }
             <div class="table-wrap">
-                <table class="grid" id="routing-pool">
+                <table class="grid grid--compact" id="routing-pool">
                     <thead>
                         <tr><th>@L["Routing_Pool_Member"]</th><th>@L["Routing_Pool_Weight"]</th><th></th></tr>
                     </thead>

@@ -612,7 +612,7 @@ async function main() {
             await page.waitForSelector('#routing-form', { timeout: 30000 });
             check('the routing page opens at /channels/{id}/routing', /\/channels\/[0-9a-f-]{36}\/routing$/.test(page.url()));
             await page.check('#routing-mode-LoadBalanced');
-            await page.selectOption('#routing-add-member', { label: 'Smoke Member' });
+            await page.selectOption('#routing-add-member', { label: OWNER_NAME });
             await page.click('#routing-add-agent');
             await page.fill('#routing-max-unreplied', '7');
             await page.locator('#routing-pool .agent-weight').first().fill('3');
@@ -625,7 +625,7 @@ async function main() {
                 await page.locator('#routing-mode-LoadBalanced').isChecked()
                 && (await page.inputValue('#routing-max-unreplied')) === '7'
                 && (await page.locator('#routing-pool tbody tr').count()) === 1
-                && (await page.locator('#routing-pool tbody tr').innerText()).includes('Smoke Member')
+                && (await page.locator('#routing-pool tbody tr').innerText()).includes(OWNER_NAME)
                 && (await page.locator('#routing-pool .agent-weight').inputValue()) === '3');
             await page.click('nav a[href="channels"]');
             await page.waitForSelector('#channels-table');
