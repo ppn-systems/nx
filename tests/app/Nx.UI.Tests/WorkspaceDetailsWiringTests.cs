@@ -13,6 +13,7 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
+using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
 

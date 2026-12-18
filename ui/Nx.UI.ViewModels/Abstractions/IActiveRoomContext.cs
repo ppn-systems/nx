@@ -4,7 +4,7 @@
 using System;
 using Nx.UI.Core.Models;
 
-namespace Nx.UI.ViewModels.Workspace;
+namespace Nx.UI.ViewModels.Abstractions;
 
 /// <summary>
 /// Read-only, pull-only view of the room the workspace currently shows. Read members at use time on the UI

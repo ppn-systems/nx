@@ -3,7 +3,7 @@
 
 using System;
 using Nx.UI.Core.Models;
-using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Abstractions;
 
 namespace Nx.UI.Tests;
 
