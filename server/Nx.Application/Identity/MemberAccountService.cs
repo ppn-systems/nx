@@ -133,7 +133,7 @@ public sealed class MemberAccountService : IMemberAccountService
         AuditLogEntry audit = AuditLogEntry.Create(
             context.OrganizationId,
             context.MemberId,
-            AuditActionKind.MemberProvisioned,
+            AuditAction.MemberProvisioned,
             now,
             targetMemberId: memberId);
 
@@ -182,7 +182,7 @@ public sealed class MemberAccountService : IMemberAccountService
         AuditLogEntry audit = AuditLogEntry.Create(
             context.OrganizationId,
             context.MemberId,
-            AuditActionKind.PasswordChanged,
+            AuditAction.PasswordChanged,
             now,
             targetMemberId: context.MemberId);
 

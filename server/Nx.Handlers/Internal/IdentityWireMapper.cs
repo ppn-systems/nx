@@ -60,6 +60,42 @@ internal static class IdentityWireMapper
         return wireRoles;
     }
 
+    public static AuditLogQuery ToAuditLogQuery(ListAuditLog packet)
+        => new()
+        {
+            ActorMemberId = packet.ActorMemberId == Guid.Empty ? null : new MemberId(packet.ActorMemberId),
+            Action = packet.Action,
+            TargetMemberId = packet.TargetMemberId == Guid.Empty ? null : new MemberId(packet.TargetMemberId),
+            FromUtc = packet.FromUnixMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(packet.FromUnixMs) : null,
+            ToUtc = packet.ToUnixMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(packet.ToUnixMs) : null,
+            BeforeId = packet.BeforeId == Guid.Empty ? null : packet.BeforeId,
+            Limit = packet.Limit,
+        };
+
+    public static AuditEntryWire[] ToWireAuditEntries(IReadOnlyList<AuditLogListItem> items)
+    {
+        AuditEntryWire[] wire = new AuditEntryWire[items.Count];
+        for (int i = 0; i < items.Count; i++)
+        {
+            AuditLogEntry e = items[i].Entry;
+            wire[i] = new AuditEntryWire
+            {
+                Id = e.Id,
+                CreatedAtUnixMs = e.CreatedAt.ToUnixTimeMilliseconds(),
+                Action = e.Action,
+                ActorMemberId = e.ActorMemberId?.Value ?? Guid.Empty,
+                ActorDisplayName = items[i].ActorDisplayName,
+                TargetKind = e.TargetKind,
+                TargetId = e.TargetId ?? Guid.Empty,
+                TargetMemberId = e.TargetMemberId?.Value ?? Guid.Empty,
+                TargetDisplayName = items[i].TargetMemberDisplayName,
+                Detail = e.DetailJson ?? string.Empty,
+            };
+        }
+
+        return wire;
+    }
+
     public static OrganizationMemberWire[] ToWireMembers(IReadOnlyList<MemberRecord> members)
     {
         if (members.Count == 0)

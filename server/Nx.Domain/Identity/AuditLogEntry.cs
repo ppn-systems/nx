@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Domain.Identity;
@@ -26,8 +27,14 @@ public sealed record AuditLogEntry
     /// <summary>Target device session identifier, if applicable.</summary>
     public DeviceSessionId? TargetSessionId { get; init; }
 
-    /// <summary>Audit action kind.</summary>
-    public required AuditActionKind Action { get; init; }
+    /// <summary>Kind of the generic target.</summary>
+    public AuditTargetKind TargetKind { get; init; }
+
+    /// <summary>Generic target identifier, if applicable.</summary>
+    public Guid? TargetId { get; init; }
+
+    /// <summary>Audit action.</summary>
+    public required AuditAction Action { get; init; }
 
     /// <summary>Optional structured JSON detail containing non-sensitive identifiers/codes only.</summary>
     public string? DetailJson { get; init; }
@@ -39,11 +46,13 @@ public sealed record AuditLogEntry
     public static AuditLogEntry Create(
         OrganizationId organizationId,
         MemberId? actorMemberId,
-        AuditActionKind action,
+        AuditAction action,
         DateTimeOffset createdAt,
         MemberId? targetMemberId = null,
         DeviceSessionId? targetSessionId = null,
-        string? detailJson = null)
+        string? detailJson = null,
+        AuditTargetKind? targetKind = null,
+        Guid? targetId = null)
         => new()
         {
             OrganizationId = organizationId,
@@ -51,6 +60,8 @@ public sealed record AuditLogEntry
             ActorMemberId = actorMemberId,
             TargetMemberId = targetMemberId,
             TargetSessionId = targetSessionId,
+            TargetKind = targetKind ?? (targetSessionId is not null ? AuditTargetKind.DeviceSession : targetMemberId is not null ? AuditTargetKind.Member : AuditTargetKind.None),
+            TargetId = targetId ?? targetSessionId?.Value ?? targetMemberId?.Value,
             Action = action,
             DetailJson = detailJson,
             CreatedAt = createdAt,

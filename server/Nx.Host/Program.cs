@@ -145,7 +145,8 @@ public static class Program
                     presence,
                     TimeProvider.System,
                     loggerFactory.CreateLogger<OmniRoutingService>()),
-                omniAudienceResolver: omniAudienceResolver);
+                omniAudienceResolver: omniAudienceResolver,
+                auditLogService: new AuditLogService(store));
 
             await using (runtime.ConfigureAwait(false))
             {

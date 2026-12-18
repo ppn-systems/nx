@@ -14,9 +14,12 @@ namespace Nx.Abstractions.Persistence;
 /// </summary>
 public interface IIdentityAuditReader
 {
-    /// <summary>Lists recent audit log entries strictly inside <paramref name="organizationId"/>.</summary>
-    Task<IReadOnlyList<AuditLogEntry>> ListAuditLogsAsync(
+    /// <summary>
+    /// Lists audit entries strictly inside <paramref name="organizationId"/>, newest first, filtered and
+    /// keyset-paged by <paramref name="query"/>. The store clamps <see cref="AuditLogQuery.Limit"/> to 1..100.
+    /// </summary>
+    Task<IReadOnlyList<AuditLogListItem>> ListAuditLogAsync(
         OrganizationId organizationId,
-        int limit,
+        AuditLogQuery query,
         CancellationToken ct = default);
 }

@@ -1,0 +1,20 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+namespace Nx.Contracts.Identity;
+
+/// <summary>Kind of object an audit entry's <c>TargetId</c> refers to.</summary>
+public enum AuditTargetKind : byte
+{
+    /// <summary>No target.</summary>
+    None = 0,
+
+    /// <summary>Organization member.</summary>
+    Member = 1,
+
+    /// <summary>Device session.</summary>
+    DeviceSession = 2,
+
+    /// <summary>RBAC role.</summary>
+    Role = 3,
+}

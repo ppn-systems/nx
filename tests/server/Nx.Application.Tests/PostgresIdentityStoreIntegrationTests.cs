@@ -165,7 +165,7 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = memberA,
                 TargetMemberId = memberA,
-                Action = AuditActionKind.MemberProvisioned,
+                Action = AuditAction.MemberProvisioned,
                 CreatedAt = now,
             }).ConfigureAwait(true);
 
@@ -189,7 +189,7 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = memberB,
                 TargetMemberId = memberB,
-                Action = AuditActionKind.MemberProvisioned,
+                Action = AuditAction.MemberProvisioned,
                 CreatedAt = now,
             }).ConfigureAwait(true);
 
@@ -223,14 +223,14 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
                 ActorMemberId = memberB,
                 TargetMemberId = memberB,
                 TargetSessionId = sessionBId,
-                Action = AuditActionKind.PasswordSignInSucceeded,
+                Action = AuditAction.PasswordSignInSucceeded,
                 CreatedAt = now,
             }).ConfigureAwait(true);
 
         // Org A cannot read, revoke, or see audit logs for Org B's session.
         Assert.Null(await store.GetDeviceSessionAsync(orgA, sessionBId).ConfigureAwait(true));
-        IReadOnlyList<AuditLogEntry> orgAAudits = await store.ListAuditLogsAsync(orgA, 50).ConfigureAwait(true);
-        Assert.DoesNotContain(orgAAudits, a => a.TargetMemberId == memberB);
+        IReadOnlyList<AuditLogListItem> orgAAudits = await store.ListAuditLogAsync(orgA, new AuditLogQuery { Limit = 50 }).ConfigureAwait(true);
+        Assert.DoesNotContain(orgAAudits, a => a.Entry.TargetMemberId == memberB);
         bool crossRevoke = await store.RevokeDeviceSessionAsync(
             orgA,
             sessionBId,
@@ -241,7 +241,7 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
             {
                 OrganizationId = orgA,
                 Id = Guid.CreateVersion7(),
-                Action = AuditActionKind.SessionRevoked,
+                Action = AuditAction.SessionRevoked,
                 CreatedAt = now,
             }).ConfigureAwait(true);
         Assert.False(crossRevoke);
@@ -260,7 +260,7 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
         _ = Assert.NotNull(await store.ResolveSessionByTokenHashAsync(hashB1).ConfigureAwait(true));
         _ = Assert.NotNull(await store.ResolveSessionByTokenHashAsync(hashB2).ConfigureAwait(true));
 
-        IReadOnlyList<AuditLogEntry> orgBAudits = await store.ListAuditLogsAsync(orgB, 50).ConfigureAwait(true);
+        IReadOnlyList<AuditLogListItem> orgBAudits = await store.ListAuditLogAsync(orgB, new AuditLogQuery { Limit = 50 }).ConfigureAwait(true);
         Assert.Equal(2, orgBAudits.Count);
     }
 
@@ -325,7 +325,7 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
                 OrganizationId = orgA,
                 Id = Guid.CreateVersion7(),
                 TargetMemberId = aliceId,
-                Action = AuditActionKind.MemberProvisioned,
+                Action = AuditAction.MemberProvisioned,
                 CreatedAt = now,
             }).ConfigureAwait(true);
 
@@ -352,7 +352,7 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
             {
                 OrganizationId = orgA,
                 Id = Guid.CreateVersion7(),
-                Action = AuditActionKind.CustomRoleUpserted,
+                Action = AuditAction.CustomRoleUpserted,
                 CreatedAt = now,
             }).ConfigureAwait(true);
 
@@ -368,7 +368,7 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
                 OrganizationId = orgA,
                 Id = Guid.CreateVersion7(),
                 TargetMemberId = aliceId,
-                Action = AuditActionKind.MemberRolesUpdated,
+                Action = AuditAction.MemberRolesUpdated,
                 CreatedAt = now,
             }).ConfigureAwait(true);
         Assert.Equal(2, epoch);
