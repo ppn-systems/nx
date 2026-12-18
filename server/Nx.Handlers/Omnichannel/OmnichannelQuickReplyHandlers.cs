@@ -27,10 +27,10 @@ namespace Nx.Handlers.Omnichannel;
 [PacketHandler("Nx.OmnichannelQuickReplies")]
 public sealed class OmnichannelQuickReplyHandlers
 {
-    private readonly IOmniQuickReplyService _service;
+    private readonly IQuickReplyService _service;
     private readonly ConnectionRegistry _registry;
 
-    internal OmnichannelQuickReplyHandlers(IOmniQuickReplyService service, ConnectionRegistry registry)
+    internal OmnichannelQuickReplyHandlers(IQuickReplyService service, ConnectionRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(service);
         ArgumentNullException.ThrowIfNull(registry);
@@ -45,7 +45,7 @@ public sealed class OmnichannelQuickReplyHandlers
     [PacketRateLimit(30, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelConversationRead)]
-    public async ValueTask HandleListOmniQuickRepliesAsync(IPacketContext<ListQuickReplies> context)
+    public async ValueTask HandleListQuickRepliesAsync(IPacketContext<ListQuickReplies> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
@@ -61,8 +61,8 @@ public sealed class OmnichannelQuickReplyHandlers
             return;
         }
 
-        OmniQuickReplyListResult result = await _service.ListAsync(rc, ct).ConfigureAwait(false);
-        await PacketReplies.ReplyAsync<ListQuickRepliesReply, OmniQuickReplyListResult>(
+        QuickReplyListResult result = await _service.ListAsync(rc, ct).ConfigureAwait(false);
+        await PacketReplies.ReplyAsync<ListQuickRepliesReply, QuickReplyListResult>(
             sender,
             result,
             static (reply, state) =>
@@ -84,7 +84,7 @@ public sealed class OmnichannelQuickReplyHandlers
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelConversationRead)]
-    public async ValueTask HandleUpsertOmniQuickReplyAsync(IPacketContext<UpsertQuickReply> context)
+    public async ValueTask HandleUpsertQuickReplyAsync(IPacketContext<UpsertQuickReply> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
@@ -100,9 +100,9 @@ public sealed class OmnichannelQuickReplyHandlers
             return;
         }
 
-        UpsertOmniQuickReplyCommand command = OmnichannelWireMapper.ToCommand(context.Packet.QuickReply);
-        OmniQuickReplyUpsertOutcome outcome = await _service.UpsertAsync(rc, command, ct).ConfigureAwait(false);
-        await PacketReplies.ReplyAsync<UpsertQuickReplyReply, OmniQuickReplyUpsertOutcome>(
+        UpsertQuickReplyCommand command = OmnichannelWireMapper.ToCommand(context.Packet.QuickReply);
+        QuickReplyUpsertOutcome outcome = await _service.UpsertAsync(rc, command, ct).ConfigureAwait(false);
+        await PacketReplies.ReplyAsync<UpsertQuickReplyReply, QuickReplyUpsertOutcome>(
             sender,
             outcome,
             static (reply, state) =>
@@ -120,7 +120,7 @@ public sealed class OmnichannelQuickReplyHandlers
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelConversationRead)]
-    public ValueTask HandleDeleteOmniQuickReplyAsync(IPacketContext<DeleteQuickReply> context)
+    public ValueTask HandleDeleteQuickReplyAsync(IPacketContext<DeleteQuickReply> context)
     {
         ArgumentNullException.ThrowIfNull(context);
         Guid quickReplyId = context.Packet.QuickReplyId;
@@ -138,7 +138,7 @@ public sealed class OmnichannelQuickReplyHandlers
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelQuickReplyManage)]
-    public async ValueTask HandleUpsertOmniQuickReplyTopicAsync(IPacketContext<UpsertQuickReplyTopic> context)
+    public async ValueTask HandleUpsertQuickReplyTopicAsync(IPacketContext<UpsertQuickReplyTopic> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
@@ -155,10 +155,10 @@ public sealed class OmnichannelQuickReplyHandlers
         }
 
         QuickReplyTopicWire topic = context.Packet.Topic;
-        OmniQuickReplyTopicUpsertOutcome outcome = await _service
+        QuickReplyTopicUpsertOutcome outcome = await _service
             .UpsertTopicAsync(rc, topic.TopicId, topic.Name, topic.ColorArgb, topic.SortOrder, ct)
             .ConfigureAwait(false);
-        await PacketReplies.ReplyAsync<UpsertQuickReplyTopicReply, OmniQuickReplyTopicUpsertOutcome>(
+        await PacketReplies.ReplyAsync<UpsertQuickReplyTopicReply, QuickReplyTopicUpsertOutcome>(
             sender,
             outcome,
             static (reply, state) =>
@@ -176,7 +176,7 @@ public sealed class OmnichannelQuickReplyHandlers
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelQuickReplyManage)]
-    public ValueTask HandleDeleteOmniQuickReplyTopicAsync(IPacketContext<DeleteQuickReplyTopic> context)
+    public ValueTask HandleDeleteQuickReplyTopicAsync(IPacketContext<DeleteQuickReplyTopic> context)
     {
         ArgumentNullException.ThrowIfNull(context);
         Guid topicId = context.Packet.TopicId;

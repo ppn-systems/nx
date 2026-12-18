@@ -84,13 +84,19 @@ public sealed record ConversationRoomItem
     public string AssigneeName { get; init; } = string.Empty;
 
     /// <summary>Omnichannel conversation state; <c>0</c> when the room is not an omnichannel conversation.</summary>
-    public ConversationState OmniState { get; init; }
+    // Persisted name in the local SQLite cache (LocalStoreSchema v1); do not change.
+    [JsonPropertyName("OmniState")]
+    public ConversationState ChannelState { get; init; }
 
     /// <summary>Unified omnichannel contact identifier, or <see cref="Guid.Empty"/>.</summary>
-    public Guid OmniContactId { get; init; }
+    // Persisted name in the local SQLite cache (LocalStoreSchema v1); do not change.
+    [JsonPropertyName("OmniContactId")]
+    public Guid ChannelContactId { get; init; }
 
     /// <summary>Channel account the omnichannel conversation belongs to, or <see cref="Guid.Empty"/>.</summary>
-    public Guid OmniChannelAccountId { get; init; }
+    // Persisted name in the local SQLite cache (LocalStoreSchema v1); do not change.
+    [JsonPropertyName("OmniChannelAccountId")]
+    public Guid ChannelAccountId { get; init; }
 
     /// <summary>True when replies to the customer cannot be sent right now.</summary>
     public bool IsExternalSendUnavailable { get; init; }
@@ -100,7 +106,7 @@ public sealed record ConversationRoomItem
     /// the local cache, it is re-synced from the server on every load.
     /// </summary>
     [JsonIgnore]
-    public IReadOnlyList<Guid> OmniTagIds { get; init; } = [];
+    public IReadOnlyList<Guid> ChannelTagIds { get; init; } = [];
 
     /// <summary>Customer phone or external handle (omnichannel).</summary>
     public string CustomerHandle { get; init; } = string.Empty;

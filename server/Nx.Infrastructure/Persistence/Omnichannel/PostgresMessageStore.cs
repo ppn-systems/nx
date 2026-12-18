@@ -28,7 +28,7 @@ public sealed class PostgresMessageStore : IMessageStore
     }
 
     /// <inheritdoc />
-    public async Task<OmniMessageRecord?> GetMessageAsync(
+    public async Task<ChannelMessageRecord?> GetMessageAsync(
         OrganizationId organizationId,
         Guid messageId,
         CancellationToken ct = default)
@@ -53,7 +53,7 @@ public sealed class PostgresMessageStore : IMessageStore
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<OmniMessageRecord>> GetConversationMessagesAsync(
+    public async Task<IReadOnlyList<ChannelMessageRecord>> GetConversationMessagesAsync(
         OrganizationId organizationId,
         Guid conversationId,
         long afterSeq,
@@ -73,7 +73,7 @@ public sealed class PostgresMessageStore : IMessageStore
             Add(cmd, afterSeq);
             Add(cmd, limit);
 
-            List<OmniMessageRecord> rows = [];
+            List<ChannelMessageRecord> rows = [];
             NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
@@ -88,7 +88,7 @@ public sealed class PostgresMessageStore : IMessageStore
     }
 
     /// <inheritdoc />
-    public async Task<OmniMessageRecord?> GetMessageBySeqAsync(
+    public async Task<ChannelMessageRecord?> GetMessageBySeqAsync(
         OrganizationId organizationId,
         Guid conversationId,
         long seq,

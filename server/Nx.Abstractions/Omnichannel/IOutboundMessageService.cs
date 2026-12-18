@@ -1,0 +1,24 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Abstractions.Context;
+
+namespace Nx.Abstractions.Omnichannel;
+
+/// <summary>Agent-authored conversation messages: replies queued for provider delivery and internal notes.</summary>
+public interface IOutboundMessageService
+{
+    /// <summary>Sends an agent reply (queues an outbound job).</summary>
+    Task<AppendMessageResult> SendReplyAsync(RequestContext context, SendReplyCommand command, CancellationToken ct = default);
+
+    /// <summary>Adds an internal note; never queues outbound delivery.</summary>
+    Task<AppendMessageResult> AddInternalNoteAsync(
+        RequestContext context,
+        Guid conversationId,
+        Guid clientMessageId,
+        string body,
+        CancellationToken ct = default);
+}

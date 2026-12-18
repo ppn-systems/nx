@@ -122,7 +122,7 @@ public sealed class ChannelAccountsScreen : IDisposable
         ArgumentNullException.ThrowIfNull(row);
         return row.Kind == ChannelKind.ZaloPersonal
             && row.State is ChannelAccountState.NeedsRelogin or ChannelAccountState.Disabled
-            && OmniChannelCapabilities.ZaloRelogin;
+            && ChannelClientCapabilities.ZaloRelogin;
     }
 
     /// <summary>Returns whether the row is a Zalo account that needs a login the server cannot start yet.</summary>
@@ -131,7 +131,7 @@ public sealed class ChannelAccountsScreen : IDisposable
         ArgumentNullException.ThrowIfNull(row);
         return row.Kind == ChannelKind.ZaloPersonal
             && row.State is ChannelAccountState.NeedsRelogin or ChannelAccountState.Disabled
-            && !OmniChannelCapabilities.ZaloRelogin;
+            && !ChannelClientCapabilities.ZaloRelogin;
     }
 
     /// <summary>Attaches to, or detaches from, the live connection; call whenever the session changed.</summary>
@@ -174,14 +174,14 @@ public sealed class ChannelAccountsScreen : IDisposable
     public Task<bool> DisconnectAsync(ChannelAccountSnapshot row)
     {
         ArgumentNullException.ThrowIfNull(row);
-        return this.MutateAsync(c => c.DisconnectOmniChannelAccountAsync(row.ChannelAccountId));
+        return this.MutateAsync(c => c.DisconnectChannelAccountAsync(row.ChannelAccountId));
     }
 
     /// <summary>Reconnects the degraded <paramref name="row"/>; the new state arrives from the server.</summary>
     public Task<bool> ReconnectAsync(ChannelAccountSnapshot row)
     {
         ArgumentNullException.ThrowIfNull(row);
-        return this.MutateAsync(c => c.ReconnectOmniChannelAccountAsync(row.ChannelAccountId));
+        return this.MutateAsync(c => c.ReconnectChannelAccountAsync(row.ChannelAccountId));
     }
 
     /// <inheritdoc />

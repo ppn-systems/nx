@@ -49,7 +49,7 @@ public sealed class ChannelsPrivacyTests
     [Fact]
     public void ChannelPages_ContainNoConversationApi()
     {
-        string[] forbidden = ["SyncOmniConversation", "SendOmniReply", "SubscribeOmniMessages", "OmniMessageSnapshot"];
+        string[] forbidden = ["SyncConversation", "SendReply", "SubscribeChannelMessages", "ChannelMessageSnapshot"];
         foreach (string file in PortalAssets.WasmSourceFiles())
         {
             string text = File.ReadAllText(file);

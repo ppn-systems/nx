@@ -101,7 +101,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _session.ChannelAccountNoticesChanged += this.OnSessionChannelAccountNoticesChanged;
         _session.QuickRepliesChanged += this.OnSessionQuickRepliesChanged;
         _session.OmnichannelPermissionsChanged += this.OnSessionOmnichannelPermissionsChanged;
-        _omniPermissions = _session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty;
+        _channelPermissions = _session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty;
         _session.ContactsChanged += this.OnSessionContactsChanged;
         _loc.LocaleChanged += this.OnLocaleChanged;
 
@@ -118,7 +118,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             isOrganizationScoped: true,
             saveFailureText: status => this.OmnichannelErrorFor(status, OmnichannelErrorKind.Tag))
         {
-            CanManage = _omniPermissions.CanAssign,
+            CanManage = _channelPermissions.CanAssign,
         };
         this.ShareModal = new ShareMessageModalViewModel(
             _loc,

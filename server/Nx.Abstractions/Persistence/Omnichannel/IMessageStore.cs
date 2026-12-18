@@ -17,10 +17,10 @@ namespace Nx.Abstractions.Persistence.Omnichannel;
 public interface IMessageStore
 {
     /// <summary>Gets one message by id, or <see langword="null"/>.</summary>
-    Task<OmniMessageRecord?> GetMessageAsync(OrganizationId organizationId, Guid messageId, CancellationToken ct = default);
+    Task<ChannelMessageRecord?> GetMessageAsync(OrganizationId organizationId, Guid messageId, CancellationToken ct = default);
 
     /// <summary>Lists messages with <c>seq &gt; afterSeq</c> in ascending order.</summary>
-    Task<IReadOnlyList<OmniMessageRecord>> GetConversationMessagesAsync(
+    Task<IReadOnlyList<ChannelMessageRecord>> GetConversationMessagesAsync(
         OrganizationId organizationId,
         Guid conversationId,
         long afterSeq,
@@ -28,7 +28,7 @@ public interface IMessageStore
         CancellationToken ct = default);
 
     /// <summary>Gets one message by conversation sequence, or <see langword="null"/>.</summary>
-    Task<OmniMessageRecord?> GetMessageBySeqAsync(
+    Task<ChannelMessageRecord?> GetMessageBySeqAsync(
         OrganizationId organizationId,
         Guid conversationId,
         long seq,

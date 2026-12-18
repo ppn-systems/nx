@@ -28,10 +28,10 @@ namespace Nx.Handlers.Omnichannel;
 [PacketHandler("Nx.OmnichannelInbox")]
 public sealed class OmnichannelInboxHandlers
 {
-    private readonly IOmniInboxService _service;
+    private readonly IInboxService _service;
     private readonly ConnectionRegistry _registry;
 
-    internal OmnichannelInboxHandlers(IOmniInboxService service, ConnectionRegistry registry)
+    internal OmnichannelInboxHandlers(IInboxService service, ConnectionRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(service);
         ArgumentNullException.ThrowIfNull(registry);
@@ -62,10 +62,10 @@ public sealed class OmnichannelInboxHandlers
         }
 
         QueryConversations packet = context.Packet;
-        OmniInboxQueryResult result = await _service
+        InboxQueryResult result = await _service
             .QueryAsync(rc, OmnichannelWireMapper.ToDomain(packet.Query), packet.CursorSortKeyUnixMs, packet.CursorConversationId, packet.Limit, ct)
             .ConfigureAwait(false);
-        await PacketReplies.ReplyAsync<QueryConversationsReply, OmniInboxQueryResult>(
+        await PacketReplies.ReplyAsync<QueryConversationsReply, InboxQueryResult>(
             sender,
             result,
             static (reply, state) =>
@@ -101,8 +101,8 @@ public sealed class OmnichannelInboxHandlers
             return;
         }
 
-        OmniContactResult result = await _service.GetContactAsync(rc, context.Packet.ContactId, ct).ConfigureAwait(false);
-        await PacketReplies.ReplyAsync<GetContactReply, OmniContactResult>(
+        ContactResult result = await _service.GetContactAsync(rc, context.Packet.ContactId, ct).ConfigureAwait(false);
+        await PacketReplies.ReplyAsync<GetContactReply, ContactResult>(
             sender,
             result,
             static (reply, state) =>
@@ -158,10 +158,10 @@ public sealed class OmnichannelInboxHandlers
             return;
         }
 
-        OmniBulkReadOutcome outcome = await _service
+        BulkReadOutcome outcome = await _service
             .BulkMarkReadAsync(rc, context.Packet.ConversationIds ?? [], ct)
             .ConfigureAwait(false);
-        await PacketReplies.ReplyAsync<BulkMarkConversationsReadReply, OmniBulkReadOutcome>(
+        await PacketReplies.ReplyAsync<BulkMarkConversationsReadReply, BulkReadOutcome>(
             sender,
             outcome,
             static (reply, state) =>

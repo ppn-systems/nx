@@ -24,7 +24,7 @@ public sealed class RoutingScreenTests
     private static readonly Guid s_m2 = Guid.CreateVersion7();
     private static readonly Guid s_gone = Guid.CreateVersion7();
 
-    private static readonly OmniRoutingSettingsSnapshot s_loaded = new()
+    private static readonly RoutingSettingsSnapshot s_loaded = new()
     {
         ChannelAccountId = s_account,
         Mode = RoutingMode.RoundRobin,
@@ -38,20 +38,20 @@ public sealed class RoutingScreenTests
         EscalationMaxExtraAgents = 3,
         UseWorkingHours = true,
         UtcOffsetMinutes = 420,
-        WorkingDays = [new OmniWorkingDaySnapshot(2, 480, 1020)],
+        WorkingDays = [new WorkingDaySnapshot(2, 480, 1020)],
         OffHoursPolicy = OffHoursPolicy.Queue,
-        Agents = [new OmniRoutingAgentSnapshot(s_m1, 2, 0), new OmniRoutingAgentSnapshot(s_gone, 4, 1)],
+        Agents = [new RoutingAgentSnapshot(s_m1, 2, 0), new RoutingAgentSnapshot(s_gone, 4, 1)],
     };
 
-    private static (RoutingScreen Screen, IOmnichannelSocketClient Omni, Func<Action<Guid>?> Remote) Create(bool membersOk = true)
+    private static (RoutingScreen Screen, IOmnichannelSocketClient Client, Func<Action<Guid>?> Remote) Create(bool membersOk = true)
     {
         IOmnichannelSocketClient omni = Substitute.For<IOmnichannelSocketClient>();
         Action<Guid>? remote = null;
-        _ = omni.GetOmniRoutingSettingsAsync(s_account, Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new GetOmniRoutingSettingsOutcome(OpStatus.Ok, s_loaded)));
-        _ = omni.SetOmniRoutingSettingsAsync(Arg.Any<OmniRoutingSettingsSnapshot>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _ = omni.GetRoutingSettingsAsync(s_account, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new GetRoutingSettingsOutcome(OpStatus.Ok, s_loaded)));
+        _ = omni.SetRoutingSettingsAsync(Arg.Any<RoutingSettingsSnapshot>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(OpStatus.Ok));
-        _ = omni.SubscribeOmniRoutingSettingsChanged(Arg.Do<Action<Guid>>(cb => remote = cb)).Returns(Substitute.For<IDisposable>());
+        _ = omni.SubscribeRoutingSettingsChanged(Arg.Do<Action<Guid>>(cb => remote = cb)).Returns(Substitute.For<IDisposable>());
         IIdentitySocketClient identity = Substitute.For<IIdentitySocketClient>();
         IReadOnlyList<OrganizationMemberSnapshot> members =
         [
@@ -63,9 +63,9 @@ public sealed class RoutingScreenTests
         return (new RoutingScreen(() => omni, () => identity, s_account), omni, () => remote);
     }
 
-    private static OmniRoutingSettingsSnapshot LastSaved(IOmnichannelSocketClient omni)
-        => (OmniRoutingSettingsSnapshot)omni.ReceivedCalls()
-            .Last(c => c.GetMethodInfo().Name == nameof(IOmnichannelSocketClient.SetOmniRoutingSettingsAsync)).GetArguments()[0]!;
+    private static RoutingSettingsSnapshot LastSaved(IOmnichannelSocketClient omni)
+        => (RoutingSettingsSnapshot)omni.ReceivedCalls()
+            .Last(c => c.GetMethodInfo().Name == nameof(IOmnichannelSocketClient.SetRoutingSettingsAsync)).GetArguments()[0]!;
 
     [Fact]
     public async Task Save_SendsLoadedSnapshotWithOnlyEditedFieldsChanged()
@@ -78,7 +78,7 @@ public sealed class RoutingScreenTests
         bool ok = await screen.SaveAsync();
 
         Assert.True(ok);
-        OmniRoutingSettingsSnapshot sent = LastSaved(omni);
+        RoutingSettingsSnapshot sent = LastSaved(omni);
         Assert.Equal(s_loaded.Visibility, sent.Visibility);
         Assert.Equal(s_loaded.WorkingDays, sent.WorkingDays);
         Assert.Equal(s_loaded.UseWorkingHours, sent.UseWorkingHours);
@@ -108,7 +108,7 @@ public sealed class RoutingScreenTests
         screen.MaxUnrepliedPerAgent = 10_001;
         Assert.False(await screen.SaveAsync());
         Assert.Equal("Routing_Error_MaxUnreplied", screen.ErrorKey);
-        _ = await omni.DidNotReceive().SetOmniRoutingSettingsAsync(Arg.Any<OmniRoutingSettingsSnapshot>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        _ = await omni.DidNotReceive().SetRoutingSettingsAsync(Arg.Any<RoutingSettingsSnapshot>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -122,7 +122,7 @@ public sealed class RoutingScreenTests
         Assert.False(await screen.SaveAsync());
 
         Assert.Equal("Routing_Error_Duplicate", screen.ErrorKey);
-        _ = await omni.DidNotReceive().SetOmniRoutingSettingsAsync(Arg.Any<OmniRoutingSettingsSnapshot>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        _ = await omni.DidNotReceive().SetRoutingSettingsAsync(Arg.Any<RoutingSettingsSnapshot>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -130,13 +130,13 @@ public sealed class RoutingScreenTests
     {
         (RoutingScreen screen, IOmnichannelSocketClient omni, _) = Create();
         await screen.LoadAsync();
-        _ = omni.SetOmniRoutingSettingsAsync(Arg.Any<OmniRoutingSettingsSnapshot>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _ = omni.SetRoutingSettingsAsync(Arg.Any<RoutingSettingsSnapshot>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(OpStatus.Invalid));
 
         Assert.False(await screen.SaveAsync());
         Assert.Equal("Routing_Error_Invalid", screen.ErrorKey);
 
-        _ = omni.SetOmniRoutingSettingsAsync(Arg.Any<OmniRoutingSettingsSnapshot>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _ = omni.SetRoutingSettingsAsync(Arg.Any<RoutingSettingsSnapshot>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(OpStatus.NotFound));
         Assert.False(await screen.SaveAsync());
         Assert.Equal("Routing_Error_AccountGone", screen.ErrorKey);
@@ -153,7 +153,7 @@ public sealed class RoutingScreenTests
         screen.MoveUp(1);
         Assert.True(await screen.SaveAsync());
 
-        OmniRoutingAgentSnapshot[] sent = [.. LastSaved(omni).Agents];
+        RoutingAgentSnapshot[] sent = [.. LastSaved(omni).Agents];
         Assert.Equal([s_m2, s_m1, s_gone], sent.Select(a => a.MemberId));
         Assert.Equal([0, 1, 2], sent.Select(a => a.SortOrder));
     }

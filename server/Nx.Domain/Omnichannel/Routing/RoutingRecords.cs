@@ -127,8 +127,8 @@ public readonly record struct EscalationCandidate(Guid ConversationId, Guid Chan
 /// <summary>Who may see a conversation at publish time (used for per-connection realtime filtering).</summary>
 /// <param name="Visibility">Inbox visibility mode.</param>
 /// <param name="AssigneeMemberIds">Current assignees.</param>
-public sealed record OmniAudience(VisibilityMode Visibility, IReadOnlyList<Guid> AssigneeMemberIds)
+public sealed record Audience(VisibilityMode Visibility, IReadOnlyList<Guid> AssigneeMemberIds)
 {
     /// <summary>Gets an audience that includes every reader.</summary>
-    public static OmniAudience Everyone { get; } = new(VisibilityMode.All, []);
+    public static Audience Everyone { get; } = new(VisibilityMode.All, []);
 }

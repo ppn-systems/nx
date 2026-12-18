@@ -39,7 +39,7 @@ public sealed class OmnichannelInboundContactTests
         Assert.Equal(1, await worker.ProcessOrganizationAsync(_org, CancellationToken.None).ConfigureAwait(true));
 
         _ = Assert.Single(_realtime.Messages);
-        (_, OmniContactProfile contact, IReadOnlyList<OmniConversationSummary> rows) = Assert.Single(_realtime.ContactChanges);
+        (_, ContactProfile contact, IReadOnlyList<ConversationSummary> rows) = Assert.Single(_realtime.ContactChanges);
         _ = Assert.Single(rows);
         Assert.Equal(contact.ConversationIds.Count, rows.Count);
     }
@@ -76,7 +76,7 @@ public sealed class OmnichannelInboundContactTests
         using OmnichannelInboundWorker worker = this.CreateWorker();
         await this.EnqueueAsync("m1", "xin chào", isSelf: false).ConfigureAwait(true);
         _ = await worker.ProcessOrganizationAsync(_org, CancellationToken.None).ConfigureAwait(true);
-        OmniConversationRecord conversation = Assert.Single(await _store.ListConversationsAsync(_org, 10, CancellationToken.None).ConfigureAwait(true));
+        ConversationRecord conversation = Assert.Single(await _store.ListConversationsAsync(_org, 10, CancellationToken.None).ConfigureAwait(true));
         _store.SetAgentPhone(_org, conversation.ContactId, "0900000001");
 
         await this.EnqueueAsync("m2", "số khác 0912345678", isSelf: false).ConfigureAwait(true);
@@ -90,9 +90,9 @@ public sealed class OmnichannelInboundContactTests
     {
         DateTimeOffset waiting = new(2026, 12, 18, 8, 0, 0, TimeSpan.Zero);
         DateTimeOffset outbound = new(2026, 12, 18, 8, 30, 0, TimeSpan.Zero);
-        OmniConversationSummary summary = new()
+        ConversationSummary summary = new()
         {
-            Conversation = new OmniConversationRecord
+            Conversation = new ConversationRecord
             {
                 OrganizationId = _org,
                 Id = Guid.CreateVersion7(),
@@ -122,9 +122,9 @@ public sealed class OmnichannelInboundContactTests
     [Fact]
     public void ConversationWire_ZeroValuesWhenSourceIsNull()
     {
-        OmniConversationSummary summary = new()
+        ConversationSummary summary = new()
         {
-            Conversation = new OmniConversationRecord
+            Conversation = new ConversationRecord
             {
                 OrganizationId = _org,
                 Id = Guid.CreateVersion7(),
@@ -159,7 +159,7 @@ public sealed class OmnichannelInboundContactTests
             TimeSpan.FromMinutes(30),
             NullLogger.Instance,
             routing: null,
-            inbox: new InMemoryOmniInboxQueryStore(_store));
+            inbox: new InMemoryInboxQueryStore(_store));
 
     private async Task EnqueueAsync(string messageId, string body, bool isSelf)
     {

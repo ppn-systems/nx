@@ -138,15 +138,15 @@ public sealed class PostgresPushDeliveryStore : IPushDeliveryStore, IPushDeviceR
     /// <inheritdoc />
     public async Task<IReadOnlyList<PushDeviceRecord>> ListActiveDevicesAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
     {
-        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(PushSql.ListActiveDevices, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, memberId.Value);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(PushSql.ListActiveDevices);
+            Add(first, organizationId.Value);
+            Add(first, memberId.Value);
 
             List<PushDeviceRecord> rows = [];
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
                 while (await reader.ReadAsync(ct).ConfigureAwait(false))
@@ -186,13 +186,13 @@ public sealed class PostgresPushDeliveryStore : IPushDeliveryStore, IPushDeviceR
     /// <inheritdoc />
     public async Task<int> ReleaseStaleClaimsAsync(OrganizationId organizationId, TimeSpan olderThan, CancellationToken ct = default)
     {
-        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(PushSql.ReleaseStaleClaims, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, (_timeProvider.GetUtcNow() - olderThan).ToUniversalTime());
-            int rows = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(PushSql.ReleaseStaleClaims);
+            Add(first, organizationId.Value);
+            Add(first, (_timeProvider.GetUtcNow() - olderThan).ToUniversalTime());
+            int rows = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
             return rows;
         }
@@ -208,23 +208,23 @@ public sealed class PostgresPushDeliveryStore : IPushDeliveryStore, IPushDeviceR
             throw new ArgumentException("WNS channel URI must be https on *.notify.windows.com.", nameof(device));
         }
 
-        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, device.OrganizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, device.OrganizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(PushSql.UpsertDevice, session.Connection, session.Transaction);
-            Add(cmd, device.OrganizationId.Value);
-            Add(cmd, device.Id == Guid.Empty ? Guid.CreateVersion7() : device.Id);
-            Add(cmd, device.MemberId.Value);
-            Add(cmd, device.DeviceSessionId);
-            Add(cmd, (short)device.Provider);
-            Add(cmd, (short)device.Platform);
-            Add(cmd, device.Token);
-            Add(cmd, device.AppId ?? string.Empty);
-            Add(cmd, string.IsNullOrWhiteSpace(device.Locale) ? "vi-VN" : device.Locale);
-            Add(cmd, _timeProvider.GetUtcNow());
+            NpgsqlBatchCommand first = session.CreateFirstCommand(PushSql.UpsertDevice);
+            Add(first, device.OrganizationId.Value);
+            Add(first, device.Id == Guid.Empty ? Guid.CreateVersion7() : device.Id);
+            Add(first, device.MemberId.Value);
+            Add(first, device.DeviceSessionId);
+            Add(first, (short)device.Provider);
+            Add(first, (short)device.Platform);
+            Add(first, device.Token);
+            Add(first, device.AppId ?? string.Empty);
+            Add(first, string.IsNullOrWhiteSpace(device.Locale) ? "vi-VN" : device.Locale);
+            Add(first, _timeProvider.GetUtcNow());
 
             PushDeviceRecord saved;
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
                 _ = await reader.ReadAsync(ct).ConfigureAwait(false);
@@ -279,37 +279,40 @@ public sealed class PostgresPushDeliveryStore : IPushDeliveryStore, IPushDeviceR
     private static void Add(NpgsqlCommand cmd, object? value)
         => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 
+    private static void Add(NpgsqlBatchCommand cmd, object? value)
+        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
+
     /// <summary>Runs a tenant statement whose parameters are $1 = organization id, then <paramref name="args"/> from $2.</summary>
     private async Task ExecuteAsync(OrganizationId organizationId, string sql, CancellationToken ct, params object[] args)
     {
-        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(sql, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(sql);
+            Add(first, organizationId.Value);
             foreach (object arg in args)
             {
-                Add(cmd, arg);
+                Add(first, arg);
             }
 
-            _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            _ = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
         }
     }
 
     private async Task<int> ExecuteCountAsync(OrganizationId organizationId, string sql, CancellationToken ct, params object[] args)
     {
-        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(sql, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(sql);
+            Add(first, organizationId.Value);
             foreach (object arg in args)
             {
-                Add(cmd, arg);
+                Add(first, arg);
             }
 
-            int rows = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            int rows = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
             return rows;
         }

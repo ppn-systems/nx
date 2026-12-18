@@ -48,7 +48,7 @@ public sealed class RoutingScreen : IDisposable
 
     private static readonly TimeSpan s_selfEcho = TimeSpan.FromSeconds(3);
 
-    private readonly Func<IOmnichannelSocketClient?> _omni;
+    private readonly Func<IOmnichannelSocketClient?> _client;
     private readonly Func<IIdentitySocketClient?> _identity;
     private readonly Guid _channelAccountId;
     private readonly TimeProvider _time;
@@ -72,7 +72,7 @@ public sealed class RoutingScreen : IDisposable
     {
         ArgumentNullException.ThrowIfNull(omni);
         ArgumentNullException.ThrowIfNull(identity);
-        _omni = omni;
+        _client = omni;
         _identity = identity;
         _channelAccountId = channelAccountId;
         _time = time ?? TimeProvider.System;
@@ -82,7 +82,7 @@ public sealed class RoutingScreen : IDisposable
     public event Action? Changed;
 
     /// <summary>Gets the snapshot as loaded from the server, or null.</summary>
-    public OmniRoutingSettingsSnapshot? Loaded { get; private set; }
+    public RoutingSettingsSnapshot? Loaded { get; private set; }
 
     /// <summary>Gets a value indicating whether the settings are loading.</summary>
     public bool IsLoading { get; private set; }
@@ -140,7 +140,7 @@ public sealed class RoutingScreen : IDisposable
     /// <summary>Loads the settings and the member list and (re)subscribes to change hints.</summary>
     public async Task LoadAsync(CancellationToken ct = default)
     {
-        IOmnichannelSocketClient? omni = _omni();
+        IOmnichannelSocketClient? omni = _client();
         if (omni is null)
         {
             return;
@@ -152,7 +152,7 @@ public sealed class RoutingScreen : IDisposable
         this.RaiseChanged();
         try
         {
-            GetOmniRoutingSettingsOutcome outcome = await omni.GetOmniRoutingSettingsAsync(_channelAccountId, ct).ConfigureAwait(false);
+            GetRoutingSettingsOutcome outcome = await omni.GetRoutingSettingsAsync(_channelAccountId, ct).ConfigureAwait(false);
             if (outcome.IsOk)
             {
                 this.Adopt(outcome.Settings);
@@ -179,7 +179,7 @@ public sealed class RoutingScreen : IDisposable
     /// <summary>Re-attaches the change subscription after the connection was replaced.</summary>
     public void Sync()
     {
-        IOmnichannelSocketClient? omni = _omni();
+        IOmnichannelSocketClient? omni = _client();
         if (omni is not null && !ReferenceEquals(omni, _attached))
         {
             this.Attach(omni);
@@ -220,8 +220,8 @@ public sealed class RoutingScreen : IDisposable
     /// <summary>Validates and saves; returns true when the server accepted the change.</summary>
     public async Task<bool> SaveAsync(CancellationToken ct = default)
     {
-        IOmnichannelSocketClient? omni = _omni();
-        OmniRoutingSettingsSnapshot? loaded = this.Loaded;
+        IOmnichannelSocketClient? omni = _client();
+        RoutingSettingsSnapshot? loaded = this.Loaded;
         if (omni is null || loaded is null || this.IsBusy)
         {
             return false;
@@ -235,7 +235,7 @@ public sealed class RoutingScreen : IDisposable
             return false;
         }
 
-        OmniRoutingSettingsSnapshot edited = loaded with
+        RoutingSettingsSnapshot edited = loaded with
         {
             Mode = this.Mode,
             OnlinePolicy = this.OnlinePolicy,
@@ -243,7 +243,7 @@ public sealed class RoutingScreen : IDisposable
             AutoAssignFirstReplier = this.AutoAssignFirstReplier,
             KeepReturningCustomerAgent = this.KeepReturningCustomerAgent,
             MaxUnrepliedPerAgent = this.MaxUnrepliedPerAgent,
-            Agents = [.. _agents.Select(static (a, i) => new OmniRoutingAgentSnapshot(a.MemberId, a.Weight, i))],
+            Agents = [.. _agents.Select(static (a, i) => new RoutingAgentSnapshot(a.MemberId, a.Weight, i))],
         };
 
         this.IsBusy = true;
@@ -252,7 +252,7 @@ public sealed class RoutingScreen : IDisposable
         bool ok = false;
         try
         {
-            OpStatus status = await omni.SetOmniRoutingSettingsAsync(edited, this.ApplyNewWeightsNow, ct).ConfigureAwait(false);
+            OpStatus status = await omni.SetRoutingSettingsAsync(edited, this.ApplyNewWeightsNow, ct).ConfigureAwait(false);
             if (status == OpStatus.Ok)
             {
                 ok = true;
@@ -282,7 +282,7 @@ public sealed class RoutingScreen : IDisposable
     /// <summary>Restarts the round-robin cycle; returns true when the server accepted it.</summary>
     public async Task<bool> ResetCycleAsync(CancellationToken ct = default)
     {
-        IOmnichannelSocketClient? omni = _omni();
+        IOmnichannelSocketClient? omni = _client();
         if (omni is null || this.IsBusy)
         {
             return false;
@@ -294,7 +294,7 @@ public sealed class RoutingScreen : IDisposable
         bool ok = false;
         try
         {
-            OpStatus status = await omni.ResetOmniRoutingCycleAsync(_channelAccountId, ct).ConfigureAwait(false);
+            OpStatus status = await omni.ResetRoutingCycleAsync(_channelAccountId, ct).ConfigureAwait(false);
             if (status == OpStatus.Ok)
             {
                 ok = true;
@@ -361,7 +361,7 @@ public sealed class RoutingScreen : IDisposable
         this.RaiseChanged();
     }
 
-    private void Adopt(OmniRoutingSettingsSnapshot settings)
+    private void Adopt(RoutingSettingsSnapshot settings)
     {
         this.Loaded = settings;
         this.Mode = settings.Mode;
@@ -404,7 +404,7 @@ public sealed class RoutingScreen : IDisposable
 
         _subscription?.Dispose();
         _attached = omni;
-        _subscription = omni.SubscribeOmniRoutingSettingsChanged(this.OnRemoteChange);
+        _subscription = omni.SubscribeRoutingSettingsChanged(this.OnRemoteChange);
     }
 
     private void OnRemoteChange(Guid channelAccountId)

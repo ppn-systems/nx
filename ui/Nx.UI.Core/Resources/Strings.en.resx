@@ -132,7 +132,7 @@
   <data name="GuaranteePinTitle" xml:space="preserve">
     <value>Dedicated, secure workspace isolated for your organization</value>
   </data>
-  <data name="GuaranteeOmniTitle" xml:space="preserve">
+  <data name="GuaranteeInboxTitle" xml:space="preserve">
     <value>Team messaging &amp; unified Zalo, Messenger customer inbox</value>
   </data>
   <data name="ServerAddressLabel" xml:space="preserve">

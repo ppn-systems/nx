@@ -31,15 +31,15 @@ public sealed class PostgresDirectMessagePolicyStore : IDirectMessagePolicyStore
         CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(ChatSql.GetAllowStrangerMessages, session.Connection, session.Transaction);
-            _ = cmd.Parameters.AddWithValue(organizationId.Value);
-            _ = cmd.Parameters.AddWithValue(memberId.Value);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.GetAllowStrangerMessages);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(memberId.Value);
 
-            object? scalar = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
+            object? scalar = await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false);
             return scalar is bool allowed && allowed;
         }
     }
@@ -52,15 +52,15 @@ public sealed class PostgresDirectMessagePolicyStore : IDirectMessagePolicyStore
         CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(ChatSql.SetAllowStrangerMessages, session.Connection, session.Transaction);
-            _ = cmd.Parameters.AddWithValue(organizationId.Value);
-            _ = cmd.Parameters.AddWithValue(memberId.Value);
-            _ = cmd.Parameters.AddWithValue(allowStrangerMessages);
-            _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.SetAllowStrangerMessages);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(memberId.Value);
+            _ = first.Parameters.AddWithValue(allowStrangerMessages);
+            _ = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
         }
     }
@@ -73,16 +73,16 @@ public sealed class PostgresDirectMessagePolicyStore : IDirectMessagePolicyStore
         CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(ChatSql.CanSendDirectMessage, session.Connection, session.Transaction);
-            _ = cmd.Parameters.AddWithValue(organizationId.Value);
-            _ = cmd.Parameters.AddWithValue(senderId.Value);
-            _ = cmd.Parameters.AddWithValue(recipientId.Value);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.CanSendDirectMessage);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(senderId.Value);
+            _ = first.Parameters.AddWithValue(recipientId.Value);
 
-            object? scalar = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
+            object? scalar = await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false);
             return scalar is bool allowed && allowed;
         }
     }

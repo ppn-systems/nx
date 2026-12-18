@@ -33,16 +33,16 @@ public sealed class PostgresRoomBoardStore : IRoomBoardStore
         CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(ChatSql.ListRoomBoardItems, session.Connection, session.Transaction);
-            _ = cmd.Parameters.AddWithValue(organizationId.Value);
-            _ = cmd.Parameters.AddWithValue(roomId.Value);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.ListRoomBoardItems);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(roomId.Value);
 
             List<RoomBoardItemRecord> items = [];
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
                 while (await reader.ReadAsync(ct).ConfigureAwait(false))
@@ -64,25 +64,25 @@ public sealed class PostgresRoomBoardStore : IRoomBoardStore
         ArgumentNullException.ThrowIfNull(item);
 
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(ChatSql.UpsertRoomBoardItem, session.Connection, session.Transaction);
-            _ = cmd.Parameters.AddWithValue(organizationId.Value);
-            _ = cmd.Parameters.AddWithValue(item.Id.Value);
-            _ = cmd.Parameters.AddWithValue(item.RoomId.Value);
-            _ = cmd.Parameters.AddWithValue(item.AuthorId.Value);
-            _ = cmd.Parameters.AddWithValue((short)item.Kind);
-            _ = cmd.Parameters.AddWithValue(item.Title);
-            _ = cmd.Parameters.AddWithValue(item.Content);
-            _ = cmd.Parameters.AddWithValue((object?)item.DueAt ?? DBNull.Value);
-            _ = cmd.Parameters.AddWithValue(item.IsPinned);
-            _ = cmd.Parameters.AddWithValue(item.CreatedAt);
-            _ = cmd.Parameters.AddWithValue(item.UpdatedAt);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.UpsertRoomBoardItem);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(item.Id.Value);
+            _ = first.Parameters.AddWithValue(item.RoomId.Value);
+            _ = first.Parameters.AddWithValue(item.AuthorId.Value);
+            _ = first.Parameters.AddWithValue((short)item.Kind);
+            _ = first.Parameters.AddWithValue(item.Title);
+            _ = first.Parameters.AddWithValue(item.Content);
+            _ = first.Parameters.AddWithValue((object?)item.DueAt ?? DBNull.Value);
+            _ = first.Parameters.AddWithValue(item.IsPinned);
+            _ = first.Parameters.AddWithValue(item.CreatedAt);
+            _ = first.Parameters.AddWithValue(item.UpdatedAt);
 
             RoomBoardItemRecord? saved = null;
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
                 if (await reader.ReadAsync(ct).ConfigureAwait(false))
@@ -104,16 +104,16 @@ public sealed class PostgresRoomBoardStore : IRoomBoardStore
         CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(ChatSql.DeleteRoomBoardItem, session.Connection, session.Transaction);
-            _ = cmd.Parameters.AddWithValue(organizationId.Value);
-            _ = cmd.Parameters.AddWithValue(roomId.Value);
-            _ = cmd.Parameters.AddWithValue(itemId.Value);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.DeleteRoomBoardItem);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(roomId.Value);
+            _ = first.Parameters.AddWithValue(itemId.Value);
 
-            object? scalar = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
+            object? scalar = await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
             return scalar is not null;
         }

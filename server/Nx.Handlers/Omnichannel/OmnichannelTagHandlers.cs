@@ -27,10 +27,10 @@ namespace Nx.Handlers.Omnichannel;
 [PacketHandler("Nx.OmnichannelTags")]
 public sealed class OmnichannelTagHandlers
 {
-    private readonly IOmniTagService _service;
+    private readonly ITagService _service;
     private readonly ConnectionRegistry _registry;
 
-    internal OmnichannelTagHandlers(IOmniTagService service, ConnectionRegistry registry)
+    internal OmnichannelTagHandlers(ITagService service, ConnectionRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(service);
         ArgumentNullException.ThrowIfNull(registry);
@@ -45,7 +45,7 @@ public sealed class OmnichannelTagHandlers
     [PacketRateLimit(30, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelConversationRead)]
-    public async ValueTask HandleListOmniTagsAsync(IPacketContext<ListTags> context)
+    public async ValueTask HandleListTagsAsync(IPacketContext<ListTags> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
@@ -61,8 +61,8 @@ public sealed class OmnichannelTagHandlers
             return;
         }
 
-        OmniTagListResult result = await _service.ListAsync(rc, context.Packet.IncludeArchived, ct).ConfigureAwait(false);
-        await PacketReplies.ReplyAsync<ListTagsReply, OmniTagListResult>(
+        TagListResult result = await _service.ListAsync(rc, context.Packet.IncludeArchived, ct).ConfigureAwait(false);
+        await PacketReplies.ReplyAsync<ListTagsReply, TagListResult>(
             sender,
             result,
             static (reply, state) =>
@@ -80,7 +80,7 @@ public sealed class OmnichannelTagHandlers
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelConversationAssign)]
-    public async ValueTask HandleUpsertOmniTagAsync(IPacketContext<UpsertTag> context)
+    public async ValueTask HandleUpsertTagAsync(IPacketContext<UpsertTag> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
@@ -96,10 +96,10 @@ public sealed class OmnichannelTagHandlers
             return;
         }
 
-        OmniTagUpsertOutcome outcome = await _service
+        TagUpsertOutcome outcome = await _service
             .UpsertAsync(rc, context.Packet.TagId, context.Packet.Name, context.Packet.ColorArgb, ct)
             .ConfigureAwait(false);
-        await PacketReplies.ReplyAsync<UpsertTagReply, OmniTagUpsertOutcome>(
+        await PacketReplies.ReplyAsync<UpsertTagReply, TagUpsertOutcome>(
             sender,
             outcome,
             static (reply, state) =>
@@ -117,7 +117,7 @@ public sealed class OmnichannelTagHandlers
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelConversationAssign)]
-    public ValueTask HandleArchiveOmniTagAsync(IPacketContext<ArchiveTag> context)
+    public ValueTask HandleArchiveTagAsync(IPacketContext<ArchiveTag> context)
     {
         ArgumentNullException.ThrowIfNull(context);
         Guid tagId = context.Packet.TagId;
@@ -136,7 +136,7 @@ public sealed class OmnichannelTagHandlers
     [PacketRateLimit(60, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelConversationHandle)]
-    public ValueTask HandleSetOmniConversationTagsAsync(IPacketContext<SetConversationTags> context)
+    public ValueTask HandleSetConversationTagsAsync(IPacketContext<SetConversationTags> context)
     {
         ArgumentNullException.ThrowIfNull(context);
         Guid conversationId = context.Packet.ConversationId;
@@ -155,7 +155,7 @@ public sealed class OmnichannelTagHandlers
     [PacketRateLimit(10, 10)]
     [PacketTimeout(10_000)]
     [RequirePermission(Permissions.OmnichannelConversationHandle)]
-    public async ValueTask HandleBulkTagOmniConversationsAsync(IPacketContext<BulkTagConversations> context)
+    public async ValueTask HandleBulkTagConversationsAsync(IPacketContext<BulkTagConversations> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
@@ -172,10 +172,10 @@ public sealed class OmnichannelTagHandlers
         }
 
         BulkTagConversations packet = context.Packet;
-        OmniBulkTagOutcome outcome = await _service
+        BulkTagOutcome outcome = await _service
             .BulkTagAsync(rc, packet.ConversationIds ?? [], packet.AddTagIds ?? [], packet.RemoveTagIds ?? [], ct)
             .ConfigureAwait(false);
-        await PacketReplies.ReplyAsync<BulkTagConversationsReply, OmniBulkTagOutcome>(
+        await PacketReplies.ReplyAsync<BulkTagConversationsReply, BulkTagOutcome>(
             sender,
             outcome,
             static (reply, state) =>
@@ -193,7 +193,7 @@ public sealed class OmnichannelTagHandlers
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelConversationAssign)]
-    public ValueTask HandleReorderOmniTagsAsync(IPacketContext<ReorderTags> context)
+    public ValueTask HandleReorderTagsAsync(IPacketContext<ReorderTags> context)
     {
         ArgumentNullException.ThrowIfNull(context);
         Guid[] tagIds = context.Packet.TagIds ?? [];

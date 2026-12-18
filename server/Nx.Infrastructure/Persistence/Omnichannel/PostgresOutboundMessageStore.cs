@@ -36,7 +36,7 @@ public sealed class PostgresOutboundMessageStore : IOutboundMessageStore
         Guid clientMessageId,
         MemberId senderMemberId,
         string body,
-        OmniAttachment? attachment,
+        ChannelAttachment? attachment,
         Guid? quotedMessageId = null,
         CancellationToken ct = default)
     {
@@ -81,7 +81,7 @@ public sealed class PostgresOutboundMessageStore : IOutboundMessageStore
         Guid clientMessageId,
         MemberId senderMemberId,
         string body,
-        OmniAttachment? attachment,
+        ChannelAttachment? attachment,
         MessageDirection direction,
         Guid? quotedMessageId,
         CancellationToken ct)

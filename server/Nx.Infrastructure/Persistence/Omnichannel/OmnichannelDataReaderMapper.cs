@@ -36,12 +36,12 @@ internal static class OmnichannelDataReaderMapper
         };
     }
 
-    public static async Task<OmniConversationRecord> ReadConversationAsync(NpgsqlDataReader reader, CancellationToken ct)
+    public static async Task<ConversationRecord> ReadConversationAsync(NpgsqlDataReader reader, CancellationToken ct)
         => await ReadConversationAsync(reader, 12, ct).ConfigureAwait(false);
 
-    public static async Task<OmniConversationRecord> ReadConversationAsync(NpgsqlDataReader reader, int routingOrdinal, CancellationToken ct)
+    public static async Task<ConversationRecord> ReadConversationAsync(NpgsqlDataReader reader, int routingOrdinal, CancellationToken ct)
     {
-        return new OmniConversationRecord
+        return new ConversationRecord
         {
             OrganizationId = new OrganizationId(reader.GetGuid(0)),
             Id = reader.GetGuid(1),
@@ -61,10 +61,10 @@ internal static class OmnichannelDataReaderMapper
         };
     }
 
-    public static async Task<OmniConversationSummary> ReadSummaryAsync(NpgsqlDataReader reader, CancellationToken ct)
+    public static async Task<ConversationSummary> ReadSummaryAsync(NpgsqlDataReader reader, CancellationToken ct)
     {
-        OmniConversationRecord conversation = await ReadConversationAsync(reader, 17, ct).ConfigureAwait(false);
-        return new OmniConversationSummary
+        ConversationRecord conversation = await ReadConversationAsync(reader, 17, ct).ConfigureAwait(false);
+        return new ConversationSummary
         {
             Conversation = conversation,
             ContactDisplayName = reader.GetString(12),
@@ -78,9 +78,9 @@ internal static class OmnichannelDataReaderMapper
         };
     }
 
-    public static async Task<OmniMessageRecord> ReadMessageAsync(NpgsqlDataReader reader, CancellationToken ct)
+    public static async Task<ChannelMessageRecord> ReadMessageAsync(NpgsqlDataReader reader, CancellationToken ct)
     {
-        return new OmniMessageRecord
+        return new ChannelMessageRecord
         {
             OrganizationId = new OrganizationId(reader.GetGuid(0)),
             ConversationId = reader.GetGuid(1),

@@ -26,10 +26,10 @@ namespace Nx.Handlers.Omnichannel;
 [PacketHandler("Nx.OmnichannelRouting")]
 public sealed class OmnichannelRoutingHandlers
 {
-    private readonly IOmniRoutingService _service;
+    private readonly IRoutingService _service;
     private readonly ConnectionRegistry _registry;
 
-    internal OmnichannelRoutingHandlers(IOmniRoutingService service, ConnectionRegistry registry)
+    internal OmnichannelRoutingHandlers(IRoutingService service, ConnectionRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(service);
         ArgumentNullException.ThrowIfNull(registry);
@@ -44,7 +44,7 @@ public sealed class OmnichannelRoutingHandlers
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelChannelAccountManage)]
-    public async ValueTask HandleGetOmniRoutingSettingsAsync(IPacketContext<GetRoutingSettings> context)
+    public async ValueTask HandleGetRoutingSettingsAsync(IPacketContext<GetRoutingSettings> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
@@ -60,8 +60,8 @@ public sealed class OmnichannelRoutingHandlers
             return;
         }
 
-        OmniRoutingSettingsResult result = await _service.GetSettingsAsync(rc, context.Packet.ChannelAccountId, ct).ConfigureAwait(false);
-        await PacketReplies.ReplyAsync<GetRoutingSettingsReply, OmniRoutingSettingsResult>(
+        RoutingSettingsResult result = await _service.GetSettingsAsync(rc, context.Packet.ChannelAccountId, ct).ConfigureAwait(false);
+        await PacketReplies.ReplyAsync<GetRoutingSettingsReply, RoutingSettingsResult>(
             sender,
             result,
             static (reply, state) =>
@@ -82,10 +82,10 @@ public sealed class OmnichannelRoutingHandlers
     [PacketRateLimit(10, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelChannelAccountManage)]
-    public ValueTask HandleSetOmniRoutingSettingsAsync(IPacketContext<SetRoutingSettings> context)
+    public ValueTask HandleSetRoutingSettingsAsync(IPacketContext<SetRoutingSettings> context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        SetOmniRoutingSettingsCommand command = OmnichannelWireMapper.ToCommand(context.Packet.Settings, context.Packet.ApplyNewWeightsNow);
+        SetRoutingSettingsCommand command = OmnichannelWireMapper.ToCommand(context.Packet.Settings, context.Packet.ApplyNewWeightsNow);
         return PacketReplies.ExecuteAuthenticatedMutationAsync(
             context,
             _registry,
@@ -100,7 +100,7 @@ public sealed class OmnichannelRoutingHandlers
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelConversationRead)]
-    public async ValueTask HandleListOmniAgentAvailabilityAsync(IPacketContext<ListAgentAvailability> context)
+    public async ValueTask HandleListAgentAvailabilityAsync(IPacketContext<ListAgentAvailability> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
@@ -116,8 +116,8 @@ public sealed class OmnichannelRoutingHandlers
             return;
         }
 
-        OmniAgentAvailabilityResult result = await _service.ListAvailabilityAsync(rc, ct).ConfigureAwait(false);
-        await PacketReplies.ReplyAsync<ListAgentAvailabilityReply, OmniAgentAvailabilityResult>(
+        AgentAvailabilityResult result = await _service.ListAvailabilityAsync(rc, ct).ConfigureAwait(false);
+        await PacketReplies.ReplyAsync<ListAgentAvailabilityReply, AgentAvailabilityResult>(
             sender,
             result,
             static (reply, state) =>
@@ -135,7 +135,7 @@ public sealed class OmnichannelRoutingHandlers
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelConversationRead)]
-    public ValueTask HandleSetOmniAgentAvailabilityAsync(IPacketContext<SetAgentAvailability> context)
+    public ValueTask HandleSetAgentAvailabilityAsync(IPacketContext<SetAgentAvailability> context)
     {
         ArgumentNullException.ThrowIfNull(context);
         Guid memberId = context.Packet.MemberId;
@@ -154,7 +154,7 @@ public sealed class OmnichannelRoutingHandlers
     [PacketRateLimit(30, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelConversationHandle)]
-    public ValueTask HandleTakeOmniConversationAsync(IPacketContext<TakeConversation> context)
+    public ValueTask HandleTakeConversationAsync(IPacketContext<TakeConversation> context)
     {
         ArgumentNullException.ThrowIfNull(context);
         Guid conversationId = context.Packet.ConversationId;
@@ -172,7 +172,7 @@ public sealed class OmnichannelRoutingHandlers
     [PacketRateLimit(10, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelChannelAccountManage)]
-    public ValueTask HandleResetOmniRoutingCycleAsync(IPacketContext<ResetRoutingCycle> context)
+    public ValueTask HandleResetRoutingCycleAsync(IPacketContext<ResetRoutingCycle> context)
     {
         ArgumentNullException.ThrowIfNull(context);
         Guid channelAccountId = context.Packet.ChannelAccountId;

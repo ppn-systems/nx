@@ -23,7 +23,7 @@ public sealed partial class LocalizationService
     public string GuaranteePinTitle => this.Get(nameof(this.GuaranteePinTitle));
 
     /// <summary>Localized omnichannel guarantee label.</summary>
-    public string GuaranteeOmniTitle => this.Get(nameof(this.GuaranteeOmniTitle));
+    public string GuaranteeInboxTitle => this.Get(nameof(this.GuaranteeInboxTitle));
 
     /// <summary>Localized server address label.</summary>
     public string ServerAddressLabel => this.Get(nameof(this.ServerAddressLabel));

@@ -37,7 +37,7 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
     private readonly IConnectionBroadcaster _broadcaster;
     private readonly IConnectionGroupRegistry _groups;
     private readonly ConnectionRegistry _registry;
-    private readonly IOmniAudienceResolver? _audienceResolver;
+    private readonly IAudienceResolver? _audienceResolver;
     private readonly ConcurrentDictionary<(OrganizationId OrganizationId, RoomId RoomId), RoomSerialDispatcher> _roomDispatchers = new();
 
     public RealtimePublisher(
@@ -45,7 +45,7 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
         IConnectionBroadcaster broadcaster,
         IConnectionGroupRegistry groups,
         ConnectionRegistry registry,
-        IOmniAudienceResolver? audienceResolver = null)
+        IAudienceResolver? audienceResolver = null)
     {
         ArgumentNullException.ThrowIfNull(hub);
         ArgumentNullException.ThrowIfNull(broadcaster);
@@ -370,16 +370,16 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
         "Design",
         "CA1031:Do not catch general exception types",
         Justification = "Best-effort omnichannel push; clients converge via SyncConversations/SyncConversation.")]
-    public async Task PublishOmniMessageAsync(
+    public async Task PublishChannelMessageAsync(
         OrganizationId organizationId,
-        OmniMessageRecord message,
+        ChannelMessageRecord message,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(message);
 
         try
         {
-            OmniAudience audience = await this.ResolveAudienceAsync(organizationId, message.ConversationId, ct).ConfigureAwait(false);
+            Audience audience = await this.ResolveAudienceAsync(organizationId, message.ConversationId, ct).ConfigureAwait(false);
             using PacketScope<ChannelMessageEvent> lease = PacketFactory<ChannelMessageEvent>.Acquire();
             lease.Value.Message = OmnichannelWireMapper.ToWire(message);
             await this.FanOutOmniAsync(organizationId, audience, lease.Value, ct).ConfigureAwait(false);
@@ -394,16 +394,16 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
         "Design",
         "CA1031:Do not catch general exception types",
         Justification = "Best-effort omnichannel push; clients converge via SyncConversations.")]
-    public async Task PublishOmniConversationChangedAsync(
+    public async Task PublishConversationChangedAsync(
         OrganizationId organizationId,
-        OmniConversationSummary conversation,
+        ConversationSummary conversation,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(conversation);
 
         try
         {
-            OmniAudience audience = await this.ResolveAudienceAsync(organizationId, conversation.Conversation.Id, ct).ConfigureAwait(false);
+            Audience audience = await this.ResolveAudienceAsync(organizationId, conversation.Conversation.Id, ct).ConfigureAwait(false);
             using PacketScope<ConversationChangedEvent> lease = PacketFactory<ConversationChangedEvent>.Acquire();
             lease.Value.Conversation = OmnichannelWireMapper.ToGroupEventWire(conversation);
             await this.FanOutOmniAsync(organizationId, audience, lease.Value, ct).ConfigureAwait(false);
@@ -418,7 +418,7 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
         "Design",
         "CA1031:Do not catch general exception types",
         Justification = "Best-effort omnichannel push; clients converge via GetRoutingSettings.")]
-    public async Task PublishOmniRoutingSettingsChangedAsync(
+    public async Task PublishRoutingSettingsChangedAsync(
         OrganizationId organizationId,
         Guid channelAccountId,
         CancellationToken ct = default)
@@ -441,9 +441,9 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
         "Design",
         "CA1031:Do not catch general exception types",
         Justification = "Best-effort omnichannel push; clients converge via ListAgentAvailability.")]
-    public async Task PublishOmniAgentAvailabilityChangedAsync(
+    public async Task PublishAgentAvailabilityChangedAsync(
         OrganizationId organizationId,
-        OmniAgentAvailabilityRow agent,
+        AgentAvailabilityRow agent,
         CancellationToken ct = default)
     {
         try
@@ -544,9 +544,9 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
         "Design",
         "CA1031:Do not catch general exception types",
         Justification = "Best-effort omnichannel push; clients converge via ListTags.")]
-    public async Task PublishOmniTagsChangedAsync(
+    public async Task PublishTagsChangedAsync(
         OrganizationId organizationId,
-        IReadOnlyList<OmniTagRecord> tags,
+        IReadOnlyList<TagRecord> tags,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(tags);
@@ -569,9 +569,9 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
         "Design",
         "CA1031:Do not catch general exception types",
         Justification = "Best-effort omnichannel push; clients converge via SyncConversations.")]
-    public async Task PublishOmniConversationTagsChangedAsync(
+    public async Task PublishConversationTagsChangedAsync(
         OrganizationId organizationId,
-        OmniConversationSummary conversation,
+        ConversationSummary conversation,
         IReadOnlyList<Guid> tagIds,
         CancellationToken ct = default)
     {
@@ -580,7 +580,7 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
 
         try
         {
-            OmniAudience audience = await this.ResolveAudienceAsync(organizationId, conversation.Conversation.Id, ct).ConfigureAwait(false);
+            Audience audience = await this.ResolveAudienceAsync(organizationId, conversation.Conversation.Id, ct).ConfigureAwait(false);
             using PacketScope<ConversationChangedEvent> lease = PacketFactory<ConversationChangedEvent>.Acquire();
             Nx.Contracts.Omnichannel.ConversationWire wire = OmnichannelWireMapper.ToGroupEventWire(conversation);
             Guid[] ids = new Guid[tagIds.Count];
@@ -603,10 +603,10 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
         "Design",
         "CA1031:Do not catch general exception types",
         Justification = "Best-effort omnichannel push; clients converge via GetContact and SyncConversations.")]
-    public async Task PublishOmniContactChangedAsync(
+    public async Task PublishChannelContactChangedAsync(
         OrganizationId organizationId,
-        OmniContactProfile contact,
-        IReadOnlyList<OmniConversationSummary> conversations,
+        ContactProfile contact,
+        IReadOnlyList<ConversationSummary> conversations,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(contact);
@@ -619,12 +619,12 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
             if (conversations.Count == 0)
             {
                 // No conversation grants visibility: only managers receive the contact.
-                await this.FanOutOmniAsync(organizationId, new OmniAudience(VisibilityMode.AssignedOnly, []), contactLease.Value, ct).ConfigureAwait(false);
+                await this.FanOutOmniAsync(organizationId, new Audience(VisibilityMode.AssignedOnly, []), contactLease.Value, ct).ConfigureAwait(false);
             }
 
             for (int i = 0; i < conversations.Count; i++)
             {
-                OmniAudience audience = await this.ResolveAudienceAsync(organizationId, conversations[i].Conversation.Id, ct).ConfigureAwait(false);
+                Audience audience = await this.ResolveAudienceAsync(organizationId, conversations[i].Conversation.Id, ct).ConfigureAwait(false);
                 await this.FanOutOmniAsync(organizationId, audience, contactLease.Value, ct).ConfigureAwait(false);
 
                 using PacketScope<ConversationChangedEvent> lease = PacketFactory<ConversationChangedEvent>.Acquire();
@@ -642,7 +642,7 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
         "Design",
         "CA1031:Do not catch general exception types",
         Justification = "Best-effort omnichannel push; clients converge via ListQuickReplies.")]
-    public async Task PublishOmniQuickRepliesChangedAsync(
+    public async Task PublishQuickRepliesChangedAsync(
         OrganizationId organizationId,
         QuickReplyScope scope,
         MemberId? ownerMemberId,
@@ -782,11 +782,11 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
     private static string FormatOmnichannelAccountManagerGroup(OrganizationId organizationId)
         => string.Concat("omni-acct-mgr:", organizationId.Value.ToString("N"));
 
-    private async Task<OmniAudience> ResolveAudienceAsync(OrganizationId organizationId, Guid conversationId, CancellationToken ct)
+    private async Task<Audience> ResolveAudienceAsync(OrganizationId organizationId, Guid conversationId, CancellationToken ct)
     {
         if (_audienceResolver is null)
         {
-            return OmniAudience.Everyone;
+            return Audience.Everyone;
         }
 
         // Fail closed: when the audience cannot be resolved nobody outside the managers receives the push
@@ -797,12 +797,12 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
         }
         catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
         {
-            return new OmniAudience(VisibilityMode.AssignedOnly, []);
+            return new Audience(VisibilityMode.AssignedOnly, []);
         }
     }
 
     // Per-connection visibility filtering: previews never reach agents outside the inbox visibility mode.
-    private async Task FanOutOmniAsync<TPacket>(OrganizationId organizationId, OmniAudience audience, TPacket packet, CancellationToken ct)
+    private async Task FanOutOmniAsync<TPacket>(OrganizationId organizationId, Audience audience, TPacket packet, CancellationToken ct)
         where TPacket : class, IPacket
     {
         bool everyone = audience.Visibility == VisibilityMode.All

@@ -71,7 +71,7 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
             Media = x,
             ContactAvatars = x,
         };
-    private InMemoryOmniRoutingStore? _routingStore;
+    private InMemoryRoutingStore? _routingStore;
     private string _tempDir = string.Empty;
     private HostRuntime? _runtime;
     private Uri _wsUri = new("ws://127.0.0.1:57351/ws/");
@@ -114,7 +114,7 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
             State = ChannelAccountState.Active,
             CreatedByMemberId = _owner,
         });
-        _routingStore = new InMemoryOmniRoutingStore(_omniStore, _time);
+        _routingStore = new InMemoryRoutingStore(_omniStore, _time);
         _omniStore.Routing = _routingStore;
 
         ConnectionAuthThrottle authThrottle = new();
@@ -128,7 +128,7 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
             MaxConnections = 128,
         };
 
-        OmniAudienceResolver audience = new(_omniStore, _routingStore);
+        AudienceResolver audience = new(_omniStore, _routingStore);
         _runtime = Startup.BuildHost(
             options,
             NullLogger.Instance,
@@ -155,7 +155,7 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
                 _time,
                 NullLogger<OmnichannelService>.Instance,
                 _routingStore),
-            omniRoutingFactory: (notifier, presence) => new OmniRoutingService(
+            omniRoutingFactory: (notifier, presence) => new RoutingService(
                 _omniStore,
                 _omniStore,
                 _routingStore,
@@ -163,7 +163,7 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
                 notifier,
                 presence,
                 _time,
-                NullLogger<OmniRoutingService>.Instance),
+                NullLogger<RoutingService>.Instance),
             omniAudienceResolver: audience);
 
         await _runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
@@ -293,7 +293,7 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
 
             Guid[] assignees = await assignee1.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
             Assert.Equal([_agent1.Value], assignees);
-            OmniConversationRecord? stored = await _omniStore.GetConversationAsync(_org, conversationId).ConfigureAwait(true);
+            ConversationRecord? stored = await _omniStore.GetConversationAsync(_org, conversationId).ConfigureAwait(true);
             Assert.Equal([_agent1.Value], stored!.AssigneeMemberIds);
 
             await Task.Delay(400).ConfigureAwait(true);
@@ -360,7 +360,7 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
             // Self-claiming an unassigned conversation works exactly once.
             using MutationResult take = await CallAsync<TakeConversation, MutationResult>(agent2, p => p.ConversationId = unassigned).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, take.Status);
-            OmniConversationRecord? stored = await _omniStore.GetConversationAsync(_org, unassigned).ConfigureAwait(true);
+            ConversationRecord? stored = await _omniStore.GetConversationAsync(_org, unassigned).ConfigureAwait(true);
             Assert.Equal([_agent2.Value], stored!.AssigneeMemberIds);
         }
         finally
@@ -379,7 +379,7 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
             new ZaloInboundPayload(1, thread, "uid-" + thread, "Khách Hàng", providerMessageId, "c-" + providerMessageId, "chat.text", 1_800_000_000_000, false, text, []),
             OmnichannelPayloadJsonContext.Default.ZaloInboundPayload);
         Assert.True(await _omniStore.TryEnqueueInboundEventAsync(_org, _accountId, "msg:" + providerMessageId, payload).ConfigureAwait(false));
-        IOmniRoutingService routing = new OmniRoutingService(
+        IRoutingService routing = new RoutingService(
             _omniStore,
             _omniStore,
             _routingStore!,
@@ -387,7 +387,7 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
             (IOmnichannelRealtimeNotifier)_runtime!.RealtimePublisher,
             new AlwaysOnlinePresence(),
             _time,
-            NullLogger<OmniRoutingService>.Instance);
+            NullLogger<RoutingService>.Instance);
         using OmnichannelInboundWorker worker = new(
             _omniStore,
             _omniStore,
@@ -404,8 +404,8 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
             routing);
         Assert.Equal(1, await worker.ProcessOrganizationAsync(_org, CancellationToken.None).ConfigureAwait(false));
 
-        IReadOnlyList<OmniConversationSummary> all = await _omniStore.ListConversationsForMemberAsync(_org, _owner, 100).ConfigureAwait(false);
-        foreach (OmniConversationSummary item in all)
+        IReadOnlyList<ConversationSummary> all = await _omniStore.ListConversationsForMemberAsync(_org, _owner, 100).ConfigureAwait(false);
+        foreach (ConversationSummary item in all)
         {
             if (string.Equals(item.Conversation.ProviderThreadId, thread, StringComparison.Ordinal))
             {
@@ -521,7 +521,7 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
         return port;
     }
 
-    private sealed class AlwaysOnlinePresence : IOmniPresence
+    private sealed class AlwaysOnlinePresence : IAgentPresence
     {
         public bool IsOnline(OrganizationId organizationId, MemberId memberId) => true;
     }

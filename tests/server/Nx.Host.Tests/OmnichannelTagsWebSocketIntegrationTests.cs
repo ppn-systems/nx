@@ -95,10 +95,10 @@ public sealed class OmnichannelTagsWebSocketIntegrationTests : IAsyncLifetime
         await this.SeedMemberAsync(_org, _agent, "agent@tags-a.vn", "Agent", OrganizationRole.Member, SystemRoleCatalog.OmniAgentSlug, now).ConfigureAwait(false);
         await this.SeedMemberAsync(_org, _plain, "plain@tags-a.vn", "Plain", OrganizationRole.Member, SystemRoleCatalog.MemberSlug, now).ConfigureAwait(false);
 
-        InMemoryOmniRoutingStore routingStore = new(_omniStore, _time);
+        InMemoryRoutingStore routingStore = new(_omniStore, _time);
         _omniStore.Routing = routingStore;
-        InMemoryOmniTagStore tagStore = new(_omniStore);
-        InMemoryOmniQuickReplyStore quickReplyStore = new();
+        InMemoryTagStore tagStore = new(_omniStore);
+        InMemoryQuickReplyStore quickReplyStore = new();
         InMemoryStorageObjectStore storage = new();
 
         ConnectionAuthThrottle authThrottle = new();
@@ -138,21 +138,21 @@ public sealed class OmnichannelTagsWebSocketIntegrationTests : IAsyncLifetime
                 _time,
                 NullLogger<OmnichannelService>.Instance,
                 routingStore),
-            omniTagFactory: notifier => new OmniTagService(
+            omniTagFactory: notifier => new TagService(
                 tagStore,
                 _omniStore,
                 routingStore,
                 _identityStore,
                 notifier,
                 _time,
-                NullLogger<OmniTagService>.Instance),
-            omniQuickReplyFactory: notifier => new OmniQuickReplyService(
+                NullLogger<TagService>.Instance),
+            omniQuickReplyFactory: notifier => new QuickReplyService(
                 quickReplyStore,
                 storage,
                 _identityStore,
                 notifier,
                 _time,
-                NullLogger<OmniQuickReplyService>.Instance));
+                NullLogger<QuickReplyService>.Instance));
 
         await _runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
         _serverPublicKeyHex = Startup.GetServerPublicKeyHex();
@@ -300,9 +300,9 @@ public sealed class OmnichannelTagsWebSocketIntegrationTests : IAsyncLifetime
     {
         Guid tagA = Guid.CreateVersion7();
         Guid tagB = Guid.CreateVersion7();
-        OmniConversationSummary summary = new()
+        ConversationSummary summary = new()
         {
-            Conversation = new OmniConversationRecord
+            Conversation = new ConversationRecord
             {
                 OrganizationId = _org,
                 Id = Guid.CreateVersion7(),

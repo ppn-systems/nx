@@ -1,7 +1,7 @@
 # Chat schema (PostgreSQL) and query shapes
 
 Guidance for the Nx chat tables. DDL here is normative in shape (keys, constraints,
-indexes); column lists may grow. Identity/auth tables (IdP subjects, Tenant Registry registration)
+indexes); column lists may grow. Identity/auth tables (account and session tables)
 belong to the auth domain and are only referenced here.
 
 ## Conventions
@@ -331,14 +331,11 @@ Options (decide before the first SaaS shard exceeds ~50 M messages):
 Retention per org differs, so dropping time partitions only works for orgs sharing a
 policy; per-org batched deletes are always required as a fallback.
 
-## Npgsql / Dapper.AOT rules
+## Npgsql rules
 
 - One `NpgsqlDataSource` per process (built once; for trimmed/AOT builds evaluate
   `NpgsqlSlimDataSourceBuilder` and enable only needed features — verify in Npgsql docs).
-- Dapper.AOT: enable the generator for the data assembly (module-level `[DapperAot]` —
-  verify against current Dapper.AOT docs) and treat its diagnostics as errors so no
-  reflection fallback ships in the AOT server.
-- Map rows to `readonly record struct`/sealed records; no `dynamic`, no `SELECT *`.
+- Map rows with hand-written `NpgsqlDataReader` mappers into `readonly record struct`/sealed records; no `dynamic`, no `SELECT *`.
 - Pass arrays as `uuid[]`/`bigint[]` parameters (`= ANY(@Ids)`), never string-concatenate.
-- Bulk import/backfill (Tenant Registry migration): binary `COPY` via Npgsql, not row-by-row inserts.
+- Bulk import/backfill (data migration): binary `COPY` via Npgsql, not row-by-row inserts.
 - Set `statement_timeout` per command class (sync/history short; purge long, separate role).

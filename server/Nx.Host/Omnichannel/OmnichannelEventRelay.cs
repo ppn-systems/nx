@@ -197,12 +197,12 @@ internal sealed class OmnichannelEventRelay
 
     private async Task RelayDeliveryAsync(OrganizationId organizationId, Guid conversationId, long seq, CancellationToken ct)
     {
-        OmniMessageRecord? message = await _messages
+        ChannelMessageRecord? message = await _messages
             .GetMessageBySeqAsync(organizationId, conversationId, seq, ct)
             .ConfigureAwait(false);
         if (message is { Direction: MessageDirection.Outbound })
         {
-            await _realtime.PublishOmniMessageAsync(organizationId, message, ct).ConfigureAwait(false);
+            await _realtime.PublishChannelMessageAsync(organizationId, message, ct).ConfigureAwait(false);
         }
     }
 }
