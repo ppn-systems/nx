@@ -33,10 +33,10 @@ There is `Nx.sln` at root containing production projects only (no `tests/`), plu
 - `server/`: `Nx.{Domain,Abstractions,Application,Infrastructure,Handlers,Host}`
 - `satellites/`: `Nx.{Sidecar,Connector.Zalo,Connector.Messenger,FCM}`
 - `ui/`: `Nx.UI.{Core,Storage,Showcase,ViewModels,Components}`
-- `client/`: `Nx.Socket`
+- `client/`: `Nx.{Socket,Client.Sessions}`
 - `app/`: `Nx.{Shell,Desktop,Android,iOS}`
 - `wasm/`: `Nx.Web`, `Nx.Web.ViewModels`
-- `tests/`: `architecture/Nx.Architecture.Tests`, `contracts/Nx.Contracts.Tests`, `server/Nx.{Application,Host}.Tests`, `client/Nx.Socket.Tests`, `app/Nx.UI.Tests`, `wasm/Nx.Web.Tests`
+- `tests/`: `architecture/Nx.Architecture.Tests`, `contracts/Nx.Contracts.Tests`, `server/Nx.{Application,Host}.Tests`, `client/Nx.{Socket,Client.Sessions}.Tests`, `app/Nx.UI.Tests`, `wasm/Nx.Web.Tests`
 - `deploy/`: `docker-compose.yml` (production/staging stack), `docker-compose.dev.yml` (development dependencies only), `docker/*.Dockerfile`, `remote-deploy.sh`, `.env.example`, `seaweedfs/`
 - `scripts/`: repository administration scripts (GitHub Environments bootstrap)
 - `docs/`: `deploy/`, `execution/`, `assets/`

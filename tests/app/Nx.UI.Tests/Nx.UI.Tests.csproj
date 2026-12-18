@@ -16,6 +16,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\..\..\app\Nx.Shell\Nx.Shell.csproj" />
+        <ProjectReference Include="..\..\..\client\Nx.Client.Sessions\Nx.Client.Sessions.csproj" />
         <ProjectReference Include="..\..\..\ui\Nx.UI.Components\Nx.UI.Components.csproj" />
         <ProjectReference Include="..\..\..\ui\Nx.UI.Core\Nx.UI.Core.csproj" />
         <ProjectReference Include="..\..\..\ui\Nx.UI.Showcase\Nx.UI.Showcase.csproj" />
