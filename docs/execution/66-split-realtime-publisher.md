@@ -17,6 +17,7 @@
 > - `server/Nx.Handlers/Realtime/OmnichannelRealtimeNotifier.cs` (new)
 > - `server/Nx.Handlers/Realtime/ConversationAudienceFanOut.cs` (new)
 > - `server/Nx.Handlers/Realtime/RealtimeCollaborators.cs` (new)
+> - `server/Nx.Handlers/Realtime/RoomTimelineDispatch.cs` (new; added during execution: `ChatRealtimeNotifier.cs` measured 218 lines against the 200 ceiling, so the per-room dispatcher map, `DispatchRoomTimelineAsync` and `DisposeAsync` moved here along a real seam)
 > - `tests/server/Nx.Host.Tests/Realtime/**` (new test files and a connection-double helper)
 > - `tests/server/Nx.Host.Tests/Nx.Host.Tests.csproj` (add one `<PackageReference Include="NSubstitute" />` line; the version is already central in `Directory.Packages.props`)
 > - `tests/architecture/Nx.Architecture.Tests/RealtimeStructureTests.cs` (new)
