@@ -8,10 +8,12 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Persistence;
 using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Inbox;
 using Nx.Domain.Omnichannel.Routing;
+using Nx.Domain.Storage;
 
 namespace Nx.Server.TestDoubles;
 
@@ -29,6 +31,7 @@ public sealed class InMemoryOmnichannelStore : IOmnichannelStore
     private readonly Dictionary<(OrganizationId OrgId, Guid ConversationId), List<OmniMessageRecord>> _messages = [];
     private readonly Dictionary<(OrganizationId OrgId, Guid ConversationId, MemberId MemberId), long> _reads = [];
     private readonly Dictionary<(OrganizationId OrgId, Guid Id), ConnectorCommandRecord> _commands = [];
+    private readonly Dictionary<(OrganizationId OrgId, Guid Id), StorageObjectRecord> _mediaObjects = [];
     private readonly List<OutboundJobRecord> _jobs = [];
     private readonly List<(InboundEventRecord Event, bool Processed)> _inboundEvents = [];
 
@@ -342,7 +345,7 @@ public sealed class InMemoryOmnichannelStore : IOmnichannelStore
         string body,
         OmniAttachment? attachment,
         CancellationToken ct = default)
-        => Task.FromResult(this.Append(organizationId, conversationId, clientMessageId, senderMemberId, body, MessageDirection.Outbound));
+        => Task.FromResult(this.Append(organizationId, conversationId, clientMessageId, senderMemberId, body, MessageDirection.Outbound, attachment));
 
     public Task<AppendOutboundResult?> AppendInternalNoteAsync(
         OrganizationId organizationId,
@@ -351,7 +354,7 @@ public sealed class InMemoryOmnichannelStore : IOmnichannelStore
         MemberId senderMemberId,
         string body,
         CancellationToken ct = default)
-        => Task.FromResult(this.Append(organizationId, conversationId, clientMessageId, senderMemberId, body, MessageDirection.InternalNote));
+        => Task.FromResult(this.Append(organizationId, conversationId, clientMessageId, senderMemberId, body, MessageDirection.InternalNote, null));
 
     public Task<IReadOnlyList<OutboundJobRecord>> ClaimOutboundJobsAsync(
         OrganizationId organizationId,
@@ -362,6 +365,57 @@ public sealed class InMemoryOmnichannelStore : IOmnichannelStore
 
     public Task<OutboundDispatch?> GetOutboundDispatchAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default)
         => throw new NotSupportedException("Connector-only operation.");
+
+    /// <summary>Seeds a committed media object (<c>ChatAttachment</c> or <c>OmniMedia</c>).</summary>
+    public void SeedMediaObject(StorageObjectRecord record)
+    {
+        ArgumentNullException.ThrowIfNull(record);
+        lock (_gate)
+        {
+            _mediaObjects[(record.OrganizationId, record.Id.Value)] = record;
+        }
+    }
+
+    public Task<StorageObjectRecord?> GetMediaObjectAsync(OrganizationId organizationId, Guid objectId, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            return Task.FromResult(
+                _mediaObjects.TryGetValue((organizationId, objectId), out StorageObjectRecord? record)
+                && record.Status == StorageObjectStatus.Committed
+                && record.Purpose is StorageObjectPurpose.ChatAttachment or StorageObjectPurpose.OmniMedia
+                    ? record
+                    : null);
+        }
+    }
+
+    public Task InsertOmniMediaObjectAsync(OrganizationId organizationId, StorageObjectRecord record, CancellationToken ct = default)
+        => throw new NotSupportedException("Connector-only operation.");
+
+    public Task<ContactAvatarState?> GetContactAvatarStateAsync(OrganizationId organizationId, Guid channelAccountId, string providerUserId, CancellationToken ct = default)
+        => throw new NotSupportedException("Connector-only operation.");
+
+    public Task<bool> SetContactAvatarAsync(OrganizationId organizationId, Guid contactId, Guid objectId, string sourceHash, CancellationToken ct = default)
+        => throw new NotSupportedException("Connector-only operation.");
+
+    public Task<OutboundAttachment?> GetOutboundAttachmentAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default)
+        => throw new NotSupportedException("Connector-only operation.");
+
+    public Task<IReadOnlyList<OmniMediaReference>> ListMediaReferencesAsync(OrganizationId organizationId, Guid objectId, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            IReadOnlyList<OmniMediaReference> rows =
+            [
+                .. _messages
+                    .Where(kv => kv.Key.OrgId == organizationId)
+                    .Where(kv => kv.Value.Any(m => m.AttachmentObjectId == objectId))
+                    .Select(kv => _conversations[(organizationId, kv.Key.ConversationId)])
+                    .Select(c => new OmniMediaReference(c.ChannelAccountId, c.AssigneeMemberIds)),
+            ];
+            return Task.FromResult(rows);
+        }
+    }
 
     public Task CompleteOutboundJobAsync(OrganizationId organizationId, Guid jobId, string providerMessageId, CancellationToken ct = default)
         => throw new NotSupportedException("Connector-only operation.");
@@ -646,7 +700,8 @@ public sealed class InMemoryOmnichannelStore : IOmnichannelStore
         Guid clientMessageId,
         MemberId senderMemberId,
         string body,
-        MessageDirection direction)
+        MessageDirection direction,
+        OmniAttachment? attachment)
     {
         lock (_gate)
         {
@@ -675,6 +730,10 @@ public sealed class InMemoryOmnichannelStore : IOmnichannelStore
                 ClientMessageId = clientMessageId,
                 SenderMemberId = senderMemberId.Value,
                 Body = body,
+                AttachmentObjectId = attachment?.ObjectId,
+                AttachmentFileName = attachment?.FileName ?? string.Empty,
+                AttachmentContentType = attachment?.ContentType ?? string.Empty,
+                AttachmentSizeBytes = attachment?.SizeBytes ?? 0,
                 DeliveryState = direction == MessageDirection.Outbound ? DeliveryState.Pending : DeliveryState.None,
                 CreatedAt = now,
             };

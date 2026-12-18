@@ -11,6 +11,7 @@ using Npgsql;
 using Nx.Connector.Zalo.Commands;
 using Nx.Connector.Zalo.Configuration;
 using Nx.Connector.Zalo.Inbound;
+using Nx.Connector.Zalo.Media;
 using Nx.Connector.Zalo.Outbound;
 using Nx.Connector.Zalo.Runtime;
 using Nx.Connector.Zalo.Security;
@@ -64,15 +65,28 @@ public static class Program
             ZaloLeaseManager leases = new(dataSource);
             await using (leases.ConfigureAwait(false))
             {
-                ZaloInboundMapper inbound = new(store, logger);
-                ZaloRuntimeServices services = new(store, protector, new ZaloClientFactory(), new ZaloSessionApi(), inbound, TimeProvider.System, logger);
+                ZaloSessionApi sessionApi = new();
+                using ZaloMediaDownloader? downloader = options.Media is { } media
+                    ? new ZaloMediaDownloader(media.HostSuffixes, media.MaxBytes, media.DownloadTimeout)
+                    : null;
+                using S3MediaBlobStore? blobs = options.Media is { } s3 ? new S3MediaBlobStore(s3) : null;
+                ZaloMediaRehoster? rehoster = downloader is not null && blobs is not null
+                    ? new ZaloMediaRehoster(downloader, blobs, store, TimeProvider.System, logger)
+                    : null;
+                ZaloAvatarRefresher? avatars = rehoster is not null
+                    ? new ZaloAvatarRefresher(store, sessionApi, rehoster, TimeProvider.System, logger)
+                    : null;
+                ZaloInboundMapper inbound = new(store, logger, rehoster, avatars);
+                ZaloRuntimeServices services = new(store, protector, new ZaloClientFactory(), sessionApi, inbound, TimeProvider.System, logger);
                 using ZaloRuntimeRegistry registry = new(services, leases, options.MaxAccounts);
                 ZaloCommandProcessor commands = new(store, services.ClientFactory, services.SessionApi, protector, registry, TimeProvider.System, logger);
-                ZaloOutboundSender sender = new(store, registry, services.SessionApi, TimeProvider.System, options.SendMinInterval, logger);
+                ZaloOutboundSender sender = new(store, registry, services.SessionApi, TimeProvider.System, options.SendMinInterval, logger, blobs, options.Media?.MaxBytes ?? ZaloMediaOptions.DefaultMaxBytes);
                 using ZaloConnectorSupervisor supervisor = new(store, listener, registry, commands, sender, leases, options.SweepInterval, TimeProvider.System, logger);
 
                 logger.Started(options.Environment);
+                Task avatarTask = avatars?.RunAsync(shutdown.Token) ?? Task.CompletedTask;
                 await supervisor.RunAsync(shutdown.Token).ConfigureAwait(false);
+                await avatarTask.ConfigureAwait(false);
             }
         }
 

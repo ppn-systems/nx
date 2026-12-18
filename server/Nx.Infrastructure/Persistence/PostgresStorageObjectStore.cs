@@ -84,6 +84,7 @@ public sealed class PostgresStorageObjectStore : IStorageObjectStore
 
     private static async Task<StorageObjectRecord> ReadStorageObjectAsync(NpgsqlDataReader reader, CancellationToken ct)
     {
+        Guid? uploaderGuid = await reader.ReadNullableGuidAsync(2, ct).ConfigureAwait(false);
         Guid? roomGuid = await reader.ReadNullableGuidAsync(3, ct).ConfigureAwait(false);
         DateTimeOffset createdAt = await reader.GetFieldValueAsync<DateTimeOffset>(12, ct).ConfigureAwait(false);
         DateTimeOffset? committedAt = await reader.ReadNullableDateTimeOffsetAsync(13, ct).ConfigureAwait(false);
@@ -92,7 +93,7 @@ public sealed class PostgresStorageObjectStore : IStorageObjectStore
         {
             OrganizationId = new OrganizationId(reader.GetGuid(0)),
             Id = new StorageObjectId(reader.GetGuid(1)),
-            UploaderId = new MemberId(reader.GetGuid(2)),
+            UploaderId = uploaderGuid is { } u ? new MemberId(u) : default,
             RoomId = roomGuid is { } r ? new RoomId(r) : null,
             Purpose = (StorageObjectPurpose)reader.GetInt16(4),
             ObjectKey = reader.GetString(5),

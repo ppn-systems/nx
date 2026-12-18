@@ -1,0 +1,61 @@
+/* App shell, sign-in screens and responsive rules. */
+
+/* Sign-in, change password, configuration error. */
+.auth { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: var(--space-4); background: radial-gradient(ellipse at top, var(--accent-bg), var(--bg) 60%); }
+.auth .card { width: min(420px, 100%); box-shadow: var(--shadow-2); }
+.auth__brand { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); margin-bottom: var(--space-5); text-align: center; }
+.auth__product { margin: 0; font-size: var(--text-sm); font-weight: 650; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; }
+.auth h1 { font-size: var(--text-xl); text-align: center; margin-bottom: var(--space-4); }
+.auth .btn--block { margin-top: var(--space-2); }
+
+/* Shell. */
+.shell { display: grid; grid-template-columns: var(--sidebar-width) minmax(0, 1fr); grid-template-rows: auto 1fr; min-height: 100vh; }
+.shell > .banner { grid-column: 1 / -1; }
+.nav { grid-row: 2; position: sticky; top: 0; align-self: start; height: 100vh; display: flex; flex-direction: column; gap: var(--space-5); padding: var(--space-5) var(--space-4); background: var(--nav-bg); color: var(--nav-fg); border-right: 1px solid var(--nav-line); }
+.shell > .banner + .nav { height: calc(100vh - 36px); }
+.nav .brand { display: flex; align-items: center; gap: var(--space-3); padding: 0 var(--space-2); font-size: var(--text-lg); font-weight: 700; color: #ffffff; }
+.nav nav { display: flex; flex-direction: column; gap: var(--space-1); flex: 1; min-height: 0; overflow-y: auto; }
+.nav nav a { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); color: var(--nav-fg); text-decoration: none; font-size: var(--text-sm); font-weight: 600; transition: background-color var(--duration-fast); }
+.nav nav a::before { content: ""; width: 20px; height: 20px; flex: none; background: currentColor; -webkit-mask: var(--nav-icon, none) center / contain no-repeat; mask: var(--nav-icon, none) center / contain no-repeat; }
+.nav nav a:hover { background: var(--nav-hover-bg); color: #ffffff; }
+.nav nav a.active { background: var(--nav-active-bg); color: var(--nav-active-fg); }
+.nav nav a[href="members"] { --nav-icon: url(../img/nav-members.svg); }
+.nav nav a[href="roles"] { --nav-icon: url(../img/nav-roles.svg); }
+.nav nav a[href="audit"] { --nav-icon: url(../img/nav-audit.svg); }
+.nav nav a[href="sessions"] { --nav-icon: url(../img/nav-sessions.svg); }
+.nav a:focus-visible, .nav button:focus-visible { box-shadow: 0 0 0 2px var(--nav-bg), 0 0 0 4px var(--nav-fg); }
+.who { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-4); border-top: 1px solid var(--nav-line); font-size: var(--text-sm); }
+.who #signed-in-name { color: #ffffff; font-weight: 600; overflow-wrap: anywhere; }
+.who .btn { background: transparent; border-color: var(--nav-muted); color: var(--nav-fg); }
+.who .btn:hover { background: var(--nav-hover-bg); color: #ffffff; }
+.who .btn--link { border-color: transparent; color: var(--nav-fg); justify-content: flex-start; }
+.who__actions { display: flex; gap: var(--space-2); }
+.who__actions .btn { flex: 1 1 auto; }
+.content { grid-row: 2; min-width: 0; padding: var(--space-6) var(--space-6) var(--space-7); }
+.content > * { max-width: var(--content-max); margin-left: auto; margin-right: auto; }
+
+/* Below 900 px the sidebar becomes a top bar: brand, a scrollable row of links, then the user block. */
+@media (max-width: 900px) {
+    .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr; }
+    .nav, .shell > .banner + .nav { position: static; grid-row: 2; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-2) var(--space-4); border-right: 0; border-bottom: 1px solid var(--nav-line); }
+    .nav .brand { padding: 0; font-size: var(--text-md); }
+    .nav nav { order: 3; flex: 1 0 100%; flex-direction: row; overflow-x: auto; overflow-y: hidden; gap: var(--space-1); padding-bottom: var(--space-1); }
+    .nav nav a { flex: none; white-space: nowrap; }
+    .who { flex-direction: row; align-items: center; margin-left: auto; padding-top: 0; border-top: 0; gap: var(--space-3); min-width: 0; }
+    .who #signed-in-name { max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .nav .brand { flex: 1 1 auto; }
+    .who { flex: 0 1 auto; }
+    .content { grid-row: 3; padding: var(--space-5) var(--space-4) var(--space-6); }
+    h1 { font-size: var(--text-xl); }
+}
+
+@media (max-width: 600px) {
+    .who #signed-in-name { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+
+@media (max-width: 480px) {
+    .dialog__header, .dialog__body, .dialog__footer { padding-left: var(--space-4); padding-right: var(--space-4); }
+    .toolbar .field--search { max-width: none; }
+    .toast-region { right: var(--space-3); left: var(--space-3); bottom: var(--space-3); width: auto; }
+    .card { padding: var(--space-4); }
+}

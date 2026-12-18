@@ -93,7 +93,8 @@ public static class Program
                     store,
                     new HmacKeccakStorageTicketSigner(storageSecret),
                     TimeProvider.System,
-                    options.SidecarPublicUrl);
+                    options.SidecarPublicUrl,
+                    new OmniMediaAccess(omnichannelStore, omniRoutingStore));
             ConnectionAuthThrottle authThrottle = new();
 
             if (!string.IsNullOrWhiteSpace(options.BootstrapOrganizationSlug)

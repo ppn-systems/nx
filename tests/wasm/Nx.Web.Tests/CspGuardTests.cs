@@ -1,0 +1,90 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using Xunit;
+
+namespace Nx.Web.Tests;
+
+/// <summary>
+/// Keeps the portal compatible with its strict Content-Security-Policy: same-origin styles only, no inline style,
+/// no inline script, no third-party host.
+/// </summary>
+public sealed partial class CspGuardTests
+{
+    [Fact]
+    public void NoInlineStyleAttribute_InWwwrootOrRazor()
+    {
+        foreach (string file in PortalAssets.RazorFiles().Concat(PortalAssets.WwwrootFiles("*.html")))
+        {
+            string? hit = PortalAssets.FirstMatch(file, File.ReadAllText(file), @"\sstyle\s*=");
+            Assert.True(hit is null, "inline style attribute: " + hit);
+        }
+    }
+
+    [Fact]
+    public void NoInlineStyleOrScriptElement_InIndexHtml()
+    {
+        string html = PortalAssets.ReadWwwroot("index.html");
+
+        Assert.DoesNotContain("<style", html, StringComparison.OrdinalIgnoreCase);
+        foreach (Match script in ScriptTag().Matches(html))
+        {
+            Assert.Contains("src=", script.Value, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void NoInlineEventHandlerAttributes_InIndexHtml()
+    {
+        string html = PortalAssets.ReadWwwroot("index.html");
+
+        Assert.DoesNotMatch(@"\son[a-z]+\s*=", html);
+    }
+
+    [Fact]
+    public void Css_HasNoRemoteImportsOrFonts()
+    {
+        foreach (string file in PortalAssets.WwwrootFiles("*.css"))
+        {
+            string css = File.ReadAllText(file);
+            Assert.True(PortalAssets.FirstMatch(file, css, @"url\(\s*[""']?(https?:)?//") is null, "remote url() in " + file);
+            Assert.True(PortalAssets.FirstMatch(file, css, @"@import\s+(url\()?\s*[""']?(https?:)?//") is null, "remote @import in " + file);
+            Assert.True(PortalAssets.FirstMatch(file, css, @"@font-face") is null, "@font-face in " + file);
+            Assert.True(PortalAssets.FirstMatch(file, css, @"url\(\s*[""']?data:") is null, "data: url in " + file);
+        }
+    }
+
+    [Fact]
+    public void Headers_CspKeepsSameOriginStyleAndNoUnsafeInline()
+    {
+        string headers = PortalAssets.ReadWwwroot("_headers");
+
+        Assert.Contains("style-src 'self';", headers, StringComparison.Ordinal);
+        Assert.Contains("img-src 'self' data:", headers, StringComparison.Ordinal);
+        Assert.Contains("manifest-src 'self'", headers, StringComparison.Ordinal);
+        Assert.DoesNotContain("unsafe-inline", headers, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void NoThirdPartyHostsInWwwroot()
+    {
+        foreach (string name in new[] { "index.html", "manifest.webmanifest" })
+        {
+            string text = PortalAssets.ReadWwwroot(name);
+            foreach (Match m in HostPattern().Matches(text))
+            {
+                Assert.StartsWith("localhost", m.Groups[1].Value, StringComparison.Ordinal);
+            }
+        }
+    }
+
+    [GeneratedRegex(@"<script\b[^>]*>")]
+    private static partial Regex ScriptTag();
+
+    [GeneratedRegex(@"https?://([^/""'\s]+)")]
+    private static partial Regex HostPattern();
+}

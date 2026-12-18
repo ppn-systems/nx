@@ -1,0 +1,10 @@
+@inject IStringLocalizer<Strings> L
+@* The logo is white on transparent: it always sits on the dark brand tile (.brand-mark), never on a light surface. *@
+<img class="brand-mark brand-mark--@Size" src="img/logo.png" alt="@L["App_Title"]" width="@Pixels" height="@Pixels" />
+
+@code {
+    /// <summary>Size variant: sm (32 px), md (48 px) or lg (64 px).</summary>
+    [Parameter] public string Size { get; set; } = "md";
+
+    private int Pixels => Size switch { "sm" => 32, "lg" => 64, _ => 48 };
+}

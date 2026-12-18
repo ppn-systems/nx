@@ -13,6 +13,9 @@ using Nx.Abstractions.Persistence;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Inbox;
+using Nx.Domain.Storage;
+using Nx.Contracts.Storage;
+using Nx.Infrastructure.Omnichannel;
 
 namespace Nx.Host.Omnichannel;
 
@@ -149,8 +152,8 @@ internal sealed class OmnichannelInboundWorker : IDisposable
         Justification = "A poisonous event must be recorded and retried without stopping the worker.")]
     private async Task<ProcessOutcome> ProcessEventAsync(OrganizationId organizationId, InboundEventRecord inbound, CancellationToken ct)
     {
-        InboundMessageInput? input = ZaloInboundTranslator.TryTranslate(inbound, _time, out string error);
-        if (input is null)
+        ZaloInboundPayload? payload = ZaloInboundTranslator.TryParse(inbound, out string error);
+        if (payload is null)
         {
             await this.FailAsync(organizationId, inbound, error, ct).ConfigureAwait(false);
             return ProcessOutcome.Failed;
@@ -159,6 +162,16 @@ internal sealed class OmnichannelInboundWorker : IDisposable
         ApplyInboundResult result;
         try
         {
+            // The object must exist in this organization as committed OmniMedia; the tenant-scoped lookup also rejects another org's id.
+            StorageObjectRecord? media = null;
+            Guid mediaId = ZaloInboundTranslator.MediaObjectId(payload);
+            if (mediaId != Guid.Empty)
+            {
+                StorageObjectRecord? found = await _store.GetMediaObjectAsync(organizationId, mediaId, ct).ConfigureAwait(false);
+                media = found is { Purpose: StorageObjectPurpose.OmniMedia, Status: StorageObjectStatus.Committed } ? found : null;
+            }
+
+            InboundMessageInput input = ZaloInboundTranslator.Build(inbound, payload, _time, media);
             result = await _store.ApplyInboundMessageAsync(organizationId, input, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))

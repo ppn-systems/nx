@@ -91,6 +91,7 @@ public static class StorageDomainPolicy
             StorageObjectPurpose.UserCover => "covers",
             StorageObjectPurpose.RoomAvatar => "room-avatars",
             StorageObjectPurpose.ChatAttachment => "attachments",
+            StorageObjectPurpose.OmniMedia => "omni-media",
             _ => "objects",
         };
 

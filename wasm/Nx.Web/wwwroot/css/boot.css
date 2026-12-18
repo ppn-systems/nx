@@ -1,27 +1,9 @@
 /* First-load splash. Shared by index.html and the Blazor Splash component so the screen is continuous. */
-:root {
-    --boot-bg: #f6f7f9;
-    --boot-fg: #1d2330;
-    --boot-muted: #5b6475;
-    --boot-accent: #2563eb;
-    --boot-track: #dde2ea;
-}
-
-@media (prefers-color-scheme: dark) {
-    :root {
-        --boot-bg: #12151c;
-        --boot-fg: #e8ebf2;
-        --boot-muted: #9aa3b5;
-        --boot-accent: #6ea0ff;
-        --boot-track: #2a303d;
-    }
-}
-
 html,
 body {
     margin: 0;
-    background: var(--boot-bg);
-    color: var(--boot-fg);
+    background: var(--boot-bg, #f4f6fa);
+    color: var(--boot-fg, #111827);
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
@@ -44,14 +26,16 @@ html.boot-visible .boot {
 .boot-logo {
     width: 64px;
     height: 64px;
-    border-radius: 16px;
-    background: var(--boot-accent);
-    color: #fff;
-    font-size: 28px;
-    font-weight: 700;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    border-radius: 18px;
+    background: #0b1220;
+    box-shadow: 0 8px 24px rgba(11, 18, 32, 0.25);
+    overflow: hidden;
+}
+
+.boot-logo img {
+    display: block;
+    width: 64px;
+    height: 64px;
 }
 
 .boot-bar {
@@ -59,7 +43,7 @@ html.boot-visible .boot {
     width: min(320px, 70vw);
     height: 6px;
     border-radius: 3px;
-    background: var(--boot-track);
+    background: var(--boot-track, #d9dfe9);
     overflow: hidden;
 }
 
@@ -67,7 +51,7 @@ html.boot-visible .boot {
     display: block;
     height: 100%;
     width: var(--blazor-load-percentage, 0%);
-    background: var(--boot-accent);
+    background: var(--boot-accent, #2563eb);
     transition: width 0.1s linear;
 }
 
@@ -81,15 +65,15 @@ html.boot-indeterminate .boot-bar > span,
 .boot-text {
     margin: 0;
     font-size: 14px;
-    color: var(--boot-muted);
+    color: var(--boot-muted, #4b5563);
 }
 
 .boot-retry {
     padding: 8px 16px;
-    border: 1px solid var(--boot-accent);
+    border: 1px solid var(--boot-accent, #2563eb);
     border-radius: 6px;
     background: transparent;
-    color: var(--boot-accent);
+    color: var(--boot-accent, #2563eb);
     font: inherit;
     cursor: pointer;
 }

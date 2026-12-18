@@ -7,40 +7,54 @@
 @inject IStringLocalizer<Strings> L
 @using Nx.Web.ViewModels.Text
 
-<h1>@(IsOwn ? L["Sessions_Title"] : L["Sessions_MemberTitle"])</h1>
+<div class="page-header">
+    <h1>@(IsOwn ? L["Sessions_Title"] : L["Sessions_MemberTitle"])</h1>
+    @if (!IsOwn)
+    {
+        <div class="page-header__actions"><a class="btn btn--secondary" href="members">@L["Sessions_Back"]</a></div>
+    }
+</div>
 
-@if (!IsOwn)
-{
-    <p><a href="members">@L["Sessions_Back"]</a></p>
-}
-
-@if (_screen.ErrorKey is not null)
-{
-    <p class="error" role="alert">@L[_screen.ErrorKey]</p>
-}
-
-<table class="grid" id="sessions-table">
-    <thead>
-        <tr><th>@L["Sessions_Device"]</th><th>@L["Sessions_SignedIn"]</th><th>@L["Sessions_LastSeen"]</th><th></th></tr>
-    </thead>
-    <tbody>
-        @foreach (var row in _screen.Rows)
-        {
-            <tr>
-                <td class="session-name">@row.DeviceName @if (row.IsCurrent) { <span class="tag">@L["Sessions_ThisDevice"]</span> }</td>
-                <td>@TimeText.Format(row.CreatedAtUnixMs, TimeZoneInfo.Local)</td>
-                <td>@TimeText.Format(row.LastSeenAtUnixMs, TimeZoneInfo.Local)</td>
-                <td class="actions">
-                    <button type="button" class="act-revoke danger" disabled="@_screen.IsBusy" @onclick="() => RevokeAsync(row)">@L["Sessions_Revoke"]</button>
-                </td>
-            </tr>
-        }
-    </tbody>
-</table>
-@if (!_screen.IsLoading && _screen.Rows.Count == 0 && _screen.ErrorKey is null)
-{
-    <p class="muted">@L["Sessions_Empty"]</p>
-}
+<div class="table-wrap">
+    <table class="grid" id="sessions-table">
+        <thead>
+            <tr><th>@L["Sessions_Device"]</th><th>@L["Sessions_SignedIn"]</th><th>@L["Sessions_LastSeen"]</th><th></th></tr>
+        </thead>
+        <tbody>
+            @foreach (var row in _screen.Rows)
+            {
+                <tr>
+                    <td class="session-name">@row.DeviceName @if (row.IsCurrent) { <span class="badge badge--info">@L["Sessions_ThisDevice"]</span> }</td>
+                    <td>@TimeText.Format(row.CreatedAtUnixMs, TimeZoneInfo.Local)</td>
+                    <td>@TimeText.Format(row.LastSeenAtUnixMs, TimeZoneInfo.Local)</td>
+                    <td class="actions">
+                        <button type="button" class="btn btn--danger btn--sm act-revoke" disabled="@_screen.IsBusy" @onclick="() => RevokeAsync(row)">@L["Sessions_Revoke"]</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    @if (_screen.IsLoading && _screen.Rows.Count == 0)
+    {
+        <div class="state state--loading" role="status" aria-label="@L["State_Loading"]">
+            <span class="skeleton skeleton--row"></span>
+            <span class="skeleton skeleton--row"></span>
+        </div>
+    }
+    else if (_screen.ErrorKey is not null)
+    {
+        <div class="state state--error" role="alert">
+            <p class="state__title">@L[_screen.ErrorKey]</p>
+            <button type="button" class="btn btn--secondary btn--sm" @onclick="RetryAsync">@L["State_Retry"]</button>
+        </div>
+    }
+    else if (!_screen.IsLoading && _screen.Rows.Count == 0)
+    {
+        <div class="state state--empty">
+            <p class="state__title">@L["Sessions_Empty"]</p>
+        </div>
+    }
+</div>
 
 @code {
     [Parameter]
@@ -63,6 +77,12 @@
     private async Task RevokeAsync(Nx.Socket.Identity.DeviceSessionSnapshot row)
     {
         await _screen.RevokeAsync(row);
+        StateHasChanged();
+    }
+
+    private async Task RetryAsync()
+    {
+        await _screen.LoadAsync();
         StateHasChanged();
     }
 

@@ -1,0 +1,52 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using Microsoft.Extensions.Logging;
+using Nx.Domain.Push;
+using Nx.FCM.Providers;
+
+namespace Nx.FCM.Internal;
+
+/// <summary>Structured log messages. Parameters are ids, counters, enum names, exception type names and a token fingerprint only — never message text, names, phones, full device tokens, or <c>Exception.Message</c>.</summary>
+internal static partial class Logging
+{
+    [LoggerMessage(EventId = 5300, Level = LogLevel.Information, Message = "push job {JobId} provider {Provider} device {DeviceId} token {Fingerprint} -> {Outcome} http {Status} ({Code})")]
+    public static partial void PushDeliveryAttempted(this ILogger logger, Guid jobId, PushProvider provider, Guid deviceId, string fingerprint, PushOutcome outcome, int status, string code);
+
+    [LoggerMessage(EventId = 5301, Level = LogLevel.Warning, Message = "push job {JobId} provider {Provider} device {DeviceId} transport failure {ExceptionType}")]
+    public static partial void PushTransportFailure(this ILogger logger, Guid jobId, PushProvider provider, Guid deviceId, string exceptionType);
+
+    [LoggerMessage(EventId = 5302, Level = LogLevel.Error, Message = "push job {JobId} dispatch failed: {ExceptionType}")]
+    public static partial void PushJobDispatchFailed(this ILogger logger, Guid jobId, string exceptionType);
+
+    [LoggerMessage(EventId = 5303, Level = LogLevel.Error, Message = "push organization {OrganizationId} processing failed: {ExceptionType}")]
+    public static partial void PushOrganizationFailed(this ILogger logger, Guid organizationId, string exceptionType);
+
+    [LoggerMessage(EventId = 5304, Level = LogLevel.Error, Message = "push sweep failed: {ExceptionType}")]
+    public static partial void PushSweepFailed(this ILogger logger, string exceptionType);
+
+    [LoggerMessage(EventId = 5305, Level = LogLevel.Critical, Message = "Configuration error: {Message}")]
+    public static partial void ConfigurationError(this ILogger logger, string message);
+
+    [LoggerMessage(EventId = 5306, Level = LogLevel.Information, Message = "push providers: fcm={Fcm} apns={Apns} wns={Wns}")]
+    public static partial void PushProvidersEnabled(this ILogger logger, bool fcm, bool apns, bool wns);
+
+    [LoggerMessage(EventId = 5307, Level = LogLevel.Warning, Message = "all push providers are disabled; due jobs will be marked no_device (provider_disabled)")]
+    public static partial void AllProvidersDisabled(this ILogger logger);
+
+    [LoggerMessage(EventId = 5308, Level = LogLevel.Warning, Message = "listener error: {ExceptionType}")]
+    public static partial void ListenerError(this ILogger logger, string exceptionType);
+
+    [LoggerMessage(EventId = 5309, Level = LogLevel.Information, Message = "Nx.FCM started")]
+    public static partial void Started(this ILogger logger);
+
+    [LoggerMessage(EventId = 5310, Level = LogLevel.Information, Message = "Nx.FCM stopped")]
+    public static partial void Stopped(this ILogger logger);
+
+    [LoggerMessage(EventId = 5311, Level = LogLevel.Error, Message = "FCM configuration invalid ({ExceptionType}); FCM disabled")]
+    public static partial void FcmConfigurationInvalid(this ILogger logger, string exceptionType);
+
+    [LoggerMessage(EventId = 5312, Level = LogLevel.Error, Message = "APNs configuration invalid ({ExceptionType}); APNs disabled")]
+    public static partial void ApnsConfigurationInvalid(this ILogger logger, string exceptionType);
+}
