@@ -455,6 +455,7 @@
                         <Grid ColumnDefinitions="Auto,10,*">
                             <controls:AvatarBadgeControl Grid.Column="0"
                                                          Initials="{Binding AvatarInitials}"
+                                                         ImageBytes="{Binding AvatarBytes}"
                                                          ColorIndex="{Binding AvatarColorIndex}"
                                                          IsOnline="{Binding IsOnline}"
                                                          ChannelBadgeText="{Binding ChannelBadgeText}"

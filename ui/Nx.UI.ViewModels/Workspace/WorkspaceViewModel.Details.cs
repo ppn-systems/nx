@@ -640,12 +640,14 @@ public sealed partial class WorkspaceViewModel
         this.ActiveRoomAvatarBytes = null;
         if (room.AvatarObjectId != Guid.Empty)
         {
-            this.ActiveRoomAvatarBytes = await _session.DownloadObjectBytesAsync(room.AvatarObjectId, ct).ConfigureAwait(true);
-            if (this.ActiveRoomAvatarBytes is not null
-                && this.TimelineEntries.Count > 0
-                && this.TimelineEntries[0] is Timeline.GroupWelcomeEntryViewModel welcome)
+            Guid avatarRoomId = room.RoomId;
+            if (_avatars.TryGet(room.AvatarObjectId, out byte[]? memo) && memo is not null)
             {
-                welcome.AvatarBytes = this.ActiveRoomAvatarBytes;
+                this.ApplyActiveRoomAvatar(avatarRoomId, memo);
+            }
+            else
+            {
+                this.RequestAvatar(room.AvatarObjectId, bytes => this.ApplyActiveRoomAvatar(avatarRoomId, bytes));
             }
         }
     }
@@ -665,7 +667,7 @@ public sealed partial class WorkspaceViewModel
 
             bool isSelf = m.MemberId == this.Account.MemberId;
             bool isOnline = isSelf ? this.ShowSelfOnlineStatus && m.IsOnline : m.IsOnline;
-            entries.Add(new RoomMemberEntryViewModel(
+            RoomMemberEntryViewModel entry = new(
                 m.MemberId,
                 m.DisplayName,
                 m.Role,
@@ -675,7 +677,17 @@ public sealed partial class WorkspaceViewModel
                 callerIsAdmin,
                 this.OpenMemberProfileCoreAsync,
                 this.SetRoomMemberRoleCoreAsync,
-                this.RemoveRoomMemberCoreAsync));
+                this.RemoveRoomMemberCoreAsync);
+            if (m.AvatarObjectId != Guid.Empty)
+            {
+                entry.AvatarBytes = this.TryGetAvatar(m.AvatarObjectId);
+                if (entry.AvatarBytes is null)
+                {
+                    this.RequestAvatar(m.AvatarObjectId, b => entry.AvatarBytes = b);
+                }
+            }
+
+            entries.Add(entry);
         }
 
         this.DetailedRoomMembers.ReplaceAll(entries);

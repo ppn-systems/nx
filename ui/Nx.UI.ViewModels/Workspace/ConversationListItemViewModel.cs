@@ -57,6 +57,13 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
     /// <summary>Room identifier.</summary>
     public Guid RoomId { get; }
 
+    /// <summary>Avatar object identifier (<see cref="Guid.Empty"/> when the room has no avatar).</summary>
+    public Guid AvatarObjectId { get; init; }
+
+    /// <summary>Avatar image bytes loaded from the media cache; initials render until set.</summary>
+    [ObservableProperty]
+    public partial byte[]? AvatarBytes { get; set; }
+
     /// <summary>Conversation kind.</summary>
     public ConversationKind Kind { get; }
 
