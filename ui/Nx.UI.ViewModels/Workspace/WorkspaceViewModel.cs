@@ -13,6 +13,7 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
+using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Collections;
 using Nx.UI.ViewModels.Timeline;
 
@@ -21,7 +22,7 @@ namespace Nx.UI.ViewModels.Workspace;
 /// <summary>
 /// Main 3-pane workspace ViewModel managing Internal Chat and Omnichannel Inbox for a single isolated server scope.
 /// </summary>
-public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposable
+public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposable, IActiveRoomContext
 {
     private readonly IWorkspaceSession _session;
     private readonly IUIDispatcher _dispatcher;
@@ -176,6 +177,16 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             this.RequestAvatar,
             this.TryGetAvatar);
         this.NewDirectChatModal = new NewDirectChatModalViewModel(_session, _loc, () => this.Account, this.StartDirectChatAsync, id => this.Contacts.GetRelationship(id), (id, greeting) => this.SendFriendRequestToPeerAsync(id, greeting, "directory"), () => this.Contacts.RefreshAsync());
+        this.OmnichannelAssignment = new OmnichannelAssignmentViewModel(_session, _loc, this, () => this.Account, () => this.ShowSelfOnlineStatus, () => this.CanAssignOmnichannel, _cache.UpdateRoom);
+        this.SharedMedia = new RoomSharedMediaViewModel(
+            _loc,
+            _time,
+            roomId => _cache.TryGetRoomMessages(roomId, out List<ChatMessageItem>? messages) ? messages : null,
+            this.JumpToMessage,
+            this.DownloadAttachmentAsync,
+            this.OpenPhotoViewer,
+            url => this.OpenExternalUriRequested?.Invoke(url));
+        this.Board = new RoomBoardViewModel(_session, _loc, _time, this);
         this.PhotoViewer = new PhotoViewerViewModel(
             _loc,
             this.DownloadPhotoBytesForViewerAsync,
@@ -241,6 +252,15 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     /// <summary>New 1-1 Direct Chat colleague picker with friend-request actions.</summary>
     public NewDirectChatModalViewModel NewDirectChatModal { get; }
 
+    /// <summary>Omnichannel assignment panel: assigned agents, assignee picker, assign-to-me and unassign-all.</summary>
+    public OmnichannelAssignmentViewModel OmnichannelAssignment { get; }
+
+    /// <summary>Shared photos, videos, files and links of the active room.</summary>
+    public RoomSharedMediaViewModel SharedMedia { get; }
+
+    /// <summary>Group and 1-1 board of the active room: notes and reminders.</summary>
+    public RoomBoardViewModel Board { get; }
+
     /// <summary>Intra-organization Contacts, Joined Groups, Friend Requests &amp; Group Invitations controller.</summary>
     public ContactsViewModel Contacts { get; }
 
@@ -302,6 +322,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     [NotifyCanExecuteChangedFor(nameof(SetOmnichannelStateResolvedCommand))]
     public partial Guid ActiveRoomId { get; set; }
 
+    /// <inheritdoc />
+    ConversationRoomItem? IActiveRoomContext.ActiveRoom => _cache.FindRoom(this.ActiveRoomId);
+
     /// <summary>Active room title in the chat header.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ComposerWatermark))]
@@ -331,11 +354,16 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     [NotifyPropertyChangedFor(nameof(SendButtonLabel))]
     [NotifyPropertyChangedFor(nameof(IsDirectRoom))]
     [NotifyPropertyChangedFor(nameof(DetailsHeaderTitle))]
-    [NotifyPropertyChangedFor(nameof(CanAssignOmnichannelToSelf))]
     [NotifyPropertyChangedFor(nameof(IsSendBlocked))]
     [NotifyPropertyChangedFor(nameof(IsComposerInputEnabled))]
     [NotifyPropertyChangedFor(nameof(CanSendMessage))]
     public partial bool IsOmnichannelRoom { get; set; }
+
+    partial void OnIsOmnichannelRoomChanged(bool value)
+    {
+        _ = value;
+        this.OmnichannelAssignment.NotifyActiveRoomKindChanged();
+    }
 
     /// <summary>True when replies to the customer of the active omnichannel conversation cannot be sent right now.</summary>
     [ObservableProperty]
@@ -465,10 +493,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     /// <summary>True when plain channel unreads exist in this scope.</summary>
     public bool ScopeHasPlainUnread { get; private set; }
-
-    /// <summary>Assigned agent label for the omnichannel details drawer.</summary>
-    [ObservableProperty]
-    public partial string DetailsAssignee { get; set; } = string.Empty;
 
     /// <summary>Customer handle for the omnichannel details drawer.</summary>
     [ObservableProperty]
@@ -848,7 +872,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
         this.RebuildFilterTabs();
         this.RefreshConversationList();
-        this.NotifyOmnichannelLocaleChanged();
+        this.OmnichannelAssignment.RefreshLocalizedText();
 
         if (this.Conversations.Count > 0)
         {
@@ -927,7 +951,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.PinnedBannerMessageId = room.PinnedMessageId ?? Guid.Empty;
         this.ActiveRoomSubtitle = ConversationSidebarFilter.FormatRoomSubtitle(room, _loc);
 
-        this.DetailsAssignee = room.AssigneeName;
+        this.OmnichannelAssignment.Summary = room.AssigneeName;
         this.DetailsCustomerHandle = room.CustomerHandle;
         this.DetailsLinkedChannels = room.LinkedChannelsSummary;
         this.DetailsMessengerWindow = room.MessengerWindowStatus;
@@ -1112,7 +1136,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
         this.RebuildFilterTabs();
         this.RefreshConversationList();
-        this.NotifyOmnichannelLocaleChanged();
+        this.OmnichannelAssignment.RefreshLocalizedText();
 
         ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
         if (room is not null)

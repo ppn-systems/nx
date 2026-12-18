@@ -15,6 +15,31 @@ namespace Nx.Domain.Chat;
 /// </summary>
 public static class RoomAuthorizer
 {
+    /// <summary>
+    /// Room-level part of the post rule, re-run by the store under the room row lock so a
+    /// concurrent demotion is honoured. Organization permissions are checked by the caller.
+    /// </summary>
+    public static bool CanPostUnderRoomPolicy(
+        RoomKind roomKind,
+        RoomPostPolicy postPolicy,
+        RoomMemberPermissions memberPermissions,
+        RoomMemberRole role)
+    {
+        if (roomKind != RoomKind.Direct
+            && role == RoomMemberRole.Member
+            && !memberPermissions.HasFlag(RoomMemberPermissions.SendMessages))
+        {
+            return false;
+        }
+
+        return postPolicy switch
+        {
+            RoomPostPolicy.AllMembers => true,
+            RoomPostPolicy.ModeratorsOnly => role is RoomMemberRole.Moderator or RoomMemberRole.Owner,
+            _ => false,
+        };
+    }
+
     /// <summary>Returns true if the caller can post messages in <paramref name="room"/>.</summary>
     public static bool CanPostMessage(
         EffectivePermissionSet permissions,
@@ -30,19 +55,7 @@ public static class RoomAuthorizer
             return false;
         }
 
-        if (room.Kind != RoomKind.Direct
-            && membership.Role == RoomMemberRole.Member
-            && !room.MemberPermissions.HasFlag(RoomMemberPermissions.SendMessages))
-        {
-            return false;
-        }
-
-        return room.PostPolicy switch
-        {
-            RoomPostPolicy.AllMembers => true,
-            RoomPostPolicy.ModeratorsOnly => membership.Role is RoomMemberRole.Moderator or RoomMemberRole.Owner,
-            _ => false,
-        };
+        return CanPostUnderRoomPolicy(room.Kind, room.PostPolicy, room.MemberPermissions, membership.Role);
     }
 
     /// <summary>Returns true if the caller can use <c>@all</c> mentions in the room.</summary>

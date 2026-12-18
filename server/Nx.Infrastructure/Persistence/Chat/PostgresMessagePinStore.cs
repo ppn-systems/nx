@@ -72,6 +72,12 @@ public sealed class PostgresMessagePinStore : IMessagePinStore
                 }
             }
 
+            if (updated is null)
+            {
+                // Returning without CommitAsync makes OrganizationDbSession.DisposeAsync roll back, so the allocated seq is not consumed.
+                return null;
+            }
+
             await session.CommitAsync(ct).ConfigureAwait(false);
             return updated;
         }

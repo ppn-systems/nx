@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -20,32 +19,8 @@ public sealed partial class WorkspaceViewModel
 {
     private bool _suppressManagementSave;
 
-    [GeneratedRegex(@"(?:https?://|www\.)[^\s<>""']+", RegexOptions.IgnoreCase)]
-    private static partial Regex UrlPattern();
-
     /// <summary>Room members rendered in the <c>&lt; Members</c> sub-pane.</summary>
     public ObservableRangeList<RoomMemberEntryViewModel> DetailedRoomMembers { get; } = [];
-
-    /// <summary>Notes and reminders rendered in the <c>&lt; Board</c> sub-pane.</summary>
-    public ObservableRangeList<RoomBoardEntryViewModel> RoomBoardItems { get; } = [];
-
-    /// <summary>All shared photos and videos in the active room.</summary>
-    public ObservableRangeList<SharedMediaEntryViewModel> SharedPhotosVideos { get; } = [];
-
-    /// <summary>Up to 4 recent photos/videos shown in the overview section.</summary>
-    public ObservableRangeList<SharedMediaEntryViewModel> SharedPhotosVideosPreview { get; } = [];
-
-    /// <summary>All shared document files in the active room.</summary>
-    public ObservableRangeList<SharedMediaEntryViewModel> SharedFiles { get; } = [];
-
-    /// <summary>Up to 3 recent files shown in the overview section.</summary>
-    public ObservableRangeList<SharedMediaEntryViewModel> SharedFilesPreview { get; } = [];
-
-    /// <summary>All shared HTTP/HTTPS links extracted from messages in the active room.</summary>
-    public ObservableRangeList<SharedMediaEntryViewModel> SharedLinks { get; } = [];
-
-    /// <summary>Up to 3 recent links shown in the overview section.</summary>
-    public ObservableRangeList<SharedMediaEntryViewModel> SharedLinksPreview { get; } = [];
 
     /// <summary>Mutual groups shared with the peer of the active 1-1 direct chat.</summary>
     public ObservableRangeList<ConversationRoomItem> MutualGroups { get; } = [];
@@ -174,18 +149,6 @@ public sealed partial class WorkspaceViewModel
     [ObservableProperty]
     public partial string ActiveRoomMutualGroupsCountText { get; set; } = string.Empty;
 
-    /// <summary>True when shared photos or videos exist.</summary>
-    [ObservableProperty]
-    public partial bool HasSharedPhotosVideos { get; set; }
-
-    /// <summary>True when shared files exist.</summary>
-    [ObservableProperty]
-    public partial bool HasSharedFiles { get; set; }
-
-    /// <summary>True when shared links exist.</summary>
-    [ObservableProperty]
-    public partial bool HasSharedLinks { get; set; }
-
     /// <summary>True when hidden conversations are visible in the sidebar.</summary>
     [ObservableProperty]
     public partial bool ShowHiddenConversations { get; set; }
@@ -213,18 +176,6 @@ public sealed partial class WorkspaceViewModel
     /// <summary>Manage-group switch: allow newly added members to read prior messages.</summary>
     [ObservableProperty]
     public partial bool AllowNewMemberHistory { get; set; } = true;
-
-    /// <summary>New board item title input.</summary>
-    [ObservableProperty]
-    public partial string NewBoardItemTitle { get; set; } = string.Empty;
-
-    /// <summary>New board item content input.</summary>
-    [ObservableProperty]
-    public partial string NewBoardItemContent { get; set; } = string.Empty;
-
-    /// <summary>True when creating a reminder instead of a note.</summary>
-    [ObservableProperty]
-    public partial bool NewBoardItemIsReminder { get; set; }
 
     /// <summary>In-chat search keyword.</summary>
     [ObservableProperty]
@@ -475,7 +426,7 @@ public sealed partial class WorkspaceViewModel
         {
             _cache.SetRoomMessages(room.RoomId, []);
             this.RebuildTimeline(room);
-            this.RebuildSharedMediaCollections(room);
+            this.SharedMedia.Rebuild(room.RoomId);
         }
     }
 
@@ -508,31 +459,6 @@ public sealed partial class WorkspaceViewModel
         if (status == OpStatus.Ok)
         {
             await this.RemoveActiveRoomFromListAsync(room.RoomId).ConfigureAwait(true);
-        }
-    }
-
-    [RelayCommand(AllowConcurrentExecutions = false)]
-    private async Task CreateBoardItemAsync()
-    {
-        ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
-        string title = (this.NewBoardItemTitle ?? string.Empty).Trim();
-        string content = (this.NewBoardItemContent ?? string.Empty).Trim();
-        if (room is null || (string.IsNullOrEmpty(title) && string.IsNullOrEmpty(content)))
-        {
-            return;
-        }
-
-        RoomBoardItemKind kind = this.NewBoardItemIsReminder ? RoomBoardItemKind.Reminder : RoomBoardItemKind.Note;
-        DateTimeOffset? dueAt = this.NewBoardItemIsReminder ? _time.GetUtcNow().AddHours(2) : null;
-        (OpStatus status, RoomBoardEntryItem? item) = await _session
-            .UpsertRoomBoardItemAsync(Guid.Empty, room.RoomId, kind, title, content, dueAt, isPinned: true)
-            .ConfigureAwait(true);
-
-        if (status == OpStatus.Ok && item is not null)
-        {
-            this.NewBoardItemTitle = string.Empty;
-            this.NewBoardItemContent = string.Empty;
-            await this.ReloadBoardItemsAsync(room.RoomId).ConfigureAwait(true);
         }
     }
 
@@ -616,12 +542,12 @@ public sealed partial class WorkspaceViewModel
         this.RebuildDetailedMembers(members, callerIsAdmin);
         this.RebuildQuickRoomLabelsFromManager(room);
         await this.RefreshOmnichannelDetailsAsync(room, ct).ConfigureAwait(true);
-        this.RebuildSharedMediaCollections(room);
+        this.SharedMedia.Rebuild(room.RoomId);
 
         this.InChatSearchResults.Clear();
         this.InChatSearchQuery = string.Empty;
 
-        await this.ReloadBoardItemsAsync(room.RoomId, ct).ConfigureAwait(true);
+        await this.Board.ReloadAsync(room.RoomId, ct).ConfigureAwait(true);
 
         if (!this.IsGroupOrChannel && room.PeerMemberId != Guid.Empty)
         {
@@ -798,127 +724,6 @@ public sealed partial class WorkspaceViewModel
         for (int i = 0; i < previous.Count; i++)
         {
             previous[i].Item.IsAssigned = previous[i].WasAssigned;
-        }
-    }
-
-    private void RebuildSharedMediaCollections(ConversationRoomItem room)
-    {
-        List<SharedMediaEntryViewModel> photos = [];
-        List<SharedMediaEntryViewModel> files = [];
-        List<SharedMediaEntryViewModel> links = [];
-        DateTimeOffset now = _time.GetUtcNow();
-
-        if (_cache.TryGetRoomMessages(room.RoomId, out List<ChatMessageItem>? messages) && messages is not null)
-        {
-            for (int i = messages.Count - 1; i >= 0; i--)
-            {
-                ChatMessageItem m = messages[i];
-                if (m.IsRecalled)
-                {
-                    continue;
-                }
-
-                string ts = RelativeTimeFormatter.FormatShort(m.CreatedAtUtc, now, _loc);
-                if (m.Attachment is { } att)
-                {
-                    SharedMediaEntryViewModel entry = new(
-                        m.MessageId,
-                        att.ObjectId,
-                        att.FileName,
-                        att.FileSizeLabel,
-                        m.SenderName,
-                        ts,
-                        att.IsImage,
-                        att.ImageBytes,
-                        this.JumpToMessage,
-                        this.DownloadAttachmentAsync,
-                        att.IsImage ? this.OpenPhotoViewer : null);
-
-                    if (att.IsImage)
-                    {
-                        photos.Add(entry);
-                    }
-                    else
-                    {
-                        files.Add(entry);
-                    }
-                }
-
-                if (!string.IsNullOrWhiteSpace(m.Body))
-                {
-                    MatchCollection matches = UrlPattern().Matches(m.Body);
-                    for (int k = 0; k < matches.Count; k++)
-                    {
-                        string rawUrl = matches[k].Value;
-                        if (!ExternalLinkValidator.TryNormalizeExternalUri(rawUrl, out Uri? parsedUri) || parsedUri is null)
-                        {
-                            continue;
-                        }
-
-                        string domainLabel = !string.IsNullOrEmpty(parsedUri.Host)
-                            ? parsedUri.Host
-                            : m.SenderName;
-                        links.Add(new SharedMediaEntryViewModel(
-                            m.MessageId,
-                            Guid.Empty,
-                            parsedUri.OriginalString,
-                            domainLabel,
-                            m.SenderName,
-                            ts,
-                            isImage: false,
-                            thumbnailBytes: null,
-                            this.JumpToMessage,
-                            this.DownloadAttachmentAsync,
-                            onOpenExternalLink: targetUrl => this.OpenExternalUriRequested?.Invoke(targetUrl)));
-                    }
-                }
-            }
-        }
-
-        this.SharedPhotosVideos.ReplaceAll(photos);
-        this.SharedPhotosVideosPreview.ReplaceAll(photos.Count > 8 ? photos.GetRange(0, 8) : photos);
-        this.HasSharedPhotosVideos = photos.Count > 0;
-
-        this.SharedFiles.ReplaceAll(files);
-        this.SharedFilesPreview.ReplaceAll(files.Count > 3 ? files.GetRange(0, 3) : files);
-        this.HasSharedFiles = files.Count > 0;
-
-        this.SharedLinks.ReplaceAll(links);
-        this.SharedLinksPreview.ReplaceAll(links.Count > 3 ? links.GetRange(0, 3) : links);
-        this.HasSharedLinks = links.Count > 0;
-    }
-
-    private async Task ReloadBoardItemsAsync(Guid roomId, CancellationToken ct = default)
-    {
-        IReadOnlyList<RoomBoardEntryItem> items = await _session.LoadRoomBoardItemsAsync(roomId, ct).ConfigureAwait(true);
-        DateTimeOffset now = _time.GetUtcNow();
-        List<RoomBoardEntryViewModel> vms = new(items.Count);
-        for (int i = 0; i < items.Count; i++)
-        {
-            RoomBoardEntryItem item = items[i];
-            vms.Add(new RoomBoardEntryViewModel(
-                item.ItemId,
-                item.Title,
-                item.Content,
-                item.AuthorName,
-                RelativeTimeFormatter.FormatShort(item.UpdatedAtUtc, now, _loc),
-                this.DeleteBoardItemCoreAsync));
-        }
-
-        this.RoomBoardItems.ReplaceAll(vms);
-    }
-
-    private async Task DeleteBoardItemCoreAsync(Guid itemId)
-    {
-        if (this.ActiveRoomId == Guid.Empty)
-        {
-            return;
-        }
-
-        OpStatus status = await _session.DeleteRoomBoardItemAsync(this.ActiveRoomId, itemId).ConfigureAwait(true);
-        if (status == OpStatus.Ok)
-        {
-            await this.ReloadBoardItemsAsync(this.ActiveRoomId).ConfigureAwait(true);
         }
     }
 

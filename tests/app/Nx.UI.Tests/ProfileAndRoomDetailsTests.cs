@@ -139,14 +139,14 @@ public sealed class ProfileAndRoomDetailsTests
                 // Board create & delete
                 vm.OpenBoardPaneCommand.Execute(null);
                 Assert.True(vm.IsDetailsBoard);
-                vm.NewBoardItemTitle = "Launch Checklist";
-                vm.NewBoardItemContent = "Verify S3 backups";
-                await vm.CreateBoardItemCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.NotEmpty(vm.RoomBoardItems);
+                vm.Board.NewItemTitle = "Launch Checklist";
+                vm.Board.NewItemContent = "Verify S3 backups";
+                await vm.Board.CreateCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.NotEmpty(vm.Board.Items);
 
-                Guid createdBoardId = vm.RoomBoardItems[0].ItemId;
-                await vm.RoomBoardItems[0].DeleteCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.DoesNotContain(vm.RoomBoardItems, b => b.ItemId == createdBoardId);
+                Guid createdBoardId = vm.Board.Items[0].ItemId;
+                await vm.Board.Items[0].DeleteCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.DoesNotContain(vm.Board.Items, b => b.ItemId == createdBoardId);
 
                 // Search in chat
                 vm.OpenSearchInChatCommand.Execute(null);
@@ -325,8 +325,8 @@ public sealed class ProfileAndRoomDetailsTests
                     Assert.True(ws.IsLinksSectionExpanded);
                     Assert.True(ws.IsPrivacySectionExpanded);
 
-                    Assert.Contains(ws.SharedFilesPreview, static f => f.FileBadgeKind == 0 && f.FileBadgeText == "PDF");
-                    Assert.Contains(ws.SharedLinksPreview, static l => l.SizeLabel == "tai-lieu.ppnsystems.vn");
+                    Assert.Contains(ws.SharedMedia.FilesPreview, static f => f.FileBadgeKind == 0 && f.FileBadgeText == "PDF");
+                    Assert.Contains(ws.SharedMedia.LinksPreview, static l => l.SizeLabel == "tai-lieu.ppnsystems.vn");
 
                     ws.ToggleMembersSectionCommand.Execute(null);
                     ws.ToggleBoardSectionCommand.Execute(null);
