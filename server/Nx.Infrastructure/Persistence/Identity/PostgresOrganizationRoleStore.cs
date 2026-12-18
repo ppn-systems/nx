@@ -257,12 +257,14 @@ public sealed class PostgresOrganizationRoleStore : IOrganizationRoleStore
     }
 
     /// <inheritdoc />
-    public async Task<int> SetMemberRolesAsync(
+    public async Task<SetMemberRolesOutcome> SetMemberRolesAsync(
         OrganizationId organizationId,
         MemberId targetMemberId,
         IReadOnlyList<MemberRoleAssignment> roleAssignments,
         OrganizationRole summaryRole,
         OrganizationCapabilities summaryCapabilities,
+        bool keepsOwnerRole,
+        DateTimeOffset nowUtc,
         AuditLogEntry auditEntry,
         CancellationToken ct = default)
     {
@@ -272,6 +274,16 @@ public sealed class PostgresOrganizationRoleStore : IOrganizationRoleStore
         OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
+            if (!keepsOwnerRole)
+            {
+                // Before any write: serialize with every other owner change and read the committed owner set.
+                List<Guid> activeOwners = await OwnerGuard.LockActiveOwnersAsync(db, organizationId, nowUtc, ct).ConfigureAwait(false);
+                if (activeOwners.Count == 1 && activeOwners[0] == targetMemberId.Value)
+                {
+                    return new SetMemberRolesOutcome(MemberMutationStatus.Conflict, 0);
+                }
+            }
+
             using (NpgsqlCommand delCmd = new(IdentitySql.DeleteMemberRoles, db.Connection, db.Transaction))
             {
                 _ = delCmd.Parameters.AddWithValue(organizationId.Value);
@@ -299,12 +311,18 @@ public sealed class PostgresOrganizationRoleStore : IOrganizationRoleStore
                 _ = sumCmd.Parameters.AddWithValue((short)summaryRole);
                 _ = sumCmd.Parameters.AddWithValue((int)summaryCapabilities);
                 object? epochObj = await sumCmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
-                newEpoch = epochObj is int epoch ? epoch : 1;
+                if (epochObj is not int epoch)
+                {
+                    // Unknown target: the unfinished transaction is rolled back when the session is disposed.
+                    return new SetMemberRolesOutcome(MemberMutationStatus.NotFound, 0);
+                }
+
+                newEpoch = epoch;
             }
 
             await AuditLogWriter.InsertAuditLogAsync(db, organizationId, auditEntry, ct).ConfigureAwait(false);
             await db.CommitAsync(ct).ConfigureAwait(false);
-            return newEpoch;
+            return new SetMemberRolesOutcome(MemberMutationStatus.Applied, newEpoch);
         }
     }
 }

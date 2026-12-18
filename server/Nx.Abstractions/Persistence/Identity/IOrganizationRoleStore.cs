@@ -62,13 +62,18 @@ public interface IOrganizationRoleStore
         AuditLogEntry auditEntry,
         CancellationToken ct = default);
 
-    /// <summary>Replaces all RBAC roles assigned to <paramref name="targetMemberId"/> and bumps <c>permission_epoch</c>.</summary>
-    Task<int> SetMemberRolesAsync(
+    /// <summary>
+    /// Replaces all RBAC roles assigned to <paramref name="targetMemberId"/> and bumps <c>permission_epoch</c>.
+    /// Returns <c>Conflict</c> without writing anything when <paramref name="keepsOwnerRole"/> is false and the target is the only active owner.
+    /// </summary>
+    Task<SetMemberRolesOutcome> SetMemberRolesAsync(
         OrganizationId organizationId,
         MemberId targetMemberId,
         IReadOnlyList<MemberRoleAssignment> roleAssignments,
         OrganizationRole summaryRole,
         OrganizationCapabilities summaryCapabilities,
+        bool keepsOwnerRole,
+        DateTimeOffset nowUtc,
         AuditLogEntry auditEntry,
         CancellationToken ct = default);
 }
