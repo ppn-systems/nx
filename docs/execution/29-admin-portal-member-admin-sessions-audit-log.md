@@ -5,7 +5,7 @@
 > **Depends on:** 26, 27, 28
 > **Declared paths:**
 > - `wasm/**`
-> - `tests/wasm/Nx.Admin.Tests/**`
+> - `tests/wasm/Nx.Web.Tests/**`
 > - `client/Nx.Socket/Abstractions/IIdentitySocketClient.cs`
 > - `client/Nx.Socket/Session/SocketSession.Identity.cs`
 > - `client/Nx.Socket/Identity/**`
@@ -22,7 +22,7 @@ Prompt 28 shipped the portal with sign-in, members and roles on the commands tha
 - Verified (prompt 26): `ListAuditLog` `0x1030` (`ActorMemberId`, `Action`, `TargetMemberId`, `FromUnixMs`, `ToUnixMs`, `BeforeId`, `Limit`) → `ListAuditLogReply` `0x1031` (`Status`, `Entries:AuditEntryWire[]`, `HasMore`); requires `compliance.audit.read`. Read the merged contracts in `contracts/Nx.Contracts.Identity/` before coding; if a name or field differs from this prompt, the merged contract wins.
 - Verified (prompt 27): `ListMembersForAdmin` `0x1032/0x1033`, `SetMemberDisabled` `0x1034`, `UpdateMemberByAdmin` `0x1036`, `ResetMemberPassword` `0x1038`, `ListMemberDeviceSessions` `0x103A/0x103B`; `AuditAction` values 13–16.
 - Verified: `RevokeDeviceSession` `0x1008` (`TargetMemberId`, `TargetDeviceSessionId`) and `IIdentitySocketClient.RevokeDeviceSessionAsync` already exist.
-- Verified: the portal's session, permission gating, localization and test fakes come from prompt 28 — `wasm/Nx.Admin.Core/`, `tests/wasm/Nx.Admin.Tests/`.
+- Verified: the portal's session, permission gating, localization and test fakes come from prompt 28 — `wasm/Nx.Web.ViewModels/`, `tests/wasm/Nx.Web.Tests/`.
 
 ## Tasks
 
@@ -48,9 +48,9 @@ Prompt 28 shipped the portal with sign-in, members and roles on the commands tha
    - "Tải thêm" loads the next page with `BeforeId` = the last row's id while `HasMore` is true. Page size 50.
    - An unknown `AuditAction` number shows "Hành động #N" instead of failing.
 5. **Localization:** add every new string to `Strings.resx` (vi-VN) and `Strings.en.resx`, including one sentence template per `AuditAction` value.
-6. **Smoke script:** extend `wasm/Nx.Admin/e2e/smoke.mjs`: provision a member, lock it, check the status cell reads "Đã khoá", open `/audit`, check the newest row mentions the locked member and the owner as actor. Paste the output into the PR body.
+6. **Smoke script:** extend `wasm/Nx.Web/e2e/smoke.mjs`: provision a member, lock it, check the status cell reads "Đã khoá", open `/audit`, check the newest row mentions the locked member and the owner as actor. Paste the output into the PR body.
 7. **Skill:** add the three screens and their permission nodes to `.agents/skills/admin-portal/SKILL.md`.
-8. **Tests** in `Nx.Admin.Tests`:
+8. **Tests** in `Nx.Web.Tests`:
    - `MembersAdminScreenTests`: `OwnRow_HasNoLockEditOrResetActions`, `Lock_Ok_UpdatesRowStatus`, `Lock_Conflict_ShowsLastOwnerMessage`, `Edit_Conflict_ShowsEmailInUse`, `ResetPassword_Mismatch_DoesNotSend`, `ResetPassword_AfterCall_ClearsFields`, `WithoutMemberRead_UsesBasicList`.
    - `SessionsScreenTests`: `Revoke_Ok_RemovesRow`, `RevokeCurrent_SignsOut`.
    - `AuditLogScreenTests`: `DefaultFilter_IsLastSevenDays`, `LoadMore_SendsLastIdAsBeforeId`, `HasMoreFalse_HidesLoadMore`, `UnknownAction_ShowsNumberedFallback`, `Detail_UnknownKey_IsShownAsEscapedText`, `WithoutAuditRead_NavigationItemHidden`.
@@ -78,12 +78,12 @@ Prompt 28 shipped the portal with sign-in, members and roles on the commands tha
 
 ```pwsh
 dotnet build client/Nx.Socket/Nx.Socket.csproj -c Release
-dotnet build wasm/Nx.Admin/Nx.Admin.csproj -c Release
-dotnet publish wasm/Nx.Admin/Nx.Admin.csproj -c Release -o artifacts/admin
-dotnet test tests/wasm/Nx.Admin.Tests/Nx.Admin.Tests.csproj -c Release --verbosity minimal
+dotnet build wasm/Nx.Web/Nx.Web.csproj -c Release
+dotnet publish wasm/Nx.Web/Nx.Web.csproj -c Release -o artifacts/admin
+dotnet test tests/wasm/Nx.Web.Tests/Nx.Web.Tests.csproj -c Release --verbosity minimal
 dotnet test tests/client/Nx.Socket.Tests/Nx.Socket.Tests.csproj -c Release --verbosity minimal
 dotnet test tests/architecture/Nx.Architecture.Tests/Nx.Architecture.Tests.csproj -c Release --verbosity minimal
-node wasm/Nx.Admin/e2e/smoke.mjs
+node wasm/Nx.Web/e2e/smoke.mjs
 ```
 
 ## Out of scope

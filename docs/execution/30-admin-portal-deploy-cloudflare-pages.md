@@ -8,8 +8,8 @@
 > - `docs/deploy/admin-portal.md`
 > - `docs/deploy/secrets-and-variables.md`
 > - `docs/deploy/README.md`
-> - `wasm/Nx.Admin/wwwroot/_headers`
-> - `wasm/Nx.Admin/Nx.Admin.csproj`
+> - `wasm/Nx.Web/wwwroot/_headers`
+> - `wasm/Nx.Web/Nx.Web.csproj`
 > - `docs/execution/30-admin-portal-deploy-cloudflare-pages.md`
 
 ## Context
@@ -30,13 +30,13 @@ Prompt 28 built the Blazor WebAssembly admin portal as a static site. It needs a
    - `on: workflow_dispatch` with inputs `target` (choice: `staging`, `production`; default `staging`) and `ref` (string, default empty = the branch the run was started from). No `push`, `pull_request` or `schedule` trigger.
    - `permissions: contents: read`; `concurrency: group: deploy-admin-${{ inputs.target }}`, `cancel-in-progress: false`; `environment: ${{ inputs.target }}`; `timeout-minutes: 20`.
    - Guard step: a `production` run whose resolved ref is not the default branch fails with a clear message.
-   - Steps: checkout the ref; set up the .NET SDK the same way `ci.yml` does (including the package-feed auth it uses); compute `BUILD_ID` = first 12 characters of the commit SHA; `dotnet publish wasm/Nx.Admin/Nx.Admin.csproj -c Release -o out -p:AdminBuildId=$BUILD_ID`.
+   - Steps: checkout the ref; set up the .NET SDK the same way `ci.yml` does (including the package-feed auth it uses); compute `BUILD_ID` = first 12 characters of the commit SHA; `dotnet publish wasm/Nx.Web/Nx.Web.csproj -c Release -o out -p:AdminBuildId=$BUILD_ID`.
    - Write the runtime configuration into `out/wwwroot/appsettings.json` with `jq` from the environment's variables: `Server.WebSocketUrl = vars.ADMIN_WEBSOCKET_URL`, `Server.PublicKeyHex = vars.ADMIN_SERVER_PUBLIC_KEY`, `Server.OrganizationSlug = vars.ADMIN_ORGANIZATION_SLUG` (may be empty).
    - Validation step, failing the run before any upload: `ADMIN_WEBSOCKET_URL` starts with `wss://`; `ADMIN_SERVER_PUBLIC_KEY` matches `^[0-9a-fA-F]{64}$`; `out/wwwroot/version.json` contains `BUILD_ID`; `out/wwwroot/index.html` contains `BUILD_ID` and no `<script>` tag with inline content; `_headers`, `_redirects`, `service-worker.js` and `service-worker-assets.js` exist; no file named `appsettings.Development.json` is in the output.
    - Deploy with `cloudflare/wrangler-action` running `pages deploy out/wwwroot --project-name=${{ vars.ADMIN_PAGES_PROJECT }} --branch=${{ inputs.target == 'production' && 'main' || 'staging' }} --commit-hash=<sha>`, using secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
    - Final step writes a job summary: target, ref, build id, the deployment URL returned by wrangler.
    - No secret is echoed; the public key and URL are not secrets and may appear in the summary.
-2. If `_headers` from prompt 28 does not yet mark `/appsettings.json` and `/version.json` as `Cache-Control: no-cache`, add those rules. If `Nx.Admin.csproj` does not copy `_headers`/`_redirects` to the publish output, fix the item metadata. Change nothing else in either file.
+2. If `_headers` from prompt 28 does not yet mark `/appsettings.json` and `/version.json` as `Cache-Control: no-cache`, add those rules. If `Nx.Web.csproj` does not copy `_headers`/`_redirects` to the publish output, fix the item metadata. Change nothing else in either file.
 3. Write `docs/deploy/admin-portal.md` in Vietnamese, in the style of the other files in `docs/deploy/`:
    - what the portal is and that it is a static site with no server-side code;
    - one-time setup: create a Cloudflare Pages project (Direct Upload, no Git integration), attach a custom domain per environment, create an API token with only "Cloudflare Pages: Edit" on the account;
@@ -68,9 +68,9 @@ Prompt 28 built the Blazor WebAssembly admin portal as a static site. It needs a
 ## Verification
 
 ```pwsh
-dotnet publish wasm/Nx.Admin/Nx.Admin.csproj -c Release -o out -p:AdminBuildId=localcheck0001
+dotnet publish wasm/Nx.Web/Nx.Web.csproj -c Release -o out -p:AdminBuildId=localcheck0001
 python3 -c "import yaml; yaml.safe_load(open('.github/workflows/deploy-admin.yml'))"
-dotnet test tests/wasm/Nx.Admin.Tests/Nx.Admin.Tests.csproj -c Release --verbosity minimal
+dotnet test tests/wasm/Nx.Web.Tests/Nx.Web.Tests.csproj -c Release --verbosity minimal
 ```
 
 ## Out of scope

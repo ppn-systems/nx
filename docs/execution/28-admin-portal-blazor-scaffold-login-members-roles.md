@@ -5,7 +5,7 @@
 > **Depends on:** 25
 > **Declared paths:**
 > - `wasm/**`
-> - `tests/wasm/Nx.Admin.Tests/**`
+> - `tests/wasm/Nx.Web.Tests/**`
 > - `tests/Nx.Tests.slnx`
 > - `client/Nx.Socket/Abstractions/IIdentitySocketClient.cs`
 > - `client/Nx.Socket/Session/SocketSession.Identity.cs`
@@ -37,19 +37,19 @@ The owner approved a browser admin portal under `wasm/`, built with Blazor WebAs
 
 ## Tasks
 
-1. **Projects** (no `Nx` prefix on type names; root namespaces `Nx.Admin` and `Nx.Admin.Core`):
-   - `wasm/Nx.Admin.Core/Nx.Admin.Core.csproj` — `Microsoft.NET.Sdk`, `net10.0`. References `client/Nx.Socket`. No Blazor or JS reference. Holds session logic and screen state so it is unit-testable.
-   - `wasm/Nx.Admin/Nx.Admin.csproj` — `Microsoft.NET.Sdk.BlazorWebAssembly`, `net10.0`. References `Nx.Admin.Core`. Holds `Program.cs`, `App.razor`, layout, pages, `wwwroot/`.
-   - `tests/wasm/Nx.Admin.Tests/Nx.Admin.Tests.csproj` — xUnit, references `Nx.Admin.Core`. Add it to `tests/Nx.Tests.slnx`.
-   - `wasm/Nx.Admin.slnx` listing both projects, `client/Nx.Socket` and the contracts.
+1. **Projects** (no `Nx` prefix on type names; root namespaces `Nx.Web` and `Nx.Web.ViewModels`):
+   - `wasm/Nx.Web.ViewModels/Nx.Web.ViewModels.csproj` — `Microsoft.NET.Sdk`, `net10.0`. References `client/Nx.Socket`. No Blazor or JS reference. Holds session logic and screen state so it is unit-testable.
+   - `wasm/Nx.Web/Nx.Web.csproj` — `Microsoft.NET.Sdk.BlazorWebAssembly`, `net10.0`. References `Nx.Web.ViewModels`. Holds `Program.cs`, `App.razor`, layout, pages, `wwwroot/`.
+   - `tests/wasm/Nx.Web.Tests/Nx.Web.Tests.csproj` — xUnit, references `Nx.Web.ViewModels`. Add it to `tests/Nx.Tests.slnx`.
+   - `wasm/Nx.Web.slnx` listing both projects, `client/Nx.Socket` and the contracts.
    - Add package versions to `Directory.Packages.props`: `Microsoft.AspNetCore.Components.WebAssembly`, `Microsoft.AspNetCore.Components.WebAssembly.DevServer` (the newest `10.0.x` on nuget.org; DevServer with `PrivateAssets="all"`), and `Microsoft.Extensions.Localization` if not present.
-2. **Build settings** in `Nx.Admin.csproj` (or `wasm/Directory.Build.props` importing the root one): `PublishTrimmed=true`, `TrimMode=partial`, a `TrimmerRootAssembly` for `Nx.Admin`, `Nx.Admin.Core`, `Nx.Socket`, each `Nx.Contracts.*`, and the `Nalix.*` assemblies; `InvariantGlobalization=false` (Vietnamese sorting); no `RunAOTCompilation`; `PublishAot` must not be set. Keep warnings as errors. If a trimming or analyzer warning comes from Blazor-generated code, suppress that exact warning id in this project only and say why in a comment.
+2. **Build settings** in `Nx.Web.csproj` (or `wasm/Directory.Build.props` importing the root one): `PublishTrimmed=true`, `TrimMode=partial`, a `TrimmerRootAssembly` for `Nx.Web`, `Nx.Web.ViewModels`, `Nx.Socket`, each `Nx.Contracts.*`, and the `Nalix.*` assemblies; `InvariantGlobalization=false` (Vietnamese sorting); no `RunAOTCompilation`; `PublishAot` must not be set. Keep warnings as errors. If a trimming or analyzer warning comes from Blazor-generated code, suppress that exact warning id in this project only and say why in a comment.
 3. **`ClientPlatform.Web = 5`** in contracts; update the contracts tests if they enumerate the enum. The portal sends `Platform = ClientPlatform.Web`.
-4. **Configuration** `wasm/Nx.Admin/wwwroot/appsettings.json`: `{ "Server": { "WebSocketUrl": "ws://localhost:5080/ws/", "PublicKeyHex": "", "OrganizationSlug": "" } }` (use the real default port from `server/Nx.Host`). Bind to `ServerOptions` in Core. Rules:
+4. **Configuration** `wasm/Nx.Web/wwwroot/appsettings.json`: `{ "Server": { "WebSocketUrl": "ws://localhost:5080/ws/", "PublicKeyHex": "", "OrganizationSlug": "" } }` (use the real default port from `server/Nx.Host`). Bind to `ServerOptions` in Core. Rules:
    - `PublicKeyHex` must be 64 hex characters. When it is empty or malformed, the app shows a configuration error page and never connects. `AllowTofuProbe` is always `false` in the portal.
    - `ws://` is accepted only when the page itself is served from `localhost` or `127.0.0.1`; otherwise only `wss://`.
    - When `OrganizationSlug` is empty the sign-in form asks for it.
-5. **Session (persistent, restored on the next visit)** — `Nx.Admin.Core/Session/AdminSession.cs`, `ISessionVault` and `ICrossTabLock` (implemented in `Nx.Admin` through `IJSRuntime` calling `wwwroot/js/session.js`):
+5. **Session (persistent, restored on the next visit)** — `Nx.Web.ViewModels/Session/AdminSession.cs`, `ISessionVault` and `ICrossTabLock` (implemented in `Nx.Web` through `IJSRuntime` calling `wwwroot/js/session.js`):
    - Sign in with `SignInWithPasswordAsync(slug, email, password, deviceId, "Web admin")`. `deviceId` is a `Guid.CreateVersion7()` created once per browser profile and kept in `localStorage` (`nx.admin.device`), so every tab of the browser shares one device session.
    - The sign-in form has "Ghi nhớ đăng nhập trên trình duyệt này" (default on). On: the vault entry lives in `localStorage` and the next visit restores it. Off: it lives in `sessionStorage` and ends with the tab. Vault entry key `nx.admin.session`, JSON `{ "token", "organizationSlug", "memberId", "displayName" }`. Never store the password, the permission list or anything else.
    - **Restore:** on start, when a vault entry exists, connect and call `AuthenticateSessionAsync(token, deviceId)`. The reply rotates the token, so the whole read-vault → authenticate → write-vault sequence runs inside one cross-tab lock: `navigator.locks.request("nx-admin-session")` held until the rotated token is written. Inside the lock always re-read the vault first; never use a token a tab remembered from before the lock. When the Web Locks API is missing, run the same sequence unlocked.
@@ -64,18 +64,18 @@ The owner approved a browser admin portal under `wasm/`, built with Blazor WebAs
    - On a `SessionRevoked` push or sign-out, clear the vault (both storages) and go to `/login`. Sign-out revokes the device session, which signs out every tab.
    - Reconnect with backoff (1 s, 2 s, 5 s, then every 10 s) and show a "Mất kết nối" banner while offline. Each reconnect runs the locked restore sequence.
 6. **Socket client:** add `Task<OpStatus> DeleteCustomRoleAsync(string slug, CancellationToken ct = default)` to `IIdentitySocketClient` and `SocketSession.Identity.cs`, following `SetMemberRolesAsync`. Test: `SocketSessionIdentityTests.DeleteCustomRoleAsync_SendsSlugAndReturnsStatus` (use the existing test style in `tests/client/Nx.Socket.Tests`).
-7. **Screens** (state classes in `Nx.Admin.Core/Screens/`, Razor in `Nx.Admin/Pages/`; every command button is hidden when the signed-in permissions lack the node the server requires):
+7. **Screens** (state classes in `Nx.Web.ViewModels/Screens/`, Razor in `Nx.Web/Pages/`; every command button is hidden when the signed-in permissions lack the node the server requires):
    - `/login` — organization slug (when not configured), email, password. Map `IdentityAuthFailure` values to distinct localized messages; never echo the password.
    - `/members` — table (name, email) from `ListOrganizationMembersAsync`, client-side filter that ignores Vietnamese accents and case, "Thêm thành viên" dialog calling `ProvisionMemberAsync` (name, email, initial password, must-change flag default on, role checkboxes), and "Vai trò" dialog calling `SetMemberRolesAsync`.
    - `/roles` — list from `ListOrganizationRolesAsync` (system roles read-only), create/edit a custom role (slug, display name, priority, permission checkboxes, inherited roles) with `UpsertCustomRoleAsync`, delete with `DeleteCustomRoleAsync` after a confirm dialog. The permission checklist is the sorted union of all permission strings in the returned roles, grouped by the text before the first dot.
    - Layout: left navigation (Thành viên, Vai trò), signed-in name, sign-out. Plain HTML and one `wwwroot/css/app.css`; no CSS framework, no web fonts or scripts from other origins.
-8. **Localization:** `wasm/Nx.Admin/Resources/Strings.resx` (vi-VN, default) and `Strings.en.resx`, used through `IStringLocalizer`. Every visible string comes from the resources. Language follows the browser, with a switch stored in `localStorage` (`nx.admin.lang`).
-9. **Browser proof** — `wasm/Nx.Admin/e2e/smoke.mjs` (Playwright, Node; not run in CI):
+8. **Localization:** `wasm/Nx.Web/Resources/Strings.resx` (vi-VN, default) and `Strings.en.resx`, used through `IStringLocalizer`. Every visible string comes from the resources. Language follows the browser, with a switch stored in `localStorage` (`nx.admin.lang`).
+9. **Browser proof** — `wasm/Nx.Web/e2e/smoke.mjs` (Playwright, Node; not run in CI):
    - Start PostgreSQL and `Nx.Host` locally the way `tests/server/Nx.Host.Tests` does for its PostgreSQL tests, bootstrap one organization and owner, publish the portal, write the host's WebSocket URL and public key into the published `appsettings.json`, serve the publish folder statically.
    - The script opens `/login`, signs in as the owner, waits for `/members` to show the owner's name, opens `/roles`, creates a custom role, reloads the page and checks it is still signed in and the role is listed.
    - Then, in the same browser context: (a) close the page, open a new one at `/` and check it lands on `/members` without the sign-in form (restore); (b) check `localStorage` has `nx.admin.session` and `nx.admin.device`, holds no password, and no cookie is set; (c) wait for the service worker to be active and its warm to finish, reload, and check every `_framework/` response has `fromServiceWorker() === true`; (d) set the context offline, reload, and check the shell renders with the "Mất kết nối" banner; (e) back online, open a second tab, sign out in the first and check the second shows `/login` within 5 s; (f) with a non-`dev` build id, rewrite the served `version.json` to another id and check the page reloads exactly once; (g) throttle the network on a fresh context and check the splash text shows a percentage that increases before the app appears.
    - Run it and paste its output into the PR body. If the browser cannot complete the Nalix handshake or a formatter is missing after trimming, fix it inside `Declared paths`; if that is impossible, open the `blocked` issue with the browser console output. Do not claim the portal works without this run.
-10. **Security headers:** `wasm/Nx.Admin/wwwroot/_headers` (Cloudflare Pages format) with `Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self' wss: ws://localhost:*; frame-ancestors 'none'; object-src 'none'; base-uri 'self'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`. Cache rules in the same file: `Cache-Control: no-cache` for `/`, `/index.html`, `/service-worker.js`, `/service-worker-assets.js`, `/version.json` and `/appsettings.json`; `Cache-Control: public, max-age=31536000, immutable` for `/_framework/*` only if every file name the publish output puts there carries a content fingerprint (list the publish folder to check; any stable-named file there gets `no-cache` instead, because an immutable copy of a stable name can never be replaced). Add `worker-src 'self'` and `manifest-src 'self'` to the CSP. And `wwwroot/_redirects` with the single-page fallback `/* /index.html 200`. `index.html` has no inline script or style.
+10. **Security headers:** `wasm/Nx.Web/wwwroot/_headers` (Cloudflare Pages format) with `Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self' wss: ws://localhost:*; frame-ancestors 'none'; object-src 'none'; base-uri 'self'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`. Cache rules in the same file: `Cache-Control: no-cache` for `/`, `/index.html`, `/service-worker.js`, `/service-worker-assets.js`, `/version.json` and `/appsettings.json`; `Cache-Control: public, max-age=31536000, immutable` for `/_framework/*` only if every file name the publish output puts there carries a content fingerprint (list the publish folder to check; any stable-named file there gets `no-cache` instead, because an immutable copy of a stable name can never be replaced). Add `worker-src 'self'` and `manifest-src 'self'` to the CSP. And `wwwroot/_redirects` with the single-page fallback `/* /index.html 200`. `index.html` has no inline script or style.
 10a. **First-load progress** — the splash lives in `index.html` inside `#app`, styled by `wwwroot/css/boot.css`, driven by `wwwroot/js/boot.js` (no inline script or style):
    - Logo, a progress bar and the line "Đang tải… 42%" (English "Loading… 42%" when `navigator.language` does not start with `vi`). The bar width and the number come from the CSS custom properties Blazor writes on `<html>` while it downloads the runtime: `--blazor-load-percentage` and `--blazor-load-percentage-text`.
    - Reveal the splash only after 300 ms, so a boot served from cache never flashes it.
@@ -97,9 +97,9 @@ The owner approved a browser admin portal under `wasm/`, built with Blazor WebAs
    - At most one forced reload per build id per tab (guard in `sessionStorage`), so a bad deploy cannot loop. Defer the reload while the app reports busy (an open dialog with typed input, a request in flight); C# sets the flag through `window.nxUpdate.setBusy(key, bool)`.
    - A `WireHello` protocol-version mismatch triggers the same update path immediately.
    - A failed check means "unknown" and is retried at the next trigger; it never reloads.
-11. **CI:** in `.github/workflows/ci.yml` add, after the existing test steps, `dotnet build wasm/Nx.Admin/Nx.Admin.csproj -c Release` and `dotnet test tests/wasm/Nx.Admin.Tests/Nx.Admin.Tests.csproj -c Release --verbosity minimal`.
+11. **CI:** in `.github/workflows/ci.yml` add, after the existing test steps, `dotnet build wasm/Nx.Web/Nx.Web.csproj -c Release` and `dotnet test tests/wasm/Nx.Web.Tests/Nx.Web.Tests.csproj -c Release --verbosity minimal`.
 12. **Skill:** create `.agents/skills/admin-portal/SKILL.md` (front matter like the other skills): scope (administration only), project layout, the session rules of Task 5, the configuration rules of Task 4, the CSP, the service worker and update rules of Tasks 10b–10c, and "no chat or inbox screens, no TOFU, token only in the vault entry". Add its row to the Skills Index table in `AGENTS.md`.
-13. **Tests** in `Nx.Admin.Tests` (fake `ISocketSession`/`IIdentitySocketClient` and in-memory `ISessionVault` and `ICrossTabLock`):
+13. **Tests** in `Nx.Web.Tests` (fake `ISocketSession`/`IIdentitySocketClient` and in-memory `ISessionVault` and `ICrossTabLock`):
     - `ServerOptionsTests`: `Validate_EmptyPublicKey_IsInvalid`, `Validate_WsOnNonLocalhostPage_IsInvalid`, `Validate_WssWithPinnedKey_IsValid`.
     - `AdminSessionTests`: `SignIn_Remember_StoresVaultInLocalStore`, `SignIn_NoRemember_StoresVaultInSessionStoreOnly`, `Restore_RunsInsideCrossTabLockAndRereadsVault`, `Restore_NetworkFailure_KeepsVault`, `Restore_ServerRejects_ClearsVault`, `VaultRemovedByOtherTab_SignsOutWithoutServerCall`, `SignIn_WithoutAdminPermission_RevokesAndClears`, `SignIn_MustChangePassword_BlocksUntilChanged`, `Restore_RotatedToken_ReplacesStoredToken`, `Restore_AuthFails_ClearsStore`, `SessionRevokedPush_ClearsStore`.
     - `MembersScreenTests`: `Filter_UnaccentedQuery_MatchesAccentedName`, `Provision_Forbidden_ShowsErrorAndKeepsDialogOpen`.
@@ -109,7 +109,7 @@ The owner approved a browser admin portal under `wasm/`, built with Blazor WebAs
 
 - Administration only. No chat, inbox or message screens; no reference to `ui/Nx.UI.*`, `app/*` or `server/*` from `wasm/` (`admin-portal`, `do-not-do`).
 - All server traffic goes through `client/Nx.Socket`. No `HttpClient` call to `Nx.Host` or the Sidecar, and no new HTTP endpoint anywhere (`AGENTS.md` Sidecar rule).
-- Only `Nx.Socket` may reference `Nalix.*`; `Nx.Admin` and `Nx.Admin.Core` use its interfaces (`nalix-core`).
+- Only `Nx.Socket` may reference `Nalix.*`; `Nx.Web` and `Nx.Web.ViewModels` use its interfaces (`nalix-core`).
 - Passwords live only in the bound form field until the request is sent; clear the field after the call. The session token lives only in the vault entry described in Task 5 (never in a cookie, IndexedDB, the service-worker cache or a URL). Nothing sensitive in logs or the browser console. The compensating control for keeping a token in `localStorage` is the strict CSP: no inline script, no script from another origin.
 - Wrong fix: enabling TOFU or accepting an empty public key "for development". Local development sets the key in `appsettings.Development.json`, which is git-ignored (add it to `.gitignore`).
 - Wrong fix: clearing the vault when a restore fails for a network reason; that signs the admin out on every weak connection. Only a server rejection clears it.
@@ -121,25 +121,25 @@ The owner approved a browser admin portal under `wasm/`, built with Blazor WebAs
 
 ## Definition of done
 
-- [ ] `dotnet publish wasm/Nx.Admin/Nx.Admin.csproj -c Release` exits `0` with `0 Warning(s)` and produces `wwwroot/index.html`, `_headers` and `_redirects` in the publish output.
-- [ ] `node wasm/Nx.Admin/e2e/smoke.mjs` against a local `Nx.Host` prints `SMOKE PASSED` (sign-in, members list shows the owner, role created, still signed in after reload); its output is in the PR body.
+- [ ] `dotnet publish wasm/Nx.Web/Nx.Web.csproj -c Release` exits `0` with `0 Warning(s)` and produces `wwwroot/index.html`, `_headers` and `_redirects` in the publish output.
+- [ ] `node wasm/Nx.Web/e2e/smoke.mjs` against a local `Nx.Host` prints `SMOKE PASSED` (sign-in, members list shows the owner, role created, still signed in after reload); its output is in the PR body.
 - [ ] With `PublicKeyHex` empty the published app shows the configuration error page and opens no WebSocket (checked in the smoke script or by a unit test of `ServerOptions`).
 - [ ] Smoke steps (a)–(g) of Task 9 all pass: restore without sign-in on a new page; vault in `localStorage` with no password and no cookie; second load serves every `_framework/` file from the service worker; offline reload renders the shell; sign-out in one tab signs out the other; a changed `version.json` reloads exactly once; the splash shows an increasing percentage on a slow first load.
 - [ ] With "Ghi nhớ đăng nhập" unticked, `localStorage` has no `nx.admin.session` and a new browser context starts at `/login`.
-- [ ] `git grep -n -E "AllowTofuProbe\s*=\s*true" -- wasm` prints nothing, and `git grep -n "<script>" -- wasm/Nx.Admin/wwwroot/index.html` prints nothing (no inline script).
+- [ ] `git grep -n -E "AllowTofuProbe\s*=\s*true" -- wasm` prints nothing, and `git grep -n "<script>" -- wasm/Nx.Web/wwwroot/index.html` prints nothing (no inline script).
 - [ ] All tests named in Tasks 6 and 13 pass, and all `Verification` commands exit `0` with `0 Warning(s), 0 Error(s)`.
 
 ## Verification
 
 ```pwsh
 dotnet build client/Nx.Socket/Nx.Socket.csproj -c Release
-dotnet build wasm/Nx.Admin/Nx.Admin.csproj -c Release
-dotnet publish wasm/Nx.Admin/Nx.Admin.csproj -c Release -o artifacts/admin
-dotnet test tests/wasm/Nx.Admin.Tests/Nx.Admin.Tests.csproj -c Release --verbosity minimal
+dotnet build wasm/Nx.Web/Nx.Web.csproj -c Release
+dotnet publish wasm/Nx.Web/Nx.Web.csproj -c Release -o artifacts/admin
+dotnet test tests/wasm/Nx.Web.Tests/Nx.Web.Tests.csproj -c Release --verbosity minimal
 dotnet test tests/client/Nx.Socket.Tests/Nx.Socket.Tests.csproj -c Release --verbosity minimal
 dotnet test tests/contracts/Nx.Contracts.Tests/Nx.Contracts.Tests.csproj -c Release --verbosity minimal
 dotnet test tests/architecture/Nx.Architecture.Tests/Nx.Architecture.Tests.csproj -c Release --verbosity minimal
-node wasm/Nx.Admin/e2e/smoke.mjs
+node wasm/Nx.Web/e2e/smoke.mjs
 ```
 
 ## Out of scope
