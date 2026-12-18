@@ -19,6 +19,15 @@ public interface IOmnichannelWorkspaceSession
     /// <summary>Raised when organization-shared omnichannel labels are updated.</summary>
     event Action<IReadOnlyList<ConversationLabelItem>>? OmnichannelLabelsChanged;
 
+    /// <summary>Raised when the quick-reply catalog changed on the server and was re-listed.</summary>
+    event Action<IReadOnlyList<QuickReplyTemplate>>? QuickRepliesChanged;
+
+    /// <summary>Raised when the granted omnichannel permissions changed.</summary>
+    event Action<OmnichannelPermissionSet>? OmnichannelPermissionsChanged;
+
+    /// <summary>Gets the permissions granted to the signed-in member. Empty grants nothing (fail closed).</summary>
+    OmnichannelPermissionSet OmnichannelPermissions { get; }
+
     /// <summary>Raised when an omnichannel conversation is created or changed by the server.</summary>
     event Action<ConversationRoomItem>? OmnichannelConversationChanged;
 
@@ -37,23 +46,31 @@ public interface IOmnichannelWorkspaceSession
         IReadOnlyList<Guid> assigneeMemberIds,
         CancellationToken ct = default);
 
-    /// <summary>Updates the display name and contact handle of an omnichannel customer conversation.</summary>
+    /// <summary>Updates the display name and phone number of the contact of an omnichannel conversation.</summary>
     Task<OpStatus> UpdateOmnichannelCustomerInfoAsync(
         Guid roomId,
         string customerName,
-        string customerHandle,
+        string customerPhone,
         CancellationToken ct = default);
 
-    /// <summary>Creates or updates a canned omnichannel quick reply template.</summary>
+    /// <summary>Loads the agent-visible phone number of the contact of an omnichannel conversation.</summary>
+    Task<(OpStatus Status, string Phone)> LoadOmnichannelContactAsync(Guid roomId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Creates (<see cref="Guid.Empty"/> id) or updates a canned omnichannel quick reply. Returns the re-fetched
+    /// list on success and the unchanged list otherwise.
+    /// </summary>
     Task<(OpStatus Status, IReadOnlyList<QuickReplyTemplate> Templates)> UpsertQuickReplyAsync(
+        Guid id,
+        QuickReplyScope scope,
         string shortcut,
         string title,
         string content,
         CancellationToken ct = default);
 
-    /// <summary>Deletes a canned omnichannel quick reply template by shortcut.</summary>
+    /// <summary>Deletes a canned omnichannel quick reply template by id.</summary>
     Task<(OpStatus Status, IReadOnlyList<QuickReplyTemplate> Templates)> DeleteQuickReplyAsync(
-        string shortcut,
+        Guid id,
         CancellationToken ct = default);
 
     /// <summary>Loads organization-shared omnichannel labels.</summary>

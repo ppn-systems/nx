@@ -24,6 +24,35 @@ public sealed partial class ShowcaseWorkspaceSession
     public event Action<ConversationRoomItem>? OmnichannelConversationChanged;
 
     /// <inheritdoc />
+    /// <remarks>Never raised: the offline showcase has a single local writer.</remarks>
+    public event Action<IReadOnlyList<QuickReplyTemplate>>? QuickRepliesChanged
+    {
+        add { }
+        remove { }
+    }
+
+    /// <inheritdoc />
+    /// <remarks>Never raised: the offline showcase grants everything.</remarks>
+    public event Action<OmnichannelPermissionSet>? OmnichannelPermissionsChanged
+    {
+        add { }
+        remove { }
+    }
+
+    /// <inheritdoc />
+    public OmnichannelPermissionSet OmnichannelPermissions => OmnichannelPermissionSet.All;
+
+    /// <inheritdoc />
+    public Task<(OpStatus Status, string Phone)> LoadOmnichannelContactAsync(Guid roomId, CancellationToken ct = default)
+    {
+        _ = ct;
+        return Task.FromResult(
+            _rooms.TryGetValue(roomId, out ConversationRoomItem? room)
+                ? (OpStatus.Ok, room.CustomerHandle)
+                : (OpStatus.NotFound, string.Empty));
+    }
+
+    /// <inheritdoc />
     public Task<OpStatus> SetOmnichannelStateAsync(
         Guid roomId,
         ConversationState state,
@@ -113,7 +142,7 @@ public sealed partial class ShowcaseWorkspaceSession
     public Task<OpStatus> UpdateOmnichannelCustomerInfoAsync(
         Guid roomId,
         string customerName,
-        string customerHandle,
+        string customerPhone,
         CancellationToken ct = default)
     {
         _ = ct;
@@ -128,7 +157,7 @@ public sealed partial class ShowcaseWorkspaceSession
             return Task.FromResult(OpStatus.Invalid);
         }
 
-        string trimmedHandle = (customerHandle ?? string.Empty).Trim();
+        string trimmedHandle = (customerPhone ?? string.Empty).Trim();
         _rooms[roomId] = room with
         {
             Title = trimmedName,
@@ -139,6 +168,8 @@ public sealed partial class ShowcaseWorkspaceSession
 
     /// <inheritdoc />
     public Task<(OpStatus Status, IReadOnlyList<QuickReplyTemplate> Templates)> UpsertQuickReplyAsync(
+        Guid id,
+        QuickReplyScope scope,
         string shortcut,
         string title,
         string content,
@@ -154,8 +185,16 @@ public sealed partial class ShowcaseWorkspaceSession
             return Task.FromResult<(OpStatus, IReadOnlyList<QuickReplyTemplate>)>((OpStatus.Invalid, [.. _quickReplies]));
         }
 
-        QuickReplyTemplate updated = new(normalizedShortcut, trimmedTitle, trimmedContent);
-        int existingIndex = _quickReplies.FindIndex(q => string.Equals(q.Shortcut, normalizedShortcut, StringComparison.OrdinalIgnoreCase));
+        int existingIndex = id == Guid.Empty
+            ? _quickReplies.FindIndex(q => string.Equals(q.Shortcut, normalizedShortcut, StringComparison.OrdinalIgnoreCase))
+            : _quickReplies.FindIndex(q => q.Id == id);
+        QuickReplyTemplate updated = new(
+            existingIndex >= 0 ? _quickReplies[existingIndex].Id : Guid.CreateVersion7(),
+            existingIndex >= 0 ? _quickReplies[existingIndex].Scope : scope,
+            normalizedShortcut,
+            trimmedTitle,
+            trimmedContent,
+            true);
         if (existingIndex >= 0)
         {
             _quickReplies[existingIndex] = updated;
@@ -170,18 +209,13 @@ public sealed partial class ShowcaseWorkspaceSession
 
     /// <inheritdoc />
     public Task<(OpStatus Status, IReadOnlyList<QuickReplyTemplate> Templates)> DeleteQuickReplyAsync(
-        string shortcut,
+        Guid id,
         CancellationToken ct = default)
     {
         _ = ct;
-        string normalizedShortcut = NormalizeQuickReplyShortcut(shortcut);
-        if (normalizedShortcut.Length <= 1)
-        {
-            return Task.FromResult<(OpStatus, IReadOnlyList<QuickReplyTemplate>)>((OpStatus.Invalid, [.. _quickReplies]));
-        }
-
-        _ = _quickReplies.RemoveAll(q => string.Equals(q.Shortcut, normalizedShortcut, StringComparison.OrdinalIgnoreCase));
-        return Task.FromResult<(OpStatus, IReadOnlyList<QuickReplyTemplate>)>((OpStatus.Ok, [.. _quickReplies]));
+        int removed = _quickReplies.RemoveAll(q => q.Id == id);
+        return Task.FromResult<(OpStatus, IReadOnlyList<QuickReplyTemplate>)>(
+            (removed == 0 ? OpStatus.NotFound : OpStatus.Ok, [.. _quickReplies]));
     }
 
     /// <inheritdoc />

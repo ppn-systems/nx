@@ -1,9 +1,31 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using System;
+using Nx.Contracts.Omnichannel;
+
 namespace Nx.UI.Core.Models;
 
 /// <summary>
-/// Canned omnichannel quick-reply snippet triggered with <c>/</c> in the composer.
+/// A canned omnichannel reply triggered by a <c>/shortcut</c>.
 /// </summary>
-public sealed record QuickReplyTemplate(string Shortcut, string Title, string Content);
+/// <param name="Id">Server identifier.</param>
+/// <param name="Scope">Organization-shared or personal.</param>
+/// <param name="Shortcut">Slash shortcut.</param>
+/// <param name="Title">Display title.</param>
+/// <param name="Content">Reply body.</param>
+/// <param name="IsMine">Whether the signed-in member owns the reply (personal) or may edit it.</param>
+public sealed record QuickReplyTemplate(
+    Guid Id,
+    QuickReplyScope Scope,
+    string Shortcut,
+    string Title,
+    string Content,
+    bool IsMine)
+{
+    /// <summary>Initializes a personal template with a new id (offline showcase seed).</summary>
+    public QuickReplyTemplate(string shortcut, string title, string content)
+        : this(Guid.CreateVersion7(), QuickReplyScope.Personal, shortcut, title, content, true)
+    {
+    }
+}

@@ -88,6 +88,9 @@ public sealed record ConversationRoomItem
     /// <summary>Unified omnichannel contact identifier, or <see cref="Guid.Empty"/>.</summary>
     public Guid OmniContactId { get; init; }
 
+    /// <summary>Organization tag identifiers applied to the conversation (omnichannel).</summary>
+    public IReadOnlyList<Guid> OmniTagIds { get; init; } = [];
+
     /// <summary>Customer phone or external handle (omnichannel).</summary>
     public string CustomerHandle { get; init; } = string.Empty;
 
