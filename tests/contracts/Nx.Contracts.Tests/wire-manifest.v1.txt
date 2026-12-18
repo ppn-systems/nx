@@ -91,10 +91,9 @@
 0x4011 Nx.Contracts.Omnichannel.S2C.SyncConversationsReply | 0:Status:OpStatus | 1:Conversations:ConversationWire[]
 0x4012 Nx.Contracts.Omnichannel.C2S.SyncConversation | 0:ConversationId:Guid | 1:AfterSeq:Int64 | 2:Limit:Int32
 0x4013 Nx.Contracts.Omnichannel.S2C.SyncConversationReply | 0:Status:OpStatus | 1:ConversationId:Guid | 2:HeadSeq:Int64 | 3:Limited:Boolean | 4:Messages:ChannelMessageWire[]
-0x4014 Nx.Contracts.Omnichannel.C2S.SendReply | 0:ConversationId:Guid | 1:ClientMessageId:Guid | 2:Body:String | 3:AttachmentObjectId:Guid
+0x4014 Nx.Contracts.Omnichannel.C2S.SendReply | 0:ConversationId:Guid | 1:ClientMessageId:Guid | 2:Body:String | 3:AttachmentObjectId:Guid | 4:QuotedMessageId:Guid
 0x4015 Nx.Contracts.Omnichannel.S2C.PostMessageReply | 0:Status:OpStatus | 1:MessageId:Guid | 2:Seq:Int64 | 3:CreatedAtUnixMs:Int64
 0x4016 Nx.Contracts.Omnichannel.C2S.AddInternalNote | 0:ConversationId:Guid | 1:ClientMessageId:Guid | 2:Body:String
-0x4017 Nx.Contracts.Omnichannel.S2C.PostMessageReply | 0:Status:OpStatus | 1:MessageId:Guid | 2:Seq:Int64 | 3:CreatedAtUnixMs:Int64
 0x4018 Nx.Contracts.Omnichannel.C2S.SetConversationAssignees | 0:ConversationId:Guid | 1:AssigneeMemberIds:Guid[]
 0x401A Nx.Contracts.Omnichannel.C2S.SetConversationState | 0:ConversationId:Guid | 1:State:ConversationState
 0x401C Nx.Contracts.Omnichannel.C2S.MarkConversationRead | 0:ConversationId:Guid | 1:UpToSeq:Int64
@@ -130,8 +129,6 @@
 0x4054 Nx.Contracts.Omnichannel.C2S.UpdateContact | 0:ContactId:Guid | 1:DisplayName:String | 2:Phone:String
 0x4056 Nx.Contracts.Omnichannel.C2S.BulkMarkConversationsRead | 0:ConversationIds:Guid[]
 0x4057 Nx.Contracts.Omnichannel.S2C.BulkMarkConversationsReadReply | 0:Status:OpStatus | 1:Updated:Int32
-0x4060 Nx.Contracts.Omnichannel.C2S.SendQuotedReply | 0:ConversationId:Guid | 1:ClientMessageId:Guid | 2:Body:String | 3:QuotedMessageId:Guid
-0x4061 Nx.Contracts.Omnichannel.S2C.SendQuotedReplyReply | 0:Status:OpStatus | 1:MessageId:Guid | 2:Seq:Int64 | 3:CreatedAtUnixMs:Int64
 0x4062 Nx.Contracts.Omnichannel.C2S.RecallMessage | 0:ConversationId:Guid | 1:MessageId:Guid
 0x4064 Nx.Contracts.Omnichannel.C2S.ReactMessage | 0:ConversationId:Guid | 1:MessageId:Guid | 2:Reaction:Reaction
 0x4066 Nx.Contracts.Omnichannel.C2S.SendTyping | 0:ConversationId:Guid
