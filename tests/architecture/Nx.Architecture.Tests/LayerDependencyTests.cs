@@ -66,6 +66,9 @@ public sealed partial class LayerDependencyTests
         ("Npgsql", ["Nx.Infrastructure"]),
         ("Dapper.AOT", ["Nx.Infrastructure"]),
         ("Zalo.Net", ["Nx.Connector.Zalo"]),
+        ("Microsoft.Data.Sqlite", ["Nx.UI.Core"]),
+        ("SQLitePCLRaw", ["Nx.UI.Core"]),
+        ("SQLite3MC", ["Nx.UI.Core"]),
         ("Avalonia", ["Nx.UI.Components", "Nx.Shell", "Nx.Desktop", "Nx.Android", "Nx.iOS"]),
     ];
 

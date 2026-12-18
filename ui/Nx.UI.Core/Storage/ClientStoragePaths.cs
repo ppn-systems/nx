@@ -3,13 +3,14 @@
 
 using System;
 using System.IO;
+using System.Text.RegularExpressions;
 
 namespace Nx.UI.Core.Storage;
 
 /// <summary>
 /// Centralized client local application data directories and well-known file paths.
 /// </summary>
-public static class ClientStoragePaths
+public static partial class ClientStoragePaths
 {
     /// <summary>Root per-user local application data directory (<c>%LocalAppData%/PPNSystems/Nx</c>).</summary>
     public static string AppDataRootDirectory => Path.Combine(
@@ -28,4 +29,25 @@ public static class ClientStoragePaths
 
     /// <summary>Directory storing downloaded media previews.</summary>
     public static string MediaDirectory => Path.Combine(AppDataRootDirectory, "media");
+
+    /// <summary>Directory holding one sub-directory per account scope (<see cref="Models.ServerScopeKey"/>).</summary>
+    public static string ScopesDirectory => Path.Combine(AppDataRootDirectory, "scopes");
+
+    /// <summary>
+    /// Gets the path to the per-scope local workspace database (<c>scopes/&lt;scopeKey&gt;/workspace.db</c>).
+    /// </summary>
+    /// <param name="scopeKey">A 16-character lowercase hex scope key.</param>
+    /// <exception cref="ArgumentException">Thrown when the key is not 16 lowercase hex characters (blocks path traversal).</exception>
+    public static string GetWorkspaceDatabasePath(string scopeKey)
+    {
+        if (scopeKey is null || !ScopeKeyPattern().IsMatch(scopeKey))
+        {
+            throw new ArgumentException("Scope key must be 16 lowercase hex characters.", nameof(scopeKey));
+        }
+
+        return Path.Combine(ScopesDirectory, scopeKey, "workspace.db");
+    }
+
+    [GeneratedRegex("^[0-9a-f]{16}$", RegexOptions.CultureInvariant)]
+    private static partial Regex ScopeKeyPattern();
 }

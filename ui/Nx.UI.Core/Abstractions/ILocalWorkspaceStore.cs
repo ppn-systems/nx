@@ -1,0 +1,72 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.UI.Core.LocalStore;
+using Nx.UI.Core.Models;
+
+namespace Nx.UI.Core.Abstractions;
+
+/// <summary>
+/// Per-account-scope local workspace store (rooms, messages, members, labels, drafts, saved attachments, sync cursors).
+/// Image/avatar bytes are never persisted here; they belong to the media disk cache.
+/// </summary>
+public interface ILocalWorkspaceStore : IAsyncDisposable
+{
+    /// <summary>Gets the scope key this store belongs to.</summary>
+    string ScopeKey { get; }
+
+    /// <summary>Loads all rooms ordered by last activity descending.</summary>
+    Task<IReadOnlyList<ConversationRoomItem>> LoadRoomsAsync(CancellationToken ct = default);
+
+    /// <summary>Authoritative room list: upserts all, removes absent rooms together with their dependent rows.</summary>
+    Task ReplaceRoomsAsync(IReadOnlyList<ConversationRoomItem> rooms, CancellationToken ct = default);
+
+    /// <summary>Upserts one room.</summary>
+    Task UpsertRoomAsync(ConversationRoomItem room, CancellationToken ct = default);
+
+    /// <summary>Removes a room with its messages, members, sync state and draft.</summary>
+    Task RemoveRoomAsync(Guid roomId, CancellationToken ct = default);
+
+    /// <summary>Loads the newest <paramref name="limit"/> non-expired messages in ascending <c>room_seq</c>.</summary>
+    Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, int limit, CancellationToken ct = default);
+
+    /// <summary>Upserts messages by id; a stored row is replaced only when the incoming mod-seq is greater or equal.</summary>
+    Task UpsertMessagesAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, CancellationToken ct = default);
+
+    /// <summary>Deletes all messages of the room and inserts the given ones in one transaction.</summary>
+    Task ReplaceRoomMessagesAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, CancellationToken ct = default);
+
+    /// <summary>Gets the highest known mod-seq of a room, or 0 when unknown.</summary>
+    Task<long> GetHighestModSeqAsync(Guid roomId, CancellationToken ct = default);
+
+    /// <summary>Stores <c>max(existing, modSeq)</c>; never moves backwards.</summary>
+    Task SetHighestModSeqAsync(Guid roomId, long modSeq, CancellationToken ct = default);
+
+    /// <summary>Loads the members of a room in stored order.</summary>
+    Task<IReadOnlyList<ConversationMemberItem>> LoadMembersAsync(Guid roomId, CancellationToken ct = default);
+
+    /// <summary>Replaces the members of a room.</summary>
+    Task ReplaceMembersAsync(Guid roomId, IReadOnlyList<ConversationMemberItem> members, CancellationToken ct = default);
+
+    /// <summary>Loads all labels in stored order.</summary>
+    Task<IReadOnlyList<ConversationLabelItem>> LoadLabelsAsync(CancellationToken ct = default);
+
+    /// <summary>Replaces all labels.</summary>
+    Task ReplaceLabelsAsync(IReadOnlyList<ConversationLabelItem> labels, CancellationToken ct = default);
+
+    /// <summary>Loads all drafts keyed by room id.</summary>
+    Task<IReadOnlyDictionary<Guid, RoomDraftState>> LoadDraftsAsync(CancellationToken ct = default);
+
+    /// <summary>Saves a draft; <see langword="null"/>, or blank text without a quote reply, deletes it.</summary>
+    Task SaveDraftAsync(Guid roomId, RoomDraftState? draft, CancellationToken ct = default);
+
+    /// <summary>Loads local paths of saved attachments keyed by message id.</summary>
+    Task<IReadOnlyDictionary<Guid, string>> LoadSavedAttachmentPathsAsync(CancellationToken ct = default);
+
+    /// <summary>Records where an attachment was saved locally.</summary>
+    Task SetSavedAttachmentPathAsync(Guid messageId, string localPath, CancellationToken ct = default);
+}
