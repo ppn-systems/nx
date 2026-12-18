@@ -18,6 +18,7 @@ using Xunit;
 
 namespace Nx.UI.Tests;
 
+[Collection("Headless")]
 public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
 {
     private const string ScopeKey = "0123456789abcdef";
