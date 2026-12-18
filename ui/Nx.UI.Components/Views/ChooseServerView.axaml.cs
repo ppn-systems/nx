@@ -6,7 +6,7 @@ using Avalonia.Controls;
 namespace Nx.UI.Components.Views;
 
 /// <summary>
-/// Choose-server, Tenant Registry verification, and OIDC sign-in view.
+/// Choose-server view: server address entry, TOFU public-key confirmation, then sign-in.
 /// </summary>
 public sealed partial class ChooseServerView : UserControl
 {

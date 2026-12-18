@@ -13,7 +13,7 @@ labels: enhancement
 
 - [ ] Internal chat
 - [ ] Omnichannel (Zalo / Messenger)
-- [ ] Identity / Tenant Registry / Deployment
+- [ ] Identity / Deployment
 - [ ] Client UI / Multi-server
 
 ## Constraints & Acceptance Criteria

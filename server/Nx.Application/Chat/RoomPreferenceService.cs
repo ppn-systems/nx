@@ -72,8 +72,12 @@ public sealed class RoomPreferenceService : IRoomPreferenceService
             return OpStatus.Invalid;
         }
 
+        if (!ChatDomainPolicy.TryFromWireMutedUntilUnixMs(mutedUntilUnixMs, out DateTimeOffset? mutedUntil))
+        {
+            return OpStatus.Invalid;
+        }
+
         DateTimeOffset now = _time.GetUtcNow();
-        DateTimeOffset? mutedUntil = ChatDomainPolicy.FromWireMutedUntilUnixMs(mutedUntilUnixMs);
 
         bool updated = await _preferenceStore
             .SetRoomPreferenceAsync(

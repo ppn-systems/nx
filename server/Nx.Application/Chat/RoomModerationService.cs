@@ -264,7 +264,9 @@ public sealed class RoomModerationService : IRoomModerationService
         int disappearingSeconds,
         CancellationToken ct = default)
     {
-        if (roomId.IsEmpty || !ChatDomainPolicy.IsValidDisappearingSeconds(disappearingSeconds))
+        if (roomId.IsEmpty
+            || !ChatDomainPolicy.IsValidMemberPermissions(memberPermissions)
+            || !ChatDomainPolicy.IsValidDisappearingSeconds(disappearingSeconds))
         {
             return OpStatus.Invalid;
         }

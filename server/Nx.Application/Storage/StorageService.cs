@@ -76,7 +76,8 @@ public sealed class StorageService : IStorageService
             return new RequestObjectUploadOutcome { Status = OpStatus.Forbidden };
         }
 
-        if (!StorageDomainPolicy.TryValidateUploadRequest(
+        if (!Enum.IsDefined(command.Purpose)
+            || !StorageDomainPolicy.TryValidateUploadRequest(
             command.Purpose,
             command.OriginalFileName,
             command.ContentType,

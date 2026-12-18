@@ -180,7 +180,8 @@ public sealed class RoomLifecycleService : IConnectionRoomBinder, IRoomLifecycle
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        if (command.Kind is not (RoomKind.PublicChannel or RoomKind.PrivateChannel))
+        if (command.Kind is not (RoomKind.PublicChannel or RoomKind.PrivateChannel)
+            || !Enum.IsDefined(command.PostPolicy))
         {
             return new OpenRoomResult { Status = OpStatus.Invalid };
         }

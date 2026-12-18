@@ -293,6 +293,7 @@ public sealed class MemberAccountService : IMemberAccountService
         }
 
         if (!IdentityValidationPolicy.TryNormalizeDisplayName(command.DisplayName, out string displayName)
+            || !Enum.IsDefined(command.Gender)
             || !IdentityValidationPolicy.IsValidBirthday(command.BirthDay, command.BirthMonth, command.BirthYear)
             || !IdentityValidationPolicy.TryNormalizeProfileDetails(command.BioDescription, command.PhoneNumber, out string bio, out string phone))
         {

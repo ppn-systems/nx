@@ -271,6 +271,7 @@ public sealed class InboxService : IInboxService
             || query.Text is null
             || query.Text.Length > MaxTextLength
             || cursorSortKeyUnixMs < 0
+            || cursorSortKeyUnixMs > Nx.Domain.Common.WireTimestamp.MaxUnixMs
             || (cursorSortKeyUnixMs > 0 && cursorConversationId == Guid.Empty)
             || (query.From is { } from && query.To is { } to && from > to)
             || query.Assignee is < AssigneeFilter.Any or > AssigneeFilter.Member
