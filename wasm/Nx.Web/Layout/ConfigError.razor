@@ -1,0 +1,20 @@
+@inject ServerOptions Server
+@inject NavigationManager Nav
+@inject IStringLocalizer<Strings> L
+<main class="auth">
+    <section class="card" role="alert">
+        <h1>@L["Config_Title"]</h1>
+        <p>@L[Key()]</p>
+        <p class="muted">@L["Config_Hint"]</p>
+    </section>
+</main>
+
+@code {
+    private string Key()
+        => Server.Validate(new Uri(Nav.BaseUri).Host) switch
+        {
+            ServerConfigStatus.InvalidPublicKey => "Config_InvalidPublicKey",
+            ServerConfigStatus.InsecureTransport => "Config_InsecureTransport",
+            _ => "Config_InvalidUrl",
+        };
+}

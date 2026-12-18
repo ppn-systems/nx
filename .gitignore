@@ -73,3 +73,6 @@ deploy/.env
 
 # BenchmarkDotNet reports (tools/benchmarks)
 BenchmarkDotNet.Artifacts/
+
+# Admin portal local development server key (never commit)
+wasm/**/appsettings.Development.json

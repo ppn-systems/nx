@@ -1,0 +1,57 @@
+@implements IDisposable
+@inject AdminSession Session
+@inject IStringLocalizer<Strings> L
+@if (_screen is not null)
+{
+    <main class="auth">
+        <form class="card" @onsubmit="SubmitAsync" @onsubmit:preventDefault autocomplete="off">
+            <h1>@L["Login_Title"]</h1>
+            @if (_screen.AsksForOrganization)
+            {
+                <label for="login-org">@L["Login_Org"]</label>
+                <input id="login-org" name="organization" type="text" autocomplete="organization" @bind="_screen.OrganizationSlug" @bind:event="oninput" />
+            }
+            <label for="login-email">@L["Login_Email"]</label>
+            <input id="login-email" name="email" type="email" autocomplete="username" @bind="_screen.Email" @bind:event="oninput" />
+            <label for="login-password">@L["Login_Password"]</label>
+            <input id="login-password" name="password" type="password" autocomplete="current-password" @bind="_screen.Password" @bind:event="oninput" />
+            <label class="check">
+                <input id="login-remember" type="checkbox" @bind="_screen.Remember" />
+                <span>@L["Login_Remember"]</span>
+            </label>
+            @if (_error is not null)
+            {
+                <p class="error" role="alert">@L[_error]</p>
+            }
+            <button id="login-submit" class="primary" type="submit" disabled="@_screen.IsBusy">@(_screen.IsBusy ? L["Login_Busy"] : L["Login_Submit"])</button>
+        </form>
+    </main>
+}
+
+@code {
+    private LoginScreen? _screen;
+    private string? _error;
+
+    protected override void OnInitialized()
+    {
+        _screen = new LoginScreen(Session);
+        _error = Session.NoAdminAccess ? "Login_Error_NoAdminAccess" : null;
+        Session.Changed += OnChanged;
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (_screen is null)
+        {
+            return;
+        }
+
+        await _screen.SubmitAsync();
+        _error = _screen.ErrorKey;
+        StateHasChanged();
+    }
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Session.Changed -= OnChanged;
+}

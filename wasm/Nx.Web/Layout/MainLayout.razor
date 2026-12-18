@@ -1,0 +1,115 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject AdminSession Session
+@inject NavigationManager Nav
+@inject IJSRuntime Js
+@inject IStringLocalizer<Strings> L
+
+@switch (Session.State)
+{
+    case AdminState.ConfigurationError:
+        <ConfigError />
+        break;
+    case AdminState.Starting:
+        <Splash Offline="Session.IsOffline" />
+        break;
+    case AdminState.SignedOut:
+        <LoginForm />
+        break;
+    case AdminState.MustChangePassword:
+        <ChangePasswordForm />
+        break;
+    default:
+        <div class="shell">
+            @if (Session.IsOffline)
+            {
+                <div id="offline-banner" class="banner" role="status">@L["Layout_Offline"]</div>
+            }
+            <aside class="nav">
+                <div class="brand">@L["App_Title"]</div>
+                <nav>
+                    @if (Session.Can(AdminPermissions.MemberRead))
+                    {
+                        <NavLink href="members" Match="NavLinkMatch.Prefix">@L["Nav_Members"]</NavLink>
+                    }
+                    @if (Session.Can(AdminPermissions.RoleRead))
+                    {
+                        <NavLink href="roles" Match="NavLinkMatch.Prefix">@L["Nav_Roles"]</NavLink>
+                    }
+                </nav>
+                <div class="who">
+                    <span id="signed-in-name">@Session.DisplayName</span>
+                    <button id="sign-out" type="button" @onclick="SignOutAsync">@L["Layout_SignOut"]</button>
+                    <button id="lang-switch" type="button" class="link" @onclick="SwitchLanguageAsync" title="@L["Layout_Language"]">@(_isEnglish ? "VI" : "EN")</button>
+                </div>
+            </aside>
+            <section class="content">@Body</section>
+        </div>
+        break;
+}
+
+@code {
+    private bool _isEnglish;
+    private bool _started;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _isEnglish = string.Equals(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName, "en", StringComparison.Ordinal);
+        Session.Changed += OnChanged;
+        Nav.LocationChanged += OnLocationChanged;
+        if (Session.ConfigStatus == ServerConfigStatus.Unavailable)
+        {
+            await Js.InvokeVoidAsync("nxSession.reloadWhenConfigAvailable");
+        }
+
+        if (!_started)
+        {
+            _started = true;
+            await Session.StartAsync();
+        }
+
+        Redirect();
+    }
+
+    private void OnChanged()
+    {
+        _ = InvokeAsync(() =>
+        {
+            Redirect();
+            StateHasChanged();
+        });
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => Redirect();
+
+    // Keep the URL consistent with the state: /login when signed out, never /login or / when signed in.
+    private void Redirect()
+    {
+        string relative = Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].TrimEnd('/');
+        if (Session.State == AdminState.SignedOut && relative != "login")
+        {
+            Nav.NavigateTo("login", replace: true);
+        }
+        else if (Session.State == AdminState.SignedIn && relative is "" or "login")
+        {
+            Nav.NavigateTo(Session.Can(AdminPermissions.MemberRead) ? "members" : "roles", replace: true);
+        }
+    }
+
+    private async Task SignOutAsync()
+    {
+        await Session.SignOutAsync();
+    }
+
+    private async Task SwitchLanguageAsync()
+    {
+        await Js.InvokeVoidAsync("nxSession.setLanguage", _isEnglish ? "vi" : "en");
+        await Js.InvokeVoidAsync("location.reload");
+    }
+
+    public void Dispose()
+    {
+        Session.Changed -= OnChanged;
+        Nav.LocationChanged -= OnLocationChanged;
+    }
+}

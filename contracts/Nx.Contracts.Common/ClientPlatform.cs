@@ -22,4 +22,7 @@ public enum ClientPlatform : byte
 
     /// <summary>iOS mobile client.</summary>
     Ios = 4,
+
+    /// <summary>Browser-hosted administration portal (Blazor WebAssembly).</summary>
+    Web = 5,
 }

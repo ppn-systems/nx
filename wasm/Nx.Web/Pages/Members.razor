@@ -1,0 +1,173 @@
+@page "/members"
+@implements IDisposable
+@inject AdminSession Session
+@inject UpdateBridge Updates
+@inject IStringLocalizer<Strings> L
+
+<h1>@L["Members_Title"]</h1>
+
+<div class="toolbar">
+    <input id="members-filter" type="search" placeholder="@L["Members_Filter"]" value="@_screen.Query" @oninput="OnFilter" />
+    @if (_screen.CanProvision)
+    {
+        <button id="members-add" class="primary" type="button" @onclick="OpenProvision">@L["Members_Add"]</button>
+    }
+</div>
+
+@if (_screen.ListErrorKey is not null)
+{
+    <p class="error" role="alert">@L[_screen.ListErrorKey]</p>
+}
+
+<table class="grid" id="members-table">
+    <thead>
+        <tr><th>@L["Members_Name"]</th><th>@L["Members_Email"]</th><th></th></tr>
+    </thead>
+    <tbody>
+        @foreach (var member in _screen.Visible)
+        {
+            <tr>
+                <td class="member-name">@member.DisplayName</td>
+                <td>@member.Email</td>
+                <td class="actions">
+                    @if (_screen.CanAssignRoles)
+                    {
+                        <button type="button" @onclick="() => _screen.OpenRoles(member)">@L["Members_Roles"]</button>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+@if (!_screen.IsLoading && _screen.Visible.Count == 0)
+{
+    <p class="muted">@L["Members_Empty"]</p>
+}
+
+@if (_screen.IsProvisionOpen)
+{
+    <div class="backdrop">
+        <form class="dialog" role="dialog" aria-modal="true" @onsubmit="SubmitProvisionAsync" @onsubmit:preventDefault autocomplete="off">
+            <h2>@L["Provision_Title"]</h2>
+            <label for="pv-name">@L["Provision_Name"]</label>
+            <input id="pv-name" type="text" @bind="_screen.Draft.DisplayName" @bind:event="oninput" />
+            <label for="pv-email">@L["Provision_Email"]</label>
+            <input id="pv-email" type="email" @bind="_screen.Draft.Email" @bind:event="oninput" />
+            <label for="pv-password">@L["Provision_Password"]</label>
+            <input id="pv-password" type="password" autocomplete="new-password" @bind="_screen.Draft.InitialPassword" @bind:event="oninput" />
+            <label class="check"><input type="checkbox" @bind="_screen.Draft.MustChangePassword" /><span>@L["Provision_MustChange"]</span></label>
+            @if (_screen.Roles.Count > 0)
+            {
+                <fieldset>
+                    <legend>@L["Provision_Roles"]</legend>
+                    @foreach (var role in _screen.Roles)
+                    {
+                        <label class="check">
+                            <input type="checkbox" checked="@_screen.Draft.RoleSlugs.Contains(role.Slug)" @onchange="e => Toggle(_screen.Draft.RoleSlugs, role.Slug, e)" />
+                            <span>@role.DisplayName</span>
+                        </label>
+                    }
+                </fieldset>
+            }
+            @if (_screen.ProvisionErrorKey is not null)
+            {
+                <p class="error" role="alert">@L[_screen.ProvisionErrorKey]</p>
+            }
+            <div class="buttons">
+                <button type="button" @onclick="_screen.CloseProvision">@L["Common_Cancel"]</button>
+                <button class="primary" type="submit" disabled="@_screen.IsBusy">@L["Provision_Submit"]</button>
+            </div>
+        </form>
+    </div>
+}
+
+@if (_screen.RolesTarget is not null)
+{
+    <div class="backdrop">
+        <form class="dialog" role="dialog" aria-modal="true" @onsubmit="SubmitRolesAsync" @onsubmit:preventDefault>
+            <h2>@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["MemberRoles_Title"].Value, _screen.RolesTarget.DisplayName)</h2>
+            <p class="muted">@L["MemberRoles_Hint"]</p>
+            <fieldset>
+                @foreach (var role in _screen.Roles)
+                {
+                    <label class="check">
+                        <input type="checkbox" checked="@_screen.SelectedRoles.Contains(role.Slug)" @onchange="e => Toggle(_screen.SelectedRoles, role.Slug, e)" />
+                        <span>@role.DisplayName</span>
+                    </label>
+                }
+            </fieldset>
+            @if (_screen.RolesErrorKey is not null)
+            {
+                <p class="error" role="alert">@L[_screen.RolesErrorKey]</p>
+            }
+            <div class="buttons">
+                <button type="button" @onclick="_screen.CloseRoles">@L["Common_Cancel"]</button>
+                <button class="primary" type="submit" disabled="@_screen.IsBusy">@L["Common_Save"]</button>
+            </div>
+        </form>
+    </div>
+}
+
+@code {
+    private MembersScreen _screen = default!;
+    private bool _wasOffline;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _screen = new MembersScreen(() => Session.Client, Session.Can);
+        Session.Changed += OnSessionChanged;
+        await _screen.LoadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+        => await Updates.SetBusyAsync("members", _screen.HasOpenDialog || _screen.IsBusy);
+
+    private void OnFilter(ChangeEventArgs e) => _screen.Query = e.Value?.ToString() ?? string.Empty;
+
+    private void OpenProvision() => _screen.OpenProvision();
+
+    private async Task SubmitProvisionAsync()
+    {
+        await _screen.SubmitProvisionAsync();
+        StateHasChanged();
+    }
+
+    private async Task SubmitRolesAsync()
+    {
+        await _screen.SubmitRolesAsync();
+        StateHasChanged();
+    }
+
+    private static void Toggle(HashSet<string> set, string slug, ChangeEventArgs e)
+    {
+        if (e.Value is true)
+        {
+            set.Add(slug);
+        }
+        else
+        {
+            set.Remove(slug);
+        }
+    }
+
+    private void OnSessionChanged()
+    {
+        bool reconnected = _wasOffline && !Session.IsOffline && Session.State == AdminState.SignedIn;
+        _wasOffline = Session.IsOffline;
+        _ = InvokeAsync(async () =>
+        {
+            if (reconnected)
+            {
+                await _screen.LoadAsync();
+            }
+
+            StateHasChanged();
+        });
+    }
+
+    public void Dispose()
+    {
+        Session.Changed -= OnSessionChanged;
+        _ = Updates.SetBusyAsync("members", false);
+    }
+}

@@ -90,7 +90,9 @@ public sealed partial class SocketSession
             reply.DeviceSessionId,
             reply.DisplayName,
             reply.Role,
-            reply.Capabilities);
+            reply.Capabilities,
+            reply.RoleSlugs is null ? [] : [.. reply.RoleSlugs],
+            reply.EffectivePermissions is null ? [] : [.. reply.EffectivePermissions]);
     }
 
     /// <summary>Revokes a specific device session (caller's own or, for admins, another member's).</summary>
@@ -211,6 +213,30 @@ public sealed partial class SocketSession
             .ConfigureAwait(false);
 
         return (reply.Status, reply.RoleId);
+    }
+
+    /// <summary>Deletes a custom (non-system) RBAC role inside the caller's organization.</summary>
+    public Task<OpStatus> DeleteCustomRoleAsync(string slug, CancellationToken ct = default)
+        => this.SendMutationAsync<DeleteCustomRole>(
+            packet => PopulateDeleteCustomRole(packet, slug),
+            ct);
+
+    internal static void PopulateDeleteCustomRole(DeleteCustomRole packet, string? slug)
+        => packet.Slug = slug ?? string.Empty;
+
+    /// <summary>Subscribes to server pushes that revoke this device session.</summary>
+    public IDisposable SubscribeSessionRevoked(Action<SessionRevokeReason> callback)
+    {
+        ArgumentNullException.ThrowIfNull(callback);
+        return this.Subscribe<SessionRevoked>(pkt => callback(pkt.Reason));
+    }
+
+    /// <summary>Subscribes to server pushes that replace the caller's effective permission nodes.</summary>
+    public IDisposable SubscribeMemberPermissionsChanged(Action<string[]> callback)
+    {
+        ArgumentNullException.ThrowIfNull(callback);
+        return this.Subscribe<MemberPermissionsChanged>(
+            pkt => callback(pkt.EffectivePermissions is null ? [] : [.. pkt.EffectivePermissions]));
     }
 
     /// <summary>Replaces the RBAC roles assigned to a member in the caller's organization.</summary>

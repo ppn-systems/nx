@@ -1,0 +1,175 @@
+@page "/roles"
+@implements IDisposable
+@inject AdminSession Session
+@inject UpdateBridge Updates
+@inject IStringLocalizer<Strings> L
+
+<h1>@L["Roles_Title"]</h1>
+
+<div class="toolbar">
+    @if (_screen.CanManage)
+    {
+        <button id="roles-new" class="primary" type="button" @onclick="_screen.OpenCreate">@L["Roles_New"]</button>
+    }
+</div>
+
+@if (_screen.ListErrorKey is not null)
+{
+    <p class="error" role="alert">@L[_screen.ListErrorKey]</p>
+}
+
+<table class="grid" id="roles-table">
+    <thead>
+        <tr><th>@L["Roles_DisplayName"]</th><th>@L["Roles_Slug"]</th><th>@L["Roles_Priority"]</th><th></th></tr>
+    </thead>
+    <tbody>
+        @foreach (var role in _screen.Roles)
+        {
+            <tr>
+                <td class="role-name">@role.DisplayName @if (role.IsSystem) { <span class="tag">@L["Roles_System"]</span> }</td>
+                <td class="role-slug">@role.Slug</td>
+                <td>@role.Priority</td>
+                <td class="actions">
+                    @if (_screen.CanManage && !RolesScreen.IsReadOnly(role))
+                    {
+                        <button type="button" @onclick="() => _screen.OpenEdit(role)">@L["Roles_Edit"]</button>
+                        <button type="button" class="danger" @onclick="() => _screen.RequestDelete(role)">@L["Roles_Delete"]</button>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+@if (!_screen.IsLoading && _screen.Roles.Count == 0)
+{
+    <p class="muted">@L["Roles_Empty"]</p>
+}
+
+@if (_screen.Draft is { } draft)
+{
+    <div class="backdrop">
+        <form class="dialog wide" role="dialog" aria-modal="true" @onsubmit="SaveAsync" @onsubmit:preventDefault autocomplete="off">
+            <h2>@L["Roles_EditorTitle"]</h2>
+            <label for="role-slug">@L["Roles_Slug"]</label>
+            <input id="role-slug" type="text" disabled="@draft.IsEdit" @bind="draft.Slug" @bind:event="oninput" />
+            <label for="role-name">@L["Roles_DisplayName"]</label>
+            <input id="role-name" type="text" @bind="draft.DisplayName" @bind:event="oninput" />
+            <label for="role-priority">@L["Roles_Priority"]</label>
+            <input id="role-priority" type="number" min="0" max="255" @bind="draft.Priority" />
+            <fieldset>
+                <legend>@L["Roles_Permissions"]</legend>
+                @foreach (var group in _screen.PermissionCatalog)
+                {
+                    <div class="perm-group">
+                        <strong>@group.Prefix</strong>
+                        @foreach (string node in group.Nodes)
+                        {
+                            <label class="check">
+                                <input type="checkbox" checked="@draft.Permissions.Contains(node)" @onchange="e => Toggle(draft.Permissions, node, e)" />
+                                <span>@node</span>
+                            </label>
+                        }
+                    </div>
+                }
+            </fieldset>
+            <fieldset>
+                <legend>@L["Roles_Inherits"]</legend>
+                @foreach (var role in _screen.Roles)
+                {
+                    @if (role.Slug != draft.Slug)
+                    {
+                        <label class="check">
+                            <input type="checkbox" checked="@draft.Inherits.Contains(role.Slug)" @onchange="e => Toggle(draft.Inherits, role.Slug, e)" />
+                            <span>@role.DisplayName</span>
+                        </label>
+                    }
+                }
+            </fieldset>
+            @if (_screen.EditorErrorKey is not null)
+            {
+                <p class="error" role="alert">@L[_screen.EditorErrorKey]</p>
+            }
+            <div class="buttons">
+                <button type="button" @onclick="_screen.CloseEditor">@L["Common_Cancel"]</button>
+                <button id="role-save" class="primary" type="submit" disabled="@_screen.IsBusy">@L["Common_Save"]</button>
+            </div>
+        </form>
+    </div>
+}
+
+@if (_screen.PendingDeleteSlug is { } pending)
+{
+    <div class="backdrop">
+        <div class="dialog" role="alertdialog" aria-modal="true">
+            <p>@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Roles_DeleteConfirm"].Value, pending)</p>
+            @if (_screen.DeleteErrorKey is not null)
+            {
+                <p class="error" role="alert">@L[_screen.DeleteErrorKey]</p>
+            }
+            <div class="buttons">
+                <button type="button" @onclick="_screen.CancelDelete">@L["Common_Cancel"]</button>
+                <button class="danger" type="button" disabled="@_screen.IsBusy" @onclick="DeleteAsync">@L["Common_Delete"]</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private RolesScreen _screen = default!;
+    private bool _wasOffline;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _screen = new RolesScreen(() => Session.Client, Session.Can);
+        Session.Changed += OnSessionChanged;
+        await _screen.LoadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+        => await Updates.SetBusyAsync("roles", _screen.HasOpenDialog || _screen.IsBusy || _screen.PendingDeleteSlug is not null);
+
+    private async Task SaveAsync()
+    {
+        await _screen.SaveAsync();
+        StateHasChanged();
+    }
+
+    private async Task DeleteAsync()
+    {
+        await _screen.ConfirmDeleteAsync();
+        StateHasChanged();
+    }
+
+    private static void Toggle(HashSet<string> set, string value, ChangeEventArgs e)
+    {
+        if (e.Value is true)
+        {
+            set.Add(value);
+        }
+        else
+        {
+            set.Remove(value);
+        }
+    }
+
+    private void OnSessionChanged()
+    {
+        bool reconnected = _wasOffline && !Session.IsOffline && Session.State == AdminState.SignedIn;
+        _wasOffline = Session.IsOffline;
+        _ = InvokeAsync(async () =>
+        {
+            if (reconnected)
+            {
+                await _screen.LoadAsync();
+            }
+
+            StateHasChanged();
+        });
+    }
+
+    public void Dispose()
+    {
+        Session.Changed -= OnSessionChanged;
+        _ = Updates.SetBusyAsync("roles", false);
+    }
+}
