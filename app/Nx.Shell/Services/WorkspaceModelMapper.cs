@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using Nx.Contracts.Chat;
 using Nx.Socket.Chat;
 using Nx.Socket.Identity;
+using Nx.UI.Core.LocalStore;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
@@ -17,6 +18,13 @@ namespace Nx.Shell.Services;
 /// </summary>
 internal static class WorkspaceModelMapper
 {
+    public static StoredMessage MapStoredMessage(
+        ChatMessageSnapshot s,
+        Guid currentMemberId,
+        string currentDisplayName,
+        LocalizationService loc)
+        => new(MapMessage(s, currentMemberId, currentDisplayName, loc), s.ModSeq, s.ExpiresAtUnixMs);
+
     public static ChatMessageItem MapMessage(
         ChatMessageSnapshot s,
         Guid currentMemberId,

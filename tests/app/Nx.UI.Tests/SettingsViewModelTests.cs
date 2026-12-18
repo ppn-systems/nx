@@ -528,6 +528,30 @@ public sealed class SettingsViewModelTests
 
         public ValueTask DisposeAsync() => _inner.DisposeAsync();
 
+        public Task<System.Collections.Generic.IReadOnlyList<ConversationRoomItem>> LoadCachedRoomsAsync(CancellationToken ct = default)
+            => Task.FromResult<System.Collections.Generic.IReadOnlyList<ConversationRoomItem>>([]);
+
+        public Task<System.Collections.Generic.IReadOnlyList<ChatMessageItem>> LoadCachedMessagesAsync(Guid roomId, CancellationToken ct = default)
+            => Task.FromResult<System.Collections.Generic.IReadOnlyList<ChatMessageItem>>([]);
+
+        public Task<System.Collections.Generic.IReadOnlyList<ConversationMemberItem>> LoadCachedMembersAsync(Guid roomId, CancellationToken ct = default)
+            => Task.FromResult<System.Collections.Generic.IReadOnlyList<ConversationMemberItem>>([]);
+
+        public Task<System.Collections.Generic.IReadOnlyList<ConversationLabelItem>> LoadCachedLabelsAsync(CancellationToken ct = default)
+            => Task.FromResult<System.Collections.Generic.IReadOnlyList<ConversationLabelItem>>([]);
+
+        public Task<System.Collections.Generic.IReadOnlyDictionary<Guid, RoomDraftState>> LoadDraftsAsync(CancellationToken ct = default)
+            => Task.FromResult<System.Collections.Generic.IReadOnlyDictionary<Guid, RoomDraftState>>(new System.Collections.Generic.Dictionary<Guid, RoomDraftState>());
+
+        public Task SaveDraftAsync(Guid roomId, RoomDraftState? draft, CancellationToken ct = default)
+            => Task.CompletedTask;
+
+        public Task<System.Collections.Generic.IReadOnlyDictionary<Guid, string>> LoadSavedAttachmentPathsAsync(CancellationToken ct = default)
+            => Task.FromResult<System.Collections.Generic.IReadOnlyDictionary<Guid, string>>(new System.Collections.Generic.Dictionary<Guid, string>());
+
+        public Task SetSavedAttachmentPathAsync(Guid messageId, string localPath, CancellationToken ct = default)
+            => Task.CompletedTask;
+
         public Task<ConversationRoomItem> CreateChannelAsync(
             string name,
             string topic,
