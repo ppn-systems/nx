@@ -15,17 +15,26 @@ using Nx.Contracts.Identity;
 
 namespace Nx.Client.Sessions.Tests;
 
-/// <summary>A fake clock that counts created timers so tests know when a delay is registered.</summary>
+/// <summary>
+/// A fake clock that counts created timers so tests know when a delay is registered.
+/// The count is published only after the timer is registered in the fake clock, so
+/// <see cref="TimersCreated"/> == n means n timers can already be fired by <c>Advance</c>.
+/// </summary>
 internal sealed class TrackingTimeProvider : FakeTimeProvider
 {
     private int _timers;
 
     public int TimersCreated => Volatile.Read(ref _timers);
 
+    /// <summary>Runs on the creating thread immediately after the count becomes visible (regression-test hook).</summary>
+    internal Action? OnTimerCounted { get; set; }
+
     public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
     {
+        ITimer timer = base.CreateTimer(callback, state, dueTime, period);
         _ = Interlocked.Increment(ref _timers);
-        return base.CreateTimer(callback, state, dueTime, period);
+        this.OnTimerCounted?.Invoke();
+        return timer;
     }
 }
 
