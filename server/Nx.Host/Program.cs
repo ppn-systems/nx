@@ -11,6 +11,7 @@ using Nx.Abstractions.Omnichannel;
 using Nx.Application.Chat;
 using Nx.Application.Identity;
 using Nx.Application.Omnichannel;
+using Nx.Application.Omnichannel.Inbox;
 using Nx.Application.Omnichannel.QuickReplies;
 using Nx.Application.Omnichannel.Routing;
 using Nx.Application.Omnichannel.Tags;
@@ -76,6 +77,7 @@ public static class Program
             PostgresOmniRoutingStore omniRoutingStore = new(dataSource);
             PostgresOmniTagStore omniTagStore = new(dataSource);
             PostgresOmniQuickReplyStore omniQuickReplyStore = new(dataSource);
+            PostgresOmniInboxQueryStore omniInboxQueryStore = new(dataSource);
             PostgresPushDeliveryStore pushStore = new(dataSource);
             OmniAudienceResolver omniAudienceResolver = new(omnichannelStore, omniRoutingStore);
             IOmniRoutingService? omniRoutingService = null;
@@ -176,7 +178,15 @@ public static class Program
                     new MemberPermissionResolver(store, store, realtime, TimeProvider.System),
                     realtime,
                     TimeProvider.System,
-                    pushStore));
+                    pushStore),
+                omniInboxFactory: notifier => new OmniInboxService(
+                    omniInboxQueryStore,
+                    omnichannelStore,
+                    omniRoutingStore,
+                    store,
+                    notifier,
+                    TimeProvider.System,
+                    loggerFactory.CreateLogger<OmniInboxService>()));
 
             await using (runtime.ConfigureAwait(false))
             {

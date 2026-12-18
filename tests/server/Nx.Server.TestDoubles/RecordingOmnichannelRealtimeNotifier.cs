@@ -9,6 +9,7 @@ using Nx.Abstractions.Omnichannel;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Inbox;
 using Nx.Domain.Omnichannel.Tags;
 
 namespace Nx.Server.TestDoubles;
@@ -27,6 +28,11 @@ public sealed class RecordingOmnichannelRealtimeNotifier : IOmnichannelRealtimeN
     private readonly List<(OrganizationId OrganizationId, IReadOnlyList<OmniTagRecord> Tags)> _tagCatalogs = [];
     private readonly List<(OrganizationId OrganizationId, Guid ConversationId, IReadOnlyList<Guid> TagIds)> _taggedConversations = [];
     private readonly List<(OrganizationId OrganizationId, QuickReplyScope Scope, MemberId? Owner)> _quickReplyChanges = [];
+    private readonly List<(OrganizationId OrganizationId, OmniContactProfile Contact, IReadOnlyList<OmniInboxRow> Conversations)> _contactChanges = [];
+
+    /// <summary>Gets the published contact changes.</summary>
+    public IReadOnlyList<(OrganizationId OrganizationId, OmniContactProfile Contact, IReadOnlyList<OmniInboxRow> Conversations)> ContactChanges
+        => this.Snapshot(_contactChanges);
 
     /// <summary>Gets the published messages.</summary>
     public IReadOnlyList<(OrganizationId OrganizationId, OmniMessageRecord Message)> Messages
@@ -43,6 +49,21 @@ public sealed class RecordingOmnichannelRealtimeNotifier : IOmnichannelRealtimeN
     /// <summary>Gets the published QR login updates.</summary>
     public IReadOnlyList<(OrganizationId OrganizationId, MemberId RequestedBy, ZaloQrLoginUpdate Update)> QrUpdates
         => this.Snapshot(_qrUpdates);
+
+    public Task PublishOmniContactChangedAsync(
+        OrganizationId organizationId,
+        OmniContactProfile contact,
+        IReadOnlyList<OmniInboxRow> conversations,
+        CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            _contactChanges.Add((organizationId, contact, conversations));
+        }
+
+        this.SignalChange();
+        return Task.CompletedTask;
+    }
 
     public Task PublishOmniMessageAsync(OrganizationId organizationId, OmniMessageRecord message, CancellationToken ct = default)
     {

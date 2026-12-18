@@ -149,8 +149,24 @@ internal static class OmnichannelSql
         """;
 
     internal const string InsertContact = """
-        INSERT INTO omni_contact (organization_id, id, display_name, created_at, updated_at)
-        VALUES ($1, $2, $3, $4, $4);
+        INSERT INTO omni_contact (organization_id, id, display_name, provider_display_name, created_at, updated_at)
+        VALUES ($1, $2, $3, $3, $4, $4);
+        """;
+
+    // Provider data writes provider_display_name only; the effective name keeps an agent override (never overwritten).
+    internal const string UpdateContactProviderName = """
+        UPDATE omni_contact
+        SET provider_display_name = $3,
+            display_name = COALESCE(display_name_override, $3),
+            updated_at = $4
+        WHERE organization_id = $1 AND id = $2 AND provider_display_name <> $3;
+        """;
+
+    // Detection never overwrites an agent-entered phone (phone_source = 2).
+    internal const string SetDetectedPhone = """
+        UPDATE omni_contact
+        SET phone = $3, phone_source = 1, updated_at = $4
+        WHERE organization_id = $1 AND id = $2 AND phone_source <> 2 AND phone IS DISTINCT FROM $3;
         """;
 
     internal const string InsertIdentity = """

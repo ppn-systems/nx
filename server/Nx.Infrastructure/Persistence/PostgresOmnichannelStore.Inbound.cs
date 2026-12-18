@@ -9,6 +9,7 @@ using Npgsql;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Inbox;
 
 namespace Nx.Infrastructure.Persistence;
 
@@ -210,13 +211,36 @@ public sealed partial class PostgresOmnichannelStore
 
             if (!input.IsSelf)
             {
-                using NpgsqlCommand profile = new(OmnichannelSql.UpdateIdentityProfile, session.Connection, session.Transaction);
-                Add(profile, organizationId.Value);
-                Add(profile, input.ChannelAccountId);
-                Add(profile, input.ProviderUserId);
-                Add(profile, input.DisplayName);
-                Add(profile, input.AvatarUrl);
-                _ = await profile.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                using (NpgsqlCommand profile = new(OmnichannelSql.UpdateIdentityProfile, session.Connection, session.Transaction))
+                {
+                    Add(profile, organizationId.Value);
+                    Add(profile, input.ChannelAccountId);
+                    Add(profile, input.ProviderUserId);
+                    Add(profile, input.DisplayName);
+                    Add(profile, input.AvatarUrl);
+                    _ = await profile.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                }
+
+                if (!string.IsNullOrWhiteSpace(input.DisplayName))
+                {
+                    using NpgsqlCommand providerName = new(OmnichannelSql.UpdateContactProviderName, session.Connection, session.Transaction);
+                    Add(providerName, organizationId.Value);
+                    Add(providerName, contactId);
+                    Add(providerName, input.DisplayName);
+                    Add(providerName, now);
+                    _ = await providerName.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                }
+
+                // Customer text only (never is_self: that would store the shop's own hotline); the number is never logged.
+                if (VietnamesePhoneDetector.TryDetect(input.Body, out string detectedPhone))
+                {
+                    using NpgsqlCommand phone = new(OmnichannelSql.SetDetectedPhone, session.Connection, session.Transaction);
+                    Add(phone, organizationId.Value);
+                    Add(phone, contactId);
+                    Add(phone, detectedPhone);
+                    Add(phone, now);
+                    _ = await phone.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                }
             }
 
             await session.CommitAsync(ct).ConfigureAwait(false);
