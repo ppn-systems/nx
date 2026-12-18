@@ -22,12 +22,13 @@ namespace Nx.Application.Storage;
 public sealed class MediaAccess
 {
     private readonly IMediaObjectStore _media;
-    private readonly IRoutingSettingsStore? _routing;
+    private readonly IRoutingSettingsStore _routing;
 
     /// <summary>Initializes a new <see cref="MediaAccess"/>.</summary>
-    public MediaAccess(IMediaObjectStore media, IRoutingSettingsStore? routing = null)
+    public MediaAccess(IMediaObjectStore media, IRoutingSettingsStore routing)
     {
         ArgumentNullException.ThrowIfNull(media);
+        ArgumentNullException.ThrowIfNull(routing);
         _media = media;
         _routing = routing;
     }
@@ -50,7 +51,7 @@ public sealed class MediaAccess
         bool canSeeAll = context.Permissions.HasPermission(Permissions.OmnichannelConversationAssign);
         for (int i = 0; i < references.Count; i++)
         {
-            if (canSeeAll || _routing is null)
+            if (canSeeAll)
             {
                 return true;
             }
