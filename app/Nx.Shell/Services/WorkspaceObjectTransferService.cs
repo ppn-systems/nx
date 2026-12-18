@@ -3,6 +3,8 @@
 
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
@@ -86,16 +88,26 @@ internal sealed class WorkspaceObjectTransferService : IDisposable
             return Task.FromResult<byte[]?>(null);
         }
 
-        return _inflight.GetOrAdd(objectId, id => this.RunDownloadAsync(id, ct));
+        TaskCompletionSource<byte[]?> source = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task<byte[]?> existing = _inflight.GetOrAdd(objectId, source.Task);
+        if (!ReferenceEquals(existing, source.Task))
+        {
+            return existing.WaitAsync(ct);
+        }
+
+        _ = this.RunDownloadAsync(objectId, source);
+        return source.Task.WaitAsync(ct);
     }
 
-    private async Task<byte[]?> RunDownloadAsync(Guid objectId, CancellationToken ct)
+    // The shared download runs with its own token so one waiter cancelling never cancels the others.
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Exception is forwarded to every waiter through the TaskCompletionSource.")]
+    private async Task RunDownloadAsync(Guid objectId, TaskCompletionSource<byte[]?> source)
     {
+        byte[]? result = null;
+        Exception? failure = null;
         try
         {
-            // Yield so the dictionary entry exists before any synchronous completion removes it.
-            await Task.Yield();
-            return await _storageClient.DownloadAsync(
+            result = await _storageClient.DownloadAsync(
                 objectId,
                 async token =>
                 {
@@ -109,11 +121,23 @@ internal sealed class WorkspaceObjectTransferService : IDisposable
 
                     return (ticket.SidecarBaseUrl, ticket.PresignTicket);
                 },
-                ct).ConfigureAwait(false);
+                CancellationToken.None).ConfigureAwait(false);
         }
-        finally
+        catch (Exception ex)
         {
-            _ = _inflight.TryRemove(objectId, out _);
+            failure = ex;
+        }
+
+        // Remove only our own entry, then complete, so a failed download can be retried.
+        _ = ((ICollection<KeyValuePair<Guid, Task<byte[]?>>>)_inflight)
+            .Remove(new KeyValuePair<Guid, Task<byte[]?>>(objectId, source.Task));
+        if (failure is not null)
+        {
+            source.SetException(failure);
+        }
+        else
+        {
+            source.SetResult(result);
         }
     }
 

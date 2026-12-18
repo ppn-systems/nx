@@ -5,8 +5,6 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
-using System.IO;
-using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.UI.Core.Abstractions;
@@ -28,6 +26,7 @@ public sealed class MessageMediaHydrator
     private readonly IUIDispatcher _dispatcher;
     private readonly SemaphoreSlim _gate = new(MaxConcurrency, MaxConcurrency);
     private readonly ConcurrentDictionary<Guid, byte> _pending = new();
+    private readonly ConcurrentDictionary<Guid, byte> _failedObjects = new();
 
     /// <summary>Initializes a new <see cref="MessageMediaHydrator"/>.</summary>
     public MessageMediaHydrator(IObjectStorageWorkspaceSession storage, IUIDispatcher dispatcher)
@@ -60,6 +59,11 @@ public sealed class MessageMediaHydrator
             }
 
             Guid objectId = att.ObjectId;
+            if (_failedObjects.ContainsKey(objectId))
+            {
+                continue;
+            }
+
             bool cached = _storage.IsObjectCachedLocally(objectId);
             if (!cached && !allowNetworkDownload)
             {
@@ -72,15 +76,17 @@ public sealed class MessageMediaHydrator
             }
 
             Guid messageId = msg.MessageId;
-            _ = Task.Run(() => this.LoadAsync(roomId, messageId, objectId, cached, onBytesReady));
+            _ = Task.Run(() => this.LoadAsync(roomId, messageId, objectId, cached, allowNetworkDownload, onBytesReady));
         }
     }
 
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Fire-and-forget best-effort hydration must never leak unobserved exceptions.")]
     private async Task LoadAsync(
         Guid roomId,
         Guid messageId,
         Guid objectId,
         bool fromDisk,
+        bool allowNetworkDownload,
         Action<Guid, Guid, byte[], bool> onBytesReady)
     {
         try
@@ -88,12 +94,30 @@ public sealed class MessageMediaHydrator
             await _gate.WaitAsync().ConfigureAwait(false);
             try
             {
-                byte[]? bytes = fromDisk
-                    ? await _storage.TryReadCachedObjectBytesAsync(objectId).ConfigureAwait(false)
-                    : await _storage.DownloadObjectBytesAsync(objectId).ConfigureAwait(false);
+                byte[]? bytes = null;
+                if (fromDisk)
+                {
+                    bytes = await _storage.TryReadCachedObjectBytesAsync(objectId).ConfigureAwait(false);
+                    if (bytes is not { Length: > 0 } && allowNetworkDownload)
+                    {
+                        // Cached file vanished or was unreadable: fall back to one download.
+                        fromDisk = false;
+                        bytes = await _storage.DownloadObjectBytesAsync(objectId).ConfigureAwait(false);
+                    }
+                }
+                else
+                {
+                    bytes = await _storage.DownloadObjectBytesAsync(objectId).ConfigureAwait(false);
+                }
+
                 if (bytes is { Length: > 0 })
                 {
-                    _dispatcher.Post(() => onBytesReady(roomId, messageId, bytes, fromDisk));
+                    bool loadedFromDisk = fromDisk;
+                    _dispatcher.Post(() => onBytesReady(roomId, messageId, bytes, loadedFromDisk));
+                }
+                else
+                {
+                    _ = _failedObjects.TryAdd(objectId, 0);
                 }
             }
             finally
@@ -105,9 +129,10 @@ public sealed class MessageMediaHydrator
         {
             // Cancelled; nothing to report.
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or HttpRequestException or InvalidOperationException)
+        catch (Exception)
         {
-            // Hydration is best-effort; never surface or log payloads.
+            // Best-effort and fire-and-forget: remember the failure so rebuilds do not retry in a loop; never log payloads.
+            _ = _failedObjects.TryAdd(objectId, 0);
         }
         finally
         {

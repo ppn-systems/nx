@@ -3,6 +3,7 @@
 
 using System;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using Nx.UI.Core.Storage;
 using Xunit;
@@ -97,5 +98,53 @@ public sealed class MediaDiskCacheTests : IDisposable
         Assert.Equal(
             UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute,
             File.GetUnixFileMode(Path.Combine(_root, Scope)));
+    }
+
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "Response ownership passes to HttpClient.")]
+    private sealed class CountingHandler : System.Net.Http.HttpMessageHandler
+    {
+        public int Gets;
+
+        protected override Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            System.Net.Http.HttpResponseMessage response = request.Method == System.Net.Http.HttpMethod.Post
+                ? new(System.Net.HttpStatusCode.OK) { Content = new System.Net.Http.StringContent("{\"url\":\"https://example.invalid/o\"}", System.Text.Encoding.UTF8, "application/json") }
+                : new(System.Net.HttpStatusCode.OK) { Content = new System.Net.Http.ByteArrayContent([5, 6, 7]) };
+            if (request.Method == System.Net.Http.HttpMethod.Get)
+            {
+                _ = Interlocked.Increment(ref this.Gets);
+            }
+
+            return Task.FromResult(response);
+        }
+    }
+
+    [Fact]
+    public async Task SidecarDownload_WritesCacheFile_ThenServesFromDiskWithoutNetwork()
+    {
+        string scope = Guid.NewGuid().ToString("N")[..16];
+        using CountingHandler handler = new();
+        using System.Net.Http.HttpClient http = new(handler);
+        using Nx.Shell.Services.SidecarStorageHttpClient client = new(scope, http);
+        Guid id = Guid.CreateVersion7();
+        try
+        {
+            byte[]? first = await client.DownloadAsync(id, _ => Task.FromResult<(string, string)?>(("https://sidecar.invalid", "t"))).ConfigureAwait(true);
+            byte[]? second = await client.DownloadAsync(id, _ => Task.FromResult<(string, string)?>(("https://sidecar.invalid", "t"))).ConfigureAwait(true);
+
+            Assert.Equal(new byte[] { 5, 6, 7 }, first);
+            Assert.Equal(first, second);
+            Assert.Equal(1, handler.Gets);
+            Assert.True(File.Exists(client.Cache.GetPath(id)));
+            Assert.EndsWith(Path.Combine(scope, id.ToString("N")), client.Cache.GetPath(id), StringComparison.Ordinal);
+        }
+        finally
+        {
+            string dir = Path.GetDirectoryName(client.Cache.GetPath(id))!;
+            if (Directory.Exists(dir))
+            {
+                Directory.Delete(dir, recursive: true);
+            }
+        }
     }
 }
