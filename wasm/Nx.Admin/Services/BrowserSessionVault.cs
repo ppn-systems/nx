@@ -1,0 +1,88 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Text.Json;
+using System.Threading.Tasks;
+using Microsoft.JSInterop;
+using Nx.Admin.Core.Session;
+
+namespace Nx.Admin.Services;
+
+/// <summary>
+/// <see cref="ISessionVault"/> over <c>wwwroot/js/session.js</c>: <c>localStorage</c> when remembered, <c>sessionStorage</c> otherwise.
+/// </summary>
+internal sealed class BrowserSessionVault(IJSRuntime js) : ISessionVault
+{
+    public async ValueTask<VaultEntry?> ReadAsync()
+    {
+        string? raw = await js.InvokeAsync<string?>("nxSession.read").ConfigureAwait(false);
+        if (string.IsNullOrEmpty(raw) || raw.Length < 2)
+        {
+            return null;
+        }
+
+        try
+        {
+            VaultEntry? entry = JsonSerializer.Deserialize(raw[1..], VaultJsonContext.Default.VaultEntry);
+            return entry is null ? null : entry with { Persistent = raw[0] == 'L' };
+        }
+        catch (JsonException)
+        {
+            // A corrupt entry is useless; drop it so the next visit starts at the sign-in form.
+            await this.ClearAsync().ConfigureAwait(false);
+            return null;
+        }
+    }
+
+    public async ValueTask WriteAsync(VaultEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        string json = JsonSerializer.Serialize(entry, VaultJsonContext.Default.VaultEntry);
+        await js.InvokeVoidAsync("nxSession.write", json, entry.Persistent).ConfigureAwait(false);
+    }
+
+    public async ValueTask ClearAsync()
+        => await js.InvokeVoidAsync("nxSession.clear").ConfigureAwait(false);
+
+    public async ValueTask<Guid> GetOrCreateDeviceIdAsync()
+    {
+        string? stored = await js.InvokeAsync<string?>("nxSession.getDevice").ConfigureAwait(false);
+        if (Guid.TryParse(stored, out Guid existing) && existing != Guid.Empty)
+        {
+            return existing;
+        }
+
+        string winner = await js
+            .InvokeAsync<string>("nxSession.setDeviceIfAbsent", Guid.CreateVersion7().ToString())
+            .ConfigureAwait(false);
+        return Guid.TryParse(winner, out Guid created) ? created : Guid.CreateVersion7();
+    }
+
+    public IDisposable SubscribeChanges(Action<bool> entryRemoved)
+    {
+        ArgumentNullException.ThrowIfNull(entryRemoved);
+        StorageListener listener = new(entryRemoved);
+        DotNetObjectReference<StorageListener> reference = DotNetObjectReference.Create(listener);
+        _ = js.InvokeVoidAsync("nxSession.subscribe", reference).AsTask();
+        return new Subscription(js, reference);
+    }
+
+    internal sealed class StorageListener(Action<bool> callback)
+    {
+        [JSInvokable]
+        public void OnEntryRemoved() => callback(true);
+
+        [JSInvokable]
+        public void OnEntryChanged() => callback(false);
+    }
+
+    private sealed class Subscription(IJSRuntime js, DotNetObjectReference<StorageListener> reference) : IDisposable
+    {
+        public void Dispose()
+        {
+            _ = js.InvokeVoidAsync("nxSession.unsubscribe").AsTask();
+            reference.Dispose();
+        }
+    }
+}

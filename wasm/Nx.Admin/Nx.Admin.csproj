@@ -1,0 +1,68 @@
+<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+
+    <PropertyGroup>
+        <RootNamespace>Nx.Admin</RootNamespace>
+
+        <!-- Build id written to wwwroot/version.json and index.html; "dev" disables every update check. -->
+        <AdminBuildId Condition="'$(AdminBuildId)' == ''">dev</AdminBuildId>
+
+        <!-- Vietnamese sorting and accent folding need ICU. -->
+        <InvariantGlobalization>false</InvariantGlobalization>
+
+        <!-- Browser-only: trimmed IL, no AOT compilation, never Native AOT. -->
+        <PublishTrimmed>true</PublishTrimmed>
+        <TrimMode>partial</TrimMode>
+        <RunAOTCompilation>false</RunAOTCompilation>
+
+        <!-- Service worker precache manifest. -->
+        <ServiceWorkerAssetsManifest>service-worker-assets.js</ServiceWorkerAssetsManifest>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" />
+        <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" PrivateAssets="all" />
+        <PackageReference Include="Microsoft.Extensions.Localization" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Nx.Admin.Core\Nx.Admin.Core.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ServiceWorker Include="wwwroot\service-worker.js" PublishedContent="wwwroot\service-worker.published.js" />
+    </ItemGroup>
+
+    <!-- Keep the source-generated Nalix formatters and every contract type: trimming must not remove them. -->
+    <ItemGroup>
+        <TrimmerRootAssembly Include="Nx.Admin" />
+        <TrimmerRootAssembly Include="Nx.Admin.Core" />
+        <TrimmerRootAssembly Include="Nx.Socket" />
+        <TrimmerRootAssembly Include="Nx.Contracts.Common" />
+        <TrimmerRootAssembly Include="Nx.Contracts.Identity" />
+        <TrimmerRootAssembly Include="Nx.Contracts.Chat" />
+        <TrimmerRootAssembly Include="Nx.Contracts.Omnichannel" />
+        <TrimmerRootAssembly Include="Nx.Contracts.Storage" />
+        <TrimmerRootAssembly Include="Nalix.Abstractions" />
+        <TrimmerRootAssembly Include="Nalix.Codec" />
+        <TrimmerRootAssembly Include="Nalix.Environment" />
+        <TrimmerRootAssembly Include="Nalix.SDK" />
+    </ItemGroup>
+
+    <!--
+        Stamps the build id into wwwroot/index.html (nx-build meta) and wwwroot/version.json before static assets are
+        collected. The tracked files carry "dev"; a CI publish passes -p:AdminBuildId=<id> (letters, digits, . _ -).
+    -->
+    <Target Name="StampAdminBuildId" BeforeTargets="BeforeBuild;BeforeRebuild" Condition="'$(AdminBuildId)' != 'dev'">
+        <PropertyGroup>
+            <_AdminIndexPath>$(MSBuildProjectDirectory)/wwwroot/index.html</_AdminIndexPath>
+            <_AdminVersionPath>$(MSBuildProjectDirectory)/wwwroot/version.json</_AdminVersionPath>
+            <_AdminIndexText>$([System.IO.File]::ReadAllText('$(_AdminIndexPath)'))</_AdminIndexText>
+            <_AdminIndexText>$(_AdminIndexText.Replace('name="nx-build" content="dev"', 'name="nx-build" content="$(AdminBuildId)"'))</_AdminIndexText>
+        </PropertyGroup>
+        <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(AdminBuildId)', '^[A-Za-z0-9._-]+$'))"
+               Text="AdminBuildId may contain only letters, digits, '.', '_' and '-'." />
+        <WriteLinesToFile File="$(_AdminIndexPath)" Lines="$(_AdminIndexText)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+        <WriteLinesToFile File="$(_AdminVersionPath)" Lines="{ &quot;build&quot;: &quot;$(AdminBuildId)&quot; }" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    </Target>
+
+</Project>

@@ -71,6 +71,9 @@ public interface IIdentitySocketClient
         string[]? inheritedRoleSlugs = null,
         CancellationToken ct = default);
 
+    /// <summary>Deletes a custom (non-system) RBAC role inside the caller's organization.</summary>
+    Task<OpStatus> DeleteCustomRoleAsync(string slug, CancellationToken ct = default);
+
     /// <summary>Replaces the RBAC roles assigned to a member in the caller's organization.</summary>
     Task<OpStatus> SetMemberRolesAsync(
         Guid targetMemberId,
@@ -95,4 +98,10 @@ public interface IIdentitySocketClient
         Guid avatarObjectId,
         Guid coverObjectId,
         CancellationToken ct = default);
+
+    /// <summary>Subscribes to server pushes that revoke this device session.</summary>
+    IDisposable SubscribeSessionRevoked(Action<SessionRevokeReason> callback);
+
+    /// <summary>Subscribes to server pushes that replace the caller's effective permission nodes.</summary>
+    IDisposable SubscribeMemberPermissionsChanged(Action<string[]> callback);
 }

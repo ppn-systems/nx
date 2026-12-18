@@ -1,0 +1,33 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+namespace Nx.Admin.Core.Session;
+
+/// <summary>
+/// Permission nodes the portal uses to gate screens and command buttons.
+/// The server re-checks every command; these only decide what is shown.
+/// The permission checklist of the role editor is NOT built from here: it is derived from the roles reply.
+/// </summary>
+public static class AdminPermissions
+{
+    /// <summary>Read the member directory.</summary>
+    public const string MemberRead = "organization.member.read";
+
+    /// <summary>Pre-provision members.</summary>
+    public const string MemberCreate = "organization.member.create";
+
+    /// <summary>Read role definitions.</summary>
+    public const string RoleRead = "organization.role.read";
+
+    /// <summary>Create, update and delete custom roles.</summary>
+    public const string RoleManage = "organization.role.manage";
+
+    /// <summary>Assign roles to members.</summary>
+    public const string RoleAssign = "organization.role.assign";
+
+    /// <summary>Read the audit log.</summary>
+    public const string AuditRead = "compliance.audit.read";
+
+    /// <summary>Nodes of which at least one is required to enter the portal.</summary>
+    public static readonly string[] AccessNodes = [MemberRead, MemberCreate, RoleRead, RoleManage, AuditRead];
+}

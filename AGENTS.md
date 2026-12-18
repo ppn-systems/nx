@@ -49,6 +49,7 @@ Never reference or depend on external legacy systems, their paths, ADRs, or opco
 | `omnichannel` | `Zalo.Net`, Facebook Messenger webhooks, contact merge, routing/assignment, tags, notes, quick replies |
 | `avalonia-client` | Avalonia 12 solution/MVVM/AOT, mobile/desktop constraints, message list, Vietnamese IME, choose-server, offline sync |
 | `identity-and-deployment` | Standalone PBKDF2 auth, server bootstrap/provisioning, sessions, 2-tier RBAC, TOFU key pinning, org isolation, SaaS/self-host, VN PDP Law 91/2025 |
+| `admin-portal` | Blazor WebAssembly admin portal under `wasm/`: pinned-key config, persistent session vault, CSP, service worker, silent update, splash, browser smoke |
 | `csharp-aot` | C# 14/.NET 10 conventions, central package management, Native AOT, Dapper.AOT, logging, allocations |
 | `testing` | xUnit, Testcontainers (PostgreSQL/SeaweedFS), Nalix in-process tests, Avalonia headless UI, isolation & wire tests |
 | `review-gates` | Pre-commit / pre-merge checklist (AOT publish, isolation, privacy, protocol version bump, ADRs) |

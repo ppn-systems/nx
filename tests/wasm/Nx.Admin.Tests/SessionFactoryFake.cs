@@ -1,0 +1,39 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using Nx.Admin.Core.Session;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
+using Nx.Socket.Abstractions;
+using Nx.Socket.Session;
+using NSubstitute;
+
+namespace Nx.Admin.Tests;
+
+internal sealed class SessionFactoryFake : ISocketSessionFactory
+{
+    private readonly Queue<ISocketSession> _queue = new();
+
+    public int Created { get; private set; }
+
+    public void Enqueue(ISocketSession session) => _queue.Enqueue(session);
+
+    public ISocketSession Create()
+    {
+        this.Created++;
+        return _queue.Count > 0 ? _queue.Dequeue() : NewSession();
+    }
+
+    public static ISocketSession NewSession()
+    {
+        ISocketSession session = Substitute.For<ISocketSession>();
+        _ = session.ConnectAndNegotiateAsync(Arg.Any<System.Threading.CancellationToken>())
+            .Returns(System.Threading.Tasks.Task.FromResult(new WireHelloOutcome(WireHelloStatus.Ok, 0)));
+        _ = session.IsNegotiated.Returns(true);
+        _ = session.SubscribeSessionRevoked(Arg.Any<Action<SessionRevokeReason>>()).Returns(Substitute.For<IDisposable>());
+        _ = session.SubscribeMemberPermissionsChanged(Arg.Any<Action<string[]>>()).Returns(Substitute.For<IDisposable>());
+        return session;
+    }
+}
