@@ -15,7 +15,7 @@
 > - `satellites/Nx.Connector.Zalo/**`
 > - `satellites/Nx.Connector.Messenger/**`
 > - `satellites/Nx.FCM/**`
-> - `app/Nx.Socket/**`
+> - `client/Nx.Socket/**`
 > - `app/Nx.Shell/**`
 > - `ui/Nx.UI.Core/**`
 > - `ui/Nx.UI.ViewModels/**`
@@ -86,6 +86,7 @@ The approved approach: no release has shipped, so `WireProtocol.Version` stays `
 3. **Move logic out of contracts.**
    - Move `OmniQuickReplyTemplate` to `server/Nx.Application/Omnichannel/QuickReplyTemplateRenderer.cs` (`public static class QuickReplyTemplateRenderer`, same members and behaviour).
    - Move its tests to `tests/server/Nx.Application.Tests/QuickReplyTemplateRendererTests.cs` and delete the contracts copy and its tests.
+   - Prompt 16 reached the template through an indirection because `Nx.Application` could not reference the Omnichannel contracts: interface `IOmniQuickReplyRules` in `Nx.Abstractions`, implemented in `Nx.Handlers` by delegating to the contract class, plus a copy in `tests/server/Nx.Server.TestDoubles`. After the move the services call `QuickReplyTemplateRenderer` directly: delete that interface, its `Nx.Handlers` implementation, its registration in `Startup.cs`/`Program.cs` and the test-double copy.
    - If a client project uses it, open a `blocked` issue rather than duplicating it.
 4. **Delete the Domain mirror enums.**
    - Add `<ProjectReference Include="..\..\contracts\Nx.Contracts.Omnichannel\Nx.Contracts.Omnichannel.csproj" />` to `server/Nx.Domain/Nx.Domain.csproj`.
@@ -144,7 +145,7 @@ dotnet test tests/contracts/Nx.Contracts.Tests/Nx.Contracts.Tests.csproj -c Rele
 dotnet test tests/architecture/Nx.Architecture.Tests/Nx.Architecture.Tests.csproj -c Release --verbosity minimal
 dotnet test tests/server/Nx.Application.Tests/Nx.Application.Tests.csproj -c Release --verbosity minimal
 dotnet test tests/server/Nx.Host.Tests/Nx.Host.Tests.csproj -c Release --verbosity minimal
-dotnet test tests/app/Nx.Socket.Tests/Nx.Socket.Tests.csproj -c Release --verbosity minimal
+dotnet test tests/client/Nx.Socket.Tests/Nx.Socket.Tests.csproj -c Release --verbosity minimal
 dotnet test tests/app/Nx.UI.Tests/Nx.UI.Tests.csproj -c Release --verbosity minimal
 dotnet publish server/Nx.Host/Nx.Host.csproj -c Release -r linux-x64
 ```
