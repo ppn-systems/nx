@@ -404,6 +404,51 @@ public sealed class HeadlessWorkspaceViewTests
             System.Threading.CancellationToken.None).ConfigureAwait(true);
     }
 
+    [Fact]
+    public async Task Composer_TypingWithIndicatorEnabled_ShowsNoSelfTypingNote()
+    {
+        HeadlessUnitTestSession session = SharedHeadlessSession.Instance;
+
+        _ = await session.Dispatch(
+            async () =>
+            {
+                FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 17, 13, 30, 0, TimeSpan.Zero));
+                AppShellView view = new();
+                AppShellViewModel shell = AppShellViewModel.CreateShowcaseShell(
+                    new SynchronousUIDispatcher(),
+                    time,
+                    startInWorkspace: false,
+                    clipboardService: new ClipboardService(view));
+                await using (shell.ConfigureAwait(true))
+                {
+                    view.DataContext = shell;
+                    Window window = new() { Width = 1320, Height = 840, Content = view };
+                    window.Show();
+                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+
+                    shell.ChooseServer.EnterShowcaseCommand.Execute(null);
+                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
+
+                    ConversationListView list = view.GetVisualDescendants().OfType<ConversationListView>().First();
+                    ListBox convListBox = list.GetVisualDescendants().OfType<ListBox>().First();
+                    convListBox.SelectedIndex = 0;
+                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+
+                    shell.ActiveWorkspace!.ComposerText = "Xin chao";
+                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+
+                    Assert.True(shell.ActiveWorkspace.IsShowingTypingIndicator);
+
+                    const string OldNote = "Đang hiển thị trạng thái soạn tin với người nhận...";
+                    ConversationTimelineView timeline = view.GetVisualDescendants().OfType<ConversationTimelineView>().First();
+                    Assert.DoesNotContain(
+                        timeline.GetVisualDescendants().OfType<TextBlock>(),
+                        t => t.IsVisible && string.Equals(t.Text, OldNote, StringComparison.Ordinal));
+                }
+            },
+            System.Threading.CancellationToken.None).ConfigureAwait(true);
+    }
+
     private static void SaveScreenshotIfConfigured(WriteableBitmap frame, string fileName)
     {
         string? dir = Environment.GetEnvironmentVariable("NX_UI_SCREENSHOT_DIR");

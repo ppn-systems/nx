@@ -15,13 +15,13 @@
     </ItemGroup>
 
     <ItemGroup>
+        <ProjectReference Include="..\Nx.Domain\Nx.Domain.csproj" />
+        <ProjectReference Include="..\Nx.Abstractions\Nx.Abstractions.csproj" />
         <ProjectReference Include="..\..\contracts\Nx.Contracts.Chat\Nx.Contracts.Chat.csproj" />
         <ProjectReference Include="..\..\contracts\Nx.Contracts.Common\Nx.Contracts.Common.csproj" />
+        <ProjectReference Include="..\..\contracts\Nx.Contracts.Storage\Nx.Contracts.Storage.csproj" />
         <ProjectReference Include="..\..\contracts\Nx.Contracts.Identity\Nx.Contracts.Identity.csproj" />
         <ProjectReference Include="..\..\contracts\Nx.Contracts.Omnichannel\Nx.Contracts.Omnichannel.csproj" />
-        <ProjectReference Include="..\..\contracts\Nx.Contracts.Storage\Nx.Contracts.Storage.csproj" />
-        <ProjectReference Include="..\Nx.Abstractions\Nx.Abstractions.csproj" />
-        <ProjectReference Include="..\Nx.Domain\Nx.Domain.csproj" />
     </ItemGroup>
 
 </Project>

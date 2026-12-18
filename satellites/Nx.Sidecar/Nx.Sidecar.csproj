@@ -2,12 +2,12 @@
 
     <!-- Slim ASP.NET Core HTTP sidecar: FB Messenger webhook, S3 presign, and /healthz ONLY. -->
     <PropertyGroup>
-        <IsPackable>false</IsPackable>
         <PublishAot>true</PublishAot>
+        <IsPackable>false</IsPackable>
+        <EnableAotAnalyzer>true</EnableAotAnalyzer>
+        <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
         <InvariantGlobalization>true</InvariantGlobalization>
         <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
-        <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
-        <EnableAotAnalyzer>true</EnableAotAnalyzer>
     </PropertyGroup>
 
     <ItemGroup>

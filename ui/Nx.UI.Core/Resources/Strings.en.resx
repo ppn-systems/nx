@@ -861,9 +861,6 @@
   <data name="PresenceHidden" xml:space="preserve">
     <value>Status hidden</value>
   </data>
-  <data name="TypingIndicatorActiveLabel" xml:space="preserve">
-    <value>Showing typing indicator to recipients...</value>
-  </data>
   <data name="AttachmentLoadPreviewButton" xml:space="preserve">
     <value>Load image preview</value>
   </data>
