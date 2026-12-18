@@ -67,4 +67,20 @@ public sealed partial class OmniMessageWire
     /// <summary>Creation time in Unix milliseconds.</summary>
     [SerializeOrder(12)]
     public long CreatedAtUnixMs { get; set; }
+
+    /// <summary>Quoted message identifier, or <see cref="Guid.Empty"/>.</summary>
+    [SerializeOrder(13)]
+    public Guid QuotedMessageId { get; set; }
+
+    /// <summary>Whether the message was recalled.</summary>
+    [SerializeOrder(14)]
+    public bool IsRecalled { get; set; }
+
+    /// <summary>Customer reaction on the message.</summary>
+    [SerializeOrder(15)]
+    public OmniReaction CustomerReaction { get; set; }
+
+    /// <summary>Agent reaction on the message.</summary>
+    [SerializeOrder(16)]
+    public OmniReaction AgentReaction { get; set; }
 }

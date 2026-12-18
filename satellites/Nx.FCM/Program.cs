@@ -1,0 +1,144 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+#pragma warning disable CA1873 // Log arguments are cheap locals (type names, ids, fingerprints).
+
+using System;
+using System.Collections.Generic;
+using System.Net.Http;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+using Npgsql;
+using Nx.Domain.Push;
+using Nx.FCM.Configuration;
+using Nx.FCM.Delivery;
+using Nx.FCM.Providers;
+using Nx.FCM.Providers.Apns;
+using Nx.FCM.Providers.Fcm;
+using Nx.FCM.Providers.Wns;
+using Nx.Infrastructure.Persistence;
+
+namespace Nx.FCM;
+
+/// <summary>
+/// Entry point for the Nx push satellite. Drains <c>notification_outbox</c> from PostgreSQL (LISTEN/NOTIFY + sweep)
+/// and delivers privacy-preserving pushes through FCM, APNs, and WNS. Makes outbound HTTPS calls only.
+/// </summary>
+public static class Program
+{
+    private const int MaxParallelSends = 8;
+
+    /// <summary>Runs the satellite until SIGTERM / SIGINT.</summary>
+    public static async Task<int> Main()
+    {
+        using ILoggerFactory loggerFactory = LoggerFactory.Create(static builder => builder.AddSimpleConsole(static o => o.SingleLine = true));
+        ILogger logger = loggerFactory.CreateLogger("Nx.FCM");
+
+        PushOptions options;
+        try
+        {
+            options = PushOptions.Read(static name => Environment.GetEnvironmentVariable(name));
+        }
+        catch (InvalidOperationException ex)
+        {
+            logger.LogCritical("Configuration error: {Message}", ex.Message);
+            return 2;
+        }
+
+        using CancellationTokenSource cts = new();
+        Console.CancelKeyPress += (_, e) =>
+        {
+            e.Cancel = true;
+            cts.Cancel();
+        };
+        using PosixSignalRegistration sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, _ => cts.Cancel());
+
+        List<IDisposable> disposables = [];
+        try
+        {
+            Dictionary<PushProvider, IPushSender> senders = BuildSenders(options, logger, disposables);
+            bool fcmOn = senders.ContainsKey(PushProvider.Fcm);
+            bool apnsOn = senders.ContainsKey(PushProvider.Apns);
+            bool wnsOn = senders.ContainsKey(PushProvider.Wns);
+            logger.LogInformation("push providers: fcm={Fcm} apns={Apns} wns={Wns}", fcmOn, apnsOn, wnsOn);
+            if (senders.Count == 0)
+            {
+                logger.LogWarning("all push providers are disabled; due jobs will be marked no_device (provider_disabled)");
+            }
+
+            using NpgsqlDataSource dataSource = PostgresDataSourceFactory.Create(options.PostgresConnectionString);
+            PostgresPushDeliveryStore store = new(dataSource);
+            PostgresNotificationListener listener = new(
+                options.PostgresConnectionString,
+                errorObserver: ex => logger.LogWarning("listener error: {ExceptionType}", ex.GetType().Name));
+
+            using SemaphoreSlim sendGate = new(MaxParallelSends, MaxParallelSends);
+            PushDispatcher dispatcher = new(store, senders, sendGate, TimeProvider.System, logger);
+            PushWorker worker = new(store, listener, dispatcher, TimeProvider.System, logger);
+
+            logger.LogInformation("Nx.FCM started");
+            await worker.RunAsync(cts.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested)
+        {
+            // Graceful shutdown.
+        }
+        finally
+        {
+            foreach (IDisposable disposable in disposables)
+            {
+                disposable.Dispose();
+            }
+        }
+
+        logger.LogInformation("Nx.FCM stopped");
+        return 0;
+    }
+
+    private static Dictionary<PushProvider, IPushSender> BuildSenders(PushOptions options, ILogger logger, List<IDisposable> disposables)
+    {
+        Dictionary<PushProvider, IPushSender> senders = [];
+
+        if (options.FcmEnabled)
+        {
+            try
+            {
+                HttpClient http = ProviderHttp.CreateClient();
+                disposables.Add(http);
+                GoogleServiceAccountKey key = GoogleServiceAccountKey.FromBase64(options.FcmServiceAccountJsonBase64!);
+                senders[PushProvider.Fcm] = new FcmSender(http, new GoogleServiceAccountTokenSource(http, key), options.FcmProjectId!);
+            }
+            catch (Exception ex) when (ex is FormatException or System.Text.Json.JsonException or ArgumentException)
+            {
+                logger.LogError("FCM configuration invalid ({ExceptionType}); FCM disabled", ex.GetType().Name);
+            }
+        }
+
+        if (options.ApnsEnabled)
+        {
+            try
+            {
+                HttpClient http = ProviderHttp.CreateClient(http2: true);
+                disposables.Add(http);
+                ApnsJwtProvider jwt = new(options.ApnsKeyP8Base64!, options.ApnsKeyId!, options.ApnsTeamId!);
+                disposables.Add(jwt);
+                senders[PushProvider.Apns] = new ApnsSender(http, jwt, options.ApnsBundleId!, options.ApnsUseSandbox);
+            }
+            catch (Exception ex) when (ex is FormatException or System.Security.Cryptography.CryptographicException or ArgumentException)
+            {
+                logger.LogError("APNs configuration invalid ({ExceptionType}); APNs disabled", ex.GetType().Name);
+            }
+        }
+
+        if (options.WnsEnabled)
+        {
+            HttpClient http = ProviderHttp.CreateClient();
+            disposables.Add(http);
+            senders[PushProvider.Wns] = new WnsSender(http, new WnsTokenSource(http, options.WnsClientId!, options.WnsClientSecret!));
+        }
+
+        return senders;
+    }
+}
