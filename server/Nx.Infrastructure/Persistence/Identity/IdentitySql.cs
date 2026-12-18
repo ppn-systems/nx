@@ -1,6 +1,8 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using static Nx.Infrastructure.Persistence.SqlEnumValues;
+
 namespace Nx.Infrastructure.Persistence.Identity;
 
 /// <summary>
@@ -81,7 +83,7 @@ internal static class IdentitySql
         $"""
         SELECT {MemberColumns}
         FROM member
-        WHERE organization_id = $1 AND status = 2
+        WHERE organization_id = $1 AND status = {MemberStatusActive}
         ORDER BY display_name ASC, id ASC
         LIMIT $2;
         """;
@@ -328,10 +330,10 @@ internal static class IdentitySql
 
     // $1 org, $2 owner role slug, $3 now. Locks every active owner row (id order) so concurrent disables serialize.
     public const string LockActiveOwners =
-        """
+        $"""
         SELECT m.id
         FROM member m
-        WHERE m.organization_id = $1 AND m.status = 2
+        WHERE m.organization_id = $1 AND m.status = {MemberStatusActive}
           AND EXISTS (
               SELECT 1
               FROM member_role mr

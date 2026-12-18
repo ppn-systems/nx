@@ -1,6 +1,8 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using static Nx.Infrastructure.Persistence.SqlEnumValues;
+
 namespace Nx.Infrastructure.Persistence.Chat;
 
 internal static partial class ChatSql
@@ -11,7 +13,7 @@ internal static partial class ChatSql
         WHERE organization_id = $1 AND id = ANY($2::uuid[]);
         """;
 
-    internal const string GetDirectMessageAllowedForRoom = """
+    internal const string GetDirectMessageAllowedForRoom = $"""
         SELECT (EXISTS (
                     SELECT 1
                     FROM friendship f
@@ -25,7 +27,7 @@ internal static partial class ChatSql
                 ), false))
         FROM room r
         CROSS JOIN LATERAL (SELECT CASE WHEN r.dm_low = $3::uuid THEN r.dm_high ELSE r.dm_low END AS peer) p
-        WHERE r.organization_id = $1 AND r.id = $2 AND r.kind = 1;
+        WHERE r.organization_id = $1 AND r.id = $2 AND r.kind = {RoomKindDirect};
         """;
 
     internal const string LockRoomRowForSend = """

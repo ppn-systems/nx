@@ -4,7 +4,7 @@
 namespace Nx.Domain.Chat;
 
 /// <summary>
-/// Lifecycle status for friend requests and group invitations.
+/// Lifecycle status for friend requests.
 /// </summary>
 public enum FriendRequestStatus : short
 {

@@ -1,6 +1,8 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using static Nx.Infrastructure.Persistence.SqlEnumValues;
+
 namespace Nx.Infrastructure.Persistence.Chat;
 
 internal static partial class ChatSql
@@ -41,7 +43,7 @@ internal static partial class ChatSql
         );
         """;
 
-    internal const string ListFriends = """
+    internal const string ListFriends = $"""
         SELECT
             CASE WHEN f.member_low_id = $2 THEN f.member_high_id ELSE f.member_low_id END AS peer_id,
             m.display_name,
@@ -54,11 +56,11 @@ internal static partial class ChatSql
          AND m.id = CASE WHEN f.member_low_id = $2 THEN f.member_high_id ELSE f.member_low_id END
         WHERE f.organization_id = $1
           AND (f.member_low_id = $2 OR f.member_high_id = $2)
-          AND m.status = 2
+          AND m.status = {MemberStatusActive}
         ORDER BY m.display_name ASC;
         """;
 
-    internal const string ListIncomingFriendRequests = """
+    internal const string ListIncomingFriendRequests = $"""
         SELECT
             r.id, r.sender_id, r.recipient_id,
             m.display_name, COALESCE(m.email_normalized, '') AS email, m.avatar_object_id,
@@ -69,12 +71,12 @@ internal static partial class ChatSql
          AND m.id = r.sender_id
         WHERE r.organization_id = $1
           AND r.recipient_id = $2
-          AND r.status = 1
-          AND m.status = 2
+          AND r.status = {FriendRequestStatusPending}
+          AND m.status = {MemberStatusActive}
         ORDER BY r.created_at DESC;
         """;
 
-    internal const string ListOutgoingFriendRequests = """
+    internal const string ListOutgoingFriendRequests = $"""
         SELECT
             r.id, r.sender_id, r.recipient_id,
             m.display_name, COALESCE(m.email_normalized, '') AS email, m.avatar_object_id,
@@ -85,46 +87,46 @@ internal static partial class ChatSql
          AND m.id = r.recipient_id
         WHERE r.organization_id = $1
           AND r.sender_id = $2
-          AND r.status = 1
-          AND m.status = 2
+          AND r.status = {FriendRequestStatusPending}
+          AND m.status = {MemberStatusActive}
         ORDER BY r.created_at DESC;
         """;
 
-    internal const string FindPendingFriendRequestBetween = """
+    internal const string FindPendingFriendRequestBetween = $"""
         SELECT id, sender_id, recipient_id
         FROM friend_request
         WHERE organization_id = $1
-          AND status = 1
+          AND status = {FriendRequestStatusPending}
           AND ((sender_id = $2 AND recipient_id = $3) OR (sender_id = $3 AND recipient_id = $2))
         LIMIT 1
         FOR UPDATE;
         """;
 
-    internal const string InsertFriendRequest = """
+    internal const string InsertFriendRequest = $"""
         INSERT INTO friend_request (organization_id, id, sender_id, recipient_id, greeting, source, status, created_at, updated_at)
-        VALUES ($1, $2, $3, $4, $5, $6, 1, $7, $7)
+        VALUES ($1, $2, $3, $4, $5, $6, {FriendRequestStatusPending}, $7, $7)
         ON CONFLICT DO NOTHING;
         """;
 
-    internal const string AcceptFriendRequestById = """
+    internal const string AcceptFriendRequestById = $"""
         UPDATE friend_request
-        SET status = 2, updated_at = $4
-        WHERE organization_id = $1 AND id = $2 AND recipient_id = $3 AND status = 1
-          AND EXISTS (SELECT 1 FROM member s WHERE s.organization_id = $1 AND s.id = friend_request.sender_id AND s.status = 2)
+        SET status = {FriendRequestStatusAccepted}, updated_at = $4
+        WHERE organization_id = $1 AND id = $2 AND recipient_id = $3 AND status = {FriendRequestStatusPending}
+          AND EXISTS (SELECT 1 FROM member s WHERE s.organization_id = $1 AND s.id = friend_request.sender_id AND s.status = {MemberStatusActive})
         RETURNING sender_id;
         """;
 
-    internal const string RejectFriendRequestById = """
+    internal const string RejectFriendRequestById = $"""
         UPDATE friend_request
-        SET status = 3, updated_at = $4
-        WHERE organization_id = $1 AND id = $2 AND recipient_id = $3 AND status = 1
+        SET status = {FriendRequestStatusRejected}, updated_at = $4
+        WHERE organization_id = $1 AND id = $2 AND recipient_id = $3 AND status = {FriendRequestStatusPending}
         RETURNING sender_id;
         """;
 
-    internal const string CancelFriendRequestById = """
+    internal const string CancelFriendRequestById = $"""
         UPDATE friend_request
-        SET status = 4, updated_at = $4
-        WHERE organization_id = $1 AND id = $2 AND sender_id = $3 AND status = 1
+        SET status = {FriendRequestStatusCancelled}, updated_at = $4
+        WHERE organization_id = $1 AND id = $2 AND sender_id = $3 AND status = {FriendRequestStatusPending}
         RETURNING recipient_id;
         """;
 
@@ -141,7 +143,7 @@ internal static partial class ChatSql
           AND member_high_id = GREATEST($2, $3);
         """;
 
-    internal const string ListPendingRoomInvitations = """
+    internal const string ListPendingRoomInvitations = $"""
         SELECT
             i.id, i.room_id, COALESCE(r.name, ''), r.avatar_object_id, r.member_count,
             i.inviter_id, m.display_name, i.invitee_id, i.status, i.created_at
@@ -154,28 +156,28 @@ internal static partial class ChatSql
          AND m.id = i.inviter_id
         WHERE i.organization_id = $1
           AND i.invitee_id = $2
-          AND i.status = 1
+          AND i.status = {RoomInvitationStatusPending}
           AND r.archived_at IS NULL
         ORDER BY i.created_at DESC;
         """;
 
-    internal const string InsertRoomInvitation = """
+    internal const string InsertRoomInvitation = $"""
         INSERT INTO room_invitation (organization_id, id, room_id, inviter_id, invitee_id, status, created_at, updated_at)
-        VALUES ($1, $2, $3, $4, $5, 1, $6, $6)
+        VALUES ($1, $2, $3, $4, $5, {RoomInvitationStatusPending}, $6, $6)
         ON CONFLICT DO NOTHING;
         """;
 
-    internal const string RespondRoomInvitation = """
+    internal const string RespondRoomInvitation = $"""
         UPDATE room_invitation
         SET status = $4, updated_at = $5
-        WHERE organization_id = $1 AND id = $2 AND invitee_id = $3 AND status = 1
+        WHERE organization_id = $1 AND id = $2 AND invitee_id = $3 AND status = {RoomInvitationStatusPending}
         RETURNING room_id, inviter_id;
         """;
 
-    internal const string FindPendingRoomInvitationRoom = """
+    internal const string FindPendingRoomInvitationRoom = $"""
         SELECT room_id
         FROM room_invitation
-        WHERE organization_id = $1 AND id = $2 AND invitee_id = $3 AND status = 1;
+        WHERE organization_id = $1 AND id = $2 AND invitee_id = $3 AND status = {RoomInvitationStatusPending};
         """;
 
     internal const string LockRoomForInvitationAccept = """

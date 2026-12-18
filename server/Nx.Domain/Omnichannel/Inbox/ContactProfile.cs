@@ -32,7 +32,7 @@ public sealed record ContactProfile
     /// <summary>Gets the phone, or empty.</summary>
     public string Phone { get; init; } = string.Empty;
 
-    /// <summary>Gets how the phone was set: 0 none, 1 detected, 2 agent.</summary>
+    /// <summary>Gets how the phone was set, as a <see cref="ContactPhoneSource"/> value.</summary>
     public short PhoneSource { get; init; }
 
     /// <summary>Gets the avatar storage object, when present.</summary>
