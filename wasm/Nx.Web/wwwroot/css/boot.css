@@ -28,7 +28,7 @@ html.boot-visible .boot {
     height: 64px;
     border-radius: 18px;
     background: #0b1220;
-    box-shadow: 0 8px 24px rgba(11, 18, 32, 0.25);
+    box-shadow: 0 8px 24px rgba(11, 18, 32, 0.25), inset 0 0 0 1px rgba(255, 255, 255, 0.14);
     overflow: hidden;
 }
 

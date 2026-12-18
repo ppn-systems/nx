@@ -1,0 +1,280 @@
+@page "/channels/{AccountIdText}/routing"
+@implements IDisposable
+@inject AdminSession Session
+@inject ChannelAccountsScreen Channels
+@inject UpdateBridge Updates
+@inject ToastService Toasts
+@inject IStringLocalizer<Strings> L
+@using Nx.Contracts.Omnichannel
+@using Nx.Socket.Identity
+
+<div class="page-header">
+    <h1>@L["Routing_Title"]@if (_accountName is not null) { <span class="muted"> — @_accountName</span> }</h1>
+    <div class="page-header__actions"><a class="btn btn--secondary" href="channels">@L["Routing_Back"]</a></div>
+</div>
+
+@if (_invalidId)
+{
+    <div class="state state--error" role="alert"><p class="state__title">@L["Routing_NotFound"]</p></div>
+}
+else if (_screen is { Loaded: null })
+{
+    if (_screen.IsLoading)
+    {
+        <div class="state state--loading" role="status" aria-label="@L["State_Loading"]">
+            <span class="skeleton skeleton--row"></span>
+            <span class="skeleton skeleton--row"></span>
+        </div>
+    }
+    else
+    {
+        <div class="state state--error" role="alert">
+            <p class="state__title">@L[_screen.ErrorKey ?? "Error_Generic"]</p>
+            @if (_screen.ErrorKey != "Error_Forbidden" && _screen.ErrorKey != "Routing_Error_AccountGone")
+            {
+                <button type="button" class="btn btn--secondary btn--sm" @onclick="ReloadAsync">@L["State_Retry"]</button>
+            }
+        </div>
+    }
+}
+else if (_screen is not null)
+{
+    @if (_screen.HasRemoteChange)
+    {
+        <div id="routing-remote-change" class="notice notice--info" role="status">
+            <span>@L["Routing_RemoteChange"]</span>
+            <button id="routing-reload" type="button" class="btn btn--secondary btn--sm" @onclick="ReloadAsync">@L["Routing_Reload"]</button>
+        </div>
+    }
+
+    <form id="routing-form" class="stack stack--lg" @onsubmit="SaveAsync" @onsubmit:preventDefault autocomplete="off">
+        <section class="card stack">
+            <fieldset>
+                <legend>@L["Routing_Mode"]</legend>
+                @foreach ((RoutingMode mode, string key) in s_modes)
+                {
+                    <label class="check">
+                        <input type="radio" name="routing-mode" id="@("routing-mode-" + key)" checked="@(_screen.Mode == mode)" @onchange="() => SetMode(mode)" />
+                        <span>@L["Routing_Mode_" + key]</span>
+                    </label>
+                    <p class="field__help">@L["Routing_Mode_" + key + "_Help"]</p>
+                }
+            </fieldset>
+
+            <div class="field">
+                <label class="field__label" for="routing-online">@L["Routing_OnlinePolicy"]</label>
+                <select id="routing-online" @onchange="OnOnlinePolicy">
+                    @foreach ((OnlinePolicy policy, string key) in s_policies)
+                    {
+                        <option value="@((byte)policy)" selected="@(_screen.OnlinePolicy == policy)">@L["Routing_Online_" + key]</option>
+                    }
+                </select>
+            </div>
+
+            <div class="stack stack--sm">
+                <label class="check"><input id="routing-shuffle" type="checkbox" checked="@_screen.ShuffleEachCycle" @onchange="e => _screen.ShuffleEachCycle = e.Value is true" /><span>@L["Routing_Shuffle"]</span></label>
+                <label class="check"><input id="routing-first-replier" type="checkbox" checked="@_screen.AutoAssignFirstReplier" @onchange="e => _screen.AutoAssignFirstReplier = e.Value is true" /><span>@L["Routing_AutoFirstReplier"]</span></label>
+                <label class="check"><input id="routing-keep-returning" type="checkbox" checked="@_screen.KeepReturningCustomerAgent" @onchange="e => _screen.KeepReturningCustomerAgent = e.Value is true" /><span>@L["Routing_KeepReturning"]</span></label>
+            </div>
+
+            <div class="field">
+                <label class="field__label" for="routing-max-unreplied">@L["Routing_MaxUnreplied"]</label>
+                <input id="routing-max-unreplied" type="number" min="0" max="10000" @bind="_screen.MaxUnrepliedPerAgent" />
+                <p class="field__help">@L["Routing_MaxUnreplied_Help"]</p>
+            </div>
+        </section>
+
+        <section class="card stack">
+            <h2>@L["Routing_Pool"]</h2>
+            @if (_screen.ShowEmptyPoolWarning)
+            {
+                <div id="routing-empty-warning" class="notice notice--warning" role="status">@L["Routing_EmptyPoolWarning"]</div>
+            }
+            <div class="table-wrap">
+                <table class="grid" id="routing-pool">
+                    <thead>
+                        <tr><th>@L["Routing_Pool_Member"]</th><th>@L["Routing_Pool_Weight"]</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                        @for (int i = 0; i < _screen.Agents.Count; i++)
+                        {
+                            int index = i;
+                            RoutingAgentRow agent = _screen.Agents[i];
+                            string? name = _screen.DisplayNameOf(agent.MemberId);
+                            <tr @key="agent.MemberId">
+                                <td>@(name ?? L["Routing_UnknownMember"].Value)</td>
+                                <td><input class="agent-weight" type="number" min="1" max="100" aria-label="@L["Routing_Pool_Weight"]" @bind="agent.Weight" /></td>
+                                <td class="actions">
+                                    <button type="button" class="btn btn--secondary btn--sm act-up" disabled="@(index == 0)" aria-label="@L["Routing_MoveUp"]" title="@L["Routing_MoveUp"]" @onclick="() => _screen.MoveUp(index)">&uarr;</button>
+                                    <button type="button" class="btn btn--secondary btn--sm act-down" disabled="@(index == _screen.Agents.Count - 1)" aria-label="@L["Routing_MoveDown"]" title="@L["Routing_MoveDown"]" @onclick="() => _screen.MoveDown(index)">&darr;</button>
+                                    <button type="button" class="btn btn--danger btn--sm act-remove" @onclick="() => _screen.RemoveAgent(index)">@L["Routing_Remove"]</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                @if (_screen.Agents.Count == 0)
+                {
+                    <div class="state state--empty"><p class="state__title">@L["Routing_Pool_Empty"]</p></div>
+                }
+            </div>
+
+            <div class="cluster">
+                <div class="field">
+                    <label class="field__label" for="routing-add-member">@L["Routing_AddMember"]</label>
+                    <select id="routing-add-member" disabled="@_screen.MembersUnavailable" @bind="_memberToAdd">
+                        <option value="">—</option>
+                        @foreach (OrganizationMemberSnapshot member in _screen.AvailableMembers)
+                        {
+                            <option value="@member.MemberId.ToString("D")">@member.DisplayName</option>
+                        }
+                    </select>
+                </div>
+                <button id="routing-add-agent" type="button" class="btn btn--secondary" disabled="@(_screen.MembersUnavailable || _memberToAdd == string.Empty)" @onclick="AddAgent">@L["Routing_AddAgent"]</button>
+            </div>
+            @if (_screen.MembersUnavailable)
+            {
+                <p class="field__help">@L["Routing_MembersUnavailable"]</p>
+            }
+        </section>
+
+        @if (_screen.ErrorKey is not null)
+        {
+            <p class="error" role="alert">@L[_screen.ErrorKey]</p>
+        }
+
+        <div class="cluster cluster--between">
+            <label class="check"><input id="routing-apply-now" type="checkbox" checked="@_screen.ApplyNewWeightsNow" @onchange="e => _screen.ApplyNewWeightsNow = e.Value is true" /><span>@L["Routing_ApplyWeightsNow"]</span></label>
+            <div class="cluster">
+                <button id="routing-reset" type="button" class="btn btn--secondary" disabled="@_screen.IsBusy" @onclick="() => _confirmReset = true">@L["Routing_ResetCycle"]</button>
+                <button id="routing-save" class="@("btn btn--primary" + (_screen.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@_screen.IsBusy" aria-busy="@(_screen.IsBusy ? "true" : "false")">@L["Routing_Save"]</button>
+            </div>
+        </div>
+    </form>
+}
+
+@if (_confirmReset)
+{
+    <div class="backdrop">
+        <div class="dialog dialog--sm dialog--confirm" role="alertdialog" aria-modal="true" aria-labelledby="routing-reset-text">
+            <div class="dialog__body"><p id="routing-reset-text">@L["Routing_ResetConfirm"]</p></div>
+            <div class="dialog__footer">
+                <button type="button" class="btn btn--secondary" @onclick="() => _confirmReset = false">@L["Common_Cancel"]</button>
+                <button id="routing-reset-confirm" class="btn btn--danger btn--solid" type="button" disabled="@(_screen?.IsBusy == true)" @onclick="ResetAsync">@L["Routing_ResetCycle"]</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private static readonly (RoutingMode Mode, string Key)[] s_modes =
+    [
+        (RoutingMode.Manual, "Manual"),
+        (RoutingMode.SelfClaim, "SelfClaim"),
+        (RoutingMode.RoundRobin, "RoundRobin"),
+        (RoutingMode.LoadBalanced, "LoadBalanced"),
+    ];
+
+    private static readonly (OnlinePolicy Policy, string Key)[] s_policies =
+    [
+        (OnlinePolicy.IgnoreOnline, "IgnoreOnline"),
+        (OnlinePolicy.OnlineOnly, "OnlineOnly"),
+        (OnlinePolicy.PreferOnline, "PreferOnline"),
+    ];
+
+    [Parameter]
+    public string? AccountIdText { get; set; }
+
+    private RoutingScreen? _screen;
+    private bool _invalidId;
+    private bool _confirmReset;
+    private string _memberToAdd = string.Empty;
+
+    private string? _accountName
+    {
+        get
+        {
+            if (_screen is null || !Guid.TryParse(AccountIdText, out Guid id))
+            {
+                return null;
+            }
+
+            return Channels.Rows.FirstOrDefault(r => r.ChannelAccountId == id)?.DisplayName;
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Guid.TryParse(AccountIdText, out Guid id))
+        {
+            _invalidId = true;
+            return;
+        }
+
+        _screen = new RoutingScreen(() => Session.Omnichannel, () => Session.Client, id);
+        _screen.Changed += OnChanged;
+        Session.Changed += OnSessionChanged;
+        Channels.Changed += OnChanged;
+        await _screen.LoadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+        => await Updates.SetBusyAsync("routing", _screen?.IsBusy == true);
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private void OnSessionChanged() => _ = InvokeAsync(() => _screen?.Sync());
+
+    private void SetMode(RoutingMode mode) => _screen!.Mode = mode;
+
+    private void OnOnlinePolicy(ChangeEventArgs e)
+    {
+        if (byte.TryParse(e.Value?.ToString(), out byte value))
+        {
+            _screen!.OnlinePolicy = (OnlinePolicy)value;
+        }
+    }
+
+    private void AddAgent()
+    {
+        if (Guid.TryParse(_memberToAdd, out Guid id))
+        {
+            _ = _screen!.AddAgent(id);
+        }
+
+        _memberToAdd = string.Empty;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (await _screen!.SaveAsync())
+        {
+            Toasts.Show(ToastKind.Success, "Toast_RoutingSaved");
+        }
+    }
+
+    private async Task ResetAsync()
+    {
+        bool ok = await _screen!.ResetCycleAsync();
+        _confirmReset = false;
+        if (ok)
+        {
+            Toasts.Show(ToastKind.Success, "Toast_RoutingCycleReset");
+        }
+    }
+
+    private Task ReloadAsync() => _screen!.LoadAsync();
+
+    public void Dispose()
+    {
+        if (_screen is not null)
+        {
+            _screen.Changed -= OnChanged;
+            Session.Changed -= OnSessionChanged;
+            Channels.Changed -= OnChanged;
+            _screen.Dispose();
+        }
+
+        _ = Updates.SetBusyAsync("routing", false);
+    }
+}
