@@ -10,6 +10,7 @@ using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
+using Nx.Client.Sessions.Abstractions;
 using Nx.Shell.Platform;
 using Nx.Shell.Push;
 using Nx.Shell.Services;
@@ -48,7 +49,8 @@ public sealed class ShellApplication : Application
         UIDispatcher dispatcher = new();
         LocalizationService localization = new();
         JsonFileKnownHostStore knownHosts = new();
-        ServerConnectionGateway gateway = new(knownHosts, localization: localization, scopeKeyStore: DesktopScopeKeyStore.Create());
+        ISessionTokenVault vault = SessionVaultHost.Vault ?? DesktopSessionTokenVault.Create();
+        ServerConnectionGateway gateway = new(knownHosts, localization: localization, scopeKeyStore: DesktopScopeKeyStore.Create(), sessionVault: vault);
         JsonFileUserPreferencesStore preferencesStore = new();
         LocalStorageUsageService storageService = new();
         DesktopStartupRegistrationService startupService = new();
@@ -71,6 +73,10 @@ public sealed class ShellApplication : Application
         if (ShowcaseHost.SessionFactory is { } createShowcase)
         {
             _ = _shellViewModel.AttachSessionAsync(createShowcase());
+        }
+        else
+        {
+            _ = _shellViewModel.RestoreLastSessionAsync();
         }
 
         _shellViewModel.PropertyChanged += this.OnShellPropertyChanged;
