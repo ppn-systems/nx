@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using System.Diagnostics.CodeAnalysis;
 using Avalonia;
 using Avalonia.iOS;
 using Foundation;
@@ -16,16 +17,19 @@ namespace Nx.iOS;
 /// iOS application delegate hosting the Nx Avalonia application.
 /// </summary>
 [Register("AppDelegate")]
+[SuppressMessage("Naming", "CA1711:Identifiers should not have incorrect suffix", Justification = "UIKit application delegate naming convention; registered with the Objective-C runtime as AppDelegate.")]
 public sealed class AppDelegate : AvaloniaAppDelegate<ShellApplication>
 {
     /// <summary>APNs handed the app its device token.</summary>
     [Export("application:didRegisterForRemoteNotificationsWithDeviceToken:")]
-    public void RegisteredForRemoteNotifications(UIApplication application, NSData deviceToken)
+    [SuppressMessage("Performance", "CA1822:Mark members as static", Justification = "Objective-C selector callback must be an instance method.")]
+    public void RegisteredForRemoteNotifications(UIApplication _, NSData deviceToken)
         => IosApnsTokenSource.Instance.OnRegistered(deviceToken);
 
     /// <summary>APNs registration failed (for example on a simulator or without the push entitlement).</summary>
     [Export("application:didFailToRegisterForRemoteNotificationsWithError:")]
-    public void FailedToRegisterForRemoteNotifications(UIApplication application, NSError error)
+    [SuppressMessage("Performance", "CA1822:Mark members as static", Justification = "Objective-C selector callback must be an instance method.")]
+    public void FailedToRegisterForRemoteNotifications(UIApplication _, NSError __)
         => IosApnsTokenSource.Instance.OnRegistrationFailed();
 
     /// <inheritdoc />

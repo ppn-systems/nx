@@ -101,3 +101,66 @@ jobs:
           dotnet publish satellites/Nx.Connector.Zalo/Nx.Connector.Zalo.csproj -c Release -r linux-x64
           dotnet publish satellites/Nx.Connector.Messenger/Nx.Connector.Messenger.csproj -c Release -r linux-x64
           dotnet publish satellites/Nx.FCM/Nx.FCM.csproj -c Release -r linux-x64
+
+  mobile-heads:
+    name: Mobile head (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        # The iOS leg is off until macOS runners are available: it is only in the matrix on manual dispatch, so
+        # push/PR runs never queue for a macOS runner.
+        include: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '[{"name":"android","os":"ubuntu-latest"},{"name":"ios","os":"macos-latest"}]' || '[{"name":"android","os":"ubuntu-latest"}]') }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Configure GitHub NuGet source
+        shell: pwsh
+        env:
+          GH_PKG_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN || github.token }}
+        run: |
+          dotnet nuget add source "https://nuget.pkg.github.com/phcnguyen/index.json" `
+            --name github `
+            --username phcnguyen `
+            --password "$env:GH_PKG_TOKEN" `
+            --store-password-in-clear-text
+
+      - name: Pin the .NET 10 SDK (iOS)
+        if: matrix.name == 'ios'
+        # Runner images also ship a newer SDK that would win SDK resolution and pull workloads that need a newer Xcode.
+        # The file is generated on the runner only and is not committed. Without it the iOS workload 27.x needs Xcode 27.
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $ErrorActionPreference = 'Stop'
+          dotnet new globaljson --sdk-version 10.0.100 --roll-forward latestFeature --force
+          dotnet --version
+
+      - name: Install Android workload
+        if: matrix.name == 'android'
+        run: dotnet workload install android
+
+      - name: Build Android head
+        if: matrix.name == 'android'
+        # Build-only; a trimmed/AOT Android release publish is a follow-up (coordinator decision on issue #62). Trimming and Mono AOT are release-publish concerns and are off here: third-party assemblies
+        # (Avalonia.DesignerSupport, Nalix.Codec) raise IL2104 trim warnings that cannot be fixed inside this repo.
+        run: dotnet build app/Nx.Android/Nx.Android.csproj -c Release -p:PublishTrimmed=false -p:RunAOTCompilation=false
+
+      - name: Install iOS workload
+        if: matrix.name == 'ios'
+        run: dotnet workload install ios
+
+      - name: Build iOS head (simulator, unsigned)
+        if: matrix.name == 'ios'
+        # SourceLink in SDK 10.0.405 rejects this repository's 64-character commit ids; it is irrelevant for a build-only check.
+        run: dotnet build app/Nx.iOS/Nx.iOS.csproj -c Release -p:RuntimeIdentifier=iossimulator-arm64 -p:EnableSourceLink=false -p:EnableSourceControlManagerQueries=false
