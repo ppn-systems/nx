@@ -501,10 +501,13 @@ CREATE POLICY nx_device_session_org_isolation ON device_session
 ALTER TABLE audit_log ENABLE ROW LEVEL SECURITY;
 ALTER TABLE audit_log FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS nx_audit_log_org_isolation ON audit_log;
+-- audit_log is append-only for nx_app (SELECT, INSERT only). The policy resolves the tenant GUC with
+-- missing_ok so that a statement without organization context still fails closed (NULL -> no rows) and
+-- reaches the privilege check (SQLSTATE 42501) instead of failing earlier with 42704 during planning.
 CREATE POLICY nx_audit_log_org_isolation ON audit_log
     FOR ALL TO PUBLIC
-    USING (organization_id = current_setting('nx.organization_id')::uuid)
-    WITH CHECK (organization_id = current_setting('nx.organization_id')::uuid);
+    USING (organization_id = NULLIF(current_setting('nx.organization_id', true), '')::uuid)
+    WITH CHECK (organization_id = NULLIF(current_setting('nx.organization_id', true), '')::uuid);
 
 ALTER TABLE room ENABLE ROW LEVEL SECURITY;
 ALTER TABLE room FORCE ROW LEVEL SECURITY;
