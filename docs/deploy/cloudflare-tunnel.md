@@ -12,9 +12,9 @@ Zero Trust → Networks → Tunnels → Create tunnel (Cloudflared) → đặt t
 |:--|:--|
 | `ws.<domain>` | `http://host:57300` (bật WebSockets; đổi cổng nếu đặt `NX_WS_PORT`) |
 | `files.<domain>` | `http://sidecar:8080` |
-| `ssh-<env>.<domain>` | `ssh://localhost:22` (xem bước 3) |
+| `ssh-<env>.<domain>` | **Không** cấu hình trên tunnel của compose. Dùng một `cloudflared` cài trực tiếp trên host (service systemd, tunnel riêng hoặc cùng tunnel nhưng chạy ở host) với ingress `ssh://localhost:22` (xem bước 3) |
 
-Container `cloudflared` truy cập service theo tên compose, nên không cần `ports:`. Hostname SSH trỏ tới sshd của host: chạy `cloudflared` của host hoặc dùng connector riêng cho SSH nếu sshd không nằm trong mạng compose; đặt giá trị vào variable `DEPLOY_SSH_HOST`.
+Container `cloudflared` trong compose truy cập `host`/`sidecar` theo tên service nên không cần `ports:`; nhưng `localhost` trong container đó là chính nó, không phải sshd của host. Vì vậy hostname SSH phải do connector chạy trên host phục vụ (`cloudflared service install <token>` với tunnel dành cho SSH). Đặt hostname vào variable `DEPLOY_SSH_HOST`.
 
 ## 3. Access cho SSH
 

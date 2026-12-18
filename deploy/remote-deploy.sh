@@ -10,7 +10,9 @@ cd "$deploy_path"
 umask 077
 
 touch .env
-cp .env .env.previous
+# .env.previous always holds the last HEALTHY configuration: it is refreshed only
+# after a successful gate (below), never at the start of a run.
+[ -f .env.previous ] || cp .env .env.previous
 
 # Upsert KEY='value' lines from the fragment into .env (values are single-quoted
 # so compose does not interpolate '$' inside passwords).
@@ -55,23 +57,21 @@ gate() {
   return 1
 }
 
-compose pull
-compose up -d --remove-orphans
+deploy_stack() { compose pull && compose up -d --remove-orphans; }
 
-if gate; then
+if deploy_stack && gate; then
+  cp .env .env.previous
   echo "Deployed version $version: healthy."
   exit 0
 fi
 
-echo "Health gate failed for $version." >&2
+echo "Deploy or health gate failed for $version." >&2
 compose ps >&2 || true
 previous="$(grep '^NX_IMAGE_TAG=' .env.previous | tail -n1 | cut -d= -f2- | tr -d "'" || true)"
 if [ -n "$previous" ] && [ "$previous" != "$version" ]; then
   echo "Rolling back to $previous" >&2
   cp .env.previous .env
-  compose pull
-  compose up -d --remove-orphans
-  gate || echo "Rollback to $previous is also unhealthy." >&2
+  deploy_stack && gate || echo "Rollback to $previous is also unhealthy." >&2
 else
   echo "No previous tag to roll back to." >&2
 fi

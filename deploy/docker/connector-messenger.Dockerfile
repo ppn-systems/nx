@@ -5,10 +5,21 @@ WORKDIR /src
 
 # Restore layer: props + project files only (cached until dependencies change).
 COPY Directory.Build.props Directory.Packages.props nuget.config ./
+COPY contracts/Directory.Build.props contracts/
+COPY contracts/Nx.Contracts.Chat/Nx.Contracts.Chat.csproj contracts/Nx.Contracts.Chat/
+COPY contracts/Nx.Contracts.Common/Nx.Contracts.Common.csproj contracts/Nx.Contracts.Common/
+COPY contracts/Nx.Contracts.Identity/Nx.Contracts.Identity.csproj contracts/Nx.Contracts.Identity/
+COPY contracts/Nx.Contracts.Storage/Nx.Contracts.Storage.csproj contracts/Nx.Contracts.Storage/
+COPY satellites/Nx.Connector.Messenger/Nx.Connector.Messenger.csproj satellites/Nx.Connector.Messenger/
+COPY server/Nx.Abstractions/Nx.Abstractions.csproj server/Nx.Abstractions/
+COPY server/Nx.Domain/Nx.Domain.csproj server/Nx.Domain/
+COPY server/Nx.Infrastructure/Nx.Infrastructure.csproj server/Nx.Infrastructure/
+RUN dotnet restore satellites/Nx.Connector.Messenger/Nx.Connector.Messenger.csproj -r linux-x64
+
+# Sources (changes here do not invalidate the restore layer).
 COPY contracts/ contracts/
 COPY server/ server/
 COPY satellites/ satellites/
-RUN dotnet restore satellites/Nx.Connector.Messenger/Nx.Connector.Messenger.csproj -r linux-x64
 
 RUN dotnet publish satellites/Nx.Connector.Messenger/Nx.Connector.Messenger.csproj -c Release -r linux-x64 --no-restore \
     -p:PublishAot=true -o /out
