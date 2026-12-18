@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Internal;
 using Nx.Contracts.Chat;
@@ -26,7 +27,7 @@ namespace Nx.Application.Chat;
 public sealed class RoomLifecycleService : IConnectionRoomBinder, IRoomLifecycleService
 {
     private readonly IRoomStore _roomStore;
-    private readonly IRoomManagementStore? _roomManagementStore;
+    private readonly IRoomPreferenceStore? _roomPreferenceStore;
     private readonly IMemberDirectoryReader _memberDirectory;
     private readonly IRealtimeGroupManager _realtimeGroups;
     private readonly IChatRealtimeNotifier _chatNotifier;
@@ -41,7 +42,7 @@ public sealed class RoomLifecycleService : IConnectionRoomBinder, IRoomLifecycle
         IChatRealtimeNotifier chatNotifier,
         TimeProvider time,
         ILogger logger,
-        IRoomManagementStore? roomManagementStore = null)
+        IRoomPreferenceStore? roomPreferenceStore = null)
     {
         ArgumentNullException.ThrowIfNull(roomStore);
         ArgumentNullException.ThrowIfNull(memberDirectory);
@@ -51,7 +52,7 @@ public sealed class RoomLifecycleService : IConnectionRoomBinder, IRoomLifecycle
         ArgumentNullException.ThrowIfNull(logger);
 
         _roomStore = roomStore;
-        _roomManagementStore = roomManagementStore;
+        _roomPreferenceStore = roomPreferenceStore;
         _memberDirectory = memberDirectory;
         _realtimeGroups = realtimeGroups;
         _chatNotifier = chatNotifier;
@@ -427,9 +428,9 @@ public sealed class RoomLifecycleService : IConnectionRoomBinder, IRoomLifecycle
         for (int i = 0; i < added.Count; i++)
         {
             MemberId addedId = added[i];
-            if (!room.AllowNewMemberHistory && _roomManagementStore is not null && room.LastSeq > 0)
+            if (!room.AllowNewMemberHistory && _roomPreferenceStore is not null && room.LastSeq > 0)
             {
-                _ = await _roomManagementStore
+                _ = await _roomPreferenceStore
                     .ClearRoomHistoryAsync(context.OrganizationId, roomId, addedId, room.LastSeq, ct)
                     .ConfigureAwait(false);
             }

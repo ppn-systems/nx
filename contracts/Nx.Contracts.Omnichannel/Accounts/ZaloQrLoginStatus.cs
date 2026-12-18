@@ -34,4 +34,7 @@ public enum ZaloQrLoginStatus : byte
 
     /// <summary>Login cancelled by the user.</summary>
     Cancelled = 8,
+
+    /// <summary>The scanned Zalo account is not the targeted channel account; nothing was changed.</summary>
+    AccountMismatch = 9,
 }

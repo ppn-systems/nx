@@ -80,24 +80,87 @@ public sealed class ZaloCommandProcessorTests : IDisposable
     }
 
     [Fact]
-    public async Task Relogin_WithDifferentUid_FailsUidMismatch_AndKeepsOldMaterial()
+    public async Task Relogin_TargetedSameUid_RestoresTheSameAccountRow_AndStartsWithBackfill()
+    {
+        (OrganizationId org, ChannelAccountRecord account, Guid conversationId) = await this.SeedLoggedOutAccountWithConversationAsync("uid-same", ChannelAccountState.NeedsRelogin).ConfigureAwait(true);
+        this.FakeSuccessfulScan("uid-same");
+
+        ConnectorCommandRecord command = await this.RunCommandAsync(org, ConnectorCommandKind.StartQrLogin, account.Id).ConfigureAwait(true);
+
+        await this.AssertAccountRestoredAsync(org, account.Id, conversationId, "uid-same", command).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task QrLogin_UntargetedScanOfExistingUid_ReusesThatAccountRow()
+    {
+        (OrganizationId org, ChannelAccountRecord account, Guid conversationId) = await this.SeedLoggedOutAccountWithConversationAsync("uid-scan", ChannelAccountState.NeedsRelogin).ConfigureAwait(true);
+        this.FakeSuccessfulScan("uid-scan");
+
+        ConnectorCommandRecord command = await this.RunCommandAsync(org, ConnectorCommandKind.StartQrLogin, null).ConfigureAwait(true);
+
+        Assert.DoesNotContain("internal_error", command.ResultJson, StringComparison.Ordinal);
+        await this.AssertAccountRestoredAsync(org, account.Id, conversationId, "uid-scan", command).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Relogin_WithDifferentUid_IsAccountMismatch_AndChangesNothing()
     {
         OrganizationId org = await _db.SeedOrganizationAsync().ConfigureAwait(true);
         this.FakeSuccessfulScan("uid-original");
         _ = await this.RunCommandAsync(org, ConnectorCommandKind.StartQrLogin, null).ConfigureAwait(true);
         ChannelAccountRecord account = Assert.Single(await _db.Store.ListChannelAccountsAsync(org).ConfigureAwait(true));
         byte[] before = (await _db.Store.GetSessionMaterialAsync(org, account.Id).ConfigureAwait(true))!;
+        _runtimes.ClearReceivedCalls();
 
         this.FakeSuccessfulScan("uid-someone-else");
         ConnectorCommandRecord command = await this.RunCommandAsync(org, ConnectorCommandKind.StartQrLogin, account.Id).ConfigureAwait(true);
 
         Assert.Equal(ConnectorCommandState.Failed, command.State);
-        Assert.Contains("uid_mismatch", command.ResultJson, StringComparison.Ordinal);
+        using (JsonDocument result = JsonDocument.Parse(command.ResultJson))
+        {
+            Assert.Equal("account_mismatch", result.RootElement.GetProperty("status").GetString());
+            Assert.Equal("uid_mismatch", result.RootElement.GetProperty("reason").GetString());
+        }
+
         Assert.DoesNotContain("qrImageBase64", command.ResultJson, StringComparison.Ordinal);
         byte[] after = (await _db.Store.GetSessionMaterialAsync(org, account.Id).ConfigureAwait(true))!;
         Assert.Equal(before, after);
         ChannelAccountRecord unchanged = Assert.Single(await _db.Store.ListChannelAccountsAsync(org).ConfigureAwait(true));
         Assert.Equal("uid-original", unchanged.ExternalAccountUid);
+        Assert.Equal(account.State, unchanged.State);
+        _ = _runtimes.DidNotReceiveWithAnyArgs().StartAsync(default, default, default, default);
+    }
+
+    [Fact]
+    public async Task QrLogin_UidThatExistsOnlyInAnotherOrganization_CreatesANewAccountHere()
+    {
+        OrganizationId orgA = await _db.SeedOrganizationAsync().ConfigureAwait(true);
+        OrganizationId orgB = await _db.SeedOrganizationAsync().ConfigureAwait(true);
+        Guid accountA = Guid.CreateVersion7();
+        _ = await _db.Store.UpsertChannelAccountAsync(TestData.Account(orgA, accountA, ChannelAccountState.NeedsRelogin, "uid-shared")).ConfigureAwait(true);
+        this.FakeSuccessfulScan("uid-shared");
+
+        _ = await this.RunCommandAsync(orgB, ConnectorCommandKind.StartQrLogin, null).ConfigureAwait(true);
+
+        ChannelAccountRecord created = Assert.Single(await _db.Store.ListChannelAccountsAsync(orgB).ConfigureAwait(true));
+        Assert.NotEqual(accountA, created.Id);
+        Assert.Equal("uid-shared", created.ExternalAccountUid);
+        ChannelAccountRecord untouched = Assert.Single(await _db.Store.ListChannelAccountsAsync(orgA).ConfigureAwait(true));
+        Assert.Equal(accountA, untouched.Id);
+        Assert.Equal(ChannelAccountState.NeedsRelogin, untouched.State);
+    }
+
+    [Fact]
+    public async Task Relogin_OfDisabledAccount_SetsConnectingAndStarts()
+    {
+        (OrganizationId org, ChannelAccountRecord account, _) = await this.SeedLoggedOutAccountWithConversationAsync("uid-off", ChannelAccountState.Disabled).ConfigureAwait(true);
+        this.FakeSuccessfulScan("uid-off");
+
+        _ = await this.RunCommandAsync(org, ConnectorCommandKind.StartQrLogin, account.Id).ConfigureAwait(true);
+
+        ChannelAccountRecord restored = Assert.Single(await _db.Store.ListChannelAccountsAsync(org).ConfigureAwait(true));
+        Assert.Equal(ChannelAccountState.Connecting, restored.State);
+        _ = _runtimes.Received(1).StartAsync(org, account.Id, true, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -145,6 +208,46 @@ public sealed class ZaloCommandProcessorTests : IDisposable
         Assert.Equal(ConnectorCommandState.Failed, command.State);
         Assert.Contains("listener_unavailable", command.ResultJson, StringComparison.Ordinal);
         Assert.DoesNotContain("qrImageBase64", command.ResultJson, StringComparison.Ordinal);
+    }
+
+    private async Task<(OrganizationId Org, ChannelAccountRecord Account, Guid ConversationId)> SeedLoggedOutAccountWithConversationAsync(string uid, ChannelAccountState state)
+    {
+        OrganizationId org = await _db.SeedOrganizationAsync().ConfigureAwait(false);
+        ChannelAccountRecord account = await _db.Store.UpsertChannelAccountAsync(TestData.Account(org, Guid.CreateVersion7(), state, uid)).ConfigureAwait(false);
+        ApplyInboundResult inbound = await _db.Store.ApplyInboundMessageAsync(
+            org,
+            new InboundMessageInput
+            {
+                ChannelAccountId = account.Id,
+                ProviderThreadId = "thread-1",
+                ProviderUserId = "user-1",
+                DisplayName = "Khách",
+                ProviderMessageId = "m1",
+                Body = "xin chào",
+                SentAt = new DateTimeOffset(2026, 12, 18, 8, 0, 0, TimeSpan.Zero),
+            }).ConfigureAwait(false);
+        await _db.Store.SaveSessionMaterialAsync(org, account.Id, _protector.Protect(org, account.Id, TestData.Material(uid)), uid, account.DisplayName).ConfigureAwait(false);
+        await _db.Store.SetChannelAccountStateAsync(org, account.Id, state, "session_expired").ConfigureAwait(false);
+        return (org, account, inbound.ConversationId);
+    }
+
+    private async Task AssertAccountRestoredAsync(OrganizationId org, Guid accountId, Guid conversationId, string uid, ConnectorCommandRecord command)
+    {
+        ChannelAccountRecord restored = Assert.Single(await _db.Store.ListChannelAccountsAsync(org).ConfigureAwait(false));
+        Assert.Equal(accountId, restored.Id);
+        Assert.Equal(uid, restored.ExternalAccountUid);
+        Assert.Equal(ChannelAccountState.Connecting, restored.State);
+        OmniConversationRecord? conversation = await _db.Store.GetConversationAsync(org, conversationId).ConfigureAwait(false);
+        Assert.NotNull(conversation);
+        Assert.Equal(accountId, conversation.ChannelAccountId);
+        long rows = await _db.ScalarAsync<long>($"SELECT count(*) FROM omni_channel_account WHERE organization_id = '{org.Value}' AND external_account_uid = '{uid}';").ConfigureAwait(false);
+        Assert.Equal(1L, rows);
+        _ = _runtimes.Received(1).StartAsync(org, accountId, true, Arg.Any<CancellationToken>());
+
+        Assert.Equal(ConnectorCommandState.Succeeded, command.State);
+        using JsonDocument result = JsonDocument.Parse(command.ResultJson);
+        Assert.Equal("connected", result.RootElement.GetProperty("status").GetString());
+        Assert.Equal(accountId, result.RootElement.GetProperty("channelAccountId").GetGuid());
     }
 
     private void FakeSuccessfulScan(string uid)

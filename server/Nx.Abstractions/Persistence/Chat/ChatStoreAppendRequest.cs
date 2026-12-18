@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using Nx.Contracts.Chat;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Persistence;
+namespace Nx.Abstractions.Persistence.Chat;
 
 /// <summary>
 /// Input parameters for <see cref="IRoomTimelineStore.AppendMessageAsync"/>.

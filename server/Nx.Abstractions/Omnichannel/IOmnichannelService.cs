@@ -18,7 +18,7 @@ namespace Nx.Abstractions.Omnichannel;
 public interface IOmnichannelService
 {
     /// <summary>Starts a Zalo QR login for the caller's organization.</summary>
-    Task<StartZaloQrLoginResult> StartZaloQrLoginAsync(RequestContext context, CancellationToken ct = default);
+    Task<StartZaloQrLoginResult> StartZaloQrLoginAsync(RequestContext context, Guid channelAccountId, CancellationToken ct = default);
 
     /// <summary>Cancels the caller's in-flight QR login.</summary>
     Task<OpStatus> CancelZaloQrLoginAsync(RequestContext context, Guid loginId, CancellationToken ct = default);

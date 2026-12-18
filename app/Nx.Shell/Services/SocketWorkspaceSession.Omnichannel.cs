@@ -28,6 +28,13 @@ public sealed partial class SocketWorkspaceSession
     public event Action<ConversationRoomItem>? OmnichannelConversationChanged;
 
     /// <inheritdoc />
+    public event Action<IReadOnlyList<ChannelAccountNoticeItem>>? ChannelAccountNoticesChanged;
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<ChannelAccountNoticeItem>> LoadChannelAccountNoticesAsync(CancellationToken ct = default)
+        => Task.FromResult(this.BuildChannelAccountNotices());
+
+    /// <inheritdoc />
     public async Task<(OpStatus Status, IReadOnlyList<Guid> AssigneeIds, string AssigneeSummary)> SetOmnichannelAssigneesAsync(
         Guid roomId,
         IReadOnlyList<Guid> assigneeMemberIds,
@@ -127,6 +134,7 @@ public sealed partial class SocketWorkspaceSession
                 }
 
                 IReadOnlyDictionary<Guid, string> names = await this.GetMemberNamesAsync(assigneeIds, ct).ConfigureAwait(false);
+                await this.RefreshChannelAccountsAsync(ct).ConfigureAwait(false);
                 Dictionary<Guid, string> knownPhones = [];
                 foreach (KeyValuePair<Guid, ConversationRoomItem> previous in _omniRooms)
                 {
@@ -136,7 +144,7 @@ public sealed partial class SocketWorkspaceSession
                 _omniRooms.Clear();
                 for (int i = 0; i < outcome.Conversations.Count; i++)
                 {
-                    ConversationRoomItem room = OmnichannelModelMapper.MapConversation(outcome.Conversations[i], names, _loc);
+                    ConversationRoomItem room = OmnichannelModelMapper.MapConversation(outcome.Conversations[i], names, _loc, this.IsSendUnavailable(outcome.Conversations[i].ChannelAccountId));
                     if (knownPhones.TryGetValue(room.RoomId, out string? phone))
                     {
                         room = room with { CustomerHandle = phone };
@@ -269,6 +277,16 @@ public sealed partial class SocketWorkspaceSession
                 : _time.GetUtcNow(),
         };
 
+        if (!isInternalNote && outcome.Status == OpStatus.Unavailable)
+        {
+            // The server refused because the account cannot send; remember it so the composer shows the same state.
+            await this.UpdateOmniRoomAsync(roomId, r => r with { IsExternalSendUnavailable = true }, ct).ConfigureAwait(false);
+            if (_omniRooms.TryGetValue(roomId, out ConversationRoomItem? unavailableRoom))
+            {
+                this.OmnichannelConversationChanged?.Invoke(unavailableRoom);
+            }
+        }
+
         if (outcome.IsOk)
         {
             try
@@ -392,7 +410,7 @@ public sealed partial class SocketWorkspaceSession
         }
 
         // The server zeroes LastReadSeq/UnreadCount on group pushes: read state stays local.
-        ConversationRoomItem mapped = OmnichannelModelMapper.MapConversation(push, names, _loc);
+        ConversationRoomItem mapped = OmnichannelModelMapper.MapConversation(push, names, _loc, this.IsSendUnavailable(push.ChannelAccountId));
         ConversationRoomItem room;
         if (_omniRooms.TryGetValue(push.ConversationId, out ConversationRoomItem? existing))
         {
@@ -421,6 +439,76 @@ public sealed partial class SocketWorkspaceSession
         {
             this.OmnichannelLabelsChanged?.Invoke(this.BuildLabels());
         }
+    }
+
+    // A conversation cannot send when its account is known and not Active; an unknown account counts as available
+    // (the server stays the guard). Only the state is kept here, never the reason.
+    private bool IsSendUnavailable(Guid channelAccountId)
+        => channelAccountId != Guid.Empty
+        && _channelAccounts.TryGetValue(channelAccountId, out (ChannelKind Kind, string DisplayName, ChannelAccountState State) account)
+        && account.State != ChannelAccountState.Active;
+
+    private async Task RefreshChannelAccountsAsync(CancellationToken ct)
+    {
+        try
+        {
+            ListChannelAccountsOutcome outcome = await _socket.ListChannelAccountsAsync(ct).ConfigureAwait(false);
+            if (!outcome.IsOk)
+            {
+                return;
+            }
+
+            _channelAccounts.Clear();
+            for (int i = 0; i < outcome.Accounts.Count; i++)
+            {
+                ChannelAccountSnapshot account = outcome.Accounts[i];
+                _channelAccounts[account.ChannelAccountId] = (account.Kind, account.DisplayName, account.State);
+            }
+
+            _callerCanManageChannelAccounts = outcome.CallerCanManage;
+            this.ChannelAccountNoticesChanged?.Invoke(this.BuildChannelAccountNotices());
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // A failed account list never fails the room sync; the previous states stay.
+        }
+    }
+
+    private void OnChannelAccountPush(ChannelAccountSnapshot push)
+    {
+        _channelAccounts[push.ChannelAccountId] = (push.Kind, push.DisplayName, push.State);
+        bool unavailable = push.State != ChannelAccountState.Active;
+        foreach (KeyValuePair<Guid, ConversationRoomItem> pair in _omniRooms)
+        {
+            ConversationRoomItem room = pair.Value;
+            if (room.OmniChannelAccountId != push.ChannelAccountId || room.IsExternalSendUnavailable == unavailable)
+            {
+                continue;
+            }
+
+            ConversationRoomItem updated = room with { IsExternalSendUnavailable = unavailable };
+            _omniRooms[pair.Key] = updated;
+            _ = this.PersistOmniRoomAsync(updated);
+            this.OmnichannelConversationChanged?.Invoke(updated);
+        }
+
+        this.ChannelAccountNoticesChanged?.Invoke(this.BuildChannelAccountNotices());
+    }
+
+    private IReadOnlyList<ChannelAccountNoticeItem> BuildChannelAccountNotices()
+    {
+        if (!_callerCanManageChannelAccounts)
+        {
+            return [];
+        }
+
+        return
+        [
+            .. _channelAccounts
+                .Where(static a => a.Value.Kind == ChannelKind.ZaloPersonal && a.Value.State == ChannelAccountState.NeedsRelogin)
+                .Select(static a => new ChannelAccountNoticeItem(a.Key, a.Value.DisplayName))
+                .OrderBy(static n => n.DisplayName, StringComparer.OrdinalIgnoreCase),
+        ];
     }
 
     private async Task PersistOmniRoomAsync(ConversationRoomItem room)

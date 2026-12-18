@@ -89,6 +89,33 @@ public sealed partial class PostgresOmnichannelStore
     }
 
     /// <inheritdoc />
+    public async Task<ChannelAccountRecord?> FindChannelAccountByExternalUidAsync(
+        OrganizationId organizationId,
+        ChannelKind kind,
+        string externalAccountUid,
+        CancellationToken ct = default)
+    {
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(OmnichannelSql.FindChannelAccountByExternalUid, session.Connection, session.Transaction);
+            Add(cmd, organizationId.Value);
+            Add(cmd, (short)kind);
+            Add(cmd, externalAccountUid);
+
+            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                return await reader.ReadAsync(ct).ConfigureAwait(false)
+                    ? await OmnichannelDataReaderMapper.ReadAccountAsync(reader, ct).ConfigureAwait(false)
+                    : null;
+            }
+        }
+    }
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<ChannelAccountRecord>> ListChannelAccountsAsync(
         OrganizationId organizationId,
         CancellationToken ct = default)

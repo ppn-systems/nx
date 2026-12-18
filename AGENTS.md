@@ -37,6 +37,11 @@ There is `Nx.sln` at root containing production projects only (no `tests/`), plu
 - `app/`: `Nx.{Shell,Desktop,Android,iOS}`
 - `wasm/`: `Nx.Web`, `Nx.Web.ViewModels`
 - `tests/`: `architecture/Nx.Architecture.Tests`, `contracts/Nx.Contracts.Tests`, `server/Nx.{Application,Host}.Tests`, `client/Nx.Socket.Tests`, `app/Nx.UI.Tests`, `wasm/Nx.Web.Tests`
+- `deploy/`: `docker-compose.yml` (production/staging stack), `docker-compose.dev.yml` (development dependencies only), `docker/*.Dockerfile`, `remote-deploy.sh`, `.env.example`, `seaweedfs/`
+- `scripts/`: repository administration scripts (GitHub Environments bootstrap)
+- `docs/`: `deploy/`, `execution/`, `assets/`
+
+No compose or other deployment file lives at the repository root; build/tooling files (`Nx.sln`, `Directory.*.props`, `nuget.config`, `.editorconfig`, `.dockerignore`) must stay at the root.
 
 Never reference or depend on external legacy systems, their paths, ADRs, or opcode numbers.
 

@@ -5,7 +5,6 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Chat;
@@ -42,12 +41,11 @@ public sealed class ContactRelationshipServiceTests
         await SeedActiveMemberAsync(identityStore, orgA, bobA, "Bob A", "bob@orga.vn", time).ConfigureAwait(true);
         await SeedActiveMemberAsync(identityStore, orgA, daveA, "Dave A", "dave@orga.vn", time).ConfigureAwait(true);
 
-        ChatRoomService service = new(
+        ChatRoomService service = ChatRoomServiceComposer.Create(
             chatStore,
             identityStore,
             realtime,
-            time,
-            NullLogger<ChatRoomService>.Instance);
+            time);
 
         EffectivePermissionSet memberPerms = CreateMemberPermissions(orgA, time.GetUtcNow());
         RequestContext ctxAlice = new() { OrganizationId = orgA, MemberId = aliceA, Permissions = memberPerms, ConnectionKey = 1 };
@@ -161,12 +159,11 @@ public sealed class ContactRelationshipServiceTests
                 JoinedAt = time.GetUtcNow(),
             });
 
-        ChatRoomService service = new(
+        ChatRoomService service = ChatRoomServiceComposer.Create(
             chatStore,
             identityStore,
             realtime,
-            time,
-            NullLogger<ChatRoomService>.Instance);
+            time);
 
         RequestContext ctxAlice = new()
         {

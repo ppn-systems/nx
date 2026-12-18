@@ -1,0 +1,375 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Npgsql;
+using Nx.Abstractions.Persistence.Chat;
+using Nx.Contracts.Chat;
+using Nx.Domain.Chat;
+using Nx.Domain.Identifiers;
+
+namespace Nx.Infrastructure.Persistence.Chat;
+
+/// <summary>
+/// PostgreSQL implementation of <see cref="IRoomStore"/> using hand-written AOT-safe Npgsql commands and transaction-scoped row-level security via <see cref="OrganizationDbSession"/>.
+/// </summary>
+public sealed class PostgresRoomStore : IRoomStore
+{
+    private readonly NpgsqlDataSource _dataSource;
+
+    /// <summary>Initializes a new <see cref="PostgresRoomStore"/>.</summary>
+    public PostgresRoomStore(NpgsqlDataSource dataSource)
+    {
+        ArgumentNullException.ThrowIfNull(dataSource);
+        _dataSource = dataSource;
+    }
+
+    /// <inheritdoc />
+    public async Task<RoomRecord?> GetRoomAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        CancellationToken ct = default)
+    {
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(ChatSql.GetRoom, session.Connection, session.Transaction);
+            _ = cmd.Parameters.AddWithValue(organizationId.Value);
+            _ = cmd.Parameters.AddWithValue(roomId.Value);
+
+            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                if (!await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    return null;
+                }
+
+                return await ChatDataReaderMapper.ReadRoomAsync(reader, ct).ConfigureAwait(false);
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<RoomMemberRecord?> GetRoomMemberAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId memberId,
+        CancellationToken ct = default)
+    {
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            return await ChatSessionQueries.GetRoomMemberCoreAsync(session, organizationId, roomId, memberId, ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<RoomMemberRecord>> ListRoomMembersAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        CancellationToken ct = default)
+    {
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            return await ChatSessionQueries.ListRoomMembersCoreAsync(session, organizationId, roomId, ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<RoomId>> ListMemberRoomIdsAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        CancellationToken ct = default)
+    {
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(ChatSql.ListMemberRoomIds, session.Connection, session.Transaction);
+            _ = cmd.Parameters.AddWithValue(organizationId.Value);
+            _ = cmd.Parameters.AddWithValue(memberId.Value);
+
+            List<RoomId> roomIds = [];
+            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    roomIds.Add(new RoomId(reader.GetGuid(0)));
+                }
+            }
+
+            return roomIds;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<(RoomRecord Room, bool Created)> OpenOrCreateDirectRoomAsync(
+        OrganizationId organizationId,
+        RoomId candidateRoomId,
+        MemberId callerId,
+        MemberId directLow,
+        MemberId directHigh,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default)
+    {
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            RoomRecord? inserted = null;
+            using (NpgsqlCommand insertCmd = new(ChatSql.TryInsertDirectRoom, session.Connection, session.Transaction))
+            {
+                _ = insertCmd.Parameters.AddWithValue(organizationId.Value);
+                _ = insertCmd.Parameters.AddWithValue(candidateRoomId.Value);
+                _ = insertCmd.Parameters.AddWithValue(directLow.Value);
+                _ = insertCmd.Parameters.AddWithValue(directHigh.Value);
+                _ = insertCmd.Parameters.AddWithValue(callerId.Value);
+                _ = insertCmd.Parameters.AddWithValue(nowUtc);
+
+                NpgsqlDataReader reader = await insertCmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                await using (reader.ConfigureAwait(false))
+                {
+                    if (await reader.ReadAsync(ct).ConfigureAwait(false))
+                    {
+                        inserted = await ChatDataReaderMapper.ReadRoomAsync(reader, ct).ConfigureAwait(false);
+                    }
+                }
+            }
+
+            if (inserted is not null)
+            {
+                _ = await ChatSessionQueries.InsertRoomMemberCoreAsync(
+                    session,
+                    new RoomMemberRecord
+                    {
+                        OrganizationId = organizationId,
+                        RoomId = inserted.Id,
+                        MemberId = directLow,
+                        Role = RoomMemberRole.Member,
+                        JoinedAt = nowUtc,
+                        JoinedSeq = 0,
+                        NotifyLevel = NotifyLevel.Default,
+                    },
+                    ct).ConfigureAwait(false);
+
+                _ = await ChatSessionQueries.InsertRoomMemberCoreAsync(
+                    session,
+                    new RoomMemberRecord
+                    {
+                        OrganizationId = organizationId,
+                        RoomId = inserted.Id,
+                        MemberId = directHigh,
+                        Role = RoomMemberRole.Member,
+                        JoinedAt = nowUtc,
+                        JoinedSeq = 0,
+                        NotifyLevel = NotifyLevel.Default,
+                    },
+                    ct).ConfigureAwait(false);
+
+                await session.CommitAsync(ct).ConfigureAwait(false);
+                return (inserted, true);
+            }
+
+            using NpgsqlCommand selectCmd = new(ChatSql.GetDirectRoomByPair, session.Connection, session.Transaction);
+            _ = selectCmd.Parameters.AddWithValue(organizationId.Value);
+            _ = selectCmd.Parameters.AddWithValue(directLow.Value);
+            _ = selectCmd.Parameters.AddWithValue(directHigh.Value);
+
+            NpgsqlDataReader selectReader = await selectCmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            await using (selectReader.ConfigureAwait(false))
+            {
+                if (!await selectReader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    throw new InvalidOperationException("Direct room conflict occurred, but existing room could not be selected.");
+                }
+
+                RoomRecord existing = await ChatDataReaderMapper.ReadRoomAsync(selectReader, ct).ConfigureAwait(false);
+                return (existing, false);
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<RoomRecord> CreateChannelAsync(
+        OrganizationId organizationId,
+        RoomRecord room,
+        IReadOnlyList<RoomMemberRecord> initialMembers,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(room);
+        ArgumentNullException.ThrowIfNull(initialMembers);
+
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            RoomRecord created;
+            using (NpgsqlCommand cmd = new(ChatSql.InsertChannel, session.Connection, session.Transaction))
+            {
+                _ = cmd.Parameters.AddWithValue(organizationId.Value);
+                _ = cmd.Parameters.AddWithValue(room.Id.Value);
+                _ = cmd.Parameters.AddWithValue((short)room.Kind);
+                _ = cmd.Parameters.AddWithValue((object?)room.Name ?? DBNull.Value);
+                _ = cmd.Parameters.AddWithValue((object?)room.Topic ?? DBNull.Value);
+                _ = cmd.Parameters.AddWithValue(room.MetadataVersion);
+                _ = cmd.Parameters.AddWithValue(initialMembers.Count);
+                _ = cmd.Parameters.AddWithValue((short)room.PostPolicy);
+                _ = cmd.Parameters.AddWithValue((object?)room.ManagedSource ?? DBNull.Value);
+                _ = cmd.Parameters.AddWithValue(room.CreatedBy.Value);
+                _ = cmd.Parameters.AddWithValue(room.CreatedAt);
+
+                NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                await using (reader.ConfigureAwait(false))
+                {
+                    if (!await reader.ReadAsync(ct).ConfigureAwait(false))
+                    {
+                        throw new InvalidOperationException("Failed to insert channel row.");
+                    }
+
+                    created = await ChatDataReaderMapper.ReadRoomAsync(reader, ct).ConfigureAwait(false);
+                }
+            }
+
+            for (int i = 0; i < initialMembers.Count; i++)
+            {
+                _ = await ChatSessionQueries.InsertRoomMemberCoreAsync(session, initialMembers[i], ct).ConfigureAwait(false);
+            }
+
+            await session.CommitAsync(ct).ConfigureAwait(false);
+            return created;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<(bool Joined, int MetadataVersion)> JoinPublicChannelAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId memberId,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default)
+    {
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            (long lastSeq, int metaVer)? locked = await ChatSessionQueries.LockRoomForMembershipChangeAsync(session, organizationId, roomId, ct)
+                .ConfigureAwait(false);
+            if (locked is null)
+            {
+                return (false, 0);
+            }
+
+            bool inserted = await ChatSessionQueries.InsertRoomMemberCoreAsync(
+                session,
+                new RoomMemberRecord
+                {
+                    OrganizationId = organizationId,
+                    RoomId = roomId,
+                    MemberId = memberId,
+                    Role = RoomMemberRole.Member,
+                    JoinedAt = nowUtc,
+                    JoinedSeq = locked.Value.lastSeq,
+                    LastReadSeq = 0,
+                    NotifyLevel = NotifyLevel.Default,
+                },
+                ct).ConfigureAwait(false);
+
+            if (inserted)
+            {
+                using NpgsqlCommand incCmd = new(ChatSql.IncrementRoomMemberCount, session.Connection, session.Transaction);
+                _ = incCmd.Parameters.AddWithValue(organizationId.Value);
+                _ = incCmd.Parameters.AddWithValue(roomId.Value);
+                _ = incCmd.Parameters.AddWithValue(1);
+                _ = await incCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            await session.CommitAsync(ct).ConfigureAwait(false);
+            return (inserted, locked.Value.metaVer);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<MemberId>> AddRoomMembersAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        IReadOnlyList<MemberId> memberIds,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(memberIds);
+
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            (long lastSeq, int _)? locked = await ChatSessionQueries.LockRoomForMembershipChangeAsync(session, organizationId, roomId, ct)
+                .ConfigureAwait(false);
+            if (locked is null)
+            {
+                return [];
+            }
+
+            List<MemberId> added = [];
+            for (int i = 0; i < memberIds.Count; i++)
+            {
+                MemberId memberId = memberIds[i];
+                bool inserted = await ChatSessionQueries.InsertRoomMemberCoreAsync(
+                    session,
+                    new RoomMemberRecord
+                    {
+                        OrganizationId = organizationId,
+                        RoomId = roomId,
+                        MemberId = memberId,
+                        Role = RoomMemberRole.Member,
+                        JoinedAt = nowUtc,
+                        JoinedSeq = locked.Value.lastSeq,
+                        LastReadSeq = 0,
+                        NotifyLevel = NotifyLevel.Default,
+                    },
+                    ct).ConfigureAwait(false);
+
+                if (inserted)
+                {
+                    added.Add(memberId);
+                }
+            }
+
+            if (added.Count > 0)
+            {
+                using NpgsqlCommand incCmd = new(ChatSql.IncrementRoomMemberCount, session.Connection, session.Transaction);
+                _ = incCmd.Parameters.AddWithValue(organizationId.Value);
+                _ = incCmd.Parameters.AddWithValue(roomId.Value);
+                _ = incCmd.Parameters.AddWithValue(added.Count);
+                _ = await incCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            await session.CommitAsync(ct).ConfigureAwait(false);
+            return added;
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<bool> LeaveRoomAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId memberId,
+        CancellationToken ct = default)
+        => ChatSessionQueries.RemoveRoomMemberAsync(this._dataSource, organizationId, roomId, memberId, ct);
+}

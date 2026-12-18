@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Realtime;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
@@ -24,9 +25,11 @@ namespace Nx.Application.Chat;
 /// </summary>
 public sealed class ContactRelationshipService : IContactRelationshipService
 {
-    private readonly IContactRelationshipStore _contactStore;
+    private readonly IFriendshipStore _friendshipStore;
+    private readonly IDirectMessagePolicyStore _directMessagePolicyStore;
+    private readonly IRoomInvitationStore _invitationStore;
     private readonly IRoomStore _roomStore;
-    private readonly IRoomManagementStore? _roomManagementStore;
+    private readonly IRoomPreferenceStore? _roomPreferenceStore;
     private readonly IMemberDirectoryReader _memberDirectory;
     private readonly IRealtimeGroupManager _realtimeGroups;
     private readonly IChatRealtimeNotifier _chatNotifier;
@@ -34,24 +37,30 @@ public sealed class ContactRelationshipService : IContactRelationshipService
 
     /// <summary>Initializes a new <see cref="ContactRelationshipService"/>.</summary>
     public ContactRelationshipService(
-        IContactRelationshipStore contactStore,
+        IFriendshipStore friendshipStore,
+        IDirectMessagePolicyStore directMessagePolicyStore,
+        IRoomInvitationStore invitationStore,
         IRoomStore roomStore,
         IMemberDirectoryReader memberDirectory,
         IRealtimeGroupManager realtimeGroups,
         IChatRealtimeNotifier chatNotifier,
         TimeProvider time,
-        IRoomManagementStore? roomManagementStore = null)
+        IRoomPreferenceStore? roomPreferenceStore = null)
     {
-        ArgumentNullException.ThrowIfNull(contactStore);
+        ArgumentNullException.ThrowIfNull(friendshipStore);
+        ArgumentNullException.ThrowIfNull(directMessagePolicyStore);
+        ArgumentNullException.ThrowIfNull(invitationStore);
         ArgumentNullException.ThrowIfNull(roomStore);
         ArgumentNullException.ThrowIfNull(memberDirectory);
         ArgumentNullException.ThrowIfNull(realtimeGroups);
         ArgumentNullException.ThrowIfNull(chatNotifier);
         ArgumentNullException.ThrowIfNull(time);
 
-        _contactStore = contactStore;
+        _friendshipStore = friendshipStore;
+        _directMessagePolicyStore = directMessagePolicyStore;
+        _invitationStore = invitationStore;
         _roomStore = roomStore;
-        _roomManagementStore = roomManagementStore;
+        _roomPreferenceStore = roomPreferenceStore;
         _memberDirectory = memberDirectory;
         _realtimeGroups = realtimeGroups;
         _chatNotifier = chatNotifier;
@@ -69,19 +78,19 @@ public sealed class ContactRelationshipService : IContactRelationshipService
             return new SyncContactsResult { Status = OpStatus.Forbidden };
         }
 
-        bool allowStrangers = await _contactStore
+        bool allowStrangers = await _directMessagePolicyStore
             .GetAllowStrangerMessagesAsync(context.OrganizationId, context.MemberId, ct)
             .ConfigureAwait(false);
-        IReadOnlyList<FriendContactRecord> friends = await _contactStore
+        IReadOnlyList<FriendContactRecord> friends = await _friendshipStore
             .ListFriendsAsync(context.OrganizationId, context.MemberId, ct)
             .ConfigureAwait(false);
-        IReadOnlyList<FriendRequestRecord> incoming = await _contactStore
+        IReadOnlyList<FriendRequestRecord> incoming = await _friendshipStore
             .ListIncomingFriendRequestsAsync(context.OrganizationId, context.MemberId, ct)
             .ConfigureAwait(false);
-        IReadOnlyList<FriendRequestRecord> outgoing = await _contactStore
+        IReadOnlyList<FriendRequestRecord> outgoing = await _friendshipStore
             .ListOutgoingFriendRequestsAsync(context.OrganizationId, context.MemberId, ct)
             .ConfigureAwait(false);
-        IReadOnlyList<RoomInvitationRecord> invitations = await _contactStore
+        IReadOnlyList<RoomInvitationRecord> invitations = await _invitationStore
             .ListPendingRoomInvitationsAsync(context.OrganizationId, context.MemberId, ct)
             .ConfigureAwait(false);
 
@@ -142,7 +151,7 @@ public sealed class ContactRelationshipService : IContactRelationshipService
         DateTimeOffset nowUtc = _time.GetUtcNow();
         FriendRequestId candidateId = FriendRequestId.NewVersion7();
 
-        (bool created, bool autoAccepted, bool alreadyFriends, FriendRequestId requestId) = await _contactStore
+        (bool created, bool autoAccepted, bool alreadyFriends, FriendRequestId requestId) = await _friendshipStore
             .CreateOrAutoAcceptFriendRequestAsync(
                 context.OrganizationId,
                 candidateId,
@@ -229,7 +238,7 @@ public sealed class ContactRelationshipService : IContactRelationshipService
         }
 
         DateTimeOffset nowUtc = _time.GetUtcNow();
-        (bool updated, MemberId senderId) = await _contactStore
+        (bool updated, MemberId senderId) = await _friendshipStore
             .RespondFriendRequestAsync(context.OrganizationId, requestId, context.MemberId, accept, nowUtc, ct)
             .ConfigureAwait(false);
 
@@ -275,7 +284,7 @@ public sealed class ContactRelationshipService : IContactRelationshipService
         }
 
         DateTimeOffset nowUtc = _time.GetUtcNow();
-        (bool cancelled, MemberId recipientId) = await _contactStore
+        (bool cancelled, MemberId recipientId) = await _friendshipStore
             .CancelFriendRequestAsync(context.OrganizationId, requestId, context.MemberId, nowUtc, ct)
             .ConfigureAwait(false);
 
@@ -319,7 +328,7 @@ public sealed class ContactRelationshipService : IContactRelationshipService
             return OpStatus.Forbidden;
         }
 
-        bool removed = await _contactStore
+        bool removed = await _friendshipStore
             .RemoveFriendAsync(context.OrganizationId, context.MemberId, peerMemberId, ct)
             .ConfigureAwait(false);
         if (!removed)
@@ -415,7 +424,7 @@ public sealed class ContactRelationshipService : IContactRelationshipService
         }
 
         DateTimeOffset nowUtc = _time.GetUtcNow();
-        (bool created, RoomInvitationId invitationId) = await _contactStore
+        (bool created, RoomInvitationId invitationId) = await _invitationStore
             .CreateRoomInvitationAsync(
                 context.OrganizationId,
                 RoomInvitationId.NewVersion7(),
@@ -462,7 +471,7 @@ public sealed class ContactRelationshipService : IContactRelationshipService
         }
 
         DateTimeOffset nowUtc = _time.GetUtcNow();
-        (bool updated, RoomId roomId, MemberId inviterId) = await _contactStore
+        (bool updated, RoomId roomId, MemberId inviterId) = await _invitationStore
             .RespondRoomInvitationAsync(context.OrganizationId, invitationId, context.MemberId, accept, nowUtc, ct)
             .ConfigureAwait(false);
 
@@ -486,9 +495,9 @@ public sealed class ContactRelationshipService : IContactRelationshipService
             for (int i = 0; i < added.Count; i++)
             {
                 MemberId addedId = added[i];
-                if (!room.AllowNewMemberHistory && _roomManagementStore is not null && room.LastSeq > 0)
+                if (!room.AllowNewMemberHistory && _roomPreferenceStore is not null && room.LastSeq > 0)
                 {
-                    _ = await _roomManagementStore
+                    _ = await _roomPreferenceStore
                         .ClearRoomHistoryAsync(context.OrganizationId, roomId, addedId, room.LastSeq, ct)
                         .ConfigureAwait(false);
                 }
@@ -539,7 +548,7 @@ public sealed class ContactRelationshipService : IContactRelationshipService
             return OpStatus.Forbidden;
         }
 
-        await _contactStore
+        await _directMessagePolicyStore
             .SetAllowStrangerMessagesAsync(context.OrganizationId, context.MemberId, allowStrangerMessages, ct)
             .ConfigureAwait(false);
 

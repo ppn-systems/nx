@@ -1,0 +1,139 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Net;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
+using NSubstitute.ExceptionExtensions;
+using Nx.Abstractions.Persistence;
+using Nx.Connector.Zalo.Inbound;
+using Nx.Connector.Zalo.Runtime;
+using Nx.Connector.Zalo.Security;
+using Nx.Domain.Identifiers;
+using Xunit;
+using Zalo.Net.Contracts;
+using Zalo.Net.Contracts.Exceptions;
+
+namespace Nx.Connector.Zalo.Tests;
+
+public sealed class ZaloRuntimeRegistryTests : IDisposable
+{
+    private static readonly TimeSpan s_wait = TimeSpan.FromSeconds(15);
+
+    private readonly OrganizationId _org = OrganizationId.NewVersion7();
+    private readonly Guid _account = Guid.CreateVersion7();
+    private readonly SessionMaterialProtector _protector = new(TestData.NewKey());
+    private readonly IOmnichannelStore _store = Substitute.For<IOmnichannelStore>();
+    private readonly IZaloSessionApi _api = Substitute.For<IZaloSessionApi>();
+    private readonly IZaloClient _client = Substitute.For<IZaloClient>();
+    private readonly IZaloLeaseManager _leases = Substitute.For<IZaloLeaseManager>();
+    private readonly FakeTimeProvider _time = new();
+    private readonly ZaloRuntimeRegistry _registry;
+    private TaskCompletionSource _released = NewSignal();
+
+    public ZaloRuntimeRegistryTests()
+    {
+        IZaloClientFactory factory = Substitute.For<IZaloClientFactory>();
+        _ = factory.Create(Arg.Any<IWebProxy?>()).Returns(_client);
+        ZaloRuntimeServices services = new(
+            _store,
+            _protector,
+            factory,
+            _api,
+            new ZaloInboundMapper(_store, NullLogger.Instance),
+            _time,
+            NullLogger.Instance);
+
+        _ = _store.GetSessionMaterialAsync(_org, _account, Arg.Any<CancellationToken>())
+            .Returns(_protector.Protect(_org, _account, TestData.Material()));
+        _ = _store.GetChannelAccountAsync(_org, _account, Arg.Any<CancellationToken>())
+            .Returns(TestData.Account(_org, _account));
+        _ = _leases.TryAcquireAsync("uid-1", Arg.Any<CancellationToken>()).Returns(true);
+        _ = _leases.ReleaseAsync("uid-1", Arg.Any<CancellationToken>()).Returns(call =>
+        {
+            _ = call;
+            _ = _released.TrySetResult();
+            return Task.CompletedTask;
+        });
+
+        _registry = new ZaloRuntimeRegistry(services, _leases, 10);
+    }
+
+    public void Dispose()
+    {
+        _registry.Dispose();
+        _protector.Dispose();
+        _client.Dispose();
+    }
+
+    [Fact]
+    public async Task RuntimeThatEndsItself_IsRemoved_AndItsLeaseReleasedOnce()
+    {
+        this.LoginFails();
+
+        Assert.True(await _registry.StartAsync(_org, _account, false, default).ConfigureAwait(true));
+        await _released.Task.WaitAsync(s_wait).ConfigureAwait(true);
+        await _registry.StopAsync(Guid.NewGuid(), default).ConfigureAwait(true);
+
+        Assert.False(_registry.IsManaged(_account));
+        Assert.Empty(_registry.ManagedAccounts);
+        _ = _leases.Received(1).ReleaseAsync("uid-1", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task StartAfterSelfTermination_AcquiresTheLeaseAgain_AndRuns()
+    {
+        this.LoginFails();
+        Assert.True(await _registry.StartAsync(_org, _account, false, default).ConfigureAwait(true));
+        await _released.Task.WaitAsync(s_wait).ConfigureAwait(true);
+        await _registry.StopAsync(Guid.NewGuid(), default).ConfigureAwait(true);
+
+        _released = NewSignal();
+        Assert.True(await _registry.StartAsync(_org, _account, false, default).ConfigureAwait(true));
+
+        _ = _leases.Received(2).TryAcquireAsync("uid-1", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task StopAsync_AfterSelfTermination_DoesNotReleaseTwice()
+    {
+        this.LoginFails();
+        Assert.True(await _registry.StartAsync(_org, _account, false, default).ConfigureAwait(true));
+        await _released.Task.WaitAsync(s_wait).ConfigureAwait(true);
+        await _registry.StopAsync(Guid.NewGuid(), default).ConfigureAwait(true);
+
+        await _registry.StopAsync(_account, default).ConfigureAwait(true);
+
+        _ = _leases.Received(1).ReleaseAsync("uid-1", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ReplacedEntry_IsNotRemovedByTheOldRuntimesObserver()
+    {
+        _ = _api.LoginWithSessionAsync(Arg.Any<ZaloSessionMaterial>(), Arg.Any<IWebProxy?>(), Arg.Any<CancellationToken>())
+            .Returns(TestData.Session(TestData.Material()));
+        _ = _client.RunWithReconnectAsync(Arg.Any<ZaloSessionMaterial>(), Arg.Any<IWebProxy?>(), Arg.Any<CancellationToken>())
+            .Returns(call => Task.Delay(Timeout.InfiniteTimeSpan, call.Arg<CancellationToken>()));
+
+        Assert.True(await _registry.StartAsync(_org, _account, false, default).ConfigureAwait(true));
+        Assert.True(await _registry.StartAsync(_org, _account, false, default).ConfigureAwait(true));
+
+        // Round-trips the registry gate, so the first runtime's observer has run before the assertions.
+        await _registry.StopAsync(Guid.NewGuid(), default).ConfigureAwait(true);
+
+        Assert.True(_registry.IsManaged(_account));
+        _ = _leases.Received(1).ReleaseAsync("uid-1", Arg.Any<CancellationToken>());
+
+        await _registry.StopAllAsync(s_wait).ConfigureAwait(true);
+    }
+
+    private static TaskCompletionSource NewSignal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    private void LoginFails()
+        => _ = _api.LoginWithSessionAsync(Arg.Any<ZaloSessionMaterial>(), Arg.Any<IWebProxy?>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new ZaloApiException("expired", 3));
+}

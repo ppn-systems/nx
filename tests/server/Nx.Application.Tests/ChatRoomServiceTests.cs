@@ -7,7 +7,6 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
@@ -42,12 +41,11 @@ public sealed class ChatRoomServiceTests
 
     public ChatRoomServiceTests()
     {
-        _service = new ChatRoomService(
+        _service = ChatRoomServiceComposer.Create(
             _chatStore,
             _identityStore,
             _realtime,
-            _time,
-            NullLogger<ChatRoomService>.Instance);
+            _time);
 
         this.SeedMember(_orgA, _alice, "Alice", OrganizationRole.Member);
         this.SeedMember(_orgA, _bob, "Bob", OrganizationRole.Member);
