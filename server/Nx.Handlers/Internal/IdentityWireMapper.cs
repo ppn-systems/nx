@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using Nx.Abstractions.Identity;
 using Nx.Contracts.Identity;
 using Nx.Contracts.Identity.C2S;
+using Nx.Domain.Common;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 
@@ -25,7 +26,7 @@ internal static class IdentityWireMapper
         for (int i = 0; i < unixMsArray.Length; i++)
         {
             long ms = unixMsArray[i];
-            if (ms < 0)
+            if (ms < 0 || ms > WireTimestamp.MaxUnixMs)
             {
                 parsed = null;
                 return false;
@@ -60,12 +61,10 @@ internal static class IdentityWireMapper
         return wireRoles;
     }
 
-    private const long MaxUnixMs = 253_402_300_799_999L; // 9999-12-31T23:59:59.999Z
-
     public static bool TryToAuditLogQuery(ListAuditLog packet, out AuditLogQuery query)
     {
         query = new AuditLogQuery();
-        if (packet.FromUnixMs < 0 || packet.FromUnixMs > MaxUnixMs || packet.ToUnixMs < 0 || packet.ToUnixMs > MaxUnixMs)
+        if (packet.FromUnixMs < 0 || packet.FromUnixMs > WireTimestamp.MaxUnixMs || packet.ToUnixMs < 0 || packet.ToUnixMs > WireTimestamp.MaxUnixMs)
         {
             return false;
         }

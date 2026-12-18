@@ -1037,7 +1037,7 @@
         <Grid DataContext="{Binding ActiveWorkspace}"
               x:DataType="vm:WorkspaceViewModel">
             <views:MuteConversationModalView IsVisible="{Binding IsMuteModalOpen, FallbackValue=False}" />
-            <views:AddRoomMembersModalView IsVisible="{Binding IsAddMembersOpen, FallbackValue=False}" />
+            <views:AddRoomMembersModalView DataContext="{Binding AddMembersModal}" IsVisible="{Binding IsOpen, FallbackValue=False}" />
             <views:EditRoomProfileModalView IsVisible="{Binding IsEditRoomProfileOpen, FallbackValue=False}" />
             <views:ShareMessageModalView DataContext="{Binding ShareModal}"
                                          IsVisible="{Binding IsOpen, FallbackValue=False}" />

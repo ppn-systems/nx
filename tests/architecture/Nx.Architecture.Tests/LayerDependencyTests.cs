@@ -72,7 +72,6 @@ public sealed partial class LayerDependencyTests
         ("Nalix.Runtime", ["Nx.Handlers", "Nx.Host"]),
         ("Nalix.SDK", ["Nx.Socket"]),
         ("Npgsql", ["Nx.Infrastructure"]),
-        ("Dapper.AOT", ["Nx.Infrastructure"]),
         ("Zalo.Net", ["Nx.Connector.Zalo"]),
         ("Microsoft.Data.Sqlite", ["Nx.UI.Storage"]),
         ("SQLitePCLRaw", ["Nx.UI.Storage"]),
@@ -86,6 +85,7 @@ public sealed partial class LayerDependencyTests
         "Microsoft.EntityFrameworkCore",
         "Newtonsoft.Json",
         "FluentAssertions",
+        "Dapper",
     ];
 
     [Fact]

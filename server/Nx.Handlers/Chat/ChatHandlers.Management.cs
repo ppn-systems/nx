@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using Nx.Domain.Common;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -247,13 +248,18 @@ public sealed partial class ChatHandlers
         RoomId roomId = new(roomGuid);
         string query = context.Packet.Query;
         MemberId? senderFilter = context.Packet.SenderMemberId == Guid.Empty ? null : new MemberId(context.Packet.SenderMemberId);
-        DateTimeOffset? fromUtc = context.Packet.FromUnixMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(context.Packet.FromUnixMs) : null;
-        DateTimeOffset? toUtc = context.Packet.ToUnixMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(context.Packet.ToUnixMs) : null;
         int limit = context.Packet.Limit;
 
         if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
         {
             await SendSearchReplyAsync(sender, OpStatus.Unauthorized, roomGuid, [], ct).ConfigureAwait(false);
+            return;
+        }
+
+        if (!WireTimestamp.TryFromOptionalUnixMs(context.Packet.FromUnixMs, out DateTimeOffset? fromUtc)
+            || !WireTimestamp.TryFromOptionalUnixMs(context.Packet.ToUnixMs, out DateTimeOffset? toUtc))
+        {
+            await SendSearchReplyAsync(sender, OpStatus.Invalid, roomGuid, [], ct).ConfigureAwait(false);
             return;
         }
 
@@ -346,12 +352,17 @@ public sealed partial class ChatHandlers
         RoomBoardItemKind kind = context.Packet.Kind;
         string title = context.Packet.Title;
         string content = context.Packet.Content;
-        DateTimeOffset? dueAt = context.Packet.DueAtUnixMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(context.Packet.DueAtUnixMs) : null;
         bool isPinned = context.Packet.IsPinned;
 
         if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
         {
             await SendUpsertBoardReplyAsync(sender, OpStatus.Unauthorized, RoomBoardItemWire.Create(), ct).ConfigureAwait(false);
+            return;
+        }
+
+        if (!WireTimestamp.TryFromOptionalUnixMs(context.Packet.DueAtUnixMs, out DateTimeOffset? dueAt))
+        {
+            await SendUpsertBoardReplyAsync(sender, OpStatus.Invalid, RoomBoardItemWire.Create(), ct).ConfigureAwait(false);
             return;
         }
 

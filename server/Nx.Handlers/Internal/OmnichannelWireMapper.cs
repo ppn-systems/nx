@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using Nx.Domain.Common;
 using System.Collections.Generic;
 using Nx.Abstractions.Omnichannel;
 using Nx.Contracts.Omnichannel;
@@ -20,9 +21,6 @@ namespace Nx.Handlers.Internal;
 /// </summary>
 internal static class OmnichannelWireMapper
 {
-    // Largest Unix millisecond value DateTimeOffset can represent (9999-12-31T23:59:59.999Z).
-    private const long MaxUnixMs = 253_402_300_799_999L;
-
     /// <summary>Maps a wire conversation state to itself when it is a known state; unknown values become <c>0</c>.</summary>
     public static ConversationState ToDomainState(ConversationState state)
         => state is ConversationState.Open or ConversationState.Pending or ConversationState.Resolved ? state : 0;
@@ -204,8 +202,8 @@ internal static class OmnichannelWireMapper
             UnreadOnly = wire.UnreadOnly,
             Reply = wire.Reply,
             Phone = wire.Phone,
-            From = wire.FromUnixMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(Math.Min(wire.FromUnixMs, MaxUnixMs)) : null,
-            To = wire.ToUnixMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(Math.Min(wire.ToUnixMs, MaxUnixMs)) : null,
+            From = wire.FromUnixMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(Math.Min(wire.FromUnixMs, WireTimestamp.MaxUnixMs)) : null,
+            To = wire.ToUnixMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(Math.Min(wire.ToUnixMs, WireTimestamp.MaxUnixMs)) : null,
             Text = wire.Text ?? string.Empty,
             Sort = wire.Sort == 0 ? ConversationSort.LastMessageDesc : wire.Sort,
         };

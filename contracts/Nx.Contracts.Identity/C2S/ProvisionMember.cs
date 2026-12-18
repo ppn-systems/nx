@@ -26,7 +26,7 @@ public sealed partial class ProvisionMember : PacketBase<ProvisionMember>, IPack
     [SerializeOrder(1)]
     public string DisplayName { get; set; } = string.Empty;
 
-    /// <summary>Optional initial temporary password (empty when provisioning for OIDC invite-only binding).</summary>
+    /// <summary>Initial temporary password; required and validated by <c>IdentityValidationPolicy.IsValidPassword</c>.</summary>
     [SerializeOrder(2)]
     public string InitialPassword { get; set; } = string.Empty;
 

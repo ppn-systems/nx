@@ -296,7 +296,11 @@ public sealed class IdentityHandlers
         IPacketSender sender = context.Sender;
         CancellationToken ct = context.CancellationToken;
 
-        ProvisionMemberCommand command = BuildProvisionMemberCommand(context.Packet);
+        if (!TryBuildProvisionMemberCommand(context.Packet, out ProvisionMemberCommand command))
+        {
+            await SendProvisionReplyAsync(sender, OpStatus.Invalid, Guid.Empty, ct).ConfigureAwait(false);
+            return;
+        }
 
         if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
         {
@@ -394,10 +398,15 @@ public sealed class IdentityHandlers
             DeviceName = packet.DeviceName,
         };
 
-    private static ProvisionMemberCommand BuildProvisionMemberCommand(ProvisionMember packet)
+    private static bool TryBuildProvisionMemberCommand(ProvisionMember packet, out ProvisionMemberCommand command)
     {
-        _ = IdentityWireMapper.TryParseRoleExpiries(packet.RoleExpiresAtUnixMs, out IReadOnlyList<DateTimeOffset?>? expiresAtUtc);
-        return new ProvisionMemberCommand
+        if (!IdentityWireMapper.TryParseRoleExpiries(packet.RoleExpiresAtUnixMs, out IReadOnlyList<DateTimeOffset?>? expiresAtUtc))
+        {
+            command = null!;
+            return false;
+        }
+
+        command = new ProvisionMemberCommand
         {
             Email = packet.Email,
             DisplayName = packet.DisplayName,
@@ -406,6 +415,7 @@ public sealed class IdentityHandlers
             RoleSlugs = packet.RoleSlugs,
             RoleExpiresAtUtc = expiresAtUtc ?? [],
         };
+        return true;
     }
 
     private static ChangeOwnPasswordCommand BuildChangePasswordCommand(ChangeOwnPassword packet)

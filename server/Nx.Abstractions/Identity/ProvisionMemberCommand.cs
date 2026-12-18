@@ -17,7 +17,7 @@ public sealed record ProvisionMemberCommand
     /// <summary>Display name of the member.</summary>
     public required string DisplayName { get; init; }
 
-    /// <summary>Optional initial password (empty for OIDC invite-only binding).</summary>
+    /// <summary>Initial temporary password; required and validated by <c>IdentityValidationPolicy.IsValidPassword</c>.</summary>
     public string InitialPassword { get; init; } = string.Empty;
 
     /// <summary>True to require password rotation on first login.</summary>
