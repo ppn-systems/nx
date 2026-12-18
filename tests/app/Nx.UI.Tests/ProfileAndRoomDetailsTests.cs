@@ -113,14 +113,14 @@ public sealed class ProfileAndRoomDetailsTests
                 Assert.True(vm.IsDetailsOverview);
 
                 // Mute modal -> mute 1h -> unmute
-                await vm.OpenMuteOrUnmuteCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.True(vm.IsMuteModalOpen);
-                vm.SelectMuteOptionCommand.Execute(0);
-                await vm.ConfirmMuteCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.False(vm.IsMuteModalOpen);
+                await vm.MuteModal.OpenOrUnmuteCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.True(vm.MuteModal.IsOpen);
+                vm.MuteModal.SelectOptionCommand.Execute(0);
+                await vm.MuteModal.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.False(vm.MuteModal.IsOpen);
                 Assert.True(vm.IsActiveRoomMuted);
 
-                await vm.OpenMuteOrUnmuteCommand.ExecuteAsync(null).ConfigureAwait(true);
+                await vm.MuteModal.OpenOrUnmuteCommand.ExecuteAsync(null).ConfigureAwait(true);
                 Assert.False(vm.IsActiveRoomMuted);
 
                 // Disappearing messages
@@ -216,16 +216,16 @@ public sealed class ProfileAndRoomDetailsTests
                 await vm.InitializeAsync().ConfigureAwait(true);
                 Assert.False(vm.ActiveRoomTitle.StartsWith('#'));
 
-                await vm.OpenCreateChannelCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.True(vm.IsCreateChannelOpen);
-                Assert.NotEmpty(vm.NewGroupMemberCandidates);
+                await vm.CreateGroupModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.True(vm.CreateGroupModal.IsOpen);
+                Assert.NotEmpty(vm.CreateGroupModal.Candidates);
 
-                vm.NewGroupMemberCandidates[0].IsSelected = true;
-                vm.NewChannelName = "Nhóm Dự án mới";
-                vm.NewChannelTopic = "Triển khai Q1";
-                await vm.CreateChannelCommand.ExecuteAsync(null).ConfigureAwait(true);
+                vm.CreateGroupModal.Candidates[0].IsSelected = true;
+                vm.CreateGroupModal.Name = "Nhóm Dự án mới";
+                vm.CreateGroupModal.Topic = "Triển khai Q1";
+                await vm.CreateGroupModal.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-                Assert.False(vm.IsCreateChannelOpen);
+                Assert.False(vm.CreateGroupModal.IsOpen);
                 Assert.Equal("Nhóm Dự án mới", vm.ActiveRoomTitle);
                 Assert.Contains(vm.Conversations, c => c.Title == "Nhóm Dự án mới" && c.IsPrivateChannel);
                 Assert.True(vm.DetailedRoomMembers.Count >= 2);

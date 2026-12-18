@@ -43,7 +43,7 @@
                     </Border>
 
                     <Button Grid.Column="2"
-                            Command="{Binding OpenNewDirectChatCommand}"
+                            Command="{Binding NewDirectChatModal.OpenCommand}"
                             AutomationProperties.Name="{Binding L.NewDirectChatTooltip}"
                             ToolTip.Tip="{Binding L.NewDirectChatTooltip}"
                             Width="30"
@@ -58,7 +58,7 @@
                     </Button>
 
                     <Button Grid.Column="4"
-                            Command="{Binding OpenCreateChannelCommand}"
+                            Command="{Binding CreateGroupModal.OpenCommand}"
                             AutomationProperties.Name="{Binding L.CreateChannelTooltip}"
                             ToolTip.Tip="{Binding L.CreateChannelTooltip}"
                             Width="30"
@@ -268,7 +268,7 @@
                         </Grid>
                     </Border>
                     <Button Grid.Column="2"
-                            Command="{Binding OpenCreateChannelCommand}"
+                            Command="{Binding CreateGroupModal.OpenCommand}"
                             AutomationProperties.Name="{Binding L.CreateChannelTooltip}"
                             Width="34"
                             Height="34"
@@ -279,7 +279,7 @@
                         <PathIcon Data="{DynamicResource Nx.Icon.GroupPlus}" Width="18" Height="18" />
                     </Button>
                     <Button Grid.Column="4"
-                            Command="{Binding OpenNewDirectChatCommand}"
+                            Command="{Binding NewDirectChatModal.OpenCommand}"
                             AutomationProperties.Name="{Binding L.NewDirectChatTooltip}"
                             Width="34"
                             Height="34"

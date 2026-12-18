@@ -35,7 +35,7 @@ public sealed partial class WorkspaceViewModel
             return;
         }
 
-        if (_enableEmojiShortcuts)
+        if (_prefs.EnableEmojiShortcuts)
         {
             normalizedBody = EmojiShortcutExpander.Expand(normalizedBody);
         }
@@ -224,7 +224,7 @@ public sealed partial class WorkspaceViewModel
     /// <summary>Inspects the clipboard for an HTTP/HTTPS URL when <see cref="UserPreferences.SuggestClipboardLinks"/> is enabled.</summary>
     public async Task RefreshClipboardSuggestionAsync()
     {
-        if (!_suggestClipboardLinks || !this.IsComposerVisible || _clipboardTextProvider is null)
+        if (!_prefs.SuggestClipboardLinks || !this.IsComposerVisible || _clipboardTextProvider is null)
         {
             this.SuggestedClipboardLink = string.Empty;
             return;
@@ -613,7 +613,7 @@ public sealed partial class WorkspaceViewModel
 
     private void UpdateTypingState()
     {
-        bool shouldBeTyping = _sendTypingIndicator
+        bool shouldBeTyping = _prefs.SendTypingIndicator
             && this.ActiveRoomId != Guid.Empty
             && this.IsComposerVisible
             && !string.IsNullOrWhiteSpace(this.ComposerText);
@@ -647,8 +647,8 @@ public sealed partial class WorkspaceViewModel
         List<ComposerSuggestionItemViewModel> matches = ComposerAutocompleteEngine.BuildSuggestions(
             text,
             this.IsOmnichannelRoom || forceQuickReplies,
-            _enableQuickReplySuggestions || forceQuickReplies,
-            _enableMentionSuggestions,
+            _prefs.EnableQuickReplySuggestions || forceQuickReplies,
+            _prefs.EnableMentionSuggestions,
             _cache.QuickReplies,
             _cache.ActiveMembers);
 
@@ -670,7 +670,7 @@ public sealed partial class WorkspaceViewModel
             return;
         }
 
-        if (!_autoRestoreDrafts)
+        if (!_prefs.AutoRestoreDrafts)
         {
             _draftStore.Remove(this.ActiveRoomId);
             return;
@@ -684,7 +684,7 @@ public sealed partial class WorkspaceViewModel
 
     private void RestoreDraftForRoom(Guid roomId)
     {
-        if (_autoRestoreDrafts && _draftStore.TryGet(roomId, out RoomDraftState? draft) && draft is not null)
+        if (_prefs.AutoRestoreDrafts && _draftStore.TryGet(roomId, out RoomDraftState? draft) && draft is not null)
         {
             this.ComposerText = draft.Text;
             this.ActiveQuoteReply = draft.QuoteReply;

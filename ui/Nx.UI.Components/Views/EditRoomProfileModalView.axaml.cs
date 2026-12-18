@@ -17,9 +17,9 @@ public sealed partial class EditRoomProfileModalView : UserControl
 
     private void OnBackdropPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (ReferenceEquals(e.Source, sender) && this.DataContext is WorkspaceViewModel vm)
+        if (ReferenceEquals(e.Source, sender) && this.DataContext is EditRoomProfileModalViewModel vm)
         {
-            vm.CloseEditRoomProfileCommand.Execute(null);
+            vm.CloseCommand.Execute(null);
         }
     }
 }

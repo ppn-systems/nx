@@ -707,9 +707,9 @@
         </Grid>
 
         <!-- Create Group Modal Overlay (Invite-Only Zalo/Telegram Style) -->
-        <Border DataContext="{Binding ActiveWorkspace}"
-                x:DataType="vm:WorkspaceViewModel"
-                IsVisible="{Binding IsCreateChannelOpen, FallbackValue=False}"
+        <Border DataContext="{Binding ActiveWorkspace.CreateGroupModal}"
+                x:DataType="vm:CreateGroupModalViewModel"
+                IsVisible="{Binding IsOpen, FallbackValue=False}"
                 Background="{DynamicResource Nx.BackdropScrim}">
             <Border Background="{DynamicResource Nx.SurfaceRaised}"
                     BorderBrush="{DynamicResource Nx.BorderStrong}"
@@ -730,7 +730,7 @@
                                    VerticalAlignment="Center"
                                    Foreground="{DynamicResource Nx.TextPrimary}" />
                         <Button Grid.Column="1"
-                                Command="{Binding CloseCreateChannelCommand}"
+                                Command="{Binding CloseCommand}"
                                 AutomationProperties.Name="{Binding L.CloseButton}"
                                 Width="30"
                                 Height="30"
@@ -748,10 +748,10 @@
                             <Grid Grid.Column="0" Width="56" Height="56" VerticalAlignment="Top">
                                 <controls:AvatarBadgeControl Initials="NH"
                                                              ColorIndex="1"
-                                                             ImageBytes="{Binding NewGroupAvatarBytes}"
+                                                             ImageBytes="{Binding AvatarBytes}"
                                                              AvatarSize="52"
                                                              InitialsFontSize="16" />
-                                <Button Command="{Binding PickNewGroupAvatarCommand}"
+                                <Button Command="{Binding PickAvatarCommand}"
                                         HorizontalAlignment="Right"
                                         VerticalAlignment="Bottom"
                                         Width="22"
@@ -765,14 +765,14 @@
                                 </Button>
                             </Grid>
                             <StackPanel Grid.Column="2" Spacing="8">
-                                <TextBox Text="{Binding NewChannelName, Mode=TwoWay}"
+                                <TextBox Text="{Binding Name, Mode=TwoWay}"
                                          PlaceholderText="{Binding L.ChannelNamePlaceholder}"
                                          Padding="10,8"
                                          CornerRadius="8"
                                          Background="{DynamicResource Nx.Surface}"
                                          BorderBrush="{DynamicResource Nx.BorderStrong}"
                                          Foreground="{DynamicResource Nx.TextPrimary}" />
-                                <TextBox Text="{Binding NewChannelTopic, Mode=TwoWay}"
+                                <TextBox Text="{Binding Topic, Mode=TwoWay}"
                                          PlaceholderText="{Binding L.ChannelTopicPlaceholder}"
                                          Padding="10,7"
                                          CornerRadius="8"
@@ -801,7 +801,7 @@
                                           VerticalAlignment="Center"
                                           Foreground="{DynamicResource Nx.TextMuted}" />
                                 <TextBox Grid.Column="1"
-                                         Text="{Binding NewGroupMemberSearchQuery, Mode=TwoWay}"
+                                         Text="{Binding MemberSearchQuery, Mode=TwoWay}"
                                          PlaceholderText="{Binding L.CreateGroupSearchMembersPlaceholder}"
                                          Background="Transparent"
                                          BorderThickness="0"
@@ -814,7 +814,7 @@
 
                     <!-- Colleague Invite Checklist -->
                     <ScrollViewer Grid.Row="2" MaxHeight="220" VerticalScrollBarVisibility="Auto">
-                        <ItemsControl ItemsSource="{Binding NewGroupMemberCandidates}">
+                        <ItemsControl ItemsSource="{Binding Candidates}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="vm:AddMemberCandidateViewModel">
                                     <Button Command="{Binding ToggleSelectCommand}"
@@ -843,14 +843,14 @@
                     </ScrollViewer>
 
                     <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
-                        <Button Command="{Binding CloseCreateChannelCommand}"
+                        <Button Command="{Binding CloseCommand}"
                                 Content="{Binding L.CancelButton}"
                                 Padding="14,8"
                                 CornerRadius="9"
                                 Background="{DynamicResource Nx.SurfacePill}"
                                 Foreground="{DynamicResource Nx.TextPrimary}" />
-                        <Button Command="{Binding CreateChannelCommand}"
-                                IsEnabled="{Binding CanConfirmCreateGroup}"
+                        <Button Command="{Binding ConfirmCommand}"
+                                IsEnabled="{Binding CanConfirm}"
                                 Content="{Binding L.CreateChannelConfirmButton}"
                                 Padding="16,8"
                                 CornerRadius="9"
@@ -863,9 +863,9 @@
         </Border>
 
         <!-- New 1-1 Direct Chat Colleague Picker Modal Overlay -->
-        <Border DataContext="{Binding ActiveWorkspace}"
-                x:DataType="vm:WorkspaceViewModel"
-                IsVisible="{Binding IsNewDirectChatOpen, FallbackValue=False}"
+        <Border DataContext="{Binding ActiveWorkspace.NewDirectChatModal}"
+                x:DataType="vm:NewDirectChatModalViewModel"
+                IsVisible="{Binding IsOpen, FallbackValue=False}"
                 Background="{DynamicResource Nx.BackdropScrim}">
             <Border Background="{DynamicResource Nx.SurfaceRaised}"
                     BorderBrush="{DynamicResource Nx.BorderStrong}"
@@ -887,7 +887,7 @@
                                    VerticalAlignment="Center"
                                    Foreground="{DynamicResource Nx.TextPrimary}" />
                         <Button Grid.Column="1"
-                                Command="{Binding CloseNewDirectChatCommand}"
+                                Command="{Binding CloseCommand}"
                                 AutomationProperties.Name="{Binding L.CloseButton}"
                                 Width="30"
                                 Height="30"
@@ -915,7 +915,7 @@
                                       VerticalAlignment="Center"
                                       Foreground="{DynamicResource Nx.TextMuted}" />
                             <TextBox Grid.Column="1"
-                                     Text="{Binding NewDirectChatSearchQuery, Mode=TwoWay}"
+                                     Text="{Binding SearchQuery, Mode=TwoWay}"
                                      PlaceholderText="{Binding L.NewDirectChatSearchPlaceholder}"
                                      Background="Transparent"
                                      BorderThickness="0"
@@ -929,7 +929,7 @@
                         <TextBlock Text="{Binding L.ContactsGreetingLabel}"
                                    FontSize="11.5"
                                    Foreground="{DynamicResource Nx.TextMuted}" />
-                        <TextBox Text="{Binding FriendRequestGreeting, Mode=TwoWay}"
+                        <TextBox Text="{Binding Greeting, Mode=TwoWay}"
                                  FontSize="12.5"
                                  Padding="8,5" />
                     </StackPanel>
@@ -937,13 +937,13 @@
                     <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
                         <StackPanel Spacing="4">
                             <TextBlock Text="{Binding L.NewDirectChatEmptyText}"
-                                       IsVisible="{Binding HasNoDirectoryColleagues}"
+                                       IsVisible="{Binding HasNoColleagues}"
                                        FontSize="13"
                                        HorizontalAlignment="Center"
                                        Margin="0,16"
                                        Foreground="{DynamicResource Nx.TextMuted}" />
 
-                            <ItemsControl ItemsSource="{Binding DirectoryColleagues}">
+                            <ItemsControl ItemsSource="{Binding Colleagues}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="vm:DirectoryMemberItemViewModel">
                                         <Border Padding="8,7" Margin="0,1" CornerRadius="8">
@@ -1036,9 +1036,9 @@
         <!-- Room Modals (Mute Duration, Add Members, Edit Group Profile, Share, Message Details) -->
         <Grid DataContext="{Binding ActiveWorkspace}"
               x:DataType="vm:WorkspaceViewModel">
-            <views:MuteConversationModalView IsVisible="{Binding IsMuteModalOpen, FallbackValue=False}" />
+            <views:MuteConversationModalView DataContext="{Binding MuteModal}" IsVisible="{Binding IsOpen, FallbackValue=False}" />
             <views:AddRoomMembersModalView DataContext="{Binding AddMembersModal}" IsVisible="{Binding IsOpen, FallbackValue=False}" />
-            <views:EditRoomProfileModalView IsVisible="{Binding IsEditRoomProfileOpen, FallbackValue=False}" />
+            <views:EditRoomProfileModalView DataContext="{Binding EditRoomProfileModal}" IsVisible="{Binding IsOpen, FallbackValue=False}" />
             <views:ShareMessageModalView DataContext="{Binding ShareModal}"
                                          IsVisible="{Binding IsOpen, FallbackValue=False}" />
             <Border IsVisible="{Binding IsMessageDetailsOpen, FallbackValue=False}"

@@ -17,9 +17,9 @@ public sealed partial class MuteConversationModalView : UserControl
 
     private void OnBackdropPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (ReferenceEquals(e.Source, sender) && this.DataContext is WorkspaceViewModel vm)
+        if (ReferenceEquals(e.Source, sender) && this.DataContext is MuteConversationModalViewModel vm)
         {
-            vm.CloseMuteModalCommand.Execute(null);
+            vm.CloseCommand.Execute(null);
         }
     }
 }

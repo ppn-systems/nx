@@ -40,21 +40,11 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private readonly RoomDraftStore _draftStore = new();
     private readonly List<Guid> _pendingMentionIds = [];
     private Func<Task<string?>>? _clipboardTextProvider;
-    private bool _autoRestoreDrafts = true;
-    private bool _sendReadReceipts = true;
-    private bool _sendTypingIndicator = true;
-    private bool _autoPreloadMediaOnSync = true;
-    private bool _suggestClipboardLinks;
-    private bool _enableMentionSuggestions = true;
-    private bool _enableQuickReplySuggestions = true;
-    private bool _enableEmojiShortcuts = true;
+    private WorkspacePreferences _prefs = new();
     private bool _lastSentTypingState;
-    private readonly List<ConversationMemberItem> _allDirectoryColleagues = [];
     private Guid _lastTypingRoomId;
     private string _dismissedClipboardUrl = string.Empty;
     private bool _suppressSelectionCallback;
-    private PickedMediaFile? _newGroupAvatarFile;
-    private Guid? _preselectedPeerForNewGroup;
     private bool _disposed;
     private IReadOnlyList<ChannelAccountNoticeItem> _channelAccountNotices = [];
 
@@ -151,6 +141,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
                 IReadOnlyList<ConversationMemberItem> members = await this.ReloadActiveRoomMembersAsync(ct).ConfigureAwait(true);
                 this.ActiveRoomMemberCountText = _loc.FormatMemberCount(members.Count);
             });
+        this.MuteModal = new MuteConversationModalViewModel(_session, _loc, _time, () => _cache.FindRoom(this.ActiveRoomId), this.ApplyRoomMuteChanged);
+        this.EditRoomProfileModal = new EditRoomProfileModalViewModel(_session, _loc, () => this.ActiveRoomId, () => _cache.FindRoom(this.ActiveRoomId), ct => _filePickerService.PickImageAsync(ct), this.ApplyRoomProfileSaved);
+        this.CreateGroupModal = new CreateGroupModalViewModel(_session, _loc, () => this.Account.MemberId, ct => _filePickerService.PickImageAsync(ct), created => _cache.InsertRoom(0, created), this.OpenCreatedGroupAsync);
         _avatars = new AvatarBytesHydrator(_session, _dispatcher);
         this.Contacts = new ContactsViewModel(
             _session,
@@ -182,6 +175,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             this.OnContactsSnapshotApplied,
             this.RequestAvatar,
             this.TryGetAvatar);
+        this.NewDirectChatModal = new NewDirectChatModalViewModel(_session, _loc, () => this.Account, this.StartDirectChatAsync, id => this.Contacts.GetRelationship(id), (id, greeting) => this.SendFriendRequestToPeerAsync(id, greeting, "directory"), () => this.Contacts.RefreshAsync());
         this.PhotoViewer = new PhotoViewerViewModel(
             _loc,
             this.DownloadPhotoBytesForViewerAsync,
@@ -235,6 +229,18 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     /// <summary>Add Members modal controller for the active group or channel.</summary>
     public AddRoomMembersModalViewModel AddMembersModal { get; }
 
+    /// <summary>Mute Conversation duration modal and the unmute shortcut of the active room.</summary>
+    public MuteConversationModalViewModel MuteModal { get; }
+
+    /// <summary>Edit Group Profile modal (name, topic, avatar) of the active group or channel.</summary>
+    public EditRoomProfileModalViewModel EditRoomProfileModal { get; }
+
+    /// <summary>Create Group modal: invite-only group with selected colleagues and optional avatar.</summary>
+    public CreateGroupModalViewModel CreateGroupModal { get; }
+
+    /// <summary>New 1-1 Direct Chat colleague picker with friend-request actions.</summary>
+    public NewDirectChatModalViewModel NewDirectChatModal { get; }
+
     /// <summary>Intra-organization Contacts, Joined Groups, Friend Requests &amp; Group Invitations controller.</summary>
     public ContactsViewModel Contacts { get; }
 
@@ -243,9 +249,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     /// <summary>Colleagues available in the Send Contact Card modal.</summary>
     public ObservableRangeList<DirectoryMemberItemViewModel> ContactCardCandidates { get; } = [];
-
-    /// <summary>Colleagues matching <see cref="NewDirectChatSearchQuery"/> inside the New Direct Chat modal.</summary>
-    public ObservableRangeList<DirectoryMemberItemViewModel> DirectoryColleagues { get; } = [];
 
     /// <summary>Signed-in account and server descriptor for this scope.</summary>
     public ServerAccountDescriptor Account => _session.Account;
@@ -480,45 +483,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     [NotifyPropertyChangedFor(nameof(HasMessengerWindowStatus))]
     public partial string DetailsMessengerWindow { get; set; } = string.Empty;
 
-    /// <summary>True when the Create Channel modal overlay is visible.</summary>
-    [ObservableProperty]
-    public partial bool IsCreateChannelOpen { get; set; }
-
-    /// <summary>New group name in the Create Group modal.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanConfirmCreateGroup))]
-    public partial string NewChannelName { get; set; } = string.Empty;
-
-    /// <summary>New group description in the Create Group modal.</summary>
-    [ObservableProperty]
-    public partial string NewChannelTopic { get; set; } = string.Empty;
-
-    /// <summary>Selected preview image bytes for the new group avatar.</summary>
-    [ObservableProperty]
-    public partial byte[]? NewGroupAvatarBytes { get; set; }
-
-    /// <summary>Search filter for colleague selection inside the Create Group modal.</summary>
-    [ObservableProperty]
-    public partial string NewGroupMemberSearchQuery { get; set; } = string.Empty;
-
-    /// <summary>True when the new group has a non-empty name.</summary>
-    public bool CanConfirmCreateGroup => !string.IsNullOrWhiteSpace(this.NewChannelName);
-
-    /// <summary>Filtered colleagues available to invite inside the Create Group modal.</summary>
-    public ObservableRangeList<AddMemberCandidateViewModel> NewGroupMemberCandidates { get; } = [];
-
-    /// <summary>True when the New 1-1 Direct Chat colleague picker modal is visible.</summary>
-    [ObservableProperty]
-    public partial bool IsNewDirectChatOpen { get; set; }
-
-    /// <summary>Search filter inside the New 1-1 Direct Chat modal.</summary>
-    [ObservableProperty]
-    public partial string NewDirectChatSearchQuery { get; set; } = string.Empty;
-
-    /// <summary>True when no colleagues match <see cref="NewDirectChatSearchQuery"/>.</summary>
-    [ObservableProperty]
-    public partial bool HasNoDirectoryColleagues { get; set; }
-
     /// <summary>When <see langword="true"/>, Enter sends messages; when <see langword="false"/>, Ctrl+Enter sends.</summary>
     [ObservableProperty]
     public partial bool SendOnEnter { get; set; } = true;
@@ -747,23 +711,18 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     {
         ArgumentNullException.ThrowIfNull(preferences);
 
+        WorkspacePreferences previous = _prefs;
+        WorkspacePreferences next = WorkspacePreferences.From(preferences);
         bool onlineStatusChanged = this.ShowSelfOnlineStatus != preferences.ShowOnlineStatus;
-        bool preloadChanged = _autoPreloadMediaOnSync != preferences.AutoPreloadMediaOnSync;
-        bool suggestLinksEnabledNow = !_suggestClipboardLinks && preferences.SuggestClipboardLinks;
+        bool preloadChanged = previous.AutoPreloadMediaOnSync != next.AutoPreloadMediaOnSync;
+        bool suggestLinksEnabledNow = !previous.SuggestClipboardLinks && next.SuggestClipboardLinks;
 
         this.SendOnEnter = preferences.SendOnEnter;
         this.UseConversationTintBackground = preferences.UseConversationTintBackground;
         this.ShowSelfOnlineStatus = preferences.ShowOnlineStatus;
-        _autoRestoreDrafts = preferences.AutoRestoreDrafts;
-        _sendReadReceipts = preferences.SendReadReceipts;
-        _sendTypingIndicator = preferences.SendTypingIndicator;
-        _autoPreloadMediaOnSync = preferences.AutoPreloadMediaOnSync;
-        _suggestClipboardLinks = preferences.SuggestClipboardLinks;
-        _enableMentionSuggestions = preferences.EnableMentionSuggestions;
-        _enableQuickReplySuggestions = preferences.EnableQuickReplySuggestions;
-        _enableEmojiShortcuts = preferences.EnableEmojiShortcuts;
+        _prefs = next;
 
-        if (!_autoRestoreDrafts)
+        if (!_prefs.AutoRestoreDrafts)
         {
             foreach (Guid draftRoomId in _draftStore.RoomIds.ToArray())
             {
@@ -773,7 +732,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             _draftStore.ClearAll();
         }
 
-        if (!_suggestClipboardLinks)
+        if (!_prefs.SuggestClipboardLinks)
         {
             this.SuggestedClipboardLink = string.Empty;
         }
@@ -836,7 +795,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             IReadOnlyList<ConversationLabelItem> cachedLabels = await _session.LoadCachedLabelsAsync(ct).ConfigureAwait(true);
             IReadOnlyDictionary<Guid, string> savedPaths = await _session.LoadSavedAttachmentPathsAsync(ct).ConfigureAwait(true);
             _cache.LoadSavedAttachmentPaths(savedPaths);
-            if (_autoRestoreDrafts)
+            if (_prefs.AutoRestoreDrafts)
             {
                 IReadOnlyDictionary<Guid, RoomDraftState> drafts = await _session.LoadDraftsAsync(ct).ConfigureAwait(true);
                 _draftStore.Load(drafts);
@@ -1047,7 +1006,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             return;
         }
 
-        if (_sendReadReceipts)
+        if (_prefs.SendReadReceipts)
         {
             await _session.MarkReadAsync(room.RoomId, room.LastSeq, ct).ConfigureAwait(true);
         }
