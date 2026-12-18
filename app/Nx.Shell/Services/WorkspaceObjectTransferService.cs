@@ -2,6 +2,9 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
@@ -19,6 +22,7 @@ internal sealed class WorkspaceObjectTransferService : IDisposable
 {
     private readonly IStorageSocketClient _socket;
     private readonly SidecarStorageHttpClient _storageClient;
+    private readonly ConcurrentDictionary<Guid, Task<byte[]?>> _inflight = new();
 
     public WorkspaceObjectTransferService(
         IStorageSocketClient socket,
@@ -70,6 +74,13 @@ internal sealed class WorkspaceObjectTransferService : IDisposable
         return (commitStatus, commitStatus == OpStatus.Ok ? ticket.ObjectId : Guid.Empty);
     }
 
+    public bool IsCached(Guid objectId) => _storageClient.Cache.Contains(objectId);
+
+    public Task<byte[]?> TryReadCachedAsync(Guid objectId, CancellationToken ct = default)
+        => objectId == Guid.Empty
+            ? Task.FromResult<byte[]?>(null)
+            : _storageClient.Cache.TryReadAsync(objectId, ct);
+
     public Task<byte[]?> DownloadBytesAsync(Guid objectId, CancellationToken ct = default)
     {
         if (objectId == Guid.Empty)
@@ -77,21 +88,57 @@ internal sealed class WorkspaceObjectTransferService : IDisposable
             return Task.FromResult<byte[]?>(null);
         }
 
-        return _storageClient.DownloadAsync(
-            objectId,
-            async token =>
-            {
-                ObjectDownloadTicketOutcome ticket = await _socket
-                    .RequestObjectDownloadAsync(objectId, token)
-                    .ConfigureAwait(false);
-                if (!ticket.IsOk || string.IsNullOrWhiteSpace(ticket.SidecarBaseUrl) || string.IsNullOrWhiteSpace(ticket.PresignTicket))
-                {
-                    return null;
-                }
+        TaskCompletionSource<byte[]?> source = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task<byte[]?> existing = _inflight.GetOrAdd(objectId, source.Task);
+        if (!ReferenceEquals(existing, source.Task))
+        {
+            return existing.WaitAsync(ct);
+        }
 
-                return (ticket.SidecarBaseUrl, ticket.PresignTicket);
-            },
-            ct);
+        _ = this.RunDownloadAsync(objectId, source);
+        return source.Task.WaitAsync(ct);
+    }
+
+    // The shared download runs with its own token so one waiter cancelling never cancels the others.
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Exception is forwarded to every waiter through the TaskCompletionSource.")]
+    private async Task RunDownloadAsync(Guid objectId, TaskCompletionSource<byte[]?> source)
+    {
+        byte[]? result = null;
+        Exception? failure = null;
+        try
+        {
+            result = await _storageClient.DownloadAsync(
+                objectId,
+                async token =>
+                {
+                    ObjectDownloadTicketOutcome ticket = await _socket
+                        .RequestObjectDownloadAsync(objectId, token)
+                        .ConfigureAwait(false);
+                    if (!ticket.IsOk || string.IsNullOrWhiteSpace(ticket.SidecarBaseUrl) || string.IsNullOrWhiteSpace(ticket.PresignTicket))
+                    {
+                        return null;
+                    }
+
+                    return (ticket.SidecarBaseUrl, ticket.PresignTicket);
+                },
+                CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            failure = ex;
+        }
+
+        // Remove only our own entry, then complete, so a failed download can be retried.
+        _ = ((ICollection<KeyValuePair<Guid, Task<byte[]?>>>)_inflight)
+            .Remove(new KeyValuePair<Guid, Task<byte[]?>>(objectId, source.Task));
+        if (failure is not null)
+        {
+            source.SetException(failure);
+        }
+        else
+        {
+            source.SetResult(result);
+        }
     }
 
     public async Task<(byte[]? AvatarBytes, byte[]? CoverBytes)> DownloadProfileMediaAsync(

@@ -18,6 +18,7 @@ public sealed partial class ShowcaseWorkspaceSession
 {
     private readonly Dictionary<Guid, MemberProfileModel> _profiles = [];
     private readonly Dictionary<Guid, byte[]> _objectBytes = [];
+    private readonly HashSet<Guid> _locallyCachedImageObjects = [];
     private readonly Dictionary<Guid, List<RoomBoardEntryItem>> _boardItems = [];
     private bool _managementSeeded;
 
@@ -545,6 +546,12 @@ public sealed partial class ShowcaseWorkspaceSession
 
         Guid objectId = this.StageShowcaseObject(file.Data);
         bool isImage = file.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
+        if (isImage)
+        {
+            // Sent images are "on this device" (mirrors the real client's upload write-through to the media cache).
+            _ = _locallyCachedImageObjects.Add(objectId);
+        }
+
         string body = string.IsNullOrWhiteSpace(captionBody) ? file.FileName : captionBody.Trim();
         ChatAttachmentPreview attachment = ChatAttachmentPreview.Create(
             objectId,
@@ -572,6 +579,16 @@ public sealed partial class ShowcaseWorkspaceSession
     {
         _ = ct;
         return Task.FromResult(_objectBytes.GetValueOrDefault(objectId));
+    }
+
+    /// <inheritdoc />
+    public bool IsObjectCachedLocally(Guid objectId) => _locallyCachedImageObjects.Contains(objectId);
+
+    /// <inheritdoc />
+    public Task<byte[]?> TryReadCachedObjectBytesAsync(Guid objectId, CancellationToken ct = default)
+    {
+        _ = ct;
+        return Task.FromResult(_locallyCachedImageObjects.Contains(objectId) ? _objectBytes.GetValueOrDefault(objectId) : null);
     }
 
     private void EnsureManagementSeeded()

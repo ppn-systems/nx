@@ -714,6 +714,11 @@ public sealed class SettingsViewModelTests
         public Task<byte[]?> DownloadObjectBytesAsync(Guid objectId, CancellationToken ct = default)
             => _inner.DownloadObjectBytesAsync(objectId, ct);
 
+        public bool IsObjectCachedLocally(Guid objectId) => false;
+
+        public Task<byte[]?> TryReadCachedObjectBytesAsync(Guid objectId, CancellationToken ct = default)
+            => Task.FromResult<byte[]?>(null);
+
         public event Action<System.Collections.Generic.IReadOnlyList<ConversationLabelItem>>? OmnichannelLabelsChanged
         {
             add => _inner.OmnichannelLabelsChanged += value;

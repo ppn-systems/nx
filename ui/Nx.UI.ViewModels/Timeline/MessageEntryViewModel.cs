@@ -386,7 +386,12 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
     public bool IsAttachmentSavedLocally => !string.IsNullOrWhiteSpace(this.LocalSavedPath);
 
     /// <summary>Localized cloud vs local availability status text for the attachment card.</summary>
-    public string AttachmentStorageStatusText => this.IsAttachmentSavedLocally ? _onDeviceStatusLabel : _onCloudStatusLabel;
+    public string AttachmentStorageStatusText => this.IsAttachmentSavedLocally || this.IsAttachmentCachedOnDevice ? _onDeviceStatusLabel : _onCloudStatusLabel;
+
+    /// <summary>True when the attachment bytes already exist in the local media disk cache.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AttachmentStorageStatusText))]
+    public partial bool IsAttachmentCachedOnDevice { get; set; }
 
     /// <summary>Starts an inline quote-reply targeting this message.</summary>
     public IRelayCommand ReplyCommand { get; }

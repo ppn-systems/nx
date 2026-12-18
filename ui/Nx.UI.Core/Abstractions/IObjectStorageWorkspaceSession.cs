@@ -14,4 +14,10 @@ public interface IObjectStorageWorkspaceSession
 {
     /// <summary>Downloads raw object bytes by <paramref name="objectId"/> using short-lived presigned URLs and local cache.</summary>
     Task<byte[]?> DownloadObjectBytesAsync(Guid objectId, CancellationToken ct = default);
+
+    /// <summary>True when the object bytes are already on this device. Synchronous file check, no network.</summary>
+    bool IsObjectCachedLocally(Guid objectId);
+
+    /// <summary>Reads object bytes from the local disk cache only; never touches the network.</summary>
+    Task<byte[]?> TryReadCachedObjectBytesAsync(Guid objectId, CancellationToken ct = default);
 }
