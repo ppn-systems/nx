@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Collections.Generic;
 
 namespace Nx.Domain.Omnichannel;
 
@@ -28,4 +29,7 @@ public sealed record OmniConversationSummary
 
     /// <summary>Gets the first 120 characters of the last non-note message body.</summary>
     public string LastMessagePreview { get; init; } = string.Empty;
+
+    /// <summary>Gets the ids of the active and archived tags currently applied to the conversation, ordered by id.</summary>
+    public IReadOnlyList<Guid> TagIds { get; init; } = [];
 }

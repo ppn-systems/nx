@@ -6,7 +6,9 @@ using System.Collections.Generic;
 using Nx.Abstractions.Omnichannel;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.QuickReplies;
 using Nx.Domain.Omnichannel.Routing;
+using Nx.Domain.Omnichannel.Tags;
 using WireChannelAccountState = Nx.Contracts.Omnichannel.ChannelAccountState;
 using WireChannelKind = Nx.Contracts.Omnichannel.ChannelKind;
 using WireDeliveryState = Nx.Contracts.Omnichannel.OmniDeliveryState;
@@ -157,6 +159,12 @@ internal static class OmnichannelWireMapper
             assignees[i] = c.AssigneeMemberIds[i];
         }
 
+        Guid[] tagIds = new Guid[summary.TagIds.Count];
+        for (int i = 0; i < tagIds.Length; i++)
+        {
+            tagIds[i] = summary.TagIds[i];
+        }
+
         return new OmniConversationWire
         {
             ConversationId = c.Id,
@@ -174,6 +182,7 @@ internal static class OmnichannelWireMapper
             LastMessagePreview = summary.LastMessagePreview,
             AssigneeMemberIds = assignees,
             LastInboundAtUnixMs = c.LastInboundAt?.ToUnixTimeMilliseconds() ?? 0,
+            TagIds = tagIds,
         };
     }
 
@@ -307,4 +316,114 @@ internal static class OmnichannelWireMapper
     }
 
     public static AgentAvailability ToDomain(OmniAgentAvailability availability) => (AgentAvailability)(byte)availability;
+
+    public static OmniTagWire ToWire(OmniTagRecord tag)
+    {
+        ArgumentNullException.ThrowIfNull(tag);
+        return new OmniTagWire
+        {
+            TagId = tag.Id,
+            Name = tag.Name,
+            ColorArgb = tag.ColorArgb,
+            SortOrder = tag.SortOrder,
+            IsArchived = tag.Archived,
+        };
+    }
+
+    public static OmniTagWire[] ToWire(IReadOnlyList<OmniTagRecord> tags)
+    {
+        ArgumentNullException.ThrowIfNull(tags);
+        OmniTagWire[] result = new OmniTagWire[tags.Count];
+        for (int i = 0; i < result.Length; i++)
+        {
+            result[i] = ToWire(tags[i]);
+        }
+
+        return result;
+    }
+
+    public static OmniQuickReplyTopicWire ToWire(OmniQuickReplyTopicRecord topic)
+    {
+        ArgumentNullException.ThrowIfNull(topic);
+        return new OmniQuickReplyTopicWire
+        {
+            TopicId = topic.Id,
+            Name = topic.Name,
+            ColorArgb = topic.ColorArgb,
+            SortOrder = topic.SortOrder,
+        };
+    }
+
+    public static OmniQuickReplyTopicWire[] ToWire(IReadOnlyList<OmniQuickReplyTopicRecord> topics)
+    {
+        ArgumentNullException.ThrowIfNull(topics);
+        OmniQuickReplyTopicWire[] result = new OmniQuickReplyTopicWire[topics.Count];
+        for (int i = 0; i < result.Length; i++)
+        {
+            result[i] = ToWire(topics[i]);
+        }
+
+        return result;
+    }
+
+    public static OmniQuickReplyWire ToWire(OmniQuickReplyRecord reply)
+    {
+        ArgumentNullException.ThrowIfNull(reply);
+        Guid[] attachments = new Guid[reply.AttachmentObjectIds.Count];
+        for (int i = 0; i < attachments.Length; i++)
+        {
+            attachments[i] = reply.AttachmentObjectIds[i];
+        }
+
+        return new OmniQuickReplyWire
+        {
+            QuickReplyId = reply.Id,
+            Scope = ToWire(reply.Scope),
+            OwnerMemberId = reply.OwnerMemberId ?? Guid.Empty,
+            TopicId = reply.TopicId ?? Guid.Empty,
+            Shortcut = reply.Shortcut,
+            Title = reply.Title,
+            Body = reply.Body,
+            AttachmentObjectIds = attachments,
+            SendImmediately = reply.SendImmediately,
+            SortOrder = reply.SortOrder,
+            UpdatedAtUnixMs = reply.UpdatedAt.ToUnixTimeMilliseconds(),
+        };
+    }
+
+    public static OmniQuickReplyWire[] ToWire(IReadOnlyList<OmniQuickReplyRecord> replies)
+    {
+        ArgumentNullException.ThrowIfNull(replies);
+        OmniQuickReplyWire[] result = new OmniQuickReplyWire[replies.Count];
+        for (int i = 0; i < result.Length; i++)
+        {
+            result[i] = ToWire(replies[i]);
+        }
+
+        return result;
+    }
+
+    public static OmniQuickReplyScope ToWire(OmniQuickReplyScopeKind scope)
+        => scope == OmniQuickReplyScopeKind.Personal ? OmniQuickReplyScope.Personal : OmniQuickReplyScope.Organization;
+
+    public static OmniQuickReplyScopeKind ToDomain(OmniQuickReplyScope scope)
+        => scope == OmniQuickReplyScope.Personal ? OmniQuickReplyScopeKind.Personal : OmniQuickReplyScopeKind.Organization;
+
+    /// <summary>Maps a quick reply from the wire. The wire owner is ignored: the service forces the caller as owner.</summary>
+    public static UpsertOmniQuickReplyCommand ToCommand(OmniQuickReplyWire wire)
+    {
+        ArgumentNullException.ThrowIfNull(wire);
+        return new UpsertOmniQuickReplyCommand
+        {
+            QuickReplyId = wire.QuickReplyId,
+            Scope = ToDomain(wire.Scope),
+            TopicId = wire.TopicId,
+            Shortcut = wire.Shortcut ?? string.Empty,
+            Title = wire.Title ?? string.Empty,
+            Body = wire.Body ?? string.Empty,
+            AttachmentObjectIds = wire.AttachmentObjectIds ?? [],
+            SendImmediately = wire.SendImmediately,
+            SortOrder = wire.SortOrder,
+        };
+    }
 }

@@ -127,4 +127,24 @@ public sealed class SqlTenantIsolationGuardTests
             Assert.Contains("$1", sql, StringComparison.Ordinal);
         }
     }
+
+    [Fact]
+    public void OmniTagAndQuickReplyStatements_AreScopedByOrganizationAndNeverAllowlisted()
+    {
+        foreach (Type sqlType in new[] { typeof(OmniTagSql), typeof(OmniQuickReplySql) })
+        {
+            FieldInfo[] statements = [.. sqlType.GetFields(BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public)
+                .Where(static f => f.IsLiteral && f.FieldType == typeof(string))];
+            Assert.NotEmpty(statements);
+
+            foreach (FieldInfo field in statements)
+            {
+                string sql = (string)field.GetValue(null)!;
+
+                Assert.False(s_globalSqlAllowlist.ContainsKey($"{sqlType.Name}.{field.Name}"), $"{sqlType.Name}.{field.Name} must not be allowlisted.");
+                Assert.Contains("organization_id", sql, StringComparison.OrdinalIgnoreCase);
+                Assert.Contains("$1", sql, StringComparison.Ordinal);
+            }
+        }
+    }
 }

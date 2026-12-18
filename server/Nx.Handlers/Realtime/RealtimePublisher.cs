@@ -22,7 +22,9 @@ using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.QuickReplies;
 using Nx.Domain.Omnichannel.Routing;
+using Nx.Domain.Omnichannel.Tags;
 using Nx.Handlers.Internal;
 using Nx.Handlers.Session;
 
@@ -505,6 +507,108 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
             {
                 // Best-effort push to one connection.
             }
+        }
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Best-effort omnichannel push; clients converge via ListOmniTags.")]
+    public async Task PublishOmniTagsChangedAsync(
+        OrganizationId organizationId,
+        IReadOnlyList<OmniTagRecord> tags,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(tags);
+
+        try
+        {
+            using PacketScope<OmniTagsChangedEvent> lease = PacketFactory<OmniTagsChangedEvent>.Acquire();
+            lease.Value.Tags = OmnichannelWireMapper.ToWire(tags);
+            await _broadcaster
+                .MulticastAsync(_groups, FormatOmnichannelGroup(organizationId), lease.Value, true, ct)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Best-effort realtime notification.
+        }
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Best-effort omnichannel push; clients converge via SyncOmniConversations.")]
+    public async Task PublishOmniConversationTagsChangedAsync(
+        OrganizationId organizationId,
+        OmniConversationSummary conversation,
+        IReadOnlyList<Guid> tagIds,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(conversation);
+        ArgumentNullException.ThrowIfNull(tagIds);
+
+        try
+        {
+            OmniAudience audience = await this.ResolveAudienceAsync(organizationId, conversation.Conversation.Id, ct).ConfigureAwait(false);
+            using PacketScope<OmniConversationChangedEvent> lease = PacketFactory<OmniConversationChangedEvent>.Acquire();
+            Nx.Contracts.Omnichannel.OmniConversationWire wire = OmnichannelWireMapper.ToGroupEventWire(conversation);
+            Guid[] ids = new Guid[tagIds.Count];
+            for (int i = 0; i < ids.Length; i++)
+            {
+                ids[i] = tagIds[i];
+            }
+
+            wire.TagIds = ids;
+            lease.Value.Conversation = wire;
+            await this.FanOutOmniAsync(organizationId, audience, lease.Value, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Best-effort realtime notification.
+        }
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Best-effort omnichannel push; clients converge via ListOmniQuickReplies.")]
+    public async Task PublishOmniQuickRepliesChangedAsync(
+        OrganizationId organizationId,
+        OmniQuickReplyScopeKind scope,
+        MemberId? ownerMemberId,
+        CancellationToken ct = default)
+    {
+        try
+        {
+            using PacketScope<OmniQuickRepliesChangedEvent> lease = PacketFactory<OmniQuickRepliesChangedEvent>.Acquire();
+            lease.Value.Scope = OmnichannelWireMapper.ToWire(scope);
+            if (scope == OmniQuickReplyScopeKind.Organization)
+            {
+                await _broadcaster
+                    .MulticastAsync(_groups, FormatOmnichannelGroup(organizationId), lease.Value, true, ct)
+                    .ConfigureAwait(false);
+                return;
+            }
+
+            // Personal quick replies may contain private snippets: only the owner's own connections hear about them.
+            if (ownerMemberId is not { } owner)
+            {
+                return;
+            }
+
+            IReadOnlyList<IConnection> connections = _registry.FindConnectionsByMember(organizationId, owner);
+            for (int i = 0; i < connections.Count; i++)
+            {
+                if (!connections[i].IsDisposed)
+                {
+                    await connections[i].SendAsync(lease.Value, true, ct).ConfigureAwait(false);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Best-effort realtime notification.
         }
     }
 
