@@ -1,0 +1,165 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Threading;
+using System.Threading.Tasks;
+using Nalix.Abstractions.Networking;
+using Nalix.Codec.Pooling;
+using Nalix.Runtime.Extensions;
+using Nx.Abstractions.Realtime;
+using Nx.Contracts.Chat;
+using Nx.Contracts.Chat.S2C;
+using Nx.Domain.Chat;
+using Nx.Domain.Identifiers;
+using Nx.Handlers.Internal;
+using Nx.Handlers.Session;
+
+namespace Nx.Handlers.Realtime;
+
+internal sealed class ChatRealtimeNotifier : IChatRealtimeNotifier, IAsyncDisposable
+{
+    private readonly IConnectionHub _hub;
+    private readonly IConnectionBroadcaster _broadcaster;
+    private readonly IConnectionGroupRegistry _groups;
+    private readonly ConnectionRegistry _registry;
+    private readonly RoomTimelineDispatch _timeline;
+
+    public ChatRealtimeNotifier(
+        IConnectionHub hub,
+        IConnectionBroadcaster broadcaster,
+        IConnectionGroupRegistry groups,
+        ConnectionRegistry registry)
+    {
+        ArgumentNullException.ThrowIfNull(hub);
+        ArgumentNullException.ThrowIfNull(broadcaster);
+        ArgumentNullException.ThrowIfNull(groups);
+        ArgumentNullException.ThrowIfNull(registry);
+        _hub = hub;
+        _broadcaster = broadcaster;
+        _groups = groups;
+        _registry = registry;
+        _timeline = new RoomTimelineDispatch(hub, broadcaster, groups);
+    }
+
+    public Task PublishRoomMessageCreatedAsync(
+        OrganizationId organizationId,
+        MessageRecord message,
+        ulong? excludeConnectionKey = null,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+
+        return _timeline.EnqueueAsync(organizationId, message, excludeConnectionKey, ct);
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Realtime room-list push is best-effort; authoritative state lives in SyncRooms.")]
+    public async Task PublishRoomListChangedAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        RoomId roomId,
+        RoomListChangeKind changeKind,
+        long lastReadSeq = 0,
+        int mentionCount = 0,
+        int metadataVersion = 0,
+        CancellationToken ct = default)
+    {
+        try
+        {
+            using PacketScope<RoomListChangedEvent> lease = PacketFactory<RoomListChangedEvent>.Acquire();
+            RoomListChangedEvent packet = lease.Value;
+            packet.RoomId = roomId.Value;
+            packet.ChangeKind = changeKind;
+            packet.LastReadSeq = lastReadSeq;
+            packet.MentionCount = mentionCount;
+            packet.MetadataVersion = metadataVersion;
+
+            await _broadcaster
+                .MulticastAsync(_groups, RealtimeGroupNames.Member(organizationId, memberId), packet, true, ct)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Best-effort realtime notification; clients converge via SyncRooms.
+        }
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Best-effort multi-device label sync; clients converge via SyncConversationLabels.")]
+    public async Task PublishConversationLabelsChangedAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        IReadOnlyList<ConversationLabelRecord> labels,
+        ulong? excludeConnectionKey = null,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(labels);
+
+        IReadOnlyList<IConnection> connections = _registry.FindConnectionsByMember(organizationId, memberId);
+        if (connections.Count == 0)
+        {
+            return;
+        }
+
+        IConnection? excluded = excludeConnectionKey is { } excludeId
+            ? _hub.GetConnection(excludeId)
+            : null;
+        ConversationLabelWire[] wireLabels = ChatWireMapper.ToWireLabels(labels);
+        for (int i = 0; i < connections.Count; i++)
+        {
+            IConnection connection = connections[i];
+            if (connection.IsDisposed || ReferenceEquals(connection, excluded))
+            {
+                continue;
+            }
+
+            try
+            {
+                using PacketScope<ConversationLabelsChangedEvent> lease = PacketFactory<ConversationLabelsChangedEvent>.Acquire();
+                lease.Value.Labels = wireLabels;
+                await connection.SendAsync(lease.Value, true, ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                // Best-effort label sync push.
+            }
+        }
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Best-effort contacts push; clients converge via SyncContacts.")]
+    public async Task PublishContactsChangedAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        ContactsChangeKind changeKind,
+        Guid subjectId,
+        CancellationToken ct = default)
+    {
+        try
+        {
+            using PacketScope<ContactsChangedEvent> lease = PacketFactory<ContactsChangedEvent>.Acquire();
+            ContactsChangedEvent packet = lease.Value;
+            packet.ChangeKind = changeKind;
+            packet.SubjectId = subjectId;
+
+            await _broadcaster
+                .MulticastAsync(_groups, RealtimeGroupNames.Member(organizationId, memberId), packet, true, ct)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Best-effort realtime notification; clients converge via SyncContacts.
+        }
+    }
+
+    public ValueTask DisposeAsync() => _timeline.DisposeAsync();
+}
