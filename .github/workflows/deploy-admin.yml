@@ -1,0 +1,162 @@
+name: Deploy admin portal
+
+# Manual only (owner's packaging rule: never build or deploy the portal on push).
+# Publishes wasm/Nx.Web as a static site to Cloudflare Pages (Direct Upload).
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Target environment"
+        required: true
+        type: choice
+        default: staging
+        options: [staging, production]
+      ref:
+        description: "Git ref (branch, tag or SHA) to deploy; empty = the branch this run was started from"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-admin-${{ inputs.target }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 1
+
+jobs:
+  deploy:
+    name: Deploy admin portal (${{ inputs.target }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: ${{ inputs.target }}
+    env:
+      TARGET: ${{ inputs.target }}
+      # Public values shipped to every browser: variables, not secrets.
+      ADMIN_PAGES_PROJECT: ${{ vars.ADMIN_PAGES_PROJECT }}
+      ADMIN_WEBSOCKET_URL: ${{ vars.ADMIN_WEBSOCKET_URL }}
+      ADMIN_SERVER_PUBLIC_KEY: ${{ vars.ADMIN_SERVER_PUBLIC_KEY }}
+      ADMIN_ORGANIZATION_SLUG: ${{ vars.ADMIN_ORGANIZATION_SLUG }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+
+      - name: Resolve ref and guard production
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          sha="$(git rev-parse HEAD)"
+          echo "COMMIT_SHA=$sha" >> "$GITHUB_ENV"
+          echo "BUILD_ID=${sha:0:12}" >> "$GITHUB_ENV"
+          if [ "$TARGET" = "production" ]; then
+            git fetch --quiet origin "$DEFAULT_BRANCH"
+            if ! git merge-base --is-ancestor "$sha" "origin/$DEFAULT_BRANCH"; then
+              echo "::error::Production deploys must come from the default branch ($DEFAULT_BRANCH); commit ${sha:0:12} is not on it."
+              exit 1
+            fi
+          fi
+
+      - name: Validate runtime configuration
+        run: |
+          set -euo pipefail
+          fail=0
+          if [ -z "${ADMIN_PAGES_PROJECT:-}" ]; then
+            echo "::error::Variable ADMIN_PAGES_PROJECT is missing"; fail=1
+          fi
+          case "${ADMIN_WEBSOCKET_URL:-}" in
+            wss://?*) ;;
+            *) echo "::error::Variable ADMIN_WEBSOCKET_URL must start with wss://"; fail=1 ;;
+          esac
+          if ! printf '%s' "${ADMIN_SERVER_PUBLIC_KEY:-}" | grep -Eq '^[0-9a-fA-F]{64}$'; then
+            echo "::error::Variable ADMIN_SERVER_PUBLIC_KEY must be exactly 64 hexadecimal characters"; fail=1
+          fi
+          exit "$fail"
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Configure GitHub NuGet source
+        env:
+          GH_PKG_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN || github.token }}
+        run: |
+          dotnet nuget add source "https://nuget.pkg.github.com/phcnguyen/index.json" \
+            --name github \
+            --username phcnguyen \
+            --password "$GH_PKG_TOKEN" \
+            --store-password-in-clear-text
+
+      - name: Publish portal
+        run: dotnet publish wasm/Nx.Web/Nx.Web.csproj -c Release -o out "-p:AdminBuildId=$BUILD_ID"
+
+      - name: Write runtime configuration
+        run: |
+          set -euo pipefail
+          jq -n \
+            --arg url "$ADMIN_WEBSOCKET_URL" \
+            --arg key "$ADMIN_SERVER_PUBLIC_KEY" \
+            --arg org "${ADMIN_ORGANIZATION_SLUG:-}" \
+            '{Server: {WebSocketUrl: $url, PublicKeyHex: $key, OrganizationSlug: $org}}' \
+            > out/wwwroot/appsettings.json
+
+      - name: Validate output
+        run: |
+          set -euo pipefail
+          root=out/wwwroot
+          fail=0
+          for f in _headers _redirects service-worker.js service-worker-assets.js index.html version.json appsettings.json; do
+            [ -f "$root/$f" ] || { echo "::error::Missing $root/$f"; fail=1; }
+          done
+          [ "$fail" -eq 0 ] || exit 1
+          grep -q "$BUILD_ID" "$root/version.json" || { echo "::error::version.json does not contain build id $BUILD_ID"; fail=1; }
+          grep -q "$BUILD_ID" "$root/index.html" || { echo "::error::index.html does not contain build id $BUILD_ID"; fail=1; }
+          if grep -oE '<script[^>]*>' "$root/index.html" | grep -v 'src=' | grep -q .; then
+            echo "::error::index.html contains an inline <script> (blocked by the CSP)"; fail=1
+          fi
+          if grep -oE '<script[^>]*src=[^>]*>[[:space:]]*[^[:space:]<]' "$root/index.html" | grep -q .; then
+            echo "::error::index.html has a <script> tag with inline content"; fail=1
+          fi
+          if [ -n "$(find out -name 'appsettings.Development.json' -print -quit)" ]; then
+            echo "::error::appsettings.Development.json is in the output"; fail=1
+          fi
+          jq -e '.Server.WebSocketUrl | startswith("wss://")' "$root/appsettings.json" > /dev/null || { echo "::error::appsettings.json has a bad WebSocketUrl"; fail=1; }
+          exit "$fail"
+
+      - name: Deploy to Cloudflare Pages
+        id: pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: >-
+            pages deploy out/wwwroot
+            --project-name=${{ vars.ADMIN_PAGES_PROJECT }}
+            --branch=${{ inputs.target == 'production' && 'main' || 'staging' }}
+            --commit-hash=${{ env.COMMIT_SHA }}
+            --commit-dirty=true
+
+      - name: Job summary
+        env:
+          DEPLOYMENT_URL: ${{ steps.pages.outputs.deployment-url }}
+          REF_INPUT: ${{ inputs.ref }}
+        run: |
+          {
+            echo "## Admin portal deployed"
+            echo ""
+            echo "| | |"
+            echo "|:--|:--|"
+            echo "| Target | \`$TARGET\` |"
+            echo "| Ref | \`${REF_INPUT:-$GITHUB_REF_NAME}\` (\`${COMMIT_SHA:0:12}\`) |"
+            echo "| Build id | \`$BUILD_ID\` |"
+            echo "| WebSocket URL | \`$ADMIN_WEBSOCKET_URL\` |"
+            echo "| Deployment URL | ${DEPLOYMENT_URL:-n/a} |"
+          } >> "$GITHUB_STEP_SUMMARY"

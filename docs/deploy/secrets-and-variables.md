@@ -40,6 +40,8 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `FCM_SERVICE_ACCOUNT_JSON_B64` | Secret | Required for push | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
 | `APNS_AUTH_KEY_P8_B64` | Secret | Required for push | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
 | `WNS_CLIENT_SECRET` | Secret | Required for push | Nx.FCM | Xem `push-providers.md` | chuỗi do Microsoft cấp |
+| `CLOUDFLARE_API_TOKEN` | Secret | Required for admin portal | deploy-admin.yml | Cloudflare → My Profile → API Tokens → chỉ quyền `Account · Cloudflare Pages · Edit` (xem `admin-portal.md`) | `xxxxxxxx…` (40 ký tự) |
+| `CLOUDFLARE_ACCOUNT_ID` | Secret | Required for admin portal | deploy-admin.yml | Cloudflare dashboard → Workers & Pages → Account ID | chuỗi hex 32 ký tự |
 
 ### Variables
 
@@ -68,6 +70,10 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `APNS_BUNDLE_ID` | Variable | Required for push | Nx.FCM | Bundle id của app macOS | `com.example.nx` |
 | `APNS_USE_SANDBOX` | Variable | Required for push | Nx.FCM | `true` cho staging | `false` |
 | `WNS_CLIENT_ID` | Variable | Required for push | Nx.FCM | Microsoft Partner Center → app → WNS | `ms-app://…` |
+| `ADMIN_PAGES_PROJECT` | Variable | Required for admin portal | deploy-admin.yml | Tên project Cloudflare Pages (Direct Upload) của environment | `nx-admin-staging` |
+| `ADMIN_WEBSOCKET_URL` | Variable | Required for admin portal | deploy-admin.yml | URL `wss://` công khai của `Nx.Host` qua tunnel (phải bắt đầu bằng `wss://`) | `wss://nx-staging.example.com/ws/` |
+| `ADMIN_SERVER_PUBLIC_KEY` | Variable | Required for admin portal | deploy-admin.yml | Khóa công khai X25519 của `Nx.Host` (64 ký tự hex, log khi khởi động); khác nhau theo environment | `0123456789abcdef…` (64 hex, ví dụ giả) |
+| `ADMIN_ORGANIZATION_SLUG` | Variable | Optional | deploy-admin.yml | Slug tổ chức điền sẵn ở form đăng nhập; bỏ trống thì form hỏi | `acme` |
 
 ## Environment `production`
 
@@ -93,6 +99,8 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `FCM_SERVICE_ACCOUNT_JSON_B64` | Secret | Required for push | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
 | `APNS_AUTH_KEY_P8_B64` | Secret | Required for push | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
 | `WNS_CLIENT_SECRET` | Secret | Required for push | Nx.FCM | Xem `push-providers.md` | chuỗi do Microsoft cấp |
+| `CLOUDFLARE_API_TOKEN` | Secret | Required for admin portal | deploy-admin.yml | Cloudflare → My Profile → API Tokens → chỉ quyền `Account · Cloudflare Pages · Edit` (xem `admin-portal.md`) | `xxxxxxxx…` (40 ký tự) |
+| `CLOUDFLARE_ACCOUNT_ID` | Secret | Required for admin portal | deploy-admin.yml | Cloudflare dashboard → Workers & Pages → Account ID | chuỗi hex 32 ký tự |
 
 ### Variables
 
@@ -121,5 +129,9 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `APNS_BUNDLE_ID` | Variable | Required for push | Nx.FCM | Bundle id của app macOS | `com.example.nx` |
 | `APNS_USE_SANDBOX` | Variable | Required for push | Nx.FCM | `true` cho staging | `false` |
 | `WNS_CLIENT_ID` | Variable | Required for push | Nx.FCM | Microsoft Partner Center → app → WNS | `ms-app://…` |
+| `ADMIN_PAGES_PROJECT` | Variable | Required for admin portal | deploy-admin.yml | Tên project Cloudflare Pages (Direct Upload) của environment | `nx-admin-staging` |
+| `ADMIN_WEBSOCKET_URL` | Variable | Required for admin portal | deploy-admin.yml | URL `wss://` công khai của `Nx.Host` qua tunnel (phải bắt đầu bằng `wss://`) | `wss://nx-staging.example.com/ws/` |
+| `ADMIN_SERVER_PUBLIC_KEY` | Variable | Required for admin portal | deploy-admin.yml | Khóa công khai X25519 của `Nx.Host` (64 ký tự hex, log khi khởi động); khác nhau theo environment | `0123456789abcdef…` (64 hex, ví dụ giả) |
+| `ADMIN_ORGANIZATION_SLUG` | Variable | Optional | deploy-admin.yml | Slug tổ chức điền sẵn ở form đăng nhập; bỏ trống thì form hỏi | `acme` |
 
 Environment `production` phải bật **Required reviewers** (Settings → Environments → production); workflow `deploy.yml` không và không được bỏ qua bước phê duyệt này.
