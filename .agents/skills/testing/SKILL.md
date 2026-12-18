@@ -54,6 +54,7 @@ Tests are the only proof that org isolation, the wire contract, and the push-pri
   **fresh database cloned from a migrated template** (`CREATE DATABASE t_x TEMPLATE nx_template`), or in a transaction that is rolled back.
   Never truncate shared tables between parallel tests. The container image pins the same major version as production. TBD: the PG major version (17 or 18).
 - **SeaweedFS**: one container per assembly, with a unique bucket per test. Assert that the bucket is private (anonymous GET → 403) and that presigned URLs expire.
+  Integration tests start their own Testcontainers; `deploy/docker-compose.dev.yml` is for manual local runs only and tests must not depend on it.
 - **In-process Nalix server**: build a real host with the real handlers via
   `NetworkApplication.CreateBuilder()` → `UseLogger(...)` → `MapTcp<TProtocol>().OnPort(port)` → `MapHandlers<TController>()` → `Build()` → `await ActivateAsync()`.
   Connect with the Nalix SDK `TcpSession` (pattern verified in Nalix integration tests; check signatures before copying).
