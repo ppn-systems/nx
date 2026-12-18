@@ -186,9 +186,15 @@ public sealed class ProfileAndRoomDetailsTests
                     };
 
                     window.Show();
-                    window.UpdateLayout();
-                    Assert.True(view.Bounds.Width > 0);
-                    window.Close();
+                    try
+                    {
+                        window.UpdateLayout();
+                        Assert.True(view.Bounds.Width > 0);
+                    }
+                    finally
+                    {
+                        window.Close();
+                    }
                 }
 
                 return true;
@@ -261,31 +267,37 @@ public sealed class ProfileAndRoomDetailsTests
                 };
 
                 window.Show();
-                window.UpdateLayout();
-
-                HashSet<Color> distinctTagColors = [];
-                for (int i = 0; i < tagControls.Count; i++)
+                try
                 {
-                    PathIcon? icon = tagControls[i].FindControl<PathIcon>("TagIcon");
-                    Assert.NotNull(icon);
-                    ISolidColorBrush? solid = icon.Foreground as ISolidColorBrush;
-                    Assert.NotNull(solid);
-                    _ = distinctTagColors.Add(solid.Color);
+                    window.UpdateLayout();
+
+                    HashSet<Color> distinctTagColors = [];
+                    for (int i = 0; i < tagControls.Count; i++)
+                    {
+                        PathIcon? icon = tagControls[i].FindControl<PathIcon>("TagIcon");
+                        Assert.NotNull(icon);
+                        ISolidColorBrush? solid = icon.Foreground as ISolidColorBrush;
+                        Assert.NotNull(solid);
+                        _ = distinctTagColors.Add(solid.Color);
+                    }
+
+                    Assert.Equal(8, distinctTagColors.Count);
+
+                    HashSet<IBrush?> distinctAvatarBrushes = [];
+                    for (int i = 0; i < avatarControls.Count; i++)
+                    {
+                        Border? circle = avatarControls[i].FindControl<Border>("CircleBorder");
+                        Assert.NotNull(circle);
+                        Assert.NotNull(circle.Background);
+                        _ = distinctAvatarBrushes.Add(circle.Background);
+                    }
+
+                    Assert.Equal(6, distinctAvatarBrushes.Count);
                 }
-
-                Assert.Equal(8, distinctTagColors.Count);
-
-                HashSet<IBrush?> distinctAvatarBrushes = [];
-                for (int i = 0; i < avatarControls.Count; i++)
+                finally
                 {
-                    Border? circle = avatarControls[i].FindControl<Border>("CircleBorder");
-                    Assert.NotNull(circle);
-                    Assert.NotNull(circle.Background);
-                    _ = distinctAvatarBrushes.Add(circle.Background);
+                    window.Close();
                 }
-
-                Assert.Equal(6, distinctAvatarBrushes.Count);
-                window.Close();
                 return true;
             },
             CancellationToken.None).ConfigureAwait(true);
@@ -346,9 +358,15 @@ public sealed class ProfileAndRoomDetailsTests
                     };
 
                     window.Show();
-                    window.UpdateLayout();
-                    Assert.True(view.Bounds.Width > 0);
-                    window.Close();
+                    try
+                    {
+                        window.UpdateLayout();
+                        Assert.True(view.Bounds.Width > 0);
+                    }
+                    finally
+                    {
+                        window.Close();
+                    }
                 }
 
                 return true;
