@@ -29,6 +29,10 @@ public sealed class WebSocketOriginIntegrationTests
         => Assert.Equal(WebSocketState.None, await UpgradeAsync([AllowedOrigin], "https://evil.example").ConfigureAwait(true));
 
     [Fact]
+    public async Task Upgrade_OriginWithDifferentCase_IsAcceptedByNalix()
+        => Assert.Equal(WebSocketState.Open, await UpgradeAsync([AllowedOrigin], "https://ADMIN.example.com").ConfigureAwait(true));
+
+    [Fact]
     public async Task Upgrade_NoOriginHeader_Succeeds()
         => Assert.Equal(WebSocketState.Open, await UpgradeAsync([AllowedOrigin], origin: null).ConfigureAwait(true));
 

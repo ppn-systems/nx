@@ -151,6 +151,7 @@ internal static class Startup
                 o.Port = options.WebSocketPort;
                 o.Path = normalizedPath;
                 o.AllowedOrigins = string.Join(',', options.WebSocketAllowedOrigins);
+                o.AllowMissingOrigin = true; // Native clients send no Origin header; keep them accepted even if Nalix's default changes.
             })
             .Configure<ConnectionGuardOptions>(o => o.MaxConnections = options.MaxConnections)
             .MapHandlers(() => new WireHelloHandlers(registry));
@@ -245,18 +246,4 @@ internal static class Startup
 
     internal static string GetServerPublicKeyHex()
         => Convert.ToHexStringLower(HandshakeHandlers.ServerPublicKey.AsSpan());
-}
-
-/// <summary>
-/// AOT-safe <see cref="LoggerMessage.Define(LogLevel, EventId, string)"/> delegate for WebSocket origin configuration.
-/// </summary>
-internal static class OriginLogging
-{
-    private static readonly Action<ILogger, string, Exception?> s_allowedOriginsNotConfigured = LoggerMessage.Define<string>(
-        LogLevel.Warning,
-        new EventId(3, nameof(AllowedOriginsNotConfigured)),
-        "Browser clients from any origin are accepted until {VariableName} is set.");
-
-    public static void AllowedOriginsNotConfigured(this ILogger logger, string variableName)
-        => s_allowedOriginsNotConfigured(logger, variableName, null);
 }
