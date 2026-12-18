@@ -21,17 +21,15 @@ namespace Nx.Application.Chat;
 
 /// <summary>
 /// Application service managing intra-organization contacts, friend requests,
-/// group invitations, and stranger direct-messaging privacy.
+/// room-invitation delegation, and stranger direct-messaging privacy.
 /// </summary>
 public sealed class ContactRelationshipService : IContactRelationshipService
 {
     private readonly IFriendshipStore _friendshipStore;
     private readonly IDirectMessagePolicyStore _directMessagePolicyStore;
     private readonly IRoomInvitationStore _invitationStore;
-    private readonly IRoomStore _roomStore;
-    private readonly IRoomPreferenceStore? _roomPreferenceStore;
     private readonly IMemberDirectoryReader _memberDirectory;
-    private readonly IRealtimeGroupManager _realtimeGroups;
+    private readonly IRoomInvitationService _invitations;
     private readonly IChatRealtimeNotifier _chatNotifier;
     private readonly TimeProvider _time;
 
@@ -40,29 +38,24 @@ public sealed class ContactRelationshipService : IContactRelationshipService
         IFriendshipStore friendshipStore,
         IDirectMessagePolicyStore directMessagePolicyStore,
         IRoomInvitationStore invitationStore,
-        IRoomStore roomStore,
         IMemberDirectoryReader memberDirectory,
-        IRealtimeGroupManager realtimeGroups,
         IChatRealtimeNotifier chatNotifier,
-        TimeProvider time,
-        IRoomPreferenceStore? roomPreferenceStore = null)
+        IRoomInvitationService invitations,
+        TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(friendshipStore);
         ArgumentNullException.ThrowIfNull(directMessagePolicyStore);
         ArgumentNullException.ThrowIfNull(invitationStore);
-        ArgumentNullException.ThrowIfNull(roomStore);
         ArgumentNullException.ThrowIfNull(memberDirectory);
-        ArgumentNullException.ThrowIfNull(realtimeGroups);
         ArgumentNullException.ThrowIfNull(chatNotifier);
+        ArgumentNullException.ThrowIfNull(invitations);
         ArgumentNullException.ThrowIfNull(time);
 
         _friendshipStore = friendshipStore;
         _directMessagePolicyStore = directMessagePolicyStore;
         _invitationStore = invitationStore;
-        _roomStore = roomStore;
-        _roomPreferenceStore = roomPreferenceStore;
         _memberDirectory = memberDirectory;
-        _realtimeGroups = realtimeGroups;
+        _invitations = invitations;
         _chatNotifier = chatNotifier;
         _time = time;
     }
@@ -70,10 +63,7 @@ public sealed class ContactRelationshipService : IContactRelationshipService
     /// <inheritdoc />
     public async Task<SyncContactsResult> SyncContactsAsync(RequestContext context, CancellationToken ct = default)
     {
-        MemberRecord? caller = await OrganizationMemberValidator
-            .GetActiveCallerAsync(_memberDirectory, context, ct)
-            .ConfigureAwait(false);
-        if (caller is null)
+        if (!await this.IsActiveCallerAsync(context, ct).ConfigureAwait(false))
         {
             return new SyncContactsResult { Status = OpStatus.Forbidden };
         }
@@ -113,7 +103,7 @@ public sealed class ContactRelationshipService : IContactRelationshipService
         string source,
         CancellationToken ct = default)
     {
-        if (targetMemberId.IsEmpty || targetMemberId == context.MemberId)
+        if (!ContactDomainPolicy.IsValidPeer(context.MemberId, targetMemberId))
         {
             return new SendFriendRequestResult { Status = OpStatus.Invalid };
         }
@@ -127,10 +117,7 @@ public sealed class ContactRelationshipService : IContactRelationshipService
             return new SendFriendRequestResult { Status = OpStatus.Invalid };
         }
 
-        MemberRecord? caller = await OrganizationMemberValidator
-            .GetActiveCallerAsync(_memberDirectory, context, ct)
-            .ConfigureAwait(false);
-        if (caller is null)
+        if (!await this.IsActiveCallerAsync(context, ct).ConfigureAwait(false))
         {
             return new SendFriendRequestResult { Status = OpStatus.Forbidden };
         }
@@ -196,18 +183,9 @@ public sealed class ContactRelationshipService : IContactRelationshipService
             return new SendFriendRequestResult { Status = OpStatus.Conflict };
         }
 
-        await _chatNotifier.PublishContactsChangedAsync(
-            context.OrganizationId,
-            targetMemberId,
-            ContactsChangeKind.FriendRequestReceived,
-            requestId.Value,
-            ct).ConfigureAwait(false);
-        await _chatNotifier.PublishContactsChangedAsync(
-            context.OrganizationId,
-            context.MemberId,
-            ContactsChangeKind.FriendRequestUpdated,
-            requestId.Value,
-            ct).ConfigureAwait(false);
+        await this.PublishToBothAsync(
+            context.OrganizationId, targetMemberId, context.MemberId,
+            ContactsChangeKind.FriendRequestReceived, ContactsChangeKind.FriendRequestUpdated, requestId.Value, requestId.Value, ct).ConfigureAwait(false);
 
         return new SendFriendRequestResult
         {
@@ -229,10 +207,7 @@ public sealed class ContactRelationshipService : IContactRelationshipService
             return OpStatus.Invalid;
         }
 
-        MemberRecord? caller = await OrganizationMemberValidator
-            .GetActiveCallerAsync(_memberDirectory, context, ct)
-            .ConfigureAwait(false);
-        if (caller is null)
+        if (!await this.IsActiveCallerAsync(context, ct).ConfigureAwait(false))
         {
             return OpStatus.Forbidden;
         }
@@ -248,18 +223,9 @@ public sealed class ContactRelationshipService : IContactRelationshipService
         }
 
         ContactsChangeKind kind = accept ? ContactsChangeKind.FriendRequestAccepted : ContactsChangeKind.FriendRequestUpdated;
-        await _chatNotifier.PublishContactsChangedAsync(
-            context.OrganizationId,
-            context.MemberId,
-            kind,
-            senderId.Value,
-            ct).ConfigureAwait(false);
-        await _chatNotifier.PublishContactsChangedAsync(
-            context.OrganizationId,
-            senderId,
-            kind,
-            context.MemberId.Value,
-            ct).ConfigureAwait(false);
+        await this.PublishToBothAsync(
+            context.OrganizationId, context.MemberId, senderId,
+            kind, kind, senderId.Value, context.MemberId.Value, ct).ConfigureAwait(false);
 
         return OpStatus.Ok;
     }
@@ -275,10 +241,7 @@ public sealed class ContactRelationshipService : IContactRelationshipService
             return OpStatus.Invalid;
         }
 
-        MemberRecord? caller = await OrganizationMemberValidator
-            .GetActiveCallerAsync(_memberDirectory, context, ct)
-            .ConfigureAwait(false);
-        if (caller is null)
+        if (!await this.IsActiveCallerAsync(context, ct).ConfigureAwait(false))
         {
             return OpStatus.Forbidden;
         }
@@ -293,18 +256,9 @@ public sealed class ContactRelationshipService : IContactRelationshipService
             return OpStatus.NotFound;
         }
 
-        await _chatNotifier.PublishContactsChangedAsync(
-            context.OrganizationId,
-            context.MemberId,
-            ContactsChangeKind.FriendRequestUpdated,
-            requestId.Value,
-            ct).ConfigureAwait(false);
-        await _chatNotifier.PublishContactsChangedAsync(
-            context.OrganizationId,
-            recipientId,
-            ContactsChangeKind.FriendRequestUpdated,
-            requestId.Value,
-            ct).ConfigureAwait(false);
+        await this.PublishToBothAsync(
+            context.OrganizationId, context.MemberId, recipientId,
+            ContactsChangeKind.FriendRequestUpdated, ContactsChangeKind.FriendRequestUpdated, requestId.Value, requestId.Value, ct).ConfigureAwait(false);
 
         return OpStatus.Ok;
     }
@@ -315,15 +269,12 @@ public sealed class ContactRelationshipService : IContactRelationshipService
         MemberId peerMemberId,
         CancellationToken ct = default)
     {
-        if (peerMemberId.IsEmpty || peerMemberId == context.MemberId)
+        if (!ContactDomainPolicy.IsValidPeer(context.MemberId, peerMemberId))
         {
             return OpStatus.Invalid;
         }
 
-        MemberRecord? caller = await OrganizationMemberValidator
-            .GetActiveCallerAsync(_memberDirectory, context, ct)
-            .ConfigureAwait(false);
-        if (caller is null)
+        if (!await this.IsActiveCallerAsync(context, ct).ConfigureAwait(false))
         {
             return OpStatus.Forbidden;
         }
@@ -336,203 +287,29 @@ public sealed class ContactRelationshipService : IContactRelationshipService
             return OpStatus.NotFound;
         }
 
-        await _chatNotifier.PublishContactsChangedAsync(
-            context.OrganizationId,
-            context.MemberId,
-            ContactsChangeKind.FriendRemoved,
-            peerMemberId.Value,
-            ct).ConfigureAwait(false);
-        await _chatNotifier.PublishContactsChangedAsync(
-            context.OrganizationId,
-            peerMemberId,
-            ContactsChangeKind.FriendRemoved,
-            context.MemberId.Value,
-            ct).ConfigureAwait(false);
+        await this.PublishToBothAsync(
+            context.OrganizationId, context.MemberId, peerMemberId,
+            ContactsChangeKind.FriendRemoved, ContactsChangeKind.FriendRemoved, peerMemberId.Value, context.MemberId.Value, ct).ConfigureAwait(false);
 
         return OpStatus.Ok;
     }
 
     /// <inheritdoc />
-    public async Task<OpStatus> SendRoomInvitationAsync(
+    /// <inheritdoc />
+    public Task<OpStatus> SendRoomInvitationAsync(
         RequestContext context,
         RoomId roomId,
         MemberId inviteeMemberId,
         CancellationToken ct = default)
-    {
-        if (roomId.IsEmpty || inviteeMemberId.IsEmpty || inviteeMemberId == context.MemberId)
-        {
-            return OpStatus.Invalid;
-        }
-
-        MemberRecord? caller = await OrganizationMemberValidator
-            .GetActiveCallerAsync(_memberDirectory, context, ct)
-            .ConfigureAwait(false);
-        if (caller is null)
-        {
-            return OpStatus.Forbidden;
-        }
-
-        RoomRecord? room = await _roomStore.GetRoomAsync(context.OrganizationId, roomId, ct).ConfigureAwait(false);
-        if (room is null)
-        {
-            return OpStatus.NotFound;
-        }
-
-        RoomMemberRecord? callerMembership = await _roomStore
-            .GetRoomMemberAsync(context.OrganizationId, roomId, context.MemberId, ct)
-            .ConfigureAwait(false);
-
-        if (room.Kind == RoomKind.PrivateChannel && callerMembership is null)
-        {
-            return OpStatus.NotFound;
-        }
-
-        if (room.Kind == RoomKind.Direct)
-        {
-            return OpStatus.Invalid;
-        }
-
-        if (room.ArchivedAt is not null)
-        {
-            return OpStatus.Forbidden;
-        }
-
-        if (!RoomAuthorizer.CanAddMembers(context.Permissions, context.Role, room, callerMembership))
-        {
-            return OpStatus.Forbidden;
-        }
-
-        MemberRecord? invitee = await _memberDirectory
-            .GetMemberAsync(context.OrganizationId, inviteeMemberId, ct)
-            .ConfigureAwait(false);
-        if (invitee is null)
-        {
-            return OpStatus.NotFound;
-        }
-
-        if (invitee.Status != MemberStatus.Active)
-        {
-            return OpStatus.Forbidden;
-        }
-
-        RoomMemberRecord? existingMember = await _roomStore
-            .GetRoomMemberAsync(context.OrganizationId, roomId, inviteeMemberId, ct)
-            .ConfigureAwait(false);
-        if (existingMember is not null)
-        {
-            return OpStatus.Conflict;
-        }
-
-        DateTimeOffset nowUtc = _time.GetUtcNow();
-        (bool created, RoomInvitationId invitationId) = await _invitationStore
-            .CreateRoomInvitationAsync(
-                context.OrganizationId,
-                RoomInvitationId.NewVersion7(),
-                roomId,
-                context.MemberId,
-                inviteeMemberId,
-                nowUtc,
-                ct)
-            .ConfigureAwait(false);
-
-        if (!created)
-        {
-            return OpStatus.Conflict;
-        }
-
-        await _chatNotifier.PublishContactsChangedAsync(
-            context.OrganizationId,
-            inviteeMemberId,
-            ContactsChangeKind.RoomInvitationReceived,
-            invitationId.Value,
-            ct).ConfigureAwait(false);
-
-        return OpStatus.Ok;
-    }
+        => _invitations.SendRoomInvitationAsync(context, roomId, inviteeMemberId, ct);
 
     /// <inheritdoc />
-    public async Task<OpStatus> RespondRoomInvitationAsync(
+    public Task<OpStatus> RespondRoomInvitationAsync(
         RequestContext context,
         RoomInvitationId invitationId,
         bool accept,
         CancellationToken ct = default)
-    {
-        if (invitationId.IsEmpty)
-        {
-            return OpStatus.Invalid;
-        }
-
-        MemberRecord? caller = await OrganizationMemberValidator
-            .GetActiveCallerAsync(_memberDirectory, context, ct)
-            .ConfigureAwait(false);
-        if (caller is null)
-        {
-            return OpStatus.Forbidden;
-        }
-
-        DateTimeOffset nowUtc = _time.GetUtcNow();
-        (bool updated, RoomId roomId, MemberId inviterId) = await _invitationStore
-            .RespondRoomInvitationAsync(context.OrganizationId, invitationId, context.MemberId, accept, nowUtc, ct)
-            .ConfigureAwait(false);
-
-        if (!updated)
-        {
-            return OpStatus.NotFound;
-        }
-
-        if (accept)
-        {
-            RoomRecord? room = await _roomStore.GetRoomAsync(context.OrganizationId, roomId, ct).ConfigureAwait(false);
-            if (room is null || room.ArchivedAt is not null)
-            {
-                return OpStatus.NotFound;
-            }
-
-            IReadOnlyList<MemberId> added = await _roomStore
-                .AddRoomMembersAsync(context.OrganizationId, roomId, [context.MemberId], nowUtc, ct)
-                .ConfigureAwait(false);
-
-            for (int i = 0; i < added.Count; i++)
-            {
-                MemberId addedId = added[i];
-                if (!room.AllowNewMemberHistory && _roomPreferenceStore is not null && room.LastSeq > 0)
-                {
-                    _ = await _roomPreferenceStore
-                        .ClearRoomHistoryAsync(context.OrganizationId, roomId, addedId, room.LastSeq, ct)
-                        .ConfigureAwait(false);
-                }
-            }
-
-            await _realtimeGroups
-                .AddMemberToRoomGroupAsync(context.OrganizationId, context.MemberId, roomId, ct)
-                .ConfigureAwait(false);
-            await _chatNotifier.PublishRoomListChangedAsync(
-                context.OrganizationId,
-                context.MemberId,
-                roomId,
-                RoomListChangeKind.Joined,
-                metadataVersion: room.MetadataVersion,
-                ct: ct).ConfigureAwait(false);
-        }
-
-        await _chatNotifier.PublishContactsChangedAsync(
-            context.OrganizationId,
-            context.MemberId,
-            ContactsChangeKind.RoomInvitationUpdated,
-            invitationId.Value,
-            ct).ConfigureAwait(false);
-        if (!inviterId.IsEmpty)
-        {
-            await _chatNotifier.PublishContactsChangedAsync(
-                context.OrganizationId,
-                inviterId,
-                ContactsChangeKind.RoomInvitationUpdated,
-                invitationId.Value,
-                ct).ConfigureAwait(false);
-        }
-
-        return OpStatus.Ok;
-    }
+        => _invitations.RespondRoomInvitationAsync(context, invitationId, accept, ct);
 
     /// <inheritdoc />
     public async Task<OpStatus> SetStrangerMessagingPrivacyAsync(
@@ -540,10 +317,7 @@ public sealed class ContactRelationshipService : IContactRelationshipService
         bool allowStrangerMessages,
         CancellationToken ct = default)
     {
-        MemberRecord? caller = await OrganizationMemberValidator
-            .GetActiveCallerAsync(_memberDirectory, context, ct)
-            .ConfigureAwait(false);
-        if (caller is null)
+        if (!await this.IsActiveCallerAsync(context, ct).ConfigureAwait(false))
         {
             return OpStatus.Forbidden;
         }
@@ -560,5 +334,27 @@ public sealed class ContactRelationshipService : IContactRelationshipService
             ct).ConfigureAwait(false);
 
         return OpStatus.Ok;
+    }
+
+    private async Task<bool> IsActiveCallerAsync(RequestContext context, CancellationToken ct)
+    {
+        MemberRecord? caller = await OrganizationMemberValidator
+            .GetActiveCallerAsync(_memberDirectory, context, ct)
+            .ConfigureAwait(false);
+        return caller is not null;
+    }
+
+    private async Task PublishToBothAsync(
+        OrganizationId organizationId,
+        MemberId first,
+        MemberId second,
+        ContactsChangeKind firstKind,
+        ContactsChangeKind secondKind,
+        Guid firstSubject,
+        Guid secondSubject,
+        CancellationToken ct)
+    {
+        await _chatNotifier.PublishContactsChangedAsync(organizationId, first, firstKind, firstSubject, ct).ConfigureAwait(false);
+        await _chatNotifier.PublishContactsChangedAsync(organizationId, second, secondKind, secondSubject, ct).ConfigureAwait(false);
     }
 }

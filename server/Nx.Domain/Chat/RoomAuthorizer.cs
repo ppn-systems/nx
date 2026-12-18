@@ -3,6 +3,7 @@
 
 using System;
 using Nx.Contracts.Chat;
+using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
 using Nx.Domain.Identity;
 
@@ -105,6 +106,44 @@ public static class RoomAuthorizer
             && callerRole is OrganizationRole.Admin or OrganizationRole.Owner;
 
         return isRoomModerator || isPublicChannelOrgAdmin;
+    }
+
+    /// <summary>
+    /// Resolves the access decision for adding members to <paramref name="room"/>. A caller who is not a
+    /// member of a private channel receives <see cref="OpStatus.NotFound"/> (even org admins) so the channel's
+    /// existence is not disclosed; direct rooms are <see cref="OpStatus.Invalid"/>; archived rooms and callers
+    /// failing <see cref="CanAddMembers"/> are <see cref="OpStatus.Forbidden"/>.
+    /// </summary>
+    public static OpStatus ResolveAddMembersAccess(
+        EffectivePermissionSet permissions,
+        OrganizationRole callerRole,
+        RoomRecord room,
+        RoomMemberRecord? callerMembership)
+    {
+        ArgumentNullException.ThrowIfNull(permissions);
+        ArgumentNullException.ThrowIfNull(room);
+
+        if (room.Kind == RoomKind.PrivateChannel && callerMembership is null)
+        {
+            return OpStatus.NotFound;
+        }
+
+        if (room.Kind == RoomKind.Direct)
+        {
+            return OpStatus.Invalid;
+        }
+
+        if (room.ArchivedAt is not null)
+        {
+            return OpStatus.Forbidden;
+        }
+
+        if (!CanAddMembers(permissions, callerRole, room, callerMembership))
+        {
+            return OpStatus.Forbidden;
+        }
+
+        return OpStatus.Ok;
     }
 
     /// <summary>Returns true if the caller can rename the room or change its avatar.</summary>
