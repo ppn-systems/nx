@@ -20,13 +20,13 @@ using Nx.Application.Omnichannel.QuickReplies;
 using Nx.Application.Omnichannel.Tags;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
+using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.C2S;
 using Nx.Contracts.Omnichannel.S2C;
-using Nx.Contracts.Omnichannel;
-using Nx.Handlers.Internal;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
+using Nx.Handlers.Internal;
 using Nx.Host.Configuration;
 using Nx.Server.TestDoubles;
 using Nx.Socket.Identity;
@@ -165,12 +165,12 @@ public sealed class OmnichannelTagsWebSocketIntegrationTests : IAsyncLifetime
         {
             await SignInAsync(plain, "tags-a", "plain@tags-a.vn").ConfigureAwait(true);
 
-            await ExpectForbiddenAsync<ListTags>(plain, WireOmni.OmnichannelOpCode.ListTags, static _ => { }).ConfigureAwait(true);
-            await ExpectForbiddenAsync<UpsertTag>(plain, WireOmni.OmnichannelOpCode.UpsertTag, static p => p.Name = "VIP").ConfigureAwait(true);
-            await ExpectForbiddenAsync<ArchiveTag>(plain, WireOmni.OmnichannelOpCode.ArchiveTag, static p => p.TagId = Guid.CreateVersion7()).ConfigureAwait(true);
-            await ExpectForbiddenAsync<ReorderTags>(plain, WireOmni.OmnichannelOpCode.ReorderTags, static p => p.TagIds = [Guid.CreateVersion7()]).ConfigureAwait(true);
-            await ExpectForbiddenAsync<SetConversationTags>(plain, WireOmni.OmnichannelOpCode.SetConversationTags, static p => p.ConversationId = Guid.CreateVersion7()).ConfigureAwait(true);
-            await ExpectForbiddenAsync<BulkTagConversations>(plain, WireOmni.OmnichannelOpCode.BulkTagConversations, static p => p.ConversationIds = [Guid.CreateVersion7()]).ConfigureAwait(true);
+            await ExpectForbiddenAsync<ListTags>(plain, OmnichannelOpCode.ListTags, static _ => { }).ConfigureAwait(true);
+            await ExpectForbiddenAsync<UpsertTag>(plain, OmnichannelOpCode.UpsertTag, static p => p.Name = "VIP").ConfigureAwait(true);
+            await ExpectForbiddenAsync<ArchiveTag>(plain, OmnichannelOpCode.ArchiveTag, static p => p.TagId = Guid.CreateVersion7()).ConfigureAwait(true);
+            await ExpectForbiddenAsync<ReorderTags>(plain, OmnichannelOpCode.ReorderTags, static p => p.TagIds = [Guid.CreateVersion7()]).ConfigureAwait(true);
+            await ExpectForbiddenAsync<SetConversationTags>(plain, OmnichannelOpCode.SetConversationTags, static p => p.ConversationId = Guid.CreateVersion7()).ConfigureAwait(true);
+            await ExpectForbiddenAsync<BulkTagConversations>(plain, OmnichannelOpCode.BulkTagConversations, static p => p.ConversationIds = [Guid.CreateVersion7()]).ConfigureAwait(true);
         }
         finally
         {
@@ -192,9 +192,9 @@ public sealed class OmnichannelTagsWebSocketIntegrationTests : IAsyncLifetime
             Assert.Equal(OpStatus.Ok, created.Status);
             Assert.NotEqual(Guid.Empty, created.TagId);
 
-            await ExpectForbiddenAsync<UpsertTag>(agent, WireOmni.OmnichannelOpCode.UpsertTag, static p => p.Name = "Hijack").ConfigureAwait(true);
-            await ExpectForbiddenAsync<ArchiveTag>(agent, WireOmni.OmnichannelOpCode.ArchiveTag, p => p.TagId = created.TagId).ConfigureAwait(true);
-            await ExpectForbiddenAsync<ReorderTags>(agent, WireOmni.OmnichannelOpCode.ReorderTags, p => p.TagIds = [created.TagId]).ConfigureAwait(true);
+            await ExpectForbiddenAsync<UpsertTag>(agent, OmnichannelOpCode.UpsertTag, static p => p.Name = "Hijack").ConfigureAwait(true);
+            await ExpectForbiddenAsync<ArchiveTag>(agent, OmnichannelOpCode.ArchiveTag, p => p.TagId = created.TagId).ConfigureAwait(true);
+            await ExpectForbiddenAsync<ReorderTags>(agent, OmnichannelOpCode.ReorderTags, p => p.TagIds = [created.TagId]).ConfigureAwait(true);
 
             using ListTagsReply list = await CallAsync<ListTags, ListTagsReply>(agent, static _ => { }).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, list.Status);
@@ -215,11 +215,11 @@ public sealed class OmnichannelTagsWebSocketIntegrationTests : IAsyncLifetime
         {
             await SignInAsync(plain, "tags-a", "plain@tags-a.vn").ConfigureAwait(true);
 
-            await ExpectForbiddenAsync<ListQuickReplies>(plain, WireOmni.OmnichannelOpCode.ListQuickReplies, static _ => { }).ConfigureAwait(true);
-            await ExpectForbiddenAsync<UpsertQuickReply>(plain, WireOmni.OmnichannelOpCode.UpsertQuickReply, static p => p.QuickReply = new WireOmni.QuickReplyWire { Title = "x", Body = "y" }).ConfigureAwait(true);
-            await ExpectForbiddenAsync<DeleteQuickReply>(plain, WireOmni.OmnichannelOpCode.DeleteQuickReply, static p => p.QuickReplyId = Guid.CreateVersion7()).ConfigureAwait(true);
-            await ExpectForbiddenAsync<UpsertQuickReplyTopic>(plain, WireOmni.OmnichannelOpCode.UpsertQuickReplyTopic, static p => p.Topic = new WireOmni.QuickReplyTopicWire { Name = "x" }).ConfigureAwait(true);
-            await ExpectForbiddenAsync<DeleteQuickReplyTopic>(plain, WireOmni.OmnichannelOpCode.DeleteQuickReplyTopic, static p => p.TopicId = Guid.CreateVersion7()).ConfigureAwait(true);
+            await ExpectForbiddenAsync<ListQuickReplies>(plain, OmnichannelOpCode.ListQuickReplies, static _ => { }).ConfigureAwait(true);
+            await ExpectForbiddenAsync<UpsertQuickReply>(plain, OmnichannelOpCode.UpsertQuickReply, static p => p.QuickReply = new WireOmni.QuickReplyWire { Title = "x", Body = "y" }).ConfigureAwait(true);
+            await ExpectForbiddenAsync<DeleteQuickReply>(plain, OmnichannelOpCode.DeleteQuickReply, static p => p.QuickReplyId = Guid.CreateVersion7()).ConfigureAwait(true);
+            await ExpectForbiddenAsync<UpsertQuickReplyTopic>(plain, OmnichannelOpCode.UpsertQuickReplyTopic, static p => p.Topic = new WireOmni.QuickReplyTopicWire { Name = "x" }).ConfigureAwait(true);
+            await ExpectForbiddenAsync<DeleteQuickReplyTopic>(plain, OmnichannelOpCode.DeleteQuickReplyTopic, static p => p.TopicId = Guid.CreateVersion7()).ConfigureAwait(true);
         }
         finally
         {
@@ -238,7 +238,7 @@ public sealed class OmnichannelTagsWebSocketIntegrationTests : IAsyncLifetime
             await SignInAsync(agent, "tags-a", "agent@tags-a.vn").ConfigureAwait(true);
 
             // Topics need quick_reply.manage: denied for the agent, allowed for the owner.
-            await ExpectForbiddenAsync<UpsertQuickReplyTopic>(agent, WireOmni.OmnichannelOpCode.UpsertQuickReplyTopic, static p => p.Topic = new WireOmni.QuickReplyTopicWire { Name = "Giá" }).ConfigureAwait(true);
+            await ExpectForbiddenAsync<UpsertQuickReplyTopic>(agent, OmnichannelOpCode.UpsertQuickReplyTopic, static p => p.Topic = new WireOmni.QuickReplyTopicWire { Name = "Giá" }).ConfigureAwait(true);
             using UpsertQuickReplyTopicReply topic = await CallAsync<UpsertQuickReplyTopic, UpsertQuickReplyTopicReply>(
                 owner,
                 static p => p.Topic = new WireOmni.QuickReplyTopicWire { Name = "Giá" }).ConfigureAwait(true);
@@ -247,17 +247,17 @@ public sealed class OmnichannelTagsWebSocketIntegrationTests : IAsyncLifetime
             // The packet floor is conversation.read; the organization scope is refused by the service for the agent.
             using UpsertQuickReplyReply orgReplyByAgent = await CallAsync<UpsertQuickReply, UpsertQuickReplyReply>(
                 agent,
-                static p => p.QuickReply = new WireOmni.QuickReplyWire { Scope = WireOmni.QuickReplyScope.Organization, Shortcut = "chao", Title = "Chào", Body = "Xin chào anh/chị" }).ConfigureAwait(true);
+                static p => p.QuickReply = new WireOmni.QuickReplyWire { Scope = QuickReplyScope.Organization, Shortcut = "chao", Title = "Chào", Body = "Xin chào anh/chị" }).ConfigureAwait(true);
             Assert.Equal(OpStatus.Forbidden, orgReplyByAgent.Status);
 
             using UpsertQuickReplyReply personal = await CallAsync<UpsertQuickReply, UpsertQuickReplyReply>(
                 agent,
-                static p => p.QuickReply = new WireOmni.QuickReplyWire { Scope = WireOmni.QuickReplyScope.Personal, Shortcut = "cam-on", Title = "Cảm ơn", Body = "Cảm ơn anh/chị" }).ConfigureAwait(true);
+                static p => p.QuickReply = new WireOmni.QuickReplyWire { Scope = QuickReplyScope.Personal, Shortcut = "cam-on", Title = "Cảm ơn", Body = "Cảm ơn anh/chị" }).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, personal.Status);
 
             using UpsertQuickReplyReply orgReply = await CallAsync<UpsertQuickReply, UpsertQuickReplyReply>(
                 owner,
-                static p => p.QuickReply = new WireOmni.QuickReplyWire { Scope = WireOmni.QuickReplyScope.Organization, Shortcut = "chao", Title = "Chào", Body = "Xin chào anh/chị" }).ConfigureAwait(true);
+                static p => p.QuickReply = new WireOmni.QuickReplyWire { Scope = QuickReplyScope.Organization, Shortcut = "chao", Title = "Chào", Body = "Xin chào anh/chị" }).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, orgReply.Status);
 
             // The owner never sees the agent's personal reply; the agent sees both.

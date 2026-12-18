@@ -22,9 +22,9 @@ using Nx.Application.Identity;
 using Nx.Application.Omnichannel;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
+using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.C2S;
 using Nx.Contracts.Omnichannel.S2C;
-using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
@@ -616,15 +616,15 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
                 _orgA,
                 loginId,
                 ConnectorCommandState.Running,
-                System.Text.Json.JsonSerializer.Serialize(
+                JsonSerializer.Serialize(
                     new Nx.Infrastructure.Omnichannel.ConnectorCommandResultPayload("pending", "QRBASE64", 1_800_000_000_000, null, null, null),
-                    Nx.Infrastructure.Omnichannel.OmnichannelPayloadJsonContext.Default.ConnectorCommandResultPayload)).ConfigureAwait(true);
+                    OmnichannelPayloadJsonContext.Default.ConnectorCommandResultPayload)).ConfigureAwait(true);
             OmnichannelEventRelay relay = new(_omniStore, new NoopListener(), (IOmnichannelRealtimeNotifier)_runtime!.RealtimePublisher, NullLogger.Instance);
             await relay.OnNotificationAsync(OmnichannelEventRelay.CommandResultChannel, $"{_orgA.Value}:{loginId}", CancellationToken.None).ConfigureAwait(true);
 
             ZaloQrLoginUpdatedEvent received = await ownerEvent.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
             Assert.Equal(loginId, received.LoginId);
-            Assert.Equal(WireOmni.ZaloQrLoginStatus.Pending, received.Status);
+            Assert.Equal(ZaloQrLoginStatus.Pending, received.Status);
             Assert.Equal("QRBASE64", received.QrImagePngBase64);
 
             await Task.Delay(400).ConfigureAwait(true);
@@ -662,7 +662,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
 
             string payload = JsonSerializer.Serialize(
                 new Nx.Infrastructure.Omnichannel.ZaloInboundPayload(1, "thread-1", "uid-1", "Khách Hàng", "m1", "c1", "chat.text", 1_800_000_000_000, false, "Xin chào shop", []),
-                Nx.Infrastructure.Omnichannel.OmnichannelPayloadJsonContext.Default.ZaloInboundPayload);
+                OmnichannelPayloadJsonContext.Default.ZaloInboundPayload);
             Assert.True(await _omniStore.TryEnqueueInboundEventAsync(_orgA, _accountId, "msg:1", payload).ConfigureAwait(true));
             using OmnichannelInboundWorker worker = new(
                 _omniStore,
@@ -675,7 +675,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
 
             ChannelMessageEvent message = await agentMessage.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
             Assert.Equal("Xin chào shop", message.Message.Body);
-            Assert.Equal(WireOmni.MessageDirection.Inbound, message.Message.Direction);
+            Assert.Equal(MessageDirection.Inbound, message.Message.Direction);
             ConversationChangedEvent conversation = await agentConversation.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
             Assert.Equal(message.Message.ConversationId, conversation.Conversation.ConversationId);
             Assert.Equal("Khách Hàng", conversation.Conversation.ContactDisplayName);
@@ -705,28 +705,28 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             await SignInAsync(plain, "omni-a", "plain@omni-a.vn").ConfigureAwait(true);
             Guid id = Guid.CreateVersion7();
 
-            await ExpectForbiddenAsync<StartZaloQrLogin>(plain, WireOmni.OmnichannelOpCode.StartZaloQrLogin, static _ => { }).ConfigureAwait(true);
-            await ExpectForbiddenAsync<CancelZaloQrLogin>(plain, WireOmni.OmnichannelOpCode.CancelZaloQrLogin, p => p.LoginId = id).ConfigureAwait(true);
-            await ExpectForbiddenAsync<ListChannelAccounts>(plain, WireOmni.OmnichannelOpCode.ListChannelAccounts, static _ => { }).ConfigureAwait(true);
-            await ExpectForbiddenAsync<DisconnectChannelAccount>(plain, WireOmni.OmnichannelOpCode.DisconnectChannelAccount, p => p.ChannelAccountId = _accountId).ConfigureAwait(true);
-            await ExpectForbiddenAsync<ReconnectChannelAccount>(plain, WireOmni.OmnichannelOpCode.ReconnectChannelAccount, p => p.ChannelAccountId = _accountId).ConfigureAwait(true);
-            await ExpectForbiddenAsync<SyncConversations>(plain, WireOmni.OmnichannelOpCode.SyncConversations, p => p.Limit = 10).ConfigureAwait(true);
-            await ExpectForbiddenAsync<SyncConversation>(plain, WireOmni.OmnichannelOpCode.SyncConversation, p => p.ConversationId = id).ConfigureAwait(true);
-            await ExpectForbiddenAsync<SendReply>(plain, WireOmni.OmnichannelOpCode.SendReply, p =>
+            await ExpectForbiddenAsync<StartZaloQrLogin>(plain, OmnichannelOpCode.StartZaloQrLogin, static _ => { }).ConfigureAwait(true);
+            await ExpectForbiddenAsync<CancelZaloQrLogin>(plain, OmnichannelOpCode.CancelZaloQrLogin, p => p.LoginId = id).ConfigureAwait(true);
+            await ExpectForbiddenAsync<ListChannelAccounts>(plain, OmnichannelOpCode.ListChannelAccounts, static _ => { }).ConfigureAwait(true);
+            await ExpectForbiddenAsync<DisconnectChannelAccount>(plain, OmnichannelOpCode.DisconnectChannelAccount, p => p.ChannelAccountId = _accountId).ConfigureAwait(true);
+            await ExpectForbiddenAsync<ReconnectChannelAccount>(plain, OmnichannelOpCode.ReconnectChannelAccount, p => p.ChannelAccountId = _accountId).ConfigureAwait(true);
+            await ExpectForbiddenAsync<SyncConversations>(plain, OmnichannelOpCode.SyncConversations, p => p.Limit = 10).ConfigureAwait(true);
+            await ExpectForbiddenAsync<SyncConversation>(plain, OmnichannelOpCode.SyncConversation, p => p.ConversationId = id).ConfigureAwait(true);
+            await ExpectForbiddenAsync<SendReply>(plain, OmnichannelOpCode.SendReply, p =>
             {
                 p.ConversationId = id;
                 p.ClientMessageId = Guid.CreateVersion7();
                 p.Body = "hi";
             }).ConfigureAwait(true);
-            await ExpectForbiddenAsync<AddInternalNote>(plain, WireOmni.OmnichannelOpCode.AddInternalNote, p =>
+            await ExpectForbiddenAsync<AddInternalNote>(plain, OmnichannelOpCode.AddInternalNote, p =>
             {
                 p.ConversationId = id;
                 p.ClientMessageId = Guid.CreateVersion7();
                 p.Body = "note";
             }).ConfigureAwait(true);
-            await ExpectForbiddenAsync<SetConversationAssignees>(plain, WireOmni.OmnichannelOpCode.SetConversationAssignees, p => p.ConversationId = id).ConfigureAwait(true);
-            await ExpectForbiddenAsync<SetConversationState>(plain, WireOmni.OmnichannelOpCode.SetConversationState, p => p.ConversationId = id).ConfigureAwait(true);
-            await ExpectForbiddenAsync<MarkConversationRead>(plain, WireOmni.OmnichannelOpCode.MarkConversationRead, p => p.ConversationId = id).ConfigureAwait(true);
+            await ExpectForbiddenAsync<SetConversationAssignees>(plain, OmnichannelOpCode.SetConversationAssignees, p => p.ConversationId = id).ConfigureAwait(true);
+            await ExpectForbiddenAsync<SetConversationState>(plain, OmnichannelOpCode.SetConversationState, p => p.ConversationId = id).ConfigureAwait(true);
+            await ExpectForbiddenAsync<MarkConversationRead>(plain, OmnichannelOpCode.MarkConversationRead, p => p.ConversationId = id).ConfigureAwait(true);
         }
         finally
         {
@@ -748,8 +748,8 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             await SignInAsync(agent, "omni-a", "agent@omni-a.vn").ConfigureAwait(true);
 
             // Agent: no account management, no assignment.
-            await ExpectForbiddenAsync<ListChannelAccounts>(agent, WireOmni.OmnichannelOpCode.ListChannelAccounts, static _ => { }).ConfigureAwait(true);
-            await ExpectForbiddenAsync<SetConversationAssignees>(agent, WireOmni.OmnichannelOpCode.SetConversationAssignees, p =>
+            await ExpectForbiddenAsync<ListChannelAccounts>(agent, OmnichannelOpCode.ListChannelAccounts, static _ => { }).ConfigureAwait(true);
+            await ExpectForbiddenAsync<SetConversationAssignees>(agent, OmnichannelOpCode.SetConversationAssignees, p =>
             {
                 p.ConversationId = conversation.Id;
                 p.AssigneeMemberIds = [_agentA.Value];
@@ -761,7 +761,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             WireOmni.ChannelAccountWire account = Assert.Single(accounts.Accounts);
             Assert.Equal(_accountId, account.ChannelAccountId);
             Assert.Equal("Zalo CSKH", account.DisplayName);
-            Assert.Equal(WireOmni.ChannelAccountState.Active, account.State);
+            Assert.Equal(ChannelAccountState.Active, account.State);
 
             using MutationResult assigned = await CallAsync<SetConversationAssignees, MutationResult>(owner, p =>
             {
@@ -769,7 +769,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
                 p.AssigneeMemberIds = [_agentA.Value];
             }).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, assigned.Status);
-            Assert.Equal(WireOmni.OmnichannelOpCode.SetConversationAssignees, assigned.RequestOpCode);
+            Assert.Equal(OmnichannelOpCode.SetConversationAssignees, assigned.RequestOpCode);
 
             // Agent: list, sync, reply as assignee, internal note, read and state.
             using SyncConversationsReply list = await CallAsync<SyncConversations, SyncConversationsReply>(agent, p => p.Limit = 20).ConfigureAwait(true);
@@ -835,7 +835,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             using MutationResult state = await CallAsync<SetConversationState, MutationResult>(agent, p =>
             {
                 p.ConversationId = conversation.Id;
-                p.State = WireOmni.ConversationState.Resolved;
+                p.State = ConversationState.Resolved;
             }).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, state.Status);
 

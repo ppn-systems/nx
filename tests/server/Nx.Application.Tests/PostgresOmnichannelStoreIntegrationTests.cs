@@ -118,8 +118,8 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
     {
         (OrganizationId org, Guid account) = await this.SeedAccountAsync("evt-a").ConfigureAwait(true);
 
-        bool first = await _store!.TryEnqueueInboundEventAsync(org, account, "evt-1", "{\"k\":1}").ConfigureAwait(true);
-        bool second = await _store.TryEnqueueInboundEventAsync(org, account, "evt-1", "{\"k\":2}").ConfigureAwait(true);
+        bool first = await _store!.TryEnqueueInboundEventAsync(org, account, "evt-1", /*lang=json,strict*/ "{\"k\":1}").ConfigureAwait(true);
+        bool second = await _store.TryEnqueueInboundEventAsync(org, account, "evt-1", /*lang=json,strict*/ "{\"k\":2}").ConfigureAwait(true);
 
         Assert.True(first);
         Assert.False(second);
@@ -369,7 +369,7 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
                 _ = await listen.ExecuteNonQueryAsync().ConfigureAwait(true);
             }
 
-            Assert.True(await _store!.TryEnqueueInboundEventAsync(org, account, "n1", "{\"secret\":\"text\"}").ConfigureAwait(true));
+            Assert.True(await _store!.TryEnqueueInboundEventAsync(org, account, "n1", /*lang=json,strict*/ "{\"secret\":\"text\"}").ConfigureAwait(true));
             using System.Threading.CancellationTokenSource timeout = new(TimeSpan.FromSeconds(15));
             while (!received.Task.IsCompleted)
             {
@@ -551,7 +551,7 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
     public async Task ClaimInboundEvents_AfterFiveFailedAttempts_IsNoLongerClaimed()
     {
         (OrganizationId org, Guid account) = await this.SeedAccountAsync("attempts-a").ConfigureAwait(true);
-        Assert.True(await _store!.TryEnqueueInboundEventAsync(org, account, "poison", "{\"v\":99}").ConfigureAwait(true));
+        Assert.True(await _store!.TryEnqueueInboundEventAsync(org, account, "poison", /*lang=json,strict*/ "{\"v\":99}").ConfigureAwait(true));
 
         for (int attempt = 1; attempt <= 5; attempt++)
         {
