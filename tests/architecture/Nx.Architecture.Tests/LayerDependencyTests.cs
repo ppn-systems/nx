@@ -622,6 +622,42 @@ public sealed partial class LayerDependencyTests
             $"LoggerMessage EventId violations:{Environment.NewLine}{string.Join(Environment.NewLine, eventIdViolations)}");
     }
 
+    [Fact]
+    public void Satellites_UseOnlySourceGeneratedLogging_NoDirectLogCallsOrCa1873Pragma()
+    {
+        string dir = Path.Combine(RepositoryLayout.Root, "satellites");
+        List<string> violations = [];
+        if (Directory.Exists(dir))
+        {
+            foreach (string file in Directory.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories)
+                .OrderBy(static p => p, StringComparer.Ordinal))
+            {
+                string normalizedPath = file.Replace('\\', '/');
+                if (normalizedPath.Contains("/bin/", StringComparison.OrdinalIgnoreCase)
+                    || normalizedPath.Contains("/obj/", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                string content = File.ReadAllText(file);
+                string relative = RepositoryLayout.Relative(file).Replace('\\', '/');
+                if (DirectLogCallRegex().IsMatch(content))
+                {
+                    violations.Add($"{relative} (direct ILogger.Log<Level> call; use a [LoggerMessage] method in Internal/Logging.cs)");
+                }
+
+                if (content.Contains("CA1873", StringComparison.Ordinal))
+                {
+                    violations.Add($"{relative} (CA1873 suppression)");
+                }
+            }
+        }
+
+        Assert.True(
+            violations.Count == 0,
+            $"Satellites must log only through source-generated [LoggerMessage] methods:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
+    }
+
     private static bool IsUserDeclaredType(Type type)
         => !type.IsNested
            && !type.Name.StartsWith('<')
@@ -637,4 +673,7 @@ public sealed partial class LayerDependencyTests
 
     [GeneratedRegex(@"\bEventId\s*=\s*(?<id>\d+)\b", RegexOptions.CultureInvariant)]
     private static partial Regex LoggerEventIdRegex();
+
+    [GeneratedRegex(@"\.Log(Trace|Debug|Information|Warning|Error|Critical)\s*\(", RegexOptions.CultureInvariant)]
+    private static partial Regex DirectLogCallRegex();
 }
