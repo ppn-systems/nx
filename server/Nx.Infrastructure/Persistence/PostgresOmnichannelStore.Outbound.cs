@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
+using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 
@@ -31,7 +32,7 @@ public sealed partial class PostgresOmnichannelStore
             senderMemberId,
             body,
             attachment,
-            OmniMessageDirection.Outbound,
+            MessageDirection.Outbound,
             ct);
     }
 
@@ -52,7 +53,7 @@ public sealed partial class PostgresOmnichannelStore
             senderMemberId,
             body,
             null,
-            OmniMessageDirection.InternalNote,
+            MessageDirection.InternalNote,
             ct);
     }
 
@@ -217,7 +218,7 @@ public sealed partial class PostgresOmnichannelStore
         MemberId senderMemberId,
         string body,
         OmniAttachment? attachment,
-        OmniMessageDirection direction,
+        MessageDirection direction,
         CancellationToken ct)
     {
         OrganizationDbSession session = await OrganizationDbSession
@@ -226,7 +227,7 @@ public sealed partial class PostgresOmnichannelStore
         await using (session.ConfigureAwait(false))
         {
             DateTimeOffset now = _timeProvider.GetUtcNow();
-            bool isOutbound = direction == OmniMessageDirection.Outbound;
+            bool isOutbound = direction == MessageDirection.Outbound;
 
             Guid channelAccountId;
             long lastSeq;
@@ -265,7 +266,7 @@ public sealed partial class PostgresOmnichannelStore
                 Add(insert, attachment?.FileName ?? string.Empty);
                 Add(insert, attachment?.ContentType ?? string.Empty);
                 Add(insert, attachment?.SizeBytes ?? 0L);
-                Add(insert, (short)(isOutbound ? OmniDeliveryState.Pending : OmniDeliveryState.None));
+                Add(insert, (short)(isOutbound ? DeliveryState.Pending : DeliveryState.None));
                 Add(insert, now);
                 created = await insert.ExecuteScalarAsync(ct).ConfigureAwait(false) is not null;
             }

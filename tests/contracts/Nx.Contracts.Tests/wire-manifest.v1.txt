@@ -94,63 +94,60 @@
 0x4005 Nx.Contracts.Omnichannel.S2C.ListChannelAccountsReply | 0:Status:OpStatus | 1:Accounts:ChannelAccountWire[]
 0x4006 Nx.Contracts.Omnichannel.C2S.DisconnectChannelAccount | 0:ChannelAccountId:Guid
 0x4008 Nx.Contracts.Omnichannel.C2S.ReconnectChannelAccount | 0:ChannelAccountId:Guid
-0x4010 Nx.Contracts.Omnichannel.C2S.SyncOmniConversations | 0:Limit:Int32
-0x4011 Nx.Contracts.Omnichannel.S2C.SyncOmniConversationsReply | 0:Status:OpStatus | 1:Conversations:OmniConversationWire[]
-0x4012 Nx.Contracts.Omnichannel.C2S.SyncOmniConversation | 0:ConversationId:Guid | 1:AfterSeq:Int64 | 2:Limit:Int32
-0x4013 Nx.Contracts.Omnichannel.S2C.SyncOmniConversationReply | 0:Status:OpStatus | 1:ConversationId:Guid | 2:HeadSeq:Int64 | 3:Limited:Boolean | 4:Messages:OmniMessageWire[]
-0x4014 Nx.Contracts.Omnichannel.C2S.SendOmniReply | 0:ConversationId:Guid | 1:ClientMessageId:Guid | 2:Body:String | 3:AttachmentObjectId:Guid
-0x4015 Nx.Contracts.Omnichannel.S2C.SendOmniReplyReply | 0:Status:OpStatus | 1:MessageId:Guid | 2:Seq:Int64 | 3:CreatedAtUnixMs:Int64
-0x4016 Nx.Contracts.Omnichannel.C2S.AddOmniInternalNote | 0:ConversationId:Guid | 1:ClientMessageId:Guid | 2:Body:String
-0x4017 Nx.Contracts.Omnichannel.S2C.AddOmniInternalNoteReply | 0:Status:OpStatus | 1:MessageId:Guid | 2:Seq:Int64 | 3:CreatedAtUnixMs:Int64
-0x4018 Nx.Contracts.Omnichannel.C2S.SetOmniConversationAssignees | 0:ConversationId:Guid | 1:AssigneeMemberIds:Guid[]
-0x401A Nx.Contracts.Omnichannel.C2S.SetOmniConversationState | 0:ConversationId:Guid | 1:State:OmniConversationState
-0x401C Nx.Contracts.Omnichannel.C2S.MarkOmniConversationRead | 0:ConversationId:Guid | 1:UpToSeq:Int64
-0x4020 Nx.Contracts.Omnichannel.C2S.GetOmniRoutingSettings | 0:ChannelAccountId:Guid
-0x4021 Nx.Contracts.Omnichannel.S2C.GetOmniRoutingSettingsReply | 0:Status:OpStatus | 1:Settings:OmniRoutingSettingsWire
-0x4022 Nx.Contracts.Omnichannel.C2S.SetOmniRoutingSettings | 0:Settings:OmniRoutingSettingsWire | 1:ApplyNewWeightsNow:Boolean
-0x4024 Nx.Contracts.Omnichannel.C2S.ListOmniAgentAvailability | 
-0x4025 Nx.Contracts.Omnichannel.S2C.ListOmniAgentAvailabilityReply | 0:Status:OpStatus | 1:Agents:OmniAgentAvailabilityWire[]
-0x4026 Nx.Contracts.Omnichannel.C2S.SetOmniAgentAvailability | 0:MemberId:Guid | 1:Availability:OmniAgentAvailability
-0x4028 Nx.Contracts.Omnichannel.C2S.TakeOmniConversation | 0:ConversationId:Guid
-0x402A Nx.Contracts.Omnichannel.C2S.ResetOmniRoutingCycle | 0:ChannelAccountId:Guid
-0x4030 Nx.Contracts.Omnichannel.C2S.ListOmniTags | 0:IncludeArchived:Boolean
-0x4031 Nx.Contracts.Omnichannel.S2C.ListOmniTagsReply | 0:Status:OpStatus | 1:Tags:OmniTagWire[]
-0x4032 Nx.Contracts.Omnichannel.C2S.UpsertOmniTag | 0:TagId:Guid | 1:Name:String | 2:ColorArgb:UInt32
-0x4033 Nx.Contracts.Omnichannel.S2C.UpsertOmniTagReply | 0:Status:OpStatus | 1:TagId:Guid
-0x4034 Nx.Contracts.Omnichannel.C2S.ArchiveOmniTag | 0:TagId:Guid | 1:Archived:Boolean
-0x4036 Nx.Contracts.Omnichannel.C2S.SetOmniConversationTags | 0:ConversationId:Guid | 1:TagIds:Guid[]
-0x4038 Nx.Contracts.Omnichannel.C2S.BulkTagOmniConversations | 0:ConversationIds:Guid[] | 1:AddTagIds:Guid[] | 2:RemoveTagIds:Guid[]
-0x4039 Nx.Contracts.Omnichannel.S2C.BulkTagOmniConversationsReply | 0:Status:OpStatus | 1:Updated:Int32
-0x403A Nx.Contracts.Omnichannel.C2S.ReorderOmniTags | 0:TagIds:Guid[]
-0x4040 Nx.Contracts.Omnichannel.C2S.ListOmniQuickReplies | 
-0x4041 Nx.Contracts.Omnichannel.S2C.ListOmniQuickRepliesReply | 0:Status:OpStatus | 1:Topics:OmniQuickReplyTopicWire[] | 2:QuickReplies:OmniQuickReplyWire[]
-0x4042 Nx.Contracts.Omnichannel.C2S.UpsertOmniQuickReply | 0:QuickReply:OmniQuickReplyWire
-0x4043 Nx.Contracts.Omnichannel.S2C.UpsertOmniQuickReplyReply | 0:Status:OpStatus | 1:QuickReplyId:Guid
-0x4044 Nx.Contracts.Omnichannel.C2S.DeleteOmniQuickReply | 0:QuickReplyId:Guid
-0x4046 Nx.Contracts.Omnichannel.C2S.UpsertOmniQuickReplyTopic | 0:Topic:OmniQuickReplyTopicWire
-0x4047 Nx.Contracts.Omnichannel.S2C.UpsertOmniQuickReplyTopicReply | 0:Status:OpStatus | 1:TopicId:Guid
-0x4048 Nx.Contracts.Omnichannel.C2S.DeleteOmniQuickReplyTopic | 0:TopicId:Guid
-0x4050 Nx.Contracts.Omnichannel.C2S.QueryOmniConversations | 0:Query:OmniConversationQueryWire | 1:CursorSortKeyUnixMs:Int64 | 2:CursorConversationId:Guid | 3:Limit:Int32
-0x4051 Nx.Contracts.Omnichannel.S2C.QueryOmniConversationsReply | 0:Status:OpStatus | 1:Conversations:OmniConversationWire[] | 2:NextCursorSortKeyUnixMs:Int64 | 3:NextCursorConversationId:Guid | 4:HasMore:Boolean
-0x4052 Nx.Contracts.Omnichannel.C2S.GetOmniContact | 0:ContactId:Guid
-0x4053 Nx.Contracts.Omnichannel.S2C.GetOmniContactReply | 0:Status:OpStatus | 1:Contact:OmniContactWire
-0x4054 Nx.Contracts.Omnichannel.C2S.UpdateOmniContact | 0:ContactId:Guid | 1:DisplayName:String | 2:Phone:String
-0x4056 Nx.Contracts.Omnichannel.C2S.BulkMarkOmniConversationsRead | 0:ConversationIds:Guid[]
-0x4057 Nx.Contracts.Omnichannel.S2C.BulkMarkOmniConversationsReadReply | 0:Status:OpStatus | 1:Updated:Int32
-0x4060 Nx.Contracts.Omnichannel.C2S.SendOmniQuotedReply | 0:ConversationId:Guid | 1:ClientMessageId:Guid | 2:Body:String | 3:QuotedMessageId:Guid
-0x4061 Nx.Contracts.Omnichannel.S2C.SendOmniQuotedReplyReply | 0:Status:OpStatus | 1:MessageId:Guid | 2:Seq:Int64 | 3:CreatedAtUnixMs:Int64
-0x4062 Nx.Contracts.Omnichannel.C2S.RecallOmniMessage | 0:ConversationId:Guid | 1:MessageId:Guid
-0x4064 Nx.Contracts.Omnichannel.C2S.ReactOmniMessage | 0:ConversationId:Guid | 1:MessageId:Guid | 2:Reaction:OmniReaction
-0x4066 Nx.Contracts.Omnichannel.C2S.SendOmniTyping | 0:ConversationId:Guid
+0x4010 Nx.Contracts.Omnichannel.C2S.SyncConversations | 0:Limit:Int32
+0x4011 Nx.Contracts.Omnichannel.S2C.SyncConversationsReply | 0:Status:OpStatus | 1:Conversations:ConversationWire[]
+0x4012 Nx.Contracts.Omnichannel.C2S.SyncConversation | 0:ConversationId:Guid | 1:AfterSeq:Int64 | 2:Limit:Int32
+0x4013 Nx.Contracts.Omnichannel.S2C.SyncConversationReply | 0:Status:OpStatus | 1:ConversationId:Guid | 2:HeadSeq:Int64 | 3:Limited:Boolean | 4:Messages:ChannelMessageWire[]
+0x4014 Nx.Contracts.Omnichannel.C2S.SendReply | 0:ConversationId:Guid | 1:ClientMessageId:Guid | 2:Body:String | 3:AttachmentObjectId:Guid | 4:QuotedMessageId:Guid
+0x4015 Nx.Contracts.Omnichannel.S2C.PostMessageReply | 0:Status:OpStatus | 1:MessageId:Guid | 2:Seq:Int64 | 3:CreatedAtUnixMs:Int64
+0x4016 Nx.Contracts.Omnichannel.C2S.AddInternalNote | 0:ConversationId:Guid | 1:ClientMessageId:Guid | 2:Body:String
+0x4018 Nx.Contracts.Omnichannel.C2S.SetConversationAssignees | 0:ConversationId:Guid | 1:AssigneeMemberIds:Guid[]
+0x401A Nx.Contracts.Omnichannel.C2S.SetConversationState | 0:ConversationId:Guid | 1:State:ConversationState
+0x401C Nx.Contracts.Omnichannel.C2S.MarkConversationRead | 0:ConversationId:Guid | 1:UpToSeq:Int64
+0x4020 Nx.Contracts.Omnichannel.C2S.GetRoutingSettings | 0:ChannelAccountId:Guid
+0x4021 Nx.Contracts.Omnichannel.S2C.GetRoutingSettingsReply | 0:Status:OpStatus | 1:Settings:RoutingSettingsWire
+0x4022 Nx.Contracts.Omnichannel.C2S.SetRoutingSettings | 0:Settings:RoutingSettingsWire | 1:ApplyNewWeightsNow:Boolean
+0x4024 Nx.Contracts.Omnichannel.C2S.ListAgentAvailability | 
+0x4025 Nx.Contracts.Omnichannel.S2C.ListAgentAvailabilityReply | 0:Status:OpStatus | 1:Agents:AgentAvailabilityWire[]
+0x4026 Nx.Contracts.Omnichannel.C2S.SetAgentAvailability | 0:MemberId:Guid | 1:Availability:AgentAvailability
+0x4028 Nx.Contracts.Omnichannel.C2S.TakeConversation | 0:ConversationId:Guid
+0x402A Nx.Contracts.Omnichannel.C2S.ResetRoutingCycle | 0:ChannelAccountId:Guid
+0x4030 Nx.Contracts.Omnichannel.C2S.ListTags | 0:IncludeArchived:Boolean
+0x4031 Nx.Contracts.Omnichannel.S2C.ListTagsReply | 0:Status:OpStatus | 1:Tags:TagWire[]
+0x4032 Nx.Contracts.Omnichannel.C2S.UpsertTag | 0:TagId:Guid | 1:Name:String | 2:ColorArgb:UInt32
+0x4033 Nx.Contracts.Omnichannel.S2C.UpsertTagReply | 0:Status:OpStatus | 1:TagId:Guid
+0x4034 Nx.Contracts.Omnichannel.C2S.ArchiveTag | 0:TagId:Guid | 1:Archived:Boolean
+0x4036 Nx.Contracts.Omnichannel.C2S.SetConversationTags | 0:ConversationId:Guid | 1:TagIds:Guid[]
+0x4038 Nx.Contracts.Omnichannel.C2S.BulkTagConversations | 0:ConversationIds:Guid[] | 1:AddTagIds:Guid[] | 2:RemoveTagIds:Guid[]
+0x4039 Nx.Contracts.Omnichannel.S2C.BulkTagConversationsReply | 0:Status:OpStatus | 1:Updated:Int32
+0x403A Nx.Contracts.Omnichannel.C2S.ReorderTags | 0:TagIds:Guid[]
+0x4040 Nx.Contracts.Omnichannel.C2S.ListQuickReplies | 
+0x4041 Nx.Contracts.Omnichannel.S2C.ListQuickRepliesReply | 0:Status:OpStatus | 1:Topics:QuickReplyTopicWire[] | 2:QuickReplies:QuickReplyWire[]
+0x4042 Nx.Contracts.Omnichannel.C2S.UpsertQuickReply | 0:QuickReply:QuickReplyWire
+0x4043 Nx.Contracts.Omnichannel.S2C.UpsertQuickReplyReply | 0:Status:OpStatus | 1:QuickReplyId:Guid
+0x4044 Nx.Contracts.Omnichannel.C2S.DeleteQuickReply | 0:QuickReplyId:Guid
+0x4046 Nx.Contracts.Omnichannel.C2S.UpsertQuickReplyTopic | 0:Topic:QuickReplyTopicWire
+0x4047 Nx.Contracts.Omnichannel.S2C.UpsertQuickReplyTopicReply | 0:Status:OpStatus | 1:TopicId:Guid
+0x4048 Nx.Contracts.Omnichannel.C2S.DeleteQuickReplyTopic | 0:TopicId:Guid
+0x4050 Nx.Contracts.Omnichannel.C2S.QueryConversations | 0:Query:ConversationQueryWire | 1:CursorSortKeyUnixMs:Int64 | 2:CursorConversationId:Guid | 3:Limit:Int32
+0x4051 Nx.Contracts.Omnichannel.S2C.QueryConversationsReply | 0:Status:OpStatus | 1:Conversations:ConversationWire[] | 2:NextCursorSortKeyUnixMs:Int64 | 3:NextCursorConversationId:Guid | 4:HasMore:Boolean
+0x4052 Nx.Contracts.Omnichannel.C2S.GetContact | 0:ContactId:Guid
+0x4053 Nx.Contracts.Omnichannel.S2C.GetContactReply | 0:Status:OpStatus | 1:Contact:ContactWire
+0x4054 Nx.Contracts.Omnichannel.C2S.UpdateContact | 0:ContactId:Guid | 1:DisplayName:String | 2:Phone:String
+0x4056 Nx.Contracts.Omnichannel.C2S.BulkMarkConversationsRead | 0:ConversationIds:Guid[]
+0x4057 Nx.Contracts.Omnichannel.S2C.BulkMarkConversationsReadReply | 0:Status:OpStatus | 1:Updated:Int32
+0x4062 Nx.Contracts.Omnichannel.C2S.RecallMessage | 0:ConversationId:Guid | 1:MessageId:Guid
+0x4064 Nx.Contracts.Omnichannel.C2S.ReactMessage | 0:ConversationId:Guid | 1:MessageId:Guid | 2:Reaction:Reaction
+0x4066 Nx.Contracts.Omnichannel.C2S.SendTyping | 0:ConversationId:Guid
 0x4800 Nx.Contracts.Omnichannel.S2C.ZaloQrLoginUpdatedEvent | 0:LoginId:Guid | 1:Status:ZaloQrLoginStatus | 2:QrImagePngBase64:String | 3:ExpiresAtUnixMs:Int64 | 4:ChannelAccountId:Guid | 5:DisplayName:String
 0x4801 Nx.Contracts.Omnichannel.S2C.ChannelAccountStatusChangedEvent | 0:Account:ChannelAccountWire
-0x4802 Nx.Contracts.Omnichannel.S2C.OmniMessageEvent | 0:Message:OmniMessageWire
-0x4803 Nx.Contracts.Omnichannel.S2C.OmniConversationChangedEvent | 0:Conversation:OmniConversationWire
-0x4804 Nx.Contracts.Omnichannel.S2C.OmniAgentAvailabilityChangedEvent | 0:Agent:OmniAgentAvailabilityWire
-0x4805 Nx.Contracts.Omnichannel.S2C.OmniTagsChangedEvent | 0:Tags:OmniTagWire[]
-0x4806 Nx.Contracts.Omnichannel.S2C.OmniQuickRepliesChangedEvent | 0:Scope:OmniQuickReplyScope
-0x4807 Nx.Contracts.Omnichannel.S2C.OmniContactChangedEvent | 0:Contact:OmniContactWire
-0x4808 Nx.Contracts.Omnichannel.S2C.OmniRoutingSettingsChangedEvent | 0:ChannelAccountId:Guid
+0x4802 Nx.Contracts.Omnichannel.S2C.ChannelMessageEvent | 0:Message:ChannelMessageWire
+0x4803 Nx.Contracts.Omnichannel.S2C.ConversationChangedEvent | 0:Conversation:ConversationWire
+0x4804 Nx.Contracts.Omnichannel.S2C.AgentAvailabilityChangedEvent | 0:Agent:AgentAvailabilityWire
+0x4805 Nx.Contracts.Omnichannel.S2C.TagsChangedEvent | 0:Tags:TagWire[]
+0x4806 Nx.Contracts.Omnichannel.S2C.QuickRepliesChangedEvent | 0:Scope:QuickReplyScope
+0x4807 Nx.Contracts.Omnichannel.S2C.ContactChangedEvent | 0:Contact:ContactWire
+0x4808 Nx.Contracts.Omnichannel.S2C.RoutingSettingsChangedEvent | 0:ChannelAccountId:Guid
 0x6000 Nx.Contracts.Storage.C2S.RequestObjectUpload | 0:Purpose:StorageObjectPurpose | 1:RoomId:Guid | 2:OriginalFileName:String | 3:ContentType:String | 4:SizeBytes:Int64 | 5:ImageWidth:Int32 | 6:ImageHeight:Int32
 0x6001 Nx.Contracts.Storage.S2C.RequestObjectUploadReply | 0:Status:OpStatus | 1:ObjectId:Guid | 2:SidecarBaseUrl:String | 3:PresignTicket:String | 4:ExpiresAtUnixMs:Int64
 0x6002 Nx.Contracts.Storage.C2S.CompleteObjectUpload | 0:ObjectId:Guid

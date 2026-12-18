@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using Nx.Contracts.Omnichannel;
 
 namespace Nx.Domain.Omnichannel;
 
@@ -11,13 +12,13 @@ namespace Nx.Domain.Omnichannel;
 /// </summary>
 /// <param name="LoginId">The login (connector command) identifier.</param>
 /// <param name="Progress">The login progress.</param>
-/// <param name="QrImagePngBase64">The QR image while <see cref="ZaloQrLoginProgress.Pending"/>; otherwise empty.</param>
+/// <param name="QrImagePngBase64">The QR image while <see cref="ZaloQrLoginStatus.Pending"/>; otherwise empty.</param>
 /// <param name="ExpiresAtUnixMs">QR expiry in Unix milliseconds, or 0.</param>
 /// <param name="ChannelAccountId">The connected account, or <see cref="Guid.Empty"/>.</param>
 /// <param name="DisplayName">The scanned account display name, or empty.</param>
 public sealed record ZaloQrLoginUpdate(
     Guid LoginId,
-    ZaloQrLoginProgress Progress,
+    ZaloQrLoginStatus Progress,
     string QrImagePngBase64,
     long ExpiresAtUnixMs,
     Guid ChannelAccountId,

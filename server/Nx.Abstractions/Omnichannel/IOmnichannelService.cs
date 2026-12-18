@@ -7,7 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Contracts.Common;
-using Nx.Domain.Omnichannel;
+using Nx.Contracts.Omnichannel;
 
 namespace Nx.Abstractions.Omnichannel;
 

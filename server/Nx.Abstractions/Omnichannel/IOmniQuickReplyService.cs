@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel;
 using Nx.Domain.Omnichannel.QuickReplies;
 
 namespace Nx.Abstractions.Omnichannel;
@@ -37,7 +38,7 @@ public sealed record UpsertOmniQuickReplyCommand
     public Guid QuickReplyId { get; init; }
 
     /// <summary>Requested scope.</summary>
-    public OmniQuickReplyScopeKind Scope { get; init; }
+    public QuickReplyScope Scope { get; init; }
 
     /// <summary>Topic, or <see cref="Guid.Empty"/> for none.</summary>
     public Guid TopicId { get; init; }

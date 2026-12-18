@@ -31,148 +31,139 @@ public static class OmnichannelOpCode
     public const ushort ReconnectChannelAccount = 0x4008;
 
     /// <summary>Client request listing conversations visible to the caller.</summary>
-    public const ushort SyncOmniConversations = 0x4010;
+    public const ushort SyncConversations = 0x4010;
 
-    /// <summary>Reply to <c>SyncOmniConversations</c>.</summary>
-    public const ushort SyncOmniConversationsReply = 0x4011;
+    /// <summary>Reply to <c>SyncConversations</c>.</summary>
+    public const ushort SyncConversationsReply = 0x4011;
 
     /// <summary>Client request syncing one conversation's messages after a sequence.</summary>
-    public const ushort SyncOmniConversation = 0x4012;
+    public const ushort SyncConversation = 0x4012;
 
-    /// <summary>Reply to <c>SyncOmniConversation</c>.</summary>
-    public const ushort SyncOmniConversationReply = 0x4013;
+    /// <summary>Reply to <c>SyncConversation</c>.</summary>
+    public const ushort SyncConversationReply = 0x4013;
 
     /// <summary>Client request sending an outbound reply to the customer.</summary>
-    public const ushort SendOmniReply = 0x4014;
+    public const ushort SendReply = 0x4014;
 
-    /// <summary>Reply to <c>SendOmniReply</c>.</summary>
-    public const ushort SendOmniReplyReply = 0x4015;
+    /// <summary>Reply to <c>SendReply</c> and <c>AddInternalNote</c>.</summary>
+    public const ushort PostMessageReply = 0x4015;
 
     /// <summary>Client request adding an internal note (never sent to the customer).</summary>
-    public const ushort AddOmniInternalNote = 0x4016;
-
-    /// <summary>Reply to <c>AddOmniInternalNote</c>.</summary>
-    public const ushort AddOmniInternalNoteReply = 0x4017;
+    public const ushort AddInternalNote = 0x4016;
 
     /// <summary>Client request replacing conversation assignees. Replies with <c>MutationResult</c>.</summary>
-    public const ushort SetOmniConversationAssignees = 0x4018;
+    public const ushort SetConversationAssignees = 0x4018;
 
     /// <summary>Client request changing conversation state. Replies with <c>MutationResult</c>.</summary>
-    public const ushort SetOmniConversationState = 0x401A;
+    public const ushort SetConversationState = 0x401A;
 
     /// <summary>Client request marking a conversation read. Replies with <c>MutationResult</c>.</summary>
-    public const ushort MarkOmniConversationRead = 0x401C;
+    public const ushort MarkConversationRead = 0x401C;
 
     /// <summary>Client request reading routing settings of a channel account.</summary>
-    public const ushort GetOmniRoutingSettings = 0x4020;
+    public const ushort GetRoutingSettings = 0x4020;
 
-    /// <summary>Reply to <c>GetOmniRoutingSettings</c>.</summary>
-    public const ushort GetOmniRoutingSettingsReply = 0x4021;
+    /// <summary>Reply to <c>GetRoutingSettings</c>.</summary>
+    public const ushort GetRoutingSettingsReply = 0x4021;
 
     /// <summary>Client request replacing routing settings. Replies with <c>MutationResult</c>.</summary>
-    public const ushort SetOmniRoutingSettings = 0x4022;
+    public const ushort SetRoutingSettings = 0x4022;
 
     /// <summary>Client request listing agent receive status and load.</summary>
-    public const ushort ListOmniAgentAvailability = 0x4024;
+    public const ushort ListAgentAvailability = 0x4024;
 
-    /// <summary>Reply to <c>ListOmniAgentAvailability</c>.</summary>
-    public const ushort ListOmniAgentAvailabilityReply = 0x4025;
+    /// <summary>Reply to <c>ListAgentAvailability</c>.</summary>
+    public const ushort ListAgentAvailabilityReply = 0x4025;
 
     /// <summary>Client request setting an agent receive status. Replies with <c>MutationResult</c>.</summary>
-    public const ushort SetOmniAgentAvailability = 0x4026;
+    public const ushort SetAgentAvailability = 0x4026;
 
     /// <summary>Client request claiming an unassigned conversation. Replies with <c>MutationResult</c>.</summary>
-    public const ushort TakeOmniConversation = 0x4028;
+    public const ushort TakeConversation = 0x4028;
 
     /// <summary>Client request restarting the distribution cycle. Replies with <c>MutationResult</c>.</summary>
-    public const ushort ResetOmniRoutingCycle = 0x402A;
+    public const ushort ResetRoutingCycle = 0x402A;
 
     /// <summary>Client request listing conversation tags.</summary>
-    public const ushort ListOmniTags = 0x4030;
+    public const ushort ListTags = 0x4030;
 
-    /// <summary>Reply to <c>ListOmniTags</c>.</summary>
-    public const ushort ListOmniTagsReply = 0x4031;
+    /// <summary>Reply to <c>ListTags</c>.</summary>
+    public const ushort ListTagsReply = 0x4031;
 
     /// <summary>Client request creating or updating a tag.</summary>
-    public const ushort UpsertOmniTag = 0x4032;
+    public const ushort UpsertTag = 0x4032;
 
-    /// <summary>Reply to <c>UpsertOmniTag</c>.</summary>
-    public const ushort UpsertOmniTagReply = 0x4033;
+    /// <summary>Reply to <c>UpsertTag</c>.</summary>
+    public const ushort UpsertTagReply = 0x4033;
 
     /// <summary>Client request archiving or restoring a tag. Replies with <c>MutationResult</c>.</summary>
-    public const ushort ArchiveOmniTag = 0x4034;
+    public const ushort ArchiveTag = 0x4034;
 
     /// <summary>Client request replacing conversation tags. Replies with <c>MutationResult</c>.</summary>
-    public const ushort SetOmniConversationTags = 0x4036;
+    public const ushort SetConversationTags = 0x4036;
 
     /// <summary>Client request tagging many conversations.</summary>
-    public const ushort BulkTagOmniConversations = 0x4038;
+    public const ushort BulkTagConversations = 0x4038;
 
-    /// <summary>Reply to <c>BulkTagOmniConversations</c>.</summary>
-    public const ushort BulkTagOmniConversationsReply = 0x4039;
+    /// <summary>Reply to <c>BulkTagConversations</c>.</summary>
+    public const ushort BulkTagConversationsReply = 0x4039;
 
     /// <summary>Client request reordering tags. Replies with <c>MutationResult</c>.</summary>
-    public const ushort ReorderOmniTags = 0x403A;
+    public const ushort ReorderTags = 0x403A;
 
     /// <summary>Client request listing quick replies and topics.</summary>
-    public const ushort ListOmniQuickReplies = 0x4040;
+    public const ushort ListQuickReplies = 0x4040;
 
-    /// <summary>Reply to <c>ListOmniQuickReplies</c>.</summary>
-    public const ushort ListOmniQuickRepliesReply = 0x4041;
+    /// <summary>Reply to <c>ListQuickReplies</c>.</summary>
+    public const ushort ListQuickRepliesReply = 0x4041;
 
     /// <summary>Client request creating or updating a quick reply.</summary>
-    public const ushort UpsertOmniQuickReply = 0x4042;
+    public const ushort UpsertQuickReply = 0x4042;
 
-    /// <summary>Reply to <c>UpsertOmniQuickReply</c>.</summary>
-    public const ushort UpsertOmniQuickReplyReply = 0x4043;
+    /// <summary>Reply to <c>UpsertQuickReply</c>.</summary>
+    public const ushort UpsertQuickReplyReply = 0x4043;
 
     /// <summary>Client request deleting a quick reply. Replies with <c>MutationResult</c>.</summary>
-    public const ushort DeleteOmniQuickReply = 0x4044;
+    public const ushort DeleteQuickReply = 0x4044;
 
     /// <summary>Client request creating or updating a quick-reply topic.</summary>
-    public const ushort UpsertOmniQuickReplyTopic = 0x4046;
+    public const ushort UpsertQuickReplyTopic = 0x4046;
 
-    /// <summary>Reply to <c>UpsertOmniQuickReplyTopic</c>.</summary>
-    public const ushort UpsertOmniQuickReplyTopicReply = 0x4047;
+    /// <summary>Reply to <c>UpsertQuickReplyTopic</c>.</summary>
+    public const ushort UpsertQuickReplyTopicReply = 0x4047;
 
     /// <summary>Client request deleting a quick-reply topic. Replies with <c>MutationResult</c>.</summary>
-    public const ushort DeleteOmniQuickReplyTopic = 0x4048;
+    public const ushort DeleteQuickReplyTopic = 0x4048;
 
     /// <summary>Client request querying conversations with filters.</summary>
-    public const ushort QueryOmniConversations = 0x4050;
+    public const ushort QueryConversations = 0x4050;
 
-    /// <summary>Reply to <c>QueryOmniConversations</c>.</summary>
-    public const ushort QueryOmniConversationsReply = 0x4051;
+    /// <summary>Reply to <c>QueryConversations</c>.</summary>
+    public const ushort QueryConversationsReply = 0x4051;
 
     /// <summary>Client request reading a contact profile.</summary>
-    public const ushort GetOmniContact = 0x4052;
+    public const ushort GetContact = 0x4052;
 
-    /// <summary>Reply to <c>GetOmniContact</c>.</summary>
-    public const ushort GetOmniContactReply = 0x4053;
+    /// <summary>Reply to <c>GetContact</c>.</summary>
+    public const ushort GetContactReply = 0x4053;
 
     /// <summary>Client request editing a contact name and phone. Replies with <c>MutationResult</c>.</summary>
-    public const ushort UpdateOmniContact = 0x4054;
+    public const ushort UpdateContact = 0x4054;
 
     /// <summary>Client request marking many conversations read.</summary>
-    public const ushort BulkMarkOmniConversationsRead = 0x4056;
+    public const ushort BulkMarkConversationsRead = 0x4056;
 
-    /// <summary>Reply to <c>BulkMarkOmniConversationsRead</c>.</summary>
-    public const ushort BulkMarkOmniConversationsReadReply = 0x4057;
-
-    /// <summary>Client request sending a reply that quotes an earlier message.</summary>
-    public const ushort SendOmniQuotedReply = 0x4060;
-
-    /// <summary>Reply to <c>SendOmniQuotedReply</c>.</summary>
-    public const ushort SendOmniQuotedReplyReply = 0x4061;
+    /// <summary>Reply to <c>BulkMarkConversationsRead</c>.</summary>
+    public const ushort BulkMarkConversationsReadReply = 0x4057;
 
     /// <summary>Client request recalling an outbound message. Replies with <c>MutationResult</c>.</summary>
-    public const ushort RecallOmniMessage = 0x4062;
+    public const ushort RecallMessage = 0x4062;
 
     /// <summary>Client request reacting to a message. Replies with <c>MutationResult</c>.</summary>
-    public const ushort ReactOmniMessage = 0x4064;
+    public const ushort ReactMessage = 0x4064;
 
     /// <summary>Client request signalling typing. Replies with <c>MutationResult</c>.</summary>
-    public const ushort SendOmniTyping = 0x4066;
+    public const ushort SendTyping = 0x4066;
 
     /// <summary>Unsolicited server push reporting Zalo QR login progress.</summary>
     public const ushort ZaloQrLoginUpdatedEvent = 0x4800;
@@ -181,23 +172,23 @@ public static class OmnichannelOpCode
     public const ushort ChannelAccountStatusChangedEvent = 0x4801;
 
     /// <summary>Unsolicited server push delivering a new or updated omnichannel message.</summary>
-    public const ushort OmniMessageEvent = 0x4802;
+    public const ushort ChannelMessageEvent = 0x4802;
 
     /// <summary>Unsolicited server push delivering a changed conversation summary.</summary>
-    public const ushort OmniConversationChangedEvent = 0x4803;
+    public const ushort ConversationChangedEvent = 0x4803;
 
     /// <summary>Unsolicited server push reporting an agent availability change.</summary>
-    public const ushort OmniAgentAvailabilityChangedEvent = 0x4804;
+    public const ushort AgentAvailabilityChangedEvent = 0x4804;
 
     /// <summary>Unsolicited server push reporting changed tags.</summary>
-    public const ushort OmniTagsChangedEvent = 0x4805;
+    public const ushort TagsChangedEvent = 0x4805;
 
     /// <summary>Unsolicited server push hinting that quick replies changed.</summary>
-    public const ushort OmniQuickRepliesChangedEvent = 0x4806;
+    public const ushort QuickRepliesChangedEvent = 0x4806;
 
     /// <summary>Unsolicited server push reporting a changed contact.</summary>
-    public const ushort OmniContactChangedEvent = 0x4807;
+    public const ushort ContactChangedEvent = 0x4807;
 
     /// <summary>Unsolicited server push reporting changed routing settings.</summary>
-    public const ushort OmniRoutingSettingsChangedEvent = 0x4808;
+    public const ushort RoutingSettingsChangedEvent = 0x4808;
 }

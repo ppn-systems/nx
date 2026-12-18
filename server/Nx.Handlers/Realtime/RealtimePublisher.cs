@@ -17,12 +17,12 @@ using Nx.Contracts.Chat;
 using Nx.Contracts.Chat.S2C;
 using Nx.Contracts.Identity;
 using Nx.Contracts.Identity.S2C;
+using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.S2C;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
-using Nx.Domain.Omnichannel.QuickReplies;
 using Nx.Domain.Omnichannel.Routing;
 using Nx.Domain.Omnichannel.Tags;
 using Nx.Handlers.Internal;
@@ -353,7 +353,7 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
     [SuppressMessage(
         "Design",
         "CA1031:Do not catch general exception types",
-        Justification = "Best-effort omnichannel push; clients converge via SyncOmniConversations/SyncOmniConversation.")]
+        Justification = "Best-effort omnichannel push; clients converge via SyncConversations/SyncConversation.")]
     public async Task PublishOmniMessageAsync(
         OrganizationId organizationId,
         OmniMessageRecord message,
@@ -364,7 +364,7 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
         try
         {
             OmniAudience audience = await this.ResolveAudienceAsync(organizationId, message.ConversationId, ct).ConfigureAwait(false);
-            using PacketScope<OmniMessageEvent> lease = PacketFactory<OmniMessageEvent>.Acquire();
+            using PacketScope<ChannelMessageEvent> lease = PacketFactory<ChannelMessageEvent>.Acquire();
             lease.Value.Message = OmnichannelWireMapper.ToWire(message);
             await this.FanOutOmniAsync(organizationId, audience, lease.Value, ct).ConfigureAwait(false);
         }
@@ -377,7 +377,7 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
     [SuppressMessage(
         "Design",
         "CA1031:Do not catch general exception types",
-        Justification = "Best-effort omnichannel push; clients converge via SyncOmniConversations.")]
+        Justification = "Best-effort omnichannel push; clients converge via SyncConversations.")]
     public async Task PublishOmniConversationChangedAsync(
         OrganizationId organizationId,
         OmniConversationSummary conversation,
@@ -388,7 +388,7 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
         try
         {
             OmniAudience audience = await this.ResolveAudienceAsync(organizationId, conversation.Conversation.Id, ct).ConfigureAwait(false);
-            using PacketScope<OmniConversationChangedEvent> lease = PacketFactory<OmniConversationChangedEvent>.Acquire();
+            using PacketScope<ConversationChangedEvent> lease = PacketFactory<ConversationChangedEvent>.Acquire();
             lease.Value.Conversation = OmnichannelWireMapper.ToGroupEventWire(conversation);
             await this.FanOutOmniAsync(organizationId, audience, lease.Value, ct).ConfigureAwait(false);
         }
@@ -401,7 +401,7 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
     [SuppressMessage(
         "Design",
         "CA1031:Do not catch general exception types",
-        Justification = "Best-effort omnichannel push; clients converge via GetOmniRoutingSettings.")]
+        Justification = "Best-effort omnichannel push; clients converge via GetRoutingSettings.")]
     public async Task PublishOmniRoutingSettingsChangedAsync(
         OrganizationId organizationId,
         Guid channelAccountId,
@@ -409,7 +409,7 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
     {
         try
         {
-            using PacketScope<OmniRoutingSettingsChangedEvent> lease = PacketFactory<OmniRoutingSettingsChangedEvent>.Acquire();
+            using PacketScope<RoutingSettingsChangedEvent> lease = PacketFactory<RoutingSettingsChangedEvent>.Acquire();
             lease.Value.ChannelAccountId = channelAccountId;
             await _broadcaster
                 .MulticastAsync(_groups, FormatOmnichannelGroup(organizationId), lease.Value, true, ct)
@@ -424,7 +424,7 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
     [SuppressMessage(
         "Design",
         "CA1031:Do not catch general exception types",
-        Justification = "Best-effort omnichannel push; clients converge via ListOmniAgentAvailability.")]
+        Justification = "Best-effort omnichannel push; clients converge via ListAgentAvailability.")]
     public async Task PublishOmniAgentAvailabilityChangedAsync(
         OrganizationId organizationId,
         OmniAgentAvailabilityRow agent,
@@ -432,7 +432,7 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
     {
         try
         {
-            using PacketScope<OmniAgentAvailabilityChangedEvent> lease = PacketFactory<OmniAgentAvailabilityChangedEvent>.Acquire();
+            using PacketScope<AgentAvailabilityChangedEvent> lease = PacketFactory<AgentAvailabilityChangedEvent>.Acquire();
             lease.Value.Agent = OmnichannelWireMapper.ToWire(agent);
             await _broadcaster
                 .MulticastAsync(_groups, FormatOmnichannelGroup(organizationId), lease.Value, true, ct)
@@ -496,7 +496,7 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
                 using PacketScope<ZaloQrLoginUpdatedEvent> lease = PacketFactory<ZaloQrLoginUpdatedEvent>.Acquire();
                 ZaloQrLoginUpdatedEvent packet = lease.Value;
                 packet.LoginId = update.LoginId;
-                packet.Status = OmnichannelWireMapper.ToWireQrStatus(update.Progress);
+                packet.Status = update.Progress;
                 packet.QrImagePngBase64 = update.QrImagePngBase64 ?? string.Empty;
                 packet.ExpiresAtUnixMs = update.ExpiresAtUnixMs;
                 packet.ChannelAccountId = update.ChannelAccountId;
@@ -513,7 +513,7 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
     [SuppressMessage(
         "Design",
         "CA1031:Do not catch general exception types",
-        Justification = "Best-effort omnichannel push; clients converge via ListOmniTags.")]
+        Justification = "Best-effort omnichannel push; clients converge via ListTags.")]
     public async Task PublishOmniTagsChangedAsync(
         OrganizationId organizationId,
         IReadOnlyList<OmniTagRecord> tags,
@@ -523,7 +523,7 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
 
         try
         {
-            using PacketScope<OmniTagsChangedEvent> lease = PacketFactory<OmniTagsChangedEvent>.Acquire();
+            using PacketScope<TagsChangedEvent> lease = PacketFactory<TagsChangedEvent>.Acquire();
             lease.Value.Tags = OmnichannelWireMapper.ToWire(tags);
             await _broadcaster
                 .MulticastAsync(_groups, FormatOmnichannelGroup(organizationId), lease.Value, true, ct)
@@ -538,7 +538,7 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
     [SuppressMessage(
         "Design",
         "CA1031:Do not catch general exception types",
-        Justification = "Best-effort omnichannel push; clients converge via SyncOmniConversations.")]
+        Justification = "Best-effort omnichannel push; clients converge via SyncConversations.")]
     public async Task PublishOmniConversationTagsChangedAsync(
         OrganizationId organizationId,
         OmniConversationSummary conversation,
@@ -551,8 +551,8 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
         try
         {
             OmniAudience audience = await this.ResolveAudienceAsync(organizationId, conversation.Conversation.Id, ct).ConfigureAwait(false);
-            using PacketScope<OmniConversationChangedEvent> lease = PacketFactory<OmniConversationChangedEvent>.Acquire();
-            Nx.Contracts.Omnichannel.OmniConversationWire wire = OmnichannelWireMapper.ToGroupEventWire(conversation);
+            using PacketScope<ConversationChangedEvent> lease = PacketFactory<ConversationChangedEvent>.Acquire();
+            Nx.Contracts.Omnichannel.ConversationWire wire = OmnichannelWireMapper.ToGroupEventWire(conversation);
             Guid[] ids = new Guid[tagIds.Count];
             for (int i = 0; i < ids.Length; i++)
             {
@@ -572,18 +572,18 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
     [SuppressMessage(
         "Design",
         "CA1031:Do not catch general exception types",
-        Justification = "Best-effort omnichannel push; clients converge via ListOmniQuickReplies.")]
+        Justification = "Best-effort omnichannel push; clients converge via ListQuickReplies.")]
     public async Task PublishOmniQuickRepliesChangedAsync(
         OrganizationId organizationId,
-        OmniQuickReplyScopeKind scope,
+        QuickReplyScope scope,
         MemberId? ownerMemberId,
         CancellationToken ct = default)
     {
         try
         {
-            using PacketScope<OmniQuickRepliesChangedEvent> lease = PacketFactory<OmniQuickRepliesChangedEvent>.Acquire();
-            lease.Value.Scope = OmnichannelWireMapper.ToWire(scope);
-            if (scope == OmniQuickReplyScopeKind.Organization)
+            using PacketScope<QuickRepliesChangedEvent> lease = PacketFactory<QuickRepliesChangedEvent>.Acquire();
+            lease.Value.Scope = scope;
+            if (scope == QuickReplyScope.Organization)
             {
                 await _broadcaster
                     .MulticastAsync(_groups, FormatOmnichannelGroup(organizationId), lease.Value, true, ct)

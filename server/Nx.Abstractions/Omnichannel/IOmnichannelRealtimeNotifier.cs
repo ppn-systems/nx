@@ -5,9 +5,9 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
-using Nx.Domain.Omnichannel.QuickReplies;
 using Nx.Domain.Omnichannel.Tags;
 
 namespace Nx.Abstractions.Omnichannel;
@@ -53,7 +53,7 @@ public interface IOmnichannelRealtimeNotifier
     /// <summary>Publishes a quick-reply change: organization scope to every reader, personal scope only to <paramref name="ownerMemberId"/>.</summary>
     Task PublishOmniQuickRepliesChangedAsync(
         OrganizationId organizationId,
-        OmniQuickReplyScopeKind scope,
+        QuickReplyScope scope,
         MemberId? ownerMemberId,
         CancellationToken ct = default);
 }

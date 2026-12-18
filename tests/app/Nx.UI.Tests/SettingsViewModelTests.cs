@@ -755,7 +755,7 @@ public sealed class SettingsViewModelTests
 
         public Task<OpStatus> SetOmnichannelStateAsync(
             Guid roomId,
-            Nx.Contracts.Omnichannel.OmniConversationState state,
+            Nx.Contracts.Omnichannel.ConversationState state,
             CancellationToken ct = default)
             => Task.FromResult(OpStatus.Ok);
 

@@ -17,7 +17,7 @@ public sealed record OmniConversationSnapshot(
     Guid ContactId,
     string ContactDisplayName,
     Guid ContactAvatarObjectId,
-    OmniConversationState State,
+    ConversationState State,
     long LastSeq,
     long LastReadSeq,
     int UnreadCount,
