@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Realtime;
 using Nx.Abstractions.Storage;
 using Nx.Contracts.Chat;
@@ -25,7 +26,7 @@ namespace Nx.Application.Chat;
 public sealed class RoomModerationService : IRoomModerationService
 {
     private readonly IRoomStore _roomStore;
-    private readonly IRoomManagementStore _managementStore;
+    private readonly IRoomModerationStore _moderationStore;
     private readonly IMemberDirectoryReader _memberDirectory;
     private readonly IRealtimeGroupManager _realtimeGroups;
     private readonly IChatRealtimeNotifier _chatNotifier;
@@ -35,7 +36,7 @@ public sealed class RoomModerationService : IRoomModerationService
     /// <summary>Initializes a new <see cref="RoomModerationService"/>.</summary>
     public RoomModerationService(
         IRoomStore roomStore,
-        IRoomManagementStore managementStore,
+        IRoomModerationStore moderationStore,
         IMemberDirectoryReader memberDirectory,
         IRealtimeGroupManager realtimeGroups,
         IChatRealtimeNotifier chatNotifier,
@@ -43,14 +44,14 @@ public sealed class RoomModerationService : IRoomModerationService
         IStorageObjectStore? storageStore = null)
     {
         ArgumentNullException.ThrowIfNull(roomStore);
-        ArgumentNullException.ThrowIfNull(managementStore);
+        ArgumentNullException.ThrowIfNull(moderationStore);
         ArgumentNullException.ThrowIfNull(memberDirectory);
         ArgumentNullException.ThrowIfNull(realtimeGroups);
         ArgumentNullException.ThrowIfNull(chatNotifier);
         ArgumentNullException.ThrowIfNull(time);
 
         _roomStore = roomStore;
-        _managementStore = managementStore;
+        _moderationStore = moderationStore;
         _memberDirectory = memberDirectory;
         _realtimeGroups = realtimeGroups;
         _chatNotifier = chatNotifier;
@@ -72,7 +73,7 @@ public sealed class RoomModerationService : IRoomModerationService
             return (access.Status, []);
         }
 
-        IReadOnlyList<RoomMemberSummaryRecord> members = await _managementStore
+        IReadOnlyList<RoomMemberSummaryRecord> members = await _moderationStore
             .ListRoomMemberSummariesAsync(context.OrganizationId, roomId, ct)
             .ConfigureAwait(false);
 
@@ -117,7 +118,7 @@ public sealed class RoomModerationService : IRoomModerationService
             return OpStatus.Forbidden;
         }
 
-        bool removed = await _managementStore.RemoveRoomMemberAsync(context.OrganizationId, roomId, targetMemberId, ct).ConfigureAwait(false);
+        bool removed = await _moderationStore.RemoveRoomMemberAsync(context.OrganizationId, roomId, targetMemberId, ct).ConfigureAwait(false);
         if (!removed)
         {
             return OpStatus.NotFound;
@@ -179,7 +180,7 @@ public sealed class RoomModerationService : IRoomModerationService
             return OpStatus.Forbidden;
         }
 
-        bool updated = await _managementStore.SetRoomMemberRoleAsync(context.OrganizationId, roomId, targetMemberId, role, ct).ConfigureAwait(false);
+        bool updated = await _moderationStore.SetRoomMemberRoleAsync(context.OrganizationId, roomId, targetMemberId, role, ct).ConfigureAwait(false);
         if (!updated)
         {
             return OpStatus.NotFound;
@@ -241,7 +242,7 @@ public sealed class RoomModerationService : IRoomModerationService
         }
 
         StorageObjectId? effectiveAvatar = avatarObjectId is { IsEmpty: false } av ? av : room.AvatarObjectId;
-        RoomRecord? updated = await _managementStore
+        RoomRecord? updated = await _moderationStore
             .UpdateRoomProfileAsync(context.OrganizationId, roomId, normalizedName, normalizedTopic, effectiveAvatar, ct)
             .ConfigureAwait(false);
         if (updated is null)
@@ -288,7 +289,7 @@ public sealed class RoomModerationService : IRoomModerationService
             return OpStatus.Forbidden;
         }
 
-        RoomRecord? updated = await _managementStore
+        RoomRecord? updated = await _moderationStore
             .UpdateRoomManagementAsync(
                 context.OrganizationId,
                 roomId,
@@ -339,7 +340,7 @@ public sealed class RoomModerationService : IRoomModerationService
             return OpStatus.Forbidden;
         }
 
-        IReadOnlyList<MemberId> formerMembers = await _managementStore
+        IReadOnlyList<MemberId> formerMembers = await _moderationStore
             .DeleteRoomAsync(context.OrganizationId, roomId, _time.GetUtcNow(), ct)
             .ConfigureAwait(false);
 

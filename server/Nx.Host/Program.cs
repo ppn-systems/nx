@@ -17,6 +17,7 @@ using Nx.Application.Omnichannel.QuickReplies;
 using Nx.Application.Omnichannel.Routing;
 using Nx.Application.Omnichannel.Tags;
 using Nx.Application.Storage;
+using Nx.Host.Composition;
 using Nx.Host.Configuration;
 using Nx.Host.Internal;
 using Nx.Host.Omnichannel;
@@ -117,7 +118,7 @@ public static class Program
             }
 
             PostgresIdentityStore store = new(dataSource);
-            PostgresChatStore chatStore = new(dataSource);
+            ChatStores chatStores = ChatComposition.CreateStores(dataSource);
             PostgresStorageObjectStore storageObjectStore = new(dataSource);
             PostgresOmnichannelStore omnichannelStore = new(dataSource);
             PostgresOmniRoutingStore omniRoutingStore = new(dataSource);
@@ -135,7 +136,7 @@ public static class Program
                 ? null
                 : new StorageService(
                     storageObjectStore,
-                    chatStore,
+                    chatStores.Rooms,
                     store,
                     new HmacKeccakStorageTicketSigner(storageSecret),
                     TimeProvider.System,
@@ -177,8 +178,8 @@ public static class Program
                         pushStore);
                     return (service, rbacService, authThrottle.ClearConnection);
                 },
-                chatFactory: realtime => new ChatRoomService(
-                    chatStore,
+                chatFactory: realtime => ChatComposition.CreateChatRoomService(
+                    chatStores,
                     store,
                     realtime,
                     TimeProvider.System,

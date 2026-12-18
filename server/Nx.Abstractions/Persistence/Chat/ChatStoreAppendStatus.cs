@@ -1,10 +1,10 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
-namespace Nx.Abstractions.Persistence;
+namespace Nx.Abstractions.Persistence.Chat;
 
 /// <summary>
-/// Outcome status of an atomic message append transaction in <see cref="IChatStore"/>.
+/// Outcome status of an atomic message append transaction in <see cref="IRoomTimelineStore"/>.
 /// </summary>
 public enum ChatStoreAppendStatus
 {
