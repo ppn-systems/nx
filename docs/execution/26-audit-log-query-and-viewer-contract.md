@@ -36,6 +36,7 @@
 > - `tests/server/Nx.Host.Tests/AuditLogWebSocketIntegrationTests.cs`
 > - `tests/server/Nx.Host.Tests/*WebSocketIntegrationTests.cs`
 > - `.agents/skills/identity-and-deployment/**`
+> - `tests/server/Nx.Application.Tests/*.cs`
 > - `docs/execution/26-audit-log-query-and-viewer-contract.md`
 
 ## Context
