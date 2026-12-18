@@ -29,4 +29,7 @@ public sealed record SendMessageCommand
 
     /// <summary>Whether the message mentions all room members (<c>@all</c>).</summary>
     public bool MentionAll { get; init; }
+
+    /// <summary>Optional committed S3 attachment object identifier.</summary>
+    public StorageObjectId? AttachmentObjectId { get; init; }
 }

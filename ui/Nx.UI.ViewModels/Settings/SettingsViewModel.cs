@@ -6,6 +6,7 @@ using System.Globalization;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
@@ -26,11 +27,12 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly IStartupRegistrationService _startupService;
     private readonly TimeProvider _time;
     private readonly Func<int> _getOtherAccountCount;
-    private readonly Action _onAddWorkspaceRequested;
-    private readonly Func<Task> _onSignOutRequested;
     private readonly Func<Task> _onSyncNowRequested;
     private readonly Action? _onLockNowRequested;
     private readonly Action? _onTestNotificationRequested;
+    private readonly Func<string, string, bool, Task<OpStatus>>? _onChangePasswordRequested;
+    private readonly Action? _onSwitchAccountRequested;
+    private readonly Func<Task>? _onSignOutRequested;
 
     private bool _isApplyingSnapshot;
     private StorageUsageSnapshot? _lastStorageSnapshot;
@@ -46,20 +48,19 @@ public sealed partial class SettingsViewModel : ObservableObject
         IStorageUsageService storageService,
         TimeProvider time,
         Func<int> getOtherAccountCount,
-        Action onAddWorkspaceRequested,
-        Func<Task> onSignOutRequested,
         Func<Task> onSyncNowRequested,
         IStartupRegistrationService? startupService = null,
         Action? onLockNowRequested = null,
-        Action? onTestNotificationRequested = null)
+        Action? onTestNotificationRequested = null,
+        Func<string, string, bool, Task<OpStatus>>? onChangePasswordRequested = null,
+        Action? onSwitchAccountRequested = null,
+        Func<Task>? onSignOutRequested = null)
     {
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(preferencesStore);
         ArgumentNullException.ThrowIfNull(storageService);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(getOtherAccountCount);
-        ArgumentNullException.ThrowIfNull(onAddWorkspaceRequested);
-        ArgumentNullException.ThrowIfNull(onSignOutRequested);
         ArgumentNullException.ThrowIfNull(onSyncNowRequested);
 
         _loc = localization;
@@ -68,11 +69,12 @@ public sealed partial class SettingsViewModel : ObservableObject
         _startupService = startupService ?? new InMemoryStartupRegistrationService();
         _time = time;
         _getOtherAccountCount = getOtherAccountCount;
-        _onAddWorkspaceRequested = onAddWorkspaceRequested;
-        _onSignOutRequested = onSignOutRequested;
         _onSyncNowRequested = onSyncNowRequested;
         _onLockNowRequested = onLockNowRequested;
         _onTestNotificationRequested = onTestNotificationRequested;
+        _onChangePasswordRequested = onChangePasswordRequested;
+        _onSwitchAccountRequested = onSwitchAccountRequested;
+        _onSignOutRequested = onSignOutRequested;
 
         _loc.LocaleChanged += this.OnLocaleChanged;
         this.SelectedLanguageIndex = _loc.Locale == AppLocale.Vietnamese ? 0 : 1;
@@ -89,6 +91,24 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsOpen { get; set; }
 
+    /// <summary>True when running on a narrow mobile or compact viewport.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsMobileCategoryMenuVisible))]
+    [NotifyPropertyChangedFor(nameof(IsSettingsDetailPaneVisible))]
+    public partial bool IsCompactLayout { get; set; }
+
+    /// <summary>True on mobile when viewing a specific Settings category detail page.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsMobileCategoryMenuVisible))]
+    [NotifyPropertyChangedFor(nameof(IsSettingsDetailPaneVisible))]
+    public partial bool IsMobileSectionDetailOpen { get; set; }
+
+    /// <summary>True on mobile when the Step 1 full-screen Settings category menu is visible.</summary>
+    public bool IsMobileCategoryMenuVisible => this.IsCompactLayout && !this.IsMobileSectionDetailOpen;
+
+    /// <summary>True on desktop or when mobile Step 2 section details are open.</summary>
+    public bool IsSettingsDetailPaneVisible => !this.IsCompactLayout || this.IsMobileSectionDetailOpen;
+
     /// <summary>Currently active Settings sidebar section.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsGeneralSection))]
@@ -100,6 +120,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsNotificationSection))]
     [NotifyPropertyChangedFor(nameof(IsMessageSection))]
     [NotifyPropertyChangedFor(nameof(IsUtilitiesSection))]
+    [NotifyPropertyChangedFor(nameof(ActiveSectionTitle))]
     public partial SettingsSection ActiveSection { get; set; } = SettingsSection.General;
 
     /// <summary>Active signed-in account display name.</summary>
@@ -117,6 +138,38 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>Clean hostname of the connected server.</summary>
     [ObservableProperty]
     public partial string ConnectedServerHost { get; set; } = string.Empty;
+
+    /// <summary>Deterministic avatar color index (<c>0..5</c>) for the active signed-in user.</summary>
+    [ObservableProperty]
+    public partial int AccountColorIndex { get; set; }
+
+    /// <summary>Current password input in the Change Password card.</summary>
+    [ObservableProperty]
+    public partial string CurrentPasswordInput { get; set; } = string.Empty;
+
+    /// <summary>New password input in the Change Password card.</summary>
+    [ObservableProperty]
+    public partial string NewPasswordInput { get; set; } = string.Empty;
+
+    /// <summary>Confirmation password input in the Change Password card.</summary>
+    [ObservableProperty]
+    public partial string ConfirmNewPasswordInput { get; set; } = string.Empty;
+
+    /// <summary>Whether changing the password should also revoke other active device sessions.</summary>
+    [ObservableProperty]
+    public partial bool RevokeOtherSessionsOnPasswordChange { get; set; } = true;
+
+    /// <summary>Localized validation or server feedback message for password changes.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPasswordChangeFeedback))]
+    public partial string PasswordChangeFeedback { get; set; } = string.Empty;
+
+    /// <summary>True when the most recent password change succeeded.</summary>
+    [ObservableProperty]
+    public partial bool IsPasswordChangeSucceeded { get; set; }
+
+    /// <summary>True when <see cref="PasswordChangeFeedback"/> has text to display.</summary>
+    public bool HasPasswordChangeFeedback => !string.IsNullOrEmpty(this.PasswordChangeFeedback);
 
     /// <summary>Selected language index (<c>0</c> = Vietnamese, <c>1</c> = English).</summary>
     [ObservableProperty]
@@ -145,6 +198,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>Whether to send typing indicators.</summary>
     [ObservableProperty]
     public partial bool SendTypingIndicator { get; set; } = true;
+
+    /// <summary>Whether non-friend colleagues may send 1-1 direct messages.</summary>
+    [ObservableProperty]
+    public partial bool AllowStrangerMessages { get; set; } = true;
 
     /// <summary>Whether to preload media previews on sync.</summary>
     [ObservableProperty]
@@ -326,6 +383,20 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>True when System theme card is selected.</summary>
     public bool IsSystemThemeSelected => this.Theme == ThemePreference.System;
 
+    /// <summary>Localized title for <see cref="ActiveSection"/>.</summary>
+    public string ActiveSectionTitle => this.ActiveSection switch
+    {
+        SettingsSection.AccountSecurity => _loc.SettingsNavAccount,
+        SettingsSection.Privacy => _loc.SettingsNavPrivacy,
+        SettingsSection.Sync => _loc.SettingsNavSync,
+        SettingsSection.Storage => _loc.SettingsNavStorage,
+        SettingsSection.Theme => _loc.SettingsNavTheme,
+        SettingsSection.Notification => _loc.SettingsNavNotification,
+        SettingsSection.Message => _loc.SettingsNavMessage,
+        SettingsSection.Utilities => _loc.SettingsNavUtilities,
+        SettingsSection.General or _ => _loc.SettingsNavGeneral,
+    };
+
     /// <summary>True when notifications are turned off.</summary>
     public bool IsNotificationOff => !this.EnableNotifications;
 
@@ -359,7 +430,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     public void OpenAt(SettingsSection section)
     {
+        this.ResetPasswordForm();
         this.ActiveSection = section;
+        this.IsMobileSectionDetailOpen = true;
         this.IsOpen = true;
         if (section == SettingsSection.Storage)
         {
@@ -372,15 +445,44 @@ public sealed partial class SettingsViewModel : ObservableObject
     private void SelectSection(SettingsSection section)
     {
         this.ActiveSection = section;
+        this.IsMobileSectionDetailOpen = true;
         if (section == SettingsSection.Storage)
         {
             _ = this.RefreshStorageAsync();
         }
     }
 
+    /// <summary>Navigates back to the mobile Settings category menu.</summary>
+    [RelayCommand]
+    private void BackToMobileMenu() => this.IsMobileSectionDetailOpen = false;
+
+    /// <summary>Closes Settings and opens the server/account switcher.</summary>
+    [RelayCommand]
+    private void SwitchAccountFromMobile()
+    {
+        this.Close();
+        _onSwitchAccountRequested?.Invoke();
+    }
+
+    /// <summary>Closes Settings and signs out of the active server scope.</summary>
+    [RelayCommand(AllowConcurrentExecutions = false)]
+    private async Task SignOutFromMobileAsync()
+    {
+        this.Close();
+        if (_onSignOutRequested is not null)
+        {
+            await _onSignOutRequested().ConfigureAwait(true);
+        }
+    }
+
     /// <summary>Closes the Settings modal.</summary>
     [RelayCommand]
-    public void Close() => this.IsOpen = false;
+    public void Close()
+    {
+        this.ResetPasswordForm();
+        this.IsMobileSectionDetailOpen = false;
+        this.IsOpen = false;
+    }
 
     /// <summary>Selects Light theme.</summary>
     [RelayCommand]
@@ -431,22 +533,6 @@ public sealed partial class SettingsViewModel : ObservableObject
         this.ApplyStorageSnapshot(snapshot);
     }
 
-    /// <summary>Closes Settings and opens the Add Workspace flow.</summary>
-    [RelayCommand]
-    private void AddWorkspace()
-    {
-        this.IsOpen = false;
-        _onAddWorkspaceRequested();
-    }
-
-    /// <summary>Closes Settings and signs out of the active workspace.</summary>
-    [RelayCommand(AllowConcurrentExecutions = false)]
-    private async Task SignOutAsync()
-    {
-        this.IsOpen = false;
-        await _onSignOutRequested().ConfigureAwait(true);
-    }
-
     /// <summary>Locks the active workspace immediately.</summary>
     [RelayCommand]
     private void LockNow() => _onLockNowRequested?.Invoke();
@@ -454,6 +540,70 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>Triggers a sample notification banner and sound preview when notifications are enabled.</summary>
     [RelayCommand]
     private void TestNotification() => _onTestNotificationRequested?.Invoke();
+
+    /// <summary>Validates and submits a self-service password change for the active account.</summary>
+    [RelayCommand(AllowConcurrentExecutions = false)]
+    private async Task ChangePasswordAsync()
+    {
+        if (string.IsNullOrWhiteSpace(this.CurrentPasswordInput)
+            || string.IsNullOrWhiteSpace(this.NewPasswordInput)
+            || string.IsNullOrWhiteSpace(this.ConfirmNewPasswordInput))
+        {
+            this.IsPasswordChangeSucceeded = false;
+            this.PasswordChangeFeedback = _loc.Get("SettingsPasswordRequiredError");
+            return;
+        }
+
+        if (this.NewPasswordInput.Length < 8)
+        {
+            this.IsPasswordChangeSucceeded = false;
+            this.PasswordChangeFeedback = _loc.Get("SettingsPasswordMinLengthError");
+            return;
+        }
+
+        if (!string.Equals(this.NewPasswordInput, this.ConfirmNewPasswordInput, StringComparison.Ordinal))
+        {
+            this.IsPasswordChangeSucceeded = false;
+            this.PasswordChangeFeedback = _loc.Get("SettingsPasswordMismatchError");
+            return;
+        }
+
+        if (_onChangePasswordRequested is null)
+        {
+            this.IsPasswordChangeSucceeded = false;
+            this.PasswordChangeFeedback = _loc.Get("SettingsPasswordChangeFailedError");
+            return;
+        }
+
+        OpStatus status = await _onChangePasswordRequested(
+            this.CurrentPasswordInput,
+            this.NewPasswordInput,
+            this.RevokeOtherSessionsOnPasswordChange).ConfigureAwait(true);
+
+        if (status == OpStatus.Ok)
+        {
+            this.CurrentPasswordInput = string.Empty;
+            this.NewPasswordInput = string.Empty;
+            this.ConfirmNewPasswordInput = string.Empty;
+            this.IsPasswordChangeSucceeded = true;
+            this.PasswordChangeFeedback = _loc.Get("SettingsPasswordChangeSuccess");
+        }
+        else if (status == OpStatus.Forbidden)
+        {
+            this.IsPasswordChangeSucceeded = false;
+            this.PasswordChangeFeedback = _loc.Get("SettingsPasswordWrongCurrentError");
+        }
+        else if (status == OpStatus.Invalid)
+        {
+            this.IsPasswordChangeSucceeded = false;
+            this.PasswordChangeFeedback = _loc.Get("SettingsPasswordMinLengthError");
+        }
+        else
+        {
+            this.IsPasswordChangeSucceeded = false;
+            this.PasswordChangeFeedback = _loc.Get("SettingsPasswordChangeFailedError");
+        }
+    }
 
     /// <summary>Records the most recent sign-in host, organization, and email when remembered sign-in is enabled.</summary>
     public void RecordLastSignIn(string serverHost, string organizationSlug, string email)
@@ -474,12 +624,28 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 
     /// <summary>Updates the active account summary displayed in Account &amp; Security.</summary>
-    public void UpdateActiveAccount(string displayName, string organizationName, string initials, string serverHost)
+    public void UpdateActiveAccount(
+        string displayName,
+        string organizationName,
+        string initials,
+        string serverHost,
+        int colorIndex = 0)
     {
         this.AccountDisplayName = displayName;
         this.OrganizationName = organizationName;
         this.AccountInitials = string.IsNullOrWhiteSpace(initials) ? "NX" : initials;
         this.ConnectedServerHost = serverHost;
+        this.AccountColorIndex = colorIndex;
+        this.ResetPasswordForm();
+    }
+
+    private void ResetPasswordForm()
+    {
+        this.CurrentPasswordInput = string.Empty;
+        this.NewPasswordInput = string.Empty;
+        this.ConfirmNewPasswordInput = string.Empty;
+        this.PasswordChangeFeedback = string.Empty;
+        this.IsPasswordChangeSucceeded = false;
     }
 
     /// <summary>Builds a <see cref="UserPreferences"/> snapshot from the current property values.</summary>
@@ -493,6 +659,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             ShowOnlineStatus = this.ShowOnlineStatus,
             SendReadReceipts = this.SendReadReceipts,
             SendTypingIndicator = this.SendTypingIndicator,
+            AllowStrangerMessages = this.AllowStrangerMessages,
             AutoPreloadMediaOnSync = this.AutoPreloadMediaOnSync,
             Theme = this.Theme,
             UseConversationTintBackground = this.UseConversationTintBackground,
@@ -544,6 +711,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             this.ShowOnlineStatus = prefs.ShowOnlineStatus;
             this.SendReadReceipts = prefs.SendReadReceipts;
             this.SendTypingIndicator = prefs.SendTypingIndicator;
+            this.AllowStrangerMessages = prefs.AllowStrangerMessages;
             this.AutoPreloadMediaOnSync = prefs.AutoPreloadMediaOnSync;
             this.Theme = prefs.Theme;
             this.UseConversationTintBackground = prefs.UseConversationTintBackground;
@@ -614,6 +782,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
 
         this.OnPropertyChanged(nameof(this.LastSyncedText));
+        this.OnPropertyChanged(nameof(this.ActiveSectionTitle));
         if (_lastStorageSnapshot is not null)
         {
             this.ApplyStorageSnapshot(_lastStorageSnapshot);

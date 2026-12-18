@@ -54,9 +54,120 @@ public static class ChatOpCode
     /// <summary>Server reply carrying an older page of room messages.</summary>
     public const ushort GetRoomHistoryReply = 0x2025;
 
+    /// <summary>Client request synchronizing the caller's personal conversation labels.</summary>
+    public const ushort SyncConversationLabels = 0x2030;
+
+    /// <summary>Server reply carrying the caller's conversation labels.</summary>
+    public const ushort SyncConversationLabelsReply = 0x2031;
+
+    /// <summary>Client request creating or updating a personal conversation label.</summary>
+    public const ushort UpsertConversationLabel = 0x2032;
+
+    /// <summary>Server reply carrying the created or updated conversation label.</summary>
+    public const ushort UpsertConversationLabelReply = 0x2033;
+
+    /// <summary>Client request deleting a personal conversation label.</summary>
+    public const ushort DeleteConversationLabel = 0x2034;
+
+    /// <summary>Client request replacing the personal labels assigned to a room.</summary>
+    public const ushort SetRoomConversationLabels = 0x2036;
+
+    /// <summary>Client request listing members of a room.</summary>
+    public const ushort ListRoomMembers = 0x2040;
+
+    /// <summary>Server reply carrying the members of a room.</summary>
+    public const ushort ListRoomMembersReply = 0x2041;
+
+    /// <summary>Client request removing a member from a channel or group.</summary>
+    public const ushort RemoveRoomMember = 0x2042;
+
+    /// <summary>Client request promoting or demoting a member's role inside a room.</summary>
+    public const ushort SetRoomMemberRole = 0x2044;
+
+    /// <summary>Client request updating a room's name, topic, or S3 avatar object identifier.</summary>
+    public const ushort UpdateRoomProfile = 0x2046;
+
+    /// <summary>Client request updating room member permission flags, highlight policy, history policy, and disappearing interval.</summary>
+    public const ushort UpdateRoomManagement = 0x2048;
+
+    /// <summary>Client request deleting/archiving a group or channel.</summary>
+    public const ushort DeleteRoom = 0x204A;
+
+    /// <summary>Client request updating the caller's personal pin, mute, and hide state for a room.</summary>
+    public const ushort SetRoomPreference = 0x204C;
+
+    /// <summary>Client request clearing the caller's own visible history up to a sequence number.</summary>
+    public const ushort ClearRoomHistory = 0x204E;
+
+    /// <summary>Client request pinning or unpinning a message in a room.</summary>
+    public const ushort SetMessagePinned = 0x2050;
+
+    /// <summary>Client request searching messages inside a room with optional sender and date range filters.</summary>
+    public const ushort SearchRoomMessages = 0x2052;
+
+    /// <summary>Server reply carrying matching room messages.</summary>
+    public const ushort SearchRoomMessagesReply = 0x2053;
+
+    /// <summary>Client request listing mutual groups shared with a peer member.</summary>
+    public const ushort ListMutualGroups = 0x2054;
+
+    /// <summary>Server reply carrying mutual groups shared with a peer member.</summary>
+    public const ushort ListMutualGroupsReply = 0x2055;
+
+    /// <summary>Client request listing notes and reminders on a room's board.</summary>
+    public const ushort ListRoomBoardItems = 0x2056;
+
+    /// <summary>Server reply carrying a room's board items.</summary>
+    public const ushort ListRoomBoardItemsReply = 0x2057;
+
+    /// <summary>Client request creating or updating a note or reminder on a room's board.</summary>
+    public const ushort UpsertRoomBoardItem = 0x2058;
+
+    /// <summary>Server reply carrying the created or updated board item.</summary>
+    public const ushort UpsertRoomBoardItemReply = 0x2059;
+
+    /// <summary>Client request deleting a note or reminder from a room's board.</summary>
+    public const ushort DeleteRoomBoardItem = 0x205A;
+
+    /// <summary>Client request synchronizing personal contacts, friend requests, group invitations, and stranger privacy.</summary>
+    public const ushort SyncContacts = 0x2060;
+
+    /// <summary>Server reply carrying the member's contacts, friend requests, group invitations, and stranger privacy.</summary>
+    public const ushort SyncContactsReply = 0x2061;
+
+    /// <summary>Client request sending an intra-organization friend request with an optional greeting.</summary>
+    public const ushort SendFriendRequest = 0x2062;
+
+    /// <summary>Server reply confirming friend request creation or mutual auto-acceptance.</summary>
+    public const ushort SendFriendRequestReply = 0x2063;
+
+    /// <summary>Client request accepting or rejecting an incoming friend request.</summary>
+    public const ushort RespondFriendRequest = 0x2064;
+
+    /// <summary>Client request cancelling an outgoing pending friend request.</summary>
+    public const ushort CancelFriendRequest = 0x2066;
+
+    /// <summary>Client request removing an existing friend from the caller's contact list.</summary>
+    public const ushort RemoveFriend = 0x2068;
+
+    /// <summary>Client request inviting an organization colleague to join a group or channel.</summary>
+    public const ushort SendRoomInvitation = 0x206A;
+
+    /// <summary>Client request accepting or declining a pending group or channel invitation.</summary>
+    public const ushort RespondRoomInvitation = 0x206C;
+
+    /// <summary>Client request updating whether non-friend colleagues can send direct messages to the caller.</summary>
+    public const ushort SetStrangerMessagingPrivacy = 0x206E;
+
     /// <summary>Unsolicited server push delivering a committed room timeline change.</summary>
     public const ushort RoomTimelineEvent = 0x2800;
 
     /// <summary>Unsolicited server push notifying a member's devices of room-list or read-state changes.</summary>
     public const ushort RoomListChangedEvent = 0x2801;
+
+    /// <summary>Unsolicited server push synchronizing updated personal conversation labels across devices.</summary>
+    public const ushort ConversationLabelsChangedEvent = 0x2802;
+
+    /// <summary>Unsolicited server push notifying a member of friend, request, invitation, or privacy changes.</summary>
+    public const ushort ContactsChangedEvent = 0x2803;
 }

@@ -16,27 +16,15 @@ namespace Nx.UI.ViewModels.Workspace;
 internal static class ConversationSidebarFilter
 {
     public static List<FilterTabItemViewModel> BuildFilterTabs(
-        WorkspaceSection section,
         ConversationFilterKind activeFilter,
         LocalizationService loc,
         Action<ConversationFilterKind> onSelected)
     {
-        List<FilterTabItemViewModel> tabs = section == WorkspaceSection.InternalChat
-            ?
-            [
-                new FilterTabItemViewModel(ConversationFilterKind.All, loc.Get("FilterAll"), onSelected),
-                new FilterTabItemViewModel(ConversationFilterKind.Unread, loc.Get("FilterUnread"), onSelected),
-                new FilterTabItemViewModel(ConversationFilterKind.Mentions, loc.Get("FilterMentions"), onSelected),
-                new FilterTabItemViewModel(ConversationFilterKind.Channels, loc.Get("FilterChannels"), onSelected),
-                new FilterTabItemViewModel(ConversationFilterKind.Direct, loc.Get("FilterDirect"), onSelected),
-            ]
-            :
-            [
-                new FilterTabItemViewModel(ConversationFilterKind.All, loc.Get("FilterAll"), onSelected),
-                new FilterTabItemViewModel(ConversationFilterKind.Unread, loc.Get("FilterUnread"), onSelected),
-                new FilterTabItemViewModel(ConversationFilterKind.Zalo, loc.Get("FilterZalo"), onSelected),
-                new FilterTabItemViewModel(ConversationFilterKind.Messenger, loc.Get("FilterMessenger"), onSelected),
-            ];
+        List<FilterTabItemViewModel> tabs =
+        [
+            new FilterTabItemViewModel(ConversationFilterKind.All, loc.Get("FilterAll"), onSelected),
+            new FilterTabItemViewModel(ConversationFilterKind.Unread, loc.Get("FilterUnread"), onSelected),
+        ];
 
         for (int i = 0; i < tabs.Count; i++)
         {
@@ -54,12 +42,19 @@ internal static class ConversationSidebarFilter
         RoomDraftStore draftStore,
         DateTimeOffset nowUtc,
         LocalizationService loc,
-        List<(ConversationRoomItem Room, string TimestampText, string DraftSnippet)> visibleRooms)
+        List<(ConversationRoomItem Room, string TimestampText, string DraftSnippet)> visibleRooms,
+        IReadOnlySet<Guid>? labelFilteredRoomIds = null,
+        bool showHidden = false,
+        bool strangersOnly = false)
     {
         int internalUnread = 0;
         int omniUnread = 0;
         int priorityBadges = 0;
         bool plainUnread = false;
+        int strangerRoomCount = 0;
+        int strangerUnreadTotal = 0;
+        DateTimeOffset? latestStrangerActivity = null;
+        bool hasQueryOrLabelFilter = !string.IsNullOrWhiteSpace(searchQuery) || labelFilteredRoomIds is not null;
 
         for (int i = 0; i < allRooms.Count; i++)
         {
@@ -72,6 +67,16 @@ internal static class ConversationSidebarFilter
                 {
                     plainUnread = true;
                 }
+
+                if (r.Kind == ConversationKind.Direct && r.IsStranger && (!r.IsHidden || showHidden))
+                {
+                    strangerRoomCount++;
+                    strangerUnreadTotal += r.UnreadCount;
+                    if (latestStrangerActivity is null || r.LastActivityAtUtc > latestStrangerActivity.Value)
+                    {
+                        latestStrangerActivity = r.LastActivityAtUtc;
+                    }
+                }
             }
             else
             {
@@ -80,18 +85,48 @@ internal static class ConversationSidebarFilter
             }
 
             if (r.Section != activeSection
+                || (r.IsHidden && !showHidden && string.IsNullOrWhiteSpace(searchQuery))
                 || !MatchesFilter(r, activeFilter)
+                || (labelFilteredRoomIds is not null && !labelFilteredRoomIds.Contains(r.RoomId))
                 || (!VietnameseTextFolder.ContainsFolded(r.Title, searchQuery)
                     && !VietnameseTextFolder.ContainsFolded(r.LastMessagePreview, searchQuery)))
             {
                 continue;
             }
 
+            if (activeSection == WorkspaceSection.InternalChat)
+            {
+                if (strangersOnly)
+                {
+                    if (r.Kind != ConversationKind.Direct || !r.IsStranger)
+                    {
+                        continue;
+                    }
+                }
+                else if (r.Kind == ConversationKind.Direct && r.IsStranger && !hasQueryOrLabelFilter)
+                {
+                    continue;
+                }
+            }
+
             string draftSnippet = draftStore.GetSnippet(r.RoomId);
             visibleRooms.Add((r, RelativeTimeFormatter.FormatShort(r.LastActivityAtUtc, nowUtc, loc), draftSnippet));
         }
 
-        return new WorkspaceUnreadSnapshot(internalUnread, omniUnread, priorityBadges, plainUnread);
+        visibleRooms.Sort(static (a, b) =>
+        {
+            int pinCmp = b.Room.IsPinned.CompareTo(a.Room.IsPinned);
+            return pinCmp != 0 ? pinCmp : b.Room.LastActivityAtUtc.CompareTo(a.Room.LastActivityAtUtc);
+        });
+
+        return new WorkspaceUnreadSnapshot(
+            internalUnread,
+            omniUnread,
+            priorityBadges,
+            plainUnread,
+            strangerRoomCount,
+            strangerUnreadTotal,
+            latestStrangerActivity);
     }
 
     public static bool MatchesFilter(ConversationRoomItem room, ConversationFilterKind filter)
@@ -99,11 +134,6 @@ internal static class ConversationSidebarFilter
         {
             ConversationFilterKind.All => true,
             ConversationFilterKind.Unread => room.UnreadCount > 0 || room.MentionCount > 0,
-            ConversationFilterKind.Mentions => room.MentionCount > 0,
-            ConversationFilterKind.Channels => room.Kind is ConversationKind.PublicChannel or ConversationKind.PrivateChannel,
-            ConversationFilterKind.Direct => room.Kind == ConversationKind.Direct,
-            ConversationFilterKind.Zalo => room.ExternalChannel == ExternalChannelKind.ZaloPersonal,
-            ConversationFilterKind.Messenger => room.ExternalChannel == ExternalChannelKind.FacebookMessenger,
             _ => true,
         };
 
@@ -127,29 +157,5 @@ internal static class ConversationSidebarFilter
         return string.IsNullOrWhiteSpace(room.Topic)
             ? loc.FormatMemberCount(room.MemberCount)
             : string.Create(CultureInfo.InvariantCulture, $"{loc.FormatMemberCount(room.MemberCount)} · {room.Topic}");
-    }
-
-    public static List<MemberListItemViewModel> BuildMemberViewModels(
-        IReadOnlyList<ConversationMemberItem> members,
-        Guid selfMemberId,
-        bool showSelfOnlineStatus)
-    {
-        List<MemberListItemViewModel> list = new(members.Count);
-        for (int i = 0; i < members.Count; i++)
-        {
-            ConversationMemberItem m = members[i];
-            bool isOnline = m.MemberId == selfMemberId
-                ? showSelfOnlineStatus && m.IsOnline
-                : m.IsOnline;
-            list.Add(new MemberListItemViewModel(
-                m.MemberId,
-                m.DisplayName,
-                VietnameseTextFolder.ExtractInitials(m.DisplayName),
-                m.AvatarColorIndex,
-                m.RoleLabel,
-                isOnline));
-        }
-
-        return list;
     }
 }

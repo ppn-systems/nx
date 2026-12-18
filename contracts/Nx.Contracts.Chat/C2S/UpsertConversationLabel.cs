@@ -1,0 +1,41 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using Nalix.Abstractions.Networking.Packets;
+using Nalix.Abstractions.Serialization;
+using Nalix.Codec.DataFrames;
+
+namespace Nx.Contracts.Chat.C2S;
+
+/// <summary>
+/// Creates or updates a personal conversation label and its assigned room set.
+/// </summary>
+[Packet]
+[GenerateFormatter]
+[SerializePackable(SerializeLayout.Explicit)]
+public sealed partial class UpsertConversationLabel : PacketBase<UpsertConversationLabel>, IPacketStaticOpcode
+{
+    /// <inheritdoc />
+    public static ushort StaticOpCode => ChatOpCode.UpsertConversationLabel;
+
+    /// <summary>Label identifier, or <see cref="Guid.Empty"/> to create a new label.</summary>
+    [SerializeOrder(0)]
+    public Guid LabelId { get; set; }
+
+    /// <summary>Label display name.</summary>
+    [SerializeOrder(1)]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>Palette color index (<c>0..7</c>).</summary>
+    [SerializeOrder(2)]
+    public byte ColorIndex { get; set; }
+
+    /// <summary>Display sort order.</summary>
+    [SerializeOrder(3)]
+    public int SortOrder { get; set; }
+
+    /// <summary>Room identifiers assigned to this label.</summary>
+    [SerializeOrder(4)]
+    public Guid[] RoomIds { get; set; } = [];
+}

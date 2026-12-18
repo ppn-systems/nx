@@ -10,6 +10,9 @@ namespace Nx.Abstractions.Persistence;
 public interface IChatStore
     : IRoomStore,
       IRoomTimelineStore,
-      INotificationOutboxStore
+      INotificationOutboxStore,
+      IConversationLabelStore,
+      IRoomManagementStore,
+      IContactRelationshipStore
 {
 }

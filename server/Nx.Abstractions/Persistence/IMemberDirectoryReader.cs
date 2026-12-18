@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Domain.Identifiers;
@@ -23,5 +24,11 @@ public interface IMemberDirectoryReader
     Task<MemberRecord?> GetMemberAsync(
         OrganizationId organizationId,
         MemberId memberId,
+        CancellationToken ct = default);
+
+    /// <summary>Lists active members inside <paramref name="organizationId"/> ordered by display name.</summary>
+    Task<IReadOnlyList<MemberRecord>> ListActiveMembersAsync(
+        OrganizationId organizationId,
+        int limit = 200,
         CancellationToken ct = default);
 }

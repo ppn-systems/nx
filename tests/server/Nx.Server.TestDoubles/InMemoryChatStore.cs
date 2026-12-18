@@ -8,17 +8,19 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Persistence;
 using Nx.Contracts.Chat;
+using Nx.Contracts.Common;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Server.TestDoubles;
 
-public sealed class InMemoryChatStore : IChatStore
+public sealed partial class InMemoryChatStore : IChatStore
 {
     private readonly System.Threading.Lock _gate = new();
     private readonly Dictionary<(OrganizationId OrgId, RoomId RoomId), RoomRecord> _rooms = [];
     private readonly Dictionary<(OrganizationId OrgId, RoomId RoomId, MemberId MemberId), RoomMemberRecord> _members = [];
     private readonly Dictionary<(OrganizationId OrgId, RoomId RoomId), List<MessageRecord>> _messages = [];
+    private readonly Dictionary<(OrganizationId OrgId, MemberId MemberId, LabelId LabelId), ConversationLabelRecord> _labels = [];
     private readonly List<NotificationOutboxEntry> _outbox = [];
 
     public void SeedRoom(RoomRecord room, params RoomMemberRecord[] members)
@@ -103,13 +105,11 @@ public sealed class InMemoryChatStore : IChatStore
         OrganizationId organizationId,
         RoomId candidateRoomId,
         MemberId callerId,
-        MemberId peerId,
         MemberId directLow,
         MemberId directHigh,
         DateTimeOffset nowUtc,
         CancellationToken ct = default)
     {
-        _ = peerId;
         _ = ct;
 
         lock (_gate)
@@ -337,11 +337,17 @@ public sealed class InMemoryChatStore : IChatStore
                 return Task.FromResult(new ChatStoreAppendResult { Status = ChatStoreAppendStatus.NotMember });
             }
 
-            if (room.PostPolicy == RoomPostPolicy.ModeratorsOnly
-                && senderMembership.Role == RoomMemberRole.Member)
+            if (request.Kind == MessageKind.User
+                && ((room.PostPolicy == RoomPostPolicy.ModeratorsOnly && senderMembership.Role == RoomMemberRole.Member)
+                    || (room.Kind != RoomKind.Direct && senderMembership.Role == RoomMemberRole.Member && !room.MemberPermissions.HasFlag(RoomMemberPermissions.SendMessages))))
             {
                 return Task.FromResult(new ChatStoreAppendResult { Status = ChatStoreAppendStatus.PostForbidden });
             }
+
+            DateTimeOffset? expiresAt = request.ExpiresAtUtc
+                ?? (request.Kind == MessageKind.User
+                    ? ChatDomainPolicy.ComputeExpiresAt(room.DisappearingSeconds, request.NowUtc)
+                    : null);
 
             List<MessageRecord> roomMessages = _messages[(organizationId, request.RoomId)];
             MemberId? replyTargetSenderId = null;
@@ -393,6 +399,13 @@ public sealed class InMemoryChatStore : IChatStore
                 MentionIds = appliedMentions,
                 MentionAll = request.MentionAll,
                 CreatedAt = request.NowUtc,
+                ExpiresAt = expiresAt,
+                AttachmentObjectId = request.AttachmentObjectId,
+                AttachmentFileName = request.AttachmentFileName,
+                AttachmentContentType = request.AttachmentContentType,
+                AttachmentSizeBytes = request.AttachmentSizeBytes,
+                AttachmentWidth = request.AttachmentWidth,
+                AttachmentHeight = request.AttachmentHeight,
             };
 
             roomMessages.Add(committed);
@@ -513,6 +526,12 @@ public sealed class InMemoryChatStore : IChatStore
                     ? (room.DirectLowMemberId == memberId ? room.DirectHighMemberId : room.DirectLowMemberId)
                     : null;
 
+                MessageRecord? latestPinned = msgs
+                    .Where(static m => m.PinnedAt is not null && m.RecalledAt is null)
+                    .OrderByDescending(static m => m.PinnedAt)
+                    .ThenByDescending(static m => m.RoomSeq)
+                    .FirstOrDefault();
+
                 summaries.Add(new RoomSummaryRecord
                 {
                     RoomId = room.Id,
@@ -528,11 +547,29 @@ public sealed class InMemoryChatStore : IChatStore
                     MentionCount = membership.MentionCount,
                     UnreadCountCapped = unreadCapped,
                     AllMentionCountCapped = allMentionsCapped,
+                    AvatarObjectId = room.AvatarObjectId,
+                    IsPinned = membership.IsPinned,
+                    MutedUntilUnixMs = membership.MutedUntil is null
+                        ? 0L
+                        : (membership.MutedUntil.Value >= DateTimeOffset.MaxValue.AddDays(-1) ? -1L : membership.MutedUntil.Value.ToUnixTimeMilliseconds()),
+                    IsHidden = membership.IsHidden,
+                    MemberPermissions = room.MemberPermissions,
+                    HighlightAdminMessages = room.HighlightAdminMessages,
+                    AllowNewMemberHistory = room.AllowNewMemberHistory,
+                    DisappearingSeconds = room.DisappearingSeconds,
+                    PinnedMessageId = latestPinned?.Id,
+                    PinnedMessagePreview = latestPinned?.Body ?? string.Empty,
                 });
             }
 
             summaries.Sort(static (a, b) =>
             {
+                int pinCmp = b.IsPinned.CompareTo(a.IsPinned);
+                if (pinCmp != 0)
+                {
+                    return pinCmp;
+                }
+
                 int seqCmp = b.LastSeq.CompareTo(a.LastSeq);
                 return seqCmp != 0 ? seqCmp : a.RoomId.Value.CompareTo(b.RoomId.Value);
             });
@@ -616,14 +653,129 @@ public sealed class InMemoryChatStore : IChatStore
         }
     }
 
-    public void MuteMemberInRoom(OrganizationId organizationId, RoomId roomId, MemberId memberId, DateTimeOffset mutedUntil)
+    public Task<IReadOnlyList<ConversationLabelRecord>> ListMemberLabelsAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        CancellationToken ct = default)
     {
+        _ = ct;
         lock (_gate)
         {
-            if (_members.TryGetValue((organizationId, roomId, memberId), out RoomMemberRecord? member))
+            List<ConversationLabelRecord> list =
+            [
+                .. _labels.Values
+                    .Where(l => l.OrganizationId == organizationId && l.MemberId == memberId)
+                    .OrderBy(static l => l.SortOrder)
+                    .ThenBy(static l => l.Name, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(static l => l.Id.Value),
+            ];
+            return Task.FromResult<IReadOnlyList<ConversationLabelRecord>>(list);
+        }
+    }
+
+    public Task<(OpStatus Status, ConversationLabelRecord? Label)> UpsertMemberLabelAsync(
+        ConversationLabelRecord label,
+        bool isCreate,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(label);
+        _ = ct;
+
+        lock (_gate)
+        {
+            List<ConversationLabelRecord> existing =
+            [
+                .. _labels.Values.Where(l => l.OrganizationId == label.OrganizationId && l.MemberId == label.MemberId),
+            ];
+
+            if (isCreate)
             {
-                _members[(organizationId, roomId, memberId)] = member with { MutedUntil = mutedUntil };
+                if (existing.Count >= ChatDomainPolicy.MaxLabelsPerMember)
+                {
+                    return Task.FromResult<(OpStatus, ConversationLabelRecord?)>((OpStatus.Conflict, null));
+                }
             }
+            else if (!_labels.ContainsKey((label.OrganizationId, label.MemberId, label.Id)))
+            {
+                return Task.FromResult<(OpStatus, ConversationLabelRecord?)>((OpStatus.NotFound, null));
+            }
+
+            bool duplicateName = existing.Any(l =>
+                l.Id != label.Id
+                && string.Equals(l.Name, label.Name, StringComparison.OrdinalIgnoreCase));
+            if (duplicateName)
+            {
+                return Task.FromResult<(OpStatus, ConversationLabelRecord?)>((OpStatus.Conflict, null));
+            }
+
+            List<RoomId> validRooms =
+            [
+                .. label.RoomIds.Where(roomId => _members.ContainsKey((label.OrganizationId, roomId, label.MemberId))),
+            ];
+
+            ConversationLabelRecord saved = label with { RoomIds = validRooms };
+            _labels[(label.OrganizationId, label.MemberId, label.Id)] = saved;
+            return Task.FromResult<(OpStatus, ConversationLabelRecord?)>((OpStatus.Ok, saved));
+        }
+    }
+
+    public Task<OpStatus> DeleteMemberLabelAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        LabelId labelId,
+        CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            return Task.FromResult(_labels.Remove((organizationId, memberId, labelId))
+                ? OpStatus.Ok
+                : OpStatus.NotFound);
+        }
+    }
+
+    public Task<OpStatus> SetRoomMemberLabelsAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        RoomId roomId,
+        IReadOnlyList<LabelId> labelIds,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(labelIds);
+        _ = ct;
+
+        lock (_gate)
+        {
+            if (!_members.ContainsKey((organizationId, roomId, memberId)))
+            {
+                return Task.FromResult(OpStatus.NotFound);
+            }
+
+            HashSet<LabelId> targetSet = [.. labelIds];
+            List<LabelId> keys =
+            [
+                .. _labels.Values
+                    .Where(l => l.OrganizationId == organizationId && l.MemberId == memberId)
+                    .Select(static l => l.Id),
+            ];
+
+            foreach (LabelId id in keys)
+            {
+                ConversationLabelRecord current = _labels[(organizationId, memberId, id)];
+                bool shouldHave = targetSet.Contains(id);
+                bool currentlyHas = current.RoomIds.Contains(roomId);
+                if (shouldHave == currentlyHas)
+                {
+                    continue;
+                }
+
+                List<RoomId> updatedRooms = shouldHave
+                    ? [.. current.RoomIds, roomId]
+                    : [.. current.RoomIds.Where(r => r != roomId)];
+                _labels[(organizationId, memberId, id)] = current with { RoomIds = updatedRooms };
+            }
+
+            return Task.FromResult(OpStatus.Ok);
         }
     }
 }

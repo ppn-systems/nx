@@ -15,9 +15,6 @@ public sealed class InMemoryStartupRegistrationService : IStartupRegistrationSer
     /// <summary>True when startup launch is currently registered.</summary>
     public bool IsRegistered { get; private set; }
 
-    /// <summary>Number of calls to <see cref="SetRegisteredAsync"/>.</summary>
-    public int SetCallCount { get; private set; }
-
     /// <inheritdoc />
     public Task<bool> IsRegisteredAsync(CancellationToken ct = default)
     {
@@ -30,7 +27,6 @@ public sealed class InMemoryStartupRegistrationService : IStartupRegistrationSer
     {
         _ = ct;
         this.IsRegistered = enabled;
-        this.SetCallCount++;
         return Task.CompletedTask;
     }
 }

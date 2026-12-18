@@ -147,6 +147,73 @@ public sealed class PostgresIdentityStore : IIdentityStore
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<MemberRecord>> ListActiveMembersAsync(
+        OrganizationId organizationId,
+        int limit = 200,
+        CancellationToken ct = default)
+    {
+        int clampedLimit = Math.Clamp(limit, 1, 500);
+        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(IdentitySql.ListActiveMembers, db.Connection, db.Transaction);
+            _ = cmd.Parameters.AddWithValue(organizationId.Value);
+            _ = cmd.Parameters.AddWithValue(clampedLimit);
+
+            List<MemberRecord> members = [];
+            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    members.Add(await IdentityDataReaderMapper.ReadMemberAsync(reader, ct).ConfigureAwait(false));
+                }
+            }
+
+            return members;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<MemberRecord?> UpdateMemberProfileAsync(
+        OrganizationId organizationId,
+        MemberRecord updatedMember,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(updatedMember);
+
+        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(IdentitySql.UpdateMemberProfile, db.Connection, db.Transaction);
+            _ = cmd.Parameters.AddWithValue(organizationId.Value);
+            _ = cmd.Parameters.AddWithValue(updatedMember.Id.Value);
+            _ = cmd.Parameters.AddWithValue(updatedMember.DisplayName);
+            _ = cmd.Parameters.AddWithValue(updatedMember.BioDescription);
+            _ = cmd.Parameters.AddWithValue((short)updatedMember.Gender);
+            _ = cmd.Parameters.AddWithValue((short)updatedMember.BirthDay);
+            _ = cmd.Parameters.AddWithValue((short)updatedMember.BirthMonth);
+            _ = cmd.Parameters.AddWithValue(updatedMember.BirthYear);
+            _ = cmd.Parameters.AddWithValue(updatedMember.PhoneNumber);
+            _ = cmd.Parameters.AddWithValue(updatedMember.AvatarObjectId is { } av ? av.Value : DBNull.Value);
+            _ = cmd.Parameters.AddWithValue(updatedMember.CoverObjectId is { } cv ? cv.Value : DBNull.Value);
+
+            MemberRecord? result = null;
+            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                if (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    result = await IdentityDataReaderMapper.ReadMemberAsync(reader, ct).ConfigureAwait(false);
+                }
+            }
+
+            await db.CommitAsync(ct).ConfigureAwait(false);
+            return result;
+        }
+    }
+
+    /// <inheritdoc />
     public async Task<DeviceSessionRecord?> GetDeviceSessionAsync(
         OrganizationId organizationId,
         DeviceSessionId sessionId,
@@ -412,46 +479,6 @@ public sealed class PostgresIdentityStore : IIdentityStore
 
             await db.CommitAsync(ct).ConfigureAwait(false);
             return revokedIds;
-        }
-    }
-
-    /// <inheritdoc />
-    public async Task<IReadOnlyList<(MemberId MemberId, DeviceSessionId SessionId)>> RevokeAllOrganizationSessionsAsync(
-        OrganizationId organizationId,
-        SessionRevokeReason reason,
-        DateTimeOffset nowUtc,
-        CancellationToken ct = default)
-    {
-        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
-        await using (db.ConfigureAwait(false))
-        {
-            List<(MemberId MemberId, DeviceSessionId SessionId)> revoked = [];
-            using (NpgsqlCommand cmd = new(IdentitySql.RevokeAllOrganizationSessions, db.Connection, db.Transaction))
-            {
-                _ = cmd.Parameters.AddWithValue(organizationId.Value);
-                _ = cmd.Parameters.AddWithValue((short)reason);
-                _ = cmd.Parameters.AddWithValue(nowUtc);
-
-                NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
-                await using (reader.ConfigureAwait(false))
-                {
-                    while (await reader.ReadAsync(ct).ConfigureAwait(false))
-                    {
-                        revoked.Add((new MemberId(reader.GetGuid(0)), new DeviceSessionId(reader.GetGuid(1))));
-                    }
-                }
-            }
-
-            for (int i = 0; i < revoked.Count; i++)
-            {
-                using NpgsqlCommand delLookup = new(IdentitySql.DeleteTokenLookupBySession, db.Connection, db.Transaction);
-                _ = delLookup.Parameters.AddWithValue(organizationId.Value);
-                _ = delLookup.Parameters.AddWithValue(revoked[i].SessionId.Value);
-                _ = await delLookup.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-            }
-
-            await db.CommitAsync(ct).ConfigureAwait(false);
-            return revoked;
         }
     }
 
@@ -877,25 +904,7 @@ public sealed class PostgresIdentityStore : IIdentityStore
             {
                 while (await reader.ReadAsync(ct).ConfigureAwait(false))
                 {
-                    entries.Add(new AuditLogEntry
-                    {
-                        OrganizationId = new OrganizationId(reader.GetGuid(0)),
-                        Id = reader.GetGuid(1),
-                        ActorMemberId = await reader.IsDBNullAsync(2, ct).ConfigureAwait(false)
-                            ? null
-                            : new MemberId(reader.GetGuid(2)),
-                        TargetMemberId = await reader.IsDBNullAsync(3, ct).ConfigureAwait(false)
-                            ? null
-                            : new MemberId(reader.GetGuid(3)),
-                        TargetSessionId = await reader.IsDBNullAsync(4, ct).ConfigureAwait(false)
-                            ? null
-                            : new DeviceSessionId(reader.GetGuid(4)),
-                        Action = (AuditActionKind)reader.GetInt16(5),
-                        DetailJson = await reader.IsDBNullAsync(6, ct).ConfigureAwait(false)
-                            ? null
-                            : reader.GetString(6),
-                        CreatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(7, ct).ConfigureAwait(false),
-                    });
+                    entries.Add(await IdentityDataReaderMapper.ReadAuditLogEntryAsync(reader, ct).ConfigureAwait(false));
                 }
             }
 

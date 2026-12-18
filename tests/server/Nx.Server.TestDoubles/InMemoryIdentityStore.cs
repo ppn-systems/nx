@@ -87,6 +87,46 @@ public sealed class InMemoryIdentityStore : IIdentityStore
         }
     }
 
+    public Task<IReadOnlyList<MemberRecord>> ListActiveMembersAsync(
+        OrganizationId organizationId,
+        int limit = 200,
+        CancellationToken ct = default)
+    {
+        _ = ct;
+        int clampedLimit = Math.Clamp(limit, 1, 500);
+        lock (_gate)
+        {
+            List<MemberRecord> list =
+            [
+                .. _members.Values
+                    .Where(m => m.OrganizationId == organizationId && m.Status == MemberStatus.Active)
+                    .OrderBy(static m => m.DisplayName, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(static m => m.Id.Value)
+                    .Take(clampedLimit),
+            ];
+            return Task.FromResult<IReadOnlyList<MemberRecord>>(list);
+        }
+    }
+
+    public Task<MemberRecord?> UpdateMemberProfileAsync(
+        OrganizationId organizationId,
+        MemberRecord updatedMember,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(updatedMember);
+        _ = ct;
+        lock (_gate)
+        {
+            if (!_members.ContainsKey((organizationId, updatedMember.Id)))
+            {
+                return Task.FromResult<MemberRecord?>(null);
+            }
+
+            _members[(organizationId, updatedMember.Id)] = updatedMember;
+            return Task.FromResult<MemberRecord?>(updatedMember);
+        }
+    }
+
     public Task<DeviceSessionRecord?> GetDeviceSessionAsync(
         OrganizationId organizationId,
         DeviceSessionId sessionId,
@@ -260,34 +300,6 @@ public sealed class InMemoryIdentityStore : IIdentityStore
             }
 
             return Task.FromResult<IReadOnlyList<DeviceSessionId>>(revoked);
-        }
-    }
-
-    public Task<IReadOnlyList<(MemberId MemberId, DeviceSessionId SessionId)>> RevokeAllOrganizationSessionsAsync(
-        OrganizationId organizationId,
-        SessionRevokeReason reason,
-        DateTimeOffset nowUtc,
-        CancellationToken ct = default)
-    {
-        lock (_gate)
-        {
-            List<(MemberId MemberId, DeviceSessionId SessionId)> revoked = [];
-            foreach (KeyValuePair<(OrganizationId Org, DeviceSessionId Session), DeviceSessionRecord> kv in _sessions.ToArray())
-            {
-                if (kv.Key.Org == organizationId && kv.Value.RevokedAt is null)
-                {
-                    _sessions[kv.Key] = kv.Value with
-                    {
-                        RevokedAt = nowUtc,
-                        RevokeReason = reason,
-                        RevocationEpoch = kv.Value.RevocationEpoch + 1,
-                    };
-                    _ = _tokenLookup.RemoveAll(t => t.Org == organizationId && t.Session == kv.Key.Session);
-                    revoked.Add((kv.Value.MemberId, kv.Key.Session));
-                }
-            }
-
-            return Task.FromResult<IReadOnlyList<(MemberId MemberId, DeviceSessionId SessionId)>>(revoked);
         }
     }
 

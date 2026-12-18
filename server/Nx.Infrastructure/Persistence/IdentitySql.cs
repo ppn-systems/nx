@@ -9,6 +9,24 @@ namespace Nx.Infrastructure.Persistence;
 /// </summary>
 internal static class IdentitySql
 {
+    private const string MemberColumns =
+        """
+        organization_id, id, display_name, email_normalized, password_hash, must_change_password, permission_epoch,
+               organization_role, capabilities, status, last_seen_at, created_at,
+               avatar_object_id, cover_object_id, bio_description, gender, birth_day, birth_month, birth_year, phone_number
+        """;
+
+    private const string RoleColumns =
+        "organization_id, id, slug, display_name, priority, authority_tier, is_system, permissions, inherits, created_at";
+
+    private const string DeviceSessionColumns =
+        """
+        organization_id, id, member_id, device_id, device_name, token_hash,
+               prev_token_hash, prev_valid_until, retired_hash_1, retired_hash_2, retired_hash_3,
+               created_at, last_seen_at, idle_expires_at, absolute_expires_at,
+               revoked_at, revoke_reason, revocation_epoch
+        """;
+
     public const string SetTenantOrganizationContext =
         "SELECT set_config('nx.organization_id', $1, true);";
 
@@ -48,20 +66,27 @@ internal static class IdentitySql
         """;
 
     public const string GetMember =
-        """
-        SELECT organization_id, id, display_name, email_normalized, password_hash, must_change_password, permission_epoch,
-               organization_role, capabilities, status, last_seen_at, created_at
+        $"""
+        SELECT {MemberColumns}
         FROM member
         WHERE organization_id = $1 AND id = $2;
         """;
 
     public const string FindMemberByEmail =
-        """
-        SELECT organization_id, id, display_name, email_normalized, password_hash, must_change_password, permission_epoch,
-               organization_role, capabilities, status, last_seen_at, created_at
+        $"""
+        SELECT {MemberColumns}
         FROM member
         WHERE organization_id = $1 AND email_normalized = $2
         LIMIT 1;
+        """;
+
+    public const string ListActiveMembers =
+        $"""
+        SELECT {MemberColumns}
+        FROM member
+        WHERE organization_id = $1 AND status = 2
+        ORDER BY display_name ASC, id ASC
+        LIMIT $2;
         """;
 
     public const string InsertMember =
@@ -77,6 +102,22 @@ internal static class IdentitySql
         UPDATE member
         SET password_hash = $3, must_change_password = $4
         WHERE organization_id = $1 AND id = $2;
+        """;
+
+    public const string UpdateMemberProfile =
+        """
+        UPDATE member
+        SET display_name = $3,
+            bio_description = $4,
+            gender = $5,
+            birth_day = $6,
+            birth_month = $7,
+            birth_year = $8,
+            phone_number = $9,
+            avatar_object_id = $10,
+            cover_object_id = $11
+        WHERE organization_id = $1 AND id = $2
+        RETURNING {MemberColumns};
         """;
 
     public const string UpdateMemberLastSeen =
@@ -103,8 +144,8 @@ internal static class IdentitySql
         """;
 
     public const string ListOrganizationRoles =
-        """
-        SELECT organization_id, id, slug, display_name, priority, authority_tier, is_system, permissions, inherits, created_at
+        $"""
+        SELECT {RoleColumns}
         FROM organization_role
         WHERE organization_id = $1
         ORDER BY priority DESC, slug ASC;
@@ -141,7 +182,7 @@ internal static class IdentitySql
             permissions = EXCLUDED.permissions,
             inherits = EXCLUDED.inherits
         WHERE organization_role.is_system = false
-        RETURNING organization_id, id, slug, display_name, priority, authority_tier, is_system, permissions, inherits, created_at;
+        RETURNING {RoleColumns};
         """;
 
     public const string DeleteCustomOrganizationRole =
@@ -201,17 +242,14 @@ internal static class IdentitySql
         """;
 
     public const string GetDeviceSession =
-        """
-        SELECT organization_id, id, member_id, device_id, device_name, token_hash,
-               prev_token_hash, prev_valid_until, retired_hash_1, retired_hash_2, retired_hash_3,
-               created_at, last_seen_at, idle_expires_at, absolute_expires_at,
-               revoked_at, revoke_reason, revocation_epoch
+        $"""
+        SELECT {DeviceSessionColumns}
         FROM device_session
         WHERE organization_id = $1 AND id = $2;
         """;
 
     public const string RotateDeviceSessionToken =
-        """
+        $"""
         UPDATE device_session
         SET retired_hash_3 = retired_hash_2,
             retired_hash_2 = retired_hash_1,
@@ -225,10 +263,7 @@ internal static class IdentitySql
           AND id = $2
           AND revoked_at IS NULL
           AND token_hash = $7
-        RETURNING organization_id, id, member_id, device_id, device_name, token_hash,
-                  prev_token_hash, prev_valid_until, retired_hash_1, retired_hash_2, retired_hash_3,
-                  created_at, last_seen_at, idle_expires_at, absolute_expires_at,
-                  revoked_at, revoke_reason, revocation_epoch;
+        RETURNING {DeviceSessionColumns};
         """;
 
     public const string DeleteTokenLookupByHash =
@@ -272,14 +307,6 @@ internal static class IdentitySql
         SET revoked_at = $5, revoke_reason = $4, revocation_epoch = revocation_epoch + 1
         WHERE organization_id = $1 AND member_id = $2 AND id <> $3 AND revoked_at IS NULL
         RETURNING id;
-        """;
-
-    public const string RevokeAllOrganizationSessions =
-        """
-        UPDATE device_session
-        SET revoked_at = $3, revoke_reason = $2, revocation_epoch = revocation_epoch + 1
-        WHERE organization_id = $1 AND revoked_at IS NULL
-        RETURNING member_id, id;
         """;
 
     public const string InsertAuditLog =

@@ -6,24 +6,30 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Chat;
+using Nx.Contracts.Common;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Chat;
+using Nx.Socket.Identity;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
+using Nx.UI.Core.Text;
 
 namespace Nx.Shell.Services;
 
 /// <summary>
 /// Live <see cref="IWorkspaceSession"/> wrapping a key-pinned <see cref="ISocketSession"/> over Nalix WebSocket.
 /// </summary>
-public sealed class SocketWorkspaceSession : IWorkspaceSession
+public sealed partial class SocketWorkspaceSession : IWorkspaceSession
 {
     private readonly ISocketSession _socket;
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
+    private readonly WorkspaceObjectTransferService _objectTransfer;
     private readonly IDisposable _timelineSub;
     private readonly IDisposable _listSub;
+    private readonly IDisposable _labelsSub;
+    private readonly IDisposable _contactsSub;
     private bool _disposed;
 
     /// <summary>Initializes a new <see cref="SocketWorkspaceSession"/>.</summary>
@@ -31,7 +37,8 @@ public sealed class SocketWorkspaceSession : IWorkspaceSession
         ServerAccountDescriptor account,
         ISocketSession socket,
         LocalizationService? localization = null,
-        TimeProvider? time = null)
+        TimeProvider? time = null,
+        SidecarStorageHttpClient? storageClient = null)
     {
         ArgumentNullException.ThrowIfNull(account);
         ArgumentNullException.ThrowIfNull(socket);
@@ -40,19 +47,27 @@ public sealed class SocketWorkspaceSession : IWorkspaceSession
         _socket = socket;
         _loc = localization ?? new LocalizationService();
         _time = time ?? TimeProvider.System;
+        _objectTransfer = new WorkspaceObjectTransferService(
+            socket,
+            storageClient ?? new SidecarStorageHttpClient(account.ScopeKey));
 
         _timelineSub = _socket.SubscribeRoomTimeline(this.OnTimelinePush);
         _listSub = _socket.SubscribeRoomListChanges(this.OnListPush);
+        _labelsSub = _socket.SubscribeConversationLabelsChanged(this.OnLabelsPush);
+        _contactsSub = _socket.SubscribeContactsChanged(this.OnContactsPush);
     }
 
     /// <inheritdoc />
-    public ServerAccountDescriptor Account { get; }
+    public ServerAccountDescriptor Account { get; private set; }
 
     /// <inheritdoc />
     public event Action<ChatMessageItem>? MessageReceived;
 
     /// <inheritdoc />
     public event Action<Guid, long, int>? RoomReadStateUpdated;
+
+    /// <inheritdoc />
+    public event Action<IReadOnlyList<ConversationLabelItem>>? LabelsChanged;
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<ConversationRoomItem>> LoadRoomsAsync(CancellationToken ct = default)
@@ -63,42 +78,23 @@ public sealed class SocketWorkspaceSession : IWorkspaceSession
             return [];
         }
 
+        DateTimeOffset nowUtc = _time.GetUtcNow();
         List<ConversationRoomItem> rooms = new(outcome.Rooms.Count);
         for (int i = 0; i < outcome.Rooms.Count; i++)
         {
-            ChatRoomSummarySnapshot s = outcome.Rooms[i];
-            ConversationKind kind = s.Kind switch
-            {
-                RoomKind.Direct => ConversationKind.Direct,
-                RoomKind.PublicChannel => ConversationKind.PublicChannel,
-                RoomKind.PrivateChannel => ConversationKind.PrivateChannel,
-                _ => ConversationKind.Direct,
-            };
-
-            string title = s.Kind == RoomKind.Direct && string.IsNullOrWhiteSpace(s.Name)
-                ? _loc.Format("FallbackMemberNameFormat", s.PeerMemberId.ToString("N")[..6])
-                : s.Name;
-
-            rooms.Add(new ConversationRoomItem
-            {
-                RoomId = s.RoomId,
-                Section = WorkspaceSection.InternalChat,
-                Kind = kind,
-                ExternalChannel = ExternalChannelKind.None,
-                Title = title,
-                Topic = s.Topic,
-                AvatarColorIndex = Math.Abs(s.RoomId.GetHashCode()) % 6,
-                LastSeq = s.LastSeq,
-                LastReadSeq = s.LastReadSeq,
-                UnreadCount = s.UnreadCountCapped,
-                MentionCount = s.MentionCount + s.AllMentionCountCapped,
-                MemberCount = s.MemberCount,
-                LastActivityAtUtc = _time.GetUtcNow(),
-            });
+            rooms.Add(WorkspaceModelMapper.MapRoomSummary(outcome.Rooms[i], _loc, nowUtc));
         }
 
         return rooms;
     }
+
+    /// <inheritdoc />
+    public Task<OpStatus> ChangeOwnPasswordAsync(
+        string currentPassword,
+        string newPassword,
+        bool revokeOtherSessions = false,
+        CancellationToken ct = default)
+        => _socket.ChangeOwnPasswordAsync(currentPassword, newPassword, revokeOtherSessions, ct);
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, CancellationToken ct = default)
@@ -112,25 +108,35 @@ public sealed class SocketWorkspaceSession : IWorkspaceSession
         List<ChatMessageItem> items = new(outcome.Messages.Count);
         for (int i = 0; i < outcome.Messages.Count; i++)
         {
-            items.Add(this.MapMessage(outcome.Messages[i]));
+            items.Add(WorkspaceModelMapper.MapMessage(
+                outcome.Messages[i],
+                this.Account.MemberId,
+                this.Account.DisplayName,
+                _loc));
         }
 
         return items;
     }
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<ConversationMemberItem>> LoadMembersAsync(Guid roomId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<ConversationMemberItem>> LoadMembersAsync(Guid roomId, CancellationToken ct = default)
     {
-        _ = roomId;
-        _ = ct;
-        return Task.FromResult<IReadOnlyList<ConversationMemberItem>>([]);
-    }
+        (OpStatus status, IReadOnlyList<RoomMemberSnapshot> members) = await _socket
+            .ListRoomMembersAsync(roomId, ct)
+            .ConfigureAwait(false);
 
-    /// <inheritdoc />
-    public Task<IReadOnlyList<QuickReplyTemplate>> LoadQuickRepliesAsync(CancellationToken ct = default)
-    {
-        _ = ct;
-        return Task.FromResult<IReadOnlyList<QuickReplyTemplate>>([]);
+        if (status != OpStatus.Ok || members.Count == 0)
+        {
+            return [];
+        }
+
+        List<ConversationMemberItem> result = new(members.Count);
+        for (int i = 0; i < members.Count; i++)
+        {
+            result.Add(WorkspaceModelMapper.MapRoomMember(members[i], _loc));
+        }
+
+        return result;
     }
 
     /// <inheritdoc />
@@ -209,11 +215,13 @@ public sealed class SocketWorkspaceSession : IWorkspaceSession
     public async Task<ConversationRoomItem> CreateChannelAsync(
         string name,
         string topic,
-        bool isPrivate,
+        bool isPrivate = true,
+        IReadOnlyList<Guid>? initialMemberIds = null,
         CancellationToken ct = default)
     {
         RoomKind kind = isPrivate ? RoomKind.PrivateChannel : RoomKind.PublicChannel;
-        OpenRoomOutcome outcome = await _socket.CreateChannelAsync(kind, name, topic, ct: ct).ConfigureAwait(false);
+        Guid[]? initialIds = initialMemberIds is { Count: > 0 } ? [.. initialMemberIds] : null;
+        OpenRoomOutcome outcome = await _socket.CreateChannelAsync(kind, name, topic, initialMemberIds: initialIds, ct: ct).ConfigureAwait(false);
 
         return new ConversationRoomItem
         {
@@ -222,11 +230,102 @@ public sealed class SocketWorkspaceSession : IWorkspaceSession
             Kind = isPrivate ? ConversationKind.PrivateChannel : ConversationKind.PublicChannel,
             Title = name,
             Topic = topic,
-            AvatarColorIndex = Math.Abs(outcome.RoomId.GetHashCode()) % 6,
-            MemberCount = 1,
+            AvatarColorIndex = AvatarPalette.FromId(outcome.RoomId),
+            MemberCount = 1 + (initialIds?.Length ?? 0),
+            MyRole = RoomMemberRole.Owner,
             LastSeq = outcome.LastSeq,
             LastActivityAtUtc = _time.GetUtcNow(),
         };
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ConversationMemberItem>> LoadOrganizationDirectoryAsync(CancellationToken ct = default)
+    {
+        (OpStatus status, IReadOnlyList<OrganizationMemberSnapshot> members) = await _socket
+            .ListOrganizationMembersAsync(ct)
+            .ConfigureAwait(false);
+        if (status != OpStatus.Ok || members.Count == 0)
+        {
+            return [];
+        }
+
+        List<ConversationMemberItem> result = new(members.Count);
+        for (int i = 0; i < members.Count; i++)
+        {
+            OrganizationMemberSnapshot member = members[i];
+            if (member.MemberId == this.Account.MemberId)
+            {
+                continue;
+            }
+
+            result.Add(WorkspaceModelMapper.MapDirectoryMember(member));
+        }
+
+        return result;
+    }
+
+    /// <inheritdoc />
+    public async Task<ConversationRoomItem?> OpenDirectConversationAsync(Guid peerMemberId, CancellationToken ct = default)
+    {
+        OpenRoomOutcome outcome = await _socket.OpenDirectRoomAsync(peerMemberId, ct).ConfigureAwait(false);
+        if (!outcome.IsOk || outcome.RoomId == Guid.Empty)
+        {
+            return null;
+        }
+
+        return new ConversationRoomItem
+        {
+            RoomId = outcome.RoomId,
+            Section = WorkspaceSection.InternalChat,
+            Kind = ConversationKind.Direct,
+            ExternalChannel = ExternalChannelKind.None,
+            PeerMemberId = peerMemberId,
+            Title = _loc.Format("FallbackMemberNameFormat", peerMemberId.ToString("N")[..6]),
+            AvatarColorIndex = AvatarPalette.FromId(outcome.RoomId),
+            LastSeq = outcome.LastSeq,
+            MemberCount = 2,
+            LastActivityAtUtc = _time.GetUtcNow(),
+        };
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ConversationLabelItem>> LoadLabelsAsync(CancellationToken ct = default)
+    {
+        SyncConversationLabelsOutcome outcome = await _socket.SyncConversationLabelsAsync(ct).ConfigureAwait(false);
+        return outcome.IsOk ? WorkspaceModelMapper.MapLabels(outcome.Labels) : [];
+    }
+
+    /// <inheritdoc />
+    public async Task<(OpStatus Status, ConversationLabelItem? Label)> UpsertLabelAsync(
+        Guid labelId,
+        string name,
+        byte colorIndex,
+        int sortOrder,
+        IReadOnlyList<Guid> roomIds,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(roomIds);
+        Guid[] rawRoomIds = roomIds.Count == 0 ? [] : [.. roomIds];
+        UpsertConversationLabelOutcome outcome = await _socket
+            .UpsertConversationLabelAsync(labelId, name, colorIndex, sortOrder, rawRoomIds, ct)
+            .ConfigureAwait(false);
+
+        return (outcome.Status, outcome.Label is null ? null : WorkspaceModelMapper.MapLabel(outcome.Label));
+    }
+
+    /// <inheritdoc />
+    public Task<OpStatus> DeleteLabelAsync(Guid labelId, CancellationToken ct = default)
+        => _socket.DeleteConversationLabelAsync(labelId, ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> SetRoomLabelsAsync(
+        Guid roomId,
+        IReadOnlyList<Guid> labelIds,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(labelIds);
+        Guid[] rawLabelIds = labelIds.Count == 0 ? [] : [.. labelIds];
+        return _socket.SetRoomConversationLabelsAsync(roomId, rawLabelIds, ct);
     }
 
     /// <inheritdoc />
@@ -240,11 +339,21 @@ public sealed class SocketWorkspaceSession : IWorkspaceSession
         _disposed = true;
         _timelineSub.Dispose();
         _listSub.Dispose();
+        _labelsSub.Dispose();
+        _contactsSub.Dispose();
+        _objectTransfer.Dispose();
         await _socket.DisposeAsync().ConfigureAwait(false);
     }
 
+    private void OnLabelsPush(IReadOnlyList<ConversationLabelSnapshot> labels)
+        => this.LabelsChanged?.Invoke(WorkspaceModelMapper.MapLabels(labels));
+
     private void OnTimelinePush(ChatTimelinePush push)
-        => this.MessageReceived?.Invoke(this.MapMessage(push.Message));
+        => this.MessageReceived?.Invoke(WorkspaceModelMapper.MapMessage(
+            push.Message,
+            this.Account.MemberId,
+            this.Account.DisplayName,
+            _loc));
 
     private void OnListPush(ChatRoomListPush push)
     {
@@ -252,46 +361,5 @@ public sealed class SocketWorkspaceSession : IWorkspaceSession
         {
             this.RoomReadStateUpdated?.Invoke(push.RoomId, push.LastReadSeq, push.MentionCount);
         }
-    }
-
-    private ChatMessageItem MapMessage(ChatMessageSnapshot s)
-    {
-        bool isMine = s.SenderId == this.Account.MemberId;
-        bool mentionsMe = s.MentionAll;
-        for (int i = 0; i < s.MentionIds.Count; i++)
-        {
-            if (s.MentionIds[i] == this.Account.MemberId)
-            {
-                mentionsMe = true;
-                break;
-            }
-        }
-
-        return new ChatMessageItem
-        {
-            MessageId = s.MessageId,
-            RoomId = s.RoomId,
-            RoomSeq = s.RoomSeq,
-            ClientMessageId = s.ClientMessageId,
-            SenderId = s.SenderId,
-            SenderName = isMine
-                ? this.Account.DisplayName
-                : _loc.Format("FallbackColleagueNameFormat", s.SenderId.ToString("N")[..4]),
-            SenderColorIndex = Math.Abs(s.SenderId.GetHashCode()) % 6,
-            IsMine = isMine,
-            IsSystem = s.Kind == MessageKind.System,
-            Body = s.IsRecalled ? string.Empty : s.Body,
-            QuoteReply = s.ReplyToMessageId == Guid.Empty
-                ? null
-                : new QuoteReplyPreview(
-                    s.ReplyToMessageId,
-                    _loc.Get("QuoteOriginalAuthorFallback"),
-                    _loc.Get("QuoteOriginalSnippetFallback")),
-            MentionsMe = mentionsMe,
-            IsEdited = s.EditedAtUnixMs > 0,
-            IsRecalled = s.IsRecalled,
-            DeliveryState = MessageDeliveryState.Seen,
-            CreatedAtUtc = DateTimeOffset.FromUnixTimeMilliseconds(s.CreatedAtUnixMs),
-        };
     }
 }

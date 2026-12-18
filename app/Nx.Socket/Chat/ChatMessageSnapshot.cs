@@ -24,4 +24,12 @@ public sealed record ChatMessageSnapshot(
     bool MentionAll,
     long CreatedAtUnixMs,
     long EditedAtUnixMs,
-    bool IsRecalled);
+    bool IsRecalled,
+    bool IsPinned = false,
+    Guid AttachmentObjectId = default,
+    string AttachmentFileName = "",
+    string AttachmentContentType = "",
+    long AttachmentSizeBytes = 0,
+    int AttachmentWidth = 0,
+    int AttachmentHeight = 0,
+    long ExpiresAtUnixMs = 0);

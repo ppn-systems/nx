@@ -10,9 +10,4 @@ namespace Nx.UI.ViewModels.Timeline;
 /// </summary>
 public abstract partial class TimelineEntryViewModel : ObservableObject
 {
-    /// <summary>Initializes a new <see cref="TimelineEntryViewModel"/>.</summary>
-    protected TimelineEntryViewModel(string entryKey) => this.EntryKey = entryKey;
-
-    /// <summary>Stable key identifying this timeline row.</summary>
-    public string EntryKey { get; }
 }

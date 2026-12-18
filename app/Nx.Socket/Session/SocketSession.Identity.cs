@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Codec.Pooling;
@@ -35,7 +36,7 @@ public sealed partial class SocketSession
         packet.DeviceName = deviceName ?? string.Empty;
 
         using SignInWithPasswordReply reply = await this
-            .RequestAsync<SignInWithPasswordReply>(packet, DefaultAuthTimeoutMs, ct)
+            .RequestAsync<SignInWithPasswordReply>(packet, DefaultRequestTimeoutMs, ct)
             .ConfigureAwait(false);
 
         if (reply.Status == OpStatus.Ok)
@@ -72,7 +73,7 @@ public sealed partial class SocketSession
         lease.Value.DeviceId = deviceId;
 
         using AuthenticateSessionReply reply = await this
-            .RequestAsync<AuthenticateSessionReply>(lease.Value, DefaultAuthTimeoutMs, ct)
+            .RequestAsync<AuthenticateSessionReply>(lease.Value, DefaultRequestTimeoutMs, ct)
             .ConfigureAwait(false);
 
         if (reply.Status == OpStatus.Ok)
@@ -92,44 +93,18 @@ public sealed partial class SocketSession
             reply.Capabilities);
     }
 
-    /// <summary>Signs out the current device session or all active sessions for the authenticated member.</summary>
-    public async Task<OpStatus> SignOutAsync(bool allDevices = false, CancellationToken ct = default)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-
-        using PacketScope<SignOutSession> lease = PacketFactory<SignOutSession>.Acquire();
-        lease.Value.AllDevices = allDevices;
-
-        using MutationResult reply = await this
-            .RequestAsync<MutationResult>(lease.Value, DefaultAuthTimeoutMs, ct)
-            .ConfigureAwait(false);
-
-        if (reply.Status == OpStatus.Ok)
-        {
-            _isAuthenticated = false;
-        }
-
-        return reply.Status;
-    }
-
     /// <summary>Revokes a specific device session (caller's own or, for admins, another member's).</summary>
-    public async Task<OpStatus> RevokeDeviceSessionAsync(
+    public Task<OpStatus> RevokeDeviceSessionAsync(
         Guid targetMemberId,
         Guid targetDeviceSessionId,
         CancellationToken ct = default)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-
-        using PacketScope<RevokeDeviceSession> lease = PacketFactory<RevokeDeviceSession>.Acquire();
-        lease.Value.TargetMemberId = targetMemberId;
-        lease.Value.TargetDeviceSessionId = targetDeviceSessionId;
-
-        using MutationResult reply = await this
-            .RequestAsync<MutationResult>(lease.Value, DefaultAuthTimeoutMs, ct)
-            .ConfigureAwait(false);
-
-        return reply.Status;
-    }
+        => this.SendMutationAsync<RevokeDeviceSession>(
+            packet =>
+            {
+                packet.TargetMemberId = targetMemberId;
+                packet.TargetDeviceSessionId = targetDeviceSessionId;
+            },
+            ct);
 
     /// <summary>Pre-provisions a member inside the caller's organization.</summary>
     public async Task<(OpStatus Status, Guid MemberId)> ProvisionMemberAsync(
@@ -152,7 +127,7 @@ public sealed partial class SocketSession
         lease.Value.RoleExpiresAtUnixMs = roleExpiresAtUnixMs ?? [];
 
         using ProvisionMemberReply reply = await this
-            .RequestAsync<ProvisionMemberReply>(lease.Value, DefaultAuthTimeoutMs, ct)
+            .RequestAsync<ProvisionMemberReply>(lease.Value, DefaultRequestTimeoutMs, ct)
             .ConfigureAwait(false);
 
         return (reply.Status, reply.MemberId);
@@ -173,7 +148,7 @@ public sealed partial class SocketSession
         lease.Value.RevokeOtherSessions = revokeOtherSessions;
 
         using MutationResult reply = await this
-            .RequestAsync<MutationResult>(lease.Value, DefaultAuthTimeoutMs, ct)
+            .RequestAsync<MutationResult>(lease.Value, DefaultRequestTimeoutMs, ct)
             .ConfigureAwait(false);
 
         return reply.Status;
@@ -187,7 +162,7 @@ public sealed partial class SocketSession
 
         using PacketScope<ListOrganizationRoles> lease = PacketFactory<ListOrganizationRoles>.Acquire();
         using ListOrganizationRolesReply reply = await this
-            .RequestAsync<ListOrganizationRolesReply>(lease.Value, DefaultAuthTimeoutMs, ct)
+            .RequestAsync<ListOrganizationRolesReply>(lease.Value, DefaultRequestTimeoutMs, ct)
             .ConfigureAwait(false);
 
         OrganizationRoleDefinitionWire[] cloned = reply.Roles is null || reply.Roles.Length == 0
@@ -232,45 +207,119 @@ public sealed partial class SocketSession
         lease.Value.Inherits = inheritedRoleSlugs ?? [];
 
         using UpsertCustomRoleReply reply = await this
-            .RequestAsync<UpsertCustomRoleReply>(lease.Value, DefaultAuthTimeoutMs, ct)
+            .RequestAsync<UpsertCustomRoleReply>(lease.Value, DefaultRequestTimeoutMs, ct)
             .ConfigureAwait(false);
 
         return (reply.Status, reply.RoleId);
     }
 
-    /// <summary>Deletes a custom (non-system) RBAC role inside the caller's organization.</summary>
-    public async Task<OpStatus> DeleteCustomRoleAsync(string slug, CancellationToken ct = default)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-
-        using PacketScope<DeleteCustomRole> lease = PacketFactory<DeleteCustomRole>.Acquire();
-        lease.Value.Slug = slug ?? string.Empty;
-
-        using MutationResult reply = await this
-            .RequestAsync<MutationResult>(lease.Value, DefaultAuthTimeoutMs, ct)
-            .ConfigureAwait(false);
-
-        return reply.Status;
-    }
-
     /// <summary>Replaces the RBAC roles assigned to a member in the caller's organization.</summary>
-    public async Task<OpStatus> SetMemberRolesAsync(
+    public Task<OpStatus> SetMemberRolesAsync(
         Guid targetMemberId,
         string[] roleSlugs,
         long[]? roleExpiresAtUnixMs = null,
         CancellationToken ct = default)
+        => this.SendMutationAsync<SetMemberRoles>(
+            packet =>
+            {
+                packet.TargetMemberId = targetMemberId;
+                packet.RoleSlugs = roleSlugs ?? [];
+                packet.RoleExpiresAtUnixMs = roleExpiresAtUnixMs ?? [];
+            },
+            ct);
+
+    /// <summary>Lists active members in the caller's organization.</summary>
+    public async Task<(OpStatus Status, IReadOnlyList<OrganizationMemberSnapshot> Members)> ListOrganizationMembersAsync(
+        CancellationToken ct = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        using PacketScope<SetMemberRoles> lease = PacketFactory<SetMemberRoles>.Acquire();
-        lease.Value.TargetMemberId = targetMemberId;
-        lease.Value.RoleSlugs = roleSlugs ?? [];
-        lease.Value.RoleExpiresAtUnixMs = roleExpiresAtUnixMs ?? [];
-
-        using MutationResult reply = await this
-            .RequestAsync<MutationResult>(lease.Value, DefaultAuthTimeoutMs, ct)
+        using PacketScope<ListOrganizationMembers> lease = PacketFactory<ListOrganizationMembers>.Acquire();
+        using ListOrganizationMembersReply reply = await this
+            .RequestAsync<ListOrganizationMembersReply>(lease.Value, DefaultRequestTimeoutMs, ct)
             .ConfigureAwait(false);
 
-        return reply.Status;
+        if (reply.Members is null || reply.Members.Length == 0)
+        {
+            return (reply.Status, []);
+        }
+
+        OrganizationMemberSnapshot[] snapshots = new OrganizationMemberSnapshot[reply.Members.Length];
+        for (int i = 0; i < snapshots.Length; i++)
+        {
+            OrganizationMemberWire wire = reply.Members[i];
+            snapshots[i] = new OrganizationMemberSnapshot(
+                wire.MemberId,
+                wire.DisplayName ?? string.Empty,
+                wire.Email ?? string.Empty,
+                wire.AvatarObjectId);
+        }
+
+        return (reply.Status, snapshots);
     }
+
+    /// <summary>Gets a member's profile inside the caller's organization.</summary>
+    public async Task<(OpStatus Status, MemberProfileSnapshot? Profile)> GetMemberProfileAsync(
+        Guid targetMemberId = default,
+        CancellationToken ct = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        using PacketScope<GetMemberProfile> lease = PacketFactory<GetMemberProfile>.Acquire();
+        lease.Value.TargetMemberId = targetMemberId;
+
+        using GetMemberProfileReply reply = await this
+            .RequestAsync<GetMemberProfileReply>(lease.Value, DefaultRequestTimeoutMs, ct)
+            .ConfigureAwait(false);
+
+        return (reply.Status, reply.Status == OpStatus.Ok ? CopyProfile(reply.Profile) : null);
+    }
+
+    /// <summary>Updates the caller's own profile details and S3 avatar/cover references.</summary>
+    public async Task<(OpStatus Status, MemberProfileSnapshot? Profile)> UpdateOwnProfileAsync(
+        string displayName,
+        string bioDescription,
+        MemberGender gender,
+        byte birthDay,
+        byte birthMonth,
+        short birthYear,
+        string phoneNumber,
+        Guid avatarObjectId,
+        Guid coverObjectId,
+        CancellationToken ct = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        using PacketScope<UpdateOwnProfile> lease = PacketFactory<UpdateOwnProfile>.Acquire();
+        UpdateOwnProfile packet = lease.Value;
+        packet.DisplayName = displayName ?? string.Empty;
+        packet.BioDescription = bioDescription ?? string.Empty;
+        packet.Gender = gender;
+        packet.BirthDay = birthDay;
+        packet.BirthMonth = birthMonth;
+        packet.BirthYear = birthYear;
+        packet.PhoneNumber = phoneNumber ?? string.Empty;
+        packet.AvatarObjectId = avatarObjectId;
+        packet.CoverObjectId = coverObjectId;
+
+        using UpdateOwnProfileReply reply = await this
+            .RequestAsync<UpdateOwnProfileReply>(packet, DefaultRequestTimeoutMs, ct)
+            .ConfigureAwait(false);
+
+        return (reply.Status, reply.Status == OpStatus.Ok ? CopyProfile(reply.Profile) : null);
+    }
+
+    private static MemberProfileSnapshot CopyProfile(MemberProfileWire wire)
+        => new(
+            wire.MemberId,
+            wire.DisplayName ?? string.Empty,
+            wire.Email ?? string.Empty,
+            wire.PhoneNumber ?? string.Empty,
+            wire.BioDescription ?? string.Empty,
+            wire.Gender,
+            wire.BirthDay,
+            wire.BirthMonth,
+            wire.BirthYear,
+            wire.AvatarObjectId,
+            wire.CoverObjectId);
 }

@@ -6,6 +6,9 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Nx.UI.Components.Media;
+using Nx.UI.Core.Text;
 
 namespace Nx.UI.Components.Controls;
 
@@ -14,6 +17,16 @@ namespace Nx.UI.Components.Controls;
 /// </summary>
 public sealed partial class AvatarBadgeControl : UserControl
 {
+    private static readonly LinearGradientBrush[] s_fallbackAvatars =
+    [
+        CreateGradient("#2B6CB0", "#0D9488"),
+        CreateGradient("#6D28D9", "#DB2777"),
+        CreateGradient("#059669", "#0D9488"),
+        CreateGradient("#D97706", "#EA580C"),
+        CreateGradient("#4338CA", "#2563EB"),
+        CreateGradient("#BE123C", "#E11D48"),
+    ];
+
     /// <summary>Identifies the <see cref="Initials"/> styled property.</summary>
     public static readonly StyledProperty<string> InitialsProperty =
         AvaloniaProperty.Register<AvatarBadgeControl, string>(nameof(Initials), "NX");
@@ -46,10 +59,43 @@ public sealed partial class AvatarBadgeControl : UserControl
     public static readonly StyledProperty<IBrush?> ChannelBadgeBrushProperty =
         AvaloniaProperty.Register<AvatarBadgeControl, IBrush?>(nameof(ChannelBadgeBrush));
 
+    /// <summary>Identifies the <see cref="ShowAdminKey"/> styled property.</summary>
+    public static readonly StyledProperty<bool> ShowAdminKeyProperty =
+        AvaloniaProperty.Register<AvatarBadgeControl, bool>(nameof(ShowAdminKey));
+
+    /// <summary>Identifies the <see cref="ImageBytes"/> styled property.</summary>
+    public static readonly StyledProperty<byte[]?> ImageBytesProperty =
+        AvaloniaProperty.Register<AvatarBadgeControl, byte[]?>(nameof(ImageBytes));
+
+    /// <summary>Identifies the <see cref="AvatarBitmap"/> styled property.</summary>
+    public static readonly StyledProperty<Bitmap?> AvatarBitmapProperty =
+        AvaloniaProperty.Register<AvatarBadgeControl, Bitmap?>(nameof(AvatarBitmap));
+
+    /// <summary>Identifies the <see cref="HasAvatarImage"/> styled property.</summary>
+    public static readonly StyledProperty<bool> HasAvatarImageProperty =
+        AvaloniaProperty.Register<AvatarBadgeControl, bool>(nameof(HasAvatarImage));
+
+    /// <summary>Identifies the <see cref="ChannelBadgeBitmap"/> styled property.</summary>
+    public static readonly StyledProperty<Bitmap?> ChannelBadgeBitmapProperty =
+        AvaloniaProperty.Register<AvatarBadgeControl, Bitmap?>(nameof(ChannelBadgeBitmap));
+
+    /// <summary>Identifies the <see cref="HasChannelBadgeImage"/> styled property.</summary>
+    public static readonly StyledProperty<bool> HasChannelBadgeImageProperty =
+        AvaloniaProperty.Register<AvatarBadgeControl, bool>(nameof(HasChannelBadgeImage));
+
+    /// <summary>Identifies the <see cref="ChannelBadgeOuterSize"/> styled property.</summary>
+    public static readonly StyledProperty<double> ChannelBadgeOuterSizeProperty =
+        AvaloniaProperty.Register<AvatarBadgeControl, double>(nameof(ChannelBadgeOuterSize), 19.0);
+
+    /// <summary>Identifies the <see cref="ChannelBadgeCornerRadius"/> styled property.</summary>
+    public static readonly StyledProperty<CornerRadius> ChannelBadgeCornerRadiusProperty =
+        AvaloniaProperty.Register<AvatarBadgeControl, CornerRadius>(nameof(ChannelBadgeCornerRadius), new CornerRadius(999));
+
     /// <summary>Initializes a new <see cref="AvatarBadgeControl"/>.</summary>
     public AvatarBadgeControl()
     {
         this.InitializeComponent();
+        this.ActualThemeVariantChanged += this.OnActualThemeVariantChanged;
         this.UpdateAvatarBrush();
         this.UpdateChannelBadge();
     }
@@ -110,13 +156,102 @@ public sealed partial class AvatarBadgeControl : UserControl
         private set => this.SetValue(ChannelBadgeBrushProperty, value);
     }
 
+    /// <summary>True when a gold admin key badge should appear at the bottom-right corner of the avatar.</summary>
+    public bool ShowAdminKey
+    {
+        get => this.GetValue(ShowAdminKeyProperty);
+        set => this.SetValue(ShowAdminKeyProperty, value);
+    }
+
+    /// <summary>Optional raw image bytes for the circular avatar.</summary>
+    public byte[]? ImageBytes
+    {
+        get => this.GetValue(ImageBytesProperty);
+        set => this.SetValue(ImageBytesProperty, value);
+    }
+
+    /// <summary>Decoded bitmap rendered when <see cref="ImageBytes"/> is non-empty.</summary>
+    public Bitmap? AvatarBitmap
+    {
+        get => this.GetValue(AvatarBitmapProperty);
+        private set => this.SetValue(AvatarBitmapProperty, value);
+    }
+
+    /// <summary>True when <see cref="AvatarBitmap"/> is decoded and ready.</summary>
+    public bool HasAvatarImage
+    {
+        get => this.GetValue(HasAvatarImageProperty);
+        private set => this.SetValue(HasAvatarImageProperty, value);
+    }
+
+    /// <summary>Official channel logo bitmap resolved for <see cref="ChannelBadgeText"/>.</summary>
+    public Bitmap? ChannelBadgeBitmap
+    {
+        get => this.GetValue(ChannelBadgeBitmapProperty);
+        private set => this.SetValue(ChannelBadgeBitmapProperty, value);
+    }
+
+    /// <summary>True when an official channel logo image is available.</summary>
+    public bool HasChannelBadgeImage
+    {
+        get => this.GetValue(HasChannelBadgeImageProperty);
+        private set => this.SetValue(HasChannelBadgeImageProperty, value);
+    }
+
+    /// <summary>Outer badge container size in device-independent pixels.</summary>
+    public double ChannelBadgeOuterSize
+    {
+        get => this.GetValue(ChannelBadgeOuterSizeProperty);
+        private set => this.SetValue(ChannelBadgeOuterSizeProperty, value);
+    }
+
+    /// <summary>Corner radius matching Zalo rounded square or Facebook circle.</summary>
+    public CornerRadius ChannelBadgeCornerRadius
+    {
+        get => this.GetValue(ChannelBadgeCornerRadiusProperty);
+        private set => this.SetValue(ChannelBadgeCornerRadiusProperty, value);
+    }
+
+    private void OnActualThemeVariantChanged(object? sender, EventArgs e)
+    {
+        this.UpdateAvatarBrush();
+        this.UpdateChannelBadge();
+    }
+
+    /// <inheritdoc />
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+        => base.OnAttachedToVisualTree(e);
+
     /// <inheritdoc />
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         ArgumentNullException.ThrowIfNull(change);
         base.OnPropertyChanged(change);
 
-        if (change.Property == ColorIndexProperty)
+        if (change.Property == InitialsProperty)
+        {
+            this.InitialsText.Text = this.Initials;
+        }
+        else if (change.Property == InitialsFontSizeProperty)
+        {
+            this.InitialsText.FontSize = this.InitialsFontSize;
+        }
+        else if (change.Property == AvatarSizeProperty)
+        {
+            double size = this.AvatarSize;
+            this.RootGrid.Width = size;
+            this.RootGrid.Height = size;
+            this.UpdateChannelBadge();
+        }
+        else if (change.Property == IsOnlineProperty)
+        {
+            this.OnlineDot.IsVisible = this.IsOnline;
+        }
+        else if (change.Property == ShowAdminKeyProperty)
+        {
+            this.AdminKeyBadge.IsVisible = this.ShowAdminKey;
+        }
+        else if (change.Property == ColorIndexProperty)
         {
             this.UpdateAvatarBrush();
         }
@@ -124,27 +259,83 @@ public sealed partial class AvatarBadgeControl : UserControl
         {
             this.UpdateChannelBadge();
         }
+        else if (change.Property == ImageBytesProperty)
+        {
+            this.UpdateAvatarBitmap();
+        }
+    }
+
+    private void UpdateAvatarBitmap()
+    {
+        Bitmap? decoded = BitmapDecoder.TryDecode(this.ImageBytes);
+        bool hasImage = decoded is not null;
+        this.AvatarBitmap = decoded;
+        this.HasAvatarImage = hasImage;
+        this.AvatarImage.Source = decoded;
+        this.AvatarImage.IsVisible = hasImage;
+        this.InitialsText.IsVisible = !hasImage;
     }
 
     private void UpdateAvatarBrush()
     {
-        int index = Math.Abs(this.ColorIndex) % 6;
+        int index = AvatarPalette.NormalizeIndex(this.ColorIndex);
         string key = string.Create(CultureInfo.InvariantCulture, $"Nx.Avatar{index}");
-        if (this.TryFindResource(key, this.ActualThemeVariant, out object? resource) && resource is IBrush brush)
-        {
-            this.CircleBorder.Background = brush;
-        }
+        this.CircleBorder.Background = this.TryFindResource(key, this.ActualThemeVariant, out object? resource) && resource is IBrush brush
+            ? brush
+            : s_fallbackAvatars[index];
     }
+
+    private static LinearGradientBrush CreateGradient(string startHex, string endHex)
+        => new()
+        {
+            StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+            EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
+            GradientStops =
+            [
+                new GradientStop(Color.Parse(startHex), 0),
+                new GradientStop(Color.Parse(endHex), 1),
+            ],
+        };
 
     private void UpdateChannelBadge()
     {
         string text = this.ChannelBadgeText;
-        this.HasChannelBadge = !string.IsNullOrEmpty(text);
+        bool hasBadge = !string.IsNullOrEmpty(text);
+        double outerSize = this.AvatarSize >= 56.0 ? 24.0 : 19.0;
+        this.HasChannelBadge = hasBadge;
+        this.ChannelBadgeOuterSize = outerSize;
+        this.ChannelBadgeHost.IsVisible = hasBadge;
+        this.ChannelBadgeHost.Width = outerSize;
+        this.ChannelBadgeHost.Height = outerSize;
+        this.ChannelBadgeLabel.Text = text;
 
-        string key = string.Equals(text, "M", StringComparison.Ordinal) ? "Nx.MessengerBadge" : "Nx.ZaloBadge";
+        bool isZalo = string.Equals(text, "Z", StringComparison.Ordinal);
+        bool isMessenger = string.Equals(text, "M", StringComparison.Ordinal)
+            || string.Equals(text, "F", StringComparison.Ordinal);
+
+        Bitmap? logo = isZalo
+            ? ChannelLogoAssets.Zalo
+            : (isMessenger ? ChannelLogoAssets.Facebook : null);
+
+        bool hasLogo = logo is not null;
+        CornerRadius cornerRadius = isZalo
+            ? new CornerRadius(this.AvatarSize >= 56.0 ? 7.0 : 5.5)
+            : new CornerRadius(999);
+
+        this.ChannelBadgeBitmap = logo;
+        this.HasChannelBadgeImage = hasLogo;
+        this.ChannelBadgeCornerRadius = cornerRadius;
+        this.ChannelBadgeHost.CornerRadius = cornerRadius;
+        this.ChannelImageBorder.CornerRadius = cornerRadius;
+        this.ChannelLogoImage.Source = logo;
+        this.ChannelImageBorder.IsVisible = hasLogo;
+        this.ChannelTextBorder.IsVisible = !hasLogo;
+
+        string key = isMessenger ? "Nx.MessengerBadge" : "Nx.ZaloBadge";
         if (this.TryFindResource(key, this.ActualThemeVariant, out object? resource) && resource is IBrush brush)
         {
             this.ChannelBadgeBrush = brush;
+            this.ChannelTextBorder.Background = brush;
         }
     }
 }

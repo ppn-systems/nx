@@ -184,25 +184,20 @@ public sealed class IdentityHandlers
     [PacketRateLimit(10, 5)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.SessionManageOwn)]
-    public async ValueTask HandleSignOutSessionAsync(IPacketContext<SignOutSession> context)
+    public ValueTask HandleSignOutSessionAsync(IPacketContext<SignOutSession> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        IConnection connection = context.Connection;
-        IPacketSender sender = context.Sender;
-        CancellationToken ct = context.CancellationToken;
         bool allDevices = context.Packet.AllDevices;
-
-        if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
-        {
-            await PacketReplies.SendMutationAsync(sender, OpStatus.Unauthorized, IdentityOpCode.SignOutSession, ct)
-                .ConfigureAwait(false);
-            return;
-        }
-
-        await _identityService.SignOutAsync(rc, allDevices, ct).ConfigureAwait(false);
-        await PacketReplies.SendMutationAsync(sender, OpStatus.Ok, IdentityOpCode.SignOutSession, ct)
-            .ConfigureAwait(false);
+        return PacketReplies.ExecuteAuthenticatedMutationAsync(
+            context,
+            _registry,
+            (_identityService, allDevices),
+            static async (rc, state, ct) =>
+            {
+                await state._identityService.SignOutAsync(rc, state.allDevices, ct).ConfigureAwait(false);
+                return OpStatus.Ok;
+            });
     }
 
     /// <summary>Opcode <c>0x1008</c>. Revokes a specific device session inside the caller's organization.</summary>
@@ -212,29 +207,17 @@ public sealed class IdentityHandlers
     [PacketRateLimit(10, 5)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.SessionManageOwn)]
-    public async ValueTask HandleRevokeDeviceSessionAsync(IPacketContext<RevokeDeviceSession> context)
+    public ValueTask HandleRevokeDeviceSessionAsync(IPacketContext<RevokeDeviceSession> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        IConnection connection = context.Connection;
-        IPacketSender sender = context.Sender;
-        CancellationToken ct = context.CancellationToken;
         MemberId targetMemberId = new(context.Packet.TargetMemberId);
         DeviceSessionId targetSessionId = new(context.Packet.TargetDeviceSessionId);
-
-        if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
-        {
-            await PacketReplies.SendMutationAsync(sender, OpStatus.Unauthorized, IdentityOpCode.RevokeDeviceSession, ct)
-                .ConfigureAwait(false);
-            return;
-        }
-
-        OpStatus opStatus = await _identityService
-            .RevokeDeviceSessionAsync(rc, targetMemberId, targetSessionId, ct)
-            .ConfigureAwait(false);
-
-        await PacketReplies.SendMutationAsync(sender, opStatus, IdentityOpCode.RevokeDeviceSession, ct)
-            .ConfigureAwait(false);
+        return PacketReplies.ExecuteAuthenticatedMutationAsync(
+            context,
+            _registry,
+            (_identityService, targetMemberId, targetSessionId),
+            static (rc, state, ct) => state._identityService.RevokeDeviceSessionAsync(rc, state.targetMemberId, state.targetSessionId, ct));
     }
 
     /// <summary>Opcode <c>0x100C</c>. Pre-provisions a member account inside the caller's organization.</summary>
@@ -278,29 +261,16 @@ public sealed class IdentityHandlers
     [PacketRateLimit(10, 60)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.PasswordChangeOwn)]
-    public async ValueTask HandleChangeOwnPasswordAsync(IPacketContext<ChangeOwnPassword> context)
+    public ValueTask HandleChangeOwnPasswordAsync(IPacketContext<ChangeOwnPassword> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        IConnection connection = context.Connection;
-        IPacketSender sender = context.Sender;
-        CancellationToken ct = context.CancellationToken;
-
         ChangeOwnPasswordCommand command = BuildChangePasswordCommand(context.Packet);
-
-        if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
-        {
-            await PacketReplies.SendMutationAsync(sender, OpStatus.Unauthorized, IdentityOpCode.ChangeOwnPassword, ct)
-                .ConfigureAwait(false);
-            return;
-        }
-
-        OpStatus status = await _identityService
-            .ChangeOwnPasswordAsync(rc, command, ct)
-            .ConfigureAwait(false);
-
-        await PacketReplies.SendMutationAsync(sender, status, IdentityOpCode.ChangeOwnPassword, ct)
-            .ConfigureAwait(false);
+        return PacketReplies.ExecuteAuthenticatedMutationAsync(
+            context,
+            _registry,
+            (_identityService, command),
+            static (rc, state, ct) => state._identityService.ChangeOwnPasswordAsync(rc, state.command, ct));
     }
 
     private async Task BindAuthenticatedConnectionAsync(
@@ -342,21 +312,15 @@ public sealed class IdentityHandlers
         OpStatus status,
         Guid memberId,
         CancellationToken ct)
-    {
-        PacketScope<ProvisionMemberReply> lease = PacketFactory<ProvisionMemberReply>.Acquire();
-        try
-        {
-            ProvisionMemberReply reply = lease.Value;
-            reply.Status = status;
-            reply.MemberId = memberId;
-            return sender.ReplyAsync(reply, ct).DisposeOnCompletionAsync(lease);
-        }
-        catch
-        {
-            lease.Dispose();
-            throw;
-        }
-    }
+        => PacketReplies.ReplyAsync<ProvisionMemberReply, (OpStatus Status, Guid MemberId)>(
+            sender,
+            (status, memberId),
+            static (reply, state) =>
+            {
+                reply.Status = state.Status;
+                reply.MemberId = state.MemberId;
+            },
+            ct);
 
     private static SignInWithPasswordCommand BuildPasswordSignInCommand(ulong connectionId, SignInWithPassword packet)
         => new()
@@ -401,4 +365,152 @@ public sealed class IdentityHandlers
             IdentityAuthFailure.RateLimited => OpStatus.RateLimited,
             _ => OpStatus.Fault,
         };
+
+    /// <summary>Opcode <c>0x1018</c>. Lists active members in the caller's organization.</summary>
+    [PacketOpcode(IdentityOpCode.ListOrganizationMembers)]
+    [PacketPermission(PermissionLevel.GUEST)]
+    [PacketEncryption(true)]
+    [PacketRateLimit(20, 10)]
+    [PacketTimeout(5_000)]
+    [RequirePermission(Permissions.OrganizationMemberRead)]
+    public async ValueTask HandleListOrganizationMembersAsync(IPacketContext<ListOrganizationMembers> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        IConnection connection = context.Connection;
+        IPacketSender sender = context.Sender;
+        CancellationToken ct = context.CancellationToken;
+
+        if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
+        {
+            await SendListMembersReplyAsync(sender, OpStatus.Unauthorized, [], ct).ConfigureAwait(false);
+            return;
+        }
+
+        (OpStatus status, IReadOnlyList<MemberRecord> members) = await _identityService
+            .ListOrganizationMembersAsync(rc, ct)
+            .ConfigureAwait(false);
+
+        if (status != OpStatus.Ok)
+        {
+            await SendListMembersReplyAsync(sender, status, [], ct).ConfigureAwait(false);
+            return;
+        }
+
+        OrganizationMemberWire[] wires = IdentityWireMapper.ToWireMembers(members);
+        await SendListMembersReplyAsync(sender, OpStatus.Ok, wires, ct).ConfigureAwait(false);
+    }
+
+    private static ValueTask SendListMembersReplyAsync(
+        IPacketSender sender,
+        OpStatus status,
+        OrganizationMemberWire[] members,
+        CancellationToken ct)
+        => PacketReplies.ReplyAsync<ListOrganizationMembersReply, (OpStatus Status, OrganizationMemberWire[] Members)>(
+            sender,
+            (status, members),
+            static (reply, state) =>
+            {
+                reply.Status = state.Status;
+                reply.Members = state.Members;
+            },
+            ct);
+
+    /// <summary>Opcode <c>0x101A</c>. Gets a member's profile inside the caller's organization.</summary>
+    [PacketOpcode(IdentityOpCode.GetMemberProfile)]
+    [PacketPermission(PermissionLevel.GUEST)]
+    [PacketEncryption(true)]
+    [PacketRateLimit(30, 10)]
+    [PacketTimeout(5_000)]
+    [RequirePermission(Permissions.SessionManageOwn)]
+    public async ValueTask HandleGetMemberProfileAsync(IPacketContext<GetMemberProfile> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        IConnection connection = context.Connection;
+        IPacketSender sender = context.Sender;
+        CancellationToken ct = context.CancellationToken;
+        MemberId? targetId = context.Packet.TargetMemberId == Guid.Empty ? null : new MemberId(context.Packet.TargetMemberId);
+
+        if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
+        {
+            await SendGetMemberProfileReplyAsync(sender, OpStatus.Unauthorized, MemberProfileWire.Create(), ct)
+                .ConfigureAwait(false);
+            return;
+        }
+
+        MemberProfileOutcome outcome = await _identityService
+            .GetMemberProfileAsync(rc, targetId, ct)
+            .ConfigureAwait(false);
+
+        MemberProfileWire wire = outcome.Status == OpStatus.Ok && outcome.Member is not null
+            ? IdentityWireMapper.ToWireProfile(outcome.Member)
+            : MemberProfileWire.Create();
+
+        await SendGetMemberProfileReplyAsync(sender, outcome.Status, wire, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Opcode <c>0x101C</c>. Updates the caller's own profile information and S3 avatar/cover references.</summary>
+    [PacketOpcode(IdentityOpCode.UpdateOwnProfile)]
+    [PacketPermission(PermissionLevel.GUEST)]
+    [PacketEncryption(true)]
+    [PacketRateLimit(15, 10)]
+    [PacketTimeout(5_000)]
+    [RequirePermission(Permissions.SessionManageOwn)]
+    public async ValueTask HandleUpdateOwnProfileAsync(IPacketContext<UpdateOwnProfile> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        IConnection connection = context.Connection;
+        IPacketSender sender = context.Sender;
+        CancellationToken ct = context.CancellationToken;
+        UpdateOwnProfileCommand command = IdentityWireMapper.ToUpdateProfileCommand(context.Packet);
+
+        if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
+        {
+            await SendUpdateOwnProfileReplyAsync(sender, OpStatus.Unauthorized, MemberProfileWire.Create(), ct)
+                .ConfigureAwait(false);
+            return;
+        }
+
+        MemberProfileOutcome outcome = await _identityService
+            .UpdateOwnProfileAsync(rc, command, ct)
+            .ConfigureAwait(false);
+
+        MemberProfileWire wire = outcome.Status == OpStatus.Ok && outcome.Member is not null
+            ? IdentityWireMapper.ToWireProfile(outcome.Member)
+            : MemberProfileWire.Create();
+
+        await SendUpdateOwnProfileReplyAsync(sender, outcome.Status, wire, ct).ConfigureAwait(false);
+    }
+
+    private static ValueTask SendGetMemberProfileReplyAsync(
+        IPacketSender sender,
+        OpStatus status,
+        MemberProfileWire profile,
+        CancellationToken ct)
+        => PacketReplies.ReplyAsync<GetMemberProfileReply, (OpStatus Status, MemberProfileWire Profile)>(
+            sender,
+            (status, profile),
+            static (reply, state) =>
+            {
+                reply.Status = state.Status;
+                reply.Profile = state.Profile;
+            },
+            ct);
+
+    private static ValueTask SendUpdateOwnProfileReplyAsync(
+        IPacketSender sender,
+        OpStatus status,
+        MemberProfileWire profile,
+        CancellationToken ct)
+        => PacketReplies.ReplyAsync<UpdateOwnProfileReply, (OpStatus Status, MemberProfileWire Profile)>(
+            sender,
+            (status, profile),
+            static (reply, state) =>
+            {
+                reply.Status = state.Status;
+                reply.Profile = state.Profile;
+            },
+            ct);
 }

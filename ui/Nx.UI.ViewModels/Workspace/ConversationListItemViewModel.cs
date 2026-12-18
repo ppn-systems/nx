@@ -2,9 +2,9 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Nx.UI.Core.Models;
+using Nx.UI.Core.Text;
 
 namespace Nx.UI.ViewModels.Workspace;
 
@@ -16,7 +16,6 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
     /// <summary>Initializes a new <see cref="ConversationListItemViewModel"/>.</summary>
     public ConversationListItemViewModel(
         Guid roomId,
-        WorkspaceSection section,
         ConversationKind kind,
         ExternalChannelKind externalChannel,
         string title,
@@ -24,7 +23,6 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
         int avatarColorIndex,
         bool isOnline,
         bool isPinned,
-        bool isMuted,
         bool isOverseeReadOnly,
         string timestampText,
         string previewPrefix,
@@ -34,21 +32,19 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
         int mentionCount)
     {
         this.RoomId = roomId;
-        this.Section = section;
         this.Kind = kind;
-        this.ExternalChannel = externalChannel;
         this.Title = title;
         this.AvatarInitials = avatarInitials;
         this.AvatarColorIndex = avatarColorIndex;
-        this.IsDirect = kind == ConversationKind.Direct;
-        this.IsPublicChannel = kind == ConversationKind.PublicChannel;
         this.IsPrivateChannel = kind == ConversationKind.PrivateChannel;
-        this.IsZalo = externalChannel == ExternalChannelKind.ZaloPersonal;
-        this.IsMessenger = externalChannel == ExternalChannelKind.FacebookMessenger;
-        this.ChannelBadgeText = this.IsZalo ? "Z" : (this.IsMessenger ? "M" : string.Empty);
+        this.ChannelBadgeText = externalChannel switch
+        {
+            ExternalChannelKind.ZaloPersonal => "Z",
+            ExternalChannelKind.FacebookMessenger => "M",
+            ExternalChannelKind.None or _ => string.Empty,
+        };
         this.IsOnline = isOnline;
         this.IsPinned = isPinned;
-        this.IsMuted = isMuted;
         this.IsOverseeReadOnly = isOverseeReadOnly;
         this.TimestampText = timestampText;
         this.PreviewPrefix = previewPrefix;
@@ -61,14 +57,8 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
     /// <summary>Room identifier.</summary>
     public Guid RoomId { get; }
 
-    /// <summary>Workspace section.</summary>
-    public WorkspaceSection Section { get; }
-
     /// <summary>Conversation kind.</summary>
     public ConversationKind Kind { get; }
-
-    /// <summary>External omnichannel provider.</summary>
-    public ExternalChannelKind ExternalChannel { get; }
 
     /// <summary>Display title.</summary>
     public string Title { get; }
@@ -79,20 +69,8 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
     /// <summary>Avatar color palette index (<c>0..5</c>).</summary>
     public int AvatarColorIndex { get; }
 
-    /// <summary>True for 1-1 direct messages.</summary>
-    public bool IsDirect { get; }
-
-    /// <summary>True for public channels.</summary>
-    public bool IsPublicChannel { get; }
-
     /// <summary>True for private channels.</summary>
     public bool IsPrivateChannel { get; }
-
-    /// <summary>True for Zalo personal customer conversations.</summary>
-    public bool IsZalo { get; }
-
-    /// <summary>True for Facebook Page Messenger customer conversations.</summary>
-    public bool IsMessenger { get; }
 
     /// <summary>Single-letter channel badge (<c>Z</c> or <c>M</c>).</summary>
     public string ChannelBadgeText { get; }
@@ -102,9 +80,6 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
 
     /// <summary>Whether this conversation is pinned.</summary>
     public bool IsPinned { get; }
-
-    /// <summary>Whether notifications are muted.</summary>
-    public bool IsMuted { get; }
 
     /// <summary>Whether this room is in audited read-only oversee mode.</summary>
     public bool IsOverseeReadOnly { get; }
@@ -141,7 +116,7 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
     public partial int MentionCount { get; set; }
 
     /// <summary>Formatted unread badge (<c>99+</c> cap).</summary>
-    public string UnreadBadgeText => this.UnreadCount > 99 ? "99+" : this.UnreadCount.ToString(CultureInfo.InvariantCulture);
+    public string UnreadBadgeText => BadgeTextFormatter.FormatUnread(this.UnreadCount);
 
     /// <summary>True when unread messages exist.</summary>
     public bool HasUnread => this.UnreadCount > 0;
@@ -153,6 +128,14 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsSelected { get; set; }
 
+    /// <summary>True when this conversation has at least one personal label.</summary>
+    [ObservableProperty]
+    public partial bool HasPrimaryLabel { get; set; }
+
+    /// <summary>Color index (<c>0..7</c>) of the primary personal label.</summary>
+    [ObservableProperty]
+    public partial int PrimaryLabelColorIndex { get; set; }
+
     internal void UpdateInPlace(
         string timestampText,
         string previewPrefix,
@@ -160,7 +143,9 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
         string draftPreviewText,
         int unreadCount,
         int mentionCount,
-        bool isSelected)
+        bool isSelected,
+        bool hasPrimaryLabel = false,
+        int primaryLabelColorIndex = 0)
     {
         this.TimestampText = timestampText;
         this.PreviewPrefix = previewPrefix;
@@ -169,5 +154,7 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
         this.UnreadCount = unreadCount;
         this.MentionCount = mentionCount;
         this.IsSelected = isSelected;
+        this.HasPrimaryLabel = hasPrimaryLabel;
+        this.PrimaryLabelColorIndex = primaryLabelColorIndex;
     }
 }

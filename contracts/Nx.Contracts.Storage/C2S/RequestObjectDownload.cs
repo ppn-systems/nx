@@ -1,0 +1,25 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using Nalix.Abstractions.Networking.Packets;
+using Nalix.Abstractions.Serialization;
+using Nalix.Codec.DataFrames;
+
+namespace Nx.Contracts.Storage.C2S;
+
+/// <summary>
+/// Requests a short-lived download ticket for an authorized object in the caller's organization.
+/// </summary>
+[Packet]
+[GenerateFormatter]
+[SerializePackable(SerializeLayout.Explicit)]
+public sealed partial class RequestObjectDownload : PacketBase<RequestObjectDownload>, IPacketStaticOpcode
+{
+    /// <inheritdoc />
+    public static ushort StaticOpCode => StorageOpCode.RequestObjectDownload;
+
+    /// <summary>Target object identifier.</summary>
+    [SerializeOrder(0)]
+    public Guid ObjectId { get; set; }
+}

@@ -10,12 +10,6 @@ using Nx.Domain.Identifiers;
 
 namespace Nx.Handlers.Realtime;
 
-internal sealed record RoomTimelineWorkItem(
-    OrganizationId OrganizationId,
-    MessageRecord Message,
-    ulong? ExcludeConnectionKey,
-    TaskCompletionSource Completion);
-
 internal sealed class RoomSerialDispatcher : IAsyncDisposable
 {
     private readonly Channel<RoomTimelineWorkItem> _channel;

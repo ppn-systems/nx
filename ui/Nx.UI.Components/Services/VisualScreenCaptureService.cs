@@ -25,7 +25,7 @@ namespace Nx.UI.Components.Services;
 /// </summary>
 public sealed class VisualScreenCaptureService : IScreenCaptureService
 {
-    private readonly Control _rootControl;
+    private readonly Func<Control?> _rootProvider;
     private readonly string _captureDirectory;
     private readonly TimeProvider _time;
 
@@ -34,9 +34,21 @@ public sealed class VisualScreenCaptureService : IScreenCaptureService
         Control rootControl,
         string? captureDirectory = null,
         TimeProvider? time = null)
+        : this(
+            () => rootControl ?? throw new ArgumentNullException(nameof(rootControl)),
+            captureDirectory,
+            time)
     {
-        ArgumentNullException.ThrowIfNull(rootControl);
-        _rootControl = rootControl;
+    }
+
+    /// <summary>Initializes a new <see cref="VisualScreenCaptureService"/> with a deferred root control resolver.</summary>
+    public VisualScreenCaptureService(
+        Func<Control?> rootProvider,
+        string? captureDirectory = null,
+        TimeProvider? time = null)
+    {
+        ArgumentNullException.ThrowIfNull(rootProvider);
+        _rootProvider = rootProvider;
         _time = time ?? TimeProvider.System;
         _captureDirectory = string.IsNullOrWhiteSpace(captureDirectory)
             ? ClientStoragePaths.CapturesDirectory
@@ -49,14 +61,17 @@ public sealed class VisualScreenCaptureService : IScreenCaptureService
     /// <inheritdoc />
     public async Task<ScreenCaptureOutcome> CaptureAsync(bool includeAppWindow, CancellationToken ct = default)
     {
+        Control rootControl = _rootProvider()
+            ?? throw new InvalidOperationException("No host control is available for screen capture.");
+
         Control targetVisual = includeAppWindow
-            ? _rootControl
-            : (_rootControl.GetVisualDescendants().OfType<ConversationTimelineView>().FirstOrDefault() ?? _rootControl);
+            ? rootControl
+            : (rootControl.GetVisualDescendants().OfType<ConversationTimelineView>().FirstOrDefault() ?? rootControl);
 
         int pixelWidth = Math.Max(1, (int)Math.Ceiling(targetVisual.Bounds.Width));
         int pixelHeight = Math.Max(1, (int)Math.Ceiling(targetVisual.Bounds.Height));
 
-        Window? hostWindow = TopLevel.GetTopLevel(_rootControl) as Window;
+        Window? hostWindow = TopLevel.GetTopLevel(rootControl) as Window;
         double originalOpacity = hostWindow?.Opacity ?? 1.0;
         if (!includeAppWindow && hostWindow is not null)
         {
@@ -74,7 +89,7 @@ public sealed class VisualScreenCaptureService : IScreenCaptureService
             bitmap.Save(ms, new PngBitmapEncoderOptions());
             pngBytes = ms.ToArray();
 
-            TopLevel? topLevel = TopLevel.GetTopLevel(_rootControl);
+            TopLevel? topLevel = TopLevel.GetTopLevel(rootControl);
             if (topLevel?.Clipboard is not null)
             {
                 try

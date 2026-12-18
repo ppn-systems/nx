@@ -49,4 +49,34 @@ public sealed record RoomSummaryRecord
 
     /// <summary>Capped <c>@all</c> mention count since <see cref="LastReadSeq"/> (<c>0..100</c>).</summary>
     public int AllMentionCountCapped { get; init; }
+
+    /// <summary>S3-backed group/channel avatar object identifier.</summary>
+    public StorageObjectId? AvatarObjectId { get; init; }
+
+    /// <summary>Whether the caller pinned this conversation to the top.</summary>
+    public bool IsPinned { get; init; }
+
+    /// <summary>UTC Unix milliseconds until muted, <c>-1</c> for indefinitely, or <c>0</c> when unmuted.</summary>
+    public long MutedUntilUnixMs { get; init; }
+
+    /// <summary>Whether the caller hid this conversation.</summary>
+    public bool IsHidden { get; init; }
+
+    /// <summary>Configurable member permission flags.</summary>
+    public RoomMemberPermissions MemberPermissions { get; init; } = RoomMemberPermissions.All;
+
+    /// <summary>Whether messages from room owner/moderators are highlighted.</summary>
+    public bool HighlightAdminMessages { get; init; } = true;
+
+    /// <summary>Whether newly joined members can view prior room history.</summary>
+    public bool AllowNewMemberHistory { get; init; } = true;
+
+    /// <summary>Disappearing message lifetime in seconds (<c>0</c> = disabled).</summary>
+    public int DisappearingSeconds { get; init; }
+
+    /// <summary>Latest pinned message identifier, if any.</summary>
+    public MessageId? PinnedMessageId { get; init; }
+
+    /// <summary>Preview snippet of the latest pinned message.</summary>
+    public string PinnedMessagePreview { get; init; } = string.Empty;
 }

@@ -14,9 +14,6 @@ public enum AuditActionKind : short
     /// <summary>Retired token reuse was detected and triggered session revocation.</summary>
     TokenReuseDetected = 4,
 
-    /// <summary>A member account was disabled or observed disabled.</summary>
-    AccountDisabled = 5,
-
     /// <summary>A pre-provisioned member completed password sign-in.</summary>
     PasswordSignInSucceeded = 6,
 

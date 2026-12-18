@@ -6,7 +6,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
-using Nx.UI.Components.Services;
 using Nx.UI.ViewModels.Shell;
 
 namespace Nx.UI.Components.Views;
@@ -16,6 +15,7 @@ namespace Nx.UI.Components.Views;
 /// </summary>
 public sealed partial class AppShellView : UserControl
 {
+    private const double CompactBreakpointWidth = 780.0;
     private readonly DispatcherTimer _idleTimer;
     private AppShellViewModel? _shell;
     private long _lastPointerMoveTickMs;
@@ -28,6 +28,7 @@ public sealed partial class AppShellView : UserControl
         _idleTimer.Tick += this.OnIdleTimerTick;
 
         this.DataContextChanged += this.OnDataContextChanged;
+        this.SizeChanged += this.OnSizeChanged;
         this.AttachedToVisualTree += this.OnAttachedToVisualTree;
         this.DetachedFromVisualTree += this.OnDetachedFromVisualTree;
         this.AddHandler(PointerPressedEvent, this.OnUserInputActivity, RoutingStrategies.Tunnel);
@@ -38,7 +39,19 @@ public sealed partial class AppShellView : UserControl
     private void OnDataContextChanged(object? sender, EventArgs e)
     {
         _shell = this.DataContext as AppShellViewModel;
-        _shell?.AttachFallbackViewServices(new VisualScreenCaptureService(this), new ClipboardService(this));
+        this.SyncCompactLayout();
+    }
+
+    private void OnSizeChanged(object? sender, SizeChangedEventArgs e) => this.SyncCompactLayout();
+
+    private void SyncCompactLayout()
+    {
+        if (_shell is null || this.Bounds.Width <= 0)
+        {
+            return;
+        }
+
+        _shell.SetCompactLayout(this.Bounds.Width < CompactBreakpointWidth);
     }
 
     private void OnAttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)

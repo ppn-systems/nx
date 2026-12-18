@@ -16,6 +16,7 @@ using Avalonia.Themes.Fluent;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Behaviors;
+using Nx.UI.Components.Controls;
 using Nx.UI.Components.Services;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Models;
@@ -42,13 +43,16 @@ public sealed class HeadlessWorkspaceViewTests
                 try
                 {
                     FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 17, 13, 30, 0, TimeSpan.Zero));
-                    VisualScreenCaptureService? captureService = null;
-                    AppShellViewModel shell = AppShellViewModel.CreateShowcaseShell(new SynchronousUIDispatcher(), time, startInWorkspace: false);
+                    AppShellView view = new();
+                    VisualScreenCaptureService captureService = new(view, captureDir, time);
+                    AppShellViewModel shell = AppShellViewModel.CreateShowcaseShell(
+                        new SynchronousUIDispatcher(),
+                        time,
+                        startInWorkspace: false,
+                        screenCaptureService: captureService,
+                        clipboardService: new ClipboardService(view));
                     await using (shell.ConfigureAwait(true))
                     {
-                        AppShellView view = new();
-                        captureService = new VisualScreenCaptureService(view, captureDir, time);
-                        shell.AttachFallbackViewServices(captureService, new ClipboardService(view));
                         view.DataContext = shell;
                         Window window = new()
                         {
@@ -167,7 +171,83 @@ public sealed class HeadlessWorkspaceViewTests
                         Assert.Equal("Draft test", shell.ActiveWorkspace.ComposerText);
                         shell.ActiveWorkspace.ComposerText = string.Empty;
 
-                        // 2a. Gear Flyout Open Above Button (Dark)
+                        // 2a. Rail Avatar Flyout & Removed ConversationList Header (Dark)
+                        Button? avatarButton = view.GetVisualDescendants()
+                            .OfType<Button>()
+                            .FirstOrDefault(static b => b.Name == "AvatarMenuButton");
+                        Assert.NotNull(avatarButton);
+                        AvatarBadgeControl? avatarBadge = avatarButton.GetVisualDescendants()
+                            .OfType<AvatarBadgeControl>()
+                            .FirstOrDefault();
+                        Assert.NotNull(avatarBadge);
+                        Assert.Equal(shell.ShowSelfOnlineStatus, avatarBadge.IsOnline);
+                        Flyout flyout = Assert.IsType<Flyout>(avatarButton.Flyout);
+                        Assert.NotNull(flyout.FlyoutPresenterTheme);
+                        avatarButton.Flyout.ShowAt(avatarButton);
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                        avatarButton.Flyout.Hide();
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+
+                        ConversationListView convListView = view.GetVisualDescendants()
+                            .OfType<ConversationListView>()
+                            .First();
+                        Assert.DoesNotContain(
+                            convListView.GetVisualDescendants().OfType<TextBlock>(),
+                            tb => string.Equals(tb.Text, shell.ActiveOrganizationName, StringComparison.Ordinal));
+
+                        // 2a-bis. Simplified 2-tab filter bar, short "Tìm kiếm" placeholder, Labels filter + ManageLabelsModalView
+                        Assert.Equal("Tìm kiếm", shell.L.SearchPlaceholder);
+                        Assert.Equal(2, shell.ActiveWorkspace!.FilterTabs.Count);
+                        Assert.Equal(ConversationFilterKind.All, shell.ActiveWorkspace.FilterTabs[0].Kind);
+                        Assert.Equal(ConversationFilterKind.Unread, shell.ActiveWorkspace.FilterTabs[1].Kind);
+
+                        int unfilteredCount = shell.ActiveWorkspace.Conversations.Count;
+                        Assert.NotEmpty(shell.ActiveWorkspace.Labels.Items);
+                        shell.ActiveWorkspace.Labels.Items[0].IsFilterChecked = true;
+                        Assert.True(shell.ActiveWorkspace.Labels.HasActiveFilter);
+                        Assert.True(shell.ActiveWorkspace.Conversations.Count < unfilteredCount);
+                        shell.ActiveWorkspace.Labels.ClearFiltersCommand.Execute(null);
+                        Assert.False(shell.ActiveWorkspace.Labels.HasActiveFilter);
+                        Assert.Equal(unfilteredCount, shell.ActiveWorkspace.Conversations.Count);
+
+                        shell.ActiveWorkspace.Labels.OpenManageModalCommand.Execute(null);
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                        ManageLabelsModalView? manageLabelsModal = view.GetVisualDescendants()
+                            .OfType<ManageLabelsModalView>()
+                            .FirstOrDefault();
+                        Assert.NotNull(manageLabelsModal);
+                        shell.ActiveWorkspace.Labels.StartCreateLabelCommand.Execute(null);
+                        shell.ActiveWorkspace.Labels.DraftName = "VIP";
+                        await shell.ActiveWorkspace.Labels.SaveLabelCommand.ExecuteAsync(null).ConfigureAwait(true);
+                        Assert.Contains(shell.ActiveWorkspace.Labels.Items, l => string.Equals(l.Name, "VIP", StringComparison.Ordinal));
+                        shell.ActiveWorkspace.Labels.CloseModalCommand.Execute(null);
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+
+                        await shell.ActiveWorkspace.OpenNewDirectChatCommand.ExecuteAsync(null).ConfigureAwait(true);
+                        Assert.True(shell.ActiveWorkspace.IsNewDirectChatOpen);
+                        Assert.NotEmpty(shell.ActiveWorkspace.DirectoryColleagues);
+                        shell.ActiveWorkspace.CloseNewDirectChatCommand.Execute(null);
+
+                        // 2a-ter. Strangers Filter Pill & Contacts 4-tab view render cleanly
+                        await shell.ActiveWorkspace.OpenStrangersFilterCommand.ExecuteAsync(null).ConfigureAwait(true);
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                        Assert.True(shell.ActiveWorkspace.IsStrangersFilterActive);
+                        await shell.ActiveWorkspace.ClearStrangersFilterCommand.ExecuteAsync(null).ConfigureAwait(true);
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+
+                        await shell.ActiveWorkspace.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Contacts).ConfigureAwait(true);
+                        shell.ActiveWorkspace.Contacts.SelectSubTabCommand.Execute(ContactsSubTab.FriendsList);
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                        shell.ActiveWorkspace.Contacts.SelectSubTabCommand.Execute(ContactsSubTab.JoinedGroups);
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                        shell.ActiveWorkspace.Contacts.SelectSubTabCommand.Execute(ContactsSubTab.FriendRequests);
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                        shell.ActiveWorkspace.Contacts.SelectSubTabCommand.Execute(ContactsSubTab.GroupInvitations);
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                        await shell.ActiveWorkspace.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.InternalChat).ConfigureAwait(true);
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+
+                        // 2b. Gear Flyout Open Above Button (Dark)
                         Button? gearButton = view.GetVisualDescendants()
                             .OfType<Button>()
                             .FirstOrDefault(static b => b.Name == "SettingsGearButton");
@@ -189,6 +269,16 @@ public sealed class HeadlessWorkspaceViewTests
                         using WriteableBitmap? settingsGeneral = window.CaptureRenderedFrame();
                         Assert.NotNull(settingsGeneral);
                         SaveScreenshotIfConfigured(settingsGeneral, "06-settings-general-dark.png");
+
+                        shell.OpenSettingsSectionCommand.Execute(SettingsSection.AccountSecurity);
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                        using WriteableBitmap? settingsAccount = window.CaptureRenderedFrame();
+                        Assert.NotNull(settingsAccount);
+
+                        SettingsModalView? settingsModal = view.GetVisualDescendants()
+                            .OfType<SettingsModalView>()
+                            .FirstOrDefault();
+                        Assert.NotNull(settingsModal);
 
                         shell.OpenSettingsSectionCommand.Execute(SettingsSection.Storage);
                         AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);

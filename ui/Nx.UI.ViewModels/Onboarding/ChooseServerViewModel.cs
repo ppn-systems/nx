@@ -93,8 +93,6 @@ public sealed partial class ChooseServerViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasPinnedServer))]
     [NotifyPropertyChangedFor(nameof(PinnedHostKey))]
     [NotifyPropertyChangedFor(nameof(PinnedDisplayHost))]
-    [NotifyPropertyChangedFor(nameof(PinnedWebSocketUrl))]
-    [NotifyPropertyChangedFor(nameof(PinnedPublicKeyHex))]
     [NotifyPropertyChangedFor(nameof(CanSignInWithPassword))]
     public partial PinnedServerEndpoint? PinnedServer { get; set; }
 
@@ -103,7 +101,6 @@ public sealed partial class ChooseServerViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsTofuPromptOpen))]
     [NotifyPropertyChangedFor(nameof(TofuPromptHostKey))]
     [NotifyPropertyChangedFor(nameof(TofuPromptDisplayHost))]
-    [NotifyPropertyChangedFor(nameof(TofuPromptWebSocketUrl))]
     [NotifyPropertyChangedFor(nameof(TofuPromptPublicKeyHex))]
     [NotifyPropertyChangedFor(nameof(TofuPromptVerificationCode))]
     [NotifyPropertyChangedFor(nameof(TofuModalDescription))]
@@ -112,6 +109,10 @@ public sealed partial class ChooseServerViewModel : ObservableObject
     /// <summary>Whether a user already has at least one active workspace scope and can cancel.</summary>
     [ObservableProperty]
     public partial bool CanCancel { get; set; }
+
+    /// <summary>True when running on a narrow mobile or compact viewport.</summary>
+    [ObservableProperty]
+    public partial bool IsCompactLayout { get; set; }
 
     /// <summary>True when <see cref="PinnedServer"/> is trusted and pinned in <c>IKnownHostStore</c>.</summary>
     public bool HasPinnedServer => this.PinnedServer is not null;
@@ -125,20 +126,11 @@ public sealed partial class ChooseServerViewModel : ObservableObject
     /// <summary>Clean pinned hostname for UI display.</summary>
     public string PinnedDisplayHost => this.PinnedServer?.DisplayHost ?? string.Empty;
 
-    /// <summary>Pinned WebSocket URL.</summary>
-    public string PinnedWebSocketUrl => this.PinnedServer?.WebSocketUrl ?? string.Empty;
-
-    /// <summary>Pinned X25519 public key preview.</summary>
-    public string PinnedPublicKeyHex => this.PinnedServer?.ShortPublicKeyHex ?? string.Empty;
-
     /// <summary>Pending TOFU host key.</summary>
     public string TofuPromptHostKey => this.PendingTofuServer?.HostKey ?? string.Empty;
 
     /// <summary>Clean pending hostname for UI display.</summary>
     public string TofuPromptDisplayHost => this.PendingTofuServer?.DisplayHost ?? string.Empty;
-
-    /// <summary>Pending TOFU WebSocket URL.</summary>
-    public string TofuPromptWebSocketUrl => this.PendingTofuServer?.WebSocketUrl ?? string.Empty;
 
     /// <summary>Full 64-character hex X25519 public key of the pending TOFU server.</summary>
     public string TofuPromptPublicKeyHex

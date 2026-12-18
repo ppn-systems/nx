@@ -31,14 +31,6 @@ public sealed partial class FilterTabItemViewModel : ObservableObject
     [ObservableProperty]
     public partial string Label { get; set; }
 
-    /// <summary>Optional count badge.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasBadge))]
-    public partial int BadgeCount { get; set; }
-
-    /// <summary>True when <see cref="BadgeCount"/> is positive.</summary>
-    public bool HasBadge => this.BadgeCount > 0;
-
     /// <summary>True when this filter pill is selected.</summary>
     [ObservableProperty]
     public partial bool IsSelected { get; set; }

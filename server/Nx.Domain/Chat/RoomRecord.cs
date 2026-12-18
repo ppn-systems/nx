@@ -48,9 +48,6 @@ public sealed record RoomRecord
     /// <summary>Directory sync source for managed channels, or <see langword="null"/>.</summary>
     public string? ManagedSource { get; init; }
 
-    /// <summary>Whether retention purge is blocked by legal hold.</summary>
-    public bool LegalHold { get; init; }
-
     /// <summary>Creator member identifier.</summary>
     public required MemberId CreatedBy { get; init; }
 
@@ -59,4 +56,19 @@ public sealed record RoomRecord
 
     /// <summary>UTC archival timestamp, or <see langword="null"/> when active.</summary>
     public DateTimeOffset? ArchivedAt { get; init; }
+
+    /// <summary>S3-backed group/channel avatar object identifier.</summary>
+    public StorageObjectId? AvatarObjectId { get; init; }
+
+    /// <summary>Configurable member permission flags.</summary>
+    public RoomMemberPermissions MemberPermissions { get; init; } = RoomMemberPermissions.All;
+
+    /// <summary>Whether messages from room owner/moderators are highlighted.</summary>
+    public bool HighlightAdminMessages { get; init; } = true;
+
+    /// <summary>Whether newly joined members can view prior room history.</summary>
+    public bool AllowNewMemberHistory { get; init; } = true;
+
+    /// <summary>Disappearing message lifetime in seconds (<c>0</c> = disabled).</summary>
+    public int DisappearingSeconds { get; init; }
 }

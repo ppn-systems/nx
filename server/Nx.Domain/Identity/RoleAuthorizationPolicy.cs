@@ -171,8 +171,10 @@ public static class RoleAuthorizationPolicy
         return (OpStatus.Ok, assignments, assignedRoles);
     }
 
-    private static OrganizationRoleDefinition? FindRoleBySlug(IReadOnlyList<OrganizationRoleDefinition> roles, string slug)
+    /// <summary>Finds a role definition by its case-insensitive slug.</summary>
+    public static OrganizationRoleDefinition? FindRoleBySlug(IReadOnlyList<OrganizationRoleDefinition> roles, string slug)
     {
+        ArgumentNullException.ThrowIfNull(roles);
         for (int i = 0; i < roles.Count; i++)
         {
             if (string.Equals(roles[i].Slug, slug, StringComparison.OrdinalIgnoreCase))

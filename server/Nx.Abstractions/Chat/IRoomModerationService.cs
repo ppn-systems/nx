@@ -1,0 +1,65 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Abstractions.Context;
+using Nx.Contracts.Chat;
+using Nx.Contracts.Common;
+using Nx.Domain.Chat;
+using Nx.Domain.Identifiers;
+
+namespace Nx.Abstractions.Chat;
+
+/// <summary>
+/// Segregated application service managing room member roster, role moderation, room profile/policies, and room archival.
+/// </summary>
+public interface IRoomModerationService
+{
+    /// <summary>Lists members of a room after verifying caller membership.</summary>
+    Task<(OpStatus Status, IReadOnlyList<RoomMemberSummaryRecord> Members)> ListRoomMembersAsync(
+        RequestContext context,
+        RoomId roomId,
+        CancellationToken ct = default);
+
+    /// <summary>Removes a member from a channel/group.</summary>
+    Task<OpStatus> RemoveRoomMemberAsync(
+        RequestContext context,
+        RoomId roomId,
+        MemberId targetMemberId,
+        CancellationToken ct = default);
+
+    /// <summary>Promotes or demotes a room member's role.</summary>
+    Task<OpStatus> SetRoomMemberRoleAsync(
+        RequestContext context,
+        RoomId roomId,
+        MemberId targetMemberId,
+        RoomMemberRole role,
+        CancellationToken ct = default);
+
+    /// <summary>Updates a room's name, topic, and S3 avatar object identifier.</summary>
+    Task<OpStatus> UpdateRoomProfileAsync(
+        RequestContext context,
+        RoomId roomId,
+        string name,
+        string topic,
+        StorageObjectId? avatarObjectId,
+        CancellationToken ct = default);
+
+    /// <summary>Updates room member permissions, highlight policy, history visibility, and disappearing interval.</summary>
+    Task<OpStatus> UpdateRoomManagementAsync(
+        RequestContext context,
+        RoomId roomId,
+        RoomMemberPermissions memberPermissions,
+        bool highlightAdminMessages,
+        bool allowNewMemberHistory,
+        int disappearingSeconds,
+        CancellationToken ct = default);
+
+    /// <summary>Deletes/archives a room (owner or org admin only).</summary>
+    Task<OpStatus> DeleteRoomAsync(
+        RequestContext context,
+        RoomId roomId,
+        CancellationToken ct = default);
+}

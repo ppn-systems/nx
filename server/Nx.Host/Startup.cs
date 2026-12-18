@@ -13,12 +13,14 @@ using Nalix.Runtime.Middleware.Standard;
 using Nx.Abstractions.Chat;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Realtime;
+using Nx.Abstractions.Storage;
 using Nx.Handlers.Chat;
 using Nx.Handlers.Identity;
 using Nx.Handlers.Middleware;
 using Nx.Handlers.Protocol;
 using Nx.Handlers.Realtime;
 using Nx.Handlers.Session;
+using Nx.Handlers.Storage;
 using Nx.Host.Configuration;
 using Nx.Host.Internal;
 
@@ -34,7 +36,8 @@ internal static class Startup
         ILogger logger,
         Func<IRealtimePublisher, (IIdentitySessionService Service, IOrganizationRbacService RbacService, Action<ulong>? OnConnectionRemoved)>? identityFactory = null,
         Action<INetworkApplicationBuilder>? configureExtraHandlers = null,
-        Func<IRealtimePublisher, IChatRoomService>? chatFactory = null)
+        Func<IRealtimePublisher, IChatRoomService>? chatFactory = null,
+        IStorageService? storageService = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(logger);
@@ -64,6 +67,7 @@ internal static class Startup
             identityService,
             rbacService,
             chatService,
+            storageService,
             realtimePublisher,
             configureExtraHandlers);
 
@@ -85,6 +89,7 @@ internal static class Startup
         IIdentitySessionService? identityService,
         IOrganizationRbacService? rbacService,
         IChatRoomService? chatService,
+        IStorageService? storageService,
         RealtimePublisher? realtimePublisher,
         Action<INetworkApplicationBuilder>? configureExtraHandlers)
     {
@@ -120,6 +125,11 @@ internal static class Startup
         if (chatService is not null)
         {
             _ = builder.MapHandlers(() => new ChatHandlers(chatService, registry));
+        }
+
+        if (storageService is not null)
+        {
+            _ = builder.MapHandlers(() => new StorageHandlers(storageService, registry));
         }
 
         configureExtraHandlers?.Invoke(builder);

@@ -1,0 +1,26 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+namespace Nx.Contracts.Storage;
+
+/// <summary>
+/// Wire opcodes for the Nx object storage metadata and presign ticket module (<c>0x6000–0x63FF</c>).
+/// Values are frozen once shipped; append only and never reuse retired opcodes.
+/// </summary>
+public static class StorageOpCode
+{
+    /// <summary>Client request allocating an object identifier and short-lived upload ticket.</summary>
+    public const ushort RequestObjectUpload = 0x6000;
+
+    /// <summary>Server reply carrying the allocated object identifier and signed upload ticket.</summary>
+    public const ushort RequestObjectUploadReply = 0x6001;
+
+    /// <summary>Client notification confirming object upload completion for server-side commit.</summary>
+    public const ushort CompleteObjectUpload = 0x6002;
+
+    /// <summary>Client request obtaining a short-lived download ticket for an authorized object.</summary>
+    public const ushort RequestObjectDownload = 0x6004;
+
+    /// <summary>Server reply carrying the signed download ticket and object metadata.</summary>
+    public const ushort RequestObjectDownloadReply = 0x6005;
+}

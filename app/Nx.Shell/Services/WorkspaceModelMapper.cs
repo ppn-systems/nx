@@ -1,0 +1,286 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using Nx.Contracts.Chat;
+using Nx.Socket.Chat;
+using Nx.Socket.Identity;
+using Nx.UI.Core.Localization;
+using Nx.UI.Core.Models;
+using Nx.UI.Core.Text;
+
+namespace Nx.Shell.Services;
+
+/// <summary>
+/// Maps wire snapshots from <see cref="Nx.Socket"/> into client UI models.
+/// </summary>
+internal static class WorkspaceModelMapper
+{
+    public static ChatMessageItem MapMessage(
+        ChatMessageSnapshot s,
+        Guid currentMemberId,
+        string currentDisplayName,
+        LocalizationService loc)
+    {
+        bool isMine = s.SenderId == currentMemberId;
+        bool mentionsMe = s.MentionAll;
+        for (int i = 0; i < s.MentionIds.Count; i++)
+        {
+            if (s.MentionIds[i] == currentMemberId)
+            {
+                mentionsMe = true;
+                break;
+            }
+        }
+
+        return new ChatMessageItem
+        {
+            MessageId = s.MessageId,
+            RoomId = s.RoomId,
+            RoomSeq = s.RoomSeq,
+            ClientMessageId = s.ClientMessageId,
+            SenderId = s.SenderId,
+            SenderName = isMine
+                ? currentDisplayName
+                : loc.Format("FallbackColleagueNameFormat", s.SenderId.ToString("N")[..4]),
+            SenderColorIndex = AvatarPalette.FromId(s.SenderId),
+            IsMine = isMine,
+            IsSystem = s.Kind == MessageKind.System,
+            Body = s.IsRecalled ? string.Empty : s.Body,
+            QuoteReply = s.ReplyToMessageId == Guid.Empty
+                ? null
+                : new QuoteReplyPreview(
+                    s.ReplyToMessageId,
+                    loc.Get("QuoteOriginalAuthorFallback"),
+                    loc.Get("QuoteOriginalSnippetFallback")),
+            MentionsMe = mentionsMe,
+            IsEdited = s.EditedAtUnixMs > 0,
+            IsRecalled = s.IsRecalled,
+            IsPinned = s.IsPinned,
+            Attachment = s.AttachmentObjectId == Guid.Empty || s.IsRecalled
+                ? null
+                : ChatAttachmentPreview.Create(
+                    s.AttachmentObjectId,
+                    s.AttachmentFileName,
+                    s.AttachmentContentType,
+                    s.AttachmentSizeBytes,
+                    imageBytes: null,
+                    s.AttachmentWidth,
+                    s.AttachmentHeight),
+            DeliveryState = MessageDeliveryState.Seen,
+            CreatedAtUtc = DateTimeOffset.FromUnixTimeMilliseconds(s.CreatedAtUnixMs),
+        };
+    }
+
+    public static ConversationRoomItem MapRoomSummary(
+        ChatRoomSummarySnapshot s,
+        LocalizationService loc,
+        DateTimeOffset nowUtc)
+    {
+        ConversationKind kind = s.Kind switch
+        {
+            RoomKind.Direct => ConversationKind.Direct,
+            RoomKind.PublicChannel => ConversationKind.PublicChannel,
+            RoomKind.PrivateChannel => ConversationKind.PrivateChannel,
+            _ => ConversationKind.Direct,
+        };
+
+        string title = s.Kind == RoomKind.Direct && string.IsNullOrWhiteSpace(s.Name)
+            ? loc.Format("FallbackMemberNameFormat", s.PeerMemberId.ToString("N")[..6])
+            : s.Name;
+
+        return new ConversationRoomItem
+        {
+            RoomId = s.RoomId,
+            Section = WorkspaceSection.InternalChat,
+            Kind = kind,
+            ExternalChannel = ExternalChannelKind.None,
+            Title = title,
+            Topic = s.Topic,
+            PeerMemberId = s.PeerMemberId,
+            AvatarObjectId = s.AvatarObjectId,
+            AvatarColorIndex = AvatarPalette.FromId(s.RoomId),
+            IsPinned = s.IsPinned,
+            IsMuted = s.MutedUntilUnixMs != 0,
+            MutedUntilUtc = MuteTimestampCodec.FromWireUnixMs(s.MutedUntilUnixMs),
+            IsHidden = s.IsHidden,
+            MyRole = s.MyRole,
+            MemberPermissions = s.MemberPermissions,
+            HighlightAdminMessages = s.HighlightAdminMessages,
+            AllowNewMemberHistory = s.AllowNewMemberHistory,
+            DisappearingSeconds = s.DisappearingSeconds,
+            PinnedMessageId = s.PinnedMessageId == Guid.Empty ? null : s.PinnedMessageId,
+            PinnedMessagePreview = string.IsNullOrEmpty(s.PinnedMessagePreview) ? null : s.PinnedMessagePreview,
+            LastSeq = s.LastSeq,
+            LastReadSeq = s.LastReadSeq,
+            UnreadCount = s.UnreadCountCapped,
+            MentionCount = s.MentionCount + s.AllMentionCountCapped,
+            MemberCount = s.MemberCount,
+            LastActivityAtUtc = nowUtc,
+        };
+    }
+
+    public static ConversationMemberItem MapRoomMember(RoomMemberSnapshot m, LocalizationService loc)
+    {
+        string roleLabel = m.Role switch
+        {
+            RoomMemberRole.Owner => loc.Get("RoleOwnerLabel"),
+            RoomMemberRole.Moderator => loc.Get("RoleModeratorLabel"),
+            RoomMemberRole.Member or _ => loc.Get("RoleMemberLabel"),
+        };
+
+        return new ConversationMemberItem
+        {
+            MemberId = m.MemberId,
+            DisplayName = m.DisplayName,
+            Role = m.Role,
+            RoleLabel = roleLabel,
+            AvatarColorIndex = AvatarPalette.FromId(m.MemberId),
+            AvatarObjectId = m.AvatarObjectId,
+        };
+    }
+
+    public static ConversationMemberItem MapDirectoryMember(OrganizationMemberSnapshot member)
+        => new()
+        {
+            MemberId = member.MemberId,
+            DisplayName = string.IsNullOrWhiteSpace(member.DisplayName) ? member.Email : member.DisplayName,
+            RoleLabel = member.Email,
+            IsOnline = false,
+            AvatarColorIndex = AvatarPalette.FromId(member.MemberId),
+        };
+
+    public static IReadOnlyList<ConversationLabelItem> MapLabels(IReadOnlyList<ConversationLabelSnapshot> snapshots)
+    {
+        if (snapshots.Count == 0)
+        {
+            return [];
+        }
+
+        ConversationLabelItem[] items = new ConversationLabelItem[snapshots.Count];
+        for (int i = 0; i < items.Length; i++)
+        {
+            items[i] = MapLabel(snapshots[i]);
+        }
+
+        return items;
+    }
+
+    public static ConversationLabelItem MapLabel(ConversationLabelSnapshot snapshot)
+        => new()
+        {
+            LabelId = snapshot.LabelId,
+            Name = snapshot.Name,
+            ColorIndex = snapshot.ColorIndex,
+            SortOrder = snapshot.SortOrder,
+            RoomIds = snapshot.RoomIds,
+        };
+
+    public static MemberProfileModel MapProfile(
+        MemberProfileSnapshot s,
+        byte[]? avatarBytes,
+        byte[]? coverBytes)
+        => new()
+        {
+            MemberId = s.MemberId,
+            DisplayName = s.DisplayName,
+            Email = s.Email,
+            PhoneNumber = s.PhoneNumber,
+            BioDescription = s.BioDescription,
+            Gender = s.Gender,
+            BirthDay = s.BirthDay,
+            BirthMonth = s.BirthMonth,
+            BirthYear = s.BirthYear,
+            AvatarObjectId = s.AvatarObjectId,
+            CoverObjectId = s.CoverObjectId,
+            AvatarBytes = avatarBytes,
+            CoverBytes = coverBytes,
+        };
+
+    public static RoomBoardEntryItem MapBoardItem(RoomBoardItemSnapshot s)
+        => new()
+        {
+            ItemId = s.ItemId,
+            RoomId = s.RoomId,
+            AuthorId = s.AuthorId,
+            AuthorName = s.AuthorName,
+            Kind = s.Kind,
+            Title = s.Title,
+            Content = s.Content,
+            DueAtUtc = s.DueAtUnixMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(s.DueAtUnixMs) : null,
+            IsPinned = s.IsPinned,
+            UpdatedAtUtc = DateTimeOffset.FromUnixTimeMilliseconds(s.UpdatedAtUnixMs),
+        };
+
+    public static ContactsSnapshot MapContacts(SyncContactsOutcome outcome)
+    {
+        List<FriendContactItem> friends = new(outcome.Friends.Count);
+        for (int i = 0; i < outcome.Friends.Count; i++)
+        {
+            FriendContactSnapshot f = outcome.Friends[i];
+            friends.Add(new FriendContactItem
+            {
+                MemberId = f.MemberId,
+                DisplayName = f.DisplayName,
+                Email = f.Email,
+                AvatarObjectId = f.AvatarObjectId,
+                AvatarColorIndex = AvatarPalette.FromId(f.MemberId),
+                FriendedAtUtc = DateTimeOffset.FromUnixTimeMilliseconds(f.FriendedAtUnixMs),
+            });
+        }
+
+        List<FriendRequestItem> incoming = MapFriendRequests(outcome.IncomingRequests);
+        List<FriendRequestItem> outgoing = MapFriendRequests(outcome.OutgoingRequests);
+
+        List<RoomInvitationItem> invitations = new(outcome.RoomInvitations.Count);
+        for (int i = 0; i < outcome.RoomInvitations.Count; i++)
+        {
+            RoomInvitationSnapshot inv = outcome.RoomInvitations[i];
+            invitations.Add(new RoomInvitationItem
+            {
+                InvitationId = inv.InvitationId,
+                RoomId = inv.RoomId,
+                RoomName = inv.RoomName,
+                RoomAvatarObjectId = inv.RoomAvatarObjectId,
+                MemberCount = inv.MemberCount,
+                InviterMemberId = inv.InviterMemberId,
+                InviterDisplayName = inv.InviterDisplayName,
+                AvatarColorIndex = AvatarPalette.FromId(inv.RoomId),
+                CreatedAtUtc = DateTimeOffset.FromUnixTimeMilliseconds(inv.CreatedAtUnixMs),
+            });
+        }
+
+        return new ContactsSnapshot
+        {
+            AllowStrangerMessages = outcome.AllowStrangerMessages,
+            Friends = friends,
+            IncomingRequests = incoming,
+            OutgoingRequests = outgoing,
+            RoomInvitations = invitations,
+        };
+    }
+
+    private static List<FriendRequestItem> MapFriendRequests(IReadOnlyList<FriendRequestSnapshot> snapshots)
+    {
+        List<FriendRequestItem> list = new(snapshots.Count);
+        for (int i = 0; i < snapshots.Count; i++)
+        {
+            FriendRequestSnapshot r = snapshots[i];
+            list.Add(new FriendRequestItem
+            {
+                RequestId = r.RequestId,
+                PeerMemberId = r.PeerMemberId,
+                PeerDisplayName = r.PeerDisplayName,
+                PeerEmail = r.PeerEmail,
+                PeerAvatarObjectId = r.PeerAvatarObjectId,
+                Greeting = r.Greeting,
+                Source = r.Source,
+                AvatarColorIndex = AvatarPalette.FromId(r.PeerMemberId),
+                CreatedAtUtc = DateTimeOffset.FromUnixTimeMilliseconds(r.CreatedAtUnixMs),
+            });
+        }
+
+        return list;
+    }
+}

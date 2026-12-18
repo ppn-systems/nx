@@ -59,7 +59,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway
             normalized.WebSocketUri.ToString(),
             pinned?.PublicKeyHex,
             ResolveClientPlatform(),
-            "0.1.0",
+            ClientBuildInfo.Version,
             ct).ConfigureAwait(false);
 
         return probe.Status switch
@@ -147,7 +147,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway
             ServerPublicKeyHex = server.ServerPublicKeyHex,
             AllowTofuProbe = false,
             Platform = ResolveClientPlatform(),
-            Build = "0.1.0",
+            Build = ClientBuildInfo.Version,
         });
 
         try
@@ -184,7 +184,6 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway
                 MemberId = auth.MemberId,
                 DisplayName = auth.DisplayName,
                 Email = email.Trim(),
-                IsShowcase = false,
             };
 
             IWorkspaceSession workspaceSession = new SocketWorkspaceSession(descriptor, session, _loc, _time);

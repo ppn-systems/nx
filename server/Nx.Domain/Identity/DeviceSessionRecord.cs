@@ -115,25 +115,4 @@ public sealed record DeviceSessionRecord
         DateTimeOffset candidate = nowUtc + IdleLifetime;
         return candidate > this.AbsoluteExpiresAt ? this.AbsoluteExpiresAt : candidate;
     }
-
-    /// <summary>
-    /// Returns a rotated <see cref="DeviceSessionRecord"/> with <paramref name="newTokenHash"/> active
-    /// and the prior hashes shifted through the 3-slot retired ring buffer.
-    /// </summary>
-    public DeviceSessionRecord RotateToken(byte[] newTokenHash, DateTimeOffset nowUtc)
-    {
-        ArgumentNullException.ThrowIfNull(newTokenHash);
-
-        return this with
-        {
-            RetiredHash3 = this.RetiredHash2,
-            RetiredHash2 = this.RetiredHash1,
-            RetiredHash1 = this.PrevTokenHash,
-            PrevTokenHash = this.TokenHash,
-            PrevValidUntil = nowUtc + RotationOverlapWindow,
-            TokenHash = newTokenHash,
-            LastSeenAt = nowUtc,
-            IdleExpiresAt = this.ComputeClampedIdleExpiry(nowUtc),
-        };
-    }
 }

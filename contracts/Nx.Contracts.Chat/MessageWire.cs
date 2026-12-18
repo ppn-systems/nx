@@ -71,4 +71,36 @@ public sealed partial class MessageWire
     /// <summary>Whether the message has been recalled or removed by a moderator.</summary>
     [SerializeOrder(13)]
     public bool IsRecalled { get; set; }
+
+    /// <summary>Whether the message is currently pinned in the room.</summary>
+    [SerializeOrder(14)]
+    public bool IsPinned { get; set; }
+
+    /// <summary>Committed S3 attachment object identifier, or <see cref="Guid.Empty"/>.</summary>
+    [SerializeOrder(15)]
+    public Guid AttachmentObjectId { get; set; }
+
+    /// <summary>Original attachment file name, or empty when there is no attachment.</summary>
+    [SerializeOrder(16)]
+    public string AttachmentFileName { get; set; } = string.Empty;
+
+    /// <summary>Attachment MIME content type.</summary>
+    [SerializeOrder(17)]
+    public string AttachmentContentType { get; set; } = string.Empty;
+
+    /// <summary>Attachment byte size.</summary>
+    [SerializeOrder(18)]
+    public long AttachmentSizeBytes { get; set; }
+
+    /// <summary>Optional attachment image width in pixels.</summary>
+    [SerializeOrder(19)]
+    public int AttachmentWidth { get; set; }
+
+    /// <summary>Optional attachment image height in pixels.</summary>
+    [SerializeOrder(20)]
+    public int AttachmentHeight { get; set; }
+
+    /// <summary>Expiration timestamp in UTC Unix milliseconds for disappearing messages, or <c>0</c>.</summary>
+    [SerializeOrder(21)]
+    public long ExpiresAtUnixMs { get; set; }
 }

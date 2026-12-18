@@ -11,6 +11,7 @@ using Nalix.Abstractions.Security;
 using Nx.Abstractions.Identity;
 using Nx.Contracts.Common;
 using Nx.Handlers.Internal;
+using Nx.Handlers.Protocol;
 using Nx.Handlers.Security;
 using Nx.Handlers.Session;
 
@@ -28,8 +29,6 @@ internal sealed class OrganizationScopeMiddleware(
     IMemberPermissionResolver? rbacResolver = null)
     : IPacketMiddleware<IPacket>
 {
-    private const ushort NalixFrameworkOpCodeMax = 0x00FF;
-
     private readonly ConnectionRegistry _registry = registry ?? throw new ArgumentNullException(nameof(registry));
     private readonly ILogger _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     private readonly IMemberPermissionResolver? _rbacService = rbacResolver;
@@ -45,7 +44,7 @@ internal sealed class OrganizationScopeMiddleware(
         }
 
         ushort opCode = context.Packet.Header.OpCode;
-        if (opCode <= NalixFrameworkOpCodeMax || opCode == SharedOpCode.WireHello)
+        if (opCode <= WireOpCodeBands.FrameworkOpCodeMax || opCode == SharedOpCode.WireHello)
         {
             await next(context.CancellationToken).ConfigureAwait(false);
             return;

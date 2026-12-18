@@ -34,6 +34,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 17, 12, 0, 0, TimeSpan.Zero));
     private readonly InMemoryIdentityStore _identityStore = new();
     private readonly InMemoryChatStore _chatStore = new();
+    private readonly InMemoryStorageObjectStore _storageStore = new();
     private string _tempDir = string.Empty;
     private HostRuntime? _runtime;
     private Uri _wsUri = new("ws://127.0.0.1:57330/ws/");
@@ -121,7 +122,14 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
                 _identityStore,
                 realtime,
                 _time,
-                NullLogger<ChatRoomService>.Instance));
+                NullLogger<ChatRoomService>.Instance),
+            storageService: new Nx.Application.Storage.StorageService(
+                _storageStore,
+                _chatStore,
+                _identityStore,
+                new Nx.Infrastructure.Storage.HmacKeccakStorageTicketSigner("ws-test-storage-secret-2026"),
+                _time,
+                "http://127.0.0.1:8080"));
 
         await _runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
         _serverPublicKeyHex = Startup.GetServerPublicKeyHex();
@@ -145,6 +153,51 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             {
                 // Ignore temp cleanup races on Windows.
             }
+        }
+    }
+
+    [Fact]
+    public async Task StorageAndProfile_OverWebSocket_Succeeds()
+    {
+        SocketSession alice = this.CreateClient();
+        try
+        {
+            _ = await this.SignInAsync(alice, "sub-alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
+
+            Nx.Socket.Storage.ObjectUploadTicketOutcome upload = await alice.RequestObjectUploadAsync(
+                Nx.Contracts.Storage.StorageObjectPurpose.UserAvatar,
+                roomId: Guid.Empty,
+                originalFileName: "avatar.png",
+                contentType: "image/png",
+                sizeBytes: 256).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, upload.Status);
+            Assert.NotEqual(Guid.Empty, upload.ObjectId);
+            Assert.False(string.IsNullOrEmpty(upload.PresignTicket));
+
+            OpStatus complete = await alice.CompleteObjectUploadAsync(upload.ObjectId).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, complete);
+
+            Nx.Socket.Storage.ObjectDownloadTicketOutcome download = await alice.RequestObjectDownloadAsync(upload.ObjectId).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, download.Status);
+            Assert.False(string.IsNullOrEmpty(download.PresignTicket));
+
+            (OpStatus profStatus, Nx.Socket.Identity.MemberProfileSnapshot? profile) = await alice.UpdateOwnProfileAsync(
+                "Alice Updated",
+                "Backend Engineer",
+                MemberGender.Female,
+                10,
+                5,
+                1994,
+                "0911222333",
+                Guid.Empty,
+                Guid.Empty).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, profStatus);
+            Assert.NotNull(profile);
+            Assert.Equal("Alice Updated", profile.DisplayName);
+        }
+        finally
+        {
+            await alice.DisposeAsync().ConfigureAwait(true);
         }
     }
 
@@ -411,6 +464,109 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             await guest.DisposeAsync().ConfigureAwait(true);
             await mallory.DisposeAsync().ConfigureAwait(true);
         }
+    }
+
+    [Fact]
+    public async Task ConversationLabels_AndOrganizationDirectory_WorkOverWebSocket()
+    {
+        SocketSession aliceDevice1 = this.CreateClient();
+        SocketSession aliceDevice2 = this.CreateClient();
+
+        try
+        {
+            _ = await this.SignInAsync(aliceDevice1, "alice", "alice@chata.vn", "Alice", "chat-a", Guid.CreateVersion7()).ConfigureAwait(true);
+            _ = await this.SignInAsync(aliceDevice2, "alice", "alice@chata.vn", "Alice", "chat-a", Guid.CreateVersion7()).ConfigureAwait(true);
+
+            (OpStatus dirStatus, IReadOnlyList<Nx.Socket.Identity.OrganizationMemberSnapshot> members) = await aliceDevice1
+                .ListOrganizationMembersAsync()
+                .ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, dirStatus);
+            Assert.Contains(members, m => m.MemberId == _bobId.Value);
+            Assert.DoesNotContain(members, m => m.MemberId == _malloryBId.Value);
+
+            OpenRoomOutcome dmRoom = await aliceDevice1.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
+            Assert.True(dmRoom.IsOk);
+
+            TaskCompletionSource<IReadOnlyList<ConversationLabelSnapshot>> pushTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            using IDisposable sub = aliceDevice2.SubscribeConversationLabelsChanged(labels => pushTcs.TrySetResult(labels));
+
+            UpsertConversationLabelOutcome created = await aliceDevice1
+                .UpsertConversationLabelAsync(Guid.Empty, "Work", 3, 0, [dmRoom.RoomId])
+                .ConfigureAwait(true);
+            Assert.True(created.IsOk);
+            Assert.NotNull(created.Label);
+            Assert.Equal("Work", created.Label.Name);
+            Assert.Equal([dmRoom.RoomId], created.Label.RoomIds);
+
+            IReadOnlyList<ConversationLabelSnapshot> pushed = await pushTcs.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+            ConversationLabelSnapshot pushedLabel = Assert.Single(pushed);
+            Assert.Equal(created.Label.LabelId, pushedLabel.LabelId);
+
+            SyncConversationLabelsOutcome synced = await aliceDevice2.SyncConversationLabelsAsync().ConfigureAwait(true);
+            Assert.True(synced.IsOk);
+            _ = Assert.Single(synced.Labels);
+
+            Assert.Equal(OpStatus.Ok, await aliceDevice1.SetRoomConversationLabelsAsync(dmRoom.RoomId, []).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await aliceDevice1.DeleteConversationLabelAsync(created.Label.LabelId).ConfigureAwait(true));
+
+            SyncConversationLabelsOutcome afterDelete = await aliceDevice1.SyncConversationLabelsAsync().ConfigureAwait(true);
+            Assert.True(afterDelete.IsOk);
+            Assert.Empty(afterDelete.Labels);
+        }
+        finally
+        {
+            await aliceDevice1.DisposeAsync().ConfigureAwait(true);
+            await aliceDevice2.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task ContactsAndStrangerPrivacy_OverEncryptedWebSocket_SyncsPushesAndEnforcesStrangerBlock()
+    {
+        await using SocketSession alice = this.CreateClient();
+        await using SocketSession bob = this.CreateClient();
+
+        _ = await this.SignInAsync(alice, "alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
+        _ = await this.SignInAsync(bob, "bob", "bob@chata.vn", "Bob", "chat-a").ConfigureAwait(true);
+
+        TaskCompletionSource<ContactsChangedPush> bobRequestPushTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        using IDisposable subBobContacts = bob.SubscribeContactsChanged(push =>
+        {
+            if (push.ChangeKind == ContactsChangeKind.FriendRequestReceived)
+            {
+                _ = bobRequestPushTcs.TrySetResult(push);
+            }
+        });
+
+        Assert.Equal(OpStatus.Ok, await bob.SetStrangerMessagingPrivacyAsync(false).ConfigureAwait(true));
+
+        OpenRoomOutcome dm = await alice.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
+        Assert.True(dm.IsOk);
+
+        SendMessageOutcome blocked = await alice
+            .SendMessageAsync(dm.RoomId, Guid.CreateVersion7(), "Tin nhắn người lạ bị chặn")
+            .ConfigureAwait(true);
+        Assert.Equal(OpStatus.Forbidden, blocked.Status);
+
+        SendFriendRequestOutcome sentReq = await alice
+            .SendFriendRequestAsync(_bobId.Value, "Xin chào Bob", "chat")
+            .ConfigureAwait(true);
+        Assert.True(sentReq.IsOk);
+
+        ContactsChangedPush push = await bobRequestPushTcs.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+        Assert.Equal(sentReq.RequestId, push.SubjectId);
+
+        SyncContactsOutcome bobContacts = await bob.SyncContactsAsync().ConfigureAwait(true);
+        Assert.True(bobContacts.IsOk);
+        FriendRequestSnapshot incoming = Assert.Single(bobContacts.IncomingRequests);
+        Assert.Equal("Xin chào Bob", incoming.Greeting);
+
+        Assert.Equal(OpStatus.Ok, await bob.RespondFriendRequestAsync(incoming.RequestId, true).ConfigureAwait(true));
+
+        SendMessageOutcome allowed = await alice
+            .SendMessageAsync(dm.RoomId, Guid.CreateVersion7(), "Chào bạn Bob!")
+            .ConfigureAwait(true);
+        Assert.True(allowed.IsOk);
     }
 
     private async Task<string> SignInAsync(

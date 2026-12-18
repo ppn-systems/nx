@@ -1,0 +1,42 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using Avalonia.Controls;
+using Avalonia.Controls.Templates;
+using Nx.UI.ViewModels.Timeline;
+
+namespace Nx.UI.Components.Views;
+
+/// <summary>
+/// Selects an incoming, outgoing, or internal-note <see cref="IDataTemplate"/> per message row
+/// so each realized item instantiates only the visual tree for its variant.
+/// </summary>
+public sealed class MessageEntryTemplateSelector : IDataTemplate
+{
+    /// <summary>Template used for incoming peer messages.</summary>
+    public IDataTemplate? IncomingTemplate { get; set; }
+
+    /// <summary>Template used for outgoing self messages.</summary>
+    public IDataTemplate? OutgoingTemplate { get; set; }
+
+    /// <summary>Template used for omnichannel internal agent notes.</summary>
+    public IDataTemplate? InternalNoteTemplate { get; set; }
+
+    /// <inheritdoc />
+    public bool Match(object? data) => data is MessageEntryViewModel;
+
+    /// <inheritdoc />
+    public Control? Build(object? param)
+    {
+        if (param is not MessageEntryViewModel msg)
+        {
+            return null;
+        }
+
+        IDataTemplate? selected = msg.IsInternalNote
+            ? this.InternalNoteTemplate
+            : (msg.IsOutgoing ? this.OutgoingTemplate : this.IncomingTemplate);
+
+        return selected?.Build(param);
+    }
+}

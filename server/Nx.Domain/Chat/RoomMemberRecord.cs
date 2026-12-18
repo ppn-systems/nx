@@ -41,4 +41,16 @@ public sealed record RoomMemberRecord
 
     /// <summary>Optional UTC timestamp until which notifications are muted.</summary>
     public DateTimeOffset? MutedUntil { get; init; }
+
+    /// <summary>Whether the member pinned this conversation to the top of their sidebar.</summary>
+    public bool IsPinned { get; init; }
+
+    /// <summary>Optional UTC timestamp when pinned.</summary>
+    public DateTimeOffset? PinnedAt { get; init; }
+
+    /// <summary>Whether the member hid this conversation.</summary>
+    public bool IsHidden { get; init; }
+
+    /// <summary>Sequence number up to which the member cleared their own visible history.</summary>
+    public long ClearedBeforeSeq { get; init; }
 }

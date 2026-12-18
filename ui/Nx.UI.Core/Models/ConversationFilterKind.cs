@@ -13,19 +13,4 @@ public enum ConversationFilterKind
 
     /// <summary>Only conversations with unread messages.</summary>
     Unread = 1,
-
-    /// <summary>Only conversations with <c>@</c> mentions.</summary>
-    Mentions = 2,
-
-    /// <summary>Only public or private channels.</summary>
-    Channels = 3,
-
-    /// <summary>Only 1-1 direct messages.</summary>
-    Direct = 4,
-
-    /// <summary>Only Zalo personal customer threads.</summary>
-    Zalo = 5,
-
-    /// <summary>Only Facebook Page Messenger customer threads.</summary>
-    Messenger = 6,
 }

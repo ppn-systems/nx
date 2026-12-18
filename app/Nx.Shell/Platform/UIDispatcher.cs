@@ -2,7 +2,6 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using System.Threading.Tasks;
 using Avalonia.Threading;
 using Nx.UI.Core.Abstractions;
 
@@ -14,19 +13,9 @@ namespace Nx.Shell.Platform;
 public sealed class UIDispatcher : IUIDispatcher
 {
     /// <inheritdoc />
-    public bool CheckAccess() => Dispatcher.UIThread.CheckAccess();
-
-    /// <inheritdoc />
     public void Post(Action action)
     {
         ArgumentNullException.ThrowIfNull(action);
         Dispatcher.UIThread.Post(action);
-    }
-
-    /// <inheritdoc />
-    public Task InvokeAsync(Action action)
-    {
-        ArgumentNullException.ThrowIfNull(action);
-        return Dispatcher.UIThread.InvokeAsync(action).GetTask();
     }
 }

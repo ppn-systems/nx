@@ -9,6 +9,7 @@ using Nalix.Abstractions.Middleware;
 using Nalix.Abstractions.Networking.Packets;
 using Nx.Contracts.Common;
 using Nx.Handlers.Internal;
+using Nx.Handlers.Protocol;
 using Nx.Handlers.Session;
 
 namespace Nx.Handlers.Middleware;
@@ -22,8 +23,6 @@ namespace Nx.Handlers.Middleware;
 internal sealed class ProtocolGateMiddleware(ConnectionRegistry registry, ILogger logger)
     : IPacketMiddleware<IPacket>
 {
-    private const ushort NalixFrameworkOpCodeMax = 0x00FF;
-
     private readonly ConnectionRegistry _registry = registry ?? throw new ArgumentNullException(nameof(registry));
     private readonly ILogger _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
@@ -38,7 +37,7 @@ internal sealed class ProtocolGateMiddleware(ConnectionRegistry registry, ILogge
         }
 
         ushort opCode = context.Packet.Header.OpCode;
-        if (opCode <= NalixFrameworkOpCodeMax
+        if (opCode <= WireOpCodeBands.FrameworkOpCodeMax
             || opCode == SharedOpCode.WireHello
             || _registry.HasNegotiated(context.Connection.ConnectionId))
         {

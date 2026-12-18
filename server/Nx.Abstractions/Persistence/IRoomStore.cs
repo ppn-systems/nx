@@ -44,7 +44,6 @@ public interface IRoomStore
         OrganizationId organizationId,
         RoomId candidateRoomId,
         MemberId callerId,
-        MemberId peerId,
         MemberId directLow,
         MemberId directHigh,
         DateTimeOffset nowUtc,

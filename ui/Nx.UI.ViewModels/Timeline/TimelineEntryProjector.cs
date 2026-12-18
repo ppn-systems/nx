@@ -26,12 +26,54 @@ internal static class TimelineEntryProjector
         bool autoPreloadMediaOnSync,
         IReadOnlySet<Guid> manuallyLoadedAttachments,
         Func<Guid, Guid, string, Task> toggleReactionAsync,
-        Action<Guid, string, string> startQuoteReply,
+        Action<Guid, Guid, string, string> startQuoteReply,
         Action<Guid> jumpToMessage,
-        Action<Guid> markAttachmentLoaded)
+        Action<Guid> markAttachmentLoaded,
+        IReadOnlySet<Guid>? adminSenderIds = null,
+        Func<Guid, bool, Task>? togglePinAsync = null,
+        Func<Guid, string, Task>? downloadAttachmentAsync = null,
+        Func<Guid, Task>? openSenderProfileAsync = null,
+        IReadOnlyList<string>? knownMentionNames = null,
+        IReadOnlySet<Guid>? starredMessageIds = null,
+        Action<ChatMessageItem>? openShareModal = null,
+        Func<string, Task>? copyMessageTextAsync = null,
+        Action<Guid>? toggleStarMessage = null,
+        Action<ChatMessageItem>? viewMessageDetails = null,
+        Action<Guid>? deleteMessageForMe = null,
+        Action<Guid>? openPhotoViewer = null,
+        byte[]? roomAvatarBytes = null,
+        Action? openInviteMembers = null,
+        Func<Guid, Guid, string, byte[]?, Task<string?>>? downloadAttachmentWithPathAsync = null,
+        Func<Guid, Guid, string, byte[]?, string?, Task<string?>>? openAttachmentFolderAsync = null,
+        Func<Guid, string?>? resolveSavedAttachmentPath = null)
     {
         bool isChannelOrOmni = room.Kind != ConversationKind.Direct;
         List<TimelineEntryViewModel> entries = [];
+
+        Guid lastOutgoingMessageId = Guid.Empty;
+        for (int i = messages.Count - 1; i >= 0; i--)
+        {
+            ChatMessageItem candidate = messages[i];
+            if (!candidate.IsSystem && candidate.IsMine && !candidate.IsInternalNote)
+            {
+                lastOutgoingMessageId = candidate.MessageId;
+                break;
+            }
+        }
+
+        if (room.Kind is ConversationKind.PublicChannel or ConversationKind.PrivateChannel)
+        {
+            entries.Add(new GroupWelcomeEntryViewModel(
+                room.Title,
+                VietnameseTextFolder.ExtractInitials(room.Title),
+                room.AvatarColorIndex,
+                roomAvatarBytes,
+                loc.Get("WelcomeCardInvitePrompt"),
+                loc.Get("WelcomeCardMentionPrompt"),
+                loc.Get("WelcomeCardReplyPrompt"),
+                openInviteMembers));
+        }
+
         DateTime? lastDate = null;
         bool unreadInserted = false;
 
@@ -44,7 +86,6 @@ internal static class TimelineEntryProjector
             {
                 lastDate = msgLocalDate;
                 entries.Add(new DateSeparatorEntryViewModel(
-                    string.Create(CultureInfo.InvariantCulture, $"date-{msgLocalDate:yyyyMMdd}"),
                     RelativeTimeFormatter.FormatDateHeader(msg.CreatedAtUtc, nowUtc, loc)));
             }
 
@@ -52,14 +93,12 @@ internal static class TimelineEntryProjector
             {
                 unreadInserted = true;
                 entries.Add(new UnreadDividerEntryViewModel(
-                    "unread-divider",
                     loc.Get("UnreadMessagesDivider")));
             }
 
             if (msg.IsSystem)
             {
                 entries.Add(new SystemEventEntryViewModel(
-                    msg.MessageId.ToString("N"),
                     msg.Body,
                     RelativeTimeFormatter.FormatClock(msg.CreatedAtUtc)));
                 continue;
@@ -120,10 +159,61 @@ internal static class TimelineEntryProjector
             bool isPreviewLoaded = msg.Attachment is not null
                 && (autoPreloadMediaOnSync || manuallyLoadedAttachments.Contains(msg.MessageId));
 
-            entries.Add(new MessageEntryViewModel(
-                msg.MessageId.ToString("N"),
+            bool showAdminKey = room.HighlightAdminMessages && adminSenderIds is not null && adminSenderIds.Contains(msg.SenderId);
+            Guid capturedAttachmentObjId = msg.Attachment?.ObjectId ?? Guid.Empty;
+            string capturedAttachmentFileName = msg.Attachment?.FileName ?? string.Empty;
+            byte[]? capturedAttachmentBytes = msg.Attachment?.ImageBytes;
+            Guid capturedSenderId = msg.SenderId;
+            bool capturedNextPinnedState = !msg.IsPinned;
+            bool isStarred = starredMessageIds is not null && starredMessageIds.Contains(msg.MessageId);
+            bool showTimestamp = isLastInGroup || msg.IsEdited || msg.IsPinned || isStarred;
+            IReadOnlyList<MessageTextSpan> bodySpans = msg.IsRecalled || string.IsNullOrEmpty(msg.Body)
+                ? []
+                : MessageRichTextTokenizer.Tokenize(msg.Body, knownMentionNames);
+            string? initialLocalPath = msg.Attachment is null ? null : resolveSavedAttachmentPath?.Invoke(msg.MessageId);
+            bool hasBottomDeliveryPill = msg.MessageId == lastOutgoingMessageId;
+            string bottomDeliveryPillText = hasBottomDeliveryPill ? FormatBottomDeliveryLabel(msg, loc) : string.Empty;
+            ChatMessageItem capturedMessage = msg;
+            string capturedBody = msg.Body;
+
+            MessageEntryViewModel? createdEntry = null;
+            IRelayCommand? downloadCmd = msg.Attachment is null
+                ? null
+                : (downloadAttachmentWithPathAsync is not null
+                    ? new AsyncRelayCommand(async () =>
+                    {
+                        string? savedPath = await downloadAttachmentWithPathAsync(
+                            msgIdForActions,
+                            capturedAttachmentObjId,
+                            capturedAttachmentFileName,
+                            capturedAttachmentBytes).ConfigureAwait(true);
+                        if (!string.IsNullOrWhiteSpace(savedPath) && createdEntry is not null)
+                        {
+                            createdEntry.LocalSavedPath = savedPath;
+                        }
+                    })
+                    : (downloadAttachmentAsync is null || capturedAttachmentObjId == Guid.Empty
+                        ? null
+                        : new AsyncRelayCommand(() => downloadAttachmentAsync(capturedAttachmentObjId, capturedAttachmentFileName))));
+
+            IRelayCommand? openFolderCmd = msg.Attachment is null || openAttachmentFolderAsync is null
+                ? null
+                : new AsyncRelayCommand(async () =>
+                {
+                    string? savedPath = await openAttachmentFolderAsync(
+                        msgIdForActions,
+                        capturedAttachmentObjId,
+                        capturedAttachmentFileName,
+                        capturedAttachmentBytes,
+                        createdEntry?.LocalSavedPath).ConfigureAwait(true);
+                    if (!string.IsNullOrWhiteSpace(savedPath) && createdEntry is not null)
+                    {
+                        createdEntry.LocalSavedPath = savedPath;
+                    }
+                });
+
+            createdEntry = new MessageEntryViewModel(
                 msg.MessageId,
-                msg.RoomSeq,
                 msg.IsMine,
                 msg.IsInternalNote,
                 showSenderHeader,
@@ -139,7 +229,6 @@ internal static class TimelineEntryProjector
                 msg.QuoteReply is not null,
                 msg.QuoteReply?.AuthorName ?? string.Empty,
                 msg.QuoteReply?.Snippet ?? string.Empty,
-                quoteTarget,
                 reactionVms,
                 clock,
                 msg.IsEdited,
@@ -149,9 +238,9 @@ internal static class TimelineEntryProjector
                 accessibleSummary,
                 loc.Get("ReplyActionLabel"),
                 loc.Get("QuoteReplyTooltip"),
-                loc.Get("QuickReactHeartAccessibleName"),
+                loc.Get("QuickReactThumbAccessibleName"),
                 loc.Get("InternalNoteCardPrefix"),
-                new RelayCommand(() => startQuoteReply(msgIdForActions, senderForReply, bodyForReply)),
+                new RelayCommand(() => startQuoteReply(msgIdForActions, capturedSenderId, senderForReply, bodyForReply)),
                 new RelayCommand(() => jumpToMessage(quoteTarget)),
                 new AsyncRelayCommand<string>(emoji => string.IsNullOrEmpty(emoji)
                     ? Task.CompletedTask
@@ -160,7 +249,45 @@ internal static class TimelineEntryProjector
                 isPreviewLoaded,
                 loc.Get("AttachmentLoadPreviewButton"),
                 loc.Get("AttachmentImageBadge"),
-                () => markAttachmentLoaded(msgIdForActions)));
+                () => markAttachmentLoaded(msgIdForActions),
+                msg.IsPinned,
+                showAdminKey,
+                togglePinAsync is null ? null : new AsyncRelayCommand(() => togglePinAsync(msgIdForActions, capturedNextPinnedState)),
+                downloadCmd,
+                openSenderProfileAsync is null || msg.IsMine || capturedSenderId == Guid.Empty
+                    ? null
+                    : new AsyncRelayCommand(() => openSenderProfileAsync(capturedSenderId)),
+                bodySpans,
+                showTimestamp,
+                isStarred,
+                loc.Get("ShareMessageTooltip"),
+                loc.Get("MoreMessageActionsTooltip"),
+                loc.Get("MessageActionCopyText"),
+                msg.IsPinned ? loc.Get("MessageActionUnpin") : loc.Get("MessageActionPin"),
+                isStarred ? loc.Get("MessageActionUnstar") : loc.Get("MessageActionStar"),
+                loc.Get("MessageActionViewDetails"),
+                loc.Get("MessageActionDeleteForMe"),
+                openShareModal is null ? null : new RelayCommand(() => openShareModal(capturedMessage)),
+                copyMessageTextAsync is null || msg.IsRecalled || string.IsNullOrWhiteSpace(msg.Body)
+                    ? null
+                    : new AsyncRelayCommand(() => copyMessageTextAsync(capturedBody)),
+                toggleStarMessage is null ? null : new RelayCommand(() => toggleStarMessage(msgIdForActions)),
+                viewMessageDetails is null ? null : new RelayCommand(() => viewMessageDetails(capturedMessage)),
+                deleteMessageForMe is null ? null : new RelayCommand(() => deleteMessageForMe(msgIdForActions)),
+                openPhotoViewer is null || msg.IsRecalled || msg.Attachment is not { IsImage: true }
+                    ? null
+                    : new RelayCommand(() => openPhotoViewer(msgIdForActions)),
+                loc.Get("PhotoViewerOpenTooltip"),
+                openFolderCmd,
+                loc.Get("AttachmentOnCloudStatus"),
+                loc.Get("AttachmentOnDeviceStatus"),
+                loc.Get("AttachmentOpenFolderTooltip"),
+                loc.Get("AttachmentDownloadTooltip"),
+                initialLocalPath,
+                hasBottomDeliveryPill,
+                bottomDeliveryPillText);
+
+            entries.Add(createdEntry);
         }
 
         return entries;
@@ -170,11 +297,19 @@ internal static class TimelineEntryProjector
         => msg.IsMine
             ? msg.DeliveryState switch
             {
-                MessageDeliveryState.Sending => "…",
                 MessageDeliveryState.Sent => "✓",
                 MessageDeliveryState.Seen => "✓✓",
                 MessageDeliveryState.Failed => "!",
                 _ => "✓",
             }
             : string.Empty;
+
+    private static string FormatBottomDeliveryLabel(ChatMessageItem msg, LocalizationService loc)
+        => msg.DeliveryState switch
+        {
+            MessageDeliveryState.Seen => "✓✓ " + loc.DeliveryPillSeenLabel,
+            MessageDeliveryState.Sent => "✓ " + loc.DeliveryPillSentLabel,
+            MessageDeliveryState.Failed => "! " + loc.DeliveryPillSendingLabel,
+            _ => "✓ " + loc.DeliveryPillSentLabel,
+        };
 }

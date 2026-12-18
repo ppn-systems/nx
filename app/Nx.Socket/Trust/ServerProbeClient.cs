@@ -22,7 +22,7 @@ public static class ServerProbeClient
         string rawEndpoint,
         string? pinnedPublicKeyHex = null,
         ClientPlatform platform = ClientPlatform.Unknown,
-        string build = "0.1.0",
+        string build = ClientBuildInfo.Version,
         CancellationToken ct = default)
     {
         if (!ServerEndpointNormalizer.TryNormalize(rawEndpoint, out NormalizedServerEndpoint normalized))

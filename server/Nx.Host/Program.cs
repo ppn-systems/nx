@@ -9,10 +9,12 @@ using Npgsql;
 using Nx.Abstractions.Identity;
 using Nx.Application.Chat;
 using Nx.Application.Identity;
+using Nx.Application.Storage;
 using Nx.Host.Configuration;
 using Nx.Host.Internal;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
+using Nx.Infrastructure.Storage;
 
 namespace Nx.Host;
 
@@ -63,6 +65,20 @@ public static class Program
 
             PostgresIdentityStore store = new(dataSource);
             PostgresChatStore chatStore = new(dataSource);
+            PostgresStorageObjectStore storageObjectStore = new(dataSource);
+            string storageSecret = options.StorageTicketSecret
+                ?? (string.Equals(options.EnvironmentName, "Development", StringComparison.OrdinalIgnoreCase)
+                    ? HmacKeccakStorageTicketSigner.DeriveDevelopmentDefaultSecret()
+                    : string.Empty);
+            StorageService? storageService = string.IsNullOrWhiteSpace(storageSecret)
+                ? null
+                : new StorageService(
+                    storageObjectStore,
+                    chatStore,
+                    store,
+                    new HmacKeccakStorageTicketSigner(storageSecret),
+                    TimeProvider.System,
+                    options.SidecarPublicUrl);
             ConnectionAuthThrottle authThrottle = new();
 
             if (!string.IsNullOrWhiteSpace(options.BootstrapOrganizationSlug)
@@ -94,7 +110,8 @@ public static class Program
                         rbacService,
                         realtime,
                         TimeProvider.System,
-                        loggerFactory.CreateLogger<IdentitySessionService>());
+                        loggerFactory.CreateLogger<IdentitySessionService>(),
+                        storageObjectStore);
                     return (service, rbacService, authThrottle.ClearConnection);
                 },
                 chatFactory: realtime => new ChatRoomService(
@@ -102,7 +119,9 @@ public static class Program
                     store,
                     realtime,
                     TimeProvider.System,
-                    loggerFactory.CreateLogger<ChatRoomService>()));
+                    loggerFactory.CreateLogger<ChatRoomService>(),
+                    storageObjectStore),
+                storageService: storageService);
 
             await using (runtime.ConfigureAwait(false))
             {

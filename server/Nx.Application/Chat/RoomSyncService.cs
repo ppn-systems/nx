@@ -25,13 +25,15 @@ public sealed class RoomSyncService : IRoomSyncService
     private readonly IRoomTimelineStore _timelineStore;
     private readonly IMemberDirectoryReader _memberDirectory;
     private readonly IRealtimeGroupManager _realtimeGroups;
+    private readonly TimeProvider _time;
 
     /// <summary>Initializes a new <see cref="RoomSyncService"/>.</summary>
     public RoomSyncService(
         IRoomStore roomStore,
         IRoomTimelineStore timelineStore,
         IMemberDirectoryReader memberDirectory,
-        IRealtimeGroupManager realtimeGroups)
+        IRealtimeGroupManager realtimeGroups,
+        TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(roomStore);
         ArgumentNullException.ThrowIfNull(timelineStore);
@@ -42,6 +44,7 @@ public sealed class RoomSyncService : IRoomSyncService
         _timelineStore = timelineStore;
         _memberDirectory = memberDirectory;
         _realtimeGroups = realtimeGroups;
+        _time = time ?? TimeProvider.System;
     }
 
     /// <inheritdoc />
@@ -130,7 +133,10 @@ public sealed class RoomSyncService : IRoomSyncService
             RoomId = roomId,
             HeadSeq = headSeq,
             Limited = limited,
-            Messages = ChatDomainPolicy.SanitizeRecalledMessages(messages),
+            Messages = ChatDomainPolicy.FilterVisibleMessages(
+                membership,
+                ChatDomainPolicy.SanitizeRecalledMessages(messages),
+                _time.GetUtcNow()),
         };
     }
 
@@ -184,7 +190,10 @@ public sealed class RoomSyncService : IRoomSyncService
             Status = OpStatus.Ok,
             RoomId = roomId,
             HasMore = hasMore,
-            Messages = ChatDomainPolicy.SanitizeRecalledMessages(messages),
+            Messages = ChatDomainPolicy.FilterVisibleMessages(
+                membership,
+                ChatDomainPolicy.SanitizeRecalledMessages(messages),
+                _time.GetUtcNow()),
         };
     }
 }

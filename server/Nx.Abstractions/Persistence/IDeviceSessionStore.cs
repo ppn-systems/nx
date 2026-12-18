@@ -86,11 +86,4 @@ public interface IDeviceSessionStore
         SessionRevokeReason reason,
         DateTimeOffset nowUtc,
         CancellationToken ct = default);
-
-    /// <summary>Revokes all active device sessions across <paramref name="organizationId"/>.</summary>
-    Task<IReadOnlyList<(MemberId MemberId, DeviceSessionId SessionId)>> RevokeAllOrganizationSessionsAsync(
-        OrganizationId organizationId,
-        SessionRevokeReason reason,
-        DateTimeOffset nowUtc,
-        CancellationToken ct = default);
 }

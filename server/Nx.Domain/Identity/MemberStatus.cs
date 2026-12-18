@@ -16,7 +16,4 @@ public enum MemberStatus : short
 
     /// <summary>Member is disabled; all sessions are revoked.</summary>
     Disabled = 3,
-
-    /// <summary>Member is soft-deleted / tombstoned.</summary>
-    Deleted = 4,
 }

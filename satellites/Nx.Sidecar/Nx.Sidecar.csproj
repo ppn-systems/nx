@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
-    <!-- Slim ASP.NET Core HTTP sidecar: FB Messenger webhook, S3 presign, and /.well-known/nx-chat discovery ONLY. -->
+    <!-- Slim ASP.NET Core HTTP sidecar: FB Messenger webhook, S3 presign, and /healthz ONLY. -->
     <PropertyGroup>
         <IsPackable>false</IsPackable>
         <PublishAot>true</PublishAot>
@@ -11,7 +11,6 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\..\contracts\Nx.Contracts.Common\Nx.Contracts.Common.csproj" />
         <ProjectReference Include="..\..\server\Nx.Abstractions\Nx.Abstractions.csproj" />
         <ProjectReference Include="..\..\server\Nx.Infrastructure\Nx.Infrastructure.csproj" />
     </ItemGroup>

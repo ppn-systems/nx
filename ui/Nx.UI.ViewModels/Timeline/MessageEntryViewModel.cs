@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.UI.Core.Models;
+using Nx.UI.Core.Text;
 
 namespace Nx.UI.ViewModels.Timeline;
 
@@ -15,12 +16,12 @@ namespace Nx.UI.ViewModels.Timeline;
 public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
 {
     private readonly Action? _onAttachmentLoaded;
+    private readonly string _onCloudStatusLabel;
+    private readonly string _onDeviceStatusLabel;
 
     /// <summary>Initializes a new <see cref="MessageEntryViewModel"/>.</summary>
     public MessageEntryViewModel(
-        string entryKey,
         Guid messageId,
-        long roomSeq,
         bool isMine,
         bool isInternalNote,
         bool showSenderHeader,
@@ -36,7 +37,6 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
         bool hasQuoteReply,
         string quoteAuthor,
         string quoteSnippet,
-        Guid quoteTargetMessageId,
         IReadOnlyList<ReactionChipViewModel> reactions,
         string timestampText,
         bool isEdited,
@@ -55,14 +55,43 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
         bool isAttachmentPreviewLoaded = false,
         string loadPreviewButtonLabel = "",
         string attachmentBadgeLabel = "",
-        Action? onAttachmentLoaded = null)
-        : base(entryKey)
+        Action? onAttachmentLoaded = null,
+        bool isPinned = false,
+        bool showAdminKeyBadge = false,
+        IRelayCommand? togglePinCommand = null,
+        IRelayCommand? downloadAttachmentCommand = null,
+        IRelayCommand? openSenderProfileCommand = null,
+        IReadOnlyList<MessageTextSpan>? bodySpans = null,
+        bool showTimestamp = true,
+        bool isStarred = false,
+        string shareTooltip = "",
+        string moreOptionsTooltip = "",
+        string copyActionLabel = "",
+        string pinActionLabel = "",
+        string starActionLabel = "",
+        string viewDetailsActionLabel = "",
+        string deleteForMeActionLabel = "",
+        IRelayCommand? shareCommand = null,
+        IRelayCommand? copyTextCommand = null,
+        IRelayCommand? toggleStarCommand = null,
+        IRelayCommand? viewDetailsCommand = null,
+        IRelayCommand? deleteForMeCommand = null,
+        IRelayCommand? openImagePreviewCommand = null,
+        string openImagePreviewTooltip = "",
+        IRelayCommand? openAttachmentFolderCommand = null,
+        string onCloudStatusLabel = "On Cloud",
+        string onDeviceStatusLabel = "Available on device",
+        string openFolderTooltip = "",
+        string downloadTooltip = "",
+        string? initialLocalSavedPath = null,
+        bool hasBottomDeliveryPill = false,
+        string bottomDeliveryPillText = "")
     {
         ArgumentNullException.ThrowIfNull(reactions);
         _onAttachmentLoaded = onAttachmentLoaded;
+        _onCloudStatusLabel = onCloudStatusLabel;
+        _onDeviceStatusLabel = onDeviceStatusLabel;
         this.MessageId = messageId;
-        this.RoomSeq = roomSeq;
-        this.IsMine = isMine;
         this.IsIncoming = !isMine && !isInternalNote;
         this.IsOutgoing = isMine && !isInternalNote;
         this.IsInternalNote = isInternalNote;
@@ -79,7 +108,6 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
         this.HasQuoteReply = hasQuoteReply;
         this.QuoteAuthor = quoteAuthor;
         this.QuoteSnippet = quoteSnippet;
-        this.QuoteTargetMessageId = quoteTargetMessageId;
         this.Reactions = reactions;
         this.HasReactions = reactions.Count > 0;
         this.TimestampText = timestampText;
@@ -97,22 +125,59 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
         this.QuickReactCommand = quickReactCommand;
         this.HasAttachment = attachment is not null;
         this.AttachmentFileName = attachment?.FileName ?? string.Empty;
+        this.AttachmentDisplayFileName = FileBadgeClassifier.FormatMiddleEllipsis(this.AttachmentFileName, 34);
         this.AttachmentSizeLabel = attachment?.FileSizeLabel ?? string.Empty;
         this.AttachmentPreviewTitle = attachment?.PreviewTitle ?? string.Empty;
         this.AttachmentPreviewSummary = attachment?.PreviewSummary ?? string.Empty;
         this.LoadPreviewButtonLabel = loadPreviewButtonLabel;
         this.AttachmentBadgeLabel = attachmentBadgeLabel;
         this.IsAttachmentPreviewLoaded = attachment is not null && isAttachmentPreviewLoaded;
+        this.IsPinned = isPinned;
+        this.ShowAdminKeyBadge = showAdminKeyBadge;
+        this.IsImageAttachment = attachment is { IsImage: true };
+        this.IsFileAttachment = attachment is { IsImage: false };
+        (int attBadgeKind, string attBadgeText) = FileBadgeClassifier.Classify(this.AttachmentFileName, this.IsImageAttachment);
+        this.AttachmentBadgeKind = attBadgeKind;
+        this.AttachmentExtensionBadgeText = attBadgeText;
+        this.AttachmentImageBytes = attachment?.ImageBytes;
+        this.HasAttachmentImageBytes = attachment?.ImageBytes is { Length: > 0 };
+        this.LocalSavedPath = initialLocalSavedPath;
+        this.TogglePinCommand = togglePinCommand;
+        this.DownloadAttachmentCommand = downloadAttachmentCommand;
+        this.OpenAttachmentFolderCommand = openAttachmentFolderCommand;
+        this.OpenFolderTooltip = openFolderTooltip;
+        this.DownloadTooltip = downloadTooltip;
+        this.OpenSenderProfileCommand = openSenderProfileCommand;
+        this.BodySpans = bodySpans ?? (isRecalled || string.IsNullOrEmpty(body)
+            ? []
+            : [new MessageTextSpan(MessageTextSpanKind.Plain, body)]);
+        this.HasVisibleBodyText = !isRecalled
+            && !string.IsNullOrWhiteSpace(body)
+            && (attachment is null || !IsAutoGeneratedAttachmentBody(body, attachment.FileName));
+        this.ShowTimestamp = showTimestamp;
+        this.IsStarred = isStarred;
+        this.HasCopyableText = !isRecalled && !string.IsNullOrWhiteSpace(body);
+        this.CanPinMessage = togglePinCommand is not null && !isRecalled;
+        this.ShareTooltip = shareTooltip;
+        this.MoreOptionsTooltip = moreOptionsTooltip;
+        this.CopyActionLabel = copyActionLabel;
+        this.PinActionLabel = pinActionLabel;
+        this.StarActionLabel = starActionLabel;
+        this.ViewDetailsActionLabel = viewDetailsActionLabel;
+        this.DeleteForMeActionLabel = deleteForMeActionLabel;
+        this.ShareCommand = shareCommand;
+        this.CopyTextCommand = copyTextCommand;
+        this.ToggleStarCommand = toggleStarCommand;
+        this.ViewDetailsCommand = viewDetailsCommand;
+        this.DeleteForMeCommand = deleteForMeCommand;
+        this.OpenImagePreviewCommand = openImagePreviewCommand;
+        this.OpenImagePreviewTooltip = openImagePreviewTooltip;
+        this.HasBottomDeliveryPill = hasBottomDeliveryPill && !string.IsNullOrEmpty(bottomDeliveryPillText);
+        this.BottomDeliveryPillText = bottomDeliveryPillText;
     }
 
     /// <summary>Message identifier.</summary>
     public Guid MessageId { get; }
-
-    /// <summary>Room timeline sequence.</summary>
-    public long RoomSeq { get; }
-
-    /// <summary>Whether the message was sent by the current member.</summary>
-    public bool IsMine { get; }
 
     /// <summary>True for left-aligned incoming bubbles.</summary>
     public bool IsIncoming { get; }
@@ -144,6 +209,69 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
     /// <summary>Avatar palette index (<c>0..5</c>).</summary>
     public int AvatarColorIndex { get; }
 
+    /// <summary>Tokenized body spans for <c>@mention</c> and URL highlighting.</summary>
+    public IReadOnlyList<MessageTextSpan> BodySpans { get; }
+
+    /// <summary>True when <see cref="BodySpans"/> should be rendered (suppresses auto-generated attachment placeholders).</summary>
+    public bool HasVisibleBodyText { get; }
+
+    /// <summary>True when this bubble carries only an attachment without visible text or quote-reply.</summary>
+    public bool IsAttachmentOnlyBubble => this.HasAttachment && !this.HasVisibleBodyText && !this.HasQuoteReply && !this.IsRecalled;
+
+    /// <summary>True when the bottom-right Zalo delivery pill should render beneath this outgoing message.</summary>
+    public bool HasBottomDeliveryPill { get; }
+
+    /// <summary>Localized bottom-right delivery pill text (<c>Sent</c>, <c>Seen</c>, or <c>Sending</c>).</summary>
+    public string BottomDeliveryPillText { get; }
+
+    /// <summary>True when the bubble timestamp should be shown (last message in group or edited/pinned/starred).</summary>
+    public bool ShowTimestamp { get; }
+
+    /// <summary>True when the message has been starred locally.</summary>
+    public bool IsStarred { get; }
+
+    /// <summary>True when the message has non-empty copyable body text.</summary>
+    public bool HasCopyableText { get; }
+
+    /// <summary>True when the pin/unpin menu item should be visible.</summary>
+    public bool CanPinMessage { get; }
+
+    /// <summary>Localized share button tooltip.</summary>
+    public string ShareTooltip { get; }
+
+    /// <summary>Localized more options button tooltip.</summary>
+    public string MoreOptionsTooltip { get; }
+
+    /// <summary>Localized copy text menu label.</summary>
+    public string CopyActionLabel { get; }
+
+    /// <summary>Localized pin/unpin menu label.</summary>
+    public string PinActionLabel { get; }
+
+    /// <summary>Localized star/unstar menu label.</summary>
+    public string StarActionLabel { get; }
+
+    /// <summary>Localized view details menu label.</summary>
+    public string ViewDetailsActionLabel { get; }
+
+    /// <summary>Localized delete for me menu label.</summary>
+    public string DeleteForMeActionLabel { get; }
+
+    /// <summary>Opens the Share/Forward modal for this message.</summary>
+    public IRelayCommand? ShareCommand { get; }
+
+    /// <summary>Copies the message body text to the clipboard.</summary>
+    public IRelayCommand? CopyTextCommand { get; }
+
+    /// <summary>Toggles the local starred marker on this message.</summary>
+    public IRelayCommand? ToggleStarCommand { get; }
+
+    /// <summary>Opens the Message Details modal for this message.</summary>
+    public IRelayCommand? ViewDetailsCommand { get; }
+
+    /// <summary>Removes this message locally for the current user.</summary>
+    public IRelayCommand? DeleteForMeCommand { get; }
+
     /// <summary>Message text body.</summary>
     public string Body { get; }
 
@@ -161,9 +289,6 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
 
     /// <summary>Snippet text of the quoted message.</summary>
     public string QuoteSnippet { get; }
-
-    /// <summary>Target message ID of the inline quote-reply.</summary>
-    public Guid QuoteTargetMessageId { get; }
 
     /// <summary>Aggregated reaction chips.</summary>
     public IReadOnlyList<ReactionChipViewModel> Reactions { get; }
@@ -211,6 +336,15 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
     /// <summary>Attachment display file name.</summary>
     public string AttachmentFileName { get; }
 
+    /// <summary>Middle-truncated display file name preserving the file extension.</summary>
+    public string AttachmentDisplayFileName { get; }
+
+    /// <summary>File-type palette index (<c>0..7</c>) for the attachment card badge.</summary>
+    public int AttachmentBadgeKind { get; }
+
+    /// <summary>Short uppercase extension badge text (<c>PDF</c>, <c>DOC</c>, <c>IMG</c>, etc.).</summary>
+    public string AttachmentExtensionBadgeText { get; }
+
     /// <summary>Attachment formatted size label.</summary>
     public string AttachmentSizeLabel { get; }
 
@@ -229,10 +363,30 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
     /// <summary>True when the attachment preview card is loaded and expanded.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowAttachmentLoadButton))]
+    [NotifyPropertyChangedFor(nameof(ShowRenderedImagePreview))]
+    [NotifyPropertyChangedFor(nameof(ShowDocumentPlaceholderCard))]
     public partial bool IsAttachmentPreviewLoaded { get; set; }
 
     /// <summary>True when the attachment exists but preview auto-loading is disabled until clicked.</summary>
     public bool ShowAttachmentLoadButton => this.HasAttachment && !this.IsAttachmentPreviewLoaded;
+
+    /// <summary>True when an image attachment has loaded bytes ready for visual preview.</summary>
+    public bool ShowRenderedImagePreview => this.IsImageAttachment && this.IsAttachmentPreviewLoaded && this.HasAttachmentImageBytes;
+
+    /// <summary>True when the Zalo neutral document/cloud preview canvas should be displayed.</summary>
+    public bool ShowDocumentPlaceholderCard => this.HasAttachment && !this.ShowRenderedImagePreview;
+
+    /// <summary>Local filesystem path when the attachment has been saved to disk.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAttachmentSavedLocally))]
+    [NotifyPropertyChangedFor(nameof(AttachmentStorageStatusText))]
+    public partial string? LocalSavedPath { get; set; }
+
+    /// <summary>True when the attachment has been saved locally on this device.</summary>
+    public bool IsAttachmentSavedLocally => !string.IsNullOrWhiteSpace(this.LocalSavedPath);
+
+    /// <summary>Localized cloud vs local availability status text for the attachment card.</summary>
+    public string AttachmentStorageStatusText => this.IsAttachmentSavedLocally ? _onDeviceStatusLabel : _onCloudStatusLabel;
 
     /// <summary>Starts an inline quote-reply targeting this message.</summary>
     public IRelayCommand ReplyCommand { get; }
@@ -243,11 +397,96 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
     /// <summary>Quickly toggles a reaction emoji on this message.</summary>
     public IRelayCommand<string> QuickReactCommand { get; }
 
+    /// <summary>True when this message is pinned in the conversation.</summary>
+    public bool IsPinned { get; }
+
+    /// <summary>True when the sender holds an Owner/Admin role and admin highlight is enabled.</summary>
+    public bool ShowAdminKeyBadge { get; }
+
+    /// <summary>True when the attachment is an image.</summary>
+    public bool IsImageAttachment { get; }
+
+    /// <summary>True when the attachment is a non-image file.</summary>
+    public bool IsFileAttachment { get; }
+
+    /// <summary>Inline decoded image bytes when loaded.</summary>
+    public byte[]? AttachmentImageBytes { get; }
+
+    /// <summary>True when <see cref="AttachmentImageBytes"/> is available for rendering.</summary>
+    public bool HasAttachmentImageBytes { get; }
+
+    /// <summary>Pins or unpins this message.</summary>
+    public IRelayCommand? TogglePinCommand { get; }
+
+    /// <summary>Downloads the attached file or image.</summary>
+    public IRelayCommand? DownloadAttachmentCommand { get; }
+
+    /// <summary>True when the Download action button should be shown.</summary>
+    public bool HasDownloadAttachmentAction => this.DownloadAttachmentCommand is not null;
+
+    /// <summary>Reveals or downloads the attached file in the OS file manager.</summary>
+    public IRelayCommand? OpenAttachmentFolderCommand { get; }
+
+    /// <summary>True when the Open Folder action button should be shown.</summary>
+    public bool HasOpenAttachmentFolderAction => this.OpenAttachmentFolderCommand is not null;
+
+    /// <summary>Localized tooltip for the Open Folder action button.</summary>
+    public string OpenFolderTooltip { get; }
+
+    /// <summary>Localized tooltip for the Download action button.</summary>
+    public string DownloadTooltip { get; }
+
+    /// <summary>Opens the sender's profile modal.</summary>
+    public IRelayCommand? OpenSenderProfileCommand { get; }
+
+    /// <summary>Opens the full-screen Zalo-style Photo Viewer for this image attachment.</summary>
+    public IRelayCommand? OpenImagePreviewCommand { get; }
+
+    /// <summary>Localized tooltip for clicking the image preview.</summary>
+    public string OpenImagePreviewTooltip { get; }
+
+    /// <summary>Performs the primary action when clicking the attachment preview card.</summary>
+    [RelayCommand]
+    private void PrimaryAttachmentCardAction()
+    {
+        if (this.ShowAttachmentLoadButton)
+        {
+            this.LoadAttachmentPreview();
+            return;
+        }
+
+        if (this.IsImageAttachment && this.OpenImagePreviewCommand is not null)
+        {
+            this.OpenImagePreviewCommand.Execute(null);
+            return;
+        }
+
+        if (this.OpenAttachmentFolderCommand is not null)
+        {
+            this.OpenAttachmentFolderCommand.Execute(null);
+            return;
+        }
+
+        this.DownloadAttachmentCommand?.Execute(null);
+    }
+
     /// <summary>Loads the attachment preview card for this message.</summary>
     [RelayCommand]
     private void LoadAttachmentPreview()
     {
         this.IsAttachmentPreviewLoaded = true;
         _onAttachmentLoaded?.Invoke();
+    }
+
+    private static bool IsAutoGeneratedAttachmentBody(string body, string fileName)
+    {
+        string trimmed = body.Trim();
+        if (string.Equals(trimmed, fileName, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        string parenSuffix = "(" + fileName + ")";
+        return trimmed.EndsWith(parenSuffix, StringComparison.OrdinalIgnoreCase);
     }
 }

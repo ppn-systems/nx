@@ -42,4 +42,25 @@ public sealed record ChatStoreAppendRequest
 
     /// <summary>Server UTC timestamp.</summary>
     public DateTimeOffset NowUtc { get; init; }
+
+    /// <summary>Optional UTC expiration timestamp for disappearing messages.</summary>
+    public DateTimeOffset? ExpiresAtUtc { get; init; }
+
+    /// <summary>Optional committed S3 attachment object identifier.</summary>
+    public StorageObjectId? AttachmentObjectId { get; init; }
+
+    /// <summary>Attachment original file name.</summary>
+    public string AttachmentFileName { get; init; } = string.Empty;
+
+    /// <summary>Attachment MIME content type.</summary>
+    public string AttachmentContentType { get; init; } = string.Empty;
+
+    /// <summary>Attachment byte size.</summary>
+    public long AttachmentSizeBytes { get; init; }
+
+    /// <summary>Attachment image pixel width.</summary>
+    public int AttachmentWidth { get; init; }
+
+    /// <summary>Attachment image pixel height.</summary>
+    public int AttachmentHeight { get; init; }
 }

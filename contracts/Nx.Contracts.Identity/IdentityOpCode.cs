@@ -54,6 +54,24 @@ public static class IdentityOpCode
     /// <summary>Organization-admin request replacing the RBAC roles assigned to a member.</summary>
     public const ushort SetMemberRoles = 0x1016;
 
+    /// <summary>Client request listing active members in the caller's organization.</summary>
+    public const ushort ListOrganizationMembers = 0x1018;
+
+    /// <summary>Server reply carrying active members in the caller's organization.</summary>
+    public const ushort ListOrganizationMembersReply = 0x1019;
+
+    /// <summary>Client request fetching a member's profile within the caller's organization.</summary>
+    public const ushort GetMemberProfile = 0x101A;
+
+    /// <summary>Server reply carrying the requested member profile.</summary>
+    public const ushort GetMemberProfileReply = 0x101B;
+
+    /// <summary>Client request updating the caller's own profile details and S3 avatar/cover references.</summary>
+    public const ushort UpdateOwnProfile = 0x101C;
+
+    /// <summary>Server reply carrying the updated member profile.</summary>
+    public const ushort UpdateOwnProfileReply = 0x101D;
+
     /// <summary>Unsolicited server push notifying a live connection that its device session was revoked.</summary>
     public const ushort SessionRevoked = 0x1200;
 

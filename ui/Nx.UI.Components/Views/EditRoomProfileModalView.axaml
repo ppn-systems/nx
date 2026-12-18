@@ -1,0 +1,69 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             x:Class="Nx.UI.Components.Views.EditRoomProfileModalView"
+             x:DataType="vm:WorkspaceViewModel">
+    <Border Background="{DynamicResource Nx.BackdropScrim}"
+            PointerPressed="OnBackdropPointerPressed">
+        <Border MaxWidth="400"
+                Margin="16"
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Center"
+                Background="{DynamicResource Nx.SidebarBg}"
+                BorderBrush="{DynamicResource Nx.BorderStrong}"
+                BorderThickness="1"
+                CornerRadius="12"
+                BoxShadow="0 16 40 0 #66000000">
+            <StackPanel Spacing="0">
+                <Border Padding="16,12" BorderBrush="{DynamicResource Nx.Border}" BorderThickness="0,0,0,1">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Text="{Binding L.EditGroupModalTitle}" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
+                        <Button Grid.Column="1" Command="{Binding CloseEditRoomProfileCommand}" Width="28" Height="28" Padding="0" CornerRadius="6" Background="Transparent">
+                            <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
+                        </Button>
+                    </Grid>
+                </Border>
+                <StackPanel Margin="16" Spacing="14">
+                    <Grid HorizontalAlignment="Center" Width="76" Height="76">
+                        <controls:AvatarBadgeControl Initials="{Binding ActiveRoomInitials}"
+                                                     ColorIndex="{Binding ActiveRoomColorIndex}"
+                                                     ImageBytes="{Binding EditRoomAvatarBytes}"
+                                                     AvatarSize="72"
+                                                     InitialsFontSize="22" />
+                        <Button Command="{Binding PickEditRoomAvatarCommand}"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Bottom"
+                                Width="26"
+                                Height="26"
+                                Padding="0"
+                                CornerRadius="999"
+                                Background="{DynamicResource Nx.Elevated}"
+                                BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                BorderThickness="1">
+                            <PathIcon Data="{DynamicResource Nx.Icon.Camera}" Width="12" Height="12" Foreground="{DynamicResource Nx.TextPrimary}" />
+                        </Button>
+                    </Grid>
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="{Binding L.EditGroupNameLabel}" FontSize="12.5" Foreground="{DynamicResource Nx.TextSecondary}" />
+                        <TextBox Text="{Binding EditRoomName, Mode=TwoWay}" />
+                    </StackPanel>
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="{Binding L.EditGroupTopicLabel}" FontSize="12.5" Foreground="{DynamicResource Nx.TextSecondary}" />
+                        <TextBox Text="{Binding EditRoomTopic, Mode=TwoWay}" AcceptsReturn="True" MinHeight="60" TextWrapping="Wrap" />
+                    </StackPanel>
+                </StackPanel>
+                <Border Padding="16,12" BorderBrush="{DynamicResource Nx.Border}" BorderThickness="0,1,0,0">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
+                        <Button Command="{Binding CloseEditRoomProfileCommand}" Padding="14,8" CornerRadius="8" Background="{DynamicResource Nx.Elevated}">
+                            <TextBlock Text="{Binding L.CancelButton}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+                        </Button>
+                        <Button Command="{Binding SaveEditRoomProfileCommand}" Padding="14,8" CornerRadius="8" Background="{DynamicResource Nx.Accent}">
+                            <TextBlock Text="{Binding L.SaveLabelButton}" FontSize="13" FontWeight="SemiBold" Foreground="#FFFFFF" />
+                        </Button>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Border>
+    </Border>
+</UserControl>

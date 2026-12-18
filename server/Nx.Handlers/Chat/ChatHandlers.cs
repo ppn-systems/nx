@@ -28,7 +28,7 @@ namespace Nx.Handlers.Chat;
 /// Handles internal chat room, messaging, read-cursor, and sync packets (<c>0x2000–0x2FFF</c>).
 /// </summary>
 [PacketHandler("Nx.Chat")]
-public sealed class ChatHandlers
+public sealed partial class ChatHandlers
 {
     private readonly IChatRoomService _chatService;
     private readonly ConnectionRegistry _registry;
@@ -100,25 +100,16 @@ public sealed class ChatHandlers
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.ChatChannelJoinPublic)]
-    public async ValueTask HandleJoinPublicChannelAsync(IPacketContext<JoinPublicChannel> context)
+    public ValueTask HandleJoinPublicChannelAsync(IPacketContext<JoinPublicChannel> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        IConnection connection = context.Connection;
-        IPacketSender sender = context.Sender;
-        CancellationToken ct = context.CancellationToken;
         RoomId roomId = new(context.Packet.RoomId);
-
-        if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
-        {
-            await PacketReplies.SendMutationAsync(sender, OpStatus.Unauthorized, ChatOpCode.JoinPublicChannel, ct)
-                .ConfigureAwait(false);
-            return;
-        }
-
-        OpStatus status = await _chatService.JoinPublicChannelAsync(rc, roomId, ct).ConfigureAwait(false);
-        await PacketReplies.SendMutationAsync(sender, status, ChatOpCode.JoinPublicChannel, ct)
-            .ConfigureAwait(false);
+        return PacketReplies.ExecuteAuthenticatedMutationAsync(
+            context,
+            _registry,
+            (_chatService, roomId),
+            static (rc, state, ct) => state._chatService.JoinPublicChannelAsync(rc, state.roomId, ct));
     }
 
     /// <summary>Opcode <c>0x2006</c>. Adds organization members to a channel.</summary>
@@ -128,26 +119,17 @@ public sealed class ChatHandlers
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.ChatRoomManageMembers)]
-    public async ValueTask HandleAddRoomMembersAsync(IPacketContext<AddRoomMembers> context)
+    public ValueTask HandleAddRoomMembersAsync(IPacketContext<AddRoomMembers> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        IConnection connection = context.Connection;
-        IPacketSender sender = context.Sender;
-        CancellationToken ct = context.CancellationToken;
         RoomId roomId = new(context.Packet.RoomId);
         IReadOnlyList<MemberId> memberIds = ChatWireMapper.ToMemberIdList(context.Packet.MemberIds);
-
-        if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
-        {
-            await PacketReplies.SendMutationAsync(sender, OpStatus.Unauthorized, ChatOpCode.AddRoomMembers, ct)
-                .ConfigureAwait(false);
-            return;
-        }
-
-        OpStatus status = await _chatService.AddRoomMembersAsync(rc, roomId, memberIds, ct).ConfigureAwait(false);
-        await PacketReplies.SendMutationAsync(sender, status, ChatOpCode.AddRoomMembers, ct)
-            .ConfigureAwait(false);
+        return PacketReplies.ExecuteAuthenticatedMutationAsync(
+            context,
+            _registry,
+            (_chatService, roomId, memberIds),
+            static (rc, state, ct) => state._chatService.AddRoomMembersAsync(rc, state.roomId, state.memberIds, ct));
     }
 
     /// <summary>Opcode <c>0x2008</c>. Leaves a non-managed channel.</summary>
@@ -157,25 +139,16 @@ public sealed class ChatHandlers
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.SessionManageOwn)]
-    public async ValueTask HandleLeaveRoomAsync(IPacketContext<LeaveRoom> context)
+    public ValueTask HandleLeaveRoomAsync(IPacketContext<LeaveRoom> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        IConnection connection = context.Connection;
-        IPacketSender sender = context.Sender;
-        CancellationToken ct = context.CancellationToken;
         RoomId roomId = new(context.Packet.RoomId);
-
-        if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
-        {
-            await PacketReplies.SendMutationAsync(sender, OpStatus.Unauthorized, ChatOpCode.LeaveRoom, ct)
-                .ConfigureAwait(false);
-            return;
-        }
-
-        OpStatus status = await _chatService.LeaveRoomAsync(rc, roomId, ct).ConfigureAwait(false);
-        await PacketReplies.SendMutationAsync(sender, status, ChatOpCode.LeaveRoom, ct)
-            .ConfigureAwait(false);
+        return PacketReplies.ExecuteAuthenticatedMutationAsync(
+            context,
+            _registry,
+            (_chatService, roomId),
+            static (rc, state, ct) => state._chatService.LeaveRoomAsync(rc, state.roomId, ct));
     }
 
     /// <summary>Opcode <c>0x2010</c>. Sends a message (or inline quote-reply) idempotently.</summary>
@@ -231,26 +204,17 @@ public sealed class ChatHandlers
     [PacketRateLimit(30, 15)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.SessionManageOwn)]
-    public async ValueTask HandleMarkRoomReadAsync(IPacketContext<MarkRoomRead> context)
+    public ValueTask HandleMarkRoomReadAsync(IPacketContext<MarkRoomRead> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        IConnection connection = context.Connection;
-        IPacketSender sender = context.Sender;
-        CancellationToken ct = context.CancellationToken;
         RoomId roomId = new(context.Packet.RoomId);
         long upToSeq = context.Packet.UpToRoomSeq;
-
-        if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
-        {
-            await PacketReplies.SendMutationAsync(sender, OpStatus.Unauthorized, ChatOpCode.MarkRoomRead, ct)
-                .ConfigureAwait(false);
-            return;
-        }
-
-        OpStatus status = await _chatService.MarkRoomReadAsync(rc, roomId, upToSeq, ct).ConfigureAwait(false);
-        await PacketReplies.SendMutationAsync(sender, status, ChatOpCode.MarkRoomRead, ct)
-            .ConfigureAwait(false);
+        return PacketReplies.ExecuteAuthenticatedMutationAsync(
+            context,
+            _registry,
+            (_chatService, roomId, upToSeq),
+            static (rc, state, ct) => state._chatService.MarkRoomReadAsync(rc, state.roomId, state.upToSeq, ct));
     }
 
     /// <summary>Opcode <c>0x2020</c>. Synchronizes the caller's authoritative room list and unread state.</summary>
@@ -317,23 +281,18 @@ public sealed class ChatHandlers
         }
 
         SyncRoomResult result = await _chatService.SyncRoomAsync(rc, roomId, sinceModSeq, limit, ct).ConfigureAwait(false);
-
-        PacketScope<SyncRoomReply> lease = PacketFactory<SyncRoomReply>.Acquire();
-        try
-        {
-            SyncRoomReply reply = lease.Value;
-            reply.Status = result.Status;
-            reply.RoomId = roomGuid;
-            reply.HeadSeq = result.HeadSeq;
-            reply.Limited = result.Limited;
-            reply.Messages = result.Status == OpStatus.Ok ? ChatWireMapper.ToWireMessages(result.Messages) : [];
-            await sender.ReplyAsync(reply, ct).DisposeOnCompletionAsync(lease).ConfigureAwait(false);
-        }
-        catch
-        {
-            lease.Dispose();
-            throw;
-        }
+        await PacketReplies.ReplyAsync<SyncRoomReply, (SyncRoomResult Result, Guid RoomGuid)>(
+            sender,
+            (result, roomGuid),
+            static (reply, state) =>
+            {
+                reply.Status = state.Result.Status;
+                reply.RoomId = state.RoomGuid;
+                reply.HeadSeq = state.Result.HeadSeq;
+                reply.Limited = state.Result.Limited;
+                reply.Messages = state.Result.Status == OpStatus.Ok ? ChatWireMapper.ToWireMessages(state.Result.Messages) : [];
+            },
+            ct).ConfigureAwait(false);
     }
 
     /// <summary>Opcode <c>0x2024</c>. Fetches older messages strictly before a room sequence.</summary>
@@ -365,21 +324,17 @@ public sealed class ChatHandlers
             .GetRoomHistoryAsync(rc, roomId, beforeRoomSeq, limit, ct)
             .ConfigureAwait(false);
 
-        PacketScope<GetRoomHistoryReply> lease = PacketFactory<GetRoomHistoryReply>.Acquire();
-        try
-        {
-            GetRoomHistoryReply reply = lease.Value;
-            reply.Status = result.Status;
-            reply.RoomId = roomGuid;
-            reply.HasMore = result.HasMore;
-            reply.Messages = result.Status == OpStatus.Ok ? ChatWireMapper.ToWireMessages(result.Messages) : [];
-            await sender.ReplyAsync(reply, ct).DisposeOnCompletionAsync(lease).ConfigureAwait(false);
-        }
-        catch
-        {
-            lease.Dispose();
-            throw;
-        }
+        await PacketReplies.ReplyAsync<GetRoomHistoryReply, (GetRoomHistoryResult Result, Guid RoomGuid)>(
+            sender,
+            (result, roomGuid),
+            static (reply, state) =>
+            {
+                reply.Status = state.Result.Status;
+                reply.RoomId = state.RoomGuid;
+                reply.HasMore = state.Result.HasMore;
+                reply.Messages = state.Result.Status == OpStatus.Ok ? ChatWireMapper.ToWireMessages(state.Result.Messages) : [];
+            },
+            ct).ConfigureAwait(false);
     }
 
     private static ValueTask SendOpenRoomErrorAsync(IPacketSender sender, OpStatus status, CancellationToken ct)
@@ -469,6 +424,143 @@ public sealed class ChatHandlers
                 reply.RoomId = state.RoomId;
                 reply.HasMore = false;
                 reply.Messages = [];
+            },
+            ct);
+
+    /// <summary>Opcode <c>0x2030</c>. Synchronizes the caller's personal conversation labels.</summary>
+    [PacketOpcode(ChatOpCode.SyncConversationLabels)]
+    [PacketPermission(PermissionLevel.GUEST)]
+    [PacketEncryption(true)]
+    [PacketRateLimit(20, 10)]
+    [PacketTimeout(5_000)]
+    [RequirePermission(Permissions.SessionManageOwn)]
+    public async ValueTask HandleSyncConversationLabelsAsync(IPacketContext<SyncConversationLabels> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        IConnection connection = context.Connection;
+        IPacketSender sender = context.Sender;
+        CancellationToken ct = context.CancellationToken;
+
+        if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
+        {
+            await SendSyncLabelsErrorAsync(sender, OpStatus.Unauthorized, ct).ConfigureAwait(false);
+            return;
+        }
+
+        SyncConversationLabelsResult result = await _chatService.SyncLabelsAsync(rc, ct).ConfigureAwait(false);
+        ConversationLabelWire[] wireLabels = result.Status == OpStatus.Ok
+            ? ChatWireMapper.ToWireLabels(result.Labels)
+            : [];
+
+        await PacketReplies.ReplyAsync<SyncConversationLabelsReply, (OpStatus Status, ConversationLabelWire[] Labels)>(
+            sender,
+            (result.Status, wireLabels),
+            static (reply, state) =>
+            {
+                reply.Status = state.Status;
+                reply.Labels = state.Labels;
+            },
+            ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Opcode <c>0x2032</c>. Creates or updates a personal conversation label.</summary>
+    [PacketOpcode(ChatOpCode.UpsertConversationLabel)]
+    [PacketPermission(PermissionLevel.GUEST)]
+    [PacketEncryption(true)]
+    [PacketRateLimit(20, 10)]
+    [PacketTimeout(5_000)]
+    [RequirePermission(Permissions.SessionManageOwn)]
+    public async ValueTask HandleUpsertConversationLabelAsync(IPacketContext<UpsertConversationLabel> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        IConnection connection = context.Connection;
+        IPacketSender sender = context.Sender;
+        CancellationToken ct = context.CancellationToken;
+
+        UpsertConversationLabelCommand command = ChatWireMapper.ToUpsertConversationLabelCommand(context.Packet);
+
+        if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
+        {
+            await SendUpsertLabelErrorAsync(sender, OpStatus.Unauthorized, ct).ConfigureAwait(false);
+            return;
+        }
+
+        UpsertConversationLabelResult result = await _chatService.UpsertLabelAsync(rc, command, ct).ConfigureAwait(false);
+        ConversationLabelWire wireLabel = result.Status == OpStatus.Ok && result.Label is not null
+            ? ChatWireMapper.ToWireLabel(result.Label)
+            : ConversationLabelWire.Create();
+
+        await PacketReplies.ReplyAsync<UpsertConversationLabelReply, (OpStatus Status, ConversationLabelWire Label)>(
+            sender,
+            (result.Status, wireLabel),
+            static (reply, state) =>
+            {
+                reply.Status = state.Status;
+                reply.Label = state.Label;
+            },
+            ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Opcode <c>0x2034</c>. Deletes a personal conversation label.</summary>
+    [PacketOpcode(ChatOpCode.DeleteConversationLabel)]
+    [PacketPermission(PermissionLevel.GUEST)]
+    [PacketEncryption(true)]
+    [PacketRateLimit(20, 10)]
+    [PacketTimeout(5_000)]
+    [RequirePermission(Permissions.SessionManageOwn)]
+    public ValueTask HandleDeleteConversationLabelAsync(IPacketContext<DeleteConversationLabel> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        LabelId labelId = new(context.Packet.LabelId);
+        return PacketReplies.ExecuteAuthenticatedMutationAsync(
+            context,
+            _registry,
+            (_chatService, labelId),
+            static (rc, state, ct) => state._chatService.DeleteLabelAsync(rc, state.labelId, ct));
+    }
+
+    /// <summary>Opcode <c>0x2036</c>. Replaces the personal labels assigned to a room.</summary>
+    [PacketOpcode(ChatOpCode.SetRoomConversationLabels)]
+    [PacketPermission(PermissionLevel.GUEST)]
+    [PacketEncryption(true)]
+    [PacketRateLimit(20, 10)]
+    [PacketTimeout(5_000)]
+    [RequirePermission(Permissions.SessionManageOwn)]
+    public ValueTask HandleSetRoomConversationLabelsAsync(IPacketContext<SetRoomConversationLabels> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        RoomId roomId = new(context.Packet.RoomId);
+        LabelId[] labelIds = ChatWireMapper.ToLabelIds(context.Packet.LabelIds);
+        return PacketReplies.ExecuteAuthenticatedMutationAsync(
+            context,
+            _registry,
+            (_chatService, roomId, labelIds),
+            static (rc, state, ct) => state._chatService.SetRoomLabelsAsync(rc, state.roomId, state.labelIds, ct));
+    }
+
+    private static ValueTask SendSyncLabelsErrorAsync(IPacketSender sender, OpStatus status, CancellationToken ct)
+        => PacketReplies.ReplyAsync<SyncConversationLabelsReply, OpStatus>(
+            sender,
+            status,
+            static (reply, s) =>
+            {
+                reply.Status = s;
+                reply.Labels = [];
+            },
+            ct);
+
+    private static ValueTask SendUpsertLabelErrorAsync(IPacketSender sender, OpStatus status, CancellationToken ct)
+        => PacketReplies.ReplyAsync<UpsertConversationLabelReply, OpStatus>(
+            sender,
+            status,
+            static (reply, s) =>
+            {
+                reply.Status = s;
+                reply.Label = ConversationLabelWire.Create();
             },
             ct);
 }

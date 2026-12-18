@@ -12,6 +12,7 @@ using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 using Nx.Shell.Platform;
 using Nx.Shell.Services;
+using Nx.UI.Components.Services;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Platform;
@@ -28,6 +29,7 @@ namespace Nx.Shell;
 public sealed class ShellApplication : Application
 {
     private AppShellViewModel? _shellViewModel;
+    private AppShellView? _rootView;
     private Window? _mainWindow;
 
     /// <inheritdoc />
@@ -44,6 +46,9 @@ public sealed class ShellApplication : Application
         LocalStorageUsageService storageService = new();
         DesktopStartupRegistrationService startupService = new();
         DesktopNotificationService notificationService = new();
+        DesktopFilePickerService filePickerService = new(() => (TopLevel?)_mainWindow ?? TopLevel.GetTopLevel(_rootView));
+        DesktopScreenCaptureService screenCaptureService = new(() => _mainWindow, localization);
+        ClipboardService clipboardService = new(() => (Visual?)_rootView ?? _mainWindow);
         _shellViewModel = AppShellViewModel.CreateShowcaseShell(
             dispatcher,
             startInWorkspace: true,
@@ -52,13 +57,16 @@ public sealed class ShellApplication : Application
             preferencesStore: preferencesStore,
             storageService: storageService,
             startupService: startupService,
-            notificationService: notificationService);
+            notificationService: notificationService,
+            screenCaptureService: screenCaptureService,
+            clipboardService: clipboardService,
+            filePickerService: filePickerService);
         _shellViewModel.PropertyChanged += this.OnShellPropertyChanged;
         _shellViewModel.L.LocaleChanged += this.OnLocaleChanged;
         this.ApplyThemePreference(_shellViewModel.ThemePreference);
         _ = this.LoadPreferencesAsync(_shellViewModel);
 
-        AppShellView rootView = new()
+        _rootView = new AppShellView
         {
             DataContext = _shellViewModel,
         };
@@ -75,17 +83,19 @@ public sealed class ShellApplication : Application
                 Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://Nx.UI.Components/Assets/logo.ico"))),
                 Width = 1320,
                 Height = 840,
-                MinWidth = 420,
+                MinWidth = 360,
                 MinHeight = 560,
                 FontFamily = defaultFont,
-                Content = rootView,
+                Content = _rootView,
             };
             desktop.MainWindow = _mainWindow;
         }
         else if (this.ApplicationLifetime is ISingleViewApplicationLifetime singleView)
         {
-            rootView.FontFamily = defaultFont;
-            singleView.MainView = rootView;
+            _shellViewModel.SetCompactLayout(true);
+            _shellViewModel.ActiveWorkspace?.BackToConversationListCommand.Execute(null);
+            _rootView.FontFamily = defaultFont;
+            singleView.MainView = _rootView;
         }
 
         base.OnFrameworkInitializationCompleted();

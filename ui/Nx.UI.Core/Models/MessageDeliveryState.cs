@@ -8,9 +8,6 @@ namespace Nx.UI.Core.Models;
 /// </summary>
 public enum MessageDeliveryState
 {
-    /// <summary>Optimistically queued in local outbox.</summary>
-    Sending = 0,
-
     /// <summary>Committed by the server (<c>SendMessageReply</c> received).</summary>
     Sent = 1,
 

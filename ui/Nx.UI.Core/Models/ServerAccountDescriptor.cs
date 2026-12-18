@@ -33,7 +33,4 @@ public sealed record ServerAccountDescriptor
 
     /// <summary>Signed-in member email address.</summary>
     public string Email { get; init; } = string.Empty;
-
-    /// <summary>Whether this scope represents the offline showcase demo.</summary>
-    public bool IsShowcase { get; init; }
 }

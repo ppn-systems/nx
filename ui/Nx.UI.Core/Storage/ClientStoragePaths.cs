@@ -28,7 +28,4 @@ public static class ClientStoragePaths
 
     /// <summary>Directory storing downloaded media previews.</summary>
     public static string MediaDirectory => Path.Combine(AppDataRootDirectory, "media");
-
-    /// <summary>Directory storing temporary clearable cache files.</summary>
-    public static string CacheDirectory => Path.Combine(AppDataRootDirectory, "cache");
 }

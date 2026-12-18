@@ -9,6 +9,7 @@ using Npgsql;
 using NpgsqlTypes;
 using Nx.Abstractions.Persistence;
 using Nx.Contracts.Chat;
+using Nx.Contracts.Common;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 
@@ -18,18 +19,20 @@ namespace Nx.Infrastructure.Persistence;
 /// PostgreSQL implementation of <see cref="IChatStore"/> using hand-written AOT-safe Npgsql commands
 /// and transaction-scoped <c>FORCE ROW LEVEL SECURITY</c> via <see cref="OrganizationDbSession"/>.
 /// </summary>
-public sealed class PostgresChatStore : IChatStore
+public sealed partial class PostgresChatStore : IChatStore
 {
     private const string UniqueViolationSqlState = "23505";
     private const string MessageIdemConstraintName = "ux_message_idem";
 
     private readonly NpgsqlDataSource _dataSource;
+    private readonly TimeProvider _timeProvider;
 
     /// <summary>Initializes a new <see cref="PostgresChatStore"/>.</summary>
-    public PostgresChatStore(NpgsqlDataSource dataSource)
+    public PostgresChatStore(NpgsqlDataSource dataSource, TimeProvider? timeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(dataSource);
         _dataSource = dataSource;
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     /// <inheritdoc />
@@ -125,7 +128,6 @@ public sealed class PostgresChatStore : IChatStore
         OrganizationId organizationId,
         RoomId candidateRoomId,
         MemberId callerId,
-        MemberId peerId,
         MemberId directLow,
         MemberId directHigh,
         DateTimeOffset nowUtc,
@@ -445,6 +447,8 @@ public sealed class PostgresChatStore : IChatStore
                 RoomKind roomKind;
                 RoomPostPolicy postPolicy;
                 DateTimeOffset? archivedAt;
+                RoomMemberPermissions memberPermissions;
+                int disappearingSeconds;
 
                 using (NpgsqlCommand lockCmd = new(ChatSql.LockRoomForSend, session.Connection, session.Transaction))
                 {
@@ -464,6 +468,8 @@ public sealed class PostgresChatStore : IChatStore
                         archivedAt = await reader.IsDBNullAsync(3, ct).ConfigureAwait(false)
                             ? null
                             : await reader.GetFieldValueAsync<DateTimeOffset>(3, ct).ConfigureAwait(false);
+                        memberPermissions = (RoomMemberPermissions)reader.GetInt32(4);
+                        disappearingSeconds = reader.GetInt32(5);
                     }
                 }
 
@@ -484,11 +490,17 @@ public sealed class PostgresChatStore : IChatStore
                     return new ChatStoreAppendResult { Status = ChatStoreAppendStatus.NotMember };
                 }
 
-                if (postPolicy == RoomPostPolicy.ModeratorsOnly
-                    && senderMembership.Role == RoomMemberRole.Member)
+                if (request.Kind == MessageKind.User
+                    && ((postPolicy == RoomPostPolicy.ModeratorsOnly && senderMembership.Role == RoomMemberRole.Member)
+                        || (roomKind != RoomKind.Direct && senderMembership.Role == RoomMemberRole.Member && !memberPermissions.HasFlag(RoomMemberPermissions.SendMessages))))
                 {
                     return new ChatStoreAppendResult { Status = ChatStoreAppendStatus.PostForbidden };
                 }
+
+                DateTimeOffset? expiresAtUtc = request.ExpiresAtUtc
+                    ?? (request.Kind == MessageKind.User
+                        ? ChatDomainPolicy.ComputeExpiresAt(disappearingSeconds, request.NowUtc)
+                        : null);
 
                 MemberId? replyTargetSenderId = null;
                 if (request.ReplyToMessageId is { } replyToId)
@@ -533,6 +545,14 @@ public sealed class PostgresChatStore : IChatStore
                     _ = insertCmd.Parameters.AddWithValue(request.Body);
                     _ = insertCmd.Parameters.AddWithValue(request.MentionAll);
                     _ = insertCmd.Parameters.AddWithValue(request.NowUtc);
+                    _ = insertCmd.Parameters.AddWithValue((object?)expiresAtUtc ?? DBNull.Value);
+                    _ = insertCmd.Parameters.AddWithValue(
+                        request.AttachmentObjectId is { } attId ? attId.Value : DBNull.Value);
+                    _ = insertCmd.Parameters.AddWithValue(request.AttachmentFileName);
+                    _ = insertCmd.Parameters.AddWithValue(request.AttachmentContentType);
+                    _ = insertCmd.Parameters.AddWithValue(request.AttachmentSizeBytes);
+                    _ = insertCmd.Parameters.AddWithValue(request.AttachmentWidth);
+                    _ = insertCmd.Parameters.AddWithValue(request.AttachmentHeight);
                     _ = await insertCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
                 }
 
@@ -638,6 +658,13 @@ public sealed class PostgresChatStore : IChatStore
                         MentionIds = appliedMentions,
                         MentionAll = request.MentionAll,
                         CreatedAt = request.NowUtc,
+                        ExpiresAt = expiresAtUtc,
+                        AttachmentObjectId = request.AttachmentObjectId,
+                        AttachmentFileName = request.AttachmentFileName,
+                        AttachmentContentType = request.AttachmentContentType,
+                        AttachmentSizeBytes = request.AttachmentSizeBytes,
+                        AttachmentWidth = request.AttachmentWidth,
+                        AttachmentHeight = request.AttachmentHeight,
                     },
                 };
             }
@@ -727,26 +754,7 @@ public sealed class PostgresChatStore : IChatStore
             {
                 while (await reader.ReadAsync(ct).ConfigureAwait(false))
                 {
-                    MemberId? peerId = await reader.IsDBNullAsync(4, ct).ConfigureAwait(false)
-                        ? null
-                        : new MemberId(reader.GetGuid(4));
-
-                    summaries.Add(new RoomSummaryRecord
-                    {
-                        RoomId = new RoomId(reader.GetGuid(0)),
-                        Kind = (RoomKind)reader.GetInt16(1),
-                        Name = reader.GetString(2),
-                        Topic = reader.GetString(3),
-                        PeerMemberId = peerId,
-                        LastSeq = reader.GetInt64(5),
-                        MetadataVersion = reader.GetInt32(6),
-                        MemberCount = reader.GetInt32(7),
-                        MyRole = (RoomMemberRole)reader.GetInt16(8),
-                        LastReadSeq = reader.GetInt64(9),
-                        MentionCount = reader.GetInt32(10),
-                        UnreadCountCapped = reader.GetInt32(11),
-                        AllMentionCountCapped = reader.GetInt32(12),
-                    });
+                    summaries.Add(await ChatDataReaderMapper.ReadRoomSummaryAsync(reader, ct).ConfigureAwait(false));
                 }
             }
 
@@ -1102,5 +1110,285 @@ public sealed class PostgresChatStore : IChatStore
         }
 
         return messages;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ConversationLabelRecord>> ListMemberLabelsAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        CancellationToken ct = default)
+    {
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            return await ReadMemberLabelsAsync(session, organizationId, memberId, ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<(OpStatus Status, ConversationLabelRecord? Label)> UpsertMemberLabelAsync(
+        ConversationLabelRecord label,
+        bool isCreate,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(label);
+
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenAsync(_dataSource, label.OrganizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            try
+            {
+                if (isCreate)
+                {
+                    using (NpgsqlCommand countCmd = new(ChatSql.CountMemberConversationLabels, session.Connection, session.Transaction))
+                    {
+                        _ = countCmd.Parameters.AddWithValue(label.OrganizationId.Value);
+                        _ = countCmd.Parameters.AddWithValue(label.MemberId.Value);
+                        object? scalar = await countCmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
+                        int existingCount = scalar is int count ? count : 0;
+                        if (existingCount >= ChatDomainPolicy.MaxLabelsPerMember)
+                        {
+                            return (OpStatus.Conflict, null);
+                        }
+                    }
+
+                    using NpgsqlCommand insertCmd = new(ChatSql.InsertConversationLabel, session.Connection, session.Transaction);
+                    _ = insertCmd.Parameters.AddWithValue(label.OrganizationId.Value);
+                    _ = insertCmd.Parameters.AddWithValue(label.MemberId.Value);
+                    _ = insertCmd.Parameters.AddWithValue(label.Id.Value);
+                    _ = insertCmd.Parameters.AddWithValue(label.Name);
+                    _ = insertCmd.Parameters.AddWithValue((short)label.ColorIndex);
+                    _ = insertCmd.Parameters.AddWithValue(label.SortOrder);
+                    _ = insertCmd.Parameters.AddWithValue(label.UpdatedAt);
+                    _ = await insertCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                }
+                else
+                {
+                    using NpgsqlCommand updateCmd = new(ChatSql.UpdateConversationLabel, session.Connection, session.Transaction);
+                    _ = updateCmd.Parameters.AddWithValue(label.OrganizationId.Value);
+                    _ = updateCmd.Parameters.AddWithValue(label.MemberId.Value);
+                    _ = updateCmd.Parameters.AddWithValue(label.Id.Value);
+                    _ = updateCmd.Parameters.AddWithValue(label.Name);
+                    _ = updateCmd.Parameters.AddWithValue((short)label.ColorIndex);
+                    _ = updateCmd.Parameters.AddWithValue(label.SortOrder);
+                    _ = updateCmd.Parameters.AddWithValue(label.UpdatedAt);
+                    int affected = await updateCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                    if (affected == 0)
+                    {
+                        return (OpStatus.NotFound, null);
+                    }
+
+                    using NpgsqlCommand clearRoomsCmd = new(ChatSql.DeleteConversationLabelRooms, session.Connection, session.Transaction);
+                    _ = clearRoomsCmd.Parameters.AddWithValue(label.OrganizationId.Value);
+                    _ = clearRoomsCmd.Parameters.AddWithValue(label.MemberId.Value);
+                    _ = clearRoomsCmd.Parameters.AddWithValue(label.Id.Value);
+                    _ = await clearRoomsCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                }
+
+                if (label.RoomIds.Count > 0)
+                {
+                    Guid[] rawRoomIds = new Guid[label.RoomIds.Count];
+                    for (int i = 0; i < label.RoomIds.Count; i++)
+                    {
+                        rawRoomIds[i] = label.RoomIds[i].Value;
+                    }
+
+                    using NpgsqlCommand insertRoomsCmd = new(ChatSql.InsertConversationLabelRooms, session.Connection, session.Transaction);
+                    _ = insertRoomsCmd.Parameters.AddWithValue(label.OrganizationId.Value);
+                    _ = insertRoomsCmd.Parameters.AddWithValue(label.MemberId.Value);
+                    _ = insertRoomsCmd.Parameters.AddWithValue(label.Id.Value);
+                    _ = insertRoomsCmd.Parameters.Add(new NpgsqlParameter
+                    {
+                        Value = rawRoomIds,
+                        NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Uuid,
+                    });
+                    _ = insertRoomsCmd.Parameters.AddWithValue(label.UpdatedAt);
+                    _ = await insertRoomsCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                }
+
+                IReadOnlyList<ConversationLabelRecord> all = await ReadMemberLabelsAsync(
+                    session,
+                    label.OrganizationId,
+                    label.MemberId,
+                    ct).ConfigureAwait(false);
+                await session.CommitAsync(ct).ConfigureAwait(false);
+
+                ConversationLabelRecord? saved = null;
+                for (int i = 0; i < all.Count; i++)
+                {
+                    if (all[i].Id == label.Id)
+                    {
+                        saved = all[i];
+                        break;
+                    }
+                }
+
+                return saved is null ? (OpStatus.NotFound, null) : (OpStatus.Ok, saved);
+            }
+            catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation)
+            {
+                return (OpStatus.Conflict, null);
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<OpStatus> DeleteMemberLabelAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        LabelId labelId,
+        CancellationToken ct = default)
+    {
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(ChatSql.DeleteConversationLabel, session.Connection, session.Transaction);
+            _ = cmd.Parameters.AddWithValue(organizationId.Value);
+            _ = cmd.Parameters.AddWithValue(memberId.Value);
+            _ = cmd.Parameters.AddWithValue(labelId.Value);
+            int affected = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            if (affected == 0)
+            {
+                return OpStatus.NotFound;
+            }
+
+            await session.CommitAsync(ct).ConfigureAwait(false);
+            return OpStatus.Ok;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<OpStatus> SetRoomMemberLabelsAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        RoomId roomId,
+        IReadOnlyList<LabelId> labelIds,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(labelIds);
+
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            using (NpgsqlCommand memberCmd = new(ChatSql.GetRoomMember, session.Connection, session.Transaction))
+            {
+                _ = memberCmd.Parameters.AddWithValue(organizationId.Value);
+                _ = memberCmd.Parameters.AddWithValue(roomId.Value);
+                _ = memberCmd.Parameters.AddWithValue(memberId.Value);
+
+                NpgsqlDataReader reader = await memberCmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                await using (reader.ConfigureAwait(false))
+                {
+                    if (!await reader.ReadAsync(ct).ConfigureAwait(false))
+                    {
+                        return OpStatus.NotFound;
+                    }
+                }
+            }
+
+            using (NpgsqlCommand deleteCmd = new(ChatSql.DeleteRoomConversationLabels, session.Connection, session.Transaction))
+            {
+                _ = deleteCmd.Parameters.AddWithValue(organizationId.Value);
+                _ = deleteCmd.Parameters.AddWithValue(memberId.Value);
+                _ = deleteCmd.Parameters.AddWithValue(roomId.Value);
+                _ = await deleteCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            if (labelIds.Count > 0)
+            {
+                Guid[] rawLabelIds = new Guid[labelIds.Count];
+                for (int i = 0; i < labelIds.Count; i++)
+                {
+                    rawLabelIds[i] = labelIds[i].Value;
+                }
+
+                using NpgsqlCommand insertCmd = new(ChatSql.InsertRoomConversationLabels, session.Connection, session.Transaction);
+                _ = insertCmd.Parameters.AddWithValue(organizationId.Value);
+                _ = insertCmd.Parameters.AddWithValue(memberId.Value);
+                _ = insertCmd.Parameters.AddWithValue(roomId.Value);
+                _ = insertCmd.Parameters.Add(new NpgsqlParameter
+                {
+                    Value = rawLabelIds,
+                    NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Uuid,
+                });
+                _ = insertCmd.Parameters.AddWithValue(_timeProvider.GetUtcNow());
+                _ = await insertCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            await session.CommitAsync(ct).ConfigureAwait(false);
+            return OpStatus.Ok;
+        }
+    }
+
+    private static async Task<IReadOnlyList<ConversationLabelRecord>> ReadMemberLabelsAsync(
+        OrganizationDbSession session,
+        OrganizationId organizationId,
+        MemberId memberId,
+        CancellationToken ct)
+    {
+        Dictionary<Guid, List<RoomId>> roomsByLabel = [];
+        using (NpgsqlCommand roomsCmd = new(ChatSql.ListMemberLabelRooms, session.Connection, session.Transaction))
+        {
+            _ = roomsCmd.Parameters.AddWithValue(organizationId.Value);
+            _ = roomsCmd.Parameters.AddWithValue(memberId.Value);
+
+            NpgsqlDataReader reader = await roomsCmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    Guid labelGuid = reader.GetGuid(0);
+                    RoomId roomId = new(reader.GetGuid(1));
+                    if (!roomsByLabel.TryGetValue(labelGuid, out List<RoomId>? list))
+                    {
+                        list = [];
+                        roomsByLabel[labelGuid] = list;
+                    }
+
+                    list.Add(roomId);
+                }
+            }
+        }
+
+        List<ConversationLabelRecord> labels = [];
+        using (NpgsqlCommand labelsCmd = new(ChatSql.ListMemberConversationLabels, session.Connection, session.Transaction))
+        {
+            _ = labelsCmd.Parameters.AddWithValue(organizationId.Value);
+            _ = labelsCmd.Parameters.AddWithValue(memberId.Value);
+
+            NpgsqlDataReader reader = await labelsCmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    Guid id = reader.GetGuid(2);
+                    IReadOnlyList<RoomId> roomIds = roomsByLabel.TryGetValue(id, out List<RoomId>? list)
+                        ? list
+                        : [];
+
+                    labels.Add(new ConversationLabelRecord
+                    {
+                        OrganizationId = new OrganizationId(reader.GetGuid(0)),
+                        MemberId = new MemberId(reader.GetGuid(1)),
+                        Id = new LabelId(id),
+                        Name = reader.GetString(3),
+                        ColorIndex = (byte)Math.Clamp((int)reader.GetInt16(4), 0, ChatDomainPolicy.MaxLabelColorIndex),
+                        SortOrder = reader.GetInt32(5),
+                        UpdatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(6, ct).ConfigureAwait(false),
+                        RoomIds = roomIds,
+                    });
+                }
+            }
+        }
+
+        return labels;
     }
 }

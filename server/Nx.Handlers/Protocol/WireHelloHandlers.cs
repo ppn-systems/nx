@@ -7,11 +7,10 @@ using System.Threading.Tasks;
 using Nalix.Abstractions.Networking;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Security;
-using Nalix.Codec.Extensions;
-using Nalix.Codec.Pooling;
 using Nx.Contracts.Common;
 using Nx.Contracts.Common.C2S;
 using Nx.Contracts.Common.S2C;
+using Nx.Handlers.Internal;
 using Nx.Handlers.Session;
 
 namespace Nx.Handlers.Protocol;
@@ -47,8 +46,6 @@ public sealed class WireHelloHandlers
         IPacketSender sender = context.Sender;
         CancellationToken ct = context.CancellationToken;
         ushort clientVersion = context.Packet.ProtocolVersion;
-        ClientPlatform platform = context.Packet.Platform;
-        string build = context.Packet.Build;
 
         if (_registry.HasNegotiated(connection.ConnectionId))
         {
@@ -66,25 +63,19 @@ public sealed class WireHelloHandlers
         // Reset coarse level and user id so a resumed transport connection never bypasses explicit authentication.
         connection.Level = PermissionLevel.ESTABLISHED;
         connection.UserId = string.Empty;
-        _ = _registry.TryMarkNegotiated(connection, platform, build);
+        _ = _registry.TryMarkNegotiated(connection);
 
         await SendReplyAsync(sender, WireHelloStatus.Ok, ct).ConfigureAwait(false);
     }
 
     private static ValueTask SendReplyAsync(IPacketSender sender, WireHelloStatus status, CancellationToken ct)
-    {
-        PacketScope<WireHelloReply> lease = PacketFactory<WireHelloReply>.Acquire();
-        try
-        {
-            WireHelloReply reply = lease.Value;
-            reply.Status = status;
-            reply.RequiredVersion = WireProtocol.Version;
-            return sender.ReplyAsync(reply, ct).DisposeOnCompletionAsync(lease);
-        }
-        catch
-        {
-            lease.Dispose();
-            throw;
-        }
-    }
+        => PacketReplies.ReplyAsync<WireHelloReply, WireHelloStatus>(
+            sender,
+            status,
+            static (reply, s) =>
+            {
+                reply.Status = s;
+                reply.RequiredVersion = WireProtocol.Version;
+            },
+            ct);
 }

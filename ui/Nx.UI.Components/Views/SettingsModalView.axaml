@@ -6,25 +6,192 @@
              x:Class="Nx.UI.Components.Views.SettingsModalView"
              x:DataType="vm:SettingsViewModel">
     <Border Background="{DynamicResource Nx.BackdropScrim}">
-        <Border Width="780"
-                Height="580"
-                MaxWidth="860"
-                MaxHeight="660"
-                HorizontalAlignment="Center"
-                VerticalAlignment="Center"
+        <Border x:Name="SettingsDialogCard"
+                Classes.mobile="{Binding IsCompactLayout}"
                 Background="{DynamicResource Nx.Surface}"
                 BorderBrush="{DynamicResource Nx.BorderStrong}"
-                BorderThickness="1"
-                CornerRadius="12"
-                ClipToBounds="True"
-                BoxShadow="0 24 64 0 #66000000">
-            <Grid ColumnDefinitions="228,*">
-                <!-- Left Settings Navigation Sidebar -->
-                <Border Grid.Column="0"
-                        Background="{DynamicResource Nx.SidebarBg}"
-                        BorderBrush="{DynamicResource Nx.Border}"
-                        BorderThickness="0,0,1,0"
-                        Padding="12,16">
+                ClipToBounds="True">
+            <Border.Styles>
+                <Style Selector="Border#SettingsDialogCard:not(.mobile)">
+                    <Setter Property="Width" Value="780" />
+                    <Setter Property="Height" Value="580" />
+                    <Setter Property="MaxWidth" Value="860" />
+                    <Setter Property="MaxHeight" Value="660" />
+                    <Setter Property="HorizontalAlignment" Value="Center" />
+                    <Setter Property="VerticalAlignment" Value="Center" />
+                    <Setter Property="CornerRadius" Value="12" />
+                    <Setter Property="BorderThickness" Value="1" />
+                    <Setter Property="BoxShadow" Value="0 24 64 0 #66000000" />
+                </Style>
+                <Style Selector="Border#SettingsDialogCard.mobile">
+                    <Setter Property="HorizontalAlignment" Value="Stretch" />
+                    <Setter Property="VerticalAlignment" Value="Stretch" />
+                    <Setter Property="CornerRadius" Value="0" />
+                    <Setter Property="BorderThickness" Value="0" />
+                </Style>
+            </Border.Styles>
+            <Grid>
+                <!-- Mobile Step 1: Full-Screen Settings Category List -->
+                <Grid x:Name="MobileSettingsCategoryPane"
+                      RowDefinitions="Auto,*"
+                      Background="{DynamicResource Nx.Surface}"
+                      IsVisible="{Binding IsMobileCategoryMenuVisible}">
+                    <Border Grid.Row="0"
+                            Height="54"
+                            Background="{DynamicResource Nx.RailBg}"
+                            BorderBrush="{DynamicResource Nx.Border}"
+                            BorderThickness="0,0,0,1"
+                            Padding="10,0,14,0">
+                        <Grid ColumnDefinitions="Auto,*">
+                            <Button Grid.Column="0"
+                                    Command="{Binding CloseCommand}"
+                                    AutomationProperties.Name="{Binding L.BackTooltip}"
+                                    Width="36"
+                                    Height="36"
+                                    Padding="0"
+                                    CornerRadius="8"
+                                    Background="Transparent"
+                                    Foreground="{DynamicResource Nx.TextPrimary}">
+                                <PathIcon Data="{DynamicResource Nx.Icon.ChevronLeft}" Width="20" Height="20" />
+                            </Button>
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding L.SettingsModalTitle}"
+                                       FontSize="17"
+                                       FontWeight="Bold"
+                                       Margin="6,0,0,0"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource Nx.TextPrimary}" />
+                        </Grid>
+                    </Border>
+
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                        <StackPanel Spacing="8" Margin="0,0,0,24">
+                            <!-- Group 1: Account & Privacy -->
+                            <Border Background="{DynamicResource Nx.SidebarBg}">
+                                <StackPanel>
+                                    <Button Command="{Binding SelectSectionCommand}" CommandParameter="{x:Static core:SettingsSection.AccountSecurity}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="16,14" Background="Transparent">
+                                        <Grid ColumnDefinitions="26,12,*,Auto">
+                                            <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.ShieldCheck}" Width="19" Height="19" Foreground="{DynamicResource Nx.Accent}" />
+                                            <TextBlock Grid.Column="2" Text="{Binding L.SettingsNavAccount}" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            <PathIcon Grid.Column="3" Data="{DynamicResource Nx.Icon.ChevronRight}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextMuted}" />
+                                        </Grid>
+                                    </Button>
+                                    <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="54,0,0,0" />
+                                    <Button Command="{Binding SelectSectionCommand}" CommandParameter="{x:Static core:SettingsSection.Privacy}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="16,14" Background="Transparent">
+                                        <Grid ColumnDefinitions="26,12,*,Auto">
+                                            <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.Lock}" Width="19" Height="19" Foreground="{DynamicResource Nx.Accent}" />
+                                            <TextBlock Grid.Column="2" Text="{Binding L.SettingsNavPrivacy}" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            <PathIcon Grid.Column="3" Data="{DynamicResource Nx.Icon.ChevronRight}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextMuted}" />
+                                        </Grid>
+                                    </Button>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Group 2: Storage & Sync -->
+                            <Border Background="{DynamicResource Nx.SidebarBg}">
+                                <StackPanel>
+                                    <Button Command="{Binding SelectSectionCommand}" CommandParameter="{x:Static core:SettingsSection.Storage}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="16,14" Background="Transparent">
+                                        <Grid ColumnDefinitions="26,12,*,Auto">
+                                            <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.Database}" Width="19" Height="19" Foreground="{DynamicResource Nx.Accent}" />
+                                            <TextBlock Grid.Column="2" Text="{Binding L.SettingsNavStorage}" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            <PathIcon Grid.Column="3" Data="{DynamicResource Nx.Icon.ChevronRight}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextMuted}" />
+                                        </Grid>
+                                    </Button>
+                                    <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="54,0,0,0" />
+                                    <Button Command="{Binding SelectSectionCommand}" CommandParameter="{x:Static core:SettingsSection.Sync}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="16,14" Background="Transparent">
+                                        <Grid ColumnDefinitions="26,12,*,Auto">
+                                            <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.Sync}" Width="19" Height="19" Foreground="{DynamicResource Nx.Accent}" />
+                                            <TextBlock Grid.Column="2" Text="{Binding L.SettingsNavSync}" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            <PathIcon Grid.Column="3" Data="{DynamicResource Nx.Icon.ChevronRight}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextMuted}" />
+                                        </Grid>
+                                    </Button>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Group 3: App Preferences -->
+                            <Border Background="{DynamicResource Nx.SidebarBg}">
+                                <StackPanel>
+                                    <Button Command="{Binding SelectSectionCommand}" CommandParameter="{x:Static core:SettingsSection.Notification}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="16,14" Background="Transparent">
+                                        <Grid ColumnDefinitions="26,12,*,Auto">
+                                            <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.Bell}" Width="19" Height="19" Foreground="{DynamicResource Nx.Accent}" />
+                                            <TextBlock Grid.Column="2" Text="{Binding L.SettingsNavNotification}" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            <PathIcon Grid.Column="3" Data="{DynamicResource Nx.Icon.ChevronRight}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextMuted}" />
+                                        </Grid>
+                                    </Button>
+                                    <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="54,0,0,0" />
+                                    <Button Command="{Binding SelectSectionCommand}" CommandParameter="{x:Static core:SettingsSection.Message}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="16,14" Background="Transparent">
+                                        <Grid ColumnDefinitions="26,12,*,Auto">
+                                            <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.Chat}" Width="19" Height="19" Foreground="{DynamicResource Nx.Accent}" />
+                                            <TextBlock Grid.Column="2" Text="{Binding L.SettingsNavMessage}" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            <PathIcon Grid.Column="3" Data="{DynamicResource Nx.Icon.ChevronRight}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextMuted}" />
+                                        </Grid>
+                                    </Button>
+                                    <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="54,0,0,0" />
+                                    <Button Command="{Binding SelectSectionCommand}" CommandParameter="{x:Static core:SettingsSection.Utilities}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="16,14" Background="Transparent">
+                                        <Grid ColumnDefinitions="26,12,*,Auto">
+                                            <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.Sliders}" Width="19" Height="19" Foreground="{DynamicResource Nx.Accent}" />
+                                            <TextBlock Grid.Column="2" Text="{Binding L.SettingsNavUtilities}" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            <PathIcon Grid.Column="3" Data="{DynamicResource Nx.Icon.ChevronRight}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextMuted}" />
+                                        </Grid>
+                                    </Button>
+                                    <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="54,0,0,0" />
+                                    <Button Command="{Binding SelectSectionCommand}" CommandParameter="{x:Static core:SettingsSection.Theme}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="16,14" Background="Transparent">
+                                        <Grid ColumnDefinitions="26,12,*,Auto">
+                                            <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.Palette}" Width="19" Height="19" Foreground="{DynamicResource Nx.Accent}" />
+                                            <TextBlock Grid.Column="2" Text="{Binding L.SettingsNavTheme}" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            <PathIcon Grid.Column="3" Data="{DynamicResource Nx.Icon.ChevronRight}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextMuted}" />
+                                        </Grid>
+                                    </Button>
+                                    <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="54,0,0,0" />
+                                    <Button Command="{Binding SelectSectionCommand}" CommandParameter="{x:Static core:SettingsSection.General}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="16,14" Background="Transparent">
+                                        <Grid ColumnDefinitions="26,12,*,Auto">
+                                            <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.Settings}" Width="19" Height="19" Foreground="{DynamicResource Nx.Accent}" />
+                                            <TextBlock Grid.Column="2" Text="{Binding L.SettingsNavGeneral}" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            <PathIcon Grid.Column="3" Data="{DynamicResource Nx.Icon.ChevronRight}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextMuted}" />
+                                        </Grid>
+                                    </Button>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Group 4: Switch Account & Full-Width Log Out Pill -->
+                            <Border Background="{DynamicResource Nx.SidebarBg}">
+                                <Button Command="{Binding SwitchAccountFromMobileCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="16,14" Background="Transparent">
+                                    <Grid ColumnDefinitions="26,12,*,Auto">
+                                        <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.Globe}" Width="19" Height="19" Foreground="{DynamicResource Nx.Accent}" />
+                                        <TextBlock Grid.Column="2" Text="{Binding L.MobileSettingsSwitchAccount}" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                        <PathIcon Grid.Column="3" Data="{DynamicResource Nx.Icon.ChevronRight}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextMuted}" />
+                                    </Grid>
+                                </Button>
+                            </Border>
+
+                            <Button x:Name="MobileSettingsLogoutButton"
+                                    Command="{Binding SignOutFromMobileCommand}"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Center"
+                                    Margin="16,8,16,0"
+                                    Padding="16,12"
+                                    CornerRadius="999"
+                                    Background="{DynamicResource Nx.SurfacePill}"
+                                    Foreground="{DynamicResource Nx.TextPrimary}">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <PathIcon Data="{DynamicResource Nx.Icon.SignOut}" Width="18" Height="18" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding L.MobileSettingsLogoutButton}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+
+                <!-- Desktop 2-Column Layout OR Mobile Step 2 Detail Pane -->
+                <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding IsSettingsDetailPaneVisible}">
+                    <!-- Left Settings Navigation Sidebar (Desktop Only) -->
+                    <Border Grid.Column="0"
+                            Width="228"
+                            IsVisible="{Binding !IsCompactLayout}"
+                            Background="{DynamicResource Nx.SidebarBg}"
+                            BorderBrush="{DynamicResource Nx.Border}"
+                            BorderThickness="0,0,1,0"
+                            Padding="12,16">
                     <StackPanel Spacing="4">
                         <TextBlock Text="{Binding L.SettingsModalTitle}"
                                    FontSize="17"
@@ -243,7 +410,40 @@
 
                 <!-- Right Content Pane -->
                 <Grid Grid.Column="1" RowDefinitions="Auto,*">
+                    <!-- Mobile Step 2 Back Header -->
+                    <Border Grid.Row="0"
+                            Height="54"
+                            IsVisible="{Binding IsCompactLayout}"
+                            Background="{DynamicResource Nx.RailBg}"
+                            BorderBrush="{DynamicResource Nx.Border}"
+                            BorderThickness="0,0,0,1"
+                            Padding="10,0,14,0">
+                        <Grid ColumnDefinitions="Auto,*">
+                            <Button x:Name="MobileSettingsDetailBackButton"
+                                    Grid.Column="0"
+                                    Command="{Binding BackToMobileMenuCommand}"
+                                    AutomationProperties.Name="{Binding L.BackTooltip}"
+                                    Width="36"
+                                    Height="36"
+                                    Padding="0"
+                                    CornerRadius="8"
+                                    Background="Transparent"
+                                    Foreground="{DynamicResource Nx.TextPrimary}">
+                                <PathIcon Data="{DynamicResource Nx.Icon.ChevronLeft}" Width="20" Height="20" />
+                            </Button>
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding ActiveSectionTitle}"
+                                       FontSize="16.5"
+                                       FontWeight="Bold"
+                                       Margin="6,0,0,0"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource Nx.TextPrimary}" />
+                        </Grid>
+                    </Border>
+
+                    <!-- Desktop Modal Close X -->
                     <Button Grid.Row="0"
+                            IsVisible="{Binding !IsCompactLayout}"
                             Command="{Binding CloseCommand}"
                             AutomationProperties.Name="{Binding L.CloseButton}"
                             HorizontalAlignment="Right"
@@ -343,7 +543,7 @@
                                     <Grid ColumnDefinitions="Auto,14,*">
                                         <controls:AvatarBadgeControl Grid.Column="0"
                                                                      Initials="{Binding AccountInitials}"
-                                                                     ColorIndex="0"
+                                                                     ColorIndex="{Binding AccountColorIndex}"
                                                                      IsOnline="{Binding ShowOnlineStatus}"
                                                                      AvatarSize="48"
                                                                      InitialsFontSize="16" />
@@ -374,43 +574,133 @@
                                         BorderThickness="1"
                                         CornerRadius="10"
                                         Padding="16,10">
-                                    <Grid ColumnDefinitions="*,Auto">
-                                        <TextBlock Grid.Column="0"
-                                                   Text="{Binding L.SettingsLockOnIdleLabel}"
-                                                   FontSize="13.5"
-                                                   VerticalAlignment="Center"
-                                                   Foreground="{DynamicResource Nx.TextPrimary}" />
-                                        <ToggleSwitch Grid.Column="1"
-                                                      IsChecked="{Binding LockOnIdle, Mode=TwoWay}"
-                                                      OnContent=""
-                                                      OffContent="" />
-                                    </Grid>
+                                    <StackPanel Spacing="4">
+                                        <Grid ColumnDefinitions="*,Auto" Margin="0,4">
+                                            <TextBlock Grid.Column="0"
+                                                       Text="{Binding L.SettingsLockOnIdleLabel}"
+                                                       FontSize="13.5"
+                                                       VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            <ToggleSwitch Grid.Column="1"
+                                                          IsChecked="{Binding LockOnIdle, Mode=TwoWay}"
+                                                          OnContent=""
+                                                          OffContent="" />
+                                        </Grid>
+
+                                        <Border Height="1" Background="{DynamicResource Nx.Border}" />
+
+                                        <Grid ColumnDefinitions="*,12,Auto" Margin="0,6,0,4">
+                                            <TextBlock Grid.Column="0"
+                                                       Text="{Binding L.SettingsLockSessionRowLabel}"
+                                                       FontSize="13.5"
+                                                       VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            <Button Grid.Column="2"
+                                                    Command="{Binding LockNowCommand}"
+                                                    Content="{Binding L.SettingsLockNowButton}"
+                                                    Padding="14,7"
+                                                    CornerRadius="7"
+                                                    FontSize="12.5"
+                                                    FontWeight="SemiBold"
+                                                    Background="{DynamicResource Nx.SurfacePill}"
+                                                    Foreground="{DynamicResource Nx.TextPrimary}" />
+                                        </Grid>
+                                    </StackPanel>
                                 </Border>
 
-                                <WrapPanel Orientation="Horizontal" Margin="0,4,0,0">
-                                    <Button Command="{Binding LockNowCommand}"
-                                            Content="{Binding L.SettingsLockNowButton}"
-                                            Margin="0,0,10,8"
-                                            Padding="14,9"
-                                            CornerRadius="8"
-                                            Background="{DynamicResource Nx.SurfacePill}"
-                                            Foreground="{DynamicResource Nx.TextPrimary}" />
-                                    <Button Command="{Binding AddWorkspaceCommand}"
-                                            Content="{Binding L.SettingsAddWorkspaceButton}"
-                                            Margin="0,0,10,8"
-                                            Padding="14,9"
-                                            CornerRadius="8"
-                                            Background="{DynamicResource Nx.SurfacePill}"
-                                            Foreground="{DynamicResource Nx.TextPrimary}" />
-                                    <Button Command="{Binding SignOutCommand}"
-                                            Content="{Binding L.RailSignOutTooltip}"
-                                            Margin="0,0,0,8"
-                                            Padding="14,9"
-                                            CornerRadius="8"
-                                            FontWeight="SemiBold"
-                                            Background="{DynamicResource Nx.DangerBg}"
-                                            Foreground="{DynamicResource Nx.Danger}" />
-                                </WrapPanel>
+                                <TextBlock Text="{Binding L.SettingsPasswordHeader}"
+                                           FontSize="14"
+                                           FontWeight="Bold"
+                                           Margin="0,4,0,0"
+                                           Foreground="{DynamicResource Nx.TextPrimary}" />
+
+                                <Border Background="{DynamicResource Nx.SurfaceRaised}"
+                                        BorderBrush="{DynamicResource Nx.Border}"
+                                        BorderThickness="1"
+                                        CornerRadius="10"
+                                        Padding="16">
+                                    <StackPanel Spacing="12">
+                                        <StackPanel Spacing="5">
+                                            <TextBlock Text="{Binding L.SettingsCurrentPasswordLabel}"
+                                                       FontSize="12.5"
+                                                       Foreground="{DynamicResource Nx.TextSecondary}" />
+                                            <TextBox Text="{Binding CurrentPasswordInput, Mode=TwoWay}"
+                                                     PasswordChar="●"
+                                                     Padding="11,8"
+                                                     CornerRadius="8"
+                                                     Background="{DynamicResource Nx.Surface}"
+                                                     BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                                     Foreground="{DynamicResource Nx.TextPrimary}" />
+                                        </StackPanel>
+
+                                        <StackPanel Spacing="5">
+                                            <TextBlock Text="{Binding L.SettingsNewPasswordLabel}"
+                                                       FontSize="12.5"
+                                                       Foreground="{DynamicResource Nx.TextSecondary}" />
+                                            <TextBox Text="{Binding NewPasswordInput, Mode=TwoWay}"
+                                                     PasswordChar="●"
+                                                     PlaceholderText="{Binding L.SettingsNewPasswordPlaceholder}"
+                                                     Padding="11,8"
+                                                     CornerRadius="8"
+                                                     Background="{DynamicResource Nx.Surface}"
+                                                     BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                                     Foreground="{DynamicResource Nx.TextPrimary}" />
+                                        </StackPanel>
+
+                                        <StackPanel Spacing="5">
+                                            <TextBlock Text="{Binding L.SettingsConfirmPasswordLabel}"
+                                                       FontSize="12.5"
+                                                       Foreground="{DynamicResource Nx.TextSecondary}" />
+                                            <TextBox Text="{Binding ConfirmNewPasswordInput, Mode=TwoWay}"
+                                                     PasswordChar="●"
+                                                     Padding="11,8"
+                                                     CornerRadius="8"
+                                                     Background="{DynamicResource Nx.Surface}"
+                                                     BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                                     Foreground="{DynamicResource Nx.TextPrimary}" />
+                                        </StackPanel>
+
+                                        <Grid ColumnDefinitions="*,Auto" Margin="0,2">
+                                            <TextBlock Grid.Column="0"
+                                                       Text="{Binding L.SettingsRevokeOtherSessionsLabel}"
+                                                       FontSize="13.5"
+                                                       VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            <ToggleSwitch Grid.Column="1"
+                                                          IsChecked="{Binding RevokeOtherSessionsOnPasswordChange, Mode=TwoWay}"
+                                                          OnContent=""
+                                                          OffContent="" />
+                                        </Grid>
+
+                                        <Grid ColumnDefinitions="*,12,Auto">
+                                            <TextBlock Grid.Column="0"
+                                                       Text="{Binding PasswordChangeFeedback}"
+                                                       IsVisible="{Binding HasPasswordChangeFeedback}"
+                                                       FontSize="12.5"
+                                                       TextWrapping="Wrap"
+                                                       VerticalAlignment="Center"
+                                                       Classes.ok="{Binding IsPasswordChangeSucceeded}">
+                                                <TextBlock.Styles>
+                                                    <Style Selector="TextBlock">
+                                                        <Setter Property="Foreground" Value="{DynamicResource Nx.Danger}" />
+                                                    </Style>
+                                                    <Style Selector="TextBlock.ok">
+                                                        <Setter Property="Foreground" Value="{DynamicResource Nx.Online}" />
+                                                    </Style>
+                                                </TextBlock.Styles>
+                                            </TextBlock>
+                                            <Button Grid.Column="2"
+                                                    Command="{Binding ChangePasswordCommand}"
+                                                    Content="{Binding L.SettingsChangePasswordButton}"
+                                                    Padding="16,8"
+                                                    CornerRadius="8"
+                                                    FontSize="13"
+                                                    FontWeight="SemiBold"
+                                                    Background="{DynamicResource Nx.Accent}"
+                                                    Foreground="{DynamicResource Nx.TextOnAccent}" />
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
                             </StackPanel>
 
                             <!-- 3. Privacy -->
@@ -462,6 +752,24 @@
                                                        Foreground="{DynamicResource Nx.TextPrimary}" />
                                             <ToggleSwitch Grid.Column="1"
                                                           IsChecked="{Binding SendTypingIndicator, Mode=TwoWay}"
+                                                          OnContent=""
+                                                          OffContent="" />
+                                        </Grid>
+
+                                        <Border Height="1" Background="{DynamicResource Nx.Border}" />
+
+                                        <Grid ColumnDefinitions="*,12,Auto" Margin="0,8">
+                                            <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding L.SettingsAllowStrangerMessagesLabel}"
+                                                           FontSize="13.5"
+                                                           Foreground="{DynamicResource Nx.TextPrimary}" />
+                                                <TextBlock Text="{Binding L.SettingsAllowStrangerMessagesHint}"
+                                                           FontSize="12"
+                                                           TextWrapping="Wrap"
+                                                           Foreground="{DynamicResource Nx.TextMuted}" />
+                                            </StackPanel>
+                                            <ToggleSwitch Grid.Column="2"
+                                                          IsChecked="{Binding AllowStrangerMessages, Mode=TwoWay}"
                                                           OnContent=""
                                                           OffContent="" />
                                         </Grid>
@@ -547,8 +855,8 @@
 
                                     <!-- 3-Segment Horizontal Storage Bar -->
                                     <Border Height="10"
-                                            Width="460"
-                                            HorizontalAlignment="Left"
+                                            MaxWidth="460"
+                                            HorizontalAlignment="Stretch"
                                             CornerRadius="5"
                                             ClipToBounds="True"
                                             Background="{DynamicResource Nx.SurfacePill}">
@@ -559,7 +867,7 @@
                                         </StackPanel>
                                     </Border>
 
-                                    <Grid ColumnDefinitions="Auto,16,Auto,*,Auto" Width="460" HorizontalAlignment="Left">
+                                    <Grid ColumnDefinitions="Auto,16,Auto,*,Auto" MaxWidth="460" HorizontalAlignment="Stretch">
                                         <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6">
                                             <Border Width="9" Height="9" CornerRadius="2" Background="#0068FF" VerticalAlignment="Center" />
                                             <TextBlock Text="{Binding L.SettingsStorageLegendApp}" FontSize="12" Foreground="{DynamicResource Nx.TextSecondary}" />
@@ -1146,6 +1454,7 @@
                         </StackPanel>
                     </ScrollViewer>
                 </Grid>
+            </Grid>
             </Grid>
         </Border>
     </Border>

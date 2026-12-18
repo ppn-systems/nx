@@ -1,0 +1,70 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             x:Class="Nx.UI.Components.Views.AddRoomMembersModalView"
+             x:DataType="vm:WorkspaceViewModel">
+    <Border Background="{DynamicResource Nx.BackdropScrim}"
+            PointerPressed="OnBackdropPointerPressed">
+        <Border MaxWidth="420"
+                MaxHeight="580"
+                Margin="16"
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Center"
+                Background="{DynamicResource Nx.SidebarBg}"
+                BorderBrush="{DynamicResource Nx.BorderStrong}"
+                BorderThickness="1"
+                CornerRadius="12"
+                BoxShadow="0 16 40 0 #66000000">
+            <Grid RowDefinitions="Auto,Auto,*,Auto">
+                <Border Grid.Row="0" Padding="16,12" BorderBrush="{DynamicResource Nx.Border}" BorderThickness="0,0,0,1">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Text="{Binding L.AddMembersModalTitle}" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
+                        <Button Grid.Column="1" Command="{Binding CloseAddMembersCommand}" Width="28" Height="28" Padding="0" CornerRadius="6" Background="Transparent">
+                            <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
+                        </Button>
+                    </Grid>
+                </Border>
+                <Border Grid.Row="1" Padding="16,10">
+                    <TextBox Text="{Binding AddMembersSearchQuery, Mode=TwoWay}" PlaceholderText="{Binding L.AddMembersSearchPlaceholder}" />
+                </Border>
+                <ScrollViewer Grid.Row="2" Padding="12,0,12,8" VerticalScrollBarVisibility="Auto">
+                    <ItemsControl ItemsSource="{Binding AddMemberCandidates}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:AddMemberCandidateViewModel">
+                                <Button Command="{Binding ToggleSelectCommand}"
+                                        IsEnabled="{Binding CanSelect}"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Stretch"
+                                        Padding="8,7"
+                                        Margin="0,1"
+                                        CornerRadius="8"
+                                        Background="Transparent">
+                                    <Grid ColumnDefinitions="Auto,10,Auto,10,*,Auto">
+                                        <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected, Mode=TwoWay}" IsEnabled="{Binding CanSelect}" />
+                                        <controls:AvatarBadgeControl Grid.Column="2" Initials="{Binding Initials}" ColorIndex="{Binding ColorIndex}" AvatarSize="34" InitialsFontSize="12" />
+                                        <StackPanel Grid.Column="4" VerticalAlignment="Center" Spacing="1">
+                                            <TextBlock Text="{Binding DisplayName}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            <TextBlock Text="{Binding RoleLabel}" FontSize="11.5" Foreground="{DynamicResource Nx.TextMuted}" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="5" Text="{Binding JoinedLabel}" IsVisible="{Binding IsAlreadyJoined}" FontSize="11.5" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />
+                                    </Grid>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+                <Border Grid.Row="3" Padding="16,12" BorderBrush="{DynamicResource Nx.Border}" BorderThickness="0,1,0,0">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
+                        <Button Command="{Binding CloseAddMembersCommand}" Padding="14,8" CornerRadius="8" Background="{DynamicResource Nx.Elevated}">
+                            <TextBlock Text="{Binding L.CancelButton}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+                        </Button>
+                        <Button Command="{Binding ConfirmAddMembersCommand}" IsEnabled="{Binding CanConfirmAddMembers}" Padding="14,8" CornerRadius="8" Background="{DynamicResource Nx.Accent}">
+                            <TextBlock Text="{Binding L.AddMembersConfirmButton}" FontSize="13" FontWeight="SemiBold" Foreground="#FFFFFF" />
+                        </Button>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+    </Border>
+</UserControl>

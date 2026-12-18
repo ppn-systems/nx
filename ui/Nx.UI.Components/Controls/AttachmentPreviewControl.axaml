@@ -1,99 +1,176 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:tl="clr-namespace:Nx.UI.ViewModels.Timeline;assembly=Nx.UI.ViewModels"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             xmlns:conv="clr-namespace:Nx.UI.Components.Converters"
              x:Class="Nx.UI.Components.Controls.AttachmentPreviewControl"
              x:DataType="tl:MessageEntryViewModel">
-    <Border IsVisible="{Binding HasAttachment}"
-            Classes="att-root"
-            Classes.mine="{Binding IsOutgoing}"
-            BorderThickness="1"
-            CornerRadius="8"
-            Padding="10,8">
-        <Border.Styles>
-            <Style Selector="Border.att-root">
-                <Setter Property="Background" Value="{DynamicResource Nx.QuoteBgOther}" />
-                <Setter Property="BorderBrush" Value="{DynamicResource Nx.Border}" />
-            </Style>
-            <Style Selector="Border.att-root.mine">
-                <Setter Property="Background" Value="{DynamicResource Nx.QuoteBgMine}" />
-                <Setter Property="BorderBrush" Value="{DynamicResource Nx.BubbleMineBorder}" />
-            </Style>
-            <Style Selector="Border.att-root PathIcon.att-icon">
-                <Setter Property="Foreground" Value="{DynamicResource Nx.Accent}" />
-            </Style>
-            <Style Selector="Border.att-root.mine PathIcon.att-icon">
-                <Setter Property="Foreground" Value="{DynamicResource Nx.BubbleMineText}" />
-            </Style>
-            <Style Selector="Border.att-root TextBlock.att-name">
-                <Setter Property="Foreground" Value="{DynamicResource Nx.TextPrimary}" />
-            </Style>
-            <Style Selector="Border.att-root.mine TextBlock.att-name">
-                <Setter Property="Foreground" Value="{DynamicResource Nx.BubbleMineText}" />
-            </Style>
-            <Style Selector="Border.att-root TextBlock.att-size">
-                <Setter Property="Foreground" Value="{DynamicResource Nx.TextMuted}" />
-            </Style>
-            <Style Selector="Border.att-root.mine TextBlock.att-size">
-                <Setter Property="Foreground" Value="{DynamicResource Nx.BubbleMineMuted}" />
-            </Style>
-            <Style Selector="Border.att-root Button.att-load">
-                <Setter Property="Background" Value="{DynamicResource Nx.AccentSoft}" />
-            </Style>
-            <Style Selector="Border.att-root.mine Button.att-load">
-                <Setter Property="Background" Value="{DynamicResource Nx.SurfaceRaised}" />
-            </Style>
-        </Border.Styles>
-        <StackPanel Spacing="6">
-            <Grid ColumnDefinitions="Auto,8,*,8,Auto">
-                <PathIcon Grid.Column="0"
-                          Classes="att-icon"
-                          Data="{DynamicResource Nx.Icon.Image}"
-                          Width="16"
-                          Height="16"
-                          VerticalAlignment="Center" />
-                <StackPanel Grid.Column="2" Spacing="1">
-                    <TextBlock Classes="att-name"
-                               Text="{Binding AttachmentFileName}"
-                               FontSize="12.5"
-                               FontWeight="SemiBold"
-                               TextTrimming="CharacterEllipsis" />
-                    <TextBlock Classes="att-size"
-                               Text="{Binding AttachmentSizeLabel}"
-                               FontSize="11" />
-                </StackPanel>
-                <Button Grid.Column="4"
-                        Classes="att-load"
-                        IsVisible="{Binding ShowAttachmentLoadButton}"
-                        Command="{Binding LoadAttachmentPreviewCommand}"
-                        Content="{Binding LoadPreviewButtonLabel}"
-                        Padding="10,5"
-                        CornerRadius="6"
-                        FontSize="11.5"
-                        FontWeight="SemiBold"
-                        Foreground="{DynamicResource Nx.Accent}" />
+    <StackPanel IsVisible="{Binding HasAttachment}"
+                MinWidth="260"
+                MaxWidth="344"
+                Spacing="10">
+        <!-- 1. Top Rounded Preview Area (Photo Thumbnail OR Zalo Stacked-Document Placeholder Canvas) -->
+        <Border CornerRadius="8"
+                ClipToBounds="True"
+                Background="{DynamicResource Nx.AttachmentPreviewCanvasBg}">
+            <Grid>
+                <!-- Loaded Image Preview -->
+                <Button Command="{Binding PrimaryAttachmentCardActionCommand}"
+                        IsVisible="{Binding ShowRenderedImagePreview}"
+                        ToolTip.Tip="{Binding OpenImagePreviewTooltip}"
+                        Cursor="Hand"
+                        Padding="0"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Center"
+                        Background="Transparent"
+                        BorderThickness="0">
+                    <Image Source="{Binding AttachmentImageBytes, Converter={x:Static conv:ByteArrayToBitmapConverter.Instance}}"
+                           MaxHeight="220"
+                           Stretch="Uniform" />
+                </Button>
+
+                <!-- Document / Cloud Placeholder Canvas (Zalo Desktop Style) -->
+                <Button Command="{Binding PrimaryAttachmentCardActionCommand}"
+                        IsVisible="{Binding ShowDocumentPlaceholderCard}"
+                        Cursor="Hand"
+                        Height="172"
+                        Padding="0"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Center"
+                        VerticalContentAlignment="Center"
+                        Background="Transparent"
+                        BorderThickness="0">
+                    <Grid Width="136" Height="116" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <!-- Subtle background sparkles matching Zalo document preview art -->
+                        <Ellipse Width="3" Height="3" Fill="#8893A0" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="18,22,0,0" />
+                        <Ellipse Width="2.5" Height="2.5" Fill="#9CA6B2" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,28,16,0" />
+                        <Ellipse Width="3" Height="3" Fill="#8893A0" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,14,24" />
+                        <Ellipse Width="2.5" Height="2.5" Fill="#9CA6B2" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="14,0,0,30" />
+
+                        <!-- Back Stacked Page (Left) -->
+                        <Border Width="48"
+                                Height="64"
+                                CornerRadius="4"
+                                Background="#B4BBC4"
+                                BorderBrush="#9FA7B2"
+                                BorderThickness="1"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Margin="-16,6,0,0" />
+
+                        <!-- Middle Stacked Page (Right) -->
+                        <Border Width="48"
+                                Height="64"
+                                CornerRadius="4"
+                                Background="#BCC3CC"
+                                BorderBrush="#A6AEB9"
+                                BorderThickness="1"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Margin="16,-6,0,0" />
+
+                        <!-- Front Stacked Page -->
+                        <Border Width="52"
+                                Height="68"
+                                CornerRadius="5"
+                                Background="#C5CCD4"
+                                BorderBrush="#A8B0BB"
+                                BorderThickness="1.2"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center">
+                            <StackPanel Margin="8,11,8,8" Spacing="6">
+                                <Border Height="5" Width="22" CornerRadius="2" Background="#A2AAB5" HorizontalAlignment="Left" />
+                                <Border Height="22" CornerRadius="3" Background="#A2AAB5" />
+                                <Border Height="4" Width="28" CornerRadius="2" Background="#ACB4BF" HorizontalAlignment="Left" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </Button>
             </Grid>
-            <Border IsVisible="{Binding IsAttachmentPreviewLoaded}"
-                    Background="{DynamicResource Nx.SurfaceRaised}"
-                    BorderBrush="{DynamicResource Nx.Border}"
-                    BorderThickness="1"
-                    CornerRadius="7"
-                    Padding="10,8">
-                <StackPanel Spacing="3">
-                    <TextBlock Text="{Binding AttachmentBadgeLabel}"
-                               FontSize="10"
-                               FontWeight="Bold"
-                               Foreground="{DynamicResource Nx.Accent}" />
-                    <TextBlock Text="{Binding AttachmentPreviewTitle}"
-                               FontSize="12.5"
-                               FontWeight="SemiBold"
-                               TextWrapping="Wrap"
-                               Foreground="{DynamicResource Nx.TextPrimary}" />
-                    <TextBlock Text="{Binding AttachmentPreviewSummary}"
-                               FontSize="11.5"
-                               TextWrapping="Wrap"
-                               Foreground="{DynamicResource Nx.TextMuted}" />
+        </Border>
+
+        <!-- 2. Bottom File Info + Cloud Status + Folder/Download Action Buttons -->
+        <Grid ColumnDefinitions="Auto,10,*,8,Auto">
+            <controls:FileTypeBadgeControl Grid.Column="0"
+                                           BadgeKind="{Binding AttachmentBadgeKind}"
+                                           BadgeText="{Binding AttachmentExtensionBadgeText}"
+                                           VerticalAlignment="Center" />
+
+            <StackPanel Grid.Column="2" Spacing="3" VerticalAlignment="Center">
+                <TextBlock Text="{Binding AttachmentDisplayFileName}"
+                           ToolTip.Tip="{Binding AttachmentFileName}"
+                           FontSize="13.5"
+                           FontWeight="Bold"
+                           TextTrimming="CharacterEllipsis"
+                           Foreground="{DynamicResource Nx.TextPrimary}" />
+
+                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding AttachmentSizeLabel}"
+                               FontSize="12"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource Nx.BubbleMineMuted}" />
+
+                    <Grid VerticalAlignment="Center">
+                        <PathIcon Data="{DynamicResource Nx.Icon.CloudCheck}"
+                                  IsVisible="{Binding !IsAttachmentSavedLocally}"
+                                  Width="13"
+                                  Height="13"
+                                  Foreground="{DynamicResource Nx.BubbleMineMuted}" />
+                        <PathIcon Data="{DynamicResource Nx.Icon.Check}"
+                                  IsVisible="{Binding IsAttachmentSavedLocally}"
+                                  Width="12"
+                                  Height="12"
+                                  Foreground="{DynamicResource Nx.Online}" />
+                    </Grid>
+
+                    <TextBlock Text="{Binding AttachmentStorageStatusText}"
+                               FontSize="12"
+                               TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource Nx.BubbleMineMuted}" />
                 </StackPanel>
-            </Border>
-        </StackPanel>
-    </Border>
+            </StackPanel>
+
+            <StackPanel Grid.Column="4"
+                        Orientation="Horizontal"
+                        Spacing="6"
+                        VerticalAlignment="Center">
+                <Button Command="{Binding OpenAttachmentFolderCommand}"
+                        IsVisible="{Binding HasOpenAttachmentFolderAction}"
+                        ToolTip.Tip="{Binding OpenFolderTooltip}"
+                        AutomationProperties.Name="{Binding OpenFolderTooltip}"
+                        Cursor="Hand"
+                        Width="28"
+                        Height="26"
+                        Padding="0"
+                        CornerRadius="5"
+                        BorderThickness="1"
+                        Background="{DynamicResource Nx.AttachmentActionBtnBg}"
+                        BorderBrush="{DynamicResource Nx.AttachmentActionBtnBorder}">
+                    <PathIcon Data="{DynamicResource Nx.Icon.FolderOutline}"
+                              Width="14"
+                              Height="14"
+                              Foreground="{DynamicResource Nx.TextPrimary}" />
+                </Button>
+
+                <Button Command="{Binding DownloadAttachmentCommand}"
+                        IsVisible="{Binding HasDownloadAttachmentAction}"
+                        ToolTip.Tip="{Binding DownloadTooltip}"
+                        AutomationProperties.Name="{Binding DownloadTooltip}"
+                        Cursor="Hand"
+                        Width="28"
+                        Height="26"
+                        Padding="0"
+                        CornerRadius="5"
+                        BorderThickness="1"
+                        Background="{DynamicResource Nx.AttachmentActionBtnBg}"
+                        BorderBrush="{DynamicResource Nx.AttachmentActionBtnBorder}">
+                    <PathIcon Data="{DynamicResource Nx.Icon.DownloadTray}"
+                              Width="14"
+                              Height="14"
+                              Foreground="{DynamicResource Nx.TextPrimary}" />
+                </Button>
+            </StackPanel>
+        </Grid>
+    </StackPanel>
 </UserControl>

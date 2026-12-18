@@ -30,4 +30,10 @@ public interface IMemberCredentialStore
         bool mustChangePassword,
         AuditLogEntry auditEntry,
         CancellationToken ct = default);
+
+    /// <summary>Updates a member's profile columns inside <paramref name="organizationId"/>.</summary>
+    Task<MemberRecord?> UpdateMemberProfileAsync(
+        OrganizationId organizationId,
+        MemberRecord updatedMember,
+        CancellationToken ct = default);
 }

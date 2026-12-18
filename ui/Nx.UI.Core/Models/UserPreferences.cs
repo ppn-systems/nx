@@ -32,6 +32,9 @@ public sealed record UserPreferences
     /// <summary>Whether to send typing indicators while composing.</summary>
     public bool SendTypingIndicator { get; init; } = true;
 
+    /// <summary>Whether non-friend organization colleagues may send 1-1 direct messages.</summary>
+    public bool AllowStrangerMessages { get; init; } = true;
+
     /// <summary>Whether to preload image previews during sync.</summary>
     public bool AutoPreloadMediaOnSync { get; init; } = true;
 

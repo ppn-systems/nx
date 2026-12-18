@@ -67,28 +67,7 @@ public sealed class CompiledRole
         HashSet<string> exact = new(StringComparer.OrdinalIgnoreCase);
         HashSet<string> prefixes = new(StringComparer.OrdinalIgnoreCase);
 
-        for (int i = 0; i < definition.Permissions.Count; i++)
-        {
-            string raw = definition.Permissions[i];
-            if (string.IsNullOrWhiteSpace(raw))
-            {
-                continue;
-            }
-
-            string node = raw.Trim().ToLowerInvariant();
-            if (string.Equals(node, Permissions.WildcardAll, StringComparison.Ordinal))
-            {
-                hasWildcardAll = true;
-            }
-            else if (node.EndsWith(".*", StringComparison.Ordinal))
-            {
-                _ = prefixes.Add(node[..^1]);
-            }
-            else
-            {
-                _ = exact.Add(node);
-            }
-        }
+        RoleHierarchyCompiler.CollectPermissionRules(definition.Permissions, exact, prefixes, ref hasWildcardAll);
 
         return new CompiledRole(
             definition.Id,
@@ -98,40 +77,5 @@ public sealed class CompiledRole
             hasWildcardAll,
             exact.ToFrozenSet(StringComparer.OrdinalIgnoreCase),
             [.. prefixes]);
-    }
-
-    /// <summary>Evaluates whether this role grants <paramref name="permissionNode"/> in O(1).</summary>
-    public bool HasPermission(string permissionNode)
-    {
-        if (string.IsNullOrWhiteSpace(permissionNode))
-        {
-            return false;
-        }
-
-        if (this.ExactPermissions.Contains(permissionNode))
-        {
-            return true;
-        }
-
-        // Sensitive permissions (e.g. audited oversee) are never granted implicitly by wildcards.
-        if (Permissions.IsSensitiveExplicitOnly(permissionNode))
-        {
-            return false;
-        }
-
-        if (this.HasWildcardAll)
-        {
-            return true;
-        }
-
-        for (int i = 0; i < this.WildcardPrefixes.Length; i++)
-        {
-            if (permissionNode.StartsWith(this.WildcardPrefixes[i], StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 }

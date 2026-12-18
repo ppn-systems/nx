@@ -34,4 +34,25 @@ public sealed record AuditLogEntry
 
     /// <summary>Audit event timestamp (UTC).</summary>
     public DateTimeOffset CreatedAt { get; init; }
+
+    /// <summary>Creates a new organization-scoped <see cref="AuditLogEntry"/>.</summary>
+    public static AuditLogEntry Create(
+        OrganizationId organizationId,
+        MemberId? actorMemberId,
+        AuditActionKind action,
+        DateTimeOffset createdAt,
+        MemberId? targetMemberId = null,
+        DeviceSessionId? targetSessionId = null,
+        string? detailJson = null)
+        => new()
+        {
+            OrganizationId = organizationId,
+            Id = Guid.CreateVersion7(),
+            ActorMemberId = actorMemberId,
+            TargetMemberId = targetMemberId,
+            TargetSessionId = targetSessionId,
+            Action = action,
+            DetailJson = detailJson,
+            CreatedAt = createdAt,
+        };
 }
