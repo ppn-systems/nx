@@ -40,6 +40,19 @@ public interface IInboxQueryStore
         IReadOnlyList<Guid> conversationIds,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Returns the ids among <paramref name="conversationIds"/> that exist in the organization and, when
+    /// <paramref name="applyVisibility"/> is set, that the inbox visibility mode of their channel account lets
+    /// <paramref name="memberId"/> see. Unknown ids and ids of other organizations are omitted without error; the order
+    /// of the result is not significant. At most 100 ids per call.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> ListVisibleConversationIdsAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        bool applyVisibility,
+        IReadOnlyList<Guid> conversationIds,
+        CancellationToken ct = default);
+
     /// <summary>Gets a contact profile, following <c>merged_into_id</c> to the surviving contact; <see langword="null"/> when unknown.</summary>
     Task<ContactProfile?> GetContactAsync(OrganizationId organizationId, Guid contactId, CancellationToken ct = default);
 

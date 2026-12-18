@@ -55,8 +55,6 @@ public sealed class InboxService : IInboxService
     public const int MaxLimit = 100;
 
     private readonly IInboxQueryStore _inbox;
-    private readonly IConversationStore _conversations;
-    private readonly IRoutingSettingsStore _routing;
     private readonly IMemberDirectoryReader _members;
     private readonly IOmnichannelRealtimeNotifier _realtime;
     private readonly TimeProvider _time;
@@ -81,8 +79,8 @@ public sealed class InboxService : IInboxService
         ArgumentNullException.ThrowIfNull(logger);
 
         _inbox = inbox;
-        _conversations = conversations;
-        _routing = routing;
+        // The conversations and routing parameters are retained for source compatibility until a follow-up removes them
+        // together with the composition-root and test edits.
         _members = members;
         _realtime = realtime;
         _time = time;
@@ -238,18 +236,13 @@ public sealed class InboxService : IInboxService
             return new BulkReadOutcome(OpStatus.Invalid, 0);
         }
 
-        // Invisible or unknown ids are skipped silently so a stale selection never fails the whole request.
-        List<Guid> visible = new(ids.Length);
-        for (int i = 0; i < ids.Length; i++)
-        {
-            ConversationRecord? conversation = await _conversations
-                .GetConversationAsync(context.OrganizationId, ids[i], ct)
+        // Invisible or unknown ids are skipped silently so a stale selection never fails the whole request. Assigners see
+        // everything and rely on the organization-scoped BulkMarkRead statement to ignore unknown ids.
+        IReadOnlyList<Guid> visible = HasAssign(context)
+            ? ids
+            : await _inbox
+                .ListVisibleConversationIdsAsync(context.OrganizationId, context.MemberId, applyVisibility: true, ids, ct)
                 .ConfigureAwait(false);
-            if (conversation is not null && await ConversationAccess.CanSeeAsync(_routing, context, conversation, ct).ConfigureAwait(false))
-            {
-                visible.Add(ids[i]);
-            }
-        }
 
         IReadOnlyList<Guid> changed = await _inbox
             .BulkMarkReadAsync(context.OrganizationId, context.MemberId, visible, ct)
@@ -302,12 +295,14 @@ public sealed class InboxService : IInboxService
             return true;
         }
 
-        for (int i = 0; i < profile.ConversationIds.Count; i++)
+        IReadOnlyList<Guid> all = profile.ConversationIds;
+        for (int offset = 0; offset < all.Count; offset += MaxBulkConversations)
         {
-            ConversationRecord? conversation = await _conversations
-                .GetConversationAsync(context.OrganizationId, profile.ConversationIds[i], ct)
+            Guid[] chunk = [.. all.Skip(offset).Take(MaxBulkConversations)];
+            IReadOnlyList<Guid> visible = await _inbox
+                .ListVisibleConversationIdsAsync(context.OrganizationId, context.MemberId, applyVisibility: true, chunk, ct)
                 .ConfigureAwait(false);
-            if (conversation is not null && await ConversationAccess.CanSeeAsync(_routing, context, conversation, ct).ConfigureAwait(false))
+            if (visible.Count > 0)
             {
                 return true;
             }
