@@ -22,7 +22,7 @@ internal static class ChatRoomServiceComposer
         IStorageObjectStore? storageStore = null)
     {
         RoomLifecycleService lifecycle = new(chatStore, memberDirectory, realtime, realtime, time, NullLogger<ChatRoomService>.Instance, chatStore);
-        RoomMessagingService messaging = new(chatStore, chatStore, memberDirectory, realtime, time, NullLogger<ChatRoomService>.Instance, storageStore, chatStore);
+        RoomMessagingService messaging = new(chatStore, chatStore, memberDirectory, realtime, time, NullLogger<ChatRoomService>.Instance, storageStore, new InMemorySendPrecheckStore(chatStore, chatStore, memberDirectory));
         RoomSyncService sync = new(chatStore, chatStore, memberDirectory, realtime, time);
         ConversationLabelService labels = new(chatStore, memberDirectory, realtime, time);
         RoomModerationService moderation = new(chatStore, chatStore, memberDirectory, realtime, realtime, time, storageStore);

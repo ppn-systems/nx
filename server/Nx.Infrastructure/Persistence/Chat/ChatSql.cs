@@ -108,13 +108,6 @@ internal static partial class ChatSql
         WHERE organization_id = $1 AND sender_id = $2 AND client_msg_id = $3;
         """;
 
-    internal const string LockRoomForSend = """
-        SELECT kind, last_seq, post_policy, archived_at, member_permissions, disappearing_seconds
-        FROM room
-        WHERE organization_id = $1 AND id = $2
-        FOR UPDATE;
-        """;
-
     internal const string GetMessageSenderForReply = """
         SELECT sender_id
         FROM message
@@ -126,31 +119,6 @@ internal static partial class ChatSql
         SET last_seq = last_seq + 1
         WHERE organization_id = $1 AND id = $2
         RETURNING last_seq;
-        """;
-
-    internal const string InsertMessage = """
-        INSERT INTO message (
-            organization_id, id, room_id, seq, mod_seq, sender_id, client_msg_id, kind, reply_to_message_id,
-            body, mention_all, created_at, expires_at, attachment_object_id, attachment_file_name,
-            attachment_content_type, attachment_size_bytes, attachment_width, attachment_height)
-        VALUES ($1, $2, $3, $4, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18);
-        """;
-
-    internal const string InsertMessageMention = """
-        INSERT INTO message_mention (organization_id, room_id, seq, member_id, created_at)
-        VALUES ($1, $2, $3, $4, $5)
-        ON CONFLICT (organization_id, room_id, seq, member_id) DO NOTHING;
-        """;
-
-    internal const string IncrementMemberMentionCount = """
-        UPDATE room_member
-        SET mention_count = mention_count + 1
-        WHERE organization_id = $1 AND room_id = $2 AND member_id = $3;
-        """;
-
-    internal const string InsertNotificationOutbox = """
-        INSERT INTO notification_outbox (organization_id, id, member_id, room_id, seq, reason, attempts, due_at)
-        VALUES ($1, $2, $3, $4, $5, $6, 0, $7);
         """;
 
     internal const string ListMessageMentionsForSeqs = """

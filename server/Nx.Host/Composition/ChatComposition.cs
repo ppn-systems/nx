@@ -29,6 +29,7 @@ internal static class ChatComposition
             Search = new PostgresMessageSearchStore(dataSource),
             Board = new PostgresRoomBoardStore(dataSource),
             DirectMessagePolicy = new PostgresDirectMessagePolicyStore(dataSource),
+            SendPrecheck = new PostgresRoomSendPrecheckStore(dataSource),
             Friendships = new PostgresFriendshipStore(dataSource),
             Invitations = new PostgresRoomInvitationStore(dataSource),
         };
@@ -46,7 +47,7 @@ internal static class ChatComposition
         ArgumentNullException.ThrowIfNull(stores);
 
         RoomLifecycleService lifecycle = new(stores.Rooms, memberDirectory, realtime, realtime, time, logger, stores.Preferences);
-        RoomMessagingService messaging = new(stores.Rooms, stores.Timeline, memberDirectory, realtime, time, logger, storageStore, stores.DirectMessagePolicy);
+        RoomMessagingService messaging = new(stores.Rooms, stores.Timeline, memberDirectory, realtime, time, logger, storageStore, stores.SendPrecheck);
         RoomSyncService sync = new(stores.Rooms, stores.Timeline, memberDirectory, realtime, time);
         ConversationLabelService labels = new(stores.Labels, memberDirectory, realtime, time);
         RoomModerationService moderation = new(stores.Rooms, stores.Moderation, memberDirectory, realtime, realtime, time, storageStore);
