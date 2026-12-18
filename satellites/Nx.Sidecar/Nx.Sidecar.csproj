@@ -11,6 +11,14 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <PackageReference Include="AWSSDK.S3" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="Nx.Sidecar.Tests" />
+    </ItemGroup>
+
+    <ItemGroup>
         <ProjectReference Include="..\..\server\Nx.Abstractions\Nx.Abstractions.csproj" />
         <ProjectReference Include="..\..\server\Nx.Infrastructure\Nx.Infrastructure.csproj" />
     </ItemGroup>

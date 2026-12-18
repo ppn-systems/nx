@@ -4,6 +4,7 @@
 using System;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Storage;
 using Nx.Domain.Storage;
@@ -26,6 +27,7 @@ internal static class PresignEndpoints
             PresignRequest? request,
             IStorageTicketSigner signer,
             SidecarOptions options,
+            [FromServices] IObjectUrlPresigner? presigner,
             TimeProvider timeProvider,
             ILogger<Program> logger) =>
         {
@@ -36,16 +38,9 @@ internal static class PresignEndpoints
                 return Results.Unauthorized();
             }
 
-            if (options.HasS3Configured)
+            if (presigner is not null)
             {
-                string publicEndpoint = options.S3PublicEndpoint ?? options.S3Endpoint!;
-                string presignedUrl = S3SigV4Presigner.CreatePresignedUrl(
-                    publicEndpoint,
-                    options.S3Bucket!,
-                    options.S3Region,
-                    options.S3AccessKey!,
-                    options.S3SecretKey!,
-                    options.S3ForcePathStyle,
+                string presignedUrl = presigner.CreatePresignedUrl(
                     ticket.Method,
                     ticket.ObjectKey,
                     nowUtc,

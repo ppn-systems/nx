@@ -41,6 +41,7 @@
     <Project Path="server/Nx.Host.Tests/Nx.Host.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/satellites/">
+    <Project Path="satellites/Nx.Sidecar.Tests/Nx.Sidecar.Tests.csproj" />
     <Project Path="satellites/Nx.FCM.Tests/Nx.FCM.Tests.csproj" />
     <Project Path="satellites/Nx.Connector.Zalo.Tests/Nx.Connector.Zalo.Tests.csproj" />
   </Folder>
