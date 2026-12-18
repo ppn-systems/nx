@@ -261,7 +261,7 @@ public sealed class StorageAndManagementTests
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = memberId,
                 TargetMemberId = memberId,
-                Action = AuditActionKind.MemberProvisioned,
+                Action = AuditAction.MemberProvisioned,
                 CreatedAt = now,
             }).GetAwaiter().GetResult();
     }

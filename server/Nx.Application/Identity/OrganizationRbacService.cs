@@ -10,6 +10,7 @@ using Nx.Abstractions.Identity;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Realtime;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 
@@ -205,8 +206,11 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
         AuditLogEntry audit = AuditLogEntry.Create(
             context.OrganizationId,
             context.MemberId,
-            AuditActionKind.CustomRoleUpserted,
-            now);
+            AuditAction.CustomRoleUpserted,
+            now,
+            detailJson: AuditDetail.RoleUpserted(slug, command.Priority, validatedPermissions, normalizedInherits),
+            targetKind: AuditTargetKind.Role,
+            targetId: candidate.Id.Value);
 
         OrganizationRoleDefinition saved = await _roleStore
             .UpsertOrganizationRoleAsync(context.OrganizationId, candidate, audit, ct)
@@ -282,8 +286,11 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
         AuditLogEntry audit = AuditLogEntry.Create(
             context.OrganizationId,
             context.MemberId,
-            AuditActionKind.CustomRoleDeleted,
-            now);
+            AuditAction.CustomRoleDeleted,
+            now,
+            detailJson: AuditDetail.RoleDeleted(target.Slug),
+            targetKind: AuditTargetKind.Role,
+            targetId: target.Id.Value);
 
         bool deleted = await _roleStore
             .DeleteCustomOrganizationRoleAsync(context.OrganizationId, normalized, audit, ct)
@@ -364,9 +371,10 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
         AuditLogEntry audit = AuditLogEntry.Create(
             context.OrganizationId,
             context.MemberId,
-            AuditActionKind.MemberRolesUpdated,
+            AuditAction.MemberRolesUpdated,
             now,
-            targetMemberId: targetMemberId);
+            targetMemberId: targetMemberId,
+            detailJson: AuditDetail.MemberRoles(roleSlugs));
 
         int newEpoch = await _roleStore
             .SetMemberRolesAsync(

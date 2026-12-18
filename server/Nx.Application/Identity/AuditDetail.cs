@@ -1,0 +1,73 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using System.Text.Json;
+
+namespace Nx.Application.Identity;
+
+/// <summary>
+/// Builds audit <c>detail_json</c> documents. Accepts only role slugs, permission node strings and integers;
+/// deliberately has no overload for profile text, passwords, tokens or message content.
+/// </summary>
+internal static class AuditDetail
+{
+    public static string RoleUpserted(
+        string slug,
+        short priority,
+        IReadOnlyList<string> permissions,
+        IReadOnlyList<string> inherits)
+    {
+        using MemoryStream stream = new();
+        using (Utf8JsonWriter w = new(stream))
+        {
+            w.WriteStartObject();
+            w.WriteString("slug", slug);
+            w.WriteNumber("priority", priority);
+            WriteStrings(w, "permissions", permissions);
+            WriteStrings(w, "inherits", inherits);
+            w.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
+    }
+
+    public static string RoleDeleted(string slug)
+    {
+        using MemoryStream stream = new();
+        using (Utf8JsonWriter w = new(stream))
+        {
+            w.WriteStartObject();
+            w.WriteString("slug", slug);
+            w.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
+    }
+
+    public static string MemberRoles(IReadOnlyList<string> roleSlugs)
+    {
+        using MemoryStream stream = new();
+        using (Utf8JsonWriter w = new(stream))
+        {
+            w.WriteStartObject();
+            WriteStrings(w, "roles", roleSlugs);
+            w.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
+    }
+
+    private static void WriteStrings(Utf8JsonWriter w, string name, IReadOnlyList<string> values)
+    {
+        w.WriteStartArray(name);
+        for (int i = 0; i < values.Count; i++)
+        {
+            w.WriteStringValue(values[i]);
+        }
+
+        w.WriteEndArray();
+    }
+}

@@ -81,6 +81,12 @@ public static class IdentityOpCode
     /// <summary>Authenticated request unregistering one of the caller's push devices.</summary>
     public const ushort UnregisterPushDevice = 0x1022;
 
+    /// <summary>Client request listing the organization audit log (requires <c>compliance.audit.read</c>).</summary>
+    public const ushort ListAuditLog = 0x1030;
+
+    /// <summary>Server reply carrying one page of audit log entries.</summary>
+    public const ushort ListAuditLogReply = 0x1031;
+
     /// <summary>Unsolicited server push notifying a live connection that its device session was revoked.</summary>
     public const ushort SessionRevoked = 0x1200;
 

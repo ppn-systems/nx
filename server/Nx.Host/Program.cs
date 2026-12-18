@@ -148,7 +148,8 @@ public static class Program
                     TimeProvider.System,
                     loggerFactory.CreateLogger<OmniRoutingService>()),
                 omniAudienceResolver: omniAudienceResolver,
-                pushDeviceService: new PushDeviceService(pushStore));
+                pushDeviceService: new PushDeviceService(pushStore),
+                auditLogService: new AuditLogService(store));
 
             await using (runtime.ConfigureAwait(false))
             {

@@ -885,30 +885,38 @@ public sealed class PostgresIdentityStore : IIdentityStore
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<AuditLogEntry>> ListAuditLogsAsync(
+    public async Task<IReadOnlyList<AuditLogListItem>> ListAuditLogAsync(
         OrganizationId organizationId,
-        int limit,
+        AuditLogQuery query,
         CancellationToken ct = default)
     {
-        int clampedLimit = Math.Clamp(limit, 1, 500);
+        ArgumentNullException.ThrowIfNull(query);
+
+        int clampedLimit = Math.Clamp(query.Limit, 1, 101);
         OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(IdentitySql.ListAuditLogs, db.Connection, db.Transaction);
+            using NpgsqlCommand cmd = new(IdentitySql.ListAuditLog, db.Connection, db.Transaction);
             _ = cmd.Parameters.AddWithValue(organizationId.Value);
+            _ = cmd.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Uuid, Value = query.ActorMemberId is { } actor ? actor.Value : DBNull.Value });
+            _ = cmd.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = (short)query.Action });
+            _ = cmd.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Uuid, Value = query.TargetMemberId is { } target ? target.Value : DBNull.Value });
+            _ = cmd.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = query.FromUtc is { } from ? from.UtcDateTime : DBNull.Value });
+            _ = cmd.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = query.ToUtc is { } to ? to.UtcDateTime : DBNull.Value });
+            _ = cmd.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Uuid, Value = query.BeforeId is { } before ? before : DBNull.Value });
             _ = cmd.Parameters.AddWithValue(clampedLimit);
 
-            List<AuditLogEntry> entries = [];
+            List<AuditLogListItem> items = [];
             NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
                 while (await reader.ReadAsync(ct).ConfigureAwait(false))
                 {
-                    entries.Add(await IdentityDataReaderMapper.ReadAuditLogEntryAsync(reader, ct).ConfigureAwait(false));
+                    items.Add(await IdentityDataReaderMapper.ReadAuditLogListItemAsync(reader, ct).ConfigureAwait(false));
                 }
             }
 
-            return entries;
+            return items;
         }
     }
 
@@ -983,6 +991,8 @@ public sealed class PostgresIdentityStore : IIdentityStore
         _ = auditCmd.Parameters.AddWithValue((short)auditEntry.Action);
         _ = auditCmd.Parameters.AddWithValue((object?)auditEntry.DetailJson ?? DBNull.Value);
         _ = auditCmd.Parameters.AddWithValue(auditEntry.CreatedAt);
+        _ = auditCmd.Parameters.AddWithValue((short)auditEntry.TargetKind);
+        _ = auditCmd.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Uuid, Value = auditEntry.TargetId is { } tid ? tid : DBNull.Value });
         _ = await auditCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 

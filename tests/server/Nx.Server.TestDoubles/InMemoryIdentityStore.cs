@@ -314,21 +314,47 @@ public sealed class InMemoryIdentityStore : IIdentityStore
         }
     }
 
-    public Task<IReadOnlyList<AuditLogEntry>> ListAuditLogsAsync(
+    // PostgreSQL orders uuid byte-wise (big-endian); Guid.CompareTo does not, so compare bytes explicitly.
+    private static int CompareUuid(Guid left, Guid right)
+    {
+        Span<byte> l = stackalloc byte[16];
+        Span<byte> r = stackalloc byte[16];
+        _ = left.TryWriteBytes(l, bigEndian: true, out _);
+        _ = right.TryWriteBytes(r, bigEndian: true, out _);
+        return l.SequenceCompareTo(r);
+    }
+
+    public Task<IReadOnlyList<AuditLogListItem>> ListAuditLogAsync(
         OrganizationId organizationId,
-        int limit,
+        AuditLogQuery query,
         CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(query);
+
         lock (_gate)
         {
-            IReadOnlyList<AuditLogEntry> result =
-            [
-                .. _audits
-                    .Where(a => a.OrganizationId == organizationId)
-                    .OrderByDescending(static a => a.CreatedAt)
-                    .Take(limit),
-            ];
-            return Task.FromResult(result);
+            int limit = Math.Clamp(query.Limit, 1, 101);
+            List<AuditLogListItem> result = [];
+            foreach (AuditLogEntry a in _audits
+                .Where(a => a.OrganizationId == organizationId
+                    && (query.ActorMemberId is null || a.ActorMemberId == query.ActorMemberId)
+                    && (query.Action == AuditAction.None || a.Action == query.Action)
+                    && (query.TargetMemberId is null || a.TargetMemberId == query.TargetMemberId)
+                    && (query.FromUtc is null || a.CreatedAt >= query.FromUtc)
+                    && (query.ToUtc is null || a.CreatedAt < query.ToUtc)
+                    && (query.BeforeId is null || CompareUuid(a.Id, query.BeforeId.Value) < 0))
+                .OrderByDescending(static a => a.Id, Comparer<Guid>.Create(CompareUuid))
+                .Take(limit))
+            {
+                result.Add(new AuditLogListItem
+                {
+                    Entry = a,
+                    ActorDisplayName = a.ActorMemberId is { } actor && _members.TryGetValue((organizationId, actor), out MemberRecord? am) ? am.DisplayName : string.Empty,
+                    TargetMemberDisplayName = a.TargetMemberId is { } tm && _members.TryGetValue((organizationId, tm), out MemberRecord? tmr) ? tmr.DisplayName : string.Empty,
+                });
+            }
+
+            return Task.FromResult<IReadOnlyList<AuditLogListItem>>(result);
         }
     }
 
