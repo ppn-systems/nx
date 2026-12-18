@@ -14,7 +14,19 @@ internal sealed class RoomDraftStore
 {
     private readonly Dictionary<Guid, RoomDraftState> _drafts = [];
 
+    public IReadOnlyCollection<Guid> RoomIds => _drafts.Keys;
+
     public void ClearAll() => _drafts.Clear();
+
+    public void Load(IReadOnlyDictionary<Guid, RoomDraftState> drafts)
+    {
+        ArgumentNullException.ThrowIfNull(drafts);
+        foreach (KeyValuePair<Guid, RoomDraftState> pair in drafts)
+        {
+            // An in-memory draft typed since startup wins over the persisted one.
+            _ = _drafts.TryAdd(pair.Key, pair.Value);
+        }
+    }
 
     public void Remove(Guid roomId) => _ = _drafts.Remove(roomId);
 

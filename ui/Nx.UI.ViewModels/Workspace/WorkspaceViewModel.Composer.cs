@@ -70,6 +70,7 @@ public sealed partial class WorkspaceViewModel
         this.IsMobileStickerOpen = false;
         _pendingMentionIds.Clear();
         _draftStore.Remove(room.RoomId);
+        _ = _session.SaveDraftAsync(room.RoomId, null, CancellationToken.None);
 
         if (queued.Count == 0)
         {
@@ -676,6 +677,8 @@ public sealed partial class WorkspaceViewModel
         }
 
         _draftStore.Save(this.ActiveRoomId, this.ComposerText, this.ActiveQuoteReply, this.ActiveComposerMode);
+        RoomDraftState? persisted = _draftStore.TryGet(this.ActiveRoomId, out RoomDraftState? current) ? current : null;
+        _ = _session.SaveDraftAsync(this.ActiveRoomId, persisted, CancellationToken.None);
         this.RefreshConversationList();
     }
 
