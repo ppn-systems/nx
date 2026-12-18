@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Web.ViewModels.Session;
@@ -21,25 +22,29 @@ public sealed class MembersScreen
 {
     private readonly Func<IIdentitySocketClient?> _client;
     private readonly Func<string, bool> _can;
-    private IReadOnlyList<OrganizationMemberSnapshot> _members = [];
+    private readonly Func<Guid> _selfId;
+    private IReadOnlyList<MemberRow> _members = [];
     private string _query = string.Empty;
+    private MemberStatus? _statusFilter;
 
     /// <summary>Initializes the screen.</summary>
     /// <param name="client">Accessor of the live identity client (changes after a reconnect).</param>
     /// <param name="can">Permission check used to hide command buttons.</param>
-    public MembersScreen(Func<IIdentitySocketClient?> client, Func<string, bool> can)
+    /// <param name="selfId">Accessor of the signed-in member id; that member's own row has no lock, edit or reset action.</param>
+    public MembersScreen(Func<IIdentitySocketClient?> client, Func<string, bool> can, Func<Guid>? selfId = null)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(can);
         _client = client;
         _can = can;
+        _selfId = selfId ?? (static () => Guid.Empty);
     }
 
     /// <summary>Gets the roles a member can be given (empty when the caller cannot read roles).</summary>
     public IReadOnlyList<OrganizationRoleDefinitionWire> Roles { get; private set; } = [];
 
     /// <summary>Gets the filtered members.</summary>
-    public IReadOnlyList<OrganizationMemberSnapshot> Visible { get; private set; } = [];
+    public IReadOnlyList<MemberRow> Visible { get; private set; } = [];
 
     /// <summary>Gets or sets the filter text; accents and case are ignored.</summary>
     public string Query
@@ -51,6 +56,20 @@ public sealed class MembersScreen
             this.ApplyFilter();
         }
     }
+
+    /// <summary>Gets or sets the status filter (null shows every status; only meaningful on the administrative list).</summary>
+    public MemberStatus? StatusFilter
+    {
+        get => _statusFilter;
+        set
+        {
+            _statusFilter = value;
+            this.ApplyFilter();
+        }
+    }
+
+    /// <summary>Gets a value indicating whether the table has the status, roles, last seen and devices columns.</summary>
+    public bool IsAdminList { get; private set; }
 
     /// <summary>Gets a value indicating whether the list is loading.</summary>
     public bool IsLoading { get; private set; }
@@ -77,7 +96,7 @@ public sealed class MembersScreen
     public bool IsBusy { get; private set; }
 
     /// <summary>Gets the member whose roles dialog is open, or null.</summary>
-    public OrganizationMemberSnapshot? RolesTarget { get; private set; }
+    public MemberRow? RolesTarget { get; private set; }
 
     /// <summary>Gets the role slugs ticked in the roles dialog.</summary>
     public HashSet<string> SelectedRoles { get; } = new(StringComparer.Ordinal);
@@ -86,7 +105,11 @@ public sealed class MembersScreen
     public string? RolesErrorKey { get; private set; }
 
     /// <summary>Gets a value indicating whether a dialog with typed input is open (defers silent updates).</summary>
-    public bool HasOpenDialog => this.IsProvisionOpen || this.RolesTarget is not null;
+    public bool HasOpenDialog => this.IsProvisionOpen
+        || this.RolesTarget is not null
+        || this.LockTarget is not null
+        || this.EditTarget is not null
+        || this.ResetTarget is not null;
 
     /// <summary>Loads members and, when permitted, the role list.</summary>
     public async Task LoadAsync(CancellationToken ct = default)
@@ -101,16 +124,36 @@ public sealed class MembersScreen
         this.ListErrorKey = null;
         try
         {
-            (OpStatus status, IReadOnlyList<OrganizationMemberSnapshot> members) = await client
-                .ListOrganizationMembersAsync(ct).ConfigureAwait(false);
-            if (status == OpStatus.Ok)
+            bool loaded = false;
+            if (_can(AdminPermissions.MemberRead))
             {
-                _members = members;
-                this.ApplyFilter();
+                // The administrative list also needs member.update or member.disable on the server;
+                // any refusal falls back to the basic directory below.
+                (OpStatus adminStatus, IReadOnlyList<AdminMemberSnapshot> admins) = await client
+                    .ListMembersForAdminAsync(ct).ConfigureAwait(false);
+                if (adminStatus == OpStatus.Ok)
+                {
+                    this.IsAdminList = true;
+                    _members = [.. admins.Select(static m => new MemberRow(m.MemberId, m.DisplayName, m.Email, m.Status, m.RoleSlugs, m.LastSeenAtUnixMs, m.ActiveSessionCount))];
+                    this.ApplyFilter();
+                    loaded = true;
+                }
             }
-            else
+
+            if (!loaded)
             {
-                this.ListErrorKey = ScreenErrors.ForStatus(status);
+                (OpStatus status, IReadOnlyList<OrganizationMemberSnapshot> members) = await client
+                    .ListOrganizationMembersAsync(ct).ConfigureAwait(false);
+                if (status == OpStatus.Ok)
+                {
+                    this.IsAdminList = false;
+                    _members = [.. members.Select(static m => new MemberRow(m.MemberId, m.DisplayName, m.Email, null, [], 0, 0))];
+                    this.ApplyFilter();
+                }
+                else
+                {
+                    this.ListErrorKey = ScreenErrors.ForStatus(status);
+                }
             }
 
             if (_can(AdminPermissions.RoleRead))
@@ -195,7 +238,7 @@ public sealed class MembersScreen
     }
 
     /// <summary>Opens the roles dialog for <paramref name="member"/>. The server does not return current roles, so it starts empty.</summary>
-    public void OpenRoles(OrganizationMemberSnapshot member)
+    public void OpenRoles(MemberRow member)
     {
         ArgumentNullException.ThrowIfNull(member);
         this.SelectedRoles.Clear();
@@ -214,7 +257,7 @@ public sealed class MembersScreen
     public async Task<bool> SubmitRolesAsync(CancellationToken ct = default)
     {
         IIdentitySocketClient? client = _client();
-        OrganizationMemberSnapshot? target = this.RolesTarget;
+        MemberRow? target = this.RolesTarget;
         if (client is null || target is null || this.IsBusy)
         {
             return false;
@@ -247,19 +290,239 @@ public sealed class MembersScreen
         }
     }
 
-    private void ApplyFilter()
+    /// <summary>Returns whether <paramref name="member"/> is the signed-in member.</summary>
+    public bool IsSelf(MemberRow member)
     {
-        if (string.IsNullOrWhiteSpace(_query))
+        ArgumentNullException.ThrowIfNull(member);
+        return member.MemberId == _selfId();
+    }
+
+    /// <summary>Returns whether the lock / unlock action is shown on <paramref name="member"/>.</summary>
+    public bool CanLock(MemberRow member) => this.IsAdminList && _can(AdminPermissions.MemberDisable) && !this.IsSelf(member);
+
+    /// <summary>Returns whether the edit and reset-password actions are shown on <paramref name="member"/>.</summary>
+    public bool CanEdit(MemberRow member) => this.IsAdminList && _can(AdminPermissions.MemberUpdate) && !this.IsSelf(member);
+
+    /// <summary>Gets a value indicating whether the "Thiết bị" action is shown.</summary>
+    public bool CanSeeDevices => this.IsAdminList && _can(AdminPermissions.MemberRead);
+
+    /// <summary>Gets the member awaiting lock or unlock confirmation, or null.</summary>
+    public MemberRow? LockTarget { get; private set; }
+
+    /// <summary>Gets the localization key of the last lock error, or null.</summary>
+    public string? LockErrorKey { get; private set; }
+
+    /// <summary>Opens the lock (or unlock) confirmation for <paramref name="member"/>.</summary>
+    public void OpenLock(MemberRow member)
+    {
+        ArgumentNullException.ThrowIfNull(member);
+        this.LockErrorKey = null;
+        this.LockTarget = member;
+    }
+
+    /// <summary>Closes the lock confirmation.</summary>
+    public void CloseLock() => this.LockTarget = null;
+
+    /// <summary>Locks the target, or unlocks it when it is already disabled; updates the row on success.</summary>
+    public async Task<bool> ConfirmLockAsync(CancellationToken ct = default)
+    {
+        IIdentitySocketClient? client = _client();
+        MemberRow? target = this.LockTarget;
+        if (client is null || target is null || this.IsBusy)
         {
-            this.Visible = _members;
-            return;
+            return false;
         }
 
-        List<OrganizationMemberSnapshot> result = [];
+        bool disable = target.Status != MemberStatus.Disabled;
+        this.IsBusy = true;
+        this.LockErrorKey = null;
+        try
+        {
+            OpStatus status = await client.SetMemberDisabledAsync(target.MemberId, disable, ct).ConfigureAwait(false);
+            if (status != OpStatus.Ok)
+            {
+                this.LockErrorKey = status == OpStatus.Conflict ? "MemberAdmin_Error_LastOwner" : ScreenErrors.ForStatus(status);
+                return false;
+            }
+
+            this.ReplaceRow(target, target with { Status = disable ? MemberStatus.Disabled : MemberStatus.Active, ActiveSessionCount = disable ? 0 : target.ActiveSessionCount });
+            this.LockTarget = null;
+            return true;
+        }
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
+        {
+            this.LockErrorKey = ScreenErrors.Network;
+            return false;
+        }
+        finally
+        {
+            this.IsBusy = false;
+        }
+    }
+
+    /// <summary>Gets the member whose edit dialog is open, or null.</summary>
+    public MemberRow? EditTarget { get; private set; }
+
+    /// <summary>Gets the edit draft.</summary>
+    public MemberEditDraft EditDraft { get; private set; } = new();
+
+    /// <summary>Gets the localization key of the last edit error, or null.</summary>
+    public string? EditErrorKey { get; private set; }
+
+    /// <summary>Opens the edit dialog prefilled from <paramref name="member"/>.</summary>
+    public void OpenEdit(MemberRow member)
+    {
+        ArgumentNullException.ThrowIfNull(member);
+        this.EditDraft = new MemberEditDraft { DisplayName = member.DisplayName, Email = member.Email };
+        this.EditErrorKey = null;
+        this.EditTarget = member;
+    }
+
+    /// <summary>Closes the edit dialog.</summary>
+    public void CloseEdit()
+    {
+        this.EditTarget = null;
+        this.EditDraft = new MemberEditDraft();
+    }
+
+    /// <summary>Saves name and email; a duplicate email shows "Email đã được dùng".</summary>
+    public async Task<bool> SubmitEditAsync(CancellationToken ct = default)
+    {
+        IIdentitySocketClient? client = _client();
+        MemberRow? target = this.EditTarget;
+        if (client is null || target is null || this.IsBusy)
+        {
+            return false;
+        }
+
+        this.IsBusy = true;
+        this.EditErrorKey = null;
+        string name = this.EditDraft.DisplayName.Trim();
+        string email = this.EditDraft.Email.Trim();
+        try
+        {
+            OpStatus status = await client.UpdateMemberByAdminAsync(target.MemberId, name, email, ct).ConfigureAwait(false);
+            if (status != OpStatus.Ok)
+            {
+                this.EditErrorKey = status == OpStatus.Conflict ? "MemberAdmin_Error_EmailInUse" : ScreenErrors.ForStatus(status);
+                return false;
+            }
+
+            this.ReplaceRow(target, target with { DisplayName = name, Email = email });
+            this.CloseEdit();
+            return true;
+        }
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
+        {
+            this.EditErrorKey = ScreenErrors.Network;
+            return false;
+        }
+        finally
+        {
+            this.IsBusy = false;
+        }
+    }
+
+    /// <summary>Gets the member whose password reset dialog is open, or null.</summary>
+    public MemberRow? ResetTarget { get; private set; }
+
+    /// <summary>Gets or sets the new password typed in the reset dialog; cleared right after the request.</summary>
+    public string ResetPassword { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the repeated new password; cleared right after the request.</summary>
+    public string ResetPasswordRepeat { get; set; } = string.Empty;
+
+    /// <summary>Gets the localization key of the last reset error, or null.</summary>
+    public string? ResetErrorKey { get; private set; }
+
+    /// <summary>Opens the reset dialog with empty fields.</summary>
+    public void OpenReset(MemberRow member)
+    {
+        ArgumentNullException.ThrowIfNull(member);
+        this.ResetPassword = string.Empty;
+        this.ResetPasswordRepeat = string.Empty;
+        this.ResetErrorKey = null;
+        this.ResetTarget = member;
+    }
+
+    /// <summary>Closes the reset dialog and drops the typed passwords.</summary>
+    public void CloseReset()
+    {
+        this.ResetTarget = null;
+        this.ResetPassword = string.Empty;
+        this.ResetPasswordRepeat = string.Empty;
+    }
+
+    /// <summary>Sends the new password; both fields must match and are cleared after the call.</summary>
+    public async Task<bool> SubmitResetAsync(CancellationToken ct = default)
+    {
+        IIdentitySocketClient? client = _client();
+        MemberRow? target = this.ResetTarget;
+        if (client is null || target is null || this.IsBusy)
+        {
+            return false;
+        }
+
+        this.ResetErrorKey = null;
+        if (this.ResetPassword.Length == 0 || !string.Equals(this.ResetPassword, this.ResetPasswordRepeat, StringComparison.Ordinal))
+        {
+            this.ResetErrorKey = "MemberAdmin_Error_Mismatch";
+            return false;
+        }
+
+        this.IsBusy = true;
+        string password = this.ResetPassword;
+        this.ResetPassword = string.Empty;
+        this.ResetPasswordRepeat = string.Empty;
+        try
+        {
+            OpStatus status = await client.ResetMemberPasswordAsync(target.MemberId, password, ct).ConfigureAwait(false);
+            if (status != OpStatus.Ok)
+            {
+                this.ResetErrorKey = ScreenErrors.ForStatus(status);
+                return false;
+            }
+
+            this.ResetTarget = null;
+            this.ReplaceRow(target, target with { ActiveSessionCount = 0 });
+            return true;
+        }
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
+        {
+            this.ResetErrorKey = ScreenErrors.Network;
+            return false;
+        }
+        finally
+        {
+            this.IsBusy = false;
+        }
+    }
+
+    private void ReplaceRow(MemberRow old, MemberRow replacement)
+    {
+        List<MemberRow> rows = [.. _members];
+        int index = rows.FindIndex(r => r.MemberId == old.MemberId);
+        if (index >= 0)
+        {
+            rows[index] = replacement;
+            _members = rows;
+            this.ApplyFilter();
+        }
+    }
+
+    private void ApplyFilter()
+    {
+        List<MemberRow> result = [];
         for (int i = 0; i < _members.Count; i++)
         {
-            OrganizationMemberSnapshot member = _members[i];
-            if (VietnameseText.ContainsFolded(member.DisplayName, _query)
+            MemberRow member = _members[i];
+            if (_statusFilter is not null && member.Status != _statusFilter)
+            {
+                continue;
+            }
+
+            if (string.IsNullOrWhiteSpace(_query)
+                || VietnameseText.ContainsFolded(member.DisplayName, _query)
                 || VietnameseText.ContainsFolded(member.Email, _query))
             {
                 result.Add(member);

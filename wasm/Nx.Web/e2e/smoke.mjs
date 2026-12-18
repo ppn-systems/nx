@@ -375,6 +375,49 @@ async function main() {
         check('custom role deleted after the confirm dialog (DeleteCustomRole against the real server)',
             (await page.locator(`td.role-slug:text-is("${ROLE_SLUG}")`).count()) === 1);
 
+        // ---- Member administration (prompt 29): provision, lock, status cell, audit log, devices.
+        {
+            const memberName = 'Smoke Member';
+            await page.click('nav a[href="members"]');
+            await page.waitForSelector('#members-add');
+            await page.click('#members-add');
+            await page.fill('#pv-name', memberName);
+            await page.fill('#pv-email', 'smoke.member@acme.test');
+            await page.fill('#pv-password', 'Smoke-Member-Pass-1!');
+            await page.locator('.dialog button[type="submit"]').click();
+            const memberRow = page.locator(`tr:has(td.member-name:text-is("${memberName}"))`);
+            await memberRow.waitFor({ timeout: 30000 });
+            check('provisioned member is listed with an active status',
+                (await memberRow.locator('td.member-status').innerText()).trim() === 'Hoạt động'
+                || (await memberRow.locator('td.member-status').innerText()).trim() === 'Đã mời');
+            const ownerRow = page.locator(`tr:has(td.member-name:text-is("${OWNER_NAME}"))`);
+            check('the signed-in owner row has no lock, edit or reset action',
+                (await ownerRow.locator('.act-lock, .act-edit, .act-reset').count()) === 0);
+
+            await memberRow.locator('.act-lock').click();
+            await page.click('#lock-confirm');
+            await page.waitForFunction(
+                name => [...document.querySelectorAll('tr')].some(r => r.querySelector('td.member-name')?.textContent === name
+                    && r.querySelector('td.member-status')?.textContent.trim() === 'Đã khoá'),
+                memberName, { timeout: 30000 });
+            check('locking the member changes its status cell to "Đã khoá"', true);
+
+            await page.click('nav a[href="audit"]');
+            await page.waitForSelector('tr.audit-row', { timeout: 30000 });
+            const newest = page.locator('tr.audit-row').first();
+            const newestText = await newest.innerText();
+            check('/audit newest row names the owner as actor and the locked member as target',
+                newestText.includes(OWNER_NAME) && newestText.includes(memberName) && newestText.includes('đã khoá tài khoản'), newestText);
+            const unsafe = await page.evaluate(() => document.querySelectorAll('#audit-table img, #audit-table script').length);
+            check('the audit table renders data as text only', unsafe === 0);
+
+            await page.click('nav a[href="members"]');
+            await memberRow.waitFor({ timeout: 30000 });
+            await memberRow.locator('.act-devices').click();
+            await page.waitForSelector('#sessions-table');
+            check('the devices button opens /members/{id}/sessions', /\/members\/[0-9a-f-]{36}\/sessions$/.test(page.url()));
+        }
+
         // ---- (a) restore on a new page without the sign-in form.
         await page.close();
         const restored = await context.newPage();

@@ -1,0 +1,40 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using Nx.Contracts.Identity;
+
+namespace Nx.Web.ViewModels.Screens;
+
+/// <summary>
+/// Maps <see cref="AuditAction"/> values to localization keys without reflection.
+/// </summary>
+public static class AuditText
+{
+    /// <summary>The audit actions offered in the filter dropdown.</summary>
+    public static readonly AuditAction[] KnownActions =
+    [
+        AuditAction.SessionRevoked,
+        AuditAction.TokenReuseDetected,
+        AuditAction.PasswordSignInSucceeded,
+        AuditAction.PasswordChanged,
+        AuditAction.MemberProvisioned,
+        AuditAction.CustomRoleUpserted,
+        AuditAction.CustomRoleDeleted,
+        AuditAction.MemberRolesUpdated,
+        AuditAction.OrganizationBootstrapped,
+        AuditAction.MemberDisabled,
+        AuditAction.MemberEnabled,
+        AuditAction.MemberUpdatedByAdmin,
+        AuditAction.PasswordResetByAdmin,
+    ];
+
+    /// <summary>Resource key of the sentence template; <c>{0}</c> is the target name, <c>{1}</c> the action number.</summary>
+    public static string SentenceKey(AuditAction action)
+        => IsKnown(action) ? $"Audit_Sentence_{(byte)action}" : "Audit_Sentence_Unknown";
+
+    /// <summary>Resource key of the dropdown label of a known action.</summary>
+    public static string NameKey(AuditAction action) => $"Audit_Name_{(byte)action}";
+
+    /// <summary>Returns whether <paramref name="action"/> has its own sentence template.</summary>
+    public static bool IsKnown(AuditAction action) => System.Array.IndexOf(KnownActions, action) >= 0;
+}

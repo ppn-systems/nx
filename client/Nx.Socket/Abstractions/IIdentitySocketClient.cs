@@ -99,6 +99,33 @@ public interface IIdentitySocketClient
         Guid coverObjectId,
         CancellationToken ct = default);
 
+    /// <summary>Lists every member (any status) with roles, last seen and active device count.</summary>
+    Task<(OpStatus Status, IReadOnlyList<AdminMemberSnapshot> Members)> ListMembersForAdminAsync(
+        CancellationToken ct = default);
+
+    /// <summary>Disables or re-enables a member account (disabling signs out all of its devices).</summary>
+    Task<OpStatus> SetMemberDisabledAsync(Guid memberId, bool disabled, CancellationToken ct = default);
+
+    /// <summary>Changes a member's display name and email.</summary>
+    Task<OpStatus> UpdateMemberByAdminAsync(
+        Guid memberId,
+        string displayName,
+        string email,
+        CancellationToken ct = default);
+
+    /// <summary>Sets a new password for a member (forces a change at next sign-in and signs out all devices).</summary>
+    Task<OpStatus> ResetMemberPasswordAsync(Guid memberId, string newPassword, CancellationToken ct = default);
+
+    /// <summary>Lists a member's device sessions.</summary>
+    Task<(OpStatus Status, IReadOnlyList<DeviceSessionSnapshot> Sessions)> ListMemberDeviceSessionsAsync(
+        Guid memberId,
+        CancellationToken ct = default);
+
+    /// <summary>Reads one page of the organization audit log, newest first.</summary>
+    Task<(OpStatus Status, IReadOnlyList<AuditEntrySnapshot> Entries, bool HasMore)> ListAuditLogAsync(
+        AuditLogFilter filter,
+        CancellationToken ct = default);
+
     /// <summary>Subscribes to server pushes that revoke this device session.</summary>
     IDisposable SubscribeSessionRevoked(Action<SessionRevokeReason> callback);
 

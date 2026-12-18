@@ -1,0 +1,70 @@
+@page "/sessions"
+@page "/members/{MemberIdText}/sessions"
+@implements IDisposable
+@inject AdminSession Session
+@inject UpdateBridge Updates
+@inject NavigationManager Nav
+@inject IStringLocalizer<Strings> L
+@using Nx.Web.ViewModels.Text
+
+<h1>@(IsOwn ? L["Sessions_Title"] : L["Sessions_MemberTitle"])</h1>
+
+@if (!IsOwn)
+{
+    <p><a href="members">@L["Sessions_Back"]</a></p>
+}
+
+@if (_screen.ErrorKey is not null)
+{
+    <p class="error" role="alert">@L[_screen.ErrorKey]</p>
+}
+
+<table class="grid" id="sessions-table">
+    <thead>
+        <tr><th>@L["Sessions_Device"]</th><th>@L["Sessions_SignedIn"]</th><th>@L["Sessions_LastSeen"]</th><th></th></tr>
+    </thead>
+    <tbody>
+        @foreach (var row in _screen.Rows)
+        {
+            <tr>
+                <td class="session-name">@row.DeviceName @if (row.IsCurrent) { <span class="tag">@L["Sessions_ThisDevice"]</span> }</td>
+                <td>@TimeText.Format(row.CreatedAtUnixMs, TimeZoneInfo.Local)</td>
+                <td>@TimeText.Format(row.LastSeenAtUnixMs, TimeZoneInfo.Local)</td>
+                <td class="actions">
+                    <button type="button" class="act-revoke danger" disabled="@_screen.IsBusy" @onclick="() => RevokeAsync(row)">@L["Sessions_Revoke"]</button>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+@if (!_screen.IsLoading && _screen.Rows.Count == 0 && _screen.ErrorKey is null)
+{
+    <p class="muted">@L["Sessions_Empty"]</p>
+}
+
+@code {
+    [Parameter]
+    public string? MemberIdText { get; set; }
+
+    private SessionsScreen _screen = default!;
+
+    private bool IsOwn => MemberIdText is null || !Guid.TryParse(MemberIdText, out Guid id) || id == Session.MemberId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Guid target = MemberIdText is not null && Guid.TryParse(MemberIdText, out Guid id) ? id : Session.MemberId;
+        _screen = new SessionsScreen(() => Session.Client, target, () => Session.SignOutAsync());
+        await _screen.LoadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+        => await Updates.SetBusyAsync("sessions", _screen.IsBusy);
+
+    private async Task RevokeAsync(Nx.Socket.Identity.DeviceSessionSnapshot row)
+    {
+        await _screen.RevokeAsync(row);
+        StateHasChanged();
+    }
+
+    public void Dispose() => _ = Updates.SetBusyAsync("sessions", false);
+}

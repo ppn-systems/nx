@@ -88,4 +88,88 @@
   <data name="Roles_DeleteConfirm" xml:space="preserve"><value>Xóa vai trò {0}?</value></data>
   <data name="Roles_Empty" xml:space="preserve"><value>Chưa có vai trò nào.</value></data>
   <data name="Roles_EditorTitle" xml:space="preserve"><value>Vai trò tùy chỉnh</value></data>
+  <data name="Nav_Audit" xml:space="preserve"><value>Nhật ký hoạt động</value></data>
+  <data name="Nav_MySessions" xml:space="preserve"><value>Thiết bị của tôi</value></data>
+  <data name="Members_Status" xml:space="preserve"><value>Trạng thái</value></data>
+  <data name="Members_StatusAll" xml:space="preserve"><value>Mọi trạng thái</value></data>
+  <data name="Members_Status_Active" xml:space="preserve"><value>Hoạt động</value></data>
+  <data name="Members_Status_Invited" xml:space="preserve"><value>Đã mời</value></data>
+  <data name="Members_Status_Disabled" xml:space="preserve"><value>Đã khoá</value></data>
+  <data name="Members_RolesColumn" xml:space="preserve"><value>Vai trò</value></data>
+  <data name="Members_LastSeen" xml:space="preserve"><value>Lần cuối hoạt động</value></data>
+  <data name="Members_Devices" xml:space="preserve"><value>Thiết bị đang đăng nhập</value></data>
+  <data name="Members_Never" xml:space="preserve"><value>Chưa bao giờ</value></data>
+  <data name="Members_Lock" xml:space="preserve"><value>Khoá tài khoản</value></data>
+  <data name="Members_Unlock" xml:space="preserve"><value>Mở khoá</value></data>
+  <data name="Members_Edit" xml:space="preserve"><value>Sửa</value></data>
+  <data name="Members_Reset" xml:space="preserve"><value>Đặt lại mật khẩu</value></data>
+  <data name="Members_DeviceAction" xml:space="preserve"><value>Thiết bị</value></data>
+  <data name="MemberAdmin_LockTitle" xml:space="preserve"><value>Khoá tài khoản</value></data>
+  <data name="MemberAdmin_LockBody" xml:space="preserve"><value>Khoá tài khoản {0}? Mọi thiết bị của thành viên này sẽ bị đăng xuất.</value></data>
+  <data name="MemberAdmin_UnlockTitle" xml:space="preserve"><value>Mở khoá tài khoản</value></data>
+  <data name="MemberAdmin_UnlockBody" xml:space="preserve"><value>Mở khoá tài khoản {0}? Thành viên có thể đăng nhập lại.</value></data>
+  <data name="MemberAdmin_EditTitle" xml:space="preserve"><value>Sửa thành viên</value></data>
+  <data name="MemberAdmin_ResetTitle" xml:space="preserve"><value>Đặt lại mật khẩu cho {0}</value></data>
+  <data name="MemberAdmin_ResetBody" xml:space="preserve"><value>Thành viên phải đổi mật khẩu ở lần đăng nhập tiếp theo và mọi thiết bị sẽ bị đăng xuất.</value></data>
+  <data name="MemberAdmin_NewPassword" xml:space="preserve"><value>Mật khẩu mới</value></data>
+  <data name="MemberAdmin_RepeatPassword" xml:space="preserve"><value>Nhập lại mật khẩu mới</value></data>
+  <data name="MemberAdmin_Error_LastOwner" xml:space="preserve"><value>Không thể khoá chủ sở hữu cuối cùng của tổ chức.</value></data>
+  <data name="MemberAdmin_Error_EmailInUse" xml:space="preserve"><value>Email đã được dùng</value></data>
+  <data name="MemberAdmin_Error_Mismatch" xml:space="preserve"><value>Hai mật khẩu không khớp.</value></data>
+  <data name="Sessions_Title" xml:space="preserve"><value>Thiết bị của tôi</value></data>
+  <data name="Sessions_MemberTitle" xml:space="preserve"><value>Thiết bị đăng nhập</value></data>
+  <data name="Sessions_Device" xml:space="preserve"><value>Thiết bị</value></data>
+  <data name="Sessions_SignedIn" xml:space="preserve"><value>Đăng nhập lúc</value></data>
+  <data name="Sessions_LastSeen" xml:space="preserve"><value>Hoạt động lần cuối</value></data>
+  <data name="Sessions_ThisDevice" xml:space="preserve"><value>Thiết bị này</value></data>
+  <data name="Sessions_Revoke" xml:space="preserve"><value>Đăng xuất thiết bị</value></data>
+  <data name="Sessions_Empty" xml:space="preserve"><value>Không có thiết bị nào đang đăng nhập.</value></data>
+  <data name="Sessions_Back" xml:space="preserve"><value>Quay lại danh sách thành viên</value></data>
+  <data name="Audit_Title" xml:space="preserve"><value>Nhật ký hoạt động</value></data>
+  <data name="Audit_Actor" xml:space="preserve"><value>Người thực hiện</value></data>
+  <data name="Audit_Action" xml:space="preserve"><value>Hành động</value></data>
+  <data name="Audit_Target" xml:space="preserve"><value>Thành viên bị tác động</value></data>
+  <data name="Audit_From" xml:space="preserve"><value>Từ ngày</value></data>
+  <data name="Audit_To" xml:space="preserve"><value>Đến ngày</value></data>
+  <data name="Audit_Any" xml:space="preserve"><value>Tất cả</value></data>
+  <data name="Audit_Apply" xml:space="preserve"><value>Lọc</value></data>
+  <data name="Audit_Time" xml:space="preserve"><value>Thời gian</value></data>
+  <data name="Audit_What" xml:space="preserve"><value>Nội dung</value></data>
+  <data name="Audit_LoadMore" xml:space="preserve"><value>Tải thêm</value></data>
+  <data name="Audit_Empty" xml:space="preserve"><value>Không có hoạt động nào trong khoảng này.</value></data>
+  <data name="Audit_Expand" xml:space="preserve"><value>Chi tiết</value></data>
+  <data name="Audit_Collapse" xml:space="preserve"><value>Thu gọn</value></data>
+  <data name="Audit_Detail_slug" xml:space="preserve"><value>Mã vai trò</value></data>
+  <data name="Audit_Detail_priority" xml:space="preserve"><value>Mức ưu tiên</value></data>
+  <data name="Audit_Detail_permissions" xml:space="preserve"><value>Quyền</value></data>
+  <data name="Audit_Detail_inherits" xml:space="preserve"><value>Kế thừa</value></data>
+  <data name="Audit_Detail_roles" xml:space="preserve"><value>Vai trò</value></data>
+  <data name="Audit_Detail_fields" xml:space="preserve"><value>Trường đã sửa</value></data>
+  <data name="Audit_Name_3" xml:space="preserve"><value>Đăng xuất thiết bị</value></data>
+  <data name="Audit_Name_4" xml:space="preserve"><value>Phát hiện dùng lại mã phiên</value></data>
+  <data name="Audit_Name_6" xml:space="preserve"><value>Đăng nhập</value></data>
+  <data name="Audit_Name_7" xml:space="preserve"><value>Đổi mật khẩu</value></data>
+  <data name="Audit_Name_8" xml:space="preserve"><value>Tạo tài khoản</value></data>
+  <data name="Audit_Name_9" xml:space="preserve"><value>Sửa vai trò</value></data>
+  <data name="Audit_Name_10" xml:space="preserve"><value>Xoá vai trò</value></data>
+  <data name="Audit_Name_11" xml:space="preserve"><value>Cập nhật vai trò của thành viên</value></data>
+  <data name="Audit_Name_12" xml:space="preserve"><value>Khởi tạo tổ chức</value></data>
+  <data name="Audit_Name_13" xml:space="preserve"><value>Khoá tài khoản</value></data>
+  <data name="Audit_Name_14" xml:space="preserve"><value>Mở khoá tài khoản</value></data>
+  <data name="Audit_Name_15" xml:space="preserve"><value>Sửa thông tin thành viên</value></data>
+  <data name="Audit_Name_16" xml:space="preserve"><value>Đặt lại mật khẩu</value></data>
+  <data name="Audit_Sentence_3" xml:space="preserve"><value>đã đăng xuất một thiết bị của {0}</value></data>
+  <data name="Audit_Sentence_4" xml:space="preserve"><value>phát hiện mã phiên bị dùng lại của {0}</value></data>
+  <data name="Audit_Sentence_6" xml:space="preserve"><value>đã đăng nhập</value></data>
+  <data name="Audit_Sentence_7" xml:space="preserve"><value>đã đổi mật khẩu</value></data>
+  <data name="Audit_Sentence_8" xml:space="preserve"><value>đã tạo tài khoản {0}</value></data>
+  <data name="Audit_Sentence_9" xml:space="preserve"><value>đã sửa vai trò {0}</value></data>
+  <data name="Audit_Sentence_10" xml:space="preserve"><value>đã xoá vai trò {0}</value></data>
+  <data name="Audit_Sentence_11" xml:space="preserve"><value>đã cập nhật vai trò của {0}</value></data>
+  <data name="Audit_Sentence_12" xml:space="preserve"><value>đã khởi tạo tổ chức</value></data>
+  <data name="Audit_Sentence_13" xml:space="preserve"><value>đã khoá tài khoản {0}</value></data>
+  <data name="Audit_Sentence_14" xml:space="preserve"><value>đã mở khoá tài khoản {0}</value></data>
+  <data name="Audit_Sentence_15" xml:space="preserve"><value>đã sửa thông tin của {0}</value></data>
+  <data name="Audit_Sentence_16" xml:space="preserve"><value>đã đặt lại mật khẩu của {0}</value></data>
+  <data name="Audit_Sentence_Unknown" xml:space="preserve"><value>Hành động #{1}</value></data>
 </root>
