@@ -15,6 +15,7 @@
 > - `.agents/skills/identity-and-deployment/**`
 > - `.agents/skills/admin-portal/**`
 > - `docs/execution/31-host-websocket-allowed-origins.md`
+> - `server/Nx.Host/Internal/Logging.cs` (coordinator amendment, issue #57: the startup warning is a `[LoggerMessage]` method here, not a `LoggerMessage.Define` delegate in `Startup.cs`)
 
 ## Context
 
