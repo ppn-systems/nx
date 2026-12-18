@@ -10,4 +10,5 @@ namespace Nx.Domain.Omnichannel;
 /// <param name="ConversationId">Conversation the message belongs to.</param>
 /// <param name="Seq">Per-conversation sequence of the message.</param>
 /// <param name="MessageId">Message identifier.</param>
-public readonly record struct ApplyInboundResult(bool Created, Guid ConversationId, long Seq, Guid MessageId);
+/// <param name="ContactChanged">True when this call changed the contact's detected phone (publish a contact change after commit).</param>
+public readonly record struct ApplyInboundResult(bool Created, Guid ConversationId, long Seq, Guid MessageId, bool ContactChanged = false);
