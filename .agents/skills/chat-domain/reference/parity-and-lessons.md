@@ -1,18 +1,17 @@
 # Parity checklist and lessons
 
-## Parity vs the owner's existing Tenant Registry chat (must be ≥ at v1)
+## v1 capability checklist (must be covered at v1)
 
-| Tenant Registry chat capability | Nx v1 mapping | Status rule |
+| Capability | Nx v1 mapping | Status rule |
 | :--- | :--- | :--- |
 | Direct chat | `dm` room, pair-unique | Required |
 | Group chat | `channel_private` | Required |
-| Auto-groups by class / campus / team | Managed channels (`managed_source`), membership synced from the org directory; users cannot leave | Required; sync source TBD (Tenant Registry directory feed vs. Nx admin import) |
+| Auto-groups by class / campus / team | Managed channels (`managed_source`), membership synced from the org directory; users cannot leave | Required; sync source TBD (Nx admin import vs. directory sync) |
 | Mentions | `@user` + `@all` with notification matrix | Required (Nx adds `@all` policy) |
 | Drafts | Server-synced drafts per room, debounced | Required (Nx adds cross-device) |
 | Photo attachments | Files, images, video via presigned object storage, thumbnails | Required (superset) |
 | Read-only "oversee" with audited reads | Overseer role, invisible, every read audited before return | Required; stricter (attachments, search, revisions audited) |
 | 3-pane inbox UI | Client concern (room list · timeline · details) | Required in the client skill; domain supplies room list + unread + mentions |
-| Data migration from Tenant Registry chat | Bulk import via binary `COPY`, assigning `room_seq` in original order | TBD: whether v1 migrates history |
 
 ## v1 feature checklist (internal chat)
 
@@ -33,7 +32,7 @@
 - [ ] Retention policy, purge job, legal hold
 - [ ] Push (FCM/APNs/desktop) without message text
 
-"Stronger than Tenant Registry later" candidates (not v1): message forwarding, saved
+"Post-v1 candidates" (not v1): message forwarding, saved
 messages/bookmarks, scheduled send, polls, custom emoji, keyword notifications, link
 previews (server-side fetch with SSRF guard), per-member "delete for me", read-only
 announcement channels with acknowledgements, message translation.

@@ -435,6 +435,92 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task SearchRoomMessages_WithOutOfRangeFromOrTo_ReturnsInvalid_AndConnectionStaysUsable()
+    {
+        SocketSession alice = this.CreateClient();
+        try
+        {
+            _ = await this.SignInAsync(alice, "sub-alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
+            OpenRoomOutcome room = await alice.CreateChannelAsync(RoomKind.PrivateChannel, "search-range").ConfigureAwait(true);
+            Assert.True(room.IsOk);
+
+            (OpStatus fromStatus, IReadOnlyList<ChatMessageSnapshot> fromMessages) = await alice
+                .SearchRoomMessagesAsync(room.RoomId, "x", fromUnixMs: long.MaxValue).ConfigureAwait(true);
+            (OpStatus toStatus, IReadOnlyList<ChatMessageSnapshot> toMessages) = await alice
+                .SearchRoomMessagesAsync(room.RoomId, "x", toUnixMs: 253_402_300_799_999L + 1).ConfigureAwait(true);
+            (OpStatus negativeStatus, _) = await alice
+                .SearchRoomMessagesAsync(room.RoomId, "x", fromUnixMs: -1).ConfigureAwait(true);
+            (OpStatus atMaxStatus, _) = await alice
+                .SearchRoomMessagesAsync(room.RoomId, "x", fromUnixMs: 253_402_300_799_999L).ConfigureAwait(true);
+            (OpStatus validStatus, _) = await alice.SearchRoomMessagesAsync(room.RoomId, "x").ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Invalid, fromStatus);
+            Assert.Empty(fromMessages);
+            Assert.Equal(OpStatus.Invalid, toStatus);
+            Assert.Empty(toMessages);
+            Assert.Equal(OpStatus.Invalid, negativeStatus);
+            Assert.Equal(OpStatus.Ok, atMaxStatus);
+            Assert.Equal(OpStatus.Ok, validStatus);
+        }
+        finally
+        {
+            await alice.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task UpsertRoomBoardItem_WithOutOfRangeDueAt_ReturnsInvalid_AndConnectionStaysUsable()
+    {
+        SocketSession alice = this.CreateClient();
+        try
+        {
+            _ = await this.SignInAsync(alice, "sub-alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
+            OpenRoomOutcome room = await alice.CreateChannelAsync(RoomKind.PrivateChannel, "board-range").ConfigureAwait(true);
+            Assert.True(room.IsOk);
+
+            (OpStatus badStatus, RoomBoardItemSnapshot? badItem) = await alice
+                .UpsertRoomBoardItemAsync(Guid.Empty, room.RoomId, RoomBoardItemKind.Reminder, "t", "c", dueAtUnixMs: long.MaxValue)
+                .ConfigureAwait(true);
+            (OpStatus goodStatus, _) = await alice
+                .UpsertRoomBoardItemAsync(Guid.Empty, room.RoomId, RoomBoardItemKind.Note, "t", "c")
+                .ConfigureAwait(true);
+            (OpStatus listStatus, IReadOnlyList<RoomBoardItemSnapshot> items) = await alice.ListRoomBoardItemsAsync(room.RoomId).ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Invalid, badStatus);
+            Assert.Null(badItem);
+            Assert.Equal(OpStatus.Ok, goodStatus);
+            Assert.Equal(OpStatus.Ok, listStatus);
+            _ = Assert.Single(items);
+        }
+        finally
+        {
+            await alice.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task SetRoomPreference_WithOutOfRangeMutedUntil_ReturnsInvalid_AndConnectionStaysUsable()
+    {
+        SocketSession alice = this.CreateClient();
+        try
+        {
+            _ = await this.SignInAsync(alice, "sub-alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
+            OpenRoomOutcome room = await alice.CreateChannelAsync(RoomKind.PrivateChannel, "mute-range").ConfigureAwait(true);
+            Assert.True(room.IsOk);
+
+            OpStatus bad = await alice.SetRoomPreferenceAsync(room.RoomId, false, long.MaxValue, false).ConfigureAwait(true);
+            OpStatus indefinite = await alice.SetRoomPreferenceAsync(room.RoomId, false, -1, false).ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Invalid, bad);
+            Assert.Equal(OpStatus.Ok, indefinite);
+        }
+        finally
+        {
+            await alice.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
     public async Task PermissionsAndCrossOrganizationIsolation_AreEnforcedOverWebSocket()
     {
         SocketSession alice = this.CreateClient();

@@ -77,7 +77,9 @@ public sealed class RoomBoardService : IRoomBoardService
         bool isPinned,
         CancellationToken ct = default)
     {
-        if (roomId.IsEmpty || !ChatDomainPolicy.TryNormalizeBoardItem(title, content, out string normalizedTitle, out string normalizedContent))
+        if (roomId.IsEmpty
+            || kind is not (RoomBoardItemKind.Note or RoomBoardItemKind.Reminder)
+            || !ChatDomainPolicy.TryNormalizeBoardItem(title, content, out string normalizedTitle, out string normalizedContent))
         {
             return (OpStatus.Invalid, null);
         }

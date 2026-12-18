@@ -251,14 +251,21 @@ public static class ChatDomainPolicy
             ? RoomPostPolicy.AllMembers
             : RoomPostPolicy.ModeratorsOnly;
 
-    /// <summary>Converts wire mute timestamp (<c>0</c> = unmuted, <c>&lt; 0</c> = indefinite, <c>&gt; 0</c> = UTC ms) to domain <see cref="DateTimeOffset"/>.</summary>
-    public static DateTimeOffset? FromWireMutedUntilUnixMs(long mutedUntilUnixMs)
-        => mutedUntilUnixMs switch
+    /// <summary>Converts wire mute timestamp (<c>0</c> = unmuted, <c>&lt; 0</c> = indefinite, <c>&gt; 0</c> = UTC ms) to domain <see cref="DateTimeOffset"/>; returns <see langword="false"/> above the representable range.</summary>
+    public static bool TryFromWireMutedUntilUnixMs(long mutedUntilUnixMs, out DateTimeOffset? mutedUntil)
+    {
+        if (mutedUntilUnixMs < 0)
         {
-            0 => null,
-            < 0 => DateTimeOffset.MaxValue,
-            _ => DateTimeOffset.FromUnixTimeMilliseconds(mutedUntilUnixMs),
-        };
+            mutedUntil = DateTimeOffset.MaxValue;
+            return true;
+        }
+
+        return Nx.Domain.Common.WireTimestamp.TryFromOptionalUnixMs(mutedUntilUnixMs, out mutedUntil);
+    }
+
+    /// <summary>Returns <see langword="true"/> when <paramref name="value"/> sets no bits outside <see cref="RoomMemberPermissions.All"/>.</summary>
+    public static bool IsValidMemberPermissions(RoomMemberPermissions value)
+        => (value & ~RoomMemberPermissions.All) == 0;
 
     /// <summary>Converts domain <see cref="DateTimeOffset"/> mute timestamp back to wire format.</summary>
     public static long ToWireMutedUntilUnixMs(DateTimeOffset? mutedUntil)

@@ -16,8 +16,8 @@ public sealed class SqlTenantIsolationGuardTests
     private static readonly Dictionary<string, string> s_globalSqlAllowlist = new(StringComparer.Ordinal)
     {
         ["TenancySql.SetTenantOrganizationContext"] = "Sets transaction-local nx.organization_id RLS GUC.",
-        ["IdentitySql.UpsertOrganization"] = "Global allowlisted organization tenant registry table.",
-        ["IdentitySql.GetOrganizationById"] = "Global allowlisted organization tenant registry table.",
+        ["IdentitySql.UpsertOrganization"] = "Global allowlisted organization table.",
+        ["IdentitySql.GetOrganizationById"] = "Global allowlisted organization table.",
         ["IdentitySql.GetOrganizationBySlug"] = "Global pre-auth organization lookup by slug.",
         ["OmnichannelSql.ListRegisteredChannelAccounts"] = "Global omni_channel_account_registry read (ids only, no PII) so satellites can discover accounts before entering an organization session.",
         ["OmnichannelSql.ListOrganizationIds"] = "Global organization registry read used by satellite fallback sweeps; returns ids only.",

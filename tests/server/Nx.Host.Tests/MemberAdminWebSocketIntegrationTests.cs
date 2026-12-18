@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
@@ -19,6 +20,7 @@ using Nx.Contracts.Identity.S2C;
 using Nx.Domain.Identity;
 using Nx.Host.Configuration;
 using Nx.Server.TestDoubles;
+using Nx.Socket.Identity;
 using Nx.Socket.Session;
 using Xunit;
 
@@ -158,6 +160,32 @@ public sealed class MemberAdminWebSocketIntegrationTests : IAsyncLifetime
             await owner.DisposeAsync().ConfigureAwait(true);
             await alice.DisposeAsync().ConfigureAwait(true);
             await retry.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Theory]
+    [InlineData(-1L)]
+    [InlineData(long.MaxValue)]
+    public async Task ProvisionMember_WithInvalidRoleExpiry_ReturnsInvalid_AndCreatesNoMember(long expiry)
+    {
+        SocketSession owner = this.CreateClient();
+        try
+        {
+            await SignInOwnerAsync(owner).ConfigureAwait(true);
+
+            (OpStatus status, Guid memberId) = await owner
+                .ProvisionMemberAsync("expiry@admin.vn", "Expiry", "Temp-Password-123!", mustChangePassword: false, roleSlugs: [SystemRoleCatalog.MemberSlug], roleExpiresAtUnixMs: [expiry])
+                .ConfigureAwait(true);
+            (OpStatus listStatus, IReadOnlyList<AdminMemberSnapshot> members) = await owner.ListMembersForAdminAsync().ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Invalid, status);
+            Assert.Equal(Guid.Empty, memberId);
+            Assert.Equal(OpStatus.Ok, listStatus);
+            Assert.DoesNotContain(members, static m => string.Equals(m.Email, "expiry@admin.vn", StringComparison.OrdinalIgnoreCase));
+        }
+        finally
+        {
+            await owner.DisposeAsync().ConfigureAwait(true);
         }
     }
 
