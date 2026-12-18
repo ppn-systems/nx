@@ -1,0 +1,137 @@
+name: Packages
+
+# Images are built ONLY when a release is published or when run by hand.
+# Never add push / pull_request triggers here (slow + costly by owner decision).
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Image version, without the leading v (e.g. 1.2.3)"
+        required: true
+        type: string
+      services:
+        description: "Comma list of host,sidecar,connector-zalo,connector-messenger — or all"
+        required: false
+        default: all
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  # Single source of truth for the image matrix. Adding a service = one line here
+  # plus its deploy/docker/<name>.Dockerfile.
+  # Reserved: ,"fcm"   (Nx.FCM push satellite — its prompt adds the Dockerfile)
+  ALL_SERVICES: '["host","sidecar","connector-zalo","connector-messenger"]'
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - id: plan
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_SERVICES: ${{ inputs.services }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "release" ]; then
+            version="${RELEASE_TAG#v}"
+            services="all"
+          else
+            version="${INPUT_VERSION#v}"
+            services="${INPUT_SERVICES:-all}"
+          fi
+          if ! grep -Eq '^[0-9A-Za-z][0-9A-Za-z._-]{0,127}$' <<<"$version"; then
+            echo "::error::Invalid version '$version'"; exit 1
+          fi
+          if [ "$services" = "all" ]; then
+            matrix="$ALL_SERVICES"
+          else
+            matrix="$(jq -c --arg s "$services" \
+              '($s | split(",") | map(gsub("\\s";""))) as $want
+               | map(select(. as $x | $want | index($x)))' <<<"$ALL_SERVICES")"
+          fi
+          if [ "$(jq 'length' <<<"$matrix")" -eq 0 ]; then
+            echo "::error::No known services selected from '$services'"; exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Image ${{ matrix.service }}
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        service: ${{ fromJson(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Compute tags
+        id: tags
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+          SERVICE: ${{ matrix.service }}
+          OWNER: ${{ github.repository_owner }}
+          EVENT_NAME: ${{ github.event_name }}
+          PRERELEASE: ${{ github.event.release.prerelease }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          image="ghcr.io/${OWNER,,}/nx-${SERVICE}"
+          {
+            echo "image=$image"
+            echo "tags<<EOF"
+            echo "$image:$VERSION"
+            echo "$image:sha-${SHA:0:12}"
+            if [ "$EVENT_NAME" = "release" ] && [ "$PRERELEASE" != "true" ]; then
+              echo "$image:latest"
+            fi
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/docker/${{ matrix.service }}.Dockerfile
+          push: true
+          tags: ${{ steps.tags.outputs.tags }}
+          build-args: |
+            VERSION=${{ needs.plan.outputs.version }}
+            REVISION=${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+
+  deploy-staging:
+    name: Deploy staging
+    if: github.event_name == 'release'
+    needs: [plan, build]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/deploy.yml
+    with:
+      target: staging
+      version: ${{ needs.plan.outputs.version }}
+    secrets: inherit

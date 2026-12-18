@@ -1,0 +1,166 @@
+name: Deploy
+
+# staging: called automatically by packages.yml after a release is published.
+# production: run by hand; the GitHub Environment's required reviewers gate it.
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Target environment"
+        required: true
+        type: choice
+        options: [staging, production]
+      version:
+        description: "Image version to deploy (no leading v)"
+        required: true
+        type: string
+  workflow_call:
+    inputs:
+      target:
+        required: true
+        type: string
+      version:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy ${{ inputs.target }} ${{ inputs.version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: ${{ inputs.target }}
+    env:
+      CLOUDFLARED_RELEASE: "2025.11.1"
+      VERSION: ${{ inputs.version }}
+      # Secrets
+      DEPLOY_SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
+      CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+      CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+      CLOUDFLARE_TUNNEL_TOKEN: ${{ secrets.CLOUDFLARE_TUNNEL_TOKEN }}
+      GHCR_PULL_TOKEN: ${{ secrets.GHCR_PULL_TOKEN }}
+      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+      NX_STORAGE_TICKET_SECRET: ${{ secrets.NX_STORAGE_TICKET_SECRET }}
+      NX_S3_ACCESS_KEY: ${{ secrets.NX_S3_ACCESS_KEY }}
+      NX_S3_SECRET_KEY: ${{ secrets.NX_S3_SECRET_KEY }}
+      NX_BOOTSTRAP_OWNER_PASSWORD: ${{ secrets.NX_BOOTSTRAP_OWNER_PASSWORD }}
+      NX_OMNI_SECRET_KEY: ${{ secrets.NX_OMNI_SECRET_KEY }}
+      FACEBOOK_APP_SECRET: ${{ secrets.FACEBOOK_APP_SECRET }}
+      FACEBOOK_VERIFY_TOKEN: ${{ secrets.FACEBOOK_VERIFY_TOKEN }}
+      FCM_SERVICE_ACCOUNT_JSON_B64: ${{ secrets.FCM_SERVICE_ACCOUNT_JSON_B64 }}
+      APNS_AUTH_KEY_P8_B64: ${{ secrets.APNS_AUTH_KEY_P8_B64 }}
+      WNS_CLIENT_SECRET: ${{ secrets.WNS_CLIENT_SECRET }}
+      # Variables
+      DEPLOY_SSH_HOST: ${{ vars.DEPLOY_SSH_HOST }}
+      DEPLOY_SSH_USER: ${{ vars.DEPLOY_SSH_USER }}
+      DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+      CLOUDFLARED_VERSION: ${{ vars.CLOUDFLARED_VERSION }}
+      NX_ENVIRONMENT: ${{ vars.NX_ENVIRONMENT }}
+      NX_WS_PORT: ${{ vars.NX_WS_PORT }}
+      NX_SIDECAR_PUBLIC_URL: ${{ vars.NX_SIDECAR_PUBLIC_URL }}
+      NX_S3_ENDPOINT: ${{ vars.NX_S3_ENDPOINT }}
+      NX_S3_PUBLIC_ENDPOINT: ${{ vars.NX_S3_PUBLIC_ENDPOINT }}
+      NX_S3_BUCKET: ${{ vars.NX_S3_BUCKET }}
+      NX_S3_REGION: ${{ vars.NX_S3_REGION }}
+      NX_S3_FORCE_PATH_STYLE: ${{ vars.NX_S3_FORCE_PATH_STYLE }}
+      NX_BOOTSTRAP_ORG_SLUG: ${{ vars.NX_BOOTSTRAP_ORG_SLUG }}
+      NX_BOOTSTRAP_ORG_NAME: ${{ vars.NX_BOOTSTRAP_ORG_NAME }}
+      NX_BOOTSTRAP_OWNER_EMAIL: ${{ vars.NX_BOOTSTRAP_OWNER_EMAIL }}
+      NX_BOOTSTRAP_OWNER_NAME: ${{ vars.NX_BOOTSTRAP_OWNER_NAME }}
+      FCM_PROJECT_ID: ${{ vars.FCM_PROJECT_ID }}
+      APNS_KEY_ID: ${{ vars.APNS_KEY_ID }}
+      APNS_TEAM_ID: ${{ vars.APNS_TEAM_ID }}
+      APNS_BUNDLE_ID: ${{ vars.APNS_BUNDLE_ID }}
+      APNS_USE_SANDBOX: ${{ vars.APNS_USE_SANDBOX }}
+      WNS_CLIENT_ID: ${{ vars.WNS_CLIENT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Validate inputs and required configuration
+        run: |
+          set -euo pipefail
+          if ! grep -Eq '^[0-9A-Za-z][0-9A-Za-z._-]{0,127}$' <<<"$VERSION"; then
+            echo "::error::Invalid version"; exit 1
+          fi
+          missing=0
+          for name in DEPLOY_SSH_PRIVATE_KEY CF_ACCESS_CLIENT_ID CF_ACCESS_CLIENT_SECRET \
+            CLOUDFLARE_TUNNEL_TOKEN GHCR_PULL_TOKEN POSTGRES_PASSWORD NX_STORAGE_TICKET_SECRET \
+            NX_S3_ACCESS_KEY NX_S3_SECRET_KEY DEPLOY_SSH_HOST DEPLOY_SSH_USER DEPLOY_PATH \
+            NX_SIDECAR_PUBLIC_URL NX_S3_ENDPOINT NX_S3_BUCKET; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Missing required secret/variable $name"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Install cloudflared
+        run: |
+          set -euo pipefail
+          curl -fsSL -o cloudflared \
+            "https://github.com/cloudflare/cloudflared/releases/download/${CLOUDFLARED_RELEASE}/cloudflared-linux-amd64"
+          sudo install -m 0755 cloudflared /usr/local/bin/cloudflared
+          cloudflared --version
+
+      - name: Configure SSH over Cloudflare Access
+        run: |
+          set -euo pipefail
+          install -d -m 0700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 0600 ~/.ssh/deploy_key
+          cat > ~/.ssh/config <<CFG
+          Host nx-deploy
+            HostName ${DEPLOY_SSH_HOST}
+            User ${DEPLOY_SSH_USER}
+            IdentityFile ~/.ssh/deploy_key
+            IdentitiesOnly yes
+            StrictHostKeyChecking accept-new
+            UserKnownHostsFile ~/.ssh/known_hosts
+            ProxyCommand cloudflared access ssh --hostname %h --id ${CF_ACCESS_CLIENT_ID} --secret ${CF_ACCESS_CLIENT_SECRET}
+          CFG
+          chmod 0600 ~/.ssh/config
+
+      - name: Upload stack files
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC2029
+          ssh nx-deploy "mkdir -p -- '${DEPLOY_PATH}'"
+          scp deploy/docker-compose.yml deploy/remote-deploy.sh "nx-deploy:${DEPLOY_PATH}/"
+
+      - name: Upload configuration (never echoed)
+        run: |
+          set -euo pipefail
+          umask 077
+          fragment="$(mktemp)"; login="$(mktemp)"
+          # Every key of deploy/.env.example, taken from the matching secret/variable.
+          while IFS= read -r line; do
+            case "$line" in ''|'#'*) continue ;; esac
+            key="${line%%=*}"
+            [ "$key" = "NX_IMAGE_TAG" ] && continue
+            value="${!key:-}"
+            value="$(printf '%s' "$value" | tr -d '\r\n')"
+            case "$value" in *"'"*) echo "::error::Value for $key contains a single quote"; exit 1 ;; esac
+            printf '%s=%s\n' "$key" "$value" >> "$fragment"
+          done < deploy/.env.example
+          printf 'NX_IMAGE_TAG=%s\n' "$VERSION" >> "$fragment"
+          printf "GHCR_USER='%s'\nGHCR_TOKEN='%s'\n" "${GITHUB_ACTOR}" \
+            "$(printf '%s' "$GHCR_PULL_TOKEN" | tr -d '\r\n')" > "$login"
+          scp -q "$fragment" "nx-deploy:${DEPLOY_PATH}/.env.fragment"
+          scp -q "$login" "nx-deploy:${DEPLOY_PATH}/.ghcr-login"
+          rm -f "$fragment" "$login"
+
+      - name: Deploy, health gate and automatic rollback
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC2029
+          ssh nx-deploy "bash '${DEPLOY_PATH}/remote-deploy.sh' '${DEPLOY_PATH}' '${VERSION}'"
+
+      - name: Remove SSH material
+        if: always()
+        run: rm -rf ~/.ssh/deploy_key ~/.ssh/config

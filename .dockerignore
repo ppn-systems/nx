@@ -1,0 +1,13 @@
+**/bin
+**/obj
+artifacts
+.git
+.github
+.agents
+tests/
+app/
+ui/
+docs/
+deploy/
+*.md
+!README.md
