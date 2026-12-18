@@ -45,7 +45,7 @@ internal static partial class ChatSql
         SELECT
             CASE WHEN f.member_low_id = $2 THEN f.member_high_id ELSE f.member_low_id END AS peer_id,
             m.display_name,
-            m.email,
+            COALESCE(m.email_normalized, '') AS email,
             m.avatar_object_id,
             f.created_at
         FROM friendship f
@@ -61,7 +61,7 @@ internal static partial class ChatSql
     internal const string ListIncomingFriendRequests = """
         SELECT
             r.id, r.sender_id, r.recipient_id,
-            m.display_name, m.email, m.avatar_object_id,
+            m.display_name, COALESCE(m.email_normalized, '') AS email, m.avatar_object_id,
             r.greeting, r.source, r.status, r.created_at
         FROM friend_request r
         JOIN member m
@@ -77,7 +77,7 @@ internal static partial class ChatSql
     internal const string ListOutgoingFriendRequests = """
         SELECT
             r.id, r.sender_id, r.recipient_id,
-            m.display_name, m.email, m.avatar_object_id,
+            m.display_name, COALESCE(m.email_normalized, '') AS email, m.avatar_object_id,
             r.greeting, r.source, r.status, r.created_at
         FROM friend_request r
         JOIN member m
