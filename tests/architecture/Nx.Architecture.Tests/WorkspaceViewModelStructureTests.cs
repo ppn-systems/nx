@@ -16,25 +16,25 @@ namespace Nx.Architecture.Tests;
 /// </summary>
 public sealed partial class WorkspaceViewModelStructureTests
 {
-    // measured at 47a62f1 + prompt 71 changes; lower these when you extract more, never raise them.
-    private const int MeasuredTotalLines = 4738;
-    private const int MeasuredObservableProperties = 95;
-    private const int MeasuredRelayCommands = 84;
+    // measured at 6267c60 + prompt 77 changes; lower these when you extract more, never raise them.
+    private const int MeasuredTotalLines = 4255;
+    private const int MeasuredObservableProperties = 73;
+    private const int MeasuredRelayCommands = 70;
 
     private static readonly Dictionary<string, int> s_measuredFileLines = new(StringComparer.Ordinal)
     {
         ["WorkspaceViewModel.Avatars.cs"] = 31,
-        ["WorkspaceViewModel.Composer.cs"] = 704,
+        ["WorkspaceViewModel.Composer.cs"] = 588,
         ["WorkspaceViewModel.Connection.cs"] = 75,
         ["WorkspaceViewModel.Contacts.cs"] = 304,
-        ["WorkspaceViewModel.Details.cs"] = 838,
+        ["WorkspaceViewModel.Details.cs"] = 483,
         ["WorkspaceViewModel.Modals.cs"] = 116,
         ["WorkspaceViewModel.Omnichannel.cs"] = 364,
         ["WorkspaceViewModel.PhotoViewer.cs"] = 188,
         ["WorkspaceViewModel.RoomModals.cs"] = 298,
         ["WorkspaceViewModel.Sidebar.cs"] = 277,
-        ["WorkspaceViewModel.Timeline.cs"] = 395,
-        ["WorkspaceViewModel.cs"] = 1148,
+        ["WorkspaceViewModel.Timeline.cs"] = 350,
+        ["WorkspaceViewModel.cs"] = 1181,
     };
 
     private static readonly string[] s_collaboratorFiles =
@@ -50,6 +50,13 @@ public sealed partial class WorkspaceViewModelStructureTests
         "OmnichannelAssignmentViewModel.cs",
         "RoomSharedMediaViewModel.cs",
         "RoomBoardViewModel.cs",
+        "QuickBoardModalViewModel.cs",
+        "SendContactModalViewModel.cs",
+        "MessageDetailsModalViewModel.cs",
+        "RoomInChatSearchViewModel.cs",
+        "RoomManagementViewModel.cs",
+        "RoomActionsViewModel.cs",
+        "RoomMembersViewModel.cs",
     ];
 
     private static readonly string[] s_forbiddenInCollaborators =
@@ -163,6 +170,19 @@ public sealed partial class WorkspaceViewModelStructureTests
                 }
             }
 
+            if (name is "MuteConversationModalViewModel.cs" or "EditRoomProfileModalViewModel.cs")
+            {
+                if (!text.Contains("IActiveRoomContext", StringComparison.Ordinal))
+                {
+                    violations.Add($"{name}: does not use IActiveRoomContext");
+                }
+
+                if (text.Contains("Func<ConversationRoomItem?>", StringComparison.Ordinal))
+                {
+                    violations.Add($"{name}: still carries a Func<ConversationRoomItem?> delegate");
+                }
+            }
+
             // One constructor parameter plus the field that stores it; nothing else may be session-typed.
             int sessions = SessionType().Count(text);
             if (sessions > 2)
@@ -190,7 +210,7 @@ public sealed partial class WorkspaceViewModelStructureTests
             violations.Add("AddMembersModal is not constructed in WorkspaceViewModel.cs");
         }
 
-        foreach (string constructed in new[] { "MuteModal = new", "EditRoomProfileModal = new", "CreateGroupModal = new", "NewDirectChatModal = new", "OmnichannelAssignment = new", "SharedMedia = new", "Board = new" })
+        foreach (string constructed in new[] { "MuteModal = new", "EditRoomProfileModal = new", "CreateGroupModal = new", "NewDirectChatModal = new", "OmnichannelAssignment = new", "SharedMedia = new", "Board = new", "QuickBoardModal = new", "SendContactModal = new", "MessageDetails = new", "InChatSearch = new", "Management = new", "RoomActions = new", "RoomMembers = new" })
         {
             if (!facade.Contains(constructed, StringComparison.Ordinal))
             {
@@ -241,6 +261,44 @@ public sealed partial class WorkspaceViewModelStructureTests
             "ReloadBoardItemsAsync",
             "CreateBoardItem",
             "DeleteBoardItemCoreAsync",
+            "IsSendContactOpen",
+            "ContactCardCandidates",
+            "IsQuickBoardModalOpen",
+            "IsQuickBoardReminder",
+            "QuickBoardTitle",
+            "QuickBoardContent",
+            "QuickBoardModalTitle",
+            "OpenQuickReminderModal",
+            "OpenQuickNoteModal",
+            "ConfirmQuickBoardItem",
+            "SendContactCardCoreAsync",
+            "IsMessageDetailsOpen",
+            "MessageDetailsSenderName",
+            "MessageDetailsBody",
+            "ViewMessageDetailsCore",
+            "InChatSearchQuery",
+            "InChatSearchResults",
+            "ExecuteInChatSearch",
+            "_suppressManagementSave",
+            "TriggerManagementSave",
+            "SaveRoomManagementAsync",
+            "AllowChangeGroupInfo",
+            "AllowNewMemberHistory",
+            "IsActiveRoomPinned",
+            "IsActiveRoomHidden",
+            "ActiveRoomDisappearingSeconds",
+            "SetDisappearingMessagesAsync",
+            "TogglePinConversationAsync",
+            "ToggleHideConversationAsync",
+            "ClearRoomHistoryAsync",
+            "LeaveActiveRoomAsync",
+            "DeleteActiveRoomAsync",
+            "DetailedRoomMembers",
+            "ActiveRoomMemberCountText",
+            "RebuildDetailedMembers",
+            "SetRoomMemberRoleCoreAsync",
+            "RemoveRoomMemberCoreAsync",
+            "ReloadActiveRoomMembersAsync",
         ];
         foreach (string file in Directory.GetFiles(WorkspaceFolder, "WorkspaceViewModel*.cs"))
         {

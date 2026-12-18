@@ -10,6 +10,7 @@ using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
+using Nx.UI.ViewModels.Abstractions;
 
 namespace Nx.UI.ViewModels.Workspace;
 
@@ -18,36 +19,31 @@ public sealed partial class EditRoomProfileModalViewModel : ObservableObject
 {
     private readonly IWorkspaceSession _session;
     private readonly LocalizationService _loc;
-    private readonly Func<Guid> _activeRoomId;
-    private readonly Func<ConversationRoomItem?> _activeRoom;
+    private readonly IActiveRoomContext _room;
     private readonly Func<CancellationToken, Task<PickedMediaFile?>> _pickImage;
     private readonly Action<ConversationRoomItem, byte[]?> _applySaved;
 
     /// <summary>Initializes a new <see cref="EditRoomProfileModalViewModel"/>.</summary>
     /// <param name="session">Workspace session used to upload the avatar and save the profile.</param>
     /// <param name="localization">Localized resource accessor.</param>
-    /// <param name="activeRoomId">Returns the active room id.</param>
-    /// <param name="activeRoom">Returns the active room, or <see langword="null"/> when none is selected.</param>
+    /// <param name="room">Read-only view of the active room.</param>
     /// <param name="pickImage">Opens the platform image picker.</param>
     /// <param name="applySaved">Invoked with the updated room and avatar preview after a successful save.</param>
     public EditRoomProfileModalViewModel(
         IWorkspaceSession session,
         LocalizationService localization,
-        Func<Guid> activeRoomId,
-        Func<ConversationRoomItem?> activeRoom,
+        IActiveRoomContext room,
         Func<CancellationToken, Task<PickedMediaFile?>> pickImage,
         Action<ConversationRoomItem, byte[]?> applySaved)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(localization);
-        ArgumentNullException.ThrowIfNull(activeRoomId);
-        ArgumentNullException.ThrowIfNull(activeRoom);
+        ArgumentNullException.ThrowIfNull(room);
         ArgumentNullException.ThrowIfNull(pickImage);
         ArgumentNullException.ThrowIfNull(applySaved);
         _session = session;
         _loc = localization;
-        _activeRoomId = activeRoomId;
-        _activeRoom = activeRoom;
+        _room = room;
         _pickImage = pickImage;
         _applySaved = applySaved;
     }
@@ -106,7 +102,7 @@ public sealed partial class EditRoomProfileModalViewModel : ObservableObject
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task PickAvatarAsync(CancellationToken ct)
     {
-        if (_activeRoomId() == Guid.Empty)
+        if (_room.ActiveRoomId == Guid.Empty)
         {
             return;
         }
@@ -117,7 +113,7 @@ public sealed partial class EditRoomProfileModalViewModel : ObservableObject
             return;
         }
 
-        (OpStatus status, Guid objectId) = await _session.UploadRoomAvatarAsync(_activeRoomId(), file, ct).ConfigureAwait(true);
+        (OpStatus status, Guid objectId) = await _session.UploadRoomAvatarAsync(_room.ActiveRoomId, file, ct).ConfigureAwait(true);
         if (status == OpStatus.Ok && objectId != Guid.Empty)
         {
             this.AvatarObjectId = objectId;
@@ -128,7 +124,7 @@ public sealed partial class EditRoomProfileModalViewModel : ObservableObject
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task SaveAsync(CancellationToken ct)
     {
-        ConversationRoomItem? room = _activeRoom();
+        ConversationRoomItem? room = _room.ActiveRoom;
         string name = (this.Name ?? string.Empty).Trim();
         if (room is null || string.IsNullOrEmpty(name))
         {

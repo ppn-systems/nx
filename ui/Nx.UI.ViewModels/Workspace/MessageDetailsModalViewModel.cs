@@ -1,0 +1,70 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Nx.UI.Core.Localization;
+using Nx.UI.Core.Models;
+
+namespace Nx.UI.ViewModels.Workspace;
+
+/// <summary>Message Details modal: sender, room, time, delivery status and body of one message.</summary>
+public sealed partial class MessageDetailsModalViewModel : ObservableObject
+{
+    private readonly LocalizationService _loc;
+    private readonly Func<Guid, string> _roomTitleOf;
+
+    /// <summary>Creates the modal over the localization service and a room-title resolver.</summary>
+    public MessageDetailsModalViewModel(LocalizationService localization, Func<Guid, string> roomTitleOf)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        ArgumentNullException.ThrowIfNull(roomTitleOf);
+        _loc = localization;
+        _roomTitleOf = roomTitleOf;
+    }
+
+    /// <summary>True when the modal overlay is visible.</summary>
+    [ObservableProperty]
+    public partial bool IsOpen { get; set; }
+
+    /// <summary>Sender display name.</summary>
+    [ObservableProperty]
+    public partial string SenderName { get; set; } = string.Empty;
+
+    /// <summary>Conversation title.</summary>
+    [ObservableProperty]
+    public partial string RoomTitle { get; set; } = string.Empty;
+
+    /// <summary>Formatted timestamp.</summary>
+    [ObservableProperty]
+    public partial string SentAt { get; set; } = string.Empty;
+
+    /// <summary>Localized delivery status.</summary>
+    [ObservableProperty]
+    public partial string Status { get; set; } = string.Empty;
+
+    /// <summary>Message body preview.</summary>
+    [ObservableProperty]
+    public partial string Body { get; set; } = string.Empty;
+
+    /// <summary>Fills the modal from <paramref name="message"/> and shows it.</summary>
+    public void Show(ChatMessageItem message)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        this.SenderName = message.SenderName;
+        this.RoomTitle = _roomTitleOf(message.RoomId);
+        this.SentAt = message.CreatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
+        this.Status = message.DeliveryState == MessageDeliveryState.Seen
+            ? _loc.MessageStatusSeen
+            : _loc.MessageStatusDelivered;
+        this.Body = message.IsRecalled
+            ? _loc.Get("MessageRecalledTombstone")
+            : (!string.IsNullOrWhiteSpace(message.Body) ? message.Body : (message.Attachment?.FileName ?? string.Empty));
+        this.IsOpen = true;
+    }
+
+    /// <summary>Hides the modal.</summary>
+    [RelayCommand]
+    private void Close() => this.IsOpen = false;
+}

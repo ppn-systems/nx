@@ -10,23 +10,14 @@ using CommunityToolkit.Mvvm.Input;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Models;
-using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Collections;
 
 namespace Nx.UI.ViewModels.Workspace;
 
 public sealed partial class WorkspaceViewModel
 {
-    private bool _suppressManagementSave;
-
-    /// <summary>Room members rendered in the <c>&lt; Members</c> sub-pane.</summary>
-    public ObservableRangeList<RoomMemberEntryViewModel> DetailedRoomMembers { get; } = [];
-
     /// <summary>Mutual groups shared with the peer of the active 1-1 direct chat.</summary>
     public ObservableRangeList<ConversationRoomItem> MutualGroups { get; } = [];
-
-    /// <summary>Search hits returned inside the <c>Search in chat</c> sub-pane.</summary>
-    public ObservableRangeList<RoomSearchHitViewModel> InChatSearchResults { get; } = [];
 
     /// <summary>Quick-assign conversation label toggles for the active room.</summary>
     public ObservableRangeList<QuickLabelAssignmentItemViewModel> QuickRoomLabels { get; } = [];
@@ -115,35 +106,9 @@ public sealed partial class WorkspaceViewModel
     [ObservableProperty]
     public partial byte[]? ActiveRoomAvatarBytes { get; set; }
 
-    /// <summary>True when the active room is pinned in the sidebar.</summary>
-    [ObservableProperty]
-    public partial bool IsActiveRoomPinned { get; set; }
-
     /// <summary>True when notifications are muted for the active room.</summary>
     [ObservableProperty]
     public partial bool IsActiveRoomMuted { get; set; }
-
-    /// <summary>True when the active room is hidden from the default sidebar list.</summary>
-    [ObservableProperty]
-    public partial bool IsActiveRoomHidden { get; set; }
-
-    /// <summary>Disappearing message interval in seconds (<c>0</c> = Never).</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ActiveRoomDisappearingText))]
-    public partial int ActiveRoomDisappearingSeconds { get; set; }
-
-    /// <summary>Localized disappearing messages label.</summary>
-    public string ActiveRoomDisappearingText => this.ActiveRoomDisappearingSeconds switch
-    {
-        86400 => _loc.Disappearing1DayOption,
-        604800 => _loc.Disappearing7DaysOption,
-        2592000 => _loc.Disappearing30DaysOption,
-        _ => _loc.DisappearingNeverOption,
-    };
-
-    /// <summary>Formatted member count label (<c>N members</c>).</summary>
-    [ObservableProperty]
-    public partial string ActiveRoomMemberCountText { get; set; } = string.Empty;
 
     /// <summary>Formatted mutual group count label.</summary>
     [ObservableProperty]
@@ -152,34 +117,6 @@ public sealed partial class WorkspaceViewModel
     /// <summary>True when hidden conversations are visible in the sidebar.</summary>
     [ObservableProperty]
     public partial bool ShowHiddenConversations { get; set; }
-
-    /// <summary>Manage-group switch: allow non-admin members to edit group name/avatar.</summary>
-    [ObservableProperty]
-    public partial bool AllowChangeGroupInfo { get; set; }
-
-    /// <summary>Manage-group switch: allow non-admin members to pin messages.</summary>
-    [ObservableProperty]
-    public partial bool AllowPinMessages { get; set; }
-
-    /// <summary>Manage-group switch: allow non-admin members to create board notes.</summary>
-    [ObservableProperty]
-    public partial bool AllowCreateNotes { get; set; }
-
-    /// <summary>Manage-group switch: allow non-admin members to send messages.</summary>
-    [ObservableProperty]
-    public partial bool AllowSendMessages { get; set; } = true;
-
-    /// <summary>Manage-group switch: highlight Owner/Admin messages with a key badge.</summary>
-    [ObservableProperty]
-    public partial bool HighlightAdminMessages { get; set; } = true;
-
-    /// <summary>Manage-group switch: allow newly added members to read prior messages.</summary>
-    [ObservableProperty]
-    public partial bool AllowNewMemberHistory { get; set; } = true;
-
-    /// <summary>In-chat search keyword.</summary>
-    [ObservableProperty]
-    public partial string InChatSearchQuery { get; set; } = string.Empty;
 
     /// <summary>True when the Group member overview card is expanded.</summary>
     [ObservableProperty]
@@ -209,21 +146,6 @@ public sealed partial class WorkspaceViewModel
     {
         _ = value;
         this.RefreshConversationList();
-    }
-
-    partial void OnAllowChangeGroupInfoChanged(bool value) => this.TriggerManagementSave();
-    partial void OnAllowPinMessagesChanged(bool value) => this.TriggerManagementSave();
-    partial void OnAllowCreateNotesChanged(bool value) => this.TriggerManagementSave();
-    partial void OnAllowSendMessagesChanged(bool value) => this.TriggerManagementSave();
-    partial void OnHighlightAdminMessagesChanged(bool value) => this.TriggerManagementSave();
-    partial void OnAllowNewMemberHistoryChanged(bool value) => this.TriggerManagementSave();
-
-    private void TriggerManagementSave()
-    {
-        if (!_suppressManagementSave)
-        {
-            _ = this.SaveRoomManagementAsync();
-        }
     }
 
     [RelayCommand]
@@ -343,154 +265,6 @@ public sealed partial class WorkspaceViewModel
         }
     }
 
-    [RelayCommand(AllowConcurrentExecutions = false)]
-    private async Task SetDisappearingMessagesAsync(int seconds)
-    {
-        ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
-        if (room is null || seconds < 0)
-        {
-            return;
-        }
-
-        OpStatus status = await _session.UpdateRoomManagementAsync(
-            room.RoomId,
-            room.MemberPermissions,
-            room.HighlightAdminMessages,
-            room.AllowNewMemberHistory,
-            seconds).ConfigureAwait(true);
-
-        if (status == OpStatus.Ok)
-        {
-            _cache.UpdateRoom(room with { DisappearingSeconds = seconds });
-            this.ActiveRoomDisappearingSeconds = seconds;
-        }
-    }
-
-    [RelayCommand(AllowConcurrentExecutions = false)]
-    private async Task TogglePinConversationAsync()
-    {
-        ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
-        if (room is null)
-        {
-            return;
-        }
-
-        bool nextPinned = !room.IsPinned;
-        long mutedUntilMs = MuteTimestampCodec.ToWireUnixMs(room.MutedUntilUtc);
-        OpStatus status = await _session
-            .SetRoomPreferenceAsync(room.RoomId, nextPinned, mutedUntilMs, room.IsHidden)
-            .ConfigureAwait(true);
-
-        if (status == OpStatus.Ok)
-        {
-            _cache.UpdateRoom(room with { IsPinned = nextPinned });
-            this.IsActiveRoomPinned = nextPinned;
-            this.RefreshConversationList();
-        }
-    }
-
-    [RelayCommand(AllowConcurrentExecutions = false)]
-    private async Task ToggleHideConversationAsync()
-    {
-        ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
-        if (room is null)
-        {
-            return;
-        }
-
-        bool nextHidden = !room.IsHidden;
-        long mutedUntilMs = MuteTimestampCodec.ToWireUnixMs(room.MutedUntilUtc);
-        OpStatus status = await _session
-            .SetRoomPreferenceAsync(room.RoomId, room.IsPinned, mutedUntilMs, nextHidden)
-            .ConfigureAwait(true);
-
-        if (status == OpStatus.Ok)
-        {
-            _cache.UpdateRoom(room with { IsHidden = nextHidden });
-            this.IsActiveRoomHidden = nextHidden;
-            this.RefreshConversationList();
-        }
-    }
-
-    [RelayCommand(AllowConcurrentExecutions = false)]
-    private async Task ClearRoomHistoryAsync()
-    {
-        ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
-        if (room is null)
-        {
-            return;
-        }
-
-        OpStatus status = await _session.ClearRoomHistoryAsync(room.RoomId, room.LastSeq).ConfigureAwait(true);
-        if (status == OpStatus.Ok)
-        {
-            _cache.SetRoomMessages(room.RoomId, []);
-            this.RebuildTimeline(room);
-            this.SharedMedia.Rebuild(room.RoomId);
-        }
-    }
-
-    [RelayCommand(AllowConcurrentExecutions = false)]
-    private async Task LeaveActiveRoomAsync()
-    {
-        ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
-        if (room is null || room.Kind == ConversationKind.Direct)
-        {
-            return;
-        }
-
-        OpStatus status = await _session.LeaveRoomAsync(room.RoomId).ConfigureAwait(true);
-        if (status == OpStatus.Ok)
-        {
-            await this.RemoveActiveRoomFromListAsync(room.RoomId).ConfigureAwait(true);
-        }
-    }
-
-    [RelayCommand(AllowConcurrentExecutions = false)]
-    private async Task DeleteActiveRoomAsync()
-    {
-        ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
-        if (room is null || !this.CanManageActiveRoom)
-        {
-            return;
-        }
-
-        OpStatus status = await _session.DeleteRoomAsync(room.RoomId).ConfigureAwait(true);
-        if (status == OpStatus.Ok)
-        {
-            await this.RemoveActiveRoomFromListAsync(room.RoomId).ConfigureAwait(true);
-        }
-    }
-
-    [RelayCommand(AllowConcurrentExecutions = false)]
-    private async Task ExecuteInChatSearchAsync()
-    {
-        ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
-        if (room is null)
-        {
-            return;
-        }
-
-        DateTimeOffset now = _time.GetUtcNow();
-        IReadOnlyList<ChatMessageItem> hits = await _session
-            .SearchRoomMessagesAsync(room.RoomId, this.InChatSearchQuery, null, null, null)
-            .ConfigureAwait(true);
-
-        List<RoomSearchHitViewModel> vms = new(hits.Count);
-        for (int i = 0; i < hits.Count; i++)
-        {
-            ChatMessageItem hit = hits[i];
-            vms.Add(new RoomSearchHitViewModel(
-                hit.MessageId,
-                hit.SenderName,
-                hit.Body,
-                RelativeTimeFormatter.FormatShort(hit.CreatedAtUtc, now, _loc),
-                this.JumpToMessage));
-        }
-
-        this.InChatSearchResults.ReplaceAll(vms);
-    }
-
     private async Task RefreshRoomDetailsAsync(
         ConversationRoomItem room,
         IReadOnlyList<ConversationMemberItem> members,
@@ -498,10 +272,10 @@ public sealed partial class WorkspaceViewModel
     {
         this.ActiveDetailsSubPane = DetailsSubPane.Overview;
         this.IsGroupOrChannel = room.Kind is ConversationKind.PublicChannel or ConversationKind.PrivateChannel;
-        this.IsActiveRoomPinned = room.IsPinned;
+        this.RoomActions.IsPinned = room.IsPinned;
         this.IsActiveRoomMuted = room.IsMuted;
-        this.IsActiveRoomHidden = room.IsHidden;
-        this.ActiveRoomDisappearingSeconds = room.DisappearingSeconds;
+        this.RoomActions.IsHidden = room.IsHidden;
+        this.RoomActions.DisappearingSeconds = room.DisappearingSeconds;
 
         bool callerIsAdmin = false;
         for (int i = 0; i < members.Count; i++)
@@ -521,31 +295,16 @@ public sealed partial class WorkspaceViewModel
                 || callerIsAdmin
                 || (room.MemberPermissions & RoomMemberPermissions.ChangeNameAndAvatar) != 0;
 
-        int memberCount = Math.Max(room.MemberCount, members.Count);
-        this.ActiveRoomMemberCountText = _loc.FormatMemberCount(memberCount);
+        this.RoomMembers.ShowCount(room.MemberCount, members.Count);
 
-        _suppressManagementSave = true;
-        try
-        {
-            this.AllowChangeGroupInfo = (room.MemberPermissions & RoomMemberPermissions.ChangeNameAndAvatar) != 0;
-            this.AllowPinMessages = (room.MemberPermissions & RoomMemberPermissions.PinMessagesAndNotes) != 0;
-            this.AllowCreateNotes = (room.MemberPermissions & RoomMemberPermissions.CreateNotesAndReminders) != 0;
-            this.AllowSendMessages = (room.MemberPermissions & RoomMemberPermissions.SendMessages) != 0;
-            this.HighlightAdminMessages = room.HighlightAdminMessages;
-            this.AllowNewMemberHistory = room.AllowNewMemberHistory;
-        }
-        finally
-        {
-            _suppressManagementSave = false;
-        }
+        this.Management.Load(room);
 
-        this.RebuildDetailedMembers(members, callerIsAdmin);
+        this.RoomMembers.Rebuild(members, callerIsAdmin);
         this.RebuildQuickRoomLabelsFromManager(room);
         await this.RefreshOmnichannelDetailsAsync(room, ct).ConfigureAwait(true);
         this.SharedMedia.Rebuild(room.RoomId);
 
-        this.InChatSearchResults.Clear();
-        this.InChatSearchQuery = string.Empty;
+        this.InChatSearch.Reset();
 
         await this.Board.ReloadAsync(room.RoomId, ct).ConfigureAwait(true);
 
@@ -578,47 +337,6 @@ public sealed partial class WorkspaceViewModel
                 this.RequestAvatar(room.AvatarObjectId, bytes => this.ApplyActiveRoomAvatar(avatarRoomId, bytes));
             }
         }
-    }
-
-    private void RebuildDetailedMembers(IReadOnlyList<ConversationMemberItem> members, bool callerIsAdmin)
-    {
-        List<RoomMemberEntryViewModel> entries = new(members.Count);
-        for (int i = 0; i < members.Count; i++)
-        {
-            ConversationMemberItem m = members[i];
-            string badge = m.Role switch
-            {
-                RoomMemberRole.Owner => _loc.RoleOwnerLabel,
-                RoomMemberRole.Moderator => _loc.RoleModeratorLabel,
-                RoomMemberRole.Member or _ => string.Empty,
-            };
-
-            bool isSelf = m.MemberId == this.Account.MemberId;
-            bool isOnline = isSelf ? this.ShowSelfOnlineStatus && m.IsOnline : m.IsOnline;
-            RoomMemberEntryViewModel entry = new(
-                m.MemberId,
-                m.DisplayName,
-                m.Role,
-                badge,
-                isOnline,
-                isSelf,
-                callerIsAdmin,
-                this.OpenMemberProfileCoreAsync,
-                this.SetRoomMemberRoleCoreAsync,
-                this.RemoveRoomMemberCoreAsync);
-            if (m.AvatarObjectId != Guid.Empty)
-            {
-                entry.AvatarBytes = this.TryGetAvatar(m.AvatarObjectId);
-                if (entry.AvatarBytes is null)
-                {
-                    this.RequestAvatar(m.AvatarObjectId, b => entry.AvatarBytes = b);
-                }
-            }
-
-            entries.Add(entry);
-        }
-
-        this.DetailedRoomMembers.ReplaceAll(entries);
     }
 
     private void RebuildQuickRoomLabelsFromManager(ConversationRoomItem room)
@@ -727,53 +445,17 @@ public sealed partial class WorkspaceViewModel
         }
     }
 
-    private async Task SaveRoomManagementAsync()
+    private void ApplyRoomManagementSaved(ConversationRoomItem updated)
     {
-        ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
-        if (room is null || !this.CanManageActiveRoom)
-        {
-            return;
-        }
+        _cache.UpdateRoom(updated);
+        this.RebuildTimeline(updated);
+    }
 
-        RoomMemberPermissions perms = RoomMemberPermissions.None;
-        if (this.AllowChangeGroupInfo)
-        {
-            perms |= RoomMemberPermissions.ChangeNameAndAvatar;
-        }
-
-        if (this.AllowPinMessages)
-        {
-            perms |= RoomMemberPermissions.PinMessagesAndNotes;
-        }
-
-        if (this.AllowCreateNotes)
-        {
-            perms |= RoomMemberPermissions.CreateNotesAndReminders;
-        }
-
-        if (this.AllowSendMessages)
-        {
-            perms |= RoomMemberPermissions.SendMessages;
-        }
-
-        OpStatus status = await _session.UpdateRoomManagementAsync(
-            room.RoomId,
-            perms,
-            this.HighlightAdminMessages,
-            this.AllowNewMemberHistory,
-            room.DisappearingSeconds).ConfigureAwait(true);
-
-        if (status == OpStatus.Ok)
-        {
-            ConversationRoomItem updated = room with
-            {
-                MemberPermissions = perms,
-                HighlightAdminMessages = this.HighlightAdminMessages,
-                AllowNewMemberHistory = this.AllowNewMemberHistory,
-            };
-            _cache.UpdateRoom(updated);
-            this.RebuildTimeline(updated);
-        }
+    private void ApplyRoomHistoryCleared(ConversationRoomItem room)
+    {
+        _cache.SetRoomMessages(room.RoomId, []);
+        this.RebuildTimeline(room);
+        this.SharedMedia.Rebuild(room.RoomId);
     }
 
     private async Task OpenMemberProfileCoreAsync(Guid memberId)
@@ -782,43 +464,6 @@ public sealed partial class WorkspaceViewModel
         {
             await _onOpenMemberProfile(memberId).ConfigureAwait(true);
         }
-    }
-
-    private async Task SetRoomMemberRoleCoreAsync(Guid targetMemberId, RoomMemberRole role)
-    {
-        if (this.ActiveRoomId == Guid.Empty)
-        {
-            return;
-        }
-
-        OpStatus status = await _session.SetRoomMemberRoleAsync(this.ActiveRoomId, targetMemberId, role).ConfigureAwait(true);
-        if (status == OpStatus.Ok)
-        {
-            _ = await this.ReloadActiveRoomMembersAsync().ConfigureAwait(true);
-        }
-    }
-
-    private async Task RemoveRoomMemberCoreAsync(Guid targetMemberId)
-    {
-        if (this.ActiveRoomId == Guid.Empty)
-        {
-            return;
-        }
-
-        OpStatus status = await _session.RemoveRoomMemberAsync(this.ActiveRoomId, targetMemberId).ConfigureAwait(true);
-        if (status == OpStatus.Ok)
-        {
-            IReadOnlyList<ConversationMemberItem> members = await this.ReloadActiveRoomMembersAsync().ConfigureAwait(true);
-            this.ActiveRoomMemberCountText = _loc.FormatMemberCount(members.Count);
-        }
-    }
-
-    private async Task<IReadOnlyList<ConversationMemberItem>> ReloadActiveRoomMembersAsync(CancellationToken ct = default)
-    {
-        IReadOnlyList<ConversationMemberItem> members = await _session.LoadMembersAsync(this.ActiveRoomId, ct).ConfigureAwait(true);
-        _cache.SetActiveMembers(members);
-        this.RebuildDetailedMembers(members, this.CanManageActiveRoom);
-        return members;
     }
 
     private async Task RemoveActiveRoomFromListAsync(Guid roomId)

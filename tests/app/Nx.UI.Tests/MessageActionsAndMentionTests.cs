@@ -100,10 +100,10 @@ public sealed class MessageActionsAndMentionTests
                 // 4. ViewDetailsCommand -> opens Message Details modal
                 Assert.NotNull(starredEntry.ViewDetailsCommand);
                 starredEntry.ViewDetailsCommand.Execute(null);
-                Assert.True(ws.IsMessageDetailsOpen);
-                Assert.Equal(starredEntry.SenderName, ws.MessageDetailsSenderName);
-                ws.CloseMessageDetailsCommand.Execute(null);
-                Assert.False(ws.IsMessageDetailsOpen);
+                Assert.True(ws.MessageDetails.IsOpen);
+                Assert.Equal(starredEntry.SenderName, ws.MessageDetails.SenderName);
+                ws.MessageDetails.CloseCommand.Execute(null);
+                Assert.False(ws.MessageDetails.IsOpen);
 
                 // 5. ShareCommand -> opens ShareModal, forwards message + description into target DM room
                 Guid groupRoomId = ws.ActiveRoomId;
@@ -179,9 +179,9 @@ public sealed class MessageActionsAndMentionTests
                         ws.ShareModal.CloseCommand.Execute(null);
 
                         msg.ViewDetailsCommand!.Execute(null);
-                        Assert.True(ws.IsMessageDetailsOpen);
+                        Assert.True(ws.MessageDetails.IsOpen);
                         window.UpdateLayout();
-                        ws.CloseMessageDetailsCommand.Execute(null);
+                        ws.MessageDetails.CloseCommand.Execute(null);
 
                         ws.ToggleFormattingToolbarCommand.Execute(null);
                         Assert.True(ws.IsFormattingToolbarOpen);
@@ -197,10 +197,10 @@ public sealed class MessageActionsAndMentionTests
                         window.UpdateLayout();
                         ws.ClearPendingAttachmentCommand.Execute(null);
 
-                        await ws.OpenSendContactModalCommand.ExecuteAsync(null).ConfigureAwait(true);
-                        Assert.True(ws.IsSendContactOpen);
+                        await ws.SendContactModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+                        Assert.True(ws.SendContactModal.IsOpen);
                         window.UpdateLayout();
-                        ws.CloseSendContactModalCommand.Execute(null);
+                        ws.SendContactModal.CloseCommand.Execute(null);
 
                         Assert.True(view.Bounds.Width > 0);
                     }
@@ -293,20 +293,20 @@ public sealed class MessageActionsAndMentionTests
                     static m => m.Body.Contains("Họp tuần mấy giờ?", StringComparison.Ordinal));
 
                 // 3. Quick board reminder creates board item + posts summary
-                ws.OpenQuickReminderModalCommand.Execute(null);
-                Assert.True(ws.IsQuickBoardModalOpen);
-                ws.QuickBoardTitle = "Kiểm tra server";
-                ws.QuickBoardContent = "Trước 17:00";
-                await ws.ConfirmQuickBoardItemCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.False(ws.IsQuickBoardModalOpen);
+                ws.QuickBoardModal.OpenReminderCommand.Execute(null);
+                Assert.True(ws.QuickBoardModal.IsOpen);
+                ws.QuickBoardModal.Title = "Kiểm tra server";
+                ws.QuickBoardModal.Content = "Trước 17:00";
+                await ws.QuickBoardModal.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.False(ws.QuickBoardModal.IsOpen);
                 Assert.Contains(ws.Board.Items, static b => b.Title == "Kiểm tra server");
 
                 // 4. Send Contact Card posts formatted contact card
-                await ws.OpenSendContactModalCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.True(ws.IsSendContactOpen);
-                Assert.NotEmpty(ws.ContactCardCandidates);
-                ws.ContactCardCandidates[0].StartChatCommand.Execute(null);
-                Assert.False(ws.IsSendContactOpen);
+                await ws.SendContactModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.True(ws.SendContactModal.IsOpen);
+                Assert.NotEmpty(ws.SendContactModal.Candidates);
+                ws.SendContactModal.Candidates[0].StartChatCommand.Execute(null);
+                Assert.False(ws.SendContactModal.IsOpen);
                 Assert.Contains(
                     ws.TimelineEntries.OfType<MessageEntryViewModel>(),
                     m => m.Body.StartsWith(loc.ContactCardPrefix, StringComparison.Ordinal));

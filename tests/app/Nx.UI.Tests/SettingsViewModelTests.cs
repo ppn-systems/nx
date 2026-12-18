@@ -329,7 +329,7 @@ public sealed class SettingsViewModelTests
                 shell.Settings.ShowOnlineStatus = false;
                 Assert.False(shell.ShowSelfOnlineStatus);
                 Assert.False(shell.ActiveWorkspace!.ShowSelfOnlineStatus);
-                Assert.Contains(shell.ActiveWorkspace.DetailedRoomMembers, static m => !m.IsOnline);
+                Assert.Contains(shell.ActiveWorkspace.RoomMembers.Entries, static m => !m.IsOnline);
 
                 int readsBefore = activeSession.MarkReadHistory.Count;
                 shell.Settings.SendReadReceipts = false;
