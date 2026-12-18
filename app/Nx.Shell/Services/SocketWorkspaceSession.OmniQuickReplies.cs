@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
@@ -97,7 +98,12 @@ public sealed partial class SocketWorkspaceSession
             return (outcome.Status, this.CurrentQuickReplies());
         }
 
-        _ = await this.RefreshQuickRepliesAsync(ct).ConfigureAwait(false);
+        if (await this.RefreshQuickRepliesAsync(ct).ConfigureAwait(false) != OpStatus.Ok)
+        {
+            // The server accepted the change but the re-list failed: merge it instead of returning the stale list.
+            this.MergeSavedQuickReply(draft, outcome.Id);
+        }
+
         return (OpStatus.Ok, this.CurrentQuickReplies());
     }
 
@@ -130,8 +136,39 @@ public sealed partial class SocketWorkspaceSession
             return (status, this.CurrentQuickReplies());
         }
 
-        _ = await this.RefreshQuickRepliesAsync(ct).ConfigureAwait(false);
+        if (await this.RefreshQuickRepliesAsync(ct).ConfigureAwait(false) != OpStatus.Ok)
+        {
+            lock (_quickReplyLock)
+            {
+                _ = _quickReplySnapshots.Remove(id);
+                _quickReplyView = [.. _quickReplyView.Where(q => q.Id != id)];
+            }
+        }
+
         return (OpStatus.Ok, this.CurrentQuickReplies());
+    }
+
+    private void MergeSavedQuickReply(OmniQuickReplySnapshot draft, Guid savedId)
+    {
+        Guid id = draft.Id != Guid.Empty ? draft.Id : savedId;
+        OmniQuickReplySnapshot saved = draft with { Id = id };
+        QuickReplyTemplate template = new(id, saved.Scope, saved.Shortcut, saved.Title, saved.Body, true);
+        lock (_quickReplyLock)
+        {
+            _quickReplySnapshots[id] = saved;
+            List<QuickReplyTemplate> view = [.. _quickReplyView];
+            int index = view.FindIndex(q => q.Id == id);
+            if (index >= 0)
+            {
+                view[index] = template;
+            }
+            else
+            {
+                view.Add(template);
+            }
+
+            _quickReplyView = view;
+        }
     }
 
     private IReadOnlyList<QuickReplyTemplate> CurrentQuickReplies()

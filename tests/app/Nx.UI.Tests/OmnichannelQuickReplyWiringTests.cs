@@ -134,6 +134,37 @@ public sealed class OmnichannelQuickReplyWiringTests
         }
     }
 
+    [Fact]
+    public async Task UpsertAndDelete_RelistFails_KeepMutationInsteadOfStaleList()
+    {
+        OmniQuickReplySnapshot existing = new(s_personalId, QuickReplyScope.Personal, OmniSessionFixture.Me, Guid.Empty, "/chao", "Chào", "x", false, 0, 0, []);
+        Guid created = Guid.CreateVersion7();
+        OmniSessionFixture f = OmniSessionFixture.Create(OmnichannelPermissions.Read, OmnichannelPermissions.Handle);
+        await using (f.ConfigureAwait(true))
+        {
+            _ = f.Socket.ListOmniQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(
+                new ListOmniQuickRepliesOutcome(OpStatus.Ok, [existing]),
+                new ListOmniQuickRepliesOutcome(OpStatus.Fault, []),
+                new ListOmniQuickRepliesOutcome(OpStatus.Fault, []));
+            _ = f.Socket.UpsertOmniQuickReplyAsync(Arg.Any<OmniQuickReplySnapshot>(), Arg.Any<CancellationToken>())
+                .Returns(new UpsertOmniQuickReplyOutcome(OpStatus.Ok, created));
+            _ = f.Socket.DeleteOmniQuickReplyAsync(s_personalId, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+            _ = await f.Session.LoadQuickRepliesAsync().ConfigureAwait(true);
+
+            (OpStatus status, IReadOnlyList<QuickReplyTemplate> after) = await f.Session
+                .UpsertQuickReplyAsync(Guid.Empty, QuickReplyScope.Personal, "/moi", "Mới", "n").ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Ok, status);
+            Assert.Contains(after, q => q.Id == created && q.Shortcut == "/moi");
+            Assert.Contains(after, q => q.Id == s_personalId);
+
+            (_, IReadOnlyList<QuickReplyTemplate> afterDelete) = await f.Session.DeleteQuickReplyAsync(s_personalId).ConfigureAwait(true);
+
+            Assert.DoesNotContain(afterDelete, q => q.Id == s_personalId);
+            Assert.Contains(afterDelete, q => q.Id == created);
+        }
+    }
+
     [Theory]
     [InlineData(OpStatus.Conflict)]
     [InlineData(OpStatus.Invalid)]

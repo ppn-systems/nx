@@ -112,8 +112,10 @@ public sealed partial class SocketWorkspaceSession
 
         if (bulk != OpStatus.Ok)
         {
-            this.OmnichannelLabelsChanged?.Invoke(this.BuildLabels());
-            return (bulk, null);
+            // The tag exists on the server: return it with the failure so a retry updates it instead of re-creating.
+            IReadOnlyList<ConversationLabelItem> partial = this.BuildLabels();
+            this.OmnichannelLabelsChanged?.Invoke(partial);
+            return (bulk, partial.FirstOrDefault(l => l.LabelId == tagId));
         }
 
         foreach (Guid roomId in toAdd)

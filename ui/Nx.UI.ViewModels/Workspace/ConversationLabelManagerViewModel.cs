@@ -353,6 +353,13 @@ public sealed partial class ConversationLabelManagerViewModel : ObservableObject
 
         if (status != OpStatus.Ok || saved is null)
         {
+            if (saved is not null && _editingLabelId == Guid.Empty)
+            {
+                // A create that was only partly applied: retry updates the same tag.
+                _editingLabelId = saved.LabelId;
+                this.IsExistingLabel = true;
+            }
+
             this.ValidationError = _saveFailureText is not null
                 ? _saveFailureText(status == OpStatus.Ok ? OpStatus.Fault : status)
                 : _loc.Get("LabelDuplicateOrFailedError");

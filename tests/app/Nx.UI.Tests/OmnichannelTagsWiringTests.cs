@@ -268,6 +268,56 @@ public sealed class OmnichannelTagsWiringTests
         }
     }
 
+    [Fact]
+    public async Task UpsertLabel_BulkFailsAfterCreate_ReturnsCreatedTagAndRetryUsesItsId()
+    {
+        OmniSessionFixture f = OmniSessionFixture.Create(OmnichannelPermissions.Handle, OmnichannelPermissions.Assign);
+        await using (f.ConfigureAwait(true))
+        {
+            f.PushConversation(OmniSessionFixture.Conv(OmniSessionFixture.RoomA, OmniSessionFixture.ContactA));
+            _ = f.Socket.UpsertOmniTagAsync(Arg.Any<Guid>(), "VIP", Arg.Any<uint>(), Arg.Any<CancellationToken>())
+                .Returns(new UpsertOmniTagOutcome(OpStatus.Ok, s_tag));
+            _ = f.Socket.BulkTagOmniConversationsAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+                .Returns(OpStatus.Fault, OpStatus.Ok);
+
+            (OpStatus status, ConversationLabelItem? label) = await f.Session
+                .UpsertOmnichannelLabelAsync(Guid.Empty, "VIP", 0, 0, [OmniSessionFixture.RoomA]).ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Fault, status);
+            Assert.Equal(s_tag, label?.LabelId);
+
+            (OpStatus retry, _) = await f.Session
+                .UpsertOmnichannelLabelAsync(label!.LabelId, "VIP", 0, 0, [OmniSessionFixture.RoomA]).ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Ok, retry);
+            _ = await f.Socket.Received(1).UpsertOmniTagAsync(s_tag, "VIP", Arg.Any<uint>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task SaveLabel_PartialCreate_RetryUpdatesSameTag()
+    {
+        IWorkspaceSession session = OmniVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        ConversationLabelItem created = new() { LabelId = s_tag, Name = "VIP", ColorIndex = 0 };
+        _ = session.UpsertOmnichannelLabelAsync(
+                Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<byte>(), Arg.Any<int>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(
+                Task.FromResult<(OpStatus, ConversationLabelItem?)>((OpStatus.Fault, created)),
+                Task.FromResult<(OpStatus, ConversationLabelItem?)>((OpStatus.Ok, created)));
+        WorkspaceViewModel vm = await OmniVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            vm.OmnichannelLabels.DraftName = "VIP";
+            await vm.OmnichannelLabels.SaveLabelCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.OmnichannelLabels.SaveLabelCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            _ = await session.Received(1).UpsertOmnichannelLabelAsync(
+                Guid.Empty, "VIP", Arg.Any<byte>(), Arg.Any<int>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await session.Received(1).UpsertOmnichannelLabelAsync(
+                s_tag, "VIP", Arg.Any<byte>(), Arg.Any<int>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        }
+    }
+
     [Theory]
     [InlineData(OpStatus.Conflict)]
     [InlineData(OpStatus.Invalid)]
