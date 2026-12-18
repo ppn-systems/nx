@@ -104,7 +104,7 @@ public sealed partial class WorkspaceViewModel
             messages,
             _time.GetUtcNow(),
             _loc,
-            _autoPreloadMediaOnSync,
+            _prefs.AutoPreloadMediaOnSync,
             _cache.ManuallyLoadedAttachments,
             this.ToggleReactionCoreAsync,
             this.StartQuoteReply,
@@ -132,7 +132,7 @@ public sealed partial class WorkspaceViewModel
         this.TimelineEntries.ReplaceAll(entries);
 
         _mediaHydrator ??= new MessageMediaHydrator(_session, _dispatcher);
-        _mediaHydrator.Hydrate(room.RoomId, messages, _autoPreloadMediaOnSync, this.OnMessageMediaBytesReady);
+        _mediaHydrator.Hydrate(room.RoomId, messages, _prefs.AutoPreloadMediaOnSync, this.OnMessageMediaBytesReady);
     }
 
     private void OnMessageMediaBytesReady(Guid roomId, Guid messageId, byte[] bytes, bool loadedFromDisk)

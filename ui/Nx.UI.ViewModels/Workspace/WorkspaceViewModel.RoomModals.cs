@@ -5,7 +5,6 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
@@ -16,102 +15,6 @@ namespace Nx.UI.ViewModels.Workspace;
 
 public sealed partial class WorkspaceViewModel
 {
-    /// <summary>True when the Mute Conversation duration modal is visible.</summary>
-    [ObservableProperty]
-    public partial bool IsMuteModalOpen { get; set; }
-
-    /// <summary>Selected mute duration index (<c>0</c>=1h, <c>1</c>=4h, <c>2</c>=8AM, <c>3</c>=Until on).</summary>
-    [ObservableProperty]
-    public partial int SelectedMuteOptionIndex { get; set; }
-
-    /// <summary>True when the Edit Group Profile modal is visible.</summary>
-    [ObservableProperty]
-    public partial bool IsEditRoomProfileOpen { get; set; }
-
-    /// <summary>Editable group name input.</summary>
-    [ObservableProperty]
-    public partial string EditRoomName { get; set; } = string.Empty;
-
-    /// <summary>Editable group topic/description input.</summary>
-    [ObservableProperty]
-    public partial string EditRoomTopic { get; set; } = string.Empty;
-
-    /// <summary>Uploaded S3 avatar object ID for the edited group.</summary>
-    [ObservableProperty]
-    public partial Guid EditRoomAvatarObjectId { get; set; }
-
-    /// <summary>Preview bytes for the edited group avatar.</summary>
-    [ObservableProperty]
-    public partial byte[]? EditRoomAvatarBytes { get; set; }
-
-    [RelayCommand]
-    private async Task OpenMuteOrUnmuteAsync()
-    {
-        ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
-        if (room is null)
-        {
-            return;
-        }
-
-        if (room.IsMuted)
-        {
-            OpStatus status = await _session
-                .SetRoomPreferenceAsync(room.RoomId, room.IsPinned, 0L, room.IsHidden)
-                .ConfigureAwait(true);
-
-            if (status == OpStatus.Ok)
-            {
-                _cache.UpdateRoom(room with { MutedUntilUtc = null, IsMuted = false });
-                this.IsActiveRoomMuted = false;
-                this.RefreshConversationList();
-            }
-
-            return;
-        }
-
-        this.SelectedMuteOptionIndex = 0;
-        this.IsMuteModalOpen = true;
-    }
-
-    [RelayCommand]
-    private void CloseMuteModal() => this.IsMuteModalOpen = false;
-
-    [RelayCommand]
-    private void SelectMuteOption(int index) => this.SelectedMuteOptionIndex = index;
-
-    [RelayCommand(AllowConcurrentExecutions = false)]
-    private async Task ConfirmMuteAsync()
-    {
-        ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
-        if (room is null)
-        {
-            this.IsMuteModalOpen = false;
-            return;
-        }
-
-        DateTimeOffset now = _time.GetUtcNow();
-        DateTimeOffset mutedUntilUtc = this.SelectedMuteOptionIndex switch
-        {
-            0 => now.AddHours(1),
-            1 => now.AddHours(4),
-            2 => ComputeNext8AmUtc(now),
-            _ => DateTimeOffset.MaxValue,
-        };
-        long mutedUntilMs = this.SelectedMuteOptionIndex == 3 ? -1L : mutedUntilUtc.ToUnixTimeMilliseconds();
-
-        OpStatus status = await _session
-            .SetRoomPreferenceAsync(room.RoomId, room.IsPinned, mutedUntilMs, room.IsHidden)
-            .ConfigureAwait(true);
-
-        this.IsMuteModalOpen = false;
-        if (status == OpStatus.Ok)
-        {
-            _cache.UpdateRoom(room with { MutedUntilUtc = mutedUntilUtc, IsMuted = true });
-            this.IsActiveRoomMuted = true;
-            this.RefreshConversationList();
-        }
-    }
-
     [RelayCommand]
     private async Task HeaderEditOrProfileAsync()
     {
@@ -138,80 +41,31 @@ public sealed partial class WorkspaceViewModel
             return;
         }
 
-        this.EditRoomName = room.Title;
-        this.EditRoomTopic = room.Topic;
-        this.EditRoomAvatarObjectId = room.AvatarObjectId;
-        this.EditRoomAvatarBytes = this.ActiveRoomAvatarBytes;
-        this.IsEditRoomProfileOpen = true;
+        this.EditRoomProfileModal.Open(room, this.ActiveRoomAvatarBytes, this.ActiveRoomInitials, this.ActiveRoomColorIndex);
     }
 
-    [RelayCommand]
-    private void CloseEditRoomProfile() => this.IsEditRoomProfileOpen = false;
-
-    [RelayCommand(AllowConcurrentExecutions = false)]
-    private async Task PickEditRoomAvatarAsync(CancellationToken ct)
+    private void ApplyRoomMuteChanged(ConversationRoomItem updated)
     {
-        if (this.ActiveRoomId == Guid.Empty)
-        {
-            return;
-        }
-
-        PickedMediaFile? file = await _filePickerService.PickImageAsync(ct).ConfigureAwait(true);
-        if (file is null)
-        {
-            return;
-        }
-
-        (OpStatus status, Guid objectId) = await _session.UploadRoomAvatarAsync(this.ActiveRoomId, file, ct).ConfigureAwait(true);
-        if (status == OpStatus.Ok && objectId != Guid.Empty)
-        {
-            this.EditRoomAvatarObjectId = objectId;
-            this.EditRoomAvatarBytes = file.Data;
-        }
+        _cache.UpdateRoom(updated);
+        this.IsActiveRoomMuted = updated.IsMuted;
+        this.RefreshConversationList();
     }
 
-    [RelayCommand(AllowConcurrentExecutions = false)]
-    private async Task SaveEditRoomProfileAsync(CancellationToken ct)
+    private void ApplyRoomProfileSaved(ConversationRoomItem updated, byte[]? avatarBytes)
     {
-        ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
-        string name = (this.EditRoomName ?? string.Empty).Trim();
-        if (room is null || string.IsNullOrEmpty(name))
-        {
-            return;
-        }
-
-        string topic = (this.EditRoomTopic ?? string.Empty).Trim();
-        OpStatus status = await _session
-            .UpdateRoomProfileAsync(room.RoomId, name, topic, this.EditRoomAvatarObjectId, ct)
-            .ConfigureAwait(true);
-
-        this.IsEditRoomProfileOpen = false;
-        if (status == OpStatus.Ok)
-        {
-            ConversationRoomItem updated = room with
-            {
-                Title = name,
-                Topic = topic,
-                AvatarObjectId = this.EditRoomAvatarObjectId,
-            };
-            _cache.UpdateRoom(updated);
-            this.ActiveRoomTitle = name;
-            this.ActiveRoomInitials = VietnameseTextFolder.ExtractInitials(name);
-            this.ActiveRoomAvatarBytes = this.EditRoomAvatarBytes;
-            this.RefreshConversationList();
-        }
+        _cache.UpdateRoom(updated);
+        this.ActiveRoomTitle = updated.Title;
+        this.ActiveRoomInitials = VietnameseTextFolder.ExtractInitials(updated.Title);
+        this.ActiveRoomAvatarBytes = avatarBytes;
+        this.RefreshConversationList();
     }
 
     [RelayCommand]
     private Task CreateGroupWithPeerAsync()
     {
         ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
-        if (room is not null && room.PeerMemberId != Guid.Empty)
-        {
-            _preselectedPeerForNewGroup = room.PeerMemberId;
-        }
-
-        return this.OpenCreateChannelAsync(CancellationToken.None);
+        Guid? peer = room is not null && room.PeerMemberId != Guid.Empty ? room.PeerMemberId : null;
+        return this.CreateGroupModal.OpenWithPreselectedAsync(peer, CancellationToken.None);
     }
 
     [RelayCommand(AllowConcurrentExecutions = false)]
@@ -440,14 +294,5 @@ public sealed partial class WorkspaceViewModel
         }
 
         return admins;
-    }
-
-    private static DateTimeOffset ComputeNext8AmUtc(DateTimeOffset nowUtc)
-    {
-        DateTime local = nowUtc.ToLocalTime().DateTime;
-        DateTime targetLocal = local.Hour < 8
-            ? local.Date.AddHours(8)
-            : local.Date.AddDays(1).AddHours(8);
-        return new DateTimeOffset(targetLocal, TimeZoneInfo.Local.GetUtcOffset(targetLocal)).ToUniversalTime();
     }
 }

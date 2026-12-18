@@ -55,10 +55,6 @@ public sealed partial class WorkspaceViewModel
     /// <summary>Formatted unread badge text for the <c>Messages from strangers</c> row.</summary>
     public string StrangersSummaryUnreadBadgeText => Core.Text.BadgeTextFormatter.FormatUnread(this.StrangersSummaryUnreadCount);
 
-    /// <summary>Optional greeting message input inside the Add Friend / New Direct Chat modal.</summary>
-    [ObservableProperty]
-    public partial string FriendRequestGreeting { get; set; } = string.Empty;
-
     /// <summary>Relationship state of the active 1-1 direct conversation peer.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowStrangerBanner))]
@@ -212,7 +208,7 @@ public sealed partial class WorkspaceViewModel
         if (status == OpStatus.Ok)
         {
             await this.Contacts.RefreshAsync(ct).ConfigureAwait(true);
-            this.RefreshDirectoryColleagues();
+            this.NewDirectChatModal.Refresh();
         }
     }
 
@@ -222,7 +218,7 @@ public sealed partial class WorkspaceViewModel
         this.SyncRoomStrangerFlags();
         this.RefreshConversationList();
         this.RefreshActivePeerRelationship();
-        this.RefreshDirectoryColleagues();
+        this.NewDirectChatModal.Refresh();
     }
 
     private void SyncRoomStrangerFlags()

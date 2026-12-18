@@ -2,7 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              x:Class="Nx.UI.Components.Views.MuteConversationModalView"
-             x:DataType="vm:WorkspaceViewModel">
+             x:DataType="vm:MuteConversationModalViewModel">
     <Border Background="{DynamicResource Nx.BackdropScrim}"
             PointerPressed="OnBackdropPointerPressed">
         <Border MaxWidth="380"
@@ -18,36 +18,36 @@
                 <Border Padding="16,12" BorderBrush="{DynamicResource Nx.Border}" BorderThickness="0,0,0,1">
                     <Grid ColumnDefinitions="*,Auto">
                         <TextBlock Text="{Binding L.MuteModalTitle}" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
-                        <Button Grid.Column="1" Command="{Binding CloseMuteModalCommand}" Width="28" Height="28" Padding="0" CornerRadius="6" Background="Transparent">
+                        <Button Grid.Column="1" Command="{Binding CloseCommand}" Width="28" Height="28" Padding="0" CornerRadius="6" Background="Transparent">
                             <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
                         </Button>
                     </Grid>
                 </Border>
                 <StackPanel Margin="16" Spacing="10">
                     <TextBlock Text="{Binding L.MuteModalPrompt}" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
-                    <Button Command="{Binding SelectMuteOptionCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,8" CornerRadius="8" Background="{DynamicResource Nx.Surface}">
+                    <Button Command="{Binding SelectOptionCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,8" CornerRadius="8" Background="{DynamicResource Nx.Surface}">
                         <Button.CommandParameter><x:Int32>0</x:Int32></Button.CommandParameter>
                         <TextBlock Text="{Binding L.MuteOption1Hour}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
                     </Button>
-                    <Button Command="{Binding SelectMuteOptionCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,8" CornerRadius="8" Background="{DynamicResource Nx.Surface}">
+                    <Button Command="{Binding SelectOptionCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,8" CornerRadius="8" Background="{DynamicResource Nx.Surface}">
                         <Button.CommandParameter><x:Int32>1</x:Int32></Button.CommandParameter>
                         <TextBlock Text="{Binding L.MuteOption4Hours}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
                     </Button>
-                    <Button Command="{Binding SelectMuteOptionCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,8" CornerRadius="8" Background="{DynamicResource Nx.Surface}">
+                    <Button Command="{Binding SelectOptionCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,8" CornerRadius="8" Background="{DynamicResource Nx.Surface}">
                         <Button.CommandParameter><x:Int32>2</x:Int32></Button.CommandParameter>
                         <TextBlock Text="{Binding L.MuteOptionUntil8Am}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
                     </Button>
-                    <Button Command="{Binding SelectMuteOptionCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,8" CornerRadius="8" Background="{DynamicResource Nx.Surface}">
+                    <Button Command="{Binding SelectOptionCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,8" CornerRadius="8" Background="{DynamicResource Nx.Surface}">
                         <Button.CommandParameter><x:Int32>3</x:Int32></Button.CommandParameter>
                         <TextBlock Text="{Binding L.MuteOptionUntilOn}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
                     </Button>
                 </StackPanel>
                 <Border Padding="16,12" BorderBrush="{DynamicResource Nx.Border}" BorderThickness="0,1,0,0">
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
-                        <Button Command="{Binding CloseMuteModalCommand}" Padding="14,8" CornerRadius="8" Background="{DynamicResource Nx.Elevated}">
+                        <Button Command="{Binding CloseCommand}" Padding="14,8" CornerRadius="8" Background="{DynamicResource Nx.Elevated}">
                             <TextBlock Text="{Binding L.CancelButton}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
                         </Button>
-                        <Button Command="{Binding ConfirmMuteCommand}" Padding="14,8" CornerRadius="8" Background="{DynamicResource Nx.Accent}">
+                        <Button Command="{Binding ConfirmCommand}" Padding="14,8" CornerRadius="8" Background="{DynamicResource Nx.Accent}">
                             <TextBlock Text="{Binding L.ConfirmAcceptButton}" FontSize="13" FontWeight="SemiBold" Foreground="#FFFFFF" />
                         </Button>
                     </StackPanel>

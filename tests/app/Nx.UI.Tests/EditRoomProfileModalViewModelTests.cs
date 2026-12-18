@@ -1,0 +1,207 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Threading;
+using System.Threading.Tasks;
+using NSubstitute;
+using Nx.Contracts.Common;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Localization;
+using Nx.UI.Core.Models;
+using Nx.UI.ViewModels.Workspace;
+using Xunit;
+
+namespace Nx.UI.Tests;
+
+[SuppressMessage(
+    "Reliability",
+    "CA2000:Dispose objects before losing scope",
+    Justification = "NSubstitute doubles hold no unmanaged resources.")]
+public sealed class EditRoomProfileModalViewModelTests
+{
+    private static readonly Guid s_roomId = Guid.Parse("01930000-0000-7000-8000-00000000c101");
+    private static readonly Guid s_oldAvatar = Guid.Parse("01930000-0000-7000-8000-00000000c1a1");
+    private static readonly Guid s_newAvatar = Guid.Parse("01930000-0000-7000-8000-00000000c1a2");
+
+    private sealed class Harness
+    {
+        public IWorkspaceSession Session { get; } = Substitute.For<IWorkspaceSession>();
+
+        public Guid ActiveRoomId { get; set; } = s_roomId;
+
+        public ConversationRoomItem? Room { get; set; } = NewRoom();
+
+        public PickedMediaFile? Picked { get; set; }
+
+        public int PickerCalls { get; private set; }
+
+        public List<(ConversationRoomItem Room, byte[]? Avatar)> Saved { get; } = [];
+
+        public EditRoomProfileModalViewModel Vm { get; }
+
+        public Harness(OpStatus updateStatus = OpStatus.Ok)
+        {
+            _ = this.Session.UpdateRoomProfileAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+                .Returns(updateStatus);
+            _ = this.Session.UploadRoomAvatarAsync(Arg.Any<Guid>(), Arg.Any<PickedMediaFile>(), Arg.Any<CancellationToken>())
+                .Returns((OpStatus.Ok, s_newAvatar));
+            this.Vm = new EditRoomProfileModalViewModel(
+                this.Session,
+                new LocalizationService(),
+                () => this.ActiveRoomId,
+                () => this.Room,
+                _ =>
+                {
+                    this.PickerCalls++;
+                    return Task.FromResult(this.Picked);
+                },
+                (room, avatar) => this.Saved.Add((room, avatar)));
+        }
+    }
+
+    private static ConversationRoomItem NewRoom() => new()
+    {
+        RoomId = s_roomId,
+        Section = WorkspaceSection.InternalChat,
+        Kind = ConversationKind.PublicChannel,
+        Title = "Kênh cũ",
+        Topic = "Chủ đề cũ",
+        AvatarObjectId = s_oldAvatar,
+    };
+
+    private static PickedMediaFile NewFile() => new()
+    {
+        FileName = "a.png",
+        ContentType = "image/png",
+        Data = [1, 2, 3],
+    };
+
+    [Fact]
+    public void Open_CopiesRoomFieldsAndSnapshotAndShowsModal()
+    {
+        Harness h = new();
+        byte[] bytes = [9, 8];
+
+        h.Vm.Open(NewRoom(), bytes, "KC", 4);
+
+        Assert.True(h.Vm.IsOpen);
+        Assert.Equal("Kênh cũ", h.Vm.Name);
+        Assert.Equal("Chủ đề cũ", h.Vm.Topic);
+        Assert.Equal(s_oldAvatar, h.Vm.AvatarObjectId);
+        Assert.Same(bytes, h.Vm.AvatarBytes);
+        Assert.Equal("KC", h.Vm.Initials);
+        Assert.Equal(4, h.Vm.ColorIndex);
+    }
+
+    [Fact]
+    public async Task Save_TrimsNameAndTopic_ClosesAndAppliesUpdatedRoomWithAvatarBytes()
+    {
+        Harness h = new();
+        byte[] bytes = [7];
+        h.Vm.Open(NewRoom(), bytes, "KC", 1);
+        h.Vm.Name = "  Kênh mới  ";
+        h.Vm.Topic = " Chủ đề mới ";
+
+        await h.Vm.SaveCommand.ExecuteAsync(null);
+
+        _ = await h.Session.Received(1).UpdateRoomProfileAsync(s_roomId, "Kênh mới", "Chủ đề mới", s_oldAvatar, Arg.Any<CancellationToken>());
+        (ConversationRoomItem room, byte[]? avatar) = Assert.Single(h.Saved);
+        Assert.Equal("Kênh mới", room.Title);
+        Assert.Equal("Chủ đề mới", room.Topic);
+        Assert.Equal(s_oldAvatar, room.AvatarObjectId);
+        Assert.Same(bytes, avatar);
+        Assert.False(h.Vm.IsOpen);
+    }
+
+    [Fact]
+    public async Task Save_BlankName_StaysOpenWithoutSessionCall()
+    {
+        Harness h = new();
+        h.Vm.Open(NewRoom(), null, "KC", 1);
+        h.Vm.Name = "   ";
+
+        await h.Vm.SaveCommand.ExecuteAsync(null);
+
+        Assert.True(h.Vm.IsOpen);
+        Assert.Empty(h.Saved);
+        _ = await h.Session.DidNotReceive().UpdateRoomProfileAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Save_WithoutActiveRoom_DoesNothing()
+    {
+        Harness h = new() { Room = null };
+        h.Vm.Open(NewRoom(), null, "KC", 1);
+
+        await h.Vm.SaveCommand.ExecuteAsync(null);
+
+        Assert.True(h.Vm.IsOpen);
+        Assert.Empty(h.Saved);
+        _ = await h.Session.DidNotReceive().UpdateRoomProfileAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Save_Failure_ClosesAndAppliesNothing()
+    {
+        Harness h = new(OpStatus.Forbidden);
+        h.Vm.Open(NewRoom(), null, "KC", 1);
+
+        await h.Vm.SaveCommand.ExecuteAsync(null);
+
+        Assert.False(h.Vm.IsOpen);
+        Assert.Empty(h.Saved);
+    }
+
+    [Fact]
+    public async Task PickAvatar_WithoutActiveRoom_DoesNotOpenThePicker()
+    {
+        Harness h = new() { ActiveRoomId = Guid.Empty, Picked = NewFile() };
+
+        await h.Vm.PickAvatarCommand.ExecuteAsync(null);
+
+        Assert.Equal(0, h.PickerCalls);
+    }
+
+    [Fact]
+    public async Task PickAvatar_Cancelled_KeepsAvatar()
+    {
+        Harness h = new() { Picked = null };
+        byte[] bytes = [5];
+        h.Vm.Open(NewRoom(), bytes, "KC", 1);
+
+        await h.Vm.PickAvatarCommand.ExecuteAsync(null);
+
+        Assert.Equal(1, h.PickerCalls);
+        Assert.Same(bytes, h.Vm.AvatarBytes);
+        Assert.Equal(s_oldAvatar, h.Vm.AvatarObjectId);
+        _ = await h.Session.DidNotReceive().UploadRoomAvatarAsync(Arg.Any<Guid>(), Arg.Any<PickedMediaFile>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task PickAvatar_UploadOk_SetsObjectIdAndBytes()
+    {
+        PickedMediaFile file = NewFile();
+        Harness h = new() { Picked = file };
+        h.Vm.Open(NewRoom(), null, "KC", 1);
+
+        await h.Vm.PickAvatarCommand.ExecuteAsync(null);
+
+        _ = await h.Session.Received(1).UploadRoomAvatarAsync(s_roomId, file, Arg.Any<CancellationToken>());
+        Assert.Equal(s_newAvatar, h.Vm.AvatarObjectId);
+        Assert.Same(file.Data, h.Vm.AvatarBytes);
+    }
+
+    [Fact]
+    public void Close_HidesModal()
+    {
+        Harness h = new();
+        h.Vm.Open(NewRoom(), null, "KC", 1);
+
+        h.Vm.CloseCommand.Execute(null);
+
+        Assert.False(h.Vm.IsOpen);
+    }
+}

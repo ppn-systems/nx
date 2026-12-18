@@ -144,7 +144,7 @@
                     <WrapPanel IsVisible="{Binding IsOmnichannelRoom}"
                                HorizontalAlignment="Center"
                                Orientation="Horizontal">
-                        <Button Command="{Binding OpenMuteOrUnmuteCommand}"
+                        <Button Command="{Binding MuteModal.OpenOrUnmuteCommand}"
                                 Width="68"
                                 Padding="4,4"
                                 Background="Transparent">
@@ -244,7 +244,7 @@
                         </Button>
 
                         <!-- Mute / Unmute -->
-                        <Button Command="{Binding OpenMuteOrUnmuteCommand}"
+                        <Button Command="{Binding MuteModal.OpenOrUnmuteCommand}"
                                 Width="64"
                                 Padding="4,6"
                                 Background="Transparent">
