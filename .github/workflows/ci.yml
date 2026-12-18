@@ -137,6 +137,16 @@ jobs:
             --password "$env:GH_PKG_TOKEN" `
             --store-password-in-clear-text
 
+      - name: Pin the .NET 10 SDK
+        # Runner images also ship a newer SDK that would win SDK resolution and pull workloads that need a newer Xcode.
+        # The file is generated on the runner only and is not committed.
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $ErrorActionPreference = 'Stop'
+          dotnet new globaljson --sdk-version 10.0.100 --roll-forward latestFeature --force
+          dotnet --version
+
       - name: Install Android workload
         if: matrix.name == 'android'
         run: dotnet workload install android
