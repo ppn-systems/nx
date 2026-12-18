@@ -164,10 +164,10 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
     }
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<QuickReplyTemplate>> LoadQuickRepliesAsync(CancellationToken ct = default)
+    public Task<LoadQuickRepliesResult> LoadQuickRepliesAsync(CancellationToken ct = default)
     {
         _ = ct;
-        return Task.FromResult<IReadOnlyList<QuickReplyTemplate>>([.. _quickReplies]);
+        return Task.FromResult(new LoadQuickRepliesResult(OpStatus.Ok, [.. _quickReplies]));
     }
 
     /// <inheritdoc />

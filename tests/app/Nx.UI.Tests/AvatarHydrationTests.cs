@@ -252,7 +252,7 @@ public sealed class AvatarHydrationTests
         _ = session.LoadMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ConversationMemberItem>>([]));
         _ = session.LoadQuickRepliesAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<IReadOnlyList<QuickReplyTemplate>>([]));
+            .Returns(Task.FromResult(new LoadQuickRepliesResult(Nx.Contracts.Common.OpStatus.Ok, [])));
         _ = session.LoadLabelsAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>([]));
         _ = session.LoadOmnichannelLabelsAsync(Arg.Any<CancellationToken>())

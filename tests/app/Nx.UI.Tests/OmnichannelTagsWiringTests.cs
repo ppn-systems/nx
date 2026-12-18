@@ -174,7 +174,7 @@ internal static class OmniVmFixture
         _ = session.LoadMessagesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([]));
         _ = session.LoadMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationMemberItem>>([]));
         _ = session.LoadOrganizationDirectoryAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationMemberItem>>([]));
-        _ = session.LoadQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<QuickReplyTemplate>>(replies ?? []));
+        _ = session.LoadQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new LoadQuickRepliesResult(OpStatus.Ok, replies ?? [])));
         _ = session.LoadLabelsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>([]));
         _ = session.LoadOmnichannelLabelsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>(labels ?? []));
         _ = session.LoadOmnichannelContactAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.NotFound, string.Empty)));
@@ -474,6 +474,22 @@ public sealed class OmnichannelTagsWiringTests
 
             _ = await session.DidNotReceive().UpsertOmnichannelLabelAsync(
                 Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<byte>(), Arg.Any<int>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task ManageLabelsEntryButton_VisibleOnlyWithAssign()
+    {
+        IWorkspaceSession denied = OmniVmFixture.CreateSession(OmnichannelPermissionSet.Create(OmnichannelPermissions.Read, OmnichannelPermissions.Handle));
+        WorkspaceViewModel vm = await OmniVmFixture.OpenAsync(denied, new LocalizationService()).ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            Assert.True(vm.IsOmnichannelSection);
+            Assert.False(vm.ActiveLabels.CanManage);
+
+            denied.OmnichannelPermissionsChanged += Raise.Event<Action<OmnichannelPermissionSet>>(OmnichannelPermissionSet.All);
+
+            Assert.True(vm.ActiveLabels.CanManage);
         }
     }
 

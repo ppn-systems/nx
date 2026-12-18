@@ -44,7 +44,7 @@ public sealed class OmnichannelQuickReplyWiringTests
                 OpStatus.Ok,
                 [new OmniQuickReplySnapshot(id, QuickReplyScope.Organization, Guid.Empty, Guid.Empty, "/gia", "Giá", "Bảng giá", false, 0, 0, [])]));
 
-            IReadOnlyList<QuickReplyTemplate> loaded = await first.Session.LoadQuickRepliesAsync().ConfigureAwait(true);
+            IReadOnlyList<QuickReplyTemplate> loaded = (await first.Session.LoadQuickRepliesAsync().ConfigureAwait(true)).Templates;
 
             QuickReplyTemplate template = Assert.Single(loaded);
             Assert.Equal(id, template.Id);
@@ -59,7 +59,7 @@ public sealed class OmnichannelQuickReplyWiringTests
         await using (second.ConfigureAwait(true))
         {
             _ = second.Socket.ListOmniQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(new ListOmniQuickRepliesOutcome(OpStatus.Ok, []));
-            Assert.Empty(await second.Session.LoadQuickRepliesAsync().ConfigureAwait(true));
+            Assert.Empty((await second.Session.LoadQuickRepliesAsync().ConfigureAwait(true)).Templates);
         }
     }
 
@@ -69,8 +69,32 @@ public sealed class OmnichannelQuickReplyWiringTests
         OmniSessionFixture f = OmniSessionFixture.Create();
         await using (f.ConfigureAwait(true))
         {
-            Assert.Empty(await f.Session.LoadQuickRepliesAsync().ConfigureAwait(true));
+            Assert.Empty((await f.Session.LoadQuickRepliesAsync().ConfigureAwait(true)).Templates);
             _ = await f.Socket.DidNotReceive().ListOmniQuickRepliesAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task Load_ServerFails_ReturnsStatusAndWorkspaceShowsLoadFailedLine()
+    {
+        LocalizationService loc = new();
+        OmniSessionFixture f = OmniSessionFixture.Create(OmnichannelPermissions.Read);
+        await using (f.ConfigureAwait(true))
+        {
+            _ = f.Socket.ListOmniQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(new ListOmniQuickRepliesOutcome(OpStatus.Fault, []));
+            LoadQuickRepliesResult result = await f.Session.LoadQuickRepliesAsync().ConfigureAwait(true);
+            Assert.Equal(OpStatus.Fault, result.Status);
+            Assert.Empty(result.Templates);
+        }
+
+        IWorkspaceSession session = OmniVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        _ = session.LoadQuickRepliesAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new LoadQuickRepliesResult(OpStatus.Fault, [])));
+        WorkspaceViewModel vm = await OmniVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            Assert.Empty(vm.DrawerQuickReplies);
+            Assert.Equal(loc.OmnichannelLoadFailed, vm.OmnichannelErrorText);
         }
     }
 

@@ -800,7 +800,12 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private async Task LoadNetworkWorkspaceAsync(bool renderedFromCache, CancellationToken ct)
     {
         IReadOnlyList<ConversationRoomItem> rooms = await _session.LoadRoomsAsync(ct).ConfigureAwait(true);
-        IReadOnlyList<QuickReplyTemplate> replies = await _session.LoadQuickRepliesAsync(ct).ConfigureAwait(true);
+        LoadQuickRepliesResult repliesResult = await _session.LoadQuickRepliesAsync(ct).ConfigureAwait(true);
+        IReadOnlyList<QuickReplyTemplate> replies = repliesResult?.Templates ?? [];
+        if (repliesResult is not null && repliesResult.Status is not (OpStatus.Ok or OpStatus.Forbidden))
+        {
+            this.OmnichannelErrorText = _loc.OmnichannelLoadFailed;
+        }
         IReadOnlyList<ConversationLabelItem> labels = await _session.LoadLabelsAsync(ct).ConfigureAwait(true);
         IReadOnlyList<ConversationLabelItem> omnichannelLabels = await _session.LoadOmnichannelLabelsAsync(ct).ConfigureAwait(true);
 

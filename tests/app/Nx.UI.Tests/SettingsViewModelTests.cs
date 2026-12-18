@@ -500,7 +500,7 @@ public sealed class SettingsViewModelTests
         public System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<ConversationMemberItem>> LoadMembersAsync(Guid roomId, CancellationToken ct = default)
             => _inner.LoadMembersAsync(roomId, ct);
 
-        public System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<QuickReplyTemplate>> LoadQuickRepliesAsync(CancellationToken ct = default)
+        public System.Threading.Tasks.Task<LoadQuickRepliesResult> LoadQuickRepliesAsync(CancellationToken ct = default)
             => _inner.LoadQuickRepliesAsync(ct);
 
         public System.Threading.Tasks.Task<ChatMessageItem> SendMessageAsync(
@@ -768,17 +768,36 @@ public sealed class SettingsViewModelTests
         public Task<OpStatus> UpdateOmnichannelCustomerInfoAsync(Guid roomId, string customerName, string customerHandle, CancellationToken ct = default)
             => _inner.UpdateOmnichannelCustomerInfoAsync(roomId, customerName, customerHandle, ct);
 
+        public event Action<System.Collections.Generic.IReadOnlyList<QuickReplyTemplate>>? QuickRepliesChanged
+        {
+            add { }
+            remove { }
+        }
+
+        public event Action<OmnichannelPermissionSet>? OmnichannelPermissionsChanged
+        {
+            add { }
+            remove { }
+        }
+
+        public OmnichannelPermissionSet OmnichannelPermissions => _inner.OmnichannelPermissions;
+
+        public Task<(OpStatus Status, string Phone)> LoadOmnichannelContactAsync(Guid roomId, CancellationToken ct = default)
+            => _inner.LoadOmnichannelContactAsync(roomId, ct);
+
         public Task<(OpStatus Status, System.Collections.Generic.IReadOnlyList<QuickReplyTemplate> Templates)> UpsertQuickReplyAsync(
+            Guid id,
+            Nx.Contracts.Omnichannel.QuickReplyScope scope,
             string shortcut,
             string title,
             string content,
             CancellationToken ct = default)
-            => _inner.UpsertQuickReplyAsync(shortcut, title, content, ct);
+            => _inner.UpsertQuickReplyAsync(id, scope, shortcut, title, content, ct);
 
         public Task<(OpStatus Status, System.Collections.Generic.IReadOnlyList<QuickReplyTemplate> Templates)> DeleteQuickReplyAsync(
-            string shortcut,
+            Guid id,
             CancellationToken ct = default)
-            => _inner.DeleteQuickReplyAsync(shortcut, ct);
+            => _inner.DeleteQuickReplyAsync(id, ct);
 
         public Task<System.Collections.Generic.IReadOnlyList<ConversationLabelItem>> LoadOmnichannelLabelsAsync(CancellationToken ct = default)
             => _inner.LoadOmnichannelLabelsAsync(ct);

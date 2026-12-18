@@ -38,7 +38,7 @@ public interface IOmnichannelWorkspaceSession
         CancellationToken ct = default);
 
     /// <summary>Loads omnichannel quick replies triggered by <c>/</c>.</summary>
-    Task<IReadOnlyList<QuickReplyTemplate>> LoadQuickRepliesAsync(CancellationToken ct = default);
+    Task<LoadQuickRepliesResult> LoadQuickRepliesAsync(CancellationToken ct = default);
 
     /// <summary>Replaces the list of organization agents assigned to an omnichannel customer conversation.</summary>
     Task<(OpStatus Status, IReadOnlyList<Guid> AssigneeIds, string AssigneeSummary)> SetOmnichannelAssigneesAsync(

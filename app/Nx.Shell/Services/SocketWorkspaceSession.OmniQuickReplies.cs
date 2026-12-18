@@ -22,15 +22,15 @@ public sealed partial class SocketWorkspaceSession
     public event Action<IReadOnlyList<QuickReplyTemplate>>? QuickRepliesChanged;
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<QuickReplyTemplate>> LoadQuickRepliesAsync(CancellationToken ct = default)
+    public async Task<LoadQuickRepliesResult> LoadQuickRepliesAsync(CancellationToken ct = default)
     {
         if (!this.OmnichannelPermissions.CanRead)
         {
-            return this.CurrentQuickReplies();
+            return new LoadQuickRepliesResult(OpStatus.Forbidden, this.CurrentQuickReplies());
         }
 
-        _ = await this.RefreshQuickRepliesAsync(ct).ConfigureAwait(false);
-        return this.CurrentQuickReplies();
+        OpStatus status = await this.RefreshQuickRepliesAsync(ct).ConfigureAwait(false);
+        return new LoadQuickRepliesResult(status, this.CurrentQuickReplies());
     }
 
     /// <inheritdoc />

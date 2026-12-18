@@ -2,6 +2,8 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Collections.Generic;
+using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 
 namespace Nx.UI.Core.Models;
@@ -29,3 +31,8 @@ public sealed record QuickReplyTemplate(
     {
     }
 }
+
+/// <summary>Typed outcome of loading quick replies.</summary>
+/// <param name="Status">Operation status.</param>
+/// <param name="Templates">Templates; the last known list (possibly empty) when the load failed.</param>
+public sealed record LoadQuickRepliesResult(OpStatus Status, IReadOnlyList<QuickReplyTemplate> Templates);
