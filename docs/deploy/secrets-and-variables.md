@@ -29,7 +29,8 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `CF_ACCESS_CLIENT_SECRET` | Secret | Required now | deploy.yml | Hiện một lần khi tạo service token | chuỗi hex 64 ký tự |
 | `CLOUDFLARE_TUNNEL_TOKEN` | Secret | Required now | service `cloudflared` | Zero Trust → Networks → Tunnels → tunnel của environment → Install connector | `eyJhIjoi…` |
 | `GHCR_PULL_TOKEN` | Secret | Required now | deploy.yml (docker login trên host) | Classic PAT với scope `read:packages` (GHCR không hỗ trợ fine-grained PAT) | `ghp_…` |
-| `POSTGRES_PASSWORD` | Secret | Required now | postgres, host, connector-* | `openssl rand -base64 32 | tr -d '/+=\n'` | 32+ ký tự |
+| `POSTGRES_PASSWORD` | Secret | Required now | postgres, postgres-roles-init, migrate-init | `openssl rand -base64 32 | tr -d '/+=\n'` | 32+ ký tự |
+| `NX_DB_RUNTIME_PASSWORD` | Secret | Required now | host, connector-zalo, fcm, postgres-roles-init | `openssl rand -base64 32 | tr -d '/+=\n'` | 32+ ký tự |
 | `NX_STORAGE_TICKET_SECRET` | Secret | Required now | host, sidecar | `openssl rand -base64 48` | base64 ≥ 32 byte |
 | `NX_S3_ACCESS_KEY` | Secret | Required now | sidecar, connector-zalo | R2 → Manage API tokens (S3 compatible) | `a1b2…` |
 | `NX_S3_SECRET_KEY` | Secret | Required now | sidecar, connector-zalo | Cùng bước tạo access key | chuỗi 64 hex |
@@ -92,7 +93,8 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `CF_ACCESS_CLIENT_SECRET` | Secret | Required now | deploy.yml | Hiện một lần khi tạo service token | chuỗi hex 64 ký tự |
 | `CLOUDFLARE_TUNNEL_TOKEN` | Secret | Required now | service `cloudflared` | Zero Trust → Networks → Tunnels → tunnel của environment → Install connector | `eyJhIjoi…` |
 | `GHCR_PULL_TOKEN` | Secret | Required now | deploy.yml (docker login trên host) | Classic PAT với scope `read:packages` (GHCR không hỗ trợ fine-grained PAT) | `ghp_…` |
-| `POSTGRES_PASSWORD` | Secret | Required now | postgres, host, connector-* | `openssl rand -base64 32 | tr -d '/+=\n'` | 32+ ký tự |
+| `POSTGRES_PASSWORD` | Secret | Required now | postgres, postgres-roles-init, migrate-init | `openssl rand -base64 32 | tr -d '/+=\n'` | 32+ ký tự |
+| `NX_DB_RUNTIME_PASSWORD` | Secret | Required now | host, connector-zalo, fcm, postgres-roles-init | `openssl rand -base64 32 | tr -d '/+=\n'` | 32+ ký tự |
 | `NX_STORAGE_TICKET_SECRET` | Secret | Required now | host, sidecar | `openssl rand -base64 48` | base64 ≥ 32 byte |
 | `NX_S3_ACCESS_KEY` | Secret | Required now | sidecar, connector-zalo | R2 → Manage API tokens (S3 compatible) | `a1b2…` |
 | `NX_S3_SECRET_KEY` | Secret | Required now | sidecar, connector-zalo | Cùng bước tạo access key | chuỗi 64 hex |

@@ -60,8 +60,8 @@ Services: `proxy`, `nx-host`, `nx-sidecar`, `nx-connector-zalo`, `nx-connector-m
 Rules:
 - Images: Native AOT on minimal base (chiseled/distroless), non-root, read-only root FS,
   `HEALTHCHECK`. Pin versions by digest in the shipped compose file.
-- Volumes: `nx_postgres_data`, `nx_seaweedfs_data`, `nx-identity` (server X25519 key + activation proof; verify the
-  default certificate path used by Nalix `FileCertificateStore` and mount it here), `nx-config`.
+- Volumes: `nx_postgres_data`, `nx_seaweedfs_data`, `nx_host_identity` (server X25519 key, mounted at `/var/lib/nx/identity`,
+  `NX_CERT_PATH=/var/lib/nx/identity/host.cert`), `nx-config`.
 - Secrets via files (`/run/secrets/*`): DB password, S3 keys, IdP client secrets, Facebook app
   secret, Zalo session material, backup encryption key. Never env vars in plain compose for secrets
   meant to survive `docker inspect` review (TBD: accept env for small installs).
@@ -133,7 +133,7 @@ only; TBD: include `server_name` in the proof to prevent phishing renames.
 - PostgreSQL: continuous WAL archiving + nightly base backup (pgBackRest or WAL-G — TBD) to an
   object-store bucket separate from user files; PITR. Encrypt with a key not stored on the same host.
 - Object storage: bucket versioning + lifecycle; for self-host SeaweedFS, sync to an off-site S3 target with any S3 sync tool.
-- Include `nx-identity` (sealed) and config in backups; losing the identity key = re-activation and
+- Include `nx_host_identity` (sealed) and config in backups; losing the identity key = re-activation and
   every client sees a key-change warning.
 - Retention of backups must honour erasure: document that erased data persists in backups until
   backup expiry (TBD max: 35 d) and is not restored into production after erasure (replay erasure log

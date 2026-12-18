@@ -76,4 +76,28 @@ internal static partial class Logging
 
     [LoggerMessage(EventId = 5221, Level = LogLevel.Information, Message = "Failed {Count} pending outbound jobs of the logged-out account {ChannelAccountId}.")]
     public static partial void PendingJobsFailed(this ILogger logger, Guid channelAccountId, int count);
+
+    [LoggerMessage(EventId = 5230, Level = LogLevel.Warning, Message = "Database role {Role} is privileged (superuser={Super}, bypassrls={Bypass}); row-level security is NOT enforced; allowed only because NX_ENVIRONMENT=Development.")]
+    public static partial void PrivilegedRoleAllowedInDevelopment(this ILogger logger, string role, bool super, bool bypass);
+
+    [LoggerMessage(EventId = 5231, Level = LogLevel.Critical, Message = "Refusing to start: database role {Role} has superuser={Super} bypassrls={Bypass}; row-level security would not be enforced. Use a non-superuser, non-BYPASSRLS login role (see docs/deploy/README.md).")]
+    public static partial void PrivilegedRoleRefused(this ILogger logger, string role, bool super, bool bypass);
+
+    [LoggerMessage(EventId = 5222, Level = LogLevel.Warning, Message = "Recovered stale outbound jobs of account {ChannelAccountId}: {Requeued} requeued, {Failed} failed.")]
+    public static partial void OutboundJobsReclaimed(this ILogger logger, Guid channelAccountId, int requeued, int failed);
+
+    [LoggerMessage(EventId = 5223, Level = LogLevel.Error, Message = "Outbound job {JobId} faulted ({ErrorType}).")]
+    public static partial void OutboundJobFaulted(this ILogger logger, Guid jobId, string errorType);
+
+    [LoggerMessage(EventId = 5224, Level = LogLevel.Warning, Message = "Outbound job {JobId} was reclaimed before its send started; nothing was sent.")]
+    public static partial void OutboundClaimLost(this ILogger logger, Guid jobId);
+
+    [LoggerMessage(EventId = 5225, Level = LogLevel.Warning, Message = "Releasing unfinished outbound jobs of account {ChannelAccountId} failed ({ErrorType}); the lease sweep recovers them.")]
+    public static partial void OutboundReleaseFailed(this ILogger logger, Guid channelAccountId, string errorType);
+
+    [LoggerMessage(EventId = 5226, Level = LogLevel.Warning, Message = "Failing outbound job {JobId} after a fault did not succeed ({ErrorType}); the lease sweep recovers it.")]
+    public static partial void OutboundFailRecordingFailed(this ILogger logger, Guid jobId, string errorType);
+
+    [LoggerMessage(EventId = 5227, Level = LogLevel.Information, Message = "Expired {Count} stale Zalo connector commands of an organization.")]
+    public static partial void CommandsExpired(this ILogger logger, int count);
 }

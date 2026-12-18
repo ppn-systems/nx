@@ -358,12 +358,14 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
             }).ConfigureAwait(true);
 
         DateTimeOffset expiresAt = now.AddHours(2);
-        int epoch = await store.Roles.SetMemberRolesAsync(
+        SetMemberRolesOutcome rolesOutcome = await store.Roles.SetMemberRolesAsync(
             orgA,
             aliceId,
             [new MemberRoleAssignment(customA.Id, expiresAt)],
             OrganizationRole.Member,
             OrganizationCapabilities.None,
+            keepsOwnerRole: true,
+            now,
             new AuditLogEntry
             {
                 OrganizationId = orgA,
@@ -372,6 +374,8 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
                 Action = AuditAction.MemberRolesUpdated,
                 CreatedAt = now,
             }).ConfigureAwait(true);
+        Assert.Equal(MemberMutationStatus.Applied, rolesOutcome.Status);
+        int epoch = rolesOutcome.PermissionEpoch;
         Assert.Equal(2, epoch);
 
         IReadOnlyList<MemberAssignedRole> aliceRoles = await store.Roles.ListMemberRoleAssignmentsAsync(orgA, aliceId).ConfigureAwait(true);

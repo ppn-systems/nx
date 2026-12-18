@@ -209,6 +209,109 @@ public sealed class MemberAdminServiceTests
         Assert.Equal(2, rows.Count);
     }
 
+    [Fact]
+    public async Task ResetPassword_TargetHoldsPermissionCallerLacks_ReturnsForbidden_AndWritesNothing()
+    {
+        Fixture f = await Fixture.CreateAsync().ConfigureAwait(true);
+        (RequestContext hr, MemberId auditor) = await SeedHrCallerAndAuditorAsync(f).ConfigureAwait(true);
+        string hashBefore = (await f.Store.GetMemberAsync(f.Owner.OrganizationId, auditor).ConfigureAwait(true))!.PasswordHash!;
+        DeviceSessionId session = await f.AddSessionAsync(auditor).ConfigureAwait(true);
+
+        OpStatus status = await f.Service.ResetPasswordAsync(hr, auditor, "Brand-New-Password-9!").ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Forbidden, status);
+        Assert.Equal(hashBefore, (await f.Store.GetMemberAsync(f.Owner.OrganizationId, auditor).ConfigureAwait(true))!.PasswordHash);
+        Assert.Empty(await f.AuditsAsync(AuditAction.PasswordResetByAdmin).ConfigureAwait(true));
+        Assert.Null((await f.Store.GetDeviceSessionAsync(f.Owner.OrganizationId, session).ConfigureAwait(true))!.RevokedAt);
+        Assert.Empty(f.Realtime.Disconnected);
+    }
+
+    [Fact]
+    public async Task SetDisabled_TargetHoldsPermissionCallerLacks_ReturnsForbidden()
+    {
+        Fixture f = await Fixture.CreateAsync().ConfigureAwait(true);
+        (RequestContext hr, MemberId auditor) = await SeedHrCallerAndAuditorAsync(f).ConfigureAwait(true);
+
+        OpStatus status = await f.Service.SetDisabledAsync(hr, auditor, true).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Forbidden, status);
+        Assert.Equal(MemberStatus.Active, (await f.Store.GetMemberAsync(f.Owner.OrganizationId, auditor).ConfigureAwait(true))!.Status);
+        Assert.Empty(await f.AuditsAsync(AuditAction.MemberDisabled).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Update_TargetHoldsPermissionCallerLacks_ReturnsForbidden()
+    {
+        Fixture f = await Fixture.CreateAsync().ConfigureAwait(true);
+        (RequestContext hr, MemberId auditor) = await SeedHrCallerAndAuditorAsync(f).ConfigureAwait(true);
+
+        OpStatus status = await f.Service.UpdateAsync(hr, auditor, "Renamed", "auditor@admin.vn").ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Forbidden, status);
+        Assert.Equal("Auditor", (await f.Store.GetMemberAsync(f.Owner.OrganizationId, auditor).ConfigureAwait(true))!.DisplayName);
+        Assert.Empty(await f.AuditsAsync(AuditAction.MemberUpdatedByAdmin).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task ResetPassword_TargetWithOnlyPermissionsCallerHolds_StillSucceeds()
+    {
+        Fixture f = await Fixture.CreateAsync().ConfigureAwait(true);
+        (RequestContext hr, _) = await SeedHrCallerAndAuditorAsync(f).ConfigureAwait(true);
+        // The built-in member role has equal priority and extra permissions, so the control uses a lower-priority role
+        // whose permissions are a subset of the caller's.
+        await UpsertRoleAsync(f, "helpdesk", 10, [Permissions.OrganizationMemberRead]).ConfigureAwait(true);
+        MemberId helpdesk = await f.AddMemberAsync("helpdesk@admin.vn", "Helpdesk", "helpdesk").ConfigureAwait(true);
+
+        OpStatus status = await f.Service.ResetPasswordAsync(hr, helpdesk, "Brand-New-Password-9!").ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, status);
+        _ = Assert.Single(await f.AuditsAsync(AuditAction.PasswordResetByAdmin).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task ResetPassword_OwnerCallerOnAuditorTarget_StillSucceeds()
+    {
+        Fixture f = await Fixture.CreateAsync().ConfigureAwait(true);
+        (_, MemberId auditor) = await SeedHrCallerAndAuditorAsync(f).ConfigureAwait(true);
+
+        OpStatus status = await f.Service.ResetPasswordAsync(f.Owner, auditor, "Brand-New-Password-9!").ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, status);
+        _ = Assert.Single(await f.AuditsAsync(AuditAction.PasswordResetByAdmin).ConfigureAwait(true));
+    }
+
+    private static async Task UpsertRoleAsync(Fixture f, string slug, short priority, string[] permissions)
+    {
+        _ = await f.Store.UpsertOrganizationRoleAsync(
+            f.Owner.OrganizationId,
+            new OrganizationRoleDefinition
+            {
+                Id = RoleId.NewVersion7(),
+                OrganizationId = f.Owner.OrganizationId,
+                Slug = slug,
+                DisplayName = slug,
+                Priority = priority,
+                AuthorityTier = Nalix.Abstractions.Security.PermissionLevel.USER,
+                Permissions = permissions,
+                CreatedAt = s_now,
+            },
+            AuditLogEntry.Create(f.Owner.OrganizationId, f.Owner.MemberId, AuditAction.CustomRoleUpserted, s_now)).ConfigureAwait(false);
+    }
+
+    private static async Task<(RequestContext Caller, MemberId Auditor)> SeedHrCallerAndAuditorAsync(Fixture f)
+    {
+        await UpsertRoleAsync(
+            f,
+            "hr-admin",
+            100,
+            [Permissions.OrganizationMemberRead, Permissions.OrganizationMemberUpdate, Permissions.OrganizationMemberDisable]).ConfigureAwait(false);
+        await UpsertRoleAsync(f, "auditor", 10, [Permissions.ComplianceOverseeRead]).ConfigureAwait(false);
+        MemberId hr = await f.AddMemberAsync("hr@admin.vn", "HR", "hr-admin").ConfigureAwait(false);
+        MemberId auditor = await f.AddMemberAsync("auditor@admin.vn", "Auditor", "auditor").ConfigureAwait(false);
+        RequestContext caller = await f.ContextForAsync(hr, "hr-admin").ConfigureAwait(false);
+        return (caller, auditor);
+    }
+
     private sealed class Fixture
     {
         private Fixture(InMemoryIdentityStore store, MemberAdminService service, RecordingRealtimeControl realtime, RequestContext owner)

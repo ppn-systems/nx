@@ -532,6 +532,24 @@ public sealed class InMemoryOmnichannelStore : IOmnichannelStore
     public Task FailOutboundJobAsync(OrganizationId organizationId, Guid jobId, string errorMessage, DateTimeOffset? retryAt, CancellationToken ct = default)
         => throw new NotSupportedException("Connector-only operation.");
 
+    public Task<bool> MarkOutboundSendStartedAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default)
+        => throw new NotSupportedException("Connector-only operation.");
+
+    public Task ReleaseUnstartedOutboundJobsAsync(OrganizationId organizationId, IReadOnlyCollection<Guid> jobIds, CancellationToken ct = default)
+        => throw new NotSupportedException("Connector-only operation.");
+
+    public Task<OutboundReclaimResult> ReclaimStaleOutboundJobsAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        TimeSpan claimLease,
+        TimeSpan sendLease,
+        int maxAttempts,
+        CancellationToken ct = default)
+        => throw new NotSupportedException("Connector-only operation.");
+
+    public Task<int> ExpireStaleConnectorCommandsAsync(OrganizationId organizationId, ChannelKind kind, TimeSpan grace, CancellationToken ct = default)
+        => throw new NotSupportedException("Connector-only operation.");
+
     public Task<IReadOnlyList<OmniConversationRecord>> ListConversationsAsync(OrganizationId organizationId, int limit, CancellationToken ct = default)
     {
         _ = ct;

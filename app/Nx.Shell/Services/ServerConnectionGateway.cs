@@ -6,9 +6,10 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Client.Sessions;
+using Nx.Client.Sessions.Abstractions;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
-using Nx.Socket.Identity;
 using Nx.Socket.Session;
 using Nx.Socket.Trust;
 using Nx.UI.Core.Abstractions;
@@ -22,25 +23,28 @@ namespace Nx.Shell.Services;
 /// <summary>
 /// Production <see cref="IServerConnectionGateway"/> backed by <see cref="ServerProbeClient"/> and <see cref="IKnownHostStore"/>.
 /// </summary>
-public sealed class ServerConnectionGateway : IServerConnectionGateway
+public sealed class ServerConnectionGateway : IServerConnectionGateway, ISessionRestoreGateway
 {
     private readonly IKnownHostStore _knownHosts;
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
     private readonly IScopeKeyStore? _scopeKeyStore;
+    private readonly ISessionTokenVault _vault;
 
     /// <summary>Initializes a new <see cref="ServerConnectionGateway"/>.</summary>
     public ServerConnectionGateway(
         IKnownHostStore knownHosts,
         TimeProvider? time = null,
         LocalizationService? localization = null,
-        IScopeKeyStore? scopeKeyStore = null)
+        IScopeKeyStore? scopeKeyStore = null,
+        ISessionTokenVault? sessionVault = null)
     {
         ArgumentNullException.ThrowIfNull(knownHosts);
         _knownHosts = knownHosts;
         _loc = localization ?? new LocalizationService();
         _time = time ?? TimeProvider.System;
         _scopeKeyStore = scopeKeyStore;
+        _vault = sessionVault ?? new InMemorySessionTokenVault();
     }
 
     /// <inheritdoc />
@@ -145,51 +149,47 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway
         ArgumentNullException.ThrowIfNull(email);
         ArgumentNullException.ThrowIfNull(password);
 
-        SocketSession? session = new(new SocketSessionOptions
-        {
-            WebSocketUri = new Uri(server.WebSocketUrl),
-            ServerPublicKeyHex = server.ServerPublicKeyHex,
-            AllowTofuProbe = false,
-            Platform = ResolveClientPlatform(),
-            Build = ClientBuildInfo.Version,
-        });
+        SocketSession? session = CreateSocket(server.WebSocketUrl, server.ServerPublicKeyHex);
+        SessionLifecycle? lifecycle = null;
         ILocalWorkspaceStore? localStore = null;
 
         try
         {
-            WireHelloOutcome hello = await session.ConnectAndNegotiateAsync(ct).ConfigureAwait(false);
-            if (hello.Status != WireHelloStatus.Ok)
+            lifecycle = new SessionLifecycle(
+                new SocketSessionTransport(session),
+                _vault,
+                new SessionServer(server.ServerPublicKeyHex, server.HostKey, server.WebSocketUrl),
+                _time);
+
+            SessionSignInResult result = await lifecycle
+                .SignInAsync(organizationSlug, email, password, Environment.MachineName, ct)
+                .ConfigureAwait(false);
+
+            if (result.Status == SessionSignInStatus.Rejected)
+            {
+                IdentityAuthFailure failure = result.Failure != IdentityAuthFailure.None
+                    ? result.Failure
+                    : IdentityAuthFailure.InvalidRequest;
+                return new PasswordSignInOutcome(false, failure, null, result.MustChangePassword);
+            }
+
+            SessionPrincipal? principal = lifecycle.Principal;
+            if (result.Status != SessionSignInStatus.SignedIn || principal is null)
             {
                 return new PasswordSignInOutcome(false, IdentityAuthFailure.InvalidRequest, null);
             }
 
-            SignInWithPasswordOutcome auth = await session.SignInWithPasswordAsync(
-                organizationSlug,
-                email,
-                password,
-                Guid.CreateVersion7(),
-                Environment.MachineName,
-                ct).ConfigureAwait(false);
-
-            if (auth.Status != OpStatus.Ok)
-            {
-                IdentityAuthFailure failure = auth.Failure != IdentityAuthFailure.None
-                    ? auth.Failure
-                    : IdentityAuthFailure.InvalidRequest;
-                return new PasswordSignInOutcome(false, failure, null, auth.MustChangePassword);
-            }
-
             ServerAccountDescriptor descriptor = new()
             {
-                ScopeKey = ServerScopeKey.Compute(server.HostKey, auth.OrganizationId, auth.MemberId),
+                ScopeKey = ServerScopeKey.Compute(server.HostKey, principal.OrganizationId, principal.MemberId),
                 Server = server,
-                OrganizationId = auth.OrganizationId,
+                OrganizationId = principal.OrganizationId,
                 OrganizationName = organizationSlug.Trim(),
                 OrganizationSlug = organizationSlug.Trim(),
-                MemberId = auth.MemberId,
-                DisplayName = auth.DisplayName,
+                MemberId = principal.MemberId,
+                DisplayName = principal.DisplayName,
                 Email = email.Trim(),
-                EffectivePermissions = new HashSet<string>(auth.EffectivePermissions ?? [], StringComparer.OrdinalIgnoreCase),
+                EffectivePermissions = new HashSet<string>(principal.EffectivePermissions, StringComparer.OrdinalIgnoreCase),
             };
 
             localStore = await this.OpenLocalStoreAsync(descriptor.ScopeKey, ct).ConfigureAwait(false);
@@ -198,10 +198,12 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway
                 session,
                 _loc,
                 _time,
-                localStore: localStore);
+                localStore: localStore,
+                lifecycle: lifecycle);
             session = null;
             localStore = null;
-            return new PasswordSignInOutcome(true, IdentityAuthFailure.None, workspaceSession, auth.MustChangePassword);
+            lifecycle = null;
+            return new PasswordSignInOutcome(true, IdentityAuthFailure.None, workspaceSession, result.MustChangePassword);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -209,15 +211,119 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway
         }
         finally
         {
-            if (session is not null)
+            await DisposeAllAsync(lifecycle, session, localStore).ConfigureAwait(false);
+        }
+    }
+
+    /// <inheritdoc />
+    [SuppressMessage(
+        "Reliability",
+        "CA2000:Dispose objects before losing scope",
+        Justification = "Ownership of SocketSession, SessionLifecycle and the local store transfers to the returned SocketWorkspaceSession; disposed in finally on failure.")]
+    public async Task<IWorkspaceSession?> RestoreLastSessionAsync(CancellationToken ct = default)
+    {
+        SessionVaultEntry? entry = await _vault.ReadMostRecentAsync(ct).ConfigureAwait(false);
+        if (entry is null)
+        {
+            return null;
+        }
+
+        SocketSession? session = null;
+        SessionLifecycle? lifecycle = null;
+        ILocalWorkspaceStore? localStore = null;
+        try
+        {
+            KnownHostRecord? pinned = await _knownHosts.GetAsync(entry.HostKey, ct).ConfigureAwait(false);
+            if (pinned is null
+                || !string.Equals(pinned.PublicKeyHex, entry.Key.ServerPublicKeyHex, StringComparison.OrdinalIgnoreCase))
             {
-                await session.DisposeAsync().ConfigureAwait(false);
+                // Never connect to a host that is not pinned with the same key.
+                await _vault.DeleteAsync(entry.Key, ct).ConfigureAwait(false);
+                return null;
             }
 
-            if (localStore is not null)
+            PinnedServerEndpoint server = new()
             {
-                await localStore.DisposeAsync().ConfigureAwait(false);
-            }
+                HostKey = pinned.HostKey,
+                WebSocketUrl = pinned.WebSocketUrl,
+                ServerPublicKeyHex = pinned.PublicKeyHex,
+            };
+
+            ServerAccountDescriptor descriptor = new()
+            {
+                ScopeKey = ServerScopeKey.Compute(entry.HostKey, entry.OrganizationId, entry.Key.MemberId),
+                Server = server,
+                OrganizationId = entry.OrganizationId,
+                OrganizationName = entry.Key.OrganizationSlug,
+                OrganizationSlug = entry.Key.OrganizationSlug,
+                MemberId = entry.Key.MemberId,
+                DisplayName = entry.DisplayName,
+                Email = entry.Email,
+
+                // Empty = fail closed until the first successful authentication.
+                EffectivePermissions = new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+            };
+
+            session = CreateSocket(server.WebSocketUrl, server.ServerPublicKeyHex);
+            localStore = await this.OpenLocalStoreAsync(descriptor.ScopeKey, ct).ConfigureAwait(false);
+            lifecycle = new SessionLifecycle(
+                new SocketSessionTransport(session),
+                _vault,
+                new SessionServer(server.ServerPublicKeyHex, server.HostKey, server.WebSocketUrl),
+                _time);
+
+            IWorkspaceSession workspaceSession = new SocketWorkspaceSession(
+                descriptor,
+                session,
+                _loc,
+                _time,
+                localStore: localStore,
+                lifecycle: lifecycle);
+            SessionLifecycle started = lifecycle;
+            session = null;
+            localStore = null;
+            lifecycle = null;
+
+            // Resume only after the workspace session is subscribed to the lifecycle events; no network call is awaited here.
+            started.Resume(entry);
+            return workspaceSession;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // The vault entry is kept: a failure here must not sign the user out.
+            return null;
+        }
+        finally
+        {
+            await DisposeAllAsync(lifecycle, session, localStore).ConfigureAwait(false);
+        }
+    }
+
+    private static SocketSession CreateSocket(string webSocketUrl, string serverPublicKeyHex)
+        => new(new SocketSessionOptions
+        {
+            WebSocketUri = new Uri(webSocketUrl),
+            ServerPublicKeyHex = serverPublicKeyHex,
+            AllowTofuProbe = false,
+            Platform = ResolveClientPlatform(),
+            Build = ClientBuildInfo.Version,
+        });
+
+    private static async ValueTask DisposeAllAsync(SessionLifecycle? lifecycle, SocketSession? session, ILocalWorkspaceStore? localStore)
+    {
+        if (lifecycle is not null)
+        {
+            await lifecycle.DisposeAsync().ConfigureAwait(false);
+        }
+
+        if (session is not null)
+        {
+            await session.DisposeAsync().ConfigureAwait(false);
+        }
+
+        if (localStore is not null)
+        {
+            await localStore.DisposeAsync().ConfigureAwait(false);
         }
     }
 

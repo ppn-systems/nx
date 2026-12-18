@@ -64,7 +64,18 @@ gate() {
   return 1
 }
 
-deploy_stack() { compose pull && compose up -d --remove-orphans; }
+# `up -d` waits for the one-shot *-init services to complete. Bound it so an image that never
+# exits them (e.g. one that ignores NX_MIGRATE_ONLY) fails fast instead of hanging until the job times out.
+up_timeout="${NX_DEPLOY_UP_TIMEOUT:-300}"
+deploy_stack() {
+  local rc=0
+  compose pull || return 1
+  timeout "$up_timeout" docker compose -f docker-compose.yml --env-file .env ${profile_args[@]+"${profile_args[@]}"} up -d --remove-orphans || rc=$?
+  if [ "$rc" -eq 124 ]; then
+    echo "compose up did not finish within ${up_timeout}s (a one-shot -init service did not complete). Automatic rollback to an image older than the runtime-role change (prompt 46) is not supported: older images ignore NX_MIGRATE_ONLY." >&2
+  fi
+  return "$rc"
+}
 
 if deploy_stack && gate; then
   cp .env .env.previous

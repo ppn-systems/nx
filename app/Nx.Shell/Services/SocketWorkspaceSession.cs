@@ -6,6 +6,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Client.Sessions;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
@@ -58,7 +59,8 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         LocalizationService? localization = null,
         TimeProvider? time = null,
         SidecarStorageHttpClient? storageClient = null,
-        ILocalWorkspaceStore? localStore = null)
+        ILocalWorkspaceStore? localStore = null,
+        SessionLifecycle? lifecycle = null)
     {
         ArgumentNullException.ThrowIfNull(account);
         ArgumentNullException.ThrowIfNull(socket);
@@ -98,6 +100,8 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
                 _time);
             _push.Start();
         }
+
+        this.AttachLifecycle(lifecycle);
     }
 
     /// <inheritdoc />
@@ -514,6 +518,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
             await _push.DisposeAsync().ConfigureAwait(false);
         }
 
+        await this.DetachLifecycleAsync().ConfigureAwait(false);
         await _socket.DisposeAsync().ConfigureAwait(false);
 
         Task pending;

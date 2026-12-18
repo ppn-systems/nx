@@ -24,6 +24,9 @@ public static partial class ClientStoragePaths
     /// <summary>Path to persisted TOFU pinned server keys JSON.</summary>
     public static string KnownHostsFilePath => Path.Combine(AppDataRootDirectory, "known_hosts.json");
 
+    /// <summary>Path to the protected session token vault (<c>sessions.bin</c>); holds tokens and the device id, never a password.</summary>
+    public static string SessionVaultFilePath => Path.Combine(AppDataRootDirectory, "sessions.bin");
+
     /// <summary>Directory storing captured screenshot previews.</summary>
     public static string CapturesDirectory => Path.Combine(AppDataRootDirectory, "captures");
 
