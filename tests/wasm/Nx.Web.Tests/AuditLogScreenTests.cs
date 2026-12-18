@@ -124,4 +124,51 @@ public sealed class AuditLogScreenTests
         (AuditLogScreen screen, _) = Create([], false, static node => node != AdminPermissions.AuditRead);
         Assert.False(screen.CanView);
     }
+
+    [Fact]
+    public async Task LoadMore_UsesAppliedFilterNotEditedFields()
+    {
+        Guid actor = Guid.CreateVersion7();
+        (AuditLogScreen screen, IIdentitySocketClient client) = Create([Entry()], true);
+        screen.ActorMemberId = actor;
+        await screen.LoadAsync();
+
+        screen.ActorMemberId = Guid.CreateVersion7();
+        screen.Action = AuditAction.PasswordChanged;
+        screen.SetFrom("2026-01-01");
+        await screen.LoadMoreAsync();
+
+        _ = await client.Received(1).ListAuditLogAsync(
+            Arg.Is<AuditLogFilter>(f => f.ActorMemberId == actor && f.Action == AuditAction.None && f.BeforeId != Guid.Empty
+                && f.FromUnixMs == new DateTimeOffset(2026, 3, 5, 0, 0, 0, TimeSpan.FromHours(7)).ToUnixTimeMilliseconds()),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ApplyAsync_FromAfterTo_ShowsInvalidAndSendsNothing()
+    {
+        (AuditLogScreen screen, IIdentitySocketClient client) = Create([], false);
+        screen.SetFrom("2026-03-11");
+        screen.SetTo("2026-03-01");
+
+        await screen.ApplyAsync();
+
+        Assert.Equal("Error_Invalid", screen.ErrorKey);
+        _ = await client.DidNotReceive().ListAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ApplyAsync_ExtremeDate_ShowsInvalidAndSendsNothing()
+    {
+        (AuditLogScreen screen, IIdentitySocketClient client) = Create([], false);
+        screen.ToDate = DateOnly.MaxValue;
+        await screen.ApplyAsync();
+        Assert.Equal("Error_Invalid", screen.ErrorKey);
+
+        screen.ToDate = new DateOnly(2026, 3, 11);
+        screen.FromDate = DateOnly.MinValue;
+        await screen.ApplyAsync();
+        Assert.Equal("Error_Invalid", screen.ErrorKey);
+        _ = await client.DidNotReceive().ListAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>());
+    }
 }

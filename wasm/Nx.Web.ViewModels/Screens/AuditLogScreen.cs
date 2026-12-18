@@ -26,6 +26,9 @@ public sealed class AuditLogScreen
     private readonly Func<string, bool> _can;
     private readonly TimeZoneInfo _zone;
     private readonly List<AuditRow> _rows = [];
+    private static readonly DateOnly s_minDate = new(2000, 1, 1);
+    private static readonly DateOnly s_maxDate = new(2100, 12, 31);
+    private AuditLogFilter? _applied;
 
     /// <summary>Initializes the screen with the default filter: the last seven days in <paramref name="zone"/>, today included.</summary>
     public AuditLogScreen(Func<IIdentitySocketClient?> client, Func<string, bool> can, TimeProvider time, TimeZoneInfo zone)
@@ -130,11 +133,32 @@ public sealed class AuditLogScreen
     }
 
     /// <summary>Reloads the first page with the current filter.</summary>
-    public Task ApplyAsync(CancellationToken ct = default) => this.FetchAsync(Guid.Empty, replace: true, ct);
+    public Task ApplyAsync(CancellationToken ct = default)
+    {
+        if (this.FromDate < s_minDate || this.FromDate > s_maxDate
+            || this.ToDate < s_minDate || this.ToDate > s_maxDate
+            || this.FromDate > this.ToDate)
+        {
+            this.ErrorKey = "Error_Invalid";
+            return Task.CompletedTask;
+        }
+
+        // The applied filter is frozen here; "Tải thêm" only changes BeforeId.
+        _applied = new AuditLogFilter
+        {
+            ActorMemberId = this.ActorMemberId,
+            Action = this.Action,
+            TargetMemberId = this.TargetMemberId,
+            FromUnixMs = this.StartOfDayMs(this.FromDate),
+            ToUnixMs = this.StartOfDayMs(this.ToDate.AddDays(1)),
+            Limit = PageSize,
+        };
+        return this.FetchAsync(Guid.Empty, replace: true, ct);
+    }
 
     /// <summary>Loads the next (older) page: <c>BeforeId</c> is the id of the last loaded row.</summary>
     public Task LoadMoreAsync(CancellationToken ct = default)
-        => _rows.Count == 0 || !this.HasMore
+        => _rows.Count == 0 || !this.HasMore || _applied is null
             ? Task.CompletedTask
             : this.FetchAsync(_rows[^1].Entry.Id, replace: false, ct);
 
@@ -150,16 +174,7 @@ public sealed class AuditLogScreen
         this.ErrorKey = null;
         try
         {
-            AuditLogFilter filter = new()
-            {
-                ActorMemberId = this.ActorMemberId,
-                Action = this.Action,
-                TargetMemberId = this.TargetMemberId,
-                FromUnixMs = this.StartOfDayMs(this.FromDate),
-                ToUnixMs = this.StartOfDayMs(this.ToDate.AddDays(1)),
-                BeforeId = beforeId,
-                Limit = PageSize,
-            };
+            AuditLogFilter filter = _applied! with { BeforeId = beforeId };
             (OpStatus status, IReadOnlyList<AuditEntrySnapshot> entries, bool hasMore) = await client
                 .ListAuditLogAsync(filter, ct).ConfigureAwait(false);
             if (status != OpStatus.Ok)
