@@ -28,7 +28,7 @@ public sealed class OutboundMessageService : IOutboundMessageService
     private readonly IOutboundMessageStore _outbound;
     private readonly IMediaObjectStore _media;
     private readonly IChannelAccountStore _accounts;
-    private readonly IRoutingStore? _routing;
+    private readonly IAutoAssignStore? _autoAssign;
     private readonly CallerAccessGuard _guard;
     private readonly ConversationEventPublisher _publisher;
     private readonly ILogger _logger;
@@ -40,7 +40,7 @@ public sealed class OutboundMessageService : IOutboundMessageService
         IOutboundMessageStore outbound,
         IMediaObjectStore media,
         IChannelAccountStore accounts,
-        IRoutingStore? routing,
+        IAutoAssignStore? autoAssign,
         CallerAccessGuard guard,
         ConversationEventPublisher publisher,
         ILogger logger)
@@ -59,7 +59,7 @@ public sealed class OutboundMessageService : IOutboundMessageService
         _outbound = outbound;
         _media = media;
         _accounts = accounts;
-        _routing = routing;
+        _autoAssign = autoAssign;
         _guard = guard;
         _publisher = publisher;
         _logger = logger;
@@ -136,7 +136,7 @@ public sealed class OutboundMessageService : IOutboundMessageService
             }
 
             OpStatus claimed = await ConversationClaim
-                .TryClaimAsync(_conversations, _routing!, context.OrganizationId, conversation, context.MemberId, ct)
+                .TryClaimAsync(_conversations, _autoAssign!, context.OrganizationId, conversation, context.MemberId, ct)
                 .ConfigureAwait(false);
             if (claimed != OpStatus.Ok)
             {

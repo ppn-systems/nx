@@ -21,7 +21,7 @@ internal static class ConversationClaim
     /// </summary>
     public static async Task<OpStatus> TryClaimAsync(
         IConversationStore conversations,
-        IRoutingStore routing,
+        IAutoAssignStore routing,
         OrganizationId organizationId,
         ConversationRecord conversation,
         MemberId memberId,
