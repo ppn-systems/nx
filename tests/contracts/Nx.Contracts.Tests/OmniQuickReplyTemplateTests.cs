@@ -61,4 +61,14 @@ public sealed class OmniQuickReplyTemplateTests
         Assert.False(OmniQuickReplyTemplate.IsValidShortcut(new string('a', 33)));
         Assert.True(OmniQuickReplyTemplate.IsValidShortcut(new string('a', 32)));
     }
+
+    [Fact]
+    public void StrayOpener_DoesNotHideLaterValidVariable()
+    {
+        Assert.Equal("{{ oops X", OmniQuickReplyTemplate.Render("{{ oops {{contact.name}}", "X", "Y", "Z"));
+        Assert.True(OmniQuickReplyTemplate.TryValidate("{{ oops {{contact.name}}", out string? unknown));
+        Assert.Null(unknown);
+        Assert.False(OmniQuickReplyTemplate.TryValidate("{{ a {{foo}}", out unknown));
+        Assert.Equal("{{foo}}", unknown);
+    }
 }

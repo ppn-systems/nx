@@ -67,6 +67,8 @@ public static class OmniQuickReplyTemplate
                 break;
             }
 
+            start = body.LastIndexOf("{{", end - 1, StringComparison.Ordinal);
+
             string token = body[start..(end + 2)];
             if (!IsKnown(token))
             {
@@ -109,6 +111,8 @@ public static class OmniQuickReplyTemplate
                 _ = builder.Append(body, index, body.Length - index);
                 break;
             }
+
+            start = body.LastIndexOf("{{", end - 1, StringComparison.Ordinal);
 
             _ = builder.Append(body, index, start - index);
             string token = body[start..(end + 2)];
