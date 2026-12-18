@@ -37,6 +37,20 @@ public sealed partial class OmnichannelApplicationStructureTests
         "Messaging/MessageActionService.cs",
         "CallerAccessGuard.cs",
         "ConversationEventPublisher.cs",
+        "Routing/RoutingSettingsService.cs",
+        "Routing/AgentAvailabilityService.cs",
+        "Routing/ConversationTakeService.cs",
+        "Routing/RoutingEngine.cs",
+        "Routing/RoutingAccessGuard.cs",
+        "Routing/RoutingEventPublisher.cs",
+    ];
+
+    private static readonly string[] s_routingCollaboratorInterfaces =
+    [
+        "IRoutingSettingsService",
+        "IAgentAvailabilityService",
+        "IConversationTakeService",
+        "IRoutingEngine",
     ];
 
     [Fact]
@@ -91,6 +105,43 @@ public sealed partial class OmnichannelApplicationStructureTests
         Assert.True(
             violations.Count == 0,
             $"Omnichannel collaborator interfaces must stay small and non-composite:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
+    }
+
+    [Fact]
+    public void RoutingService_IsAThinFacade()
+    {
+        string facade = Path.Combine(RepositoryLayout.Root, "server", "Nx.Application", "Omnichannel", "Routing", "RoutingService.cs");
+        Assert.True(File.Exists(facade), "Routing/RoutingService.cs must exist.");
+
+        string text = File.ReadAllText(facade);
+        int lines = File.ReadLines(facade).Count();
+        Assert.True(lines <= 150, $"RoutingService.cs has {lines} lines (max 150).");
+        Assert.False(NewServiceOrEngineExpression().IsMatch(text), "RoutingService must not construct collaborators; they are injected.");
+        foreach (string word in new[] { "TimeProvider", "ILogger", "Persistence" })
+        {
+            Assert.DoesNotContain(word, text, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void RoutingCollaboratorInterfaces_StaySegregated()
+    {
+        Assembly abstractions = RepositoryLayout.Assemblies.Single(pair => pair.Project.AssemblyName == "Nx.Abstractions").Assembly;
+        int[] expected = [3, 2, 1, 3];
+        int total = 0;
+
+        for (int i = 0; i < s_routingCollaboratorInterfaces.Length; i++)
+        {
+            string name = s_routingCollaboratorInterfaces[i];
+            Type? type = abstractions.GetTypes().SingleOrDefault(t => t.IsInterface && t.Name == name && t.Namespace == "Nx.Abstractions.Omnichannel");
+            Assert.True(type is not null, $"{name} does not exist in Nx.Abstractions.Omnichannel.");
+            Assert.Equal(expected[i], type.GetMethods().Length);
+            Assert.Empty(type.GetInterfaces());
+            total += type.GetMethods().Length;
+        }
+
+        Type composite = abstractions.GetTypes().Single(t => t.IsInterface && t.Name == "IRoutingService");
+        Assert.Equal(composite.GetMethods().Length, total);
     }
 
     [Fact]
@@ -152,6 +203,9 @@ public sealed partial class OmnichannelApplicationStructureTests
 
     [GeneratedRegex(@"\bnew\s+\w*Service\s*\(")]
     private static partial Regex NewServiceExpression();
+
+    [GeneratedRegex(@"\bnew\s+\w*(Service|Engine)\s*\(")]
+    private static partial Regex NewServiceOrEngineExpression();
 
     [GeneratedRegex(@"^I?Omni[A-Z]")]
     private static partial Regex OmniPrefix();

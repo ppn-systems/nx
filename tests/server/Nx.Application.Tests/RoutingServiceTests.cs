@@ -5,7 +5,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Context;
@@ -562,7 +561,7 @@ public sealed class RoutingServiceTests
             UpdatedAt = _time.GetUtcNow(),
         });
 
-        _service = new RoutingService(_store, _store, _routing, _identity, _realtime, _presence, _time, NullLogger<RoutingService>.Instance);
+        _service = RoutingServiceComposer.Create(_store, _routing, _identity, _realtime, _presence, _time);
         _inbox = OmnichannelServiceComposer.Create(_store, _identity, _realtime, _time, _routing);
         return _service;
     }

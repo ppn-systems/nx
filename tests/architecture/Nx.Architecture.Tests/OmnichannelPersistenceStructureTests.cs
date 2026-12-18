@@ -19,9 +19,8 @@ public sealed class OmnichannelPersistenceStructureTests
     private const string InfrastructureOmnichannelNamespace = "Nx.Infrastructure.Persistence.Omnichannel";
     private const string RemovedStoreName = "Postgres" + "Omnichannel" + "Store";
     private const string RemovedPortName = "I" + "Omnichannel" + "Store";
-
-    // Known oversized pair (14 members, 740 lines): a follow-up prompt splits the routing port and store, then removes this list.
-    private static readonly string[] s_splitPending = ["IRoutingStore", "PostgresRoutingStore"];
+    private const string RemovedRoutingStoreName = "Postgres" + "Routing" + "Store";
+    private const string RemovedRoutingPortName = "I" + "Routing" + "Store";
 
     [Fact]
     public void OmnichannelPersistenceStores_ImplementExactlyOnePersistencePort()
@@ -78,7 +77,7 @@ public sealed class OmnichannelPersistenceStructureTests
 
             checkedCount++;
             int methods = type.GetMethods().Length;
-            if (methods > 8 && !s_splitPending.Contains(type.Name))
+            if (methods > 8)
             {
                 violations.Add($"{type.FullName} declares {methods} methods (max 8).");
             }
@@ -93,6 +92,40 @@ public sealed class OmnichannelPersistenceStructureTests
         Assert.True(
             violations.Count == 0,
             $"Omnichannel persistence ports must stay small and non-composite:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
+    }
+
+    [Fact]
+    public void RoutingPersistence_IsSplitIntoFourSingleResponsibilityPorts()
+    {
+        Assembly abstractions = AssemblyNamed("Nx.Abstractions");
+        Assembly infrastructure = AssemblyNamed("Nx.Infrastructure");
+
+        (string Port, string Store, int Methods)[] expected =
+        [
+            ("IRoutingSettingsStore", "PostgresRoutingSettingsStore", 5),
+            ("IAgentAvailabilityStore", "PostgresAgentAvailabilityStore", 4),
+            ("IAutoAssignStore", "PostgresAutoAssignStore", 2),
+            ("IRoutingQueueStore", "PostgresRoutingQueueStore", 3),
+        ];
+
+        int total = 0;
+        foreach ((string portName, string storeName, int methods) in expected)
+        {
+            Type? port = abstractions.GetTypes().SingleOrDefault(t => t.IsInterface && t.Name == portName && t.Namespace == AbstractionsOmnichannelNamespace);
+            Assert.NotNull(port);
+            Assert.Equal(methods, port.GetMethods().Length);
+            Assert.Empty(port.GetInterfaces());
+            total += port.GetMethods().Length;
+
+            Type? store = infrastructure.GetTypes().SingleOrDefault(t => t.Name == storeName && t.Namespace == InfrastructureOmnichannelNamespace);
+            Assert.NotNull(store);
+            Type[] ports = [.. store.GetInterfaces().Where(static i => i.Namespace is not null && i.Namespace.StartsWith("Nx.Abstractions.Persistence", StringComparison.Ordinal))];
+            Assert.Equal(port, Assert.Single(ports));
+        }
+
+        Assert.Equal(14, total);
+        Assert.DoesNotContain(abstractions.GetTypes(), static t => t.Name == RemovedRoutingPortName);
+        Assert.DoesNotContain(infrastructure.GetTypes(), static t => t.Name == RemovedRoutingStoreName);
     }
 
     [Fact]
@@ -135,8 +168,7 @@ public sealed class OmnichannelPersistenceStructureTests
             }
 
             string name = Path.GetFileName(file);
-            if (name.StartsWith("Postgres", StringComparison.Ordinal) && name.EndsWith("Store.cs", StringComparison.Ordinal) && lines > 500
-                && !s_splitPending.Contains(Path.GetFileNameWithoutExtension(file)))
+            if (name.StartsWith("Postgres", StringComparison.Ordinal) && name.EndsWith("Store.cs", StringComparison.Ordinal) && lines > 500)
             {
                 violations.Add($"{relative} has {lines} lines (max 500 for a store).");
             }

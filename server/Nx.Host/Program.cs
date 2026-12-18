@@ -118,12 +118,12 @@ public static class Program
             ChatStores chatStores = ChatComposition.CreateStores(dataSource);
             PostgresStorageObjectStore storageObjectStore = new(dataSource);
             OmnichannelStores omnichannelStores = OmnichannelComposition.CreateStores(dataSource);
-            PostgresRoutingStore omniRoutingStore = new(dataSource);
+            RoutingStores omniRoutingStores = OmnichannelComposition.CreateRoutingStores(dataSource);
             PostgresTagStore omniTagStore = new(dataSource);
             PostgresQuickReplyStore omniQuickReplyStore = new(dataSource);
             PostgresInboxQueryStore omniInboxQueryStore = new(dataSource);
             PostgresPushDeliveryStore pushStore = new(dataSource);
-            AudienceResolver omniAudienceResolver = OmnichannelComposition.CreateAudienceResolver(omnichannelStores, omniRoutingStore);
+            AudienceResolver omniAudienceResolver = OmnichannelComposition.CreateAudienceResolver(omnichannelStores, omniRoutingStores);
             IRoutingService? omniRoutingService = null;
             string storageSecret = options.StorageTicketSecret
                 ?? (string.Equals(options.EnvironmentName, "Development", StringComparison.OrdinalIgnoreCase)
@@ -138,7 +138,7 @@ public static class Program
                     new HmacKeccakStorageTicketSigner(storageSecret),
                     TimeProvider.System,
                     options.SidecarPublicUrl,
-                    OmnichannelComposition.CreateMediaAccess(omnichannelStores, omniRoutingStore));
+                    OmnichannelComposition.CreateMediaAccess(omnichannelStores, omniRoutingStores));
             ConnectionAuthThrottle authThrottle = new();
 
             if (!string.IsNullOrWhiteSpace(options.BootstrapOrganizationSlug)
@@ -205,10 +205,10 @@ public static class Program
                     notifier,
                     TimeProvider.System,
                     loggerFactory.CreateLogger<OmnichannelService>(),
-                    omniRoutingStore),
+                    omniRoutingStores),
                 omniRoutingFactory: (notifier, presence) => omniRoutingService = OmnichannelComposition.CreateRoutingService(
                     omnichannelStores,
-                    omniRoutingStore,
+                    omniRoutingStores,
                     store,
                     notifier,
                     presence,
@@ -218,7 +218,7 @@ public static class Program
                 omniTagFactory: notifier => OmnichannelComposition.CreateTagService(
                     omnichannelStores,
                     omniTagStore,
-                    omniRoutingStore,
+                    omniRoutingStores,
                     store,
                     notifier,
                     TimeProvider.System,
@@ -244,7 +244,7 @@ public static class Program
                 omniInboxFactory: notifier => OmnichannelComposition.CreateInboxService(
                     omnichannelStores,
                     omniInboxQueryStore,
-                    omniRoutingStore,
+                    omniRoutingStores,
                     store,
                     notifier,
                     TimeProvider.System,

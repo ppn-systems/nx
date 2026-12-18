@@ -72,6 +72,16 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
             ContactAvatars = x,
         };
     private InMemoryRoutingStore? _routingStore;
+
+    private static RoutingStores AllRoutingStores(InMemoryRoutingStore x)
+        => new()
+        {
+            Settings = x,
+            Availability = x,
+            AutoAssign = x,
+            Queue = x,
+        };
+
     private string _tempDir = string.Empty;
     private HostRuntime? _runtime;
     private Uri _wsUri = new("ws://127.0.0.1:57351/ws/");
@@ -154,16 +164,15 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
                 notifier,
                 _time,
                 NullLogger<OmnichannelService>.Instance,
-                _routingStore),
-            omniRoutingFactory: (notifier, presence) => new RoutingService(
-                _omniStore,
-                _omniStore,
-                _routingStore,
+                AllRoutingStores(_routingStore)),
+            omniRoutingFactory: (notifier, presence) => OmnichannelComposition.CreateRoutingService(
+                AllStores(_omniStore),
+                AllRoutingStores(_routingStore),
                 _identityStore,
                 notifier,
                 presence,
                 _time,
-                NullLogger<RoutingService>.Instance),
+                NullLoggerFactory.Instance),
             omniAudienceResolver: audience);
 
         await _runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
@@ -379,15 +388,14 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
             new ZaloInboundPayload(1, thread, "uid-" + thread, "Khách Hàng", providerMessageId, "c-" + providerMessageId, "chat.text", 1_800_000_000_000, false, text, []),
             OmnichannelPayloadJsonContext.Default.ZaloInboundPayload);
         Assert.True(await _omniStore.TryEnqueueInboundEventAsync(_org, _accountId, "msg:" + providerMessageId, payload).ConfigureAwait(false));
-        IRoutingService routing = new RoutingService(
-            _omniStore,
-            _omniStore,
-            _routingStore!,
+        IRoutingService routing = OmnichannelComposition.CreateRoutingService(
+            AllStores(_omniStore),
+            AllRoutingStores(_routingStore!),
             _identityStore,
             (IOmnichannelRealtimeNotifier)_runtime!.RealtimePublisher,
             new AlwaysOnlinePresence(),
             _time,
-            NullLogger<RoutingService>.Instance);
+            NullLoggerFactory.Instance);
         using OmnichannelInboundWorker worker = new(
             _omniStore,
             _omniStore,
