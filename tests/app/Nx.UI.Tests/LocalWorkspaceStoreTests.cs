@@ -22,7 +22,8 @@ namespace Nx.UI.Tests;
 public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
 {
     private const string ScopeKey = "0123456789abcdef";
-    private const double WarmLoadMedianBudgetMs = 50;
+    // Regression tripwire for an order-of-magnitude slowdown (about 25x the ~10 ms seen on slow runners), not a performance claim.
+    private const double WarmLoadMedianBudgetMs = 250;
 
     private static readonly DateTimeOffset s_t0 = new(2026, 12, 18, 8, 0, 0, TimeSpan.Zero);
 
@@ -251,8 +252,65 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task LoadMessages_UsesRoomSeqIndex_AndReturnsOnlyTheNewestRowsOfTheRoom()
+    {
+        SqliteLocalWorkspaceStore store = await this.OpenStoreAsync().ConfigureAwait(true);
+        List<ConversationRoomItem> rooms = [.. Enumerable.Range(0, 3).Select(i => Room("room" + i, s_t0.AddMinutes(i)))];
+        await store.ReplaceRoomsAsync(rooms).ConfigureAwait(true);
+        foreach (ConversationRoomItem room in rooms)
+        {
+            await store.UpsertMessagesAsync(
+                room.RoomId,
+                [.. Enumerable.Range(1, 500).Select(i => new StoredMessage(Message(room.RoomId, i, "message " + i), i, 0))]).ConfigureAwait(true);
+        }
+
+        Guid roomA = rooms[0].RoomId;
+        IReadOnlyList<ChatMessageItem> loaded = await store.LoadMessagesAsync(roomA, 50).ConfigureAwait(true);
+
+        Assert.Equal(50, loaded.Count);
+        Assert.Equal(Enumerable.Range(451, 50).Select(i => (long)i), loaded.Select(m => m.RoomSeq));
+        Assert.All(loaded, m => Assert.Equal(roomA, m.RoomId));
+
+        using SqliteConnection connection = new("Data Source=" + this.DbPath + ";Mode=ReadOnly;Pooling=False");
+        await connection.OpenAsync().ConfigureAwait(true);
+
+        using (SqliteCommand indexCount = connection.CreateCommand())
+        {
+            indexCount.CommandText = "SELECT count(*) FROM sqlite_master WHERE type='index' AND name='ix_messages_room_seq'";
+            Assert.Equal(1L, Convert.ToInt64(await indexCount.ExecuteScalarAsync().ConfigureAwait(true), CultureInfo.InvariantCulture));
+        }
+
+        // The SQL below is duplicated on purpose from SqliteLocalWorkspaceStore.cs:404-409 (LoadMessagesAsync);
+        // a change to the production query must update this test.
+        using SqliteCommand plan = connection.CreateCommand();
+        plan.CommandText =
+            """
+            EXPLAIN QUERY PLAN
+            SELECT payload FROM messages
+            WHERE room_id = $room AND NOT (expires_at_unix_ms > 0 AND expires_at_unix_ms <= $now)
+            ORDER BY room_seq DESC LIMIT $limit
+            """;
+        _ = plan.Parameters.AddWithValue("$room", roomA.ToString("D", CultureInfo.InvariantCulture));
+        _ = plan.Parameters.AddWithValue("$now", s_t0.ToUnixTimeMilliseconds());
+        _ = plan.Parameters.AddWithValue("$limit", 50);
+        List<string> details = [];
+        using (SqliteDataReader reader = await plan.ExecuteReaderAsync().ConfigureAwait(true))
+        {
+            while (await reader.ReadAsync().ConfigureAwait(true))
+            {
+                details.Add(reader.GetString(3));
+            }
+        }
+
+        string planText = string.Join(" | ", details);
+        Assert.Contains("ix_messages_room_seq", planText, StringComparison.Ordinal);
+        Assert.DoesNotContain("SCAN messages", planText, StringComparison.Ordinal);
+        Assert.DoesNotContain("USE TEMP B-TREE FOR ORDER BY", planText, StringComparison.Ordinal);
+    }
+
+    [Fact]
     [Trait("Category", "Perf")]
-    public async Task WarmLoad_200Rooms_200Messages_MedianUnder10Ms()
+    public async Task WarmLoad_200Rooms_200Messages_CompletesWithinGenerousBudget()
     {
         SqliteLocalWorkspaceStore store = await this.OpenStoreAsync().ConfigureAwait(true);
         List<ConversationRoomItem> rooms = [.. Enumerable.Range(0, 200).Select(i => Room("room" + i, s_t0.AddMinutes(i)))];
@@ -281,8 +339,7 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
 
         samples.Sort();
         double median = samples[15];
-        double budget = string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CI")) ? WarmLoadMedianBudgetMs : 100;
-        Assert.True(median < budget, "median warm load was " + median.ToString("F2", CultureInfo.InvariantCulture) + " ms");
+        Assert.True(median < WarmLoadMedianBudgetMs, "median warm load was " + median.ToString("F2", CultureInfo.InvariantCulture) + " ms");
     }
 
     [Fact]
