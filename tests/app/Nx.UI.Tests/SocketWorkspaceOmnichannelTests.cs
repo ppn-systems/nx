@@ -1,0 +1,431 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using NSubstitute;
+using Nx.Contracts.Chat;
+using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel;
+using Nx.Shell.Services;
+using Nx.Socket.Abstractions;
+using Nx.Socket.Chat;
+using Nx.Socket.Omnichannel;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.LocalStore;
+using Nx.UI.Core.Models;
+using Xunit;
+
+namespace Nx.UI.Tests;
+
+[SuppressMessage(
+    "Reliability",
+    "CA2000:Dispose objects before losing scope",
+    Justification = "NSubstitute doubles and in-memory stores hold no unmanaged resources; real sessions are disposed via await using.")]
+public sealed class SocketWorkspaceOmnichannelTests
+{
+    private const string ScopeKey = "0123456789abcdef";
+    private static readonly Guid s_me = Guid.Parse("01930000-0000-7000-8000-00000000d100");
+    private static readonly Guid s_contact = Guid.Parse("01930000-0000-7000-8000-00000000d200");
+    private static readonly Guid s_omni = Guid.Parse("01930000-0000-7000-8000-00000000d300");
+    private static readonly Guid s_chatA = Guid.Parse("01930000-0000-7000-8000-00000000d001");
+    private static readonly Guid s_chatB = Guid.Parse("01930000-0000-7000-8000-00000000d002");
+
+    [Fact]
+    public async Task LoadRooms_ChatAndOmnichannelOk_ReturnsBothSectionsAndCachesBoth()
+    {
+        ISocketSession socket = CreateSocket(out _, out _);
+        ArrangeChatRooms(socket);
+        ArrangeOmniRooms(socket, Conv(s_omni, lastSeq: 3));
+        InMemoryLocalWorkspaceStore store = new(ScopeKey);
+
+        SocketWorkspaceSession session = CreateSession(socket, store);
+        await using (session.ConfigureAwait(true))
+        {
+            IReadOnlyList<ConversationRoomItem> rooms = await session.LoadRoomsAsync().ConfigureAwait(true);
+
+            Assert.Equal(3, rooms.Count);
+            ConversationRoomItem omni = Assert.Single(rooms, r => r.Section == WorkspaceSection.Omnichannel);
+            Assert.Equal(ConversationKind.ExternalCustomer, omni.Kind);
+            Assert.Equal(ExternalChannelKind.ZaloPersonal, omni.ExternalChannel);
+            Assert.Equal(OmniConversationState.Open, omni.OmniState);
+            Assert.Equal(s_contact, omni.OmniContactId);
+            Assert.Equal(3, (await store.LoadRoomsAsync().ConfigureAwait(true)).Count);
+        }
+    }
+
+    [Fact]
+    public async Task LoadRooms_OmnichannelForbidden_ReturnsChatRoomsOnly()
+    {
+        ISocketSession socket = CreateSocket(out _, out _);
+        ArrangeChatRooms(socket);
+        _ = socket.SyncOmniConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new SyncOmniConversationsOutcome(OpStatus.Forbidden, []));
+
+        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        await using (session.ConfigureAwait(true))
+        {
+            IReadOnlyList<ConversationRoomItem> rooms = await session.LoadRoomsAsync().ConfigureAwait(true);
+
+            Assert.Equal(2, rooms.Count);
+            Assert.All(rooms, r => Assert.Equal(WorkspaceSection.InternalChat, r.Section));
+        }
+    }
+
+    [Fact]
+    public async Task LoadRooms_OmnichannelFails_KeepsCachedOmnichannelRooms()
+    {
+        ISocketSession socket = CreateSocket(out _, out _);
+        ArrangeChatRooms(socket);
+        ArrangeOmniRooms(socket, Conv(s_omni, lastSeq: 3));
+        InMemoryLocalWorkspaceStore store = new(ScopeKey);
+
+        SocketWorkspaceSession session = CreateSession(socket, store);
+        await using (session.ConfigureAwait(true))
+        {
+            _ = await session.LoadRoomsAsync().ConfigureAwait(true);
+
+            _ = socket.SyncOmniConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+                .Returns(new SyncOmniConversationsOutcome(OpStatus.Unavailable, []));
+            IReadOnlyList<ConversationRoomItem> rooms = await session.LoadRoomsAsync().ConfigureAwait(true);
+
+            Assert.Equal(3, rooms.Count);
+            Assert.Contains(rooms, r => r.RoomId == s_omni);
+            Assert.Contains(await store.LoadRoomsAsync().ConfigureAwait(true), r => r.RoomId == s_omni);
+        }
+    }
+
+    [Fact]
+    public async Task LoadMessages_OmnichannelRoom_PagesUntilNotLimited()
+    {
+        ISocketSession socket = CreateSocket(out _, out _);
+        ArrangeChatRooms(socket);
+        ArrangeOmniRooms(socket, Conv(s_omni, lastSeq: 3));
+        _ = socket.SyncOmniConversationAsync(s_omni, 0, Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new SyncOmniConversationOutcome(OpStatus.Ok, s_omni, 3, true, [Msg(1, OmniMessageDirection.Inbound), Msg(2, OmniMessageDirection.Inbound)]));
+        _ = socket.SyncOmniConversationAsync(s_omni, 2, Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new SyncOmniConversationOutcome(OpStatus.Ok, s_omni, 3, false, [Msg(3, OmniMessageDirection.Inbound)]));
+
+        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        await using (session.ConfigureAwait(true))
+        {
+            _ = await session.LoadRoomsAsync().ConfigureAwait(true);
+            IReadOnlyList<ChatMessageItem> messages = await session.LoadMessagesAsync(s_omni).ConfigureAwait(true);
+
+            Assert.Equal(3, messages.Count);
+            _ = await socket.Received(1).SyncOmniConversationAsync(s_omni, 0, Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await socket.Received(1).SyncOmniConversationAsync(s_omni, 2, Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task MapMessage_InboundOutboundNote_SetsSenderAndNoteFlags()
+    {
+        ISocketSession socket = CreateSocket(out _, out _);
+        ArrangeChatRooms(socket);
+        ArrangeOmniRooms(socket, Conv(s_omni, lastSeq: 3));
+        _ = socket.SyncOmniConversationAsync(s_omni, 0, Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new SyncOmniConversationOutcome(
+                OpStatus.Ok,
+                s_omni,
+                3,
+                false,
+                [
+                    Msg(1, OmniMessageDirection.Inbound),
+                    Msg(2, OmniMessageDirection.Outbound, s_me),
+                    Msg(3, OmniMessageDirection.InternalNote, s_me),
+                ]));
+
+        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        await using (session.ConfigureAwait(true))
+        {
+            _ = await session.LoadRoomsAsync().ConfigureAwait(true);
+            List<ChatMessageItem> messages = [.. await session.LoadMessagesAsync(s_omni).ConfigureAwait(true)];
+
+            ChatMessageItem inbound = messages.Single(m => m.RoomSeq == 1);
+            Assert.Equal(s_contact, inbound.SenderId);
+            Assert.False(inbound.IsMine);
+            Assert.False(inbound.IsInternalNote);
+
+            ChatMessageItem outbound = messages.Single(m => m.RoomSeq == 2);
+            Assert.True(outbound.IsMine);
+            Assert.Equal("Tôi", outbound.SenderName);
+            Assert.False(outbound.IsInternalNote);
+
+            ChatMessageItem note = messages.Single(m => m.RoomSeq == 3);
+            Assert.True(note.IsMine);
+            Assert.True(note.IsInternalNote);
+        }
+    }
+
+    [Fact]
+    public async Task SendMessage_OmnichannelNote_CallsAddOmniInternalNote()
+    {
+        ISocketSession socket = CreateSocket(out _, out _);
+        ArrangeChatRooms(socket);
+        ArrangeOmniRooms(socket, Conv(s_omni, lastSeq: 3));
+        Guid clientId = Guid.NewGuid();
+        _ = socket.AddOmniInternalNoteAsync(s_omni, clientId, "note", Arg.Any<CancellationToken>())
+            .Returns(new SendOmniMessageOutcome(OpStatus.Ok, Guid.NewGuid(), 4, 1_700_000_000_000));
+
+        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        await using (session.ConfigureAwait(true))
+        {
+            _ = await session.LoadRoomsAsync().ConfigureAwait(true);
+            ChatMessageItem sent = await session.SendMessageAsync(s_omni, clientId, "note", null, true, []).ConfigureAwait(true);
+
+            Assert.True(sent.IsInternalNote);
+            Assert.Equal(MessageDeliveryState.Sent, sent.DeliveryState);
+            _ = await socket.Received(1).AddOmniInternalNoteAsync(s_omni, clientId, "note", Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await socket.DidNotReceiveWithAnyArgs().SendMessageAsync(default, default, default!, default, default!, default, default).ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task SendMessage_OmnichannelReply_CallsSendOmniReply()
+    {
+        ISocketSession socket = CreateSocket(out _, out _);
+        ArrangeChatRooms(socket);
+        ArrangeOmniRooms(socket, Conv(s_omni, lastSeq: 3));
+        Guid clientId = Guid.NewGuid();
+        _ = socket.SendOmniReplyAsync(s_omni, clientId, "hi", Arg.Any<CancellationToken>())
+            .Returns(new SendOmniMessageOutcome(OpStatus.Ok, Guid.NewGuid(), 4, 1_700_000_000_000));
+
+        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        await using (session.ConfigureAwait(true))
+        {
+            _ = await session.LoadRoomsAsync().ConfigureAwait(true);
+            ChatMessageItem sent = await session.SendMessageAsync(s_omni, clientId, "hi", null, false, []).ConfigureAwait(true);
+
+            Assert.False(sent.IsInternalNote);
+            _ = await socket.Received(1).SendOmniReplyAsync(s_omni, clientId, "hi", Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task SendMessage_ChatRoomNote_StillThrowsNotSupported()
+    {
+        ISocketSession socket = CreateSocket(out _, out _);
+        ArrangeChatRooms(socket);
+        ArrangeOmniRooms(socket, Conv(s_omni, lastSeq: 3));
+
+        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        await using (session.ConfigureAwait(true))
+        {
+            _ = await session.LoadRoomsAsync().ConfigureAwait(true);
+            _ = await Assert.ThrowsAsync<NotSupportedException>(
+                () => session.SendMessageAsync(s_chatA, Guid.NewGuid(), "x", null, true, [])).ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task MarkRead_OmnichannelRoom_CallsMarkOmniConversationRead()
+    {
+        ISocketSession socket = CreateSocket(out _, out _);
+        ArrangeChatRooms(socket);
+        ArrangeOmniRooms(socket, Conv(s_omni, lastSeq: 3));
+        _ = socket.MarkOmniConversationReadAsync(s_omni, 3, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+        InMemoryLocalWorkspaceStore store = new(ScopeKey);
+
+        SocketWorkspaceSession session = CreateSession(socket, store);
+        await using (session.ConfigureAwait(true))
+        {
+            _ = await session.LoadRoomsAsync().ConfigureAwait(true);
+            await session.MarkReadAsync(s_omni, 3).ConfigureAwait(true);
+
+            _ = await socket.Received(1).MarkOmniConversationReadAsync(s_omni, 3, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await socket.DidNotReceiveWithAnyArgs().MarkRoomReadAsync(default, default, default).ConfigureAwait(true);
+            ConversationRoomItem cached = (await store.LoadRoomsAsync().ConfigureAwait(true)).Single(r => r.RoomId == s_omni);
+            Assert.Equal(3, cached.LastReadSeq);
+            Assert.Equal(0, cached.UnreadCount);
+        }
+    }
+
+    [Fact]
+    public async Task SetAssignees_ServerForbidden_ReturnsForbiddenAndLeavesRoomUnchanged()
+    {
+        ISocketSession socket = CreateSocket(out _, out _);
+        ArrangeChatRooms(socket);
+        ArrangeOmniRooms(socket, Conv(s_omni, lastSeq: 3));
+        _ = socket.SetOmniConversationAssigneesAsync(s_omni, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(OpStatus.Forbidden);
+        InMemoryLocalWorkspaceStore store = new(ScopeKey);
+
+        SocketWorkspaceSession session = CreateSession(socket, store);
+        await using (session.ConfigureAwait(true))
+        {
+            _ = await session.LoadRoomsAsync().ConfigureAwait(true);
+            (OpStatus status, IReadOnlyList<Guid> ids, string _) = await session
+                .SetOmnichannelAssigneesAsync(s_omni, [s_me])
+                .ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Forbidden, status);
+            Assert.Empty(ids);
+            ConversationRoomItem cached = (await store.LoadRoomsAsync().ConfigureAwait(true)).Single(r => r.RoomId == s_omni);
+            Assert.Empty(cached.AssigneeMemberIds);
+        }
+    }
+
+    [Fact]
+    public async Task ConversationChangedPush_ExistingRoom_KeepsLocalReadState()
+    {
+        ISocketSession socket = CreateSocket(out _, out Action<OmniConversationSnapshot> pushConv);
+        ArrangeChatRooms(socket);
+        ArrangeOmniRooms(socket, Conv(s_omni, lastSeq: 6, lastReadSeq: 5, unread: 1));
+
+        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        await using (session.ConfigureAwait(true))
+        {
+            _ = await session.LoadRoomsAsync().ConfigureAwait(true);
+            ConversationRoomItem? raised = null;
+            session.OmnichannelConversationChanged += r => raised = r;
+
+            pushConv(Conv(s_omni, lastSeq: 8, lastReadSeq: 0, unread: 0));
+
+            Assert.NotNull(raised);
+            Assert.Equal(5, raised.LastReadSeq);
+            Assert.Equal(3, raised.UnreadCount);
+        }
+    }
+
+    [Fact]
+    public async Task ConversationChangedPush_NewRoom_RaisesOmnichannelConversationChanged()
+    {
+        ISocketSession socket = CreateSocket(out _, out Action<OmniConversationSnapshot> pushConv);
+        ArrangeChatRooms(socket);
+
+        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        await using (session.ConfigureAwait(true))
+        {
+            ConversationRoomItem? raised = null;
+            session.OmnichannelConversationChanged += r => raised = r;
+
+            pushConv(Conv(s_omni, lastSeq: 2, lastReadSeq: 0, unread: 0));
+
+            Assert.NotNull(raised);
+            Assert.Equal(s_omni, raised.RoomId);
+            Assert.Equal(WorkspaceSection.Omnichannel, raised.Section);
+            Assert.Equal(2, raised.UnreadCount);
+            Assert.Equal(0, raised.LastReadSeq);
+        }
+    }
+
+    [Fact]
+    public async Task MessagePush_KnownRoom_RaisesMessageReceived()
+    {
+        ISocketSession socket = CreateSocket(out Action<OmniMessageSnapshot> pushMsg, out _);
+        ArrangeChatRooms(socket);
+        ArrangeOmniRooms(socket, Conv(s_omni, lastSeq: 3));
+
+        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        await using (session.ConfigureAwait(true))
+        {
+            _ = await session.LoadRoomsAsync().ConfigureAwait(true);
+            List<ChatMessageItem> received = [];
+            session.MessageReceived += received.Add;
+
+            pushMsg(Msg(4, OmniMessageDirection.Inbound));
+            pushMsg(new OmniMessageSnapshot(
+                Guid.NewGuid(), Guid.NewGuid(), 1, OmniMessageDirection.Inbound, Guid.Empty, Guid.Empty, "unknown", Guid.Empty,
+                string.Empty, string.Empty, 0, OmniDeliveryState.None, 1_700_000_000_000, Guid.Empty, false, OmniReaction.None, OmniReaction.None));
+
+            ChatMessageItem item = Assert.Single(received);
+            Assert.Equal(s_omni, item.RoomId);
+            Assert.Equal(4, item.RoomSeq);
+        }
+    }
+
+    private static void ArrangeChatRooms(ISocketSession socket)
+        => _ = socket.SyncRoomsAsync(Arg.Any<CancellationToken>())
+            .Returns(new SyncRoomsOutcome(OpStatus.Ok, [ChatRoom(s_chatA), ChatRoom(s_chatB)]));
+
+    private static void ArrangeOmniRooms(ISocketSession socket, params OmniConversationSnapshot[] conversations)
+        => _ = socket.SyncOmniConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new SyncOmniConversationsOutcome(OpStatus.Ok, conversations));
+
+    private static ChatRoomSummarySnapshot ChatRoom(Guid id)
+        => new(id, RoomKind.PublicChannel, "Chat", string.Empty, Guid.Empty, 5, 1, 1, RoomMemberRole.Member, 5, 0, 0, 0);
+
+    private static OmniConversationSnapshot Conv(Guid id, long lastSeq, long lastReadSeq = 0, int unread = 0)
+        => new(
+            id,
+            Guid.NewGuid(),
+            ChannelKind.ZaloPersonal,
+            s_contact,
+            "Khách",
+            Guid.Empty,
+            OmniConversationState.Open,
+            lastSeq,
+            lastReadSeq,
+            unread,
+            1_700_000_000_000,
+            "preview",
+            [],
+            0,
+            [],
+            false,
+            0,
+            0);
+
+    private static OmniMessageSnapshot Msg(long seq, OmniMessageDirection direction, Guid sender = default)
+        => new(
+            Guid.Parse($"01930000-0000-7000-8000-{seq + 0xe000:x12}"),
+            s_omni,
+            seq,
+            direction,
+            sender,
+            Guid.Empty,
+            $"m{seq}",
+            Guid.Empty,
+            string.Empty,
+            string.Empty,
+            0,
+            OmniDeliveryState.Sent,
+            1_700_000_000_000 + seq,
+            Guid.Empty,
+            false,
+            OmniReaction.None,
+            OmniReaction.None);
+
+    private static SocketWorkspaceSession CreateSession(ISocketSession socket, ILocalWorkspaceStore store)
+        => new(
+            new ServerAccountDescriptor
+            {
+                ScopeKey = ScopeKey,
+                Server = new PinnedServerEndpoint
+                {
+                    HostKey = "chat.example.test:443",
+                    WebSocketUrl = "wss://chat.example.test/ws/",
+                    ServerPublicKeyHex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
+                },
+                OrganizationId = Guid.Parse("01930000-0000-7000-8000-000000000001"),
+                OrganizationName = "Org",
+                OrganizationSlug = "org",
+                MemberId = s_me,
+                DisplayName = "Tôi",
+            },
+            socket,
+            localStore: store);
+
+    private static ISocketSession CreateSocket(out Action<OmniMessageSnapshot> messagePush, out Action<OmniConversationSnapshot> conversationPush)
+    {
+        ISocketSession socket = Substitute.For<ISocketSession>();
+        Action<OmniMessageSnapshot>? msgCb = null;
+        Action<OmniConversationSnapshot>? convCb = null;
+        _ = socket.SubscribeRoomTimeline(Arg.Any<Action<ChatTimelinePush>>()).Returns(Substitute.For<IDisposable>());
+        _ = socket.SubscribeRoomListChanges(Arg.Any<Action<ChatRoomListPush>>()).Returns(Substitute.For<IDisposable>());
+        _ = socket.SubscribeConversationLabelsChanged(Arg.Any<Action<IReadOnlyList<ConversationLabelSnapshot>>>()).Returns(Substitute.For<IDisposable>());
+        _ = socket.SubscribeContactsChanged(Arg.Any<Action<ContactsChangedPush>>()).Returns(Substitute.For<IDisposable>());
+        _ = socket.SubscribeOmniMessages(Arg.Do<Action<OmniMessageSnapshot>>(cb => msgCb = cb)).Returns(Substitute.For<IDisposable>());
+        _ = socket.SubscribeOmniConversationChanges(Arg.Do<Action<OmniConversationSnapshot>>(cb => convCb = cb)).Returns(Substitute.For<IDisposable>());
+        _ = socket.ListOrganizationMembersAsync(Arg.Any<CancellationToken>())
+            .Returns((OpStatus.Ok, (IReadOnlyList<Nx.Socket.Identity.OrganizationMemberSnapshot>)[]));
+        messagePush = m => msgCb!(m);
+        conversationPush = c => convCb!(c);
+        return socket;
+    }
+}

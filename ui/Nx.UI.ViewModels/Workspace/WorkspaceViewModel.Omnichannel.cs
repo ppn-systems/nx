@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Collections;
@@ -81,6 +82,27 @@ public sealed partial class WorkspaceViewModel
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanSaveQuickReply))]
     public partial string QuickReplyContentInput { get; set; } = string.Empty;
+
+    /// <summary>Localized open/pending/resolved state of the active omnichannel room, or empty.</summary>
+    public string ActiveOmnichannelStateText
+    {
+        get
+        {
+            ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
+            if (room is null || room.Section != WorkspaceSection.Omnichannel)
+            {
+                return string.Empty;
+            }
+
+            return room.OmniState switch
+            {
+                OmniConversationState.Open => _loc.OmnichannelStatusOpen,
+                OmniConversationState.Pending => _loc.OmnichannelStatusPending,
+                OmniConversationState.Resolved => _loc.OmnichannelStatusResolved,
+                _ => string.Empty,
+            };
+        }
+    }
 
     /// <summary>True when at least one agent is currently assigned to the active omnichannel room.</summary>
     public bool HasDetailsAssignee => this.OmnichannelAssignedAgents.Count > 0;
@@ -426,6 +448,56 @@ public sealed partial class WorkspaceViewModel
         _ = nextIds.Remove(memberId);
         await this.ApplyOmnichannelAssigneesAsync(room, nextIds).ConfigureAwait(true);
     }
+
+    private bool CanSetOmnichannelState()
+        => _cache.FindRoom(this.ActiveRoomId)?.Section == WorkspaceSection.Omnichannel;
+
+    [RelayCommand(CanExecute = nameof(CanSetOmnichannelState), AllowConcurrentExecutions = false)]
+    private Task SetOmnichannelStateOpenAsync() => this.ApplyOmnichannelStateAsync(OmniConversationState.Open);
+
+    [RelayCommand(CanExecute = nameof(CanSetOmnichannelState), AllowConcurrentExecutions = false)]
+    private Task SetOmnichannelStatePendingAsync() => this.ApplyOmnichannelStateAsync(OmniConversationState.Pending);
+
+    [RelayCommand(CanExecute = nameof(CanSetOmnichannelState), AllowConcurrentExecutions = false)]
+    private Task SetOmnichannelStateResolvedAsync() => this.ApplyOmnichannelStateAsync(OmniConversationState.Resolved);
+
+    private async Task ApplyOmnichannelStateAsync(OmniConversationState state)
+    {
+        ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
+        if (room is null || room.Section != WorkspaceSection.Omnichannel)
+        {
+            return;
+        }
+
+        OpStatus status = await _session.SetOmnichannelStateAsync(room.RoomId, state).ConfigureAwait(true);
+        if (status != OpStatus.Ok)
+        {
+            return;
+        }
+
+        ConversationRoomItem current = _cache.FindRoom(room.RoomId) ?? room;
+        _cache.UpdateRoom(current with { OmniState = state });
+        this.OnPropertyChanged(nameof(this.ActiveOmnichannelStateText));
+        this.RefreshConversationList();
+    }
+
+    private void OnSessionOmnichannelConversationChanged(ConversationRoomItem room)
+        => _dispatcher.Post(() =>
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _cache.UpsertRoom(room);
+            this.RefreshConversationList();
+            if (room.RoomId == this.ActiveRoomId)
+            {
+                this.SyncAssignedAgentsVisuals(room);
+                this.RebuildAssigneeCandidates(room.AssigneeMemberIds);
+                this.OnPropertyChanged(nameof(this.ActiveOmnichannelStateText));
+            }
+        });
 
     private async Task ApplyOmnichannelAssigneesAsync(ConversationRoomItem room, List<Guid> nextIds)
     {

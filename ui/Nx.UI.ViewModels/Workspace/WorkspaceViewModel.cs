@@ -95,6 +95,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _session.RoomReadStateUpdated += this.OnSessionRoomReadStateUpdated;
         _session.LabelsChanged += this.OnSessionLabelsChanged;
         _session.OmnichannelLabelsChanged += this.OnSessionOmnichannelLabelsChanged;
+        _session.OmnichannelConversationChanged += this.OnSessionOmnichannelConversationChanged;
         _session.ContactsChanged += this.OnSessionContactsChanged;
         _loc.LocaleChanged += this.OnLocaleChanged;
 
@@ -254,6 +255,10 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     /// <summary>Active room identifier.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelectedRoom))]
+    [NotifyPropertyChangedFor(nameof(ActiveOmnichannelStateText))]
+    [NotifyCanExecuteChangedFor(nameof(SetOmnichannelStateOpenCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SetOmnichannelStatePendingCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SetOmnichannelStateResolvedCommand))]
     public partial Guid ActiveRoomId { get; set; }
 
     /// <summary>Active room title in the chat header.</summary>
@@ -990,6 +995,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _session.RoomReadStateUpdated -= this.OnSessionRoomReadStateUpdated;
         _session.LabelsChanged -= this.OnSessionLabelsChanged;
         _session.OmnichannelLabelsChanged -= this.OnSessionOmnichannelLabelsChanged;
+        _session.OmnichannelConversationChanged -= this.OnSessionOmnichannelConversationChanged;
         _session.ContactsChanged -= this.OnSessionContactsChanged;
         _loc.LocaleChanged -= this.OnLocaleChanged;
         await _session.DisposeAsync().ConfigureAwait(true);

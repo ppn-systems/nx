@@ -1,0 +1,125 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using Nx.Contracts.Omnichannel;
+using Nx.Socket.Omnichannel;
+using Nx.UI.Core.Localization;
+using Nx.UI.Core.Models;
+using Nx.UI.Core.Text;
+
+namespace Nx.Shell.Services;
+
+/// <summary>
+/// Maps omnichannel socket snapshots to UI models.
+/// </summary>
+internal static class OmnichannelModelMapper
+{
+    /// <summary>Maps a conversation snapshot to a UI room item.</summary>
+    public static ConversationRoomItem MapConversation(
+        OmniConversationSnapshot s,
+        IReadOnlyDictionary<Guid, string> memberNames,
+        LocalizationService loc)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        ArgumentNullException.ThrowIfNull(memberNames);
+        ArgumentNullException.ThrowIfNull(loc);
+
+        string title = string.IsNullOrWhiteSpace(s.ContactDisplayName)
+            ? loc.Format("FallbackMemberNameFormat", s.ContactId.ToString("N")[..6])
+            : s.ContactDisplayName;
+
+        List<string> names = new(s.AssigneeMemberIds.Count);
+        for (int i = 0; i < s.AssigneeMemberIds.Count; i++)
+        {
+            if (memberNames.TryGetValue(s.AssigneeMemberIds[i], out string? name))
+            {
+                names.Add(name);
+            }
+        }
+
+        return new ConversationRoomItem
+        {
+            RoomId = s.ConversationId,
+            Section = WorkspaceSection.Omnichannel,
+            Kind = ConversationKind.ExternalCustomer,
+            ExternalChannel = s.Channel == ChannelKind.FacebookPage
+                ? ExternalChannelKind.FacebookMessenger
+                : ExternalChannelKind.ZaloPersonal,
+            Title = title,
+            AvatarColorIndex = AvatarPalette.FromId(s.ConversationId),
+            AvatarObjectId = s.ContactAvatarObjectId,
+            OmniState = s.State,
+            OmniContactId = s.ContactId,
+            LastSeq = s.LastSeq,
+            LastReadSeq = s.LastReadSeq,
+            UnreadCount = s.UnreadCount,
+            LastMessagePreview = s.LastMessagePreview,
+            LastActivityAtUtc = s.LastMessageAtUnixMs > 0
+                ? DateTimeOffset.FromUnixTimeMilliseconds(s.LastMessageAtUnixMs)
+                : default,
+            AssigneeMemberIds = [.. s.AssigneeMemberIds],
+            AssigneeName = names.Count == 0 ? string.Empty : string.Join(", ", names),
+        };
+    }
+
+    /// <summary>Maps a message snapshot to a UI message item.</summary>
+    public static ChatMessageItem MapMessage(
+        OmniMessageSnapshot m,
+        ConversationRoomItem room,
+        Guid selfMemberId,
+        string selfDisplayName,
+        IReadOnlyDictionary<Guid, string> memberNames)
+    {
+        ArgumentNullException.ThrowIfNull(m);
+        ArgumentNullException.ThrowIfNull(room);
+        ArgumentNullException.ThrowIfNull(memberNames);
+
+        bool inbound = m.Direction == OmniMessageDirection.Inbound;
+        bool isMine = !inbound && m.SenderMemberId == selfMemberId;
+        Guid senderId = inbound ? room.OmniContactId : m.SenderMemberId;
+        string senderName;
+        if (inbound)
+        {
+            senderName = room.Title;
+        }
+        else if (isMine)
+        {
+            senderName = selfDisplayName;
+        }
+        else
+        {
+            senderName = memberNames.TryGetValue(m.SenderMemberId, out string? name) ? name : string.Empty;
+        }
+
+        return new ChatMessageItem
+        {
+            MessageId = m.MessageId,
+            RoomId = m.ConversationId,
+            RoomSeq = m.Seq,
+            ClientMessageId = m.ClientMessageId,
+            SenderId = senderId,
+            SenderName = senderName,
+            SenderColorIndex = AvatarPalette.FromId(senderId),
+            IsMine = isMine,
+            IsInternalNote = m.Direction == OmniMessageDirection.InternalNote,
+            Body = m.IsRecalled ? string.Empty : m.Body,
+            IsRecalled = m.IsRecalled,
+            Attachment = m.AttachmentObjectId == Guid.Empty || m.IsRecalled
+                ? null
+                : ChatAttachmentPreview.Create(
+                    m.AttachmentObjectId,
+                    m.AttachmentFileName,
+                    m.AttachmentContentType,
+                    m.AttachmentSizeBytes,
+                    imageBytes: null,
+                    0,
+                    0),
+            DeliveryState = m.DeliveryState == OmniDeliveryState.Failed
+                ? MessageDeliveryState.Failed
+                : MessageDeliveryState.Sent,
+            CreatedAtUtc = DateTimeOffset.FromUnixTimeMilliseconds(m.CreatedAtUnixMs),
+        };
+    }
+}

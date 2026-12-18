@@ -243,6 +243,10 @@ public sealed class SocketWorkspaceDeltaSyncTests
         _ = socket.SubscribeRoomListChanges(Arg.Any<Action<ChatRoomListPush>>()).Returns(Substitute.For<IDisposable>());
         _ = socket.SubscribeConversationLabelsChanged(Arg.Any<Action<IReadOnlyList<ConversationLabelSnapshot>>>()).Returns(Substitute.For<IDisposable>());
         _ = socket.SubscribeContactsChanged(Arg.Any<Action<ContactsChangedPush>>()).Returns(Substitute.For<IDisposable>());
+        _ = socket.SubscribeOmniMessages(Arg.Any<Action<Nx.Socket.Omnichannel.OmniMessageSnapshot>>()).Returns(Substitute.For<IDisposable>());
+        _ = socket.SubscribeOmniConversationChanges(Arg.Any<Action<Nx.Socket.Omnichannel.OmniConversationSnapshot>>()).Returns(Substitute.For<IDisposable>());
+        _ = socket.SyncOmniConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new Nx.Socket.Omnichannel.SyncOmniConversationsOutcome(OpStatus.Forbidden, []));
         pushHandler = p => captured!(p);
         return socket;
     }

@@ -92,6 +92,18 @@ internal sealed class RoomStateCache
         }
     }
 
+    public void UpsertRoom(ConversationRoomItem room)
+    {
+        if (this.FindRoom(room.RoomId) is null)
+        {
+            this.InsertRoom(0, room);
+        }
+        else
+        {
+            this.UpdateRoom(room);
+        }
+    }
+
     public void RemoveRoom(Guid roomId)
     {
         _ = _rooms.RemoveAll(r => r.RoomId == roomId);

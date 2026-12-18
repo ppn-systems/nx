@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -34,6 +35,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession
     private readonly IDisposable _listSub;
     private readonly IDisposable _labelsSub;
     private readonly IDisposable _contactsSub;
+    private readonly IDisposable _omniMessagesSub;
+    private readonly IDisposable _omniConversationsSub;
+    private readonly ConcurrentDictionary<Guid, ConversationRoomItem> _omniRooms = new();
     private bool _disposed;
 
     /// <summary>Initializes a new <see cref="SocketWorkspaceSession"/>.</summary>
@@ -61,6 +65,8 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession
         _listSub = _socket.SubscribeRoomListChanges(this.OnListPush);
         _labelsSub = _socket.SubscribeConversationLabelsChanged(this.OnLabelsPush);
         _contactsSub = _socket.SubscribeContactsChanged(this.OnContactsPush);
+        _omniMessagesSub = _socket.SubscribeOmniMessages(this.OnOmniMessagePush);
+        _omniConversationsSub = _socket.SubscribeOmniConversationChanges(this.OnOmniConversationPush);
     }
 
     /// <inheritdoc />
@@ -83,7 +89,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession
             SyncRoomsOutcome outcome = await _socket.SyncRoomsAsync(ct).ConfigureAwait(false);
             if (!outcome.IsOk)
             {
-                return await this.LoadCachedRoomsAsync(ct).ConfigureAwait(false);
+                return await this.LoadRoomsFallbackAsync(ct).ConfigureAwait(false);
             }
 
             DateTimeOffset nowUtc = _time.GetUtcNow();
@@ -93,13 +99,30 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession
                 rooms.Add(WorkspaceModelMapper.MapRoomSummary(outcome.Rooms[i], _loc, nowUtc));
             }
 
+            await this.AppendOmnichannelRoomsAsync(rooms, ct).ConfigureAwait(false);
+
+            // One merged replace: ReplaceRoomsAsync deletes every cached room missing from the list.
             await _store.ReplaceRoomsAsync(rooms, ct).ConfigureAwait(false);
             return rooms;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return await this.LoadCachedRoomsAsync(ct).ConfigureAwait(false);
+            return await this.LoadRoomsFallbackAsync(ct).ConfigureAwait(false);
         }
+    }
+
+    private async Task<IReadOnlyList<ConversationRoomItem>> LoadRoomsFallbackAsync(CancellationToken ct)
+    {
+        IReadOnlyList<ConversationRoomItem> cached = await this.LoadCachedRoomsAsync(ct).ConfigureAwait(false);
+        for (int i = 0; i < cached.Count; i++)
+        {
+            if (cached[i].Section == WorkspaceSection.Omnichannel)
+            {
+                _omniRooms[cached[i].RoomId] = cached[i];
+            }
+        }
+
+        return cached;
     }
 
     /// <inheritdoc />
@@ -113,6 +136,11 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession
     /// <inheritdoc />
     public async Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, CancellationToken ct = default)
     {
+        if (_omniRooms.ContainsKey(roomId))
+        {
+            return await this.LoadOmnichannelMessagesAsync(roomId, ct).ConfigureAwait(false);
+        }
+
         try
         {
             long since = await _store.GetHighestModSeqAsync(roomId, ct).ConfigureAwait(false);
@@ -203,6 +231,12 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession
         IReadOnlyList<Guid> mentionIds,
         CancellationToken ct = default)
     {
+        if (_omniRooms.ContainsKey(roomId))
+        {
+            return await this.SendOmnichannelMessageAsync(roomId, clientMessageId, body, quoteReply, isInternalNote, ct)
+                .ConfigureAwait(false);
+        }
+
         if (isInternalNote)
         {
             throw new NotSupportedException("Omnichannel internal notes are not supported over the internal chat socket session.");
@@ -269,7 +303,15 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession
 
     /// <inheritdoc />
     public async Task MarkReadAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
-        => _ = await _socket.MarkRoomReadAsync(roomId, upToRoomSeq, ct).ConfigureAwait(false);
+    {
+        if (_omniRooms.ContainsKey(roomId))
+        {
+            await this.MarkOmnichannelReadAsync(roomId, upToRoomSeq, ct).ConfigureAwait(false);
+            return;
+        }
+
+        _ = await _socket.MarkRoomReadAsync(roomId, upToRoomSeq, ct).ConfigureAwait(false);
+    }
 
     /// <inheritdoc />
     public Task SendTypingAsync(Guid roomId, bool isTyping, CancellationToken ct = default)
@@ -424,6 +466,8 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession
         _listSub.Dispose();
         _labelsSub.Dispose();
         _contactsSub.Dispose();
+        _omniMessagesSub.Dispose();
+        _omniConversationsSub.Dispose();
         _objectTransfer.Dispose();
         await _socket.DisposeAsync().ConfigureAwait(false);
 
