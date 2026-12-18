@@ -1,0 +1,84 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Text;
+using Nx.Connector.Zalo.Security;
+using Nx.Domain.Identifiers;
+using Xunit;
+using Zalo.Net.Contracts;
+
+namespace Nx.Connector.Zalo.Tests;
+
+public sealed class SessionMaterialProtectorTests
+{
+    private static readonly OrganizationId s_org = OrganizationId.NewVersion7();
+    private static readonly Guid s_account = Guid.CreateVersion7();
+
+    [Fact]
+    public void ProtectThenUnprotect_RoundTrips()
+    {
+        using SessionMaterialProtector protector = new(TestData.NewKey());
+        ZaloSessionMaterial material = TestData.Material();
+
+        byte[] blob = protector.Protect(s_org, s_account, material);
+        ZaloSessionMaterial restored = protector.Unprotect(s_org, s_account, blob);
+
+        Assert.Equal(material, restored);
+        Assert.Equal(1, blob[0]);
+    }
+
+    [Fact]
+    public void Blob_NeverContainsCookieOrSecretText()
+    {
+        using SessionMaterialProtector protector = new(TestData.NewKey());
+
+        byte[] blob = protector.Protect(s_org, s_account, TestData.Material());
+        string haystack = Encoding.Latin1.GetString(blob);
+
+        Assert.DoesNotContain(TestData.CookieSentinel, haystack, StringComparison.Ordinal);
+        Assert.DoesNotContain(TestData.SecretSentinel, haystack, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TamperingWithAnyByte_Fails()
+    {
+        using SessionMaterialProtector protector = new(TestData.NewKey());
+        byte[] blob = protector.Protect(s_org, s_account, TestData.Material());
+
+        for (int i = 0; i < blob.Length; i++)
+        {
+            byte[] tampered = (byte[])blob.Clone();
+            tampered[i] ^= 0x01;
+            _ = Assert.Throws<SessionMaterialUnreadableException>(() => protector.Unprotect(s_org, s_account, tampered));
+        }
+    }
+
+    [Fact]
+    public void WrongOrganizationOrAccount_Fails()
+    {
+        using SessionMaterialProtector protector = new(TestData.NewKey());
+        byte[] blob = protector.Protect(s_org, s_account, TestData.Material());
+
+        _ = Assert.Throws<SessionMaterialUnreadableException>(() => protector.Unprotect(OrganizationId.NewVersion7(), s_account, blob));
+        _ = Assert.Throws<SessionMaterialUnreadableException>(() => protector.Unprotect(s_org, Guid.CreateVersion7(), blob));
+    }
+
+    [Fact]
+    public void WrongKey_Fails()
+    {
+        using SessionMaterialProtector writer = new(TestData.NewKey());
+        using SessionMaterialProtector reader = new(TestData.NewKey());
+        byte[] blob = writer.Protect(s_org, s_account, TestData.Material());
+
+        _ = Assert.Throws<SessionMaterialUnreadableException>(() => reader.Unprotect(s_org, s_account, blob));
+    }
+
+    [Fact]
+    public void TruncatedBlob_Fails()
+    {
+        using SessionMaterialProtector protector = new(TestData.NewKey());
+
+        _ = Assert.Throws<SessionMaterialUnreadableException>(() => protector.Unprotect(s_org, s_account, new byte[10]));
+    }
+}

@@ -1,0 +1,343 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+using Nx.Connector.Zalo.Internal;
+using Nx.Abstractions.Persistence;
+using Nx.Connector.Zalo.Runtime;
+using Nx.Connector.Zalo.Security;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Omnichannel;
+using Nx.Infrastructure.Omnichannel;
+using Zalo.Net.Contracts;
+using Zalo.Net.Contracts.Exceptions;
+
+namespace Nx.Connector.Zalo.Commands;
+
+/// <summary>
+/// Processes <c>omni_connector_command</c> rows for Zalo: QR login (poll every 2 s, result JSON written on every
+/// change), cancel, disconnect, and reconnect. QR images live only in non-terminal results.
+/// </summary>
+internal sealed class ZaloCommandProcessor
+{
+    private const int ClaimLimit = 10;
+
+    private static readonly TimeSpan s_pollInterval = TimeSpan.FromSeconds(2);
+
+    private readonly IOmnichannelStore _store;
+    private readonly IZaloClientFactory _clients;
+    private readonly IZaloSessionApi _api;
+    private readonly SessionMaterialProtector _protector;
+    private readonly IZaloRuntimeController _runtimes;
+    private readonly TimeProvider _time;
+    private readonly ILogger _logger;
+    private readonly ConcurrentDictionary<(OrganizationId Organization, MemberId Member), CancellationTokenSource> _inFlight = new();
+    private readonly ConcurrentDictionary<Guid, Task> _running = new();
+
+    public ZaloCommandProcessor(
+        IOmnichannelStore store,
+        IZaloClientFactory clients,
+        IZaloSessionApi api,
+        SessionMaterialProtector protector,
+        IZaloRuntimeController runtimes,
+        TimeProvider time,
+        ILogger logger)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(clients);
+        ArgumentNullException.ThrowIfNull(api);
+        ArgumentNullException.ThrowIfNull(protector);
+        ArgumentNullException.ThrowIfNull(runtimes);
+        ArgumentNullException.ThrowIfNull(time);
+        ArgumentNullException.ThrowIfNull(logger);
+        _store = store;
+        _clients = clients;
+        _api = api;
+        _protector = protector;
+        _runtimes = runtimes;
+        _time = time;
+        _logger = logger;
+    }
+
+    /// <summary>Claims pending commands of one organization and starts handling them (QR polls continue in the background).</summary>
+    public async Task ProcessOrganizationAsync(OrganizationId organizationId, CancellationToken ct)
+    {
+        IReadOnlyList<ConnectorCommandRecord> commands = await _store
+            .ClaimConnectorCommandsAsync(organizationId, ChannelKind.ZaloPersonal, ClaimLimit, ct)
+            .ConfigureAwait(false);
+        foreach (ConnectorCommandRecord command in commands)
+        {
+            _running[command.Id] = this.HandleSafelyAsync(command, ct);
+        }
+    }
+
+    /// <summary>Waits for every command handler started so far (used on shutdown and in tests).</summary>
+    public async Task WhenIdleAsync()
+    {
+        while (!_running.IsEmpty)
+        {
+            foreach (Task task in _running.Values)
+            {
+                await task.ConfigureAwait(false);
+            }
+        }
+    }
+
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Fault barrier: one failing command must not stop the connector; it is logged and the command marked failed.")]
+    private async Task HandleSafelyAsync(ConnectorCommandRecord command, CancellationToken ct)
+    {
+        try
+        {
+            await this.HandleAsync(command, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // Shutting down; the command stays running and expires.
+        }
+        catch (Exception ex)
+        {
+            _logger.CommandCrashed(ex, command.Id);
+            await this.TryFinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "internal_error")).ConfigureAwait(false);
+        }
+        finally
+        {
+            _ = _running.TryRemove(command.Id, out _);
+        }
+    }
+
+    private Task HandleAsync(ConnectorCommandRecord command, CancellationToken ct)
+        => command.Kind switch
+        {
+            ConnectorCommandKind.StartQrLogin => this.StartQrLoginAsync(command, ct),
+            ConnectorCommandKind.CancelQrLogin => this.CancelQrLoginAsync(command),
+            ConnectorCommandKind.DisconnectAccount => this.DisconnectAsync(command, ct),
+            ConnectorCommandKind.ReconnectAccount => this.ReconnectAsync(command, ct),
+            _ => this.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "unsupported_command")),
+        };
+
+    private async Task StartQrLoginAsync(ConnectorCommandRecord command, CancellationToken ct)
+    {
+        using CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        _inFlight[(command.OrganizationId, command.RequestedByMemberId)] = cts;
+        IZaloClient client = _clients.Create(null);
+        try
+        {
+            ZaloQrSession qr = await client.StartQrLoginAsync(cts.Token).ConfigureAwait(false);
+            await this.WriteAsync(
+                command,
+                ConnectorCommandState.Running,
+                new ConnectorCommandResultPayload("pending", qr.QrImageBase64, qr.ExpiresAt.ToUnixTimeMilliseconds(), null, null, null),
+                cts.Token).ConfigureAwait(false);
+
+            ZaloLoginStatus last = ZaloLoginStatus.Pending;
+            string? displayName = null;
+            while (true)
+            {
+                ZaloLoginState state = await client.PollQrStatusAsync(qr.SessionId, cts.Token).ConfigureAwait(false);
+                displayName = state.DisplayName ?? displayName;
+                if (state.Status != last && state.Status == ZaloLoginStatus.Scanned)
+                {
+                    await this.WriteAsync(
+                        command,
+                        ConnectorCommandState.Running,
+                        new ConnectorCommandResultPayload("scanned", null, 0, null, displayName, null),
+                        cts.Token).ConfigureAwait(false);
+                }
+
+                last = state.Status;
+                switch (state.Status)
+                {
+                    case ZaloLoginStatus.Pending:
+                    case ZaloLoginStatus.Scanned:
+                        await Task.Delay(s_pollInterval, _time, cts.Token).ConfigureAwait(false);
+                        continue;
+                    case ZaloLoginStatus.Connected:
+                        await this.CompleteLoginAsync(command, client, qr.SessionId, displayName, ct).ConfigureAwait(false);
+                        return;
+                    case ZaloLoginStatus.Expired:
+                        await this.FinishAsync(command, ConnectorCommandState.Expired, new ConnectorCommandResultPayload("expired", null, 0, null, null, null)).ConfigureAwait(false);
+                        return;
+                    case ZaloLoginStatus.Declined:
+                    case ZaloLoginStatus.Failed:
+                    case ZaloLoginStatus.NotFound:
+                    default:
+                        await this.FinishAsync(
+                            command,
+                            ConnectorCommandState.Failed,
+                            new ConnectorCommandResultPayload(state.Status.ToString().ToLowerInvariant(), null, 0, null, null, null)).ConfigureAwait(false);
+                        return;
+                }
+            }
+        }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested && !ct.IsCancellationRequested)
+        {
+            await this.FinishAsync(command, ConnectorCommandState.Cancelled, new ConnectorCommandResultPayload("cancelled", null, 0, null, null, null)).ConfigureAwait(false);
+        }
+        finally
+        {
+            _ = _inFlight.TryRemove(new KeyValuePair<(OrganizationId, MemberId), CancellationTokenSource>((command.OrganizationId, command.RequestedByMemberId), cts));
+            (client as IDisposable)?.Dispose();
+        }
+    }
+
+    private async Task CompleteLoginAsync(
+        ConnectorCommandRecord command,
+        IZaloClient client,
+        Guid qrSessionId,
+        string? displayName,
+        CancellationToken ct)
+    {
+        ZaloSessionMaterial? material = client.ConsumePendingMaterial(qrSessionId);
+        if (material is null)
+        {
+            await this.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "material_missing")).ConfigureAwait(false);
+            return;
+        }
+
+        ZaloSession session;
+        try
+        {
+            session = await _api.LoginWithSessionAsync(material, null, ct).ConfigureAwait(false);
+        }
+        catch (ZaloApiException)
+        {
+            await this.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "login_failed")).ConfigureAwait(false);
+            return;
+        }
+
+        ZaloSessionMaterial confirmed = session.Material;
+        Guid accountId;
+        string accountName;
+        bool relogin = command.ChannelAccountId is not null;
+        if (command.ChannelAccountId is { } existingId)
+        {
+            ChannelAccountRecord? existing = await _store.GetChannelAccountAsync(command.OrganizationId, existingId, ct).ConfigureAwait(false);
+            if (existing is null)
+            {
+                await this.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "account_not_found")).ConfigureAwait(false);
+                return;
+            }
+
+            if (!string.Equals(existing.ExternalAccountUid, confirmed.Uid, StringComparison.Ordinal))
+            {
+                // Refuse a silent account swap: the new material is discarded and the stored one is left untouched.
+                await this.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "uid_mismatch")).ConfigureAwait(false);
+                return;
+            }
+
+            accountId = existing.Id;
+            accountName = existing.DisplayName;
+        }
+        else
+        {
+            accountId = Guid.CreateVersion7();
+            accountName = string.IsNullOrWhiteSpace(displayName) ? "Zalo" : displayName;
+            _ = await _store.UpsertChannelAccountAsync(
+                new ChannelAccountRecord
+                {
+                    OrganizationId = command.OrganizationId,
+                    Id = accountId,
+                    Kind = ChannelKind.ZaloPersonal,
+                    DisplayName = accountName,
+                    ExternalAccountUid = confirmed.Uid,
+                    State = ChannelAccountState.Connecting,
+                    CreatedByMemberId = command.RequestedByMemberId,
+                },
+                ct).ConfigureAwait(false);
+        }
+
+        byte[] blob = _protector.Protect(command.OrganizationId, accountId, confirmed);
+        await _store.SaveSessionMaterialAsync(command.OrganizationId, accountId, blob, confirmed.Uid, accountName, ct).ConfigureAwait(false);
+        await _store.SetChannelAccountStateAsync(command.OrganizationId, accountId, ChannelAccountState.Connecting, relogin ? "relogin" : string.Empty, ct).ConfigureAwait(false);
+        _ = await _runtimes.StartAsync(command.OrganizationId, accountId, relogin, ct).ConfigureAwait(false);
+
+        await this.FinishAsync(
+            command,
+            ConnectorCommandState.Succeeded,
+            new ConnectorCommandResultPayload("connected", null, 0, accountId, accountName, null)).ConfigureAwait(false);
+    }
+
+    // A cancel matches the in-flight QR login of the same requester in the same organization.
+    private async Task CancelQrLoginAsync(ConnectorCommandRecord command)
+    {
+        bool found = _inFlight.TryGetValue((command.OrganizationId, command.RequestedByMemberId), out CancellationTokenSource? target);
+        if (found)
+        {
+            await target!.CancelAsync().ConfigureAwait(false);
+        }
+
+        await this.FinishAsync(
+            command,
+            found ? ConnectorCommandState.Succeeded : ConnectorCommandState.Failed,
+            new ConnectorCommandResultPayload(found ? "cancelled" : "failed", null, 0, null, null, found ? null : "no_login_in_progress")).ConfigureAwait(false);
+    }
+
+    private async Task DisconnectAsync(ConnectorCommandRecord command, CancellationToken ct)
+    {
+        if (command.ChannelAccountId is not { } accountId)
+        {
+            await this.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "account_required")).ConfigureAwait(false);
+            return;
+        }
+
+        await _runtimes.StopAsync(accountId, ct).ConfigureAwait(false);
+        await _store.SetChannelAccountStateAsync(command.OrganizationId, accountId, ChannelAccountState.Disabled, "disconnected", ct).ConfigureAwait(false);
+        await this.FinishAsync(command, ConnectorCommandState.Succeeded, new ConnectorCommandResultPayload("disconnected", null, 0, accountId, null, null)).ConfigureAwait(false);
+    }
+
+    private async Task ReconnectAsync(ConnectorCommandRecord command, CancellationToken ct)
+    {
+        if (command.ChannelAccountId is not { } accountId)
+        {
+            await this.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "account_required")).ConfigureAwait(false);
+            return;
+        }
+
+        ChannelAccountRecord? account = await _store.GetChannelAccountAsync(command.OrganizationId, accountId, ct).ConfigureAwait(false);
+        if (account is not { State: ChannelAccountState.Degraded })
+        {
+            await this.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, accountId, null, "not_degraded")).ConfigureAwait(false);
+            return;
+        }
+
+        bool started = await _runtimes.StartAsync(command.OrganizationId, accountId, false, ct).ConfigureAwait(false);
+        await this.FinishAsync(
+            command,
+            started ? ConnectorCommandState.Succeeded : ConnectorCommandState.Failed,
+            new ConnectorCommandResultPayload(started ? "reconnecting" : "failed", null, 0, accountId, null, started ? null : "uid_in_use")).ConfigureAwait(false);
+    }
+
+    private Task WriteAsync(ConnectorCommandRecord command, ConnectorCommandState state, ConnectorCommandResultPayload result, CancellationToken ct)
+        => _store.UpdateConnectorCommandAsync(
+            command.OrganizationId,
+            command.Id,
+            state,
+            JsonSerializer.Serialize(result, OmnichannelPayloadJsonContext.Default.ConnectorCommandResultPayload),
+            ct);
+
+    // Terminal results never carry the QR image.
+    private async Task FinishAsync(ConnectorCommandRecord command, ConnectorCommandState state, ConnectorCommandResultPayload result)
+    {
+        await this.WriteAsync(command, state, result with { QrImageBase64 = null }, CancellationToken.None).ConfigureAwait(false);
+        _logger.CommandFinished(command.Id, command.Kind, state);
+    }
+
+    private async Task TryFinishAsync(ConnectorCommandRecord command, ConnectorCommandState state, ConnectorCommandResultPayload result)
+    {
+        try
+        {
+            await this.FinishAsync(command, state, result).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.CommandCrashed(ex, command.Id);
+        }
+    }
+}

@@ -1,0 +1,23 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+
+namespace Nx.Domain.Omnichannel;
+
+/// <summary>Everything a connector needs to deliver one outbound job to the provider.</summary>
+/// <param name="JobId">Outbound job identifier.</param>
+/// <param name="ChannelAccountId">Channel account that sends the message.</param>
+/// <param name="ConversationId">Conversation the message belongs to.</param>
+/// <param name="MessageId">Message to deliver.</param>
+/// <param name="ProviderThreadId">Provider-side thread (recipient) identifier.</param>
+/// <param name="Body">Message text.</param>
+/// <param name="AttachmentObjectId">Attached storage object, or <see langword="null"/> for a text-only message.</param>
+public sealed record OutboundDispatch(
+    Guid JobId,
+    Guid ChannelAccountId,
+    Guid ConversationId,
+    Guid MessageId,
+    string ProviderThreadId,
+    string Body,
+    Guid? AttachmentObjectId);

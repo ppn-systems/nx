@@ -1,0 +1,192 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Connector.Zalo.Internal;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Omnichannel;
+using Zalo.Net.Contracts;
+
+namespace Nx.Connector.Zalo.Runtime;
+
+/// <summary>Lets the sender find the live session of an account managed by this process.</summary>
+internal interface IZaloSessionProvider
+{
+    ZaloSession? GetSession(Guid channelAccountId);
+}
+
+/// <summary>Starts, stops, and restarts account runtimes for the command processor.</summary>
+internal interface IZaloRuntimeController
+{
+    /// <summary>Starts (or restarts) the runtime; returns false when another replica owns the Zalo uid lease.</summary>
+    Task<bool> StartAsync(OrganizationId organizationId, Guid channelAccountId, bool backfill, CancellationToken ct);
+
+    Task StopAsync(Guid channelAccountId, CancellationToken ct);
+}
+
+/// <summary>Owns the account runtimes of this process and the Zalo-uid leases behind them.</summary>
+internal sealed class ZaloRuntimeRegistry : IZaloSessionProvider, IZaloRuntimeController, IDisposable
+{
+    private readonly ZaloRuntimeServices _services;
+    private readonly IZaloLeaseManager _leases;
+    private readonly int _maxAccounts;
+    private readonly ConcurrentDictionary<Guid, Entry> _entries = new();
+    private readonly SemaphoreSlim _gate = new(1, 1);
+
+    public ZaloRuntimeRegistry(ZaloRuntimeServices services, IZaloLeaseManager leases, int maxAccounts)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(leases);
+        _services = services;
+        _leases = leases;
+        _maxAccounts = maxAccounts;
+        _leases.Lost += this.OnLeasesLost;
+    }
+
+    /// <summary>Accounts this process manages (running or stopped in needs_relogin), for outbound sweeps.</summary>
+    public IReadOnlyList<(OrganizationId OrganizationId, Guid ChannelAccountId)> ManagedAccounts
+        => [.. _entries.Values.Select(static e => (e.Runtime.OrganizationId, e.Runtime.ChannelAccountId))];
+
+    public void Dispose()
+    {
+        _leases.Lost -= this.OnLeasesLost;
+        _gate.Dispose();
+    }
+
+    public bool IsManaged(Guid channelAccountId) => _entries.ContainsKey(channelAccountId);
+
+    public bool IsRunning(Guid channelAccountId)
+        => _entries.TryGetValue(channelAccountId, out Entry? entry) && !entry.Runtime.IsStopped;
+
+    public ZaloSession? GetSession(Guid channelAccountId)
+        => _entries.TryGetValue(channelAccountId, out Entry? entry) ? entry.Runtime.Session : null;
+
+    public async Task<bool> StartAsync(OrganizationId organizationId, Guid channelAccountId, bool backfill, CancellationToken ct)
+    {
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (_entries.TryGetValue(channelAccountId, out Entry? existing))
+            {
+                await this.StopCoreAsync(existing, ct).ConfigureAwait(false);
+                _ = _entries.TryRemove(channelAccountId, out _);
+            }
+            else if (_entries.Count >= _maxAccounts)
+            {
+                return false;
+            }
+
+            ChannelAccountRecord? account = await _services.Store
+                .GetChannelAccountAsync(organizationId, channelAccountId, ct)
+                .ConfigureAwait(false);
+            if (account is not { ExternalAccountUid: { Length: > 0 } uid } || account.State == ChannelAccountState.Disabled)
+            {
+                return false;
+            }
+
+            if (!await _leases.TryAcquireAsync(uid, ct).ConfigureAwait(false))
+            {
+                _services.Logger.LeaseUnavailable(channelAccountId);
+                return false;
+            }
+
+            // Ownership moves to the registry entry; StopCoreAsync disposes it.
+#pragma warning disable CA2000
+            ZaloAccountRuntime runtime = new(_services, organizationId, channelAccountId, backfill);
+            _entries[channelAccountId] = new Entry(runtime, uid);
+            runtime.Start();
+#pragma warning restore CA2000
+            return true;
+        }
+        finally
+        {
+            _ = _gate.Release();
+        }
+    }
+
+    public async Task StopAsync(Guid channelAccountId, CancellationToken ct)
+    {
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (_entries.TryRemove(channelAccountId, out Entry? entry))
+            {
+                await this.StopCoreAsync(entry, ct).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            _ = _gate.Release();
+        }
+    }
+
+    /// <summary>Stops every runtime within <paramref name="budget"/> and releases all leases.</summary>
+    public async Task StopAllAsync(TimeSpan budget)
+    {
+        using CancellationTokenSource timeout = new(budget, _services.Time);
+        await _gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+        try
+        {
+            foreach (Entry entry in _entries.Values.ToArray())
+            {
+                Task stop = this.StopCoreAsync(entry, CancellationToken.None);
+                Task winner = await Task.WhenAny(stop, Task.Delay(Timeout.InfiniteTimeSpan, timeout.Token)).ConfigureAwait(false);
+                if (winner != stop)
+                {
+                    _services.Logger.ShutdownTimeout(entry.Runtime.ChannelAccountId);
+                }
+            }
+
+            _entries.Clear();
+        }
+        finally
+        {
+            _ = _gate.Release();
+        }
+    }
+
+    private async Task StopCoreAsync(Entry entry, CancellationToken ct)
+    {
+        await entry.Runtime.DisposeAsync().ConfigureAwait(false);
+        try
+        {
+            await _leases.ReleaseAsync(entry.Uid, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // The lease connection is gone; PostgreSQL already released the lock.
+        }
+    }
+
+    private void OnLeasesLost()
+    {
+        int count = _entries.Count;
+        _services.Logger.LeaseLost(count);
+
+        // A supervisor sweep restarts the accounts once the lease connection is back (that sweep is the backoff).
+        _ = Task.Run(async () =>
+        {
+            await _gate.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                foreach (Entry entry in _entries.Values.ToArray())
+                {
+                    await entry.Runtime.DisposeAsync().ConfigureAwait(false);
+                }
+
+                _entries.Clear();
+            }
+            finally
+            {
+                _ = _gate.Release();
+            }
+        });
+    }
+
+    private sealed record Entry(ZaloAccountRuntime Runtime, string Uid);
+}
