@@ -8,6 +8,7 @@ using Nalix.Abstractions.Security;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
 using Nx.Application.Omnichannel;
+using Nx.Application.Omnichannel.Messaging;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
 using Nx.Contracts.Omnichannel;
@@ -84,7 +85,7 @@ public sealed class OmnichannelMessageActionServiceTests
         OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
         OmniMessageRecord sent = this.SeedSent(s_agent);
 
-        _time.Advance(OmnichannelService.RecallWindow + TimeSpan.FromMinutes(1));
+        _time.Advance(MessageActionService.RecallWindow + TimeSpan.FromMinutes(1));
 
         Assert.Equal(OpStatus.Invalid, await service.RecallMessageAsync(Handle(s_agent), s_conversationId, sent.Id).ConfigureAwait(true));
         Assert.Empty(_store.OutboundJobs);
@@ -192,7 +193,7 @@ public sealed class OmnichannelMessageActionServiceTests
         Assert.Equal(OpStatus.Ok, await service.SendTypingAsync(Handle(s_agent), s_conversationId).ConfigureAwait(true));
         _ = Assert.Single(_store.Commands);
 
-        _time.Advance(OmnichannelService.TypingThrottle);
+        _time.Advance(MessageActionService.TypingThrottle);
         Assert.Equal(OpStatus.Ok, await service.SendTypingAsync(Handle(s_agent), s_conversationId).ConfigureAwait(true));
         Assert.Equal(2, _store.Commands.Count);
         Assert.All(_store.Commands, c =>
@@ -231,7 +232,7 @@ public sealed class OmnichannelMessageActionServiceTests
         _ = Assert.Single(_store.Commands);
 
         OmniMessageRecord third = this.SeedMessage(MessageDirection.Inbound, null, DeliveryState.None);
-        _time.Advance(OmnichannelService.SeenThrottle);
+        _time.Advance(MessageActionService.SeenThrottle);
         Assert.Equal(OpStatus.Ok, await service.MarkReadAsync(Handle(s_agent), s_conversationId, third.Seq).ConfigureAwait(true));
         Assert.Equal(2, _store.Commands.Count);
         Assert.Contains(_store.Commands, c => c.ResultJson.Contains(third.ProviderMessageId!, StringComparison.Ordinal));

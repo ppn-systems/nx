@@ -6,14 +6,20 @@ using System.Collections.Concurrent;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
+using Nx.Abstractions.Omnichannel;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
 
-namespace Nx.Application.Omnichannel;
+namespace Nx.Application.Omnichannel.Messaging;
 
-public sealed partial class OmnichannelService
+/// <summary>
+/// Provider-visible omnichannel message actions (recall, reaction, typing, seen). Permissions are re-checked for every
+/// operation. Typing and seen throttle state lives in this instance, so exactly one instance must exist per process.
+/// </summary>
+public sealed class MessageActionService : IMessageActionService
 {
     /// <summary>Nx's conservative recall window; the exact provider window is unknown.</summary>
     public static readonly TimeSpan RecallWindow = TimeSpan.FromHours(24);
@@ -27,13 +33,48 @@ public sealed partial class OmnichannelService
     private static readonly TimeSpan s_ephemeralLifetime = TimeSpan.FromSeconds(10);
     private const int MaxThrottleEntries = 20_000;
 
+    private readonly IConversationStore _conversations;
+    private readonly IMessageStore _messages;
+    private readonly IMessageActionStore _actions;
+    private readonly IChannelAccountStore _accounts;
+    private readonly IConnectorCommandStore _commands;
+    private readonly CallerAccessGuard _guard;
+    private readonly TimeProvider _time;
+
     private readonly ConcurrentDictionary<(Guid ConversationId, Guid MemberId), DateTimeOffset> _typingSent = new();
     private readonly ConcurrentDictionary<Guid, DateTimeOffset> _seenSent = new();
+
+    /// <summary>Initializes a new <see cref="MessageActionService"/>.</summary>
+    public MessageActionService(
+        IConversationStore conversations,
+        IMessageStore messages,
+        IMessageActionStore actions,
+        IChannelAccountStore accounts,
+        IConnectorCommandStore commands,
+        CallerAccessGuard guard,
+        TimeProvider time)
+    {
+        ArgumentNullException.ThrowIfNull(conversations);
+        ArgumentNullException.ThrowIfNull(messages);
+        ArgumentNullException.ThrowIfNull(actions);
+        ArgumentNullException.ThrowIfNull(accounts);
+        ArgumentNullException.ThrowIfNull(commands);
+        ArgumentNullException.ThrowIfNull(guard);
+        ArgumentNullException.ThrowIfNull(time);
+
+        _conversations = conversations;
+        _messages = messages;
+        _actions = actions;
+        _accounts = accounts;
+        _commands = commands;
+        _guard = guard;
+        _time = time;
+    }
 
     /// <inheritdoc />
     public async Task<OpStatus> RecallMessageAsync(RequestContext context, Guid conversationId, Guid messageId, CancellationToken ct = default)
     {
-        OpStatus gate = await this.GateAsync(context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
+        OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return gate;
@@ -45,7 +86,7 @@ public sealed partial class OmnichannelService
         }
 
         OmniConversationRecord? conversation = await _conversations.GetConversationAsync(context.OrganizationId, conversationId, ct).ConfigureAwait(false);
-        if (conversation is null || !await this.CanSeeAsync(context, conversation, ct).ConfigureAwait(false))
+        if (conversation is null || !await _guard.CanSeeAsync(context, conversation, ct).ConfigureAwait(false))
         {
             return OpStatus.NotFound;
         }
@@ -67,7 +108,7 @@ public sealed partial class OmnichannelService
             return OpStatus.Ok;
         }
 
-        if (message.SenderMemberId != context.MemberId.Value && !HasAssign(context))
+        if (message.SenderMemberId != context.MemberId.Value && !CallerAccessGuard.HasAssign(context))
         {
             return OpStatus.Forbidden;
         }
@@ -103,7 +144,7 @@ public sealed partial class OmnichannelService
         Reaction reaction,
         CancellationToken ct = default)
     {
-        OpStatus gate = await this.GateAsync(context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
+        OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return gate;
@@ -116,12 +157,12 @@ public sealed partial class OmnichannelService
         }
 
         OmniConversationRecord? conversation = await _conversations.GetConversationAsync(context.OrganizationId, conversationId, ct).ConfigureAwait(false);
-        if (conversation is null || !await this.CanSeeAsync(context, conversation, ct).ConfigureAwait(false))
+        if (conversation is null || !await _guard.CanSeeAsync(context, conversation, ct).ConfigureAwait(false))
         {
             return OpStatus.NotFound;
         }
 
-        if (!IsAssignee(conversation, context) && !HasAssign(context))
+        if (!CallerAccessGuard.IsAssignee(conversation, context) && !CallerAccessGuard.HasAssign(context))
         {
             return OpStatus.Forbidden;
         }
@@ -152,7 +193,7 @@ public sealed partial class OmnichannelService
     /// <inheritdoc />
     public async Task<OpStatus> SendTypingAsync(RequestContext context, Guid conversationId, CancellationToken ct = default)
     {
-        OpStatus gate = await this.GateAsync(context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
+        OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return gate;
@@ -164,12 +205,12 @@ public sealed partial class OmnichannelService
         }
 
         OmniConversationRecord? conversation = await _conversations.GetConversationAsync(context.OrganizationId, conversationId, ct).ConfigureAwait(false);
-        if (conversation is null || !await this.CanSeeAsync(context, conversation, ct).ConfigureAwait(false))
+        if (conversation is null || !await _guard.CanSeeAsync(context, conversation, ct).ConfigureAwait(false))
         {
             return OpStatus.NotFound;
         }
 
-        if (!IsAssignee(conversation, context) && !HasAssign(context))
+        if (!CallerAccessGuard.IsAssignee(conversation, context) && !CallerAccessGuard.HasAssign(context))
         {
             return OpStatus.Forbidden;
         }
@@ -209,6 +250,44 @@ public sealed partial class OmnichannelService
         return OpStatus.Ok;
     }
 
+    /// <inheritdoc />
+    public async Task<OpStatus> MarkReadAsync(RequestContext context, Guid conversationId, long upToSeq, CancellationToken ct = default)
+    {
+        OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
+        if (gate != OpStatus.Ok)
+        {
+            return gate;
+        }
+
+        if (conversationId == Guid.Empty || upToSeq < 0)
+        {
+            return OpStatus.Invalid;
+        }
+
+        if (!await _guard.CanSeeConversationAsync(context, conversationId, ct).ConfigureAwait(false))
+        {
+            return OpStatus.NotFound;
+        }
+
+        OmniConversationSummary? before = await _conversations
+            .GetConversationSummaryAsync(context.OrganizationId, context.MemberId, conversationId, ct)
+            .ConfigureAwait(false);
+        long? stored = await _conversations
+            .MarkConversationReadAsync(context.OrganizationId, conversationId, context.MemberId, upToSeq, ct)
+            .ConfigureAwait(false);
+        if (stored is not { } position)
+        {
+            return OpStatus.NotFound;
+        }
+
+        if (before is not null)
+        {
+            await this.TryEnqueueSeenAsync(context, before.Conversation, before.LastReadSeq, position, ct).ConfigureAwait(false);
+        }
+
+        return OpStatus.Ok;
+    }
+
     // "Seen" is sent only on a real open by a handling agent (assignee or assign holder), when the read position moved past an
     // inbound message, and at most once per SeenThrottle per conversation. It is never sent on inbound receipt.
     private async Task TryEnqueueSeenAsync(
@@ -218,7 +297,7 @@ public sealed partial class OmnichannelService
         long newReadSeq,
         CancellationToken ct)
     {
-        if (newReadSeq <= previousReadSeq || (!IsAssignee(conversation, context) && !HasAssign(context)))
+        if (newReadSeq <= previousReadSeq || (!CallerAccessGuard.IsAssignee(conversation, context) && !CallerAccessGuard.HasAssign(context)))
         {
             return;
         }
@@ -270,13 +349,13 @@ public sealed partial class OmnichannelService
         return account.State == ChannelAccountState.Active ? OpStatus.Ok : OpStatus.Unavailable;
     }
 
-    private static bool IsQuotable(OmniMessageRecord message, Guid conversationId)
+    internal static bool IsQuotable(OmniMessageRecord message, Guid conversationId)
         => message.ConversationId == conversationId
            && message.Direction != MessageDirection.InternalNote
            && message.RecalledAt is null
            && HasProviderIds(message);
 
-    private static bool HasProviderIds(OmniMessageRecord message)
+    internal static bool HasProviderIds(OmniMessageRecord message)
         => !string.IsNullOrEmpty(message.ProviderMessageId) && !string.IsNullOrEmpty(message.ProviderCliMessageId);
 
     // Provider ids only (thread and message identifiers); never message text. AOT-safe: no reflection serializer.

@@ -12,10 +12,7 @@ using Nx.Abstractions.Omnichannel;
 using Nx.Application.Chat;
 using Nx.Application.Identity;
 using Nx.Application.Omnichannel;
-using Nx.Application.Omnichannel.Inbox;
-using Nx.Application.Omnichannel.QuickReplies;
 using Nx.Application.Omnichannel.Routing;
-using Nx.Application.Omnichannel.Tags;
 using Nx.Application.Push;
 using Nx.Application.Storage;
 using Nx.Host.Composition;
@@ -125,7 +122,7 @@ public static class Program
             PostgresOmniQuickReplyStore omniQuickReplyStore = new(dataSource);
             PostgresOmniInboxQueryStore omniInboxQueryStore = new(dataSource);
             PostgresPushDeliveryStore pushStore = new(dataSource);
-            OmniAudienceResolver omniAudienceResolver = new(omnichannelStores.Conversations, omniRoutingStore);
+            OmniAudienceResolver omniAudienceResolver = OmnichannelComposition.CreateAudienceResolver(omnichannelStores, omniRoutingStore);
             IOmniRoutingService? omniRoutingService = null;
             string storageSecret = options.StorageTicketSecret
                 ?? (string.Equals(options.EnvironmentName, "Development", StringComparison.OrdinalIgnoreCase)
@@ -140,7 +137,7 @@ public static class Program
                     new HmacKeccakStorageTicketSigner(storageSecret),
                     TimeProvider.System,
                     options.SidecarPublicUrl,
-                    new OmniMediaAccess(omnichannelStores.Media, omniRoutingStore));
+                    OmnichannelComposition.CreateMediaAccess(omnichannelStores, omniRoutingStore));
             ConnectionAuthThrottle authThrottle = new();
 
             if (!string.IsNullOrWhiteSpace(options.BootstrapOrganizationSlug)
@@ -208,31 +205,31 @@ public static class Program
                     TimeProvider.System,
                     loggerFactory.CreateLogger<OmnichannelService>(),
                     omniRoutingStore),
-                omniRoutingFactory: (notifier, presence) => omniRoutingService = new OmniRoutingService(
-                    omnichannelStores.Accounts,
-                    omnichannelStores.Conversations,
+                omniRoutingFactory: (notifier, presence) => omniRoutingService = OmnichannelComposition.CreateRoutingService(
+                    omnichannelStores,
                     omniRoutingStore,
                     store,
                     notifier,
                     presence,
                     TimeProvider.System,
-                    loggerFactory.CreateLogger<OmniRoutingService>()),
+                    loggerFactory),
                 omniAudienceResolver: omniAudienceResolver,
-                omniTagFactory: notifier => new OmniTagService(
+                omniTagFactory: notifier => OmnichannelComposition.CreateTagService(
+                    omnichannelStores,
                     omniTagStore,
-                    omnichannelStores.Conversations,
                     omniRoutingStore,
                     store,
                     notifier,
                     TimeProvider.System,
-                    loggerFactory.CreateLogger<OmniTagService>()),
-                omniQuickReplyFactory: notifier => new OmniQuickReplyService(
+                    loggerFactory),
+                omniQuickReplyFactory: notifier => OmnichannelComposition.CreateQuickReplyService(
+                    omnichannelStores,
                     omniQuickReplyStore,
                     storageObjectStore,
                     store,
                     notifier,
                     TimeProvider.System,
-                    loggerFactory.CreateLogger<OmniQuickReplyService>()),
+                    loggerFactory),
                 pushDeviceService: new PushDeviceService(pushStore),
                 auditLogService: new AuditLogService(identity.Audit),
                 memberAdminFactory: realtime => new MemberAdminService(
@@ -243,14 +240,14 @@ public static class Program
                     realtime,
                     TimeProvider.System,
                     pushStore),
-                omniInboxFactory: notifier => new OmniInboxService(
+                omniInboxFactory: notifier => OmnichannelComposition.CreateInboxService(
+                    omnichannelStores,
                     omniInboxQueryStore,
-                    omnichannelStores.Conversations,
                     omniRoutingStore,
                     store,
                     notifier,
                     TimeProvider.System,
-                    loggerFactory.CreateLogger<OmniInboxService>()));
+                    loggerFactory));
 
             await using (runtime.ConfigureAwait(false))
             {

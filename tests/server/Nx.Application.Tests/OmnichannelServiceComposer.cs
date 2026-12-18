@@ -6,6 +6,9 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
 using Nx.Application.Omnichannel;
+using Nx.Application.Omnichannel.Accounts;
+using Nx.Application.Omnichannel.Conversations;
+using Nx.Application.Omnichannel.Messaging;
 using Nx.Server.TestDoubles;
 
 namespace Nx.Application.Tests;
@@ -21,18 +24,15 @@ internal static class OmnichannelServiceComposer
         TimeProvider time,
         IOmniRoutingStore? routing = null)
     {
-        return new OmnichannelService(
-            store,
-            store,
-            store,
-            store,
-            store,
-            store,
-            store,
-            memberDirectory,
-            realtime,
-            time,
-            NullLogger<OmnichannelService>.Instance,
-            routing);
+        CallerAccessGuard guard = new(memberDirectory, store, routing);
+        ConversationEventPublisher publisher = new(store, realtime, NullLogger<OmnichannelService>.Instance);
+
+        ChannelAccountService accounts = new(store, store, guard, time, NullLogger<OmnichannelService>.Instance);
+        ConversationSyncService sync = new(store, store, guard);
+        ConversationWorkflowService workflow = new(store, memberDirectory, guard, publisher);
+        OutboundMessageService outbound = new(store, store, store, store, store, routing, guard, publisher, NullLogger<OmnichannelService>.Instance);
+        MessageActionService actions = new(store, store, store, store, store, guard, time);
+
+        return new OmnichannelService(accounts, sync, workflow, outbound, actions);
     }
 }

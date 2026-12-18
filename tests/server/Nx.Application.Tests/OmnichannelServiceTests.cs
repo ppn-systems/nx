@@ -10,6 +10,7 @@ using Nalix.Abstractions.Security;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
 using Nx.Application.Omnichannel;
+using Nx.Application.Omnichannel.Accounts;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
 using Nx.Contracts.Omnichannel;
@@ -110,7 +111,7 @@ public sealed class OmnichannelServiceTests
         Assert.Equal(s_admin, command.RequestedByMemberId);
         Assert.Equal(s_orgA, command.OrganizationId);
         Assert.Equal(_time.GetUtcNow().AddMinutes(3), command.ExpiresAt);
-        Assert.Contains($"\"tosWarningVersion\":{OmnichannelService.ZaloTosWarningVersion}", command.ResultJson, StringComparison.Ordinal);
+        Assert.Contains($"\"tosWarningVersion\":{ChannelAccountService.ZaloTosWarningVersion}", command.ResultJson, StringComparison.Ordinal);
     }
 
     [Fact]
