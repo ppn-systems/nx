@@ -1,0 +1,37 @@
+# syntax=docker/dockerfile:1
+# Native AOT image for satellites/Nx.FCM. Build context = repository root.
+FROM mcr.microsoft.com/dotnet/sdk:10.0-noble-aot AS build
+WORKDIR /src
+
+# Restore layer: props + project files only (cached until dependencies change).
+COPY Directory.Build.props Directory.Packages.props nuget.config ./
+COPY contracts/Directory.Build.props contracts/
+COPY contracts/Nx.Contracts.Chat/Nx.Contracts.Chat.csproj contracts/Nx.Contracts.Chat/
+COPY contracts/Nx.Contracts.Common/Nx.Contracts.Common.csproj contracts/Nx.Contracts.Common/
+COPY contracts/Nx.Contracts.Identity/Nx.Contracts.Identity.csproj contracts/Nx.Contracts.Identity/
+COPY contracts/Nx.Contracts.Storage/Nx.Contracts.Storage.csproj contracts/Nx.Contracts.Storage/
+COPY satellites/Nx.FCM/Nx.FCM.csproj satellites/Nx.FCM/
+COPY server/Nx.Abstractions/Nx.Abstractions.csproj server/Nx.Abstractions/
+COPY server/Nx.Domain/Nx.Domain.csproj server/Nx.Domain/
+COPY server/Nx.Infrastructure/Nx.Infrastructure.csproj server/Nx.Infrastructure/
+RUN dotnet restore satellites/Nx.FCM/Nx.FCM.csproj -r linux-x64
+
+# Sources (changes here do not invalidate the restore layer).
+COPY contracts/ contracts/
+COPY server/ server/
+COPY satellites/ satellites/
+
+RUN dotnet publish satellites/Nx.FCM/Nx.FCM.csproj -c Release -r linux-x64 --no-restore \
+    -p:PublishAot=true -o /out
+
+FROM mcr.microsoft.com/dotnet/runtime-deps:10.0-noble-chiseled AS final
+ARG VERSION=0.0.0
+ARG REVISION=unknown
+LABEL org.opencontainers.image.source="https://github.com/ppn-systems/nx" \
+      org.opencontainers.image.version="$VERSION" \
+      org.opencontainers.image.revision="$REVISION" \
+      org.opencontainers.image.title="nx-fcm"
+WORKDIR /app
+COPY --from=build /out/ ./
+USER $APP_UID
+ENTRYPOINT ["/app/Nx.FCM"]

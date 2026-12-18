@@ -11,5 +11,6 @@
   </Folder>
   <Project Path="Nx.Connector.Messenger/Nx.Connector.Messenger.csproj" />
   <Project Path="Nx.Connector.Zalo/Nx.Connector.Zalo.csproj" />
+  <Project Path="Nx.FCM/Nx.FCM.csproj" />
   <Project Path="Nx.Sidecar/Nx.Sidecar.csproj" />
 </Solution>
