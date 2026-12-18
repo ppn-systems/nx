@@ -28,6 +28,7 @@ public sealed class StorageService : IStorageService
     private readonly IStorageTicketSigner _ticketSigner;
     private readonly TimeProvider _time;
     private readonly string _sidecarBaseUrl;
+    private readonly OmniMediaAccess? _omniMedia;
 
     /// <summary>Initializes a new <see cref="StorageService"/>.</summary>
     public StorageService(
@@ -36,7 +37,8 @@ public sealed class StorageService : IStorageService
         IMemberDirectoryReader memberDirectory,
         IStorageTicketSigner ticketSigner,
         TimeProvider time,
-        string sidecarBaseUrl)
+        string sidecarBaseUrl,
+        OmniMediaAccess? omniMedia = null)
     {
         ArgumentNullException.ThrowIfNull(objectStore);
         ArgumentNullException.ThrowIfNull(roomStore);
@@ -51,6 +53,7 @@ public sealed class StorageService : IStorageService
         _ticketSigner = ticketSigner;
         _time = time;
         _sidecarBaseUrl = sidecarBaseUrl.TrimEnd('/');
+        _omniMedia = omniMedia;
     }
 
     /// <inheritdoc />
@@ -64,6 +67,12 @@ public sealed class StorageService : IStorageService
         if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
         {
             return new RequestObjectUploadOutcome { Status = OpStatus.Unauthorized };
+        }
+
+        // Provider media is re-hosted by a satellite only; no client may upload with this purpose.
+        if (command.Purpose == StorageObjectPurpose.OmniMedia)
+        {
+            return new RequestObjectUploadOutcome { Status = OpStatus.Forbidden };
         }
 
         if (!StorageDomainPolicy.TryValidateUploadRequest(
@@ -86,7 +95,12 @@ public sealed class StorageService : IStorageService
         }
 
         RoomId? scopedRoomId = null;
-        if (command.Purpose is StorageObjectPurpose.RoomAvatar or StorageObjectPurpose.ChatAttachment)
+
+        // An omnichannel agent attaches images to customer replies without a room.
+        bool roomless = command.Purpose == StorageObjectPurpose.ChatAttachment
+            && (command.RoomId is null || command.RoomId.Value.IsEmpty)
+            && context.Permissions.HasPermission(Permissions.OmnichannelConversationHandle);
+        if (!roomless && command.Purpose is StorageObjectPurpose.RoomAvatar or StorageObjectPurpose.ChatAttachment)
         {
             RoomAccessCheck access = await CallerRoomAccessGuard
                 .RequireRoomMemberAsync(_memberDirectory, _roomStore, context, command.RoomId ?? default, requireActiveRoom: true, ct)
@@ -202,13 +216,27 @@ public sealed class StorageService : IStorageService
             return new RequestObjectDownloadOutcome { Status = OpStatus.Invalid };
         }
 
-        StorageObjectRecord? record = await _objectStore
+        // Omnichannel objects may have no uploader row, so they are read through the omnichannel store first.
+        StorageObjectRecord? record = _omniMedia is null
+            ? null
+            : await _omniMedia.FindAsync(context, objectId, ct).ConfigureAwait(false);
+        record ??= await _objectStore
             .GetObjectAsync(context.OrganizationId, objectId, ct)
             .ConfigureAwait(false);
 
         if (record is null || record.Status != StorageObjectStatus.Committed)
         {
             return new RequestObjectDownloadOutcome { Status = OpStatus.NotFound };
+        }
+
+        if (record.Purpose == StorageObjectPurpose.OmniMedia
+            || (record.Purpose == StorageObjectPurpose.ChatAttachment && record.RoomId is null && record.UploaderId != context.MemberId))
+        {
+            // Visibility follows the conversations that reference the object; deny with NotFound to avoid confirming existence.
+            if (_omniMedia is null || !await _omniMedia.CanReadAsync(context, objectId, ct).ConfigureAwait(false))
+            {
+                return new RequestObjectDownloadOutcome { Status = OpStatus.NotFound };
+            }
         }
 
         if (record.Purpose is StorageObjectPurpose.ChatAttachment or StorageObjectPurpose.RoomAvatar

@@ -11,7 +11,7 @@ using NSubstitute;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Core.Platform;
+using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
 
@@ -149,7 +149,7 @@ public sealed class AvatarHydrationTests
     public async Task RoomList_ItemReceivesAvatarBytes_WhenRoomHasAvatarObjectId()
     {
         (IWorkspaceSession session, FakeStorage storage) = this.CreateSession();
-        WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), _loc, _time);
+        WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), _loc, new InMemoryFilePickerService(), _time);
         await using (vm.ConfigureAwait(true))
         {
             await vm.InitializeAsync().ConfigureAwait(true);
@@ -167,7 +167,7 @@ public sealed class AvatarHydrationTests
     public async Task SelectingRoomTwice_DoesNotDownloadActiveRoomAvatarTwice()
     {
         (IWorkspaceSession session, FakeStorage storage) = this.CreateSession();
-        WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), _loc, _time);
+        WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), _loc, new InMemoryFilePickerService(), _time);
         await using (vm.ConfigureAwait(true))
         {
             await vm.InitializeAsync().ConfigureAwait(true);
@@ -252,7 +252,7 @@ public sealed class AvatarHydrationTests
         _ = session.LoadMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ConversationMemberItem>>([]));
         _ = session.LoadQuickRepliesAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<IReadOnlyList<QuickReplyTemplate>>([]));
+            .Returns(Task.FromResult(new LoadQuickRepliesResult(Nx.Contracts.Common.OpStatus.Ok, [])));
         _ = session.LoadLabelsAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>([]));
         _ = session.LoadOmnichannelLabelsAsync(Arg.Any<CancellationToken>())

@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.LocalStore;
 using Nx.UI.Core.Models;
 
 namespace Nx.Shell.Services;

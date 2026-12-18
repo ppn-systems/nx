@@ -4,15 +4,24 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="nx-build" content="dev" />
+    <meta name="theme-color" content="#f4f6fa" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0b1220" media="(prefers-color-scheme: dark)" />
     <title>Nx Admin</title>
     <base href="/" />
+    <link rel="icon" href="img/favicon.ico" sizes="48x48" />
+    <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="img/favicon-16.png" />
+    <link rel="apple-touch-icon" href="img/apple-touch-icon.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
     <link rel="stylesheet" href="css/boot.css" />
-    <link rel="stylesheet" href="css/app.css" />
+    <link rel="stylesheet" href="css/tokens.css" />
+    <link rel="stylesheet" href="css/components.css" />
+    <link rel="stylesheet" href="css/layout.css" />
 </head>
 <body>
     <div id="app">
         <div id="boot" class="boot" role="status" aria-live="polite">
-            <div class="boot-logo" aria-hidden="true">Nx</div>
+            <div class="boot-logo" aria-hidden="true"><img src="img/logo.png" alt="" width="64" height="64" /></div>
             <div class="boot-bar" id="boot-bar"><span id="boot-fill"></span></div>
             <p id="boot-text" class="boot-text"></p>
             <button id="boot-retry" class="boot-retry" type="button" hidden>Tải lại</button>

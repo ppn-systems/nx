@@ -3,7 +3,7 @@
 
 using System;
 using System.Security.Cryptography;
-using Nx.UI.Core.LocalStore;
+using Nx.UI.Storage.LocalStore;
 
 namespace Nx.Shell.Platform;
 

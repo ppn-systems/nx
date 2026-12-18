@@ -10,8 +10,10 @@ using System.Text;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Domain.Storage;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Testcontainers.PostgreSql;
@@ -566,6 +568,179 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
             "unsupported_payload_version",
             await this.ScalarAsync<string>($"SELECT last_error FROM omni_inbound_event WHERE organization_id = '{org.Value}';").ConfigureAwait(true));
     }
+
+    [Fact]
+    public async Task OmniMedia_HasNoUploader_IsReadBackAndIsolatedPerOrganization()
+    {
+        (OrganizationId org, _) = await this.SeedAccountAsync("media-a").ConfigureAwait(true);
+        (OrganizationId otherOrg, _) = await this.SeedAccountAsync("media-b").ConfigureAwait(true);
+        StorageObjectId id = StorageObjectId.NewVersion7();
+        StorageObjectRecord record = NewMedia(org, id, StorageObjectPurpose.OmniMedia, "image/png");
+
+        await _store!.InsertOmniMediaObjectAsync(org, record).ConfigureAwait(true);
+        await _store.InsertOmniMediaObjectAsync(org, record).ConfigureAwait(true);
+
+        StorageObjectRecord? read = await _store.GetMediaObjectAsync(org, id.Value).ConfigureAwait(true);
+        Assert.NotNull(read);
+        Assert.Equal(StorageObjectPurpose.OmniMedia, read.Purpose);
+        Assert.Equal(StorageObjectStatus.Committed, read.Status);
+        Assert.Equal("image/png", read.ContentType);
+        Assert.Equal(record.ObjectKey, read.ObjectKey);
+        Assert.Null(read.RoomId);
+        Assert.Null(await _store.GetMediaObjectAsync(otherOrg, id.Value).ConfigureAwait(true));
+        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE organization_id = '{org.Value}' AND uploader_id IS NULL;").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task StorageObject_NullUploader_IsAllowedOnlyForOmniMedia()
+    {
+        (OrganizationId org, _) = await this.SeedAccountAsync("check-a").ConfigureAwait(true);
+
+        _ = await Assert.ThrowsAsync<PostgresException>(() => this.ExecAsync(
+            $"INSERT INTO storage_object (organization_id, id, uploader_id, purpose, object_key, original_file_name, content_type, size_bytes, status) VALUES ('{org.Value}', '{Guid.CreateVersion7()}', NULL, 4, 'k', 'f', 'image/png', 1, 2);")).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task GetMediaObject_ReturnsChatAttachmentWithUploader_AndHidesOtherPurposesAndPendingRows()
+    {
+        (OrganizationId org, _) = await this.SeedAccountAsync("purpose-a").ConfigureAwait(true);
+        Guid uploader = Guid.CreateVersion7();
+        Guid attachment = Guid.CreateVersion7();
+        Guid avatar = Guid.CreateVersion7();
+        Guid pending = Guid.CreateVersion7();
+        await this.ExecAsync(
+            $"""
+            INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{org.Value}', '{uploader}', 'Agent', 1, 1);
+            INSERT INTO storage_object (organization_id, id, uploader_id, purpose, object_key, original_file_name, content_type, size_bytes, status) VALUES
+                ('{org.Value}', '{attachment}', '{uploader}', 4, 'k1', 'a.png', 'image/png', 5, 2),
+                ('{org.Value}', '{avatar}', '{uploader}', 1, 'k2', 'b.png', 'image/png', 5, 2),
+                ('{org.Value}', '{pending}', '{uploader}', 4, 'k3', 'c.png', 'image/png', 5, 1);
+            """).ConfigureAwait(true);
+
+        StorageObjectRecord? found = await _store!.GetMediaObjectAsync(org, attachment).ConfigureAwait(true);
+
+        Assert.NotNull(found);
+        Assert.Equal(StorageObjectPurpose.ChatAttachment, found.Purpose);
+        Assert.Equal(uploader, found.UploaderId.Value);
+        Assert.Null(await _store.GetMediaObjectAsync(org, avatar).ConfigureAwait(true));
+        Assert.Null(await _store.GetMediaObjectAsync(org, pending).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task SetContactAvatar_PointsAtOmniMediaOnly_AndStoresTheHash()
+    {
+        (OrganizationId org, Guid account) = await this.SeedAccountAsync("avatar-a").ConfigureAwait(true);
+        (OrganizationId otherOrg, _) = await this.SeedAccountAsync("avatar-b").ConfigureAwait(true);
+        ApplyInboundResult inbound = await _store!.ApplyInboundMessageAsync(org, NewInbound(account, "thread-av", "user-av", "m1", "hi")).ConfigureAwait(true);
+        OmniConversationRecord conversation = (await _store.GetConversationAsync(org, inbound.ConversationId).ConfigureAwait(true))!;
+        StorageObjectId media = StorageObjectId.NewVersion7();
+        await _store.InsertOmniMediaObjectAsync(org, NewMedia(org, media, StorageObjectPurpose.OmniMedia, "image/jpeg")).ConfigureAwait(true);
+
+        ContactAvatarState? before = await _store.GetContactAvatarStateAsync(org, account, "user-av").ConfigureAwait(true);
+        Assert.NotNull(before);
+        Assert.Null(before.SourceHash);
+        Assert.Equal(conversation.ContactId, before.ContactId);
+        Assert.Null(await _store.GetContactAvatarStateAsync(org, account, "unknown").ConfigureAwait(true));
+        Assert.Null(await _store.GetContactAvatarStateAsync(otherOrg, account, "user-av").ConfigureAwait(true));
+
+        Assert.False(await _store.SetContactAvatarAsync(org, before.ContactId, Guid.CreateVersion7(), "h0").ConfigureAwait(true));
+        Assert.False(await _store.SetContactAvatarAsync(otherOrg, before.ContactId, media.Value, "h0").ConfigureAwait(true));
+        Assert.True(await _store.SetContactAvatarAsync(org, before.ContactId, media.Value, "h1").ConfigureAwait(true));
+
+        ContactAvatarState? after = await _store.GetContactAvatarStateAsync(org, account, "user-av").ConfigureAwait(true);
+        Assert.Equal("h1", after!.SourceHash);
+        Assert.Equal(media.Value, await this.ScalarAsync<Guid>($"SELECT avatar_object_id FROM omni_contact WHERE organization_id = '{org.Value}' AND id = '{before.ContactId}';").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task GetOutboundAttachment_ReturnsTheStoredObject_ScopedToOrganization()
+    {
+        (OrganizationId org, Guid account) = await this.SeedAccountAsync("outatt-a").ConfigureAwait(true);
+        (OrganizationId otherOrg, _) = await this.SeedAccountAsync("outatt-b").ConfigureAwait(true);
+        ApplyInboundResult inbound = await _store!.ApplyInboundMessageAsync(org, NewInbound(account, "thread-1", "u", "m1", "hi")).ConfigureAwait(true);
+        StorageObjectId media = StorageObjectId.NewVersion7();
+        StorageObjectRecord record = NewMedia(org, media, StorageObjectPurpose.OmniMedia, "image/png");
+        await _store.InsertOmniMediaObjectAsync(org, record).ConfigureAwait(true);
+
+        AppendOutboundResult? textOnly = await _store.AppendOutboundMessageAsync(org, inbound.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "text", null).ConfigureAwait(true);
+        AppendOutboundResult? withImage = await _store.AppendOutboundMessageAsync(
+            org, inbound.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), string.Empty, new OmniAttachment(media.Value, "a.png", "image/png", 5)).ConfigureAwait(true);
+
+        Assert.Null(await _store.GetOutboundAttachmentAsync(org, textOnly!.Value.JobId!.Value).ConfigureAwait(true));
+        OutboundAttachment? attachment = await _store.GetOutboundAttachmentAsync(org, withImage!.Value.JobId!.Value).ConfigureAwait(true);
+        Assert.NotNull(attachment);
+        Assert.Equal(record.ObjectKey, attachment.ObjectKey);
+        Assert.Equal("image/png", attachment.ContentType);
+        Assert.Null(await _store.GetOutboundAttachmentAsync(otherOrg, withImage.Value.JobId.Value).ConfigureAwait(true));
+        OutboundDispatch? dispatch = await _store.GetOutboundDispatchAsync(org, withImage.Value.JobId.Value).ConfigureAwait(true);
+        Assert.Equal(media.Value, dispatch!.AttachmentObjectId);
+    }
+
+    [Fact]
+    public async Task ListMediaReferences_FindsMessageAttachmentsAndContactAvatars()
+    {
+        (OrganizationId org, Guid account) = await this.SeedAccountAsync("refs-a").ConfigureAwait(true);
+        (OrganizationId otherOrg, _) = await this.SeedAccountAsync("refs-b").ConfigureAwait(true);
+        StorageObjectId photo = StorageObjectId.NewVersion7();
+        StorageObjectId avatar = StorageObjectId.NewVersion7();
+        await _store!.InsertOmniMediaObjectAsync(org, NewMedia(org, photo, StorageObjectPurpose.OmniMedia, "image/png")).ConfigureAwait(true);
+        await _store.InsertOmniMediaObjectAsync(org, NewMedia(org, avatar, StorageObjectPurpose.OmniMedia, "image/jpeg")).ConfigureAwait(true);
+        InboundMessageInput withPhoto = NewInbound(account, "thread-1", "user-1", "m1", string.Empty) with
+        {
+            AttachmentObjectId = photo.Value,
+            AttachmentFileName = "p.png",
+            AttachmentContentType = "image/png",
+            AttachmentSizeBytes = 10,
+        };
+        ApplyInboundResult inbound = await _store.ApplyInboundMessageAsync(org, withPhoto).ConfigureAwait(true);
+        ContactAvatarState state = (await _store.GetContactAvatarStateAsync(org, account, "user-1").ConfigureAwait(true))!;
+        _ = await _store.SetContactAvatarAsync(org, state.ContactId, avatar.Value, "h").ConfigureAwait(true);
+        MemberId agent = MemberId.NewVersion7();
+        Assert.True(await _store.SetConversationAssigneesAsync(org, inbound.ConversationId, [agent.Value]).ConfigureAwait(true));
+
+        IReadOnlyList<OmniMediaReference> byMessage = await _store.ListMediaReferencesAsync(org, photo.Value).ConfigureAwait(true);
+        IReadOnlyList<OmniMediaReference> byAvatar = await _store.ListMediaReferencesAsync(org, avatar.Value).ConfigureAwait(true);
+
+        OmniMediaReference message = Assert.Single(byMessage);
+        Assert.Equal(account, message.ChannelAccountId);
+        Assert.Equal([agent.Value], message.AssigneeMemberIds);
+        _ = Assert.Single(byAvatar);
+        Assert.Empty(await _store.ListMediaReferencesAsync(org, Guid.CreateVersion7()).ConfigureAwait(true));
+        Assert.Empty(await _store.ListMediaReferencesAsync(otherOrg, photo.Value).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Migration0008_ReappliesIdempotently_AndAddsTheAvatarHashColumn()
+    {
+        Assembly infra = typeof(SqlMigrationRunner).Assembly;
+        using Stream stream = infra.GetManifestResourceStream("Nx.Infrastructure.Migrations.Scripts.0008_omnichannel_media.sql")
+            ?? throw new InvalidOperationException("Missing 0008 migration resource.");
+        using StreamReader reader = new(stream, Encoding.UTF8);
+        string sql = await reader.ReadToEndAsync().ConfigureAwait(true);
+
+        await this.ExecAsync(sql).ConfigureAwait(true);
+        await this.ExecAsync(sql).ConfigureAwait(true);
+
+        Assert.Equal(1L, await this.ScalarAsync<long>("SELECT count(*) FROM information_schema.columns WHERE table_name = 'omni_contact' AND column_name = 'avatar_source_hash';").ConfigureAwait(true));
+        Assert.Equal("YES", await this.ScalarAsync<string>("SELECT is_nullable FROM information_schema.columns WHERE table_name = 'storage_object' AND column_name = 'uploader_id';").ConfigureAwait(true));
+    }
+
+    private static StorageObjectRecord NewMedia(OrganizationId org, StorageObjectId id, StorageObjectPurpose purpose, string contentType)
+        => new()
+        {
+            OrganizationId = org,
+            Id = id,
+            UploaderId = default,
+            Purpose = purpose,
+            ObjectKey = StorageDomainPolicy.BuildObjectKey(org, purpose, id),
+            OriginalFileName = "file.bin",
+            ContentType = contentType,
+            SizeBytes = 5,
+            ImageWidth = 3,
+            ImageHeight = 2,
+            Status = StorageObjectStatus.Committed,
+            CreatedAt = new DateTimeOffset(2026, 12, 18, 8, 0, 0, TimeSpan.Zero),
+        };
 
     private static InboundMessageInput NewInbound(Guid account, string thread, string user, string providerMessageId, string body)
         => new()

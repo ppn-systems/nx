@@ -15,6 +15,7 @@ using Nx.Abstractions.Storage;
 using Nx.Application.Omnichannel.Tags;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel.QuickReplies;
@@ -288,6 +289,7 @@ public sealed class OmniQuickReplyService : IOmniQuickReplyService
                 .GetObjectAsync(context.OrganizationId, new StorageObjectId(command.AttachmentObjectIds[i]), ct)
                 .ConfigureAwait(false);
             if (stored is null
+                || stored.Purpose == StorageObjectPurpose.OmniMedia
                 || stored.Status != StorageObjectStatus.Committed
                 || !stored.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
             {

@@ -3,7 +3,7 @@
 
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.UI.Core.Trust;
+using Nx.UI.Core.Models;
 
 namespace Nx.UI.Core.Abstractions;
 

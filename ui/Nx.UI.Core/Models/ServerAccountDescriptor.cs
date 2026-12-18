@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Collections.Generic;
 
 namespace Nx.UI.Core.Models;
 
@@ -33,4 +34,9 @@ public sealed record ServerAccountDescriptor
 
     /// <summary>Signed-in member email address.</summary>
     public string Email { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Flattened permission nodes granted at sign-in. Empty means nothing is granted (fail closed).
+    /// </summary>
+    public IReadOnlySet<string> EffectivePermissions { get; init; } = new HashSet<string>();
 }

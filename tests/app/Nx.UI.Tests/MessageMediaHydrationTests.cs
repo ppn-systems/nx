@@ -10,8 +10,8 @@ using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Core.Platform;
-using Nx.UI.Core.Services;
+using Nx.UI.Showcase;
+using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Timeline;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
@@ -153,7 +153,7 @@ public sealed class MessageMediaHydrationTests
         ShowcaseWorkspaceSession session = new(time);
         await using (session.ConfigureAwait(true))
         {
-            WorkspaceViewModel ws = new(session, new SynchronousUIDispatcher(), loc, time, filePickerService: picker);
+            WorkspaceViewModel ws = new(session, new SynchronousUIDispatcher(), loc, picker, time);
             await using (ws.ConfigureAwait(true))
             {
                 await ws.InitializeAsync().ConfigureAwait(true);

@@ -1,0 +1,63 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
+using Xunit;
+
+namespace Nx.Web.Tests;
+
+/// <summary>
+/// Vietnamese (default) and English resources must define the same keys, and every key used from Razor or the toast
+/// service must exist in both.
+/// </summary>
+public sealed partial class LocalizationParityTests
+{
+    [Fact]
+    public void Resx_VietnameseAndEnglish_HaveIdenticalKeySets()
+    {
+        Dictionary<string, string> vi = Load("Resources/Strings.resx");
+        Dictionary<string, string> en = Load("Resources/Strings.en.resx");
+
+        Assert.Empty(vi.Keys.Except(en.Keys));
+        Assert.Empty(en.Keys.Except(vi.Keys));
+        Assert.DoesNotContain(vi, p => string.IsNullOrWhiteSpace(p.Value));
+        Assert.DoesNotContain(en, p => string.IsNullOrWhiteSpace(p.Value));
+    }
+
+    [Fact]
+    public void Razor_LocalizerKeys_ExistInBothResx()
+    {
+        Dictionary<string, string> vi = Load("Resources/Strings.resx");
+        Dictionary<string, string> en = Load("Resources/Strings.en.resx");
+        foreach (string file in PortalAssets.RazorFiles())
+        {
+            foreach (Match m in LocalizerKey().Matches(File.ReadAllText(file)))
+            {
+                string key = m.Groups[1].Value;
+                Assert.True(vi.ContainsKey(key) && en.ContainsKey(key), $"{Path.GetFileName(file)}: key '{key}' is missing from a resx file");
+            }
+
+            foreach (Match m in ResourceLiteral().Matches(File.ReadAllText(file)))
+            {
+                string key = m.Groups[1].Value;
+                Assert.True(vi.ContainsKey(key) && en.ContainsKey(key), $"{Path.GetFileName(file)}: key '{key}' is missing from a resx file");
+            }
+        }
+
+    }
+
+    private static Dictionary<string, string> Load(string relative)
+        => XDocument.Parse(PortalAssets.ReadSource(relative)).Root!.Elements("data")
+            .ToDictionary(d => d.Attribute("name")!.Value, d => d.Element("value")!.Value, StringComparer.Ordinal);
+
+    [GeneratedRegex(@"L\[""([A-Za-z0-9_]+)""\]")]
+    private static partial Regex LocalizerKey();
+
+    [GeneratedRegex(@"""((?:Toast|State)_[A-Za-z0-9_]+)""")]
+    private static partial Regex ResourceLiteral();
+}

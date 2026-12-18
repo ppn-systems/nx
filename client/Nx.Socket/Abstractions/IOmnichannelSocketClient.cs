@@ -64,4 +64,47 @@ public interface IOmnichannelSocketClient
 
     /// <summary>Subscribes to live omnichannel conversation change pushes.</summary>
     IDisposable SubscribeOmniConversationChanges(Action<OmniConversationSnapshot> callback);
+
+    /// <summary>Lists the organization tag catalog.</summary>
+    Task<ListOmniTagsOutcome> ListOmniTagsAsync(bool includeArchived, CancellationToken ct = default);
+
+    /// <summary>Creates (empty id) or renames/recolors a tag.</summary>
+    Task<UpsertOmniTagOutcome> UpsertOmniTagAsync(Guid tagId, string name, uint colorArgb, CancellationToken ct = default);
+
+    /// <summary>Archives or restores a tag.</summary>
+    Task<OpStatus> ArchiveOmniTagAsync(Guid tagId, bool archived, CancellationToken ct = default);
+
+    /// <summary>Replaces the full tag set of one conversation.</summary>
+    Task<OpStatus> SetOmniConversationTagsAsync(Guid conversationId, IReadOnlyList<Guid> tagIds, CancellationToken ct = default);
+
+    /// <summary>Adds and removes tags on many conversations all-or-nothing.</summary>
+    Task<OpStatus> BulkTagOmniConversationsAsync(
+        IReadOnlyList<Guid> conversationIds,
+        IReadOnlyList<Guid> addTagIds,
+        IReadOnlyList<Guid> removeTagIds,
+        CancellationToken ct = default);
+
+    /// <summary>Lists organization quick replies plus the caller's personal ones.</summary>
+    Task<ListOmniQuickRepliesOutcome> ListOmniQuickRepliesAsync(CancellationToken ct = default);
+
+    /// <summary>Creates (empty id) or updates a quick reply.</summary>
+    Task<UpsertOmniQuickReplyOutcome> UpsertOmniQuickReplyAsync(OmniQuickReplySnapshot draft, CancellationToken ct = default);
+
+    /// <summary>Deletes a quick reply.</summary>
+    Task<OpStatus> DeleteOmniQuickReplyAsync(Guid quickReplyId, CancellationToken ct = default);
+
+    /// <summary>Fetches a contact profile.</summary>
+    Task<GetOmniContactOutcome> GetOmniContactAsync(Guid contactId, CancellationToken ct = default);
+
+    /// <summary>Updates the agent display-name override and phone of a contact (empty clears).</summary>
+    Task<OpStatus> UpdateOmniContactAsync(Guid contactId, string displayName, string phone, CancellationToken ct = default);
+
+    /// <summary>Subscribes to tag catalog change pushes.</summary>
+    IDisposable SubscribeOmniTagsChanged(Action<IReadOnlyList<OmniTagSnapshot>> callback);
+
+    /// <summary>Subscribes to quick-reply change hints (clients re-list).</summary>
+    IDisposable SubscribeOmniQuickRepliesChanged(Action<QuickReplyScope> callback);
+
+    /// <summary>Subscribes to contact profile change pushes.</summary>
+    IDisposable SubscribeOmniContactChanged(Action<OmniContactSnapshot> callback);
 }

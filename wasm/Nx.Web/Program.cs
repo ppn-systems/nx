@@ -47,6 +47,7 @@ internal static class Program
             sp.GetRequiredService<ICrossTabLock>(),
             sp.GetRequiredService<TimeProvider>()));
         _ = builder.Services.AddSingleton<UpdateBridge>();
+        _ = builder.Services.AddScoped<ToastService>();
 
         WebAssemblyHost host = builder.Build();
 

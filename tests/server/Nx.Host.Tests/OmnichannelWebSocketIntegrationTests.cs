@@ -170,9 +170,9 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
         (OrganizationId org, Guid account) = await this.SeedAccountAsync("version-a").ConfigureAwait(true);
         using OmnichannelInboundWorker worker = this.CreateWorker();
         string payload = JsonSerializer.Serialize(
-            new ZaloInboundPayload(2, "thread", "uid", "Khách", "m1", "c1", "chat.text", 0, false, "hi", []),
+            new ZaloInboundPayload(3, "thread", "uid", "Khách", "m1", "c1", "chat.text", 0, false, "hi", []),
             OmnichannelPayloadJsonContext.Default.ZaloInboundPayload);
-        _ = await _store!.TryEnqueueInboundEventAsync(org, account, "msg:v2", payload).ConfigureAwait(true);
+        _ = await _store!.TryEnqueueInboundEventAsync(org, account, "msg:v3", payload).ConfigureAwait(true);
 
         int created = await worker.ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true);
 

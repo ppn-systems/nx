@@ -14,10 +14,12 @@ using Nx.Application.Chat;
 using Nx.Application.Omnichannel.Routing;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Routing;
+using Nx.Domain.Storage;
 
 namespace Nx.Application.Omnichannel;
 
@@ -229,12 +231,25 @@ public sealed class OmnichannelService : IOmnichannelService
         }
 
         string body = command.Body?.Trim() ?? string.Empty;
+        bool hasAttachment = command.AttachmentObjectId != Guid.Empty;
         if (command.ConversationId == Guid.Empty
             || command.ClientMessageId == Guid.Empty
-            || body.Length is 0 or > MaxBodyLength
-            || command.AttachmentObjectId != Guid.Empty)
+            || body.Length > MaxBodyLength
+            || (body.Length == 0 && !hasAttachment))
         {
             return Failed(OpStatus.Invalid);
+        }
+
+        // Only an image the organization already holds (an agent upload or re-hosted provider media) may be sent; an
+        // object of another organization is invisible to the tenant-scoped lookup and therefore invalid.
+        OmniAttachment? attachment = null;
+        if (hasAttachment)
+        {
+            attachment = await this.ResolveOutboundImageAsync(context, command.AttachmentObjectId, ct).ConfigureAwait(false);
+            if (attachment is null)
+            {
+                return Failed(OpStatus.Invalid);
+            }
         }
 
         OmniConversationRecord? conversation = await _store
@@ -286,7 +301,7 @@ public sealed class OmnichannelService : IOmnichannelService
                 command.ClientMessageId,
                 context.MemberId,
                 body,
-                null,
+                attachment,
                 ct)
             .ConfigureAwait(false);
         return await this.FinishAppendAsync(context, conversation.Id, appended, ct).ConfigureAwait(false);
@@ -449,6 +464,16 @@ public sealed class OmnichannelService : IOmnichannelService
             .MarkConversationReadAsync(context.OrganizationId, conversationId, context.MemberId, upToSeq, ct)
             .ConfigureAwait(false);
         return stored is null ? OpStatus.NotFound : OpStatus.Ok;
+    }
+
+    private async Task<OmniAttachment?> ResolveOutboundImageAsync(RequestContext context, Guid objectId, CancellationToken ct)
+    {
+        StorageObjectRecord? stored = await _store.GetMediaObjectAsync(context.OrganizationId, objectId, ct).ConfigureAwait(false);
+        bool usable = stored is { Status: StorageObjectStatus.Committed }
+            && stored.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase)
+            && (stored.Purpose == StorageObjectPurpose.OmniMedia
+                || (stored.Purpose == StorageObjectPurpose.ChatAttachment && stored.RoomId is null));
+        return usable ? new OmniAttachment(objectId, stored!.OriginalFileName, stored.ContentType, stored.SizeBytes) : null;
     }
 
     private static bool HasAssign(RequestContext context)

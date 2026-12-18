@@ -1,0 +1,43 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Text.RegularExpressions;
+using Xunit;
+
+namespace Nx.Web.Tests;
+
+/// <summary>
+/// The design tokens define a light theme in <c>:root</c> and a dark theme under <c>prefers-color-scheme</c>.
+/// </summary>
+public sealed class ThemeTokensTests
+{
+    [Fact]
+    public void Css_DefinesLightAndDarkTokens()
+    {
+        string css = PortalAssets.ReadWwwroot("css/tokens.css");
+        int darkAt = css.IndexOf("@media (prefers-color-scheme: dark)", StringComparison.Ordinal);
+
+        Assert.True(darkAt > 0, "dark media block missing");
+        string light = css[..darkAt];
+        string dark = css[darkAt..];
+        foreach (string token in new[] { "--bg", "--surface", "--fg", "--muted", "--line", "--accent", "--accent-fg", "--danger", "--warning", "--success", "--info" })
+        {
+            Assert.Matches(Regex.Escape(token) + @":\s*#", light);
+            Assert.Matches(Regex.Escape(token) + @":\s*#", dark);
+        }
+    }
+
+    [Fact]
+    public void Css_DefinesFocusVisibleAndReducedMotion()
+    {
+        string css = PortalAssets.ReadWwwroot("css/components.css");
+
+        Assert.Contains(":focus-visible", css, StringComparison.Ordinal);
+        Assert.Contains("prefers-reduced-motion", css, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Css_DefinesResponsiveBreakpointAt900()
+        => Assert.Contains("max-width: 900px", PortalAssets.ReadWwwroot("css/layout.css"), StringComparison.Ordinal);
+}

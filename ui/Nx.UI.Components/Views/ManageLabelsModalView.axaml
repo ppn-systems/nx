@@ -79,6 +79,7 @@
                                                            Foreground="{DynamicResource Nx.TextPrimary}" />
                                                 <Button Grid.Column="3"
                                                         Command="{Binding EditCommand}"
+                                                        IsVisible="{Binding $parent[UserControl].((vm:ConversationLabelManagerViewModel)DataContext).CanManage}"
                                                         AutomationProperties.Name="{Binding $parent[UserControl].((vm:ConversationLabelManagerViewModel)DataContext).L.EditLabelTooltip}"
                                                         ToolTip.Tip="{Binding $parent[UserControl].((vm:ConversationLabelManagerViewModel)DataContext).L.EditLabelTooltip}"
                                                         Width="28"
@@ -92,6 +93,7 @@
                                                 </Button>
                                                 <Button Grid.Column="4"
                                                         Command="{Binding DeleteCommand}"
+                                                        IsVisible="{Binding $parent[UserControl].((vm:ConversationLabelManagerViewModel)DataContext).CanManage}"
                                                         AutomationProperties.Name="{Binding $parent[UserControl].((vm:ConversationLabelManagerViewModel)DataContext).L.DeleteLabelTooltip}"
                                                         ToolTip.Tip="{Binding $parent[UserControl].((vm:ConversationLabelManagerViewModel)DataContext).L.DeleteLabelTooltip}"
                                                         Width="28"
@@ -110,7 +112,14 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
 
+                        <TextBlock Text="{Binding ActionError}"
+                                   IsVisible="{Binding HasActionError}"
+                                   TextWrapping="Wrap"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource Nx.Danger}" />
+
                         <Button Command="{Binding StartCreateLabelCommand}"
+                                IsVisible="{Binding CanManage}"
                                 HorizontalAlignment="Left"
                                 Padding="8,6"
                                 CornerRadius="6"

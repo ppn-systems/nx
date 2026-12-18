@@ -26,8 +26,8 @@
                 <div id="offline-banner" class="banner" role="status">@L["Layout_Offline"]</div>
             }
             <aside class="nav">
-                <div class="brand">@L["App_Title"]</div>
-                <nav>
+                <div class="brand"><BrandMark Size="sm" /><span>@L["App_Title"]</span></div>
+                <nav aria-label="@L["Nav_Label"]">
                     @foreach (NavItem item in NavItem.For(Session.Can))
                     {
                         <NavLink href="@item.Href" Match="NavLinkMatch.Prefix">@L[item.LabelKey]</NavLink>
@@ -35,11 +35,14 @@
                 </nav>
                 <div class="who">
                     <span id="signed-in-name">@Session.DisplayName</span>
-                    <button id="sign-out" type="button" @onclick="SignOutAsync">@L["Layout_SignOut"]</button>
-                    <button id="lang-switch" type="button" class="link" @onclick="SwitchLanguageAsync" title="@L["Layout_Language"]">@(_isEnglish ? "VI" : "EN")</button>
+                    <div class="who__actions">
+                        <button id="sign-out" type="button" class="btn btn--secondary btn--sm" @onclick="SignOutAsync">@L["Layout_SignOut"]</button>
+                        <button id="lang-switch" type="button" class="btn btn--link btn--sm" @onclick="SwitchLanguageAsync" title="@L["Layout_Language"]" aria-label="@L["Layout_Language"]">@(_isEnglish ? "VI" : "EN")</button>
+                    </div>
                 </div>
             </aside>
             <section class="content">@Body</section>
+            <ToastHost />
         </div>
         break;
 }

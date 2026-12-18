@@ -314,7 +314,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
         {
             try
             {
-                _ = await _services.Inbound.HandleAsync(_organizationId, _channelAccountId, message, ct).ConfigureAwait(false);
+                _ = await _services.Inbound.HandleAsync(_organizationId, _channelAccountId, message, ct, _session).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {

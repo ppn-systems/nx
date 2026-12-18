@@ -89,14 +89,69 @@ public sealed class ZaloOutboundSenderTests
     }
 
     [Fact]
-    public async Task AttachmentJob_FailsWithoutCallingZalo()
+    public async Task ImageJob_SendsTheBytesFromTheBucket_WithBodyAsCaption()
+    {
+        FakeBlobStore blobs = new();
+        ZaloOutboundSender sender = new(_store, _sessions, _api, _time, TimeSpan.Zero, NullLogger.Instance, blobs);
+        byte[] bytes = MediaBytes.Png;
+        blobs.Objects["org/omni-media/obj"] = (bytes, "image/png");
+        OutboundJobRecord job = this.QueueJob(attempts: 1, attachment: Guid.CreateVersion7());
+        _ = _store.GetOutboundAttachmentAsync(_org, job.Id, Arg.Any<CancellationToken>())
+            .Returns(new OutboundAttachment("org/omni-media/obj", "a.png", "image/png", bytes.Length));
+        _ = _api.SendImageAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<byte[]>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(new ZaloSendResult("zalo-img-1", "cli-img-1"));
+
+        await sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+
+        _ = _api.Received(1).SendImageAsync(Arg.Any<ZaloSession>(), "thread-9", Arg.Is<byte[]>(b => System.Linq.Enumerable.SequenceEqual(b, bytes)), "a.png", "xin chào", Arg.Any<CancellationToken>());
+        _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default!, default);
+        _ = _store.Received(1).CompleteOutboundJobAsync(_org, job.Id, "zalo-img-1", Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("video/mp4")]
+    [InlineData("application/pdf")]
+    [InlineData("application/octet-stream")]
+    public async Task NonImageJob_FailsWithAttachmentKindNotSupported(string contentType)
+    {
+        FakeBlobStore blobs = new();
+        ZaloOutboundSender sender = new(_store, _sessions, _api, _time, TimeSpan.Zero, NullLogger.Instance, blobs);
+        OutboundJobRecord job = this.QueueJob(attempts: 1, attachment: Guid.CreateVersion7());
+        _ = _store.GetOutboundAttachmentAsync(_org, job.Id, Arg.Any<CancellationToken>())
+            .Returns(new OutboundAttachment("org/omni-media/obj", "a.bin", contentType, 10));
+
+        await sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+
+        _ = _store.Received(1).FailOutboundJobAsync(_org, job.Id, "attachment_kind_not_supported", null, Arg.Any<CancellationToken>());
+        _ = _api.DidNotReceiveWithAnyArgs().SendImageAsync(default!, default!, default!, default!, default, default);
+        _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default!, default);
+    }
+
+    [Fact]
+    public async Task ImageJob_WithoutConfiguredBucket_FailsWithoutCallingZalo()
     {
         OutboundJobRecord job = this.QueueJob(attempts: 1, attachment: Guid.CreateVersion7());
+        _ = _store.GetOutboundAttachmentAsync(_org, job.Id, Arg.Any<CancellationToken>())
+            .Returns(new OutboundAttachment("k", "a.png", "image/png", 10));
 
         await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
 
-        _ = _store.Received(1).FailOutboundJobAsync(_org, job.Id, "attachment_not_supported_yet", null, Arg.Any<CancellationToken>());
-        _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default!, default);
+        _ = _store.Received(1).FailOutboundJobAsync(_org, job.Id, "media_not_configured", null, Arg.Any<CancellationToken>());
+        _ = _api.DidNotReceiveWithAnyArgs().SendImageAsync(default!, default!, default!, default!, default, default);
+    }
+
+    [Fact]
+    public async Task ImageJob_BucketReadFailure_IsRetried()
+    {
+        FakeBlobStore blobs = new();
+        ZaloOutboundSender sender = new(_store, _sessions, _api, _time, TimeSpan.Zero, NullLogger.Instance, blobs);
+        OutboundJobRecord job = this.QueueJob(attempts: 1, attachment: Guid.CreateVersion7());
+        _ = _store.GetOutboundAttachmentAsync(_org, job.Id, Arg.Any<CancellationToken>())
+            .Returns(new OutboundAttachment("missing-key", "a.png", "image/png", 10));
+
+        await sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+
+        _ = _store.Received(1).FailOutboundJobAsync(_org, job.Id, "transport_error", _time.GetUtcNow().AddSeconds(30), Arg.Any<CancellationToken>());
     }
 
     [Fact]

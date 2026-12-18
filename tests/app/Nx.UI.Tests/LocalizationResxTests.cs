@@ -12,7 +12,7 @@ using System.Threading.Tasks;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
-using Nx.UI.Core.Services;
+using Nx.UI.Showcase;
 using Xunit;
 
 namespace Nx.UI.Tests;
@@ -190,7 +190,7 @@ public sealed partial class LocalizationResxTests
                 }
             }
 
-            IReadOnlyList<QuickReplyTemplate> quickReplies = await showcase.LoadQuickRepliesAsync().ConfigureAwait(true);
+            IReadOnlyList<QuickReplyTemplate> quickReplies = (await showcase.LoadQuickRepliesAsync().ConfigureAwait(true)).Templates;
             foreach (QuickReplyTemplate qr in quickReplies)
             {
                 CheckText($"QuickReply[{qr.Shortcut}].Title", qr.Title, bannedTerms, violations);

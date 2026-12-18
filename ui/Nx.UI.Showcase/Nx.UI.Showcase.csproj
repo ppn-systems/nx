@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <ItemGroup>
+        <ProjectReference Include="..\Nx.UI.Core\Nx.UI.Core.csproj" />
+        <ProjectReference Include="..\Nx.UI.Storage\Nx.UI.Storage.csproj" />
+    </ItemGroup>
+
+</Project>

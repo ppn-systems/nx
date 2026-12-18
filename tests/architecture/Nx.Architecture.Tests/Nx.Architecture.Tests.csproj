@@ -27,6 +27,8 @@
         <ProjectReference Include="..\..\..\satellites\Nx.Connector.Zalo\Nx.Connector.Zalo.csproj" />
         <ProjectReference Include="..\..\..\ui\Nx.UI.Components\Nx.UI.Components.csproj" />
         <ProjectReference Include="..\..\..\ui\Nx.UI.Core\Nx.UI.Core.csproj" />
+        <ProjectReference Include="..\..\..\ui\Nx.UI.Showcase\Nx.UI.Showcase.csproj" />
+        <ProjectReference Include="..\..\..\ui\Nx.UI.Storage\Nx.UI.Storage.csproj" />
         <ProjectReference Include="..\..\..\ui\Nx.UI.ViewModels\Nx.UI.ViewModels.csproj" />
         <ProjectReference Include="..\..\..\app\Nx.Desktop\Nx.Desktop.csproj" />
         <ProjectReference Include="..\..\..\app\Nx.Shell\Nx.Shell.csproj" />

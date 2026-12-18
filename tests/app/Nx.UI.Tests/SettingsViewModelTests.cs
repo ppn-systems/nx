@@ -15,10 +15,10 @@ using Nx.UI.Components.Behaviors;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
-using Nx.UI.Core.Preferences;
-using Nx.UI.Core.Services;
-using Nx.UI.Core.Storage;
-using Nx.UI.Core.Trust;
+using Nx.UI.Showcase;
+using Nx.UI.Showcase.Fakes;
+using Nx.UI.Storage.Preferences;
+using Nx.UI.Storage.Trust;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Timeline;
 using Xunit;
@@ -34,7 +34,7 @@ public sealed class SettingsViewModelTests
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 17, 14, 15, 0, TimeSpan.Zero));
         InMemoryUserPreferencesStore prefStore = new();
         SimulatedStorageUsageService storage = new(time);
-        AppShellViewModel shell = AppShellViewModel.CreateShowcaseShell(
+        AppShellViewModel shell = ShowcaseShellFactory.Create(
             new SynchronousUIDispatcher(),
             time,
             startInWorkspace: true,
@@ -234,7 +234,7 @@ public sealed class SettingsViewModelTests
         InMemoryScreenCaptureService screenCapture = new();
         InMemoryClipboardService clipboard = new();
 
-        AppShellViewModel shell = AppShellViewModel.CreateShowcaseShell(
+        AppShellViewModel shell = ShowcaseShellFactory.Create(
             new SynchronousUIDispatcher(),
             time,
             startInWorkspace: false,
@@ -431,7 +431,7 @@ public sealed class SettingsViewModelTests
     public async Task AppShellViewModel_HasMultipleServers_TogglesWithAttachedScopes()
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 17, 17, 0, 0, TimeSpan.Zero));
-        AppShellViewModel shell = AppShellViewModel.CreateShowcaseShell(
+        AppShellViewModel shell = ShowcaseShellFactory.Create(
             new SynchronousUIDispatcher(),
             time,
             startInWorkspace: false);
@@ -500,7 +500,7 @@ public sealed class SettingsViewModelTests
         public System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<ConversationMemberItem>> LoadMembersAsync(Guid roomId, CancellationToken ct = default)
             => _inner.LoadMembersAsync(roomId, ct);
 
-        public System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<QuickReplyTemplate>> LoadQuickRepliesAsync(CancellationToken ct = default)
+        public System.Threading.Tasks.Task<LoadQuickRepliesResult> LoadQuickRepliesAsync(CancellationToken ct = default)
             => _inner.LoadQuickRepliesAsync(ct);
 
         public System.Threading.Tasks.Task<ChatMessageItem> SendMessageAsync(
@@ -768,17 +768,36 @@ public sealed class SettingsViewModelTests
         public Task<OpStatus> UpdateOmnichannelCustomerInfoAsync(Guid roomId, string customerName, string customerHandle, CancellationToken ct = default)
             => _inner.UpdateOmnichannelCustomerInfoAsync(roomId, customerName, customerHandle, ct);
 
+        public event Action<System.Collections.Generic.IReadOnlyList<QuickReplyTemplate>>? QuickRepliesChanged
+        {
+            add { }
+            remove { }
+        }
+
+        public event Action<OmnichannelPermissionSet>? OmnichannelPermissionsChanged
+        {
+            add { }
+            remove { }
+        }
+
+        public OmnichannelPermissionSet OmnichannelPermissions => _inner.OmnichannelPermissions;
+
+        public Task<(OpStatus Status, string Phone)> LoadOmnichannelContactAsync(Guid roomId, CancellationToken ct = default)
+            => _inner.LoadOmnichannelContactAsync(roomId, ct);
+
         public Task<(OpStatus Status, System.Collections.Generic.IReadOnlyList<QuickReplyTemplate> Templates)> UpsertQuickReplyAsync(
+            Guid id,
+            Nx.Contracts.Omnichannel.QuickReplyScope scope,
             string shortcut,
             string title,
             string content,
             CancellationToken ct = default)
-            => _inner.UpsertQuickReplyAsync(shortcut, title, content, ct);
+            => _inner.UpsertQuickReplyAsync(id, scope, shortcut, title, content, ct);
 
         public Task<(OpStatus Status, System.Collections.Generic.IReadOnlyList<QuickReplyTemplate> Templates)> DeleteQuickReplyAsync(
-            string shortcut,
+            Guid id,
             CancellationToken ct = default)
-            => _inner.DeleteQuickReplyAsync(shortcut, ct);
+            => _inner.DeleteQuickReplyAsync(id, ct);
 
         public Task<System.Collections.Generic.IReadOnlyList<ConversationLabelItem>> LoadOmnichannelLabelsAsync(CancellationToken ct = default)
             => _inner.LoadOmnichannelLabelsAsync(ct);

@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Persistence;
 using Nx.Connector.Zalo.Internal;
+using Nx.Connector.Zalo.Media;
 using Nx.Connector.Zalo.Runtime;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
@@ -37,6 +38,8 @@ internal sealed class ZaloOutboundSender
     private readonly TimeProvider _time;
     private readonly TimeSpan _minInterval;
     private readonly ILogger _logger;
+    private readonly IMediaBlobStore? _blobs;
+    private readonly long _maxMediaBytes;
     private readonly ConcurrentDictionary<Guid, SemaphoreSlim> _accountGates = new();
     private readonly ConcurrentDictionary<Guid, DateTimeOffset> _lastSend = new();
 
@@ -46,7 +49,9 @@ internal sealed class ZaloOutboundSender
         IZaloSessionApi api,
         TimeProvider time,
         TimeSpan minInterval,
-        ILogger logger)
+        ILogger logger,
+        IMediaBlobStore? blobs = null,
+        long maxMediaBytes = ZaloMediaOptions.DefaultMaxBytes)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(sessions);
@@ -59,6 +64,8 @@ internal sealed class ZaloOutboundSender
         _time = time;
         _minInterval = minInterval;
         _logger = logger;
+        _blobs = blobs;
+        _maxMediaBytes = maxMediaBytes;
     }
 
     /// <summary>Claims and delivers due jobs of one account.</summary>
@@ -104,16 +111,58 @@ internal sealed class ZaloOutboundSender
             return;
         }
 
+        OutboundAttachment? attachment = null;
         if (dispatch.AttachmentObjectId is not null)
         {
-            await this.FailAsync(organizationId, job, "attachment_not_supported_yet", false, ct).ConfigureAwait(false);
-            return;
+            attachment = await _store.GetOutboundAttachmentAsync(organizationId, job.Id, ct).ConfigureAwait(false);
+            if (attachment is null)
+            {
+                await this.FailAsync(organizationId, job, "attachment_not_found", false, ct).ConfigureAwait(false);
+                return;
+            }
+
+            // Zalo.Net exposes image sends only; every other kind is refused before any bytes are fetched.
+            if (!attachment.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+            {
+                await this.FailAsync(organizationId, job, "attachment_kind_not_supported", false, ct).ConfigureAwait(false);
+                return;
+            }
+
+            if (_blobs is null)
+            {
+                await this.FailAsync(organizationId, job, "media_not_configured", false, ct).ConfigureAwait(false);
+                return;
+            }
+
+            if (attachment.SizeBytes > _maxMediaBytes)
+            {
+                await this.FailAsync(organizationId, job, "attachment_too_large", false, ct).ConfigureAwait(false);
+                return;
+            }
         }
 
         await this.WaitForSlotAsync(job.ChannelAccountId, ct).ConfigureAwait(false);
         try
         {
-            ZaloSendResult result = await _api.SendTextAsync(session, dispatch.ProviderThreadId, dispatch.Body, ct).ConfigureAwait(false);
+            ZaloSendResult result;
+            if (attachment is null)
+            {
+                result = await _api.SendTextAsync(session, dispatch.ProviderThreadId, dispatch.Body, ct).ConfigureAwait(false);
+            }
+            else
+            {
+                byte[] bytes = await _blobs!.GetAsync(attachment.ObjectKey, _maxMediaBytes, ct).ConfigureAwait(false);
+                result = await _api
+                    .SendImageAsync(
+                        session,
+                        dispatch.ProviderThreadId,
+                        bytes,
+                        attachment.FileName,
+                        string.IsNullOrWhiteSpace(dispatch.Body) ? null : dispatch.Body,
+                        ct)
+                    .ConfigureAwait(false);
+            }
+
             _lastSend[job.ChannelAccountId] = _time.GetUtcNow();
             await _store.CompleteOutboundJobAsync(organizationId, job.Id, result.MsgId, ct).ConfigureAwait(false);
             _logger.OutboundFinished(job.Id, "sent");

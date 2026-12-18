@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Domain.Storage;
 
 namespace Nx.Abstractions.Persistence;
 
@@ -102,6 +103,36 @@ public interface IOmnichannelStore
 
     /// <summary>Gets the provider thread, body, and attachment reference needed to deliver one job, or <see langword="null"/>.</summary>
     Task<OutboundDispatch?> GetOutboundDispatchAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Gets a committed <c>ChatAttachment</c> or <c>OmniMedia</c> storage object of the organization (any uploader, including none),
+    /// or <see langword="null"/> when absent, uncommitted or of another purpose.
+    /// </summary>
+    Task<StorageObjectRecord?> GetMediaObjectAsync(OrganizationId organizationId, Guid objectId, CancellationToken ct = default);
+
+    /// <summary>Inserts a committed <c>OmniMedia</c> storage object created by a satellite (no human uploader).</summary>
+    Task InsertOmniMediaObjectAsync(OrganizationId organizationId, StorageObjectRecord record, CancellationToken ct = default);
+
+    /// <summary>Gets the avatar re-hosting state of the contact behind <paramref name="providerUserId"/>, or <see langword="null"/> when no contact exists yet.</summary>
+    Task<ContactAvatarState?> GetContactAvatarStateAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        string providerUserId,
+        CancellationToken ct = default);
+
+    /// <summary>Points a contact at its re-hosted avatar object and records the provider avatar hash.</summary>
+    Task<bool> SetContactAvatarAsync(
+        OrganizationId organizationId,
+        Guid contactId,
+        Guid objectId,
+        string sourceHash,
+        CancellationToken ct = default);
+
+    /// <summary>Gets the storage location of the attachment of the message behind an outbound job, or <see langword="null"/>.</summary>
+    Task<OutboundAttachment?> GetOutboundAttachmentAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default);
+
+    /// <summary>Lists the conversations that reference a media object as a message attachment or as the avatar of their contact.</summary>
+    Task<IReadOnlyList<OmniMediaReference>> ListMediaReferencesAsync(OrganizationId organizationId, Guid objectId, CancellationToken ct = default);
 
     /// <summary>Marks a job and its message as sent.</summary>
     Task CompleteOutboundJobAsync(OrganizationId organizationId, Guid jobId, string providerMessageId, CancellationToken ct = default);

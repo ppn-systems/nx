@@ -233,7 +233,8 @@ public sealed class RoomModerationService : IRoomModerationService
         if (_storageStore is not null && avatarObjectId is { IsEmpty: false } avId)
         {
             StorageObjectRecord? avObj = await _storageStore.GetObjectAsync(context.OrganizationId, avId, ct).ConfigureAwait(false);
-            if (!StorageDomainPolicy.IsValidCommittedObject(avObj, StorageObjectPurpose.RoomAvatar, roomId))
+            if (avObj?.Purpose == StorageObjectPurpose.OmniMedia
+                || !StorageDomainPolicy.IsValidCommittedObject(avObj, StorageObjectPurpose.RoomAvatar, roomId))
             {
                 return OpStatus.Invalid;
             }

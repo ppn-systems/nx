@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
@@ -12,10 +13,9 @@ using Nx.Socket.Session;
 using Nx.Socket.Trust;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.LocalStore;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Services;
-using Nx.UI.Core.Trust;
+using Nx.UI.Storage.LocalStore;
 
 namespace Nx.Shell.Services;
 
@@ -189,6 +189,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway
                 MemberId = auth.MemberId,
                 DisplayName = auth.DisplayName,
                 Email = email.Trim(),
+                EffectivePermissions = new HashSet<string>(auth.EffectivePermissions ?? [], StringComparer.OrdinalIgnoreCase),
             };
 
             localStore = await this.OpenLocalStoreAsync(descriptor.ScopeKey, ct).ConfigureAwait(false);

@@ -1377,4 +1377,34 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized delivery status pill text while a message is sending.</summary>
     public string DeliveryPillSendingLabel => this.Get(nameof(this.DeliveryPillSendingLabel));
+
+    /// <summary>Localized omnichannel string <c>OmnichannelErrorGeneric</c>.</summary>
+    public string OmnichannelErrorGeneric => this.Get(nameof(this.OmnichannelErrorGeneric));
+
+    /// <summary>Localized omnichannel string <c>OmnichannelErrorNoPermission</c>.</summary>
+    public string OmnichannelErrorNoPermission => this.Get(nameof(this.OmnichannelErrorNoPermission));
+
+    /// <summary>Localized omnichannel string <c>OmnichannelErrorQuickReplyDuplicate</c>.</summary>
+    public string OmnichannelErrorQuickReplyDuplicate => this.Get(nameof(this.OmnichannelErrorQuickReplyDuplicate));
+
+    /// <summary>Localized omnichannel string <c>OmnichannelErrorQuickReplyInvalid</c>.</summary>
+    public string OmnichannelErrorQuickReplyInvalid => this.Get(nameof(this.OmnichannelErrorQuickReplyInvalid));
+
+    /// <summary>Localized omnichannel string <c>OmnichannelErrorTagDuplicate</c>.</summary>
+    public string OmnichannelErrorTagDuplicate => this.Get(nameof(this.OmnichannelErrorTagDuplicate));
+
+    /// <summary>Localized omnichannel string <c>OmnichannelErrorTagInvalid</c>.</summary>
+    public string OmnichannelErrorTagInvalid => this.Get(nameof(this.OmnichannelErrorTagInvalid));
+
+    /// <summary>Localized omnichannel string <c>OmnichannelErrorPhoneInvalid</c>.</summary>
+    public string OmnichannelErrorPhoneInvalid => this.Get(nameof(this.OmnichannelErrorPhoneInvalid));
+
+    /// <summary>Localized omnichannel string <c>OmnichannelErrorContactNotFound</c>.</summary>
+    public string OmnichannelErrorContactNotFound => this.Get(nameof(this.OmnichannelErrorContactNotFound));
+
+    /// <summary>Localized omnichannel string <c>OmnichannelQuickReplySharedToggle</c>.</summary>
+    public string OmnichannelQuickReplySharedToggle => this.Get(nameof(this.OmnichannelQuickReplySharedToggle));
+
+    /// <summary>Localized omnichannel string <c>OmnichannelLoadFailed</c>.</summary>
+    public string OmnichannelLoadFailed => this.Get(nameof(this.OmnichannelLoadFailed));
 }

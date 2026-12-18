@@ -62,11 +62,11 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         IWorkspaceSession session,
         IUIDispatcher dispatcher,
         LocalizationService localization,
+        IFilePickerService filePickerService,
         TimeProvider? time = null,
         Action? onBadgeCountsChanged = null,
         Func<Task<string?>>? clipboardTextProvider = null,
         Action<Guid, string, string>? onIncomingNotificationCandidate = null,
-        IFilePickerService? filePickerService = null,
         Func<Guid, Task>? onOpenMemberProfile = null,
         Func<string, Task>? clipboardTextWriter = null,
         Func<Task<IReadOnlyList<PickedMediaFile>>>? clipboardMediaProvider = null,
@@ -76,6 +76,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(dispatcher);
         ArgumentNullException.ThrowIfNull(localization);
+        ArgumentNullException.ThrowIfNull(filePickerService);
 
         _session = session;
         _dispatcher = dispatcher;
@@ -84,7 +85,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _onBadgeCountsChanged = onBadgeCountsChanged;
         _clipboardTextProvider = clipboardTextProvider;
         _onIncomingNotificationCandidate = onIncomingNotificationCandidate;
-        _filePickerService = filePickerService ?? new Nx.UI.Core.Platform.InMemoryFilePickerService();
+        _filePickerService = filePickerService;
         _onOpenMemberProfile = onOpenMemberProfile;
         _clipboardTextWriter = clipboardTextWriter;
         _clipboardImageWriter = clipboardImageWriter;
@@ -96,6 +97,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _session.LabelsChanged += this.OnSessionLabelsChanged;
         _session.OmnichannelLabelsChanged += this.OnSessionOmnichannelLabelsChanged;
         _session.OmnichannelConversationChanged += this.OnSessionOmnichannelConversationChanged;
+        _session.QuickRepliesChanged += this.OnSessionQuickRepliesChanged;
+        _session.OmnichannelPermissionsChanged += this.OnSessionOmnichannelPermissionsChanged;
+        _omniPermissions = _session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty;
         _session.ContactsChanged += this.OnSessionContactsChanged;
         _loc.LocaleChanged += this.OnLocaleChanged;
 
@@ -109,7 +113,11 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             _loc,
             () => this.GetRoomsForSection(WorkspaceSection.Omnichannel),
             this.OnOmnichannelLabelsOrFiltersChanged,
-            isOrganizationScoped: true);
+            isOrganizationScoped: true,
+            saveFailureText: status => this.OmnichannelErrorFor(status, OmnichannelErrorKind.Tag))
+        {
+            CanManage = _omniPermissions.CanAssign,
+        };
         this.ShareModal = new ShareMessageModalViewModel(
             _loc,
             this.ForwardMessageToRoomsCoreAsync);
@@ -793,10 +801,16 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private async Task LoadNetworkWorkspaceAsync(bool renderedFromCache, CancellationToken ct)
     {
         IReadOnlyList<ConversationRoomItem> rooms = await _session.LoadRoomsAsync(ct).ConfigureAwait(true);
-        IReadOnlyList<QuickReplyTemplate> replies = await _session.LoadQuickRepliesAsync(ct).ConfigureAwait(true);
+        LoadQuickRepliesResult repliesResult = await _session.LoadQuickRepliesAsync(ct).ConfigureAwait(true);
+        IReadOnlyList<QuickReplyTemplate> replies = repliesResult?.Templates ?? [];
+        if (repliesResult is not null && repliesResult.Status is not (OpStatus.Ok or OpStatus.Forbidden))
+        {
+            this.OmnichannelErrorText = _loc.OmnichannelLoadFailed;
+        }
         IReadOnlyList<ConversationLabelItem> labels = await _session.LoadLabelsAsync(ct).ConfigureAwait(true);
         IReadOnlyList<ConversationLabelItem> omnichannelLabels = await _session.LoadOmnichannelLabelsAsync(ct).ConfigureAwait(true);
 
+        this.ApplyOmnichannelPermissions(_session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty);
         _cache.ReplaceMetadata(rooms, replies);
         this.DrawerQuickReplies.ReplaceAll(replies);
         this.RebuildQuickReplyEntries(replies);
@@ -993,6 +1007,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _session.LabelsChanged -= this.OnSessionLabelsChanged;
         _session.OmnichannelLabelsChanged -= this.OnSessionOmnichannelLabelsChanged;
         _session.OmnichannelConversationChanged -= this.OnSessionOmnichannelConversationChanged;
+        _session.QuickRepliesChanged -= this.OnSessionQuickRepliesChanged;
+        _session.OmnichannelPermissionsChanged -= this.OnSessionOmnichannelPermissionsChanged;
         _session.ContactsChanged -= this.OnSessionContactsChanged;
         _loc.LocaleChanged -= this.OnLocaleChanged;
         await _session.DisposeAsync().ConfigureAwait(true);

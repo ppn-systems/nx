@@ -6,10 +6,8 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Core.Platform;
-using Nx.UI.Core.Preferences;
-using Nx.UI.Core.Services;
-using Nx.UI.Core.Storage;
+using Nx.UI.Showcase;
+using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Settings;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
@@ -28,7 +26,7 @@ public sealed class ContactsAndStrangersTests
         ShowcaseWorkspaceSession session = new(_time);
         await using (session.ConfigureAwait(true))
         {
-            WorkspaceViewModel vm = new(session, _dispatcher, _loc, _time);
+            WorkspaceViewModel vm = new(session, _dispatcher, _loc, new InMemoryFilePickerService(), _time);
             await using (vm.ConfigureAwait(true))
             {
                 await vm.InitializeAsync().ConfigureAwait(true);
@@ -102,7 +100,8 @@ public sealed class ContactsAndStrangersTests
                     new SimulatedStorageUsageService(_time),
                     _time,
                     static () => 0,
-                    static () => Task.CompletedTask);
+                    static () => Task.CompletedTask,
+                    new InMemoryStartupRegistrationService());
                 settings.PreferencesChanged += p => _ = vm.SetAllowStrangerMessagesPreferenceAsync(p.AllowStrangerMessages);
                 settings.AllowStrangerMessages = false;
 
