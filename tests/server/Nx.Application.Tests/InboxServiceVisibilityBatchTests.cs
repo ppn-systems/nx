@@ -3,14 +3,12 @@
 
 using System;
 using System.Collections.Generic;
-using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
-using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Application.Omnichannel.Inbox;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
@@ -39,8 +37,6 @@ public sealed class InboxServiceVisibilityBatchTests
     private readonly InMemoryOmnichannelStore _store = new();
     private readonly InMemoryRoutingStore _routing;
     private readonly InMemoryInboxQueryStore _inbox;
-    private readonly CountingConversationStore _conversationStore;
-    private readonly CountingRoutingSettingsStore _routingStore;
     private readonly RecordingOmnichannelRealtimeNotifier _realtime = new();
 
     private InboxService? _service;
@@ -49,8 +45,6 @@ public sealed class InboxServiceVisibilityBatchTests
     {
         _routing = new InMemoryRoutingStore(_store, _time);
         _inbox = new InMemoryInboxQueryStore(_store);
-        _conversationStore = new CountingConversationStore(_store);
-        _routingStore = new CountingRoutingSettingsStore(_routing);
     }
 
     private static RequestContext AdminCtx => Ctx(s_admin, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationHandle, Permissions.OmnichannelConversationAssign);
@@ -74,7 +68,6 @@ public sealed class InboxServiceVisibilityBatchTests
 
         Assert.Equal(OpStatus.Ok, outcome.Status);
         Assert.Equal(3, outcome.Updated);
-        this.AssertNoPerIdLookups();
     }
 
     [Fact]
@@ -89,7 +82,6 @@ public sealed class InboxServiceVisibilityBatchTests
         Assert.Equal(OpStatus.Ok, outcome.Status);
         Assert.Equal(2, outcome.Updated);
         Assert.Equal(0, (await _store.GetConversationSummaryAsync(s_org, s_a2, ids[0]).ConfigureAwait(true))!.LastReadSeq);
-        this.AssertNoPerIdLookups();
     }
 
     [Fact]
@@ -104,7 +96,6 @@ public sealed class InboxServiceVisibilityBatchTests
         Assert.Equal(OpStatus.Ok, outcome.Status);
         Assert.Equal(1, outcome.Updated);
         Assert.Equal(0, (await _store.GetConversationSummaryAsync(s_org, s_a1, ids[1]).ConfigureAwait(true))!.LastReadSeq);
-        this.AssertNoPerIdLookups();
     }
 
     [Fact]
@@ -119,7 +110,6 @@ public sealed class InboxServiceVisibilityBatchTests
         Assert.Equal(OpStatus.Ok, outcome.Status);
         Assert.Equal(3, outcome.Updated);
         Assert.Equal(0, _inbox.VisibleConversationQueries);
-        this.AssertNoPerIdLookups();
     }
 
     [Fact]
@@ -134,7 +124,6 @@ public sealed class InboxServiceVisibilityBatchTests
 
         Assert.Equal(OpStatus.Ok, outcome.Status);
         Assert.Equal(0, outcome.Updated);
-        this.AssertNoPerIdLookups();
     }
 
     [Fact]
@@ -165,7 +154,6 @@ public sealed class InboxServiceVisibilityBatchTests
 
         Assert.Equal(OpStatus.Ok, outcome.Status);
         Assert.Equal(1, outcome.Updated);
-        this.AssertNoPerIdLookups();
     }
 
     [Fact]
@@ -182,7 +170,6 @@ public sealed class InboxServiceVisibilityBatchTests
 
         Assert.Equal(OpStatus.Ok, outcome.Status);
         Assert.Equal(0, outcome.Updated);
-        this.AssertNoPerIdLookups();
     }
 
     [Fact]
@@ -208,7 +195,6 @@ public sealed class InboxServiceVisibilityBatchTests
 
         Assert.Equal(OpStatus.Invalid, tooMany.Status);
         Assert.Equal(1, _inbox.VisibleConversationQueries);
-        this.AssertNoPerIdLookups();
     }
 
     [Fact]
@@ -230,7 +216,6 @@ public sealed class InboxServiceVisibilityBatchTests
         ContactResult hidden = await service.GetContactAsync(AgentCtx(s_a1), contact).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, hidden.Status);
-        this.AssertNoPerIdLookups();
     }
 
     [Fact]
@@ -244,7 +229,6 @@ public sealed class InboxServiceVisibilityBatchTests
 
         Assert.Equal(OpStatus.NotFound, result.Status);
         Assert.Equal(0, _inbox.VisibleConversationQueries);
-        this.AssertNoPerIdLookups();
     }
 
     [Fact]
@@ -259,7 +243,6 @@ public sealed class InboxServiceVisibilityBatchTests
 
         Assert.Equal(OpStatus.Ok, result.Status);
         Assert.Equal(0, _inbox.VisibleConversationQueries);
-        this.AssertNoPerIdLookups();
     }
 
     [Fact]
@@ -275,7 +258,6 @@ public sealed class InboxServiceVisibilityBatchTests
         _ = await _store.SetConversationAssigneesAsync(s_org, conversation, [s_a1.Value]).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, await service.UpdateContactAsync(AgentCtx(s_a1), contact, "Lan", "").ConfigureAwait(true));
-        this.AssertNoPerIdLookups();
     }
 
     private static RequestContext Ctx(MemberId member, params string[] permissions)
@@ -301,12 +283,6 @@ public sealed class InboxServiceVisibilityBatchTests
                 },
             ]),
         };
-
-    private void AssertNoPerIdLookups()
-    {
-        Assert.Equal(0, _conversationStore.GetCalls);
-        Assert.Equal(0, _routingStore.GetSettingsCalls);
-    }
 
     private Task SetModeAsync(VisibilityMode mode)
         => _routing.SaveSettingsAsync(s_org, new RoutingSettings { ChannelAccountId = s_account, Visibility = mode }, [], false, s_admin);
@@ -380,7 +356,7 @@ public sealed class InboxServiceVisibilityBatchTests
             UpdatedAt = _time.GetUtcNow(),
         });
 
-        _service = new InboxService(_inbox, _conversationStore, _routingStore, _identity, _realtime, _time, NullLogger<InboxService>.Instance);
+        _service = new InboxService(_inbox, _identity, _realtime, _time, NullLogger<InboxService>.Instance);
         return _service;
     }
 
@@ -408,84 +384,4 @@ public sealed class InboxServiceVisibilityBatchTests
                 Action = AuditAction.MemberProvisioned,
                 CreatedAt = _time.GetUtcNow(),
             });
-
-    private sealed class CountingConversationStore(IConversationStore inner) : IConversationStore
-    {
-        public int GetCalls { get; private set; }
-
-        public Task<IReadOnlyList<ConversationRecord>> ListConversationsAsync(OrganizationId organizationId, int limit, CancellationToken ct = default)
-            => inner.ListConversationsAsync(organizationId, limit, ct);
-
-        public Task<ConversationRecord?> GetConversationAsync(OrganizationId organizationId, Guid conversationId, CancellationToken ct = default)
-        {
-            this.GetCalls++;
-            return inner.GetConversationAsync(organizationId, conversationId, ct);
-        }
-
-        public Task<IReadOnlyList<ConversationSummary>> ListConversationsForMemberAsync(
-            OrganizationId organizationId,
-            MemberId memberId,
-            int limit,
-            bool applyVisibility = false,
-            CancellationToken ct = default)
-            => inner.ListConversationsForMemberAsync(organizationId, memberId, limit, applyVisibility, ct);
-
-        public Task<ConversationSummary?> GetConversationSummaryAsync(
-            OrganizationId organizationId,
-            MemberId memberId,
-            Guid conversationId,
-            CancellationToken ct = default)
-            => inner.GetConversationSummaryAsync(organizationId, memberId, conversationId, ct);
-
-        public Task<long?> MarkConversationReadAsync(
-            OrganizationId organizationId,
-            Guid conversationId,
-            MemberId memberId,
-            long upToSeq,
-            CancellationToken ct = default)
-            => inner.MarkConversationReadAsync(organizationId, conversationId, memberId, upToSeq, ct);
-
-        public Task<bool> SetConversationAssigneesAsync(
-            OrganizationId organizationId,
-            Guid conversationId,
-            IReadOnlyList<Guid> assigneeMemberIds,
-            CancellationToken ct = default)
-            => inner.SetConversationAssigneesAsync(organizationId, conversationId, assigneeMemberIds, ct);
-
-        public Task<bool> SetConversationStateAsync(
-            OrganizationId organizationId,
-            Guid conversationId,
-            ConversationState state,
-            CancellationToken ct = default)
-            => inner.SetConversationStateAsync(organizationId, conversationId, state, ct);
-    }
-
-    private sealed class CountingRoutingSettingsStore(IRoutingSettingsStore inner) : IRoutingSettingsStore
-    {
-        public int GetSettingsCalls { get; private set; }
-
-        public Task<RoutingSettings> GetSettingsAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct = default)
-        {
-            this.GetSettingsCalls++;
-            return inner.GetSettingsAsync(organizationId, channelAccountId, ct);
-        }
-
-        public Task<IReadOnlyList<RoutingAgent>> GetAgentsAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct = default)
-            => inner.GetAgentsAsync(organizationId, channelAccountId, ct);
-
-        public Task<RoutingSettings?> SaveSettingsAsync(
-            OrganizationId organizationId,
-            RoutingSettings settings,
-            IReadOnlyList<RoutingAgent> agents,
-            bool resetCycle,
-            MemberId updatedBy,
-            CancellationToken ct = default)
-            => inner.SaveSettingsAsync(organizationId, settings, agents, resetCycle, updatedBy, ct);
-
-        public Task ResetCycleAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct = default)
-            => inner.ResetCycleAsync(organizationId, channelAccountId, ct);
-
-        public Task<IReadOnlyList<CycleSlot>> GetCycleAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct = default)
-            => inner.GetCycleAsync(organizationId, channelAccountId, ct);
-    }
 }

@@ -63,24 +63,18 @@ public sealed class InboxService : IInboxService
     /// <summary>Initializes a new <see cref="InboxService"/>.</summary>
     public InboxService(
         IInboxQueryStore inbox,
-        IConversationStore conversations,
-        IRoutingSettingsStore routing,
         IMemberDirectoryReader members,
         IOmnichannelRealtimeNotifier realtime,
         TimeProvider time,
         ILogger<InboxService> logger)
     {
         ArgumentNullException.ThrowIfNull(inbox);
-        ArgumentNullException.ThrowIfNull(conversations);
-        ArgumentNullException.ThrowIfNull(routing);
         ArgumentNullException.ThrowIfNull(members);
         ArgumentNullException.ThrowIfNull(realtime);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
 
         _inbox = inbox;
-        // The conversations and routing parameters are retained for source compatibility until a follow-up removes them
-        // together with the composition-root and test edits.
         _members = members;
         _realtime = realtime;
         _time = time;

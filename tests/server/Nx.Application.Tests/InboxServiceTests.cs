@@ -294,7 +294,7 @@ public sealed class InboxServiceTests
             UpdatedAt = _time.GetUtcNow(),
         });
 
-        _service = new InboxService(_inbox, _store, _routing, _identity, _realtime, _time, NullLogger<InboxService>.Instance);
+        _service = new InboxService(_inbox, _identity, _realtime, _time, NullLogger<InboxService>.Instance);
         return _service;
     }
 
