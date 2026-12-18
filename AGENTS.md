@@ -35,8 +35,8 @@ There is `Nx.sln` at root containing production projects only (no `tests/`), plu
 - `ui/`: `Nx.UI.{Core,ViewModels,Components}`
 - `client/`: `Nx.Socket`
 - `app/`: `Nx.{Shell,Desktop,Android,iOS}`
-- `wasm/`: `Nx.Admin`, `Nx.Admin.Core`
-- `tests/`: `architecture/Nx.Architecture.Tests`, `contracts/Nx.Contracts.Tests`, `server/Nx.{Application,Host}.Tests`, `client/Nx.Socket.Tests`, `app/Nx.UI.Tests`, `wasm/Nx.Admin.Tests`
+- `wasm/`: `Nx.Web`, `Nx.Web.ViewModels`
+- `tests/`: `architecture/Nx.Architecture.Tests`, `contracts/Nx.Contracts.Tests`, `server/Nx.{Application,Host}.Tests`, `client/Nx.Socket.Tests`, `app/Nx.UI.Tests`, `wasm/Nx.Web.Tests`
 
 Never reference or depend on external legacy systems, their paths, ADRs, or opcode numbers.
 

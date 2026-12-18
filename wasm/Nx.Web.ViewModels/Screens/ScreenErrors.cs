@@ -1,0 +1,55 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
+
+namespace Nx.Web.ViewModels.Screens;
+
+/// <summary>
+/// Maps server outcomes to localization resource keys. Screens never show server text.
+/// </summary>
+public static class ScreenErrors
+{
+    /// <summary>Resource key shown when the request could not be sent or answered.</summary>
+    public const string Network = "Error_Network";
+
+    /// <summary>Maps a failed <see cref="OpStatus"/> to a resource key.</summary>
+    public static string ForStatus(OpStatus status)
+        => status switch
+        {
+            OpStatus.Ok => "Error_Generic",
+            OpStatus.Unauthorized => "Error_Unauthorized",
+            OpStatus.Forbidden => "Error_Forbidden",
+            OpStatus.NotFound => "Error_NotFound",
+            OpStatus.Invalid => "Error_Invalid",
+            OpStatus.Conflict => "Error_Conflict",
+            OpStatus.RateLimited => "Error_RateLimited",
+            OpStatus.Unavailable => "Error_Unavailable",
+            OpStatus.Fault => "Error_Generic",
+            _ => "Error_Generic",
+        };
+
+    /// <summary>Maps a sign-in failure to a distinct resource key.</summary>
+    public static string ForAuthFailure(IdentityAuthFailure failure)
+        => failure switch
+        {
+            IdentityAuthFailure.None => "Login_Error_Generic",
+            IdentityAuthFailure.InvalidRequest => "Login_Error_InvalidRequest",
+            IdentityAuthFailure.NotProvisioned => "Login_Error_NotProvisioned",
+            IdentityAuthFailure.InvalidCredentials => "Login_Error_InvalidCredentials",
+            IdentityAuthFailure.AccountDisabled => "Login_Error_AccountDisabled",
+            IdentityAuthFailure.OrganizationSuspended => "Login_Error_OrganizationSuspended",
+            IdentityAuthFailure.SessionExpired => "Login_Error_SessionExpired",
+            IdentityAuthFailure.SessionRevoked => "Login_Error_SessionRevoked",
+            IdentityAuthFailure.RateLimited => "Login_Error_RateLimited",
+            IdentityAuthFailure.PasswordChangeRequired => "Login_Error_PasswordChangeRequired",
+            IdentityAuthFailure.InsufficientRolePriority => "Login_Error_InsufficientRolePriority",
+            _ => "Login_Error_Generic",
+        };
+
+    /// <summary>Returns whether <paramref name="ex"/> is a failure to exchange a request (not caller cancellation).</summary>
+    public static bool IsTransport(Exception ex)
+        => ex is not (OutOfMemoryException or OperationCanceledException);
+}

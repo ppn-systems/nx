@@ -30,8 +30,8 @@
     <Project Path="../app/Nx.Shell/Nx.Shell.csproj" />
   </Folder>
   <Folder Name="/wasm/">
-    <Project Path="../wasm/Nx.Admin.Core/Nx.Admin.Core.csproj" />
-    <Project Path="../wasm/Nx.Admin/Nx.Admin.csproj" />
+    <Project Path="../wasm/Nx.Web.ViewModels/Nx.Web.ViewModels.csproj" />
+    <Project Path="../wasm/Nx.Web/Nx.Web.csproj" />
   </Folder>
   <Folder Name="/client/">
     <Project Path="../client/Nx.Socket/Nx.Socket.csproj" />
@@ -55,7 +55,7 @@
     <Project Path="client/Nx.Socket.Tests/Nx.Socket.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/wasm/">
-    <Project Path="wasm/Nx.Admin.Tests/Nx.Admin.Tests.csproj" />
+    <Project Path="wasm/Nx.Web.Tests/Nx.Web.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/app/">
     <Project Path="app/Nx.UI.Tests/Nx.UI.Tests.csproj" />

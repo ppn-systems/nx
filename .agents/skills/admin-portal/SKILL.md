@@ -2,7 +2,7 @@
 name: admin-portal
 description: >-
   Use when creating or changing the Blazor WebAssembly organization admin portal under wasm/
-  (Nx.Admin, Nx.Admin.Core): scope (administration only), project layout, server configuration and key
+  (Nx.Web, Nx.Web.ViewModels): scope (administration only), project layout, server configuration and key
   pinning, the persistent session vault and cross-tab token rotation, restore/reconnect rules, the
   Content-Security-Policy and cache headers, the service worker (shell-first install, background warm),
   silent update on a new deploy, the first-load splash, and the Playwright browser proof.
@@ -21,10 +21,10 @@ description: >-
 
 | Path | Holds |
 |:--|:--|
-| `wasm/Nx.Admin.Core` | Session logic and screen state (no Blazor, no JS): `AdminSession`, `PermissionSet`, `ISessionVault`, `ICrossTabLock`, `Screens/*` |
-| `wasm/Nx.Admin` | `Microsoft.NET.Sdk.BlazorWebAssembly`: `Program.cs`, Razor pages and layout, `Services/*` (JS interop), `Resources/Strings*.resx`, `wwwroot/` |
-| `tests/wasm/Nx.Admin.Tests` | xUnit tests with in-memory vault and lock and NSubstitute sessions |
-| `wasm/Nx.Admin/e2e/smoke.mjs` | Playwright proof against a real `Nx.Host` and PostgreSQL (not run in CI) |
+| `wasm/Nx.Web.ViewModels` | Session logic and screen state (no Blazor, no JS): `AdminSession`, `PermissionSet`, `ISessionVault`, `ICrossTabLock`, `Screens/*` |
+| `wasm/Nx.Web` | `Microsoft.NET.Sdk.BlazorWebAssembly`: `Program.cs`, Razor pages and layout, `Services/*` (JS interop), `Resources/Strings*.resx`, `wwwroot/` |
+| `tests/wasm/Nx.Web.Tests` | xUnit tests with in-memory vault and lock and NSubstitute sessions |
+| `wasm/Nx.Web/e2e/smoke.mjs` | Playwright proof against a real `Nx.Host` and PostgreSQL (not run in CI) |
 
 Type names carry no `Nx` prefix. Local build: `-p:EnableSourceLink=false -p:EnableSourceControlManagerQueries=false` is only needed on a clone whose git object format SourceLink cannot read.
 
@@ -56,7 +56,7 @@ CSP: `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'
 
 - `service-worker.published.js`: `install` caches only `index.html` (rebuilt without a redirect when the host redirects), then `skipWaiting`. `activate` claims clients; the worker warms the rest of the manifest 4 at a time when the page sends `WARM` (idle) or after 30 s, copying unchanged assets from the previous deploy's cache. Navigations get the cached shell; manifest assets are cache first with write-through. `appsettings*.json`, `version.json`, `service-worker*.js` are never cached. ICU shards and satellite `*.resources.wasm` are cached on first use. Bump `REVISION` when the fetch routing changes.
 - `update.js`: build id `dev` disables every check. `version.json` is polled (`no-store`, 10 s timeout, one in flight) at start, 3 s after visible/online, every 10 minutes. A different build triggers `registration.update()`, reload on `controllerchange`, or after 15 s unregister the worker, delete `nx-admin-*` caches and reload. One forced reload per build id per tab (`sessionStorage` guard); deferred while `nxUpdate.setBusy` reports an open dialog or request. A `WireHello` version mismatch takes the same path. A failed check never reloads.
-- The build id is stamped at publish: `dotnet publish wasm/Nx.Admin -p:AdminBuildId=<id>`. The stamp target rewrites the tracked `wwwroot/index.html` and `wwwroot/version.json` in place, so restore them afterwards (the smoke script does).
+- The build id is stamped at publish: `dotnet publish wasm/Nx.Web -p:AdminBuildId=<id>`. The stamp target rewrites the tracked `wwwroot/index.html` and `wwwroot/version.json` in place, so restore them afterwards (the smoke script does).
 
 ## Splash
 
@@ -64,4 +64,4 @@ CSP: `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'
 
 ## Proof
 
-`node wasm/Nx.Admin/e2e/smoke.mjs` must print `SMOKE PASSED` before a portal change is reported done.
+`node wasm/Nx.Web/e2e/smoke.mjs` must print `SMOKE PASSED` before a portal change is reported done.

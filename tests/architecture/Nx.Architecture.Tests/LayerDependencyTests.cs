@@ -58,8 +58,8 @@ public sealed partial class LayerDependencyTests
         ["Nx.Desktop"] = ["Nx.Shell"],
         ["Nx.Android"] = ["Nx.Shell"],
         ["Nx.iOS"] = ["Nx.Shell"],
-        ["Nx.Admin.Core"] = ["Nx.Socket"],
-        ["Nx.Admin"] = ["Nx.Admin.Core"],
+        ["Nx.Web.ViewModels"] = ["Nx.Socket"],
+        ["Nx.Web"] = ["Nx.Web.ViewModels"],
     };
 
     private static readonly (string PackagePrefix, string[] AllowedProjects)[] s_quarantinedPackages =

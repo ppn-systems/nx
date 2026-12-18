@@ -1,0 +1,65 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Globalization;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.JSInterop;
+using Nx.Web.ViewModels.Abstractions;
+using Nx.Web.ViewModels.Configuration;
+using Nx.Web.ViewModels.Session;
+using Nx.Web.Services;
+
+namespace Nx.Web;
+
+internal static class Program
+{
+    private static async Task Main(string[] args)
+    {
+        WebAssemblyHostBuilder builder = WebAssemblyHostBuilder.CreateDefault(args);
+        builder.RootComponents.Add<App>("#app");
+
+        WebAssemblyHostConfiguration configuration = builder.Configuration;
+        ServerOptions server = new()
+        {
+            WebSocketUrl = configuration["Server:WebSocketUrl"] ?? string.Empty,
+            PublicKeyHex = configuration["Server:PublicKeyHex"] ?? string.Empty,
+            OrganizationSlug = configuration["Server:OrganizationSlug"] ?? string.Empty,
+            Unavailable = string.Equals(configuration["Server:Unavailable"], "true", StringComparison.Ordinal),
+        };
+
+        BuildInfo build = new();
+        _ = builder.Services.AddSingleton(server);
+        _ = builder.Services.AddSingleton(build);
+        _ = builder.Services.AddSingleton(TimeProvider.System);
+        _ = builder.Services.AddLocalization(static options => options.ResourcesPath = "Resources");
+        _ = builder.Services.AddSingleton<ISessionVault, BrowserSessionVault>();
+        _ = builder.Services.AddSingleton<ICrossTabLock, BrowserCrossTabLock>();
+        _ = builder.Services.AddSingleton<ISocketSessionFactory, SocketSessionFactory>();
+        _ = builder.Services.AddSingleton(static sp => new AdminSession(
+            sp.GetRequiredService<ServerOptions>(),
+            new Uri(sp.GetRequiredService<NavigationManager>().BaseUri).Host,
+            sp.GetRequiredService<ISocketSessionFactory>(),
+            sp.GetRequiredService<ISessionVault>(),
+            sp.GetRequiredService<ICrossTabLock>(),
+            sp.GetRequiredService<TimeProvider>()));
+        _ = builder.Services.AddSingleton<UpdateBridge>();
+
+        WebAssemblyHost host = builder.Build();
+
+        IJSRuntime js = host.Services.GetRequiredService<IJSRuntime>();
+        build.Id = await js.InvokeAsync<string>("nxUpdate.build").ConfigureAwait(false);
+        string language = await js.InvokeAsync<string>("nxSession.getLanguage").ConfigureAwait(false);
+        CultureInfo culture = CultureInfo.GetCultureInfo(string.Equals(language, "en", StringComparison.Ordinal) ? "en-US" : "vi-VN");
+        CultureInfo.DefaultThreadCurrentCulture = culture;
+        CultureInfo.DefaultThreadCurrentUICulture = culture;
+
+        // Construct the bridge eagerly so a wire-version mismatch always reaches update.js.
+        _ = host.Services.GetRequiredService<UpdateBridge>();
+
+        await host.RunAsync().ConfigureAwait(false);
+    }
+}
