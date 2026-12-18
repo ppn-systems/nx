@@ -39,6 +39,9 @@
     <Project Path="server/Nx.Application.Tests/Nx.Application.Tests.csproj" />
     <Project Path="server/Nx.Host.Tests/Nx.Host.Tests.csproj" />
   </Folder>
+  <Folder Name="/tests/satellites/">
+    <Project Path="satellites/Nx.Sidecar.Tests/Nx.Sidecar.Tests.csproj" />
+  </Folder>
   <Folder Name="/tests/app/">
     <Project Path="app/Nx.Socket.Tests/Nx.Socket.Tests.csproj" />
     <Project Path="app/Nx.UI.Tests/Nx.UI.Tests.csproj" />

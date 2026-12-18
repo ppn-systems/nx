@@ -10,6 +10,7 @@ using Nx.Abstractions.Storage;
 using Nx.Infrastructure.Storage;
 using Nx.Sidecar.Configuration;
 using Nx.Sidecar.Endpoints;
+using Nx.Sidecar.Storage;
 using Nx.Sidecar.Internal;
 using Nx.Sidecar.Serialization;
 
@@ -40,6 +41,11 @@ public sealed class Program
         if (!string.IsNullOrWhiteSpace(options.StorageTicketSecret))
         {
             _ = builder.Services.AddSingleton<IStorageTicketSigner>(new HmacKeccakStorageTicketSigner(options.StorageTicketSecret));
+        }
+
+        if (options.HasS3Configured)
+        {
+            _ = builder.Services.AddSingleton<IObjectUrlPresigner>(static sp => new AwsS3ObjectUrlPresigner(sp.GetRequiredService<SidecarOptions>()));
         }
 
         WebApplication app = builder.Build();
