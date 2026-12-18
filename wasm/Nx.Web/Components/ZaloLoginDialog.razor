@@ -1,0 +1,120 @@
+@implements IDisposable
+@inject ChannelAccountsScreen Screen
+@inject ToastService Toasts
+@inject IStringLocalizer<Strings> L
+
+@if (Flow.IsOpen)
+{
+    <div class="backdrop">
+        <div class="dialog dialog--md" role="dialog" aria-modal="true" aria-labelledby="zalo-login-title">
+            <div class="dialog__header">
+                <h2 id="zalo-login-title">@(Flow.TargetAccountId == Guid.Empty ? L["Channels_Login_TitleAdd"].Value : string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Channels_Login_TitleRelogin"].Value, Flow.TargetDisplayName))</h2>
+            </div>
+            <div class="dialog__body">
+                <div id="zalo-login-status" aria-live="polite">
+                    @switch (Flow.Phase)
+                    {
+                        case ZaloLoginPhase.Warning:
+                            <div class="stack">
+                                <p>@L["Channels_Login_Warning_1"]</p>
+                                <p>@L["Channels_Login_Warning_2"]</p>
+                                <p>@L["Channels_Login_Warning_3"]</p>
+                                <label class="check">
+                                    <input id="zalo-ack" type="checkbox" checked="@Flow.Acknowledged" @onchange="OnAck" />
+                                    <span>@L["Channels_Login_Ack"]</span>
+                                </label>
+                            </div>
+                            break;
+                        case ZaloLoginPhase.Starting:
+                            <div class="stack">
+                                <p>@L["Channels_Login_Starting"]</p>
+                                <span class="skeleton skeleton--row"></span>
+                            </div>
+                            break;
+                        case ZaloLoginPhase.Pending:
+                            <div class="stack">
+                                @if (Flow.QrDataUri is not null)
+                                {
+                                    <img id="zalo-qr" class="qr" src="@Flow.QrDataUri" alt="@L["Channels_Login_QrAlt"]" width="240" height="240" />
+                                }
+                                else
+                                {
+                                    <span class="skeleton skeleton--row"></span>
+                                }
+                                <ol>
+                                    <li>@L["Channels_Login_Step_1"]</li>
+                                    <li>@L["Channels_Login_Step_2"]</li>
+                                    <li>@L["Channels_Login_Step_3"]</li>
+                                </ol>
+                                <p class="field__help">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Channels_Login_ExpiresIn"].Value, Flow.SecondsLeft)</p>
+                            </div>
+                            break;
+                        case ZaloLoginPhase.Scanned:
+                            <p>@L["Channels_Login_Scanned"]</p>
+                            break;
+                        case ZaloLoginPhase.Connected:
+                            <p>@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Channels_Login_Connected"].Value, Flow.ConnectedName)</p>
+                            break;
+                        case ZaloLoginPhase.Failed:
+                            <p class="error" role="alert">@L[Flow.ErrorKey ?? "Channels_Login_Failed"]</p>
+                            break;
+                        case ZaloLoginPhase.Expired:
+                        case ZaloLoginPhase.Declined:
+                        case ZaloLoginPhase.Cancelled:
+                        case ZaloLoginPhase.NoResponse:
+                        case ZaloLoginPhase.ConnectionLost:
+                            <p class="error" role="alert">@L["Channels_Login_" + Flow.Phase]</p>
+                            break;
+                    }
+                </div>
+            </div>
+            <div class="dialog__footer">
+                @if (Flow.Phase != ZaloLoginPhase.Connected)
+                {
+                    <button id="zalo-close" type="button" class="btn btn--secondary" @onclick="Flow.CloseAsync">@L["Common_Close"]</button>
+                }
+                @if (Flow.Phase == ZaloLoginPhase.Warning)
+                {
+                    <button id="zalo-start" type="button" class="btn btn--primary" disabled="@(!Flow.Acknowledged)" @onclick="Flow.StartAsync">@L["Channels_Login_Start"]</button>
+                }
+                else if (Flow.Phase == ZaloLoginPhase.Connected)
+                {
+                    <button id="zalo-done" type="button" class="btn btn--primary" @onclick="Flow.CloseAsync">@L["Channels_Login_Done"]</button>
+                }
+                else if (Flow.Phase is ZaloLoginPhase.Expired or ZaloLoginPhase.Declined or ZaloLoginPhase.Failed or ZaloLoginPhase.Cancelled or ZaloLoginPhase.NoResponse or ZaloLoginPhase.ConnectionLost)
+                {
+                    <button id="zalo-retry" type="button" class="btn btn--primary" @onclick="Flow.RetryAsync">@L["Channels_Login_Retry"]</button>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private ZaloLoginFlow Flow => Screen.ZaloLogin;
+    private ZaloLoginPhase _previous;
+
+    protected override void OnInitialized()
+    {
+        _previous = Flow.Phase;
+        Flow.Changed += OnChanged;
+    }
+
+    private void OnAck(ChangeEventArgs e) => Flow.Acknowledged = e.Value is true;
+
+    private void OnChanged()
+    {
+        _ = InvokeAsync(() =>
+        {
+            if (Flow.Phase == ZaloLoginPhase.Connected && _previous != ZaloLoginPhase.Connected)
+            {
+                Toasts.Show(ToastKind.Success, "Toast_ChannelConnected");
+            }
+
+            _previous = Flow.Phase;
+            StateHasChanged();
+        });
+    }
+
+    public void Dispose() => Flow.Changed -= OnChanged;
+}

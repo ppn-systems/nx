@@ -72,12 +72,16 @@ the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/CspGuardTests.cs`
 | `ToastHost` + `ToastService` (Razor / C#) | `ToastHost` sits once in the shell. `Toasts.Show(ToastKind.Success, "Toast_Key")` (key resolved from both resx files, auto-dismiss after 5 s) | `@inject ToastService Toasts` … `Toasts.Show(ToastKind.Success, "Toast_RoleDeleted");` |
 | `.toast-region` `.toast--success\|--error\|--info` | CSS behind `ToastHost` (`aria-live="polite"`) | rendered by `ToastHost` |
 | `.pager` | "Load more" bar under a table; the button uses `btn--secondary` and `is-loading` | `<div class="pager"><button class="btn btn--secondary">Tải thêm</button></div>` |
+| `.notice` `--warning` `--info` | Bordered message strip (the shell's re-login notice, in-page warnings and "changed elsewhere" hints); use `role="alert"` for a problem, `role="status"` for a hint | `<div class="notice notice--warning" role="alert">…</div>` |
+| `.nav__badge` | Count pill at the right end of a navigation link (`aria-label` names what is counted) | `<span class="nav__badge" aria-label="…">2</span>` |
+| `.qr` | 264 px white square for the Zalo login QR (`<img>` only; stays white in dark mode because a QR needs dark on light) | `<img id="zalo-qr" class="qr" src="data:image/png;base64,…" alt="…" width="240" height="240" />` |
+| `table.grid.grid--compact` | Narrow table (2–3 columns) whose action cell wraps buttons, so it fits 390 px without horizontal scroll. |
 | `.page-header`, `.page-header__actions` | Title row with optional actions | `<div class="page-header"><h1>Title</h1><div class="page-header__actions">…</div></div>` |
 | `.card` | Surface panel (`.card--flush` removes padding) | `<section class="card">…</section>` |
 | `.stack` `.stack--sm\|--lg`, `.cluster` `--end\|--between`, `.toolbar` | Spacing helpers | `<div class="stack"><p>…</p><p>…</p></div>` |
 
 Navigation icons are `mask-image` files `wwwroot/img/nav-*.svg`, selected by link `href` in `layout.css`. Below 900 px the sidebar
-becomes a top bar with a horizontally scrollable link row.
+becomes a top bar with a horizontally scrollable link row (below 480 px the links wrap instead, so none is cut).
 
 ## Adding a page
 

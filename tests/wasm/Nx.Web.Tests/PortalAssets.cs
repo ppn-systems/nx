@@ -25,6 +25,23 @@ internal static class PortalAssets
     public static IEnumerable<string> RazorFiles()
         => Directory.EnumerateFiles(Path.Combine(s_root, "wasm", "Nx.Web"), "*.razor", SearchOption.AllDirectories);
 
+    /// <summary>Enumerates every hand-written <c>.cs</c> and <c>.razor</c> file under <c>wasm/</c> (no build output).</summary>
+    public static IEnumerable<string> WasmSourceFiles()
+    {
+        string wasm = Path.Combine(s_root, "wasm");
+        foreach (string file in Directory.EnumerateFiles(wasm, "*.*", SearchOption.AllDirectories))
+        {
+            bool source = file.EndsWith(".cs", StringComparison.Ordinal) || file.EndsWith(".razor", StringComparison.Ordinal);
+            string relative = Path.GetRelativePath(wasm, file);
+            bool build = relative.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal)
+                || relative.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar, StringComparison.Ordinal);
+            if (source && !build)
+            {
+                yield return file;
+            }
+        }
+    }
+
     public static IEnumerable<string> WwwrootFiles(string pattern)
         => Directory.EnumerateFiles(Path.Combine(s_root, "wasm", "Nx.Web", "wwwroot"), pattern, SearchOption.AllDirectories);
 

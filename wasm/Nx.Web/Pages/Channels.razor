@@ -1,0 +1,163 @@
+@page "/channels"
+@implements IDisposable
+@inject ChannelAccountsScreen Screen
+@inject UpdateBridge Updates
+@inject IStringLocalizer<Strings> L
+@using Nx.Contracts.Omnichannel
+@using Nx.Socket.Omnichannel
+@using Nx.Web.ViewModels.Text
+
+<div class="page-header">
+    <h1>@L["Channels_Title"]</h1>
+    @if (Screen.CanManage)
+    {
+        <div class="page-header__actions">
+            <button id="channels-add" class="btn btn--primary" type="button" @onclick="OpenAdd">@L["Channels_AddZalo"]</button>
+        </div>
+    }
+</div>
+
+@if (Screen.ErrorKey is not null && Screen.Rows.Count > 0)
+{
+    <div class="notice notice--warning" role="alert">@L[Screen.ErrorKey]</div>
+}
+
+<div class="table-wrap">
+    <table class="grid grid--compact" id="channels-table">
+        <thead>
+            <tr>
+                <th>@L["Channels_Col_Name"]</th>
+                <th>@L["Channels_Col_State"]</th>
+                <th><span class="visually-hidden">@L["Channels_Col_Actions"]</span></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (ChannelAccountSnapshot row in Screen.Rows)
+            {
+                (string modifier, string labelKey) = ChannelAccountsScreen.StateBadge(row.State);
+                string? reasonKey = ChannelAccountsScreen.ReasonKey(row.StateReason);
+                <tr @key="row.ChannelAccountId">
+                    <td class="channel-name">
+                        @row.DisplayName
+                        <p class="field__help">@(row.Kind == ChannelKind.FacebookPage ? L["Channels_Kind_Messenger"] : L["Channels_Kind_Zalo"])</p>
+                    </td>
+                    <td>
+                        <span class="@("badge badge--" + modifier)">@L[labelKey]</span>
+                        @if (reasonKey is not null)
+                        {
+                            <p class="field__help">@L[reasonKey]</p>
+                        }
+                        @if (ChannelAccountsScreen.NeedsUnavailableRelogin(row))
+                        {
+                            <p class="field__help">@L["Channels_ReloginUnavailable"]</p>
+                        }
+                        <p class="field__help">@(row.LastConnectedAtUnixMs == 0 ? L["Channels_NeverConnected"].Value : string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Channels_LastConnected"].Value, TimeText.Format(row.LastConnectedAtUnixMs, TimeZoneInfo.Local)))</p>
+                    </td>
+                    <td class="actions">
+                        @if (Screen.CanManage && ChannelAccountsScreen.CanRelogin(row))
+                        {
+                            <button type="button" class="btn btn--primary btn--sm act-relogin" disabled="@Screen.IsBusy" @onclick="() => OpenRelogin(row)">@L["Channels_Relogin"]</button>
+                        }
+                        @if (Screen.CanManage && ChannelAccountsScreen.CanReconnect(row))
+                        {
+                            <button type="button" class="btn btn--secondary btn--sm act-reconnect" disabled="@Screen.IsBusy" @onclick="() => ReconnectAsync(row)">@L["Channels_Reconnect"]</button>
+                        }
+                        <a class="btn btn--secondary btn--sm act-routing" href="@("channels/" + row.ChannelAccountId.ToString("D") + "/routing")">@L["Channels_Routing"]</a>
+                        @if (Screen.CanManage && ChannelAccountsScreen.CanDisconnect(row))
+                        {
+                            <button type="button" class="btn btn--danger btn--sm act-disconnect" disabled="@Screen.IsBusy" @onclick="() => _pendingDisconnect = row">@L["Channels_Disconnect"]</button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    @if (Screen.IsLoading && Screen.Rows.Count == 0)
+    {
+        <div class="state state--loading" role="status" aria-label="@L["State_Loading"]">
+            <span class="skeleton skeleton--row"></span>
+            <span class="skeleton skeleton--row"></span>
+        </div>
+    }
+    else if (Screen.IsForbidden)
+    {
+        <div class="state state--error" role="alert">
+            <p class="state__title">@L["Error_Forbidden"]</p>
+        </div>
+    }
+    else if (Screen.ErrorKey is not null && Screen.Rows.Count == 0)
+    {
+        <div class="state state--error" role="alert">
+            <p class="state__title">@L[Screen.ErrorKey]</p>
+            <button type="button" class="btn btn--secondary btn--sm" @onclick="RetryAsync">@L["State_Retry"]</button>
+        </div>
+    }
+    else if (!Screen.IsLoading && Screen.Rows.Count == 0)
+    {
+        <div class="state state--empty">
+            <p class="state__title">@L["Channels_Empty"]</p>
+            <p>@L["Channels_Empty_Hint"]</p>
+        </div>
+    }
+</div>
+
+@if (_pendingDisconnect is { } pending)
+{
+    <div class="backdrop">
+        <div class="dialog dialog--sm dialog--confirm" role="alertdialog" aria-modal="true" aria-labelledby="channel-disconnect-text">
+            <div class="dialog__body">
+                <p id="channel-disconnect-text">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Channels_Disconnect_Confirm"].Value, pending.DisplayName)</p>
+            </div>
+            <div class="dialog__footer">
+                <button type="button" class="btn btn--secondary" @onclick="() => _pendingDisconnect = null">@L["Common_Cancel"]</button>
+                <button id="channel-disconnect-confirm" class="@("btn btn--danger btn--solid" + (Screen.IsBusy ? " is-loading" : string.Empty))" type="button" disabled="@Screen.IsBusy" aria-busy="@(Screen.IsBusy ? "true" : "false")" @onclick="DisconnectAsync">@L["Channels_Disconnect"]</button>
+            </div>
+        </div>
+    </div>
+}
+
+<ZaloLoginDialog />
+
+@code {
+    private ChannelAccountSnapshot? _pendingDisconnect;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Screen.Changed += OnChanged;
+        // The shell already attached; a direct load makes the page current when it is opened.
+        await Screen.SyncAsync();
+        if (Screen.Rows.Count == 0 && !Screen.IsLoading && Screen.ErrorKey is null)
+        {
+            await Screen.LoadAsync();
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+        => await Updates.SetBusyAsync("channels", Screen.IsBusy || Screen.ZaloLogin.IsOpen);
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private void OpenAdd() => Screen.ZaloLogin.Open(Guid.Empty, string.Empty);
+
+    private void OpenRelogin(ChannelAccountSnapshot row) => Screen.ZaloLogin.Open(row.ChannelAccountId, row.DisplayName);
+
+    private async Task ReconnectAsync(ChannelAccountSnapshot row) => _ = await Screen.ReconnectAsync(row);
+
+    private async Task DisconnectAsync()
+    {
+        if (_pendingDisconnect is { } row)
+        {
+            _ = await Screen.DisconnectAsync(row);
+            _pendingDisconnect = null;
+        }
+    }
+
+    private Task RetryAsync() => Screen.LoadAsync();
+
+    public void Dispose()
+    {
+        Screen.Changed -= OnChanged;
+        _ = Screen.ZaloLogin.CloseAsync();
+        _ = Updates.SetBusyAsync("channels", false);
+    }
+}

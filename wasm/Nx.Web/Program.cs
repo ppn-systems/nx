@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
 using Nx.Web.ViewModels.Abstractions;
 using Nx.Web.ViewModels.Configuration;
+using Nx.Web.ViewModels.Screens;
 using Nx.Web.ViewModels.Session;
 using Nx.Web.Services;
 
@@ -46,6 +47,11 @@ internal static class Program
             sp.GetRequiredService<ISessionVault>(),
             sp.GetRequiredService<ICrossTabLock>(),
             sp.GetRequiredService<TimeProvider>()));
+        _ = builder.Services.AddSingleton(static sp =>
+        {
+            AdminSession session = sp.GetRequiredService<AdminSession>();
+            return new ChannelAccountsScreen(() => session.Omnichannel, session.Can, sp.GetRequiredService<TimeProvider>());
+        });
         _ = builder.Services.AddSingleton<UpdateBridge>();
         _ = builder.Services.AddScoped<ToastService>();
 

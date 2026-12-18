@@ -18,6 +18,7 @@ import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { deflateSync } from 'node:zlib';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -119,6 +120,136 @@ async function startPostgres() {
 
 function psql(pg, database, sql) {
     return run('psql', ['-h', '127.0.0.1', '-p', String(pg.port), '-U', pg.user, '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql]);
+}
+
+
+// Channel accounts (prompt 40): the smoke runs no Zalo connector, so it plays the connector's part through the
+// database exactly as the real one does (command rows plus pg_notify), and draws a stand-in QR image.
+
+function psqlScalar(pg, database, sql) {
+    return run('psql', ['-h', '127.0.0.1', '-p', String(pg.port), '-U', pg.user, '-d', database, '-t', '-A', '-v', 'ON_ERROR_STOP=1', '-c', sql]).trim();
+}
+
+function crc32(buffer) {
+    let crc = 0xffffffff;
+    for (const byte of buffer) {
+        crc ^= byte;
+        for (let k = 0; k < 8; k += 1) { crc = crc & 1 ? (crc >>> 1) ^ 0xedb88320 : crc >>> 1; }
+    }
+    return (crc ^ 0xffffffff) >>> 0;
+}
+
+function pngChunk(type, data) {
+    const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(data.length);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(body));
+    return Buffer.concat([length, body, crc]);
+}
+
+// A 33x33-module grayscale PNG that looks like a QR code (finder squares plus pseudo-random modules); it does not scan.
+function standInQrPngBase64() {
+    const modules = 33;
+    const scale = 8;
+    const size = modules * scale;
+    const dark = (x, y) => {
+        const finder = (fx, fy) => {
+            const dx = x - fx;
+            const dy = y - fy;
+            if (dx < 0 || dy < 0 || dx > 6 || dy > 6) { return null; }
+            return dx === 0 || dy === 0 || dx === 6 || dy === 6 || (dx >= 2 && dx <= 4 && dy >= 2 && dy <= 4);
+        };
+        for (const [fx, fy] of [[0, 0], [modules - 7, 0], [0, modules - 7]]) {
+            const hit = finder(fx, fy);
+            if (hit !== null) { return hit; }
+        }
+        if ((x <= 7 && y <= 7) || (x >= modules - 8 && y <= 7) || (x <= 7 && y >= modules - 8)) { return false; }
+        return ((x * 7919 + y * 104729 + x * y * 31) % 5) < 2;
+    };
+    const rows = [];
+    for (let y = 0; y < size; y += 1) {
+        const row = Buffer.alloc(size + 1);
+        for (let x = 0; x < size; x += 1) { row[x + 1] = dark(Math.floor(x / scale), Math.floor(y / scale)) ? 0 : 255; }
+        rows.push(row);
+    }
+    const header = Buffer.alloc(13);
+    header.writeUInt32BE(size, 0);
+    header.writeUInt32BE(size, 4);
+    header[8] = 8; // bit depth
+    header[9] = 0; // grayscale
+    const png = Buffer.concat([
+        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+        pngChunk('IHDR', header),
+        pngChunk('IDAT', deflateSync(Buffer.concat(rows))),
+        pngChunk('IEND', Buffer.alloc(0)),
+    ]);
+    return png.toString('base64');
+}
+
+function commandCount(pg) {
+    return Number(psqlScalar(pg, 'nx_admin_smoke', 'SELECT count(*) FROM omni_connector_command WHERE kind = 1'));
+}
+
+async function waitForNewCommand(pg, before) {
+    for (let i = 0; i < 60; i += 1) {
+        if (commandCount(pg) > before) { return; }
+        await sleep(250);
+    }
+    throw new Error('the server never queued the Zalo login command');
+}
+
+// Plays the connector: writes the latest StartQrLogin command's result and notifies the host like the real connector.
+function emulateConnector(pg, result, state = 2) {
+    const json = JSON.stringify(result).replace(/'/g, "''");
+    const latest = '(SELECT id FROM omni_connector_command WHERE kind = 1 ORDER BY created_at DESC LIMIT 1)';
+    psql(pg, 'nx_admin_smoke',
+        `UPDATE omni_connector_command SET state = ${state}, result = '${json}'::jsonb, updated_at = now() WHERE kind = 1 AND id = ${latest}`);
+    psql(pg, 'nx_admin_smoke',
+        `SELECT pg_notify('nx_omni_command_result', organization_id::text || ':' || id::text) FROM omni_connector_command WHERE kind = 1 AND id = ${latest}`);
+}
+
+// Drives the QR dialog through its phases with the emulated connector; writes a screenshot per phase when shotPrefix is set.
+async function qrLoginFlow(page, pg, shotPrefix, qrPng) {
+    const shoot = async phase => {
+        if (!shotPrefix) { return; }
+        await sleep(300);
+        await page.screenshot({ path: `${shotPrefix}-qr-${phase}.png` });
+    };
+    const before = commandCount(pg);
+    await page.click('#channels-add');
+    await page.waitForSelector('#zalo-start');
+    check(`${shotPrefix ?? 'smoke'}: #zalo-start is disabled until the warning is acknowledged`, await page.locator('#zalo-start').isDisabled());
+    await shoot('warning');
+    await page.check('#zalo-ack');
+    await page.click('#zalo-start');
+    await waitForNewCommand(pg, before);
+    await shoot('starting');
+    emulateConnector(pg, { status: 'PENDING', qrImageBase64: qrPng, expiresAtUnixMs: Date.now() + 170000 });
+    await page.waitForSelector('#zalo-qr', { timeout: 15000 });
+    const qr = await page.evaluate(() => {
+        const img = document.getElementById('zalo-qr');
+        return { src: img.getAttribute('src').slice(0, 30), loaded: img.complete && img.naturalWidth > 0, width: img.getBoundingClientRect().width };
+    });
+    check('the QR is an <img> with a data: URI that decodes', qr.src.startsWith('data:image/png;base64,') && qr.loaded, JSON.stringify(qr));
+    check('the QR fits the viewport', qr.width <= page.viewportSize().width, `${qr.width}px`);
+    await shoot('pending');
+    emulateConnector(pg, { status: 'SCANNED' });
+    await page.waitForFunction(() => !document.getElementById('zalo-qr') && /Đã quét mã/.test(document.getElementById('zalo-login-status')?.textContent ?? ''), null, { timeout: 15000 });
+    check('after the scan there is no QR in the DOM', (await page.locator('#zalo-qr').count()) === 0);
+    await shoot('scanned');
+    emulateConnector(pg, { status: 'EXPIRED' }, 3);
+    await page.waitForSelector('#zalo-retry', { timeout: 15000 });
+    await shoot('expired');
+    await page.click('#zalo-retry');
+    await waitForNewCommand(pg, before + 1);
+    emulateConnector(pg, { status: 'CONNECTED', displayName: 'Zalo Smoke' }, 3);
+    await page.waitForSelector('#zalo-done', { timeout: 15000 });
+    check('connected: the dialog names the account and shows no QR',
+        (await page.locator('#zalo-login-status').innerText()).includes('Zalo Smoke') && (await page.locator('#zalo-qr').count()) === 0);
+    await shoot('connected');
+    await page.click('#zalo-done');
+    await page.waitForSelector('.backdrop', { state: 'detached', timeout: 10000 });
 }
 
 // ------------------------------------------------------------------- Nx.Host
@@ -418,6 +549,116 @@ async function main() {
             check('the devices button opens /members/{id}/sessions', /\/members\/[0-9a-f-]{36}\/sessions$/.test(page.url()));
         }
 
+
+        // ---- Channel accounts (prompt 40): list, shell notice, Zalo QR dialog, responsive nav, storage hygiene.
+        {
+            await page.click('nav a[href="channels"]');
+            await page.waitForSelector('#channels-table', { timeout: 30000 });
+            await page.waitForSelector('.state--empty', { timeout: 30000 });
+            check('/channels shows the empty state and no relogin notice',
+                (await page.locator('.state--empty').innerText()).includes('Chưa có tài khoản kênh nào')
+                && (await page.locator('#relogin-notice').count()) === 0
+                && (await page.locator('nav a[href="channels"] .nav__badge').count()) === 0);
+
+            psql(pg, 'nx_admin_smoke',
+                "INSERT INTO omni_channel_account (organization_id, id, channel_kind, display_name, external_account_uid, state, state_reason, created_by_member_id) " +
+                "SELECT o.id, gen_random_uuid(), 1, 'Zalo Smoke', 'smoke-uid', 4, 'session_expired', m.id " +
+                `FROM organization o JOIN member m ON m.organization_id = o.id WHERE o.slug = '${ORG}' AND m.email_normalized = '${OWNER_EMAIL}'`);
+            await page.reload();
+            await page.waitForSelector('tr:has(td.channel-name:has-text("Zalo Smoke"))', { timeout: 60000 });
+            const channelRow = page.locator('tr:has(td.channel-name:has-text("Zalo Smoke"))');
+            check('the account row shows the danger badge "Cần đăng nhập lại" with the reason text',
+                (await channelRow.locator('.badge--danger').innerText()).trim() === 'Cần đăng nhập lại'
+                && (await channelRow.innerText()).includes('Phiên Zalo đã hết hạn'));
+            check('a Zalo account that needs a login shows the relogin button (no "unsupported" text)',
+                (await channelRow.locator('.act-relogin').count()) === 1 && !(await channelRow.innerText()).includes('chưa hỗ trợ đăng nhập lại'));
+            check('the relogin notice is visible on /channels', await page.locator('#relogin-notice').isVisible());
+            check('the nav badge reads 1', (await page.locator('nav a[href="channels"] .nav__badge').innerText()).trim() === '1');
+            await page.click('nav a[href="members"]');
+            await page.waitForSelector('#members-table');
+            check('the relogin notice is visible on /members too', await page.locator('#relogin-notice').isVisible());
+
+            // Live update: a second account that needs a login raises the count without a reload, and clears when fixed.
+            psql(pg, 'nx_admin_smoke',
+                "INSERT INTO omni_channel_account (organization_id, id, channel_kind, display_name, external_account_uid, state, state_reason, created_by_member_id) " +
+                "SELECT organization_id, gen_random_uuid(), 1, 'Zalo Live', 'live-uid', 4, 'duplicate_connection', created_by_member_id FROM omni_channel_account WHERE external_account_uid = 'smoke-uid'");
+            psql(pg, 'nx_admin_smoke',
+                "SELECT pg_notify('nx_omni_account', organization_id::text || ':' || id::text) FROM omni_channel_account WHERE external_account_uid = 'live-uid'");
+            await page.waitForFunction(() => document.querySelector('nav a[href="channels"] .nav__badge')?.textContent.trim() === '2', null, { timeout: 15000 });
+            check('a second account that needs a login raises the nav badge to 2 without a reload', true);
+            psql(pg, 'nx_admin_smoke', "DELETE FROM omni_channel_account WHERE external_account_uid = 'live-uid'");
+            await page.waitForFunction(() => document.querySelector('nav a[href="channels"] .nav__badge')?.textContent.trim() === '1', null, { timeout: 90000 });
+            check('the 60 s poll lowers the badge back to 1 when the account is gone', true);
+
+            await page.click('nav a[href="channels"]');
+            await page.waitForSelector('#channels-add');
+            await page.click('#channels-add');
+            await page.waitForSelector('#zalo-start');
+            check('#zalo-start is disabled until the warning is acknowledged', await page.locator('#zalo-start').isDisabled());
+            await page.check('#zalo-ack');
+            await page.click('#zalo-start');
+            await page.waitForFunction(() => /chưa phản hồi/.test(document.getElementById('zalo-login-status')?.textContent ?? ''), null, { timeout: 30000 });
+            check('without a connector the dialog shows the "no response" text and no QR', (await page.locator('#zalo-qr').count()) === 0);
+            await page.click('#zalo-close');
+            await page.waitForSelector('.backdrop', { state: 'detached', timeout: 10000 });
+            check('closing the dialog removes it', (await page.locator('#zalo-login-status').count()) === 0);
+
+            const qrPng = standInQrPngBase64();
+            await qrLoginFlow(page, pg, null, qrPng);
+
+
+            // Routing settings: edit, save, reload and see the saved values come back from the real server.
+            await page.click('tr:has(td.channel-name:has-text("Zalo Smoke")) .act-routing');
+            await page.waitForSelector('#routing-form', { timeout: 30000 });
+            check('the routing page opens at /channels/{id}/routing', /\/channels\/[0-9a-f-]{36}\/routing$/.test(page.url()));
+            await page.check('#routing-mode-LoadBalanced');
+            await page.selectOption('#routing-add-member', { label: OWNER_NAME });
+            await page.click('#routing-add-agent');
+            await page.fill('#routing-max-unreplied', '7');
+            await page.locator('#routing-pool .agent-weight').first().fill('3');
+            await page.click('#routing-save');
+            await page.waitForSelector('.toast--success', { timeout: 15000 });
+            check('saving the routing settings shows the success toast', true);
+            await page.reload();
+            await page.waitForSelector('#routing-form', { timeout: 60000 });
+            check('the saved routing settings come back from the server',
+                await page.locator('#routing-mode-LoadBalanced').isChecked()
+                && (await page.inputValue('#routing-max-unreplied')) === '7'
+                && (await page.locator('#routing-pool tbody tr').count()) === 1
+                && (await page.locator('#routing-pool tbody tr').innerText()).includes(OWNER_NAME)
+                && (await page.locator('#routing-pool .agent-weight').inputValue()) === '3');
+            await page.click('nav a[href="channels"]');
+            await page.waitForSelector('#channels-table');
+
+            // Responsive navigation: nothing past the viewport edge, no horizontal scroll, breakpoint exactly at 900 px.
+            for (const [width, height] of [[360, 700], [400, 800]]) {
+                await page.setViewportSize({ width, height });
+                await sleep(300);
+                const nav = await page.evaluate(() => ({
+                    overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+                    links: [...document.querySelectorAll('.nav nav a')].map(a => Math.round(a.getBoundingClientRect().right)),
+                    width: window.innerWidth,
+                }));
+                check(`${width}px: every nav link is fully visible and the page does not scroll sideways`,
+                    nav.links.every(right => right <= nav.width) && nav.overflow <= 0, JSON.stringify(nav));
+            }
+            for (const [width, expected] of [[900, 'sticky'], [899, 'static']]) {
+                await page.setViewportSize({ width, height: 800 });
+                await sleep(200);
+                const position = await page.evaluate(() => getComputedStyle(document.querySelector('.nav')).position);
+                check(`.nav is position: ${expected} at ${width}px`, position === expected, position);
+            }
+            await page.setViewportSize({ width: 1280, height: 800 });
+
+            const hygiene = await page.evaluate(() => JSON.stringify({ l: { ...localStorage }, s: { ...sessionStorage } }).toLowerCase());
+            check('no QR image and no Zalo data in localStorage or sessionStorage', !hygiene.includes('data:image') && !hygiene.includes('zalo'));
+
+            await page.click('nav a[href="members"]');
+            await page.waitForSelector('#members-table');
+            await page.click('tr:has(td.member-name:text-is("Smoke Member")) .act-devices');
+            await page.waitForSelector('#sessions-table');
+        }
+
         // ---- (a) restore on a new page without the sign-in form.
         await page.close();
         const restored = await context.newPage();
@@ -569,7 +810,7 @@ async function main() {
                     await shot.screenshot({ path: join(dir, `${name}-signin.png`) });
                     await signIn(shot, site.base);
                     await shot.waitForSelector(`td.member-name:has-text("${OWNER_NAME}")`, { timeout: 60000 });
-                    for (const route of ['members', 'roles', 'audit', 'sessions']) {
+                    for (const route of ['members', 'roles', 'channels', 'audit', 'sessions']) {
                         await shot.click(`nav a[href="${route}"]`);
                         await shot.waitForSelector(route === 'audit' ? '#audit-table' : `#${route}-table`, { timeout: 30000 });
                         await sleep(400);
@@ -577,15 +818,104 @@ async function main() {
                         const overflow = await shot.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
                         check(`${name} ${route}: no horizontal page overflow`, overflow <= 0, `overflow ${overflow}px`);
                     }
+                    await shot.click('nav a[href="channels"]');
+                    await shot.waitForSelector('.act-routing');
+                    await shot.click('.act-routing');
+                    await shot.waitForSelector('#routing-form');
+                    await sleep(400);
+                    await shot.screenshot({ path: join(dir, `${name}-routing.png`), fullPage: true });
+                    const routingOverflow = await shot.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+                    check(`${name} routing: no horizontal page overflow`, routingOverflow <= 0, `overflow ${routingOverflow}px`);
                     await shot.click('nav a[href="members"]');
                     await shot.waitForSelector('#members-add');
                     await shot.click('#members-add');
                     await shot.waitForSelector('.dialog');
                     await sleep(500);
                     await shot.screenshot({ path: join(dir, `${name}-dialog.png`) });
+                    await shot.keyboard.press('Escape');
+                    if (label === 'wide' || label === 'narrow') {
+                        await shot.goto(`${site.base}/channels`);
+                        await shot.waitForSelector('#channels-table', { timeout: 60000 });
+                        await qrLoginFlow(shot, pg, join(dir, name), standInQrPngBase64());
+                        await shot.screenshot({ path: join(dir, `${name}-channels-after-login.png`), fullPage: true });
+                    }
                     await shotContext.close();
                 }
             }
+        }
+
+        // ---- Optional (NX_SMOKE_SHOTS): every channel state at 360 / 768 / 1280 px in light and dark: empty list, Active,
+        // NeedsRelogin and Disabled rows, the QR dialog (pending, expired, account mismatch), routing and the splash.
+        if (process.env.NX_SMOKE_SHOTS) {
+            const dir = process.env.NX_SMOKE_SHOTS;
+            const insertAccount = (name, uid, state, reason) => psql(pg, 'nx_admin_smoke',
+                "INSERT INTO omni_channel_account (organization_id, id, channel_kind, display_name, external_account_uid, state, state_reason, created_by_member_id) " +
+                `SELECT o.id, gen_random_uuid(), 1, '${name}', '${uid}', ${state}, '${reason ?? ''}', m.id ` +
+                `FROM organization o JOIN member m ON m.organization_id = o.id WHERE o.slug = '${ORG}' AND m.email_normalized = '${OWNER_EMAIL}'`);
+            for (const scheme of ['light', 'dark']) {
+                for (const width of [360, 768, 1280]) {
+                    const name = `states-${scheme}-${width}`;
+                    const ctx = await browser.newContext({ locale: 'vi-VN', colorScheme: scheme, viewport: { width, height: 800 } });
+                    const sp = await ctx.newPage();
+                    watch(sp);
+                    const overflowOf = () => sp.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+                    const snap = async (label, full = true) => {
+                        await sleep(500);
+                        await sp.screenshot({ path: join(dir, `${name}-${label}.png`), fullPage: full });
+                        const overflow = await overflowOf();
+                        check(`${name} ${label}: no horizontal page overflow`, overflow <= 0, `overflow ${overflow}px`);
+                    };
+                    await sp.goto(`${site.base}/login`);
+                    await sp.waitForSelector('#login-submit', { timeout: 60000 });
+                    await signIn(sp, site.base);
+                    await sp.waitForSelector(`td.member-name:has-text("${OWNER_NAME}")`, { timeout: 60000 });
+                    psql(pg, 'nx_admin_smoke', 'TRUNCATE omni_channel_account CASCADE');
+                    await sp.goto(`${site.base}/channels`);
+                    await sp.waitForSelector('.state--empty', { timeout: 60000 });
+                    await snap('channels-empty');
+                    insertAccount('Zalo Hoat Dong', 'shot-active', 2, null);
+                    insertAccount('Zalo Het Phien', 'shot-relogin', 4, 'session_expired');
+                    insertAccount('Zalo Da Tat', 'shot-disabled', 5, null);
+                    await sp.reload();
+                    await sp.waitForSelector('tr:has(td.channel-name:has-text("Zalo Het Phien"))', { timeout: 60000 });
+                    await snap('channels-rows');
+                    await sp.click('tr:has(td.channel-name:has-text("Zalo Het Phien")) .act-relogin');
+                    await sp.waitForSelector('#zalo-start');
+                    await snap('qr-warning', false);
+                    const before = commandCount(pg);
+                    await sp.check('#zalo-ack');
+                    await sp.click('#zalo-start');
+                    await waitForNewCommand(pg, before);
+                    emulateConnector(pg, { status: 'PENDING', qrImageBase64: standInQrPngBase64(), expiresAtUnixMs: Date.now() + 170000 });
+                    await sp.waitForSelector('#zalo-qr', { timeout: 15000 });
+                    await snap('qr-pending', false);
+                    emulateConnector(pg, { status: 'EXPIRED' }, 3);
+                    await sp.waitForSelector('#zalo-retry', { timeout: 15000 });
+                    await snap('qr-expired', false);
+                    await sp.click('#zalo-retry');
+                    await waitForNewCommand(pg, before + 1);
+                    emulateConnector(pg, { status: 'ACCOUNT_MISMATCH' }, 3);
+                    await sp.waitForFunction(() => /Channels_Login_AccountMismatch|khác|không khớp/i.test(document.getElementById('zalo-login-status')?.textContent ?? ''), null, { timeout: 15000 });
+                    await snap('qr-mismatch', false);
+                    await sp.click('#zalo-close');
+                    await sp.waitForSelector('.backdrop', { state: 'detached', timeout: 10000 });
+                    await sp.click('tr:has(td.channel-name:has-text("Zalo Hoat Dong")) .act-routing');
+                    await sp.waitForSelector('#routing-form', { timeout: 30000 });
+                    await snap('routing');
+                    await ctx.close();
+
+                    const splashCtx = await browser.newContext({ locale: 'vi-VN', colorScheme: scheme, viewport: { width, height: 800 } });
+                    const splash = await splashCtx.newPage();
+                    await splash.route('**/_framework/**', () => { /* never answered: the app stays on the splash */ });
+                    await splash.goto(`${site.base}/`, { waitUntil: 'commit' });
+                    await splash.waitForSelector('#boot-text', { state: 'attached', timeout: 30000 });
+                    await splash.evaluate(() => { document.documentElement.classList.add('boot-visible'); document.getElementById('boot-text').textContent = 'Đang khởi động… 40%'; document.getElementById('boot-fill').style.width = '40%'; });
+                    await sleep(700);
+                    await splash.screenshot({ path: join(dir, `${name}-splash.png`) });
+                    await splashCtx.close();
+                }
+            }
+            psql(pg, 'nx_admin_smoke', 'TRUNCATE omni_channel_account CASCADE');
         }
 
         const bad = consoleLines.filter(line => /OWNER_PASSWORD|Smoke-Owner/.test(line));

@@ -1,6 +1,7 @@
 @inherits LayoutComponentBase
 @implements IDisposable
 @inject AdminSession Session
+@inject ChannelAccountsScreen Channels
 @inject NavigationManager Nav
 @inject IJSRuntime Js
 @inject IStringLocalizer<Strings> L
@@ -30,7 +31,13 @@
                 <nav aria-label="@L["Nav_Label"]">
                     @foreach (NavItem item in NavItem.For(Session.Can))
                     {
-                        <NavLink href="@item.Href" Match="NavLinkMatch.Prefix">@L[item.LabelKey]</NavLink>
+                        <NavLink href="@item.Href" Match="NavLinkMatch.Prefix">
+                            @L[item.LabelKey]
+                            @if (item.Href == "channels" && Channels.NeedsReloginCount > 0)
+                            {
+                                <span class="nav__badge" aria-label="@L["Nav_Channels_Badge"]">@Channels.NeedsReloginCount</span>
+                            }
+                        </NavLink>
                     }
                 </nav>
                 <div class="who">
@@ -41,7 +48,16 @@
                     </div>
                 </div>
             </aside>
-            <section class="content">@Body</section>
+            <section class="content">
+                @if (Channels.CanManage && Channels.NeedsReloginCount > 0)
+                {
+                    <div id="relogin-notice" class="notice notice--warning" role="alert">
+                        <span>@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Layout_ReloginNotice"].Value, Channels.NeedsReloginCount)</span>
+                        <a href="channels">@L["Layout_ReloginNotice_Action"]</a>
+                    </div>
+                }
+                @Body
+            </section>
             <ToastHost />
         </div>
         break;
@@ -55,6 +71,7 @@
     {
         _isEnglish = string.Equals(System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName, "en", StringComparison.Ordinal);
         Session.Changed += OnChanged;
+        Channels.Changed += OnChannelsChanged;
         Nav.LocationChanged += OnLocationChanged;
         if (Session.ConfigStatus == ServerConfigStatus.Unavailable)
         {
@@ -67,17 +84,21 @@
             await Session.StartAsync();
         }
 
+        await Channels.SyncAsync();
         Redirect();
     }
 
     private void OnChanged()
     {
-        _ = InvokeAsync(() =>
+        _ = InvokeAsync(async () =>
         {
             Redirect();
+            await Channels.SyncAsync();
             StateHasChanged();
         });
     }
+
+    private void OnChannelsChanged() => _ = InvokeAsync(StateHasChanged);
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => Redirect();
 
@@ -97,6 +118,12 @@
         {
             Nav.NavigateTo(NavItem.For(Session.Can)[0].Href, replace: true);
         }
+        else if (Session.State == AdminState.SignedIn
+            && (relative == "channels" || relative.StartsWith("channels/", StringComparison.Ordinal))
+            && !Session.Can(AdminPermissions.ChannelAccountManage))
+        {
+            Nav.NavigateTo(NavItem.For(Session.Can)[0].Href, replace: true);
+        }
     }
 
     private async Task SignOutAsync()
@@ -113,6 +140,7 @@
     public void Dispose()
     {
         Session.Changed -= OnChanged;
+        Channels.Changed -= OnChannelsChanged;
         Nav.LocationChanged -= OnLocationChanged;
     }
 }

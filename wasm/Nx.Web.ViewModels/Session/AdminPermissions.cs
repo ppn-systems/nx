@@ -34,6 +34,9 @@ public static class AdminPermissions
     /// <summary>Read the audit log.</summary>
     public const string AuditRead = "compliance.audit.read";
 
+    /// <summary>Connect, disconnect and configure omnichannel channel accounts.</summary>
+    public const string ChannelAccountManage = "omnichannel.channel_account.manage";
+
     /// <summary>Nodes of which at least one is required to enter the portal.</summary>
-    public static readonly string[] AccessNodes = [MemberRead, MemberCreate, RoleRead, RoleManage, AuditRead];
+    public static readonly string[] AccessNodes = [MemberRead, MemberCreate, RoleRead, RoleManage, AuditRead, ChannelAccountManage];
 }
