@@ -11,6 +11,7 @@
         <ProjectReference Include="..\..\contracts\Nx.Contracts.Common\Nx.Contracts.Common.csproj" />
         <ProjectReference Include="..\..\contracts\Nx.Contracts.Storage\Nx.Contracts.Storage.csproj" />
         <ProjectReference Include="..\..\contracts\Nx.Contracts.Identity\Nx.Contracts.Identity.csproj" />
+        <ProjectReference Include="..\..\contracts\Nx.Contracts.Omnichannel\Nx.Contracts.Omnichannel.csproj" />
     </ItemGroup>
 
 </Project>

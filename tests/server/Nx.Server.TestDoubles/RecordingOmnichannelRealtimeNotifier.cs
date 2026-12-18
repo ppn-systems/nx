@@ -6,9 +6,9 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Omnichannel;
+using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
-using Nx.Domain.Omnichannel.QuickReplies;
 using Nx.Domain.Omnichannel.Tags;
 
 namespace Nx.Server.TestDoubles;
@@ -26,7 +26,7 @@ public sealed class RecordingOmnichannelRealtimeNotifier : IOmnichannelRealtimeN
     private readonly List<(OrganizationId OrganizationId, OmniAgentAvailabilityRow Agent)> _availability = [];
     private readonly List<(OrganizationId OrganizationId, IReadOnlyList<OmniTagRecord> Tags)> _tagCatalogs = [];
     private readonly List<(OrganizationId OrganizationId, Guid ConversationId, IReadOnlyList<Guid> TagIds)> _taggedConversations = [];
-    private readonly List<(OrganizationId OrganizationId, OmniQuickReplyScopeKind Scope, MemberId? Owner)> _quickReplyChanges = [];
+    private readonly List<(OrganizationId OrganizationId, QuickReplyScope Scope, MemberId? Owner)> _quickReplyChanges = [];
 
     /// <summary>Gets the published messages.</summary>
     public IReadOnlyList<(OrganizationId OrganizationId, OmniMessageRecord Message)> Messages
@@ -132,7 +132,7 @@ public sealed class RecordingOmnichannelRealtimeNotifier : IOmnichannelRealtimeN
     public IReadOnlyList<(OrganizationId OrganizationId, Guid ConversationId, IReadOnlyList<Guid> TagIds)> TaggedConversations
         => this.Snapshot(_taggedConversations);
 
-    public IReadOnlyList<(OrganizationId OrganizationId, OmniQuickReplyScopeKind Scope, MemberId? Owner)> QuickReplyChanges
+    public IReadOnlyList<(OrganizationId OrganizationId, QuickReplyScope Scope, MemberId? Owner)> QuickReplyChanges
         => this.Snapshot(_quickReplyChanges);
 
     public Task PublishOmniTagsChangedAsync(OrganizationId organizationId, IReadOnlyList<OmniTagRecord> tags, CancellationToken ct = default)
@@ -164,7 +164,7 @@ public sealed class RecordingOmnichannelRealtimeNotifier : IOmnichannelRealtimeN
 
     public Task PublishOmniQuickRepliesChangedAsync(
         OrganizationId organizationId,
-        OmniQuickReplyScopeKind scope,
+        QuickReplyScope scope,
         MemberId? ownerMemberId,
         CancellationToken ct = default)
     {

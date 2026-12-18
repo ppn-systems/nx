@@ -50,7 +50,7 @@ public interface IOmnichannelSocketClient
     /// <summary>Sets the open/pending/resolved state of a conversation.</summary>
     Task<OpStatus> SetOmniConversationStateAsync(
         Guid conversationId,
-        OmniConversationState state,
+        ConversationState state,
         CancellationToken ct = default);
 
     /// <summary>Marks a conversation read up to <paramref name="upToSeq"/>.</summary>

@@ -8,7 +8,7 @@ using Nx.Contracts.Common;
 namespace Nx.Socket.Omnichannel;
 
 /// <summary>
-/// Client outcome of <c>SyncOmniConversation</c>.
+/// Client outcome of <c>SyncConversation</c>.
 /// </summary>
 public sealed record SyncOmniConversationOutcome(
     OpStatus Status,

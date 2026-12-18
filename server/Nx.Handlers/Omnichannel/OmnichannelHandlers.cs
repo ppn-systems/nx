@@ -13,7 +13,6 @@ using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.C2S;
 using Nx.Contracts.Omnichannel.S2C;
 using Nx.Domain.Identity;
-using Nx.Domain.Omnichannel;
 using Nx.Handlers.Internal;
 using Nx.Handlers.Security;
 using Nx.Handlers.Session;
@@ -165,13 +164,13 @@ public sealed class OmnichannelHandlers
     }
 
     /// <summary>Opcode <c>0x4010</c>. Returns the caller's visible conversation list.</summary>
-    [PacketOpcode(OmnichannelOpCode.SyncOmniConversations)]
+    [PacketOpcode(OmnichannelOpCode.SyncConversations)]
     [PacketPermission(PermissionLevel.GUEST)]
     [PacketEncryption(true)]
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelConversationRead)]
-    public async ValueTask HandleSyncOmniConversationsAsync(IPacketContext<SyncOmniConversations> context)
+    public async ValueTask HandleSyncOmniConversationsAsync(IPacketContext<SyncConversations> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
@@ -179,7 +178,7 @@ public sealed class OmnichannelHandlers
         CancellationToken ct = context.CancellationToken;
         if (!_registry.TryBuildRequestContext(context.Connection, ct, out RequestContext rc))
         {
-            await PacketReplies.ReplyAsync<SyncOmniConversationsReply, OpStatus>(
+            await PacketReplies.ReplyAsync<SyncConversationsReply, OpStatus>(
                 sender,
                 OpStatus.Unauthorized,
                 static (reply, status) => reply.Status = status,
@@ -190,7 +189,7 @@ public sealed class OmnichannelHandlers
         SyncOmniConversationsResult result = await _service
             .SyncConversationsAsync(rc, context.Packet.Limit, ct)
             .ConfigureAwait(false);
-        await PacketReplies.ReplyAsync<SyncOmniConversationsReply, SyncOmniConversationsResult>(
+        await PacketReplies.ReplyAsync<SyncConversationsReply, SyncOmniConversationsResult>(
             sender,
             result,
             static (reply, state) =>
@@ -204,23 +203,23 @@ public sealed class OmnichannelHandlers
     }
 
     /// <summary>Opcode <c>0x4012</c>. Returns messages of one conversation after a sequence.</summary>
-    [PacketOpcode(OmnichannelOpCode.SyncOmniConversation)]
+    [PacketOpcode(OmnichannelOpCode.SyncConversation)]
     [PacketPermission(PermissionLevel.GUEST)]
     [PacketEncryption(true)]
     [PacketRateLimit(40, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelConversationRead)]
-    public async ValueTask HandleSyncOmniConversationAsync(IPacketContext<SyncOmniConversation> context)
+    public async ValueTask HandleSyncOmniConversationAsync(IPacketContext<SyncConversation> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
         IPacketSender sender = context.Sender;
         CancellationToken ct = context.CancellationToken;
-        SyncOmniConversation packet = context.Packet;
+        SyncConversation packet = context.Packet;
         Guid conversationId = packet.ConversationId;
         if (!_registry.TryBuildRequestContext(context.Connection, ct, out RequestContext rc))
         {
-            await PacketReplies.ReplyAsync<SyncOmniConversationReply, (OpStatus Status, Guid ConversationId)>(
+            await PacketReplies.ReplyAsync<SyncConversationReply, (OpStatus Status, Guid ConversationId)>(
                 sender,
                 (OpStatus.Unauthorized, conversationId),
                 static (reply, state) =>
@@ -235,7 +234,7 @@ public sealed class OmnichannelHandlers
         SyncOmniConversationResult result = await _service
             .SyncConversationAsync(rc, conversationId, packet.AfterSeq, packet.Limit, ct)
             .ConfigureAwait(false);
-        await PacketReplies.ReplyAsync<SyncOmniConversationReply, SyncOmniConversationResult>(
+        await PacketReplies.ReplyAsync<SyncConversationReply, SyncOmniConversationResult>(
             sender,
             result,
             static (reply, state) =>
@@ -252,31 +251,36 @@ public sealed class OmnichannelHandlers
     }
 
     /// <summary>Opcode <c>0x4014</c>. Sends an outbound reply on a conversation.</summary>
-    [PacketOpcode(OmnichannelOpCode.SendOmniReply)]
+    [PacketOpcode(OmnichannelOpCode.SendReply)]
     [PacketPermission(PermissionLevel.GUEST)]
     [PacketEncryption(true)]
     [PacketRateLimit(30, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelConversationHandle)]
-    public async ValueTask HandleSendOmniReplyAsync(IPacketContext<SendOmniReply> context)
+    public async ValueTask HandleSendOmniReplyAsync(IPacketContext<SendReply> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
         IPacketSender sender = context.Sender;
         CancellationToken ct = context.CancellationToken;
-        SendOmniReply packet = context.Packet;
+        SendReply packet = context.Packet;
         OmniAppendMessageResult result;
-        if (_registry.TryBuildRequestContext(context.Connection, ct, out RequestContext rc))
+        if (!_registry.TryBuildRequestContext(context.Connection, ct, out RequestContext rc))
+        {
+            result = new OmniAppendMessageResult(OpStatus.Unauthorized, Guid.Empty, 0, 0);
+        }
+        else if (packet.QuotedMessageId != Guid.Empty)
+        {
+            // Quoted replies are not implemented yet; reject rather than silently dropping the quote.
+            result = new OmniAppendMessageResult(OpStatus.Invalid, Guid.Empty, 0, 0);
+        }
+        else
         {
             SendOmniReplyCommand command = OmnichannelWireMapper.ToSendReplyCommand(packet);
             result = await _service.SendReplyAsync(rc, command, ct).ConfigureAwait(false);
         }
-        else
-        {
-            result = new OmniAppendMessageResult(OpStatus.Unauthorized, Guid.Empty, 0, 0);
-        }
 
-        await PacketReplies.ReplyAsync<SendOmniReplyReply, OmniAppendMessageResult>(
+        await PacketReplies.ReplyAsync<PostMessageReply, OmniAppendMessageResult>(
             sender,
             result,
             static (reply, state) =>
@@ -290,19 +294,19 @@ public sealed class OmnichannelHandlers
     }
 
     /// <summary>Opcode <c>0x4016</c>. Adds an internal note that is never delivered to the customer.</summary>
-    [PacketOpcode(OmnichannelOpCode.AddOmniInternalNote)]
+    [PacketOpcode(OmnichannelOpCode.AddInternalNote)]
     [PacketPermission(PermissionLevel.GUEST)]
     [PacketEncryption(true)]
     [PacketRateLimit(30, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelNoteWrite)]
-    public async ValueTask HandleAddOmniInternalNoteAsync(IPacketContext<AddOmniInternalNote> context)
+    public async ValueTask HandleAddOmniInternalNoteAsync(IPacketContext<AddInternalNote> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
         IPacketSender sender = context.Sender;
         CancellationToken ct = context.CancellationToken;
-        AddOmniInternalNote packet = context.Packet;
+        AddInternalNote packet = context.Packet;
         OmniAppendMessageResult result;
         if (_registry.TryBuildRequestContext(context.Connection, ct, out RequestContext rc))
         {
@@ -315,7 +319,7 @@ public sealed class OmnichannelHandlers
             result = new OmniAppendMessageResult(OpStatus.Unauthorized, Guid.Empty, 0, 0);
         }
 
-        await PacketReplies.ReplyAsync<AddOmniInternalNoteReply, OmniAppendMessageResult>(
+        await PacketReplies.ReplyAsync<PostMessageReply, OmniAppendMessageResult>(
             sender,
             result,
             static (reply, state) =>
@@ -329,13 +333,13 @@ public sealed class OmnichannelHandlers
     }
 
     /// <summary>Opcode <c>0x4018</c>. Replaces the assignee set of a conversation.</summary>
-    [PacketOpcode(OmnichannelOpCode.SetOmniConversationAssignees)]
+    [PacketOpcode(OmnichannelOpCode.SetConversationAssignees)]
     [PacketPermission(PermissionLevel.GUEST)]
     [PacketEncryption(true)]
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelConversationAssign)]
-    public ValueTask HandleSetOmniConversationAssigneesAsync(IPacketContext<SetOmniConversationAssignees> context)
+    public ValueTask HandleSetOmniConversationAssigneesAsync(IPacketContext<SetConversationAssignees> context)
     {
         ArgumentNullException.ThrowIfNull(context);
         Guid conversationId = context.Packet.ConversationId;
@@ -348,13 +352,13 @@ public sealed class OmnichannelHandlers
     }
 
     /// <summary>Opcode <c>0x401A</c>. Sets the open, pending or resolved state of a conversation.</summary>
-    [PacketOpcode(OmnichannelOpCode.SetOmniConversationState)]
+    [PacketOpcode(OmnichannelOpCode.SetConversationState)]
     [PacketPermission(PermissionLevel.GUEST)]
     [PacketEncryption(true)]
     [PacketRateLimit(30, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelConversationRead)]
-    public ValueTask HandleSetOmniConversationStateAsync(IPacketContext<SetOmniConversationState> context)
+    public ValueTask HandleSetOmniConversationStateAsync(IPacketContext<SetConversationState> context)
     {
         ArgumentNullException.ThrowIfNull(context);
         Guid conversationId = context.Packet.ConversationId;
@@ -367,13 +371,13 @@ public sealed class OmnichannelHandlers
     }
 
     /// <summary>Opcode <c>0x401C</c>. Advances the caller's read cursor on a conversation.</summary>
-    [PacketOpcode(OmnichannelOpCode.MarkOmniConversationRead)]
+    [PacketOpcode(OmnichannelOpCode.MarkConversationRead)]
     [PacketPermission(PermissionLevel.GUEST)]
     [PacketEncryption(true)]
     [PacketRateLimit(60, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelConversationRead)]
-    public ValueTask HandleMarkOmniConversationReadAsync(IPacketContext<MarkOmniConversationRead> context)
+    public ValueTask HandleMarkOmniConversationReadAsync(IPacketContext<MarkConversationRead> context)
     {
         ArgumentNullException.ThrowIfNull(context);
         Guid conversationId = context.Packet.ConversationId;

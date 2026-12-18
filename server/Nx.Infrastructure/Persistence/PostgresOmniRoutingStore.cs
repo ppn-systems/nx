@@ -10,8 +10,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence;
+using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Routing;
 
 namespace Nx.Infrastructure.Persistence;
@@ -210,7 +210,7 @@ public sealed class PostgresOmniRoutingStore : IOmniRoutingStore
             {
                 while (await reader.ReadAsync(ct).ConfigureAwait(false))
                 {
-                    rows.Add(new AgentStatus(reader.GetGuid(0), (AgentAvailability)reader.GetInt16(1)));
+                    rows.Add(new AgentStatus(reader.GetGuid(0), (AgentAvailability)(byte)reader.GetInt16(1)));
                 }
             }
 
@@ -408,9 +408,9 @@ public sealed class PostgresOmniRoutingStore : IOmniRoutingStore
             return new RoutingSettings
             {
                 ChannelAccountId = reader.GetGuid(0),
-                Mode = (RoutingMode)reader.GetInt16(1),
-                OnlinePolicy = (OnlinePolicy)reader.GetInt16(2),
-                Visibility = (VisibilityMode)reader.GetInt16(3),
+                Mode = (RoutingMode)(byte)reader.GetInt16(1),
+                OnlinePolicy = (OnlinePolicy)(byte)reader.GetInt16(2),
+                Visibility = (VisibilityMode)(byte)reader.GetInt16(3),
                 ShuffleEachCycle = reader.GetBoolean(4),
                 AutoAssignFirstReplier = reader.GetBoolean(5),
                 MaxUnrepliedPerAgent = reader.GetInt32(6),
@@ -420,7 +420,7 @@ public sealed class PostgresOmniRoutingStore : IOmniRoutingStore
                 UseWorkingHours = reader.GetBoolean(10),
                 UtcOffsetMinutes = reader.GetInt16(11),
                 WorkingDays = ParseWorkingDays(reader.GetString(12)),
-                OffHoursPolicy = (OffHoursPolicy)reader.GetInt16(13),
+                OffHoursPolicy = (OffHoursPolicy)(byte)reader.GetInt16(13),
                 Version = reader.GetInt32(14),
             };
         }

@@ -20,34 +20,6 @@ using Nx.Handlers.Session;
 namespace Nx.Handlers.Omnichannel;
 
 /// <summary>
-/// <see cref="IOmniQuickReplyRules"/> backed by the shared <see cref="OmniQuickReplyTemplate"/> contract, so the
-/// server and the client composer validate shortcuts, variables and limits identically.
-/// </summary>
-public sealed class OmniQuickReplyContractRules : IOmniQuickReplyRules
-{
-    /// <inheritdoc />
-    public int BodyMaxLength => OmniQuickReplyTemplate.BodyMaxLength;
-
-    /// <inheritdoc />
-    public int MaxAttachments => OmniQuickReplyTemplate.MaxAttachments;
-
-    /// <inheritdoc />
-    public int TagNameMinLength => OmniQuickReplyTemplate.TagNameMinLength;
-
-    /// <inheritdoc />
-    public int TagNameMaxLength => OmniQuickReplyTemplate.TagNameMaxLength;
-
-    /// <inheritdoc />
-    public bool IsValidShortcut(string? shortcut) => OmniQuickReplyTemplate.IsValidShortcut(shortcut);
-
-    /// <inheritdoc />
-    public string FoldShortcut(string? shortcut) => OmniQuickReplyTemplate.FoldShortcut(shortcut);
-
-    /// <inheritdoc />
-    public bool IsValidBody(string body) => OmniQuickReplyTemplate.TryValidate(body, out _);
-}
-
-/// <summary>
 /// Handles quick-reply packets (<c>0x4040–0x4048</c>). Organization scope is gated by
 /// <c>omnichannel.quick_reply.manage</c> and personal scope by <c>omnichannel.conversation.handle</c> inside the
 /// service (scope is part of the payload), so the packet floor is <c>omnichannel.conversation.read</c>.
@@ -67,13 +39,13 @@ public sealed class OmnichannelQuickReplyHandlers
     }
 
     /// <summary>Opcode <c>0x4040</c>. Lists topics and the quick replies visible to the caller.</summary>
-    [PacketOpcode(OmnichannelOpCode.ListOmniQuickReplies)]
+    [PacketOpcode(OmnichannelOpCode.ListQuickReplies)]
     [PacketPermission(PermissionLevel.GUEST)]
     [PacketEncryption(true)]
     [PacketRateLimit(30, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelConversationRead)]
-    public async ValueTask HandleListOmniQuickRepliesAsync(IPacketContext<ListOmniQuickReplies> context)
+    public async ValueTask HandleListOmniQuickRepliesAsync(IPacketContext<ListQuickReplies> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
@@ -81,7 +53,7 @@ public sealed class OmnichannelQuickReplyHandlers
         CancellationToken ct = context.CancellationToken;
         if (!_registry.TryBuildRequestContext(context.Connection, ct, out RequestContext rc))
         {
-            await PacketReplies.ReplyAsync<ListOmniQuickRepliesReply, OpStatus>(
+            await PacketReplies.ReplyAsync<ListQuickRepliesReply, OpStatus>(
                 sender,
                 OpStatus.Unauthorized,
                 static (reply, status) => reply.Status = status,
@@ -90,7 +62,7 @@ public sealed class OmnichannelQuickReplyHandlers
         }
 
         OmniQuickReplyListResult result = await _service.ListAsync(rc, ct).ConfigureAwait(false);
-        await PacketReplies.ReplyAsync<ListOmniQuickRepliesReply, OmniQuickReplyListResult>(
+        await PacketReplies.ReplyAsync<ListQuickRepliesReply, OmniQuickReplyListResult>(
             sender,
             result,
             static (reply, state) =>
@@ -106,13 +78,13 @@ public sealed class OmnichannelQuickReplyHandlers
     }
 
     /// <summary>Opcode <c>0x4042</c>. Creates or updates a quick reply.</summary>
-    [PacketOpcode(OmnichannelOpCode.UpsertOmniQuickReply)]
+    [PacketOpcode(OmnichannelOpCode.UpsertQuickReply)]
     [PacketPermission(PermissionLevel.GUEST)]
     [PacketEncryption(true)]
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelConversationRead)]
-    public async ValueTask HandleUpsertOmniQuickReplyAsync(IPacketContext<UpsertOmniQuickReply> context)
+    public async ValueTask HandleUpsertOmniQuickReplyAsync(IPacketContext<UpsertQuickReply> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
@@ -120,7 +92,7 @@ public sealed class OmnichannelQuickReplyHandlers
         CancellationToken ct = context.CancellationToken;
         if (!_registry.TryBuildRequestContext(context.Connection, ct, out RequestContext rc))
         {
-            await PacketReplies.ReplyAsync<UpsertOmniQuickReplyReply, OpStatus>(
+            await PacketReplies.ReplyAsync<UpsertQuickReplyReply, OpStatus>(
                 sender,
                 OpStatus.Unauthorized,
                 static (reply, status) => reply.Status = status,
@@ -130,7 +102,7 @@ public sealed class OmnichannelQuickReplyHandlers
 
         UpsertOmniQuickReplyCommand command = OmnichannelWireMapper.ToCommand(context.Packet.QuickReply);
         OmniQuickReplyUpsertOutcome outcome = await _service.UpsertAsync(rc, command, ct).ConfigureAwait(false);
-        await PacketReplies.ReplyAsync<UpsertOmniQuickReplyReply, OmniQuickReplyUpsertOutcome>(
+        await PacketReplies.ReplyAsync<UpsertQuickReplyReply, OmniQuickReplyUpsertOutcome>(
             sender,
             outcome,
             static (reply, state) =>
@@ -142,13 +114,13 @@ public sealed class OmnichannelQuickReplyHandlers
     }
 
     /// <summary>Opcode <c>0x4044</c>. Deletes a quick reply.</summary>
-    [PacketOpcode(OmnichannelOpCode.DeleteOmniQuickReply)]
+    [PacketOpcode(OmnichannelOpCode.DeleteQuickReply)]
     [PacketPermission(PermissionLevel.GUEST)]
     [PacketEncryption(true)]
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelConversationRead)]
-    public ValueTask HandleDeleteOmniQuickReplyAsync(IPacketContext<DeleteOmniQuickReply> context)
+    public ValueTask HandleDeleteOmniQuickReplyAsync(IPacketContext<DeleteQuickReply> context)
     {
         ArgumentNullException.ThrowIfNull(context);
         Guid quickReplyId = context.Packet.QuickReplyId;
@@ -160,13 +132,13 @@ public sealed class OmnichannelQuickReplyHandlers
     }
 
     /// <summary>Opcode <c>0x4046</c>. Creates or updates a quick-reply topic.</summary>
-    [PacketOpcode(OmnichannelOpCode.UpsertOmniQuickReplyTopic)]
+    [PacketOpcode(OmnichannelOpCode.UpsertQuickReplyTopic)]
     [PacketPermission(PermissionLevel.GUEST)]
     [PacketEncryption(true)]
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelQuickReplyManage)]
-    public async ValueTask HandleUpsertOmniQuickReplyTopicAsync(IPacketContext<UpsertOmniQuickReplyTopic> context)
+    public async ValueTask HandleUpsertOmniQuickReplyTopicAsync(IPacketContext<UpsertQuickReplyTopic> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
@@ -174,7 +146,7 @@ public sealed class OmnichannelQuickReplyHandlers
         CancellationToken ct = context.CancellationToken;
         if (!_registry.TryBuildRequestContext(context.Connection, ct, out RequestContext rc))
         {
-            await PacketReplies.ReplyAsync<UpsertOmniQuickReplyTopicReply, OpStatus>(
+            await PacketReplies.ReplyAsync<UpsertQuickReplyTopicReply, OpStatus>(
                 sender,
                 OpStatus.Unauthorized,
                 static (reply, status) => reply.Status = status,
@@ -182,11 +154,11 @@ public sealed class OmnichannelQuickReplyHandlers
             return;
         }
 
-        OmniQuickReplyTopicWire topic = context.Packet.Topic;
+        QuickReplyTopicWire topic = context.Packet.Topic;
         OmniQuickReplyTopicUpsertOutcome outcome = await _service
             .UpsertTopicAsync(rc, topic.TopicId, topic.Name, topic.ColorArgb, topic.SortOrder, ct)
             .ConfigureAwait(false);
-        await PacketReplies.ReplyAsync<UpsertOmniQuickReplyTopicReply, OmniQuickReplyTopicUpsertOutcome>(
+        await PacketReplies.ReplyAsync<UpsertQuickReplyTopicReply, OmniQuickReplyTopicUpsertOutcome>(
             sender,
             outcome,
             static (reply, state) =>
@@ -198,13 +170,13 @@ public sealed class OmnichannelQuickReplyHandlers
     }
 
     /// <summary>Opcode <c>0x4048</c>. Deletes a quick-reply topic; its quick replies keep working without a topic.</summary>
-    [PacketOpcode(OmnichannelOpCode.DeleteOmniQuickReplyTopic)]
+    [PacketOpcode(OmnichannelOpCode.DeleteQuickReplyTopic)]
     [PacketPermission(PermissionLevel.GUEST)]
     [PacketEncryption(true)]
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelQuickReplyManage)]
-    public ValueTask HandleDeleteOmniQuickReplyTopicAsync(IPacketContext<DeleteOmniQuickReplyTopic> context)
+    public ValueTask HandleDeleteOmniQuickReplyTopicAsync(IPacketContext<DeleteQuickReplyTopic> context)
     {
         ArgumentNullException.ThrowIfNull(context);
         Guid topicId = context.Packet.TopicId;

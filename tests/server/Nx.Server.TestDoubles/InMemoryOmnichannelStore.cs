@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Persistence;
+using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Routing;
@@ -94,10 +95,10 @@ public sealed class InMemoryOmnichannelStore : IOmnichannelStore
                 ConversationId = conversationId,
                 Seq = seq,
                 Id = Guid.CreateVersion7(),
-                Direction = OmniMessageDirection.Inbound,
+                Direction = MessageDirection.Inbound,
                 ProviderMessageId = Guid.NewGuid().ToString("N"),
                 Body = body,
-                DeliveryState = OmniDeliveryState.None,
+                DeliveryState = DeliveryState.None,
                 CreatedAt = at,
             };
             _messages[(organizationId, conversationId)].Add(message);
@@ -292,10 +293,10 @@ public sealed class InMemoryOmnichannelStore : IOmnichannelStore
                 ConversationId = conversation.Id,
                 Seq = seq,
                 Id = Guid.CreateVersion7(),
-                Direction = OmniMessageDirection.Inbound,
+                Direction = MessageDirection.Inbound,
                 ProviderMessageId = input.ProviderMessageId,
                 Body = input.Body,
-                DeliveryState = OmniDeliveryState.None,
+                DeliveryState = DeliveryState.None,
                 CreatedAt = input.SentAt,
             };
             list.Add(message);
@@ -318,7 +319,7 @@ public sealed class InMemoryOmnichannelStore : IOmnichannelStore
         string body,
         OmniAttachment? attachment,
         CancellationToken ct = default)
-        => Task.FromResult(this.Append(organizationId, conversationId, clientMessageId, senderMemberId, body, OmniMessageDirection.Outbound));
+        => Task.FromResult(this.Append(organizationId, conversationId, clientMessageId, senderMemberId, body, MessageDirection.Outbound));
 
     public Task<AppendOutboundResult?> AppendInternalNoteAsync(
         OrganizationId organizationId,
@@ -327,7 +328,7 @@ public sealed class InMemoryOmnichannelStore : IOmnichannelStore
         MemberId senderMemberId,
         string body,
         CancellationToken ct = default)
-        => Task.FromResult(this.Append(organizationId, conversationId, clientMessageId, senderMemberId, body, OmniMessageDirection.InternalNote));
+        => Task.FromResult(this.Append(organizationId, conversationId, clientMessageId, senderMemberId, body, MessageDirection.InternalNote));
 
     public Task<IReadOnlyList<OutboundJobRecord>> ClaimOutboundJobsAsync(
         OrganizationId organizationId,
@@ -574,13 +575,13 @@ public sealed class InMemoryOmnichannelStore : IOmnichannelStore
             ? list
             : [];
         long lastRead = _reads.TryGetValue((conversation.OrganizationId, conversation.Id, memberId), out long read) ? read : 0;
-        OmniMessageRecord? last = messages.Where(static m => m.Direction != OmniMessageDirection.InternalNote).OrderByDescending(static m => m.Seq).FirstOrDefault();
+        OmniMessageRecord? last = messages.Where(static m => m.Direction != MessageDirection.InternalNote).OrderByDescending(static m => m.Seq).FirstOrDefault();
         return new OmniConversationSummary
         {
             Conversation = conversation,
             ContactDisplayName = _contactNames.GetValueOrDefault((conversation.OrganizationId, conversation.ContactId), string.Empty),
             LastReadSeq = lastRead,
-            UnreadCount = messages.Count(m => m.Direction == OmniMessageDirection.Inbound && m.Seq > lastRead),
+            UnreadCount = messages.Count(m => m.Direction == MessageDirection.Inbound && m.Seq > lastRead),
             LastMessagePreview = last is null ? string.Empty : last.Body[..Math.Min(120, last.Body.Length)],
         };
     }
@@ -621,7 +622,7 @@ public sealed class InMemoryOmnichannelStore : IOmnichannelStore
         Guid clientMessageId,
         MemberId senderMemberId,
         string body,
-        OmniMessageDirection direction)
+        MessageDirection direction)
     {
         lock (_gate)
         {
@@ -650,7 +651,7 @@ public sealed class InMemoryOmnichannelStore : IOmnichannelStore
                 ClientMessageId = clientMessageId,
                 SenderMemberId = senderMemberId.Value,
                 Body = body,
-                DeliveryState = direction == OmniMessageDirection.Outbound ? OmniDeliveryState.Pending : OmniDeliveryState.None,
+                DeliveryState = direction == MessageDirection.Outbound ? DeliveryState.Pending : DeliveryState.None,
                 CreatedAt = now,
             };
             list.Add(message);
@@ -658,11 +659,11 @@ public sealed class InMemoryOmnichannelStore : IOmnichannelStore
             {
                 LastSeq = seq,
                 LastMessageAt = now,
-                WaitingSince = direction == OmniMessageDirection.Outbound ? null : conversation.WaitingSince,
+                WaitingSince = direction == MessageDirection.Outbound ? null : conversation.WaitingSince,
             };
 
             Guid? jobId = null;
-            if (direction == OmniMessageDirection.Outbound)
+            if (direction == MessageDirection.Outbound)
             {
                 jobId = Guid.CreateVersion7();
                 _jobs.Add(new OutboundJobRecord

@@ -7,7 +7,7 @@ using Nx.Contracts.Common;
 namespace Nx.Socket.Omnichannel;
 
 /// <summary>
-/// Client outcome of <c>SendOmniReply</c> or <c>AddOmniInternalNote</c>.
+/// Client outcome of <c>SendReply</c> or <c>AddInternalNote</c>.
 /// </summary>
 public sealed record SendOmniMessageOutcome(
     OpStatus Status,

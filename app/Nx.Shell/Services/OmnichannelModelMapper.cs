@@ -76,7 +76,7 @@ internal static class OmnichannelModelMapper
         ArgumentNullException.ThrowIfNull(room);
         ArgumentNullException.ThrowIfNull(memberNames);
 
-        bool inbound = m.Direction == OmniMessageDirection.Inbound;
+        bool inbound = m.Direction == MessageDirection.Inbound;
         bool isMine = !inbound && m.SenderMemberId == selfMemberId;
         Guid senderId = inbound ? room.OmniContactId : m.SenderMemberId;
         string senderName;
@@ -103,7 +103,7 @@ internal static class OmnichannelModelMapper
             SenderName = senderName,
             SenderColorIndex = AvatarPalette.FromId(senderId),
             IsMine = isMine,
-            IsInternalNote = m.Direction == OmniMessageDirection.InternalNote,
+            IsInternalNote = m.Direction == MessageDirection.InternalNote,
             Body = m.IsRecalled ? string.Empty : m.Body,
             IsRecalled = m.IsRecalled,
             Attachment = m.AttachmentObjectId == Guid.Empty || m.IsRecalled
@@ -116,7 +116,7 @@ internal static class OmnichannelModelMapper
                     imageBytes: null,
                     0,
                     0),
-            DeliveryState = m.DeliveryState == OmniDeliveryState.Failed
+            DeliveryState = m.DeliveryState == DeliveryState.Failed
                 ? MessageDeliveryState.Failed
                 : MessageDeliveryState.Sent,
             CreatedAtUtc = DateTimeOffset.FromUnixTimeMilliseconds(m.CreatedAtUnixMs),

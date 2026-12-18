@@ -25,7 +25,7 @@ public interface IOmnichannelWorkspaceSession
     /// <summary>Sets the open/pending/resolved state of an omnichannel conversation.</summary>
     Task<OpStatus> SetOmnichannelStateAsync(
         Guid roomId,
-        OmniConversationState state,
+        ConversationState state,
         CancellationToken ct = default);
 
     /// <summary>Loads omnichannel quick replies triggered by <c>/</c>.</summary>

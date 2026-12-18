@@ -1,0 +1,38 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using Nalix.Abstractions.Networking.Packets;
+using Nalix.Abstractions.Serialization;
+using Nalix.Codec.DataFrames;
+using Nx.Contracts.Common;
+
+namespace Nx.Contracts.Omnichannel.S2C;
+
+/// <summary>
+/// Reply to <see cref="C2S.SendReply"/> and <see cref="C2S.AddInternalNote"/>.
+/// </summary>
+[Packet]
+[GenerateFormatter]
+[SerializePackable(SerializeLayout.Explicit)]
+public sealed partial class PostMessageReply : PacketBase<PostMessageReply>, IPacketStaticOpcode
+{
+    /// <inheritdoc />
+    public static ushort StaticOpCode => OmnichannelOpCode.PostMessageReply;
+
+    /// <summary>Operation outcome status.</summary>
+    [SerializeOrder(0)]
+    public OpStatus Status { get; set; }
+
+    /// <summary>Committed message or note identifier.</summary>
+    [SerializeOrder(1)]
+    public Guid MessageId { get; set; }
+
+    /// <summary>Committed conversation sequence.</summary>
+    [SerializeOrder(2)]
+    public long Seq { get; set; }
+
+    /// <summary>Creation time in Unix milliseconds.</summary>
+    [SerializeOrder(3)]
+    public long CreatedAtUnixMs { get; set; }
+}

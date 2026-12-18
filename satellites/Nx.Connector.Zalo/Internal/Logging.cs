@@ -3,6 +3,7 @@
 
 using System;
 using Microsoft.Extensions.Logging;
+using Nx.Contracts.Omnichannel;
 using Nx.Domain.Omnichannel;
 
 namespace Nx.Connector.Zalo.Internal;

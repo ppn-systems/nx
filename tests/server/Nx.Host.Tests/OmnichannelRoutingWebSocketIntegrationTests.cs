@@ -22,6 +22,7 @@ using Nx.Application.Omnichannel;
 using Nx.Application.Omnichannel.Routing;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
+using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.C2S;
 using Nx.Contracts.Omnichannel.S2C;
 using Nx.Domain.Identifiers;
@@ -175,13 +176,13 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
         {
             await SignInAsync(plain, "route-a", "plain@route-a.vn").ConfigureAwait(true);
 
-            await ExpectForbiddenAsync<GetOmniRoutingSettings>(plain, WireOmni.OmnichannelOpCode.GetOmniRoutingSettings, p => p.ChannelAccountId = _accountId).ConfigureAwait(true);
-            await ExpectForbiddenAsync<ListOmniAgentAvailability>(plain, WireOmni.OmnichannelOpCode.ListOmniAgentAvailability, static _ => { }).ConfigureAwait(true);
+            await ExpectForbiddenAsync<GetRoutingSettings>(plain, OmnichannelOpCode.GetRoutingSettings, p => p.ChannelAccountId = _accountId).ConfigureAwait(true);
+            await ExpectForbiddenAsync<ListAgentAvailability>(plain, OmnichannelOpCode.ListAgentAvailability, static _ => { }).ConfigureAwait(true);
 
-            await ExpectForbiddenAsync<SetOmniRoutingSettings>(plain, WireOmni.OmnichannelOpCode.SetOmniRoutingSettings, p => p.Settings = new WireOmni.OmniRoutingSettingsWire { ChannelAccountId = _accountId }).ConfigureAwait(true);
-            await ExpectForbiddenAsync<SetOmniAgentAvailability>(plain, WireOmni.OmnichannelOpCode.SetOmniAgentAvailability, p => p.Availability = WireOmni.OmniAgentAvailability.Away).ConfigureAwait(true);
-            await ExpectForbiddenAsync<TakeOmniConversation>(plain, WireOmni.OmnichannelOpCode.TakeOmniConversation, p => p.ConversationId = Guid.CreateVersion7()).ConfigureAwait(true);
-            await ExpectForbiddenAsync<ResetOmniRoutingCycle>(plain, WireOmni.OmnichannelOpCode.ResetOmniRoutingCycle, p => p.ChannelAccountId = _accountId).ConfigureAwait(true);
+            await ExpectForbiddenAsync<SetRoutingSettings>(plain, OmnichannelOpCode.SetRoutingSettings, p => p.Settings = new WireOmni.RoutingSettingsWire { ChannelAccountId = _accountId }).ConfigureAwait(true);
+            await ExpectForbiddenAsync<SetAgentAvailability>(plain, OmnichannelOpCode.SetAgentAvailability, p => p.Availability = AgentAvailability.Away).ConfigureAwait(true);
+            await ExpectForbiddenAsync<TakeConversation>(plain, OmnichannelOpCode.TakeConversation, p => p.ConversationId = Guid.CreateVersion7()).ConfigureAwait(true);
+            await ExpectForbiddenAsync<ResetRoutingCycle>(plain, OmnichannelOpCode.ResetRoutingCycle, p => p.ChannelAccountId = _accountId).ConfigureAwait(true);
         }
         finally
         {
@@ -197,19 +198,19 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
         {
             await SignInAsync(agent, "route-a", "agent1@route-a.vn").ConfigureAwait(true);
 
-            await ExpectForbiddenAsync<GetOmniRoutingSettings>(agent, WireOmni.OmnichannelOpCode.GetOmniRoutingSettings, p => p.ChannelAccountId = _accountId).ConfigureAwait(true);
-            await ExpectForbiddenAsync<SetOmniRoutingSettings>(agent, WireOmni.OmnichannelOpCode.SetOmniRoutingSettings, p => p.Settings = new WireOmni.OmniRoutingSettingsWire { ChannelAccountId = _accountId }).ConfigureAwait(true);
-            await ExpectForbiddenAsync<ResetOmniRoutingCycle>(agent, WireOmni.OmnichannelOpCode.ResetOmniRoutingCycle, p => p.ChannelAccountId = _accountId).ConfigureAwait(true);
+            await ExpectForbiddenAsync<GetRoutingSettings>(agent, OmnichannelOpCode.GetRoutingSettings, p => p.ChannelAccountId = _accountId).ConfigureAwait(true);
+            await ExpectForbiddenAsync<SetRoutingSettings>(agent, OmnichannelOpCode.SetRoutingSettings, p => p.Settings = new WireOmni.RoutingSettingsWire { ChannelAccountId = _accountId }).ConfigureAwait(true);
+            await ExpectForbiddenAsync<ResetRoutingCycle>(agent, OmnichannelOpCode.ResetRoutingCycle, p => p.ChannelAccountId = _accountId).ConfigureAwait(true);
 
-            using ListOmniAgentAvailabilityReply list = await CallAsync<ListOmniAgentAvailability, ListOmniAgentAvailabilityReply>(agent, static _ => { }).ConfigureAwait(true);
+            using ListAgentAvailabilityReply list = await CallAsync<ListAgentAvailability, ListAgentAvailabilityReply>(agent, static _ => { }).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, list.Status);
 
-            using MutationResult away = await CallAsync<SetOmniAgentAvailability, MutationResult>(agent, p => p.Availability = WireOmni.OmniAgentAvailability.Away).ConfigureAwait(true);
+            using MutationResult away = await CallAsync<SetAgentAvailability, MutationResult>(agent, p => p.Availability = AgentAvailability.Away).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, away.Status);
-            Assert.Equal(Nx.Domain.Omnichannel.Routing.AgentAvailability.Away, this.AgentAvailabilityOf(_agent1));
+            Assert.Equal(AgentAvailability.Away, this.AgentAvailabilityOf(_agent1));
 
             // Locking is admin-only.
-            using MutationResult locked = await CallAsync<SetOmniAgentAvailability, MutationResult>(agent, p => p.Availability = WireOmni.OmniAgentAvailability.Locked).ConfigureAwait(true);
+            using MutationResult locked = await CallAsync<SetAgentAvailability, MutationResult>(agent, p => p.Availability = AgentAvailability.Locked).ConfigureAwait(true);
             Assert.Equal(OpStatus.Forbidden, locked.Status);
         }
         finally
@@ -230,40 +231,40 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
             await SignInAsync(agent1, "route-a", "agent1@route-a.vn").ConfigureAwait(true);
             await SignInAsync(agent2, "route-a", "agent2@route-a.vn").ConfigureAwait(true);
 
-            WireOmni.OmniRoutingSettingsWire settings = new()
+            WireOmni.RoutingSettingsWire settings = new()
             {
                 ChannelAccountId = _accountId,
-                Mode = WireOmni.OmniRoutingMode.RoundRobin,
-                Visibility = WireOmni.OmniVisibilityMode.AssignedOnly,
-                OnlinePolicy = WireOmni.OmniOnlinePolicy.IgnoreOnline,
-                OffHoursPolicy = WireOmni.OmniOffHoursPolicy.AssignAnyway,
+                Mode = RoutingMode.RoundRobin,
+                Visibility = VisibilityMode.AssignedOnly,
+                OnlinePolicy = OnlinePolicy.IgnoreOnline,
+                OffHoursPolicy = OffHoursPolicy.AssignAnyway,
                 KeepReturningCustomerAgent = true,
                 Agents =
                 [
-                    new WireOmni.OmniRoutingAgentWire { MemberId = _agent1.Value, Weight = 1, SortOrder = 0 },
+                    new WireOmni.RoutingAgentWire { MemberId = _agent1.Value, Weight = 1, SortOrder = 0 },
                 ],
             };
-            using MutationResult saved = await CallAsync<SetOmniRoutingSettings, MutationResult>(owner, p => p.Settings = settings).ConfigureAwait(true);
+            using MutationResult saved = await CallAsync<SetRoutingSettings, MutationResult>(owner, p => p.Settings = settings).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, saved.Status);
 
-            using GetOmniRoutingSettingsReply read = await CallAsync<GetOmniRoutingSettings, GetOmniRoutingSettingsReply>(owner, p => p.ChannelAccountId = _accountId).ConfigureAwait(true);
+            using GetRoutingSettingsReply read = await CallAsync<GetRoutingSettings, GetRoutingSettingsReply>(owner, p => p.ChannelAccountId = _accountId).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, read.Status);
-            Assert.Equal(WireOmni.OmniRoutingMode.RoundRobin, read.Settings.Mode);
-            Assert.Equal(WireOmni.OmniVisibilityMode.AssignedOnly, read.Settings.Visibility);
+            Assert.Equal(RoutingMode.RoundRobin, read.Settings.Mode);
+            Assert.Equal(VisibilityMode.AssignedOnly, read.Settings.Visibility);
             Assert.Equal(_agent1.Value, Assert.Single(read.Settings.Agents).MemberId);
 
             TaskCompletionSource<Guid[]> assignee1 = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            TaskCompletionSource<OmniConversationChangedEvent> assignee2 = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            TaskCompletionSource<OmniMessageEvent> message2 = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            using IDisposable s1 = agent1.Subscribe<OmniConversationChangedEvent>(e =>
+            TaskCompletionSource<ConversationChangedEvent> assignee2 = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            TaskCompletionSource<ChannelMessageEvent> message2 = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            using IDisposable s1 = agent1.Subscribe<ConversationChangedEvent>(e =>
             {
                 if (e.Conversation.AssigneeMemberIds.Length > 0)
                 {
                     _ = assignee1.TrySetResult([.. e.Conversation.AssigneeMemberIds]);
                 }
             });
-            using IDisposable s2 = agent2.Subscribe<OmniConversationChangedEvent>(e => _ = assignee2.TrySetResult(new OmniConversationChangedEvent()));
-            using IDisposable s3 = agent2.Subscribe<OmniMessageEvent>(e => _ = message2.TrySetResult(new OmniMessageEvent()));
+            using IDisposable s2 = agent2.Subscribe<ConversationChangedEvent>(e => _ = assignee2.TrySetResult(new ConversationChangedEvent()));
+            using IDisposable s3 = agent2.Subscribe<ChannelMessageEvent>(e => _ = message2.TrySetResult(new ChannelMessageEvent()));
 
             Guid conversationId = await this.IngestInboundAsync("thread-1", "m1", "Xin chào").ConfigureAwait(true);
 
@@ -277,24 +278,24 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
             Assert.False(message2.Task.IsCompleted, "a non-assignee must not receive the message under AssignedOnly");
 
             // The non-assignee cannot list, sync or take the conversation either.
-            using SyncOmniConversationsReply list2 = await CallAsync<SyncOmniConversations, SyncOmniConversationsReply>(agent2, p => p.Limit = 20).ConfigureAwait(true);
+            using SyncConversationsReply list2 = await CallAsync<SyncConversations, SyncConversationsReply>(agent2, p => p.Limit = 20).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, list2.Status);
             Assert.Empty(list2.Conversations);
-            using SyncOmniConversationReply sync2 = await CallAsync<SyncOmniConversation, SyncOmniConversationReply>(agent2, p =>
+            using SyncConversationReply sync2 = await CallAsync<SyncConversation, SyncConversationReply>(agent2, p =>
             {
                 p.ConversationId = conversationId;
                 p.Limit = 10;
             }).ConfigureAwait(true);
             Assert.Equal(OpStatus.NotFound, sync2.Status);
-            using MutationResult take2 = await CallAsync<TakeOmniConversation, MutationResult>(agent2, p => p.ConversationId = conversationId).ConfigureAwait(true);
+            using MutationResult take2 = await CallAsync<TakeConversation, MutationResult>(agent2, p => p.ConversationId = conversationId).ConfigureAwait(true);
             Assert.NotEqual(OpStatus.Ok, take2.Status);
 
             // The assignee sees it.
-            using SyncOmniConversationsReply list1 = await CallAsync<SyncOmniConversations, SyncOmniConversationsReply>(agent1, p => p.Limit = 20).ConfigureAwait(true);
+            using SyncConversationsReply list1 = await CallAsync<SyncConversations, SyncConversationsReply>(agent1, p => p.Limit = 20).ConfigureAwait(true);
             Assert.Equal(conversationId, Assert.Single(list1.Conversations).ConversationId);
 
             // The owner (holds the assign permission) always sees everything.
-            using SyncOmniConversationsReply listOwner = await CallAsync<SyncOmniConversations, SyncOmniConversationsReply>(owner, p => p.Limit = 20).ConfigureAwait(true);
+            using SyncConversationsReply listOwner = await CallAsync<SyncConversations, SyncConversationsReply>(owner, p => p.Limit = 20).ConfigureAwait(true);
             Assert.Equal(conversationId, Assert.Single(listOwner.Conversations).ConversationId);
         }
         finally
@@ -315,26 +316,26 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
             await SignInAsync(owner, "route-a", "owner@route-a.vn").ConfigureAwait(true);
             await SignInAsync(agent2, "route-a", "agent2@route-a.vn").ConfigureAwait(true);
 
-            WireOmni.OmniRoutingSettingsWire settings = new()
+            WireOmni.RoutingSettingsWire settings = new()
             {
                 ChannelAccountId = _accountId,
-                Mode = WireOmni.OmniRoutingMode.Manual,
-                Visibility = WireOmni.OmniVisibilityMode.AssignedAndUnassigned,
-                OnlinePolicy = WireOmni.OmniOnlinePolicy.IgnoreOnline,
-                OffHoursPolicy = WireOmni.OmniOffHoursPolicy.AssignAnyway,
+                Mode = RoutingMode.Manual,
+                Visibility = VisibilityMode.AssignedAndUnassigned,
+                OnlinePolicy = OnlinePolicy.IgnoreOnline,
+                OffHoursPolicy = OffHoursPolicy.AssignAnyway,
             };
-            using MutationResult saved = await CallAsync<SetOmniRoutingSettings, MutationResult>(owner, p => p.Settings = settings).ConfigureAwait(true);
+            using MutationResult saved = await CallAsync<SetRoutingSettings, MutationResult>(owner, p => p.Settings = settings).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, saved.Status);
 
             Guid unassigned = await this.IngestInboundAsync("thread-u", "mu", "chưa ai nhận").ConfigureAwait(true);
             Guid assigned = await this.IngestInboundAsync("thread-a", "ma", "đã giao").ConfigureAwait(true);
             _ = await _omniStore.SetConversationAssigneesAsync(_org, assigned, [_agent1.Value]).ConfigureAwait(true);
 
-            using SyncOmniConversationsReply list = await CallAsync<SyncOmniConversations, SyncOmniConversationsReply>(agent2, p => p.Limit = 20).ConfigureAwait(true);
+            using SyncConversationsReply list = await CallAsync<SyncConversations, SyncConversationsReply>(agent2, p => p.Limit = 20).ConfigureAwait(true);
             Assert.Equal(unassigned, Assert.Single(list.Conversations).ConversationId);
 
             // Self-claiming an unassigned conversation works exactly once.
-            using MutationResult take = await CallAsync<TakeOmniConversation, MutationResult>(agent2, p => p.ConversationId = unassigned).ConfigureAwait(true);
+            using MutationResult take = await CallAsync<TakeConversation, MutationResult>(agent2, p => p.ConversationId = unassigned).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, take.Status);
             OmniConversationRecord? stored = await _omniStore.GetConversationAsync(_org, unassigned).ConfigureAwait(true);
             Assert.Equal([_agent2.Value], stored!.AssigneeMemberIds);
@@ -346,7 +347,7 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
         }
     }
 
-    private Nx.Domain.Omnichannel.Routing.AgentAvailability AgentAvailabilityOf(MemberId member)
+    private AgentAvailability AgentAvailabilityOf(MemberId member)
         => _routingStore!.GetAvailabilityAsync(_org, member).GetAwaiter().GetResult();
 
     private async Task<Guid> IngestInboundAsync(string thread, string providerMessageId, string text)

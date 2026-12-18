@@ -12,6 +12,7 @@ using Nx.Abstractions.Omnichannel;
 using Nx.Application.Omnichannel;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
+using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
@@ -210,7 +211,7 @@ public sealed class OmnichannelServiceTests
         (OrganizationId org, OmniMessageRecord published) = Assert.Single(_realtime.Messages);
         Assert.Equal(s_orgA, org);
         Assert.Equal("hello", published.Body);
-        Assert.Equal(OmniMessageDirection.Outbound, published.Direction);
+        Assert.Equal(MessageDirection.Outbound, published.Direction);
         _ = Assert.Single(_realtime.Conversations);
     }
 
@@ -292,7 +293,7 @@ public sealed class OmnichannelServiceTests
         Assert.Equal(OpStatus.Ok, result.Status);
         Assert.Empty(_store.OutboundJobs);
         (_, OmniMessageRecord published) = Assert.Single(_realtime.Messages);
-        Assert.Equal(OmniMessageDirection.InternalNote, published.Direction);
+        Assert.Equal(MessageDirection.InternalNote, published.Direction);
     }
 
     [Fact]

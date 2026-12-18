@@ -14,6 +14,7 @@ using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Storage;
 using Nx.Application.Omnichannel.Tags;
 using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel.QuickReplies;
@@ -40,7 +41,6 @@ public sealed class OmniQuickReplyService : IOmniQuickReplyService
     /// <summary>Maximum topic name length.</summary>
     public const int TopicNameMaxLength = 40;
 
-    private readonly IOmniQuickReplyRules _rules;
     private readonly IOmniQuickReplyStore _quickReplies;
     private readonly IStorageObjectStore _storage;
     private readonly IMemberDirectoryReader _members;
@@ -50,7 +50,6 @@ public sealed class OmniQuickReplyService : IOmniQuickReplyService
 
     /// <summary>Initializes a new <see cref="OmniQuickReplyService"/>.</summary>
     public OmniQuickReplyService(
-        IOmniQuickReplyRules rules,
         IOmniQuickReplyStore quickReplies,
         IStorageObjectStore storage,
         IMemberDirectoryReader members,
@@ -58,7 +57,6 @@ public sealed class OmniQuickReplyService : IOmniQuickReplyService
         TimeProvider time,
         ILogger<OmniQuickReplyService> logger)
     {
-        ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(quickReplies);
         ArgumentNullException.ThrowIfNull(storage);
         ArgumentNullException.ThrowIfNull(members);
@@ -66,7 +64,6 @@ public sealed class OmniQuickReplyService : IOmniQuickReplyService
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
 
-        _rules = rules;
         _quickReplies = quickReplies;
         _storage = storage;
         _members = members;
@@ -101,7 +98,7 @@ public sealed class OmniQuickReplyService : IOmniQuickReplyService
             return new OmniQuickReplyUpsertOutcome(OpStatus.Invalid, Guid.Empty);
         }
 
-        string permission = command.Scope == OmniQuickReplyScopeKind.Organization
+        string permission = command.Scope == QuickReplyScope.Organization
             ? Permissions.OmnichannelQuickReplyManage
             : Permissions.OmnichannelConversationHandle;
         OpStatus gate = await OmniAccess.GateAsync(_members, context, permission, ct).ConfigureAwait(false);
@@ -131,14 +128,14 @@ public sealed class OmniQuickReplyService : IOmniQuickReplyService
             }
         }
 
-        bool personal = command.Scope == OmniQuickReplyScopeKind.Personal;
+        bool personal = command.Scope == QuickReplyScope.Personal;
         OmniQuickReplyRecord record = new()
         {
             Id = id,
             Scope = command.Scope,
             OwnerMemberId = personal ? context.MemberId.Value : null,
             TopicId = command.TopicId == Guid.Empty ? null : command.TopicId,
-            Shortcut = _rules.FoldShortcut(command.Shortcut),
+            Shortcut = QuickReplyTemplateRenderer.FoldShortcut(command.Shortcut),
             Title = command.Title.Trim(),
             Body = command.Body,
             AttachmentObjectIds = [.. command.AttachmentObjectIds],
@@ -192,7 +189,7 @@ public sealed class OmniQuickReplyService : IOmniQuickReplyService
             return OpStatus.NotFound;
         }
 
-        bool allowed = existing.Scope == OmniQuickReplyScopeKind.Organization ? manage : handle;
+        bool allowed = existing.Scope == QuickReplyScope.Organization ? manage : handle;
         if (!allowed)
         {
             return OpStatus.Forbidden;
@@ -241,7 +238,7 @@ public sealed class OmniQuickReplyService : IOmniQuickReplyService
                 _time.GetUtcNow(),
                 ct)
             .ConfigureAwait(false);
-        await this.PublishAsync(context, OmniQuickReplyScopeKind.Organization, ct).ConfigureAwait(false);
+        await this.PublishAsync(context, QuickReplyScope.Organization, ct).ConfigureAwait(false);
         return new OmniQuickReplyTopicUpsertOutcome(OpStatus.Ok, stored.Id);
     }
 
@@ -259,12 +256,12 @@ public sealed class OmniQuickReplyService : IOmniQuickReplyService
             return OpStatus.NotFound;
         }
 
-        await this.PublishAsync(context, OmniQuickReplyScopeKind.Organization, ct).ConfigureAwait(false);
+        await this.PublishAsync(context, QuickReplyScope.Organization, ct).ConfigureAwait(false);
         return OpStatus.Ok;
     }
 
     private static bool IsAccessible(RequestContext context, OmniQuickReplyRecord reply)
-        => reply.Scope == OmniQuickReplyScopeKind.Organization || reply.OwnerMemberId == context.MemberId.Value;
+        => reply.Scope == QuickReplyScope.Organization || reply.OwnerMemberId == context.MemberId.Value;
 
     private async Task<OpStatus> ValidateAsync(RequestContext context, UpsertOmniQuickReplyCommand command, CancellationToken ct)
     {
@@ -274,11 +271,11 @@ public sealed class OmniQuickReplyService : IOmniQuickReplyService
         ArgumentNullException.ThrowIfNull(command.AttachmentObjectIds);
 
         string title = command.Title.Trim();
-        if (!_rules.IsValidShortcut(command.Shortcut)
+        if (!QuickReplyTemplateRenderer.IsValidShortcut(command.Shortcut)
             || title.Length is < 1 or > TitleMaxLength
-            || command.Body.Length > _rules.BodyMaxLength
-            || !_rules.IsValidBody(command.Body)
-            || command.AttachmentObjectIds.Count > _rules.MaxAttachments
+            || command.Body.Length > QuickReplyTemplateRenderer.BodyMaxLength
+            || !QuickReplyTemplateRenderer.TryValidate(command.Body, out _)
+            || command.AttachmentObjectIds.Count > QuickReplyTemplateRenderer.MaxAttachments
             || command.AttachmentObjectIds.Distinct().Count() != command.AttachmentObjectIds.Count
             || (command.Body.Trim().Length == 0 && command.AttachmentObjectIds.Count == 0))
         {
@@ -310,12 +307,12 @@ public sealed class OmniQuickReplyService : IOmniQuickReplyService
     [SuppressMessage(
         "Design",
         "CA1031:Do not catch general exception types",
-        Justification = "Realtime push is best-effort; clients converge through ListOmniQuickReplies.")]
-    private async Task PublishAsync(RequestContext context, OmniQuickReplyScopeKind scope, CancellationToken ct)
+        Justification = "Realtime push is best-effort; clients converge through ListQuickReplies.")]
+    private async Task PublishAsync(RequestContext context, QuickReplyScope scope, CancellationToken ct)
     {
         try
         {
-            MemberId? owner = scope == OmniQuickReplyScopeKind.Personal ? context.MemberId : null;
+            MemberId? owner = scope == QuickReplyScope.Personal ? context.MemberId : null;
             await _realtime.PublishOmniQuickRepliesChangedAsync(context.OrganizationId, scope, owner, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))

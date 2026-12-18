@@ -8,6 +8,7 @@ using System.Reflection;
 using System.Text;
 using System.Threading.Tasks;
 using Npgsql;
+using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.QuickReplies;
 using Nx.Infrastructure.Migrations;
@@ -82,7 +83,7 @@ public sealed class OmniQuickReplyStoreIntegrationTests : IAsyncLifetime
         MemberId by = MemberId.NewVersion7();
         Guid attachment = Guid.CreateVersion7();
 
-        OmniQuickReplyUpsertResult created = await _replies!.UpsertAsync(org, Reply(OmniQuickReplyScopeKind.Organization, "chao", null) with { AttachmentObjectIds = [attachment], SendImmediately = true }, by, 500, 200, At(0)).ConfigureAwait(true);
+        OmniQuickReplyUpsertResult created = await _replies!.UpsertAsync(org, Reply(QuickReplyScope.Organization, "chao", null) with { AttachmentObjectIds = [attachment], SendImmediately = true }, by, 500, 200, At(0)).ConfigureAwait(true);
         Assert.Equal(OmniQuickReplyWriteStatus.Ok, created.Status);
         OmniQuickReplyRecord stored = created.QuickReply!;
         Assert.Equal([attachment], stored.AttachmentObjectIds);
@@ -107,15 +108,15 @@ public sealed class OmniQuickReplyStoreIntegrationTests : IAsyncLifetime
         MemberId alice = MemberId.NewVersion7();
         MemberId bob = MemberId.NewVersion7();
 
-        Assert.Equal(OmniQuickReplyWriteStatus.Ok, (await _replies!.UpsertAsync(org, Reply(OmniQuickReplyScopeKind.Organization, "hi", null), alice, 500, 200, At(0)).ConfigureAwait(true)).Status);
-        Assert.Equal(OmniQuickReplyWriteStatus.Conflict, (await _replies.UpsertAsync(org, Reply(OmniQuickReplyScopeKind.Organization, "hi", null), alice, 500, 200, At(0)).ConfigureAwait(true)).Status);
-        Assert.Equal(OmniQuickReplyWriteStatus.Ok, (await _replies.UpsertAsync(org, Reply(OmniQuickReplyScopeKind.Personal, "hi", alice.Value), alice, 500, 200, At(0)).ConfigureAwait(true)).Status);
-        Assert.Equal(OmniQuickReplyWriteStatus.Conflict, (await _replies.UpsertAsync(org, Reply(OmniQuickReplyScopeKind.Personal, "hi", alice.Value), alice, 500, 200, At(0)).ConfigureAwait(true)).Status);
-        Assert.Equal(OmniQuickReplyWriteStatus.Ok, (await _replies.UpsertAsync(org, Reply(OmniQuickReplyScopeKind.Personal, "hi", bob.Value), bob, 500, 200, At(0)).ConfigureAwait(true)).Status);
+        Assert.Equal(OmniQuickReplyWriteStatus.Ok, (await _replies!.UpsertAsync(org, Reply(QuickReplyScope.Organization, "hi", null), alice, 500, 200, At(0)).ConfigureAwait(true)).Status);
+        Assert.Equal(OmniQuickReplyWriteStatus.Conflict, (await _replies.UpsertAsync(org, Reply(QuickReplyScope.Organization, "hi", null), alice, 500, 200, At(0)).ConfigureAwait(true)).Status);
+        Assert.Equal(OmniQuickReplyWriteStatus.Ok, (await _replies.UpsertAsync(org, Reply(QuickReplyScope.Personal, "hi", alice.Value), alice, 500, 200, At(0)).ConfigureAwait(true)).Status);
+        Assert.Equal(OmniQuickReplyWriteStatus.Conflict, (await _replies.UpsertAsync(org, Reply(QuickReplyScope.Personal, "hi", alice.Value), alice, 500, 200, At(0)).ConfigureAwait(true)).Status);
+        Assert.Equal(OmniQuickReplyWriteStatus.Ok, (await _replies.UpsertAsync(org, Reply(QuickReplyScope.Personal, "hi", bob.Value), bob, 500, 200, At(0)).ConfigureAwait(true)).Status);
 
         IReadOnlyList<OmniQuickReplyRecord> forAlice = await _replies.ListVisibleAsync(org, alice).ConfigureAwait(true);
         Assert.Equal(2, forAlice.Count);
-        Assert.Contains(forAlice, r => r.Scope == OmniQuickReplyScopeKind.Organization);
+        Assert.Contains(forAlice, r => r.Scope == QuickReplyScope.Organization);
         Assert.Contains(forAlice, r => r.OwnerMemberId == alice.Value);
         Assert.DoesNotContain(forAlice, r => r.OwnerMemberId == bob.Value);
         Assert.Equal(2, (await _replies.ListVisibleAsync(org, bob).ConfigureAwait(true)).Count);
@@ -129,11 +130,11 @@ public sealed class OmniQuickReplyStoreIntegrationTests : IAsyncLifetime
         MemberId alice = MemberId.NewVersion7();
         MemberId bob = MemberId.NewVersion7();
 
-        Assert.Equal(OmniQuickReplyWriteStatus.Ok, (await _replies!.UpsertAsync(org, Reply(OmniQuickReplyScopeKind.Personal, "a", alice.Value), alice, 1, 1, At(0)).ConfigureAwait(true)).Status);
-        Assert.Equal(OmniQuickReplyWriteStatus.LimitReached, (await _replies.UpsertAsync(org, Reply(OmniQuickReplyScopeKind.Personal, "b", alice.Value), alice, 1, 1, At(0)).ConfigureAwait(true)).Status);
-        Assert.Equal(OmniQuickReplyWriteStatus.Ok, (await _replies.UpsertAsync(org, Reply(OmniQuickReplyScopeKind.Personal, "a", bob.Value), bob, 1, 1, At(0)).ConfigureAwait(true)).Status);
-        Assert.Equal(OmniQuickReplyWriteStatus.Ok, (await _replies.UpsertAsync(org, Reply(OmniQuickReplyScopeKind.Organization, "o1", null), alice, 1, 1, At(0)).ConfigureAwait(true)).Status);
-        Assert.Equal(OmniQuickReplyWriteStatus.LimitReached, (await _replies.UpsertAsync(org, Reply(OmniQuickReplyScopeKind.Organization, "o2", null), alice, 1, 1, At(0)).ConfigureAwait(true)).Status);
+        Assert.Equal(OmniQuickReplyWriteStatus.Ok, (await _replies!.UpsertAsync(org, Reply(QuickReplyScope.Personal, "a", alice.Value), alice, 1, 1, At(0)).ConfigureAwait(true)).Status);
+        Assert.Equal(OmniQuickReplyWriteStatus.LimitReached, (await _replies.UpsertAsync(org, Reply(QuickReplyScope.Personal, "b", alice.Value), alice, 1, 1, At(0)).ConfigureAwait(true)).Status);
+        Assert.Equal(OmniQuickReplyWriteStatus.Ok, (await _replies.UpsertAsync(org, Reply(QuickReplyScope.Personal, "a", bob.Value), bob, 1, 1, At(0)).ConfigureAwait(true)).Status);
+        Assert.Equal(OmniQuickReplyWriteStatus.Ok, (await _replies.UpsertAsync(org, Reply(QuickReplyScope.Organization, "o1", null), alice, 1, 1, At(0)).ConfigureAwait(true)).Status);
+        Assert.Equal(OmniQuickReplyWriteStatus.LimitReached, (await _replies.UpsertAsync(org, Reply(QuickReplyScope.Organization, "o2", null), alice, 1, 1, At(0)).ConfigureAwait(true)).Status);
     }
 
     [Fact]
@@ -147,7 +148,7 @@ public sealed class OmniQuickReplyStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(topic.Id, renamed.Id);
         Assert.Equal("Chào", Assert.Single(await _replies.ListTopicsAsync(org).ConfigureAwait(true)).Name);
 
-        OmniQuickReplyRecord reply = (await _replies.UpsertAsync(org, Reply(OmniQuickReplyScopeKind.Organization, "x", null) with { TopicId = topic.Id }, by, 500, 200, At(2)).ConfigureAwait(true)).QuickReply!;
+        OmniQuickReplyRecord reply = (await _replies.UpsertAsync(org, Reply(QuickReplyScope.Organization, "x", null) with { TopicId = topic.Id }, by, 500, 200, At(2)).ConfigureAwait(true)).QuickReply!;
         Assert.Equal(topic.Id, reply.TopicId);
 
         Assert.True(await _replies.DeleteTopicAsync(org, topic.Id).ConfigureAwait(true));
@@ -163,7 +164,7 @@ public sealed class OmniQuickReplyStoreIntegrationTests : IAsyncLifetime
         OrganizationId orgA = await this.SeedOrgAsync("qr-a").ConfigureAwait(true);
         OrganizationId orgB = await this.SeedOrgAsync("qr-b").ConfigureAwait(true);
         MemberId owner = MemberId.NewVersion7();
-        OmniQuickReplyRecord reply = (await _replies!.UpsertAsync(orgA, Reply(OmniQuickReplyScopeKind.Personal, "mine", owner.Value), owner, 500, 200, At(0)).ConfigureAwait(true)).QuickReply!;
+        OmniQuickReplyRecord reply = (await _replies!.UpsertAsync(orgA, Reply(QuickReplyScope.Personal, "mine", owner.Value), owner, 500, 200, At(0)).ConfigureAwait(true)).QuickReply!;
         OmniQuickReplyTopicRecord topic = await _replies.UpsertTopicAsync(orgA, new OmniQuickReplyTopicRecord { Id = Guid.Empty, Name = "T", ColorArgb = 0, SortOrder = 0 }, At(0)).ConfigureAwait(true);
 
         Assert.Empty(await _replies.ListVisibleAsync(orgB, owner).ConfigureAwait(true));
@@ -177,7 +178,7 @@ public sealed class OmniQuickReplyStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_quick_reply WHERE organization_id = '{orgA.Value}';").ConfigureAwait(true));
     }
 
-    private static OmniQuickReplyRecord Reply(OmniQuickReplyScopeKind scope, string shortcut, Guid? owner)
+    private static OmniQuickReplyRecord Reply(QuickReplyScope scope, string shortcut, Guid? owner)
         => new()
         {
             Id = Guid.Empty,

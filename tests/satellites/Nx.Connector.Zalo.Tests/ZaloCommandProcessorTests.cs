@@ -13,6 +13,7 @@ using NSubstitute;
 using Nx.Connector.Zalo.Commands;
 using Nx.Connector.Zalo.Runtime;
 using Nx.Connector.Zalo.Security;
+using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Xunit;

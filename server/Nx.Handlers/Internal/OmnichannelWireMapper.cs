@@ -9,11 +9,6 @@ using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.QuickReplies;
 using Nx.Domain.Omnichannel.Routing;
 using Nx.Domain.Omnichannel.Tags;
-using WireChannelAccountState = Nx.Contracts.Omnichannel.ChannelAccountState;
-using WireChannelKind = Nx.Contracts.Omnichannel.ChannelKind;
-using WireDeliveryState = Nx.Contracts.Omnichannel.OmniDeliveryState;
-using WireDirection = Nx.Contracts.Omnichannel.OmniMessageDirection;
-using WireQrStatus = Nx.Contracts.Omnichannel.ZaloQrLoginStatus;
 
 namespace Nx.Handlers.Internal;
 
@@ -24,54 +19,11 @@ namespace Nx.Handlers.Internal;
 /// </summary>
 internal static class OmnichannelWireMapper
 {
-    public static ConversationState ToDomainState(OmniConversationState state)
-        => state switch
-        {
-            OmniConversationState.Open => ConversationState.Open,
-            OmniConversationState.Pending => ConversationState.Pending,
-            OmniConversationState.Resolved => ConversationState.Resolved,
-            _ => 0,
-        };
+    /// <summary>Maps a wire conversation state to itself when it is a known state; unknown values become <c>0</c>.</summary>
+    public static ConversationState ToDomainState(ConversationState state)
+        => state is ConversationState.Open or ConversationState.Pending or ConversationState.Resolved ? state : 0;
 
-    public static OmniConversationState ToWireState(ConversationState state)
-        => state switch
-        {
-            ConversationState.Pending => OmniConversationState.Pending,
-            ConversationState.Resolved => OmniConversationState.Resolved,
-            ConversationState.Open => OmniConversationState.Open,
-            _ => OmniConversationState.Open,
-        };
-
-    public static WireChannelKind ToWireKind(Nx.Domain.Omnichannel.ChannelKind kind)
-        => kind == Nx.Domain.Omnichannel.ChannelKind.FacebookPage ? WireChannelKind.FacebookPage : WireChannelKind.ZaloPersonal;
-
-    public static WireChannelAccountState ToWireAccountState(Nx.Domain.Omnichannel.ChannelAccountState state)
-        => state switch
-        {
-            Nx.Domain.Omnichannel.ChannelAccountState.Active => WireChannelAccountState.Active,
-            Nx.Domain.Omnichannel.ChannelAccountState.Degraded => WireChannelAccountState.Degraded,
-            Nx.Domain.Omnichannel.ChannelAccountState.NeedsRelogin => WireChannelAccountState.NeedsRelogin,
-            Nx.Domain.Omnichannel.ChannelAccountState.Disabled => WireChannelAccountState.Disabled,
-            Nx.Domain.Omnichannel.ChannelAccountState.Connecting => WireChannelAccountState.Connecting,
-            _ => WireChannelAccountState.Connecting,
-        };
-
-    public static WireQrStatus ToWireQrStatus(ZaloQrLoginProgress progress)
-        => progress switch
-        {
-            ZaloQrLoginProgress.Pending => WireQrStatus.Pending,
-            ZaloQrLoginProgress.Scanned => WireQrStatus.Scanned,
-            ZaloQrLoginProgress.Connected => WireQrStatus.Connected,
-            ZaloQrLoginProgress.Expired => WireQrStatus.Expired,
-            ZaloQrLoginProgress.Declined => WireQrStatus.Declined,
-            ZaloQrLoginProgress.Failed => WireQrStatus.Failed,
-            ZaloQrLoginProgress.NotFound => WireQrStatus.NotFound,
-            ZaloQrLoginProgress.Cancelled => WireQrStatus.Cancelled,
-            ZaloQrLoginProgress.Starting => WireQrStatus.Starting,
-            _ => WireQrStatus.Starting,
-        };
-
-    public static SendOmniReplyCommand ToSendReplyCommand(Nx.Contracts.Omnichannel.C2S.SendOmniReply packet)
+    public static SendOmniReplyCommand ToSendReplyCommand(Nx.Contracts.Omnichannel.C2S.SendReply packet)
     {
         ArgumentNullException.ThrowIfNull(packet);
         return new SendOmniReplyCommand(packet.ConversationId, packet.ClientMessageId, packet.Body, packet.AttachmentObjectId);
@@ -83,9 +35,9 @@ internal static class OmnichannelWireMapper
         return new ChannelAccountWire
         {
             ChannelAccountId = account.Id,
-            Kind = ToWireKind(account.Kind),
+            Kind = account.Kind,
             DisplayName = account.DisplayName,
-            State = ToWireAccountState(account.State),
+            State = account.State,
             StateReason = account.StateReason,
             LastConnectedAtUnixMs = account.LastConnectedAt?.ToUnixTimeMilliseconds() ?? 0,
         };
@@ -103,21 +55,15 @@ internal static class OmnichannelWireMapper
         return result;
     }
 
-    public static OmniMessageWire ToWire(OmniMessageRecord message)
+    public static ChannelMessageWire ToWire(OmniMessageRecord message)
     {
         ArgumentNullException.ThrowIfNull(message);
-        return new OmniMessageWire
+        return new ChannelMessageWire
         {
             MessageId = message.Id,
             ConversationId = message.ConversationId,
             Seq = message.Seq,
-            Direction = message.Direction switch
-            {
-                Nx.Domain.Omnichannel.OmniMessageDirection.Outbound => WireDirection.Outbound,
-                Nx.Domain.Omnichannel.OmniMessageDirection.InternalNote => WireDirection.InternalNote,
-                Nx.Domain.Omnichannel.OmniMessageDirection.Inbound => WireDirection.Inbound,
-                _ => WireDirection.Inbound,
-            },
+            Direction = message.Direction,
             SenderMemberId = message.SenderMemberId ?? Guid.Empty,
             ClientMessageId = message.ClientMessageId ?? Guid.Empty,
             Body = message.Body,
@@ -125,22 +71,15 @@ internal static class OmnichannelWireMapper
             AttachmentFileName = message.AttachmentFileName,
             AttachmentContentType = message.AttachmentContentType,
             AttachmentSizeBytes = message.AttachmentSizeBytes,
-            DeliveryState = message.DeliveryState switch
-            {
-                Nx.Domain.Omnichannel.OmniDeliveryState.Pending => WireDeliveryState.Pending,
-                Nx.Domain.Omnichannel.OmniDeliveryState.Sent => WireDeliveryState.Sent,
-                Nx.Domain.Omnichannel.OmniDeliveryState.Failed => WireDeliveryState.Failed,
-                Nx.Domain.Omnichannel.OmniDeliveryState.None => WireDeliveryState.None,
-                _ => WireDeliveryState.None,
-            },
+            DeliveryState = message.DeliveryState,
             CreatedAtUnixMs = message.CreatedAt.ToUnixTimeMilliseconds(),
         };
     }
 
-    public static OmniMessageWire[] ToWire(IReadOnlyList<OmniMessageRecord> messages)
+    public static ChannelMessageWire[] ToWire(IReadOnlyList<OmniMessageRecord> messages)
     {
         ArgumentNullException.ThrowIfNull(messages);
-        OmniMessageWire[] result = new OmniMessageWire[messages.Count];
+        ChannelMessageWire[] result = new ChannelMessageWire[messages.Count];
         for (int i = 0; i < result.Length; i++)
         {
             result[i] = ToWire(messages[i]);
@@ -149,7 +88,7 @@ internal static class OmnichannelWireMapper
         return result;
     }
 
-    public static OmniConversationWire ToWire(OmniConversationSummary summary)
+    public static ConversationWire ToWire(OmniConversationSummary summary)
     {
         ArgumentNullException.ThrowIfNull(summary);
         OmniConversationRecord c = summary.Conversation;
@@ -165,16 +104,16 @@ internal static class OmnichannelWireMapper
             tagIds[i] = summary.TagIds[i];
         }
 
-        return new OmniConversationWire
+        return new ConversationWire
         {
             ConversationId = c.Id,
             ChannelAccountId = c.ChannelAccountId,
             // v1 inbound conversations originate only from the Zalo connector; the summary carries no kind column yet.
-            Channel = WireChannelKind.ZaloPersonal,
+            Channel = ChannelKind.ZaloPersonal,
             ContactId = c.ContactId,
             ContactDisplayName = summary.ContactDisplayName,
             ContactAvatarObjectId = summary.ContactAvatarObjectId ?? Guid.Empty,
-            State = ToWireState(c.State),
+            State = c.State,
             LastSeq = c.LastSeq,
             LastReadSeq = summary.LastReadSeq,
             UnreadCount = summary.UnreadCount,
@@ -189,20 +128,20 @@ internal static class OmnichannelWireMapper
     /// <summary>
     /// Maps a conversation for an organization-wide push. Per-member read state (<c>LastReadSeq</c>, <c>UnreadCount</c>)
     /// is not known for a group event and is always sent as <c>0</c>; clients must merge group pushes without touching
-    /// their own read fields, which are authoritative only from <c>SyncOmniConversations</c> and their own mark-read.
+    /// their own read fields, which are authoritative only from <c>SyncConversations</c> and their own mark-read.
     /// </summary>
-    public static OmniConversationWire ToGroupEventWire(OmniConversationSummary summary)
+    public static ConversationWire ToGroupEventWire(OmniConversationSummary summary)
     {
-        OmniConversationWire wire = ToWire(summary);
+        ConversationWire wire = ToWire(summary);
         wire.LastReadSeq = 0;
         wire.UnreadCount = 0;
         return wire;
     }
 
-    public static OmniConversationWire[] ToWire(IReadOnlyList<OmniConversationSummary> summaries)
+    public static ConversationWire[] ToWire(IReadOnlyList<OmniConversationSummary> summaries)
     {
         ArgumentNullException.ThrowIfNull(summaries);
-        OmniConversationWire[] result = new OmniConversationWire[summaries.Count];
+        ConversationWire[] result = new ConversationWire[summaries.Count];
         for (int i = 0; i < result.Length; i++)
         {
             result[i] = ToWire(summaries[i]);
@@ -211,30 +150,30 @@ internal static class OmnichannelWireMapper
         return result;
     }
 
-    public static OmniRoutingSettingsWire ToWire(RoutingSettings settings, IReadOnlyList<RoutingAgent> agents)
+    public static RoutingSettingsWire ToWire(RoutingSettings settings, IReadOnlyList<RoutingAgent> agents)
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(agents);
 
-        OmniWorkingDayWire[] days = new OmniWorkingDayWire[settings.WorkingDays.Count];
+        WorkingDayWire[] days = new WorkingDayWire[settings.WorkingDays.Count];
         for (int i = 0; i < days.Length; i++)
         {
             WorkingDay day = settings.WorkingDays[i];
-            days[i] = new OmniWorkingDayWire { DayOfWeek = day.DayOfWeek, StartMinute = day.StartMinute, EndMinute = day.EndMinute };
+            days[i] = new WorkingDayWire { DayOfWeek = day.DayOfWeek, StartMinute = day.StartMinute, EndMinute = day.EndMinute };
         }
 
-        OmniRoutingAgentWire[] pool = new OmniRoutingAgentWire[agents.Count];
+        RoutingAgentWire[] pool = new RoutingAgentWire[agents.Count];
         for (int i = 0; i < pool.Length; i++)
         {
-            pool[i] = new OmniRoutingAgentWire { MemberId = agents[i].MemberId, Weight = agents[i].Weight, SortOrder = agents[i].SortOrder };
+            pool[i] = new RoutingAgentWire { MemberId = agents[i].MemberId, Weight = agents[i].Weight, SortOrder = agents[i].SortOrder };
         }
 
-        return new OmniRoutingSettingsWire
+        return new RoutingSettingsWire
         {
             ChannelAccountId = settings.ChannelAccountId,
-            Mode = (OmniRoutingMode)(byte)settings.Mode,
-            OnlinePolicy = (OmniOnlinePolicy)(byte)settings.OnlinePolicy,
-            Visibility = (OmniVisibilityMode)(byte)settings.Visibility,
+            Mode = settings.Mode,
+            OnlinePolicy = settings.OnlinePolicy,
+            Visibility = settings.Visibility,
             ShuffleEachCycle = settings.ShuffleEachCycle,
             AutoAssignFirstReplier = settings.AutoAssignFirstReplier,
             MaxUnrepliedPerAgent = settings.MaxUnrepliedPerAgent,
@@ -244,13 +183,13 @@ internal static class OmnichannelWireMapper
             UseWorkingHours = settings.UseWorkingHours,
             UtcOffsetMinutes = settings.UtcOffsetMinutes,
             WorkingDays = days,
-            OffHoursPolicy = (OmniOffHoursPolicy)(byte)settings.OffHoursPolicy,
+            OffHoursPolicy = settings.OffHoursPolicy,
             Agents = pool,
         };
     }
 
     /// <summary>Maps wire settings to a domain command; a wire weight of <c>0</c> means the default weight <c>1</c>.</summary>
-    public static SetOmniRoutingSettingsCommand ToCommand(OmniRoutingSettingsWire? wire, bool applyNewWeightsNow)
+    public static SetOmniRoutingSettingsCommand ToCommand(RoutingSettingsWire? wire, bool applyNewWeightsNow)
     {
         if (wire is null)
         {
@@ -258,14 +197,14 @@ internal static class OmnichannelWireMapper
             return new SetOmniRoutingSettingsCommand(RoutingSettings.CreateDefault(Guid.Empty), [], false);
         }
 
-        OmniWorkingDayWire[] wireDays = wire.WorkingDays ?? [];
+        WorkingDayWire[] wireDays = wire.WorkingDays ?? [];
         List<WorkingDay> days = new(wireDays.Length);
         for (int i = 0; i < wireDays.Length; i++)
         {
             days.Add(new WorkingDay(wireDays[i].DayOfWeek, wireDays[i].StartMinute, wireDays[i].EndMinute));
         }
 
-        OmniRoutingAgentWire[] wireAgents = wire.Agents ?? [];
+        RoutingAgentWire[] wireAgents = wire.Agents ?? [];
         List<RoutingAgent> agents = new(wireAgents.Length);
         for (int i = 0; i < wireAgents.Length; i++)
         {
@@ -276,9 +215,9 @@ internal static class OmnichannelWireMapper
         RoutingSettings settings = new()
         {
             ChannelAccountId = wire.ChannelAccountId,
-            Mode = (RoutingMode)(byte)wire.Mode,
-            OnlinePolicy = (OnlinePolicy)(byte)wire.OnlinePolicy,
-            Visibility = (VisibilityMode)(byte)wire.Visibility,
+            Mode = wire.Mode,
+            OnlinePolicy = wire.OnlinePolicy,
+            Visibility = wire.Visibility,
             ShuffleEachCycle = wire.ShuffleEachCycle,
             AutoAssignFirstReplier = wire.AutoAssignFirstReplier,
             MaxUnrepliedPerAgent = wire.MaxUnrepliedPerAgent,
@@ -288,25 +227,25 @@ internal static class OmnichannelWireMapper
             UseWorkingHours = wire.UseWorkingHours,
             UtcOffsetMinutes = wire.UtcOffsetMinutes,
             WorkingDays = days,
-            OffHoursPolicy = (OffHoursPolicy)(byte)wire.OffHoursPolicy,
+            OffHoursPolicy = wire.OffHoursPolicy,
         };
         return new SetOmniRoutingSettingsCommand(settings, agents, applyNewWeightsNow);
     }
 
-    public static OmniAgentAvailabilityWire ToWire(OmniAgentAvailabilityRow row)
+    public static AgentAvailabilityWire ToWire(OmniAgentAvailabilityRow row)
         => new()
         {
             MemberId = row.MemberId,
-            Availability = (OmniAgentAvailability)(byte)row.Availability,
+            Availability = row.Availability,
             IsOnline = row.IsOnline,
             OpenAssigned = row.OpenAssigned,
             Unreplied = row.Unreplied,
         };
 
-    public static OmniAgentAvailabilityWire[] ToWire(IReadOnlyList<OmniAgentAvailabilityRow> rows)
+    public static AgentAvailabilityWire[] ToWire(IReadOnlyList<OmniAgentAvailabilityRow> rows)
     {
         ArgumentNullException.ThrowIfNull(rows);
-        OmniAgentAvailabilityWire[] result = new OmniAgentAvailabilityWire[rows.Count];
+        AgentAvailabilityWire[] result = new AgentAvailabilityWire[rows.Count];
         for (int i = 0; i < result.Length; i++)
         {
             result[i] = ToWire(rows[i]);
@@ -315,12 +254,10 @@ internal static class OmnichannelWireMapper
         return result;
     }
 
-    public static AgentAvailability ToDomain(OmniAgentAvailability availability) => (AgentAvailability)(byte)availability;
-
-    public static OmniTagWire ToWire(OmniTagRecord tag)
+    public static TagWire ToWire(OmniTagRecord tag)
     {
         ArgumentNullException.ThrowIfNull(tag);
-        return new OmniTagWire
+        return new TagWire
         {
             TagId = tag.Id,
             Name = tag.Name,
@@ -330,10 +267,10 @@ internal static class OmnichannelWireMapper
         };
     }
 
-    public static OmniTagWire[] ToWire(IReadOnlyList<OmniTagRecord> tags)
+    public static TagWire[] ToWire(IReadOnlyList<OmniTagRecord> tags)
     {
         ArgumentNullException.ThrowIfNull(tags);
-        OmniTagWire[] result = new OmniTagWire[tags.Count];
+        TagWire[] result = new TagWire[tags.Count];
         for (int i = 0; i < result.Length; i++)
         {
             result[i] = ToWire(tags[i]);
@@ -342,10 +279,10 @@ internal static class OmnichannelWireMapper
         return result;
     }
 
-    public static OmniQuickReplyTopicWire ToWire(OmniQuickReplyTopicRecord topic)
+    public static QuickReplyTopicWire ToWire(OmniQuickReplyTopicRecord topic)
     {
         ArgumentNullException.ThrowIfNull(topic);
-        return new OmniQuickReplyTopicWire
+        return new QuickReplyTopicWire
         {
             TopicId = topic.Id,
             Name = topic.Name,
@@ -354,10 +291,10 @@ internal static class OmnichannelWireMapper
         };
     }
 
-    public static OmniQuickReplyTopicWire[] ToWire(IReadOnlyList<OmniQuickReplyTopicRecord> topics)
+    public static QuickReplyTopicWire[] ToWire(IReadOnlyList<OmniQuickReplyTopicRecord> topics)
     {
         ArgumentNullException.ThrowIfNull(topics);
-        OmniQuickReplyTopicWire[] result = new OmniQuickReplyTopicWire[topics.Count];
+        QuickReplyTopicWire[] result = new QuickReplyTopicWire[topics.Count];
         for (int i = 0; i < result.Length; i++)
         {
             result[i] = ToWire(topics[i]);
@@ -366,7 +303,7 @@ internal static class OmnichannelWireMapper
         return result;
     }
 
-    public static OmniQuickReplyWire ToWire(OmniQuickReplyRecord reply)
+    public static QuickReplyWire ToWire(OmniQuickReplyRecord reply)
     {
         ArgumentNullException.ThrowIfNull(reply);
         Guid[] attachments = new Guid[reply.AttachmentObjectIds.Count];
@@ -375,10 +312,10 @@ internal static class OmnichannelWireMapper
             attachments[i] = reply.AttachmentObjectIds[i];
         }
 
-        return new OmniQuickReplyWire
+        return new QuickReplyWire
         {
             QuickReplyId = reply.Id,
-            Scope = ToWire(reply.Scope),
+            Scope = reply.Scope,
             OwnerMemberId = reply.OwnerMemberId ?? Guid.Empty,
             TopicId = reply.TopicId ?? Guid.Empty,
             Shortcut = reply.Shortcut,
@@ -391,10 +328,10 @@ internal static class OmnichannelWireMapper
         };
     }
 
-    public static OmniQuickReplyWire[] ToWire(IReadOnlyList<OmniQuickReplyRecord> replies)
+    public static QuickReplyWire[] ToWire(IReadOnlyList<OmniQuickReplyRecord> replies)
     {
         ArgumentNullException.ThrowIfNull(replies);
-        OmniQuickReplyWire[] result = new OmniQuickReplyWire[replies.Count];
+        QuickReplyWire[] result = new QuickReplyWire[replies.Count];
         for (int i = 0; i < result.Length; i++)
         {
             result[i] = ToWire(replies[i]);
@@ -403,20 +340,14 @@ internal static class OmnichannelWireMapper
         return result;
     }
 
-    public static OmniQuickReplyScope ToWire(OmniQuickReplyScopeKind scope)
-        => scope == OmniQuickReplyScopeKind.Personal ? OmniQuickReplyScope.Personal : OmniQuickReplyScope.Organization;
-
-    public static OmniQuickReplyScopeKind ToDomain(OmniQuickReplyScope scope)
-        => scope == OmniQuickReplyScope.Personal ? OmniQuickReplyScopeKind.Personal : OmniQuickReplyScopeKind.Organization;
-
     /// <summary>Maps a quick reply from the wire. The wire owner is ignored: the service forces the caller as owner.</summary>
-    public static UpsertOmniQuickReplyCommand ToCommand(OmniQuickReplyWire wire)
+    public static UpsertOmniQuickReplyCommand ToCommand(QuickReplyWire wire)
     {
         ArgumentNullException.ThrowIfNull(wire);
         return new UpsertOmniQuickReplyCommand
         {
             QuickReplyId = wire.QuickReplyId,
-            Scope = ToDomain(wire.Scope),
+            Scope = wire.Scope,
             TopicId = wire.TopicId,
             Shortcut = wire.Shortcut ?? string.Empty,
             Title = wire.Title ?? string.Empty,

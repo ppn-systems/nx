@@ -9,6 +9,7 @@ using System.Reflection;
 using System.Text;
 using System.Threading.Tasks;
 using Npgsql;
+using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Infrastructure.Migrations;
@@ -117,8 +118,8 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
     {
         (OrganizationId org, Guid account) = await this.SeedAccountAsync("evt-a").ConfigureAwait(true);
 
-        bool first = await _store!.TryEnqueueInboundEventAsync(org, account, "evt-1", "{\"k\":1}").ConfigureAwait(true);
-        bool second = await _store.TryEnqueueInboundEventAsync(org, account, "evt-1", "{\"k\":2}").ConfigureAwait(true);
+        bool first = await _store!.TryEnqueueInboundEventAsync(org, account, "evt-1", /*lang=json,strict*/ "{\"k\":1}").ConfigureAwait(true);
+        bool second = await _store.TryEnqueueInboundEventAsync(org, account, "evt-1", /*lang=json,strict*/ "{\"k\":2}").ConfigureAwait(true);
 
         Assert.True(first);
         Assert.False(second);
@@ -180,8 +181,8 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
 
         OmniMessageRecord? message = await _store.GetMessageAsync(org, result.MessageId).ConfigureAwait(true);
         Assert.NotNull(message);
-        Assert.Equal(OmniMessageDirection.Outbound, message.Direction);
-        Assert.Equal(OmniDeliveryState.Sent, message.DeliveryState);
+        Assert.Equal(MessageDirection.Outbound, message.Direction);
+        Assert.Equal(DeliveryState.Sent, message.DeliveryState);
         OmniConversationRecord? conversation = await _store.GetConversationAsync(org, result.ConversationId).ConfigureAwait(true);
         Assert.Null(conversation!.LastInboundAt);
     }
@@ -238,7 +239,7 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
         await _store.CompleteOutboundJobAsync(org, job.Id, "zalo-msg-9").ConfigureAwait(true);
 
         OmniMessageRecord? sent = await _store.GetMessageAsync(org, first.Value.MessageId).ConfigureAwait(true);
-        Assert.Equal(OmniDeliveryState.Sent, sent!.DeliveryState);
+        Assert.Equal(DeliveryState.Sent, sent!.DeliveryState);
         Assert.Equal("zalo-msg-9", sent.ProviderMessageId);
         Assert.Empty(await _store.ClaimOutboundJobsAsync(org, account, 10).ConfigureAwait(true));
     }
@@ -368,7 +369,7 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
                 _ = await listen.ExecuteNonQueryAsync().ConfigureAwait(true);
             }
 
-            Assert.True(await _store!.TryEnqueueInboundEventAsync(org, account, "n1", "{\"secret\":\"text\"}").ConfigureAwait(true));
+            Assert.True(await _store!.TryEnqueueInboundEventAsync(org, account, "n1", /*lang=json,strict*/ "{\"secret\":\"text\"}").ConfigureAwait(true));
             using System.Threading.CancellationTokenSource timeout = new(TimeSpan.FromSeconds(15));
             while (!received.Task.IsCompleted)
             {
@@ -550,7 +551,7 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
     public async Task ClaimInboundEvents_AfterFiveFailedAttempts_IsNoLongerClaimed()
     {
         (OrganizationId org, Guid account) = await this.SeedAccountAsync("attempts-a").ConfigureAwait(true);
-        Assert.True(await _store!.TryEnqueueInboundEventAsync(org, account, "poison", "{\"v\":99}").ConfigureAwait(true));
+        Assert.True(await _store!.TryEnqueueInboundEventAsync(org, account, "poison", /*lang=json,strict*/ "{\"v\":99}").ConfigureAwait(true));
 
         for (int attempt = 1; attempt <= 5; attempt++)
         {

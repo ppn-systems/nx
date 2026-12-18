@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Nx.Contracts.Omnichannel;
 using Nx.Domain.Omnichannel.Routing;
 using Xunit;
 

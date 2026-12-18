@@ -86,7 +86,7 @@ public sealed partial class SocketWorkspaceSession
     /// <inheritdoc />
     public async Task<OpStatus> SetOmnichannelStateAsync(
         Guid roomId,
-        OmniConversationState state,
+        ConversationState state,
         CancellationToken ct = default)
     {
         OpStatus status = await _socket.SetOmniConversationStateAsync(roomId, state, ct).ConfigureAwait(false);

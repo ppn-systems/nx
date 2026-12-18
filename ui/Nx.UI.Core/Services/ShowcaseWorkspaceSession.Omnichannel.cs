@@ -26,7 +26,7 @@ public sealed partial class ShowcaseWorkspaceSession
     /// <inheritdoc />
     public Task<OpStatus> SetOmnichannelStateAsync(
         Guid roomId,
-        OmniConversationState state,
+        ConversationState state,
         CancellationToken ct = default)
     {
         _ = ct;

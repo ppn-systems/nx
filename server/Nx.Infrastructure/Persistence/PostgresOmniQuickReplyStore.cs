@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Npgsql;
 using NpgsqlTypes;
 using Nx.Abstractions.Persistence;
+using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.QuickReplies;
 
@@ -88,7 +89,7 @@ public sealed class PostgresOmniQuickReplyStore : IOmniQuickReplyStore
                         return new OmniQuickReplyUpsertResult(OmniQuickReplyWriteStatus.NotFound, null);
                     }
 
-                    bool personal = quickReply.Scope == OmniQuickReplyScopeKind.Personal;
+                    bool personal = quickReply.Scope == QuickReplyScope.Personal;
                     long count = await CountScopeAsync(session, organizationId, quickReply.Scope, quickReply.OwnerMemberId, ct).ConfigureAwait(false);
                     if (count >= (personal ? maxPersonal : maxOrganization))
                     {
@@ -234,14 +235,14 @@ public sealed class PostgresOmniQuickReplyStore : IOmniQuickReplyStore
     private static async Task<long> CountScopeAsync(
         OrganizationDbSession session,
         OrganizationId organizationId,
-        OmniQuickReplyScopeKind scope,
+        QuickReplyScope scope,
         Guid? owner,
         CancellationToken ct)
     {
         using NpgsqlCommand cmd = new(OmniQuickReplySql.CountScope, session.Connection, session.Transaction);
         Add(cmd, organizationId.Value);
         Add(cmd, (short)scope);
-        AddNullable(cmd, scope == OmniQuickReplyScopeKind.Personal ? owner : null, NpgsqlDbType.Uuid);
+        AddNullable(cmd, scope == QuickReplyScope.Personal ? owner : null, NpgsqlDbType.Uuid);
         return (long)(await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) ?? 0L);
     }
 
@@ -285,7 +286,7 @@ public sealed class PostgresOmniQuickReplyStore : IOmniQuickReplyStore
             rows.Add(new OmniQuickReplyRecord
             {
                 Id = reader.GetGuid(0),
-                Scope = (OmniQuickReplyScopeKind)reader.GetInt16(1),
+                Scope = (QuickReplyScope)reader.GetInt16(1),
                 OwnerMemberId = await reader.ReadNullableGuidAsync(2, ct).ConfigureAwait(false),
                 TopicId = await reader.ReadNullableGuidAsync(3, ct).ConfigureAwait(false),
                 Shortcut = reader.GetString(4),

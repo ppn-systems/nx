@@ -1,0 +1,96 @@
+# Omnichannel contract names (prompt 24)
+
+One-time pre-release cleanup: the redundant `Omni` prefix was dropped from every contract type, file and
+`OmnichannelOpCode` constant. Opcode numbers are unchanged except the retired `0x4017`, `0x4060` and `0x4061`.
+Namespaces are unchanged (`Nx.Contracts.Omnichannel`, `.C2S`, `.S2C`); folders (`Accounts/`, `Inbox/`,
+`Routing/`, `Tags/`, `QuickReplies/`, `Contacts/`) only group files. Server-internal types
+(`OmniConversationRecord`, `OmniMessageRecord`, `IOmnichannelStore`, `IOmnichannelService`, ...) keep their prefix.
+
+| Old | New | Note |
+|:--|:--|:--|
+| `AddOmniInternalNote` | `AddInternalNote` |  |
+| `AddOmniInternalNoteReply` | `PostMessageReply` | merged; opcode 0x4017 retired |
+| `ArchiveOmniTag` | `ArchiveTag` |  |
+| `BulkMarkOmniConversationsRead` | `BulkMarkConversationsRead` |  |
+| `BulkMarkOmniConversationsReadReply` | `BulkMarkConversationsReadReply` |  |
+| `BulkTagOmniConversations` | `BulkTagConversations` |  |
+| `BulkTagOmniConversationsReply` | `BulkTagConversationsReply` |  |
+| `DeleteOmniQuickReply` | `DeleteQuickReply` |  |
+| `DeleteOmniQuickReplyTopic` | `DeleteQuickReplyTopic` |  |
+| `GetOmniContact` | `GetContact` |  |
+| `GetOmniContactReply` | `GetContactReply` |  |
+| `GetOmniRoutingSettings` | `GetRoutingSettings` |  |
+| `GetOmniRoutingSettingsReply` | `GetRoutingSettingsReply` |  |
+| `ListOmniAgentAvailability` | `ListAgentAvailability` |  |
+| `ListOmniAgentAvailabilityReply` | `ListAgentAvailabilityReply` |  |
+| `ListOmniQuickReplies` | `ListQuickReplies` |  |
+| `ListOmniQuickRepliesReply` | `ListQuickRepliesReply` |  |
+| `ListOmniTags` | `ListTags` |  |
+| `ListOmniTagsReply` | `ListTagsReply` |  |
+| `MarkOmniConversationRead` | `MarkConversationRead` |  |
+| `OmniAgentAvailability` | `AgentAvailability` |  |
+| `OmniAgentAvailabilityChangedEvent` | `AgentAvailabilityChangedEvent` |  |
+| `OmniAgentAvailabilityWire` | `AgentAvailabilityWire` |  |
+| `OmniAssigneeFilter` | `AssigneeFilter` |  |
+| `OmniContactChangedEvent` | `ContactChangedEvent` |  |
+| `OmniContactIdentityWire` | `ContactIdentityWire` |  |
+| `OmniContactWire` | `ContactWire` |  |
+| `OmniConversationChangedEvent` | `ConversationChangedEvent` |  |
+| `OmniConversationQueryWire` | `ConversationQueryWire` |  |
+| `OmniConversationSort` | `ConversationSort` |  |
+| `OmniConversationState` | `ConversationState` |  |
+| `OmniConversationWire` | `ConversationWire` |  |
+| `OmniDeliveryState` | `DeliveryState` |  |
+| `OmniMessageDirection` | `MessageDirection` |  |
+| `OmniMessageEvent` | `ChannelMessageEvent` | exception: avoids clash with Nx.Contracts.Chat |
+| `OmniMessageWire` | `ChannelMessageWire` | exception: avoids clash with Nx.Contracts.Chat |
+| `OmniOffHoursPolicy` | `OffHoursPolicy` |  |
+| `OmniOnlinePolicy` | `OnlinePolicy` |  |
+| `OmniPhoneFilter` | `PhoneFilter` |  |
+| `OmniQuickRepliesChangedEvent` | `QuickRepliesChangedEvent` |  |
+| `OmniQuickReplyScope` | `QuickReplyScope` |  |
+| `OmniQuickReplyTemplate` | `QuickReplyTemplateRenderer` | moved to server/Nx.Application/Omnichannel |
+| `OmniQuickReplyTopicWire` | `QuickReplyTopicWire` |  |
+| `OmniQuickReplyWire` | `QuickReplyWire` |  |
+| `OmniReaction` | `Reaction` |  |
+| `OmniReplyFilter` | `ReplyFilter` |  |
+| `OmniRoutingAgentWire` | `RoutingAgentWire` |  |
+| `OmniRoutingMode` | `RoutingMode` |  |
+| `OmniRoutingSettingsChangedEvent` | `RoutingSettingsChangedEvent` |  |
+| `OmniRoutingSettingsWire` | `RoutingSettingsWire` |  |
+| `OmniTagWire` | `TagWire` |  |
+| `OmniTagsChangedEvent` | `TagsChangedEvent` |  |
+| `OmniVisibilityMode` | `VisibilityMode` |  |
+| `OmniWorkingDayWire` | `WorkingDayWire` |  |
+| `QueryOmniConversations` | `QueryConversations` |  |
+| `QueryOmniConversationsReply` | `QueryConversationsReply` |  |
+| `ReactOmniMessage` | `ReactMessage` |  |
+| `RecallOmniMessage` | `RecallMessage` |  |
+| `ReorderOmniTags` | `ReorderTags` |  |
+| `ResetOmniRoutingCycle` | `ResetRoutingCycle` |  |
+| `SendOmniQuotedReply` | `— (removed)` | opcode 0x4060 retired; use SendReply.QuotedMessageId |
+| `SendOmniQuotedReplyReply` | `— (removed)` | opcode 0x4061 retired; use SendReply.QuotedMessageId |
+| `SendOmniReply` | `SendReply` |  |
+| `SendOmniReplyReply` | `PostMessageReply` | merged (opcode 0x4015) |
+| `SendOmniTyping` | `SendTyping` |  |
+| `SetOmniAgentAvailability` | `SetAgentAvailability` |  |
+| `SetOmniConversationAssignees` | `SetConversationAssignees` |  |
+| `SetOmniConversationState` | `SetConversationState` |  |
+| `SetOmniConversationTags` | `SetConversationTags` |  |
+| `SetOmniRoutingSettings` | `SetRoutingSettings` |  |
+| `SyncOmniConversation` | `SyncConversation` |  |
+| `SyncOmniConversationReply` | `SyncConversationReply` |  |
+| `SyncOmniConversations` | `SyncConversations` |  |
+| `SyncOmniConversationsReply` | `SyncConversationsReply` |  |
+| `TakeOmniConversation` | `TakeConversation` |  |
+| `UpdateOmniContact` | `UpdateContact` |  |
+| `UpsertOmniQuickReply` | `UpsertQuickReply` |  |
+| `UpsertOmniQuickReplyReply` | `UpsertQuickReplyReply` |  |
+| `UpsertOmniQuickReplyTopic` | `UpsertQuickReplyTopic` |  |
+| `UpsertOmniQuickReplyTopicReply` | `UpsertQuickReplyTopicReply` |  |
+| `UpsertOmniTag` | `UpsertTag` |  |
+| `UpsertOmniTagReply` | `UpsertTagReply` |  |
+
+Domain mirror enums (`ChannelAccountState`, `ChannelKind`, `ConversationState`, `DeliveryState`, `MessageDirection`,
+`ZaloQrLoginProgress`, `RoutingMode`, `OnlinePolicy`, `VisibilityMode`, `OffHoursPolicy`, `AgentAvailability`) were deleted;
+`Nx.Domain` uses the contract enums directly (`ZaloQrLoginProgress` is now `ZaloQrLoginStatus`).

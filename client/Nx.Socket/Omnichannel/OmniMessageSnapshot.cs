@@ -13,7 +13,7 @@ public sealed record OmniMessageSnapshot(
     Guid MessageId,
     Guid ConversationId,
     long Seq,
-    OmniMessageDirection Direction,
+    MessageDirection Direction,
     Guid SenderMemberId,
     Guid ClientMessageId,
     string Body,
@@ -21,9 +21,9 @@ public sealed record OmniMessageSnapshot(
     string AttachmentFileName,
     string AttachmentContentType,
     long AttachmentSizeBytes,
-    OmniDeliveryState DeliveryState,
+    DeliveryState DeliveryState,
     long CreatedAtUnixMs,
     Guid QuotedMessageId,
     bool IsRecalled,
-    OmniReaction CustomerReaction,
-    OmniReaction AgentReaction);
+    Reaction CustomerReaction,
+    Reaction AgentReaction);
