@@ -69,7 +69,8 @@ public sealed partial class JoinedGroupContactItemViewModel : ObservableObject
     public int ColorIndex { get; }
 
     /// <summary>Cached avatar image bytes.</summary>
-    public byte[]? AvatarBytes { get; }
+    [ObservableProperty]
+    public partial byte[]? AvatarBytes { get; set; }
 
     /// <summary>True when this group has an assigned personal label.</summary>
     public bool HasLabel { get; }
