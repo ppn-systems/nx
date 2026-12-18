@@ -2,7 +2,8 @@
 
 > **Type:** feat
 > **Scope:** `server/omnichannel` inbox query + contacts (shared: SQL migrations, host composition, realtime publisher)
-> **Depends on:** 16
+> **Depends on:** 16, 24
+> **Renamed by prompt 24:** omnichannel contract types no longer carry the `Omni` prefix (e.g. `OmniConversationWire` → `ConversationWire`, `OmniMessageWire` → `ChannelMessageWire`); `SendOmniQuotedReply`/`SendOmniQuotedReplyReply` are gone (use `SendReply.QuotedMessageId`), replies to `SendReply`/`AddInternalNote` are `PostMessageReply`, `OmniQuickReplyTemplate` is `server/Nx.Application/Omnichannel/QuickReplyTemplateRenderer.cs`, and Domain uses the contract enums directly. Read `.agents/skills/omnichannel/reference/contract-names.md` and translate every contract name in this prompt through it.
 > **Declared paths:**
 > - `server/Nx.Infrastructure/Migrations/Scripts/0007_omnichannel_inbox_query.sql`
 > - `server/Nx.Abstractions/Persistence/IOmniInboxQueryStore.cs`

@@ -2,7 +2,8 @@
 
 > **Type:** feat
 > **Scope:** `satellites/Nx.Connector.Zalo` media + `server/omnichannel` attachments (shared: SQL migrations, storage contracts, host composition)
-> **Depends on:** 9, 11, 17
+> **Depends on:** 9, 11, 17, 24
+> **Renamed by prompt 24:** omnichannel contract types no longer carry the `Omni` prefix (e.g. `OmniConversationWire` → `ConversationWire`, `OmniMessageWire` → `ChannelMessageWire`); `SendOmniQuotedReply`/`SendOmniQuotedReplyReply` are gone (use `SendReply.QuotedMessageId`), replies to `SendReply`/`AddInternalNote` are `PostMessageReply`, `OmniQuickReplyTemplate` is `server/Nx.Application/Omnichannel/QuickReplyTemplateRenderer.cs`, and Domain uses the contract enums directly. Read `.agents/skills/omnichannel/reference/contract-names.md` and translate every contract name in this prompt through it.
 > **Declared paths:**
 > - `server/Nx.Infrastructure/Migrations/Scripts/0008_omnichannel_media.sql`
 > - `contracts/Nx.Contracts.Storage/StorageObjectPurpose.cs`
