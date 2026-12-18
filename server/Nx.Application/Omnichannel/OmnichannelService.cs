@@ -19,6 +19,7 @@ namespace Nx.Application.Omnichannel;
 public sealed class OmnichannelService : IOmnichannelService
 {
     private readonly IChannelAccountService _accounts;
+    private readonly IChannelAccountManagerService _accountManager;
     private readonly IConversationSyncService _sync;
     private readonly IConversationWorkflowService _workflow;
     private readonly IOutboundMessageService _outbound;
@@ -27,18 +28,21 @@ public sealed class OmnichannelService : IOmnichannelService
     /// <summary>Initializes a new <see cref="OmnichannelService"/> over its injected collaborators.</summary>
     public OmnichannelService(
         IChannelAccountService accounts,
+        IChannelAccountManagerService accountManager,
         IConversationSyncService sync,
         IConversationWorkflowService workflow,
         IOutboundMessageService outbound,
         IMessageActionService actions)
     {
         ArgumentNullException.ThrowIfNull(accounts);
+        ArgumentNullException.ThrowIfNull(accountManager);
         ArgumentNullException.ThrowIfNull(sync);
         ArgumentNullException.ThrowIfNull(workflow);
         ArgumentNullException.ThrowIfNull(outbound);
         ArgumentNullException.ThrowIfNull(actions);
 
         _accounts = accounts;
+        _accountManager = accountManager;
         _sync = sync;
         _workflow = workflow;
         _outbound = outbound;
@@ -64,6 +68,10 @@ public sealed class OmnichannelService : IOmnichannelService
     /// <inheritdoc />
     public Task<OpStatus> ReconnectChannelAccountAsync(RequestContext context, Guid channelAccountId, CancellationToken ct = default)
         => _accounts.ReconnectChannelAccountAsync(context, channelAccountId, ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> SetChannelAccountManagerAsync(RequestContext context, Guid channelAccountId, Guid managerMemberId, CancellationToken ct = default)
+        => _accountManager.SetChannelAccountManagerAsync(context, channelAccountId, managerMemberId, ct);
 
     /// <inheritdoc />
     public Task<SyncConversationsResult> SyncConversationsAsync(RequestContext context, int limit, CancellationToken ct = default)

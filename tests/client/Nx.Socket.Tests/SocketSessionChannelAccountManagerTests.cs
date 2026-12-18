@@ -1,0 +1,59 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.C2S;
+using Nx.Socket.Session;
+using Xunit;
+
+namespace Nx.Socket.Tests;
+
+public sealed class SocketSessionChannelAccountManagerTests
+{
+    [Fact]
+    public void PopulateSetChannelAccountManager_RoundTripsBothIds()
+    {
+        Assert.Equal(OmnichannelOpCode.SetChannelAccountManager, SetChannelAccountManager.StaticOpCode);
+
+        Guid account = Guid.CreateVersion7();
+        Guid manager = Guid.CreateVersion7();
+        using SetChannelAccountManager request = new();
+
+        SocketSession.PopulateSetChannelAccountManager(request, account, manager);
+        using SetChannelAccountManager copy = SetChannelAccountManager.Deserialize(request.Serialize());
+
+        Assert.Equal(account, copy.ChannelAccountId);
+        Assert.Equal(manager, copy.ManagerMemberId);
+    }
+
+    [Fact]
+    public void CopyChannelAccount_ManagerMemberId_IsMapped()
+    {
+        Guid manager = Guid.CreateVersion7();
+        ChannelAccountWire wire = new()
+        {
+            ChannelAccountId = Guid.CreateVersion7(),
+            Kind = ChannelKind.ZaloPersonal,
+            DisplayName = "Shop",
+            State = ChannelAccountState.Active,
+            ManagerMemberId = manager,
+        };
+
+        Assert.Equal(manager, SocketSession.CopyChannelAccount(wire).ManagerMemberId);
+    }
+
+    [Fact]
+    public void CopyChannelAccount_NoManager_IsEmptyGuid()
+    {
+        ChannelAccountWire wire = new()
+        {
+            ChannelAccountId = Guid.CreateVersion7(),
+            Kind = ChannelKind.ZaloPersonal,
+            DisplayName = "Shop",
+            State = ChannelAccountState.Active,
+        };
+
+        Assert.Equal(Guid.Empty, SocketSession.CopyChannelAccount(wire).ManagerMemberId);
+    }
+}

@@ -46,6 +46,18 @@ public interface IChannelAccountStore
         string displayName,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Appoints, replaces or clears (<see langword="null"/>) the account manager and audits an applied change in the same
+    /// transaction. Returns <see cref="ChannelAccountManagerChange.NotFound"/> for an unknown account or a manager outside the organization.
+    /// </summary>
+    Task<ChannelAccountManagerChange> SetChannelAccountManagerAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        MemberId? managerMemberId,
+        MemberId actorMemberId,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default);
+
     /// <summary>Gets the ciphertext session material, or <see langword="null"/>.</summary>
     Task<byte[]?> GetSessionMaterialAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct = default);
 }

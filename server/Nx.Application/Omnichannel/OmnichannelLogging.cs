@@ -43,6 +43,11 @@ internal static class OmnichannelLogging
         new EventId(2206, nameof(RoutingPass)),
         "Omnichannel routing pass OrganizationId={OrganizationId}, Assigned={Assigned}, Escalated={Escalated}.");
 
+    private static readonly Action<ILogger, Guid, Guid, Guid, Guid, Exception?> s_channelAccountManagerChanged = LoggerMessage.Define<Guid, Guid, Guid, Guid>(
+        LogLevel.Information,
+        new EventId(2207, nameof(ChannelAccountManagerChanged)),
+        "Channel account manager changed OrganizationId={OrganizationId}, ActorMemberId={ActorMemberId}, ChannelAccountId={ChannelAccountId}, ManagerMemberId={ManagerMemberId}.");
+
     public static void ConversationRouted(this ILogger logger, Guid organizationId, Guid conversationId, Guid memberId)
         => s_conversationRouted(logger, organizationId, conversationId, memberId, null);
 
@@ -57,6 +62,9 @@ internal static class OmnichannelLogging
 
     public static void ZaloQrLoginRequested(this ILogger logger, Guid organizationId, Guid memberId, Guid loginId, int tosWarningVersion)
         => s_zaloQrLoginRequested(logger, organizationId, memberId, loginId, tosWarningVersion, null);
+
+    public static void ChannelAccountManagerChanged(this ILogger logger, Guid organizationId, Guid actorMemberId, Guid channelAccountId, Guid managerMemberId)
+        => s_channelAccountManagerChanged(logger, organizationId, actorMemberId, channelAccountId, managerMemberId, null);
 
     public static void ReplyQueued(this ILogger logger, Guid organizationId, Guid conversationId, long seq, bool created)
         => s_replyQueued(logger, organizationId, conversationId, seq, created, null);

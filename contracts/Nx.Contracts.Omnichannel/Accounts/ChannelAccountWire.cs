@@ -39,4 +39,8 @@ public sealed partial class ChannelAccountWire
     /// <summary>Last successful connection time in Unix milliseconds, or <c>0</c>.</summary>
     [SerializeOrder(5)]
     public long LastConnectedAtUnixMs { get; set; }
+
+    /// <summary>Appointed manager member, or <see cref="Guid.Empty"/>.</summary>
+    [SerializeOrder(6)]
+    public Guid ManagerMemberId { get; set; }
 }

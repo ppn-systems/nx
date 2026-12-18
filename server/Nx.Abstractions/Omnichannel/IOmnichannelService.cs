@@ -32,6 +32,9 @@ public interface IOmnichannelService
     /// <summary>Requests reconnection of a degraded channel account.</summary>
     Task<OpStatus> ReconnectChannelAccountAsync(RequestContext context, Guid channelAccountId, CancellationToken ct = default);
 
+    /// <summary>Appoints, replaces or clears (<see cref="Guid.Empty"/>) the manager of a channel account.</summary>
+    Task<OpStatus> SetChannelAccountManagerAsync(RequestContext context, Guid channelAccountId, Guid managerMemberId, CancellationToken ct = default);
+
     /// <summary>Synchronizes the caller's conversation list.</summary>
     Task<SyncConversationsResult> SyncConversationsAsync(RequestContext context, int limit, CancellationToken ct = default);
 

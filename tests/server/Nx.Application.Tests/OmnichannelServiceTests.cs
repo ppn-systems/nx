@@ -531,6 +531,153 @@ public sealed class OmnichannelServiceTests
         _ = Assert.Single(_realtime.Conversations);
     }
 
+    private static readonly Guid s_otherAccountId = Guid.Parse("01930000-0000-7000-8000-00000000c202");
+    private static readonly Guid s_otherAccountConversationId = Guid.Parse("01930000-0000-7000-8000-00000000c302");
+
+    private static RequestContext ManagerCtx(MemberId member)
+        => Ctx(member, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationHandle);
+
+    private async Task<OmnichannelService> CreateWithManagerAsync(MemberId? manager)
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(false);
+        _store.SeedAccount(this.Account(s_orgA, s_accountId, "Shop A") with { ManagerMemberId = manager });
+        _store.SeedAccount(this.Account(s_orgA, s_otherAccountId, "Shop A2"));
+        _store.SeedConversation(this.Conversation(s_orgA, s_otherAccountConversationId, s_otherAccountId, []), "Khách A2");
+        return service;
+    }
+
+    [Fact]
+    public async Task SetAssignees_ManagerOfTheConversationsAccount_WithoutAssign_ReplacesAssignees()
+    {
+        OmnichannelService service = await this.CreateWithManagerAsync(s_otherAgent).ConfigureAwait(true);
+
+        OpStatus status = await service.SetAssigneesAsync(ManagerCtx(s_otherAgent), s_conversationId, [s_admin.Value]).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, status);
+        ConversationRecord? stored = await _store.GetConversationAsync(s_orgA, s_conversationId).ConfigureAwait(true);
+        Assert.Equal([s_admin.Value], stored!.AssigneeMemberIds);
+        _ = Assert.Single(_realtime.Conversations);
+    }
+
+    [Fact]
+    public async Task SetAssignees_ManagerOfAnotherAccount_ReturnsForbidden()
+    {
+        OmnichannelService service = await this.CreateWithManagerAsync(s_otherAgent).ConfigureAwait(true);
+
+        OpStatus status = await service.SetAssigneesAsync(ManagerCtx(s_otherAgent), s_otherAccountConversationId, [s_admin.Value]).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Forbidden, status);
+        Assert.Empty(_realtime.Conversations);
+    }
+
+    [Fact]
+    public async Task SetAssignees_AgentWhoIsNotManager_ReturnsForbidden()
+    {
+        OmnichannelService service = await this.CreateWithManagerAsync(s_otherAgent).ConfigureAwait(true);
+
+        OpStatus status = await service.SetAssigneesAsync(ManagerCtx(s_agent), s_conversationId, [s_admin.Value]).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Forbidden, status);
+    }
+
+    [Fact]
+    public async Task SetAssignees_UnknownConversationByNonAssigner_ReturnsForbiddenNotNotFound()
+    {
+        OmnichannelService service = await this.CreateWithManagerAsync(s_otherAgent).ConfigureAwait(true);
+
+        OpStatus status = await service.SetAssigneesAsync(ManagerCtx(s_agent), Guid.CreateVersion7(), [s_admin.Value]).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Forbidden, status);
+    }
+
+    [Fact]
+    public async Task SetAssignees_ManagerWithoutConversationRead_ReturnsForbidden()
+    {
+        OmnichannelService service = await this.CreateWithManagerAsync(s_otherAgent).ConfigureAwait(true);
+
+        OpStatus status = await service
+            .SetAssigneesAsync(Ctx(s_otherAgent, Permissions.OmnichannelConversationHandle), s_conversationId, [s_admin.Value])
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Forbidden, status);
+    }
+
+    [Fact]
+    public async Task SetAssignees_ManagerNoLongerActive_ReturnsUnauthorized()
+    {
+        OmnichannelService service = await this.CreateWithManagerAsync(s_inactive).ConfigureAwait(true);
+
+        OpStatus status = await service.SetAssigneesAsync(ManagerCtx(s_inactive), s_conversationId, [s_admin.Value]).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Unauthorized, status);
+    }
+
+    [Fact]
+    public async Task SetAssignees_AfterManagerCleared_ReturnsForbidden()
+    {
+        OmnichannelService service = await this.CreateWithManagerAsync(s_otherAgent).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, await service.SetAssigneesAsync(ManagerCtx(s_otherAgent), s_conversationId, [s_admin.Value]).ConfigureAwait(true));
+
+        _ = await _store
+            .SetChannelAccountManagerAsync(s_orgA, s_accountId, null, s_admin, _time.GetUtcNow())
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Forbidden, await service.SetAssigneesAsync(ManagerCtx(s_otherAgent), s_conversationId, [s_agent.Value]).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task SetAssignees_ManagerStillCannotAssignInactiveOrForeignMembers()
+    {
+        OmnichannelService service = await this.CreateWithManagerAsync(s_otherAgent).ConfigureAwait(true);
+        RequestContext manager = ManagerCtx(s_otherAgent);
+
+        Assert.Equal(OpStatus.Invalid, await service.SetAssigneesAsync(manager, s_conversationId, [s_inactive.Value]).ConfigureAwait(true));
+        Assert.Equal(OpStatus.NotFound, await service.SetAssigneesAsync(manager, s_conversationId, [s_outsider.Value]).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task SetState_AccountManagerWithoutAssign_StillReturnsForbidden()
+    {
+        OmnichannelService service = await this.CreateWithManagerAsync(s_otherAgent).ConfigureAwait(true);
+
+        OpStatus status = await service.SetStateAsync(ManagerCtx(s_otherAgent), s_conversationId, ConversationState.Resolved).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Forbidden, status);
+    }
+
+    [Fact]
+    public async Task StartZaloQrLogin_AccountManagerWithoutManage_ReturnsForbidden()
+    {
+        OmnichannelService service = await this.CreateWithManagerAsync(s_otherAgent).ConfigureAwait(true);
+
+        StartZaloQrLoginResult result = await service.StartZaloQrLoginAsync(ManagerCtx(s_otherAgent), s_accountId).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Forbidden, result.Status);
+        Assert.Empty(_store.Commands);
+    }
+
+    [Fact]
+    public async Task ListChannelAccounts_AccountManagerWithoutManage_StillRedactsStateReason()
+    {
+        OmnichannelService service = await this.CreateWithManagerAsync(s_otherAgent).ConfigureAwait(true);
+        _store.SeedAccount(this.Account(s_orgA, s_accountId, "Shop A") with
+        {
+            ManagerMemberId = s_otherAgent,
+            State = ChannelAccountState.NeedsRelogin,
+            StateReason = "session_expired",
+            LastConnectedAt = _time.GetUtcNow(),
+        });
+
+        ListChannelAccountsResult result = await service.ListChannelAccountsAsync(ManagerCtx(s_otherAgent)).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, result.Status);
+        ChannelAccountRecord account = result.Accounts.Single(a => a.Id == s_accountId);
+        Assert.Equal(string.Empty, account.StateReason);
+        Assert.Null(account.LastConnectedAt);
+        Assert.Equal(s_otherAgent, account.ManagerMemberId);
+        Assert.False(result.CallerCanManage);
+    }
+
     [Fact]
     public async Task SetState_AssigneeWithHandleMayResolve_NonAssigneeMayNot()
     {

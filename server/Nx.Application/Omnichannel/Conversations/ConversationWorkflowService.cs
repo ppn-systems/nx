@@ -24,6 +24,7 @@ public sealed class ConversationWorkflowService : IConversationWorkflowService
     private const int MaxAssignees = 20;
 
     private readonly IConversationStore _conversations;
+    private readonly IChannelAccountStore _accounts;
     private readonly IMemberDirectoryReader _memberDirectory;
     private readonly CallerAccessGuard _guard;
     private readonly ConversationEventPublisher _publisher;
@@ -31,16 +32,19 @@ public sealed class ConversationWorkflowService : IConversationWorkflowService
     /// <summary>Initializes a new <see cref="ConversationWorkflowService"/>.</summary>
     public ConversationWorkflowService(
         IConversationStore conversations,
+        IChannelAccountStore accounts,
         IMemberDirectoryReader memberDirectory,
         CallerAccessGuard guard,
         ConversationEventPublisher publisher)
     {
         ArgumentNullException.ThrowIfNull(conversations);
+        ArgumentNullException.ThrowIfNull(accounts);
         ArgumentNullException.ThrowIfNull(memberDirectory);
         ArgumentNullException.ThrowIfNull(guard);
         ArgumentNullException.ThrowIfNull(publisher);
 
         _conversations = conversations;
+        _accounts = accounts;
         _memberDirectory = memberDirectory;
         _guard = guard;
         _publisher = publisher;
@@ -55,10 +59,18 @@ public sealed class ConversationWorkflowService : IConversationWorkflowService
     {
         ArgumentNullException.ThrowIfNull(assigneeMemberIds);
 
-        OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelConversationAssign, ct).ConfigureAwait(false);
+        bool mayAssign = CallerAccessGuard.HasAssign(context);
+        OpStatus gate = await _guard
+            .GateAsync(context, mayAssign ? Permissions.OmnichannelConversationAssign : Permissions.OmnichannelConversationRead, ct)
+            .ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return gate;
+        }
+
+        if (!mayAssign && !await this.IsAccountManagerAsync(context, conversationId, ct).ConfigureAwait(false))
+        {
+            return OpStatus.Forbidden;
         }
 
         if (conversationId == Guid.Empty || assigneeMemberIds.Count > MaxAssignees)
@@ -96,6 +108,31 @@ public sealed class ConversationWorkflowService : IConversationWorkflowService
 
         await _publisher.PublishConversationChangedAsync(context.OrganizationId, conversationId, ct).ConfigureAwait(false);
         return OpStatus.Ok;
+    }
+
+    /// <summary>
+    /// Whether the caller is the appointed manager of the conversation's channel account. Unknown conversations and
+    /// accounts answer <see langword="false"/> so a non-assigner learns nothing about existence. Visibility modes are not consulted.
+    /// </summary>
+    private async Task<bool> IsAccountManagerAsync(RequestContext context, Guid conversationId, CancellationToken ct)
+    {
+        if (conversationId == Guid.Empty)
+        {
+            return false;
+        }
+
+        ConversationRecord? conversation = await _conversations
+            .GetConversationAsync(context.OrganizationId, conversationId, ct)
+            .ConfigureAwait(false);
+        if (conversation is null)
+        {
+            return false;
+        }
+
+        ChannelAccountRecord? account = await _accounts
+            .GetChannelAccountAsync(context.OrganizationId, conversation.ChannelAccountId, ct)
+            .ConfigureAwait(false);
+        return account?.ManagerMemberId is { } manager && manager == context.MemberId;
     }
 
     /// <inheritdoc />

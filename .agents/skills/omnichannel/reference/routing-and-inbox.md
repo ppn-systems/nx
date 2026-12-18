@@ -36,6 +36,10 @@ UX reference: Pancake-style auto distribution (per channel account). Settings li
 - **Triggers:** inbound worker after a created inbound message, plus a 15 s sweep per organization (`OmnichannelRoutingWorker`) that drains the unassigned queue (oldest `waiting_since` first) and runs escalation.
 - Logs and push payloads carry ids and counts only, never message text.
 
+### Channel account manager
+
+Each channel account has at most one optional manager (`omni_channel_account.manager_member_id`, composite foreign key to `member` so it cannot cross organizations). It is set, replaced or cleared with `SetChannelAccountManager` (`0x400A`, `omnichannel.channel_account.manage`, replies `MutationResult`; `Guid.Empty` clears). The manager must be an active member of the same organization. The appointment grants no permission node: it only lets that member call `SetConversationAssignees` (`0x4018`) for conversations of that one account (the handler requires `conversation.read`; the service decides, `Forbidden` otherwise, including for unknown conversations). It does not change visibility modes, state/tag/take permissions, re-login, reconnect, the state reason, or the `omni-acct-mgr` realtime group. Disabling the member clears the appointment in the same transaction (a trigger; re-enabling does not restore it). Applied changes are audited (`AuditAction` 17 `ChannelAccountManagerSet`, 18 `ChannelAccountManagerCleared`, `AuditTargetKind.ChannelAccount`), and `ChannelAccountWire.ManagerMemberId` reaches every reader through the existing `ChannelAccountStatusChangedEvent`.
+
 ## Tags
 
 - Org-scoped tag catalog in `omni_tag` (`name` 1–40 chars after trim, `color_argb`, `sort_order`, `archived`); unique on the folded name `lower(unaccent(name))` among **non-archived** tags, so `Khách VIP` and `khach vip` conflict. At most 200 active tags per org.
