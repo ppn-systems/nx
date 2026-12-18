@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 
-namespace Nx.Abstractions.Persistence;
+namespace Nx.Abstractions.Persistence.Identity;
 
 /// <summary>
 /// Segregated persistence port for organization tenant lookup and registration.

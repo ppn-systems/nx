@@ -1,0 +1,36 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Npgsql;
+using NpgsqlTypes;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
+
+namespace Nx.Infrastructure.Persistence.Identity;
+
+/// <summary>Writes audit log rows inside an already-open <see cref="OrganizationDbSession"/> transaction; shared by every identity store.</summary>
+internal static class AuditLogWriter
+{
+    internal static async Task InsertAuditLogAsync(
+        OrganizationDbSession db,
+        OrganizationId organizationId,
+        AuditLogEntry auditEntry,
+        CancellationToken ct)
+    {
+        using NpgsqlCommand auditCmd = new(IdentitySql.InsertAuditLog, db.Connection, db.Transaction);
+        _ = auditCmd.Parameters.AddWithValue(organizationId.Value);
+        _ = auditCmd.Parameters.AddWithValue(auditEntry.Id);
+        _ = auditCmd.Parameters.AddWithValue(auditEntry.ActorMemberId is { } actor ? actor.Value : DBNull.Value);
+        _ = auditCmd.Parameters.AddWithValue(auditEntry.TargetMemberId is { } target ? target.Value : DBNull.Value);
+        _ = auditCmd.Parameters.AddWithValue(auditEntry.TargetSessionId is { } sess ? sess.Value : DBNull.Value);
+        _ = auditCmd.Parameters.AddWithValue((short)auditEntry.Action);
+        _ = auditCmd.Parameters.AddWithValue((object?)auditEntry.DetailJson ?? DBNull.Value);
+        _ = auditCmd.Parameters.AddWithValue(auditEntry.CreatedAt);
+        _ = auditCmd.Parameters.AddWithValue((short)auditEntry.TargetKind);
+        _ = auditCmd.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Uuid, Value = auditEntry.TargetId is { } tid ? tid : DBNull.Value });
+        _ = await auditCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+    }
+}

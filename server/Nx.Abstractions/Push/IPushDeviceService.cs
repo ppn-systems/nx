@@ -8,7 +8,7 @@ using Nx.Abstractions.Context;
 using Nx.Contracts.Common;
 using Nx.Domain.Push;
 
-namespace Nx.Abstractions.Identity;
+namespace Nx.Abstractions.Push;
 
 /// <summary>
 /// Registers and unregisters push devices for the authenticated caller's own device session.

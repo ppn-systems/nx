@@ -11,7 +11,7 @@ using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 
-namespace Nx.Infrastructure.Persistence;
+namespace Nx.Infrastructure.Persistence.Identity;
 
 /// <summary>
 /// Maps <see cref="NpgsqlDataReader"/> rows into <c>Nx.Domain.Identity</c> records.
