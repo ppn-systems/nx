@@ -751,7 +751,12 @@ public sealed class SettingsViewModelTests
 
 #pragma warning disable CS0067 // The second scope never raises omnichannel conversation changes.
         public event Action<ConversationRoomItem>? OmnichannelConversationChanged;
+
+        public event Action<System.Collections.Generic.IReadOnlyList<ChannelAccountNoticeItem>>? ChannelAccountNoticesChanged;
 #pragma warning restore CS0067
+
+        public Task<System.Collections.Generic.IReadOnlyList<ChannelAccountNoticeItem>> LoadChannelAccountNoticesAsync(CancellationToken ct = default)
+            => Task.FromResult<System.Collections.Generic.IReadOnlyList<ChannelAccountNoticeItem>>([]);
 
         public Task<OpStatus> SetOmnichannelStateAsync(
             Guid roomId,

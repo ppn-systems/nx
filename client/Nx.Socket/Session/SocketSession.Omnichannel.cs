@@ -137,6 +137,45 @@ public sealed partial class SocketSession
         return this.Subscribe<ConversationChangedEvent>(pkt => callback(CopyOmniConversation(pkt.Conversation)));
     }
 
+    /// <inheritdoc />
+    public Task<ListChannelAccountsOutcome> ListChannelAccountsAsync(CancellationToken ct = default)
+        => this.RequestPooledAsync<ListChannelAccounts, ListChannelAccountsReply, ListChannelAccountsOutcome>(
+            static _ => { },
+            static reply => new ListChannelAccountsOutcome(reply.Status, CopyChannelAccounts(reply.Accounts), reply.CallerCanManage),
+            ct);
+
+    /// <inheritdoc />
+    public IDisposable SubscribeChannelAccountStatusChanges(Action<ChannelAccountSnapshot> callback)
+    {
+        ArgumentNullException.ThrowIfNull(callback);
+        return this.Subscribe<ChannelAccountStatusChangedEvent>(pkt => callback(CopyChannelAccount(pkt.Account)));
+    }
+
+    internal static ChannelAccountSnapshot[] CopyChannelAccounts(ChannelAccountWire[]? wire)
+    {
+        if (wire is null || wire.Length == 0)
+        {
+            return [];
+        }
+
+        ChannelAccountSnapshot[] result = new ChannelAccountSnapshot[wire.Length];
+        for (int i = 0; i < wire.Length; i++)
+        {
+            result[i] = CopyChannelAccount(wire[i]);
+        }
+
+        return result;
+    }
+
+    internal static ChannelAccountSnapshot CopyChannelAccount(ChannelAccountWire w)
+        => new(
+            w.ChannelAccountId,
+            w.Kind,
+            w.DisplayName ?? string.Empty,
+            w.State,
+            w.StateReason ?? string.Empty,
+            w.LastConnectedAtUnixMs);
+
     private static OmniConversationSnapshot[] CopyOmniConversations(ConversationWire[]? wire)
     {
         if (wire is null || wire.Length == 0)

@@ -1,0 +1,65 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Contracts.Chat;
+using Nx.Domain.Chat;
+using Nx.Domain.Identifiers;
+
+namespace Nx.Abstractions.Persistence.Chat;
+
+/// <summary>
+/// Segregated persistence port for room member roster, member roles, room profile, room management policies, and room deletion.
+/// </summary>
+public interface IRoomModerationStore
+{
+    /// <summary>Lists members of <paramref name="roomId"/> inside <paramref name="organizationId"/>.</summary>
+    Task<IReadOnlyList<RoomMemberSummaryRecord>> ListRoomMemberSummariesAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        CancellationToken ct = default);
+
+    /// <summary>Removes <paramref name="targetMemberId"/> from <paramref name="roomId"/> and decrements member count.</summary>
+    Task<bool> RemoveRoomMemberAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId targetMemberId,
+        CancellationToken ct = default);
+
+    /// <summary>Updates <paramref name="targetMemberId"/>'s role inside <paramref name="roomId"/>.</summary>
+    Task<bool> SetRoomMemberRoleAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId targetMemberId,
+        RoomMemberRole role,
+        CancellationToken ct = default);
+
+    /// <summary>Updates room name, topic, and optional S3 avatar object identifier.</summary>
+    Task<RoomRecord?> UpdateRoomProfileAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        string name,
+        string? topic,
+        StorageObjectId? avatarObjectId,
+        CancellationToken ct = default);
+
+    /// <summary>Updates room member permissions, highlight policy, new-member history policy, and disappearing message seconds.</summary>
+    Task<RoomRecord?> UpdateRoomManagementAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        RoomMemberPermissions memberPermissions,
+        bool highlightAdminMessages,
+        bool allowNewMemberHistory,
+        int disappearingSeconds,
+        CancellationToken ct = default);
+
+    /// <summary>Archives/deletes a room and returns the former member IDs for fan-out notification.</summary>
+    Task<IReadOnlyList<MemberId>> DeleteRoomAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        DateTimeOffset archivedAtUtc,
+        CancellationToken ct = default);
+}

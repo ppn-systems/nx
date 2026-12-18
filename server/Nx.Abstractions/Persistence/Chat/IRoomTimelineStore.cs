@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Persistence;
+namespace Nx.Abstractions.Persistence.Chat;
 
 /// <summary>
 /// Segregated persistence port for room messages, monotonic read cursors, and delta/history queries.

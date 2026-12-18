@@ -32,6 +32,9 @@ public interface IOmnichannelStore
     /// <summary>Gets one channel account, or <see langword="null"/>.</summary>
     Task<ChannelAccountRecord?> GetChannelAccountAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct = default);
 
+    /// <summary>Finds the channel account of the organization that owns the external account uid, or <see langword="null"/>.</summary>
+    Task<ChannelAccountRecord?> FindChannelAccountByExternalUidAsync(OrganizationId organizationId, ChannelKind kind, string externalAccountUid, CancellationToken ct = default);
+
     /// <summary>Lists channel accounts of the organization.</summary>
     Task<IReadOnlyList<ChannelAccountRecord>> ListChannelAccountsAsync(OrganizationId organizationId, CancellationToken ct = default);
 

@@ -1,0 +1,41 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using Nx.Host.Configuration;
+using Nx.Infrastructure.Persistence;
+using Xunit;
+
+namespace Nx.Host.Tests;
+
+public sealed class HostOptionsPostgresTests
+{
+    [Fact]
+    public void ParsePostgresDataSourceOptions_Unset_UsesDefaults()
+    {
+        PostgresDataSourceOptions options = HostOptions.ParsePostgresDataSourceOptions(null, null);
+
+        Assert.Equal(64, options.MaxAutoPrepare);
+        Assert.Equal(5, options.AutoPrepareMinUsages);
+    }
+
+    [Fact]
+    public void ParsePostgresDataSourceOptions_Zero_DisablesAutoPrepare()
+    {
+        PostgresDataSourceOptions options = HostOptions.ParsePostgresDataSourceOptions("0", null);
+
+        Assert.Equal(0, options.MaxAutoPrepare);
+        Assert.Equal(5, options.AutoPrepareMinUsages);
+    }
+
+    [Theory]
+    [InlineData("abc")]
+    [InlineData("-1")]
+    [InlineData("5000")]
+    public void ParsePostgresDataSourceOptions_Invalid_KeepsDefault(string raw)
+    {
+        PostgresDataSourceOptions options = HostOptions.ParsePostgresDataSourceOptions(raw, raw);
+
+        Assert.Equal(64, options.MaxAutoPrepare);
+        Assert.Equal(5, options.AutoPrepareMinUsages);
+    }
+}

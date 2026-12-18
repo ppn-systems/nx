@@ -56,6 +56,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private PickedMediaFile? _newGroupAvatarFile;
     private Guid? _preselectedPeerForNewGroup;
     private bool _disposed;
+    private IReadOnlyList<ChannelAccountNoticeItem> _channelAccountNotices = [];
 
     /// <summary>Initializes a new <see cref="WorkspaceViewModel"/>.</summary>
     public WorkspaceViewModel(
@@ -97,6 +98,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _session.LabelsChanged += this.OnSessionLabelsChanged;
         _session.OmnichannelLabelsChanged += this.OnSessionOmnichannelLabelsChanged;
         _session.OmnichannelConversationChanged += this.OnSessionOmnichannelConversationChanged;
+        _session.ChannelAccountNoticesChanged += this.OnSessionChannelAccountNoticesChanged;
         _session.QuickRepliesChanged += this.OnSessionQuickRepliesChanged;
         _session.OmnichannelPermissionsChanged += this.OnSessionOmnichannelPermissionsChanged;
         _omniPermissions = _session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty;
@@ -299,7 +301,17 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     [NotifyPropertyChangedFor(nameof(IsDirectRoom))]
     [NotifyPropertyChangedFor(nameof(DetailsHeaderTitle))]
     [NotifyPropertyChangedFor(nameof(CanAssignOmnichannelToSelf))]
+    [NotifyPropertyChangedFor(nameof(IsSendBlocked))]
+    [NotifyPropertyChangedFor(nameof(IsComposerInputEnabled))]
+    [NotifyPropertyChangedFor(nameof(CanSendMessage))]
     public partial bool IsOmnichannelRoom { get; set; }
+
+    /// <summary>True when replies to the customer of the active omnichannel conversation cannot be sent right now.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSendBlocked))]
+    [NotifyPropertyChangedFor(nameof(IsComposerInputEnabled))]
+    [NotifyPropertyChangedFor(nameof(CanSendMessage))]
+    public partial bool IsExternalSendUnavailable { get; set; }
 
     /// <summary>Channel badge code (<c>Z</c> or <c>M</c>) for the active omnichannel conversation.</summary>
     [ObservableProperty]
@@ -340,6 +352,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     [NotifyPropertyChangedFor(nameof(IsInternalNoteMode))]
     [NotifyPropertyChangedFor(nameof(ComposerWatermark))]
     [NotifyPropertyChangedFor(nameof(SendButtonLabel))]
+    [NotifyPropertyChangedFor(nameof(IsSendBlocked))]
+    [NotifyPropertyChangedFor(nameof(IsComposerInputEnabled))]
+    [NotifyPropertyChangedFor(nameof(CanSendMessage))]
     public partial ComposerMode ActiveComposerMode { get; set; } = ComposerMode.PublicReply;
 
     /// <summary>Active inline quote-reply target shown above the composer.</summary>
@@ -618,9 +633,29 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     /// <summary>True when Messenger 24-hour window badge is present.</summary>
     public bool HasMessengerWindowStatus => !string.IsNullOrWhiteSpace(this.DetailsMessengerWindow);
 
+    /// <summary>True when a public reply cannot be sent; internal notes stay possible.</summary>
+    public bool IsSendBlocked => this.IsOmnichannelRoom && this.IsExternalSendUnavailable && !this.IsInternalNoteMode;
+
+    /// <summary>True when the composer text input accepts typing.</summary>
+    public bool IsComposerInputEnabled => !this.IsSendBlocked;
+
+    /// <summary>Neutral line shown above a disabled reply input. Never names a state or a reason.</summary>
+    public string SendUnavailableText => _loc.Get("OmnichannelSendUnavailableText");
+
+    /// <summary>True when at least one Zalo account needs to be signed in again (managers only).</summary>
+    public bool HasChannelAccountNotice => _channelAccountNotices.Count > 0;
+
+    /// <summary>Localized manager notice about Zalo accounts that need to be signed in again.</summary>
+    public string ChannelAccountNoticeText => _channelAccountNotices.Count switch
+    {
+        0 => string.Empty,
+        1 => _loc.Format("ChannelAccountReloginNoticeFormat", _channelAccountNotices[0].DisplayName),
+        _ => _loc.Format("ChannelAccountReloginNoticeManyFormat", _channelAccountNotices.Count),
+    };
+
     /// <summary>True when the Send button can submit a message.</summary>
     public bool CanSendMessage
-        => this.IsComposerVisible && (!string.IsNullOrWhiteSpace(this.ComposerText) || this.PendingAttachments.Count > 0);
+        => this.IsComposerVisible && !this.IsSendBlocked && (!string.IsNullOrWhiteSpace(this.ComposerText) || this.PendingAttachments.Count > 0);
 
     /// <summary>True when a clipboard link suggestion bar should be displayed above the composer.</summary>
     public bool HasSuggestedClipboardLink => !string.IsNullOrEmpty(this.SuggestedClipboardLink);
@@ -809,6 +844,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         }
         IReadOnlyList<ConversationLabelItem> labels = await _session.LoadLabelsAsync(ct).ConfigureAwait(true);
         IReadOnlyList<ConversationLabelItem> omnichannelLabels = await _session.LoadOmnichannelLabelsAsync(ct).ConfigureAwait(true);
+        this.ApplyChannelAccountNotices(await _session.LoadChannelAccountNoticesAsync(ct).ConfigureAwait(true));
 
         this.ApplyOmnichannelPermissions(_session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty);
         _cache.ReplaceMetadata(rooms, replies);
@@ -893,6 +929,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             || room.LinkedChannelsSummary.Contains("Facebook", StringComparison.OrdinalIgnoreCase)
             || room.LinkedChannelsSummary.Contains("Messenger", StringComparison.OrdinalIgnoreCase);
         this.IsOverseeReadOnly = room.IsOverseeReadOnly;
+        this.IsExternalSendUnavailable = room.IsExternalSendUnavailable;
         this.HasPinnedBanner = !string.IsNullOrWhiteSpace(room.PinnedMessagePreview);
         this.PinnedBannerText = room.PinnedMessagePreview ?? string.Empty;
         this.PinnedBannerMessageId = room.PinnedMessageId ?? Guid.Empty;
@@ -1007,6 +1044,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _session.LabelsChanged -= this.OnSessionLabelsChanged;
         _session.OmnichannelLabelsChanged -= this.OnSessionOmnichannelLabelsChanged;
         _session.OmnichannelConversationChanged -= this.OnSessionOmnichannelConversationChanged;
+        _session.ChannelAccountNoticesChanged -= this.OnSessionChannelAccountNoticesChanged;
         _session.QuickRepliesChanged -= this.OnSessionQuickRepliesChanged;
         _session.OmnichannelPermissionsChanged -= this.OnSessionOmnichannelPermissionsChanged;
         _session.ContactsChanged -= this.OnSessionContactsChanged;

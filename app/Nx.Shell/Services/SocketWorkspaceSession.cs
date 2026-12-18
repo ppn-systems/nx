@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel;
 using Nx.Shell.Push;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Chat;
@@ -43,6 +44,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     private readonly IDisposable _omniQuickRepliesSub;
     private readonly IDisposable _omniContactSub;
     private readonly IDisposable _permissionsSub;
+    private readonly IDisposable _channelAccountsSub;
+    private readonly ConcurrentDictionary<Guid, (ChannelKind Kind, string DisplayName, ChannelAccountState State)> _channelAccounts = new();
+    private volatile bool _callerCanManageChannelAccounts;
     private readonly ConcurrentDictionary<Guid, ConversationRoomItem> _omniRooms = new();
     private readonly PushRegistrationCoordinator? _push;
     private bool _disposed;
@@ -74,6 +78,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _contactsSub = _socket.SubscribeContactsChanged(this.OnContactsPush);
         _omniMessagesSub = _socket.SubscribeOmniMessages(this.OnOmniMessagePush);
         _omniConversationsSub = _socket.SubscribeOmniConversationChanges(this.OnOmniConversationPush);
+        _channelAccountsSub = _socket.SubscribeChannelAccountStatusChanges(this.OnChannelAccountPush);
         _omniTagsSub = _socket.SubscribeOmniTagsChanged(this.OnOmniTagsPush);
         _omniQuickRepliesSub = _socket.SubscribeOmniQuickRepliesChanged(this.OnQuickRepliesChangedHint);
         _omniContactSub = _socket.SubscribeOmniContactChanged(this.OnOmniContactPush);
@@ -498,6 +503,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _contactsSub.Dispose();
         _omniMessagesSub.Dispose();
         _omniConversationsSub.Dispose();
+        _channelAccountsSub.Dispose();
         _omniTagsSub.Dispose();
         _omniQuickRepliesSub.Dispose();
         _omniContactSub.Dispose();

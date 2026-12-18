@@ -67,6 +67,12 @@ internal static class OmnichannelSql
         RETURNING {AccountColumns};
         """;
 
+    internal const string FindChannelAccountByExternalUid = $"""
+        SELECT {AccountColumns}
+        FROM omni_channel_account
+        WHERE organization_id = $1 AND channel_kind = $2 AND external_account_uid = $3;
+        """;
+
     internal const string GetChannelAccount = $"""
         SELECT {AccountColumns}
         FROM omni_channel_account

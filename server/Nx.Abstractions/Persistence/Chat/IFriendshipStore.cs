@@ -8,37 +8,13 @@ using System.Threading.Tasks;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Persistence;
+namespace Nx.Abstractions.Persistence.Chat;
 
 /// <summary>
-/// Organization-isolated persistence port for personal contacts, friend requests,
-/// group invitations, and stranger direct-messaging privacy preferences.
+/// Organization-isolated persistence port for personal contacts and friend requests.
 /// </summary>
-public interface IContactRelationshipStore
+public interface IFriendshipStore
 {
-    /// <summary>Returns whether <paramref name="memberId"/> accepts 1-1 direct messages from non-friend colleagues.</summary>
-    Task<bool> GetAllowStrangerMessagesAsync(
-        OrganizationId organizationId,
-        MemberId memberId,
-        CancellationToken ct = default);
-
-    /// <summary>Updates whether <paramref name="memberId"/> accepts 1-1 direct messages from non-friend colleagues.</summary>
-    Task SetAllowStrangerMessagesAsync(
-        OrganizationId organizationId,
-        MemberId memberId,
-        bool allowStrangerMessages,
-        CancellationToken ct = default);
-
-    /// <summary>
-    /// Returns <see langword="true"/> when <paramref name="senderId"/> may send a 1-1 direct message to
-    /// <paramref name="recipientId"/> (either they are friends or the recipient allows stranger messages).
-    /// </summary>
-    Task<bool> CanSendDirectMessageAsync(
-        OrganizationId organizationId,
-        MemberId senderId,
-        MemberId recipientId,
-        CancellationToken ct = default);
-
     /// <summary>Returns <see langword="true"/> when the two members are accepted friends within the organization.</summary>
     Task<bool> AreFriendsAsync(
         OrganizationId organizationId,
@@ -106,32 +82,5 @@ public interface IContactRelationshipStore
         OrganizationId organizationId,
         MemberId memberId,
         MemberId peerMemberId,
-        CancellationToken ct = default);
-
-    /// <summary>Lists pending group or channel invitations addressed to <paramref name="inviteeId"/>.</summary>
-    Task<IReadOnlyList<RoomInvitationRecord>> ListPendingRoomInvitationsAsync(
-        OrganizationId organizationId,
-        MemberId inviteeId,
-        CancellationToken ct = default);
-
-    /// <summary>Creates a pending group or channel invitation for <paramref name="inviteeId"/>.</summary>
-    Task<(bool Created, RoomInvitationId InvitationId)> CreateRoomInvitationAsync(
-        OrganizationId organizationId,
-        RoomInvitationId candidateInvitationId,
-        RoomId roomId,
-        MemberId inviterId,
-        MemberId inviteeId,
-        DateTimeOffset nowUtc,
-        CancellationToken ct = default);
-
-    /// <summary>
-    /// Accepts or declines a pending group or channel invitation addressed to <paramref name="inviteeId"/>.
-    /// </summary>
-    Task<(bool Updated, RoomId RoomId, MemberId InviterId)> RespondRoomInvitationAsync(
-        OrganizationId organizationId,
-        RoomInvitationId invitationId,
-        MemberId inviteeId,
-        bool accept,
-        DateTimeOffset nowUtc,
         CancellationToken ct = default);
 }

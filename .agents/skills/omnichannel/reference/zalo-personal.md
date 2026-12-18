@@ -87,6 +87,15 @@ relogin: same QR flow; on success compare uid == stored uid (refuse silent accou
 - Persist `last_event_at`, `last_status`, `last_status_reason` (safe text) per account for the admin UI.
 - Ban/lock detection: not a distinct status in Zalo.Net; treat repeated `SessionExpired` immediately after successful re-login, or send failures with auth codes, as "possibly restricted" and surface it. TBD: map specific `ZaloApiException.Code` values once observed.
 
+## Re-login (prompt 32)
+
+- `StartZaloQrLogin.ChannelAccountId` targets one account; `Guid.Empty` is an untargeted scan. An unknown, foreign or non-Zalo id is `NotFound` and queues nothing.
+- A targeted scan and an untargeted scan of a uid that already has a row in the organization both restore **the same** `omni_channel_account` row (conversations stay attached, one row per uid per organization, state `Connecting`, runtime restarted with backfill). Never create a second row for a known uid.
+- A targeted scan of a different uid ends `ZaloQrLoginStatus.AccountMismatch` (`account_mismatch` / `uid_mismatch`) and changes nothing: no material, uid, state or runtime.
+- A runtime that ends itself is removed from `ZaloRuntimeRegistry` and its uid lease is released once. The sweep restarts unmanaged `Active` / `Degraded` / `Connecting` accounts and fails the pending jobs (`account_not_active`) of unmanaged `NeedsRelogin` / `Disabled` accounts; it never drains an account that another replica may own.
+- A reply leaves only through the Zalo account of its conversation (`channel_account_id` of the locked conversation row), never through another account's session.
+- Agents get no reason: `ChannelAccountWire.StateReason` and `LastConnectedAtUnixMs` are redacted unless the caller holds `omnichannel.channel_account.manage`, in `ListChannelAccountsReply` and in `ChannelAccountStatusChangedEvent` (managers receive a second, full event through the `omni-acct-mgr:` group). The app shows a neutral "cannot send" line to agents and the re-login notice to managers only.
+
 ## ToS risk — mandatory UI and policy
 
 Zalo.Net's own disclaimer: it is independent, not affiliated with or authorized by VNG/Zalo; operators are responsible for complying with Zalo's Terms. Using a personal account through an unofficial client can lead to the account being locked.
