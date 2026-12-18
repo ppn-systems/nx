@@ -2,7 +2,6 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Chat;
@@ -157,36 +156,25 @@ public sealed class RoomInvitationService : IRoomInvitationService
         }
 
         DateTimeOffset nowUtc = this._time.GetUtcNow();
-        (bool updated, RoomId roomId, MemberId inviterId) = await this._invitationStore
-            .RespondRoomInvitationAsync(context.OrganizationId, invitationId, context.MemberId, accept, nowUtc, ct)
-            .ConfigureAwait(false);
-
-        if (!updated)
-        {
-            return OpStatus.NotFound;
-        }
-
+        MemberId inviterId;
         if (accept)
         {
-            RoomRecord? room = await this._roomStore.GetRoomAsync(context.OrganizationId, roomId, ct).ConfigureAwait(false);
-            if (room is null || room.ArchivedAt is not null)
+            RoomInvitationAcceptResult result = await this._invitationStore
+                .AcceptRoomInvitationAsync(context.OrganizationId, invitationId, context.MemberId, nowUtc, ct)
+                .ConfigureAwait(false);
+            if (result.Status != RoomInvitationAcceptStatus.Accepted)
             {
                 return OpStatus.NotFound;
             }
 
-            IReadOnlyList<MemberId> added = await this._roomStore
-                .AddRoomMembersAsync(context.OrganizationId, roomId, [context.MemberId], nowUtc, ct)
-                .ConfigureAwait(false);
+            inviterId = result.InviterId;
+            RoomId roomId = result.RoomId;
 
-            for (int i = 0; i < added.Count; i++)
+            if (result.MemberAdded && !result.AllowNewMemberHistory && this._roomPreferenceStore is not null && result.RoomLastSeq > 0)
             {
-                MemberId addedId = added[i];
-                if (!room.AllowNewMemberHistory && this._roomPreferenceStore is not null && room.LastSeq > 0)
-                {
-                    _ = await this._roomPreferenceStore
-                        .ClearRoomHistoryAsync(context.OrganizationId, roomId, addedId, room.LastSeq, ct)
-                        .ConfigureAwait(false);
-                }
+                _ = await this._roomPreferenceStore
+                    .ClearRoomHistoryAsync(context.OrganizationId, roomId, context.MemberId, result.RoomLastSeq, ct)
+                    .ConfigureAwait(false);
             }
 
             await this._realtimeGroups
@@ -197,8 +185,20 @@ public sealed class RoomInvitationService : IRoomInvitationService
                 context.MemberId,
                 roomId,
                 RoomListChangeKind.Joined,
-                metadataVersion: room.MetadataVersion,
+                metadataVersion: result.RoomMetadataVersion,
                 ct: ct).ConfigureAwait(false);
+        }
+        else
+        {
+            (bool updated, RoomId _, MemberId declinedInviterId) = await this._invitationStore
+                .RespondRoomInvitationAsync(context.OrganizationId, invitationId, context.MemberId, accept: false, nowUtc, ct)
+                .ConfigureAwait(false);
+            if (!updated)
+            {
+                return OpStatus.NotFound;
+            }
+
+            inviterId = declinedInviterId;
         }
 
         await this._chatNotifier.PublishContactsChangedAsync(

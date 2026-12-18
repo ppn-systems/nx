@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.Chat;
+using Nx.Contracts.Chat;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 
@@ -141,6 +142,114 @@ public sealed class PostgresRoomInvitationStore : IRoomInvitationStore
                 await session.CommitAsync(ct).ConfigureAwait(false);
                 return (true, roomId, inviterId);
             }
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<RoomInvitationAcceptResult> AcceptRoomInvitationAsync(
+        OrganizationId organizationId,
+        RoomInvitationId invitationId,
+        MemberId inviteeId,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default)
+    {
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            // Lock order: room row FOR UPDATE -> invitation UPDATE -> room_member insert -> room.member_count (same as other membership writers).
+            RoomId roomId = RoomId.Empty;
+            using (NpgsqlCommand findCmd = new(ChatSql.FindPendingRoomInvitationRoom, session.Connection, session.Transaction))
+            {
+                _ = findCmd.Parameters.AddWithValue(organizationId.Value);
+                _ = findCmd.Parameters.AddWithValue(invitationId.Value);
+                _ = findCmd.Parameters.AddWithValue(inviteeId.Value);
+                object? roomScalar = await findCmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
+                if (roomScalar is not Guid roomGuid)
+                {
+                    return RoomInvitationAcceptResult.NotFound;
+                }
+
+                roomId = new RoomId(roomGuid);
+            }
+
+            long lastSeq;
+            int metaVer;
+            bool allowHistory;
+            using (NpgsqlCommand lockCmd = new(ChatSql.LockRoomForInvitationAccept, session.Connection, session.Transaction))
+            {
+                _ = lockCmd.Parameters.AddWithValue(organizationId.Value);
+                _ = lockCmd.Parameters.AddWithValue(roomId.Value);
+                NpgsqlDataReader roomReader = await lockCmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                await using (roomReader.ConfigureAwait(false))
+                {
+                    if (!await roomReader.ReadAsync(ct).ConfigureAwait(false) || roomReader.GetBoolean(2))
+                    {
+                        return RoomInvitationAcceptResult.RoomUnavailable;
+                    }
+
+                    lastSeq = roomReader.GetInt64(0);
+                    metaVer = roomReader.GetInt32(1);
+                    allowHistory = roomReader.GetBoolean(3);
+                }
+            }
+
+            MemberId inviterId;
+            using (NpgsqlCommand respondCmd = new(ChatSql.RespondRoomInvitation, session.Connection, session.Transaction))
+            {
+                _ = respondCmd.Parameters.AddWithValue(organizationId.Value);
+                _ = respondCmd.Parameters.AddWithValue(invitationId.Value);
+                _ = respondCmd.Parameters.AddWithValue(inviteeId.Value);
+                _ = respondCmd.Parameters.AddWithValue((short)FriendRequestStatus.Accepted);
+                _ = respondCmd.Parameters.AddWithValue(nowUtc);
+                NpgsqlDataReader reader = await respondCmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                await using (reader.ConfigureAwait(false))
+                {
+                    if (!await reader.ReadAsync(ct).ConfigureAwait(false))
+                    {
+                        return RoomInvitationAcceptResult.NotFound;
+                    }
+
+                    inviterId = new MemberId(reader.GetGuid(1));
+                }
+            }
+
+            bool inserted = await ChatSessionQueries.InsertRoomMemberCoreAsync(
+                session,
+                new RoomMemberRecord
+                {
+                    OrganizationId = organizationId,
+                    RoomId = roomId,
+                    MemberId = inviteeId,
+                    Role = RoomMemberRole.Member,
+                    JoinedAt = nowUtc,
+                    JoinedSeq = lastSeq,
+                    LastReadSeq = 0,
+                    NotifyLevel = NotifyLevel.Default,
+                },
+                ct).ConfigureAwait(false);
+
+            if (inserted)
+            {
+                using NpgsqlCommand incCmd = new(ChatSql.IncrementRoomMemberCount, session.Connection, session.Transaction);
+                _ = incCmd.Parameters.AddWithValue(organizationId.Value);
+                _ = incCmd.Parameters.AddWithValue(roomId.Value);
+                _ = incCmd.Parameters.AddWithValue(1);
+                _ = await incCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            await session.CommitAsync(ct).ConfigureAwait(false);
+            return new RoomInvitationAcceptResult
+            {
+                Status = RoomInvitationAcceptStatus.Accepted,
+                RoomId = roomId,
+                InviterId = inviterId,
+                MemberAdded = inserted,
+                RoomLastSeq = lastSeq,
+                RoomMetadataVersion = metaVer,
+                AllowNewMemberHistory = allowHistory,
+            };
         }
     }
 }
