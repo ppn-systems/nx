@@ -10,6 +10,7 @@ using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Persistence;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Push;
+using Nx.FCM.Internal;
 
 namespace Nx.FCM.Delivery;
 
@@ -127,7 +128,7 @@ internal sealed class PushWorker
         catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
         {
             // The claim stays 'sending' and is recovered by the stale-claim sweep.
-            _logger.LogError("push job {JobId} dispatch failed: {ExceptionType}", job.Entry.Id, ex.GetType().Name);
+            _logger.PushJobDispatchFailed(job.Entry.Id, ex.GetType().Name);
         }
     }
 
@@ -148,7 +149,7 @@ internal sealed class PushWorker
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
                 {
-                    _logger.LogError("push organization {OrganizationId} processing failed: {ExceptionType}", org.Value, ex.GetType().Name);
+                    _logger.PushOrganizationFailed(org.Value, ex.GetType().Name);
                 }
             }
         }
@@ -185,7 +186,7 @@ internal sealed class PushWorker
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
         {
-            _logger.LogError("push sweep failed: {ExceptionType}", ex.GetType().Name);
+            _logger.PushSweepFailed(ex.GetType().Name);
         }
     }
 }

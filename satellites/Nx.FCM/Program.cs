@@ -1,8 +1,6 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
-#pragma warning disable CA1873 // Log arguments are cheap locals (type names, ids, fingerprints).
-
 using System;
 using System.Collections.Generic;
 using System.Net.Http;
@@ -14,6 +12,7 @@ using Npgsql;
 using Nx.Domain.Push;
 using Nx.FCM.Configuration;
 using Nx.FCM.Delivery;
+using Nx.FCM.Internal;
 using Nx.FCM.Providers;
 using Nx.FCM.Providers.Apns;
 using Nx.FCM.Providers.Fcm;
@@ -43,7 +42,7 @@ public static class Program
         }
         catch (InvalidOperationException ex)
         {
-            logger.LogCritical("Configuration error: {Message}", ex.Message);
+            logger.ConfigurationError(ex.Message);
             return 2;
         }
 
@@ -62,23 +61,23 @@ public static class Program
             bool fcmOn = senders.ContainsKey(PushProvider.Fcm);
             bool apnsOn = senders.ContainsKey(PushProvider.Apns);
             bool wnsOn = senders.ContainsKey(PushProvider.Wns);
-            logger.LogInformation("push providers: fcm={Fcm} apns={Apns} wns={Wns}", fcmOn, apnsOn, wnsOn);
+            logger.PushProvidersEnabled(fcmOn, apnsOn, wnsOn);
             if (senders.Count == 0)
             {
-                logger.LogWarning("all push providers are disabled; due jobs will be marked no_device (provider_disabled)");
+                logger.AllProvidersDisabled();
             }
 
             using NpgsqlDataSource dataSource = PostgresDataSourceFactory.Create(options.PostgresConnectionString);
             PostgresPushDeliveryStore store = new(dataSource);
             PostgresNotificationListener listener = new(
                 options.PostgresConnectionString,
-                errorObserver: ex => logger.LogWarning("listener error: {ExceptionType}", ex.GetType().Name));
+                errorObserver: ex => logger.ListenerError(ex.GetType().Name));
 
             using SemaphoreSlim sendGate = new(MaxParallelSends, MaxParallelSends);
             PushDispatcher dispatcher = new(store, senders, sendGate, TimeProvider.System, logger);
             PushWorker worker = new(store, listener, dispatcher, TimeProvider.System, logger);
 
-            logger.LogInformation("Nx.FCM started");
+            logger.Started();
             await worker.RunAsync(cts.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cts.IsCancellationRequested)
@@ -93,7 +92,7 @@ public static class Program
             }
         }
 
-        logger.LogInformation("Nx.FCM stopped");
+        logger.Stopped();
         return 0;
     }
 
@@ -112,7 +111,7 @@ public static class Program
             }
             catch (Exception ex) when (ex is FormatException or System.Text.Json.JsonException or ArgumentException)
             {
-                logger.LogError("FCM configuration invalid ({ExceptionType}); FCM disabled", ex.GetType().Name);
+                logger.FcmConfigurationInvalid(ex.GetType().Name);
             }
         }
 
@@ -128,7 +127,7 @@ public static class Program
             }
             catch (Exception ex) when (ex is FormatException or System.Security.Cryptography.CryptographicException or ArgumentException)
             {
-                logger.LogError("APNs configuration invalid ({ExceptionType}); APNs disabled", ex.GetType().Name);
+                logger.ApnsConfigurationInvalid(ex.GetType().Name);
             }
         }
 

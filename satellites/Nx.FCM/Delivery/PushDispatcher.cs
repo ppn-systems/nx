@@ -1,8 +1,6 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
-#pragma warning disable CA1873 // Log arguments are cheap locals (type names, ids, fingerprints).
-
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -12,6 +10,7 @@ using Nx.Abstractions.Persistence;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Push;
+using Nx.FCM.Internal;
 using Nx.FCM.Payload;
 using Nx.FCM.Providers;
 
@@ -140,26 +139,14 @@ internal sealed class PushDispatcher
         try
         {
             PushSendResult result = await _senders[device.Provider].SendAsync(message, device, ct).ConfigureAwait(false);
-            _logger.LogInformation(
-                "push job {JobId} provider {Provider} device {DeviceId} token {Fingerprint} -> {Outcome} http {Status} ({Code})",
-                entry.Id,
-                device.Provider,
-                device.Id,
-                Fingerprint(device),
-                result.Outcome,
-                result.StatusCode,
-                result.Code);
+            string fingerprint = Fingerprint(device);
+            _logger.PushDeliveryAttempted(entry.Id, device.Provider, device.Id, fingerprint, result.Outcome, result.StatusCode, result.Code);
             return result;
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
         {
             // Transient transport failure: never log ex.Message (it may echo request URLs containing tokens).
-            _logger.LogWarning(
-                "push job {JobId} provider {Provider} device {DeviceId} transport failure {ExceptionType}",
-                entry.Id,
-                device.Provider,
-                device.Id,
-                ex.GetType().Name);
+            _logger.PushTransportFailure(entry.Id, device.Provider, device.Id, ex.GetType().Name);
             return new PushSendResult(PushOutcome.Retry, 0, "transport_error");
         }
         finally
