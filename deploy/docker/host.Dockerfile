@@ -25,6 +25,7 @@ COPY satellites/ satellites/
 
 RUN dotnet publish server/Nx.Host/Nx.Host.csproj -c Release -r linux-x64 --no-restore \
     -p:PublishAot=true -o /out
+RUN mkdir -p /identity
 
 FROM mcr.microsoft.com/dotnet/runtime-deps:10.0-noble-chiseled AS final
 ARG VERSION=0.0.0
@@ -35,5 +36,7 @@ LABEL org.opencontainers.image.source="https://github.com/ppn-systems/nx" \
       org.opencontainers.image.title="nx-host"
 WORKDIR /app
 COPY --from=build /out/ ./
+# 1654 = APP_UID of the .NET chiseled images; a new named volume inherits this ownership on first mount.
+COPY --from=build --chown=1654:1654 /identity /var/lib/nx/identity
 USER $APP_UID
 ENTRYPOINT ["/app/Nx.Host"]

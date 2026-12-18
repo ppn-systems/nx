@@ -28,4 +28,52 @@ internal static partial class Logging
         Level = LogLevel.Warning,
         Message = "Browser clients from any origin are accepted until {VariableName} is set.")]
     public static partial void AllowedOriginsNotConfigured(this ILogger logger, string variableName);
+
+    [LoggerMessage(
+        EventId = 4,
+        Level = LogLevel.Information,
+        Message = "Migrations applied; exiting.")]
+    public static partial void MigrationsAppliedExiting(this ILogger logger);
+
+    [LoggerMessage(
+        EventId = 5,
+        Level = LogLevel.Warning,
+        Message = "Database role {Role} is privileged (superuser={Super}, bypassrls={Bypass}); row-level security is NOT enforced; allowed only because NX_ENVIRONMENT=Development.")]
+    public static partial void PrivilegedRoleAllowedInDevelopment(this ILogger logger, string role, bool super, bool bypass);
+
+    [LoggerMessage(
+        EventId = 6,
+        Level = LogLevel.Critical,
+        Message = "Refusing to start: database role {Role} has superuser={Super} bypassrls={Bypass}; row-level security would not be enforced. Use a non-superuser, non-BYPASSRLS login role (see docs/deploy/README.md).")]
+    public static partial void PrivilegedRoleRefused(this ILogger logger, string role, bool super, bool bypass);
+
+    [LoggerMessage(
+        EventId = 7,
+        Level = LogLevel.Critical,
+        Message = "{Reason}")]
+    public static partial void IdentityKeyPathInvalid(this ILogger logger, string reason);
+
+    [LoggerMessage(
+        EventId = 8,
+        Level = LogLevel.Information,
+        Message = "Server identity key found at {Path}.")]
+    public static partial void IdentityKeyFound(this ILogger logger, string path);
+
+    [LoggerMessage(
+        EventId = 9,
+        Level = LogLevel.Warning,
+        Message = "Server identity key file {Path} does not exist; a NEW key pair will be generated at start. Record the logged ServerPublicKeyHex and update ADMIN_SERVER_PUBLIC_KEY; every client pinned to the old key must re-trust.")]
+    public static partial void IdentityKeyMissing(this ILogger logger, string path);
+
+    [LoggerMessage(
+        EventId = 10,
+        Level = LogLevel.Critical,
+        Message = "NX_MIGRATE_ONLY requires NX_POSTGRES_CONNECTION_STRING; refusing to start the server.")]
+    public static partial void MigrateOnlyConnectionStringMissing(this ILogger logger);
+
+    [LoggerMessage(
+        EventId = 11,
+        Level = LogLevel.Critical,
+        Message = "Migration failed ({ExceptionType}); exiting.")]
+    public static partial void MigrationFailed(this ILogger logger, string exceptionType);
 }

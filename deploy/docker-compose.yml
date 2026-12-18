@@ -26,6 +26,43 @@ services:
       timeout: 5s
       retries: 10
 
+  # One-shot (owner): creates/updates the non-superuser runtime login role nx_runtime, then exits.
+  postgres-roles-init:
+    image: postgres:17-alpine
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGUSER: nx
+      PGDATABASE: nx
+      PGPASSWORD: ${POSTGRES_PASSWORD?}
+      NX_DB_RUNTIME_PASSWORD: ${NX_DB_RUNTIME_PASSWORD?}
+    volumes:
+      - ./postgres/runtime-role.sql:/runtime-role.sql:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command: ['psql -v ON_ERROR_STOP=1 -v "pw=$$NX_DB_RUNTIME_PASSWORD" -f /runtime-role.sql']
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: [/tmp]
+    mem_limit: 128m
+
+  # One-shot (owner): applies schema migrations as the owner role (migrations run DML on FORCE-RLS tables), then exits.
+  migrate-init:
+    image: ghcr.io/ppn-systems/nx-host:${NX_IMAGE_TAG:?}
+    restart: "no"
+    depends_on:
+      postgres-roles-init:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+    environment:
+      NX_ENVIRONMENT: ${NX_ENVIRONMENT:-Production}
+      NX_MIGRATE_ONLY: "true"
+      NX_POSTGRES_CONNECTION_STRING: Host=postgres;Port=5432;Database=nx;Username=nx;Password=${POSTGRES_PASSWORD?}
+
   # Self-host object storage (single-node). Not published: reached only by the sidecar
   # (http://object-storage:8333) and, for presigned URLs, via the files-<env> tunnel ingress.
   object-storage:
@@ -72,12 +109,18 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      migrate-init:
+        condition: service_completed_successfully
+    volumes:
+      - nx_host_identity:/var/lib/nx/identity
     environment:
       NX_ENVIRONMENT: ${NX_ENVIRONMENT:-Production}
+      NX_CERT_PATH: /var/lib/nx/identity/host.cert
+      NX_AUTO_MIGRATE: "false"
       NX_WS_HOST: "*"
       NX_WS_PORT: ${NX_WS_PORT:-57300}
       NX_WS_ALLOWED_ORIGINS: ${NX_WS_ALLOWED_ORIGINS:-}
-      NX_POSTGRES_CONNECTION_STRING: Host=postgres;Port=5432;Database=nx;Username=nx;Password=${POSTGRES_PASSWORD?}
+      NX_POSTGRES_CONNECTION_STRING: Host=postgres;Port=5432;Database=nx;Username=nx_runtime;Password=${NX_DB_RUNTIME_PASSWORD?}
       NX_SIDECAR_PUBLIC_URL: ${NX_SIDECAR_PUBLIC_URL?}
       NX_STORAGE_TICKET_SECRET: ${NX_STORAGE_TICKET_SECRET?}
       NX_BOOTSTRAP_ORG_SLUG: ${NX_BOOTSTRAP_ORG_SLUG:-}
@@ -109,9 +152,11 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      migrate-init:
+        condition: service_completed_successfully
     environment:
       NX_ENVIRONMENT: ${NX_ENVIRONMENT:-Production}
-      NX_POSTGRES_CONNECTION_STRING: Host=postgres;Port=5432;Database=nx;Username=nx;Password=${POSTGRES_PASSWORD?}
+      NX_POSTGRES_CONNECTION_STRING: Host=postgres;Port=5432;Database=nx;Username=nx_runtime;Password=${NX_DB_RUNTIME_PASSWORD?}
       NX_OMNI_SECRET_KEY: ${NX_OMNI_SECRET_KEY:-}
       # Private bucket for re-hosted Zalo media (same bucket/credentials as the sidecar). Without NX_S3_BUCKET attachments stay placeholders.
       NX_S3_ENDPOINT: ${NX_S3_ENDPOINT:-}
@@ -128,12 +173,8 @@ services:
     <<: *satellite
     profiles: ["omnichannel"]
     image: ghcr.io/ppn-systems/nx-connector-messenger:${NX_IMAGE_TAG:?}
-    depends_on:
-      postgres:
-        condition: service_healthy
     environment:
       NX_ENVIRONMENT: ${NX_ENVIRONMENT:-Production}
-      NX_POSTGRES_CONNECTION_STRING: Host=postgres;Port=5432;Database=nx;Username=nx;Password=${POSTGRES_PASSWORD?}
       NX_OMNI_SECRET_KEY: ${NX_OMNI_SECRET_KEY:-}
       FACEBOOK_APP_SECRET: ${FACEBOOK_APP_SECRET:-}
 
@@ -145,9 +186,11 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      migrate-init:
+        condition: service_completed_successfully
     environment:
       NX_ENVIRONMENT: ${NX_ENVIRONMENT:-Production}
-      NX_POSTGRES_CONNECTION_STRING: Host=postgres;Port=5432;Database=nx;Username=nx;Password=${POSTGRES_PASSWORD?}
+      NX_POSTGRES_CONNECTION_STRING: Host=postgres;Port=5432;Database=nx;Username=nx_runtime;Password=${NX_DB_RUNTIME_PASSWORD?}
       NX_FCM_PROJECT_ID: ${FCM_PROJECT_ID:-}
       NX_FCM_SERVICE_ACCOUNT_JSON_B64: ${FCM_SERVICE_ACCOUNT_JSON_B64:-}
       NX_APNS_KEY_P8_B64: ${APNS_AUTH_KEY_P8_B64:-}
@@ -170,4 +213,5 @@ services:
 
 volumes:
   nx_postgres_data:
+  nx_host_identity:
   nx_seaweedfs_data:

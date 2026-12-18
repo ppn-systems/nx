@@ -49,4 +49,10 @@ internal static partial class Logging
 
     [LoggerMessage(EventId = 5312, Level = LogLevel.Error, Message = "APNs configuration invalid ({ExceptionType}); APNs disabled")]
     public static partial void ApnsConfigurationInvalid(this ILogger logger, string exceptionType);
+
+    [LoggerMessage(EventId = 5313, Level = LogLevel.Warning, Message = "Database role {Role} is privileged (superuser={Super}, bypassrls={Bypass}); row-level security is NOT enforced; allowed only because NX_ENVIRONMENT=Development.")]
+    public static partial void PrivilegedRoleAllowedInDevelopment(this ILogger logger, string role, bool super, bool bypass);
+
+    [LoggerMessage(EventId = 5314, Level = LogLevel.Critical, Message = "Refusing to start: database role {Role} has superuser={Super} bypassrls={Bypass}; row-level security would not be enforced. Use a non-superuser, non-BYPASSRLS login role (see docs/deploy/README.md).")]
+    public static partial void PrivilegedRoleRefused(this ILogger logger, string role, bool super, bool bypass);
 }

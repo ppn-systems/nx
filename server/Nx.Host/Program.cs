@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -55,6 +56,32 @@ public static class Program
             cts.Cancel();
         };
 
+        if (options.MigrateOnly)
+        {
+            Environment.ExitCode = await RunMigrateOnlyAsync(options, logger, cts.Token).ConfigureAwait(false);
+            return;
+        }
+
+        string? identityKeyError = options.ValidateIdentityKeyPath();
+        if (identityKeyError is not null)
+        {
+            logger.IdentityKeyPathInvalid(identityKeyError);
+            Environment.ExitCode = 78;
+            return;
+        }
+
+        if (options.CertificatePath is { Length: > 0 } certificatePath)
+        {
+            if (File.Exists(certificatePath))
+            {
+                logger.IdentityKeyFound(certificatePath);
+            }
+            else
+            {
+                logger.IdentityKeyMissing(certificatePath);
+            }
+        }
+
         if (string.IsNullOrWhiteSpace(options.PostgresConnectionString))
         {
             HostRuntime runtime = Startup.BuildHost(options, logger);
@@ -69,6 +96,20 @@ public static class Program
         NpgsqlDataSource dataSource = PostgresDataSourceFactory.Create(options.PostgresConnectionString, options.PostgresDataSource);
         await using (dataSource.ConfigureAwait(false))
         {
+            PostgresRuntimeRoleGuard.RuntimeRoleStatus roleStatus =
+                await PostgresRuntimeRoleGuard.InspectAsync(dataSource, cts.Token).ConfigureAwait(false);
+            if (roleStatus.IsPrivileged)
+            {
+                if (!PostgresRuntimeRoleGuard.IsDevelopment(options.EnvironmentName))
+                {
+                    logger.PrivilegedRoleRefused(roleStatus.RoleName, roleStatus.IsSuperuser, roleStatus.BypassesRowLevelSecurity);
+                    Environment.ExitCode = 78;
+                    return;
+                }
+
+                logger.PrivilegedRoleAllowedInDevelopment(roleStatus.RoleName, roleStatus.IsSuperuser, roleStatus.BypassesRowLevelSecurity);
+            }
+
             if (options.AutoMigrate)
             {
                 await SqlMigrationRunner.MigrateAsync(dataSource, cts.Token).ConfigureAwait(false);
@@ -249,6 +290,37 @@ public static class Program
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// Owner-role migration job (<c>NX_MIGRATE_ONLY=true</c>): never builds or starts the server.
+    /// </summary>
+    /// <returns><c>0</c> on success; <c>78</c> without a connection string; <c>1</c> when migration fails.</returns>
+    internal static async Task<int> RunMigrateOnlyAsync(HostOptions options, ILogger logger, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(options.PostgresConnectionString))
+        {
+            logger.MigrateOnlyConnectionStringMissing();
+            return 78;
+        }
+
+        try
+        {
+            NpgsqlDataSource dataSource = PostgresDataSourceFactory.Create(options.PostgresConnectionString, options.PostgresDataSource);
+            await using (dataSource.ConfigureAwait(false))
+            {
+                await SqlMigrationRunner.MigrateAsync(dataSource, ct).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            string exceptionType = ex.GetType().Name;
+            logger.MigrationFailed(exceptionType);
+            return 1;
+        }
+
+        logger.MigrationsAppliedExiting();
+        return 0;
     }
 
     private static async Task RunRuntimeAsync(
