@@ -13,6 +13,7 @@ using Npgsql;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Push;
 using Nx.Infrastructure.Migrations;
+using Nx.Infrastructure.Persistence.Push;
 using Nx.Infrastructure.Persistence;
 using Testcontainers.PostgreSql;
 using Xunit;

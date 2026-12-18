@@ -46,7 +46,7 @@ public sealed class StandaloneAuthAndRbacTests
         TestPbkdf2Config.EnsureFastIterations();
         FakeTimeProvider time = new(s_now);
         InMemoryIdentityStore store = new();
-        ServerBootstrapService bootstrap = new(store, time);
+        ServerBootstrapService bootstrap = new(store, store, store, store, time);
 
         BootstrapOrganizationCommand cmd = new()
         {
@@ -78,16 +78,19 @@ public sealed class StandaloneAuthAndRbacTests
         FakeTimeProvider time = new(s_now);
         InMemoryIdentityStore store = new();
         RecordingRealtimePublisher realtime = new();
-        OrganizationRbacService rbac = new(store, realtime, time);
+        OrganizationRbacService rbac = new(store, store, new MemberPermissionResolver(store, store, realtime, time), realtime, time);
         IdentitySessionService identity = new(
             store,
+            store,
+            store,
+            new MemberAccountService(store, store, store, store, realtime, time),
             new ConnectionAuthThrottle(),
             rbac,
             realtime,
             time,
             NullLogger<IdentitySessionService>.Instance);
 
-        ServerBootstrapService bootstrap = new(store, time);
+        ServerBootstrapService bootstrap = new(store, store, store, store, time);
         (OrganizationId orgId, MemberId ownerId) = await bootstrap.BootstrapAsync(new BootstrapOrganizationCommand
         {
             OrganizationSlug = "acme",
@@ -247,10 +250,13 @@ public sealed class StandaloneAuthAndRbacTests
         FakeTimeProvider time = new(s_now);
         InMemoryIdentityStore store = new();
         RecordingRealtimePublisher realtime = new();
-        OrganizationRbacService rbac = new(store, realtime, time);
-        ServerBootstrapService bootstrap = new(store, time);
+        OrganizationRbacService rbac = new(store, store, new MemberPermissionResolver(store, store, realtime, time), realtime, time);
+        ServerBootstrapService bootstrap = new(store, store, store, store, time);
         IdentitySessionService identity = new(
             store,
+            store,
+            store,
+            new MemberAccountService(store, store, store, store, realtime, time),
             new ConnectionAuthThrottle(),
             rbac,
             realtime,
@@ -405,10 +411,13 @@ public sealed class StandaloneAuthAndRbacTests
         FakeTimeProvider time = new(s_now);
         InMemoryIdentityStore store = new();
         RecordingRealtimePublisher realtime = new();
-        OrganizationRbacService rbac = new(store, realtime, time);
-        ServerBootstrapService bootstrap = new(store, time);
+        OrganizationRbacService rbac = new(store, store, new MemberPermissionResolver(store, store, realtime, time), realtime, time);
+        ServerBootstrapService bootstrap = new(store, store, store, store, time);
         IdentitySessionService identity = new(
             store,
+            store,
+            store,
+            new MemberAccountService(store, store, store, store, realtime, time),
             new ConnectionAuthThrottle(),
             rbac,
             realtime,

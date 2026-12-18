@@ -41,7 +41,7 @@ public sealed class StandaloneAuthWebSocketIntegrationTests : IAsyncLifetime
         _wsUri = new Uri($"ws://127.0.0.1:{port}/ws/");
 
         TestPbkdf2Config.EnsureFastIterations();
-        ServerBootstrapService bootstrap = new(_store, _time);
+        ServerBootstrapService bootstrap = new(_store, _store, _store, _store, _time);
         _ = await bootstrap.BootstrapAsync(new BootstrapOrganizationCommand
         {
             OrganizationSlug = "ppn",
@@ -67,9 +67,12 @@ public sealed class StandaloneAuthWebSocketIntegrationTests : IAsyncLifetime
             NullLogger.Instance,
             realtime =>
             {
-                OrganizationRbacService rbac = new(_store, realtime, _time);
+                OrganizationRbacService rbac = new(_store, _store, new MemberPermissionResolver(_store, _store, realtime, _time), realtime, _time);
                 IdentitySessionService service = new(
                     _store,
+                    _store,
+                    _store,
+                    new MemberAccountService(_store, _store, _store, _store, realtime, _time),
                     authThrottle,
                     rbac,
                     realtime,

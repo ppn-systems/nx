@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Realtime;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
@@ -25,27 +26,20 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
     private readonly IOrganizationRoleStore _roleStore;
     private readonly IMemberDirectoryReader _memberDirectory;
     private readonly ISessionRealtimeControl _realtimeControl;
-    private readonly MemberPermissionResolver _resolver;
+    private readonly IMemberPermissionResolver _resolver;
     private readonly TimeProvider _timeProvider;
-
-    /// <summary>Initializes a new <see cref="OrganizationRbacService"/>.</summary>
-    public OrganizationRbacService(
-        IIdentityStore store,
-        IRealtimePublisher realtime,
-        TimeProvider timeProvider)
-        : this(store, store, realtime, timeProvider)
-    {
-    }
 
     /// <summary>Initializes a new <see cref="OrganizationRbacService"/> with segregated persistence and realtime ports.</summary>
     public OrganizationRbacService(
         IOrganizationRoleStore roleStore,
         IMemberDirectoryReader memberDirectory,
+        IMemberPermissionResolver permissionResolver,
         ISessionRealtimeControl realtimeControl,
         TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(roleStore);
         ArgumentNullException.ThrowIfNull(memberDirectory);
+        ArgumentNullException.ThrowIfNull(permissionResolver);
         ArgumentNullException.ThrowIfNull(realtimeControl);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
@@ -53,7 +47,7 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
         _memberDirectory = memberDirectory;
         _realtimeControl = realtimeControl;
         _timeProvider = timeProvider;
-        _resolver = new MemberPermissionResolver(roleStore, memberDirectory, realtimeControl, timeProvider);
+        _resolver = permissionResolver;
     }
 
     /// <inheritdoc />
