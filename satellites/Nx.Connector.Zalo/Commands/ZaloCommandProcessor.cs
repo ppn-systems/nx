@@ -73,6 +73,14 @@ internal sealed class ZaloCommandProcessor
     /// <summary>Claims pending commands of one organization and starts handling them (QR polls continue in the background).</summary>
     public async Task ProcessOrganizationAsync(OrganizationId organizationId, CancellationToken ct)
     {
+        int expired = await _store
+            .ExpireStaleConnectorCommandsAsync(organizationId, ChannelKind.ZaloPersonal, TimeSpan.FromSeconds(60), ct)
+            .ConfigureAwait(false);
+        if (expired > 0)
+        {
+            _logger.CommandsExpired(expired);
+        }
+
         IReadOnlyList<ConnectorCommandRecord> commands = await _store
             .ClaimConnectorCommandsAsync(organizationId, ChannelKind.ZaloPersonal, ClaimLimit, ct)
             .ConfigureAwait(false);
@@ -111,7 +119,7 @@ internal sealed class ZaloCommandProcessor
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            // Shutting down; the command stays running and expires.
+            // Shutting down; the command stays running and the expiry sweep in ProcessOrganizationAsync expires it.
         }
         catch (Exception ex)
         {

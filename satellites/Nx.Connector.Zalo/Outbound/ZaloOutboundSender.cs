@@ -4,7 +4,9 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
+using System.Linq;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
@@ -30,6 +32,9 @@ internal sealed class ZaloOutboundSender
 {
     private const int ClaimLimit = 20;
     private const int MaxAttempts = 4;
+
+    private static readonly TimeSpan s_claimLease = TimeSpan.FromMinutes(15);
+    private static readonly TimeSpan s_sendLease = TimeSpan.FromMinutes(10);
 
     private static readonly TimeSpan[] s_retryDelays = [TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2), TimeSpan.FromMinutes(10)];
 
@@ -76,6 +81,14 @@ internal sealed class ZaloOutboundSender
         await gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
+            OutboundReclaimResult reclaimed = await _store
+                .ReclaimStaleOutboundJobsAsync(organizationId, channelAccountId, s_claimLease, s_sendLease, MaxAttempts, ct)
+                .ConfigureAwait(false);
+            if (reclaimed.Requeued > 0 || reclaimed.Failed > 0)
+            {
+                _logger.OutboundJobsReclaimed(channelAccountId, reclaimed.Requeued, reclaimed.Failed);
+            }
+
             IReadOnlyList<OutboundJobRecord> jobs = await _store
                 .ClaimOutboundJobsAsync(organizationId, channelAccountId, ClaimLimit, ct)
                 .ConfigureAwait(false);
@@ -84,10 +97,22 @@ internal sealed class ZaloOutboundSender
                 return;
             }
 
-            ChannelAccountRecord? account = await _store.GetChannelAccountAsync(organizationId, channelAccountId, ct).ConfigureAwait(false);
-            foreach (OutboundJobRecord job in jobs)
+            List<OutboundJobRecord> unfinished = [.. jobs];
+            try
             {
-                await this.DeliverAsync(organizationId, account, job, ct).ConfigureAwait(false);
+                ChannelAccountRecord? account = await _store.GetChannelAccountAsync(organizationId, channelAccountId, ct).ConfigureAwait(false);
+                foreach (OutboundJobRecord job in jobs)
+                {
+                    await this.DeliverGuardedAsync(organizationId, account, job, ct).ConfigureAwait(false);
+                    _ = unfinished.Remove(job);
+                }
+            }
+            finally
+            {
+                if (unfinished.Count > 0)
+                {
+                    await this.ReleaseUnfinishedAsync(organizationId, channelAccountId, unfinished).ConfigureAwait(false);
+                }
             }
         }
         finally
@@ -125,7 +150,62 @@ internal sealed class ZaloOutboundSender
         }
     }
 
-    private async Task DeliverAsync(OrganizationId organizationId, ChannelAccountRecord? account, OutboundJobRecord job, CancellationToken ct)
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Fault barrier: the release must never mask the original outcome.")]
+    private async Task ReleaseUnfinishedAsync(OrganizationId organizationId, Guid channelAccountId, List<OutboundJobRecord> unfinished)
+    {
+        try
+        {
+            Guid[] ids = [.. unfinished.Select(static j => j.Id)];
+            await _store.ReleaseUnstartedOutboundJobsAsync(organizationId, ids, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _logger.OutboundReleaseFailed(channelAccountId, ex.GetType().Name);
+        }
+    }
+
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Per-job fault barrier: one faulting job must not strand the rest of the batch.")]
+    private async Task DeliverGuardedAsync(OrganizationId organizationId, ChannelAccountRecord? account, OutboundJobRecord job, CancellationToken ct)
+    {
+        DeliveryProgress progress = new();
+        try
+        {
+            await this.DeliverAsync(organizationId, account, job, progress, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            _logger.OutboundJobFaulted(job.Id, ex.GetType().Name);
+            try
+            {
+                // After the provider call started the outcome is unknown: never retried automatically (at-most-once).
+                await this.FailAsync(organizationId, job, "internal_error", !progress.SendStarted, ct).ConfigureAwait(false);
+            }
+            catch (Exception failure)
+            {
+                _logger.OutboundFailRecordingFailed(job.Id, failure.GetType().Name);
+            }
+        }
+    }
+
+    private sealed class DeliveryProgress
+    {
+        public bool SendStarted { get; set; }
+    }
+
+    private async Task<bool> TryStartSendAsync(OrganizationId organizationId, OutboundJobRecord job, DeliveryProgress progress, CancellationToken ct)
+    {
+        bool owned = await _store.MarkOutboundSendStartedAsync(organizationId, job.Id, ct).ConfigureAwait(false);
+        if (!owned)
+        {
+            _logger.OutboundClaimLost(job.Id);
+            return false;
+        }
+
+        progress.SendStarted = true;
+        return true;
+    }
+
+    private async Task DeliverAsync(OrganizationId organizationId, ChannelAccountRecord? account, OutboundJobRecord job, DeliveryProgress progress, CancellationToken ct)
     {
         ZaloSession? session = account is { State: ChannelAccountState.Active } ? _sessions.GetSession(job.ChannelAccountId) : null;
         if (session is null)
@@ -136,7 +216,7 @@ internal sealed class ZaloOutboundSender
 
         if (job.Kind != OutboundJobKind.Send)
         {
-            await this.DeliverActionAsync(organizationId, job, session, ct).ConfigureAwait(false);
+            await this.DeliverActionAsync(organizationId, job, session, progress, ct).ConfigureAwait(false);
             return;
         }
 
@@ -196,6 +276,11 @@ internal sealed class ZaloOutboundSender
         }
 
         await this.WaitForSlotAsync(job.ChannelAccountId, ct).ConfigureAwait(false);
+        if (!await this.TryStartSendAsync(organizationId, job, progress, ct).ConfigureAwait(false))
+        {
+            return;
+        }
+
         try
         {
             ZaloSendResult result;
@@ -239,7 +324,7 @@ internal sealed class ZaloOutboundSender
     }
 
     // Recall and react jobs reference the TARGET message; failures never touch the target message's delivery state.
-    private async Task DeliverActionAsync(OrganizationId organizationId, OutboundJobRecord job, ZaloSession session, CancellationToken ct)
+    private async Task DeliverActionAsync(OrganizationId organizationId, OutboundJobRecord job, ZaloSession session, DeliveryProgress progress, CancellationToken ct)
     {
         ActionDispatch? action = await _store.GetActionDispatchAsync(organizationId, job.Id, ct).ConfigureAwait(false);
         if (action is null)
@@ -256,6 +341,11 @@ internal sealed class ZaloOutboundSender
         }
 
         await this.WaitForSlotAsync(job.ChannelAccountId, ct).ConfigureAwait(false);
+        if (!await this.TryStartSendAsync(organizationId, job, progress, ct).ConfigureAwait(false))
+        {
+            return;
+        }
+
         try
         {
             if (action.Kind == OutboundJobKind.Recall)
