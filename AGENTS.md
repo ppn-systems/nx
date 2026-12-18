@@ -4,7 +4,7 @@ Nx is an internal-team chat and omnichannel inbox platform built on **Nalix** an
 
 ## Locked Architecture Decisions
 
-- **Realtime core:** **Nalix over WebSocket (`/ws/`)** is the sole realtime/command transport (`MapWebSocket<DefaultProtocol>()` on `server/Nx.Host`, `WebSocketSession` wrapped by `SocketSession` in `app/Nx.Socket`) with Nalix built-in SSH-style TOFU key pinning (`AllowTofu = true` + `PersistTofuKey = false` on first unknown host probe -> user confirms server X25519 public key -> `AllowTofu = false` pinned thereafter). Keep Nalix networking/runtime server packages (`Nalix.Hosting`, `Nalix.Network`, `Nalix.Runtime`) in `server/Nx.Handlers` and `server/Nx.Host`, and `Nalix.SDK` in `app/Nx.Socket`; zero-dependency `Nalix.Abstractions` (`PermissionLevel`) and `contracts/Nx.Contracts.*` enums are used directly across `server/` and `ui/` without duplicate wrapper enums.
+- **Realtime core:** **Nalix over WebSocket (`/ws/`)** is the sole realtime/command transport (`MapWebSocket<DefaultProtocol>()` on `server/Nx.Host`, `WebSocketSession` wrapped by `SocketSession` in `client/Nx.Socket`) with Nalix built-in SSH-style TOFU key pinning (`AllowTofu = true` + `PersistTofuKey = false` on first unknown host probe -> user confirms server X25519 public key -> `AllowTofu = false` pinned thereafter). Keep Nalix networking/runtime server packages (`Nalix.Hosting`, `Nalix.Network`, `Nalix.Runtime`) in `server/Nx.Handlers` and `server/Nx.Host`, and `Nalix.SDK` in `client/Nx.Socket`; zero-dependency `Nalix.Abstractions` (`PermissionLevel`) and `contracts/Nx.Contracts.*` enums are used directly across `server/` and `ui/` without duplicate wrapper enums.
 - **Satellites (`satellites/`):**
   - `satellites/Nx.Sidecar` is the only HTTP/ASP.NET Core (`PublishAot=true`) surface, allowed **only** for:
     1. Inbound Facebook Messenger webhooks (`X-Hub-Signature-256` verified)
@@ -18,7 +18,8 @@ Nx is an internal-team chat and omnichannel inbox platform built on **Nalix** an
 - **Data & storage:** **PostgreSQL** via **Npgsql + hand-written SQL / Dapper.AOT**. Object storage via **S3-compatible** private buckets (Cloudflare R2 for SaaS, SeaweedFS/disk for self-host) with short-lived presigned URLs.
 - **Topology & scaling:** SaaS (shared cluster, sharded so **one organization lives entirely on one node**) + self-host (single-node Docker Compose). No Redis/Valkey backplane in v1; keep a clean seam for one if a single org outgrows a node.
 - **Tenancy, Auth & RBAC:** Strict **per-organization isolation** (`organization_id` in every table and every query, fail-closed). No cross-org messaging or cross-org friending; personal contacts, friend requests, group invitations, and stranger-DM classification are strictly intra-organization (scoped by `organization_id`). **Standalone authentication** (no external tenant registry, no OIDC): Organizations are created via `ServerBootstrapService` / System Admin, and member accounts MUST be pre-provisioned by Organization Admins before signing in via **Email + Password (Nalix PBKDF2-HMAC-SHA512)** (no self sign-up, no domain auto-creation). **2-tier RBAC:** Nalix `PermissionLevel` + PostgreSQL `organization_role`/`member_role` with `CompiledRole` O(1) evaluation, custom roles with strict `Priority` anti-escalation, and explicit-only `compliance.oversee.read`.
-- **Clients:** **Avalonia 12** for Windows, macOS, Android, and iOS (no Browser WASM head), sharing `ui/Nx.UI.{Core,ViewModels,Components}`, `app/Nx.Shell`, and `app/Nx.Socket` with platform heads `app/Nx.{Desktop,Android,iOS}`. Standard `.resx` localization (`vi-VN` default + `en-US` in `Strings.resx` / `Strings.en.resx`), Vietnamese IME (Telex/VNI), and unaccented Vietnamese search are first-class requirements. Never prefix C# type names with `Nx`.
+- **Clients:** **Avalonia 12** for Windows, macOS, Android, and iOS (the chat client has no Browser WASM head), sharing `ui/Nx.UI.{Core,ViewModels,Components}`, `app/Nx.Shell`, and `client/Nx.Socket` with platform heads `app/Nx.{Desktop,Android,iOS}`. Standard `.resx` localization (`vi-VN` default + `en-US` in `Strings.resx` / `Strings.en.resx`), Vietnamese IME (Telex/VNI), and unaccented Vietnamese search are first-class requirements. Never prefix C# type names with `Nx`.
+- **Admin portal (`wasm/`):** **Blazor WebAssembly** static site for organization administration only (accounts, roles and permissions, device sessions, audit log, channel-account setup). It talks to `Nx.Host` only through `client/Nx.Socket` over `wss://` with the server X25519 key pinned in its configuration (no TOFU prompt in the browser). It never hosts chat or inbox screens, adds no HTTP endpoint to any server process, and stores no password or message text in browser storage.
 - **v1 Scope:**
   - **Internal chat:** 1-1 DM, public (org-wide) & private channels, inline quote-replies (`ReplyToMessageId`, Zalo/Telegram style), emoji reactions, edit/recall, read receipts & typing, `@user`/`@all` mentions, files/images/video, search, pins, drafts, auto-groups (class/campus/team), read-only audited "oversee" mode. Uses `Guid` (`Guid.CreateVersion7()`) primary keys, monotonic per-room `long RoomSeq`, and individual per-verb write packets.
   - **Omnichannel:** Zalo personal (`Zalo.Net`) + Facebook Page Messenger (messages only; no FB comments, Instagram, or Zalo OA in v1); assign, auto-distribution (round-robin / load-based), tags, internal notes, quick replies, unified contact merge.
@@ -32,8 +33,10 @@ There is `Nx.sln` at root containing production projects only (no `tests/`), plu
 - `server/`: `Nx.{Domain,Abstractions,Application,Infrastructure,Handlers,Host}`
 - `satellites/`: `Nx.{Sidecar,Connector.Zalo,Connector.Messenger,FCM}`
 - `ui/`: `Nx.UI.{Core,ViewModels,Components}`
-- `app/`: `Nx.{Socket,Shell,Desktop,Android,iOS}`
-- `tests/`: `architecture/Nx.Architecture.Tests`, `contracts/Nx.Contracts.Tests`, `server/Nx.{Application,Host}.Tests`, `app/Nx.{Socket,UI}.Tests`
+- `client/`: `Nx.Socket`
+- `app/`: `Nx.{Shell,Desktop,Android,iOS}`
+- `wasm/`: `Nx.Admin`, `Nx.Admin.Core`
+- `tests/`: `architecture/Nx.Architecture.Tests`, `contracts/Nx.Contracts.Tests`, `server/Nx.{Application,Host}.Tests`, `client/Nx.Socket.Tests`, `app/Nx.UI.Tests`, `wasm/Nx.Admin.Tests`
 
 Never reference or depend on external legacy systems, their paths, ADRs, or opcode numbers.
 

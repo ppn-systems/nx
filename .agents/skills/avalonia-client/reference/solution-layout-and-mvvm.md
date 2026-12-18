@@ -10,8 +10,9 @@ Directory.Build.props            # Nullable, LangVersion latest, TreatWarningsAs
 Directory.Packages.props         # Central package management
 contracts/
   Nx.Contracts.*/                # Common (WireProtocol.Version, SharedOpCode), Identity, Chat, Omnichannel, Storage
-app/
+client/
   Nx.Socket/                     # net10.0; refs Nalix.SDK + Nx.Contracts.*. NO Avalonia.
+app/
   Nx.Shell/                      # net10.0; shared Avalonia Application, DI, FluentTheme, Inter font.
   Nx.Desktop/                    # net10.0 WinExe; Avalonia.Desktop; PublishAot=true (win-x64, win-arm64, osx-arm64, osx-x64)
   Nx.Android/                    # net10.0-android; Avalonia.Android
@@ -21,8 +22,9 @@ ui/
   Nx.UI.ViewModels/              # net10.0; refs Nx.UI.Core, CommunityToolkit.Mvvm. NO Avalonia controls.
   Nx.UI.Components/              # net10.0; refs Nx.UI.ViewModels, Avalonia, Avalonia.Themes.Fluent. Views/Controls/Themes.
 tests/
-  app/
+  client/
     Nx.Socket.Tests/             # xunit 2.9.x; Nx.Socket unit and protocol tests
+  app/
     Nx.UI.Tests/                 # xunit 2.9.x + Avalonia.Headless + Avalonia.Skia; ViewModel and headless view tests
 ```
 
@@ -111,7 +113,7 @@ tests/
   - Nx packets use Nalix codecs.
   - Local JSON (settings, discovery documents) uses source-generated `JsonSerializerContext`.
   - Never call `JsonSerializer.Deserialize<T>(string)` without a type-info overload.
-- `Nalix.SDK` itself is `IsAotCompatible=true` and is wrapped inside `app/Nx.Socket` so domain
+- `Nalix.SDK` itself is `IsAotCompatible=true` and is wrapped inside `client/Nx.Socket` so domain
   and UI layers never reference `Nalix.*` directly. `Nx.Socket` handles `WireHello`/`WireHelloReply`
   (`WireProtocol.Version ==`) before any app opcode.
 - Construct `TransportOptions` / `WebSocketTransportOptions` in code from the verified server
