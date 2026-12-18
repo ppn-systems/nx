@@ -5,7 +5,7 @@ description: >-
   contracts, client SDK, Avalonia ViewModels, tests) or when editing
   Directory.Build.props / Directory.Packages.props / .editorconfig — C# 14 /
   .NET 10 style, nullable, naming, file layout, central package management,
-  Native AOT and trimming rules (source-gen only: Nalix formatters, Dapper.AOT,
+  Native AOT and trimming rules (source-gen only: Nalix formatters,
   System.Text.Json contexts, LoggerMessage), async rules, and hot-path
   allocation discipline. Load when a build fails on an analyzer, IL2xxx, or IL3xxx warning.
 ---
@@ -20,7 +20,7 @@ Nx follows the Nalix house style because one owner maintains both. `.editorconfi
 - **Server and sidecar are Native AOT** (`PublishAot=true`). Every library they reference sets `IsAotCompatible=true`
   (this implies `IsTrimmable` and turns on the trim, AOT, and single-file analyzers). Treat IL2xxx/IL3xxx warnings as errors and never suppress them.
 - **No runtime reflection on any production path.** Generate the code at build time instead:
-  wire packets use Nalix `[GenerateFormatter]` + `[SerializeOrder(n)]`, SQL uses Dapper.AOT (`[module: DapperAot]`),
+  wire packets use Nalix `[GenerateFormatter]` + `[SerializeOrder(n)]`, SQL uses hand-written Npgsql readers (no mapper library),
   sidecar JSON uses a `JsonSerializerContext`, and logs use `[LoggerMessage]`.
 - **Nullable is enabled everywhere**; never write `#nullable disable`. `!` (null-forgiving) needs a one-line comment saying why it holds.
 - **No `ImplicitUsings`, no global usings.** Write explicit `using`s with `System.*` sorted first and all of them outside the namespace.
@@ -60,8 +60,8 @@ Public ids are UUIDv7 (`Guid.CreateVersion7()` / `<TypedId>.NewVersion7()`), gen
 - **Sidecar** = ASP.NET Core `WebApplication.CreateSlimBuilder` + minimal APIs (the Request Delegate Generator is on under AOT).
   One `[JsonSerializable]` context per surface, registered with `ConfigureHttpJsonOptions(o => o.SerializerOptions.TypeInfoResolverChain.Insert(0, SidecarJsonContext.Default))`.
   Never use MVC controllers or Newtonsoft.
-- **Data access:** use Npgsql + Dapper.AOT with `InterceptorsNamespaces` including `Dapper.AOT`.
-  Watch for `DAP*` diagnostics: any Dapper call the generator cannot intercept is a build error, not a fallback. EF Core is banned (`do-not-do`).
+- **Data access:** use Npgsql with hand-written SQL and hand-written `NpgsqlDataReader` mappers (no mapper library, no ORM, no reflection mapping).
+  Map rows to named `sealed record` types and keep SQL in `const string` fields. EF Core is banned (`do-not-do`).
 - **Config** binds through the configuration binding source generator (`EnableConfigurationBindingGenerator=true`) or Nalix `ConfigurationLoader`.
   Never use reflection-based `Bind` on the server.
 - **Avalonia client:** use compiled bindings (`x:CompileBindings="True"`, `x:DataType` on every view) and never reflection bindings.
@@ -100,7 +100,7 @@ Public ids are UUIDv7 (`Guid.CreateVersion7()` / `<TypedId>.NewVersion7()`), gen
 ## Anti-patterns
 
 - `JsonSerializer.Serialize(obj)` without a `JsonTypeInfo` / context → IL2026/IL3050 under AOT.
-- `connection.Query<dynamic>` or anonymous-type results in Dapper → not interceptable. Map to a named `sealed record`.
+- `dynamic`, `object` or anonymous-type row results → reflection and no compile-time shape. Map to a named `sealed record`.
 - String-concatenated SQL → injection risk and no interception. Use parameters only, with SQL in `const string` fields.
 - `catch (Exception) { }`. A deliberate catch-all needs `[SuppressMessage("Design","CA1031", Justification=...)]` and a log line.
 - Adding `<NoWarn>` or `#pragma warning disable` for IL/AOT/nullable warnings. Fix the code instead.
@@ -111,4 +111,4 @@ Public ids are UUIDv7 (`Guid.CreateVersion7()` / `<TypedId>.NewVersion7()`), gen
 | Topic | File |
 |:--|:--|
 | Directory.Build.props / Directory.Packages.props / .editorconfig baseline, project layout, package admission checklist | [reference/build-and-packages.md](reference/build-and-packages.md) |
-| AOT patterns: sidecar JSON context, Dapper.AOT setup, config binding, Avalonia compiled bindings, warning triage | [reference/aot-patterns.md](reference/aot-patterns.md) |
+| AOT patterns: sidecar JSON context, Npgsql data-access patterns, config binding, Avalonia compiled bindings, warning triage | [reference/aot-patterns.md](reference/aot-patterns.md) |
