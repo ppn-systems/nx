@@ -1,0 +1,50 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.IO;
+using System.Linq;
+using Xunit;
+
+namespace Nx.Web.Tests;
+
+/// <summary>The QR image is a credential-in-waiting and the portal is administration only.</summary>
+public sealed class ChannelsPrivacyTests
+{
+    private static readonly string[] s_sinks = ["localStorage", "sessionStorage", "IJSRuntime", "Console.Write", "ILogger"];
+
+    [Fact]
+    public void PortalSources_NeverStoreOrLogQr()
+    {
+        foreach (string file in PortalAssets.WwwrootFiles("*.js"))
+        {
+            string text = File.ReadAllText(file);
+            Assert.False(text.Contains("qr", StringComparison.OrdinalIgnoreCase), file + " mentions a QR");
+        }
+
+        foreach (string file in PortalAssets.WasmSourceFiles())
+        {
+            string text = File.ReadAllText(file);
+            bool touchesQr = text.Contains("QrDataUri", StringComparison.Ordinal) || text.Contains("QrImagePngBase64", StringComparison.Ordinal);
+            if (!touchesQr)
+            {
+                continue;
+            }
+
+            string? sink = s_sinks.FirstOrDefault(s => text.Contains(s, StringComparison.Ordinal));
+            Assert.True(sink is null, $"{file} handles the QR and uses {sink}");
+        }
+    }
+
+    [Fact]
+    public void ChannelPages_ContainNoConversationApi()
+    {
+        string[] forbidden = ["SyncOmniConversation", "SendOmniReply", "SubscribeOmniMessages", "OmniMessageSnapshot"];
+        foreach (string file in PortalAssets.WasmSourceFiles())
+        {
+            string text = File.ReadAllText(file);
+            string? hit = forbidden.FirstOrDefault(f => text.Contains(f, StringComparison.Ordinal));
+            Assert.True(hit is null, $"{file} uses {hit}");
+        }
+    }
+}

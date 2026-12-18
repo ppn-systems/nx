@@ -1,0 +1,39 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System.Linq;
+using Nx.Web.ViewModels.Screens;
+using Nx.Web.ViewModels.Session;
+using Xunit;
+
+namespace Nx.Web.Tests;
+
+public sealed class ChannelsNavigationTests
+{
+    [Fact]
+    public void WithoutChannelAccountManage_NavigationItemHidden()
+    {
+        PermissionSet set = new([AdminPermissions.MemberRead, AdminPermissions.AuditRead]);
+
+        NavItem[] items = NavItem.For(set.Has);
+
+        Assert.DoesNotContain(items, i => i.Href == "channels");
+    }
+
+    [Fact]
+    public void OnlyChannelAccountManage_HasAdminAccess()
+    {
+        PermissionSet set = new([AdminPermissions.ChannelAccountManage]);
+
+        Assert.True(set.HasAdminAccess());
+        Assert.Equal(["channels", "sessions"], NavItem.For(set.Has).Select(i => i.Href));
+    }
+
+    [Fact]
+    public void ChannelsItem_SitsBetweenRolesAndAudit()
+    {
+        PermissionSet set = new(["*"]);
+
+        Assert.Equal(["members", "roles", "channels", "audit", "sessions"], NavItem.For(set.Has).Select(i => i.Href));
+    }
+}

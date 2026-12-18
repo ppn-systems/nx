@@ -38,6 +38,11 @@ public sealed class ThemeTokensTests
     }
 
     [Fact]
-    public void Css_DefinesResponsiveBreakpointAt900()
-        => Assert.Contains("max-width: 900px", PortalAssets.ReadWwwroot("css/layout.css"), StringComparison.Ordinal);
+    public void Css_DefinesResponsiveBreakpointBelow900()
+    {
+        string css = PortalAssets.ReadWwwroot("css/layout.css");
+
+        Assert.Contains("max-width: 899.98px", css, StringComparison.Ordinal);
+        Assert.DoesNotContain("max-width: 900px", css, StringComparison.Ordinal);
+    }
 }
