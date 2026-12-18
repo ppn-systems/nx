@@ -22,7 +22,7 @@ public interface IOutboundMessageStore
         Guid clientMessageId,
         MemberId senderMemberId,
         string body,
-        OmniAttachment? attachment,
+        ChannelAttachment? attachment,
         Guid? quotedMessageId = null,
         CancellationToken ct = default);
 

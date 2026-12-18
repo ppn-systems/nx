@@ -33,10 +33,10 @@ public interface IOmnichannelService
     Task<OpStatus> ReconnectChannelAccountAsync(RequestContext context, Guid channelAccountId, CancellationToken ct = default);
 
     /// <summary>Synchronizes the caller's conversation list.</summary>
-    Task<SyncOmniConversationsResult> SyncConversationsAsync(RequestContext context, int limit, CancellationToken ct = default);
+    Task<SyncConversationsResult> SyncConversationsAsync(RequestContext context, int limit, CancellationToken ct = default);
 
     /// <summary>Synchronizes messages of one conversation after a sequence.</summary>
-    Task<SyncOmniConversationResult> SyncConversationAsync(
+    Task<SyncConversationResult> SyncConversationAsync(
         RequestContext context,
         Guid conversationId,
         long afterSeq,
@@ -44,10 +44,10 @@ public interface IOmnichannelService
         CancellationToken ct = default);
 
     /// <summary>Sends an agent reply (queues an outbound job).</summary>
-    Task<OmniAppendMessageResult> SendReplyAsync(RequestContext context, SendOmniReplyCommand command, CancellationToken ct = default);
+    Task<AppendMessageResult> SendReplyAsync(RequestContext context, SendReplyCommand command, CancellationToken ct = default);
 
     /// <summary>Adds an internal note; never queues outbound delivery.</summary>
-    Task<OmniAppendMessageResult> AddInternalNoteAsync(
+    Task<AppendMessageResult> AddInternalNoteAsync(
         RequestContext context,
         Guid conversationId,
         Guid clientMessageId,

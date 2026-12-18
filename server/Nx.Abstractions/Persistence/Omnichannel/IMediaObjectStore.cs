@@ -30,5 +30,5 @@ public interface IMediaObjectStore
     Task<OutboundAttachment?> GetOutboundAttachmentAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default);
 
     /// <summary>Lists the conversations that reference a media object as a message attachment or as the avatar of their contact.</summary>
-    Task<IReadOnlyList<OmniMediaReference>> ListMediaReferencesAsync(OrganizationId organizationId, Guid objectId, CancellationToken ct = default);
+    Task<IReadOnlyList<MediaReference>> ListMediaReferencesAsync(OrganizationId organizationId, Guid objectId, CancellationToken ct = default);
 }

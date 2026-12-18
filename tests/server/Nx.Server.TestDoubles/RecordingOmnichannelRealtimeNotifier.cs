@@ -19,27 +19,27 @@ public sealed class RecordingOmnichannelRealtimeNotifier : IOmnichannelRealtimeN
 {
     private readonly System.Threading.Lock _gate = new();
     private TaskCompletionSource _changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private readonly List<(OrganizationId OrganizationId, OmniMessageRecord Message)> _messages = [];
-    private readonly List<(OrganizationId OrganizationId, OmniConversationSummary Conversation)> _conversations = [];
+    private readonly List<(OrganizationId OrganizationId, ChannelMessageRecord Message)> _messages = [];
+    private readonly List<(OrganizationId OrganizationId, ConversationSummary Conversation)> _conversations = [];
     private readonly List<(OrganizationId OrganizationId, ChannelAccountRecord Account)> _accounts = [];
     private readonly List<(OrganizationId OrganizationId, MemberId RequestedBy, ZaloQrLoginUpdate Update)> _qrUpdates = [];
     private readonly List<(OrganizationId OrganizationId, Guid ChannelAccountId)> _routingSettings = [];
-    private readonly List<(OrganizationId OrganizationId, OmniAgentAvailabilityRow Agent)> _availability = [];
-    private readonly List<(OrganizationId OrganizationId, IReadOnlyList<OmniTagRecord> Tags)> _tagCatalogs = [];
+    private readonly List<(OrganizationId OrganizationId, AgentAvailabilityRow Agent)> _availability = [];
+    private readonly List<(OrganizationId OrganizationId, IReadOnlyList<TagRecord> Tags)> _tagCatalogs = [];
     private readonly List<(OrganizationId OrganizationId, Guid ConversationId, IReadOnlyList<Guid> TagIds)> _taggedConversations = [];
     private readonly List<(OrganizationId OrganizationId, QuickReplyScope Scope, MemberId? Owner)> _quickReplyChanges = [];
-    private readonly List<(OrganizationId OrganizationId, OmniContactProfile Contact, IReadOnlyList<OmniConversationSummary> Conversations)> _contactChanges = [];
+    private readonly List<(OrganizationId OrganizationId, ContactProfile Contact, IReadOnlyList<ConversationSummary> Conversations)> _contactChanges = [];
 
     /// <summary>Gets the published contact changes.</summary>
-    public IReadOnlyList<(OrganizationId OrganizationId, OmniContactProfile Contact, IReadOnlyList<OmniConversationSummary> Conversations)> ContactChanges
+    public IReadOnlyList<(OrganizationId OrganizationId, ContactProfile Contact, IReadOnlyList<ConversationSummary> Conversations)> ContactChanges
         => this.Snapshot(_contactChanges);
 
     /// <summary>Gets the published messages.</summary>
-    public IReadOnlyList<(OrganizationId OrganizationId, OmniMessageRecord Message)> Messages
+    public IReadOnlyList<(OrganizationId OrganizationId, ChannelMessageRecord Message)> Messages
         => this.Snapshot(_messages);
 
     /// <summary>Gets the published conversation changes.</summary>
-    public IReadOnlyList<(OrganizationId OrganizationId, OmniConversationSummary Conversation)> Conversations
+    public IReadOnlyList<(OrganizationId OrganizationId, ConversationSummary Conversation)> Conversations
         => this.Snapshot(_conversations);
 
     /// <summary>Gets the published account status changes.</summary>
@@ -50,10 +50,10 @@ public sealed class RecordingOmnichannelRealtimeNotifier : IOmnichannelRealtimeN
     public IReadOnlyList<(OrganizationId OrganizationId, MemberId RequestedBy, ZaloQrLoginUpdate Update)> QrUpdates
         => this.Snapshot(_qrUpdates);
 
-    public Task PublishOmniContactChangedAsync(
+    public Task PublishChannelContactChangedAsync(
         OrganizationId organizationId,
-        OmniContactProfile contact,
-        IReadOnlyList<OmniConversationSummary> conversations,
+        ContactProfile contact,
+        IReadOnlyList<ConversationSummary> conversations,
         CancellationToken ct = default)
     {
         lock (_gate)
@@ -65,7 +65,7 @@ public sealed class RecordingOmnichannelRealtimeNotifier : IOmnichannelRealtimeN
         return Task.CompletedTask;
     }
 
-    public Task PublishOmniMessageAsync(OrganizationId organizationId, OmniMessageRecord message, CancellationToken ct = default)
+    public Task PublishChannelMessageAsync(OrganizationId organizationId, ChannelMessageRecord message, CancellationToken ct = default)
     {
         lock (_gate)
         {
@@ -77,7 +77,7 @@ public sealed class RecordingOmnichannelRealtimeNotifier : IOmnichannelRealtimeN
         return Task.CompletedTask;
     }
 
-    public Task PublishOmniConversationChangedAsync(OrganizationId organizationId, OmniConversationSummary conversation, CancellationToken ct = default)
+    public Task PublishConversationChangedAsync(OrganizationId organizationId, ConversationSummary conversation, CancellationToken ct = default)
     {
         lock (_gate)
         {
@@ -94,10 +94,10 @@ public sealed class RecordingOmnichannelRealtimeNotifier : IOmnichannelRealtimeN
         => this.Snapshot(_routingSettings);
 
     /// <summary>Gets the published agent availability changes.</summary>
-    public IReadOnlyList<(OrganizationId OrganizationId, OmniAgentAvailabilityRow Agent)> AvailabilityChanges
+    public IReadOnlyList<(OrganizationId OrganizationId, AgentAvailabilityRow Agent)> AvailabilityChanges
         => this.Snapshot(_availability);
 
-    public Task PublishOmniRoutingSettingsChangedAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct = default)
+    public Task PublishRoutingSettingsChangedAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct = default)
     {
         lock (_gate)
         {
@@ -108,7 +108,7 @@ public sealed class RecordingOmnichannelRealtimeNotifier : IOmnichannelRealtimeN
         return Task.CompletedTask;
     }
 
-    public Task PublishOmniAgentAvailabilityChangedAsync(OrganizationId organizationId, OmniAgentAvailabilityRow agent, CancellationToken ct = default)
+    public Task PublishAgentAvailabilityChangedAsync(OrganizationId organizationId, AgentAvailabilityRow agent, CancellationToken ct = default)
     {
         lock (_gate)
         {
@@ -147,7 +147,7 @@ public sealed class RecordingOmnichannelRealtimeNotifier : IOmnichannelRealtimeN
         return Task.CompletedTask;
     }
 
-    public IReadOnlyList<(OrganizationId OrganizationId, IReadOnlyList<OmniTagRecord> Tags)> TagCatalogs
+    public IReadOnlyList<(OrganizationId OrganizationId, IReadOnlyList<TagRecord> Tags)> TagCatalogs
         => this.Snapshot(_tagCatalogs);
 
     public IReadOnlyList<(OrganizationId OrganizationId, Guid ConversationId, IReadOnlyList<Guid> TagIds)> TaggedConversations
@@ -156,7 +156,7 @@ public sealed class RecordingOmnichannelRealtimeNotifier : IOmnichannelRealtimeN
     public IReadOnlyList<(OrganizationId OrganizationId, QuickReplyScope Scope, MemberId? Owner)> QuickReplyChanges
         => this.Snapshot(_quickReplyChanges);
 
-    public Task PublishOmniTagsChangedAsync(OrganizationId organizationId, IReadOnlyList<OmniTagRecord> tags, CancellationToken ct = default)
+    public Task PublishTagsChangedAsync(OrganizationId organizationId, IReadOnlyList<TagRecord> tags, CancellationToken ct = default)
     {
         lock (_gate)
         {
@@ -167,9 +167,9 @@ public sealed class RecordingOmnichannelRealtimeNotifier : IOmnichannelRealtimeN
         return Task.CompletedTask;
     }
 
-    public Task PublishOmniConversationTagsChangedAsync(
+    public Task PublishConversationTagsChangedAsync(
         OrganizationId organizationId,
-        OmniConversationSummary conversation,
+        ConversationSummary conversation,
         IReadOnlyList<Guid> tagIds,
         CancellationToken ct = default)
     {
@@ -183,7 +183,7 @@ public sealed class RecordingOmnichannelRealtimeNotifier : IOmnichannelRealtimeN
         return Task.CompletedTask;
     }
 
-    public Task PublishOmniQuickRepliesChangedAsync(
+    public Task PublishQuickRepliesChangedAsync(
         OrganizationId organizationId,
         QuickReplyScope scope,
         MemberId? ownerMemberId,

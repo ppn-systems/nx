@@ -38,10 +38,10 @@ public sealed class InMemoryOmnichannelStore :
 {
     private readonly System.Threading.Lock _gate = new();
     private readonly Dictionary<(OrganizationId OrgId, Guid Id), ChannelAccountRecord> _accounts = [];
-    private readonly Dictionary<(OrganizationId OrgId, Guid Id), OmniConversationRecord> _conversations = [];
+    private readonly Dictionary<(OrganizationId OrgId, Guid Id), ConversationRecord> _conversations = [];
     private readonly Dictionary<(OrganizationId OrgId, Guid Id), string> _contactNames = [];
     private readonly Dictionary<(OrganizationId OrgId, Guid Id), (string Phone, bool AgentSet)> _contactPhones = [];
-    private readonly Dictionary<(OrganizationId OrgId, Guid ConversationId), List<OmniMessageRecord>> _messages = [];
+    private readonly Dictionary<(OrganizationId OrgId, Guid ConversationId), List<ChannelMessageRecord>> _messages = [];
     private readonly Dictionary<(OrganizationId OrgId, Guid ConversationId, MemberId MemberId), long> _reads = [];
     private readonly Dictionary<(OrganizationId OrgId, Guid Id), ConnectorCommandRecord> _commands = [];
     private readonly Dictionary<(OrganizationId OrgId, Guid Id), StorageObjectRecord> _mediaObjects = [];
@@ -49,7 +49,7 @@ public sealed class InMemoryOmnichannelStore :
     private readonly List<(InboundEventRecord Event, bool Processed)> _inboundEvents = [];
 
     /// <summary>Gets or sets the in-memory routing store used to evaluate inbox visibility modes in list queries.</summary>
-    public InMemoryOmniRoutingStore? Routing { get; set; }
+    public InMemoryRoutingStore? Routing { get; set; }
 
     /// <summary>Gets a snapshot of every outbound job created through the store.</summary>
     public IReadOnlyList<OutboundJobRecord> OutboundJobs
@@ -86,7 +86,7 @@ public sealed class InMemoryOmnichannelStore :
     }
 
     /// <summary>Seeds a conversation and its contact name.</summary>
-    public void SeedConversation(OmniConversationRecord conversation, string contactDisplayName)
+    public void SeedConversation(ConversationRecord conversation, string contactDisplayName)
     {
         ArgumentNullException.ThrowIfNull(conversation);
         lock (_gate)
@@ -101,13 +101,13 @@ public sealed class InMemoryOmnichannelStore :
     }
 
     /// <summary>Seeds an inbound customer message and advances the conversation head.</summary>
-    public OmniMessageRecord SeedInboundMessage(OrganizationId organizationId, Guid conversationId, string body, DateTimeOffset at)
+    public ChannelMessageRecord SeedInboundMessage(OrganizationId organizationId, Guid conversationId, string body, DateTimeOffset at)
     {
         lock (_gate)
         {
-            OmniConversationRecord conversation = _conversations[(organizationId, conversationId)];
+            ConversationRecord conversation = _conversations[(organizationId, conversationId)];
             long seq = conversation.LastSeq + 1;
-            OmniMessageRecord message = new()
+            ChannelMessageRecord message = new()
             {
                 OrganizationId = organizationId,
                 ConversationId = conversationId,
@@ -291,13 +291,13 @@ public sealed class InMemoryOmnichannelStore :
         ArgumentNullException.ThrowIfNull(input);
         lock (_gate)
         {
-            OmniConversationRecord? conversation = _conversations.Values.FirstOrDefault(c =>
+            ConversationRecord? conversation = _conversations.Values.FirstOrDefault(c =>
                 c.OrganizationId == organizationId
                 && c.ChannelAccountId == input.ChannelAccountId
                 && string.Equals(c.ProviderThreadId, input.ProviderThreadId, StringComparison.Ordinal));
             if (conversation is null)
             {
-                conversation = new OmniConversationRecord
+                conversation = new ConversationRecord
                 {
                     OrganizationId = organizationId,
                     Id = Guid.CreateVersion7(),
@@ -313,8 +313,8 @@ public sealed class InMemoryOmnichannelStore :
                 _messages[(organizationId, conversation.Id)] = [];
             }
 
-            List<OmniMessageRecord> list = _messages[(organizationId, conversation.Id)];
-            OmniMessageRecord? duplicate = list.FirstOrDefault(m =>
+            List<ChannelMessageRecord> list = _messages[(organizationId, conversation.Id)];
+            ChannelMessageRecord? duplicate = list.FirstOrDefault(m =>
                 string.Equals(m.ProviderMessageId, input.ProviderMessageId, StringComparison.Ordinal));
             if (duplicate is not null)
             {
@@ -322,7 +322,7 @@ public sealed class InMemoryOmnichannelStore :
             }
 
             long seq = conversation.LastSeq + 1;
-            OmniMessageRecord message = new()
+            ChannelMessageRecord message = new()
             {
                 OrganizationId = organizationId,
                 ConversationId = conversation.Id,
@@ -373,7 +373,7 @@ public sealed class InMemoryOmnichannelStore :
         Guid clientMessageId,
         MemberId senderMemberId,
         string body,
-        OmniAttachment? attachment,
+        ChannelAttachment? attachment,
         Guid? quotedMessageId = null,
         CancellationToken ct = default)
         => Task.FromResult(this.Append(organizationId, conversationId, clientMessageId, senderMemberId, body, MessageDirection.Outbound, attachment, quotedMessageId));
@@ -470,7 +470,7 @@ public sealed class InMemoryOmnichannelStore :
     {
         lock (_gate)
         {
-            string? id = _messages.TryGetValue((organizationId, conversationId), out List<OmniMessageRecord>? list)
+            string? id = _messages.TryGetValue((organizationId, conversationId), out List<ChannelMessageRecord>? list)
                 ? list
                     .Where(m => m.Direction == MessageDirection.Inbound && m.ProviderMessageId is not null && m.Seq > afterSeq && m.Seq <= upToSeq)
                     .OrderByDescending(static m => m.Seq)
@@ -501,13 +501,13 @@ public sealed class InMemoryOmnichannelStore :
         => Task.FromResult(this.EnqueueAction(organizationId, conversationId, messageId, OutboundJobKind.React, reaction, now));
 
     /// <summary>Seeds a fully specified message and advances the conversation head.</summary>
-    public OmniMessageRecord SeedMessage(OmniMessageRecord message)
+    public ChannelMessageRecord SeedMessage(ChannelMessageRecord message)
     {
         ArgumentNullException.ThrowIfNull(message);
         lock (_gate)
         {
-            OmniConversationRecord conversation = _conversations[(message.OrganizationId, message.ConversationId)];
-            OmniMessageRecord stored = message with { Seq = conversation.LastSeq + 1 };
+            ConversationRecord conversation = _conversations[(message.OrganizationId, message.ConversationId)];
+            ChannelMessageRecord stored = message with { Seq = conversation.LastSeq + 1 };
             _messages[(message.OrganizationId, message.ConversationId)].Add(stored);
             _conversations[(message.OrganizationId, message.ConversationId)] = conversation with { LastSeq = stored.Seq, LastMessageAt = stored.CreatedAt };
             return stored;
@@ -523,17 +523,17 @@ public sealed class InMemoryOmnichannelStore :
     public Task<OutboundAttachment?> GetOutboundAttachmentAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default)
         => throw new NotSupportedException("Connector-only operation.");
 
-    public Task<IReadOnlyList<OmniMediaReference>> ListMediaReferencesAsync(OrganizationId organizationId, Guid objectId, CancellationToken ct = default)
+    public Task<IReadOnlyList<MediaReference>> ListMediaReferencesAsync(OrganizationId organizationId, Guid objectId, CancellationToken ct = default)
     {
         lock (_gate)
         {
-            IReadOnlyList<OmniMediaReference> rows =
+            IReadOnlyList<MediaReference> rows =
             [
                 .. _messages
                     .Where(kv => kv.Key.OrgId == organizationId)
                     .Where(kv => kv.Value.Any(m => m.AttachmentObjectId == objectId))
                     .Select(kv => _conversations[(organizationId, kv.Key.ConversationId)])
-                    .Select(c => new OmniMediaReference(c.ChannelAccountId, c.AssigneeMemberIds)),
+                    .Select(c => new MediaReference(c.ChannelAccountId, c.AssigneeMemberIds)),
             ];
             return Task.FromResult(rows);
         }
@@ -563,12 +563,12 @@ public sealed class InMemoryOmnichannelStore :
     public Task<int> ExpireStaleConnectorCommandsAsync(OrganizationId organizationId, ChannelKind kind, TimeSpan grace, CancellationToken ct = default)
         => throw new NotSupportedException("Connector-only operation.");
 
-    public Task<IReadOnlyList<OmniConversationRecord>> ListConversationsAsync(OrganizationId organizationId, int limit, CancellationToken ct = default)
+    public Task<IReadOnlyList<ConversationRecord>> ListConversationsAsync(OrganizationId organizationId, int limit, CancellationToken ct = default)
     {
         _ = ct;
         lock (_gate)
         {
-            IReadOnlyList<OmniConversationRecord> rows =
+            IReadOnlyList<ConversationRecord> rows =
             [
                 .. _conversations.Values
                     .Where(c => c.OrganizationId == organizationId)
@@ -579,22 +579,22 @@ public sealed class InMemoryOmnichannelStore :
         }
     }
 
-    public Task<OmniConversationRecord?> GetConversationAsync(OrganizationId organizationId, Guid conversationId, CancellationToken ct = default)
+    public Task<ConversationRecord?> GetConversationAsync(OrganizationId organizationId, Guid conversationId, CancellationToken ct = default)
     {
         _ = ct;
         lock (_gate)
         {
-            _ = _conversations.TryGetValue((organizationId, conversationId), out OmniConversationRecord? conversation);
+            _ = _conversations.TryGetValue((organizationId, conversationId), out ConversationRecord? conversation);
             return Task.FromResult(conversation);
         }
     }
 
-    public Task<OmniMessageRecord?> GetMessageAsync(OrganizationId organizationId, Guid messageId, CancellationToken ct = default)
+    public Task<ChannelMessageRecord?> GetMessageAsync(OrganizationId organizationId, Guid messageId, CancellationToken ct = default)
     {
         _ = ct;
         lock (_gate)
         {
-            OmniMessageRecord? message = _messages
+            ChannelMessageRecord? message = _messages
                 .Where(kv => kv.Key.OrgId == organizationId)
                 .SelectMany(static kv => kv.Value)
                 .FirstOrDefault(m => m.Id == messageId);
@@ -602,7 +602,7 @@ public sealed class InMemoryOmnichannelStore :
         }
     }
 
-    public Task<IReadOnlyList<OmniMessageRecord>> GetConversationMessagesAsync(
+    public Task<IReadOnlyList<ChannelMessageRecord>> GetConversationMessagesAsync(
         OrganizationId organizationId,
         Guid conversationId,
         long afterSeq,
@@ -612,14 +612,14 @@ public sealed class InMemoryOmnichannelStore :
         _ = ct;
         lock (_gate)
         {
-            IReadOnlyList<OmniMessageRecord> rows = _messages.TryGetValue((organizationId, conversationId), out List<OmniMessageRecord>? list)
+            IReadOnlyList<ChannelMessageRecord> rows = _messages.TryGetValue((organizationId, conversationId), out List<ChannelMessageRecord>? list)
                 ? [.. list.Where(m => m.Seq > afterSeq).OrderBy(static m => m.Seq).Take(limit)]
                 : [];
             return Task.FromResult(rows);
         }
     }
 
-    public Task<IReadOnlyList<OmniConversationSummary>> ListConversationsForMemberAsync(
+    public Task<IReadOnlyList<ConversationSummary>> ListConversationsForMemberAsync(
         OrganizationId organizationId,
         MemberId memberId,
         int limit,
@@ -629,7 +629,7 @@ public sealed class InMemoryOmnichannelStore :
         _ = ct;
         lock (_gate)
         {
-            IReadOnlyList<OmniConversationSummary> rows =
+            IReadOnlyList<ConversationSummary> rows =
             [
                 .. _conversations.Values
                     .Where(c => c.OrganizationId == organizationId)
@@ -642,7 +642,7 @@ public sealed class InMemoryOmnichannelStore :
         }
     }
 
-    public Task<OmniConversationSummary?> GetConversationSummaryAsync(
+    public Task<ConversationSummary?> GetConversationSummaryAsync(
         OrganizationId organizationId,
         MemberId memberId,
         Guid conversationId,
@@ -651,7 +651,7 @@ public sealed class InMemoryOmnichannelStore :
         _ = ct;
         lock (_gate)
         {
-            OmniConversationSummary? summary = _conversations.TryGetValue((organizationId, conversationId), out OmniConversationRecord? conversation)
+            ConversationSummary? summary = _conversations.TryGetValue((organizationId, conversationId), out ConversationRecord? conversation)
                 ? this.Summarize(conversation, memberId)
                 : null;
             return Task.FromResult(summary);
@@ -668,7 +668,7 @@ public sealed class InMemoryOmnichannelStore :
         _ = ct;
         lock (_gate)
         {
-            if (!_conversations.TryGetValue((organizationId, conversationId), out OmniConversationRecord? conversation))
+            if (!_conversations.TryGetValue((organizationId, conversationId), out ConversationRecord? conversation))
             {
                 return Task.FromResult<long?>(null);
             }
@@ -690,7 +690,7 @@ public sealed class InMemoryOmnichannelStore :
         _ = ct;
         lock (_gate)
         {
-            if (!_conversations.TryGetValue((organizationId, conversationId), out OmniConversationRecord? conversation))
+            if (!_conversations.TryGetValue((organizationId, conversationId), out ConversationRecord? conversation))
             {
                 return Task.FromResult(false);
             }
@@ -713,7 +713,7 @@ public sealed class InMemoryOmnichannelStore :
         _ = ct;
         lock (_gate)
         {
-            if (!_conversations.TryGetValue((organizationId, conversationId), out OmniConversationRecord? conversation))
+            if (!_conversations.TryGetValue((organizationId, conversationId), out ConversationRecord? conversation))
             {
                 return Task.FromResult(false);
             }
@@ -723,7 +723,7 @@ public sealed class InMemoryOmnichannelStore :
         }
     }
 
-    public Task<OmniMessageRecord?> GetMessageBySeqAsync(
+    public Task<ChannelMessageRecord?> GetMessageBySeqAsync(
         OrganizationId organizationId,
         Guid conversationId,
         long seq,
@@ -732,7 +732,7 @@ public sealed class InMemoryOmnichannelStore :
         _ = ct;
         lock (_gate)
         {
-            OmniMessageRecord? message = _messages.TryGetValue((organizationId, conversationId), out List<OmniMessageRecord>? list)
+            ChannelMessageRecord? message = _messages.TryGetValue((organizationId, conversationId), out List<ChannelMessageRecord>? list)
                 ? list.FirstOrDefault(m => m.Seq == seq)
                 : null;
             return Task.FromResult(message);
@@ -786,14 +786,14 @@ public sealed class InMemoryOmnichannelStore :
         }
     }
 
-    private OmniConversationSummary Summarize(OmniConversationRecord conversation, MemberId memberId)
+    private ConversationSummary Summarize(ConversationRecord conversation, MemberId memberId)
     {
-        List<OmniMessageRecord> messages = _messages.TryGetValue((conversation.OrganizationId, conversation.Id), out List<OmniMessageRecord>? list)
+        List<ChannelMessageRecord> messages = _messages.TryGetValue((conversation.OrganizationId, conversation.Id), out List<ChannelMessageRecord>? list)
             ? list
             : [];
         long lastRead = _reads.TryGetValue((conversation.OrganizationId, conversation.Id, memberId), out long read) ? read : 0;
-        OmniMessageRecord? last = messages.Where(static m => m.Direction != MessageDirection.InternalNote).OrderByDescending(static m => m.Seq).FirstOrDefault();
-        return new OmniConversationSummary
+        ChannelMessageRecord? last = messages.Where(static m => m.Direction != MessageDirection.InternalNote).OrderByDescending(static m => m.Seq).FirstOrDefault();
+        return new ConversationSummary
         {
             Conversation = conversation,
             ContactDisplayName = _contactNames.GetValueOrDefault((conversation.OrganizationId, conversation.ContactId), string.Empty),
@@ -804,7 +804,7 @@ public sealed class InMemoryOmnichannelStore :
         };
     }
 
-    internal IReadOnlyList<OmniConversationRecord> SnapshotConversations(OrganizationId organizationId)
+    internal IReadOnlyList<ConversationRecord> SnapshotConversations(OrganizationId organizationId)
     {
         lock (_gate)
         {
@@ -812,7 +812,7 @@ public sealed class InMemoryOmnichannelStore :
         }
     }
 
-    internal T WithLock<T>(Func<Dictionary<(OrganizationId OrgId, Guid Id), OmniConversationRecord>, T> action)
+    internal T WithLock<T>(Func<Dictionary<(OrganizationId OrgId, Guid Id), ConversationRecord>, T> action)
     {
         lock (_gate)
         {
@@ -828,17 +828,17 @@ public sealed class InMemoryOmnichannelStore :
         }
     }
 
-    private bool IsVisible(OmniConversationRecord conversation, MemberId memberId)
+    private bool IsVisible(ConversationRecord conversation, MemberId memberId)
     {
         VisibilityMode mode = this.Routing?.VisibilityOf(conversation.OrganizationId, conversation.ChannelAccountId) ?? VisibilityMode.All;
-        return OmniVisibilityPolicy.CanSee(mode, false, conversation.AssigneeMemberIds, memberId.Value);
+        return VisibilityPolicy.CanSee(mode, false, conversation.AssigneeMemberIds, memberId.Value);
     }
 
-    private bool Mutate(OrganizationId organizationId, Guid messageId, Func<OmniMessageRecord, OmniMessageRecord?> change)
+    private bool Mutate(OrganizationId organizationId, Guid messageId, Func<ChannelMessageRecord, ChannelMessageRecord?> change)
     {
         lock (_gate)
         {
-            foreach (((OrganizationId org, Guid conversationId), List<OmniMessageRecord> list) in _messages)
+            foreach (((OrganizationId org, Guid conversationId), List<ChannelMessageRecord> list) in _messages)
             {
                 if (org != organizationId)
                 {
@@ -874,8 +874,8 @@ public sealed class InMemoryOmnichannelStore :
     {
         lock (_gate)
         {
-            if (!_conversations.TryGetValue((organizationId, conversationId), out OmniConversationRecord? conversation)
-                || !_messages.TryGetValue((organizationId, conversationId), out List<OmniMessageRecord>? list)
+            if (!_conversations.TryGetValue((organizationId, conversationId), out ConversationRecord? conversation)
+                || !_messages.TryGetValue((organizationId, conversationId), out List<ChannelMessageRecord>? list)
                 || list.FirstOrDefault(m => m.Id == messageId) is not { } message)
             {
                 return null;
@@ -919,18 +919,18 @@ public sealed class InMemoryOmnichannelStore :
         MemberId senderMemberId,
         string body,
         MessageDirection direction,
-        OmniAttachment? attachment,
+        ChannelAttachment? attachment,
         Guid? quotedMessageId)
     {
         lock (_gate)
         {
-            if (!_conversations.TryGetValue((organizationId, conversationId), out OmniConversationRecord? conversation))
+            if (!_conversations.TryGetValue((organizationId, conversationId), out ConversationRecord? conversation))
             {
                 return null;
             }
 
-            List<OmniMessageRecord> list = _messages[(organizationId, conversationId)];
-            OmniMessageRecord? existing = list.FirstOrDefault(m => m.ClientMessageId == clientMessageId);
+            List<ChannelMessageRecord> list = _messages[(organizationId, conversationId)];
+            ChannelMessageRecord? existing = list.FirstOrDefault(m => m.ClientMessageId == clientMessageId);
             if (existing is not null)
             {
                 Guid? existingJob = _jobs.FirstOrDefault(j => j.MessageId == existing.Id && j.Kind == OutboundJobKind.Send)?.Id;
@@ -939,7 +939,7 @@ public sealed class InMemoryOmnichannelStore :
 
             long seq = conversation.LastSeq + 1;
             DateTimeOffset now = DateTimeOffset.UtcNow;
-            OmniMessageRecord message = new()
+            ChannelMessageRecord message = new()
             {
                 OrganizationId = organizationId,
                 ConversationId = conversationId,

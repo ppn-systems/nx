@@ -91,7 +91,7 @@ public sealed class OmnichannelInboundMediaTests : IAsyncLifetime
         int created = await this.CreateWorker().ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(1, created);
-        (_, OmniMessageRecord message) = Assert.Single(_realtime.Messages);
+        (_, ChannelMessageRecord message) = Assert.Single(_realtime.Messages);
         Assert.Equal("xin chào", message.Body);
         Assert.Null(message.AttachmentObjectId);
     }
@@ -109,7 +109,7 @@ public sealed class OmnichannelInboundMediaTests : IAsyncLifetime
         int created = await this.CreateWorker().ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(1, created);
-        (_, OmniMessageRecord message) = Assert.Single(_realtime.Messages);
+        (_, ChannelMessageRecord message) = Assert.Single(_realtime.Messages);
         Assert.Equal("[chat.photo]", message.Body);
         Assert.Null(message.AttachmentObjectId);
     }
@@ -128,7 +128,7 @@ public sealed class OmnichannelInboundMediaTests : IAsyncLifetime
         int created = await this.CreateWorker().ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(1, created);
-        (_, OmniMessageRecord message) = Assert.Single(_realtime.Messages);
+        (_, ChannelMessageRecord message) = Assert.Single(_realtime.Messages);
         Assert.Equal(media.Value, message.AttachmentObjectId);
         Assert.Equal("image/png", message.AttachmentContentType);
         Assert.DoesNotContain("[chat.photo]", message.Body, StringComparison.Ordinal);
@@ -148,7 +148,7 @@ public sealed class OmnichannelInboundMediaTests : IAsyncLifetime
 
         _ = await this.CreateWorker().ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true);
 
-        (_, OmniMessageRecord message) = Assert.Single(_realtime.Messages);
+        (_, ChannelMessageRecord message) = Assert.Single(_realtime.Messages);
         Assert.Null(message.AttachmentObjectId);
         Assert.Equal("[chat.photo]", message.Body);
     }
@@ -165,7 +165,7 @@ public sealed class OmnichannelInboundMediaTests : IAsyncLifetime
 
         _ = await this.CreateWorker().ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true);
 
-        (_, OmniMessageRecord message) = Assert.Single(_realtime.Messages);
+        (_, ChannelMessageRecord message) = Assert.Single(_realtime.Messages);
         Assert.Null(message.AttachmentObjectId);
         Assert.Equal("[chat.photo]", message.Body);
     }

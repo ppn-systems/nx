@@ -29,7 +29,7 @@ public sealed class StorageService : IStorageService
     private readonly IStorageTicketSigner _ticketSigner;
     private readonly TimeProvider _time;
     private readonly string _sidecarBaseUrl;
-    private readonly OmniMediaAccess? _omniMedia;
+    private readonly MediaAccess? _omniMedia;
 
     /// <summary>Initializes a new <see cref="StorageService"/>.</summary>
     public StorageService(
@@ -39,7 +39,7 @@ public sealed class StorageService : IStorageService
         IStorageTicketSigner ticketSigner,
         TimeProvider time,
         string sidecarBaseUrl,
-        OmniMediaAccess? omniMedia = null)
+        MediaAccess? omniMedia = null)
     {
         ArgumentNullException.ThrowIfNull(objectStore);
         ArgumentNullException.ThrowIfNull(roomStore);

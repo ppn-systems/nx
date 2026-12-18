@@ -136,11 +136,11 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
 
         Assert.Equal(1, created);
         Assert.Equal(1, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_message WHERE organization_id = '{org.Value}';").ConfigureAwait(true));
-        (OrganizationId publishedOrg, OmniMessageRecord message) = Assert.Single(_realtime.Messages);
+        (OrganizationId publishedOrg, ChannelMessageRecord message) = Assert.Single(_realtime.Messages);
         Assert.Equal(org, publishedOrg);
         Assert.Equal("Xin chào", message.Body);
         Assert.Equal(MessageDirection.Inbound, message.Direction);
-        (_, OmniConversationSummary conversation) = Assert.Single(_realtime.Conversations);
+        (_, ConversationSummary conversation) = Assert.Single(_realtime.Conversations);
         Assert.Equal(message.ConversationId, conversation.Conversation.Id);
         Assert.Equal("Khách Hàng", conversation.ContactDisplayName);
         Assert.Equal(1, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_inbound_event WHERE organization_id = '{org.Value}' AND processed_at IS NOT NULL;").ConfigureAwait(true));
@@ -261,7 +261,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
 
         _ = await worker.ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true);
 
-        (_, OmniMessageRecord message) = Assert.Single(_realtime.Messages);
+        (_, ChannelMessageRecord message) = Assert.Single(_realtime.Messages);
         Assert.Equal("[chat.photo]", message.Body);
     }
 
@@ -277,7 +277,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
         int createdA = await worker.ProcessOrganizationAsync(orgA, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(1, createdA);
-        (OrganizationId publishedOrg, OmniMessageRecord published) = Assert.Single(_realtime.Messages);
+        (OrganizationId publishedOrg, ChannelMessageRecord published) = Assert.Single(_realtime.Messages);
         Assert.Equal(orgA, publishedOrg);
         Assert.Equal("của A", published.Body);
         Assert.Equal(0, await this.ScalarAsync<long>($"SELECT count(*) FROM omni_message WHERE organization_id = '{orgB.Value}';").ConfigureAwait(true));
@@ -457,7 +457,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
         (OrganizationId accountOrg, ChannelAccountRecord changed) = Assert.Single(_realtime.Accounts);
         Assert.Equal(org, accountOrg);
         Assert.Equal(ChannelAccountState.Degraded, changed.State);
-        (_, OmniMessageRecord delivered) = Assert.Single(_realtime.Messages);
+        (_, ChannelMessageRecord delivered) = Assert.Single(_realtime.Messages);
         Assert.Equal(DeliveryState.Sent, delivered.DeliveryState);
         Assert.Equal(MessageDirection.Outbound, delivered.Direction);
     }
@@ -849,13 +849,13 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
     [Fact]
     public async Task MessageActions_AllowedForTheAssignee_DeniedForOtherAgents_AndQuotedRepliesAreValidated()
     {
-        OmniConversationRecord conversation = this.SeedConversation(_orgA, _accountId);
-        OmniConversationRecord other = this.SeedConversation(_orgA, _accountId);
-        OmniMessageRecord inbound = this.SeedFull(conversation.Id, MessageDirection.Inbound, null, DeliveryState.None, true);
-        OmniMessageRecord sent = this.SeedFull(conversation.Id, MessageDirection.Outbound, _agentA.Value, DeliveryState.Sent, true);
-        OmniMessageRecord note = this.SeedFull(conversation.Id, MessageDirection.InternalNote, _agentA.Value, DeliveryState.None, false);
-        OmniMessageRecord recalled = this.SeedFull(conversation.Id, MessageDirection.Inbound, null, DeliveryState.None, true, recalled: true);
-        OmniMessageRecord foreign = this.SeedFull(other.Id, MessageDirection.Inbound, null, DeliveryState.None, true);
+        ConversationRecord conversation = this.SeedConversation(_orgA, _accountId);
+        ConversationRecord other = this.SeedConversation(_orgA, _accountId);
+        ChannelMessageRecord inbound = this.SeedFull(conversation.Id, MessageDirection.Inbound, null, DeliveryState.None, true);
+        ChannelMessageRecord sent = this.SeedFull(conversation.Id, MessageDirection.Outbound, _agentA.Value, DeliveryState.Sent, true);
+        ChannelMessageRecord note = this.SeedFull(conversation.Id, MessageDirection.InternalNote, _agentA.Value, DeliveryState.None, false);
+        ChannelMessageRecord recalled = this.SeedFull(conversation.Id, MessageDirection.Inbound, null, DeliveryState.None, true, recalled: true);
+        ChannelMessageRecord foreign = this.SeedFull(other.Id, MessageDirection.Inbound, null, DeliveryState.None, true);
 
         SocketSession owner = this.CreateClient();
         SocketSession agent = this.CreateClient();
@@ -928,7 +928,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             Assert.Equal(OpStatus.Ok, quoted.Status);
             Assert.Equal(inbound.Id, (await _omniStore.GetMessageAsync(_orgA, quoted.MessageId).ConfigureAwait(true))!.QuotedMessageId);
 
-            foreach (OmniMessageRecord target in new[] { note, foreign, recalled })
+            foreach (ChannelMessageRecord target in new[] { note, foreign, recalled })
             {
                 using PostMessageReply refused = await CallAsync<SendReply, PostMessageReply>(agent, p =>
                 {
@@ -1000,7 +1000,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
     [Fact]
     public async Task AgentAndOwner_AllowedAndDeniedOperations_FollowTheirPermissions()
     {
-        OmniConversationRecord conversation = this.SeedConversation(_orgA, _accountId);
+        ConversationRecord conversation = this.SeedConversation(_orgA, _accountId);
         _ = _omniStore.SeedInboundMessage(_orgA, conversation.Id, "Xin chào", _time.GetUtcNow());
         _omniStore.SetAgentPhone(_orgA, conversation.ContactId, "0912345678");
 
@@ -1279,7 +1279,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
     {
         this.SeedReloginAccount();
         await _omniStore.SetChannelAccountStateAsync(_orgA, _accountId, ChannelAccountState.NeedsRelogin, "session_expired").ConfigureAwait(true);
-        OmniConversationRecord conversation = this.SeedConversation(_orgA, _accountId) with { AssigneeMemberIds = [_agentA.Value] };
+        ConversationRecord conversation = this.SeedConversation(_orgA, _accountId) with { AssigneeMemberIds = [_agentA.Value] };
         _omniStore.SeedConversation(conversation, "Khách Hàng");
         SocketSession agent = this.CreateClient();
         try
@@ -1372,7 +1372,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
     [Fact]
     public async Task CrossOrganization_ConversationIds_AreNotFound()
     {
-        OmniConversationRecord conversationA = this.SeedConversation(_orgA, _accountId);
+        ConversationRecord conversationA = this.SeedConversation(_orgA, _accountId);
         SocketSession agentB = this.CreateClient();
         try
         {
@@ -1396,9 +1396,9 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
         }
     }
 
-    private OmniConversationRecord SeedConversation(OrganizationId org, Guid accountId)
+    private ConversationRecord SeedConversation(OrganizationId org, Guid accountId)
     {
-        OmniConversationRecord conversation = new()
+        ConversationRecord conversation = new()
         {
             OrganizationId = org,
             Id = Guid.CreateVersion7(),
@@ -1414,7 +1414,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
         return conversation;
     }
 
-    private OmniMessageRecord SeedFull(
+    private ChannelMessageRecord SeedFull(
         Guid conversationId,
         MessageDirection direction,
         Guid? sender,
@@ -1423,7 +1423,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
         bool recalled = false)
     {
         string id = Guid.NewGuid().ToString("N");
-        return _omniStore.SeedMessage(new OmniMessageRecord
+        return _omniStore.SeedMessage(new ChannelMessageRecord
         {
             OrganizationId = _orgA,
             ConversationId = conversationId,

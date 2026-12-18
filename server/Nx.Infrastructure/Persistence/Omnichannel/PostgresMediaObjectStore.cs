@@ -120,7 +120,7 @@ public sealed class PostgresMediaObjectStore : IMediaObjectStore
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<OmniMediaReference>> ListMediaReferencesAsync(OrganizationId organizationId, Guid objectId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<MediaReference>> ListMediaReferencesAsync(OrganizationId organizationId, Guid objectId, CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
@@ -129,13 +129,13 @@ public sealed class PostgresMediaObjectStore : IMediaObjectStore
             Add(cmd, organizationId.Value);
             Add(cmd, objectId);
 
-            List<OmniMediaReference> rows = [];
+            List<MediaReference> rows = [];
             NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
                 while (await reader.ReadAsync(ct).ConfigureAwait(false))
                 {
-                    rows.Add(new OmniMediaReference(
+                    rows.Add(new MediaReference(
                         reader.GetGuid(0),
                         await reader.GetFieldValueAsync<Guid[]>(1, ct).ConfigureAwait(false)));
                 }

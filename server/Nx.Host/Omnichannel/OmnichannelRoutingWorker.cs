@@ -22,7 +22,7 @@ namespace Nx.Host.Omnichannel;
 internal sealed class OmnichannelRoutingWorker
 {
     private readonly IChannelRegistryStore _registry;
-    private readonly IOmniRoutingService _routing;
+    private readonly IRoutingService _routing;
     private readonly TimeProvider _time;
     private readonly TimeSpan _interval;
     private readonly ILogger _logger;
@@ -30,7 +30,7 @@ internal sealed class OmnichannelRoutingWorker
     /// <summary>Initializes a new <see cref="OmnichannelRoutingWorker"/>.</summary>
     public OmnichannelRoutingWorker(
         IChannelRegistryStore registry,
-        IOmniRoutingService routing,
+        IRoutingService routing,
         TimeProvider time,
         TimeSpan interval,
         ILogger logger)
