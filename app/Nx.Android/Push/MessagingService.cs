@@ -23,31 +23,38 @@ public sealed class MessagingService : FirebaseMessagingService
     /// <summary>Creates the notification channel (idempotent). Safe to call before any notification is shown.</summary>
     public static void EnsureChannel(Context context)
     {
+        ArgumentNullException.ThrowIfNull(context);
+
         if (!OperatingSystem.IsAndroidVersionAtLeast(26))
         {
             return;
         }
 
-        NotificationManager? manager = context.GetSystemService(NotificationService) as NotificationManager;
-        if (manager is null || manager.GetNotificationChannel(ChannelId) is not null)
+        if (context.GetSystemService(NotificationService) is not NotificationManager manager
+            || manager.GetNotificationChannel(ChannelId) is not null)
         {
             return;
         }
 
-        NotificationChannel channel = new(ChannelId, "Nx", NotificationImportance.High);
+        using NotificationChannel channel = new(ChannelId, "Nx", NotificationImportance.High);
         manager.CreateNotificationChannel(channel);
     }
 
     /// <inheritdoc />
-    public override void OnNewToken(string token)
+    /// <remarks>
+    /// <c>OnNewToken</c> is obsolete in Firebase Messaging 26; <c>OnRegistered</c> fires on (re)registration, after
+    /// which the current token is fetched with <c>Register()</c>. The token is never logged.
+    /// </remarks>
+    public override void OnRegistered(string installationId)
     {
-        base.OnNewToken(token);
-        AndroidFcmTokenSource.NotifyTokenChanged(token);
+        base.OnRegistered(installationId);
+        _ = AndroidFcmTokenSource.NotifyRegisteredAsync();
     }
 
     /// <inheritdoc />
     public override void OnMessageReceived(RemoteMessage message)
     {
+        ArgumentNullException.ThrowIfNull(message);
         base.OnMessageReceived(message);
 
         // Messages with a notification block are displayed by the system in the background; only data-only pushes
@@ -57,28 +64,31 @@ public sealed class MessagingService : FirebaseMessagingService
             return;
         }
 
-        message.Data.TryGetValue("title", out string? title);
-        message.Data.TryGetValue("body", out string? body);
+        _ = message.Data.TryGetValue("title", out string? title);
+        _ = message.Data.TryGetValue("body", out string? body);
         if (string.IsNullOrWhiteSpace(title) && string.IsNullOrWhiteSpace(body))
         {
             return;
         }
 
         EnsureChannel(this);
-        PendingIntent? open = PendingIntent.GetActivity(
+        using PendingIntent? open = PendingIntent.GetActivity(
             this,
             0,
-            PackageManager?.GetLaunchIntentForPackage(PackageName ?? string.Empty),
+            this.PackageManager?.GetLaunchIntentForPackage(this.PackageName ?? string.Empty),
             PendingIntentFlags.Immutable | PendingIntentFlags.UpdateCurrent);
 
-        Notification notification = new NotificationCompat.Builder(this, ChannelId)
-            .SetContentTitle(title ?? string.Empty)!
-            .SetContentText(body ?? string.Empty)!
-            .SetSmallIcon(ApplicationInfo?.Icon ?? 0)
-            .SetAutoCancel(true)!
-            .SetContentIntent(open)!
-            .Build()!;
+        using NotificationCompat.Builder builder = new(this, ChannelId);
+        _ = builder.SetContentTitle(title ?? string.Empty);
+        _ = builder.SetContentText(body ?? string.Empty);
+        _ = builder.SetSmallIcon(Resource.Drawable.ic_stat_nx); // 0 is an invalid small icon; use the dedicated monochrome status icon.
+        _ = builder.SetAutoCancel(true);
+        _ = builder.SetContentIntent(open);
 
-        (GetSystemService(NotificationService) as NotificationManager)?.Notify(Environment.TickCount & int.MaxValue, notification);
+        using Notification? notification = builder.Build();
+        if (notification is not null)
+        {
+            (this.GetSystemService(NotificationService) as NotificationManager)?.Notify(Environment.TickCount & int.MaxValue, notification);
+        }
     }
 }

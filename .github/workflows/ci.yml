@@ -101,3 +101,56 @@ jobs:
           dotnet publish satellites/Nx.Connector.Zalo/Nx.Connector.Zalo.csproj -c Release -r linux-x64
           dotnet publish satellites/Nx.Connector.Messenger/Nx.Connector.Messenger.csproj -c Release -r linux-x64
           dotnet publish satellites/Nx.FCM/Nx.FCM.csproj -c Release -r linux-x64
+
+  mobile-heads:
+    name: Mobile head (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: android
+            os: ubuntu-latest
+          - name: ios
+            os: macos-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Configure GitHub NuGet source
+        shell: pwsh
+        env:
+          GH_PKG_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN || github.token }}
+        run: |
+          dotnet nuget add source "https://nuget.pkg.github.com/phcnguyen/index.json" `
+            --name github `
+            --username phcnguyen `
+            --password "$env:GH_PKG_TOKEN" `
+            --store-password-in-clear-text
+
+      - name: Install Android workload
+        if: matrix.name == 'android'
+        run: dotnet workload install android
+
+      - name: Build Android head
+        if: matrix.name == 'android'
+        # Build-only. Trimming and Mono AOT are release-publish concerns and are off here: third-party assemblies
+        # (Avalonia.DesignerSupport, Nalix.Codec) raise IL2104 trim warnings that cannot be fixed inside this repo.
+        run: dotnet build app/Nx.Android/Nx.Android.csproj -c Release -p:PublishTrimmed=false -p:RunAOTCompilation=false
+
+      - name: Install iOS workload
+        if: matrix.name == 'ios'
+        run: dotnet workload install ios
+
+      - name: Build iOS head (simulator, unsigned)
+        if: matrix.name == 'ios'
+        run: dotnet build app/Nx.iOS/Nx.iOS.csproj -c Release -p:RuntimeIdentifier=iossimulator-arm64

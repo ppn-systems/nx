@@ -55,7 +55,7 @@ public sealed class AndroidFcmTokenSource : IPushTokenSource
                 return null;
             }
 
-            Java.Lang.Object? result = await FirebaseMessaging.Instance.GetToken().AsAsync<Java.Lang.Object>().ConfigureAwait(false);
+            Java.Lang.Object? result = await FirebaseMessaging.Instance.Register().AsAsync<Java.Lang.Object>().ConfigureAwait(false);
             string? token = result?.ToString();
             return string.IsNullOrWhiteSpace(token) ? null : token;
         }
@@ -66,7 +66,23 @@ public sealed class AndroidFcmTokenSource : IPushTokenSource
         }
     }
 
-    /// <summary>Called by <see cref="MessagingService"/> when FCM rotates the token.</summary>
+    /// <summary>Called by <see cref="MessagingService"/> when FCM (re)registers; fetches the current token and raises <see cref="TokenChanged"/>.</summary>
+    internal static async Task NotifyRegisteredAsync()
+    {
+        AndroidFcmTokenSource? current = s_current;
+        if (current is null)
+        {
+            return;
+        }
+
+        string? token = await current.GetTokenAsync().ConfigureAwait(false);
+        if (token is not null)
+        {
+            NotifyTokenChanged(token);
+        }
+    }
+
+    /// <summary>Raises <see cref="TokenChanged"/> for the current source.</summary>
     internal static void NotifyTokenChanged(string token)
     {
         if (!string.IsNullOrWhiteSpace(token))

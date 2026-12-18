@@ -58,7 +58,7 @@ public sealed class IosApnsTokenSource : IPushTokenSource
     {
         ArgumentNullException.ThrowIfNull(deviceToken);
 
-        string hex = Convert.ToHexStringLower(deviceToken.ToArray());
+        string hex = Convert.ToHexStringLower(deviceToken.AsSpan());
         string? previous = Interlocked.Exchange(ref _token, hex);
         _ = _first.TrySetResult(hex);
         if (!string.Equals(previous, hex, StringComparison.Ordinal))
