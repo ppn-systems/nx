@@ -388,24 +388,10 @@ public sealed class RoomLifecycleService : IConnectionRoomBinder, IRoomLifecycle
             .GetRoomMemberAsync(context.OrganizationId, roomId, context.MemberId, ct)
             .ConfigureAwait(false);
 
-        if (room.Kind == RoomKind.PrivateChannel && callerMembership is null)
+        OpStatus access = RoomAuthorizer.ResolveAddMembersAccess(context.Permissions, context.Role, room, callerMembership);
+        if (access != OpStatus.Ok)
         {
-            return OpStatus.NotFound;
-        }
-
-        if (room.Kind == RoomKind.Direct)
-        {
-            return OpStatus.Invalid;
-        }
-
-        if (room.ArchivedAt is not null)
-        {
-            return OpStatus.Forbidden;
-        }
-
-        if (!RoomAuthorizer.CanAddMembers(context.Permissions, context.Role, room, callerMembership))
-        {
-            return OpStatus.Forbidden;
+            return access;
         }
 
         (OpStatus targetStatus, List<MemberId> validatedIds) = await OrganizationMemberValidator
