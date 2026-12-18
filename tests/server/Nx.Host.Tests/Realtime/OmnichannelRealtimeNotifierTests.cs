@@ -21,7 +21,7 @@ public sealed class OmnichannelRealtimeNotifierTests
     private readonly RealtimeTestKit _kit = new();
 
     private OmnichannelRealtimeNotifier Create()
-        => new(_kit.Broadcaster, _kit.Groups, _kit.Registry, new ConversationAudienceFanOut(_kit.Broadcaster, _kit.Groups, _kit.Registry, null));
+        => new(_kit.Broadcaster, _kit.Groups, _kit.Registry, new ConversationAudienceFanOut(_kit.Broadcaster, _kit.Groups, _kit.Registry, new ManagersOnlyAudienceResolver(RealtimeFailureLog.Disabled)));
 
     [Fact]
     public async Task PublishChannelAccountStatusChanged_RedactedToReadersFirst_FullToAccountManagersSecond()

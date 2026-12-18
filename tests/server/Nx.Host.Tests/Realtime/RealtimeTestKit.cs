@@ -7,6 +7,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
@@ -51,6 +52,8 @@ internal sealed class TestConnection
     public OrganizationId OrganizationId { get; }
 
     public MemberId MemberId { get; }
+
+    public volatile bool ThrowOnSend;
 
     public IReadOnlyList<SentPacket> Received
     {
@@ -328,6 +331,11 @@ internal sealed class RealtimeTestKit
         transport.When(t => t.SendAsyncCore(Arg.Any<IBufferLease>(), Arg.Any<CancellationToken>()))
             .Do(ci =>
             {
+                if (test.ThrowOnSend)
+                {
+                    throw new IOException("send failed");
+                }
+
                 byte[] bytes = ci.Arg<IBufferLease>().Span.ToArray();
                 this.Deliver(test, new SentPacket(ReadOpCode(bytes), bytes));
             });

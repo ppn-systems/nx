@@ -4,6 +4,7 @@
 using System;
 using System.Diagnostics.CodeAnalysis;
 using Nalix.Abstractions.Networking;
+using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Omnichannel;
 using Nx.Handlers.Session;
 
@@ -24,19 +25,25 @@ internal sealed record RealtimeCollaborators(
         IConnectionBroadcaster broadcaster,
         IConnectionGroupRegistry groups,
         ConnectionRegistry registry,
-        IAudienceResolver? audienceResolver)
+        IAudienceResolver? audienceResolver,
+        ILogger? logger = null,
+        TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(hub);
         ArgumentNullException.ThrowIfNull(broadcaster);
         ArgumentNullException.ThrowIfNull(groups);
         ArgumentNullException.ThrowIfNull(registry);
 
+        RealtimeFailureLog failures = logger is null
+            ? RealtimeFailureLog.Disabled
+            : new RealtimeFailureLog(logger, time ?? TimeProvider.System, RealtimeFailureLog.DefaultWindow);
+        IAudienceResolver resolver = audienceResolver ?? new ManagersOnlyAudienceResolver(failures);
         ConnectionGroupMembership membership = new(hub, groups, registry);
-        ConversationAudienceFanOut fanOut = new(broadcaster, groups, registry, audienceResolver);
+        ConversationAudienceFanOut fanOut = new(broadcaster, groups, registry, resolver, failures);
         return new RealtimeCollaborators(
             membership,
-            new ChatRealtimeNotifier(hub, broadcaster, groups, registry),
-            new SessionRealtimeControl(registry, membership),
-            new OmnichannelRealtimeNotifier(broadcaster, groups, registry, fanOut));
+            new ChatRealtimeNotifier(hub, broadcaster, groups, registry, failures),
+            new SessionRealtimeControl(registry, membership, failures),
+            new OmnichannelRealtimeNotifier(broadcaster, groups, registry, fanOut, failures));
     }
 }

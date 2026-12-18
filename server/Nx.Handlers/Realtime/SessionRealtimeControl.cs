@@ -22,13 +22,15 @@ internal sealed class SessionRealtimeControl : ISessionRealtimeControl
 {
     private readonly ConnectionRegistry _registry;
     private readonly ConnectionGroupMembership _membership;
+    private readonly RealtimeFailureLog _failures;
 
-    public SessionRealtimeControl(ConnectionRegistry registry, ConnectionGroupMembership membership)
+    public SessionRealtimeControl(ConnectionRegistry registry, ConnectionGroupMembership membership, RealtimeFailureLog? failures = null)
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(membership);
         _registry = registry;
         _membership = membership;
+        _failures = failures ?? RealtimeFailureLog.Disabled;
     }
 
     public Task DisconnectDeviceSessionAsync(
@@ -39,7 +41,7 @@ internal sealed class SessionRealtimeControl : ISessionRealtimeControl
         CancellationToken ct = default)
     {
         IReadOnlyList<IConnection> connections = _registry.FindConnectionsByDeviceSession(organizationId, memberId, sessionId);
-        return this.NotifyAndDisconnectAsync(connections, sessionId, reason, ct);
+        return this.NotifyAndDisconnectAsync(organizationId, connections, sessionId, reason, ct);
     }
 
     public Task DisconnectMemberAsync(
@@ -49,7 +51,7 @@ internal sealed class SessionRealtimeControl : ISessionRealtimeControl
         CancellationToken ct = default)
     {
         IReadOnlyList<IConnection> connections = _registry.FindConnectionsByMember(organizationId, memberId);
-        return this.NotifyAndDisconnectAsync(connections, DeviceSessionId.Empty, reason, ct);
+        return this.NotifyAndDisconnectAsync(organizationId, connections, DeviceSessionId.Empty, reason, ct);
     }
 
     [SuppressMessage(
@@ -90,7 +92,7 @@ internal sealed class SessionRealtimeControl : ISessionRealtimeControl
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
-                // Best-effort permission push.
+                _failures.Report(RealtimeOperation.MemberPermissionsChanged, organizationId, ex);
             }
         }
     }
@@ -100,6 +102,7 @@ internal sealed class SessionRealtimeControl : ISessionRealtimeControl
         "CA1031:Do not catch general exception types",
         Justification = "Best-effort push notification before forcing connection disconnect.")]
     private async Task NotifyAndDisconnectAsync(
+        OrganizationId organizationId,
         IReadOnlyList<IConnection> connections,
         DeviceSessionId sessionId,
         SessionRevokeReason reason,
@@ -124,7 +127,7 @@ internal sealed class SessionRealtimeControl : ISessionRealtimeControl
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
-                // Best-effort notification before disconnect.
+                _failures.Report(RealtimeOperation.SessionRevoked, organizationId, ex);
             }
 
             connection.Disconnect("session revoked");
