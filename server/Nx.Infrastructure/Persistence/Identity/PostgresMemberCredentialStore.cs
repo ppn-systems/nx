@@ -73,16 +73,16 @@ public sealed class PostgresMemberCredentialStore : IMemberCredentialStore
         ArgumentException.ThrowIfNullOrWhiteSpace(newPasswordHash);
         ArgumentNullException.ThrowIfNull(auditEntry);
 
-        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            using (NpgsqlCommand cmd = new(IdentitySql.UpdateMemberPassword, db.Connection, db.Transaction))
             {
-                _ = cmd.Parameters.AddWithValue(organizationId.Value);
-                _ = cmd.Parameters.AddWithValue(memberId.Value);
-                _ = cmd.Parameters.AddWithValue(newPasswordHash);
-                _ = cmd.Parameters.AddWithValue(mustChangePassword);
-                _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                NpgsqlBatchCommand first = db.CreateFirstCommand(IdentitySql.UpdateMemberPassword);
+                _ = first.Parameters.AddWithValue(organizationId.Value);
+                _ = first.Parameters.AddWithValue(memberId.Value);
+                _ = first.Parameters.AddWithValue(newPasswordHash);
+                _ = first.Parameters.AddWithValue(mustChangePassword);
+                _ = await db.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
             }
 
             await AuditLogWriter.InsertAuditLogAsync(db, organizationId, auditEntry, ct).ConfigureAwait(false);
@@ -98,24 +98,24 @@ public sealed class PostgresMemberCredentialStore : IMemberCredentialStore
     {
         ArgumentNullException.ThrowIfNull(updatedMember);
 
-        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(IdentitySql.UpdateMemberProfile, db.Connection, db.Transaction);
-            _ = cmd.Parameters.AddWithValue(organizationId.Value);
-            _ = cmd.Parameters.AddWithValue(updatedMember.Id.Value);
-            _ = cmd.Parameters.AddWithValue(updatedMember.DisplayName);
-            _ = cmd.Parameters.AddWithValue(updatedMember.BioDescription);
-            _ = cmd.Parameters.AddWithValue((short)updatedMember.Gender);
-            _ = cmd.Parameters.AddWithValue((short)updatedMember.BirthDay);
-            _ = cmd.Parameters.AddWithValue((short)updatedMember.BirthMonth);
-            _ = cmd.Parameters.AddWithValue(updatedMember.BirthYear);
-            _ = cmd.Parameters.AddWithValue(updatedMember.PhoneNumber);
-            _ = cmd.Parameters.AddWithValue(updatedMember.AvatarObjectId is { } av ? av.Value : DBNull.Value);
-            _ = cmd.Parameters.AddWithValue(updatedMember.CoverObjectId is { } cv ? cv.Value : DBNull.Value);
+            NpgsqlBatchCommand first = db.CreateFirstCommand(IdentitySql.UpdateMemberProfile);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(updatedMember.Id.Value);
+            _ = first.Parameters.AddWithValue(updatedMember.DisplayName);
+            _ = first.Parameters.AddWithValue(updatedMember.BioDescription);
+            _ = first.Parameters.AddWithValue((short)updatedMember.Gender);
+            _ = first.Parameters.AddWithValue((short)updatedMember.BirthDay);
+            _ = first.Parameters.AddWithValue((short)updatedMember.BirthMonth);
+            _ = first.Parameters.AddWithValue(updatedMember.BirthYear);
+            _ = first.Parameters.AddWithValue(updatedMember.PhoneNumber);
+            _ = first.Parameters.AddWithValue(updatedMember.AvatarObjectId is { } av ? av.Value : DBNull.Value);
+            _ = first.Parameters.AddWithValue(updatedMember.CoverObjectId is { } cv ? cv.Value : DBNull.Value);
 
             MemberRecord? result = null;
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            NpgsqlDataReader reader = await db.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
                 if (await reader.ReadAsync(ct).ConfigureAwait(false))

@@ -162,15 +162,15 @@ public sealed class PostgresConversationLabelStore : IConversationLabelStore
         CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(ChatSql.DeleteConversationLabel, session.Connection, session.Transaction);
-            _ = cmd.Parameters.AddWithValue(organizationId.Value);
-            _ = cmd.Parameters.AddWithValue(memberId.Value);
-            _ = cmd.Parameters.AddWithValue(labelId.Value);
-            int affected = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.DeleteConversationLabel);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(memberId.Value);
+            _ = first.Parameters.AddWithValue(labelId.Value);
+            int affected = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
             if (affected == 0)
             {
                 return OpStatus.NotFound;
@@ -192,17 +192,17 @@ public sealed class PostgresConversationLabelStore : IConversationLabelStore
         ArgumentNullException.ThrowIfNull(labelIds);
 
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using (NpgsqlCommand memberCmd = new(ChatSql.GetRoomMember, session.Connection, session.Transaction))
             {
-                _ = memberCmd.Parameters.AddWithValue(organizationId.Value);
-                _ = memberCmd.Parameters.AddWithValue(roomId.Value);
-                _ = memberCmd.Parameters.AddWithValue(memberId.Value);
+                NpgsqlBatchCommand first = session.CreateFirstCommand(ChatSql.GetRoomMember);
+                _ = first.Parameters.AddWithValue(organizationId.Value);
+                _ = first.Parameters.AddWithValue(roomId.Value);
+                _ = first.Parameters.AddWithValue(memberId.Value);
 
-                NpgsqlDataReader reader = await memberCmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
                 {
                     if (!await reader.ReadAsync(ct).ConfigureAwait(false))
