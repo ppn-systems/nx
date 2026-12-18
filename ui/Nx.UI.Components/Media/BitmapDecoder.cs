@@ -29,9 +29,12 @@ internal static class BitmapDecoder
 
         try
         {
-            using MemoryStream stream = new(bytes, writable: false);
-            Bitmap decoded = new(stream);
-            _ = s_cache.TryAdd(bytes, decoded);
+            Bitmap? decoded = ThumbnailDecoder.TryDecodeFull(bytes);
+            if (decoded is not null)
+            {
+                _ = s_cache.TryAdd(bytes, decoded);
+            }
+
             return decoded;
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException)
