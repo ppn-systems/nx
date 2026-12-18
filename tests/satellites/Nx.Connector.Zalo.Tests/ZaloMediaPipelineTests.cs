@@ -1,0 +1,195 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+#pragma warning disable CA2000 // Test doubles hand ownership of handlers and responses to the code under test.
+
+using System;
+using System.Net;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
+using Nx.Abstractions.Persistence;
+using Nx.Connector.Zalo.Inbound;
+using Nx.Connector.Zalo.Media;
+using Nx.Connector.Zalo.Runtime;
+using Nx.Contracts.Storage;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Omnichannel;
+using Nx.Domain.Storage;
+using Nx.Infrastructure.Omnichannel;
+using Xunit;
+using Zalo.Net.Contracts;
+
+namespace Nx.Connector.Zalo.Tests;
+
+public sealed class ZaloMediaPipelineTests
+{
+    private const string PhotoUrl = "https://photo.zadn.vn/secret-token-path/a.jpg?token=SECRET-QUERY";
+
+    private readonly OrganizationId _org = OrganizationId.NewVersion7();
+    private readonly Guid _account = Guid.CreateVersion7();
+    private readonly IOmnichannelStore _store = Substitute.For<IOmnichannelStore>();
+    private readonly FakeBlobStore _blobs = new();
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
+
+    private static ZaloMediaDownloader Downloader(ScriptedHandler handler)
+        => new(["zadn.vn"], 1024 * 1024, TimeSpan.FromSeconds(5), handler, (_, _) => Task.FromResult(new[] { IPAddress.Parse("8.8.8.8") }));
+
+    private ZaloMediaRehoster Rehoster(ScriptedHandler handler)
+        => new(Downloader(handler), _blobs, _store, _time, NullLogger.Instance);
+
+    [Fact]
+    public void ObjectKey_UsesTheServerFormat()
+    {
+        StorageObjectId id = StorageObjectId.NewVersion7();
+
+        string key = StorageDomainPolicy.BuildObjectKey(_org, StorageObjectPurpose.OmniMedia, id);
+
+        Assert.Equal($"{_org.Value:N}/omni-media/{id.Value:N}", key);
+    }
+
+    [Fact]
+    public async Task Photo_IsRehosted_AndPayloadV2CarriesNoUrl()
+    {
+        ScriptedHandler handler = new ScriptedHandler().Route(PhotoUrl, () => MediaBytes.Ok(MediaBytes.Png));
+        string? enqueued = null;
+        _ = _store.TryEnqueueInboundEventAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Do<string>(j => enqueued = j), Arg.Any<CancellationToken>())
+            .Returns(true);
+        StorageObjectRecord? stored = null;
+        await _store.InsertOmniMediaObjectAsync(_org, Arg.Do<StorageObjectRecord>(r => stored = r), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        ZaloInboundMapper mapper = new(_store, NullLogger.Instance, this.Rehoster(handler));
+        ZaloMessageEvent message = TestData.Message() with { Attachments = [new ZaloAttachment(PhotoUrl, "cat.jpg", "chat.photo")] };
+
+        InboundOutcome outcome = await mapper.HandleAsync(_org, _account, message, default).ConfigureAwait(true);
+
+        Assert.Equal(InboundOutcome.Enqueued, outcome);
+        Assert.NotNull(enqueued);
+        Assert.DoesNotContain("zadn.vn", enqueued, StringComparison.Ordinal);
+        Assert.DoesNotContain("SECRET-QUERY", enqueued, StringComparison.Ordinal);
+        Assert.DoesNotContain("http", enqueued, StringComparison.OrdinalIgnoreCase);
+        ZaloInboundPayload payload = JsonSerializer.Deserialize(enqueued, OmnichannelPayloadJsonContext.Default.ZaloInboundPayload)!;
+        Assert.Equal(2, payload.V);
+        ZaloInboundAttachment attachment = Assert.Single(payload.Attachments);
+        Assert.NotEqual(Guid.Empty, attachment.ObjectId);
+        Assert.Equal("image/png", attachment.ContentType);
+        Assert.Equal(MediaBytes.Png.Length, attachment.SizeBytes);
+        Assert.Equal("chat.photo", attachment.Type);
+        Assert.NotNull(stored);
+        Assert.Equal(StorageObjectPurpose.OmniMedia, stored.Purpose);
+        Assert.Equal(StorageObjectStatus.Committed, stored.Status);
+        Assert.Equal(attachment.ObjectId, stored.Id.Value);
+        Assert.Equal((3, 2), (stored.ImageWidth, stored.ImageHeight));
+        Assert.Equal(StorageDomainPolicy.BuildObjectKey(_org, StorageObjectPurpose.OmniMedia, stored.Id), stored.ObjectKey);
+        Assert.True(_blobs.Objects.ContainsKey(stored.ObjectKey));
+    }
+
+    [Fact]
+    public async Task DownloadFailure_KeepsTheEventWithAnEmptyObjectId_AndNoUrl()
+    {
+        ScriptedHandler handler = new();
+        string? enqueued = null;
+        _ = _store.TryEnqueueInboundEventAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Do<string>(j => enqueued = j), Arg.Any<CancellationToken>())
+            .Returns(true);
+        ZaloInboundMapper mapper = new(_store, NullLogger.Instance, this.Rehoster(handler));
+        ZaloMessageEvent message = TestData.Message() with { Attachments = [new ZaloAttachment(PhotoUrl, "cat.jpg", "chat.photo")] };
+
+        InboundOutcome outcome = await mapper.HandleAsync(_org, _account, message, default).ConfigureAwait(true);
+
+        Assert.Equal(InboundOutcome.Enqueued, outcome);
+        ZaloInboundPayload payload = JsonSerializer.Deserialize(enqueued!, OmnichannelPayloadJsonContext.Default.ZaloInboundPayload)!;
+        ZaloInboundAttachment attachment = Assert.Single(payload.Attachments);
+        Assert.Equal(Guid.Empty, attachment.ObjectId);
+        Assert.Equal("chat.photo", attachment.Type);
+        Assert.DoesNotContain("zadn.vn", enqueued, StringComparison.Ordinal);
+        Assert.Equal(0, _blobs.Puts);
+    }
+
+    [Fact]
+    public async Task WithoutBucket_AttachmentsKeepTheirTypeButNeverTheUrl()
+    {
+        string? enqueued = null;
+        _ = _store.TryEnqueueInboundEventAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Do<string>(j => enqueued = j), Arg.Any<CancellationToken>())
+            .Returns(true);
+        ZaloInboundMapper mapper = new(_store, NullLogger.Instance);
+        ZaloMessageEvent message = TestData.Message() with { Attachments = [new ZaloAttachment(PhotoUrl, "cat.jpg", "chat.photo")] };
+
+        _ = await mapper.HandleAsync(_org, _account, message, default).ConfigureAwait(true);
+
+        Assert.DoesNotContain("zadn.vn", enqueued, StringComparison.Ordinal);
+        Assert.Equal("chat.photo", Assert.Single(JsonSerializer.Deserialize(enqueued!, OmnichannelPayloadJsonContext.Default.ZaloInboundPayload)!.Attachments).Type);
+    }
+
+    [Fact]
+    public async Task Avatar_Changed_IsRehosted_AndPointedAt()
+    {
+        string avatarUrl = "https://s120-ava-talk.zadn.vn/a/b/c.jpg?ts=1";
+        ScriptedHandler handler = new ScriptedHandler().Route(avatarUrl, () => MediaBytes.Ok(MediaBytes.Png));
+        Guid contactId = Guid.CreateVersion7();
+        _ = _store.GetContactAvatarStateAsync(_org, _account, "peer-1", Arg.Any<CancellationToken>()).Returns(new ContactAvatarState(contactId, null));
+        _ = _store.SetContactAvatarAsync(_org, contactId, Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
+        IZaloSessionApi api = Substitute.For<IZaloSessionApi>();
+        _ = api.GetUserProfileAsync(Arg.Any<ZaloSession>(), "peer-1", Arg.Any<CancellationToken>()).Returns(new ZaloUserProfile("peer-1", "Peer", avatarUrl));
+        ZaloAvatarRefresher refresher = new(_store, api, this.Rehoster(handler), _time, NullLogger.Instance);
+
+        string outcome = await refresher.ProcessAsync(this.Job("peer-1"), default).ConfigureAwait(true);
+
+        Assert.Equal("updated", outcome);
+        Assert.Equal(1, _blobs.Puts);
+        _ = _store.Received(1).SetContactAvatarAsync(_org, contactId, Arg.Any<Guid>(), ZaloAvatarRefresher.HashSource(avatarUrl), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Avatar_Unchanged_Hash_DoesNotReupload()
+    {
+        string avatarUrl = "https://s120-ava-talk.zadn.vn/a/b/c.jpg?ts=1";
+        ScriptedHandler handler = new ScriptedHandler().Route(avatarUrl, () => MediaBytes.Ok(MediaBytes.Png));
+        string rotatedQuery = "https://s120-ava-talk.zadn.vn/a/b/c.jpg?ts=999";
+        Guid contactId = Guid.CreateVersion7();
+        _ = _store.GetContactAvatarStateAsync(_org, _account, "peer-1", Arg.Any<CancellationToken>())
+            .Returns(new ContactAvatarState(contactId, ZaloAvatarRefresher.HashSource(avatarUrl)));
+        IZaloSessionApi api = Substitute.For<IZaloSessionApi>();
+        _ = api.GetUserProfileAsync(Arg.Any<ZaloSession>(), "peer-1", Arg.Any<CancellationToken>()).Returns(new ZaloUserProfile("peer-1", "Peer", rotatedQuery));
+        ZaloAvatarRefresher refresher = new(_store, api, this.Rehoster(handler), _time, NullLogger.Instance);
+
+        string outcome = await refresher.ProcessAsync(this.Job("peer-1"), default).ConfigureAwait(true);
+
+        Assert.Equal("unchanged", outcome);
+        Assert.Equal(0, _blobs.Puts);
+        Assert.Empty(handler.Requested);
+        _ = _store.DidNotReceiveWithAnyArgs().SetContactAvatarAsync(default, default, default, default!, default);
+    }
+
+    [Fact]
+    public async Task Avatar_IsCheckedAtMostOncePerWeek()
+    {
+        IZaloSessionApi api = Substitute.For<IZaloSessionApi>();
+        _ = _store.GetContactAvatarStateAsync(_org, _account, "peer-1", Arg.Any<CancellationToken>()).Returns(new ContactAvatarState(Guid.CreateVersion7(), "h"));
+        _ = api.GetUserProfileAsync(Arg.Any<ZaloSession>(), "peer-1", Arg.Any<CancellationToken>()).Returns(new ZaloUserProfile("peer-1", "Peer", string.Empty));
+        ZaloAvatarRefresher refresher = new(_store, api, this.Rehoster(new ScriptedHandler()), _time, NullLogger.Instance);
+        ZaloSession session = TestData.Session(TestData.Material());
+
+        Assert.True(refresher.Enqueue(_org, _account, "peer-1", session));
+        _ = await refresher.ProcessAsync(this.Job("peer-1"), default).ConfigureAwait(true);
+
+        Assert.False(refresher.Enqueue(_org, _account, "peer-1", session));
+        _time.Advance(TimeSpan.FromDays(8));
+        Assert.True(refresher.Enqueue(_org, _account, "peer-1", session));
+    }
+
+    [Fact]
+    public void PayloadOfVersionOne_StillDeserializes()
+    {
+        const string json = "{\"v\":1,\"threadId\":\"t\",\"msgId\":\"m\",\"attachments\":[{\"url\":\"https://x/a\",\"fileName\":\"a\",\"type\":\"chat.photo\"}]}";
+
+        ZaloInboundPayload payload = JsonSerializer.Deserialize(json, OmnichannelPayloadJsonContext.Default.ZaloInboundPayload)!;
+
+        Assert.Equal(1, payload.V);
+        Assert.Equal(Guid.Empty, Assert.Single(payload.Attachments).ObjectId);
+    }
+
+    private ZaloAvatarRefresher.AvatarJob Job(string user)
+        => new(_org, _account, user, TestData.Session(TestData.Material()), 0);
+}

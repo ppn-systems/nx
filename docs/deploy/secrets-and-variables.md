@@ -31,8 +31,8 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `GHCR_PULL_TOKEN` | Secret | Required now | deploy.yml (docker login trên host) | Classic PAT với scope `read:packages` (GHCR không hỗ trợ fine-grained PAT) | `ghp_…` |
 | `POSTGRES_PASSWORD` | Secret | Required now | postgres, host, connector-* | `openssl rand -base64 32 | tr -d '/+=\n'` | 32+ ký tự |
 | `NX_STORAGE_TICKET_SECRET` | Secret | Required now | host, sidecar | `openssl rand -base64 48` | base64 ≥ 32 byte |
-| `NX_S3_ACCESS_KEY` | Secret | Required now | sidecar | R2 → Manage API tokens (S3 compatible) | `a1b2…` |
-| `NX_S3_SECRET_KEY` | Secret | Required now | sidecar | Cùng bước tạo access key | chuỗi 64 hex |
+| `NX_S3_ACCESS_KEY` | Secret | Required now | sidecar, connector-zalo | R2 → Manage API tokens (S3 compatible) | `a1b2…` |
+| `NX_S3_SECRET_KEY` | Secret | Required now | sidecar, connector-zalo | Cùng bước tạo access key | chuỗi 64 hex |
 | `NX_BOOTSTRAP_OWNER_PASSWORD` | Secret | Required now | host (bootstrap tổ chức đầu tiên) | Tự đặt, mạnh; đổi sau lần đăng nhập đầu | 16+ ký tự |
 | `NX_OMNI_SECRET_KEY` | Secret | Reserved (omnichannel) | connector-zalo, connector-messenger | `openssl rand -base64 32` (32 byte ngẫu nhiên) | base64 44 ký tự |
 | `FACEBOOK_APP_SECRET` | Secret | Reserved (omnichannel) | sidecar, connector-messenger | Meta for Developers → App settings → Basic | hex 32 ký tự |
@@ -51,11 +51,14 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `DEPLOY_SSH_USER` | Variable | Required now | deploy.yml | User trên host (thuộc nhóm `docker`) | `deploy` |
 | `DEPLOY_PATH` | Variable | Required now | deploy.yml | Thư mục stack trên host | `/opt/nx` |
 | `NX_SIDECAR_PUBLIC_URL` | Variable | Required now | host | URL công khai của sidecar qua tunnel | `https://files.example.com` |
-| `NX_S3_ENDPOINT` | Variable | Required now | sidecar | R2 → S3 API endpoint | `https://<account>.r2.cloudflarestorage.com` |
+| `NX_S3_ENDPOINT` | Variable | Required now | sidecar, connector-zalo | R2 → S3 API endpoint | `https://<account>.r2.cloudflarestorage.com` |
 | `NX_S3_PUBLIC_ENDPOINT` | Variable | Required now | sidecar | Endpoint mà client dùng cho presigned URL (có thể trùng endpoint) | `https://<account>.r2.cloudflarestorage.com` |
-| `NX_S3_BUCKET` | Variable | Required now | sidecar | Tên bucket private | `nx-staging` |
-| `NX_S3_REGION` | Variable | Required now | sidecar | R2: `auto` | `auto` |
-| `NX_S3_FORCE_PATH_STYLE` | Variable | Required now | sidecar | `true` cho SeaweedFS (self-host), `false`/`true` cho R2 theo endpoint | `true` |
+| `NX_S3_BUCKET` | Variable | Required now | sidecar, connector-zalo | Tên bucket private | `nx-staging` |
+| `NX_S3_REGION` | Variable | Required now | sidecar, connector-zalo | R2: `auto` | `auto` |
+| `NX_S3_FORCE_PATH_STYLE` | Variable | Required now | sidecar, connector-zalo | `true` cho SeaweedFS (self-host), `false`/`true` cho R2 theo endpoint | `true` |
+| `NX_S3_SSE` | Variable | Optional | connector-zalo | Header mã hóa phía server khi connector ghi media (ví dụ `AES256`); bỏ trống nếu bucket đã mã hóa mặc định | `AES256` |
+| `NX_ZALO_MEDIA_MAX_BYTES` | Variable | Optional | connector-zalo | Giới hạn kích thước một file media tải về/gửi đi (mặc định 25 MB = 26214400) | `26214400` |
+| `NX_ZALO_MEDIA_HOST_SUFFIXES` | Variable | Optional | connector-zalo | Danh sách hậu tố host CDN Zalo được phép tải media, phân tách bằng dấu phẩy (mặc định `zadn.vn,zdn.vn,zalo.me,zaloapp.com`) | `zadn.vn,zdn.vn,zalo.me,zaloapp.com` |
 | `NX_SELF_HOST_STORAGE` | Variable | Optional | deploy/remote-deploy.sh | `true` để bật compose profile `self-host-storage` (SeaweedFS); bỏ trống với R2 | `true` |
 | `NX_BOOTSTRAP_ORG_SLUG` | Variable | Required now | host | Slug tổ chức đầu tiên | `acme` |
 | `NX_BOOTSTRAP_ORG_NAME` | Variable | Required now | host | Tên hiển thị tổ chức | `Acme Corp` |
@@ -90,8 +93,8 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `GHCR_PULL_TOKEN` | Secret | Required now | deploy.yml (docker login trên host) | Classic PAT với scope `read:packages` (GHCR không hỗ trợ fine-grained PAT) | `ghp_…` |
 | `POSTGRES_PASSWORD` | Secret | Required now | postgres, host, connector-* | `openssl rand -base64 32 | tr -d '/+=\n'` | 32+ ký tự |
 | `NX_STORAGE_TICKET_SECRET` | Secret | Required now | host, sidecar | `openssl rand -base64 48` | base64 ≥ 32 byte |
-| `NX_S3_ACCESS_KEY` | Secret | Required now | sidecar | R2 → Manage API tokens (S3 compatible) | `a1b2…` |
-| `NX_S3_SECRET_KEY` | Secret | Required now | sidecar | Cùng bước tạo access key | chuỗi 64 hex |
+| `NX_S3_ACCESS_KEY` | Secret | Required now | sidecar, connector-zalo | R2 → Manage API tokens (S3 compatible) | `a1b2…` |
+| `NX_S3_SECRET_KEY` | Secret | Required now | sidecar, connector-zalo | Cùng bước tạo access key | chuỗi 64 hex |
 | `NX_BOOTSTRAP_OWNER_PASSWORD` | Secret | Required now | host (bootstrap tổ chức đầu tiên) | Tự đặt, mạnh; đổi sau lần đăng nhập đầu | 16+ ký tự |
 | `NX_OMNI_SECRET_KEY` | Secret | Reserved (omnichannel) | connector-zalo, connector-messenger | `openssl rand -base64 32` (32 byte ngẫu nhiên) | base64 44 ký tự |
 | `FACEBOOK_APP_SECRET` | Secret | Reserved (omnichannel) | sidecar, connector-messenger | Meta for Developers → App settings → Basic | hex 32 ký tự |
@@ -110,11 +113,14 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `DEPLOY_SSH_USER` | Variable | Required now | deploy.yml | User trên host (thuộc nhóm `docker`) | `deploy` |
 | `DEPLOY_PATH` | Variable | Required now | deploy.yml | Thư mục stack trên host | `/opt/nx` |
 | `NX_SIDECAR_PUBLIC_URL` | Variable | Required now | host | URL công khai của sidecar qua tunnel | `https://files.example.com` |
-| `NX_S3_ENDPOINT` | Variable | Required now | sidecar | R2 → S3 API endpoint | `https://<account>.r2.cloudflarestorage.com` |
+| `NX_S3_ENDPOINT` | Variable | Required now | sidecar, connector-zalo | R2 → S3 API endpoint | `https://<account>.r2.cloudflarestorage.com` |
 | `NX_S3_PUBLIC_ENDPOINT` | Variable | Required now | sidecar | Endpoint mà client dùng cho presigned URL (có thể trùng endpoint) | `https://<account>.r2.cloudflarestorage.com` |
-| `NX_S3_BUCKET` | Variable | Required now | sidecar | Tên bucket private | `nx-staging` |
-| `NX_S3_REGION` | Variable | Required now | sidecar | R2: `auto` | `auto` |
-| `NX_S3_FORCE_PATH_STYLE` | Variable | Required now | sidecar | `true` cho SeaweedFS (self-host), `false`/`true` cho R2 theo endpoint | `true` |
+| `NX_S3_BUCKET` | Variable | Required now | sidecar, connector-zalo | Tên bucket private | `nx-staging` |
+| `NX_S3_REGION` | Variable | Required now | sidecar, connector-zalo | R2: `auto` | `auto` |
+| `NX_S3_FORCE_PATH_STYLE` | Variable | Required now | sidecar, connector-zalo | `true` cho SeaweedFS (self-host), `false`/`true` cho R2 theo endpoint | `true` |
+| `NX_S3_SSE` | Variable | Optional | connector-zalo | Header mã hóa phía server khi connector ghi media (ví dụ `AES256`); bỏ trống nếu bucket đã mã hóa mặc định | `AES256` |
+| `NX_ZALO_MEDIA_MAX_BYTES` | Variable | Optional | connector-zalo | Giới hạn kích thước một file media tải về/gửi đi (mặc định 25 MB = 26214400) | `26214400` |
+| `NX_ZALO_MEDIA_HOST_SUFFIXES` | Variable | Optional | connector-zalo | Danh sách hậu tố host CDN Zalo được phép tải media, phân tách bằng dấu phẩy (mặc định `zadn.vn,zdn.vn,zalo.me,zaloapp.com`) | `zadn.vn,zdn.vn,zalo.me,zaloapp.com` |
 | `NX_SELF_HOST_STORAGE` | Variable | Optional | deploy/remote-deploy.sh | `true` để bật compose profile `self-host-storage` (SeaweedFS); bỏ trống với R2 | `true` |
 | `NX_BOOTSTRAP_ORG_SLUG` | Variable | Required now | host | Slug tổ chức đầu tiên | `acme` |
 | `NX_BOOTSTRAP_ORG_NAME` | Variable | Required now | host | Tên hiển thị tổ chức | `Acme Corp` |

@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
@@ -13,9 +14,11 @@ using Nx.Application.Omnichannel;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
 using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
+using Nx.Domain.Storage;
 using Nx.Server.TestDoubles;
 using Xunit;
 
@@ -253,6 +256,80 @@ public sealed class OmnichannelServiceTests
         Assert.Empty(_realtime.Messages);
     }
 
+    [Theory]
+    [InlineData(StorageObjectPurpose.OmniMedia)]
+    [InlineData(StorageObjectPurpose.ChatAttachment)]
+    public async Task SendReply_ImageAttachment_IsAcceptedWithoutBody_AndQueuedWithTheObject(StorageObjectPurpose purpose)
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        RequestContext agent = Ctx(s_agent, Permissions.OmnichannelConversationHandle);
+        StorageObjectId media = this.SeedMedia(s_orgA, purpose, "image/png");
+
+        OmniAppendMessageResult result = await service
+            .SendReplyAsync(agent, new SendOmniReplyCommand(s_conversationId, Guid.CreateVersion7(), "   ", media.Value))
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, result.Status);
+        _ = Assert.Single(_store.OutboundJobs);
+        (_, OmniMessageRecord published) = Assert.Single(_realtime.Messages);
+        Assert.Equal(media.Value, published.AttachmentObjectId);
+        Assert.Equal("image/png", published.AttachmentContentType);
+        Assert.Equal(string.Empty, published.Body);
+    }
+
+    [Fact]
+    public async Task SendReply_ImageWithCaption_KeepsTheCaptionAsBody()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        RequestContext agent = Ctx(s_agent, Permissions.OmnichannelConversationHandle);
+        StorageObjectId media = this.SeedMedia(s_orgA, StorageObjectPurpose.ChatAttachment, "image/jpeg");
+
+        OmniAppendMessageResult result = await service
+            .SendReplyAsync(agent, new SendOmniReplyCommand(s_conversationId, Guid.CreateVersion7(), "bảng giá", media.Value))
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, result.Status);
+        (_, OmniMessageRecord published) = Assert.Single(_realtime.Messages);
+        Assert.Equal("bảng giá", published.Body);
+        Assert.Equal(media.Value, published.AttachmentObjectId);
+    }
+
+    [Fact]
+    public async Task SendReply_UnusableAttachment_IsInvalidWithoutSideEffects()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        RequestContext agent = Ctx(s_agent, Permissions.OmnichannelConversationHandle);
+        StorageObjectId foreign = this.SeedMedia(s_orgB, StorageObjectPurpose.OmniMedia, "image/png");
+        StorageObjectId notImage = this.SeedMedia(s_orgA, StorageObjectPurpose.ChatAttachment, "application/pdf");
+        StorageObjectId roomScoped = this.SeedMedia(s_orgA, StorageObjectPurpose.ChatAttachment, "image/png", RoomId.NewVersion7());
+        StorageObjectId pending = this.SeedMedia(s_orgA, StorageObjectPurpose.OmniMedia, "image/png", status: StorageObjectStatus.Pending);
+
+        OpStatus[] statuses =
+        [
+            .. new[] { foreign, notImage, roomScoped, pending }.Select(id => service
+                .SendReplyAsync(agent, new SendOmniReplyCommand(s_conversationId, Guid.CreateVersion7(), "hi", id.Value))
+                .GetAwaiter().GetResult().Status),
+        ];
+
+        Assert.All(statuses, static status => Assert.Equal(OpStatus.Invalid, status));
+        Assert.Empty(_store.OutboundJobs);
+        Assert.Empty(_realtime.Messages);
+    }
+
+    [Fact]
+    public async Task InternalNote_NeverCarriesMedia()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        RequestContext agent = Ctx(s_agent, Permissions.OmnichannelNoteWrite, Permissions.OmnichannelConversationRead);
+
+        OmniAppendMessageResult note = await service.AddInternalNoteAsync(agent, s_conversationId, Guid.CreateVersion7(), "ghi chú").ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, note.Status);
+        (_, OmniMessageRecord published) = Assert.Single(_realtime.Messages);
+        Assert.Null(published.AttachmentObjectId);
+        Assert.Empty(_store.OutboundJobs);
+    }
+
     [Fact]
     public async Task SendReply_ChannelAccountNotActive_IsUnavailable()
     {
@@ -440,6 +517,31 @@ public sealed class OmnichannelServiceTests
                 Action = AuditAction.MemberProvisioned,
                 CreatedAt = _time.GetUtcNow(),
             });
+
+    private StorageObjectId SeedMedia(
+        OrganizationId org,
+        StorageObjectPurpose purpose,
+        string contentType,
+        RoomId? room = null,
+        StorageObjectStatus status = StorageObjectStatus.Committed)
+    {
+        StorageObjectId id = StorageObjectId.NewVersion7();
+        _store.SeedMediaObject(new StorageObjectRecord
+        {
+            OrganizationId = org,
+            Id = id,
+            UploaderId = purpose == StorageObjectPurpose.OmniMedia ? default : s_agent,
+            RoomId = room,
+            Purpose = purpose,
+            ObjectKey = StorageDomainPolicy.BuildObjectKey(org, purpose, id),
+            OriginalFileName = "x.bin",
+            ContentType = contentType,
+            SizeBytes = 7,
+            Status = status,
+            CreatedAt = _time.GetUtcNow(),
+        });
+        return id;
+    }
 
     private ChannelAccountRecord Account(OrganizationId org, Guid id, string name)
         => new()

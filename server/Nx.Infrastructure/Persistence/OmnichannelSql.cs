@@ -313,6 +313,65 @@ internal static class OmnichannelSql
         WHERE j.organization_id = $1 AND j.id = $2;
         """;
 
+    // ---- Media re-hosting (migration 0008) ----
+
+    internal const string GetMediaObject = """
+        SELECT organization_id, id, uploader_id, room_id, purpose, object_key, original_file_name, content_type, size_bytes,
+               image_width, image_height, status, created_at, committed_at
+        FROM storage_object
+        WHERE organization_id = $1 AND id = $2 AND purpose IN (4, 5) AND status = 2;
+        """;
+
+    internal const string InsertOmniMediaObject = """
+        INSERT INTO storage_object (
+            organization_id, id, uploader_id, room_id, purpose, object_key, original_file_name, content_type, size_bytes,
+            image_width, image_height, status, created_at, committed_at)
+        VALUES ($1, $2, NULL, NULL, 5, $3, $4, $5, $6, $7, $8, 2, $9, $9)
+        ON CONFLICT (organization_id, id) DO NOTHING;
+        """;
+
+    internal const string GetContactAvatarState = """
+        SELECT c.id, c.avatar_source_hash
+        FROM omni_channel_identity AS i
+        JOIN omni_contact AS c
+          ON c.organization_id = i.organization_id AND c.id = i.contact_id
+        WHERE i.organization_id = $1 AND i.channel_account_id = $2 AND i.provider_user_id = $3;
+        """;
+
+    internal const string SetContactAvatar = """
+        UPDATE omni_contact AS c
+        SET avatar_object_id = o.id, avatar_source_hash = $4, updated_at = now()
+        FROM storage_object AS o
+        WHERE c.organization_id = $1 AND c.id = $2
+          AND o.organization_id = c.organization_id AND o.id = $3 AND o.purpose = 5 AND o.status = 2
+        RETURNING c.id;
+        """;
+
+    internal const string GetOutboundAttachment = """
+        SELECT o.object_key, o.original_file_name, o.content_type, o.size_bytes
+        FROM omni_outbound_job AS j
+        JOIN omni_message AS m
+          ON m.organization_id = j.organization_id AND m.id = j.message_id
+        JOIN storage_object AS o
+          ON o.organization_id = m.organization_id AND o.id = m.attachment_object_id
+        WHERE j.organization_id = $1 AND j.id = $2 AND o.status = 2;
+        """;
+
+    internal const string ListMediaReferences = """
+        SELECT c.channel_account_id, c.assignee_member_ids
+        FROM omni_message AS m
+        JOIN omni_conversation AS c
+          ON c.organization_id = m.organization_id AND c.id = m.conversation_id
+        WHERE m.organization_id = $1 AND m.attachment_object_id = $2
+        UNION
+        SELECT c.channel_account_id, c.assignee_member_ids
+        FROM omni_contact AS ct
+        JOIN omni_conversation AS c
+          ON c.organization_id = ct.organization_id AND c.contact_id = ct.id
+        WHERE ct.organization_id = $1 AND ct.avatar_object_id = $2
+        LIMIT 200;
+        """;
+
     internal const string CompleteOutboundJob = """
         UPDATE omni_outbound_job
         SET state = 3, provider_message_id = $3, last_error = '', updated_at = now()

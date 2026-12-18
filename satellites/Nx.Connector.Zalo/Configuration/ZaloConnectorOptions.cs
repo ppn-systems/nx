@@ -3,6 +3,7 @@
 
 using System;
 using System.Globalization;
+using Nx.Connector.Zalo.Media;
 
 namespace Nx.Connector.Zalo.Configuration;
 
@@ -35,6 +36,9 @@ internal sealed class ZaloConnectorOptions
 
     public TimeSpan SendMinInterval { get; init; } = TimeSpan.FromMilliseconds(1500);
 
+    /// <summary>Media re-hosting settings; <see langword="null"/> when <c>NX_S3_BUCKET</c> is not set (attachments then keep a placeholder).</summary>
+    public ZaloMediaOptions? Media { get; init; }
+
     /// <summary>Reads the options through <paramref name="lookup"/> (the process environment in production).</summary>
     public static ZaloConnectorOptions Load(Func<string, string?> lookup)
     {
@@ -57,15 +61,16 @@ internal sealed class ZaloConnectorOptions
             SweepInterval = TimeSpan.FromSeconds(ReadInt(lookup, "NX_ZALO_SWEEP_SECONDS", 30, 1)),
             MaxAccounts = ReadInt(lookup, "NX_ZALO_MAX_ACCOUNTS", 50, 1),
             SendMinInterval = TimeSpan.FromMilliseconds(ReadInt(lookup, "NX_ZALO_SEND_MIN_INTERVAL_MS", 1500, 0)),
+            Media = ZaloMediaOptions.Load(lookup),
         };
     }
 
-    private static string Require(Func<string, string?> lookup, string name)
+    internal static string Require(Func<string, string?> lookup, string name)
         => lookup(name) is { Length: > 0 } value
             ? value
             : throw new ZaloConfigurationException($"Required environment variable {name} is not set.");
 
-    private static int ReadInt(Func<string, string?> lookup, string name, int fallback, int minimum)
+    internal static int ReadInt(Func<string, string?> lookup, string name, int fallback, int minimum)
     {
         if (lookup(name) is not { Length: > 0 } text)
         {

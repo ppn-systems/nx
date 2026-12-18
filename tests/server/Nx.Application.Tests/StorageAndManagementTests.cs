@@ -19,10 +19,13 @@ using Nx.Application.Storage;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
+using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Storage;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
+using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Routing;
 using Nx.Domain.Storage;
 using Nx.Infrastructure.Storage;
 using Nx.Server.TestDoubles;
@@ -221,6 +224,168 @@ public sealed class StorageAndManagementTests
         Assert.Equal(OpStatus.Ok, afterClrStatus);
         Assert.Empty(afterClear);
     }
+
+    [Fact]
+    public async Task StorageService_OmniMediaUpload_IsRefusedForEveryone()
+    {
+        StorageService storage = new(_storageStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080");
+        RequestContext aliceCtx = CreateContext(_orgA, _alice, OrganizationRole.Owner, 101);
+
+        RequestObjectUploadOutcome upload = await storage.RequestUploadAsync(
+            aliceCtx,
+            new RequestObjectUploadCommand { Purpose = StorageObjectPurpose.OmniMedia, OriginalFileName = "a.png", ContentType = "image/png", SizeBytes = 10 },
+            CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Forbidden, upload.Status);
+        Assert.Null(await _storageStore.GetObjectAsync(_orgA, upload.ObjectId).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task StorageService_RoomlessChatAttachment_RequiresTheOmnichannelHandlePermission()
+    {
+        StorageService storage = new(_storageStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080");
+        RequestObjectUploadCommand command = new() { Purpose = StorageObjectPurpose.ChatAttachment, OriginalFileName = "a.png", ContentType = "image/png", SizeBytes = 10 };
+
+        RequestObjectUploadOutcome allowed = await storage
+            .RequestUploadAsync(WithPermissions(_orgA, _bob, Permissions.OmnichannelConversationHandle), command, CancellationToken.None)
+            .ConfigureAwait(true);
+        RequestObjectUploadOutcome denied = await storage
+            .RequestUploadAsync(WithPermissions(_orgA, _bob), command, CancellationToken.None)
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, allowed.Status);
+        Assert.NotEqual(OpStatus.Ok, denied.Status);
+        StorageObjectRecord? pending = await _storageStore.GetObjectAsync(_orgA, allowed.ObjectId).ConfigureAwait(true);
+        Assert.Null(pending!.RoomId);
+        Assert.Equal(StorageObjectPurpose.ChatAttachment, pending.Purpose);
+    }
+
+    [Fact]
+    public async Task StorageService_OmniMediaDownload_FollowsConversationVisibility()
+    {
+        Guid account = Guid.CreateVersion7();
+        Guid conversationId = Guid.CreateVersion7();
+        InMemoryOmnichannelStore omni = new();
+        InMemoryOmniRoutingStore routing = new(omni);
+        StorageObjectId photo = this.SeedOmniPhoto(omni, account, conversationId, assignee: _bob);
+        _ = await routing.SaveSettingsAsync(
+            _orgA,
+            RoutingSettings.CreateDefault(account) with { Visibility = VisibilityMode.AssignedOnly },
+            [],
+            resetCycle: false,
+            _alice).ConfigureAwait(true);
+        StorageService storage = new(
+            _storageStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", new OmniMediaAccess(omni, routing));
+        StorageService withoutAccess = new(_storageStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080");
+        MemberId stranger = MemberId.NewVersion7();
+        this.SeedMember(_orgA, stranger, "Stranger", OrganizationRole.Member);
+
+        RequestObjectDownloadOutcome assignee = await storage.RequestDownloadAsync(WithPermissions(_orgA, _bob, Permissions.OmnichannelConversationRead), photo).ConfigureAwait(true);
+        RequestObjectDownloadOutcome notAssigned = await storage.RequestDownloadAsync(WithPermissions(_orgA, stranger, Permissions.OmnichannelConversationRead), photo).ConfigureAwait(true);
+        RequestObjectDownloadOutcome supervisor = await storage
+            .RequestDownloadAsync(WithPermissions(_orgA, stranger, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign), photo)
+            .ConfigureAwait(true);
+        RequestObjectDownloadOutcome noReadPermission = await storage.RequestDownloadAsync(WithPermissions(_orgA, _bob), photo).ConfigureAwait(true);
+        RequestObjectDownloadOutcome otherOrg = await storage
+            .RequestDownloadAsync(WithPermissions(_orgB, _malloryB, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign), photo)
+            .ConfigureAwait(true);
+        RequestObjectDownloadOutcome notWired = await withoutAccess
+            .RequestDownloadAsync(WithPermissions(_orgA, _bob, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign), photo)
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, assignee.Status);
+        Assert.Equal("image/png", assignee.ContentType);
+        Assert.Equal(OpStatus.NotFound, notAssigned.Status);
+        Assert.Equal(OpStatus.Ok, supervisor.Status);
+        Assert.Equal(OpStatus.NotFound, noReadPermission.Status);
+        Assert.Equal(OpStatus.NotFound, otherOrg.Status);
+        Assert.Equal(OpStatus.NotFound, notWired.Status);
+    }
+
+    [Fact]
+    public async Task StorageService_UnreferencedOmniMedia_IsNotDownloadable()
+    {
+        InMemoryOmnichannelStore omni = new();
+        StorageObjectId orphan = StorageObjectId.NewVersion7();
+        omni.SeedMediaObject(this.NewOmniMedia(orphan));
+        StorageService storage = new(
+            _storageStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", new OmniMediaAccess(omni));
+
+        RequestObjectDownloadOutcome outcome = await storage
+            .RequestDownloadAsync(WithPermissions(_orgA, _bob, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign), orphan)
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.NotFound, outcome.Status);
+    }
+
+    private StorageObjectId SeedOmniPhoto(InMemoryOmnichannelStore omni, Guid account, Guid conversationId, MemberId assignee)
+    {
+        omni.SeedAccount(new ChannelAccountRecord
+        {
+            OrganizationId = _orgA,
+            Id = account,
+            Kind = ChannelKind.ZaloPersonal,
+            DisplayName = "Shop",
+            State = ChannelAccountState.Active,
+            CreatedByMemberId = _alice,
+        });
+        omni.SeedConversation(
+            new OmniConversationRecord
+            {
+                OrganizationId = _orgA,
+                Id = conversationId,
+                ChannelAccountId = account,
+                ContactId = Guid.CreateVersion7(),
+                ProviderThreadId = "thread",
+                State = ConversationState.Open,
+                AssigneeMemberIds = [assignee.Value],
+            },
+            "Khách");
+        StorageObjectId photo = StorageObjectId.NewVersion7();
+        omni.SeedMediaObject(this.NewOmniMedia(photo));
+        _ = omni.AppendOutboundMessageAsync(
+            _orgA, conversationId, Guid.CreateVersion7(), _alice, string.Empty, new OmniAttachment(photo.Value, "p.png", "image/png", 5)).GetAwaiter().GetResult();
+        return photo;
+    }
+
+    private StorageObjectRecord NewOmniMedia(StorageObjectId id)
+        => new()
+        {
+            OrganizationId = _orgA,
+            Id = id,
+            UploaderId = default,
+            Purpose = StorageObjectPurpose.OmniMedia,
+            ObjectKey = StorageDomainPolicy.BuildObjectKey(_orgA, StorageObjectPurpose.OmniMedia, id),
+            OriginalFileName = "p.png",
+            ContentType = "image/png",
+            SizeBytes = 5,
+            Status = StorageObjectStatus.Committed,
+            CreatedAt = _time.GetUtcNow(),
+        };
+
+    private static RequestContext WithPermissions(OrganizationId org, MemberId member, params string[] permissions)
+        => new()
+        {
+            OrganizationId = org,
+            MemberId = member,
+            ConnectionKey = 1,
+            Permissions = EffectivePermissionSet.FromDefinitions(
+            [
+                new OrganizationRoleDefinition
+                {
+                    OrganizationId = org,
+                    Id = RoleId.NewVersion7(),
+                    Slug = "test",
+                    DisplayName = "Test",
+                    Priority = 10,
+                    AuthorityTier = Nalix.Abstractions.Security.PermissionLevel.USER,
+                    IsSystem = false,
+                    Permissions = [.. permissions],
+                    Inherits = [],
+                    CreatedAt = DateTimeOffset.UnixEpoch,
+                },
+            ]),
+        };
 
     private void SeedMember(OrganizationId orgId, MemberId memberId, string displayName, OrganizationRole role)
     {

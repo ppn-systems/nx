@@ -9,7 +9,7 @@ namespace Nx.Infrastructure.Omnichannel;
 /// Versioned JSON payload the Zalo connector writes into <c>omni_inbound_event.payload</c>.
 /// <c>Nx.Host</c> parses the same shape; raw provider JSON is never included.
 /// </summary>
-/// <param name="V">Payload schema version (currently 1).</param>
+/// <param name="V">Payload schema version 1 (provider attachment URLs) or 2 (re-hosted attachments, no provider URL).</param>
 /// <param name="ThreadId">Provider thread (conversation) identifier.</param>
 /// <param name="UidFrom">Provider uid of the sender.</param>
 /// <param name="DisplayName">Sender display name as reported by the provider.</param>
@@ -19,7 +19,7 @@ namespace Nx.Infrastructure.Omnichannel;
 /// <param name="TimestampMs">Provider timestamp in Unix milliseconds (0 when unknown).</param>
 /// <param name="IsSelf">True when the message was sent by the connected account itself.</param>
 /// <param name="Text">Message text; <see langword="null"/> when the content is not plain text.</param>
-/// <param name="Attachments">Provider attachment references (re-hosting happens in a later step).</param>
+/// <param name="Attachments">Attachments: provider references in version 1, re-hosted objects in version 2.</param>
 public sealed record ZaloInboundPayload(
     int V,
     string ThreadId,
@@ -33,8 +33,20 @@ public sealed record ZaloInboundPayload(
     string? Text,
     IReadOnlyList<ZaloInboundAttachment> Attachments);
 
-/// <summary>One provider attachment reference carried by <see cref="ZaloInboundPayload"/>.</summary>
-/// <param name="Url">Provider URL.</param>
+/// <summary>
+/// One attachment carried by <see cref="ZaloInboundPayload"/>. Version 1 carries <paramref name="Url"/> only; version 2 carries
+/// <paramref name="ObjectId"/>, <paramref name="ContentType"/> and <paramref name="SizeBytes"/> and an empty (omitted) <paramref name="Url"/>.
+/// </summary>
+/// <param name="Url">Provider URL (version 1 only; always empty in version 2 because provider URLs carry tokens and expire).</param>
 /// <param name="FileName">Provider file name.</param>
-/// <param name="Type">Provider attachment type (for example <c>chat.photo</c>).</param>
-public sealed record ZaloInboundAttachment(string Url, string FileName, string Type);
+/// <param name="Type">Provider attachment type (for example <c>chat.photo</c>); kept even when re-hosting failed.</param>
+/// <param name="ObjectId">Committed <c>OmniMedia</c> storage object (version 2), or <see cref="System.Guid.Empty"/> when re-hosting failed.</param>
+/// <param name="ContentType">Sniffed MIME type of the stored object (version 2).</param>
+/// <param name="SizeBytes">Stored size in bytes (version 2).</param>
+public sealed record ZaloInboundAttachment(
+    string Url,
+    string FileName,
+    string Type,
+    System.Guid ObjectId = default,
+    string ContentType = "",
+    long SizeBytes = 0);
