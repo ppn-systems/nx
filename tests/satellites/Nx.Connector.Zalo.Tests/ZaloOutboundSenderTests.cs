@@ -64,6 +64,18 @@ public sealed class ZaloOutboundSenderTests
     }
 
     [Fact]
+    public async Task TransportFailure_SchedulesRetry_AndDoesNotStrandTheBatch()
+    {
+        OutboundJobRecord job = this.QueueJob(attempts: 1, attachment: null);
+        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new System.Net.Http.HttpRequestException("down"));
+
+        await _sender.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+
+        _ = _store.Received(1).FailOutboundJobAsync(_org, job.Id, "transport_error", _time.GetUtcNow().AddSeconds(30), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task ZaloFailure_AfterFourAttempts_FailsPermanently()
     {
         OutboundJobRecord job = this.QueueJob(attempts: 4, attachment: null);

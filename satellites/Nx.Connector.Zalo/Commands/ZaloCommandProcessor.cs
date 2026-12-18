@@ -256,7 +256,16 @@ internal sealed class ZaloCommandProcessor
         byte[] blob = _protector.Protect(command.OrganizationId, accountId, confirmed);
         await _store.SaveSessionMaterialAsync(command.OrganizationId, accountId, blob, confirmed.Uid, accountName, ct).ConfigureAwait(false);
         await _store.SetChannelAccountStateAsync(command.OrganizationId, accountId, ChannelAccountState.Connecting, relogin ? "relogin" : string.Empty, ct).ConfigureAwait(false);
-        _ = await _runtimes.StartAsync(command.OrganizationId, accountId, relogin, ct).ConfigureAwait(false);
+        bool started = await _runtimes.StartAsync(command.OrganizationId, accountId, relogin, ct).ConfigureAwait(false);
+        if (!started)
+        {
+            // Material is stored; the supervisor sweep retries the start while the account stays connecting.
+            await this.FinishAsync(
+                command,
+                ConnectorCommandState.Failed,
+                new ConnectorCommandResultPayload("failed", null, 0, accountId, accountName, "listener_unavailable")).ConfigureAwait(false);
+            return;
+        }
 
         await this.FinishAsync(
             command,
@@ -284,6 +293,13 @@ internal sealed class ZaloCommandProcessor
         if (command.ChannelAccountId is not { } accountId)
         {
             await this.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "account_required")).ConfigureAwait(false);
+            return;
+        }
+
+        // Fail closed: the account must belong to the command's organization before anything is stopped.
+        if (await _store.GetChannelAccountAsync(command.OrganizationId, accountId, ct).ConfigureAwait(false) is null)
+        {
+            await this.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "account_not_found")).ConfigureAwait(false);
             return;
         }
 

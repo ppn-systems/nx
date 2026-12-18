@@ -21,6 +21,7 @@ using Zalo.Net.Contracts;
 namespace Nx.Connector.Zalo.Tests;
 
 [Collection(PostgresTestGroup.Name)]
+[Trait("Category", "Integration")]
 public sealed class ZaloCommandProcessorTests : IDisposable
 {
     private readonly PostgresFixture _db;
@@ -112,6 +113,37 @@ public sealed class ZaloCommandProcessorTests : IDisposable
         Assert.Equal(ConnectorCommandState.Expired, command.State);
         Assert.DoesNotContain("qrImageBase64", command.ResultJson, StringComparison.Ordinal);
         Assert.Empty(await _db.Store.ListChannelAccountsAsync(org).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Disconnect_OfAnotherOrganizationsAccount_FailsAndStopsNothing()
+    {
+        OrganizationId orgA = await _db.SeedOrganizationAsync().ConfigureAwait(true);
+        OrganizationId orgB = await _db.SeedOrganizationAsync().ConfigureAwait(true);
+        Guid accountA = Guid.CreateVersion7();
+        _ = await _db.Store.UpsertChannelAccountAsync(TestData.Account(orgA, accountA)).ConfigureAwait(true);
+
+        ConnectorCommandRecord command = await this.RunCommandAsync(orgB, ConnectorCommandKind.DisconnectAccount, accountA).ConfigureAwait(true);
+
+        Assert.Equal(ConnectorCommandState.Failed, command.State);
+        Assert.Contains("account_not_found", command.ResultJson, StringComparison.Ordinal);
+        _ = _runtimes.DidNotReceiveWithAnyArgs().StopAsync(default, default);
+        ChannelAccountRecord? untouched = await _db.Store.GetChannelAccountAsync(orgA, accountA).ConfigureAwait(true);
+        Assert.Equal(ChannelAccountState.Active, untouched!.State);
+    }
+
+    [Fact]
+    public async Task QrLogin_WhenListenerCannotStart_ReportsFailedNotConnected()
+    {
+        OrganizationId org = await _db.SeedOrganizationAsync().ConfigureAwait(true);
+        this.FakeSuccessfulScan("uid-leased-elsewhere");
+        _ = _runtimes.StartAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(false);
+
+        ConnectorCommandRecord command = await this.RunCommandAsync(org, ConnectorCommandKind.StartQrLogin, null).ConfigureAwait(true);
+
+        Assert.Equal(ConnectorCommandState.Failed, command.State);
+        Assert.Contains("listener_unavailable", command.ResultJson, StringComparison.Ordinal);
+        Assert.DoesNotContain("qrImageBase64", command.ResultJson, StringComparison.Ordinal);
     }
 
     private void FakeSuccessfulScan(string uid)

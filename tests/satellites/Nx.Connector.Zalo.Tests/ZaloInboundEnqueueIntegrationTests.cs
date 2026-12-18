@@ -12,6 +12,7 @@ using Zalo.Net.Contracts;
 namespace Nx.Connector.Zalo.Tests;
 
 [Collection(PostgresTestGroup.Name)]
+[Trait("Category", "Integration")]
 public sealed class ZaloInboundEnqueueIntegrationTests
 {
     private readonly PostgresFixture _db;

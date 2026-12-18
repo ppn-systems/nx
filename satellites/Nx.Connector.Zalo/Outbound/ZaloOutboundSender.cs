@@ -4,6 +4,8 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.IO;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -119,6 +121,12 @@ internal sealed class ZaloOutboundSender
         {
             _lastSend[job.ChannelAccountId] = _time.GetUtcNow();
             await this.FailAsync(organizationId, job, "zalo_api_error", true, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TimeoutException or IOException)
+        {
+            // Transport failures take the same retry schedule; the job must never stay claimed.
+            _lastSend[job.ChannelAccountId] = _time.GetUtcNow();
+            await this.FailAsync(organizationId, job, "transport_error", true, ct).ConfigureAwait(false);
         }
     }
 
