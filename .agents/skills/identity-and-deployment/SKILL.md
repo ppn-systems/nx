@@ -113,3 +113,4 @@ Client connects directly to WebSocket (`wss://host/ws/` or loopback `ws://`)
 - `Nalix.SDK` `TransportOptions.ServerPublicKey` (hex X25519) pins identity; `AllowTofu` defaults to `true`.
 - `IConnection.Level` (`PermissionLevel`) is the coarse authority used by `PermissionMiddleware`.
 - `SessionHandlers` resume tokens are single-use (atomic consume). Activation-proof signature algorithm: **ECDSA P-256 (`ECDsa` + SHA-256)** from .NET BCL (Native AOT-safe across server and all 4 client platforms).
+- Browser WebSocket origins: set `NX_WS_ALLOWED_ORIGINS` (comma-separated exact origins, no wildcard, `http` only for loopback) on `Nx.Host`; native clients send no `Origin` and stay accepted; it is a Variable, not a Secret (`docs/deploy/admin-portal.md`).

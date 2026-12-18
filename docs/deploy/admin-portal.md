@@ -23,9 +23,15 @@ Triển khai **chỉ chạy tay**: workflow `.github/workflows/deploy-admin.yml`
 
 ## Cho phép origin của cổng quản trị
 
-Trình duyệt gửi header `Origin` (ví dụ `https://admin-staging.example.com`) khi nâng cấp WebSocket. Nalix có `NetworkWebSocketOptions.AllowedOrigins` để giới hạn origin, **không bao giờ dùng wildcard**; mỗi environment chỉ nên cho phép đúng origin của cổng quản trị tương ứng.
+Trình duyệt gửi header `Origin` (ví dụ `https://admin-staging.example.com`) khi nâng cấp WebSocket, và bất kỳ trang web nào cũng có thể mở WebSocket tới `Nx.Host`. Đặt biến môi trường `NX_WS_ALLOWED_ORIGINS` của `Nx.Host` để chỉ cho phép đúng origin của cổng quản trị.
 
-**Hiện trạng:** `Nx.Host` chưa có biến môi trường hay khóa cấu hình nào để đặt danh sách này. `server/Nx.Host/Startup.cs` chỉ cấu hình `Host`, `Port` và `Path` cho `NetworkWebSocketOptions`, và `HostOptions` chỉ đọc `NX_WS_HOST`, `NX_WS_PORT`, `NX_WS_PATH`. Vì vậy chưa thể ghi tên biến cần đặt, cũng chưa có Variable tương ứng trong `secrets-and-variables.md`. Việc này được theo dõi bằng issue `blocked` “Nx.Host cannot configure allowed WebSocket origins”. Khi `Nx.Host` có cài đặt này, tài liệu sẽ được bổ sung tên biến, giá trị ví dụ cho staging và production.
+- `NX_WS_ALLOWED_ORIGINS` là **Variable, không phải Secret** (origin là giá trị công khai). Biến này được truyền qua `deploy/.env.example` và `deploy/docker-compose.yml` cho service host.
+- Giá trị là danh sách phân tách bằng dấu phẩy gồm các origin chính xác dạng `scheme://host[:port]`, **phải đúng origin của site Cloudflare Pages** (không có đường dẫn, query hay fragment; dấu `/` cuối được bỏ qua).
+  - Staging: `NX_WS_ALLOWED_ORIGINS=https://admin-staging.example.com`
+  - Production: `NX_WS_ALLOWED_ORIGINS=https://admin.example.com`
+- **Wildcard bị từ chối**: `*` hoặc bất kỳ mục nào chứa `*` làm `Nx.Host` không khởi động được, thông báo lỗi nêu tên biến. `http` chỉ được chấp nhận cho `localhost`, `127.0.0.1` và `[::1]`.
+- Ứng dụng native (desktop, mobile) không gửi `Origin` nên vẫn kết nối bình thường khi danh sách không rỗng.
+- Để trống nghĩa là không kiểm tra origin; ở `Production`/`Staging`, `Nx.Host` ghi một cảnh báo khi khởi động nhắc rằng trình duyệt từ mọi origin đều được chấp nhận cho tới khi đặt biến này.
 
 ## Chạy workflow
 
