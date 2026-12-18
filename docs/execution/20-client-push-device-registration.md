@@ -36,6 +36,10 @@
 > - `tests/server/Nx.Server.TestDoubles/**`
 > - `tests/app/Nx.Socket.Tests/**`
 > - `tests/app/Nx.UI.Tests/PushRegistration*Tests.cs`
+> - `ui/Nx.UI.Core/Abstractions/**`
+> - `ui/Nx.UI.ViewModels/Shell/AppShellViewModel.cs`
+> - `server/Nx.Application/Identity/MemberAccountService.cs`
+> - `tests/server/Nx.Application.Tests/StandaloneAuthAndRbacTests.cs`
 > - `docs/execution/20-client-push-device-registration.md`
 
 ## Context
