@@ -34,7 +34,7 @@ public sealed class HeadlessWorkspaceViewTests
     [Fact]
     public async Task RenderedViews_DarkLightMobileAndOmnichannel_AndVietnameseImeGuard_WorkCorrectly()
     {
-        using HeadlessUnitTestSession session = HeadlessUnitTestSession.StartNew(typeof(HeadlessTestApp));
+        HeadlessUnitTestSession session = SharedHeadlessSession.Instance;
 
         _ = await session.Dispatch(
             async () =>

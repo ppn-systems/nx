@@ -146,7 +146,7 @@ public sealed class MessageActionsAndMentionTests
     [Trait("Category", "Headless")]
     public async Task MessageBubblesShareAndDetailsModals_RenderWithoutBindingErrors()
     {
-        using HeadlessUnitTestSession headless = HeadlessUnitTestSession.StartNew(typeof(HeadlessTestApp));
+        HeadlessUnitTestSession headless = SharedHeadlessSession.Instance;
         _ = await headless.Dispatch(
             async () =>
             {
@@ -326,7 +326,7 @@ public sealed class MessageActionsAndMentionTests
     [Fact]
     public async Task RichMessageTextControl_AndSharedLinks_ClickOpensExternalUri_WhilePlainTextDoesNot()
     {
-        using HeadlessUnitTestSession session = HeadlessUnitTestSession.StartNew(typeof(HeadlessTestApp));
+        HeadlessUnitTestSession session = SharedHeadlessSession.Instance;
 
         _ = await session.Dispatch(
             async () =>

@@ -63,6 +63,8 @@ jobs:
       - name: Build server, satellites, and desktop
         shell: pwsh
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $ErrorActionPreference = 'Stop'
           dotnet build server/Nx.Host/Nx.Host.csproj -c Release
           dotnet build satellites/Nx.Sidecar/Nx.Sidecar.csproj -c Release
           dotnet build satellites/Nx.Connector.Zalo/Nx.Connector.Zalo.csproj -c Release
@@ -72,6 +74,7 @@ jobs:
       - name: Run unit, architecture, contract, and UI tests
         shell: pwsh
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           $ErrorActionPreference = 'Stop'
           $filterArgs = if ('${{ matrix.os }}' -eq 'windows-latest') { @('--filter', 'Category!=Integration') } else { @() }
           dotnet test tests/architecture/Nx.Architecture.Tests/Nx.Architecture.Tests.csproj -c Release --verbosity minimal
@@ -85,6 +88,8 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         shell: pwsh
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $ErrorActionPreference = 'Stop'
           dotnet publish server/Nx.Host/Nx.Host.csproj -c Release -r linux-x64
           dotnet publish satellites/Nx.Sidecar/Nx.Sidecar.csproj -c Release -r linux-x64
           dotnet publish satellites/Nx.Connector.Messenger/Nx.Connector.Messenger.csproj -c Release -r linux-x64
