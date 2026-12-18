@@ -577,7 +577,7 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
     public async Task PublishOmniContactChangedAsync(
         OrganizationId organizationId,
         OmniContactProfile contact,
-        IReadOnlyList<OmniInboxRow> conversations,
+        IReadOnlyList<OmniConversationSummary> conversations,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(contact);
@@ -595,7 +595,7 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
 
             for (int i = 0; i < conversations.Count; i++)
             {
-                OmniAudience audience = await this.ResolveAudienceAsync(organizationId, conversations[i].Summary.Conversation.Id, ct).ConfigureAwait(false);
+                OmniAudience audience = await this.ResolveAudienceAsync(organizationId, conversations[i].Conversation.Id, ct).ConfigureAwait(false);
                 await this.FanOutOmniAsync(organizationId, audience, contactLease.Value, ct).ConfigureAwait(false);
 
                 using PacketScope<ConversationChangedEvent> lease = PacketFactory<ConversationChangedEvent>.Acquire();

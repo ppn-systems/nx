@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Contracts.Common;
+using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Inbox;
 
 namespace Nx.Abstractions.Omnichannel;
@@ -19,7 +20,7 @@ namespace Nx.Abstractions.Omnichannel;
 /// <param name="NextCursorConversationId">Cursor conversation of the last row, or <see cref="Guid.Empty"/>.</param>
 public readonly record struct OmniInboxQueryResult(
     OpStatus Status,
-    IReadOnlyList<OmniInboxRow> Rows,
+    IReadOnlyList<OmniConversationSummary> Rows,
     bool HasMore,
     long NextCursorSortKeyUnixMs,
     Guid NextCursorConversationId);

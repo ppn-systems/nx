@@ -59,13 +59,12 @@ public interface IOmnichannelRealtimeNotifier
         CancellationToken ct = default);
 
     /// <summary>
-    /// Publishes a changed contact (name or phone) and, for each of its conversations, the conversation with the
-    /// inbox-only fields filled in, honouring per-connection visibility. The phone is personal data and only reaches
+    /// Publishes a changed contact (name or phone) and, for each of its conversations, the conversation honouring per-connection visibility. The phone is personal data and only reaches
     /// connections allowed to see at least one of the contact's conversations.
     /// </summary>
     Task PublishOmniContactChangedAsync(
         OrganizationId organizationId,
         OmniContactProfile contact,
-        IReadOnlyList<OmniInboxRow> conversations,
+        IReadOnlyList<OmniConversationSummary> conversations,
         CancellationToken ct = default);
 }

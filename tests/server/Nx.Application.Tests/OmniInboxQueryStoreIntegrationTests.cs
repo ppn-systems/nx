@@ -234,20 +234,20 @@ public sealed class OmniInboxQueryStoreIntegrationTests : IAsyncLifetime
         Fixture f = await this.SeedFixtureAsync("rows").ConfigureAwait(true);
 
         OmniInboxPage page = await _query!.QueryAsync(f.Org, s_m1, false, new OmniInboxQuery(), 0, Guid.Empty, 50).ConfigureAwait(true);
-        Dictionary<Guid, OmniInboxRow> rows = page.Rows.ToDictionary(static r => r.Summary.Conversation.Id);
+        Dictionary<Guid, OmniConversationSummary> rows = page.Rows.ToDictionary(static r => r.Conversation.Id);
 
         Assert.True(rows[f.C3].HasPhone);
         Assert.False(rows[f.C1].HasPhone);
         Assert.Equal(At(2), rows[f.C2].LastOutboundAt);
         Assert.Null(rows[f.C1].LastOutboundAt);
-        Assert.Null(rows[f.C2].Summary.Conversation.WaitingSince);
-        Assert.Equal(At(0), rows[f.C1].Summary.Conversation.WaitingSince);
-        Assert.Equal(2, rows[f.C1].Summary.TagIds.Count);
-        _ = Assert.Single(rows[f.C3].Summary.TagIds);
+        Assert.Null(rows[f.C2].Conversation.WaitingSince);
+        Assert.Equal(At(0), rows[f.C1].Conversation.WaitingSince);
+        Assert.Equal(2, rows[f.C1].TagIds.Count);
+        _ = Assert.Single(rows[f.C3].TagIds);
 
-        IReadOnlyList<OmniInboxRow> byId = await _query.GetRowsAsync(f.Org, MemberId.Empty, [f.C3, Guid.CreateVersion7()]).ConfigureAwait(true);
-        OmniInboxRow single = Assert.Single(byId);
-        Assert.Equal(f.C3, single.Summary.Conversation.Id);
+        IReadOnlyList<OmniConversationSummary> byId = await _query.GetRowsAsync(f.Org, MemberId.Empty, [f.C3, Guid.CreateVersion7()]).ConfigureAwait(true);
+        OmniConversationSummary single = Assert.Single(byId);
+        Assert.Equal(f.C3, single.Conversation.Id);
         Assert.True(single.HasPhone);
     }
 
@@ -275,10 +275,10 @@ public sealed class OmniInboxQueryStoreIntegrationTests : IAsyncLifetime
         for (int guard = 0; guard < 20; guard++)
         {
             OmniInboxPage page = await _query!.QueryAsync(org, s_m1, false, query, key, cursor, 7).ConfigureAwait(true);
-            seen.AddRange(page.Rows.Select(static r => r.Summary.Conversation.Id));
+            seen.AddRange(page.Rows.Select(static r => r.Conversation.Id));
             if (page.Rows.Count > 0)
             {
-                OmniConversationRecord last = page.Rows[^1].Summary.Conversation;
+                OmniConversationRecord last = page.Rows[^1].Conversation;
                 key = (sort == ConversationSort.WaitingLongest ? last.WaitingSince : last.LastMessageAt)!.Value.ToUnixTimeMilliseconds();
                 cursor = last.Id;
             }
@@ -324,10 +324,10 @@ public sealed class OmniInboxQueryStoreIntegrationTests : IAsyncLifetime
             s_m1).ConfigureAwait(true);
 
         OmniInboxPage agent = await _query!.QueryAsync(f.Org, s_m2, true, new OmniInboxQuery(), 0, Guid.Empty, 50).ConfigureAwait(true);
-        Assert.Equal(Set(f.C3, f.C4), [.. agent.Rows.Select(static r => r.Summary.Conversation.Id)]);
+        Assert.Equal(Set(f.C3, f.C4), [.. agent.Rows.Select(static r => r.Conversation.Id)]);
 
         OmniInboxPage assigned = await _query.QueryAsync(f.Org, s_m1, true, new OmniInboxQuery(), 0, Guid.Empty, 50).ConfigureAwait(true);
-        Assert.Equal(Set(f.C3, f.C4), [.. assigned.Rows.Select(static r => r.Summary.Conversation.Id)]);
+        Assert.Equal(Set(f.C3, f.C4), [.. assigned.Rows.Select(static r => r.Conversation.Id)]);
 
         OmniInboxPage manager = await _query.QueryAsync(f.Org, s_m2, false, new OmniInboxQuery(), 0, Guid.Empty, 50).ConfigureAwait(true);
         Assert.Equal(5, manager.Rows.Count);
@@ -412,6 +412,38 @@ public sealed class OmniInboxQueryStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ContactChanged_IsTrueOnlyWhenDetectionChangedThePhone_AndSummariesCarryHasPhone()
+    {
+        OrganizationId org = await this.SeedOrgAsync("contactchanged").ConfigureAwait(true);
+        Guid account = await this.NewAccountAsync(org).ConfigureAwait(true);
+
+        ApplyInboundResult none = await _store!.ApplyInboundMessageAsync(org, Inbound(account, "t1", "u1", "Lan", "m1", "chào shop", At(0))).ConfigureAwait(true);
+        Assert.False(none.ContactChanged);
+        Assert.False((await _store.GetConversationSummaryAsync(org, MemberId.Empty, none.ConversationId).ConfigureAwait(true))!.HasPhone);
+
+        ApplyInboundResult set = await _store.ApplyInboundMessageAsync(org, Inbound(account, "t1", "u1", "Lan", "m2", "gọi 0912 345 678", At(1))).ConfigureAwait(true);
+        Assert.True(set.ContactChanged);
+        OmniConversationSummary summary = (await _store.GetConversationSummaryAsync(org, MemberId.Empty, set.ConversationId).ConfigureAwait(true))!;
+        Assert.True(summary.HasPhone);
+        Assert.Contains(
+            await _store.ListConversationsForMemberAsync(org, MemberId.Empty, 10, false).ConfigureAwait(true),
+            r => r.Conversation.Id == set.ConversationId && r.HasPhone);
+
+        ApplyInboundResult same = await _store.ApplyInboundMessageAsync(org, Inbound(account, "t1", "u1", "Lan", "m3", "vẫn 0912345678", At(2))).ConfigureAwait(true);
+        Assert.False(same.ContactChanged);
+
+        Guid contact = (await _store.GetConversationAsync(org, set.ConversationId).ConfigureAwait(true))!.ContactId;
+        Assert.NotNull(await _query!.UpdateContactAsync(org, contact, null, "0377654321", At(3)).ConfigureAwait(true));
+        ApplyInboundResult agentSet = await _store.ApplyInboundMessageAsync(org, Inbound(account, "t1", "u1", "Lan", "m4", "số khác 0911222333", At(4))).ConfigureAwait(true);
+        Assert.False(agentSet.ContactChanged);
+
+        ApplyInboundResult self = await _store.ApplyInboundMessageAsync(
+            org,
+            Inbound(account, "t2", "u2", "Mai", "n1", "hotline 0911 222 333", At(5)) with { IsSelf = true }).ConfigureAwait(true);
+        Assert.False(self.ContactChanged);
+    }
+
+    [Fact]
     public async Task ContactName_OverrideWinsOverProviderName_ClearingRevertsToLatestProviderName()
     {
         OrganizationId org = await this.SeedOrgAsync("names").ConfigureAwait(true);
@@ -429,7 +461,7 @@ public sealed class OmniInboxQueryStoreIntegrationTests : IAsyncLifetime
         Assert.Equal("Anh An VIP", afterProvider.DisplayName);
         Assert.Equal("An Nguyen (Zalo)", afterProvider.ProviderDisplayName);
         Assert.Equal(Set(conversation), await this.SetAsync(org, new OmniInboxQuery { Text = "anh an vip" }).ConfigureAwait(true));
-        Assert.Equal("Anh An VIP", (await _query.GetRowsAsync(org, MemberId.Empty, [conversation]).ConfigureAwait(true))[0].Summary.ContactDisplayName);
+        Assert.Equal("Anh An VIP", (await _query.GetRowsAsync(org, MemberId.Empty, [conversation]).ConfigureAwait(true))[0].ContactDisplayName);
 
         OmniContactProfile cleared = (await _query.UpdateContactAsync(org, contact, null, null, At(3)).ConfigureAwait(true))!;
         Assert.Equal("An Nguyen (Zalo)", cleared.DisplayName);
@@ -555,7 +587,7 @@ public sealed class OmniInboxQueryStoreIntegrationTests : IAsyncLifetime
     private async Task<List<Guid>> IdsAsync(OrganizationId org, OmniInboxQuery query, MemberId? caller = null)
     {
         OmniInboxPage page = await _query!.QueryAsync(org, caller ?? s_m1, false, query, 0, Guid.Empty, 100).ConfigureAwait(false);
-        return [.. page.Rows.Select(static r => r.Summary.Conversation.Id)];
+        return [.. page.Rows.Select(static r => r.Conversation.Id)];
     }
 
     private async Task<HashSet<Guid>> SetAsync(OrganizationId org, OmniInboxQuery query, MemberId? caller = null)

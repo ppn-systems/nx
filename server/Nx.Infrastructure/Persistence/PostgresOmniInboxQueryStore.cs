@@ -81,7 +81,7 @@ public sealed class PostgresOmniInboxQueryStore : IOmniInboxQueryStore
             Add(cmd, cursorConversationId);                     // $17
             Add(cmd, limit + 1);                                // $18
 
-            List<OmniInboxRow> rows = await ReadRowsAsync(cmd, ct).ConfigureAwait(false);
+            List<OmniConversationSummary> rows = await ReadRowsAsync(cmd, ct).ConfigureAwait(false);
             bool hasMore = rows.Count > limit;
             if (hasMore)
             {
@@ -93,7 +93,7 @@ public sealed class PostgresOmniInboxQueryStore : IOmniInboxQueryStore
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<OmniInboxRow>> GetRowsAsync(
+    public async Task<IReadOnlyList<OmniConversationSummary>> GetRowsAsync(
         OrganizationId organizationId,
         MemberId memberId,
         IReadOnlyList<Guid> conversationIds,
@@ -196,18 +196,15 @@ public sealed class PostgresOmniInboxQueryStore : IOmniInboxQueryStore
         }
     }
 
-    private static async Task<List<OmniInboxRow>> ReadRowsAsync(NpgsqlCommand cmd, CancellationToken ct)
+    private static async Task<List<OmniConversationSummary>> ReadRowsAsync(NpgsqlCommand cmd, CancellationToken ct)
     {
-        List<OmniInboxRow> rows = [];
+        List<OmniConversationSummary> rows = [];
         NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
         await using (reader.ConfigureAwait(false))
         {
             while (await reader.ReadAsync(ct).ConfigureAwait(false))
             {
-                OmniConversationSummary summary = await OmnichannelDataReaderMapper.ReadSummaryAsync(reader, ct).ConfigureAwait(false);
-                bool hasPhone = reader.GetBoolean(21);
-                DateTimeOffset? lastOutbound = await reader.ReadNullableDateTimeOffsetAsync(22, ct).ConfigureAwait(false);
-                rows.Add(new OmniInboxRow(summary, hasPhone, lastOutbound));
+                rows.Add(await OmnichannelDataReaderMapper.ReadSummaryAsync(reader, ct).ConfigureAwait(false));
             }
         }
 

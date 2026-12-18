@@ -127,29 +127,12 @@ internal static class OmnichannelWireMapper
             LastInboundAtUnixMs = c.LastInboundAt?.ToUnixTimeMilliseconds() ?? 0,
             TagIds = tagIds,
             WaitingSinceUnixMs = c.WaitingSince?.ToUnixTimeMilliseconds() ?? 0,
+            HasPhone = summary.HasPhone,
+            LastOutboundAtUnixMs = summary.LastOutboundAt?.ToUnixTimeMilliseconds() ?? 0,
         };
     }
 
-    /// <summary>Maps an inbox row, filling the inbox-only <c>HasPhone</c> and <c>LastOutboundAtUnixMs</c> fields.</summary>
-    public static ConversationWire ToWire(OmniInboxRow row)
-    {
-        ArgumentNullException.ThrowIfNull(row);
-        ConversationWire wire = ToWire(row.Summary);
-        wire.HasPhone = row.HasPhone;
-        wire.LastOutboundAtUnixMs = row.LastOutboundAt?.ToUnixTimeMilliseconds() ?? 0;
-        return wire;
-    }
-
-    /// <summary>Maps an inbox row for an organization-wide push (per-member read state is sent as zero).</summary>
-    public static ConversationWire ToGroupEventWire(OmniInboxRow row)
-    {
-        ConversationWire wire = ToWire(row);
-        wire.LastReadSeq = 0;
-        wire.UnreadCount = 0;
-        return wire;
-    }
-
-    public static ConversationWire[] ToWire(IReadOnlyList<OmniInboxRow> rows)
+    public static ConversationWire[] ToWire(IReadOnlyList<OmniConversationSummary> rows)
     {
         ArgumentNullException.ThrowIfNull(rows);
         ConversationWire[] result = new ConversationWire[rows.Count];
@@ -234,18 +217,6 @@ internal static class OmnichannelWireMapper
         wire.LastReadSeq = 0;
         wire.UnreadCount = 0;
         return wire;
-    }
-
-    public static ConversationWire[] ToWire(IReadOnlyList<OmniConversationSummary> summaries)
-    {
-        ArgumentNullException.ThrowIfNull(summaries);
-        ConversationWire[] result = new ConversationWire[summaries.Count];
-        for (int i = 0; i < result.Length; i++)
-        {
-            result[i] = ToWire(summaries[i]);
-        }
-
-        return result;
     }
 
     public static RoutingSettingsWire ToWire(RoutingSettings settings, IReadOnlyList<RoutingAgent> agents)

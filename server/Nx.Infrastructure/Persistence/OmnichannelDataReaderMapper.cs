@@ -73,6 +73,8 @@ internal static class OmnichannelDataReaderMapper
             UnreadCount = reader.GetInt32(15),
             LastMessagePreview = reader.GetString(16),
             TagIds = await reader.GetFieldValueAsync<Guid[]>(20, ct).ConfigureAwait(false),
+            HasPhone = reader.GetBoolean(21),
+            LastOutboundAt = await reader.ReadNullableDateTimeOffsetAsync(22, ct).ConfigureAwait(false),
         };
     }
 

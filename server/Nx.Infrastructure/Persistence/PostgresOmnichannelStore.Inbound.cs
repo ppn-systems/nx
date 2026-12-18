@@ -209,6 +209,7 @@ public sealed partial class PostgresOmnichannelStore
                 _ = await update.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
+            bool contactChanged = false;
             if (!input.IsSelf)
             {
                 using (NpgsqlCommand profile = new(OmnichannelSql.UpdateIdentityProfile, session.Connection, session.Transaction))
@@ -239,12 +240,12 @@ public sealed partial class PostgresOmnichannelStore
                     Add(phone, contactId);
                     Add(phone, detectedPhone);
                     Add(phone, now);
-                    _ = await phone.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                    contactChanged = await phone.ExecuteNonQueryAsync(ct).ConfigureAwait(false) > 0;
                 }
             }
 
             await session.CommitAsync(ct).ConfigureAwait(false);
-            return new ApplyInboundResult(true, conversationId, seq, messageId);
+            return new ApplyInboundResult(true, conversationId, seq, messageId, contactChanged);
         }
     }
 

@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Inbox;
 
 namespace Nx.Abstractions.Persistence;
@@ -32,8 +33,8 @@ public interface IOmniInboxQueryStore
         int limit,
         CancellationToken ct = default);
 
-    /// <summary>Gets inbox rows (summary plus phone and outbound clock) for specific conversations; unknown ids are omitted.</summary>
-    Task<IReadOnlyList<OmniInboxRow>> GetRowsAsync(
+    /// <summary>Gets inbox rows  for specific conversations; unknown ids are omitted.</summary>
+    Task<IReadOnlyList<OmniConversationSummary>> GetRowsAsync(
         OrganizationId organizationId,
         MemberId memberId,
         IReadOnlyList<Guid> conversationIds,

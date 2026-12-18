@@ -403,7 +403,7 @@ internal static class OmnichannelSql
                          ORDER BY pm.seq DESC
                          LIMIT 1), ''),
                c.waiting_since, c.previous_assignee_member_ids, c.escalation_count::int,
-               tg.tag_ids
+               tg.tag_ids, ct.phone_digits <> '', c.last_outbound_at
         FROM omni_conversation AS c
         CROSS JOIN LATERAL (
             SELECT COALESCE(array_agg(t.tag_id ORDER BY t.tag_id), ARRAY[]::uuid[]) AS tag_ids

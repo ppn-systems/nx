@@ -10,6 +10,7 @@ using Nx.Abstractions.Persistence;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Inbox;
 using Nx.Domain.Omnichannel.Routing;
 
 namespace Nx.Server.TestDoubles;
@@ -24,6 +25,7 @@ public sealed class InMemoryOmnichannelStore : IOmnichannelStore
     private readonly Dictionary<(OrganizationId OrgId, Guid Id), ChannelAccountRecord> _accounts = [];
     private readonly Dictionary<(OrganizationId OrgId, Guid Id), OmniConversationRecord> _conversations = [];
     private readonly Dictionary<(OrganizationId OrgId, Guid Id), string> _contactNames = [];
+    private readonly Dictionary<(OrganizationId OrgId, Guid Id), (string Phone, bool AgentSet)> _contactPhones = [];
     private readonly Dictionary<(OrganizationId OrgId, Guid ConversationId), List<OmniMessageRecord>> _messages = [];
     private readonly Dictionary<(OrganizationId OrgId, Guid ConversationId, MemberId MemberId), long> _reads = [];
     private readonly Dictionary<(OrganizationId OrgId, Guid Id), ConnectorCommandRecord> _commands = [];
@@ -307,7 +309,28 @@ public sealed class InMemoryOmnichannelStore : IOmnichannelStore
                 LastInboundAt = input.SentAt,
                 WaitingSince = conversation.WaitingSince ?? input.SentAt,
             };
-            return Task.FromResult(new ApplyInboundResult(true, conversation.Id, seq, message.Id));
+            bool contactChanged = false;
+            if (!input.IsSelf && VietnamesePhoneDetector.TryDetect(input.Body, out string phone))
+            {
+                (OrganizationId, Guid) key = (organizationId, conversation.ContactId);
+                bool known = _contactPhones.TryGetValue(key, out (string Phone, bool AgentSet) current);
+                if (!(known && current.AgentSet) && !(known && string.Equals(current.Phone, phone, StringComparison.Ordinal)))
+                {
+                    _contactPhones[key] = (phone, false);
+                    contactChanged = true;
+                }
+            }
+
+            return Task.FromResult(new ApplyInboundResult(true, conversation.Id, seq, message.Id, contactChanged));
+        }
+    }
+
+    /// <summary>Test hook: records an agent-entered phone so detection must not override it.</summary>
+    public void SetAgentPhone(OrganizationId organizationId, Guid contactId, string phone)
+    {
+        lock (_gate)
+        {
+            _contactPhones[(organizationId, contactId)] = (phone, true);
         }
     }
 
@@ -583,6 +606,7 @@ public sealed class InMemoryOmnichannelStore : IOmnichannelStore
             LastReadSeq = lastRead,
             UnreadCount = messages.Count(m => m.Direction == MessageDirection.Inbound && m.Seq > lastRead),
             LastMessagePreview = last is null ? string.Empty : last.Body[..Math.Min(120, last.Body.Length)],
+            HasPhone = _contactPhones.ContainsKey((conversation.OrganizationId, conversation.ContactId)),
         };
     }
 

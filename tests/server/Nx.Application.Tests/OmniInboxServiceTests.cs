@@ -179,10 +179,10 @@ public sealed class OmniInboxServiceTests
 
         Assert.Equal(OpStatus.Ok, await service.UpdateContactAsync(AdminCtx, contact, "Lan", "0912345678").ConfigureAwait(true));
 
-        (OrganizationId org, OmniContactProfile profile, IReadOnlyList<OmniInboxRow> rows) = Assert.Single(_realtime.ContactChanges);
+        (OrganizationId org, OmniContactProfile profile, IReadOnlyList<OmniConversationSummary> rows) = Assert.Single(_realtime.ContactChanges);
         Assert.Equal(s_org, org);
         Assert.Equal(contact, profile.Id);
-        Assert.Equal(conversation, Assert.Single(rows).Summary.Conversation.Id);
+        Assert.Equal(conversation, Assert.Single(rows).Conversation.Id);
     }
 
     [Fact]

@@ -30,6 +30,12 @@ public sealed record OmniConversationSummary
     /// <summary>Gets the first 120 characters of the last non-note message body.</summary>
     public string LastMessagePreview { get; init; } = string.Empty;
 
+    /// <summary>Gets a value indicating whether the contact has a phone number.</summary>
+    public bool HasPhone { get; init; }
+
+    /// <summary>Gets the UTC time of the latest agent or phone reply, or <see langword="null"/>.</summary>
+    public DateTimeOffset? LastOutboundAt { get; init; }
+
     /// <summary>Gets the ids of the active and archived tags currently applied to the conversation, ordered by id.</summary>
     public IReadOnlyList<Guid> TagIds { get; init; } = [];
 }

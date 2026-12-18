@@ -131,7 +131,7 @@ public sealed class OmniInboxService : IOmniInboxService
         Guid nextId = Guid.Empty;
         if (page.Rows.Count > 0)
         {
-            OmniConversationRecord last = page.Rows[^1].Summary.Conversation;
+            OmniConversationRecord last = page.Rows[^1].Conversation;
             DateTimeOffset? at = normalized.Sort == ConversationSort.WaitingLongest ? last.WaitingSince : last.LastMessageAt;
             nextKey = at?.ToUnixTimeMilliseconds() ?? 0;
             nextId = last.Id;
@@ -318,7 +318,7 @@ public sealed class OmniInboxService : IOmniInboxService
     {
         try
         {
-            IReadOnlyList<OmniInboxRow> rows = await _inbox
+            IReadOnlyList<OmniConversationSummary> rows = await _inbox
                 .GetRowsAsync(organizationId, MemberId.Empty, profile.ConversationIds, ct)
                 .ConfigureAwait(false);
             await _realtime.PublishOmniContactChangedAsync(organizationId, profile, rows, ct).ConfigureAwait(false);

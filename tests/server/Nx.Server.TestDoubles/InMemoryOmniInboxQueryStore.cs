@@ -82,7 +82,7 @@ public sealed class InMemoryOmniInboxQueryStore : IOmniInboxQueryStore
         IReadOnlyList<OmniConversationSummary> summaries = await _conversations
             .ListConversationsForMemberAsync(organizationId, memberId, limit + 1, applyVisibility, ct)
             .ConfigureAwait(false);
-        List<OmniInboxRow> rows = [.. summaries.Select(s => new OmniInboxRow(s, false, null))];
+        List<OmniConversationSummary> rows = [.. summaries];
         bool hasMore = rows.Count > limit;
         if (hasMore)
         {
@@ -93,14 +93,14 @@ public sealed class InMemoryOmniInboxQueryStore : IOmniInboxQueryStore
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<OmniInboxRow>> GetRowsAsync(
+    public async Task<IReadOnlyList<OmniConversationSummary>> GetRowsAsync(
         OrganizationId organizationId,
         MemberId memberId,
         IReadOnlyList<Guid> conversationIds,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(conversationIds);
-        List<OmniInboxRow> rows = [];
+        List<OmniConversationSummary> rows = [];
         for (int i = 0; i < conversationIds.Count; i++)
         {
             OmniConversationSummary? summary = await _conversations
@@ -108,7 +108,7 @@ public sealed class InMemoryOmniInboxQueryStore : IOmniInboxQueryStore
                 .ConfigureAwait(false);
             if (summary is not null)
             {
-                rows.Add(new OmniInboxRow(summary, false, null));
+                rows.Add(summary);
             }
         }
 
@@ -130,12 +130,27 @@ public sealed class InMemoryOmniInboxQueryStore : IOmniInboxQueryStore
             profile = _contacts.TryGetValue((organizationId, id), out OmniContactProfile? found) ? found : null;
         }
 
+        IReadOnlyList<OmniConversationRecord> all = await _conversations.ListConversationsAsync(organizationId, int.MaxValue, ct).ConfigureAwait(false);
         if (profile is null)
         {
-            return null;
+            // Contacts created by inbound processing are not seeded: derive a minimal profile from the conversation store.
+            OmniConversationRecord? owner = all.FirstOrDefault(c => c.ContactId == contactId);
+            if (owner is null)
+            {
+                return null;
+            }
+
+            OmniConversationSummary? summary = await _conversations
+                .GetConversationSummaryAsync(organizationId, MemberId.Empty, owner.Id, ct)
+                .ConfigureAwait(false);
+            profile = new OmniContactProfile
+            {
+                Id = contactId,
+                DisplayName = summary?.ContactDisplayName ?? string.Empty,
+                ProviderDisplayName = summary?.ContactDisplayName ?? string.Empty,
+            };
         }
 
-        IReadOnlyList<OmniConversationRecord> all = await _conversations.ListConversationsAsync(organizationId, int.MaxValue, ct).ConfigureAwait(false);
         return profile with { ConversationIds = [.. all.Where(c => c.ContactId == profile.Id).Select(static c => c.Id).Order()] };
     }
 

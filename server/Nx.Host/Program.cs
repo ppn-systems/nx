@@ -199,7 +199,8 @@ public static class Program
                     TimeProvider.System,
                     TimeSpan.FromSeconds(30),
                     loggerFactory.CreateLogger<OmnichannelInboundWorker>(),
-                    omniRoutingService);
+                    omniRoutingService,
+                    omniInboxQueryStore);
                 OmnichannelRoutingWorker routingWorker = new(
                     omnichannelStore,
                     omniRoutingService ?? throw new InvalidOperationException("The omnichannel routing service must be composed."),

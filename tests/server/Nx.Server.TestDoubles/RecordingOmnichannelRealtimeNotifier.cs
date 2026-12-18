@@ -28,10 +28,10 @@ public sealed class RecordingOmnichannelRealtimeNotifier : IOmnichannelRealtimeN
     private readonly List<(OrganizationId OrganizationId, IReadOnlyList<OmniTagRecord> Tags)> _tagCatalogs = [];
     private readonly List<(OrganizationId OrganizationId, Guid ConversationId, IReadOnlyList<Guid> TagIds)> _taggedConversations = [];
     private readonly List<(OrganizationId OrganizationId, QuickReplyScope Scope, MemberId? Owner)> _quickReplyChanges = [];
-    private readonly List<(OrganizationId OrganizationId, OmniContactProfile Contact, IReadOnlyList<OmniInboxRow> Conversations)> _contactChanges = [];
+    private readonly List<(OrganizationId OrganizationId, OmniContactProfile Contact, IReadOnlyList<OmniConversationSummary> Conversations)> _contactChanges = [];
 
     /// <summary>Gets the published contact changes.</summary>
-    public IReadOnlyList<(OrganizationId OrganizationId, OmniContactProfile Contact, IReadOnlyList<OmniInboxRow> Conversations)> ContactChanges
+    public IReadOnlyList<(OrganizationId OrganizationId, OmniContactProfile Contact, IReadOnlyList<OmniConversationSummary> Conversations)> ContactChanges
         => this.Snapshot(_contactChanges);
 
     /// <summary>Gets the published messages.</summary>
@@ -53,7 +53,7 @@ public sealed class RecordingOmnichannelRealtimeNotifier : IOmnichannelRealtimeN
     public Task PublishOmniContactChangedAsync(
         OrganizationId organizationId,
         OmniContactProfile contact,
-        IReadOnlyList<OmniInboxRow> conversations,
+        IReadOnlyList<OmniConversationSummary> conversations,
         CancellationToken ct = default)
     {
         lock (_gate)

@@ -12,6 +12,7 @@ using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Inbox;
 
 namespace Nx.Host.Omnichannel;
 
@@ -34,6 +35,7 @@ internal sealed class OmnichannelInboundWorker : IDisposable
     private readonly TimeSpan _sweepInterval;
     private readonly ILogger _logger;
     private readonly IOmniRoutingService? _routing;
+    private readonly IOmniInboxQueryStore? _inbox;
     private readonly SemaphoreSlim _gate = new(1, 1);
 
     /// <summary>Initializes a new <see cref="OmnichannelInboundWorker"/>.</summary>
@@ -44,7 +46,8 @@ internal sealed class OmnichannelInboundWorker : IDisposable
         TimeProvider time,
         TimeSpan sweepInterval,
         ILogger logger,
-        IOmniRoutingService? routing = null)
+        IOmniRoutingService? routing = null,
+        IOmniInboxQueryStore? inbox = null)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(listener);
@@ -60,6 +63,7 @@ internal sealed class OmnichannelInboundWorker : IDisposable
         _sweepInterval = sweepInterval;
         _logger = logger;
         _routing = routing;
+        _inbox = inbox;
     }
 
     /// <summary>Runs until <paramref name="ct"/> is cancelled.</summary>
@@ -172,6 +176,11 @@ internal sealed class OmnichannelInboundWorker : IDisposable
 
         await this.RouteAsync(organizationId, result, ct).ConfigureAwait(false);
         await this.PublishAsync(organizationId, result, ct).ConfigureAwait(false);
+        if (result.ContactChanged)
+        {
+            await this.PublishContactAsync(organizationId, result, ct).ConfigureAwait(false);
+        }
+
         return ProcessOutcome.Created;
     }
 
@@ -225,6 +234,43 @@ internal sealed class OmnichannelInboundWorker : IDisposable
         catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
         {
             _logger.RelayFailed(ex, "inbound_publish");
+        }
+    }
+
+    // Published once, after commit and after the message publish, only when this call changed the detected phone.
+    // Neither the phone nor any name reaches a log line.
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Realtime push is best-effort; clients converge through GetContact.")]
+    private async Task PublishContactAsync(OrganizationId organizationId, ApplyInboundResult result, CancellationToken ct)
+    {
+        if (_inbox is null)
+        {
+            return;
+        }
+
+        try
+        {
+            OmniConversationRecord? conversation = await _store
+                .GetConversationAsync(organizationId, result.ConversationId, ct)
+                .ConfigureAwait(false);
+            OmniContactProfile? contact = conversation is null
+                ? null
+                : await _inbox.GetContactAsync(organizationId, conversation.ContactId, ct).ConfigureAwait(false);
+            if (contact is null)
+            {
+                return;
+            }
+
+            IReadOnlyList<OmniConversationSummary> rows = await _inbox
+                .GetRowsAsync(organizationId, MemberId.Empty, contact.ConversationIds, ct)
+                .ConfigureAwait(false);
+            await _realtime.PublishOmniContactChangedAsync(organizationId, contact, rows, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
+        {
+            _logger.RelayFailed(ex, "inbound_contact_publish");
         }
     }
 

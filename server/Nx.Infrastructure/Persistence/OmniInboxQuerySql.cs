@@ -10,7 +10,7 @@ namespace Nx.Infrastructure.Persistence;
 /// </summary>
 internal static class OmniInboxQuerySql
 {
-    // Column order 0..20 matches OmnichannelDataReaderMapper.ReadSummaryAsync; 21 = has phone, 22 = last outbound time.
+    // Column order matches OmnichannelDataReaderMapper.ReadSummaryAsync (21 = has phone, 22 = last outbound time).
     private const string RowSelect = """
         SELECT c.organization_id, c.id, c.channel_account_id, c.contact_id, c.provider_thread_id, c.state, c.last_seq,
                c.last_message_at, c.last_inbound_at, c.assignee_member_ids, c.created_at, c.updated_at,
