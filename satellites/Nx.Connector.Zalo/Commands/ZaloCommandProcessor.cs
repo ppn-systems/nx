@@ -281,12 +281,10 @@ internal sealed class ZaloCommandProcessor
         }
 
         ZaloSessionMaterial confirmed = session.Material;
-        Guid accountId;
-        string accountName;
-        bool relogin = command.ChannelAccountId is not null;
-        if (command.ChannelAccountId is { } existingId)
+        ChannelAccountRecord? existing;
+        if (command.ChannelAccountId is { } targetId)
         {
-            ChannelAccountRecord? existing = await _store.GetChannelAccountAsync(command.OrganizationId, existingId, ct).ConfigureAwait(false);
+            existing = await _store.GetChannelAccountAsync(command.OrganizationId, targetId, ct).ConfigureAwait(false);
             if (existing is null)
             {
                 await this.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "account_not_found")).ConfigureAwait(false);
@@ -295,11 +293,23 @@ internal sealed class ZaloCommandProcessor
 
             if (!string.Equals(existing.ExternalAccountUid, confirmed.Uid, StringComparison.Ordinal))
             {
-                // Refuse a silent account swap: the new material is discarded and the stored one is left untouched.
-                await this.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "uid_mismatch")).ConfigureAwait(false);
+                // Refuse a silent account swap: the new material is discarded and nothing stored is touched.
+                await this.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("account_mismatch", null, 0, targetId, null, "uid_mismatch")).ConfigureAwait(false);
                 return;
             }
+        }
+        else
+        {
+            // A scan of a Zalo account that already has a row in this organization restores that row, so its
+            // conversations stay attached and the unique uid index is never violated.
+            existing = await _store.FindChannelAccountByExternalUidAsync(command.OrganizationId, ChannelKind.ZaloPersonal, confirmed.Uid, ct).ConfigureAwait(false);
+        }
 
+        Guid accountId;
+        string accountName;
+        bool relogin = existing is not null;
+        if (existing is not null)
+        {
             accountId = existing.Id;
             accountName = existing.DisplayName;
         }

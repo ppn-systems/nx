@@ -25,6 +25,13 @@ SaaS dùng Cloudflare R2 (không cần gì thêm). Self-host một node: đặt 
 - Dữ liệu object storage cũ (nếu có): sao chép bằng bất kỳ công cụ S3 sync nào.
 - Lưu ý: workflow `deploy.yml` chỉ chuyển các key đã khai báo vào `.env`; thêm `NX_SELF_HOST_STORAGE=true` trực tiếp vào `.env` trên host cho tới khi workflow được cập nhật.
 
+## Dev stack (chỉ để phát triển)
+
+- `deploy/docker-compose.yml` là stack production/staging — không chạy ở máy local.
+- `deploy/docker-compose.dev.yml` chỉ dành cho phát triển (PostgreSQL + SeaweedFS với thông tin đăng nhập tạm): `docker compose -f deploy/docker-compose.dev.yml up -d` (chạy từ thư mục gốc repo).
+- Nếu trước đây bạn chạy `docker-compose.yml` ở thư mục gốc từ thư mục clone tên `nx`, dữ liệu dev được giữ nguyên (project name vẫn là `nx`); nếu thư mục clone có tên khác, volume mới sẽ rỗng — volume cũ xóa bằng `docker volume rm <tên_thư_mục>_nx_postgres_data <tên_thư_mục>_nx_seaweedfs_data`.
+- Trước khi pull: chạy `docker compose down` (không `-v`) với file gốc cũ, hoặc sau khi pull chỉ cần `docker compose -f deploy/docker-compose.dev.yml up -d` (cùng project `nx`, container được tạo lại tại chỗ).
+
 ## Rollback
 
 - Tự động: nếu health gate thất bại, `deploy/remote-deploy.sh` khôi phục `.env.previous` (tag cũ) và job báo lỗi.
@@ -45,3 +52,11 @@ scripts/gh-bootstrap-environments.sh --list                # chỉ in tên
 Script yêu cầu `gh` đã đăng nhập; bỏ trống = bỏ qua; không bao giờ in giá trị.
 
 Chi tiết release/image: `packages.md`. Push (FCM/APNs/WNS): `push-providers.md`. Cổng quản trị (Cloudflare Pages, `deploy-admin.yml`): `admin-portal.md`.
+
+## PostgreSQL: prepared statements và connection pooler
+
+- `Nx.Host` và các satellite tự động chuẩn bị (prepare) câu lệnh SQL lặp lại: `Max Auto Prepare=64`, `Auto Prepare Min Usages=5`.
+- Compose đi kèm kết nối thẳng tới PostgreSQL, nên không cần thay đổi gì.
+- Nếu đặt PgBouncer hoặc pooler khác ở chế độ transaction phía trước PostgreSQL: đặt `NX_POSTGRES_MAX_AUTO_PREPARE=0` cho `Nx.Host`, và thêm `;Max Auto Prepare=0` vào `NX_POSTGRES_CONNECTION_STRING` của các satellite. Biến tùy chọn `NX_POSTGRES_AUTO_PREPARE_MIN_USAGES` (2..1000) chỉnh ngưỡng prepare cho `Nx.Host`.
+- Khóa viết trong connection string luôn thắng biến môi trường.
+- Sau khi chạy migration schema, khởi động lại các satellite cùng với host để plan đã cache được tạo lại.

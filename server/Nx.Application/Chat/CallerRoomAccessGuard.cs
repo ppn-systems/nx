@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Chat;
 using Nx.Contracts.Common;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;

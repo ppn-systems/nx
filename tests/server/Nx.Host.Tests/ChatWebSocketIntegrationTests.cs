@@ -19,6 +19,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
+using Nx.Host.Composition;
 using Nx.Host.Configuration;
 using Nx.Server.TestDoubles;
 using Nx.Socket.Chat;
@@ -120,8 +121,21 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
                     NullLogger<IdentitySessionService>.Instance);
                 return (service, rbac, authThrottle.ClearConnection);
             },
-            chatFactory: realtime => new ChatRoomService(
-                _chatStore,
+            chatFactory: realtime => ChatComposition.CreateChatRoomService(
+                new ChatStores
+                {
+                    Rooms = _chatStore,
+                    Timeline = _chatStore,
+                    Labels = _chatStore,
+                    Moderation = _chatStore,
+                    Preferences = _chatStore,
+                    Pins = _chatStore,
+                    Search = _chatStore,
+                    Board = _chatStore,
+                    DirectMessagePolicy = _chatStore,
+                    Friendships = _chatStore,
+                    Invitations = _chatStore,
+                },
                 _identityStore,
                 realtime,
                 _time,

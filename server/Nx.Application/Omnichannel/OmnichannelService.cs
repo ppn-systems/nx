@@ -69,12 +69,23 @@ public sealed partial class OmnichannelService : IOmnichannelService
     }
 
     /// <inheritdoc />
-    public async Task<StartZaloQrLoginResult> StartZaloQrLoginAsync(RequestContext context, CancellationToken ct = default)
+    public async Task<StartZaloQrLoginResult> StartZaloQrLoginAsync(RequestContext context, Guid channelAccountId, CancellationToken ct = default)
     {
         OpStatus gate = await this.GateAsync(context, Permissions.OmnichannelChannelAccountManage, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new StartZaloQrLoginResult(gate, Guid.Empty);
+        }
+
+        if (channelAccountId != Guid.Empty)
+        {
+            ChannelAccountRecord? target = await _store
+                .GetChannelAccountAsync(context.OrganizationId, channelAccountId, ct)
+                .ConfigureAwait(false);
+            if (target is null || target.Kind != ChannelKind.ZaloPersonal)
+            {
+                return new StartZaloQrLoginResult(OpStatus.NotFound, Guid.Empty);
+            }
         }
 
         // The wire packet carries no acknowledgement field, so the server records "an admin started a login
@@ -85,6 +96,7 @@ public sealed partial class OmnichannelService : IOmnichannelService
                 OrganizationId = context.OrganizationId,
                 Id = Guid.CreateVersion7(),
                 ChannelKind = ChannelKind.ZaloPersonal,
+                ChannelAccountId = channelAccountId == Guid.Empty ? null : channelAccountId,
                 Kind = ConnectorCommandKind.StartQrLogin,
                 State = ConnectorCommandState.Pending,
                 RequestedByMemberId = context.MemberId,
@@ -134,16 +146,29 @@ public sealed partial class OmnichannelService : IOmnichannelService
     /// <inheritdoc />
     public async Task<ListChannelAccountsResult> ListChannelAccountsAsync(RequestContext context, CancellationToken ct = default)
     {
-        OpStatus gate = await this.GateAsync(context, Permissions.OmnichannelChannelAccountManage, ct).ConfigureAwait(false);
+        OpStatus gate = await this.GateAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
-            return new ListChannelAccountsResult(gate, []);
+            return new ListChannelAccountsResult(gate, [], false);
         }
 
+        bool canManage = context.Permissions.HasPermission(Permissions.OmnichannelChannelAccountManage);
         IReadOnlyList<ChannelAccountRecord> accounts = await _store
             .ListChannelAccountsAsync(context.OrganizationId, ct)
             .ConfigureAwait(false);
-        return new ListChannelAccountsResult(OpStatus.Ok, accounts);
+        if (!canManage)
+        {
+            // The reason and last connection time are for managers only; redact here so no caller path can skip it.
+            ChannelAccountRecord[] redacted = new ChannelAccountRecord[accounts.Count];
+            for (int i = 0; i < redacted.Length; i++)
+            {
+                redacted[i] = accounts[i] with { StateReason = string.Empty, LastConnectedAt = null };
+            }
+
+            accounts = redacted;
+        }
+
+        return new ListChannelAccountsResult(OpStatus.Ok, accounts, canManage);
     }
 
     /// <inheritdoc />

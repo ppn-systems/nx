@@ -8,7 +8,7 @@ using Nx.Contracts.Common;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Persistence;
+namespace Nx.Abstractions.Persistence.Chat;
 
 /// <summary>
 /// Segregated persistence port for per-member personal conversation labels and room assignments.

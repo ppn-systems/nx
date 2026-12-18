@@ -384,6 +384,15 @@
   <data name="SaveNoteActionLabel" xml:space="preserve">
     <value>Lưu ghi chú</value>
   </data>
+  <data name="OmnichannelSendUnavailableText" xml:space="preserve">
+    <value>Hiện không thể gửi tin nhắn trong hội thoại này.</value>
+  </data>
+  <data name="ChannelAccountReloginNoticeFormat" xml:space="preserve">
+    <value>Tài khoản Zalo “{0}” cần đăng nhập lại. Hãy đăng nhập lại trên trang quản trị.</value>
+  </data>
+  <data name="ChannelAccountReloginNoticeManyFormat" xml:space="preserve">
+    <value>{0} tài khoản Zalo cần đăng nhập lại. Hãy đăng nhập lại trên trang quản trị.</value>
+  </data>
   <data name="OverseeBannerText" xml:space="preserve">
     <value>Chế độ xem tra cứu (chỉ đọc) — lượt xem này được lưu lịch sử theo quy định của tổ chức.</value>
   </data>

@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Chat;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
 using Nx.Domain.Chat;
@@ -14,7 +15,19 @@ using Nx.Domain.Identifiers;
 
 namespace Nx.Server.TestDoubles;
 
-public sealed partial class InMemoryChatStore : IChatStore
+public sealed partial class InMemoryChatStore :
+    IRoomStore,
+    IRoomTimelineStore,
+    INotificationOutboxStore,
+    IConversationLabelStore,
+    IRoomModerationStore,
+    IRoomPreferenceStore,
+    IMessagePinStore,
+    IMessageSearchStore,
+    IRoomBoardStore,
+    IDirectMessagePolicyStore,
+    IFriendshipStore,
+    IRoomInvitationStore
 {
     private readonly System.Threading.Lock _gate = new();
     private readonly Dictionary<(OrganizationId OrgId, RoomId RoomId), RoomRecord> _rooms = [];

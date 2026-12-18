@@ -70,4 +70,10 @@ internal static partial class Logging
 
     [LoggerMessage(EventId = 5219, Level = LogLevel.Warning, Message = "Avatar check of account {ChannelAccountId} failed on a database error ({ErrorType}); the worker continues.")]
     public static partial void AvatarStoreFailed(this ILogger logger, Guid channelAccountId, string errorType);
+
+    [LoggerMessage(EventId = 5220, Level = LogLevel.Information, Message = "Runtime of account {ChannelAccountId} ended and was removed; its lease was released.")]
+    public static partial void RuntimeRemoved(this ILogger logger, Guid channelAccountId);
+
+    [LoggerMessage(EventId = 5221, Level = LogLevel.Information, Message = "Failed {Count} pending outbound jobs of the logged-out account {ChannelAccountId}.")]
+    public static partial void PendingJobsFailed(this ILogger logger, Guid channelAccountId, int count);
 }

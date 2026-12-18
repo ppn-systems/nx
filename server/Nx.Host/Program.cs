@@ -17,6 +17,7 @@ using Nx.Application.Omnichannel.Routing;
 using Nx.Application.Omnichannel.Tags;
 using Nx.Application.Push;
 using Nx.Application.Storage;
+using Nx.Host.Composition;
 using Nx.Host.Configuration;
 using Nx.Host.Internal;
 using Nx.Host.Omnichannel;
@@ -65,7 +66,7 @@ public static class Program
             return;
         }
 
-        NpgsqlDataSource dataSource = PostgresDataSourceFactory.Create(options.PostgresConnectionString);
+        NpgsqlDataSource dataSource = PostgresDataSourceFactory.Create(options.PostgresConnectionString, options.PostgresDataSource);
         await using (dataSource.ConfigureAwait(false))
         {
             if (options.AutoMigrate)
@@ -75,7 +76,7 @@ public static class Program
 
             PostgresIdentityStores identity = new(dataSource);
             PostgresMemberDirectory store = identity.Members;
-            PostgresChatStore chatStore = new(dataSource);
+            ChatStores chatStores = ChatComposition.CreateStores(dataSource);
             PostgresStorageObjectStore storageObjectStore = new(dataSource);
             PostgresOmnichannelStore omnichannelStore = new(dataSource);
             PostgresOmniRoutingStore omniRoutingStore = new(dataSource);
@@ -93,7 +94,7 @@ public static class Program
                 ? null
                 : new StorageService(
                     storageObjectStore,
-                    chatStore,
+                    chatStores.Rooms,
                     store,
                     new HmacKeccakStorageTicketSigner(storageSecret),
                     TimeProvider.System,
@@ -151,8 +152,8 @@ public static class Program
                         pushStore);
                     return (service, rbacService, authThrottle.ClearConnection);
                 },
-                chatFactory: realtime => new ChatRoomService(
-                    chatStore,
+                chatFactory: realtime => ChatComposition.CreateChatRoomService(
+                    chatStores,
                     store,
                     realtime,
                     TimeProvider.System,
