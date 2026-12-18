@@ -11,6 +11,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.QuickReplies;
 using Nx.Domain.Omnichannel.Routing;
+using Nx.Domain.Omnichannel.Tags;
 using Nx.Domain.Storage;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Omnichannel;
@@ -308,11 +309,12 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
     [Fact]
     public async Task MarkInboundEventProcessed_OtherOrganization_ChangesNothing()
     {
-        short before = await _harness.AdminScalarAsync<short>("SELECT state FROM omni_inbound_event WHERE id = $1;", _inboundEventId).ConfigureAwait(true);
+        bool before = await _harness.AdminScalarAsync<bool>("SELECT processed_at IS NULL FROM omni_inbound_event WHERE id = $1;", _inboundEventId).ConfigureAwait(true);
 
         await _stores.InboundEvents.MarkInboundEventProcessedAsync(_orgB, _inboundEventId).ConfigureAwait(true);
 
-        Assert.Equal(before, await _harness.AdminScalarAsync<short>("SELECT state FROM omni_inbound_event WHERE id = $1;", _inboundEventId).ConfigureAwait(true));
+        Assert.True(before);
+        Assert.True(await _harness.AdminScalarAsync<bool>("SELECT processed_at IS NULL FROM omni_inbound_event WHERE id = $1;", _inboundEventId).ConfigureAwait(true));
     }
 
     [Fact]
@@ -500,8 +502,9 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
         }).ConfigureAwait(false);
 
         PostgresTagStore seedTags = new(runtime);
-        _tag = Guid.CreateVersion7();
-        _ = await seedTags.UpsertAsync(_orgA, _tag, "vip", 0xFF00AA00u, _memberA, 100, now).ConfigureAwait(false);
+        TagUpsertResult tag = await seedTags.UpsertAsync(_orgA, Guid.Empty, "vip", 0xFF00AA00u, _memberA, 100, now).ConfigureAwait(false);
+        Assert.Equal(TagWriteStatus.Ok, tag.Status);
+        _tag = tag.Tag!.Id;
 
         PostgresQuickReplyStore seedReplies = new(runtime);
         _topic = Guid.CreateVersion7();
