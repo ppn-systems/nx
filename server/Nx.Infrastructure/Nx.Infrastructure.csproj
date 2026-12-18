@@ -1,21 +1,21 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <ItemGroup>
-        <InternalsVisibleTo Include="Nx.Application.Tests" />
         <InternalsVisibleTo Include="Nx.Host" />
         <InternalsVisibleTo Include="Nx.Host.Tests" />
+        <InternalsVisibleTo Include="Nx.Application.Tests" />
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="Nalix.Abstractions" />
-        <PackageReference Include="Nalix.Codec" />
         <PackageReference Include="Npgsql" />
+        <PackageReference Include="Nalix.Codec" />
+        <PackageReference Include="Nalix.Abstractions" />
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\..\contracts\Nx.Contracts.Common\Nx.Contracts.Common.csproj" />
-        <ProjectReference Include="..\Nx.Abstractions\Nx.Abstractions.csproj" />
         <ProjectReference Include="..\Nx.Domain\Nx.Domain.csproj" />
+        <ProjectReference Include="..\Nx.Abstractions\Nx.Abstractions.csproj" />
+        <ProjectReference Include="..\..\contracts\Nx.Contracts.Common\Nx.Contracts.Common.csproj" />
     </ItemGroup>
 
     <ItemGroup>

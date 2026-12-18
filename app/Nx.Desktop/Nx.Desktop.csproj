@@ -1,13 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
+        <PublishAot>true</PublishAot>
+        <IsPackable>false</IsPackable>
         <OutputType>WinExe</OutputType>
         <AssemblyName>Nx</AssemblyName>
-        <ApplicationIcon>..\..\docs\assets\logo.ico</ApplicationIcon>
         <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
+        <ApplicationIcon>..\..\docs\assets\logo.ico</ApplicationIcon>
         <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
-        <IsPackable>false</IsPackable>
-        <PublishAot>true</PublishAot>
     </PropertyGroup>
 
     <ItemGroup>
