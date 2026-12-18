@@ -16,8 +16,8 @@ using Nx.UI.Components.Views;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Core.Platform;
-using Nx.UI.Core.Services;
+using Nx.UI.Showcase;
+using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
@@ -34,7 +34,7 @@ public sealed class OmnichannelDetailsAndToolbarTests
         ShowcaseWorkspaceSession session = new(time);
         await using (session.ConfigureAwait(true))
         {
-            WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), time);
+            WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
             await using (vm.ConfigureAwait(true))
             {
                 await vm.InitializeAsync().ConfigureAwait(true);
@@ -100,7 +100,7 @@ public sealed class OmnichannelDetailsAndToolbarTests
         ShowcaseWorkspaceSession session = new(time);
         await using (session.ConfigureAwait(true))
         {
-            WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), time);
+            WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
             await using (vm.ConfigureAwait(true))
             {
                 await vm.InitializeAsync().ConfigureAwait(true);
@@ -156,6 +156,7 @@ public sealed class OmnichannelDetailsAndToolbarTests
                 session,
                 new SynchronousUIDispatcher(),
                 new LocalizationService(),
+                new InMemoryFilePickerService(),
                 time,
                 clipboardTextWriter: text => clipboard.SetTextAsync(text));
             await using (vm.ConfigureAwait(true))
@@ -190,7 +191,7 @@ public sealed class OmnichannelDetailsAndToolbarTests
         ShowcaseWorkspaceSession session = new(time);
         await using (session.ConfigureAwait(true))
         {
-            WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), time);
+            WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
             await using (vm.ConfigureAwait(true))
             {
                 await vm.InitializeAsync().ConfigureAwait(true);
@@ -249,7 +250,7 @@ public sealed class OmnichannelDetailsAndToolbarTests
             async () =>
             {
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
-                AppShellViewModel shell = AppShellViewModel.CreateShowcaseShell(
+                AppShellViewModel shell = ShowcaseShellFactory.Create(
                     new SynchronousUIDispatcher(),
                     time,
                     startInWorkspace: false,
@@ -307,7 +308,7 @@ public sealed class OmnichannelDetailsAndToolbarTests
         ShowcaseWorkspaceSession session = new(time);
         await using (session.ConfigureAwait(true))
         {
-            WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), time);
+            WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
             await using (vm.ConfigureAwait(true))
             {
                 await vm.InitializeAsync().ConfigureAwait(true);
@@ -338,7 +339,7 @@ public sealed class OmnichannelDetailsAndToolbarTests
             _ = session.LoadContactsAsync(Arg.Any<System.Threading.CancellationToken>())
                 .Returns(await inner.LoadContactsAsync().ConfigureAwait(true));
 
-            WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), time);
+            WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
             await using (vm.ConfigureAwait(true))
             {
                 await vm.InitializeAsync().ConfigureAwait(true);

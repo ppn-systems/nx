@@ -1,0 +1,569 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using Nx.Contracts.Omnichannel;
+using Nx.UI.Core.Models;
+using Nx.UI.Core.Text;
+
+namespace Nx.UI.Showcase;
+
+/// <summary>
+/// Rich Vietnamese internal-chat and omnichannel showcase fixture catalog used by <see cref="ShowcaseWorkspaceSession"/>.
+/// </summary>
+internal static class ShowcaseSeedCatalog
+{
+    public static IReadOnlyList<ConversationMemberItem> CreateColleagues(
+        Guid minhAnhId,
+        Guid quocBaoId,
+        Guid thaoVyId,
+        Guid hoangNamId)
+        =>
+        [
+            new ConversationMemberItem { MemberId = minhAnhId, DisplayName = "Nguyễn Minh Anh", RoleLabel = "Điều phối", IsOnline = true, AvatarColorIndex = 1 },
+            new ConversationMemberItem { MemberId = quocBaoId, DisplayName = "Trần Quốc Bảo", RoleLabel = "Thành viên", IsOnline = true, AvatarColorIndex = 2 },
+            new ConversationMemberItem { MemberId = thaoVyId, DisplayName = "Lê Thảo Vy", RoleLabel = "Thành viên", IsOnline = false, AvatarColorIndex = 3 },
+            new ConversationMemberItem { MemberId = hoangNamId, DisplayName = "Phạm Hoàng Nam", RoleLabel = "Thành viên", IsOnline = true, AvatarColorIndex = 4 },
+        ];
+
+    public static void Populate(
+        DateTimeOffset now,
+        Guid meId,
+        Guid minhAnhId,
+        Guid quocBaoId,
+        Guid thaoVyId,
+        Guid hoangNamId,
+        Dictionary<Guid, ConversationRoomItem> rooms,
+        Dictionary<Guid, List<ChatMessageItem>> messages,
+        Dictionary<Guid, List<ConversationMemberItem>> members,
+        List<QuickReplyTemplate> quickReplies)
+    {
+        List<ConversationMemberItem> teamMembers =
+        [
+            new ConversationMemberItem { MemberId = meId, DisplayName = "Nguyễn Văn Đạt", RoleLabel = "Chủ phòng", IsOnline = true, AvatarColorIndex = 0 },
+            .. CreateColleagues(minhAnhId, quocBaoId, thaoVyId, hoangNamId),
+        ];
+
+        quickReplies.AddRange(
+        [
+            new QuickReplyTemplate("/chaomung", "Lời chào chuẩn", "Dạ em chào anh/chị ạ! Em là Đạt từ bộ phận hỗ trợ PPN Systems, em xin phép kiểm tra thông tin cho mình ngay nhé."),
+            new QuickReplyTemplate("/baogia", "Gửi bảng giá v2", "Em gửi anh/chị bảng giá gói Doanh nghiệp & Tự vận hành mới nhất. Anh/chị cần tư vấn gói nào để em hỗ trợ chi tiết ạ?"),
+            new QuickReplyTemplate("/kythuat", "Chuyển bộ phận chuyên môn", "Dạ em đã ghi nhận yêu cầu và chuyển bộ phận chuyên môn hỗ trợ ngay. Bên em sẽ phản hồi anh/chị trong khoảng 15 phút ạ."),
+            new QuickReplyTemplate("/camon", "Kết thúc hỗ trợ", "Dạ cảm ơn anh/chị đã tin tưởng sử dụng dịch vụ. Nếu cần hỗ trợ thêm anh/chị cứ nhắn tin cho bên em nhé!"),
+        ]);
+
+        // 1. Primary Coordination Channel (with quote-reply, reactions, unread divider)
+        Guid backendId = Guid.Parse("01930000-0000-7000-8000-000000001001");
+        Guid backendMsg2Id = Guid.Parse("01930000-0000-7000-8000-000000002002");
+        rooms[backendId] = new ConversationRoomItem
+        {
+            RoomId = backendId,
+            Section = WorkspaceSection.InternalChat,
+            Kind = ConversationKind.PrivateChannel,
+            Title = "Điều phối dự án",
+            Topic = "Kế hoạch triển khai & Phối hợp liên phòng ban",
+            AvatarColorIndex = 1,
+            IsPinned = true,
+            LastSeq = 5,
+            LastReadSeq = 3,
+            UnreadCount = 2,
+            MentionCount = 1,
+            MemberCount = 24,
+            LastMessageSenderPrefix = "Minh Anh: ",
+            LastMessagePreview = "@Nguyễn Văn Đạt bảng tổng hợp chi phí và tiến độ tháng này đã sẵn sàng rồi nhé!",
+            LastActivityAtUtc = now.AddMinutes(-2),
+            PinnedMessageId = backendMsg2Id,
+            PinnedMessagePreview = "Chốt lịch họp tổng kết tiến độ dự án lúc 17:00 hôm nay.",
+        };
+        members[backendId] = teamMembers;
+        messages[backendId] =
+        [
+            new ChatMessageItem
+            {
+                MessageId = Guid.Parse("01930000-0000-7000-8000-000000002001"),
+                RoomId = backendId,
+                RoomSeq = 1,
+                SenderId = quocBaoId,
+                SenderName = "Trần Quốc Bảo",
+                SenderColorIndex = 2,
+                Body = "Mọi người rà soát giúp mình danh sách hạng mục bàn giao đợt 2 trước buổi chiều nhé.",
+                CreatedAtUtc = now.AddHours(-3),
+                Reactions = [new ReactionSummaryItem("👍", 3, false)],
+            },
+            new ChatMessageItem
+            {
+                MessageId = backendMsg2Id,
+                RoomId = backendId,
+                RoomSeq = 2,
+                SenderId = meId,
+                SenderName = "Nguyễn Văn Đạt",
+                SenderColorIndex = 0,
+                IsMine = true,
+                Body = "Chốt lịch họp tổng kết tiến độ dự án lúc 17:00 hôm nay. Các nhóm gửi báo cáo tóm tắt trước 16:00 giúp mình nha!",
+                DeliveryState = MessageDeliveryState.Seen,
+                CreatedAtUtc = now.AddHours(-2).AddMinutes(10),
+                Reactions = [new ReactionSummaryItem("🚀", 4, true), new ReactionSummaryItem("❤️", 2, false)],
+            },
+            new ChatMessageItem
+            {
+                MessageId = Guid.Parse("01930000-0000-7000-8000-000000002003"),
+                RoomId = backendId,
+                RoomSeq = 3,
+                SenderId = thaoVyId,
+                SenderName = "Lê Thảo Vy",
+                SenderColorIndex = 3,
+                Body = "Nhóm mình đã hoàn thiện xong bộ tài liệu hướng dẫn cho khách hàng mới rồi nhé.",
+                Attachment = new ChatAttachmentPreview
+                {
+                    FileName = "Tai_Lieu_Huong_Dan_Khach_Hang.png",
+                    FileSizeLabel = "1.4 MB",
+                    PreviewTitle = "Bản minh họa quy trình bàn giao khách hàng mới",
+                    PreviewSummary = "Ảnh tổng hợp 4 bước tiếp nhận và hỗ trợ khách hàng doanh nghiệp",
+                    IsImage = true,
+                    ImageBytes = ShowcaseSampleImageFactory.CreateBannerPng(0),
+                    ImageWidth = 760,
+                    ImageHeight = 480,
+                },
+                CreatedAtUtc = now.AddMinutes(-18),
+            },
+            new ChatMessageItem
+            {
+                MessageId = Guid.Parse("01930000-0000-7000-8000-000000002004"),
+                RoomId = backendId,
+                RoomSeq = 4,
+                SenderId = minhAnhId,
+                SenderName = "Nguyễn Minh Anh",
+                SenderColorIndex = 1,
+                Body = "Bên điều phối đã xác nhận đầy đủ lịch hẹn với các bộ phận liên quan.",
+                Attachment = ChatAttachmentPreview.Create(Guid.Empty, "Ke_Hoach_Trien_Khai_Dot_2.pdf", "application/pdf", 655_360),
+                QuoteReply = new QuoteReplyPreview(backendMsg2Id, "Nguyễn Văn Đạt", "Chốt lịch họp tổng kết tiến độ dự án lúc 17:00 hôm nay."),
+                CreatedAtUtc = now.AddMinutes(-3),
+                Reactions = [new ReactionSummaryItem("🔥", 2, false)],
+            },
+            new ChatMessageItem
+            {
+                MessageId = Guid.Parse("01930000-0000-7000-8000-000000002005"),
+                RoomId = backendId,
+                RoomSeq = 5,
+                SenderId = minhAnhId,
+                SenderName = "Nguyễn Minh Anh",
+                SenderColorIndex = 1,
+                MentionsMe = true,
+                Body = "@Nguyễn Văn Đạt bảng tổng hợp chi phí và tiến độ tháng này đã sẵn sàng rồi nhé! https://tai-lieu.ppnsystems.vn/tien-do-thang",
+                CreatedAtUtc = now.AddMinutes(-2),
+            },
+        ];
+
+        // 2. Direct Message with Nguyễn Minh Anh (accepted friend)
+        Guid dmMinhAnhId = Guid.Parse("01930000-0000-7000-8000-000000001002");
+        rooms[dmMinhAnhId] = new ConversationRoomItem
+        {
+            RoomId = dmMinhAnhId,
+            Section = WorkspaceSection.InternalChat,
+            Kind = ConversationKind.Direct,
+            PeerMemberId = minhAnhId,
+            IsStranger = false,
+            Title = "Nguyễn Minh Anh",
+            Topic = "Đang hoạt động",
+            AvatarColorIndex = 1,
+            IsOnline = true,
+            LastSeq = 2,
+            LastReadSeq = 2,
+            MemberCount = 2,
+            LastMessageSenderPrefix = "Bạn: ",
+            LastMessagePreview = "Vâng chị, em đã chuẩn bị đầy đủ hồ sơ và bảng kế hoạch chi tiết rồi ạ!",
+            LastActivityAtUtc = now.AddMinutes(-9),
+        };
+        members[dmMinhAnhId] = [teamMembers[0], teamMembers[1]];
+        messages[dmMinhAnhId] =
+        [
+            new ChatMessageItem
+            {
+                MessageId = Guid.CreateVersion7(),
+                RoomId = dmMinhAnhId,
+                RoomSeq = 1,
+                SenderId = minhAnhId,
+                SenderName = "Nguyễn Minh Anh",
+                SenderColorIndex = 1,
+                Body = "Đạt ơi chiều nay 15:00 mình trao đổi nhanh về lịch bàn giao cho bên Minh Tâm nhé.",
+                CreatedAtUtc = now.AddMinutes(-12),
+            },
+            new ChatMessageItem
+            {
+                MessageId = Guid.CreateVersion7(),
+                RoomId = dmMinhAnhId,
+                RoomSeq = 2,
+                SenderId = meId,
+                SenderName = "Nguyễn Văn Đạt",
+                SenderColorIndex = 0,
+                IsMine = true,
+                DeliveryState = MessageDeliveryState.Seen,
+                Body = "Vâng chị, em đã chuẩn bị đầy đủ hồ sơ và bảng kế hoạch chi tiết rồi ạ!",
+                CreatedAtUtc = now.AddMinutes(-9),
+                Reactions = [new ReactionSummaryItem("❤️", 1, false)],
+            },
+        ];
+
+        // 3. Public announcements
+        Guid announceId = Guid.Parse("01930000-0000-7000-8000-000000001003");
+        rooms[announceId] = new ConversationRoomItem
+        {
+            RoomId = announceId,
+            Section = WorkspaceSection.InternalChat,
+            Kind = ConversationKind.PrivateChannel,
+            Title = "Thông báo chung",
+            Topic = "Thông báo toàn công ty",
+            AvatarColorIndex = 4,
+            IsMuted = true,
+            LastSeq = 1,
+            LastReadSeq = 1,
+            MemberCount = 128,
+            LastMessageSenderPrefix = "Phạm Hoàng Nam: ",
+            LastMessagePreview = "Lịch nghỉ lễ và cập nhật chính sách bảo mật dữ liệu cá nhân.",
+            LastActivityAtUtc = now.AddHours(-5),
+        };
+        members[announceId] = teamMembers;
+        messages[announceId] =
+        [
+            new ChatMessageItem
+            {
+                MessageId = Guid.CreateVersion7(),
+                RoomId = announceId,
+                RoomSeq = 1,
+                SenderId = hoangNamId,
+                SenderName = "Phạm Hoàng Nam",
+                SenderColorIndex = 4,
+                Body = "Lịch nghỉ lễ và cập nhật chính sách bảo mật dữ liệu cá nhân đã được đăng trong tài liệu nội bộ.",
+                CreatedAtUtc = now.AddHours(-5),
+            },
+        ];
+
+        // 4. Private design & communications channel
+        Guid designId = Guid.Parse("01930000-0000-7000-8000-000000001004");
+        rooms[designId] = new ConversationRoomItem
+        {
+            RoomId = designId,
+            Section = WorkspaceSection.InternalChat,
+            Kind = ConversationKind.PrivateChannel,
+            Title = "Truyền thông & Sự kiện",
+            Topic = "Ấn phẩm truyền thông & Sự kiện khách hàng",
+            AvatarColorIndex = 3,
+            LastSeq = 3,
+            LastReadSeq = 2,
+            UnreadCount = 1,
+            MemberCount = 6,
+            LastMessageSenderPrefix = "Thảo Vy: ",
+            LastMessagePreview = "Đã cập nhật bộ tài liệu giới thiệu dịch vụ quý mới, mọi người xem góp ý giúp mình nhé.",
+            LastActivityAtUtc = now.AddMinutes(-35),
+        };
+        members[designId] = [teamMembers[0], teamMembers[3]];
+        messages[designId] =
+        [
+            new ChatMessageItem
+            {
+                MessageId = Guid.CreateVersion7(),
+                RoomId = designId,
+                RoomSeq = 1,
+                SenderId = thaoVyId,
+                SenderName = "Lê Thảo Vy",
+                SenderColorIndex = 3,
+                Body = "Mẫu backdrop sân khấu hội nghị khách hàng đợt 1.",
+                Attachment = new ChatAttachmentPreview
+                {
+                    FileName = "Mau_Backdrop_Hoi_Nghi.png",
+                    FileSizeLabel = "1.8 MB",
+                    PreviewTitle = "Phối cảnh backdrop hội nghị khách hàng",
+                    PreviewSummary = "Tỷ lệ 16:9 chuẩn trình chiếu hội trường",
+                    IsImage = true,
+                    ImageBytes = ShowcaseSampleImageFactory.CreateBannerPng(1),
+                    ImageWidth = 760,
+                    ImageHeight = 480,
+                },
+                CreatedAtUtc = now.AddDays(-6),
+            },
+            new ChatMessageItem
+            {
+                MessageId = Guid.CreateVersion7(),
+                RoomId = designId,
+                RoomSeq = 2,
+                SenderId = meId,
+                SenderName = "Nguyễn Văn Đạt",
+                SenderColorIndex = 0,
+                IsMine = true,
+                DeliveryState = MessageDeliveryState.Seen,
+                Body = "Mình gửi thêm bộ nhận diện standee và thẻ đeo sự kiện hôm qua nhé.",
+                Attachment = new ChatAttachmentPreview
+                {
+                    FileName = "Bo_Nhan_Dien_Su_Kien.png",
+                    FileSizeLabel = "1.5 MB",
+                    PreviewTitle = "Bộ nhận diện standee & thẻ đeo sự kiện",
+                    PreviewSummary = "Bản duyệt màu in ấn chính thức",
+                    IsImage = true,
+                    ImageBytes = ShowcaseSampleImageFactory.CreateBannerPng(2),
+                    ImageWidth = 760,
+                    ImageHeight = 480,
+                },
+                CreatedAtUtc = now.AddDays(-1),
+            },
+            new ChatMessageItem
+            {
+                MessageId = Guid.CreateVersion7(),
+                RoomId = designId,
+                RoomSeq = 3,
+                SenderId = thaoVyId,
+                SenderName = "Lê Thảo Vy",
+                SenderColorIndex = 3,
+                Body = "Đã cập nhật bộ tài liệu giới thiệu dịch vụ quý mới, mọi người xem góp ý giúp mình nhé.",
+                Attachment = new ChatAttachmentPreview
+                {
+                    FileName = "An_Pham_Su_Kien_Quy_Moi.png",
+                    FileSizeLabel = "2.1 MB",
+                    PreviewTitle = "Thiết kế banner sự kiện tri ân khách hàng",
+                    PreviewSummary = "Bản xem trước bố cục ngang chuẩn hiển thị màn hình lớn",
+                    IsImage = true,
+                    ImageBytes = ShowcaseSampleImageFactory.CreateBannerPng(3),
+                    ImageWidth = 760,
+                    ImageHeight = 480,
+                },
+                CreatedAtUtc = now.AddMinutes(-35),
+            },
+        ];
+
+        // 5. Read-Only Review Room
+        Guid overseeId = Guid.Parse("01930000-0000-7000-8000-000000001005");
+        rooms[overseeId] = new ConversationRoomItem
+        {
+            RoomId = overseeId,
+            Section = WorkspaceSection.InternalChat,
+            Kind = ConversationKind.PrivateChannel,
+            Title = "Tài chính nội bộ",
+            Topic = "Đối soát chứng từ & Thanh toán",
+            AvatarColorIndex = 5,
+            IsOverseeReadOnly = true,
+            LastSeq = 1,
+            LastReadSeq = 1,
+            MemberCount = 5,
+            LastMessageSenderPrefix = "Quốc Bảo: ",
+            LastMessagePreview = "Đối soát hóa đơn quý IV hoàn tất.",
+            LastActivityAtUtc = now.AddDays(-1),
+        };
+        members[overseeId] = [teamMembers[2], teamMembers[4]];
+        messages[overseeId] =
+        [
+            new ChatMessageItem
+            {
+                MessageId = Guid.CreateVersion7(),
+                RoomId = overseeId,
+                RoomSeq = 1,
+                SenderId = quocBaoId,
+                SenderName = "Trần Quốc Bảo",
+                SenderColorIndex = 2,
+                Body = "Đối soát hóa đơn quý IV đã hoàn tất và lưu trữ đầy đủ hồ sơ chứng từ.",
+                CreatedAtUtc = now.AddDays(-1),
+            },
+        ];
+
+        // 5b. Stranger 1-1 Direct Messages (intra-organization colleagues not yet in friends list)
+        Guid dmVuongBaoId = Guid.Parse("01930000-0000-7000-8000-000000001006");
+        Guid vuongBaoId = Guid.Parse("01930000-0000-7000-8000-000000000107");
+        rooms[dmVuongBaoId] = new ConversationRoomItem
+        {
+            RoomId = dmVuongBaoId,
+            Section = WorkspaceSection.InternalChat,
+            Kind = ConversationKind.Direct,
+            PeerMemberId = vuongBaoId,
+            IsStranger = true,
+            Title = "Vương Bảo",
+            Topic = "Đang hoạt động",
+            AvatarColorIndex = AvatarPalette.FromId(vuongBaoId),
+            IsOnline = true,
+            LastSeq = 1,
+            LastReadSeq = 0,
+            UnreadCount = 1,
+            MemberCount = 2,
+            LastMessageSenderPrefix = "Vương Bảo: ",
+            LastMessagePreview = "Chào anh Đạt, mình gửi anh thông tin lịch hẹn trao đổi kế hoạch hợp tác tuần tới ạ.",
+            LastActivityAtUtc = now.AddHours(-2),
+        };
+        members[dmVuongBaoId] =
+        [
+            teamMembers[0],
+            new ConversationMemberItem { MemberId = vuongBaoId, DisplayName = "Vương Bảo", RoleLabel = "Thành viên", IsOnline = true, AvatarColorIndex = AvatarPalette.FromId(vuongBaoId) },
+        ];
+        messages[dmVuongBaoId] =
+        [
+            new ChatMessageItem
+            {
+                MessageId = Guid.CreateVersion7(),
+                RoomId = dmVuongBaoId,
+                RoomSeq = 1,
+                SenderId = vuongBaoId,
+                SenderName = "Vương Bảo",
+                SenderColorIndex = AvatarPalette.FromId(vuongBaoId),
+                Body = "Chào anh Đạt, mình gửi anh thông tin lịch hẹn trao đổi kế hoạch hợp tác tuần tới ạ.",
+                CreatedAtUtc = now.AddHours(-2),
+            },
+        ];
+
+        Guid dmThaoHienId = Guid.Parse("01930000-0000-7000-8000-000000001007");
+        Guid thaoHienId = Guid.Parse("01930000-0000-7000-8000-000000000108");
+        rooms[dmThaoHienId] = new ConversationRoomItem
+        {
+            RoomId = dmThaoHienId,
+            Section = WorkspaceSection.InternalChat,
+            Kind = ConversationKind.Direct,
+            PeerMemberId = thaoHienId,
+            IsStranger = true,
+            Title = "Thảo Hiền",
+            Topic = "Đang hoạt động",
+            AvatarColorIndex = AvatarPalette.FromId(thaoHienId),
+            IsOnline = false,
+            LastSeq = 1,
+            LastReadSeq = 1,
+            UnreadCount = 0,
+            MemberCount = 2,
+            LastMessageSenderPrefix = "Thảo Hiền: ",
+            LastMessagePreview = "Em gửi anh Đạt file tổng hợp lịch đào tạo nhân sự mới trong tháng này nhé.",
+            LastActivityAtUtc = now.AddDays(-2),
+        };
+        members[dmThaoHienId] =
+        [
+            teamMembers[0],
+            new ConversationMemberItem { MemberId = thaoHienId, DisplayName = "Thảo Hiền", RoleLabel = "Thành viên", IsOnline = false, AvatarColorIndex = AvatarPalette.FromId(thaoHienId) },
+        ];
+        messages[dmThaoHienId] =
+        [
+            new ChatMessageItem
+            {
+                MessageId = Guid.CreateVersion7(),
+                RoomId = dmThaoHienId,
+                RoomSeq = 1,
+                SenderId = thaoHienId,
+                SenderName = "Thảo Hiền",
+                SenderColorIndex = AvatarPalette.FromId(thaoHienId),
+                Body = "Em gửi anh Đạt file tổng hợp lịch đào tạo nhân sự mới trong tháng này nhé.",
+                CreatedAtUtc = now.AddDays(-2),
+            },
+        ];
+
+        // 6. Omnichannel #1 — Zalo Personal (with merged identity + Amber Internal Note)
+        Guid omniZaloId = Guid.Parse("01930000-0000-7000-8000-000000002001");
+        Guid custZaloId = Guid.Parse("01930000-0000-7000-8000-000000009001");
+        rooms[omniZaloId] = new ConversationRoomItem
+        {
+            RoomId = omniZaloId,
+            Section = WorkspaceSection.Omnichannel,
+            Kind = ConversationKind.ExternalCustomer,
+            OmniState = ConversationState.Open,
+            ExternalChannel = ExternalChannelKind.ZaloPersonal,
+            Title = "Chị Lan Anh (Công ty Minh Tâm)",
+            Topic = "Zalo cá nhân · Đã hợp nhất hồ sơ Messenger",
+            AvatarColorIndex = 0,
+            IsOnline = true,
+            IsPinned = true,
+            LastSeq = 3,
+            LastReadSeq = 2,
+            UnreadCount = 1,
+            LastMessageSenderPrefix = "Lan Anh: ",
+            LastMessagePreview = "Bên mình muốn triển khai cho 120 nhân viên thì chi phí thế nào em?",
+            LastActivityAtUtc = now.AddMinutes(-1),
+            AssigneeMemberIds = [meId, minhAnhId],
+            AssigneeName = "Nguyễn Văn Đạt, Nguyễn Minh Anh",
+            CustomerHandle = "Zalo: 0909 882 xxx",
+            LinkedChannelsSummary = "Zalo Cá nhân + Facebook Messenger",
+        };
+        members[omniZaloId] = [teamMembers[0], teamMembers[1]];
+        messages[omniZaloId] =
+        [
+            new ChatMessageItem
+            {
+                MessageId = Guid.CreateVersion7(),
+                RoomId = omniZaloId,
+                RoomSeq = 1,
+                SenderId = custZaloId,
+                SenderName = "Chị Lan Anh",
+                SenderColorIndex = 2,
+                Body = "Chào bạn, công ty mình đang tìm giải pháp chat nội bộ kết hợp CSKH Zalo & Facebook.",
+                CreatedAtUtc = now.AddMinutes(-14),
+            },
+            new ChatMessageItem
+            {
+                MessageId = Guid.CreateVersion7(),
+                RoomId = omniZaloId,
+                RoomSeq = 2,
+                SenderId = minhAnhId,
+                SenderName = "Nguyễn Minh Anh",
+                SenderColorIndex = 1,
+                IsInternalNote = true,
+                Body = "Ghi chú nội bộ: Khách hàng doanh nghiệp do đối tác giới thiệu, ưu tiên tư vấn gói 150 nhân sự kèm hỗ trợ triển khai tận nơi.",
+                CreatedAtUtc = now.AddMinutes(-8),
+            },
+            new ChatMessageItem
+            {
+                MessageId = Guid.CreateVersion7(),
+                RoomId = omniZaloId,
+                RoomSeq = 3,
+                SenderId = custZaloId,
+                SenderName = "Chị Lan Anh",
+                SenderColorIndex = 2,
+                Body = "Bên mình muốn triển khai cho 120 nhân viên thì chi phí thế nào em?",
+                CreatedAtUtc = now.AddMinutes(-1),
+            },
+        ];
+
+        // 7. Omnichannel #2 — Facebook Page Messenger (with 24h window indicator)
+        Guid omniFbId = Guid.Parse("01930000-0000-7000-8000-000000002002");
+        Guid custFbId = Guid.Parse("01930000-0000-7000-8000-000000009002");
+        rooms[omniFbId] = new ConversationRoomItem
+        {
+            RoomId = omniFbId,
+            Section = WorkspaceSection.Omnichannel,
+            Kind = ConversationKind.ExternalCustomer,
+            OmniState = ConversationState.Open,
+            ExternalChannel = ExternalChannelKind.FacebookMessenger,
+            Title = "Anh Tuấn Kiệt",
+            Topic = "Facebook Messenger · Trang chính thức",
+            AvatarColorIndex = 3,
+            IsOnline = true,
+            LastSeq = 2,
+            LastReadSeq = 2,
+            LastMessageSenderPrefix = "Bạn: ",
+            LastMessagePreview = "Dạ có ạ! Nhân sự bên mình có thể đăng nhập và trao đổi công việc đồng bộ trên cả máy tính lẫn điện thoại rất thuận tiện ạ.",
+            LastActivityAtUtc = now.AddMinutes(-24),
+            AssigneeMemberIds = [minhAnhId],
+            AssigneeName = "Nguyễn Minh Anh",
+            CustomerHandle = "FB Page: PPN Systems",
+            LinkedChannelsSummary = "Facebook Messenger",
+            MessengerWindowStatus = "Còn 23 giờ phản hồi tiêu chuẩn",
+        };
+        members[omniFbId] = [teamMembers[0]];
+        messages[omniFbId] =
+        [
+            new ChatMessageItem
+            {
+                MessageId = Guid.CreateVersion7(),
+                RoomId = omniFbId,
+                RoomSeq = 1,
+                SenderId = custFbId,
+                SenderName = "Anh Tuấn Kiệt",
+                SenderColorIndex = 3,
+                Body = "Cho mình hỏi dịch vụ bên bạn có hỗ trợ nhân viên làm việc trên cả máy tính và điện thoại luôn không shop?",
+                CreatedAtUtc = now.AddMinutes(-27),
+            },
+            new ChatMessageItem
+            {
+                MessageId = Guid.CreateVersion7(),
+                RoomId = omniFbId,
+                RoomSeq = 2,
+                SenderId = meId,
+                SenderName = "Nguyễn Văn Đạt",
+                SenderColorIndex = 0,
+                IsMine = true,
+                DeliveryState = MessageDeliveryState.Seen,
+                Body = "Dạ có ạ! Nhân sự bên mình có thể đăng nhập và trao đổi công việc đồng bộ trên cả máy tính lẫn điện thoại rất thuận tiện ạ.",
+                CreatedAtUtc = now.AddMinutes(-24),
+            },
+        ];
+    }
+}

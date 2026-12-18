@@ -13,10 +13,9 @@ using Nx.Socket.Session;
 using Nx.Socket.Trust;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.LocalStore;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Services;
-using Nx.UI.Core.Trust;
+using Nx.UI.Storage.LocalStore;
 
 namespace Nx.Shell.Services;
 

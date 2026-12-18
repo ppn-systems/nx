@@ -18,7 +18,9 @@ app/
   Nx.Android/                    # net10.0-android; Avalonia.Android
   Nx.iOS/                        # net10.0-ios; Avalonia.iOS
 ui/
-  Nx.UI.Core/                    # net10.0; refs Nx.Socket. Storage, media cache, server registry, platform interfaces. NO Avalonia.
+  Nx.UI.Core/                    # net10.0; interfaces, models, text, localization. NO SQLite, NO demo, NO Avalonia.
+  Nx.UI.Storage/                 # net10.0; refs Nx.UI.Core. SQLite local store, media/avatar disk cache, JSON file stores. Only project with the SQLite package; referenced by Nx.Shell.
+  Nx.UI.Showcase/                # net10.0; refs Nx.UI.Core, Nx.UI.Storage. Offline demo backend and in-memory fakes. Referenced only by Nx.Desktop (--showcase) and tests.
   Nx.UI.ViewModels/              # net10.0; refs Nx.UI.Core, CommunityToolkit.Mvvm. NO Avalonia controls.
   Nx.UI.Components/              # net10.0; refs Nx.UI.ViewModels, Avalonia, Avalonia.Themes.Fluent. Views/Controls/Themes.
 tests/

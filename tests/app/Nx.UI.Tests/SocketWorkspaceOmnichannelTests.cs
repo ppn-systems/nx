@@ -16,8 +16,8 @@ using Nx.Socket.Abstractions;
 using Nx.Socket.Chat;
 using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.LocalStore;
 using Nx.UI.Core.Models;
+using Nx.UI.Storage.LocalStore;
 using Xunit;
 
 namespace Nx.UI.Tests;

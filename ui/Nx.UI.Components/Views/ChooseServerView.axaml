@@ -349,9 +349,10 @@
                                             Content="{Binding L.SignInPasswordButton}" />
                                 </StackPanel>
 
-                                <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="0,2" />
+                                <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="0,2" IsVisible="{Binding IsShowcaseAvailable}" />
 
                                 <Button Command="{Binding EnterShowcaseCommand}"
+                                        IsVisible="{Binding IsShowcaseAvailable}"
                                         HorizontalAlignment="Stretch"
                                         HorizontalContentAlignment="Center"
                                         Padding="14,10"

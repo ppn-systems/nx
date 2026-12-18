@@ -8,8 +8,8 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
-using Nx.UI.Core.LocalStore;
 using Nx.UI.Core.Models;
+using Nx.UI.Storage.LocalStore;
 using Xunit;
 
 namespace Nx.UI.Tests;

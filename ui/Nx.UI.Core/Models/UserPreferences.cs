@@ -1,7 +1,6 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
-using System.Text.Json.Serialization;
 using Nx.UI.Core.Platform;
 
 namespace Nx.UI.Core.Models;
@@ -113,7 +112,3 @@ public sealed record UserPreferences
     /// <summary>Remembered account email when <see cref="RememberLastSignIn"/> is enabled.</summary>
     public string LastEmail { get; init; } = string.Empty;
 }
-
-[JsonSourceGenerationOptions(WriteIndented = true)]
-[JsonSerializable(typeof(UserPreferences))]
-internal sealed partial class UserPreferencesJsonContext : JsonSerializerContext;

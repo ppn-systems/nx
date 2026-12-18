@@ -1,0 +1,794 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Runtime.CompilerServices;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Data.Sqlite;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Models;
+using Nx.UI.Core.Storage;
+
+namespace Nx.UI.Storage.LocalStore;
+
+/// <summary>
+/// SQLite-backed <see cref="ILocalWorkspaceStore"/>: one database file per account scope, one connection and one writer.
+/// The file is never deleted by this class (sign-out keeps local data).
+/// </summary>
+public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
+{
+    private static readonly Lazy<bool> s_providerInitialized = new(static () =>
+    {
+        SQLitePCL.Batteries_V2.Init();
+        return true;
+    });
+
+    private const int SqliteNotADb = 26; // SQLITE_NOTADB
+
+    private readonly SqliteConnection _connection;
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly TimeProvider _time;
+    private int _disposeRequested;
+    private bool _disposed;
+
+    private SqliteLocalWorkspaceStore(string scopeKey, SqliteConnection connection, TimeProvider time)
+    {
+        this.ScopeKey = scopeKey;
+        _connection = connection;
+        _time = time;
+    }
+
+    /// <inheritdoc />
+    public string ScopeKey { get; }
+
+    /// <summary>Opens (creating and migrating when needed) the workspace database of a scope.</summary>
+    /// <param name="scopeKey">16 lowercase hex characters.</param>
+    /// <param name="databasePath">Optional explicit database path (tests); defaults to the scope's standard path.</param>
+    /// <param name="time">Optional clock used for message expiry.</param>
+    /// <param name="databaseKey">Optional raw 32-byte key; when given the file is encrypted (plaintext files are encrypted in place, unreadable ones moved aside).</param>
+    /// <param name="ct">Cancellation token.</param>
+    public static async Task<SqliteLocalWorkspaceStore> OpenAsync(
+        string scopeKey,
+        string? databasePath = null,
+        TimeProvider? time = null,
+        byte[]? databaseKey = null,
+        CancellationToken ct = default)
+    {
+        string standardPath = ClientStoragePaths.GetWorkspaceDatabasePath(scopeKey); // validates the key in both cases
+        string path = databasePath ?? standardPath;
+        _ = s_providerInitialized.Value;
+
+        string? directory = Path.GetDirectoryName(Path.GetFullPath(path));
+        if (!string.IsNullOrEmpty(directory))
+        {
+            _ = Directory.CreateDirectory(directory);
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(directory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            }
+        }
+
+        SqliteConnection connection = await OpenKeyedAsync(path, databaseKey, ct).ConfigureAwait(false);
+
+        try
+        {
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            }
+
+            await ExecuteAsync(connection, "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;", ct).ConfigureAwait(false);
+            await MigrateAsync(connection, ct).ConfigureAwait(false);
+        }
+        catch
+        {
+            await connection.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+
+        return new SqliteLocalWorkspaceStore(scopeKey, connection, time ?? TimeProvider.System);
+    }
+
+    private static async Task<SqliteConnection> OpenRawAsync(string path, byte[]? key, CancellationToken ct)
+    {
+        SqliteConnectionStringBuilder builder = new()
+        {
+            DataSource = path,
+            Mode = SqliteOpenMode.ReadWriteCreate,
+            Cache = SqliteCacheMode.Private,
+            Pooling = false,
+        };
+
+        SqliteConnection connection = new(builder.ToString());
+        try
+        {
+            await connection.OpenAsync(ct).ConfigureAwait(false);
+            if (key is not null)
+            {
+                // Raw 32-byte key: must be the first statement on the connection.
+                await ExecuteAsync(connection, "PRAGMA hexkey = '" + Convert.ToHexString(key) + "'", ct).ConfigureAwait(false);
+            }
+
+            return connection;
+        }
+        catch
+        {
+            await connection.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    private static async Task<bool> TryVerifyAsync(SqliteConnection connection, CancellationToken ct)
+    {
+        try
+        {
+            using SqliteCommand cmd = connection.CreateCommand();
+            cmd.CommandText = "SELECT count(*) FROM sqlite_master";
+            _ = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
+            return true;
+        }
+        catch (SqliteException ex) when (ex.SqliteErrorCode == SqliteNotADb)
+        {
+            return false;
+        }
+    }
+
+    private static async Task<SqliteConnection> OpenKeyedAsync(string path, byte[]? key, CancellationToken ct)
+    {
+        if (key is null)
+        {
+            return await OpenRawAsync(path, null, ct).ConfigureAwait(false);
+        }
+
+        bool existing = File.Exists(path) && new FileInfo(path).Length > 0;
+
+        SqliteConnection keyed = await OpenRawAsync(path, key, ct).ConfigureAwait(false);
+        if (!existing || await TryVerifyAsync(keyed, ct).ConfigureAwait(false))
+        {
+            return keyed;
+        }
+
+        await keyed.DisposeAsync().ConfigureAwait(false);
+
+        // Not readable with the key: is it a plaintext database from before encryption was enabled?
+        bool converted = await TryEncryptPlaintextAsync(path, key, ct).ConfigureAwait(false);
+
+        if (converted)
+        {
+            SqliteConnection reopened = await OpenRawAsync(path, key, ct).ConfigureAwait(false);
+            if (await TryVerifyAsync(reopened, ct).ConfigureAwait(false))
+            {
+                return reopened;
+            }
+
+            await reopened.DisposeAsync().ConfigureAwait(false);
+        }
+
+        // Wrong or lost key: keep the bytes for forensics, start fresh (the server is the source of truth).
+        MoveAside(path);
+        return await OpenRawAsync(path, key, ct).ConfigureAwait(false);
+    }
+
+    private static async Task<bool> TryEncryptPlaintextAsync(string path, byte[] key, CancellationToken ct)
+    {
+        SqliteConnection plain = await OpenRawAsync(path, null, ct).ConfigureAwait(false);
+        await using ConfiguredAsyncDisposable scope = plain.ConfigureAwait(false);
+        try
+        {
+            if (!await TryVerifyAsync(plain, ct).ConfigureAwait(false))
+            {
+                return false;
+            }
+
+            await ExecuteAsync(plain, "PRAGMA journal_mode=DELETE", ct).ConfigureAwait(false);
+            await ExecuteAsync(plain, "PRAGMA hexrekey = '" + Convert.ToHexString(key) + "'", ct).ConfigureAwait(false);
+            return true;
+        }
+        catch (SqliteException ex) when (ex.SqliteErrorCode == SqliteNotADb)
+        {
+            return false;
+        }
+    }
+
+    private static void MoveAside(string path)
+    {
+        string suffix = ".unreadable-" + DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture);
+        foreach (string extra in new[] { string.Empty, "-wal", "-shm" })
+        {
+            string source = path + extra;
+            if (File.Exists(source))
+            {
+                File.Move(source, path + suffix + extra, overwrite: true);
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ConversationRoomItem>> LoadRoomsAsync(CancellationToken ct = default)
+    {
+        await this._gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            List<ConversationRoomItem> result = [];
+            using SqliteCommand cmd = this.Command("SELECT payload FROM rooms ORDER BY sort_key DESC, room_id");
+            using SqliteDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            {
+                ConversationRoomItem? room = JsonSerializer.Deserialize(reader.GetString(0), LocalStoreJsonContext.Default.ConversationRoomItem);
+                if (room is not null)
+                {
+                    result.Add(room);
+                }
+            }
+
+            return result;
+        }
+        finally
+        {
+            _ = this._gate.Release();
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task ReplaceRoomsAsync(IReadOnlyList<ConversationRoomItem> rooms, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(rooms);
+        await this._gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            SqliteTransaction tx = await this.BeginAsync(ct).ConfigureAwait(false);
+            await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
+            HashSet<string> keep = new(StringComparer.Ordinal);
+            foreach (ConversationRoomItem room in rooms)
+            {
+                _ = keep.Add(Id(room.RoomId));
+            }
+
+            List<string> existing = [];
+            using (SqliteCommand list = this.Command("SELECT room_id FROM rooms", tx))
+            using (SqliteDataReader reader = await list.ExecuteReaderAsync(ct).ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    existing.Add(reader.GetString(0));
+                }
+            }
+
+            foreach (string roomId in existing)
+            {
+                if (!keep.Contains(roomId))
+                {
+                    await this.DeleteRoomRowsAsync(roomId, tx, ct).ConfigureAwait(false);
+                }
+            }
+
+            await this.UpsertRoomsCoreAsync(rooms, tx, ct).ConfigureAwait(false);
+            await tx.CommitAsync(ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _ = this._gate.Release();
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task UpsertRoomAsync(ConversationRoomItem room, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(room);
+        await this._gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            SqliteTransaction tx = await this.BeginAsync(ct).ConfigureAwait(false);
+            await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
+            await this.UpsertRoomsCoreAsync([room], tx, ct).ConfigureAwait(false);
+            await tx.CommitAsync(ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _ = this._gate.Release();
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task RemoveRoomAsync(Guid roomId, CancellationToken ct = default)
+    {
+        await this._gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            SqliteTransaction tx = await this.BeginAsync(ct).ConfigureAwait(false);
+            await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
+            await this.DeleteRoomRowsAsync(Id(roomId), tx, ct).ConfigureAwait(false);
+            await tx.CommitAsync(ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _ = this._gate.Release();
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, int limit, CancellationToken ct = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(limit);
+        await this._gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            List<ChatMessageItem> result = [];
+            using SqliteCommand cmd = this.Command(
+                """
+                SELECT payload FROM messages
+                WHERE room_id = $room AND NOT (expires_at_unix_ms > 0 AND expires_at_unix_ms <= $now)
+                ORDER BY room_seq DESC LIMIT $limit
+                """);
+            _ = cmd.Parameters.AddWithValue("$room", Id(roomId));
+            _ = cmd.Parameters.AddWithValue("$now", this._time.GetUtcNow().ToUnixTimeMilliseconds());
+            _ = cmd.Parameters.AddWithValue("$limit", limit);
+            using SqliteDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            {
+                ChatMessageItem? message = JsonSerializer.Deserialize(reader.GetString(0), LocalStoreJsonContext.Default.ChatMessageItem);
+                if (message is not null)
+                {
+                    result.Add(message);
+                }
+            }
+
+            result.Reverse();
+            return result;
+        }
+        finally
+        {
+            _ = this._gate.Release();
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task UpsertMessagesAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+        await this._gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            SqliteTransaction tx = await this.BeginAsync(ct).ConfigureAwait(false);
+            await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
+            await this.UpsertMessagesCoreAsync(roomId, messages, tx, ct).ConfigureAwait(false);
+            await tx.CommitAsync(ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _ = this._gate.Release();
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task ReplaceRoomMessagesAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+        await this._gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            SqliteTransaction tx = await this.BeginAsync(ct).ConfigureAwait(false);
+            await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
+            using (SqliteCommand delete = this.Command("DELETE FROM messages WHERE room_id = $room", tx))
+            {
+                _ = delete.Parameters.AddWithValue("$room", Id(roomId));
+                _ = await delete.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            await this.UpsertMessagesCoreAsync(roomId, messages, tx, ct).ConfigureAwait(false);
+            await tx.CommitAsync(ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _ = this._gate.Release();
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<long> GetHighestModSeqAsync(Guid roomId, CancellationToken ct = default)
+    {
+        await this._gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            using SqliteCommand cmd = this.Command("SELECT highest_mod_seq FROM room_sync_state WHERE room_id = $room");
+            _ = cmd.Parameters.AddWithValue("$room", Id(roomId));
+            object? value = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
+            return value is long l ? l : 0L;
+        }
+        finally
+        {
+            _ = this._gate.Release();
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task SetHighestModSeqAsync(Guid roomId, long modSeq, CancellationToken ct = default)
+    {
+        await this._gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            using SqliteCommand cmd = this.Command(
+                """
+                INSERT INTO room_sync_state(room_id, highest_mod_seq) VALUES($room, $seq)
+                ON CONFLICT(room_id) DO UPDATE SET highest_mod_seq = max(highest_mod_seq, excluded.highest_mod_seq)
+                """);
+            _ = cmd.Parameters.AddWithValue("$room", Id(roomId));
+            _ = cmd.Parameters.AddWithValue("$seq", modSeq);
+            _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _ = this._gate.Release();
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ConversationMemberItem>> LoadMembersAsync(Guid roomId, CancellationToken ct = default)
+    {
+        await this._gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            List<ConversationMemberItem> result = [];
+            using SqliteCommand cmd = this.Command("SELECT payload FROM members WHERE room_id = $room ORDER BY ordinal");
+            _ = cmd.Parameters.AddWithValue("$room", Id(roomId));
+            using SqliteDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            {
+                ConversationMemberItem? member = JsonSerializer.Deserialize(reader.GetString(0), LocalStoreJsonContext.Default.ConversationMemberItem);
+                if (member is not null)
+                {
+                    result.Add(member);
+                }
+            }
+
+            return result;
+        }
+        finally
+        {
+            _ = this._gate.Release();
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task ReplaceMembersAsync(Guid roomId, IReadOnlyList<ConversationMemberItem> members, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(members);
+        await this._gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            SqliteTransaction tx = await this.BeginAsync(ct).ConfigureAwait(false);
+            await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
+            using (SqliteCommand delete = this.Command("DELETE FROM members WHERE room_id = $room", tx))
+            {
+                _ = delete.Parameters.AddWithValue("$room", Id(roomId));
+                _ = await delete.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            using SqliteCommand insert = this.Command(
+                "INSERT OR REPLACE INTO members(room_id, member_id, ordinal, payload) VALUES($room, $member, $ordinal, $payload)",
+                tx);
+            SqliteParameter room = insert.Parameters.Add("$room", SqliteType.Text);
+            SqliteParameter member = insert.Parameters.Add("$member", SqliteType.Text);
+            SqliteParameter ordinal = insert.Parameters.Add("$ordinal", SqliteType.Integer);
+            SqliteParameter payload = insert.Parameters.Add("$payload", SqliteType.Text);
+            room.Value = Id(roomId);
+            for (int i = 0; i < members.Count; i++)
+            {
+                ConversationMemberItem item = members[i];
+                member.Value = Id(item.MemberId);
+                ordinal.Value = i;
+                payload.Value = JsonSerializer.Serialize(item with { AvatarBytes = null }, LocalStoreJsonContext.Default.ConversationMemberItem);
+                _ = await insert.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            await tx.CommitAsync(ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _ = this._gate.Release();
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ConversationLabelItem>> LoadLabelsAsync(CancellationToken ct = default)
+    {
+        await this._gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            List<ConversationLabelItem> result = [];
+            using SqliteCommand cmd = this.Command("SELECT payload FROM labels ORDER BY ordinal");
+            using SqliteDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            {
+                ConversationLabelItem? label = JsonSerializer.Deserialize(reader.GetString(0), LocalStoreJsonContext.Default.ConversationLabelItem);
+                if (label is not null)
+                {
+                    result.Add(label);
+                }
+            }
+
+            return result;
+        }
+        finally
+        {
+            _ = this._gate.Release();
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task ReplaceLabelsAsync(IReadOnlyList<ConversationLabelItem> labels, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(labels);
+        await this._gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            SqliteTransaction tx = await this.BeginAsync(ct).ConfigureAwait(false);
+            await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
+            using (SqliteCommand delete = this.Command("DELETE FROM labels", tx))
+            {
+                _ = await delete.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            using SqliteCommand insert = this.Command(
+                "INSERT OR REPLACE INTO labels(label_id, ordinal, payload) VALUES($label, $ordinal, $payload)",
+                tx);
+            SqliteParameter label = insert.Parameters.Add("$label", SqliteType.Text);
+            SqliteParameter ordinal = insert.Parameters.Add("$ordinal", SqliteType.Integer);
+            SqliteParameter payload = insert.Parameters.Add("$payload", SqliteType.Text);
+            for (int i = 0; i < labels.Count; i++)
+            {
+                ConversationLabelItem item = labels[i];
+                label.Value = Id(item.LabelId);
+                ordinal.Value = i;
+                payload.Value = JsonSerializer.Serialize(item, LocalStoreJsonContext.Default.ConversationLabelItem);
+                _ = await insert.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            await tx.CommitAsync(ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _ = this._gate.Release();
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyDictionary<Guid, RoomDraftState>> LoadDraftsAsync(CancellationToken ct = default)
+    {
+        await this._gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            Dictionary<Guid, RoomDraftState> result = [];
+            using SqliteCommand cmd = this.Command("SELECT room_id, payload FROM drafts");
+            using SqliteDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            {
+                RoomDraftState? draft = JsonSerializer.Deserialize(reader.GetString(1), LocalStoreJsonContext.Default.RoomDraftState);
+                if (draft is not null && Guid.TryParse(reader.GetString(0), out Guid roomId))
+                {
+                    result[roomId] = draft;
+                }
+            }
+
+            return result;
+        }
+        finally
+        {
+            _ = this._gate.Release();
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task SaveDraftAsync(Guid roomId, RoomDraftState? draft, CancellationToken ct = default)
+    {
+        await this._gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (draft is null || (string.IsNullOrWhiteSpace(draft.Text) && draft.QuoteReply is null))
+            {
+                using SqliteCommand delete = this.Command("DELETE FROM drafts WHERE room_id = $room");
+                _ = delete.Parameters.AddWithValue("$room", Id(roomId));
+                _ = await delete.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                return;
+            }
+
+            using SqliteCommand upsert = this.Command(
+                "INSERT OR REPLACE INTO drafts(room_id, payload) VALUES($room, $payload)");
+            _ = upsert.Parameters.AddWithValue("$room", Id(roomId));
+            _ = upsert.Parameters.AddWithValue("$payload", JsonSerializer.Serialize(draft, LocalStoreJsonContext.Default.RoomDraftState));
+            _ = await upsert.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _ = this._gate.Release();
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyDictionary<Guid, string>> LoadSavedAttachmentPathsAsync(CancellationToken ct = default)
+    {
+        await this._gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            Dictionary<Guid, string> result = [];
+            using SqliteCommand cmd = this.Command("SELECT message_id, local_path FROM saved_attachments");
+            using SqliteDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            {
+                if (Guid.TryParse(reader.GetString(0), out Guid messageId))
+                {
+                    result[messageId] = reader.GetString(1);
+                }
+            }
+
+            return result;
+        }
+        finally
+        {
+            _ = this._gate.Release();
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task SetSavedAttachmentPathAsync(Guid messageId, string localPath, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(localPath);
+        await this._gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            using SqliteCommand cmd = this.Command(
+                "INSERT OR REPLACE INTO saved_attachments(message_id, local_path) VALUES($message, $path)");
+            _ = cmd.Parameters.AddWithValue("$message", Id(messageId));
+            _ = cmd.Parameters.AddWithValue("$path", localPath);
+            _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _ = this._gate.Release();
+        }
+    }
+
+    /// <inheritdoc />
+    public async ValueTask DisposeAsync()
+    {
+        if (Interlocked.Exchange(ref _disposeRequested, 1) == 1)
+        {
+            return;
+        }
+
+        await this._gate.WaitAsync().ConfigureAwait(false);
+
+        this._disposed = true;
+        await this._connection.DisposeAsync().ConfigureAwait(false);
+        this._gate.Dispose();
+    }
+
+    private static string Id(Guid id) => id.ToString("D", CultureInfo.InvariantCulture);
+
+    private static async Task ExecuteAsync(SqliteConnection connection, string sql, CancellationToken ct)
+    {
+        using SqliteCommand cmd = connection.CreateCommand();
+        cmd.CommandText = sql;
+        _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+    }
+
+    private static async Task MigrateAsync(SqliteConnection connection, CancellationToken ct)
+    {
+        long version;
+        using (SqliteCommand read = connection.CreateCommand())
+        {
+            read.CommandText = "PRAGMA user_version";
+            object? value = await read.ExecuteScalarAsync(ct).ConfigureAwait(false);
+            version = value is long l ? l : 0L;
+        }
+
+        if (version > LocalStoreSchema.CurrentVersion)
+        {
+            throw new InvalidOperationException("The local workspace database was created by a newer app version.");
+        }
+
+        if (version == 0)
+        {
+            SqliteTransaction tx = (SqliteTransaction)await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
+            await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
+            using (SqliteCommand ddl = connection.CreateCommand())
+            {
+                ddl.Transaction = tx;
+                ddl.CommandText = LocalStoreSchema.V1;
+                _ = await ddl.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            using (SqliteCommand stamp = connection.CreateCommand())
+            {
+                stamp.Transaction = tx;
+                stamp.CommandText = string.Create(CultureInfo.InvariantCulture, $"PRAGMA user_version = {LocalStoreSchema.CurrentVersion}");
+                _ = await stamp.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            await tx.CommitAsync(ct).ConfigureAwait(false);
+        }
+    }
+
+    private async Task<SqliteTransaction> BeginAsync(CancellationToken ct)
+    {
+        ObjectDisposedException.ThrowIf(this._disposed, this);
+        return (SqliteTransaction)await this._connection.BeginTransactionAsync(ct).ConfigureAwait(false);
+    }
+
+    private SqliteCommand Command(string sql, SqliteTransaction? tx = null)
+    {
+        ObjectDisposedException.ThrowIf(this._disposed, this);
+        SqliteCommand cmd = this._connection.CreateCommand();
+        cmd.CommandText = sql;
+        cmd.Transaction = tx;
+        return cmd;
+    }
+
+    private async Task UpsertRoomsCoreAsync(IReadOnlyList<ConversationRoomItem> rooms, SqliteTransaction tx, CancellationToken ct)
+    {
+        using SqliteCommand cmd = this.Command(
+            "INSERT OR REPLACE INTO rooms(room_id, sort_key, payload) VALUES($room, $sort, $payload)",
+            tx);
+        SqliteParameter room = cmd.Parameters.Add("$room", SqliteType.Text);
+        SqliteParameter sort = cmd.Parameters.Add("$sort", SqliteType.Integer);
+        SqliteParameter payload = cmd.Parameters.Add("$payload", SqliteType.Text);
+        foreach (ConversationRoomItem item in rooms)
+        {
+            room.Value = Id(item.RoomId);
+            sort.Value = item.LastActivityAtUtc.ToUnixTimeMilliseconds();
+            payload.Value = JsonSerializer.Serialize(item with { AvatarBytes = null }, LocalStoreJsonContext.Default.ConversationRoomItem);
+            _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
+    }
+
+    private async Task UpsertMessagesCoreAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, SqliteTransaction tx, CancellationToken ct)
+    {
+        using SqliteCommand cmd = this.Command(
+            """
+            INSERT INTO messages(message_id, room_id, room_seq, mod_seq, expires_at_unix_ms, payload)
+            VALUES($message, $room, $seq, $mod, $exp, $payload)
+            ON CONFLICT(message_id) DO UPDATE SET
+                room_id = excluded.room_id, room_seq = excluded.room_seq, mod_seq = excluded.mod_seq,
+                expires_at_unix_ms = excluded.expires_at_unix_ms, payload = excluded.payload
+            WHERE excluded.mod_seq >= messages.mod_seq
+            """,
+            tx);
+        SqliteParameter message = cmd.Parameters.Add("$message", SqliteType.Text);
+        SqliteParameter room = cmd.Parameters.Add("$room", SqliteType.Text);
+        SqliteParameter seq = cmd.Parameters.Add("$seq", SqliteType.Integer);
+        SqliteParameter mod = cmd.Parameters.Add("$mod", SqliteType.Integer);
+        SqliteParameter exp = cmd.Parameters.Add("$exp", SqliteType.Integer);
+        SqliteParameter payload = cmd.Parameters.Add("$payload", SqliteType.Text);
+        room.Value = Id(roomId);
+        foreach (StoredMessage stored in messages)
+        {
+            ChatMessageItem item = stored.Message;
+            message.Value = Id(item.MessageId);
+            seq.Value = item.RoomSeq;
+            mod.Value = stored.ModSeq;
+            exp.Value = stored.ExpiresAtUnixMs;
+            payload.Value = JsonSerializer.Serialize(StripBytes(item), LocalStoreJsonContext.Default.ChatMessageItem);
+            _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
+    }
+
+    private async Task DeleteRoomRowsAsync(string roomId, SqliteTransaction tx, CancellationToken ct)
+    {
+        foreach (string table in (string[])["rooms", "messages", "members", "drafts", "room_sync_state"])
+        {
+            using SqliteCommand cmd = this.Command($"DELETE FROM {table} WHERE room_id = $room", tx);
+            _ = cmd.Parameters.AddWithValue("$room", roomId);
+            _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
+    }
+
+    internal static ChatMessageItem StripBytes(ChatMessageItem item)
+        => item.Attachment is { ImageBytes: not null } attachment
+            ? item with { Attachment = attachment with { ImageBytes = null } }
+            : item;
+}

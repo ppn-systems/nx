@@ -52,10 +52,12 @@ public sealed partial class LayerDependencyTests
     {
         ["Nx.Socket"] = [],
         ["Nx.UI.Core"] = [],
+        ["Nx.UI.Storage"] = ["Nx.UI.Core"],
+        ["Nx.UI.Showcase"] = ["Nx.UI.Core", "Nx.UI.Storage"],
         ["Nx.UI.ViewModels"] = ["Nx.UI.Core"],
         ["Nx.UI.Components"] = ["Nx.UI.Core", "Nx.UI.ViewModels"],
-        ["Nx.Shell"] = ["Nx.Socket", "Nx.UI.Core", "Nx.UI.ViewModels", "Nx.UI.Components"],
-        ["Nx.Desktop"] = ["Nx.Shell"],
+        ["Nx.Shell"] = ["Nx.Socket", "Nx.UI.Core", "Nx.UI.Storage", "Nx.UI.ViewModels", "Nx.UI.Components"],
+        ["Nx.Desktop"] = ["Nx.Shell", "Nx.UI.Showcase"],
         ["Nx.Android"] = ["Nx.Shell"],
         ["Nx.iOS"] = ["Nx.Shell"],
         ["Nx.Web.ViewModels"] = ["Nx.Socket"],
@@ -71,9 +73,9 @@ public sealed partial class LayerDependencyTests
         ("Npgsql", ["Nx.Infrastructure"]),
         ("Dapper.AOT", ["Nx.Infrastructure"]),
         ("Zalo.Net", ["Nx.Connector.Zalo"]),
-        ("Microsoft.Data.Sqlite", ["Nx.UI.Core"]),
-        ("SQLitePCLRaw", ["Nx.UI.Core"]),
-        ("SQLite3MC", ["Nx.UI.Core"]),
+        ("Microsoft.Data.Sqlite", ["Nx.UI.Storage"]),
+        ("SQLitePCLRaw", ["Nx.UI.Storage"]),
+        ("SQLite3MC", ["Nx.UI.Storage"]),
         ("System.Security.Cryptography.ProtectedData", ["Nx.Shell"]),
         ("Avalonia", ["Nx.UI.Components", "Nx.Shell", "Nx.Desktop", "Nx.Android", "Nx.iOS"]),
     ];
@@ -337,6 +339,82 @@ public sealed partial class LayerDependencyTests
         Assert.True(
             violations.Count == 0,
             $"Missing required 2-line PPN Systems Apache-2.0 header in:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
+    }
+
+    [Fact]
+    public void ShowcaseNamespace_IsNamedOnlyByDesktopEntryPoint()
+    {
+        string[] roots = ["client", "ui", "app"];
+        List<string> offenders = [];
+
+        foreach (string root in roots)
+        {
+            string dir = Path.Combine(RepositoryLayout.Root, root);
+            if (!Directory.Exists(dir))
+            {
+                continue;
+            }
+
+            foreach (string file in Directory.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories))
+            {
+                string normalizedPath = file.Replace('\\', '/');
+                if (normalizedPath.Contains("/bin/", StringComparison.OrdinalIgnoreCase)
+                    || normalizedPath.Contains("/obj/", StringComparison.OrdinalIgnoreCase)
+                    || normalizedPath.Contains("/ui/Nx.UI.Showcase/", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                if (File.ReadAllText(file).Contains("Nx.UI.Showcase", StringComparison.Ordinal))
+                {
+                    offenders.Add(RepositoryLayout.Relative(file));
+                }
+            }
+        }
+
+        offenders.Sort(StringComparer.Ordinal);
+        Assert.Equal(["app/Nx.Desktop/Program.cs"], offenders);
+    }
+
+    [Fact]
+    public void StorageImplementations_AreNotNamedByCoreViewModelsOrComponents()
+    {
+        string[] roots = ["ui/Nx.UI.Core", "ui/Nx.UI.ViewModels", "ui/Nx.UI.Components"];
+        string[] forbidden = ["Nx.UI.Storage", "Microsoft.Data.Sqlite", "SQLitePCL"];
+        List<string> violations = [];
+
+        foreach (string root in roots)
+        {
+            string dir = Path.Combine(RepositoryLayout.Root, root);
+            if (!Directory.Exists(dir))
+            {
+                continue;
+            }
+
+            foreach (string file in Directory.EnumerateFiles(dir, "*.*", SearchOption.AllDirectories))
+            {
+                if (!file.EndsWith(".cs", StringComparison.OrdinalIgnoreCase)
+                    && !file.EndsWith(".axaml", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                string normalizedPath = file.Replace('\\', '/');
+                if (normalizedPath.Contains("/bin/", StringComparison.OrdinalIgnoreCase)
+                    || normalizedPath.Contains("/obj/", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                string text = File.ReadAllText(file);
+                if (forbidden.Any(token => text.Contains(token, StringComparison.Ordinal)))
+                {
+                    violations.Add(RepositoryLayout.Relative(file));
+                }
+            }
+        }
+
+        Assert.True(violations.Count == 0, $"Storage implementations referenced from Core/ViewModels/Components:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
     }
 
     [Fact]

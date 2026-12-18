@@ -11,9 +11,9 @@ using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.LocalStore;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Storage;
+using Nx.UI.Storage.LocalStore;
 using Xunit;
 
 namespace Nx.UI.Tests;

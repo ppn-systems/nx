@@ -62,11 +62,11 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         IWorkspaceSession session,
         IUIDispatcher dispatcher,
         LocalizationService localization,
+        IFilePickerService filePickerService,
         TimeProvider? time = null,
         Action? onBadgeCountsChanged = null,
         Func<Task<string?>>? clipboardTextProvider = null,
         Action<Guid, string, string>? onIncomingNotificationCandidate = null,
-        IFilePickerService? filePickerService = null,
         Func<Guid, Task>? onOpenMemberProfile = null,
         Func<string, Task>? clipboardTextWriter = null,
         Func<Task<IReadOnlyList<PickedMediaFile>>>? clipboardMediaProvider = null,
@@ -76,6 +76,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(dispatcher);
         ArgumentNullException.ThrowIfNull(localization);
+        ArgumentNullException.ThrowIfNull(filePickerService);
 
         _session = session;
         _dispatcher = dispatcher;
@@ -84,7 +85,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _onBadgeCountsChanged = onBadgeCountsChanged;
         _clipboardTextProvider = clipboardTextProvider;
         _onIncomingNotificationCandidate = onIncomingNotificationCandidate;
-        _filePickerService = filePickerService ?? new Nx.UI.Core.Platform.InMemoryFilePickerService();
+        _filePickerService = filePickerService;
         _onOpenMemberProfile = onOpenMemberProfile;
         _clipboardTextWriter = clipboardTextWriter;
         _clipboardImageWriter = clipboardImageWriter;
