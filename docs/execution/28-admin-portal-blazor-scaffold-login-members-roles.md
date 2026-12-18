@@ -18,6 +18,12 @@
 > - `.agents/skills/admin-portal/**`
 > - `AGENTS.md`
 > - `docs/execution/28-admin-portal-blazor-scaffold-login-members-roles.md`
+> - `tests/architecture/Nx.Architecture.Tests/**` (coordinator amendment, issue #50)
+> - `contracts/Nx.Contracts.Identity/S2C/AuthenticateSessionReply.cs` (coordinator amendment, issue #49)
+> - `server/Nx.Application/Identity/**` (issue #49: `AuthenticateSessionOutcome` and `IdentitySessionService` only)
+> - `server/Nx.Handlers/Identity/**` (issue #49: the `AuthenticateSession` handler only)
+> - `client/Nx.Socket/Identity/**` (issue #49: `SessionAuthOutcome` only)
+> - `tests/server/Nx.Application.Tests/**`, `tests/server/Nx.Host.Tests/**` (issue #49: tests of the two new fields only)
 
 ## Context
 
@@ -104,6 +110,8 @@ The owner approved a browser admin portal under `wasm/`, built with Blazor WebAs
     - `AdminSessionTests`: `SignIn_Remember_StoresVaultInLocalStore`, `SignIn_NoRemember_StoresVaultInSessionStoreOnly`, `Restore_RunsInsideCrossTabLockAndRereadsVault`, `Restore_NetworkFailure_KeepsVault`, `Restore_ServerRejects_ClearsVault`, `VaultRemovedByOtherTab_SignsOutWithoutServerCall`, `SignIn_WithoutAdminPermission_RevokesAndClears`, `SignIn_MustChangePassword_BlocksUntilChanged`, `Restore_RotatedToken_ReplacesStoredToken`, `Restore_AuthFails_ClearsStore`, `SessionRevokedPush_ClearsStore`.
     - `MembersScreenTests`: `Filter_UnaccentedQuery_MatchesAccentedName`, `Provision_Forbidden_ShowsErrorAndKeepsDialogOpen`.
     - `RolesScreenTests`: `PermissionCatalog_IsSortedUnionGroupedByPrefix`, `SystemRole_IsReadOnly`, `Delete_Ok_RemovesRoleFromList`.
+14. **Coordinator amendment (issue #49) — restore must return the real permission set.** Append `string[] RoleSlugs` (`SerializeOrder(9)`) and `string[] EffectivePermissions` (`SerializeOrder(10)`) to `AuthenticateSessionReply`, with the same declarations and defaults (`= []`) as the fields of the same names on `SignInWithPasswordReply`. Fill them in `IdentitySessionService` from the `EffectivePermissionSet` it already resolves on resume (both success branches), carry them through `AuthenticateSessionOutcome`, the `AuthenticateSession` handler, and `SessionAuthOutcome` / `SocketSession.AuthenticateSessionAsync` (null-safe like sign-in). Then delete the system-role derivation in `AdminSession.AdoptRestoredAsync` / `PermissionSet`: a restore uses the reply's `EffectivePermissions` exactly as sign-in does. Failure replies leave both arrays empty. Update `wire-manifest.v1.txt`: only the `AuthenticateSessionReply` line changes, by two appended fields; `WireProtocol.Version` stays 1 (`review-gates`: appended field with a higher `SerializeOrder` is additive). Existing Avalonia callers must keep compiling and may ignore the new fields. Tests: `AuthenticateSession_Success_ReturnsRoleSlugsAndEffectivePermissions` (server, member whose only admin permission comes from a custom role), `AuthenticateSession_Failure_ReturnsEmptyPermissionArrays`, and in `AdminSessionTests` `Restore_CustomRoleAdmin_KeepsAdminAccess`.
+15. **Coordinator amendment (issue #50) — `wasm` architecture layer.** In `tests/architecture/Nx.Architecture.Tests`: add `wasm` to `RepositoryLayout.Layers`; allow `["wasm"] = ["contracts", "client", "wasm"]`; register `Nx.Admin.Core -> Nx.Socket` and `Nx.Admin -> Nx.Admin.Core` in the client reference table and include layer `wasm` in the unregistered-client-project check; add the two `ProjectReference`s the csproj check requires; make the "only `Nx.Socket` may reference `Nalix.*`", the no-`Nx`-type-prefix and the license-header rules cover `wasm/`. No existing rule is loosened.
 
 ## Constraints
 
