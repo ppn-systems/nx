@@ -74,7 +74,7 @@ public sealed class AwsS3ObjectUrlPresignerS3CompatTests : IAsyncLifetime
                 _ = await client.PutBucketAsync(bucket).ConfigureAwait(false);
                 return;
             }
-            catch (AmazonS3Exception) when (attempt < 30)
+            catch (Exception ex) when (attempt < 60 && ex is AmazonClientException or System.IO.IOException or HttpRequestException)
             {
                 await Task.Delay(TimeSpan.FromSeconds(1)).ConfigureAwait(false);
             }
