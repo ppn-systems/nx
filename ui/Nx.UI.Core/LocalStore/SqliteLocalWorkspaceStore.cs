@@ -28,6 +28,8 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
         return true;
     });
 
+    private const int SqliteNotADb = 26; // SQLITE_NOTADB
+
     private readonly SqliteConnection _connection;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly TimeProvider _time;
@@ -130,7 +132,7 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
             _ = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
             return true;
         }
-        catch (SqliteException)
+        catch (SqliteException ex) when (ex.SqliteErrorCode == SqliteNotADb)
         {
             return false;
         }
@@ -187,7 +189,7 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
             await ExecuteAsync(plain, "PRAGMA hexrekey = '" + Convert.ToHexString(key) + "'", ct).ConfigureAwait(false);
             return true;
         }
-        catch (SqliteException)
+        catch (SqliteException ex) when (ex.SqliteErrorCode == SqliteNotADb)
         {
             return false;
         }
