@@ -80,14 +80,14 @@ public sealed class SqlPrepareSmokeIntegrationTests : IAsyncLifetime
             new("Synthetic.NoSuchTable", "SELECT 1 FROM no_such_table", false),
             new("Synthetic.Syntax", "SELEC 1", false),
             new("Synthetic.BadConflictTarget", "INSERT INTO friendship (organization_id, member_low_id, member_high_id, created_at) VALUES ($1, $2, $3, $4) ON CONFLICT (organization_id, created_at) DO NOTHING", false),
-            new("Synthetic.Untypable", "SELECT $1", false),
+            new("Synthetic.Untypable", "SELECT $1 IS NULL", false),
             new("Synthetic.Good", "SELECT 1 FROM member WHERE organization_id = $1", false),
         ];
 
         SmokeReport report = await SqlSmokeRunner.RunAsync(_connection!, entries, new Dictionary<string, string[]>(), default);
         string text = report.Format();
 
-        Assert.Equal(5, report.Failures.Count);
+        Assert.True(report.Failures.Count == 5, text);
         SmokeFailure stale = Single(report, "Synthetic.StaleColumn", text);
         Assert.Equal(("DEFECT", "prepare", "42703"), (stale.Kind, stale.Phase, stale.SqlState));
         Assert.Contains("m.email", stale.Near, StringComparison.Ordinal);
