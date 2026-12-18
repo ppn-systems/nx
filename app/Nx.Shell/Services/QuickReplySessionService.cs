@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
+using Nx.Shell.Services.Abstractions;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Models;
@@ -29,7 +30,6 @@ internal sealed class QuickReplySessionService
         _socket = socket;
         _state = state;
     }
-
     public event Action<IReadOnlyList<QuickReplyTemplate>>? QuickRepliesChanged;
 
     public async Task<LoadQuickRepliesResult> LoadQuickRepliesAsync(CancellationToken ct = default)

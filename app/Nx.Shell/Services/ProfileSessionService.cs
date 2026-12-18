@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
 using Nx.Contracts.Storage;
+using Nx.Shell.Services.Abstractions;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.UI.Core.Abstractions;

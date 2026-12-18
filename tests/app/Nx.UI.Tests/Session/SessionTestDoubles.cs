@@ -14,6 +14,7 @@ using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.Shell.Services;
+using Nx.Shell.Services.Abstractions;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Chat;
 using Nx.Socket.Omnichannel;
@@ -42,6 +43,16 @@ internal sealed class CountingSynchronizationContext : SynchronizationContext
         _ = Interlocked.Increment(ref _posts);
         base.Send(d, state);
     }
+}
+
+/// <summary>Mutable stand-in for the session state the collaborators read live.</summary>
+internal sealed class FakeWorkspaceSessionState : IWorkspaceSessionState
+{
+    public ServerAccountDescriptor Account { get; set; } = SessionHarness.NewAccount();
+
+    public OmnichannelPermissionSet OmnichannelPermissions { get; set; } = OmnichannelPermissionSet.Empty;
+
+    public bool IsDisposed { get; set; }
 }
 
 /// <summary>Answers the sidecar presign and PUT calls so attachment uploads succeed without a network.</summary>

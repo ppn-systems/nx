@@ -3,7 +3,9 @@
 
 using Nx.UI.Core.Models;
 
-namespace Nx.Shell.Services;
+#pragma warning disable IDE0130 // Namespace ends in .Abstractions (LayerDependencyTests) while the file stays beside its collaborators.
+namespace Nx.Shell.Services.Abstractions;
+#pragma warning restore IDE0130
 
 /// <summary>
 /// Live, read-mostly view of the session state the collaborators need. Every read goes to the owner,
