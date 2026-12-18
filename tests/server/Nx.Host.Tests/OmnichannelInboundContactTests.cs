@@ -119,6 +119,31 @@ public sealed class OmnichannelInboundContactTests
         }
     }
 
+    [Fact]
+    public void ConversationWire_ZeroValuesWhenSourceIsNull()
+    {
+        OmniConversationSummary summary = new()
+        {
+            Conversation = new OmniConversationRecord
+            {
+                OrganizationId = _org,
+                Id = Guid.CreateVersion7(),
+                ChannelAccountId = _account,
+                ContactId = Guid.CreateVersion7(),
+                ProviderThreadId = "t",
+                State = ConversationState.Open,
+            },
+            ContactDisplayName = "Khách",
+        };
+
+        foreach (ConversationWire wire in new[] { OmnichannelWireMapper.ToWire(summary), OmnichannelWireMapper.ToGroupEventWire(summary) })
+        {
+            Assert.False(wire.HasPhone);
+            Assert.Equal(0L, wire.WaitingSinceUnixMs);
+            Assert.Equal(0L, wire.LastOutboundAtUnixMs);
+        }
+    }
+
     private OmnichannelInboundWorker CreateWorker()
         => new(
             _store,
