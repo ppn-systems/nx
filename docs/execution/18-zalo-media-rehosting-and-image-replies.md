@@ -30,6 +30,14 @@
 > - `docs/deploy/**`
 > - `.agents/skills/omnichannel/reference/zalo-personal.md`
 > - `docs/execution/18-zalo-media-rehosting-and-image-replies.md`
+> - Coordinator amendment (issue #59):
+> - `server/Nx.Host/Program.cs`
+> - `server/Nx.Infrastructure/Persistence/PostgresStorageObjectStore.cs`
+> - `server/Nx.Application/**` (only the callers of `IStorageObjectStore.GetObjectAsync` named below)
+> - `tests/server/Nx.Host.Tests/OmnichannelInboundMediaTests.cs`
+> - `tests/server/Nx.Application.Tests/**`
+>
+> **Coordinator decision (issue #59):** (1) pass `OmniMediaAccess` to `StorageService` in `Program.cs`. (2) `PostgresStorageObjectStore` reads a NULL `uploader_id` without throwing (`default(MemberId)`); in addition every caller that accepts a client-supplied object id for a member upload (`RoomMessagingService`, the quick-reply service, `MemberAccountService`, `RoomModerationService`) rejects an object whose kind is `OmniMedia` with `Invalid` before any ownership check, with one test per caller; an `OmniMedia` object is never attachable to an internal chat message, avatar or quick reply by id. (3) add `OmnichannelInboundMediaTests` covering V1 text, V1 legacy URL attachment, V2 with a committed OmniMedia object, and V2 with a foreign-organization or missing object (placeholder kept).
 
 ## Context
 
