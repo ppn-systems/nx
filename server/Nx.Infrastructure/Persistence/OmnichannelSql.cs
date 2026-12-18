@@ -1,0 +1,374 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+namespace Nx.Infrastructure.Persistence;
+
+/// <summary>
+/// Hand-written PostgreSQL statements for the omnichannel store. Every tenant statement is scoped by
+/// <c>organization_id</c>; the two global registry reads are allowlisted in the tenant isolation guard test.
+/// </summary>
+internal static class OmnichannelSql
+{
+    private const string AccountColumns = """
+        organization_id, id, channel_kind, display_name, external_account_uid, state, state_reason, proxy_url,
+               created_by_member_id, created_at, updated_at, last_connected_at
+        """;
+
+    private const string ConversationColumns = """
+        organization_id, id, channel_account_id, contact_id, provider_thread_id, state, last_seq, last_message_at,
+               last_inbound_at, assignee_member_ids, created_at, updated_at
+        """;
+
+    private const string MessageColumns = """
+        organization_id, conversation_id, seq, id, direction, provider_message_id, client_message_id, sender_member_id,
+               body, attachment_object_id, attachment_file_name, attachment_content_type, attachment_size_bytes,
+               delivery_state, created_at
+        """;
+
+    private const string CommandColumns = """
+        organization_id, id, channel_kind, channel_account_id, kind, state, requested_by_member_id, result::text,
+               created_at, updated_at, expires_at
+        """;
+
+    // ---- Global (no RLS) registry reads: allowlisted in SqlTenantIsolationGuardTests ----
+
+    internal const string ListRegisteredChannelAccounts = """
+        SELECT channel_account_id, organization_id
+        FROM omni_channel_account_registry
+        WHERE channel_kind = $1
+        ORDER BY created_at, channel_account_id;
+        """;
+
+    internal const string ListOrganizationIds = """
+        SELECT id
+        FROM organization
+        ORDER BY id;
+        """;
+
+    internal const string InsertRegistryRow = """
+        INSERT INTO omni_channel_account_registry (channel_account_id, organization_id, channel_kind)
+        VALUES ($1, $2, $3)
+        ON CONFLICT (channel_account_id) DO NOTHING;
+        """;
+
+    // ---- Accounts ----
+
+    internal const string UpsertChannelAccount = $"""
+        INSERT INTO omni_channel_account (
+            organization_id, id, channel_kind, display_name, external_account_uid, state, state_reason, proxy_url,
+            created_by_member_id, created_at, updated_at)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
+        ON CONFLICT (organization_id, id) DO UPDATE
+            SET display_name = EXCLUDED.display_name,
+                proxy_url = EXCLUDED.proxy_url,
+                updated_at = EXCLUDED.updated_at
+        RETURNING {AccountColumns};
+        """;
+
+    internal const string GetChannelAccount = $"""
+        SELECT {AccountColumns}
+        FROM omni_channel_account
+        WHERE organization_id = $1 AND id = $2;
+        """;
+
+    internal const string ListChannelAccounts = $"""
+        SELECT {AccountColumns}
+        FROM omni_channel_account
+        WHERE organization_id = $1
+        ORDER BY created_at, id;
+        """;
+
+    internal const string SetChannelAccountState = """
+        UPDATE omni_channel_account
+        SET state = $3,
+            state_reason = $4,
+            updated_at = now(),
+            last_connected_at = CASE WHEN $3 = 2 THEN now() ELSE last_connected_at END
+        WHERE organization_id = $1 AND id = $2;
+        """;
+
+    internal const string SaveSessionMaterial = """
+        UPDATE omni_channel_account
+        SET session_material_encrypted = $3,
+            external_account_uid = $4,
+            display_name = $5,
+            updated_at = now()
+        WHERE organization_id = $1 AND id = $2;
+        """;
+
+    internal const string GetSessionMaterial = """
+        SELECT session_material_encrypted
+        FROM omni_channel_account
+        WHERE organization_id = $1 AND id = $2;
+        """;
+
+    // ---- Inbound events ----
+
+    internal const string TryEnqueueInboundEvent = """
+        INSERT INTO omni_inbound_event (organization_id, id, channel_account_id, provider_event_key, payload, received_at)
+        VALUES ($1, $2, $3, $4, $5::jsonb, $6)
+        ON CONFLICT (organization_id, channel_account_id, provider_event_key) DO NOTHING;
+        """;
+
+    internal const string ClaimInboundEvents = """
+        UPDATE omni_inbound_event AS e
+        SET claimed_at = now(), attempts = e.attempts + 1
+        WHERE e.organization_id = $1
+          AND e.id IN (
+              SELECT c.id
+              FROM omni_inbound_event AS c
+              WHERE c.organization_id = $1
+                AND c.processed_at IS NULL
+                AND (c.claimed_at IS NULL OR c.claimed_at < now() - interval '5 minutes')
+              ORDER BY c.received_at, c.id
+              LIMIT $2
+              FOR UPDATE SKIP LOCKED)
+        RETURNING e.organization_id, e.id, e.channel_account_id, e.provider_event_key, e.payload::text, e.received_at, e.attempts;
+        """;
+
+    internal const string MarkInboundEventProcessed = """
+        UPDATE omni_inbound_event
+        SET processed_at = now(), last_error = ''
+        WHERE organization_id = $1 AND id = $2;
+        """;
+
+    internal const string MarkInboundEventFailed = """
+        UPDATE omni_inbound_event
+        SET claimed_at = NULL, last_error = $3
+        WHERE organization_id = $1 AND id = $2;
+        """;
+
+    // ---- Inbound message pipeline ----
+
+    internal const string FindIdentityContact = """
+        SELECT contact_id
+        FROM omni_channel_identity
+        WHERE organization_id = $1 AND channel_account_id = $2 AND provider_user_id = $3;
+        """;
+
+    internal const string InsertContact = """
+        INSERT INTO omni_contact (organization_id, id, display_name, created_at, updated_at)
+        VALUES ($1, $2, $3, $4, $4);
+        """;
+
+    internal const string InsertIdentity = """
+        INSERT INTO omni_channel_identity (
+            organization_id, id, contact_id, channel_account_id, provider_user_id, display_name, avatar_url, created_at)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        ON CONFLICT (organization_id, channel_account_id, provider_user_id) DO NOTHING;
+        """;
+
+    internal const string DeleteContact = """
+        DELETE FROM omni_contact
+        WHERE organization_id = $1 AND id = $2;
+        """;
+
+    internal const string UpdateIdentityProfile = """
+        UPDATE omni_channel_identity
+        SET display_name = $4, avatar_url = COALESCE($5, avatar_url)
+        WHERE organization_id = $1 AND channel_account_id = $2 AND provider_user_id = $3;
+        """;
+
+    internal const string InsertConversation = """
+        INSERT INTO omni_conversation (
+            organization_id, id, channel_account_id, contact_id, provider_thread_id, state, created_at, updated_at)
+        VALUES ($1, $2, $3, $4, $5, 1, $6, $6)
+        ON CONFLICT (organization_id, channel_account_id, provider_thread_id) DO NOTHING;
+        """;
+
+    internal const string LockConversationByThread = """
+        SELECT id, last_seq
+        FROM omni_conversation
+        WHERE organization_id = $1 AND channel_account_id = $2 AND provider_thread_id = $3
+        FOR UPDATE;
+        """;
+
+    internal const string InsertProviderMessage = """
+        INSERT INTO omni_message (
+            organization_id, conversation_id, seq, id, direction, provider_message_id, body,
+            attachment_object_id, attachment_file_name, attachment_content_type, attachment_size_bytes,
+            delivery_state, created_at)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+        ON CONFLICT (organization_id, conversation_id, provider_message_id) WHERE provider_message_id IS NOT NULL DO NOTHING
+        RETURNING seq;
+        """;
+
+    internal const string FindMessageByProviderId = """
+        SELECT seq, id
+        FROM omni_message
+        WHERE organization_id = $1 AND conversation_id = $2 AND provider_message_id = $3;
+        """;
+
+    internal const string UpdateConversationAfterMessage = """
+        UPDATE omni_conversation
+        SET last_seq = $3,
+            last_message_at = GREATEST(COALESCE(last_message_at, $4), $4),
+            last_inbound_at = CASE WHEN $5 THEN GREATEST(COALESCE(last_inbound_at, $4), $4) ELSE last_inbound_at END,
+            state = CASE WHEN $5 AND state = 3 THEN 1 ELSE state END,
+            updated_at = $6
+        WHERE organization_id = $1 AND id = $2;
+        """;
+
+    // ---- Outbound ----
+
+    internal const string LockConversationById = """
+        SELECT channel_account_id, last_seq
+        FROM omni_conversation
+        WHERE organization_id = $1 AND id = $2
+        FOR UPDATE;
+        """;
+
+    internal const string InsertAuthoredMessage = """
+        INSERT INTO omni_message (
+            organization_id, conversation_id, seq, id, direction, client_message_id, sender_member_id, body,
+            attachment_object_id, attachment_file_name, attachment_content_type, attachment_size_bytes,
+            delivery_state, created_at)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+        ON CONFLICT (organization_id, conversation_id, client_message_id) WHERE client_message_id IS NOT NULL DO NOTHING
+        RETURNING seq;
+        """;
+
+    internal const string FindMessageByClientId = """
+        SELECT seq, id
+        FROM omni_message
+        WHERE organization_id = $1 AND conversation_id = $2 AND client_message_id = $3;
+        """;
+
+    internal const string FindJobIdForMessage = """
+        SELECT id
+        FROM omni_outbound_job
+        WHERE organization_id = $1 AND message_id = $2;
+        """;
+
+    internal const string InsertOutboundJob = """
+        INSERT INTO omni_outbound_job (
+            organization_id, id, channel_account_id, conversation_id, message_id, state, due_at, created_at, updated_at)
+        VALUES ($1, $2, $3, $4, $5, 1, $6, $6, $6);
+        """;
+
+    internal const string ClaimOutboundJobs = """
+        UPDATE omni_outbound_job AS j
+        SET state = 2, attempts = j.attempts + 1, updated_at = now()
+        WHERE j.organization_id = $1
+          AND j.id IN (
+              SELECT c.id
+              FROM omni_outbound_job AS c
+              WHERE c.organization_id = $1
+                AND c.channel_account_id = $2
+                AND c.state = 1
+                AND c.due_at <= now()
+              ORDER BY c.due_at, c.id
+              LIMIT $3
+              FOR UPDATE SKIP LOCKED)
+        RETURNING j.organization_id, j.id, j.channel_account_id, j.conversation_id, j.message_id, j.state, j.attempts,
+                  j.due_at, j.last_error, j.provider_message_id;
+        """;
+
+    internal const string CompleteOutboundJob = """
+        UPDATE omni_outbound_job
+        SET state = 3, provider_message_id = $3, last_error = '', updated_at = now()
+        WHERE organization_id = $1 AND id = $2
+        RETURNING message_id;
+        """;
+
+    internal const string MarkMessageSent = """
+        UPDATE omni_message AS m
+        SET delivery_state = 2,
+            provider_message_id = CASE
+                WHEN EXISTS (
+                    SELECT 1
+                    FROM omni_message AS o
+                    WHERE o.organization_id = $1
+                      AND o.conversation_id = m.conversation_id
+                      AND o.provider_message_id = $3)
+                THEN m.provider_message_id
+                ELSE $3
+            END
+        WHERE m.organization_id = $1 AND m.id = $2;
+        """;
+
+    internal const string FailOutboundJob = """
+        UPDATE omni_outbound_job
+        SET state = CASE WHEN $4::timestamptz IS NULL THEN 4 ELSE 1 END,
+            last_error = $3,
+            due_at = COALESCE($4::timestamptz, due_at),
+            updated_at = now()
+        WHERE organization_id = $1 AND id = $2
+        RETURNING message_id, state;
+        """;
+
+    internal const string MarkMessageFailed = """
+        UPDATE omni_message
+        SET delivery_state = 3
+        WHERE organization_id = $1 AND id = $2;
+        """;
+
+    // ---- Reads ----
+
+    internal const string ListConversations = $"""
+        SELECT {ConversationColumns}
+        FROM omni_conversation
+        WHERE organization_id = $1
+        ORDER BY last_message_at DESC NULLS LAST, id
+        LIMIT $2;
+        """;
+
+    internal const string GetConversation = $"""
+        SELECT {ConversationColumns}
+        FROM omni_conversation
+        WHERE organization_id = $1 AND id = $2;
+        """;
+
+    internal const string GetMessage = $"""
+        SELECT {MessageColumns}
+        FROM omni_message
+        WHERE organization_id = $1 AND id = $2;
+        """;
+
+    internal const string GetConversationMessages = $"""
+        SELECT {MessageColumns}
+        FROM omni_message
+        WHERE organization_id = $1 AND conversation_id = $2 AND seq > $3
+        ORDER BY seq
+        LIMIT $4;
+        """;
+
+    // ---- Connector commands ----
+
+    internal const string InsertConnectorCommand = """
+        INSERT INTO omni_connector_command (
+            organization_id, id, channel_kind, channel_account_id, kind, state, requested_by_member_id, result,
+            created_at, updated_at, expires_at)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $9, $10);
+        """;
+
+    internal const string ClaimConnectorCommands = """
+        UPDATE omni_connector_command AS k
+        SET state = 2, updated_at = now()
+        WHERE k.organization_id = $1
+          AND k.id IN (
+              SELECT c.id
+              FROM omni_connector_command AS c
+              WHERE c.organization_id = $1
+                AND c.channel_kind = $2
+                AND c.state = 1
+                AND c.expires_at > now()
+              ORDER BY c.created_at, c.id
+              LIMIT $3
+              FOR UPDATE SKIP LOCKED)
+        RETURNING k.organization_id, k.id, k.channel_kind, k.channel_account_id, k.kind, k.state,
+                  k.requested_by_member_id, k.result::text, k.created_at, k.updated_at, k.expires_at;
+        """;
+
+    internal const string UpdateConnectorCommand = """
+        UPDATE omni_connector_command
+        SET state = $3, result = $4::jsonb, updated_at = now()
+        WHERE organization_id = $1 AND id = $2;
+        """;
+
+    internal const string GetConnectorCommand = $"""
+        SELECT {CommandColumns}
+        FROM omni_connector_command
+        WHERE organization_id = $1 AND id = $2;
+        """;
+}

@@ -1,0 +1,49 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+
+namespace Nx.Domain.Omnichannel;
+
+/// <summary>Normalized inbound (or self-sent) provider message applied to a conversation.</summary>
+public sealed record InboundMessageInput
+{
+    /// <summary>Receiving channel account.</summary>
+    public required Guid ChannelAccountId { get; init; }
+
+    /// <summary>Provider thread identifier.</summary>
+    public required string ProviderThreadId { get; init; }
+
+    /// <summary>Provider user id of the thread counterpart (the external contact).</summary>
+    public required string ProviderUserId { get; init; }
+
+    /// <summary>Counterpart display name.</summary>
+    public required string DisplayName { get; init; }
+
+    /// <summary>Counterpart avatar URL.</summary>
+    public string? AvatarUrl { get; init; }
+
+    /// <summary>Provider message identifier used for dedupe.</summary>
+    public required string ProviderMessageId { get; init; }
+
+    /// <summary>Message text.</summary>
+    public string Body { get; init; } = string.Empty;
+
+    /// <summary>Provider send time (UTC).</summary>
+    public DateTimeOffset SentAt { get; init; }
+
+    /// <summary>True when the account itself sent the message (stored as outbound/sent).</summary>
+    public bool IsSelf { get; init; }
+
+    /// <summary>Attachment storage object.</summary>
+    public Guid? AttachmentObjectId { get; init; }
+
+    /// <summary>Attachment file name.</summary>
+    public string AttachmentFileName { get; init; } = string.Empty;
+
+    /// <summary>Attachment MIME type.</summary>
+    public string AttachmentContentType { get; init; } = string.Empty;
+
+    /// <summary>Attachment size in bytes.</summary>
+    public long AttachmentSizeBytes { get; init; }
+}

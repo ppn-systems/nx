@@ -14,6 +14,19 @@ namespace Nx.Application.Tests;
 public sealed class BaselineSchemaMigrationTests
 {
     private const string BaselineResourceName = "Nx.Infrastructure.Migrations.Scripts.0001_initial_schema.sql";
+    private const string OmnichannelResourceName = "Nx.Infrastructure.Migrations.Scripts.0002_omnichannel.sql";
+
+    private static readonly string[] s_omnichannelTenantTables =
+    [
+        "omni_channel_account",
+        "omni_contact",
+        "omni_channel_identity",
+        "omni_conversation",
+        "omni_message",
+        "omni_inbound_event",
+        "omni_outbound_job",
+        "omni_connector_command",
+    ];
 
     private static readonly string[] s_allTables =
     [
@@ -60,7 +73,7 @@ public sealed class BaselineSchemaMigrationTests
     ];
 
     [Fact]
-    public void EmbeddedMigrations_ContainSingleConsolidatedBaselineSchemaWithForcedRls()
+    public void EmbeddedMigrations_ContainConsolidatedBaselineSchemaWithForcedRls()
     {
         Assembly infrastructureAssembly = typeof(SqlMigrationRunner).Assembly;
         string[] sqlResources =
@@ -70,8 +83,7 @@ public sealed class BaselineSchemaMigrationTests
                 .OrderBy(static name => name, StringComparer.Ordinal),
         ];
 
-        string singleResource = Assert.Single(sqlResources);
-        Assert.Equal(BaselineResourceName, singleResource);
+        Assert.Equal([BaselineResourceName, OmnichannelResourceName], sqlResources);
 
         using Stream? stream = infrastructureAssembly.GetManifestResourceStream(BaselineResourceName);
         Assert.NotNull(stream);
@@ -89,6 +101,27 @@ public sealed class BaselineSchemaMigrationTests
         foreach (string tenantTable in s_tenantTables)
         {
             Assert.Contains($"ALTER TABLE {tenantTable} FORCE ROW LEVEL SECURITY;", sql, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void OmnichannelMigration_ForcesRlsOnEveryTenantTable_AndLeavesRegistryGlobal()
+    {
+        Assembly infrastructureAssembly = typeof(SqlMigrationRunner).Assembly;
+        using Stream? stream = infrastructureAssembly.GetManifestResourceStream(OmnichannelResourceName);
+        Assert.NotNull(stream);
+
+        using StreamReader reader = new(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        string sql = reader.ReadToEnd();
+
+        Assert.DoesNotContain("ADD COLUMN", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("CREATE TABLE IF NOT EXISTS omni_channel_account_registry (", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("omni_channel_account_registry FORCE ROW LEVEL SECURITY", sql, StringComparison.Ordinal);
+
+        foreach (string table in s_omnichannelTenantTables)
+        {
+            Assert.Contains($"CREATE TABLE IF NOT EXISTS {table} (", sql, StringComparison.Ordinal);
+            Assert.Contains($"ALTER TABLE {table} FORCE ROW LEVEL SECURITY;", sql, StringComparison.Ordinal);
         }
     }
 }

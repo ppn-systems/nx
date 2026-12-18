@@ -1,0 +1,190 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Npgsql;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Omnichannel;
+
+namespace Nx.Infrastructure.Persistence;
+
+public sealed partial class PostgresOmnichannelStore
+{
+    /// <inheritdoc />
+    public async Task<ChannelAccountRecord> UpsertChannelAccountAsync(
+        ChannelAccountRecord account,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenAsync(_dataSource, account.OrganizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            DateTimeOffset now = _timeProvider.GetUtcNow();
+
+            using (NpgsqlCommand registry = new(OmnichannelSql.InsertRegistryRow, session.Connection, session.Transaction))
+            {
+                Add(registry, account.Id);
+                Add(registry, account.OrganizationId.Value);
+                Add(registry, (short)account.Kind);
+                _ = await registry.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            ChannelAccountRecord saved;
+            using (NpgsqlCommand cmd = new(OmnichannelSql.UpsertChannelAccount, session.Connection, session.Transaction))
+            {
+                Add(cmd, account.OrganizationId.Value);
+                Add(cmd, account.Id);
+                Add(cmd, (short)account.Kind);
+                Add(cmd, account.DisplayName);
+                Add(cmd, account.ExternalAccountUid);
+                Add(cmd, (short)account.State);
+                Add(cmd, account.StateReason);
+                Add(cmd, account.ProxyUrl);
+                Add(cmd, account.CreatedByMemberId.Value);
+                Add(cmd, now);
+
+                NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                await using (reader.ConfigureAwait(false))
+                {
+                    _ = await reader.ReadAsync(ct).ConfigureAwait(false);
+                    saved = await OmnichannelDataReaderMapper.ReadAccountAsync(reader, ct).ConfigureAwait(false);
+                }
+            }
+
+            await session.CommitAsync(ct).ConfigureAwait(false);
+            return saved;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<ChannelAccountRecord?> GetChannelAccountAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        CancellationToken ct = default)
+    {
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(OmnichannelSql.GetChannelAccount, session.Connection, session.Transaction);
+            Add(cmd, organizationId.Value);
+            Add(cmd, channelAccountId);
+
+            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                return await reader.ReadAsync(ct).ConfigureAwait(false)
+                    ? await OmnichannelDataReaderMapper.ReadAccountAsync(reader, ct).ConfigureAwait(false)
+                    : null;
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ChannelAccountRecord>> ListChannelAccountsAsync(
+        OrganizationId organizationId,
+        CancellationToken ct = default)
+    {
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(OmnichannelSql.ListChannelAccounts, session.Connection, session.Transaction);
+            Add(cmd, organizationId.Value);
+
+            List<ChannelAccountRecord> rows = [];
+            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    rows.Add(await OmnichannelDataReaderMapper.ReadAccountAsync(reader, ct).ConfigureAwait(false));
+                }
+            }
+
+            return rows;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task SetChannelAccountStateAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        ChannelAccountState state,
+        string reason,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(reason);
+
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(OmnichannelSql.SetChannelAccountState, session.Connection, session.Transaction);
+            Add(cmd, organizationId.Value);
+            Add(cmd, channelAccountId);
+            Add(cmd, (short)state);
+            Add(cmd, reason);
+            _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            await session.CommitAsync(ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task SaveSessionMaterialAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        byte[] encryptedMaterial,
+        string externalAccountUid,
+        string displayName,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(encryptedMaterial);
+        ArgumentException.ThrowIfNullOrWhiteSpace(externalAccountUid);
+        ArgumentException.ThrowIfNullOrWhiteSpace(displayName);
+
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(OmnichannelSql.SaveSessionMaterial, session.Connection, session.Transaction);
+            Add(cmd, organizationId.Value);
+            Add(cmd, channelAccountId);
+            Add(cmd, encryptedMaterial);
+            Add(cmd, externalAccountUid);
+            Add(cmd, displayName);
+            _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            await session.CommitAsync(ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<byte[]?> GetSessionMaterialAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        CancellationToken ct = default)
+    {
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(OmnichannelSql.GetSessionMaterial, session.Connection, session.Transaction);
+            Add(cmd, organizationId.Value);
+            Add(cmd, channelAccountId);
+
+            object? scalar = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
+            return scalar as byte[];
+        }
+    }
+}

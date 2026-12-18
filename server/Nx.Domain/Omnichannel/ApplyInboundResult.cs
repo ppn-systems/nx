@@ -1,0 +1,13 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+
+namespace Nx.Domain.Omnichannel;
+
+/// <summary>Result of applying one inbound provider message.</summary>
+/// <param name="Created">True when this call inserted the message; false on a replay.</param>
+/// <param name="ConversationId">Conversation the message belongs to.</param>
+/// <param name="Seq">Per-conversation sequence of the message.</param>
+/// <param name="MessageId">Message identifier.</param>
+public readonly record struct ApplyInboundResult(bool Created, Guid ConversationId, long Seq, Guid MessageId);

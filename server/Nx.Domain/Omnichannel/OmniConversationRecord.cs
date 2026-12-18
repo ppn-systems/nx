@@ -1,0 +1,48 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using Nx.Domain.Identifiers;
+
+namespace Nx.Domain.Omnichannel;
+
+/// <summary>Omnichannel conversation: one provider thread of one channel account.</summary>
+public sealed record OmniConversationRecord
+{
+    /// <summary>Owning organization.</summary>
+    public required OrganizationId OrganizationId { get; init; }
+
+    /// <summary>Conversation identifier (UUIDv7).</summary>
+    public required Guid Id { get; init; }
+
+    /// <summary>Channel account that owns the thread.</summary>
+    public required Guid ChannelAccountId { get; init; }
+
+    /// <summary>External contact.</summary>
+    public required Guid ContactId { get; init; }
+
+    /// <summary>Provider thread identifier.</summary>
+    public required string ProviderThreadId { get; init; }
+
+    /// <summary>Lifecycle state.</summary>
+    public required ConversationState State { get; init; }
+
+    /// <summary>Highest message sequence in this conversation.</summary>
+    public long LastSeq { get; init; }
+
+    /// <summary>UTC time of the latest message.</summary>
+    public DateTimeOffset? LastMessageAt { get; init; }
+
+    /// <summary>UTC time of the latest inbound message.</summary>
+    public DateTimeOffset? LastInboundAt { get; init; }
+
+    /// <summary>Assigned member identifiers.</summary>
+    public IReadOnlyList<Guid> AssigneeMemberIds { get; init; } = [];
+
+    /// <summary>UTC creation time.</summary>
+    public DateTimeOffset CreatedAt { get; init; }
+
+    /// <summary>UTC last update time.</summary>
+    public DateTimeOffset UpdatedAt { get; init; }
+}

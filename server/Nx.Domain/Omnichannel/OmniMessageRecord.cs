@@ -1,0 +1,56 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using Nx.Domain.Identifiers;
+
+namespace Nx.Domain.Omnichannel;
+
+/// <summary>Committed omnichannel message in a conversation timeline.</summary>
+public sealed record OmniMessageRecord
+{
+    /// <summary>Owning organization.</summary>
+    public required OrganizationId OrganizationId { get; init; }
+
+    /// <summary>Owning conversation.</summary>
+    public required Guid ConversationId { get; init; }
+
+    /// <summary>Immutable per-conversation sequence.</summary>
+    public long Seq { get; init; }
+
+    /// <summary>Message identifier (UUIDv7).</summary>
+    public required Guid Id { get; init; }
+
+    /// <summary>Message direction.</summary>
+    public required OmniMessageDirection Direction { get; init; }
+
+    /// <summary>Provider message identifier, when known.</summary>
+    public string? ProviderMessageId { get; init; }
+
+    /// <summary>Client idempotency key for agent-authored messages.</summary>
+    public Guid? ClientMessageId { get; init; }
+
+    /// <summary>Authoring member for outbound messages and notes.</summary>
+    public Guid? SenderMemberId { get; init; }
+
+    /// <summary>Message text.</summary>
+    public string Body { get; init; } = string.Empty;
+
+    /// <summary>Attachment storage object.</summary>
+    public Guid? AttachmentObjectId { get; init; }
+
+    /// <summary>Attachment file name.</summary>
+    public string AttachmentFileName { get; init; } = string.Empty;
+
+    /// <summary>Attachment MIME type.</summary>
+    public string AttachmentContentType { get; init; } = string.Empty;
+
+    /// <summary>Attachment size in bytes.</summary>
+    public long AttachmentSizeBytes { get; init; }
+
+    /// <summary>Delivery state.</summary>
+    public OmniDeliveryState DeliveryState { get; init; }
+
+    /// <summary>UTC creation time.</summary>
+    public DateTimeOffset CreatedAt { get; init; }
+}

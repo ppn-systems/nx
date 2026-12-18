@@ -1,0 +1,145 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Omnichannel;
+
+namespace Nx.Abstractions.Persistence;
+
+/// <summary>
+/// Persistence port for omnichannel accounts, conversations, messages, and the connector inbox/outbox.
+/// Every tenant method takes <see cref="OrganizationId"/> first and runs under forced row-level security.
+/// </summary>
+public interface IOmnichannelStore
+{
+    /// <summary>Lists registered channel accounts of <paramref name="kind"/> across all organizations (ids only).</summary>
+    Task<IReadOnlyList<(OrganizationId OrganizationId, Guid ChannelAccountId)>> ListRegisteredChannelAccountsAsync(
+        ChannelKind kind,
+        CancellationToken ct = default);
+
+    /// <summary>Lists all organization identifiers for fallback sweeps.</summary>
+    Task<IReadOnlyList<OrganizationId>> ListOrganizationIdsAsync(CancellationToken ct = default);
+
+    /// <summary>Creates or updates a channel account (and its global registry row in the same transaction).</summary>
+    Task<ChannelAccountRecord> UpsertChannelAccountAsync(ChannelAccountRecord account, CancellationToken ct = default);
+
+    /// <summary>Gets one channel account, or <see langword="null"/>.</summary>
+    Task<ChannelAccountRecord?> GetChannelAccountAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct = default);
+
+    /// <summary>Lists channel accounts of the organization.</summary>
+    Task<IReadOnlyList<ChannelAccountRecord>> ListChannelAccountsAsync(OrganizationId organizationId, CancellationToken ct = default);
+
+    /// <summary>Sets the connection state and reason of a channel account.</summary>
+    Task SetChannelAccountStateAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        ChannelAccountState state,
+        string reason,
+        CancellationToken ct = default);
+
+    /// <summary>Stores ciphertext session material plus the provider account uid and display name.</summary>
+    Task SaveSessionMaterialAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        byte[] encryptedMaterial,
+        string externalAccountUid,
+        string displayName,
+        CancellationToken ct = default);
+
+    /// <summary>Gets the ciphertext session material, or <see langword="null"/>.</summary>
+    Task<byte[]?> GetSessionMaterialAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct = default);
+
+    /// <summary>Queues a raw provider event; returns <see langword="false"/> when the provider key already exists.</summary>
+    Task<bool> TryEnqueueInboundEventAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        string providerEventKey,
+        string payloadJson,
+        CancellationToken ct = default);
+
+    /// <summary>Claims up to <paramref name="limit"/> unprocessed inbound events (<c>FOR UPDATE SKIP LOCKED</c>).</summary>
+    Task<IReadOnlyList<InboundEventRecord>> ClaimInboundEventsAsync(OrganizationId organizationId, int limit, CancellationToken ct = default);
+
+    /// <summary>Marks an inbound event processed.</summary>
+    Task MarkInboundEventProcessedAsync(OrganizationId organizationId, Guid eventId, CancellationToken ct = default);
+
+    /// <summary>Releases an inbound event for retry and records the error.</summary>
+    Task MarkInboundEventFailedAsync(OrganizationId organizationId, Guid eventId, string errorMessage, CancellationToken ct = default);
+
+    /// <summary>Applies one inbound provider message exactly once (identity, contact, conversation, message) in one transaction.</summary>
+    Task<ApplyInboundResult> ApplyInboundMessageAsync(OrganizationId organizationId, InboundMessageInput input, CancellationToken ct = default);
+
+    /// <summary>Appends an agent-authored outbound message and its delivery job; returns <see langword="null"/> when the conversation does not exist.</summary>
+    Task<AppendOutboundResult?> AppendOutboundMessageAsync(
+        OrganizationId organizationId,
+        Guid conversationId,
+        Guid clientMessageId,
+        MemberId senderMemberId,
+        string body,
+        OmniAttachment? attachment,
+        CancellationToken ct = default);
+
+    /// <summary>Appends an internal note (never creates an outbound job); returns <see langword="null"/> when the conversation does not exist.</summary>
+    Task<AppendOutboundResult?> AppendInternalNoteAsync(
+        OrganizationId organizationId,
+        Guid conversationId,
+        Guid clientMessageId,
+        MemberId senderMemberId,
+        string body,
+        CancellationToken ct = default);
+
+    /// <summary>Claims due outbound jobs of one channel account.</summary>
+    Task<IReadOnlyList<OutboundJobRecord>> ClaimOutboundJobsAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        int limit,
+        CancellationToken ct = default);
+
+    /// <summary>Marks a job and its message as sent.</summary>
+    Task CompleteOutboundJobAsync(OrganizationId organizationId, Guid jobId, string providerMessageId, CancellationToken ct = default);
+
+    /// <summary>Fails a job permanently (<paramref name="retryAt"/> null) or schedules a retry.</summary>
+    Task FailOutboundJobAsync(OrganizationId organizationId, Guid jobId, string errorMessage, DateTimeOffset? retryAt, CancellationToken ct = default);
+
+    /// <summary>Lists the most recent conversations.</summary>
+    Task<IReadOnlyList<OmniConversationRecord>> ListConversationsAsync(OrganizationId organizationId, int limit, CancellationToken ct = default);
+
+    /// <summary>Gets one conversation, or <see langword="null"/>.</summary>
+    Task<OmniConversationRecord?> GetConversationAsync(OrganizationId organizationId, Guid conversationId, CancellationToken ct = default);
+
+    /// <summary>Gets one message by id, or <see langword="null"/>.</summary>
+    Task<OmniMessageRecord?> GetMessageAsync(OrganizationId organizationId, Guid messageId, CancellationToken ct = default);
+
+    /// <summary>Lists messages with <c>seq &gt; afterSeq</c> in ascending order.</summary>
+    Task<IReadOnlyList<OmniMessageRecord>> GetConversationMessagesAsync(
+        OrganizationId organizationId,
+        Guid conversationId,
+        long afterSeq,
+        int limit,
+        CancellationToken ct = default);
+
+    /// <summary>Creates a connector command.</summary>
+    Task<ConnectorCommandRecord> CreateConnectorCommandAsync(ConnectorCommandRecord command, CancellationToken ct = default);
+
+    /// <summary>Claims pending, unexpired commands for one connector kind.</summary>
+    Task<IReadOnlyList<ConnectorCommandRecord>> ClaimConnectorCommandsAsync(
+        OrganizationId organizationId,
+        ChannelKind kind,
+        int limit,
+        CancellationToken ct = default);
+
+    /// <summary>Updates a command's state and result JSON.</summary>
+    Task UpdateConnectorCommandAsync(
+        OrganizationId organizationId,
+        Guid commandId,
+        ConnectorCommandState state,
+        string resultJson,
+        CancellationToken ct = default);
+
+    /// <summary>Gets one connector command, or <see langword="null"/>.</summary>
+    Task<ConnectorCommandRecord?> GetConnectorCommandAsync(OrganizationId organizationId, Guid commandId, CancellationToken ct = default);
+}
