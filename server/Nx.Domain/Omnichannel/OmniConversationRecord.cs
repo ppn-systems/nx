@@ -40,6 +40,15 @@ public sealed record OmniConversationRecord
     /// <summary>Assigned member identifiers.</summary>
     public IReadOnlyList<Guid> AssigneeMemberIds { get; init; } = [];
 
+    /// <summary>Gets the UTC time the oldest unanswered inbound message arrived, or <see langword="null"/> when nothing is waiting.</summary>
+    public DateTimeOffset? WaitingSince { get; init; }
+
+    /// <summary>Gets the agents previously assigned (used to keep a returning customer with the same agent).</summary>
+    public IReadOnlyList<Guid> PreviousAssigneeMemberIds { get; init; } = [];
+
+    /// <summary>Gets the number of extra agents added by escalation.</summary>
+    public int EscalationCount { get; init; }
+
     /// <summary>UTC creation time.</summary>
     public DateTimeOffset CreatedAt { get; init; }
 

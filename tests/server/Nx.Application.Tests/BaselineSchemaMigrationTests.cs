@@ -17,6 +17,7 @@ public sealed class BaselineSchemaMigrationTests
     private const string OmnichannelResourceName = "Nx.Infrastructure.Migrations.Scripts.0002_omnichannel.sql";
     private const string PushResourceName = "Nx.Infrastructure.Migrations.Scripts.0003_push_delivery.sql";
     private const string OmnichannelRealtimeResourceName = "Nx.Infrastructure.Migrations.Scripts.0004_omnichannel_realtime.sql";
+    private const string OmnichannelRoutingResourceName = "Nx.Infrastructure.Migrations.Scripts.0005_omnichannel_routing.sql";
 
     private static readonly string[] s_omnichannelTenantTables =
     [
@@ -85,7 +86,7 @@ public sealed class BaselineSchemaMigrationTests
                 .OrderBy(static name => name, StringComparer.Ordinal),
         ];
 
-        Assert.Equal([BaselineResourceName, OmnichannelResourceName, PushResourceName, OmnichannelRealtimeResourceName], sqlResources);
+        Assert.Equal([BaselineResourceName, OmnichannelResourceName, PushResourceName, OmnichannelRealtimeResourceName, OmnichannelRoutingResourceName], sqlResources);
 
         using Stream? stream = infrastructureAssembly.GetManifestResourceStream(BaselineResourceName);
         Assert.NotNull(stream);
@@ -164,5 +165,34 @@ public sealed class BaselineSchemaMigrationTests
         Assert.Contains("AFTER UPDATE OF delivery_state ON omni_message", sql, StringComparison.Ordinal);
         Assert.DoesNotContain("NEW.body", sql, StringComparison.Ordinal);
         Assert.DoesNotContain("display_name ||", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void OmnichannelRoutingMigration_AddsForcedRlsTablesWithOrganizationFirstKeysAndStaysIdempotent()
+    {
+        Assembly infrastructureAssembly = typeof(SqlMigrationRunner).Assembly;
+        using Stream? stream = infrastructureAssembly.GetManifestResourceStream(OmnichannelRoutingResourceName);
+        Assert.NotNull(stream);
+
+        using StreamReader reader = new(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        string sql = reader.ReadToEnd();
+
+        foreach (string table in new[] { "omni_routing_settings", "omni_routing_agent", "omni_routing_cycle", "omni_agent_status" })
+        {
+            Assert.Contains($"CREATE TABLE IF NOT EXISTS {table} (", sql, StringComparison.Ordinal);
+            Assert.Contains($"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY;", sql, StringComparison.Ordinal);
+            Assert.Contains($"ALTER TABLE {table} FORCE ROW LEVEL SECURITY;", sql, StringComparison.Ordinal);
+            Assert.Contains($"DROP POLICY IF EXISTS nx_{table}_org_isolation ON {table};", sql, StringComparison.Ordinal);
+        }
+
+        Assert.Contains("PRIMARY KEY (organization_id, channel_account_id)", sql, StringComparison.Ordinal);
+        Assert.Contains("PRIMARY KEY (organization_id, channel_account_id, member_id)", sql, StringComparison.Ordinal);
+        Assert.Contains("PRIMARY KEY (organization_id, member_id)", sql, StringComparison.Ordinal);
+        Assert.Contains("ADD COLUMN IF NOT EXISTS waiting_since", sql, StringComparison.Ordinal);
+        Assert.Contains("ADD COLUMN IF NOT EXISTS previous_assignee_member_ids", sql, StringComparison.Ordinal);
+        Assert.Contains("CREATE INDEX IF NOT EXISTS ix_omni_conversation_waiting", sql, StringComparison.Ordinal);
+        Assert.Contains("USING GIN (assignee_member_ids)", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("DROP TABLE", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("body", sql, StringComparison.OrdinalIgnoreCase);
     }
 }

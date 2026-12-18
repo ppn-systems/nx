@@ -16,7 +16,8 @@ internal static class OmnichannelSql
 
     private const string ConversationColumns = """
         organization_id, id, channel_account_id, contact_id, provider_thread_id, state, last_seq, last_message_at,
-               last_inbound_at, assignee_member_ids, created_at, updated_at
+               last_inbound_at, assignee_member_ids, created_at, updated_at,
+               waiting_since, previous_assignee_member_ids, escalation_count::int
         """;
 
     private const string MessageColumns = """
@@ -200,11 +201,32 @@ internal static class OmnichannelSql
         WHERE organization_id = $1 AND conversation_id = $2 AND provider_message_id = $3;
         """;
 
+    // $5 = customer inbound, $7 = answered by an agent or from the phone (clears waiting). Notes pass false for both.
+    // A resolved conversation reopened by the customer remembers its agents and, under automatic distribution,
+    // becomes unassigned so the routing worker can hand it back (returning customers stay with their agent).
     internal const string UpdateConversationAfterMessage = """
         UPDATE omni_conversation
         SET last_seq = $3,
             last_message_at = GREATEST(COALESCE(last_message_at, $4), $4),
             last_inbound_at = CASE WHEN $5 THEN GREATEST(COALESCE(last_inbound_at, $4), $4) ELSE last_inbound_at END,
+            waiting_since = CASE
+                WHEN $5 THEN COALESCE(waiting_since, $4)
+                WHEN $7 THEN NULL
+                ELSE waiting_since END,
+            last_outbound_at = CASE WHEN $7 THEN $4 ELSE last_outbound_at END,
+            previous_assignee_member_ids = CASE
+                WHEN $5 AND state = 3 AND cardinality(assignee_member_ids) > 0 THEN assignee_member_ids
+                ELSE previous_assignee_member_ids END,
+            assignee_member_ids = CASE
+                WHEN $5 AND state = 3 AND EXISTS (
+                    SELECT 1
+                    FROM omni_routing_settings AS rs
+                    WHERE rs.organization_id = $1
+                      AND rs.channel_account_id = omni_conversation.channel_account_id
+                      AND rs.mode IN (3, 4))
+                THEN '{}'::uuid[]
+                ELSE assignee_member_ids END,
+            escalation_count = CASE WHEN $5 AND state = 3 THEN 0 ELSE escalation_count END,
             state = CASE WHEN $5 AND state = 3 THEN 1 ELSE state END,
             updated_at = $6
         WHERE organization_id = $1 AND id = $2;
@@ -363,7 +385,8 @@ internal static class OmnichannelSql
                            AND pm.conversation_id = c.id
                            AND pm.direction <> 3
                          ORDER BY pm.seq DESC
-                         LIMIT 1), '')
+                         LIMIT 1), ''),
+               c.waiting_since, c.previous_assignee_member_ids, c.escalation_count::int
         FROM omni_conversation AS c
         JOIN omni_contact AS ct
           ON ct.organization_id = c.organization_id AND ct.id = c.contact_id
@@ -371,9 +394,16 @@ internal static class OmnichannelSql
           ON r.organization_id = c.organization_id AND r.conversation_id = c.id AND r.member_id = $2
         """;
 
+    // $4 = apply the inbox visibility mode (callers without the assign permission).
     internal const string ListConversationsForMember = $"""
         {SummarySelect}
+        LEFT JOIN omni_routing_settings AS rs
+          ON rs.organization_id = c.organization_id AND rs.channel_account_id = c.channel_account_id
         WHERE c.organization_id = $1
+          AND (NOT $4
+               OR COALESCE(rs.visibility, 1) = 1
+               OR c.assignee_member_ids @> ARRAY[$2]::uuid[]
+               OR (COALESCE(rs.visibility, 1) = 2 AND cardinality(c.assignee_member_ids) = 0))
         ORDER BY c.last_message_at DESC NULLS LAST, c.id
         LIMIT $3;
         """;
@@ -396,7 +426,11 @@ internal static class OmnichannelSql
 
     internal const string SetConversationAssignees = """
         UPDATE omni_conversation
-        SET assignee_member_ids = $3, updated_at = $4
+        SET previous_assignee_member_ids = CASE
+                WHEN cardinality(assignee_member_ids) > 0 THEN assignee_member_ids
+                ELSE previous_assignee_member_ids END,
+            assignee_member_ids = $3,
+            updated_at = $4
         WHERE organization_id = $1 AND id = $2;
         """;
 

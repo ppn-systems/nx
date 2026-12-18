@@ -11,6 +11,7 @@ using Nx.Abstractions.Omnichannel;
 using Nx.Application.Chat;
 using Nx.Application.Identity;
 using Nx.Application.Omnichannel;
+using Nx.Application.Omnichannel.Routing;
 using Nx.Application.Storage;
 using Nx.Host.Configuration;
 using Nx.Host.Internal;
@@ -70,6 +71,9 @@ public static class Program
             PostgresChatStore chatStore = new(dataSource);
             PostgresStorageObjectStore storageObjectStore = new(dataSource);
             PostgresOmnichannelStore omnichannelStore = new(dataSource);
+            PostgresOmniRoutingStore omniRoutingStore = new(dataSource);
+            OmniAudienceResolver omniAudienceResolver = new(omnichannelStore, omniRoutingStore);
+            IOmniRoutingService? omniRoutingService = null;
             string storageSecret = options.StorageTicketSecret
                 ?? (string.Equals(options.EnvironmentName, "Development", StringComparison.OrdinalIgnoreCase)
                     ? HmacKeccakStorageTicketSigner.DeriveDevelopmentDefaultSecret()
@@ -131,7 +135,17 @@ public static class Program
                     store,
                     notifier,
                     TimeProvider.System,
-                    loggerFactory.CreateLogger<OmnichannelService>()));
+                    loggerFactory.CreateLogger<OmnichannelService>(),
+                    omniRoutingStore),
+                omniRoutingFactory: (notifier, presence) => omniRoutingService = new OmniRoutingService(
+                    omnichannelStore,
+                    omniRoutingStore,
+                    store,
+                    notifier,
+                    presence,
+                    TimeProvider.System,
+                    loggerFactory.CreateLogger<OmniRoutingService>()),
+                omniAudienceResolver: omniAudienceResolver);
 
             await using (runtime.ConfigureAwait(false))
             {
@@ -143,7 +157,14 @@ public static class Program
                     omnichannelNotifier,
                     TimeProvider.System,
                     TimeSpan.FromSeconds(30),
-                    loggerFactory.CreateLogger<OmnichannelInboundWorker>());
+                    loggerFactory.CreateLogger<OmnichannelInboundWorker>(),
+                    omniRoutingService);
+                OmnichannelRoutingWorker routingWorker = new(
+                    omnichannelStore,
+                    omniRoutingService ?? throw new InvalidOperationException("The omnichannel routing service must be composed."),
+                    TimeProvider.System,
+                    TimeSpan.FromSeconds(15),
+                    loggerFactory.CreateLogger<OmnichannelRoutingWorker>());
                 OmnichannelEventRelay eventRelay = new(
                     omnichannelStore,
                     new PostgresNotificationListener(options.PostgresConnectionString),
@@ -151,6 +172,7 @@ public static class Program
                     loggerFactory.CreateLogger<OmnichannelEventRelay>());
                 Task inboundTask = inboundWorker.RunAsync(cts.Token);
                 Task relayTask = eventRelay.RunAsync(cts.Token);
+                Task routingTask = routingWorker.RunAsync(cts.Token);
 
                 try
                 {
@@ -159,7 +181,7 @@ public static class Program
                 finally
                 {
                     await cts.CancelAsync().ConfigureAwait(false);
-                    await Task.WhenAll(inboundTask, relayTask).ConfigureAwait(false);
+                    await Task.WhenAll(inboundTask, relayTask, routingTask).ConfigureAwait(false);
                 }
             }
         }

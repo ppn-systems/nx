@@ -28,6 +28,30 @@ internal static class OmnichannelLogging
         new EventId(2203, nameof(ReplyQueued)),
         "Omnichannel reply queued OrganizationId={OrganizationId}, ConversationId={ConversationId}, Seq={Seq}, Created={Created}.");
 
+    private static readonly Action<ILogger, Guid, Guid, Guid, Exception?> s_conversationRouted = LoggerMessage.Define<Guid, Guid, Guid>(
+        LogLevel.Information,
+        new EventId(2204, nameof(ConversationRouted)),
+        "Omnichannel conversation routed OrganizationId={OrganizationId}, ConversationId={ConversationId}, MemberId={MemberId}.");
+
+    private static readonly Action<ILogger, Guid, Guid, Guid, Exception?> s_conversationEscalated = LoggerMessage.Define<Guid, Guid, Guid>(
+        LogLevel.Information,
+        new EventId(2205, nameof(ConversationEscalated)),
+        "Omnichannel conversation escalated OrganizationId={OrganizationId}, ConversationId={ConversationId}, MemberId={MemberId}.");
+
+    private static readonly Action<ILogger, Guid, int, int, Exception?> s_routingPass = LoggerMessage.Define<Guid, int, int>(
+        LogLevel.Debug,
+        new EventId(2206, nameof(RoutingPass)),
+        "Omnichannel routing pass OrganizationId={OrganizationId}, Assigned={Assigned}, Escalated={Escalated}.");
+
+    public static void ConversationRouted(this ILogger logger, Guid organizationId, Guid conversationId, Guid memberId)
+        => s_conversationRouted(logger, organizationId, conversationId, memberId, null);
+
+    public static void ConversationEscalated(this ILogger logger, Guid organizationId, Guid conversationId, Guid memberId)
+        => s_conversationEscalated(logger, organizationId, conversationId, memberId, null);
+
+    public static void RoutingPass(this ILogger logger, Guid organizationId, int assigned, int escalated)
+        => s_routingPass(logger, organizationId, assigned, escalated, null);
+
     public static void RealtimePublishFailed(this ILogger logger, Exception exception, Guid organizationId, Guid conversationId)
         => s_realtimePublishFailed(logger, organizationId, conversationId, exception);
 

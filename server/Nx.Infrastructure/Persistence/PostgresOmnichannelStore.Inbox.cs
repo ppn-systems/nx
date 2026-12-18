@@ -18,6 +18,7 @@ public sealed partial class PostgresOmnichannelStore
         OrganizationId organizationId,
         MemberId memberId,
         int limit,
+        bool applyVisibility = false,
         CancellationToken ct = default)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
@@ -31,6 +32,7 @@ public sealed partial class PostgresOmnichannelStore
             Add(cmd, organizationId.Value);
             Add(cmd, memberId.Value);
             Add(cmd, limit);
+            Add(cmd, applyVisibility);
 
             List<OmniConversationSummary> rows = [];
             NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);

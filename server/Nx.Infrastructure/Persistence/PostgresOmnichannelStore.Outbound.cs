@@ -322,6 +322,7 @@ public sealed partial class PostgresOmnichannelStore
                 Add(update, now);
                 Add(update, false);
                 Add(update, now);
+                Add(update, isOutbound);
                 _ = await update.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 

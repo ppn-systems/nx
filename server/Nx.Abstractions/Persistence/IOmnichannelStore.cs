@@ -125,11 +125,15 @@ public interface IOmnichannelStore
         int limit,
         CancellationToken ct = default);
 
-    /// <summary>Lists recent conversations with the member's read position, unread count, and last-message preview.</summary>
+    /// <summary>
+    /// Lists recent conversations with the member's read position, unread count, and last-message preview.
+    /// With <paramref name="applyVisibility"/> the inbox visibility mode of each channel account is enforced for the member.
+    /// </summary>
     Task<IReadOnlyList<OmniConversationSummary>> ListConversationsForMemberAsync(
         OrganizationId organizationId,
         MemberId memberId,
         int limit,
+        bool applyVisibility = false,
         CancellationToken ct = default);
 
     /// <summary>Gets one conversation summary for a member, or <see langword="null"/>.</summary>
