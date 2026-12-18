@@ -1,0 +1,22 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+namespace Nx.Contracts.Omnichannel;
+
+/// <summary>
+/// Outbound delivery state of an omnichannel message.
+/// </summary>
+public enum OmniDeliveryState : byte
+{
+    /// <summary>Not applicable (inbound or internal note).</summary>
+    None = 0,
+
+    /// <summary>Queued for delivery.</summary>
+    Pending = 1,
+
+    /// <summary>Delivered to the provider.</summary>
+    Sent = 2,
+
+    /// <summary>Delivery failed.</summary>
+    Failed = 3,
+}

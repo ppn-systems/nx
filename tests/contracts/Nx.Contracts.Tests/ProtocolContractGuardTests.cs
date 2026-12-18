@@ -17,6 +17,7 @@ using Nx.Contracts.Common.S2C;
 using Nx.Contracts.Identity;
 using Nx.Contracts.Identity.C2S;
 using Nx.Contracts.Identity.S2C;
+using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Storage;
 using Nx.Contracts.Storage.C2S;
 using Nx.Contracts.Storage.S2C;
@@ -34,6 +35,8 @@ public sealed class ProtocolContractGuardTests
     private const ushort IdentityBandEnd = 0x13FF;
     private const ushort ChatBandStart = 0x2000;
     private const ushort ChatBandEnd = 0x2FFF;
+    private const ushort OmnichannelBandStart = 0x4000;
+    private const ushort OmnichannelBandEnd = 0x4FFF;
     private const ushort StorageBandStart = 0x6000;
     private const ushort StorageBandEnd = 0x63FF;
     private const ushort SharedBandStart = 0x7F00;
@@ -382,6 +385,32 @@ public sealed class ProtocolContractGuardTests
         ushort[] declared =
         [
             .. typeof(ChatOpCode)
+                .GetFields(BindingFlags.Public | BindingFlags.Static)
+                .Where(static f => f.IsLiteral && f.FieldType == typeof(ushort))
+                .Select(static f => (ushort)f.GetValue(null)!),
+        ];
+
+        Assert.NotEmpty(declared);
+        Assert.All(declared, op => Assert.Contains(op, used));
+    }
+
+    [Fact]
+    public void OmnichannelOpCode_StaysWithinOmnichannelBandAndBindsEveryConstant()
+    {
+        (Type Type, ushort OpCode)[] packets = [.. GetPacketOpCodes(typeof(OmnichannelOpCode).Assembly)];
+        Assert.NotEmpty(packets);
+
+        foreach ((Type type, ushort opCode) in packets)
+        {
+            Assert.True(
+                opCode >= OmnichannelBandStart && opCode <= OmnichannelBandEnd,
+                $"{type.Name} uses 0x{opCode:X4}, outside 0x{OmnichannelBandStart:X4}-0x{OmnichannelBandEnd:X4}.");
+        }
+
+        HashSet<ushort> used = [.. packets.Select(static p => p.OpCode)];
+        ushort[] declared =
+        [
+            .. typeof(OmnichannelOpCode)
                 .GetFields(BindingFlags.Public | BindingFlags.Static)
                 .Where(static f => f.IsLiteral && f.FieldType == typeof(ushort))
                 .Select(static f => (ushort)f.GetValue(null)!),
