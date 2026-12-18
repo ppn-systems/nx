@@ -31,6 +31,15 @@ public interface IOmnichannelWorkspaceSession
     /// <summary>Raised when an omnichannel conversation is created or changed by the server.</summary>
     event Action<ConversationRoomItem>? OmnichannelConversationChanged;
 
+    /// <summary>Raised when the channel accounts that need a manager's attention changed.</summary>
+    event Action<IReadOnlyList<ChannelAccountNoticeItem>>? ChannelAccountNoticesChanged;
+
+    /// <summary>
+    /// Gets the channel accounts that need to be signed in again. Always empty for members without channel
+    /// account management. Answers from the session's state without a network call.
+    /// </summary>
+    Task<IReadOnlyList<ChannelAccountNoticeItem>> LoadChannelAccountNoticesAsync(CancellationToken ct = default);
+
     /// <summary>Sets the open/pending/resolved state of an omnichannel conversation.</summary>
     Task<OpStatus> SetOmnichannelStateAsync(
         Guid roomId,

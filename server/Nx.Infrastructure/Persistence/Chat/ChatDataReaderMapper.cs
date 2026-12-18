@@ -1,0 +1,210 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Npgsql;
+using Nx.Contracts.Chat;
+using Nx.Domain.Chat;
+using Nx.Domain.Identifiers;
+
+namespace Nx.Infrastructure.Persistence.Chat;
+
+/// <summary>
+/// Maps <see cref="NpgsqlDataReader"/> rows into <c>Nx.Domain.Chat</c> records.
+/// </summary>
+internal static class ChatDataReaderMapper
+{
+    public static async Task<RoomRecord> ReadRoomAsync(NpgsqlDataReader reader, CancellationToken ct)
+    {
+        string? name = await reader.ReadNullableStringAsync(3, ct).ConfigureAwait(false);
+        string? topic = await reader.ReadNullableStringAsync(4, ct).ConfigureAwait(false);
+        Guid? dmLowGuid = await reader.ReadNullableGuidAsync(5, ct).ConfigureAwait(false);
+        Guid? dmHighGuid = await reader.ReadNullableGuidAsync(6, ct).ConfigureAwait(false);
+        string? managedSource = await reader.ReadNullableStringAsync(11, ct).ConfigureAwait(false);
+        DateTimeOffset createdAt = await reader.GetFieldValueAsync<DateTimeOffset>(13, ct).ConfigureAwait(false);
+        DateTimeOffset? archivedAt = await reader.ReadNullableDateTimeOffsetAsync(14, ct).ConfigureAwait(false);
+        Guid? avatarGuid = await reader.ReadNullableGuidAsync(15, ct).ConfigureAwait(false);
+
+        return new RoomRecord
+        {
+            OrganizationId = new OrganizationId(reader.GetGuid(0)),
+            Id = new RoomId(reader.GetGuid(1)),
+            Kind = (RoomKind)reader.GetInt16(2),
+            Name = name,
+            Topic = topic,
+            DirectLowMemberId = dmLowGuid is { } low ? new MemberId(low) : null,
+            DirectHighMemberId = dmHighGuid is { } high ? new MemberId(high) : null,
+            LastSeq = reader.GetInt64(7),
+            MetadataVersion = reader.GetInt32(8),
+            MemberCount = reader.GetInt32(9),
+            PostPolicy = (RoomPostPolicy)reader.GetInt16(10),
+            ManagedSource = managedSource,
+            CreatedBy = new MemberId(reader.GetGuid(12)),
+            CreatedAt = createdAt,
+            ArchivedAt = archivedAt,
+            AvatarObjectId = avatarGuid is { } av ? new StorageObjectId(av) : null,
+            MemberPermissions = (RoomMemberPermissions)reader.GetInt32(16),
+            HighlightAdminMessages = reader.GetBoolean(17),
+            AllowNewMemberHistory = reader.GetBoolean(18),
+            DisappearingSeconds = reader.GetInt32(19),
+        };
+    }
+
+    public static async Task<RoomMemberRecord> ReadRoomMemberAsync(NpgsqlDataReader reader, CancellationToken ct)
+    {
+        DateTimeOffset joinedAt = await reader.GetFieldValueAsync<DateTimeOffset>(4, ct).ConfigureAwait(false);
+        DateTimeOffset? mutedUntil = await reader.ReadNullableDateTimeOffsetAsync(9, ct).ConfigureAwait(false);
+        DateTimeOffset? pinnedAt = await reader.ReadNullableDateTimeOffsetAsync(11, ct).ConfigureAwait(false);
+
+        return new RoomMemberRecord
+        {
+            OrganizationId = new OrganizationId(reader.GetGuid(0)),
+            RoomId = new RoomId(reader.GetGuid(1)),
+            MemberId = new MemberId(reader.GetGuid(2)),
+            Role = (RoomMemberRole)reader.GetInt16(3),
+            JoinedAt = joinedAt,
+            JoinedSeq = reader.GetInt64(5),
+            LastReadSeq = reader.GetInt64(6),
+            MentionCount = reader.GetInt32(7),
+            NotifyLevel = (NotifyLevel)reader.GetInt16(8),
+            MutedUntil = mutedUntil,
+            IsPinned = reader.GetBoolean(10),
+            PinnedAt = pinnedAt,
+            IsHidden = reader.GetBoolean(12),
+            ClearedBeforeSeq = reader.GetInt64(13),
+        };
+    }
+
+    public static async Task<MessageRecord> ReadMessageRowAsync(NpgsqlDataReader reader, CancellationToken ct)
+    {
+        Guid? clientMsgId = await reader.ReadNullableGuidAsync(6, ct).ConfigureAwait(false);
+        Guid? replyToGuid = await reader.ReadNullableGuidAsync(8, ct).ConfigureAwait(false);
+        string? body = await reader.ReadNullableStringAsync(9, ct).ConfigureAwait(false);
+        DateTimeOffset createdAt = await reader.GetFieldValueAsync<DateTimeOffset>(11, ct).ConfigureAwait(false);
+        DateTimeOffset? editedAt = await reader.ReadNullableDateTimeOffsetAsync(12, ct).ConfigureAwait(false);
+        DateTimeOffset? recalledAt = await reader.ReadNullableDateTimeOffsetAsync(13, ct).ConfigureAwait(false);
+        DateTimeOffset? pinnedAt = await reader.ReadNullableDateTimeOffsetAsync(14, ct).ConfigureAwait(false);
+        DateTimeOffset? expiresAt = await reader.ReadNullableDateTimeOffsetAsync(15, ct).ConfigureAwait(false);
+        Guid? attachmentGuid = await reader.ReadNullableGuidAsync(16, ct).ConfigureAwait(false);
+
+        return new MessageRecord
+        {
+            OrganizationId = new OrganizationId(reader.GetGuid(0)),
+            Id = new MessageId(reader.GetGuid(1)),
+            RoomId = new RoomId(reader.GetGuid(2)),
+            RoomSeq = reader.GetInt64(3),
+            ModSeq = reader.GetInt64(4),
+            SenderId = new MemberId(reader.GetGuid(5)),
+            ClientMessageId = clientMsgId,
+            Kind = (MessageKind)reader.GetInt16(7),
+            ReplyToMessageId = replyToGuid is { } r ? new MessageId(r) : null,
+            Body = recalledAt is not null ? null : body,
+            MentionAll = reader.GetBoolean(10),
+            CreatedAt = createdAt,
+            EditedAt = editedAt,
+            RecalledAt = recalledAt,
+            PinnedAt = pinnedAt,
+            ExpiresAt = expiresAt,
+            AttachmentObjectId = recalledAt is not null || attachmentGuid is not { } att ? null : new StorageObjectId(att),
+            AttachmentFileName = recalledAt is not null ? string.Empty : reader.GetString(17),
+            AttachmentContentType = recalledAt is not null ? string.Empty : reader.GetString(18),
+            AttachmentSizeBytes = recalledAt is not null ? 0L : reader.GetInt64(19),
+            AttachmentWidth = recalledAt is not null ? 0 : reader.GetInt32(20),
+            AttachmentHeight = recalledAt is not null ? 0 : reader.GetInt32(21),
+        };
+    }
+
+    public static async Task<RoomSummaryRecord> ReadRoomSummaryAsync(NpgsqlDataReader reader, CancellationToken ct)
+    {
+        Guid? peerGuid = await reader.ReadNullableGuidAsync(4, ct).ConfigureAwait(false);
+        Guid? avatarGuid = await reader.ReadNullableGuidAsync(13, ct).ConfigureAwait(false);
+        DateTimeOffset? mutedUntil = await reader.ReadNullableDateTimeOffsetAsync(15, ct).ConfigureAwait(false);
+        Guid? pinnedMsgGuid = await reader.ReadNullableGuidAsync(21, ct).ConfigureAwait(false);
+
+        return new RoomSummaryRecord
+        {
+            RoomId = new RoomId(reader.GetGuid(0)),
+            Kind = (RoomKind)reader.GetInt16(1),
+            Name = reader.GetString(2),
+            Topic = reader.GetString(3),
+            PeerMemberId = peerGuid is { } peer ? new MemberId(peer) : null,
+            LastSeq = reader.GetInt64(5),
+            MetadataVersion = reader.GetInt32(6),
+            MemberCount = reader.GetInt32(7),
+            MyRole = (RoomMemberRole)reader.GetInt16(8),
+            LastReadSeq = reader.GetInt64(9),
+            MentionCount = reader.GetInt32(10),
+            UnreadCountCapped = reader.GetInt32(11),
+            AllMentionCountCapped = reader.GetInt32(12),
+            AvatarObjectId = avatarGuid is { } av ? new StorageObjectId(av) : null,
+            IsPinned = reader.GetBoolean(14),
+            MutedUntilUnixMs = ChatDomainPolicy.ToWireMutedUntilUnixMs(mutedUntil),
+            IsHidden = reader.GetBoolean(16),
+            MemberPermissions = (RoomMemberPermissions)reader.GetInt32(17),
+            HighlightAdminMessages = reader.GetBoolean(18),
+            AllowNewMemberHistory = reader.GetBoolean(19),
+            DisappearingSeconds = reader.GetInt32(20),
+            PinnedMessageId = pinnedMsgGuid is { } pm ? new MessageId(pm) : null,
+            PinnedMessagePreview = reader.GetString(22),
+        };
+    }
+
+    public static async Task<RoomSummaryRecord> ReadMutualGroupSummaryAsync(NpgsqlDataReader reader, CancellationToken ct)
+    {
+        Guid? avatarGuid = await reader.ReadNullableGuidAsync(10, ct).ConfigureAwait(false);
+        DateTimeOffset? mutedUntil = await reader.ReadNullableDateTimeOffsetAsync(12, ct).ConfigureAwait(false);
+
+        return new RoomSummaryRecord
+        {
+            RoomId = new RoomId(reader.GetGuid(0)),
+            Kind = (RoomKind)reader.GetInt16(1),
+            Name = reader.GetString(2),
+            Topic = reader.GetString(3),
+            LastSeq = reader.GetInt64(4),
+            MetadataVersion = reader.GetInt32(5),
+            MemberCount = reader.GetInt32(6),
+            MyRole = (RoomMemberRole)reader.GetInt16(7),
+            LastReadSeq = reader.GetInt64(8),
+            MentionCount = reader.GetInt32(9),
+            AvatarObjectId = avatarGuid is { } av ? new StorageObjectId(av) : null,
+            IsPinned = reader.GetBoolean(11),
+            MutedUntilUnixMs = ChatDomainPolicy.ToWireMutedUntilUnixMs(mutedUntil),
+            IsHidden = reader.GetBoolean(13),
+            MemberPermissions = (RoomMemberPermissions)reader.GetInt32(14),
+            HighlightAdminMessages = reader.GetBoolean(15),
+            AllowNewMemberHistory = reader.GetBoolean(16),
+            DisappearingSeconds = reader.GetInt32(17),
+        };
+    }
+
+    public static async Task<RoomBoardItemRecord> ReadBoardItemAsync(
+        NpgsqlDataReader reader,
+        string? overrideAuthorName,
+        CancellationToken ct)
+    {
+        bool hasAuthorColumn = overrideAuthorName is null;
+        int offset = hasAuthorColumn ? 1 : 0;
+        string authorName = overrideAuthorName ?? reader.GetString(4);
+        DateTimeOffset? dueAt = await reader.ReadNullableDateTimeOffsetAsync(7 + offset, ct).ConfigureAwait(false);
+        DateTimeOffset createdAt = await reader.GetFieldValueAsync<DateTimeOffset>(9 + offset, ct).ConfigureAwait(false);
+        DateTimeOffset updatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(10 + offset, ct).ConfigureAwait(false);
+
+        return new RoomBoardItemRecord
+        {
+            OrganizationId = new OrganizationId(reader.GetGuid(0)),
+            Id = new BoardItemId(reader.GetGuid(1)),
+            RoomId = new RoomId(reader.GetGuid(2)),
+            AuthorId = new MemberId(reader.GetGuid(3)),
+            AuthorName = authorName,
+            Kind = (RoomBoardItemKind)reader.GetInt16(4 + offset),
+            Title = reader.GetString(5 + offset),
+            Content = reader.GetString(6 + offset),
+            DueAt = dueAt,
+            IsPinned = reader.GetBoolean(8 + offset),
+            CreatedAt = createdAt,
+            UpdatedAt = updatedAt,
+        };
+    }
+}

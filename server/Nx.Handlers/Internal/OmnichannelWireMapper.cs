@@ -30,7 +30,7 @@ internal static class OmnichannelWireMapper
     public static SendOmniReplyCommand ToSendReplyCommand(Nx.Contracts.Omnichannel.C2S.SendReply packet)
     {
         ArgumentNullException.ThrowIfNull(packet);
-        return new SendOmniReplyCommand(packet.ConversationId, packet.ClientMessageId, packet.Body, packet.AttachmentObjectId);
+        return new SendOmniReplyCommand(packet.ConversationId, packet.ClientMessageId, packet.Body, packet.AttachmentObjectId, packet.QuotedMessageId);
     }
 
     public static ChannelAccountWire ToWire(ChannelAccountRecord account)
@@ -77,6 +77,10 @@ internal static class OmnichannelWireMapper
             AttachmentSizeBytes = message.AttachmentSizeBytes,
             DeliveryState = message.DeliveryState,
             CreatedAtUnixMs = message.CreatedAt.ToUnixTimeMilliseconds(),
+            QuotedMessageId = message.QuotedMessageId ?? Guid.Empty,
+            IsRecalled = message.RecalledAt is not null,
+            CustomerReaction = message.CustomerReaction,
+            AgentReaction = message.AgentReaction,
         };
     }
 

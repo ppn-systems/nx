@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Realtime;
 using Nx.Abstractions.Storage;
 using Nx.Application.Internal;
@@ -32,7 +33,7 @@ public sealed class RoomMessagingService : IRoomMessagingService
     private readonly IMemberDirectoryReader _memberDirectory;
     private readonly IChatRealtimeNotifier _chatNotifier;
     private readonly IStorageObjectStore? _storageStore;
-    private readonly IContactRelationshipStore? _contactStore;
+    private readonly IDirectMessagePolicyStore? _directMessagePolicyStore;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
 
@@ -45,7 +46,7 @@ public sealed class RoomMessagingService : IRoomMessagingService
         TimeProvider time,
         ILogger logger,
         IStorageObjectStore? storageStore = null,
-        IContactRelationshipStore? contactStore = null)
+        IDirectMessagePolicyStore? directMessagePolicyStore = null)
     {
         ArgumentNullException.ThrowIfNull(roomStore);
         ArgumentNullException.ThrowIfNull(timelineStore);
@@ -61,7 +62,7 @@ public sealed class RoomMessagingService : IRoomMessagingService
         _time = time;
         _logger = logger;
         _storageStore = storageStore;
-        _contactStore = contactStore;
+        _directMessagePolicyStore = directMessagePolicyStore;
     }
 
     /// <inheritdoc />
@@ -115,7 +116,7 @@ public sealed class RoomMessagingService : IRoomMessagingService
             return new SendMessageResult { Status = OpStatus.Forbidden };
         }
 
-        if (room.Kind == RoomKind.Direct && _contactStore is not null)
+        if (room.Kind == RoomKind.Direct && _directMessagePolicyStore is not null)
         {
             MemberId? peerId = room.DirectLowMemberId == context.MemberId
                 ? room.DirectHighMemberId
@@ -123,7 +124,7 @@ public sealed class RoomMessagingService : IRoomMessagingService
 
             if (peerId is { IsEmpty: false } recipientId)
             {
-                bool allowed = await _contactStore
+                bool allowed = await _directMessagePolicyStore
                     .CanSendDirectMessageAsync(context.OrganizationId, context.MemberId, recipientId, ct)
                     .ConfigureAwait(false);
                 if (!allowed)

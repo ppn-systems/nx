@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Chat;
 using Nx.Abstractions.Realtime;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
@@ -23,7 +24,9 @@ namespace Nx.Application.Chat;
 public sealed class RoomPreferenceService : IRoomPreferenceService
 {
     private readonly IRoomStore _roomStore;
-    private readonly IRoomManagementStore _managementStore;
+    private readonly IRoomPreferenceStore _preferenceStore;
+    private readonly IMessagePinStore _pinStore;
+    private readonly IMessageSearchStore _searchStore;
     private readonly IMemberDirectoryReader _memberDirectory;
     private readonly IChatRealtimeNotifier _chatNotifier;
     private readonly TimeProvider _time;
@@ -31,19 +34,25 @@ public sealed class RoomPreferenceService : IRoomPreferenceService
     /// <summary>Initializes a new <see cref="RoomPreferenceService"/>.</summary>
     public RoomPreferenceService(
         IRoomStore roomStore,
-        IRoomManagementStore managementStore,
+        IRoomPreferenceStore preferenceStore,
+        IMessagePinStore pinStore,
+        IMessageSearchStore searchStore,
         IMemberDirectoryReader memberDirectory,
         IChatRealtimeNotifier chatNotifier,
         TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(roomStore);
-        ArgumentNullException.ThrowIfNull(managementStore);
+        ArgumentNullException.ThrowIfNull(preferenceStore);
+        ArgumentNullException.ThrowIfNull(pinStore);
+        ArgumentNullException.ThrowIfNull(searchStore);
         ArgumentNullException.ThrowIfNull(memberDirectory);
         ArgumentNullException.ThrowIfNull(chatNotifier);
         ArgumentNullException.ThrowIfNull(time);
 
         _roomStore = roomStore;
-        _managementStore = managementStore;
+        _preferenceStore = preferenceStore;
+        _pinStore = pinStore;
+        _searchStore = searchStore;
         _memberDirectory = memberDirectory;
         _chatNotifier = chatNotifier;
         _time = time;
@@ -66,7 +75,7 @@ public sealed class RoomPreferenceService : IRoomPreferenceService
         DateTimeOffset now = _time.GetUtcNow();
         DateTimeOffset? mutedUntil = ChatDomainPolicy.FromWireMutedUntilUnixMs(mutedUntilUnixMs);
 
-        bool updated = await _managementStore
+        bool updated = await _preferenceStore
             .SetRoomPreferenceAsync(
                 context.OrganizationId,
                 roomId,
@@ -105,7 +114,7 @@ public sealed class RoomPreferenceService : IRoomPreferenceService
             return OpStatus.Invalid;
         }
 
-        bool cleared = await _managementStore
+        bool cleared = await _preferenceStore
             .ClearRoomHistoryAsync(context.OrganizationId, roomId, context.MemberId, upToRoomSeq, ct)
             .ConfigureAwait(false);
 
@@ -145,7 +154,7 @@ public sealed class RoomPreferenceService : IRoomPreferenceService
             return OpStatus.Forbidden;
         }
 
-        MessageRecord? updated = await _managementStore
+        MessageRecord? updated = await _pinStore
             .SetMessagePinnedAsync(context.OrganizationId, roomId, messageId, context.MemberId, isPinned, _time.GetUtcNow(), ct)
             .ConfigureAwait(false);
 
@@ -187,7 +196,7 @@ public sealed class RoomPreferenceService : IRoomPreferenceService
             1,
             ChatDomainPolicy.MaxSearchLimit);
 
-        IReadOnlyList<MessageRecord> matches = await _managementStore
+        IReadOnlyList<MessageRecord> matches = await _searchStore
             .SearchRoomMessagesAsync(
                 context.OrganizationId,
                 roomId,
@@ -220,7 +229,7 @@ public sealed class RoomPreferenceService : IRoomPreferenceService
             return (OpStatus.NotFound, []);
         }
 
-        IReadOnlyList<RoomSummaryRecord> mutual = await _managementStore
+        IReadOnlyList<RoomSummaryRecord> mutual = await _preferenceStore
             .ListMutualGroupsAsync(context.OrganizationId, context.MemberId, peerMemberId, ct)
             .ConfigureAwait(false);
 

@@ -27,7 +27,7 @@ namespace Nx.Application.Omnichannel;
 /// Omnichannel inbox application service. Permissions are re-checked here for every operation (defense in depth);
 /// the organization always comes from the authenticated <see cref="RequestContext"/>.
 /// </summary>
-public sealed class OmnichannelService : IOmnichannelService
+public sealed partial class OmnichannelService : IOmnichannelService
 {
     /// <summary>Version of the Zalo personal-account ToS warning the client shows before a QR login is started.</summary>
     public const int ZaloTosWarningVersion = 1;
@@ -69,12 +69,23 @@ public sealed class OmnichannelService : IOmnichannelService
     }
 
     /// <inheritdoc />
-    public async Task<StartZaloQrLoginResult> StartZaloQrLoginAsync(RequestContext context, CancellationToken ct = default)
+    public async Task<StartZaloQrLoginResult> StartZaloQrLoginAsync(RequestContext context, Guid channelAccountId, CancellationToken ct = default)
     {
         OpStatus gate = await this.GateAsync(context, Permissions.OmnichannelChannelAccountManage, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new StartZaloQrLoginResult(gate, Guid.Empty);
+        }
+
+        if (channelAccountId != Guid.Empty)
+        {
+            ChannelAccountRecord? target = await _store
+                .GetChannelAccountAsync(context.OrganizationId, channelAccountId, ct)
+                .ConfigureAwait(false);
+            if (target is null || target.Kind != ChannelKind.ZaloPersonal)
+            {
+                return new StartZaloQrLoginResult(OpStatus.NotFound, Guid.Empty);
+            }
         }
 
         // The wire packet carries no acknowledgement field, so the server records "an admin started a login
@@ -85,6 +96,7 @@ public sealed class OmnichannelService : IOmnichannelService
                 OrganizationId = context.OrganizationId,
                 Id = Guid.CreateVersion7(),
                 ChannelKind = ChannelKind.ZaloPersonal,
+                ChannelAccountId = channelAccountId == Guid.Empty ? null : channelAccountId,
                 Kind = ConnectorCommandKind.StartQrLogin,
                 State = ConnectorCommandState.Pending,
                 RequestedByMemberId = context.MemberId,
@@ -134,16 +146,29 @@ public sealed class OmnichannelService : IOmnichannelService
     /// <inheritdoc />
     public async Task<ListChannelAccountsResult> ListChannelAccountsAsync(RequestContext context, CancellationToken ct = default)
     {
-        OpStatus gate = await this.GateAsync(context, Permissions.OmnichannelChannelAccountManage, ct).ConfigureAwait(false);
+        OpStatus gate = await this.GateAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
-            return new ListChannelAccountsResult(gate, []);
+            return new ListChannelAccountsResult(gate, [], false);
         }
 
+        bool canManage = context.Permissions.HasPermission(Permissions.OmnichannelChannelAccountManage);
         IReadOnlyList<ChannelAccountRecord> accounts = await _store
             .ListChannelAccountsAsync(context.OrganizationId, ct)
             .ConfigureAwait(false);
-        return new ListChannelAccountsResult(OpStatus.Ok, accounts);
+        if (!canManage)
+        {
+            // The reason and last connection time are for managers only; redact here so no caller path can skip it.
+            ChannelAccountRecord[] redacted = new ChannelAccountRecord[accounts.Count];
+            for (int i = 0; i < redacted.Length; i++)
+            {
+                redacted[i] = accounts[i] with { StateReason = string.Empty, LastConnectedAt = null };
+            }
+
+            accounts = redacted;
+        }
+
+        return new ListChannelAccountsResult(OpStatus.Ok, accounts, canManage);
     }
 
     /// <inheritdoc />
@@ -235,7 +260,8 @@ public sealed class OmnichannelService : IOmnichannelService
         if (command.ConversationId == Guid.Empty
             || command.ClientMessageId == Guid.Empty
             || body.Length > MaxBodyLength
-            || (body.Length == 0 && !hasAttachment))
+            || (body.Length == 0 && !hasAttachment)
+            || (hasAttachment && command.QuotedMessageId != Guid.Empty))
         {
             return Failed(OpStatus.Invalid);
         }
@@ -258,6 +284,21 @@ public sealed class OmnichannelService : IOmnichannelService
         if (conversation is null || !await this.CanSeeAsync(context, conversation, ct).ConfigureAwait(false))
         {
             return Failed(OpStatus.NotFound);
+        }
+
+        Guid? quotedMessageId = null;
+        if (command.QuotedMessageId != Guid.Empty)
+        {
+            // A quote must target a delivered, non-recalled, non-note message of the same conversation that the provider can address.
+            OmniMessageRecord? quoted = await _store
+                .GetMessageAsync(context.OrganizationId, command.QuotedMessageId, ct)
+                .ConfigureAwait(false);
+            if (quoted is null || !IsQuotable(quoted, conversation.Id))
+            {
+                return Failed(OpStatus.Invalid);
+            }
+
+            quotedMessageId = quoted.Id;
         }
 
         if (!IsAssignee(conversation, context) && !HasAssign(context))
@@ -302,6 +343,7 @@ public sealed class OmnichannelService : IOmnichannelService
                 context.MemberId,
                 body,
                 attachment,
+                quotedMessageId,
                 ct)
             .ConfigureAwait(false);
         return await this.FinishAppendAsync(context, conversation.Id, appended, ct).ConfigureAwait(false);
@@ -460,10 +502,23 @@ public sealed class OmnichannelService : IOmnichannelService
             return OpStatus.NotFound;
         }
 
+        OmniConversationSummary? before = await _store
+            .GetConversationSummaryAsync(context.OrganizationId, context.MemberId, conversationId, ct)
+            .ConfigureAwait(false);
         long? stored = await _store
             .MarkConversationReadAsync(context.OrganizationId, conversationId, context.MemberId, upToSeq, ct)
             .ConfigureAwait(false);
-        return stored is null ? OpStatus.NotFound : OpStatus.Ok;
+        if (stored is not { } position)
+        {
+            return OpStatus.NotFound;
+        }
+
+        if (before is not null)
+        {
+            await this.TryEnqueueSeenAsync(context, before.Conversation, before.LastReadSeq, position, ct).ConfigureAwait(false);
+        }
+
+        return OpStatus.Ok;
     }
 
     private async Task<OmniAttachment?> ResolveOutboundImageAsync(RequestContext context, Guid objectId, CancellationToken ct)

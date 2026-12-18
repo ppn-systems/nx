@@ -247,6 +247,53 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task FindChannelAccountByExternalUid_SameUidInTwoOrganizations_ReturnsOnlyTheCallersRow()
+    {
+        (OrganizationId orgA, Guid accountA) = await this.SeedAccountAsync("uid-a").ConfigureAwait(true);
+        (OrganizationId orgB, Guid accountB) = await this.SeedAccountAsync("uid-b").ConfigureAwait(true);
+        const string Uid = "zalo-uid-shared";
+        await this.SetExternalUidAsync(orgA, accountA, Uid).ConfigureAwait(true);
+        await this.SetExternalUidAsync(orgB, accountB, Uid).ConfigureAwait(true);
+
+        ChannelAccountRecord? foundA = await _store!.FindChannelAccountByExternalUidAsync(orgA, ChannelKind.ZaloPersonal, Uid).ConfigureAwait(true);
+        ChannelAccountRecord? foundB = await _store.FindChannelAccountByExternalUidAsync(orgB, ChannelKind.ZaloPersonal, Uid).ConfigureAwait(true);
+
+        Assert.NotNull(foundA);
+        Assert.NotNull(foundB);
+        Assert.Equal(accountA, foundA.Id);
+        Assert.Equal(accountB, foundB.Id);
+        Assert.Null(await _store.FindChannelAccountByExternalUidAsync(orgA, ChannelKind.ZaloPersonal, "other-uid").ConfigureAwait(true));
+        Assert.Null(await _store.FindChannelAccountByExternalUidAsync(orgA, ChannelKind.FacebookPage, Uid).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task ClaimOutboundJobs_ForAnotherAccountOfTheSameOrganization_ClaimsNothing()
+    {
+        (OrganizationId org, Guid accountA) = await this.SeedAccountAsync("claim-ab").ConfigureAwait(true);
+        Guid accountB = await this.SeedSecondAccountAsync(org).ConfigureAwait(true);
+        ApplyInboundResult inbound = await _store!.ApplyInboundMessageAsync(org, NewInbound(accountA, "t", "u", "m1", "hi")).ConfigureAwait(true);
+        _ = await _store.AppendOutboundMessageAsync(org, inbound.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "reply", null).ConfigureAwait(true);
+
+        Assert.Empty(await _store.ClaimOutboundJobsAsync(org, accountB, 20).ConfigureAwait(true));
+        OutboundJobRecord job = Assert.Single(await _store.ClaimOutboundJobsAsync(org, accountA, 20).ConfigureAwait(true));
+        Assert.Equal(accountA, job.ChannelAccountId);
+    }
+
+    [Fact]
+    public async Task AppendOutboundMessage_JobCarriesTheConversationsChannelAccount()
+    {
+        (OrganizationId org, Guid accountA) = await this.SeedAccountAsync("job-acct").ConfigureAwait(true);
+        _ = await this.SeedSecondAccountAsync(org).ConfigureAwait(true);
+        ApplyInboundResult inbound = await _store!.ApplyInboundMessageAsync(org, NewInbound(accountA, "t", "u", "m1", "hi")).ConfigureAwait(true);
+        OmniConversationRecord? conversation = await _store.GetConversationAsync(org, inbound.ConversationId).ConfigureAwait(true);
+        _ = await _store.AppendOutboundMessageAsync(org, inbound.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "reply", null).ConfigureAwait(true);
+
+        OutboundJobRecord job = Assert.Single(await _store.ClaimOutboundJobsAsync(org, accountA, 20).ConfigureAwait(true));
+        Assert.NotNull(conversation);
+        Assert.Equal(conversation.ChannelAccountId, job.ChannelAccountId);
+    }
+
+    [Fact]
     public async Task GetOutboundDispatch_ReturnsThreadBodyAndAttachment_ScopedToOrganization()
     {
         (OrganizationId org, Guid account) = await this.SeedAccountAsync("dispatch-a").ConfigureAwait(true);
@@ -783,6 +830,24 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(accountId, saved.Id);
         return (org, accountId);
     }
+
+    private async Task<Guid> SeedSecondAccountAsync(OrganizationId org)
+    {
+        Guid accountId = Guid.CreateVersion7();
+        _ = await _store!.UpsertChannelAccountAsync(new ChannelAccountRecord
+        {
+            OrganizationId = org,
+            Id = accountId,
+            Kind = ChannelKind.ZaloPersonal,
+            DisplayName = "Zalo second",
+            State = ChannelAccountState.Active,
+            CreatedByMemberId = MemberId.NewVersion7(),
+        }).ConfigureAwait(false);
+        return accountId;
+    }
+
+    private Task SetExternalUidAsync(OrganizationId org, Guid accountId, string uid) =>
+        this.ExecAsync($"UPDATE omni_channel_account SET external_account_uid = '{uid}' WHERE organization_id = '{org.Value}' AND id = '{accountId}';");
 
     private async Task ExecAsync(string sql)
     {

@@ -88,6 +88,7 @@ internal sealed class OmnichannelEventRelay
             "FAILED" => ZaloQrLoginStatus.Failed,
             "NOTFOUND" => ZaloQrLoginStatus.NotFound,
             "CANCELLED" => ZaloQrLoginStatus.Cancelled,
+            "ACCOUNT_MISMATCH" => ZaloQrLoginStatus.AccountMismatch,
             _ => null,
         };
 

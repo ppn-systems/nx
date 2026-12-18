@@ -1,0 +1,45 @@
+# Nx DEVELOPMENT dependencies only (PostgreSQL + SeaweedFS S3) — never use in production or staging.
+# Credentials here are throwaway local values. Production is deploy/docker-compose.yml.
+# Usage (from the repository root): docker compose -f deploy/docker-compose.dev.yml up -d
+name: nx
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: nx
+      POSTGRES_PASSWORD: nx_dev_password
+      POSTGRES_DB: nx
+    ports:
+      - "5432:5432"
+    volumes:
+      - nx_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nx -d nx"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.58
+    command: server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json
+    ports:
+      - "8333:8333"
+    volumes:
+      - nx_seaweedfs_data:/data
+      - ./seaweedfs/s3.dev.json:/etc/seaweedfs/s3.json:ro
+
+  seaweedfs-init:
+    image: chrislusf/seaweedfs:4.58
+    depends_on:
+      - seaweedfs
+    restart: "no"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        until echo "s3.bucket.list" | weed shell -master=seaweedfs:9333 >/dev/null 2>&1; do sleep 2; done;
+        echo "s3.bucket.list" | weed shell -master=seaweedfs:9333 | grep -qw nx-objects ||
+          echo "s3.bucket.create -name nx-objects" | weed shell -master=seaweedfs:9333
+
+volumes:
+  nx_postgres_data:
+  nx_seaweedfs_data:

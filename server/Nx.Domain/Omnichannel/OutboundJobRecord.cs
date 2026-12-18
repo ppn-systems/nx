@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Domain.Omnichannel;
@@ -38,4 +39,10 @@ public sealed record OutboundJobRecord
 
     /// <summary>Provider message identifier after delivery.</summary>
     public string? ProviderMessageId { get; init; }
+
+    /// <summary>What the job does; recall and react jobs reference the target message in <see cref="MessageId"/>.</summary>
+    public OutboundJobKind Kind { get; init; } = OutboundJobKind.Send;
+
+    /// <summary>Reaction to apply for <see cref="OutboundJobKind.React"/> jobs.</summary>
+    public Reaction Reaction { get; init; }
 }

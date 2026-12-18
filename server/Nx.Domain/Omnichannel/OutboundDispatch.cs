@@ -13,6 +13,7 @@ namespace Nx.Domain.Omnichannel;
 /// <param name="ProviderThreadId">Provider-side thread (recipient) identifier.</param>
 /// <param name="Body">Message text.</param>
 /// <param name="AttachmentObjectId">Attached storage object, or <see langword="null"/> for a text-only message.</param>
+/// <param name="QuotedMessageId">Quoted message of the same conversation, when the reply quotes one.</param>
 public sealed record OutboundDispatch(
     Guid JobId,
     Guid ChannelAccountId,
@@ -20,4 +21,5 @@ public sealed record OutboundDispatch(
     Guid MessageId,
     string ProviderThreadId,
     string Body,
-    Guid? AttachmentObjectId);
+    Guid? AttachmentObjectId,
+    Guid? QuotedMessageId = null);

@@ -20,7 +20,8 @@ internal static class OmnichannelModelMapper
     public static ConversationRoomItem MapConversation(
         OmniConversationSnapshot s,
         IReadOnlyDictionary<Guid, string> memberNames,
-        LocalizationService loc)
+        LocalizationService loc,
+        bool sendUnavailable)
     {
         ArgumentNullException.ThrowIfNull(s);
         ArgumentNullException.ThrowIfNull(memberNames);
@@ -52,6 +53,8 @@ internal static class OmnichannelModelMapper
             AvatarObjectId = s.ContactAvatarObjectId,
             OmniState = s.State,
             OmniContactId = s.ContactId,
+            OmniChannelAccountId = s.ChannelAccountId,
+            IsExternalSendUnavailable = sendUnavailable,
             LastSeq = s.LastSeq,
             LastReadSeq = s.LastReadSeq,
             UnreadCount = s.UnreadCount,

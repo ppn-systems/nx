@@ -65,6 +65,12 @@ public interface IOmnichannelSocketClient
     /// <summary>Subscribes to live omnichannel conversation change pushes.</summary>
     IDisposable SubscribeOmniConversationChanges(Action<OmniConversationSnapshot> callback);
 
+    /// <summary>Lists the organization's channel accounts; the state reason is empty unless the caller can manage them.</summary>
+    Task<ListChannelAccountsOutcome> ListChannelAccountsAsync(CancellationToken ct = default);
+
+    /// <summary>Subscribes to live channel account state pushes.</summary>
+    IDisposable SubscribeChannelAccountStatusChanges(Action<ChannelAccountSnapshot> callback);
+
     /// <summary>Lists the organization tag catalog.</summary>
     Task<ListOmniTagsOutcome> ListOmniTagsAsync(bool includeArchived, CancellationToken ct = default);
 

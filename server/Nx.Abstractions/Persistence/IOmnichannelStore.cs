@@ -32,6 +32,9 @@ public interface IOmnichannelStore
     /// <summary>Gets one channel account, or <see langword="null"/>.</summary>
     Task<ChannelAccountRecord?> GetChannelAccountAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct = default);
 
+    /// <summary>Finds the channel account of the organization that owns the external account uid, or <see langword="null"/>.</summary>
+    Task<ChannelAccountRecord?> FindChannelAccountByExternalUidAsync(OrganizationId organizationId, ChannelKind kind, string externalAccountUid, CancellationToken ct = default);
+
     /// <summary>Lists channel accounts of the organization.</summary>
     Task<IReadOnlyList<ChannelAccountRecord>> ListChannelAccountsAsync(OrganizationId organizationId, CancellationToken ct = default);
 
@@ -83,6 +86,7 @@ public interface IOmnichannelStore
         MemberId senderMemberId,
         string body,
         OmniAttachment? attachment,
+        Guid? quotedMessageId = null,
         CancellationToken ct = default);
 
     /// <summary>Appends an internal note (never creates an outbound job); returns <see langword="null"/> when the conversation does not exist.</summary>
@@ -135,7 +139,80 @@ public interface IOmnichannelStore
     Task<IReadOnlyList<OmniMediaReference>> ListMediaReferencesAsync(OrganizationId organizationId, Guid objectId, CancellationToken ct = default);
 
     /// <summary>Marks a job and its message as sent.</summary>
-    Task CompleteOutboundJobAsync(OrganizationId organizationId, Guid jobId, string providerMessageId, CancellationToken ct = default);
+    Task CompleteOutboundJobAsync(
+        OrganizationId organizationId,
+        Guid jobId,
+        string providerMessageId,
+        string providerCliMessageId = "",
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Queues a recall of an outbound message. Returns <see langword="null"/> when the message is not in the conversation;
+    /// <see cref="EnqueueActionResult.Created"/> is <see langword="false"/> when a live recall already exists or the message is already recalled.
+    /// </summary>
+    Task<EnqueueActionResult?> EnqueueRecallAsync(
+        OrganizationId organizationId,
+        Guid conversationId,
+        Guid messageId,
+        MemberId requestedByMemberId,
+        DateTimeOffset now,
+        CancellationToken ct = default);
+
+    /// <summary>Queues an agent reaction on a message; returns <see langword="null"/> when the message is not in the conversation.</summary>
+    Task<EnqueueActionResult?> EnqueueReactionAsync(
+        OrganizationId organizationId,
+        Guid conversationId,
+        Guid messageId,
+        MemberId requestedByMemberId,
+        Reaction reaction,
+        DateTimeOffset now,
+        CancellationToken ct = default);
+
+    /// <summary>Gets the quote data of a send job (connector only), or <see langword="null"/> when the job quotes nothing usable.</summary>
+    Task<QuoteDispatch?> GetQuoteDispatchAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default);
+
+    /// <summary>Gets the target data of a recall or react job (connector only), or <see langword="null"/>.</summary>
+    Task<ActionDispatch?> GetActionDispatchAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default);
+
+    /// <summary>Marks a recall or react job as sent without touching the target message.</summary>
+    Task CompleteActionJobAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default);
+
+    /// <summary>Marks a message recalled; returns <see langword="false"/> when it is missing, a note, or already recalled.</summary>
+    Task<bool> MarkRecalledAsync(OrganizationId organizationId, Guid messageId, DateTimeOffset at, CancellationToken ct = default);
+
+    /// <summary>Sets the customer's or the agents' reaction; returns <see langword="false"/> when nothing changed.</summary>
+    Task<bool> SetReactionAsync(
+        OrganizationId organizationId,
+        Guid messageId,
+        Reaction reaction,
+        bool byCustomer,
+        CancellationToken ct = default);
+
+    /// <summary>Marks the message with a provider id in a thread recalled (customer undo); returns <see langword="false"/> when nothing changed.</summary>
+    Task<bool> MarkRecalledByProviderIdAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        string providerThreadId,
+        string providerMessageId,
+        DateTimeOffset at,
+        CancellationToken ct = default);
+
+    /// <summary>Sets the customer's reaction on the message with a provider id in a thread; returns <see langword="false"/> when nothing changed.</summary>
+    Task<bool> SetReactionByProviderIdAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        string providerThreadId,
+        string providerMessageId,
+        Reaction reaction,
+        CancellationToken ct = default);
+
+    /// <summary>Gets the provider id of the latest inbound message with <c>afterSeq &lt; seq &lt;= upToSeq</c>, or <see langword="null"/>.</summary>
+    Task<string?> GetLatestInboundProviderMessageIdAsync(
+        OrganizationId organizationId,
+        Guid conversationId,
+        long afterSeq,
+        long upToSeq,
+        CancellationToken ct = default);
 
     /// <summary>Fails a job permanently (<paramref name="retryAt"/> null) or schedules a retry.</summary>
     Task FailOutboundJobAsync(OrganizationId organizationId, Guid jobId, string errorMessage, DateTimeOffset? retryAt, CancellationToken ct = default);

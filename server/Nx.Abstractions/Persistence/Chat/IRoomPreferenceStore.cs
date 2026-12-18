@@ -1,0 +1,43 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Domain.Chat;
+using Nx.Domain.Identifiers;
+
+namespace Nx.Abstractions.Persistence.Chat;
+
+/// <summary>
+/// Segregated persistence port for per-member room preferences, history clearing, and mutual groups.
+/// </summary>
+public interface IRoomPreferenceStore
+{
+    /// <summary>Updates the caller's personal pin, mute, and hide state for <paramref name="roomId"/>.</summary>
+    Task<bool> SetRoomPreferenceAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId memberId,
+        bool isPinned,
+        DateTimeOffset? pinnedAtUtc,
+        DateTimeOffset? mutedUntilUtc,
+        bool isHidden,
+        CancellationToken ct = default);
+
+    /// <summary>Advances the caller's <c>cleared_before_seq</c> cursor inside <paramref name="roomId"/>.</summary>
+    Task<bool> ClearRoomHistoryAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId memberId,
+        long upToRoomSeq,
+        CancellationToken ct = default);
+
+    /// <summary>Lists active groups/channels shared by both <paramref name="callerId"/> and <paramref name="peerId"/>.</summary>
+    Task<IReadOnlyList<RoomSummaryRecord>> ListMutualGroupsAsync(
+        OrganizationId organizationId,
+        MemberId callerId,
+        MemberId peerId,
+        CancellationToken ct = default);
+}

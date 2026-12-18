@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
@@ -143,7 +142,7 @@ public sealed class StorageAndManagementTests
     [Fact]
     public async Task RoomManagementService_ProfilePermissionsPreferencesBoardAndSearch_WorkEndToEnd()
     {
-        ChatRoomService chat = new(_chatStore, _identityStore, _realtime, _time, NullLogger<ChatRoomService>.Instance, _storageStore);
+        ChatRoomService chat = ChatRoomServiceComposer.Create(_chatStore, _identityStore, _realtime, _time, _storageStore);
         ChatRoomService mgmt = chat;
 
         RequestContext aliceCtx = CreateContext(_orgA, _alice, OrganizationRole.Owner, 101);
@@ -267,7 +266,7 @@ public sealed class StorageAndManagementTests
     [Fact]
     public async Task RoomMessagingService_RejectsOmniMediaAsAttachment()
     {
-        ChatRoomService chat = new(_chatStore, _identityStore, _realtime, _time, NullLogger<ChatRoomService>.Instance, _storageStore);
+        ChatRoomService chat = ChatRoomServiceComposer.Create(_chatStore, _identityStore, _realtime, _time, _storageStore);
         RequestContext aliceCtx = CreateContext(_orgA, _alice, OrganizationRole.Owner, 101);
         OpenRoomResult room = await chat.CreateChannelAsync(aliceCtx, new CreateChannelCommand { Name = "Media", Topic = "t", Kind = RoomKind.PublicChannel }).ConfigureAwait(true);
         StorageObjectId media = await this.SeedCommittedOmniMediaAsync().ConfigureAwait(true);
@@ -282,7 +281,7 @@ public sealed class StorageAndManagementTests
     [Fact]
     public async Task RoomModerationService_RejectsOmniMediaAsRoomAvatar()
     {
-        ChatRoomService chat = new(_chatStore, _identityStore, _realtime, _time, NullLogger<ChatRoomService>.Instance, _storageStore);
+        ChatRoomService chat = ChatRoomServiceComposer.Create(_chatStore, _identityStore, _realtime, _time, _storageStore);
         RequestContext aliceCtx = CreateContext(_orgA, _alice, OrganizationRole.Owner, 101);
         OpenRoomResult room = await chat.CreateChannelAsync(aliceCtx, new CreateChannelCommand { Name = "Media", Topic = "t", Kind = RoomKind.PublicChannel }).ConfigureAwait(true);
         StorageObjectId media = await this.SeedCommittedOmniMediaAsync().ConfigureAwait(true);

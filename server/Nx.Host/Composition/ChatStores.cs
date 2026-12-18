@@ -1,0 +1,43 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using Nx.Abstractions.Persistence.Chat;
+
+namespace Nx.Host.Composition;
+
+/// <summary>Bundle of the segregated chat persistence ports backed by one PostgreSQL data source.</summary>
+internal sealed record ChatStores
+{
+    /// <summary>Gets the room and membership store.</summary>
+    public required IRoomStore Rooms { get; init; }
+
+    /// <summary>Gets the message timeline store.</summary>
+    public required IRoomTimelineStore Timeline { get; init; }
+
+    /// <summary>Gets the conversation label store.</summary>
+    public required IConversationLabelStore Labels { get; init; }
+
+    /// <summary>Gets the room moderation store.</summary>
+    public required IRoomModerationStore Moderation { get; init; }
+
+    /// <summary>Gets the room preference store.</summary>
+    public required IRoomPreferenceStore Preferences { get; init; }
+
+    /// <summary>Gets the message pin store.</summary>
+    public required IMessagePinStore Pins { get; init; }
+
+    /// <summary>Gets the message search store.</summary>
+    public required IMessageSearchStore Search { get; init; }
+
+    /// <summary>Gets the room board store.</summary>
+    public required IRoomBoardStore Board { get; init; }
+
+    /// <summary>Gets the direct-message policy store.</summary>
+    public required IDirectMessagePolicyStore DirectMessagePolicy { get; init; }
+
+    /// <summary>Gets the friendship store.</summary>
+    public required IFriendshipStore Friendships { get; init; }
+
+    /// <summary>Gets the room invitation store.</summary>
+    public required IRoomInvitationStore Invitations { get; init; }
+}

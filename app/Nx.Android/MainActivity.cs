@@ -1,16 +1,12 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
-#pragma warning disable IDE0005 // Using directive is unnecessary.
-
 using System;
 using Android.App;
 using Android.Content.PM;
 using Android.OS;
-using Avalonia;
 using Avalonia.Android;
 using Nx.Android.Push;
-using Nx.Shell;
 using Nx.Shell.Push;
 
 namespace Nx.Android;
@@ -23,7 +19,7 @@ namespace Nx.Android;
     Theme = "@style/Theme.AppCompat.Light.NoActionBar",
     MainLauncher = true,
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.UiMode)]
-public sealed class MainActivity : AvaloniaMainActivity<ShellApplication>
+public sealed class MainActivity : AvaloniaMainActivity
 {
     private const int NotificationPermissionRequestCode = 1001;
 
@@ -43,8 +39,4 @@ public sealed class MainActivity : AvaloniaMainActivity<ShellApplication>
             this.RequestPermissions([global::Android.Manifest.Permission.PostNotifications], NotificationPermissionRequestCode);
         }
     }
-
-    /// <inheritdoc />
-    protected override AppBuilder CustomizeAppBuilder(AppBuilder builder)
-        => base.CustomizeAppBuilder(builder).WithInterFont();
 }

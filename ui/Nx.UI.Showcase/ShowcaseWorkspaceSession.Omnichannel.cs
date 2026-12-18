@@ -24,6 +24,18 @@ public sealed partial class ShowcaseWorkspaceSession
     public event Action<ConversationRoomItem>? OmnichannelConversationChanged;
 
     /// <inheritdoc />
+    /// <remarks>Never raised: the offline showcase has no channel accounts.</remarks>
+    public event Action<IReadOnlyList<ChannelAccountNoticeItem>>? ChannelAccountNoticesChanged
+    {
+        add { }
+        remove { }
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<ChannelAccountNoticeItem>> LoadChannelAccountNoticesAsync(CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<ChannelAccountNoticeItem>>([]);
+
+    /// <inheritdoc />
     /// <remarks>Never raised: the offline showcase has a single local writer.</remarks>
     public event Action<IReadOnlyList<QuickReplyTemplate>>? QuickRepliesChanged
     {

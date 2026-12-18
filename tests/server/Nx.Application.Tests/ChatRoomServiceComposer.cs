@@ -1,0 +1,34 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using Microsoft.Extensions.Logging.Abstractions;
+using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Realtime;
+using Nx.Abstractions.Storage;
+using Nx.Application.Chat;
+using Nx.Server.TestDoubles;
+
+namespace Nx.Application.Tests;
+
+/// <summary>Composes <see cref="ChatRoomService"/> from an <see cref="InMemoryChatStore"/> the same way the host does.</summary>
+internal static class ChatRoomServiceComposer
+{
+    internal static ChatRoomService Create(
+        InMemoryChatStore chatStore,
+        IMemberDirectoryReader memberDirectory,
+        IRealtimePublisher realtime,
+        TimeProvider time,
+        IStorageObjectStore? storageStore = null)
+    {
+        RoomLifecycleService lifecycle = new(chatStore, memberDirectory, realtime, realtime, time, NullLogger<ChatRoomService>.Instance, chatStore);
+        RoomMessagingService messaging = new(chatStore, chatStore, memberDirectory, realtime, time, NullLogger<ChatRoomService>.Instance, storageStore, chatStore);
+        RoomSyncService sync = new(chatStore, chatStore, memberDirectory, realtime, time);
+        ConversationLabelService labels = new(chatStore, memberDirectory, realtime, time);
+        RoomModerationService moderation = new(chatStore, chatStore, memberDirectory, realtime, realtime, time, storageStore);
+        RoomPreferenceService preferences = new(chatStore, chatStore, chatStore, chatStore, memberDirectory, realtime, time);
+        RoomBoardService board = new(chatStore, chatStore, memberDirectory, time);
+        ContactRelationshipService contacts = new(chatStore, chatStore, chatStore, chatStore, memberDirectory, realtime, realtime, time, chatStore);
+        return new ChatRoomService(lifecycle, lifecycle, messaging, sync, labels, moderation, preferences, board, contacts);
+    }
+}

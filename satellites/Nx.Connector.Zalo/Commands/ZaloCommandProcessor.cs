@@ -37,6 +37,7 @@ internal sealed class ZaloCommandProcessor
     private readonly IZaloSessionApi _api;
     private readonly SessionMaterialProtector _protector;
     private readonly IZaloRuntimeController _runtimes;
+    private readonly IZaloSessionProvider? _sessions;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
     private readonly ConcurrentDictionary<(OrganizationId Organization, MemberId Member), CancellationTokenSource> _inFlight = new();
@@ -49,7 +50,8 @@ internal sealed class ZaloCommandProcessor
         SessionMaterialProtector protector,
         IZaloRuntimeController runtimes,
         TimeProvider time,
-        ILogger logger)
+        ILogger logger,
+        IZaloSessionProvider? sessions = null)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(clients);
@@ -63,6 +65,7 @@ internal sealed class ZaloCommandProcessor
         _api = api;
         _protector = protector;
         _runtimes = runtimes;
+        _sessions = sessions;
         _time = time;
         _logger = logger;
     }
@@ -75,7 +78,14 @@ internal sealed class ZaloCommandProcessor
             .ConfigureAwait(false);
         foreach (ConnectorCommandRecord command in commands)
         {
-            _running[command.Id] = this.HandleSafelyAsync(command, ct);
+            Task handling = this.HandleSafelyAsync(command, ct);
+            _running[command.Id] = handling;
+
+            // A handler that finished synchronously already ran its own cleanup before the entry existed.
+            if (handling.IsCompleted)
+            {
+                _ = _running.TryRemove(command.Id, out _);
+            }
         }
     }
 
@@ -84,9 +94,10 @@ internal sealed class ZaloCommandProcessor
     {
         while (!_running.IsEmpty)
         {
-            foreach (Task task in _running.Values)
+            foreach (KeyValuePair<Guid, Task> running in _running)
             {
-                await task.ConfigureAwait(false);
+                await running.Value.ConfigureAwait(false);
+                _ = _running.TryRemove(running.Key, out _);
             }
         }
     }
@@ -120,8 +131,64 @@ internal sealed class ZaloCommandProcessor
             ConnectorCommandKind.CancelQrLogin => this.CancelQrLoginAsync(command),
             ConnectorCommandKind.DisconnectAccount => this.DisconnectAsync(command, ct),
             ConnectorCommandKind.ReconnectAccount => this.ReconnectAsync(command, ct),
+            ConnectorCommandKind.Typing => this.EphemeralAsync(command, false, ct),
+            ConnectorCommandKind.Seen => this.EphemeralAsync(command, true, ct),
             _ => this.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "unsupported_command")),
         };
+
+    // Typing and seen are best-effort: an expired command makes no provider call and a failure is never retried.
+    private async Task EphemeralAsync(ConnectorCommandRecord command, bool seen, CancellationToken ct)
+    {
+        if (command.ExpiresAt <= _time.GetUtcNow())
+        {
+            await this.FinishAsync(command, ConnectorCommandState.Expired, new ConnectorCommandResultPayload("expired", null, 0, null, null, null)).ConfigureAwait(false);
+            return;
+        }
+
+        ThreadActionRequest? request = ParseRequest(command.ResultJson);
+        ZaloSession? session = command.ChannelAccountId is { } accountId ? _sessions?.GetSession(accountId) : null;
+        if (request is null || string.IsNullOrEmpty(request.ThreadId) || (seen && string.IsNullOrEmpty(request.MsgId)))
+        {
+            await this.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "invalid_request")).ConfigureAwait(false);
+            return;
+        }
+
+        if (session is null)
+        {
+            await this.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "account_not_active")).ConfigureAwait(false);
+            return;
+        }
+
+        try
+        {
+            if (seen)
+            {
+                await _api.SendSeenAsync(session, request.ThreadId, request.MsgId!, ct).ConfigureAwait(false);
+            }
+            else
+            {
+                await _api.SendTypingAsync(session, request.ThreadId, ct).ConfigureAwait(false);
+            }
+
+            await this.FinishAsync(command, ConnectorCommandState.Succeeded, new ConnectorCommandResultPayload(seen ? "seen" : "typing", null, 0, null, null, null)).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is ZaloApiException or System.Net.Http.HttpRequestException or TimeoutException or System.IO.IOException)
+        {
+            await this.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "provider_error")).ConfigureAwait(false);
+        }
+    }
+
+    private static ThreadActionRequest? ParseRequest(string json)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize(json, OmnichannelPayloadJsonContext.Default.ThreadActionRequest);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
 
     private async Task StartQrLoginAsync(ConnectorCommandRecord command, CancellationToken ct)
     {
@@ -214,12 +281,10 @@ internal sealed class ZaloCommandProcessor
         }
 
         ZaloSessionMaterial confirmed = session.Material;
-        Guid accountId;
-        string accountName;
-        bool relogin = command.ChannelAccountId is not null;
-        if (command.ChannelAccountId is { } existingId)
+        ChannelAccountRecord? existing;
+        if (command.ChannelAccountId is { } targetId)
         {
-            ChannelAccountRecord? existing = await _store.GetChannelAccountAsync(command.OrganizationId, existingId, ct).ConfigureAwait(false);
+            existing = await _store.GetChannelAccountAsync(command.OrganizationId, targetId, ct).ConfigureAwait(false);
             if (existing is null)
             {
                 await this.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "account_not_found")).ConfigureAwait(false);
@@ -228,11 +293,23 @@ internal sealed class ZaloCommandProcessor
 
             if (!string.Equals(existing.ExternalAccountUid, confirmed.Uid, StringComparison.Ordinal))
             {
-                // Refuse a silent account swap: the new material is discarded and the stored one is left untouched.
-                await this.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "uid_mismatch")).ConfigureAwait(false);
+                // Refuse a silent account swap: the new material is discarded and nothing stored is touched.
+                await this.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("account_mismatch", null, 0, targetId, null, "uid_mismatch")).ConfigureAwait(false);
                 return;
             }
+        }
+        else
+        {
+            // A scan of a Zalo account that already has a row in this organization restores that row, so its
+            // conversations stay attached and the unique uid index is never violated.
+            existing = await _store.FindChannelAccountByExternalUidAsync(command.OrganizationId, ChannelKind.ZaloPersonal, confirmed.Uid, ct).ConfigureAwait(false);
+        }
 
+        Guid accountId;
+        string accountName;
+        bool relogin = existing is not null;
+        if (existing is not null)
+        {
             accountId = existing.Id;
             accountName = existing.DisplayName;
         }

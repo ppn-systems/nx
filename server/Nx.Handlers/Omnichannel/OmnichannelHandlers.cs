@@ -50,6 +50,7 @@ public sealed class OmnichannelHandlers
 
         IPacketSender sender = context.Sender;
         CancellationToken ct = context.CancellationToken;
+        Guid channelAccountId = context.Packet.ChannelAccountId;
         if (!_registry.TryBuildRequestContext(context.Connection, ct, out RequestContext rc))
         {
             await PacketReplies.ReplyAsync<StartZaloQrLoginReply, OpStatus>(
@@ -60,7 +61,7 @@ public sealed class OmnichannelHandlers
             return;
         }
 
-        StartZaloQrLoginResult result = await _service.StartZaloQrLoginAsync(rc, ct).ConfigureAwait(false);
+        StartZaloQrLoginResult result = await _service.StartZaloQrLoginAsync(rc, channelAccountId, ct).ConfigureAwait(false);
         await PacketReplies.ReplyAsync<StartZaloQrLoginReply, StartZaloQrLoginResult>(
             sender,
             result,
@@ -90,13 +91,13 @@ public sealed class OmnichannelHandlers
             static (rc, state, ct) => state._service.CancelZaloQrLoginAsync(rc, state.loginId, ct));
     }
 
-    /// <summary>Opcode <c>0x4004</c>. Lists the organization's channel accounts.</summary>
+    /// <summary>Opcode <c>0x4004</c>. Lists the organization's channel accounts; the state reason is cleared unless the caller can manage them.</summary>
     [PacketOpcode(OmnichannelOpCode.ListChannelAccounts)]
     [PacketPermission(PermissionLevel.GUEST)]
     [PacketEncryption(true)]
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
-    [RequirePermission(Permissions.OmnichannelChannelAccountManage)]
+    [RequirePermission(Permissions.OmnichannelConversationRead)]
     public async ValueTask HandleListChannelAccountsAsync(IPacketContext<ListChannelAccounts> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -123,6 +124,7 @@ public sealed class OmnichannelHandlers
                 reply.Accounts = state.Status == OpStatus.Ok
                     ? OmnichannelWireMapper.ToWire(state.Accounts)
                     : [];
+                reply.CallerCanManage = state.Status == OpStatus.Ok && state.CallerCanManage;
             },
             ct).ConfigureAwait(false);
     }
@@ -268,11 +270,6 @@ public sealed class OmnichannelHandlers
         if (!_registry.TryBuildRequestContext(context.Connection, ct, out RequestContext rc))
         {
             result = new OmniAppendMessageResult(OpStatus.Unauthorized, Guid.Empty, 0, 0);
-        }
-        else if (packet.QuotedMessageId != Guid.Empty)
-        {
-            // Quoted replies are not implemented yet; reject rather than silently dropping the quote.
-            result = new OmniAppendMessageResult(OpStatus.Invalid, Guid.Empty, 0, 0);
         }
         else
         {

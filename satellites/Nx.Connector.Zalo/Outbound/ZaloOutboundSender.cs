@@ -18,6 +18,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
+using Zalo.Net.Endpoints;
 
 namespace Nx.Connector.Zalo.Outbound;
 
@@ -95,12 +96,47 @@ internal sealed class ZaloOutboundSender
         }
     }
 
+    /// <summary>
+    /// Fails every pending job of an account that is logged out. Never reads a session and never calls Zalo.
+    /// Only for accounts in <c>NeedsRelogin</c> or <c>Disabled</c>: another replica may own an active account.
+    /// </summary>
+    public async Task FailPendingAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct)
+    {
+        SemaphoreSlim gate = _accountGates.GetOrAdd(channelAccountId, static _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            IReadOnlyList<OutboundJobRecord> jobs = await _store
+                .ClaimOutboundJobsAsync(organizationId, channelAccountId, ClaimLimit, ct)
+                .ConfigureAwait(false);
+            foreach (OutboundJobRecord job in jobs)
+            {
+                await this.FailAsync(organizationId, job, "account_not_active", false, ct).ConfigureAwait(false);
+            }
+
+            if (jobs.Count > 0)
+            {
+                _logger.PendingJobsFailed(channelAccountId, jobs.Count);
+            }
+        }
+        finally
+        {
+            _ = gate.Release();
+        }
+    }
+
     private async Task DeliverAsync(OrganizationId organizationId, ChannelAccountRecord? account, OutboundJobRecord job, CancellationToken ct)
     {
         ZaloSession? session = account is { State: ChannelAccountState.Active } ? _sessions.GetSession(job.ChannelAccountId) : null;
         if (session is null)
         {
             await this.FailAsync(organizationId, job, "account_not_active", false, ct).ConfigureAwait(false);
+            return;
+        }
+
+        if (job.Kind != OutboundJobKind.Send)
+        {
+            await this.DeliverActionAsync(organizationId, job, session, ct).ConfigureAwait(false);
             return;
         }
 
@@ -141,11 +177,33 @@ internal sealed class ZaloOutboundSender
             }
         }
 
+        // Zalo quotes carry text only, so a quoted reply cannot also carry an image.
+        QuoteDispatch? quote = null;
+        if (dispatch.QuotedMessageId is not null)
+        {
+            if (attachment is not null)
+            {
+                await this.FailAsync(organizationId, job, "quote_attachment_not_supported", false, ct).ConfigureAwait(false);
+                return;
+            }
+
+            quote = await _store.GetQuoteDispatchAsync(organizationId, job.Id, ct).ConfigureAwait(false);
+            if (quote is null)
+            {
+                await this.FailAsync(organizationId, job, "quote_target_not_found", false, ct).ConfigureAwait(false);
+                return;
+            }
+        }
+
         await this.WaitForSlotAsync(job.ChannelAccountId, ct).ConfigureAwait(false);
         try
         {
             ZaloSendResult result;
-            if (attachment is null)
+            if (quote is not null)
+            {
+                result = await _api.SendQuoteAsync(session, dispatch.ProviderThreadId, dispatch.Body, quote, ct).ConfigureAwait(false);
+            }
+            else if (attachment is null)
             {
                 result = await _api.SendTextAsync(session, dispatch.ProviderThreadId, dispatch.Body, ct).ConfigureAwait(false);
             }
@@ -164,7 +222,7 @@ internal sealed class ZaloOutboundSender
             }
 
             _lastSend[job.ChannelAccountId] = _time.GetUtcNow();
-            await _store.CompleteOutboundJobAsync(organizationId, job.Id, result.MsgId, ct).ConfigureAwait(false);
+            await _store.CompleteOutboundJobAsync(organizationId, job.Id, result.MsgId, result.CliMsgId ?? string.Empty, ct).ConfigureAwait(false);
             _logger.OutboundFinished(job.Id, "sent");
         }
         catch (ZaloApiException)
@@ -175,6 +233,55 @@ internal sealed class ZaloOutboundSender
         catch (Exception ex) when (ex is HttpRequestException or TimeoutException or IOException)
         {
             // Transport failures take the same retry schedule; the job must never stay claimed.
+            _lastSend[job.ChannelAccountId] = _time.GetUtcNow();
+            await this.FailAsync(organizationId, job, "transport_error", true, ct).ConfigureAwait(false);
+        }
+    }
+
+    // Recall and react jobs reference the TARGET message; failures never touch the target message's delivery state.
+    private async Task DeliverActionAsync(OrganizationId organizationId, OutboundJobRecord job, ZaloSession session, CancellationToken ct)
+    {
+        ActionDispatch? action = await _store.GetActionDispatchAsync(organizationId, job.Id, ct).ConfigureAwait(false);
+        if (action is null)
+        {
+            await this.FailAsync(organizationId, job, "dispatch_not_found", false, ct).ConfigureAwait(false);
+            return;
+        }
+
+        ZaloReactionType? mapped = action.Kind == OutboundJobKind.React ? ZaloReactionMap.TryMap(action.Reaction) : null;
+        if (action.Kind == OutboundJobKind.React && mapped is null)
+        {
+            await this.FailAsync(organizationId, job, "reaction_not_supported", false, ct).ConfigureAwait(false);
+            return;
+        }
+
+        await this.WaitForSlotAsync(job.ChannelAccountId, ct).ConfigureAwait(false);
+        try
+        {
+            if (action.Kind == OutboundJobKind.Recall)
+            {
+                await _api.UndoMessageAsync(session, action.ProviderThreadId, action.ProviderMessageId, action.ProviderCliMessageId, ct).ConfigureAwait(false);
+                _lastSend[job.ChannelAccountId] = _time.GetUtcNow();
+                await _store.CompleteActionJobAsync(organizationId, job.Id, ct).ConfigureAwait(false);
+                _ = await _store.MarkRecalledAsync(organizationId, action.MessageId, _time.GetUtcNow(), ct).ConfigureAwait(false);
+            }
+            else
+            {
+                await _api.AddReactionAsync(session, action.ProviderThreadId, action.ProviderMessageId, action.ProviderCliMessageId, mapped!.Value, ct).ConfigureAwait(false);
+                _lastSend[job.ChannelAccountId] = _time.GetUtcNow();
+                await _store.CompleteActionJobAsync(organizationId, job.Id, ct).ConfigureAwait(false);
+                _ = await _store.SetReactionAsync(organizationId, action.MessageId, action.Reaction, false, ct).ConfigureAwait(false);
+            }
+
+            _logger.OutboundFinished(job.Id, action.Kind == OutboundJobKind.Recall ? "recalled" : "reacted");
+        }
+        catch (ZaloApiException)
+        {
+            _lastSend[job.ChannelAccountId] = _time.GetUtcNow();
+            await this.FailAsync(organizationId, job, "zalo_api_error", true, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TimeoutException or IOException)
+        {
             _lastSend[job.ChannelAccountId] = _time.GetUtcNow();
             await this.FailAsync(organizationId, job, "transport_error", true, ct).ConfigureAwait(false);
         }

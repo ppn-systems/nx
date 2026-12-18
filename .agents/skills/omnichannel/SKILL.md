@@ -14,7 +14,7 @@ description: >-
 
 # Omnichannel (Zalo personal + Facebook Messenger → agent inbox)
 
-Root namespace `Nx`. Actual layout: contracts in `contracts/Nx.Contracts.Omnichannel` (`OmnichannelOpCode` `0x4000-0x4FFF`); domain, abstractions, application, infrastructure, handlers, and host in `server/Nx.{Domain,Abstractions,Application,Infrastructure,Handlers,Host}`; isolated channel satellites in `satellites/Nx.Connector.Zalo` (`Zalo.Net`), `satellites/Nx.Connector.Messenger` (Meta Graph API outbound), and `satellites/Nx.Sidecar` (HTTP: inbound Facebook webhooks, S3 presign, `/.well-known/nx-chat` discovery). Channel SDK types never leak past their satellite/adapter project.
+Root namespace `Nx`. Actual layout: contracts in `contracts/Nx.Contracts.Omnichannel` (`OmnichannelOpCode` `0x4000-0x4FFF`); domain, abstractions, application, infrastructure, handlers, and host in `server/Nx.{Domain,Abstractions,Application,Infrastructure,Handlers,Host}`; isolated channel satellites in `satellites/Nx.Connector.Zalo` (`Zalo.Net`), `satellites/Nx.Connector.Messenger` (Meta Graph API outbound), and `satellites/Nx.Sidecar` (HTTP only for inbound Facebook webhooks, file presign/S3 handoff and `GET /healthz`; server discovery is the Nalix WebSocket TOFU probe, not an HTTP document). Channel SDK types never leak past their satellite/adapter project.
 
 ## Non-negotiables
 

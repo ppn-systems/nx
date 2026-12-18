@@ -18,7 +18,7 @@ namespace Nx.Abstractions.Omnichannel;
 public interface IOmnichannelService
 {
     /// <summary>Starts a Zalo QR login for the caller's organization.</summary>
-    Task<StartZaloQrLoginResult> StartZaloQrLoginAsync(RequestContext context, CancellationToken ct = default);
+    Task<StartZaloQrLoginResult> StartZaloQrLoginAsync(RequestContext context, Guid channelAccountId, CancellationToken ct = default);
 
     /// <summary>Cancels the caller's in-flight QR login.</summary>
     Task<OpStatus> CancelZaloQrLoginAsync(RequestContext context, Guid loginId, CancellationToken ct = default);
@@ -63,6 +63,23 @@ public interface IOmnichannelService
 
     /// <summary>Sets the conversation state.</summary>
     Task<OpStatus> SetStateAsync(RequestContext context, Guid conversationId, ConversationState state, CancellationToken ct = default);
+
+    /// <summary>
+    /// Recalls an outbound message sent from Nx. Only the original sender or a member with the assign permission may recall,
+    /// only while the message is delivered and within 24 hours. Idempotent once recalled.
+    /// </summary>
+    Task<OpStatus> RecallMessageAsync(RequestContext context, Guid conversationId, Guid messageId, CancellationToken ct = default);
+
+    /// <summary>Applies the caller's reaction to a message through the provider.</summary>
+    Task<OpStatus> ReactMessageAsync(
+        RequestContext context,
+        Guid conversationId,
+        Guid messageId,
+        Nx.Contracts.Omnichannel.Reaction reaction,
+        CancellationToken ct = default);
+
+    /// <summary>Signals "typing" to the customer; throttled and dropped silently, never queued durably.</summary>
+    Task<OpStatus> SendTypingAsync(RequestContext context, Guid conversationId, CancellationToken ct = default);
 
     /// <summary>Advances the caller's read position.</summary>
     Task<OpStatus> MarkReadAsync(RequestContext context, Guid conversationId, long upToSeq, CancellationToken ct = default);
