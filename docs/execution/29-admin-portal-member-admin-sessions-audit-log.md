@@ -58,9 +58,10 @@ Prompt 28 shipped the portal with sign-in, members and roles on the commands tha
 ## Constraints
 
 - No server, contract or manifest change. If a needed field is missing from the merged contracts, open a `blocked` issue.
-- Administration only; all traffic through `client/Nx.Socket`; tokens only in `sessionStorage`; no `localStorage` (`admin-portal`, `do-not-do`).
+- Administration only; all traffic through `client/Nx.Socket`; session storage rules of prompt 28 Task 5 unchanged (`admin-portal`, `do-not-do`).
 - Hide a command when the session lacks its permission, and still handle `Forbidden` from the server: the server is the authority.
 - Wrong fix: rendering `Detail` with `MarkupString` or `innerHTML`. It is data and must be escaped.
+- Dialogs with typed input and requests in flight set the busy flag from prompt 28 Task 10c, so a silent update never discards typed input.
 - Wrong fix: fetching all audit pages up front. Load one page per click.
 - 2-line PPN Systems Apache-2.0 header on `.cs` files, explicit types (no `var`), no `Nx` type prefix (`csharp-aot`).
 - Stay strictly inside `Declared paths`; any required edit outside them is a blocker issue, not an ad-hoc change.
@@ -70,7 +71,7 @@ Prompt 28 shipped the portal with sign-in, members and roles on the commands tha
 - [ ] In the smoke run, locking a provisioned member changes its status cell to "Đã khoá" and `/audit` shows a newest row with the owner as actor and that member as target.
 - [ ] The signed-in member's own row shows none of the lock, edit or reset actions.
 - [ ] `/audit` is not in the navigation and redirects to `/members` for a session without `compliance.audit.read`.
-- [ ] `git grep -n -E "MarkupString|localStorage" -- wasm` prints nothing.
+- [ ] `git grep -n "MarkupString" -- wasm` prints nothing.
 - [ ] All tests named in Tasks 1 and 8 pass, and all `Verification` commands exit `0` with `0 Warning(s), 0 Error(s)`; `SMOKE PASSED` output is in the PR body.
 
 ## Verification
