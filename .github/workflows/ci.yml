@@ -154,7 +154,7 @@ jobs:
 
       - name: Build Android head
         if: matrix.name == 'android'
-        # Build-only. Trimming and Mono AOT are release-publish concerns and are off here: third-party assemblies
+        # Build-only; a trimmed/AOT Android release publish is a follow-up (coordinator decision on issue #62). Trimming and Mono AOT are release-publish concerns and are off here: third-party assemblies
         # (Avalonia.DesignerSupport, Nalix.Codec) raise IL2104 trim warnings that cannot be fixed inside this repo.
         run: dotnet build app/Nx.Android/Nx.Android.csproj -c Release -p:PublishTrimmed=false -p:RunAOTCompilation=false
 

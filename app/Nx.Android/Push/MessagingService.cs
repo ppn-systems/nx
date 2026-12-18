@@ -41,17 +41,6 @@ public sealed class MessagingService : FirebaseMessagingService
     }
 
     /// <inheritdoc />
-    /// <remarks>
-    /// <c>OnNewToken</c> is obsolete in Firebase Messaging 26; <c>OnRegistered</c> fires on (re)registration, after
-    /// which the current token is fetched with <c>Register()</c>. The token is never logged.
-    /// </remarks>
-    public override void OnRegistered(string installationId)
-    {
-        base.OnRegistered(installationId);
-        _ = AndroidFcmTokenSource.NotifyRegisteredAsync();
-    }
-
-    /// <inheritdoc />
     public override void OnMessageReceived(RemoteMessage message)
     {
         ArgumentNullException.ThrowIfNull(message);

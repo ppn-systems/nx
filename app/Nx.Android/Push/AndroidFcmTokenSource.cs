@@ -55,30 +55,16 @@ public sealed class AndroidFcmTokenSource : IPushTokenSource
                 return null;
             }
 
-            Java.Lang.Object? result = await FirebaseMessaging.Instance.Register().AsAsync<Java.Lang.Object>().ConfigureAwait(false);
-            string? token = result?.ToString();
-            return string.IsNullOrWhiteSpace(token) ? null : token;
+            // Firebase Messaging 26: register() returns Task<Void> (it carries no token) and getToken() is obsolete, so the
+            // registration token cannot be read without a deprecated call. Register, and report no token until a
+            // non-obsolete token source is chosen (see the blocked issue for prompt 34).
+            _ = await FirebaseMessaging.Instance.Register().AsAsync<Java.Lang.Object>().ConfigureAwait(false);
+            return null;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             LogUnavailableOnce("FCM token unavailable: " + ex.GetType().Name);
             return null;
-        }
-    }
-
-    /// <summary>Called by <see cref="MessagingService"/> when FCM (re)registers; fetches the current token and raises <see cref="TokenChanged"/>.</summary>
-    internal static async Task NotifyRegisteredAsync()
-    {
-        AndroidFcmTokenSource? current = s_current;
-        if (current is null)
-        {
-            return;
-        }
-
-        string? token = await current.GetTokenAsync().ConfigureAwait(false);
-        if (token is not null)
-        {
-            NotifyTokenChanged(token);
         }
     }
 
