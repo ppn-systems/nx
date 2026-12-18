@@ -6,14 +6,23 @@ mechanics. If the two disagree, `chat-domain` wins; update this file.
 
 ## Local store
 
-- One SQLite database per scope: `scopes/<scopeKey>/chat.db`.
-  - Desktop/mobile: use an AOT-compatible SQLite provider. Verify the trim/AOT status of the
-    chosen package (e.g. Microsoft.Data.Sqlite + SQLitePCLRaw bundle).
+- One SQLite database per scope: `<appData>/PPNSystems/Nx/scopes/<scopeKey>/workspace.db`.
+  - Provider: `Microsoft.Data.Sqlite` (+ SQLitePCLRaw bundle), AOT/trim-safe, hand-written SQL.
+  - Encrypted at rest with a random per-scope 256-bit key kept in the OS secure store; the DB
+    file and scope folder are owner-only (`0600`/`0700` on Unix, per-user profile ACL on Windows).
+  - **Kept across sign-out** (see Retention below) so reopening the app shows rooms and messages
+    from disk in < 10 ms, also offline.
+  - Store each room's `highest_mod_seq`. On open, render local first, then call
+    `SyncRoomAsync(roomId, sinceModSeq: highest_mod_seq)` and upsert the delta by `message_id`.
+    When the reply has `Limited = true` the server returned only the newest page: replace that
+    room's local messages with the page (older local rows may hold missed edits/recalls).
 - Hand-written SQL, no ORM. Migrations are numbered SQL scripts embedded as resources and
   applied at scope open. Store `user_version`.
 - WAL mode. Exactly one writer per DB (the scope's `SyncEngine` writer queue). Readers run
   off-thread.
-- **Indicative tables** (adapt to `chat-domain`):
+- **v1 tables:** `rooms`, `messages`, `members`, `labels`, `drafts`, `saved_attachments`,
+  `room_sync_state(room_id PK, highest_mod_seq)`, `kv`. Every row is implicitly scoped by the DB file.
+- **Indicative tables for later** (adapt to `chat-domain`):
   - `rooms(room_id PK, kind, name, topic, is_private, muted, last_seq, last_read_seq, unread, mentions, updated_at)`
   - `messages(room_id, seq, msg_id, client_msg_id, sender_id, thread_root_id, body, body_format, edited_at, recalled, created_at, PRIMARY KEY(room_id, seq))`
     plus a unique index on `msg_id`
@@ -88,7 +97,12 @@ mechanics. If the two disagree, `chat-domain` wins; update this file.
 
 ## Media cache
 
-- Per scope: `scopes/<scopeKey>/media/<file_id>_<variant>`.
+- Per scope: `<appData>/PPNSystems/Nx/media/<scopeKey>/<objectId:N>` (variants, when added:
+  `<objectId:N>_<variant>`).
+- Read path: disk first, in the background, 0 network requests; the attachment shows
+  "Đã có trên máy". Only a missing object is downloaded, once per object id (single-flight),
+  written atomically (temp file + move), then served from disk. Applies to image messages and to
+  every `AvatarObjectId` (rooms, members, friends).
 - LRU eviction by total bytes (TBD defaults: desktop 1 GB, mobile 300 MB). Exclude files the
   user explicitly saved.
 - The presigned URL is never persisted as the key. Re-request on 403/expiry.
@@ -98,8 +112,13 @@ mechanics. If the two disagree, `chat-domain` wins; update this file.
 
 ## Retention and wipe (Law 91/2025, Decree 356/2025)
 
-- The local cache is personal data on a device. Wipe the scope folder on sign-out, account
-  disable, org admin remote wipe, or server removal.
+- The local cache is personal data on a device, protected at rest (encrypted DB, owner-only
+  files, OS data protection on mobile).
+- **Sign-out keeps the scope's data** so the same account can sign back in; only the session token
+  is deleted.
+- Wipe the scope folder, its media folder, and its secure-store entries (DB key included) on an
+  explicit "remove account data from this device", account disable, org admin remote wipe, or
+  server removal.
 - Honor server-side retention: when the server reports messages deleted or expired, delete them
   locally too.
 - **Logs:** no message bodies, no tokens, no emails. Use scope keys and ids only.

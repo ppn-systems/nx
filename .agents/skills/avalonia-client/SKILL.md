@@ -37,9 +37,20 @@ them.
   (`IUIDispatcher`, `ISecureStore`, `ILauncherService`, `IPushRegistrar`, `INotifier`, ...)
   that each head implements.
 - **Keep servers and accounts apart.** Every server+account pair gets its own scope: its own
-  Nalix session, SQLite file, media cache, secure-store entries, and messenger. No static
-  caches, no `WeakReferenceMessenger.Default` for scoped events, and no ViewModel shared across
-  servers. Signing out wipes exactly that scope.
+  Nalix session, SQLite file (`scopes/<scopeKey>/workspace.db`), media cache
+  (`media/<scopeKey>/<objectId>`), secure-store entries, and messenger. No static caches, no
+  `WeakReferenceMessenger.Default` for scoped events, and no ViewModel shared across servers.
+- **Signing out keeps local data.** Sign-out disposes the scope and revokes its session/token, but
+  keeps that scope's `workspace.db`, media cache, and DB key so the same account signs back in to an
+  instant, offline-capable workspace. Local data is protected at rest instead (encrypted DB, owner-only
+  files). Only an explicit "remove account data from this device", server removal, org admin remote
+  wipe, or account disable deletes the scope folder.
+- **Cache-first, delta sync.** Rooms, messages, members, labels, drafts, and saved attachments render
+  from `workspace.db` first (target < 10 ms on open, also offline). Online, each room syncs only
+  `SyncRoomAsync(roomId, sinceModSeq: localHighestModSeq)`, never from 0 once a cursor exists.
+- **Media is fetched once per device.** Image messages and avatars (`AvatarObjectId` of rooms,
+  members, friends) are read from the disk cache in the background (0 network requests, status
+  "Đã có trên máy"); only a missing object is downloaded, once (single-flight), then cached.
 - **Only verified servers.** A server is added only after its discovery document passes Tenant Registry
   verification. Its X25519 key is pinned in `TransportOptions.ServerPublicKey` with
   `AllowTofu = false`. The SDK default is `AllowTofu = true`, so always override it. A key
@@ -54,8 +65,8 @@ them.
   `TransportOptions.Dispatcher` unset. Write to the local store, then post batched UI updates
   through `IUIDispatcher`, coalesced per frame (~16–50 ms). Never run SQLite, decoding, or
   markdown parsing on the UI thread.
-- **No secrets in plain files.** Tokens go only in the OS secure store (DPAPI/Credential
-  Manager, Keychain, Android Keystore).
+- **No secrets in plain files.** Tokens and per-scope DB encryption keys go only in the OS secure
+  store (DPAPI/Credential Manager, Keychain, Android Keystore).
 
 ## Decisions (with rationale)
 
@@ -65,7 +76,7 @@ them.
 | CommunityToolkit.Mvvm source generators (`[ObservableProperty]` on partial properties, `[RelayCommand]`) | Zero reflection. Generated INPC is trim/AOT-safe. |
 | `ListBox`/`ItemsControl` + `VirtualizingStackPanel`, chronological order, explicit anchor management | Built into Avalonia 12 core. `ItemsRepeater` is not in core; verify package status before using it. |
 | Messages carry `width/height` (+ TBD blurhash) for media | Reserved sizes keep the virtualizer from jumping during scroll and history paging. |
-| One SQLite DB per (server, org, account) | Mirrors Mattermost/Rocket.Chat mobile. Wipe = delete a folder. No cross-tenant joins are possible. |
+| One SQLite DB per (server, org, account): `scopes/<scopeKey>/workspace.db` via `Microsoft.Data.Sqlite` (AOT-safe, hand-written SQL) | Mirrors Mattermost/Rocket.Chat mobile. No cross-tenant joins are possible. Kept across sign-out (encrypted at rest); explicit removal = delete a folder. |
 | Server identity = Tenant Registry `serverId`, not URL | URLs change (domain migration). Identity and pinning must not. |
 | Per-room sync cursors + outbox with client message id | Idempotent resend after reconnect or resume. Dedupe optimistic echoes (`chat-domain`). |
 | Sign-in via system browser + PKCE (never an embedded WebView) | Google blocks embedded WebViews (RFC 8252). It also keeps IdP cookies out of the app. |
@@ -131,7 +142,7 @@ tests/app/Nx.UI.Tests      xunit 2.9.x + Avalonia.Headless + Avalonia.Skia view 
 | Message list, history paging, scroll anchor, markdown/emoji/images/video, composer, IME matrix | `reference/message-list-and-composer.md` |
 | Choose-server flow, discovery document, Tenant Registry check, key pinning, sign-in, multi-server/account, badges | `reference/choose-server-and-multi-server.md` |
 | Android/iOS/desktop constraints, lifecycle, push handoff, notifications, deep links | `reference/platform-heads.md` |
-| Local DB schema, offline cache, outbox, per-room cursors, media cache, wipe/retention | `reference/offline-sync-and-storage.md` |
+| Local DB schema, offline cache, outbox, per-room `highest_mod_seq`, media cache, sign-out retention, wipe | `reference/offline-sync-and-storage.md` |
 | Accessibility, theming, localization (vi/en), UI testing | `reference/a11y-theming-testing.md` |
 
 ## Open (TBD)

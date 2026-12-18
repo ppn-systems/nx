@@ -119,24 +119,29 @@ flowchart TD
     lastDiscoveryAt, lastRegistryCheckAt) plus the accounts per server (`orgId`, `accountId`, display
     name, avatar file id).
   - It contains no messages and no tokens.
-- **Identity key:** `scopeKey = hex(SHA-256(serverId|orgId|accountId))[0..16]`. Use it for folder
-  names and secure-store prefixes. Never put emails or names in paths.
-- **Folder per scope:** `<appData>/Nx/scopes/<scopeKey>/` containing `chat.db`, `media/`,
-  `drafts` (in DB), and `logs/` (scrubbed).
+- **Identity key:** `scopeKey = ServerScopeKey.Compute(serverId, orgId, memberId)` (16 lowercase hex
+  chars, `ui/Nx.UI.Core/Models/ServerScopeKey.cs`). Use it for folder names and secure-store
+  prefixes. Never put emails or names in paths.
+- **Folder per scope:** `<appData>/PPNSystems/Nx/scopes/<scopeKey>/workspace.db` (rooms, messages,
+  members, labels, drafts, saved attachments, per-room `highest_mod_seq`) and
+  `<appData>/PPNSystems/Nx/media/<scopeKey>/<objectId>` (media disk cache). Logs are scrubbed.
 - **Rail:** the server rail shows each server once. Multiple accounts on the same server
   (different orgs on SaaS) appear as stacked avatars with an account switcher. Each account is its
   own `ServerScope`.
 - **Connections:**
   - Desktop: keep all signed-in scopes connected (cap TBD, e.g. 10; others idle-connect on focus).
   - Mobile: only the foreground scope stays connected; the rest rely on push.
-- **Removing a server or signing out:**
+- **Signing out (keeps local data):**
   1. Unregister the push token for that scope (best-effort).
-  2. Send the logout packet.
-  3. Dispose the scope.
-  4. Delete the scope folder and secure-store entries.
+  2. Send the logout packet and delete the session token from the secure store.
+  3. Dispose the scope (close `workspace.db`, cancel downloads).
+  4. Keep `workspace.db`, the media cache, and the scope's DB key: signing back in to the same
+     (server, org, member) reopens them instantly and resumes delta sync from `highest_mod_seq`.
   5. Recompute badges.
-- **Org admin remote wipe / account disabled:** perform the same wipe when the server signals it
-  (`chat-domain` / auth skill).
+- **Removing account data / removing a server / org admin remote wipe / account disabled:** steps
+  1–3, then delete the scope folder, its media folder, and all secure-store entries for that scope
+  (including the DB key), then recompute badges. Remote wipe and disable run when the server signals
+  them (`chat-domain` / auth skill).
 
 ## Unread badges across servers
 
