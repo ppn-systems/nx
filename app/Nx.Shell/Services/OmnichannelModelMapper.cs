@@ -59,6 +59,7 @@ internal static class OmnichannelModelMapper
             LastActivityAtUtc = s.LastMessageAtUnixMs > 0
                 ? DateTimeOffset.FromUnixTimeMilliseconds(s.LastMessageAtUnixMs)
                 : default,
+            OmniTagIds = [.. s.TagIds],
             AssigneeMemberIds = [.. s.AssigneeMemberIds],
             AssigneeName = names.Count == 0 ? string.Empty : string.Join(", ", names),
         };

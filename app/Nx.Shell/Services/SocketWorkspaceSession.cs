@@ -39,6 +39,10 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     private readonly IDisposable _contactsSub;
     private readonly IDisposable _omniMessagesSub;
     private readonly IDisposable _omniConversationsSub;
+    private readonly IDisposable _omniTagsSub;
+    private readonly IDisposable _omniQuickRepliesSub;
+    private readonly IDisposable _omniContactSub;
+    private readonly IDisposable _permissionsSub;
     private readonly ConcurrentDictionary<Guid, ConversationRoomItem> _omniRooms = new();
     private readonly PushRegistrationCoordinator? _push;
     private bool _disposed;
@@ -70,6 +74,11 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _contactsSub = _socket.SubscribeContactsChanged(this.OnContactsPush);
         _omniMessagesSub = _socket.SubscribeOmniMessages(this.OnOmniMessagePush);
         _omniConversationsSub = _socket.SubscribeOmniConversationChanges(this.OnOmniConversationPush);
+        _omniTagsSub = _socket.SubscribeOmniTagsChanged(this.OnOmniTagsPush);
+        _omniQuickRepliesSub = _socket.SubscribeOmniQuickRepliesChanged(this.OnQuickRepliesChangedHint);
+        _omniContactSub = _socket.SubscribeOmniContactChanged(this.OnOmniContactPush);
+        _permissionsSub = _socket.SubscribeMemberPermissionsChanged(this.OnMemberPermissionsPush);
+        _omniPermissions = OmnichannelPermissionSet.Create(account.EffectivePermissions);
 
         // Push registration starts only now, after authentication; it never blocks and never throws into the UI.
         if (PushRegistrationHost.IsActive && socket is SocketSession liveSocket)
@@ -489,6 +498,10 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _contactsSub.Dispose();
         _omniMessagesSub.Dispose();
         _omniConversationsSub.Dispose();
+        _omniTagsSub.Dispose();
+        _omniQuickRepliesSub.Dispose();
+        _omniContactSub.Dispose();
+        _permissionsSub.Dispose();
         _objectTransfer.Dispose();
         if (_push is not null)
         {
