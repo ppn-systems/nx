@@ -43,13 +43,13 @@ public sealed class MobileZaloLayoutTests
                 await using (shell.ConfigureAwait(true))
                 {
                     view.DataContext = shell;
-                    Window window = new()
+                    Window window = HeadlessWindows.Track(new Window
                     {
                         Width = 390,
                         Height = 844,
                         Content = view,
                         RequestedThemeVariant = ThemeVariant.Dark,
-                    };
+                    });
                     window.Show();
                     Dispatcher.UIThread.RunJobs();
 
@@ -112,13 +112,13 @@ public sealed class MobileZaloLayoutTests
                 await using (shell.ConfigureAwait(true))
                 {
                     view.DataContext = shell;
-                    Window window = new()
+                    Window window = HeadlessWindows.Track(new Window
                     {
                         Width = 390,
                         Height = 844,
                         Content = view,
                         RequestedThemeVariant = ThemeVariant.Dark,
-                    };
+                    });
                     window.Show();
                     Dispatcher.UIThread.RunJobs();
 
@@ -174,13 +174,13 @@ public sealed class MobileZaloLayoutTests
                 await using (shell.ConfigureAwait(true))
                 {
                     view.DataContext = shell;
-                    Window window = new()
+                    Window window = HeadlessWindows.Track(new Window
                     {
                         Width = 390,
                         Height = 844,
                         Content = view,
                         RequestedThemeVariant = ThemeVariant.Dark,
-                    };
+                    });
                     window.Show();
                     Dispatcher.UIThread.RunJobs();
 
@@ -252,13 +252,13 @@ public sealed class MobileZaloLayoutTests
                 await using (shell.ConfigureAwait(true))
                 {
                     view.DataContext = shell;
-                    Window window = new()
+                    Window window = HeadlessWindows.Track(new Window
                     {
                         Width = 1280,
                         Height = 460,
                         Content = view,
                         RequestedThemeVariant = ThemeVariant.Dark,
-                    };
+                    });
                     window.Show();
                     Dispatcher.UIThread.RunJobs();
 
@@ -301,8 +301,20 @@ public sealed class MobileZaloLayoutTests
                     timelineList.RaiseEvent(wheelUp);
                     Assert.True(wheelUp.Handled);
 
-                    await Task.Delay(40).ConfigureAwait(true);
-                    Dispatcher.UIThread.RunJobs();
+                    DateTime scrollDeadline = DateTime.UtcNow.AddSeconds(10);
+                    while (scrollViewer.Offset.Y >= startY)
+                    {
+                        if (DateTime.UtcNow >= scrollDeadline)
+                        {
+                            throw new TimeoutException(
+                                "Wheel-up did not scroll the list: startY=" + startY.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                                + ", offset=" + scrollViewer.Offset.Y.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                        }
+
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
+                        Dispatcher.UIThread.RunJobs();
+                        await Task.Yield();
+                    }
 
                     double midY = scrollViewer.Offset.Y;
                     Assert.True(midY < startY);
@@ -327,4 +339,13 @@ internal static class SharedHeadlessSession
         new(() => HeadlessUnitTestSession.StartNew(typeof(HeadlessTestApp)), LazyThreadSafetyMode.ExecutionAndPublication);
 
     public static HeadlessUnitTestSession Instance => s_session.Value;
+
+    /// <summary>Disposes the session only if a test created it; called once by <see cref="HeadlessSessionFixture"/>.</summary>
+    public static void DisposeIfCreated()
+    {
+        if (s_session.IsValueCreated)
+        {
+            s_session.Value.Dispose();
+        }
+    }
 }
