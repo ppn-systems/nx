@@ -23,7 +23,6 @@ using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
-using Nx.Domain.Omnichannel.QuickReplies;
 using Nx.Domain.Omnichannel.Routing;
 using Nx.Domain.Omnichannel.Tags;
 using Nx.Handlers.Internal;
@@ -576,15 +575,15 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
         Justification = "Best-effort omnichannel push; clients converge via ListQuickReplies.")]
     public async Task PublishOmniQuickRepliesChangedAsync(
         OrganizationId organizationId,
-        OmniQuickReplyScopeKind scope,
+        QuickReplyScope scope,
         MemberId? ownerMemberId,
         CancellationToken ct = default)
     {
         try
         {
             using PacketScope<QuickRepliesChangedEvent> lease = PacketFactory<QuickRepliesChangedEvent>.Acquire();
-            lease.Value.Scope = OmnichannelWireMapper.ToWire(scope);
-            if (scope == OmniQuickReplyScopeKind.Organization)
+            lease.Value.Scope = scope;
+            if (scope == QuickReplyScope.Organization)
             {
                 await _broadcaster
                     .MulticastAsync(_groups, FormatOmnichannelGroup(organizationId), lease.Value, true, ct)

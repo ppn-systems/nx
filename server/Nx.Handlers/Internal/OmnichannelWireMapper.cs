@@ -315,7 +315,7 @@ internal static class OmnichannelWireMapper
         return new QuickReplyWire
         {
             QuickReplyId = reply.Id,
-            Scope = ToWire(reply.Scope),
+            Scope = reply.Scope,
             OwnerMemberId = reply.OwnerMemberId ?? Guid.Empty,
             TopicId = reply.TopicId ?? Guid.Empty,
             Shortcut = reply.Shortcut,
@@ -340,12 +340,6 @@ internal static class OmnichannelWireMapper
         return result;
     }
 
-    public static QuickReplyScope ToWire(OmniQuickReplyScopeKind scope)
-        => scope == OmniQuickReplyScopeKind.Personal ? QuickReplyScope.Personal : QuickReplyScope.Organization;
-
-    public static OmniQuickReplyScopeKind ToDomain(QuickReplyScope scope)
-        => scope == QuickReplyScope.Personal ? OmniQuickReplyScopeKind.Personal : OmniQuickReplyScopeKind.Organization;
-
     /// <summary>Maps a quick reply from the wire. The wire owner is ignored: the service forces the caller as owner.</summary>
     public static UpsertOmniQuickReplyCommand ToCommand(QuickReplyWire wire)
     {
@@ -353,7 +347,7 @@ internal static class OmnichannelWireMapper
         return new UpsertOmniQuickReplyCommand
         {
             QuickReplyId = wire.QuickReplyId,
-            Scope = ToDomain(wire.Scope),
+            Scope = wire.Scope,
             TopicId = wire.TopicId,
             Shortcut = wire.Shortcut ?? string.Empty,
             Title = wire.Title ?? string.Empty,

@@ -12,6 +12,7 @@ using Nx.Abstractions.Omnichannel;
 using Nx.Application.Omnichannel.QuickReplies;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
+using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
@@ -54,17 +55,17 @@ public sealed class OmniQuickReplyServiceTests
         Assert.Equal(OpStatus.Forbidden, (await service.ListAsync(none).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Ok, (await service.ListAsync(reader).ConfigureAwait(true)).Status);
 
-        Assert.Equal(OpStatus.Forbidden, (await service.UpsertAsync(handler, Command("hi", OmniQuickReplyScopeKind.Organization)).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Forbidden, (await service.UpsertAsync(reader, Command("hi", OmniQuickReplyScopeKind.Personal)).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Ok, (await service.UpsertAsync(handler, Command("hi", OmniQuickReplyScopeKind.Personal)).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Ok, (await service.UpsertAsync(AdminCtx, Command("hi", OmniQuickReplyScopeKind.Organization)).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Forbidden, (await service.UpsertAsync(handler, Command("hi", QuickReplyScope.Organization)).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Forbidden, (await service.UpsertAsync(reader, Command("hi", QuickReplyScope.Personal)).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Ok, (await service.UpsertAsync(handler, Command("hi", QuickReplyScope.Personal)).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Ok, (await service.UpsertAsync(AdminCtx, Command("hi", QuickReplyScope.Organization)).ConfigureAwait(true)).Status);
 
         Assert.Equal(OpStatus.Forbidden, (await service.UpsertTopicAsync(handler, Guid.Empty, "Chào", 1, 0).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Forbidden, await service.DeleteTopicAsync(handler, Guid.CreateVersion7()).ConfigureAwait(true));
         Assert.Equal(OpStatus.Forbidden, await service.DeleteAsync(none, Guid.CreateVersion7()).ConfigureAwait(true));
 
         // An agent cannot delete an organization reply.
-        Guid orgReply = (await service.ListAsync(handler).ConfigureAwait(true)).QuickReplies.Single(static r => r.Scope == OmniQuickReplyScopeKind.Organization).Id;
+        Guid orgReply = (await service.ListAsync(handler).ConfigureAwait(true)).QuickReplies.Single(static r => r.Scope == QuickReplyScope.Organization).Id;
         Assert.Equal(OpStatus.Forbidden, await service.DeleteAsync(handler, orgReply).ConfigureAwait(true));
         Assert.Equal(OpStatus.Ok, await service.DeleteAsync(AdminCtx, orgReply).ConfigureAwait(true));
     }
@@ -74,33 +75,33 @@ public sealed class OmniQuickReplyServiceTests
     {
         OmniQuickReplyService service = await this.CreateAsync().ConfigureAwait(true);
 
-        OmniQuickReplyUpsertOutcome created = await service.UpsertAsync(AgentCtx(s_a1), Command("secret", OmniQuickReplyScopeKind.Personal)).ConfigureAwait(true);
+        OmniQuickReplyUpsertOutcome created = await service.UpsertAsync(AgentCtx(s_a1), Command("secret", QuickReplyScope.Personal)).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, created.Status);
 
         OmniQuickReplyRecord mine = Assert.Single((await service.ListAsync(AgentCtx(s_a1)).ConfigureAwait(true)).QuickReplies);
         Assert.Equal(s_a1.Value, mine.OwnerMemberId);
-        Assert.Equal(OmniQuickReplyScopeKind.Personal, mine.Scope);
+        Assert.Equal(QuickReplyScope.Personal, mine.Scope);
 
         Assert.Empty((await service.ListAsync(AgentCtx(s_a2)).ConfigureAwait(true)).QuickReplies);
         Assert.Empty((await service.ListAsync(AdminCtx).ConfigureAwait(true)).QuickReplies);
 
-        UpsertOmniQuickReplyCommand edit = Command("secret", OmniQuickReplyScopeKind.Personal) with { QuickReplyId = created.QuickReplyId, Body = "hijacked" };
+        UpsertOmniQuickReplyCommand edit = Command("secret", QuickReplyScope.Personal) with { QuickReplyId = created.QuickReplyId, Body = "hijacked" };
         Assert.Equal(OpStatus.NotFound, (await service.UpsertAsync(AgentCtx(s_a2), edit).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.NotFound, await service.DeleteAsync(AgentCtx(s_a2), created.QuickReplyId).ConfigureAwait(true));
         Assert.Equal("Xin chào {{contact.name}}", (await service.ListAsync(AgentCtx(s_a1)).ConfigureAwait(true)).QuickReplies.Single().Body);
 
         // The same shortcut is free for another member.
-        Assert.Equal(OpStatus.Ok, (await service.UpsertAsync(AgentCtx(s_a2), Command("secret", OmniQuickReplyScopeKind.Personal)).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Ok, (await service.UpsertAsync(AgentCtx(s_a2), Command("secret", QuickReplyScope.Personal)).ConfigureAwait(true)).Status);
         Assert.Equal(s_a2.Value, Assert.Single((await service.ListAsync(AgentCtx(s_a2)).ConfigureAwait(true)).QuickReplies).OwnerMemberId);
 
         // Only the owner's connections hear about personal changes.
-        Assert.All(_realtime.QuickReplyChanges, c => Assert.Equal(OmniQuickReplyScopeKind.Personal, c.Scope));
+        Assert.All(_realtime.QuickReplyChanges, c => Assert.Equal(QuickReplyScope.Personal, c.Scope));
         Assert.Equal([s_a1, s_a2], [.. _realtime.QuickReplyChanges.Select(static c => c.Owner!.Value)]);
 
         // Scope cannot be changed on an existing reply; another member's personal reply is simply not found.
-        Guid shared = (await service.UpsertAsync(AdminCtx, Command("shared", OmniQuickReplyScopeKind.Organization)).ConfigureAwait(true)).QuickReplyId;
-        Assert.Equal(OpStatus.Invalid, (await service.UpsertAsync(AdminCtx, Command("shared", OmniQuickReplyScopeKind.Personal) with { QuickReplyId = shared }).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.NotFound, (await service.UpsertAsync(AdminCtx, Command("secret", OmniQuickReplyScopeKind.Organization) with { QuickReplyId = created.QuickReplyId }).ConfigureAwait(true)).Status);
+        Guid shared = (await service.UpsertAsync(AdminCtx, Command("shared", QuickReplyScope.Organization)).ConfigureAwait(true)).QuickReplyId;
+        Assert.Equal(OpStatus.Invalid, (await service.UpsertAsync(AdminCtx, Command("shared", QuickReplyScope.Personal) with { QuickReplyId = shared }).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.NotFound, (await service.UpsertAsync(AdminCtx, Command("secret", QuickReplyScope.Organization) with { QuickReplyId = created.QuickReplyId }).ConfigureAwait(true)).Status);
     }
 
     [Fact]
@@ -108,12 +109,12 @@ public sealed class OmniQuickReplyServiceTests
     {
         OmniQuickReplyService service = await this.CreateAsync().ConfigureAwait(true);
 
-        Assert.Equal(OpStatus.Invalid, (await service.UpsertAsync(AdminCtx, Command("bad", OmniQuickReplyScopeKind.Organization) with { Body = "Chào {{customer.email}}" }).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Invalid, (await service.UpsertAsync(AdminCtx, Command("long", OmniQuickReplyScopeKind.Organization) with { Body = new string('x', 4001) }).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Invalid, (await service.UpsertAsync(AdminCtx, Command("empty", OmniQuickReplyScopeKind.Organization) with { Body = "  " }).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Invalid, (await service.UpsertAsync(AdminCtx, Command("bad shortcut", OmniQuickReplyScopeKind.Organization)).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Invalid, (await service.UpsertAsync(AdminCtx, Command("ok", OmniQuickReplyScopeKind.Organization) with { Title = " " }).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Ok, (await service.UpsertAsync(AdminCtx, Command("all", OmniQuickReplyScopeKind.Organization) with { Body = "{{contact.name}} {{contact.first_name}} {{agent.name}} {{account.name}}" }).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Invalid, (await service.UpsertAsync(AdminCtx, Command("bad", QuickReplyScope.Organization) with { Body = "Chào {{customer.email}}" }).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Invalid, (await service.UpsertAsync(AdminCtx, Command("long", QuickReplyScope.Organization) with { Body = new string('x', 4001) }).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Invalid, (await service.UpsertAsync(AdminCtx, Command("empty", QuickReplyScope.Organization) with { Body = "  " }).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Invalid, (await service.UpsertAsync(AdminCtx, Command("bad shortcut", QuickReplyScope.Organization)).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Invalid, (await service.UpsertAsync(AdminCtx, Command("ok", QuickReplyScope.Organization) with { Title = " " }).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Ok, (await service.UpsertAsync(AdminCtx, Command("all", QuickReplyScope.Organization) with { Body = "{{contact.name}} {{contact.first_name}} {{agent.name}} {{account.name}}" }).ConfigureAwait(true)).Status);
     }
 
     [Fact]
@@ -121,15 +122,15 @@ public sealed class OmniQuickReplyServiceTests
     {
         OmniQuickReplyService service = await this.CreateAsync().ConfigureAwait(true);
 
-        OmniQuickReplyUpsertOutcome first = await service.UpsertAsync(AdminCtx, Command("/Chao", OmniQuickReplyScopeKind.Organization)).ConfigureAwait(true);
+        OmniQuickReplyUpsertOutcome first = await service.UpsertAsync(AdminCtx, Command("/Chao", QuickReplyScope.Organization)).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, first.Status);
-        Assert.Equal(OpStatus.Conflict, (await service.UpsertAsync(AdminCtx, Command("chao", OmniQuickReplyScopeKind.Organization)).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Conflict, (await service.UpsertAsync(AdminCtx, Command("  /CHAO ", OmniQuickReplyScopeKind.Organization)).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Conflict, (await service.UpsertAsync(AdminCtx, Command("chao", QuickReplyScope.Organization)).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Conflict, (await service.UpsertAsync(AdminCtx, Command("  /CHAO ", QuickReplyScope.Organization)).ConfigureAwait(true)).Status);
 
         Assert.Equal("chao", Assert.Single((await service.ListAsync(AdminCtx).ConfigureAwait(true)).QuickReplies).Shortcut);
 
         // Updating the same reply keeps its own shortcut without conflicting with itself.
-        Assert.Equal(OpStatus.Ok, (await service.UpsertAsync(AdminCtx, Command("/chao", OmniQuickReplyScopeKind.Organization) with { QuickReplyId = first.QuickReplyId, Title = "Renamed" }).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Ok, (await service.UpsertAsync(AdminCtx, Command("/chao", QuickReplyScope.Organization) with { QuickReplyId = first.QuickReplyId, Title = "Renamed" }).ConfigureAwait(true)).Status);
     }
 
     [Fact]
@@ -141,7 +142,7 @@ public sealed class OmniQuickReplyServiceTests
         Guid pending = await this.SeedObjectAsync(s_org, "image/png", commit: false).ConfigureAwait(true);
         Guid foreign = await this.SeedObjectAsync(s_otherOrg, "image/png", commit: true).ConfigureAwait(true);
 
-        UpsertOmniQuickReplyCommand template = Command("pic", OmniQuickReplyScopeKind.Organization);
+        UpsertOmniQuickReplyCommand template = Command("pic", QuickReplyScope.Organization);
         Assert.Equal(OpStatus.Invalid, (await service.UpsertAsync(AdminCtx, template with { AttachmentObjectIds = [pdf] }).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Invalid, (await service.UpsertAsync(AdminCtx, template with { AttachmentObjectIds = [pending] }).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Invalid, (await service.UpsertAsync(AdminCtx, template with { AttachmentObjectIds = [foreign] }).ConfigureAwait(true)).Status);
@@ -158,7 +159,7 @@ public sealed class OmniQuickReplyServiceTests
         Assert.Equal(OpStatus.Ok, (await service.UpsertAsync(AdminCtx, template with { AttachmentObjectIds = [.. six.Take(5)] }).ConfigureAwait(true)).Status);
 
         // An image without text is a valid quick reply.
-        Assert.Equal(OpStatus.Ok, (await service.UpsertAsync(AdminCtx, Command("onlypic", OmniQuickReplyScopeKind.Organization) with { Body = string.Empty, AttachmentObjectIds = [image] }).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Ok, (await service.UpsertAsync(AdminCtx, Command("onlypic", QuickReplyScope.Organization) with { Body = string.Empty, AttachmentObjectIds = [image] }).ConfigureAwait(true)).Status);
     }
 
     [Fact]
@@ -171,8 +172,8 @@ public sealed class OmniQuickReplyServiceTests
         Assert.Equal(OpStatus.Invalid, (await service.UpsertTopicAsync(AdminCtx, Guid.Empty, " ", 0, 0).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.NotFound, (await service.UpsertTopicAsync(AdminCtx, Guid.CreateVersion7(), "Ghost", 0, 0).ConfigureAwait(true)).Status);
 
-        Assert.Equal(OpStatus.Invalid, (await service.UpsertAsync(AdminCtx, Command("a", OmniQuickReplyScopeKind.Organization) with { TopicId = Guid.CreateVersion7() }).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Ok, (await service.UpsertAsync(AdminCtx, Command("a", OmniQuickReplyScopeKind.Organization) with { TopicId = topic.TopicId }).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Invalid, (await service.UpsertAsync(AdminCtx, Command("a", QuickReplyScope.Organization) with { TopicId = Guid.CreateVersion7() }).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Ok, (await service.UpsertAsync(AdminCtx, Command("a", QuickReplyScope.Organization) with { TopicId = topic.TopicId }).ConfigureAwait(true)).Status);
         Assert.Equal(topic.TopicId, (await service.ListAsync(AgentCtx(s_a1)).ConfigureAwait(true)).QuickReplies.Single().TopicId);
 
         Assert.Equal(OpStatus.Ok, await service.DeleteTopicAsync(AdminCtx, topic.TopicId).ConfigureAwait(true));
@@ -183,7 +184,7 @@ public sealed class OmniQuickReplyServiceTests
 
         Assert.All(_realtime.QuickReplyChanges, c =>
         {
-            Assert.Equal(OmniQuickReplyScopeKind.Organization, c.Scope);
+            Assert.Equal(QuickReplyScope.Organization, c.Scope);
             Assert.Null(c.Owner);
         });
         Assert.Equal(3, _realtime.QuickReplyChanges.Count);
@@ -195,20 +196,20 @@ public sealed class OmniQuickReplyServiceTests
         OmniQuickReplyService service = await this.CreateAsync().ConfigureAwait(true);
         for (int i = 0; i < OmniQuickReplyService.MaxPersonalQuickReplies; i++)
         {
-            Assert.Equal(OpStatus.Ok, (await service.UpsertAsync(AgentCtx(s_a1), Command("p" + i, OmniQuickReplyScopeKind.Personal)).ConfigureAwait(true)).Status);
+            Assert.Equal(OpStatus.Ok, (await service.UpsertAsync(AgentCtx(s_a1), Command("p" + i, QuickReplyScope.Personal)).ConfigureAwait(true)).Status);
         }
 
-        Assert.Equal(OpStatus.Invalid, (await service.UpsertAsync(AgentCtx(s_a1), Command("overflow", OmniQuickReplyScopeKind.Personal)).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Ok, (await service.UpsertAsync(AgentCtx(s_a2), Command("p0", OmniQuickReplyScopeKind.Personal)).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Invalid, (await service.UpsertAsync(AgentCtx(s_a1), Command("overflow", QuickReplyScope.Personal)).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Ok, (await service.UpsertAsync(AgentCtx(s_a2), Command("p0", QuickReplyScope.Personal)).ConfigureAwait(true)).Status);
 
-        Guid reply = (await service.UpsertAsync(AdminCtx, Command("shared", OmniQuickReplyScopeKind.Organization)).ConfigureAwait(true)).QuickReplyId;
+        Guid reply = (await service.UpsertAsync(AdminCtx, Command("shared", QuickReplyScope.Organization)).ConfigureAwait(true)).QuickReplyId;
         RequestContext foreign = Ctx(s_foreign, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationHandle, Permissions.OmnichannelQuickReplyManage);
         Assert.Empty((await service.ListAsync(foreign).ConfigureAwait(true)).QuickReplies);
         Assert.Equal(OpStatus.NotFound, await service.DeleteAsync(foreign, reply).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Ok, (await service.UpsertAsync(foreign, Command("shared", OmniQuickReplyScopeKind.Organization)).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Ok, (await service.UpsertAsync(foreign, Command("shared", QuickReplyScope.Organization)).ConfigureAwait(true)).Status);
     }
 
-    private static UpsertOmniQuickReplyCommand Command(string shortcut, OmniQuickReplyScopeKind scope)
+    private static UpsertOmniQuickReplyCommand Command(string shortcut, QuickReplyScope scope)
         => new()
         {
             Scope = scope,

@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Persistence;
+using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.QuickReplies;
 
@@ -42,7 +43,7 @@ public sealed class InMemoryOmniQuickReplyStore : IOmniQuickReplyStore
             IReadOnlyList<OmniQuickReplyRecord> result = [.. _replies
                 .Where(p => p.Key.OrgId == organizationId)
                 .Select(static p => p.Value)
-                .Where(r => r.Scope == OmniQuickReplyScopeKind.Organization || r.OwnerMemberId == caller.Value)
+                .Where(r => r.Scope == QuickReplyScope.Organization || r.OwnerMemberId == caller.Value)
                 .OrderBy(static r => r.Scope)
                 .ThenBy(static r => r.SortOrder)
                 .ThenBy(static r => r.Shortcut, StringComparer.Ordinal)];
@@ -70,7 +71,7 @@ public sealed class InMemoryOmniQuickReplyStore : IOmniQuickReplyStore
         ArgumentNullException.ThrowIfNull(quickReply);
         lock (_gate)
         {
-            bool personal = quickReply.Scope == OmniQuickReplyScopeKind.Personal;
+            bool personal = quickReply.Scope == QuickReplyScope.Personal;
             bool creating = quickReply.Id == Guid.Empty;
             if (!creating && !_replies.ContainsKey((organizationId, quickReply.Id)))
             {

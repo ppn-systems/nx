@@ -3,18 +3,9 @@
 
 using System;
 using System.Collections.Generic;
+using Nx.Contracts.Omnichannel;
 
 namespace Nx.Domain.Omnichannel.QuickReplies;
-
-/// <summary>Visibility scope of a quick reply.</summary>
-public enum OmniQuickReplyScopeKind : byte
-{
-    /// <summary>Shared with the whole organization.</summary>
-    Organization = 1,
-
-    /// <summary>Visible only to its owner.</summary>
-    Personal = 2,
-}
 
 /// <summary>A colored quick-reply topic.</summary>
 public sealed record OmniQuickReplyTopicRecord
@@ -39,7 +30,7 @@ public sealed record OmniQuickReplyRecord
     public required Guid Id { get; init; }
 
     /// <summary>Visibility scope.</summary>
-    public required OmniQuickReplyScopeKind Scope { get; init; }
+    public required QuickReplyScope Scope { get; init; }
 
     /// <summary>Owner for personal replies, otherwise <see langword="null"/>.</summary>
     public Guid? OwnerMemberId { get; init; }
