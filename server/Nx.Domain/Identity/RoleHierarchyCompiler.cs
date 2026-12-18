@@ -260,9 +260,32 @@ public static class RoleHierarchyCompiler
             }
         }
 
-        for (int i = 0; i < def.Permissions.Count; i++)
+        CollectPermissionRules(def.Permissions, exact, prefixes, ref hasWildcardAll);
+
+        _ = visiting.Remove(def.Slug);
+
+        CompiledRole result = new(
+            def.Id,
+            def.Slug.Trim().ToLowerInvariant(),
+            def.Priority,
+            def.AuthorityTier,
+            hasWildcardAll,
+            exact.ToFrozenSet(StringComparer.OrdinalIgnoreCase),
+            [.. prefixes]);
+
+        compiled[def.Slug] = result;
+        return result;
+    }
+
+    internal static void CollectPermissionRules(
+        IReadOnlyList<string> permissions,
+        HashSet<string> exact,
+        HashSet<string> prefixes,
+        ref bool hasWildcardAll)
+    {
+        for (int i = 0; i < permissions.Count; i++)
         {
-            string raw = def.Permissions[i];
+            string raw = permissions[i];
             if (string.IsNullOrWhiteSpace(raw))
             {
                 continue;
@@ -282,19 +305,5 @@ public static class RoleHierarchyCompiler
                 _ = exact.Add(node);
             }
         }
-
-        _ = visiting.Remove(def.Slug);
-
-        CompiledRole result = new(
-            def.Id,
-            def.Slug.Trim().ToLowerInvariant(),
-            def.Priority,
-            def.AuthorityTier,
-            hasWildcardAll,
-            exact.ToFrozenSet(StringComparer.OrdinalIgnoreCase),
-            [.. prefixes]);
-
-        compiled[def.Slug] = result;
-        return result;
     }
 }

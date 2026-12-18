@@ -1,0 +1,8 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Nx.UI.Components.Controls.RichMessageTextControl">
+    <SelectableTextBlock x:Name="TextHost"
+                         TextWrapping="Wrap"
+                         FontSize="14"
+                         LineHeight="20" />
+</UserControl>

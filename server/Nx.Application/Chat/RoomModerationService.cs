@@ -1,0 +1,384 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Abstractions.Chat;
+using Nx.Abstractions.Context;
+using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Realtime;
+using Nx.Abstractions.Storage;
+using Nx.Contracts.Chat;
+using Nx.Contracts.Common;
+using Nx.Contracts.Storage;
+using Nx.Domain.Chat;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Storage;
+
+namespace Nx.Application.Chat;
+
+/// <summary>
+/// Implements room member moderation, group profile/policy management, and room deletion.
+/// </summary>
+public sealed class RoomModerationService : IRoomModerationService
+{
+    private readonly IRoomStore _roomStore;
+    private readonly IRoomManagementStore _managementStore;
+    private readonly IMemberDirectoryReader _memberDirectory;
+    private readonly IRealtimeGroupManager _realtimeGroups;
+    private readonly IChatRealtimeNotifier _chatNotifier;
+    private readonly IStorageObjectStore? _storageStore;
+    private readonly TimeProvider _time;
+
+    /// <summary>Initializes a new <see cref="RoomModerationService"/>.</summary>
+    public RoomModerationService(
+        IRoomStore roomStore,
+        IRoomManagementStore managementStore,
+        IMemberDirectoryReader memberDirectory,
+        IRealtimeGroupManager realtimeGroups,
+        IChatRealtimeNotifier chatNotifier,
+        TimeProvider time,
+        IStorageObjectStore? storageStore = null)
+    {
+        ArgumentNullException.ThrowIfNull(roomStore);
+        ArgumentNullException.ThrowIfNull(managementStore);
+        ArgumentNullException.ThrowIfNull(memberDirectory);
+        ArgumentNullException.ThrowIfNull(realtimeGroups);
+        ArgumentNullException.ThrowIfNull(chatNotifier);
+        ArgumentNullException.ThrowIfNull(time);
+
+        _roomStore = roomStore;
+        _managementStore = managementStore;
+        _memberDirectory = memberDirectory;
+        _realtimeGroups = realtimeGroups;
+        _chatNotifier = chatNotifier;
+        _time = time;
+        _storageStore = storageStore;
+    }
+
+    /// <inheritdoc />
+    public async Task<(OpStatus Status, IReadOnlyList<RoomMemberSummaryRecord> Members)> ListRoomMembersAsync(
+        RequestContext context,
+        RoomId roomId,
+        CancellationToken ct = default)
+    {
+        RoomAccessCheck access = await CallerRoomAccessGuard
+            .RequireRoomMemberAsync(_memberDirectory, _roomStore, context, roomId, ct: ct)
+            .ConfigureAwait(false);
+        if (!access.IsOk)
+        {
+            return (access.Status, []);
+        }
+
+        IReadOnlyList<RoomMemberSummaryRecord> members = await _managementStore
+            .ListRoomMemberSummariesAsync(context.OrganizationId, roomId, ct)
+            .ConfigureAwait(false);
+
+        return (OpStatus.Ok, members);
+    }
+
+    /// <inheritdoc />
+    public async Task<OpStatus> RemoveRoomMemberAsync(
+        RequestContext context,
+        RoomId roomId,
+        MemberId targetMemberId,
+        CancellationToken ct = default)
+    {
+        if (roomId.IsEmpty || targetMemberId.IsEmpty || targetMemberId == context.MemberId)
+        {
+            return OpStatus.Invalid;
+        }
+
+        (OpStatus callerStatus, _) = await CallerRoomAccessGuard
+            .RequireActiveCallerAsync(_memberDirectory, context, ct)
+            .ConfigureAwait(false);
+        if (callerStatus != OpStatus.Ok)
+        {
+            return callerStatus;
+        }
+
+        RoomRecord? room = await _roomStore.GetRoomAsync(context.OrganizationId, roomId, ct).ConfigureAwait(false);
+        if (room is null)
+        {
+            return OpStatus.NotFound;
+        }
+
+        RoomMemberRecord? callerMembership = await _roomStore.GetRoomMemberAsync(context.OrganizationId, roomId, context.MemberId, ct).ConfigureAwait(false);
+        RoomMemberRecord? targetMembership = await _roomStore.GetRoomMemberAsync(context.OrganizationId, roomId, targetMemberId, ct).ConfigureAwait(false);
+        if (targetMembership is null)
+        {
+            return OpStatus.NotFound;
+        }
+
+        if (!RoomAuthorizer.CanRemoveMember(context.Permissions, context.Role, room, callerMembership, targetMembership))
+        {
+            return OpStatus.Forbidden;
+        }
+
+        bool removed = await _managementStore.RemoveRoomMemberAsync(context.OrganizationId, roomId, targetMemberId, ct).ConfigureAwait(false);
+        if (!removed)
+        {
+            return OpStatus.NotFound;
+        }
+
+        await _realtimeGroups.RemoveMemberFromRoomGroupAsync(context.OrganizationId, targetMemberId, roomId, ct).ConfigureAwait(false);
+        await _chatNotifier.PublishRoomListChangedAsync(
+            context.OrganizationId,
+            targetMemberId,
+            roomId,
+            RoomListChangeKind.Left,
+            metadataVersion: room.MetadataVersion,
+            ct: ct).ConfigureAwait(false);
+
+        return OpStatus.Ok;
+    }
+
+    /// <inheritdoc />
+    public async Task<OpStatus> SetRoomMemberRoleAsync(
+        RequestContext context,
+        RoomId roomId,
+        MemberId targetMemberId,
+        RoomMemberRole role,
+        CancellationToken ct = default)
+    {
+        if (roomId.IsEmpty || targetMemberId.IsEmpty || role == RoomMemberRole.Owner)
+        {
+            return OpStatus.Invalid;
+        }
+
+        (OpStatus callerStatus, _) = await CallerRoomAccessGuard
+            .RequireActiveCallerAsync(_memberDirectory, context, ct)
+            .ConfigureAwait(false);
+        if (callerStatus != OpStatus.Ok)
+        {
+            return callerStatus;
+        }
+
+        RoomRecord? room = await _roomStore.GetRoomAsync(context.OrganizationId, roomId, ct).ConfigureAwait(false);
+        if (room is null)
+        {
+            return OpStatus.NotFound;
+        }
+
+        if (room.Kind == RoomKind.Direct)
+        {
+            return OpStatus.Invalid;
+        }
+
+        RoomMemberRecord? callerMembership = await _roomStore.GetRoomMemberAsync(context.OrganizationId, roomId, context.MemberId, ct).ConfigureAwait(false);
+        RoomMemberRecord? targetMembership = await _roomStore.GetRoomMemberAsync(context.OrganizationId, roomId, targetMemberId, ct).ConfigureAwait(false);
+        if (targetMembership is null)
+        {
+            return OpStatus.NotFound;
+        }
+
+        if (!RoomAuthorizer.CanSetMemberRole(context.Role, room, callerMembership, targetMembership, role))
+        {
+            return OpStatus.Forbidden;
+        }
+
+        bool updated = await _managementStore.SetRoomMemberRoleAsync(context.OrganizationId, roomId, targetMemberId, role, ct).ConfigureAwait(false);
+        if (!updated)
+        {
+            return OpStatus.NotFound;
+        }
+
+        await _chatNotifier.PublishRoomListChangedAsync(
+            context.OrganizationId,
+            targetMemberId,
+            roomId,
+            RoomListChangeKind.MetadataUpdated,
+            metadataVersion: room.MetadataVersion,
+            ct: ct).ConfigureAwait(false);
+
+        return OpStatus.Ok;
+    }
+
+    /// <inheritdoc />
+    public async Task<OpStatus> UpdateRoomProfileAsync(
+        RequestContext context,
+        RoomId roomId,
+        string name,
+        string topic,
+        StorageObjectId? avatarObjectId,
+        CancellationToken ct = default)
+    {
+        if (roomId.IsEmpty || !ChatDomainPolicy.TryNormalizeChannelMetadata(name, topic, out string normalizedName, out string? normalizedTopic))
+        {
+            return OpStatus.Invalid;
+        }
+
+        (OpStatus callerStatus, _) = await CallerRoomAccessGuard
+            .RequireActiveCallerAsync(_memberDirectory, context, ct)
+            .ConfigureAwait(false);
+        if (callerStatus != OpStatus.Ok)
+        {
+            return callerStatus;
+        }
+
+        RoomRecord? room = await _roomStore.GetRoomAsync(context.OrganizationId, roomId, ct).ConfigureAwait(false);
+        if (room is null)
+        {
+            return OpStatus.NotFound;
+        }
+
+        RoomMemberRecord? membership = await _roomStore.GetRoomMemberAsync(context.OrganizationId, roomId, context.MemberId, ct).ConfigureAwait(false);
+        if (!RoomAuthorizer.CanEditRoomProfile(context.Role, room, membership))
+        {
+            return OpStatus.Forbidden;
+        }
+
+        if (_storageStore is not null && avatarObjectId is { IsEmpty: false } avId)
+        {
+            StorageObjectRecord? avObj = await _storageStore.GetObjectAsync(context.OrganizationId, avId, ct).ConfigureAwait(false);
+            if (!StorageDomainPolicy.IsValidCommittedObject(avObj, StorageObjectPurpose.RoomAvatar, roomId))
+            {
+                return OpStatus.Invalid;
+            }
+        }
+
+        StorageObjectId? effectiveAvatar = avatarObjectId is { IsEmpty: false } av ? av : room.AvatarObjectId;
+        RoomRecord? updated = await _managementStore
+            .UpdateRoomProfileAsync(context.OrganizationId, roomId, normalizedName, normalizedTopic, effectiveAvatar, ct)
+            .ConfigureAwait(false);
+        if (updated is null)
+        {
+            return OpStatus.NotFound;
+        }
+
+        await this.NotifyRoomMembersMetadataUpdatedAsync(context.OrganizationId, roomId, updated.MetadataVersion, ct).ConfigureAwait(false);
+        return OpStatus.Ok;
+    }
+
+    /// <inheritdoc />
+    public async Task<OpStatus> UpdateRoomManagementAsync(
+        RequestContext context,
+        RoomId roomId,
+        RoomMemberPermissions memberPermissions,
+        bool highlightAdminMessages,
+        bool allowNewMemberHistory,
+        int disappearingSeconds,
+        CancellationToken ct = default)
+    {
+        if (roomId.IsEmpty || !ChatDomainPolicy.IsValidDisappearingSeconds(disappearingSeconds))
+        {
+            return OpStatus.Invalid;
+        }
+
+        (OpStatus callerStatus, _) = await CallerRoomAccessGuard
+            .RequireActiveCallerAsync(_memberDirectory, context, ct)
+            .ConfigureAwait(false);
+        if (callerStatus != OpStatus.Ok)
+        {
+            return callerStatus;
+        }
+
+        RoomRecord? room = await _roomStore.GetRoomAsync(context.OrganizationId, roomId, ct).ConfigureAwait(false);
+        if (room is null)
+        {
+            return OpStatus.NotFound;
+        }
+
+        RoomMemberRecord? membership = await _roomStore.GetRoomMemberAsync(context.OrganizationId, roomId, context.MemberId, ct).ConfigureAwait(false);
+        if (!RoomAuthorizer.CanManageRoomSettings(context.Role, room, membership))
+        {
+            return OpStatus.Forbidden;
+        }
+
+        RoomRecord? updated = await _managementStore
+            .UpdateRoomManagementAsync(
+                context.OrganizationId,
+                roomId,
+                memberPermissions,
+                highlightAdminMessages,
+                allowNewMemberHistory,
+                disappearingSeconds,
+                ct)
+            .ConfigureAwait(false);
+
+        if (updated is null)
+        {
+            return OpStatus.NotFound;
+        }
+
+        await this.NotifyRoomMembersMetadataUpdatedAsync(context.OrganizationId, roomId, updated.MetadataVersion, ct).ConfigureAwait(false);
+        return OpStatus.Ok;
+    }
+
+    /// <inheritdoc />
+    public async Task<OpStatus> DeleteRoomAsync(
+        RequestContext context,
+        RoomId roomId,
+        CancellationToken ct = default)
+    {
+        if (roomId.IsEmpty)
+        {
+            return OpStatus.Invalid;
+        }
+
+        (OpStatus callerStatus, _) = await CallerRoomAccessGuard
+            .RequireActiveCallerAsync(_memberDirectory, context, ct)
+            .ConfigureAwait(false);
+        if (callerStatus != OpStatus.Ok)
+        {
+            return callerStatus;
+        }
+
+        RoomRecord? room = await _roomStore.GetRoomAsync(context.OrganizationId, roomId, ct).ConfigureAwait(false);
+        if (room is null)
+        {
+            return OpStatus.NotFound;
+        }
+
+        RoomMemberRecord? membership = await _roomStore.GetRoomMemberAsync(context.OrganizationId, roomId, context.MemberId, ct).ConfigureAwait(false);
+        if (!RoomAuthorizer.CanDeleteRoom(context.Role, room, membership))
+        {
+            return OpStatus.Forbidden;
+        }
+
+        IReadOnlyList<MemberId> formerMembers = await _managementStore
+            .DeleteRoomAsync(context.OrganizationId, roomId, _time.GetUtcNow(), ct)
+            .ConfigureAwait(false);
+
+        if (formerMembers.Count == 0)
+        {
+            return OpStatus.NotFound;
+        }
+
+        for (int i = 0; i < formerMembers.Count; i++)
+        {
+            MemberId memberId = formerMembers[i];
+            await _realtimeGroups.RemoveMemberFromRoomGroupAsync(context.OrganizationId, memberId, roomId, ct).ConfigureAwait(false);
+            await _chatNotifier.PublishRoomListChangedAsync(
+                context.OrganizationId,
+                memberId,
+                roomId,
+                RoomListChangeKind.RoomDeleted,
+                metadataVersion: room.MetadataVersion + 1,
+                ct: ct).ConfigureAwait(false);
+        }
+
+        return OpStatus.Ok;
+    }
+
+    private async Task NotifyRoomMembersMetadataUpdatedAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        int metadataVersion,
+        CancellationToken ct)
+    {
+        IReadOnlyList<RoomMemberRecord> members = await _roomStore.ListRoomMembersAsync(organizationId, roomId, ct).ConfigureAwait(false);
+        for (int i = 0; i < members.Count; i++)
+        {
+            await _chatNotifier.PublishRoomListChangedAsync(
+                organizationId,
+                members[i].MemberId,
+                roomId,
+                RoomListChangeKind.MetadataUpdated,
+                metadataVersion: metadataVersion,
+                ct: ct).ConfigureAwait(false);
+        }
+    }
+}

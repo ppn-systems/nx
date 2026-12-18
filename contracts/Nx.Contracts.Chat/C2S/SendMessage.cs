@@ -43,4 +43,8 @@ public sealed partial class SendMessage : PacketBase<SendMessage>, IPacketStatic
     /// <summary>Whether the message mentions all members of the channel (<c>@all</c>).</summary>
     [SerializeOrder(5)]
     public bool MentionAll { get; set; }
+
+    /// <summary>Optional committed S3 attachment object identifier, or <see cref="Guid.Empty"/>.</summary>
+    [SerializeOrder(6)]
+    public Guid AttachmentObjectId { get; set; }
 }

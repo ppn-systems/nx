@@ -176,6 +176,78 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IAsyncDisposable
         }
     }
 
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Best-effort multi-device label sync; clients converge via SyncConversationLabels.")]
+    public async Task PublishConversationLabelsChangedAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        IReadOnlyList<ConversationLabelRecord> labels,
+        ulong? excludeConnectionKey = null,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(labels);
+
+        IReadOnlyList<IConnection> connections = _registry.FindConnectionsByMember(organizationId, memberId);
+        if (connections.Count == 0)
+        {
+            return;
+        }
+
+        IConnection? excluded = excludeConnectionKey is { } excludeId
+            ? _hub.GetConnection(excludeId)
+            : null;
+        ConversationLabelWire[] wireLabels = ChatWireMapper.ToWireLabels(labels);
+        for (int i = 0; i < connections.Count; i++)
+        {
+            IConnection connection = connections[i];
+            if (connection.IsDisposed || ReferenceEquals(connection, excluded))
+            {
+                continue;
+            }
+
+            try
+            {
+                using PacketScope<ConversationLabelsChangedEvent> lease = PacketFactory<ConversationLabelsChangedEvent>.Acquire();
+                lease.Value.Labels = wireLabels;
+                await connection.SendAsync(lease.Value, true, ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                // Best-effort label sync push.
+            }
+        }
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Best-effort contacts push; clients converge via SyncContacts.")]
+    public async Task PublishContactsChangedAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        ContactsChangeKind changeKind,
+        Guid subjectId,
+        CancellationToken ct = default)
+    {
+        try
+        {
+            using PacketScope<ContactsChangedEvent> lease = PacketFactory<ContactsChangedEvent>.Acquire();
+            ContactsChangedEvent packet = lease.Value;
+            packet.ChangeKind = changeKind;
+            packet.SubjectId = subjectId;
+
+            await _broadcaster
+                .MulticastAsync(_groups, FormatMemberGroup(organizationId, memberId), packet, true, ct)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Best-effort realtime notification; clients converge via SyncContacts.
+        }
+    }
+
     public Task DisconnectDeviceSessionAsync(
         OrganizationId organizationId,
         MemberId memberId,
@@ -194,15 +266,6 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IAsyncDisposable
         CancellationToken ct = default)
     {
         IReadOnlyList<IConnection> connections = _registry.FindConnectionsByMember(organizationId, memberId);
-        return this.NotifyAndDisconnectAsync(connections, DeviceSessionId.Empty, reason, ct);
-    }
-
-    public Task DisconnectOrganizationAsync(
-        OrganizationId organizationId,
-        SessionRevokeReason reason,
-        CancellationToken ct = default)
-    {
-        IReadOnlyList<IConnection> connections = _registry.FindConnectionsByOrganization(organizationId);
         return this.NotifyAndDisconnectAsync(connections, DeviceSessionId.Empty, reason, ct);
     }
 

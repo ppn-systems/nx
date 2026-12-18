@@ -25,11 +25,7 @@ public sealed class ConnectionAuthThrottle
         return next >= MaxFailedAttemptsPerConnection;
     }
 
-    /// <summary>Resets tracked failed sign-in attempts for <paramref name="connectionKey"/>.</summary>
-    public void ResetAttempts(ulong connectionKey)
-        => _ = _failedAttempts.TryRemove(connectionKey, out _);
-
-    /// <summary>Clears any tracking state associated with a disconnected <paramref name="connectionKey"/>.</summary>
+    /// <summary>Clears any tracking state associated with <paramref name="connectionKey"/>.</summary>
     public void ClearConnection(ulong connectionKey)
         => _ = _failedAttempts.TryRemove(connectionKey, out _);
 }

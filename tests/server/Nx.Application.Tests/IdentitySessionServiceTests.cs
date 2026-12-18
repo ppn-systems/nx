@@ -414,6 +414,22 @@ public sealed class IdentitySessionServiceTests
             CancellationToken ct = default)
             => Task.CompletedTask;
 
+        public Task PublishConversationLabelsChangedAsync(
+            OrganizationId organizationId,
+            MemberId memberId,
+            IReadOnlyList<ConversationLabelRecord> labels,
+            ulong? excludeConnectionKey = null,
+            CancellationToken ct = default)
+            => Task.CompletedTask;
+
+        public Task PublishContactsChangedAsync(
+            OrganizationId organizationId,
+            MemberId memberId,
+            ContactsChangeKind changeKind,
+            Guid subjectId,
+            CancellationToken ct = default)
+            => Task.CompletedTask;
+
         public Task DisconnectDeviceSessionAsync(OrganizationId organizationId, MemberId memberId, DeviceSessionId sessionId, SessionRevokeReason reason, CancellationToken ct = default)
         {
             this.DisconnectedSessions.Add((organizationId, memberId, sessionId, reason));
@@ -421,9 +437,6 @@ public sealed class IdentitySessionServiceTests
         }
 
         public Task DisconnectMemberAsync(OrganizationId organizationId, MemberId memberId, SessionRevokeReason reason, CancellationToken ct = default)
-            => Task.CompletedTask;
-
-        public Task DisconnectOrganizationAsync(OrganizationId organizationId, SessionRevokeReason reason, CancellationToken ct = default)
             => Task.CompletedTask;
 
         public Task NotifyMemberPermissionsChangedAsync(

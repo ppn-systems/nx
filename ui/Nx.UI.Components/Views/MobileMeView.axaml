@@ -1,0 +1,339 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="clr-namespace:Nx.UI.ViewModels.Shell;assembly=Nx.UI.ViewModels"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:core="clr-namespace:Nx.UI.Core.Models;assembly=Nx.UI.Core"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             x:Class="Nx.UI.Components.Views.MobileMeView"
+             x:DataType="shell:AppShellViewModel"
+             Background="{DynamicResource Nx.Surface}">
+    <Grid RowDefinitions="Auto,*">
+        <!-- Top Search + Settings Gear Header -->
+        <Border Grid.Row="0"
+                Height="54"
+                Background="{DynamicResource Nx.RailBg}"
+                BorderBrush="{DynamicResource Nx.Border}"
+                BorderThickness="0,0,0,1"
+                Padding="16,0">
+            <Grid ColumnDefinitions="*,Auto">
+                <Button Grid.Column="0"
+                        Command="{Binding FocusMobileGlobalSearchCommand}"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Left"
+                        Padding="0"
+                        Background="Transparent">
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <PathIcon Data="{DynamicResource Nx.Icon.Search}"
+                                  Width="18"
+                                  Height="18"
+                                  VerticalAlignment="Center"
+                                  Foreground="{DynamicResource Nx.TextSecondary}" />
+                        <TextBlock Text="{Binding L.SearchPlaceholder}"
+                                   FontSize="15"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource Nx.TextMuted}" />
+                    </StackPanel>
+                </Button>
+
+                <Button x:Name="MobileMeSettingsButton"
+                        Grid.Column="1"
+                        Command="{Binding OpenMobileSettingsMenuCommand}"
+                        AutomationProperties.Name="{Binding L.MenuSettingsLabel}"
+                        Width="36"
+                        Height="36"
+                        Padding="0"
+                        CornerRadius="999"
+                        Background="Transparent"
+                        Foreground="{DynamicResource Nx.TextPrimary}">
+                    <PathIcon Data="{DynamicResource Nx.Icon.Settings}" Width="20" Height="20" />
+                </Button>
+            </Grid>
+        </Border>
+
+        <!-- Scrollable Grouped Cards -->
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="8" Margin="0,0,0,16">
+                <!-- Profile Hero Card -->
+                <Border Background="{DynamicResource Nx.SidebarBg}" Padding="16,16">
+                    <Button Command="{Binding OpenOwnProfileCommand}"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Stretch"
+                            Padding="0"
+                            Background="Transparent">
+                        <Grid ColumnDefinitions="Auto,14,*,Auto">
+                            <controls:AvatarBadgeControl Grid.Column="0"
+                                                         Initials="{Binding ActiveAccountInitials}"
+                                                         ColorIndex="{Binding ActiveAccountColorIndex}"
+                                                         ImageBytes="{Binding ActiveAccountAvatarBytes}"
+                                                         IsOnline="{Binding ShowSelfOnlineStatus}"
+                                                         AvatarSize="54"
+                                                         InitialsFontSize="18" />
+
+                            <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="3">
+                                <TextBlock Text="{Binding ActiveAccountDisplayName}"
+                                           FontSize="17"
+                                           FontWeight="Bold"
+                                           TextTrimming="CharacterEllipsis"
+                                           Foreground="{DynamicResource Nx.TextPrimary}" />
+                                <TextBlock Text="{Binding ActiveOrganizationName}"
+                                           FontSize="13"
+                                           TextTrimming="CharacterEllipsis"
+                                           Foreground="{DynamicResource Nx.TextMuted}" />
+                            </StackPanel>
+
+                            <PathIcon Grid.Column="3"
+                                      Data="{DynamicResource Nx.Icon.ChevronRight}"
+                                      Width="16"
+                                      Height="16"
+                                      VerticalAlignment="Center"
+                                      Foreground="{DynamicResource Nx.TextMuted}" />
+                        </Grid>
+                    </Button>
+                </Border>
+
+                <!-- Group 1: Workspaces & Conversation Labels -->
+                <Border Background="{DynamicResource Nx.SidebarBg}">
+                    <StackPanel>
+                        <Button Command="{Binding ShowAddServerCommand}"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Stretch"
+                                Padding="16,14"
+                                Background="Transparent">
+                            <Grid ColumnDefinitions="28,12,*,Auto">
+                                <PathIcon Grid.Column="0"
+                                          Data="{DynamicResource Nx.Icon.Globe}"
+                                          Width="20"
+                                          Height="20"
+                                          VerticalAlignment="Center"
+                                          Foreground="{DynamicResource Nx.Accent}" />
+                                <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding L.MobileMeWorkspaceTitle}"
+                                               FontSize="15"
+                                               FontWeight="Medium"
+                                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    <TextBlock Text="{Binding L.MobileMeWorkspaceSubtitle}"
+                                               FontSize="12.5"
+                                               TextTrimming="CharacterEllipsis"
+                                               Foreground="{DynamicResource Nx.TextMuted}" />
+                                </StackPanel>
+                                <PathIcon Grid.Column="3"
+                                          Data="{DynamicResource Nx.Icon.ChevronRight}"
+                                          Width="15"
+                                          Height="15"
+                                          VerticalAlignment="Center"
+                                          Foreground="{DynamicResource Nx.TextMuted}" />
+                            </Grid>
+                        </Button>
+
+                        <!-- Quick Server Pills when connected to multiple organizations -->
+                        <ItemsControl ItemsSource="{Binding Servers}"
+                                      IsVisible="{Binding HasMultipleServers}"
+                                      Margin="56,0,16,10">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ServerRailItemViewModel">
+                                    <Button Command="{Binding SelectCommand}"
+                                            Margin="0,0,8,6"
+                                            Padding="12,6"
+                                            CornerRadius="999"
+                                            Classes.active="{Binding IsSelected}">
+                                        <Button.Styles>
+                                            <Style Selector="Button">
+                                                <Setter Property="Background" Value="{DynamicResource Nx.SurfacePill}" />
+                                                <Setter Property="Foreground" Value="{DynamicResource Nx.TextSecondary}" />
+                                            </Style>
+                                            <Style Selector="Button.active">
+                                                <Setter Property="Background" Value="{DynamicResource Nx.AccentSoft}" />
+                                                <Setter Property="Foreground" Value="{DynamicResource Nx.Accent}" />
+                                            </Style>
+                                        </Button.Styles>
+                                        <TextBlock Text="{Binding OrganizationName}" FontSize="12.5" FontWeight="SemiBold" />
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="56,0,0,0" />
+
+                        <Button Command="{Binding ActiveWorkspace.Labels.OpenManageModalCommand}"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Stretch"
+                                Padding="16,14"
+                                Background="Transparent">
+                            <Grid ColumnDefinitions="28,12,*,Auto">
+                                <PathIcon Grid.Column="0"
+                                          Data="{DynamicResource Nx.Icon.LabelTag}"
+                                          Width="20"
+                                          Height="20"
+                                          VerticalAlignment="Center"
+                                          Foreground="{DynamicResource Nx.Accent}" />
+                                <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding L.MobileMeLabelsTitle}"
+                                               FontSize="15"
+                                               FontWeight="Medium"
+                                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    <TextBlock Text="{Binding L.MobileMeLabelsSubtitle}"
+                                               FontSize="12.5"
+                                               TextTrimming="CharacterEllipsis"
+                                               Foreground="{DynamicResource Nx.TextMuted}" />
+                                </StackPanel>
+                                <PathIcon Grid.Column="3"
+                                          Data="{DynamicResource Nx.Icon.ChevronRight}"
+                                          Width="15"
+                                          Height="15"
+                                          VerticalAlignment="Center"
+                                          Foreground="{DynamicResource Nx.TextMuted}" />
+                            </Grid>
+                        </Button>
+                    </StackPanel>
+                </Border>
+
+                <!-- Group 2: Data on Device & Message Sync -->
+                <Border Background="{DynamicResource Nx.SidebarBg}">
+                    <StackPanel>
+                        <Button Command="{Binding OpenSettingsSectionCommand}"
+                                CommandParameter="{x:Static core:SettingsSection.Storage}"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Stretch"
+                                Padding="16,14"
+                                Background="Transparent">
+                            <Grid ColumnDefinitions="28,12,*,Auto">
+                                <PathIcon Grid.Column="0"
+                                          Data="{DynamicResource Nx.Icon.Database}"
+                                          Width="20"
+                                          Height="20"
+                                          VerticalAlignment="Center"
+                                          Foreground="{DynamicResource Nx.Accent}" />
+                                <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding L.MobileMeStorageTitle}"
+                                               FontSize="15"
+                                               FontWeight="Medium"
+                                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    <TextBlock Text="{Binding L.MobileMeStorageSubtitle}"
+                                               FontSize="12.5"
+                                               TextTrimming="CharacterEllipsis"
+                                               Foreground="{DynamicResource Nx.TextMuted}" />
+                                </StackPanel>
+                                <PathIcon Grid.Column="3"
+                                          Data="{DynamicResource Nx.Icon.ChevronRight}"
+                                          Width="15"
+                                          Height="15"
+                                          VerticalAlignment="Center"
+                                          Foreground="{DynamicResource Nx.TextMuted}" />
+                            </Grid>
+                        </Button>
+
+                        <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="56,0,0,0" />
+
+                        <Button Command="{Binding OpenSettingsSectionCommand}"
+                                CommandParameter="{x:Static core:SettingsSection.Sync}"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Stretch"
+                                Padding="16,14"
+                                Background="Transparent">
+                            <Grid ColumnDefinitions="28,12,*,Auto">
+                                <PathIcon Grid.Column="0"
+                                          Data="{DynamicResource Nx.Icon.Sync}"
+                                          Width="20"
+                                          Height="20"
+                                          VerticalAlignment="Center"
+                                          Foreground="{DynamicResource Nx.Accent}" />
+                                <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding L.MobileMeSyncTitle}"
+                                               FontSize="15"
+                                               FontWeight="Medium"
+                                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    <TextBlock Text="{Binding L.MobileMeSyncSubtitle}"
+                                               FontSize="12.5"
+                                               TextTrimming="CharacterEllipsis"
+                                               Foreground="{DynamicResource Nx.TextMuted}" />
+                                </StackPanel>
+                                <PathIcon Grid.Column="3"
+                                          Data="{DynamicResource Nx.Icon.ChevronRight}"
+                                          Width="15"
+                                          Height="15"
+                                          VerticalAlignment="Center"
+                                          Foreground="{DynamicResource Nx.TextMuted}" />
+                            </Grid>
+                        </Button>
+                    </StackPanel>
+                </Border>
+
+                <!-- Group 3: Account & Security + Privacy -->
+                <Border Background="{DynamicResource Nx.SidebarBg}">
+                    <StackPanel>
+                        <Button Command="{Binding OpenSettingsSectionCommand}"
+                                CommandParameter="{x:Static core:SettingsSection.AccountSecurity}"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Stretch"
+                                Padding="16,14"
+                                Background="Transparent">
+                            <Grid ColumnDefinitions="28,12,*,Auto">
+                                <PathIcon Grid.Column="0"
+                                          Data="{DynamicResource Nx.Icon.ShieldCheck}"
+                                          Width="20"
+                                          Height="20"
+                                          VerticalAlignment="Center"
+                                          Foreground="{DynamicResource Nx.Accent}" />
+                                <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding L.SettingsNavAccount}"
+                                               FontSize="15"
+                                               FontWeight="Medium"
+                                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    <TextBlock Text="{Binding L.MobileMeAccountSubtitle}"
+                                               FontSize="12.5"
+                                               TextTrimming="CharacterEllipsis"
+                                               Foreground="{DynamicResource Nx.TextMuted}" />
+                                </StackPanel>
+                                <PathIcon Grid.Column="3"
+                                          Data="{DynamicResource Nx.Icon.ChevronRight}"
+                                          Width="15"
+                                          Height="15"
+                                          VerticalAlignment="Center"
+                                          Foreground="{DynamicResource Nx.TextMuted}" />
+                            </Grid>
+                        </Button>
+
+                        <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="56,0,0,0" />
+
+                        <Button Command="{Binding OpenSettingsSectionCommand}"
+                                CommandParameter="{x:Static core:SettingsSection.Privacy}"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Stretch"
+                                Padding="16,14"
+                                Background="Transparent">
+                            <Grid ColumnDefinitions="28,12,*,Auto">
+                                <PathIcon Grid.Column="0"
+                                          Data="{DynamicResource Nx.Icon.Lock}"
+                                          Width="20"
+                                          Height="20"
+                                          VerticalAlignment="Center"
+                                          Foreground="{DynamicResource Nx.Accent}" />
+                                <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding L.SettingsNavPrivacy}"
+                                               FontSize="15"
+                                               FontWeight="Medium"
+                                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    <TextBlock Text="{Binding L.MobileMePrivacySubtitle}"
+                                               FontSize="12.5"
+                                               TextTrimming="CharacterEllipsis"
+                                               Foreground="{DynamicResource Nx.TextMuted}" />
+                                </StackPanel>
+                                <PathIcon Grid.Column="3"
+                                          Data="{DynamicResource Nx.Icon.ChevronRight}"
+                                          Width="15"
+                                          Height="15"
+                                          VerticalAlignment="Center"
+                                          Foreground="{DynamicResource Nx.TextMuted}" />
+                            </Grid>
+                        </Button>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

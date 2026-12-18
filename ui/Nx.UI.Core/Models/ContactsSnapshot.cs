@@ -1,0 +1,31 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System.Collections.Generic;
+
+namespace Nx.UI.Core.Models;
+
+/// <summary>
+/// Complete snapshot of a member's intra-organization contacts, friend requests,
+/// group invitations, and stranger direct-messaging privacy preference.
+/// </summary>
+public sealed record ContactsSnapshot
+{
+    /// <summary>Empty contacts snapshot.</summary>
+    public static ContactsSnapshot Empty { get; } = new();
+
+    /// <summary>Whether non-friend colleagues may send 1-1 direct messages to the caller.</summary>
+    public bool AllowStrangerMessages { get; init; } = true;
+
+    /// <summary>Accepted intra-organization friends.</summary>
+    public IReadOnlyList<FriendContactItem> Friends { get; init; } = [];
+
+    /// <summary>Pending incoming friend requests.</summary>
+    public IReadOnlyList<FriendRequestItem> IncomingRequests { get; init; } = [];
+
+    /// <summary>Pending outgoing friend requests.</summary>
+    public IReadOnlyList<FriendRequestItem> OutgoingRequests { get; init; } = [];
+
+    /// <summary>Pending group or channel invitations.</summary>
+    public IReadOnlyList<RoomInvitationItem> RoomInvitations { get; init; } = [];
+}

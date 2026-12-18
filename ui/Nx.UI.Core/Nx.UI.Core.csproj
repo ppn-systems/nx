@@ -12,6 +12,7 @@
         <ProjectReference Include="..\..\contracts\Nx.Contracts.Chat\Nx.Contracts.Chat.csproj" />
         <ProjectReference Include="..\..\contracts\Nx.Contracts.Common\Nx.Contracts.Common.csproj" />
         <ProjectReference Include="..\..\contracts\Nx.Contracts.Identity\Nx.Contracts.Identity.csproj" />
+        <ProjectReference Include="..\..\contracts\Nx.Contracts.Storage\Nx.Contracts.Storage.csproj" />
     </ItemGroup>
 
 </Project>

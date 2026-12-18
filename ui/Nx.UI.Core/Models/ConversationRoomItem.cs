@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using Nx.Contracts.Chat;
 
 namespace Nx.UI.Core.Models;
 
@@ -74,7 +75,10 @@ public sealed record ConversationRoomItem
     /// <summary>Optional pinned message ID for jump-to-pin.</summary>
     public Guid? PinnedMessageId { get; init; }
 
-    /// <summary>Assigned agent name (omnichannel).</summary>
+    /// <summary>Assigned agent member identifiers (omnichannel multi-agent assignment).</summary>
+    public IReadOnlyList<Guid> AssigneeMemberIds { get; init; } = [];
+
+    /// <summary>Assigned agent display summary (omnichannel).</summary>
     public string AssigneeName { get; init; } = string.Empty;
 
     /// <summary>Customer phone or external handle (omnichannel).</summary>
@@ -86,6 +90,36 @@ public sealed record ConversationRoomItem
     /// <summary>Remaining 24-hour Messenger reply window label, if applicable.</summary>
     public string MessengerWindowStatus { get; init; } = string.Empty;
 
-    /// <summary>Conversation tags (omnichannel).</summary>
-    public IReadOnlyList<string> Tags { get; init; } = [];
+    /// <summary>Peer member identifier for 1-1 direct conversations.</summary>
+    public Guid PeerMemberId { get; init; }
+
+    /// <summary>S3-backed group/channel or peer avatar object identifier.</summary>
+    public Guid AvatarObjectId { get; init; }
+
+    /// <summary>Cached avatar image bytes, if available.</summary>
+    public byte[]? AvatarBytes { get; init; }
+
+    /// <summary>UTC timestamp until muted, <see cref="DateTimeOffset.MaxValue"/> when indefinitely, or <see langword="null"/>.</summary>
+    public DateTimeOffset? MutedUntilUtc { get; init; }
+
+    /// <summary>Whether the conversation is hidden from the default sidebar.</summary>
+    public bool IsHidden { get; init; }
+
+    /// <summary>Caller's role inside the room.</summary>
+    public RoomMemberRole MyRole { get; init; } = RoomMemberRole.Member;
+
+    /// <summary>Standard member capability flags configured for the room.</summary>
+    public RoomMemberPermissions MemberPermissions { get; init; } = RoomMemberPermissions.All;
+
+    /// <summary>Whether messages from room owner/moderators are highlighted.</summary>
+    public bool HighlightAdminMessages { get; init; } = true;
+
+    /// <summary>Whether newly joined members can view prior room history.</summary>
+    public bool AllowNewMemberHistory { get; init; } = true;
+
+    /// <summary>Disappearing message lifetime in seconds (<c>0</c> = disabled).</summary>
+    public int DisappearingSeconds { get; init; }
+
+    /// <summary>True when this 1-1 direct conversation is with a colleague who is not in the caller's friend list.</summary>
+    public bool IsStranger { get; init; }
 }

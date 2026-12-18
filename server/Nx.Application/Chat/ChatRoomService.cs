@@ -10,6 +10,8 @@ using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Realtime;
+using Nx.Abstractions.Storage;
+using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
@@ -22,36 +24,14 @@ namespace Nx.Application.Chat;
 /// </summary>
 public sealed class ChatRoomService : IChatRoomService
 {
-    /// <summary>Maximum UTF-8 byte length of a message body (8 KB).</summary>
-    public const int MaxMessageBodyUtf8Bytes = ChatDomainPolicy.MaxMessageBodyUtf8Bytes;
-
-    /// <summary>Maximum character length of a channel name.</summary>
-    public const int MaxRoomNameLength = ChatDomainPolicy.MaxRoomNameLength;
-
-    /// <summary>Maximum character length of a channel topic.</summary>
-    public const int MaxRoomTopicLength = ChatDomainPolicy.MaxRoomTopicLength;
-
-    /// <summary>Maximum number of structured direct mentions per message.</summary>
-    public const int MaxMentionsPerMessage = ChatDomainPolicy.MaxMentionsPerMessage;
-
-    /// <summary>Member count threshold above which <c>@all</c> requires moderator/owner privileges.</summary>
-    public const int LargeChannelMemberThreshold = ChatDomainPolicy.LargeChannelMemberThreshold;
-
-    /// <summary>Default <c>SyncRoom</c> page size.</summary>
-    public const int DefaultSyncLimit = ChatDomainPolicy.DefaultSyncLimit;
-
-    /// <summary>Maximum <c>SyncRoom</c> page size.</summary>
-    public const int MaxSyncLimit = ChatDomainPolicy.MaxSyncLimit;
-
-    /// <summary>Default <c>GetRoomHistory</c> page size.</summary>
-    public const int DefaultHistoryLimit = ChatDomainPolicy.DefaultHistoryLimit;
-
-    /// <summary>Maximum <c>GetRoomHistory</c> page size.</summary>
-    public const int MaxHistoryLimit = ChatDomainPolicy.MaxHistoryLimit;
-
     private readonly RoomLifecycleService _lifecycle;
     private readonly RoomMessagingService _messaging;
     private readonly RoomSyncService _sync;
+    private readonly ConversationLabelService _labels;
+    private readonly RoomModerationService _moderation;
+    private readonly RoomPreferenceService _preferences;
+    private readonly RoomBoardService _board;
+    private readonly ContactRelationshipService _contacts;
 
     /// <summary>Initializes a new <see cref="ChatRoomService"/>.</summary>
     public ChatRoomService(
@@ -59,7 +39,8 @@ public sealed class ChatRoomService : IChatRoomService
         IMemberDirectoryReader memberDirectory,
         IRealtimePublisher realtime,
         TimeProvider time,
-        ILogger<ChatRoomService> logger)
+        ILogger<ChatRoomService> logger,
+        IStorageObjectStore? storageStore = null)
     {
         ArgumentNullException.ThrowIfNull(chatStore);
         ArgumentNullException.ThrowIfNull(memberDirectory);
@@ -73,15 +54,30 @@ public sealed class ChatRoomService : IChatRoomService
             realtime,
             realtime,
             time,
-            logger);
+            logger,
+            chatStore);
         _messaging = new RoomMessagingService(
             chatStore,
             chatStore,
             memberDirectory,
             realtime,
             time,
-            logger);
-        _sync = new RoomSyncService(chatStore, chatStore, memberDirectory, realtime);
+            logger,
+            storageStore,
+            chatStore);
+        _sync = new RoomSyncService(chatStore, chatStore, memberDirectory, realtime, time);
+        _labels = new ConversationLabelService(chatStore, memberDirectory, realtime, time);
+        _moderation = new RoomModerationService(chatStore, chatStore, memberDirectory, realtime, realtime, time, storageStore);
+        _preferences = new RoomPreferenceService(chatStore, chatStore, memberDirectory, realtime, time);
+        _board = new RoomBoardService(chatStore, chatStore, memberDirectory, time);
+        _contacts = new ContactRelationshipService(
+            chatStore,
+            chatStore,
+            memberDirectory,
+            realtime,
+            realtime,
+            time,
+            chatStore);
     }
 
     /// <inheritdoc />
@@ -160,4 +156,216 @@ public sealed class ChatRoomService : IChatRoomService
         int limit,
         CancellationToken ct = default)
         => _sync.GetRoomHistoryAsync(context, roomId, beforeRoomSeq, limit, ct);
+
+    /// <inheritdoc />
+    public Task<SyncConversationLabelsResult> SyncLabelsAsync(
+        RequestContext context,
+        CancellationToken ct = default)
+        => _labels.SyncLabelsAsync(context, ct);
+
+    /// <inheritdoc />
+    public Task<UpsertConversationLabelResult> UpsertLabelAsync(
+        RequestContext context,
+        UpsertConversationLabelCommand command,
+        CancellationToken ct = default)
+        => _labels.UpsertLabelAsync(context, command, ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> DeleteLabelAsync(
+        RequestContext context,
+        LabelId labelId,
+        CancellationToken ct = default)
+        => _labels.DeleteLabelAsync(context, labelId, ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> SetRoomLabelsAsync(
+        RequestContext context,
+        RoomId roomId,
+        IReadOnlyList<LabelId> labelIds,
+        CancellationToken ct = default)
+        => _labels.SetRoomLabelsAsync(context, roomId, labelIds, ct);
+
+    /// <inheritdoc />
+    public Task<(OpStatus Status, IReadOnlyList<RoomMemberSummaryRecord> Members)> ListRoomMembersAsync(
+        RequestContext context,
+        RoomId roomId,
+        CancellationToken ct = default)
+        => _moderation.ListRoomMembersAsync(context, roomId, ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> RemoveRoomMemberAsync(
+        RequestContext context,
+        RoomId roomId,
+        MemberId targetMemberId,
+        CancellationToken ct = default)
+        => _moderation.RemoveRoomMemberAsync(context, roomId, targetMemberId, ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> SetRoomMemberRoleAsync(
+        RequestContext context,
+        RoomId roomId,
+        MemberId targetMemberId,
+        RoomMemberRole role,
+        CancellationToken ct = default)
+        => _moderation.SetRoomMemberRoleAsync(context, roomId, targetMemberId, role, ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> UpdateRoomProfileAsync(
+        RequestContext context,
+        RoomId roomId,
+        string name,
+        string topic,
+        StorageObjectId? avatarObjectId,
+        CancellationToken ct = default)
+        => _moderation.UpdateRoomProfileAsync(context, roomId, name, topic, avatarObjectId, ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> UpdateRoomManagementAsync(
+        RequestContext context,
+        RoomId roomId,
+        RoomMemberPermissions memberPermissions,
+        bool highlightAdminMessages,
+        bool allowNewMemberHistory,
+        int disappearingSeconds,
+        CancellationToken ct = default)
+        => _moderation.UpdateRoomManagementAsync(context, roomId, memberPermissions, highlightAdminMessages, allowNewMemberHistory, disappearingSeconds, ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> DeleteRoomAsync(
+        RequestContext context,
+        RoomId roomId,
+        CancellationToken ct = default)
+        => _moderation.DeleteRoomAsync(context, roomId, ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> SetRoomPreferenceAsync(
+        RequestContext context,
+        RoomId roomId,
+        bool isPinned,
+        long mutedUntilUnixMs,
+        bool isHidden,
+        CancellationToken ct = default)
+        => _preferences.SetRoomPreferenceAsync(context, roomId, isPinned, mutedUntilUnixMs, isHidden, ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> ClearRoomHistoryAsync(
+        RequestContext context,
+        RoomId roomId,
+        long upToRoomSeq,
+        CancellationToken ct = default)
+        => _preferences.ClearRoomHistoryAsync(context, roomId, upToRoomSeq, ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> SetMessagePinnedAsync(
+        RequestContext context,
+        RoomId roomId,
+        MessageId messageId,
+        bool isPinned,
+        CancellationToken ct = default)
+        => _preferences.SetMessagePinnedAsync(context, roomId, messageId, isPinned, ct);
+
+    /// <inheritdoc />
+    public Task<(OpStatus Status, IReadOnlyList<MessageRecord> Messages)> SearchRoomMessagesAsync(
+        RequestContext context,
+        RoomId roomId,
+        string query,
+        MemberId? senderMemberId,
+        DateTimeOffset? fromUtc,
+        DateTimeOffset? toUtc,
+        int limit,
+        CancellationToken ct = default)
+        => _preferences.SearchRoomMessagesAsync(context, roomId, query, senderMemberId, fromUtc, toUtc, limit, ct);
+
+    /// <inheritdoc />
+    public Task<(OpStatus Status, IReadOnlyList<RoomSummaryRecord> Rooms)> ListMutualGroupsAsync(
+        RequestContext context,
+        MemberId peerMemberId,
+        CancellationToken ct = default)
+        => _preferences.ListMutualGroupsAsync(context, peerMemberId, ct);
+
+    /// <inheritdoc />
+    public Task<(OpStatus Status, IReadOnlyList<RoomBoardItemRecord> Items)> ListRoomBoardItemsAsync(
+        RequestContext context,
+        RoomId roomId,
+        CancellationToken ct = default)
+        => _board.ListRoomBoardItemsAsync(context, roomId, ct);
+
+    /// <inheritdoc />
+    public Task<(OpStatus Status, RoomBoardItemRecord? Item)> UpsertRoomBoardItemAsync(
+        RequestContext context,
+        BoardItemId? itemId,
+        RoomId roomId,
+        RoomBoardItemKind kind,
+        string title,
+        string content,
+        DateTimeOffset? dueAtUtc,
+        bool isPinned,
+        CancellationToken ct = default)
+        => _board.UpsertRoomBoardItemAsync(context, itemId, roomId, kind, title, content, dueAtUtc, isPinned, ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> DeleteRoomBoardItemAsync(
+        RequestContext context,
+        RoomId roomId,
+        BoardItemId itemId,
+        CancellationToken ct = default)
+        => _board.DeleteRoomBoardItemAsync(context, roomId, itemId, ct);
+
+    /// <inheritdoc />
+    public Task<SyncContactsResult> SyncContactsAsync(RequestContext context, CancellationToken ct = default)
+        => _contacts.SyncContactsAsync(context, ct);
+
+    /// <inheritdoc />
+    public Task<SendFriendRequestResult> SendFriendRequestAsync(
+        RequestContext context,
+        MemberId targetMemberId,
+        string greeting,
+        string source,
+        CancellationToken ct = default)
+        => _contacts.SendFriendRequestAsync(context, targetMemberId, greeting, source, ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> RespondFriendRequestAsync(
+        RequestContext context,
+        FriendRequestId requestId,
+        bool accept,
+        CancellationToken ct = default)
+        => _contacts.RespondFriendRequestAsync(context, requestId, accept, ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> CancelFriendRequestAsync(
+        RequestContext context,
+        FriendRequestId requestId,
+        CancellationToken ct = default)
+        => _contacts.CancelFriendRequestAsync(context, requestId, ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> RemoveFriendAsync(
+        RequestContext context,
+        MemberId peerMemberId,
+        CancellationToken ct = default)
+        => _contacts.RemoveFriendAsync(context, peerMemberId, ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> SendRoomInvitationAsync(
+        RequestContext context,
+        RoomId roomId,
+        MemberId inviteeMemberId,
+        CancellationToken ct = default)
+        => _contacts.SendRoomInvitationAsync(context, roomId, inviteeMemberId, ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> RespondRoomInvitationAsync(
+        RequestContext context,
+        RoomInvitationId invitationId,
+        bool accept,
+        CancellationToken ct = default)
+        => _contacts.RespondRoomInvitationAsync(context, invitationId, accept, ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> SetStrangerMessagingPrivacyAsync(
+        RequestContext context,
+        bool allowStrangerMessages,
+        CancellationToken ct = default)
+        => _contacts.SetStrangerMessagingPrivacyAsync(context, allowStrangerMessages, ct);
 }

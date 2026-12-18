@@ -1,0 +1,19 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+namespace Nx.UI.Components.Controls;
+
+/// <summary>
+/// Drawing tool mode inside the interactive region screen snipping overlay.
+/// </summary>
+public enum ScreenSnipAnnotationKind
+{
+    /// <summary>Standard selection/move/resize mode.</summary>
+    None = 0,
+
+    /// <summary>Red outline rectangle annotation.</summary>
+    Rectangle = 1,
+
+    /// <summary>Red freehand pen stroke annotation.</summary>
+    Pen = 2,
+}

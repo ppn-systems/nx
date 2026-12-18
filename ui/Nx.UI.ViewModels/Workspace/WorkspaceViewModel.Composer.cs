@@ -28,16 +28,11 @@ public sealed partial class WorkspaceViewModel
             return;
         }
 
-        ChatAttachmentPreview? pendingAttachment = this.PendingAttachment;
+        List<PendingAttachmentItemViewModel> queued = [.. this.PendingAttachments];
         string normalizedBody = VietnameseTextFolder.NormalizeForSend(this.ComposerText);
-        if (string.IsNullOrEmpty(normalizedBody))
+        if (string.IsNullOrEmpty(normalizedBody) && queued.Count == 0)
         {
-            if (pendingAttachment is null)
-            {
-                return;
-            }
-
-            normalizedBody = _loc.Format("CapturedImageDefaultBodyFormat", pendingAttachment.FileName);
+            return;
         }
 
         if (_enableEmojiShortcuts)
@@ -49,25 +44,81 @@ public sealed partial class WorkspaceViewModel
         QuoteReplyPreview? quote = this.ActiveQuoteReply;
         bool isNote = this.IsInternalNoteMode;
         List<Guid> mentions = [.. _pendingMentionIds];
+        for (int i = 0; i < _cache.ActiveMembers.Count; i++)
+        {
+            ConversationMemberItem member = _cache.ActiveMembers[i];
+            if (member.MemberId == Guid.Empty || string.IsNullOrWhiteSpace(member.DisplayName))
+            {
+                continue;
+            }
+
+            if (normalizedBody.Contains("@" + member.DisplayName, StringComparison.OrdinalIgnoreCase)
+                && !mentions.Contains(member.MemberId))
+            {
+                mentions.Add(member.MemberId);
+            }
+        }
 
         this.ComposerText = string.Empty;
-        this.PendingAttachment = null;
+        this.PendingAttachments.Clear();
+        this.NotifyPendingAttachmentsChanged();
         this.ActiveQuoteReply = null;
         this.HasSuggestions = false;
         this.Suggestions.Clear();
+        this.IsMobileToolsOpen = false;
+        this.IsMobileQuickRepliesOpen = false;
+        this.IsMobileStickerOpen = false;
         _pendingMentionIds.Clear();
         _draftStore.Remove(room.RoomId);
 
-        ChatMessageItem sent = await _session
-            .SendMessageAsync(room.RoomId, clientMsgId, normalizedBody, quote, isNote, mentions, ct)
-            .ConfigureAwait(true);
-
-        if (pendingAttachment is not null && sent.Attachment is null)
+        if (queued.Count == 0)
         {
-            sent = sent with { Attachment = pendingAttachment };
+            ChatMessageItem sent = await _session
+                .SendMessageAsync(room.RoomId, clientMsgId, normalizedBody, quote, isNote, mentions, ct)
+                .ConfigureAwait(true);
+            if (sent.DeliveryState == MessageDeliveryState.Failed && room.IsStranger)
+            {
+                _strangerMessageBlocked = true;
+                this.OnPropertyChanged(nameof(this.StrangerBannerText));
+            }
+            else
+            {
+                this.AppendOrReplaceMessage(room.RoomId, sent);
+            }
+        }
+        else
+        {
+            for (int i = 0; i < queued.Count; i++)
+            {
+                PendingAttachmentItemViewModel item = queued[i];
+                Guid itemClientId = i == 0 ? clientMsgId : Guid.CreateVersion7();
+                string itemBody = i == 0 ? normalizedBody : string.Empty;
+                QuoteReplyPreview? itemQuote = i == 0 ? quote : null;
+
+                ChatMessageItem sent = item.File is not null
+                    ? await _session
+                        .SendAttachmentMessageAsync(room.RoomId, itemClientId, item.File, itemBody, itemQuote, ct)
+                        .ConfigureAwait(true)
+                    : await _session
+                        .SendMessageAsync(
+                            room.RoomId,
+                            itemClientId,
+                            string.IsNullOrEmpty(itemBody) ? item.FileName : itemBody,
+                            itemQuote,
+                            isNote,
+                            i == 0 ? mentions : [],
+                            ct)
+                        .ConfigureAwait(true);
+
+                if (sent.Attachment is null)
+                {
+                    sent = sent with { Attachment = item.Preview };
+                }
+
+                this.AppendOrReplaceMessage(room.RoomId, sent);
+            }
         }
 
-        this.AppendOrReplaceMessage(room.RoomId, sent);
         this.ScrollToBottomRequested?.Invoke();
     }
 
@@ -79,12 +130,61 @@ public sealed partial class WorkspaceViewModel
     [RelayCommand]
     private void SetInternalNoteMode() => this.ActiveComposerMode = ComposerMode.InternalNote;
 
+    /// <summary>Toggles between Public Customer Reply and Internal Agent Note in mobile omnichannel view.</summary>
+    [RelayCommand]
+    private void ToggleOmnichannelComposerMode()
+        => this.ActiveComposerMode = this.ActiveComposerMode == ComposerMode.PublicReply
+            ? ComposerMode.InternalNote
+            : ComposerMode.PublicReply;
+
+    /// <summary>Toggles the expandable 4x2 mobile composer tool grid.</summary>
+    [RelayCommand]
+    private void ToggleMobileTools()
+    {
+        bool next = !this.IsMobileToolsOpen;
+        this.IsMobileToolsOpen = next;
+        if (next)
+        {
+            this.IsMobileQuickRepliesOpen = false;
+            this.IsMobileStickerOpen = false;
+        }
+    }
+
+    /// <summary>Toggles the inline mobile sticker/emoji drawer below the composer.</summary>
+    [RelayCommand]
+    private void ToggleMobileSticker()
+    {
+        bool next = !this.IsMobileStickerOpen;
+        this.IsMobileStickerOpen = next;
+        if (next)
+        {
+            this.IsMobileToolsOpen = false;
+            this.IsMobileQuickRepliesOpen = false;
+        }
+    }
+
+    /// <summary>Toggles the inline mobile quick-replies drawer below the composer.</summary>
+    [RelayCommand]
+    private void ToggleMobileQuickReplies()
+    {
+        bool next = !this.IsMobileQuickRepliesOpen;
+        this.IsMobileQuickRepliesOpen = next;
+        if (next)
+        {
+            this.IsMobileToolsOpen = false;
+            this.IsMobileStickerOpen = false;
+        }
+    }
+
     /// <summary>Cancels the active inline quote-reply target.</summary>
     [RelayCommand]
     private void CancelQuoteReply() => this.ActiveQuoteReply = null;
 
-    /// <summary>Attaches a captured screenshot preview to the active composer.</summary>
-    public void AttachCapturedScreenshot(ChatAttachmentPreview preview)
+    /// <summary>Raised when a formatting button requests wrapping or prefixing the current selection.</summary>
+    public event Action<string, string, bool>? ApplyTextFormatRequested;
+
+    /// <summary>Attaches a captured screenshot preview to the active composer queue.</summary>
+    public void AttachCapturedScreenshot(ChatAttachmentPreview preview, PickedMediaFile? file = null)
     {
         ArgumentNullException.ThrowIfNull(preview);
         if (!this.IsComposerVisible)
@@ -92,7 +192,32 @@ public sealed partial class WorkspaceViewModel
             return;
         }
 
-        this.PendingAttachment = preview;
+        this.PendingAttachments.Add(new PendingAttachmentItemViewModel(preview, file, this.RemovePendingAttachment));
+        this.NotifyPendingAttachmentsChanged();
+    }
+
+    /// <summary>Attempts to paste clipboard images or files into the pending attachments tray.</summary>
+    public async Task<bool> TryPasteMediaFromClipboardAsync()
+    {
+        if (!this.IsComposerVisible || _clipboardMediaProvider is null)
+        {
+            return false;
+        }
+
+        IReadOnlyList<PickedMediaFile> media = await _clipboardMediaProvider().ConfigureAwait(true);
+        if (media.Count == 0)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < media.Count; i++)
+        {
+            PickedMediaFile file = media[i];
+            bool isImage = file.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
+            this.StagePickedFile(file, isImage);
+        }
+
+        return true;
     }
 
     /// <summary>Inspects the clipboard for an HTTP/HTTPS URL when <see cref="UserPreferences.SuggestClipboardLinks"/> is enabled.</summary>
@@ -141,9 +266,263 @@ public sealed partial class WorkspaceViewModel
         this.SuggestedClipboardLink = string.Empty;
     }
 
-    /// <summary>Removes the queued screenshot attachment from the composer.</summary>
+    /// <summary>Removes all queued attachments from the composer.</summary>
     [RelayCommand]
-    private void ClearPendingAttachment() => this.PendingAttachment = null;
+    private void ClearPendingAttachment()
+    {
+        this.PendingAttachments.Clear();
+        this.NotifyPendingAttachmentsChanged();
+    }
+
+    [RelayCommand]
+    private void ToggleFormattingToolbar()
+    {
+        this.IsMobileToolsOpen = false;
+        this.IsFormattingToolbarOpen = !this.IsFormattingToolbarOpen;
+    }
+
+    [RelayCommand]
+    private void FormatBold() => this.ApplyFormatOrFallback("**", "**", isLinePrefix: false);
+
+    [RelayCommand]
+    private void FormatItalic() => this.ApplyFormatOrFallback("*", "*", isLinePrefix: false);
+
+    [RelayCommand]
+    private void FormatUnderline() => this.ApplyFormatOrFallback("__", "__", isLinePrefix: false);
+
+    [RelayCommand]
+    private void FormatStrikethrough() => this.ApplyFormatOrFallback("~~", "~~", isLinePrefix: false);
+
+    [RelayCommand]
+    private void FormatCode() => this.ApplyFormatOrFallback("`", "`", isLinePrefix: false);
+
+    [RelayCommand]
+    private void FormatHeading() => this.ApplyFormatOrFallback("# ", string.Empty, isLinePrefix: true);
+
+    [RelayCommand]
+    private void FormatBulletList() => this.ApplyFormatOrFallback("- ", string.Empty, isLinePrefix: true);
+
+    [RelayCommand]
+    private void FormatNumberedList() => this.ApplyFormatOrFallback("1. ", string.Empty, isLinePrefix: true);
+
+    [RelayCommand]
+    private void ClearFormatting()
+    {
+        if (string.IsNullOrEmpty(this.ComposerText))
+        {
+            return;
+        }
+
+        this.ComposerText = this.ComposerText
+            .Replace("**", string.Empty, StringComparison.Ordinal)
+            .Replace("__", string.Empty, StringComparison.Ordinal)
+            .Replace("~~", string.Empty, StringComparison.Ordinal)
+            .Replace("`", string.Empty, StringComparison.Ordinal);
+    }
+
+    [RelayCommand]
+    private void TriggerQuickReplyPopup()
+    {
+        if (!this.IsComposerVisible)
+        {
+            return;
+        }
+
+        this.ComposerText = "/";
+        this.UpdateSuggestions("/", forceQuickReplies: true);
+        this.FocusComposerRequested?.Invoke();
+    }
+
+    [RelayCommand(AllowConcurrentExecutions = false)]
+    private Task CapturePreferredScreenAsync()
+        => _captureScreenRequested is null ? Task.CompletedTask : _captureScreenRequested(this.PreferScreenshotWithWindow);
+
+    [RelayCommand(AllowConcurrentExecutions = false)]
+    private Task SelectAndCaptureScreenAsync(bool includeWindow)
+    {
+        this.PreferScreenshotWithWindow = includeWindow;
+        return _captureScreenRequested is null ? Task.CompletedTask : _captureScreenRequested(includeWindow);
+    }
+
+    [RelayCommand]
+    private void OpenCreatePoll()
+    {
+        if (this.IsComposerVisible)
+        {
+            this.IsMobileToolsOpen = false;
+            this.PollModal.Open();
+        }
+    }
+
+    [RelayCommand]
+    private void OpenQuickReminderModal()
+    {
+        if (!this.IsComposerVisible)
+        {
+            return;
+        }
+
+        this.IsMobileToolsOpen = false;
+        this.IsQuickBoardReminder = true;
+        this.QuickBoardTitle = string.Empty;
+        this.QuickBoardContent = string.Empty;
+        this.IsQuickBoardModalOpen = true;
+    }
+
+    [RelayCommand]
+    private void OpenQuickNoteModal()
+    {
+        if (!this.IsComposerVisible)
+        {
+            return;
+        }
+
+        this.IsMobileToolsOpen = false;
+        this.IsQuickBoardReminder = false;
+        this.QuickBoardTitle = string.Empty;
+        this.QuickBoardContent = string.Empty;
+        this.IsQuickBoardModalOpen = true;
+    }
+
+    [RelayCommand]
+    private void CloseQuickBoardModal() => this.IsQuickBoardModalOpen = false;
+
+    [RelayCommand(AllowConcurrentExecutions = false)]
+    private async Task ConfirmQuickBoardItemAsync()
+    {
+        ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
+        string title = (this.QuickBoardTitle ?? string.Empty).Trim();
+        string content = (this.QuickBoardContent ?? string.Empty).Trim();
+        if (room is null || (string.IsNullOrEmpty(title) && string.IsNullOrEmpty(content)))
+        {
+            return;
+        }
+
+        Nx.Contracts.Chat.RoomBoardItemKind kind = this.IsQuickBoardReminder
+            ? Nx.Contracts.Chat.RoomBoardItemKind.Reminder
+            : Nx.Contracts.Chat.RoomBoardItemKind.Note;
+        DateTimeOffset? dueAt = this.IsQuickBoardReminder ? _time.GetUtcNow().AddHours(2) : null;
+        (Nx.Contracts.Common.OpStatus status, RoomBoardEntryItem? item) = await _session
+            .UpsertRoomBoardItemAsync(Guid.Empty, room.RoomId, kind, title, content, dueAt, isPinned: true)
+            .ConfigureAwait(true);
+
+        this.IsQuickBoardModalOpen = false;
+        if (status == Nx.Contracts.Common.OpStatus.Ok && item is not null)
+        {
+            await this.ReloadBoardItemsAsync(room.RoomId).ConfigureAwait(true);
+            string summary = string.IsNullOrEmpty(title) ? content : (string.IsNullOrEmpty(content) ? title : $"{title} — {content}");
+            await this.SendPlainMessageDirectAsync(summary).ConfigureAwait(true);
+        }
+    }
+
+    [RelayCommand(AllowConcurrentExecutions = false)]
+    private async Task OpenSendContactModalAsync(CancellationToken ct)
+    {
+        if (!this.IsComposerVisible)
+        {
+            return;
+        }
+
+        this.IsMobileToolsOpen = false;
+
+        IReadOnlyList<ConversationMemberItem> directory = await _session.LoadOrganizationDirectoryAsync(ct).ConfigureAwait(true);
+        List<DirectoryMemberItemViewModel> candidates = new(directory.Count);
+        for (int i = 0; i < directory.Count; i++)
+        {
+            ConversationMemberItem m = directory[i];
+            candidates.Add(new DirectoryMemberItemViewModel(
+                m.MemberId,
+                m.DisplayName,
+                m.RoleLabel,
+                m.AvatarColorIndex,
+                m.IsOnline,
+                this.SendContactCardCoreAsync));
+        }
+
+        this.ContactCardCandidates.ReplaceAll(candidates);
+        this.IsSendContactOpen = true;
+    }
+
+    [RelayCommand]
+    private void CloseSendContactModal() => this.IsSendContactOpen = false;
+
+    private async Task SendContactCardCoreAsync(Guid memberId)
+    {
+        DirectoryMemberItemViewModel? chosen = null;
+        for (int i = 0; i < this.ContactCardCandidates.Count; i++)
+        {
+            if (this.ContactCardCandidates[i].MemberId == memberId)
+            {
+                chosen = this.ContactCardCandidates[i];
+                break;
+            }
+        }
+
+        this.IsSendContactOpen = false;
+        if (chosen is null)
+        {
+            return;
+        }
+
+        string cardBody = string.IsNullOrWhiteSpace(chosen.Subtitle)
+            ? $"{_loc.ContactCardPrefix} {chosen.DisplayName}"
+            : $"{_loc.ContactCardPrefix} {chosen.DisplayName} ({chosen.Subtitle})";
+        await this.SendPlainMessageDirectAsync(cardBody).ConfigureAwait(true);
+    }
+
+    private async Task SendPlainMessageDirectAsync(string body)
+    {
+        ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
+        if (room is null || room.IsOverseeReadOnly || string.IsNullOrWhiteSpace(body))
+        {
+            return;
+        }
+
+        ChatMessageItem sent = await _session
+            .SendMessageAsync(room.RoomId, Guid.CreateVersion7(), body.Trim(), null, this.IsInternalNoteMode, [])
+            .ConfigureAwait(true);
+        this.AppendOrReplaceMessage(room.RoomId, sent);
+        this.ScrollToBottomRequested?.Invoke();
+    }
+
+    private void InsertEmojiIntoComposer(string emoji)
+    {
+        this.ComposerText = (this.ComposerText ?? string.Empty) + emoji;
+        this.FocusComposerRequested?.Invoke();
+    }
+
+    private void ApplyFormatOrFallback(string prefix, string suffix, bool isLinePrefix)
+    {
+        if (this.ApplyTextFormatRequested is not null)
+        {
+            this.ApplyTextFormatRequested.Invoke(prefix, suffix, isLinePrefix);
+            return;
+        }
+
+        string current = this.ComposerText ?? string.Empty;
+        this.ComposerText = isLinePrefix ? prefix + current : prefix + current + suffix;
+    }
+
+    private void RemovePendingAttachment(Guid itemId)
+    {
+        for (int i = 0; i < this.PendingAttachments.Count; i++)
+        {
+            if (this.PendingAttachments[i].ItemId == itemId)
+            {
+                this.PendingAttachments.RemoveAt(i);
+                this.NotifyPendingAttachmentsChanged();
+                break;
+            }
+        }
+    }
+
+    private void NotifyPendingAttachmentsChanged()
+    {
+        this.OnPropertyChanged(nameof(this.HasPendingAttachment));
+        this.OnPropertyChanged(nameof(this.PendingAttachmentsHeaderText));
+        this.OnPropertyChanged(nameof(this.PendingAttachmentLabel));
+        this.OnPropertyChanged(nameof(this.CanSendMessage));
+    }
 
     /// <summary>Applies a selected <c>@</c> mention or <c>/</c> quick-reply suggestion into the composer.</summary>
     [RelayCommand]
@@ -183,6 +562,7 @@ public sealed partial class WorkspaceViewModel
         }
 
         this.ComposerText = template.Content;
+        this.IsMobileQuickRepliesOpen = false;
     }
 
     partial void OnComposerTextChanged(string value)
@@ -197,7 +577,7 @@ public sealed partial class WorkspaceViewModel
         }
     }
 
-    private void StartQuoteReply(Guid messageId, string authorName, string body)
+    private void StartQuoteReply(Guid messageId, Guid senderId, string authorName, string body)
     {
         if (!this.IsComposerVisible)
         {
@@ -206,6 +586,28 @@ public sealed partial class WorkspaceViewModel
 
         string snippet = body.Length > 80 ? body[..80] + "…" : body;
         this.ActiveQuoteReply = new QuoteReplyPreview(messageId, authorName, snippet);
+
+        if (this.IsGroupOrChannel
+            && !this.IsOmnichannelRoom
+            && senderId != Guid.Empty
+            && senderId != this.Account.MemberId
+            && !string.IsNullOrWhiteSpace(authorName))
+        {
+            string mentionToken = "@" + authorName.Trim();
+            if (!this.ComposerText.Contains(mentionToken, StringComparison.OrdinalIgnoreCase))
+            {
+                this.ComposerText = string.IsNullOrWhiteSpace(this.ComposerText)
+                    ? mentionToken + " "
+                    : mentionToken + " " + this.ComposerText;
+            }
+
+            if (!_pendingMentionIds.Contains(senderId))
+            {
+                _pendingMentionIds.Add(senderId);
+            }
+        }
+
+        this.FocusComposerRequested?.Invoke();
     }
 
     private void UpdateTypingState()
@@ -239,12 +641,12 @@ public sealed partial class WorkspaceViewModel
         }
     }
 
-    private void UpdateSuggestions(string? text)
+    private void UpdateSuggestions(string? text, bool forceQuickReplies = false)
     {
         List<ComposerSuggestionItemViewModel> matches = ComposerAutocompleteEngine.BuildSuggestions(
             text,
-            this.IsOmnichannelRoom,
-            _enableQuickReplySuggestions,
+            this.IsOmnichannelRoom || forceQuickReplies,
+            _enableQuickReplySuggestions || forceQuickReplies,
             _enableMentionSuggestions,
             _cache.QuickReplies,
             _cache.ActiveMembers);

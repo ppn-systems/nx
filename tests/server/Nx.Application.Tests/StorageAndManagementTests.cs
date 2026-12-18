@@ -1,0 +1,351 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
+using Nx.Abstractions.Chat;
+using Nx.Abstractions.Context;
+using Nx.Abstractions.Identity;
+using Nx.Abstractions.Realtime;
+using Nx.Abstractions.Storage;
+using Nx.Application.Chat;
+using Nx.Application.Identity;
+using Nx.Application.Storage;
+using Nx.Contracts.Chat;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
+using Nx.Contracts.Storage;
+using Nx.Domain.Chat;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
+using Nx.Domain.Storage;
+using Nx.Infrastructure.Storage;
+using Nx.Server.TestDoubles;
+using Xunit;
+
+namespace Nx.Application.Tests;
+
+public sealed class StorageAndManagementTests
+{
+    private readonly InMemoryIdentityStore _identityStore = new();
+    private readonly InMemoryChatStore _chatStore = new();
+    private readonly InMemoryStorageObjectStore _storageStore = new();
+    private readonly NoOpRealtimePublisher _realtime = new();
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 8, 0, 0, TimeSpan.Zero));
+    private readonly HmacKeccakStorageTicketSigner _ticketSigner = new("unit-test-storage-secret-key-2026");
+
+    private readonly OrganizationId _orgA = OrganizationId.NewVersion7();
+    private readonly OrganizationId _orgB = OrganizationId.NewVersion7();
+    private readonly MemberId _alice = MemberId.NewVersion7();
+    private readonly MemberId _bob = MemberId.NewVersion7();
+    private readonly MemberId _malloryB = MemberId.NewVersion7();
+
+    public StorageAndManagementTests()
+    {
+        this.SeedMember(_orgA, _alice, "Alice", OrganizationRole.Owner);
+        this.SeedMember(_orgA, _bob, "Bob", OrganizationRole.Member);
+        this.SeedMember(_orgB, _malloryB, "Mallory", OrganizationRole.Owner);
+    }
+
+    [Fact]
+    public async Task StorageService_UploadCompleteDownload_EnforcesOrgIsolation()
+    {
+        StorageService storage = new(
+            _storageStore,
+            _chatStore,
+            _identityStore,
+            _ticketSigner,
+            _time,
+            "http://127.0.0.1:8080");
+
+        RequestContext aliceCtx = CreateContext(_orgA, _alice, OrganizationRole.Owner, 101);
+        RequestContext malloryCtx = CreateContext(_orgB, _malloryB, OrganizationRole.Owner, 201);
+
+        RequestObjectUploadOutcome upload = await storage.RequestUploadAsync(
+            aliceCtx,
+            new RequestObjectUploadCommand
+            {
+                Purpose = StorageObjectPurpose.UserAvatar,
+                OriginalFileName = "avatar.png",
+                ContentType = "image/png",
+                SizeBytes = 1024,
+            },
+            CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, upload.Status);
+        Assert.False(string.IsNullOrEmpty(upload.PresignTicket));
+        Assert.Equal("http://127.0.0.1:8080", upload.SidecarBaseUrl);
+
+        Assert.True(_ticketSigner.TryVerify(upload.PresignTicket, _time.GetUtcNow(), out StoragePresignTicket? parsed));
+        Assert.NotNull(parsed);
+        Assert.True(parsed.OrganizationId == _orgA);
+
+        OpStatus crossComplete = await storage.CompleteUploadAsync(malloryCtx, upload.ObjectId).ConfigureAwait(true);
+        Assert.Equal(OpStatus.NotFound, crossComplete);
+
+        OpStatus okComplete = await storage.CompleteUploadAsync(aliceCtx, upload.ObjectId).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, okComplete);
+
+        RequestObjectDownloadOutcome crossDownload = await storage.RequestDownloadAsync(malloryCtx, upload.ObjectId).ConfigureAwait(true);
+        Assert.Equal(OpStatus.NotFound, crossDownload.Status);
+
+        RequestObjectDownloadOutcome okDownload = await storage.RequestDownloadAsync(aliceCtx, upload.ObjectId).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, okDownload.Status);
+        Assert.False(string.IsNullOrEmpty(okDownload.PresignTicket));
+    }
+
+    [Fact]
+    public async Task MemberAccountService_GetAndUpdateOwnProfile_PersistsFields()
+    {
+        MemberAccountService accounts = new(
+            _identityStore,
+            _identityStore,
+            _identityStore,
+            _identityStore,
+            _realtime,
+            _time,
+            _storageStore);
+        RequestContext aliceCtx = CreateContext(_orgA, _alice, OrganizationRole.Owner, 101);
+
+        UpdateOwnProfileCommand cmd = new()
+        {
+            DisplayName = "Alice Nguyen",
+            BioDescription = "Software Lead",
+            Gender = MemberGender.Female,
+            BirthDay = 15,
+            BirthMonth = 8,
+            BirthYear = 1996,
+            PhoneNumber = "0901234567",
+        };
+
+        MemberProfileOutcome updatedOutcome = await accounts.UpdateOwnProfileAsync(aliceCtx, cmd).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, updatedOutcome.Status);
+        Assert.NotNull(updatedOutcome.Member);
+        Assert.Equal("Alice Nguyen", updatedOutcome.Member.DisplayName);
+        Assert.Equal("Software Lead", updatedOutcome.Member.BioDescription);
+        Assert.Equal(MemberGender.Female, updatedOutcome.Member.Gender);
+        Assert.Equal((byte)15, updatedOutcome.Member.BirthDay);
+
+        MemberProfileOutcome fetchedOutcome = await accounts.GetMemberProfileAsync(aliceCtx, null).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, fetchedOutcome.Status);
+        Assert.NotNull(fetchedOutcome.Member);
+        Assert.Equal("0901234567", fetchedOutcome.Member.PhoneNumber);
+    }
+
+    [Fact]
+    public async Task RoomManagementService_ProfilePermissionsPreferencesBoardAndSearch_WorkEndToEnd()
+    {
+        ChatRoomService chat = new(_chatStore, _identityStore, _realtime, _time, NullLogger<ChatRoomService>.Instance, _storageStore);
+        ChatRoomService mgmt = chat;
+
+        RequestContext aliceCtx = CreateContext(_orgA, _alice, OrganizationRole.Owner, 101);
+        RequestContext bobCtx = CreateContext(_orgA, _bob, OrganizationRole.Member, 102);
+
+        OpenRoomResult created = await chat.CreateChannelAsync(
+            aliceCtx,
+            new CreateChannelCommand
+            {
+                Name = "Engineering",
+                Topic = "Core",
+                Kind = RoomKind.PublicChannel,
+            }).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, created.Status);
+        Assert.Equal(OpStatus.Ok, await chat.AddRoomMembersAsync(aliceCtx, created.RoomId, [_bob]).ConfigureAwait(true));
+
+        Assert.Equal(OpStatus.Ok, await mgmt.SetRoomMemberRoleAsync(aliceCtx, created.RoomId, _bob, RoomMemberRole.Moderator).ConfigureAwait(true));
+
+        Assert.Equal(
+            OpStatus.Ok,
+            await mgmt.UpdateRoomProfileAsync(aliceCtx, created.RoomId, "Eng Core", "Updated topic", null).ConfigureAwait(true));
+
+        Assert.Equal(
+            OpStatus.Ok,
+            await mgmt.UpdateRoomManagementAsync(
+                aliceCtx,
+                created.RoomId,
+                RoomMemberPermissions.SendMessages | RoomMemberPermissions.CreateNotesAndReminders,
+                highlightAdminMessages: true,
+                allowNewMemberHistory: false,
+                disappearingSeconds: 86400).ConfigureAwait(true));
+
+        Assert.Equal(OpStatus.Ok, await mgmt.SetRoomPreferenceAsync(bobCtx, created.RoomId, isPinned: true, mutedUntilUnixMs: -1, isHidden: true).ConfigureAwait(true));
+
+        (OpStatus boardStatus, RoomBoardItemRecord? note) = await mgmt.UpsertRoomBoardItemAsync(
+            bobCtx,
+            itemId: null,
+            roomId: created.RoomId,
+            kind: RoomBoardItemKind.Note,
+            title: "Sprint Goal",
+            content: "Ship v1",
+            dueAtUtc: null,
+            isPinned: true).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, boardStatus);
+        Assert.NotNull(note);
+
+        (OpStatus listStatus, IReadOnlyList<RoomBoardItemRecord> board) = await mgmt.ListRoomBoardItemsAsync(aliceCtx, created.RoomId).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, listStatus);
+        _ = Assert.Single(board);
+
+        _ = await chat.SendMessageAsync(
+            aliceCtx,
+            new SendMessageCommand
+            {
+                RoomId = created.RoomId,
+                ClientMessageId = Guid.CreateVersion7(),
+                Body = "Deploy release candidate tomorrow",
+            }).ConfigureAwait(true);
+
+        (OpStatus searchStatus, IReadOnlyList<MessageRecord> searchHits) = await mgmt.SearchRoomMessagesAsync(
+            bobCtx,
+            created.RoomId,
+            "release",
+            senderMemberId: null,
+            fromUtc: null,
+            toUtc: null,
+            limit: 20).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, searchStatus);
+        _ = Assert.Single(searchHits);
+
+        Assert.Equal(OpStatus.Ok, await mgmt.DeleteRoomBoardItemAsync(bobCtx, created.RoomId, note.Id).ConfigureAwait(true));
+        (OpStatus afterDelStatus, IReadOnlyList<RoomBoardItemRecord> afterDelete) = await mgmt.ListRoomBoardItemsAsync(aliceCtx, created.RoomId).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, afterDelStatus);
+        Assert.Empty(afterDelete);
+
+        Assert.Equal(OpStatus.Ok, await mgmt.ClearRoomHistoryAsync(bobCtx, created.RoomId, 10).ConfigureAwait(true));
+        (OpStatus afterClrStatus, IReadOnlyList<MessageRecord> afterClear) = await mgmt.SearchRoomMessagesAsync(bobCtx, created.RoomId, "release", null, null, null, 20).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, afterClrStatus);
+        Assert.Empty(afterClear);
+    }
+
+    private void SeedMember(OrganizationId orgId, MemberId memberId, string displayName, OrganizationRole role)
+    {
+        DateTimeOffset now = _time.GetUtcNow();
+        _identityStore.UpsertOrganizationAsync(new OrganizationRecord
+        {
+            Id = orgId,
+            Slug = orgId.Value.ToString("N")[..8],
+            Name = "Org",
+            Status = OrganizationStatus.Active,
+            CreatedAt = now,
+        }).GetAwaiter().GetResult();
+
+        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(orgId, now);
+        _identityStore.EnsureSystemRolesSeededAsync(orgId, systemRoles).GetAwaiter().GetResult();
+
+        string slug = role == OrganizationRole.Owner ? SystemRoleCatalog.OwnerSlug : SystemRoleCatalog.MemberSlug;
+        RoleId roleId = systemRoles.First(r => string.Equals(r.Slug, slug, StringComparison.Ordinal)).Id;
+        string email = $"{displayName.ToLowerInvariant().Replace(' ', '.')}@example.com";
+
+        _identityStore.CreateProvisionedMemberAsync(
+            orgId,
+            new MemberRecord
+            {
+                OrganizationId = orgId,
+                Id = memberId,
+                DisplayName = displayName,
+                EmailNormalized = email,
+                Role = role,
+                Status = MemberStatus.Active,
+                PasswordHash = "test-hash",
+                CreatedAt = now,
+            },
+            [new MemberRoleAssignment(roleId, null)],
+            new AuditLogEntry
+            {
+                OrganizationId = orgId,
+                Id = Guid.CreateVersion7(),
+                ActorMemberId = memberId,
+                TargetMemberId = memberId,
+                Action = AuditActionKind.MemberProvisioned,
+                CreatedAt = now,
+            }).GetAwaiter().GetResult();
+    }
+
+    private static RequestContext CreateContext(
+        OrganizationId organizationId,
+        MemberId memberId,
+        OrganizationRole role,
+        ulong connectionKey)
+    {
+        string targetSlug = role == OrganizationRole.Owner ? SystemRoleCatalog.OwnerSlug : SystemRoleCatalog.MemberSlug;
+        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(organizationId, DateTimeOffset.UtcNow);
+        OrganizationRoleDefinition[] assigned = [.. systemRoles.Where(r => string.Equals(r.Slug, targetSlug, StringComparison.Ordinal))];
+        EffectivePermissionSet permissions = EffectivePermissionSet.FromDefinitions(assigned);
+
+        return new RequestContext(
+            organizationId,
+            memberId,
+            DeviceSessionId.NewVersion7(),
+            Guid.NewGuid(),
+            role,
+            OrganizationCapabilities.None,
+            permissions,
+            1,
+            connectionKey,
+            CancellationToken.None);
+    }
+
+    private sealed class NoOpRealtimePublisher : IRealtimePublisher
+    {
+        public Task JoinAuthenticatedGroupsAsync(ulong connectionKey, OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+            => Task.CompletedTask;
+
+        public Task JoinRoomGroupsAsync(ulong connectionKey, OrganizationId organizationId, IReadOnlyList<RoomId> roomIds, CancellationToken ct = default)
+            => Task.CompletedTask;
+
+        public Task AddMemberToRoomGroupAsync(OrganizationId organizationId, MemberId memberId, RoomId roomId, CancellationToken ct = default)
+            => Task.CompletedTask;
+
+        public Task RemoveMemberFromRoomGroupAsync(OrganizationId organizationId, MemberId memberId, RoomId roomId, CancellationToken ct = default)
+            => Task.CompletedTask;
+
+        public Task PublishRoomMessageCreatedAsync(OrganizationId organizationId, MessageRecord message, ulong? excludeConnectionKey = null, CancellationToken ct = default)
+            => Task.CompletedTask;
+
+        public Task PublishRoomListChangedAsync(
+            OrganizationId organizationId,
+            MemberId memberId,
+            RoomId roomId,
+            RoomListChangeKind changeKind,
+            long lastReadSeq = 0,
+            int mentionCount = 0,
+            int metadataVersion = 0,
+            CancellationToken ct = default)
+            => Task.CompletedTask;
+
+        public Task PublishConversationLabelsChangedAsync(
+            OrganizationId organizationId,
+            MemberId memberId,
+            IReadOnlyList<ConversationLabelRecord> labels,
+            ulong? excludeConnectionKey = null,
+            CancellationToken ct = default)
+            => Task.CompletedTask;
+
+        public Task PublishContactsChangedAsync(
+            OrganizationId organizationId,
+            MemberId memberId,
+            ContactsChangeKind changeKind,
+            Guid subjectId,
+            CancellationToken ct = default)
+            => Task.CompletedTask;
+
+        public Task DisconnectDeviceSessionAsync(OrganizationId organizationId, MemberId memberId, DeviceSessionId sessionId, SessionRevokeReason reason, CancellationToken ct = default)
+            => Task.CompletedTask;
+
+        public Task DisconnectMemberAsync(OrganizationId organizationId, MemberId memberId, SessionRevokeReason reason, CancellationToken ct = default)
+            => Task.CompletedTask;
+
+        public Task NotifyMemberPermissionsChangedAsync(
+            OrganizationId organizationId,
+            MemberId memberId,
+            EffectivePermissionSet permissionSet,
+            int rbacVersion,
+            CancellationToken ct = default)
+            => Task.CompletedTask;
+    }
+}

@@ -3,7 +3,9 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.UI.Core.Models;
 using Nx.UI.ViewModels.Timeline;
@@ -12,6 +14,34 @@ namespace Nx.UI.ViewModels.Workspace;
 
 public sealed partial class WorkspaceViewModel
 {
+    /// <summary>True when the Message Details modal overlay is visible.</summary>
+    [ObservableProperty]
+    public partial bool IsMessageDetailsOpen { get; set; }
+
+    /// <summary>Sender display name shown in the Message Details modal.</summary>
+    [ObservableProperty]
+    public partial string MessageDetailsSenderName { get; set; } = string.Empty;
+
+    /// <summary>Conversation title shown in the Message Details modal.</summary>
+    [ObservableProperty]
+    public partial string MessageDetailsRoomTitle { get; set; } = string.Empty;
+
+    /// <summary>Formatted timestamp shown in the Message Details modal.</summary>
+    [ObservableProperty]
+    public partial string MessageDetailsSentAt { get; set; } = string.Empty;
+
+    /// <summary>Localized delivery status shown in the Message Details modal.</summary>
+    [ObservableProperty]
+    public partial string MessageDetailsStatus { get; set; } = string.Empty;
+
+    /// <summary>Message body preview shown in the Message Details modal.</summary>
+    [ObservableProperty]
+    public partial string MessageDetailsBody { get; set; } = string.Empty;
+
+    /// <summary>Closes the Message Details modal.</summary>
+    [RelayCommand]
+    private void CloseMessageDetails() => this.IsMessageDetailsOpen = false;
+
     /// <summary>Scrolls to the bottom of the timeline and clears the floating pill.</summary>
     [RelayCommand]
     private async Task ScrollToBottomAsync()
@@ -21,14 +51,9 @@ public sealed partial class WorkspaceViewModel
         this.ScrollToBottomRequested?.Invoke();
 
         ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
-        if (room is not null && (room.UnreadCount > 0 || room.MentionCount > 0))
+        if (room is not null)
         {
-            if (_sendReadReceipts)
-            {
-                await _session.MarkReadAsync(room.RoomId, room.LastSeq).ConfigureAwait(true);
-            }
-
-            this.UpdateRoomReadStateLocal(room.RoomId, room.LastSeq, 0);
+            await this.MarkRoomReadIfNeededAsync(room).ConfigureAwait(true);
         }
     }
 
@@ -60,6 +85,17 @@ public sealed partial class WorkspaceViewModel
             return;
         }
 
+        List<string> knownMentionNames = new(_cache.ActiveMembers.Count + 1);
+        for (int i = 0; i < _cache.ActiveMembers.Count; i++)
+        {
+            knownMentionNames.Add(_cache.ActiveMembers[i].DisplayName);
+        }
+
+        if (!string.IsNullOrWhiteSpace(this.Account.DisplayName))
+        {
+            knownMentionNames.Add(this.Account.DisplayName);
+        }
+
         List<TimelineEntryViewModel> entries = TimelineEntryProjector.Project(
             room,
             messages,
@@ -70,9 +106,134 @@ public sealed partial class WorkspaceViewModel
             this.ToggleReactionCoreAsync,
             this.StartQuoteReply,
             this.JumpToMessage,
-            _cache.MarkAttachmentLoaded);
+            _cache.MarkAttachmentLoaded,
+            this.GetAdminSenderIdSet(),
+            this.TogglePinMessageCoreAsync,
+            this.DownloadAttachmentAsync,
+            _onOpenMemberProfile,
+            knownMentionNames,
+            _cache.StarredMessages,
+            this.OpenShareMessageModalCore,
+            this.CopyMessageTextCoreAsync,
+            this.ToggleStarMessageCore,
+            this.ViewMessageDetailsCore,
+            this.DeleteMessageForMeCore,
+            this.OpenPhotoViewer,
+            room.AvatarBytes ?? this.ActiveRoomAvatarBytes,
+            () => this.OpenAddMembersCommand.Execute(null),
+            this.DownloadMessageAttachmentAsync,
+            this.OpenAttachmentFolderAsync,
+            msgId => _cache.TryGetSavedAttachmentPath(msgId, out string? saved) ? saved : null);
 
         this.TimelineEntries.ReplaceAll(entries);
+    }
+
+    private Task CopyMessageTextCoreAsync(string text)
+    {
+        if (_clipboardTextWriter is null || string.IsNullOrWhiteSpace(text))
+        {
+            return Task.CompletedTask;
+        }
+
+        return _clipboardTextWriter(text);
+    }
+
+    private void ToggleStarMessageCore(Guid messageId)
+    {
+        _ = _cache.ToggleMessageStarred(messageId);
+        ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
+        if (room is not null)
+        {
+            this.RebuildTimeline(room);
+        }
+    }
+
+    private void ViewMessageDetailsCore(ChatMessageItem message)
+    {
+        ConversationRoomItem? room = _cache.FindRoom(message.RoomId);
+        this.MessageDetailsSenderName = message.SenderName;
+        this.MessageDetailsRoomTitle = room?.Title ?? this.ActiveRoomTitle;
+        this.MessageDetailsSentAt = message.CreatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture);
+        this.MessageDetailsStatus = message.DeliveryState == MessageDeliveryState.Seen
+            ? _loc.MessageStatusSeen
+            : _loc.MessageStatusDelivered;
+        this.MessageDetailsBody = message.IsRecalled
+            ? _loc.Get("MessageRecalledTombstone")
+            : (!string.IsNullOrWhiteSpace(message.Body) ? message.Body : (message.Attachment?.FileName ?? string.Empty));
+        this.IsMessageDetailsOpen = true;
+    }
+
+    private void DeleteMessageForMeCore(Guid messageId)
+    {
+        ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
+        if (room is null)
+        {
+            return;
+        }
+
+        if (_cache.RemoveMessageLocal(room.RoomId, messageId, _loc))
+        {
+            this.RebuildTimeline(room);
+            this.RebuildSharedMediaCollections(room);
+            this.RefreshConversationList();
+        }
+    }
+
+    private void OpenShareMessageModalCore(ChatMessageItem message)
+    {
+        List<ConversationLabelItem> labels = new(this.Labels.Items.Count);
+        for (int i = 0; i < this.Labels.Items.Count; i++)
+        {
+            ConversationLabelOptionViewModel item = this.Labels.Items[i];
+            labels.Add(new ConversationLabelItem
+            {
+                LabelId = item.LabelId,
+                Name = item.Name,
+                ColorIndex = (byte)item.ColorIndex,
+                SortOrder = item.SortOrder,
+                RoomIds = item.RoomIds,
+            });
+        }
+
+        this.ShareModal.Open(message, _cache.Rooms, labels);
+    }
+
+    private async Task ForwardMessageToRoomsCoreAsync(
+        ChatMessageItem sourceMessage,
+        IReadOnlyList<Guid> targetRoomIds,
+        string descriptionText)
+    {
+        string forwardedBody = !string.IsNullOrWhiteSpace(sourceMessage.Body)
+            ? sourceMessage.Body
+            : (sourceMessage.Attachment?.FileName ?? string.Empty);
+
+        for (int i = 0; i < targetRoomIds.Count; i++)
+        {
+            Guid targetRoomId = targetRoomIds[i];
+            if (!string.IsNullOrWhiteSpace(forwardedBody))
+            {
+                ChatMessageItem sent = await _session.SendMessageAsync(
+                    targetRoomId,
+                    Guid.CreateVersion7(),
+                    forwardedBody,
+                    quoteReply: null,
+                    isInternalNote: false,
+                    mentionIds: []).ConfigureAwait(true);
+                this.AppendOrReplaceMessage(targetRoomId, sent);
+            }
+
+            if (!string.IsNullOrWhiteSpace(descriptionText))
+            {
+                ChatMessageItem note = await _session.SendMessageAsync(
+                    targetRoomId,
+                    Guid.CreateVersion7(),
+                    descriptionText,
+                    quoteReply: null,
+                    isInternalNote: false,
+                    mentionIds: []).ConfigureAwait(true);
+                this.AppendOrReplaceMessage(targetRoomId, note);
+            }
+        }
     }
 
     private void JumpToMessage(Guid targetMessageId)
@@ -80,6 +241,11 @@ public sealed partial class WorkspaceViewModel
         if (targetMessageId == Guid.Empty)
         {
             return;
+        }
+
+        if (this.IsCompactLayout)
+        {
+            this.IsMobileDetailsOpen = false;
         }
 
         for (int i = 0; i < this.TimelineEntries.Count; i++)

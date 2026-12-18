@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Buffers.Text;
 using System.Text;
 using Nalix.Codec.Security.Hashing;
 using Nalix.Codec.Security.Primitives;
@@ -29,10 +30,7 @@ public static class SessionToken
         {
             Csprng.Fill(random);
 
-            string encoded = Convert.ToBase64String(random)
-                .TrimEnd('=')
-                .Replace('+', '-')
-                .Replace('/', '_');
+            string encoded = Base64Url.EncodeToString(random);
 
             string token = TokenPrefix + encoded;
             byte[] hash = Keccak256.HashData(Encoding.ASCII.GetBytes(token));

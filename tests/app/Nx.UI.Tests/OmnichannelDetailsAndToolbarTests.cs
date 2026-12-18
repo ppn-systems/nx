@@ -1,0 +1,299 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Media.Imaging;
+using Avalonia.Styling;
+using Microsoft.Extensions.Time.Testing;
+using Nx.UI.Components.Views;
+using Nx.UI.Core.Localization;
+using Nx.UI.Core.Models;
+using Nx.UI.Core.Platform;
+using Nx.UI.Core.Services;
+using Nx.UI.ViewModels.Shell;
+using Nx.UI.ViewModels.Workspace;
+using Xunit;
+
+namespace Nx.UI.Tests;
+
+[Collection("Headless")]
+public sealed class OmnichannelDetailsAndToolbarTests
+{
+    [Fact]
+    public async Task Omnichannel_MultiAssigneeAddRemoveAndUnassignAll_PersistAcrossSession()
+    {
+        FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
+        ShowcaseWorkspaceSession session = new(time);
+        await using (session.ConfigureAwait(true))
+        {
+            WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), time);
+            await using (vm.ConfigureAwait(true))
+            {
+                await vm.InitializeAsync().ConfigureAwait(true);
+                Assert.True(vm.IsGroupOrChannel);
+                _ = Assert.IsType<Nx.UI.ViewModels.Timeline.GroupWelcomeEntryViewModel>(vm.TimelineEntries[0]);
+
+                await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+
+                Assert.True(vm.IsOmnichannelRoom);
+                Assert.DoesNotContain(vm.TimelineEntries, e => e is Nx.UI.ViewModels.Timeline.GroupWelcomeEntryViewModel);
+                Assert.True(vm.IsAssigneeSectionExpanded);
+                Assert.True(vm.IsMergedProfileSectionExpanded);
+                vm.ToggleAssigneeSectionCommand.Execute(null);
+                Assert.False(vm.IsAssigneeSectionExpanded);
+                vm.ToggleAssigneeSectionCommand.Execute(null);
+                Assert.True(vm.IsAssigneeSectionExpanded);
+                Assert.True(vm.OmnichannelAssigneeCandidates.Count >= 4);
+
+                // First conversation (Zalo) starts with 2 co-assignees.
+                Assert.Equal(2, vm.OmnichannelAssignedAgents.Count);
+                Assert.False(vm.CanAssignOmnichannelToSelf);
+
+                // Select Anh Tuan Kiet (initially assigned to 1 colleague) -> claim adds self as 2nd co-assignee.
+                ConversationListItemViewModel fbConv = vm.Conversations.First(c => c.ChannelBadgeText == "M");
+                await vm.SelectRoomAsync(fbConv.RoomId).ConfigureAwait(true);
+                _ = Assert.Single(vm.OmnichannelAssignedAgents);
+                Assert.True(vm.CanAssignOmnichannelToSelf);
+
+                await vm.AssignOmnichannelToMeCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.Equal(2, vm.OmnichannelAssignedAgents.Count);
+                Assert.Contains(vm.OmnichannelAssignedAgents, a => a.MemberId == session.Account.MemberId);
+                Assert.False(vm.CanAssignOmnichannelToSelf);
+
+                // Toggle a 3rd colleague from multi-select picker.
+                OmnichannelAssigneeOptionViewModel thirdCandidate = vm.OmnichannelAssigneeCandidates.First(c => !c.IsSelected);
+                await thirdCandidate.SelectCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.Equal(3, vm.OmnichannelAssignedAgents.Count);
+
+                // Remove one individual assignee via X button.
+                Guid removedId = vm.OmnichannelAssignedAgents[0].MemberId;
+                await vm.OmnichannelAssignedAgents[0].RemoveCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.Equal(2, vm.OmnichannelAssignedAgents.Count);
+                Assert.DoesNotContain(vm.OmnichannelAssignedAgents, a => a.MemberId == removedId);
+
+                // Unassign all.
+                await vm.UnassignAllOmnichannelAgentsCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.Empty(vm.OmnichannelAssignedAgents);
+                Assert.False(vm.HasDetailsAssignee);
+
+                // Verify persistence in session catalog.
+                IReadOnlyList<ConversationRoomItem> reloaded = await session.LoadRoomsAsync().ConfigureAwait(true);
+                ConversationRoomItem savedRoom = reloaded.First(r => r.RoomId == fbConv.RoomId);
+                Assert.Empty(savedRoom.AssigneeMemberIds);
+                Assert.Equal(string.Empty, savedRoom.AssigneeName);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Omnichannel_OrganizationLabels_AreSeparateFromPersonalLabels_AndStaySynchronized()
+    {
+        FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
+        ShowcaseWorkspaceSession session = new(time);
+        await using (session.ConfigureAwait(true))
+        {
+            WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), time);
+            await using (vm.ConfigureAwait(true))
+            {
+                await vm.InitializeAsync().ConfigureAwait(true);
+
+                // Internal Chat uses personal labels.
+                Assert.Same(vm.Labels, vm.ActiveLabels);
+                Assert.False(vm.ActiveLabels.IsOrganizationScoped);
+
+                // Switch to Omnichannel -> ActiveLabels switches to organization-shared labels.
+                await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+                Assert.Same(vm.OmnichannelLabels, vm.ActiveLabels);
+                Assert.True(vm.ActiveLabels.IsOrganizationScoped);
+                Assert.Contains(vm.OmnichannelLabels.Items, l => l.Name == "VIP");
+                Assert.DoesNotContain(vm.OmnichannelLabels.Items, l => l.Name == "Communicate");
+
+                // Select Anh Tuan Kiet and toggle "VIP" via QuickRoomLabels (header label picker).
+                ConversationListItemViewModel fbConv = vm.Conversations.First(c => c.ChannelBadgeText == "M");
+                await vm.SelectRoomAsync(fbConv.RoomId).ConfigureAwait(true);
+                int initialAssigned = vm.QuickRoomLabels.Count(q => q.IsAssigned);
+
+                QuickLabelAssignmentItemViewModel vipToggle = vm.QuickRoomLabels.First(q => q.Name == "VIP");
+                Assert.False(vipToggle.IsAssigned);
+                await vipToggle.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+                // Verify QuickRoomLabels, OmnichannelLabels, and sidebar list row all synced.
+                Assert.Equal(initialAssigned + 1, vm.QuickRoomLabels.Count(q => q.IsAssigned));
+                Assert.True(vm.QuickRoomLabels.First(q => q.Name == "VIP").IsAssigned);
+                Assert.Contains(fbConv.RoomId, vm.OmnichannelLabels.Items.First(l => l.Name == "VIP").RoomIds);
+
+                // Create a brand new organization label via ActiveLabels -> immediately appears in QuickRoomLabels.
+                vm.ActiveLabels.StartCreateLabelCommand.Execute(null);
+                vm.ActiveLabels.DraftName = "Enterprise Plus";
+                await vm.ActiveLabels.SaveLabelCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.Contains(vm.QuickRoomLabels, q => q.Name == "Enterprise Plus");
+
+                // Filtering by VIP shows both Omnichannel customers.
+                vm.OmnichannelLabels.Items.First(l => l.Name == "VIP").IsFilterChecked = true;
+                Assert.True(vm.ActiveLabels.HasActiveFilter);
+                Assert.Equal(2, vm.Conversations.Count);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Omnichannel_CopyAndEditCustomerInfo_UpdateStateAndClipboard()
+    {
+        FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
+        InMemoryClipboardService clipboard = new();
+        ShowcaseWorkspaceSession session = new(time);
+        await using (session.ConfigureAwait(true))
+        {
+            WorkspaceViewModel vm = new(
+                session,
+                new SynchronousUIDispatcher(),
+                new LocalizationService(),
+                time,
+                clipboardTextWriter: text => clipboard.SetTextAsync(text));
+            await using (vm.ConfigureAwait(true))
+            {
+                await vm.InitializeAsync().ConfigureAwait(true);
+                Assert.True(vm.IsGroupOrChannel);
+                _ = Assert.IsType<Nx.UI.ViewModels.Timeline.GroupWelcomeEntryViewModel>(vm.TimelineEntries[0]);
+
+                await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+
+                await vm.CopyCustomerHandleCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.True(vm.IsCustomerHandleCopied);
+                Assert.Equal(vm.DetailsCustomerHandle, clipboard.ClipboardText);
+
+                vm.BeginEditCustomerInfoCommand.Execute(null);
+                Assert.True(vm.IsEditingCustomerInfo);
+                vm.EditCustomerNameInput = "Minh Tam Co.";
+                vm.EditCustomerHandleInput = "Zalo: 0909 111 222";
+                await vm.SaveCustomerInfoCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+                Assert.False(vm.IsEditingCustomerInfo);
+                Assert.Equal("Minh Tam Co.", vm.ActiveRoomTitle);
+                Assert.Equal("Zalo: 0909 111 222", vm.DetailsCustomerHandle);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Omnichannel_QuickReplySearchAndCrud_UpdatesToolbarFlyoutAndComposerAutocomplete()
+    {
+        FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
+        ShowcaseWorkspaceSession session = new(time);
+        await using (session.ConfigureAwait(true))
+        {
+            WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), time);
+            await using (vm.ConfigureAwait(true))
+            {
+                await vm.InitializeAsync().ConfigureAwait(true);
+                Assert.True(vm.IsGroupOrChannel);
+                _ = Assert.IsType<Nx.UI.ViewModels.Timeline.GroupWelcomeEntryViewModel>(vm.TimelineEntries[0]);
+
+                await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+
+                int originalCount = vm.QuickReplyEntries.Count;
+                vm.OpenNewQuickReplyEditorCommand.Execute(null);
+                Assert.True(vm.IsQuickReplyEditorOpen);
+
+                vm.QuickReplyShortcutInput = "lichhen";
+                vm.QuickReplyTitleInput = "Appointment";
+                vm.QuickReplyContentInput = "We confirmed your demo slot at 14:00.";
+                await vm.SaveQuickReplyCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+                Assert.False(vm.IsQuickReplyEditorOpen);
+                Assert.Equal(originalCount + 1, vm.QuickReplyEntries.Count);
+
+                // Search filter inside toolbar flyout.
+                vm.QuickReplySearchQuery = "lichhen";
+                _ = Assert.Single(vm.FilteredQuickReplyEntries);
+                Assert.True(vm.HasFilteredQuickReplies);
+                vm.QuickReplySearchQuery = string.Empty;
+
+                // Slash autocomplete picks up the new quick reply immediately.
+                vm.ComposerText = "/lich";
+                Assert.True(vm.HasSuggestions);
+                Assert.Contains(vm.Suggestions, s => string.Equals(s.TriggerToken, "/lichhen", StringComparison.Ordinal));
+
+                // Edit and insert into composer.
+                QuickReplyEntryViewModel added = vm.QuickReplyEntries.First(q => q.Shortcut == "/lichhen");
+                added.EditCommand.Execute(null);
+                Assert.True(vm.IsQuickReplyEditorOpen);
+                vm.QuickReplyContentInput = "Updated demo slot at 15:30.";
+                await vm.SaveQuickReplyCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+                QuickReplyEntryViewModel edited = vm.QuickReplyEntries.First(q => q.Shortcut == "/lichhen");
+                edited.InsertCommand.Execute(null);
+                Assert.Equal("Updated demo slot at 15:30.", vm.ComposerText);
+
+                // Delete template.
+                await edited.DeleteCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.Equal(originalCount, vm.QuickReplyEntries.Count);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Omnichannel_CompactSvgToolbarAndDetailsDrawer_RenderCleanlyInBothModes()
+    {
+        using HeadlessUnitTestSession headless = HeadlessUnitTestSession.StartNew(typeof(HeadlessTestApp));
+
+        _ = await headless.Dispatch(
+            async () =>
+            {
+                FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
+                AppShellViewModel shell = AppShellViewModel.CreateShowcaseShell(
+                    new SynchronousUIDispatcher(),
+                    time,
+                    startInWorkspace: false,
+                    clipboardService: new InMemoryClipboardService());
+
+                await using (shell.ConfigureAwait(true))
+                {
+                    ShowcaseWorkspaceSession session = new(time);
+                    await using (session.ConfigureAwait(true))
+                    {
+                        await shell.AttachSessionAsync(session).ConfigureAwait(true);
+                        await shell.ActiveWorkspace!.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+
+                        Window window = new()
+                        {
+                            Width = 1440,
+                            Height = 900,
+                            RequestedThemeVariant = ThemeVariant.Dark,
+                            Content = new AppShellView { DataContext = shell },
+                        };
+
+                        try
+                        {
+                            window.Show();
+                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
+
+                            using WriteableBitmap? replyFrame = window.CaptureRenderedFrame();
+                            Assert.NotNull(replyFrame);
+
+                            shell.ActiveWorkspace.SetInternalNoteModeCommand.Execute(null);
+                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
+
+                            using WriteableBitmap? noteFrame = window.CaptureRenderedFrame();
+                            Assert.NotNull(noteFrame);
+                            Assert.True(shell.ActiveWorkspace.IsInternalNoteMode);
+
+                            shell.ActiveWorkspace.ActiveLabels.OpenManageModalCommand.Execute(null);
+                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                            Assert.True(shell.ActiveWorkspace.OmnichannelLabels.IsModalOpen);
+                        }
+                        finally
+                        {
+                            window.Close();
+                        }
+                    }
+                }
+            },
+            default).ConfigureAwait(true);
+    }
+}

@@ -29,6 +29,13 @@ public static class RoomAuthorizer
             return false;
         }
 
+        if (room.Kind != RoomKind.Direct
+            && membership.Role == RoomMemberRole.Member
+            && !room.MemberPermissions.HasFlag(RoomMemberPermissions.SendMessages))
+        {
+            return false;
+        }
+
         return room.PostPolicy switch
         {
             RoomPostPolicy.AllMembers => true,
@@ -72,33 +79,6 @@ public static class RoomAuthorizer
         => CanMentionAll(permissions, membership, memberCount, largeChannelThreshold)
             || (membership is not null && callerRole is OrganizationRole.Admin or OrganizationRole.Owner);
 
-    /// <summary>Returns true if the caller can add members to <paramref name="room"/>.</summary>
-    public static bool CanAddMembers(
-        EffectivePermissionSet permissions,
-        RoomRecord room,
-        RoomMemberRecord? membership)
-    {
-        ArgumentNullException.ThrowIfNull(permissions);
-        ArgumentNullException.ThrowIfNull(room);
-
-        if (room.Kind == RoomKind.Direct || membership is null)
-        {
-            return false;
-        }
-
-        if (!permissions.HasPermission(Permissions.ChatRoomManageMembers))
-        {
-            return false;
-        }
-
-        if (room.Kind == RoomKind.PrivateChannel)
-        {
-            return membership.Role is RoomMemberRole.Moderator or RoomMemberRole.Owner;
-        }
-
-        return true;
-    }
-
     /// <summary>
     /// Returns true if the caller can add members to <paramref name="room"/> as either a room moderator/owner
     /// with <see cref="Permissions.ChatRoomManageMembers"/> or an org admin/owner on a public channel.
@@ -125,5 +105,158 @@ public static class RoomAuthorizer
             && callerRole is OrganizationRole.Admin or OrganizationRole.Owner;
 
         return isRoomModerator || isPublicChannelOrgAdmin;
+    }
+
+    /// <summary>Returns true if the caller can rename the room or change its avatar.</summary>
+    public static bool CanEditRoomProfile(
+        OrganizationRole callerRole,
+        RoomRecord room,
+        RoomMemberRecord? membership)
+    {
+        ArgumentNullException.ThrowIfNull(room);
+        if (room.Kind == RoomKind.Direct || membership is null)
+        {
+            return false;
+        }
+
+        if (membership.Role is RoomMemberRole.Moderator or RoomMemberRole.Owner
+            || callerRole is OrganizationRole.Admin or OrganizationRole.Owner)
+        {
+            return true;
+        }
+
+        return room.MemberPermissions.HasFlag(RoomMemberPermissions.ChangeNameAndAvatar);
+    }
+
+    /// <summary>Returns true if the caller can manage room settings (permissions, disappearing interval, delete).</summary>
+    public static bool CanManageRoomSettings(
+        OrganizationRole callerRole,
+        RoomRecord room,
+        RoomMemberRecord? membership)
+    {
+        ArgumentNullException.ThrowIfNull(room);
+        if (room.Kind == RoomKind.Direct)
+        {
+            return membership is not null;
+        }
+
+        return (membership is not null && membership.Role is RoomMemberRole.Moderator or RoomMemberRole.Owner)
+            || callerRole is OrganizationRole.Admin or OrganizationRole.Owner;
+    }
+
+    /// <summary>Returns true if the caller can pin or unpin messages in <paramref name="room"/>.</summary>
+    public static bool CanPinMessages(
+        EffectivePermissionSet permissions,
+        OrganizationRole callerRole,
+        RoomRecord room,
+        RoomMemberRecord? membership)
+    {
+        ArgumentNullException.ThrowIfNull(permissions);
+        ArgumentNullException.ThrowIfNull(room);
+        if (membership is null || !permissions.HasPermission(Permissions.ChatMessagePin))
+        {
+            return false;
+        }
+
+        if (room.Kind == RoomKind.Direct
+            || membership.Role is RoomMemberRole.Moderator or RoomMemberRole.Owner
+            || callerRole is OrganizationRole.Admin or OrganizationRole.Owner)
+        {
+            return true;
+        }
+
+        return room.MemberPermissions.HasFlag(RoomMemberPermissions.PinMessagesAndNotes);
+    }
+
+    /// <summary>Returns true if the caller can create or edit notes/reminders on the room board.</summary>
+    public static bool CanManageBoardItems(
+        OrganizationRole callerRole,
+        RoomRecord room,
+        RoomMemberRecord? membership)
+    {
+        ArgumentNullException.ThrowIfNull(room);
+        if (membership is null)
+        {
+            return false;
+        }
+
+        if (room.Kind == RoomKind.Direct
+            || membership.Role is RoomMemberRole.Moderator or RoomMemberRole.Owner
+            || callerRole is OrganizationRole.Admin or OrganizationRole.Owner)
+        {
+            return true;
+        }
+
+        return room.MemberPermissions.HasFlag(RoomMemberPermissions.CreateNotesAndReminders);
+    }
+
+    /// <summary>Returns true if the caller can remove <paramref name="targetMembership"/> from <paramref name="room"/>.</summary>
+    public static bool CanRemoveMember(
+        EffectivePermissionSet permissions,
+        OrganizationRole callerOrgRole,
+        RoomRecord room,
+        RoomMemberRecord? callerMembership,
+        RoomMemberRecord targetMembership)
+    {
+        ArgumentNullException.ThrowIfNull(permissions);
+        ArgumentNullException.ThrowIfNull(room);
+        ArgumentNullException.ThrowIfNull(targetMembership);
+
+        if (room.Kind == RoomKind.Direct || room.ManagedSource is not null || targetMembership.Role == RoomMemberRole.Owner)
+        {
+            return false;
+        }
+
+        bool isRoomModerator = callerMembership is not null
+            && callerMembership.Role is RoomMemberRole.Moderator or RoomMemberRole.Owner
+            && permissions.HasPermission(Permissions.ChatRoomManageMembers);
+
+        bool isOrgAdmin = callerOrgRole is OrganizationRole.Admin or OrganizationRole.Owner;
+        if (!isRoomModerator && !isOrgAdmin)
+        {
+            return false;
+        }
+
+        return isOrgAdmin
+            || callerMembership is { Role: RoomMemberRole.Owner }
+            || targetMembership.Role == RoomMemberRole.Member;
+    }
+
+    /// <summary>Returns true if the caller can change <paramref name="targetMembership"/>'s role to <paramref name="newRole"/>.</summary>
+    public static bool CanSetMemberRole(
+        OrganizationRole callerOrgRole,
+        RoomRecord room,
+        RoomMemberRecord? callerMembership,
+        RoomMemberRecord targetMembership,
+        RoomMemberRole newRole)
+    {
+        ArgumentNullException.ThrowIfNull(room);
+        ArgumentNullException.ThrowIfNull(targetMembership);
+
+        if (room.Kind == RoomKind.Direct
+            || newRole is not (RoomMemberRole.Member or RoomMemberRole.Moderator)
+            || targetMembership.Role == RoomMemberRole.Owner)
+        {
+            return false;
+        }
+
+        return (callerMembership is not null && callerMembership.Role == RoomMemberRole.Owner)
+            || callerOrgRole is OrganizationRole.Admin or OrganizationRole.Owner;
+    }
+
+    /// <summary>Returns true if the caller can delete/archive <paramref name="room"/>.</summary>
+    public static bool CanDeleteRoom(
+        OrganizationRole callerOrgRole,
+        RoomRecord room,
+        RoomMemberRecord? callerMembership)
+    {
+        ArgumentNullException.ThrowIfNull(room);
+        if (room.Kind == RoomKind.Direct || room.ManagedSource is not null)
+        {
+            return false;
+        }
+
+        return (callerMembership is not null && callerMembership.Role == RoomMemberRole.Owner)
+            || callerOrgRole is OrganizationRole.Admin or OrganizationRole.Owner;
     }
 }

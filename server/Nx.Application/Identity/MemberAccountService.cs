@@ -10,10 +10,13 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Realtime;
+using Nx.Abstractions.Storage;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
+using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
+using Nx.Domain.Storage;
 
 namespace Nx.Application.Identity;
 
@@ -27,6 +30,7 @@ public sealed class MemberAccountService : IMemberAccountService
     private readonly IOrganizationRoleStore _roleStore;
     private readonly IDeviceSessionStore _sessionStore;
     private readonly ISessionRealtimeControl _realtimeControl;
+    private readonly IStorageObjectStore? _storageStore;
     private readonly TimeProvider _timeProvider;
 
     /// <summary>Initializes a new <see cref="MemberAccountService"/>.</summary>
@@ -36,7 +40,8 @@ public sealed class MemberAccountService : IMemberAccountService
         IOrganizationRoleStore roleStore,
         IDeviceSessionStore sessionStore,
         ISessionRealtimeControl realtimeControl,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        IStorageObjectStore? storageStore = null)
     {
         ArgumentNullException.ThrowIfNull(memberDirectory);
         ArgumentNullException.ThrowIfNull(credentialStore);
@@ -51,6 +56,7 @@ public sealed class MemberAccountService : IMemberAccountService
         _sessionStore = sessionStore;
         _realtimeControl = realtimeControl;
         _timeProvider = timeProvider;
+        _storageStore = storageStore;
     }
 
     /// <inheritdoc />
@@ -124,15 +130,12 @@ public sealed class MemberAccountService : IMemberAccountService
             CreatedAt = now,
         };
 
-        AuditLogEntry audit = new()
-        {
-            OrganizationId = context.OrganizationId,
-            Id = Guid.CreateVersion7(),
-            ActorMemberId = context.MemberId,
-            TargetMemberId = memberId,
-            Action = AuditActionKind.MemberProvisioned,
-            CreatedAt = now,
-        };
+        AuditLogEntry audit = AuditLogEntry.Create(
+            context.OrganizationId,
+            context.MemberId,
+            AuditActionKind.MemberProvisioned,
+            now,
+            targetMemberId: memberId);
 
         await _credentialStore
             .CreateProvisionedMemberAsync(context.OrganizationId, member, assignments, audit, ct)
@@ -176,15 +179,12 @@ public sealed class MemberAccountService : IMemberAccountService
 
         DateTimeOffset now = _timeProvider.GetUtcNow();
         string newHash = Pbkdf2.Encoded.Hash(command.NewPassword);
-        AuditLogEntry audit = new()
-        {
-            OrganizationId = context.OrganizationId,
-            Id = Guid.CreateVersion7(),
-            ActorMemberId = context.MemberId,
-            TargetMemberId = context.MemberId,
-            Action = AuditActionKind.PasswordChanged,
-            CreatedAt = now,
-        };
+        AuditLogEntry audit = AuditLogEntry.Create(
+            context.OrganizationId,
+            context.MemberId,
+            AuditActionKind.PasswordChanged,
+            now,
+            targetMemberId: context.MemberId);
 
         await _credentialStore
             .UpdateMemberPasswordAsync(context.OrganizationId, context.MemberId, newHash, mustChangePassword: false, audit, ct)
@@ -216,5 +216,129 @@ public sealed class MemberAccountService : IMemberAccountService
         }
 
         return OpStatus.Ok;
+    }
+
+    /// <inheritdoc />
+    public async Task<(OpStatus Status, IReadOnlyList<MemberRecord> Members)> ListOrganizationMembersAsync(
+        RequestContext context,
+        CancellationToken ct = default)
+    {
+        if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
+        {
+            return (OpStatus.Unauthorized, []);
+        }
+
+        if (!context.Permissions.HasPermission(Permissions.OrganizationMemberRead))
+        {
+            return (OpStatus.Forbidden, []);
+        }
+
+        IReadOnlyList<MemberRecord> members = await _memberDirectory
+            .ListActiveMembersAsync(context.OrganizationId, 200, ct)
+            .ConfigureAwait(false);
+        return (OpStatus.Ok, members);
+    }
+
+    /// <inheritdoc />
+    public async Task<MemberProfileOutcome> GetMemberProfileAsync(
+        RequestContext context,
+        MemberId? targetMemberId,
+        CancellationToken ct = default)
+    {
+        if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
+        {
+            return new MemberProfileOutcome { Status = OpStatus.Unauthorized };
+        }
+
+        MemberId effectiveTarget = targetMemberId is { IsEmpty: false } id ? id : context.MemberId;
+        MemberRecord? member = await _memberDirectory
+            .GetMemberAsync(context.OrganizationId, effectiveTarget, ct)
+            .ConfigureAwait(false);
+
+        if (member is null)
+        {
+            return new MemberProfileOutcome { Status = OpStatus.NotFound };
+        }
+
+        return new MemberProfileOutcome
+        {
+            Status = OpStatus.Ok,
+            Member = member,
+        };
+    }
+
+    /// <inheritdoc />
+    public async Task<MemberProfileOutcome> UpdateOwnProfileAsync(
+        RequestContext context,
+        UpdateOwnProfileCommand command,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
+        {
+            return new MemberProfileOutcome { Status = OpStatus.Unauthorized };
+        }
+
+        if (!IdentityValidationPolicy.TryNormalizeDisplayName(command.DisplayName, out string displayName)
+            || !IdentityValidationPolicy.IsValidBirthday(command.BirthDay, command.BirthMonth, command.BirthYear)
+            || !IdentityValidationPolicy.TryNormalizeProfileDetails(command.BioDescription, command.PhoneNumber, out string bio, out string phone))
+        {
+            return new MemberProfileOutcome { Status = OpStatus.Invalid };
+        }
+
+        MemberRecord? current = await _memberDirectory
+            .GetMemberAsync(context.OrganizationId, context.MemberId, ct)
+            .ConfigureAwait(false);
+        if (current is null || current.Status != MemberStatus.Active)
+        {
+            return new MemberProfileOutcome { Status = OpStatus.Forbidden };
+        }
+
+        if (_storageStore is not null)
+        {
+            if (command.AvatarObjectId is { IsEmpty: false } avatarId)
+            {
+                StorageObjectRecord? avatarObj = await _storageStore
+                    .GetObjectAsync(context.OrganizationId, avatarId, ct)
+                    .ConfigureAwait(false);
+                if (!StorageDomainPolicy.IsValidCommittedObject(avatarObj, StorageObjectPurpose.UserAvatar))
+                {
+                    return new MemberProfileOutcome { Status = OpStatus.Invalid };
+                }
+            }
+
+            if (command.CoverObjectId is { IsEmpty: false } coverId)
+            {
+                StorageObjectRecord? coverObj = await _storageStore
+                    .GetObjectAsync(context.OrganizationId, coverId, ct)
+                    .ConfigureAwait(false);
+                if (!StorageDomainPolicy.IsValidCommittedObject(coverObj, StorageObjectPurpose.UserCover))
+                {
+                    return new MemberProfileOutcome { Status = OpStatus.Invalid };
+                }
+            }
+        }
+
+        MemberRecord updated = current with
+        {
+            DisplayName = displayName,
+            BioDescription = bio,
+            Gender = command.Gender,
+            BirthDay = command.BirthDay,
+            BirthMonth = command.BirthMonth,
+            BirthYear = command.BirthYear,
+            PhoneNumber = phone,
+            AvatarObjectId = command.AvatarObjectId is { IsEmpty: false } av ? av : null,
+            CoverObjectId = command.CoverObjectId is { IsEmpty: false } cv ? cv : null,
+        };
+
+        MemberRecord? saved = await _credentialStore
+            .UpdateMemberProfileAsync(context.OrganizationId, updated, ct)
+            .ConfigureAwait(false);
+
+        return saved is null
+            ? new MemberProfileOutcome { Status = OpStatus.NotFound }
+            : new MemberProfileOutcome { Status = OpStatus.Ok, Member = saved };
     }
 }

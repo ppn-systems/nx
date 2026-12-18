@@ -100,12 +100,6 @@ public sealed partial class LocalizationService
     /// <summary>Localized rail omnichannel tooltip.</summary>
     public string RailOmnichannelTooltip => this.Get(nameof(this.RailOmnichannelTooltip));
 
-    /// <summary>Localized rail toggle-locale tooltip.</summary>
-    public string RailToggleLocaleTooltip => this.Get(nameof(this.RailToggleLocaleTooltip));
-
-    /// <summary>Localized rail toggle-theme tooltip.</summary>
-    public string RailToggleThemeTooltip => this.Get(nameof(this.RailToggleThemeTooltip));
-
     /// <summary>Localized rail sign-out tooltip.</summary>
     public string RailSignOutTooltip => this.Get(nameof(this.RailSignOutTooltip));
 
@@ -145,20 +139,17 @@ public sealed partial class LocalizationService
     /// <summary>Localized create-channel modal title.</summary>
     public string CreateChannelModalTitle => this.Get(nameof(this.CreateChannelModalTitle));
 
-    /// <summary>Localized channel name label.</summary>
-    public string ChannelNameLabel => this.Get(nameof(this.ChannelNameLabel));
-
     /// <summary>Localized channel name placeholder.</summary>
     public string ChannelNamePlaceholder => this.Get(nameof(this.ChannelNamePlaceholder));
-
-    /// <summary>Localized channel topic label.</summary>
-    public string ChannelTopicLabel => this.Get(nameof(this.ChannelTopicLabel));
 
     /// <summary>Localized channel topic placeholder.</summary>
     public string ChannelTopicPlaceholder => this.Get(nameof(this.ChannelTopicPlaceholder));
 
-    /// <summary>Localized private channel checkbox label.</summary>
-    public string ChannelPrivateCheckbox => this.Get(nameof(this.ChannelPrivateCheckbox));
+    /// <summary>Localized create-group select members header.</summary>
+    public string CreateGroupSelectMembersHeader => this.Get(nameof(this.CreateGroupSelectMembersHeader));
+
+    /// <summary>Localized create-group search members placeholder.</summary>
+    public string CreateGroupSearchMembersPlaceholder => this.Get(nameof(this.CreateGroupSearchMembersPlaceholder));
 
     /// <summary>Localized create-channel confirm button label.</summary>
     public string CreateChannelConfirmButton => this.Get(nameof(this.CreateChannelConfirmButton));
@@ -175,14 +166,8 @@ public sealed partial class LocalizationService
     /// <summary>Localized details quick-replies header.</summary>
     public string DetailsQuickRepliesHeader => this.Get(nameof(this.DetailsQuickRepliesHeader));
 
-    /// <summary>Localized details room members header.</summary>
-    public string DetailsRoomMembersHeader => this.Get(nameof(this.DetailsRoomMembersHeader));
-
     /// <summary>Localized rail settings tooltip.</summary>
     public string RailSettingsTooltip => this.Get(nameof(this.RailSettingsTooltip));
-
-    /// <summary>Localized appearance menu label.</summary>
-    public string MenuAppearanceLabel => this.Get(nameof(this.MenuAppearanceLabel));
 
     /// <summary>Localized language menu label.</summary>
     public string MenuLanguageLabel => this.Get(nameof(this.MenuLanguageLabel));
@@ -205,8 +190,74 @@ public sealed partial class LocalizationService
     /// <summary>Localized account info menu label.</summary>
     public string MenuAccountInfoLabel => this.Get(nameof(this.MenuAccountInfoLabel));
 
+    /// <summary>Localized profile menu label.</summary>
+    public string MenuProfileLabel => this.Get(nameof(this.MenuProfileLabel));
+
     /// <summary>Localized settings menu label.</summary>
     public string MenuSettingsLabel => this.Get(nameof(this.MenuSettingsLabel));
+
+    /// <summary>Localized log out menu label.</summary>
+    public string MenuLogoutLabel => this.Get(nameof(this.MenuLogoutLabel));
+
+    /// <summary>Localized new direct chat tooltip.</summary>
+    public string NewDirectChatTooltip => this.Get(nameof(this.NewDirectChatTooltip));
+
+    /// <summary>Localized new direct chat modal title.</summary>
+    public string NewDirectChatModalTitle => this.Get(nameof(this.NewDirectChatModalTitle));
+
+    /// <summary>Localized new direct chat search placeholder.</summary>
+    public string NewDirectChatSearchPlaceholder => this.Get(nameof(this.NewDirectChatSearchPlaceholder));
+
+    /// <summary>Localized new direct chat empty state text.</summary>
+    public string NewDirectChatEmptyText => this.Get(nameof(this.NewDirectChatEmptyText));
+
+    /// <summary>Localized labels filter button text.</summary>
+    public string LabelsFilterButton => this.Get(nameof(this.LabelsFilterButton));
+
+    /// <summary>Localized by-label flyout header.</summary>
+    public string LabelsByLabelHeader => this.Get(nameof(this.LabelsByLabelHeader));
+
+    /// <summary>Localized manage labels button text.</summary>
+    public string ManageLabelsButton => this.Get(nameof(this.ManageLabelsButton));
+
+    /// <summary>Localized more actions tooltip.</summary>
+    public string MoreActionsTooltip => this.Get(nameof(this.MoreActionsTooltip));
+
+    /// <summary>Localized mark-all-read menu item.</summary>
+    public string MarkAllReadMenuLabel => this.Get(nameof(this.MarkAllReadMenuLabel));
+
+    /// <summary>Localized clear label filter menu item.</summary>
+    public string ClearLabelFilterMenuLabel => this.Get(nameof(this.ClearLabelFilterMenuLabel));
+
+    /// <summary>Localized manage labels modal title.</summary>
+    public string ManageLabelsModalTitle => this.Get(nameof(this.ManageLabelsModalTitle));
+
+    /// <summary>Localized your labels subtitle.</summary>
+    public string YourLabelsSubtitle => this.Get(nameof(this.YourLabelsSubtitle));
+
+    /// <summary>Localized add label button text.</summary>
+    public string AddLabelButton => this.Get(nameof(this.AddLabelButton));
+
+    /// <summary>Localized label name field header.</summary>
+    public string LabelNameHeader => this.Get(nameof(this.LabelNameHeader));
+
+    /// <summary>Localized label name placeholder.</summary>
+    public string LabelNamePlaceholder => this.Get(nameof(this.LabelNamePlaceholder));
+
+    /// <summary>Localized conversation labels section header.</summary>
+    public string ConversationLabelsHeader => this.Get(nameof(this.ConversationLabelsHeader));
+
+    /// <summary>Localized add conversation to label button text.</summary>
+    public string AddConversationToLabelButton => this.Get(nameof(this.AddConversationToLabelButton));
+
+    /// <summary>Localized save label button text.</summary>
+    public string SaveLabelButton => this.Get(nameof(this.SaveLabelButton));
+
+    /// <summary>Localized edit label tooltip.</summary>
+    public string EditLabelTooltip => this.Get(nameof(this.EditLabelTooltip));
+
+    /// <summary>Localized delete label tooltip.</summary>
+    public string DeleteLabelTooltip => this.Get(nameof(this.DeleteLabelTooltip));
 
     /// <summary>Localized data menu label.</summary>
     public string MenuDataLabel => this.Get(nameof(this.MenuDataLabel));
@@ -277,8 +328,29 @@ public sealed partial class LocalizationService
     /// <summary>Localized lock-on-idle label.</summary>
     public string SettingsLockOnIdleLabel => this.Get(nameof(this.SettingsLockOnIdleLabel));
 
-    /// <summary>Localized add-workspace button.</summary>
-    public string SettingsAddWorkspaceButton => this.Get(nameof(this.SettingsAddWorkspaceButton));
+    /// <summary>Localized lock-session row label.</summary>
+    public string SettingsLockSessionRowLabel => this.Get(nameof(this.SettingsLockSessionRowLabel));
+
+    /// <summary>Localized change-password section header.</summary>
+    public string SettingsPasswordHeader => this.Get(nameof(this.SettingsPasswordHeader));
+
+    /// <summary>Localized current password label.</summary>
+    public string SettingsCurrentPasswordLabel => this.Get(nameof(this.SettingsCurrentPasswordLabel));
+
+    /// <summary>Localized new password label.</summary>
+    public string SettingsNewPasswordLabel => this.Get(nameof(this.SettingsNewPasswordLabel));
+
+    /// <summary>Localized new password placeholder.</summary>
+    public string SettingsNewPasswordPlaceholder => this.Get(nameof(this.SettingsNewPasswordPlaceholder));
+
+    /// <summary>Localized confirm password label.</summary>
+    public string SettingsConfirmPasswordLabel => this.Get(nameof(this.SettingsConfirmPasswordLabel));
+
+    /// <summary>Localized revoke other sessions label.</summary>
+    public string SettingsRevokeOtherSessionsLabel => this.Get(nameof(this.SettingsRevokeOtherSessionsLabel));
+
+    /// <summary>Localized update password button label.</summary>
+    public string SettingsChangePasswordButton => this.Get(nameof(this.SettingsChangePasswordButton));
 
     /// <summary>Localized privacy activity header.</summary>
     public string SettingsPrivacyActivityHeader => this.Get(nameof(this.SettingsPrivacyActivityHeader));
@@ -439,18 +511,6 @@ public sealed partial class LocalizationService
     /// <summary>Localized unlock workspace button label.</summary>
     public string LockScreenUnlockButton => this.Get(nameof(this.LockScreenUnlockButton));
 
-    /// <summary>Localized hidden presence status label.</summary>
-    public string PresenceHidden => this.Get(nameof(this.PresenceHidden));
-
-    /// <summary>Localized active typing indicator label.</summary>
-    public string TypingIndicatorActiveLabel => this.Get(nameof(this.TypingIndicatorActiveLabel));
-
-    /// <summary>Localized load-image-preview button label.</summary>
-    public string AttachmentLoadPreviewButton => this.Get(nameof(this.AttachmentLoadPreviewButton));
-
-    /// <summary>Localized attachment image preview badge.</summary>
-    public string AttachmentImageBadge => this.Get(nameof(this.AttachmentImageBadge));
-
     /// <summary>Localized send-test-notification button label.</summary>
     public string SettingsTestNotificationButton => this.Get(nameof(this.SettingsTestNotificationButton));
 
@@ -462,4 +522,859 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized pending attachment prefix.</summary>
     public string PendingAttachmentPrefix => this.Get(nameof(this.PendingAttachmentPrefix));
+
+    /// <summary>Localized profile modal title.</summary>
+    public string ProfileModalTitle => this.Get(nameof(this.ProfileModalTitle));
+
+    /// <summary>Localized edit personal info title.</summary>
+    public string ProfileEditPersonalTitle => this.Get(nameof(this.ProfileEditPersonalTitle));
+
+    /// <summary>Localized business information header.</summary>
+    public string ProfileBusinessInfoHeader => this.Get(nameof(this.ProfileBusinessInfoHeader));
+
+    /// <summary>Localized personal information header.</summary>
+    public string ProfilePersonalInfoHeader => this.Get(nameof(this.ProfilePersonalInfoHeader));
+
+    /// <summary>Localized bio description label.</summary>
+    public string ProfileDescriptionLabel => this.Get(nameof(this.ProfileDescriptionLabel));
+
+    /// <summary>Localized display name label.</summary>
+    public string ProfileDisplayNameLabel => this.Get(nameof(this.ProfileDisplayNameLabel));
+
+    /// <summary>Localized gender label.</summary>
+    public string ProfileGenderLabel => this.Get(nameof(this.ProfileGenderLabel));
+
+    /// <summary>Localized male gender option.</summary>
+    public string ProfileGenderMale => this.Get(nameof(this.ProfileGenderMale));
+
+    /// <summary>Localized female gender option.</summary>
+    public string ProfileGenderFemale => this.Get(nameof(this.ProfileGenderFemale));
+
+    /// <summary>Localized other gender option.</summary>
+    public string ProfileGenderOther => this.Get(nameof(this.ProfileGenderOther));
+
+    /// <summary>Localized unspecified gender label.</summary>
+    public string ProfileGenderUnspecified => this.Get(nameof(this.ProfileGenderUnspecified));
+
+    /// <summary>Localized birthday label.</summary>
+    public string ProfileBirthdayLabel => this.Get(nameof(this.ProfileBirthdayLabel));
+
+    /// <summary>Localized phone label.</summary>
+    public string ProfilePhoneLabel => this.Get(nameof(this.ProfilePhoneLabel));
+
+    /// <summary>Localized email label.</summary>
+    public string ProfileEmailLabel => this.Get(nameof(this.ProfileEmailLabel));
+
+    /// <summary>Localized update button.</summary>
+    public string ProfileUpdateButton => this.Get(nameof(this.ProfileUpdateButton));
+
+    /// <summary>Localized send message button.</summary>
+    public string ProfileSendMessageButton => this.Get(nameof(this.ProfileSendMessageButton));
+
+    /// <summary>Localized upload avatar tooltip.</summary>
+    public string ProfileUploadAvatarTooltip => this.Get(nameof(this.ProfileUploadAvatarTooltip));
+
+    /// <summary>Localized upload cover tooltip.</summary>
+    public string ProfileUploadCoverTooltip => this.Get(nameof(this.ProfileUploadCoverTooltip));
+
+    /// <summary>Localized profile saved banner.</summary>
+    public string ProfileSavedBanner => this.Get(nameof(this.ProfileSavedBanner));
+
+    /// <summary>Localized group info header title.</summary>
+    public string GroupInfoHeaderTitle => this.Get(nameof(this.GroupInfoHeaderTitle));
+
+    /// <summary>Localized conversation info header title.</summary>
+    public string ConversationInfoHeaderTitle => this.Get(nameof(this.ConversationInfoHeaderTitle));
+
+    /// <summary>Localized members sub-pane title.</summary>
+    public string DetailsMembersHeaderTitle => this.Get(nameof(this.DetailsMembersHeaderTitle));
+
+    /// <summary>Localized manage group sub-pane title.</summary>
+    public string DetailsManageGroupHeaderTitle => this.Get(nameof(this.DetailsManageGroupHeaderTitle));
+
+    /// <summary>Localized group board sub-pane title.</summary>
+    public string DetailsGroupBoardHeaderTitle => this.Get(nameof(this.DetailsGroupBoardHeaderTitle));
+
+    /// <summary>Localized media sub-pane title.</summary>
+    public string DetailsMediaHeaderTitle => this.Get(nameof(this.DetailsMediaHeaderTitle));
+
+    /// <summary>Localized files sub-pane title.</summary>
+    public string DetailsFilesHeaderTitle => this.Get(nameof(this.DetailsFilesHeaderTitle));
+
+    /// <summary>Localized links sub-pane title.</summary>
+    public string DetailsLinksHeaderTitle => this.Get(nameof(this.DetailsLinksHeaderTitle));
+
+    /// <summary>Localized mutual groups sub-pane title.</summary>
+    public string DetailsMutualGroupsHeaderTitle => this.Get(nameof(this.DetailsMutualGroupsHeaderTitle));
+
+    /// <summary>Localized search in chat sub-pane title.</summary>
+    public string DetailsSearchChatHeaderTitle => this.Get(nameof(this.DetailsSearchChatHeaderTitle));
+
+    /// <summary>Localized mute quick action label.</summary>
+    public string QuickActionMuteLabel => this.Get(nameof(this.QuickActionMuteLabel));
+
+    /// <summary>Localized unmute quick action label.</summary>
+    public string QuickActionUnmuteLabel => this.Get(nameof(this.QuickActionUnmuteLabel));
+
+    /// <summary>Localized pin quick action label.</summary>
+    public string QuickActionPinLabel => this.Get(nameof(this.QuickActionPinLabel));
+
+    /// <summary>Localized unpin quick action label.</summary>
+    public string QuickActionUnpinLabel => this.Get(nameof(this.QuickActionUnpinLabel));
+
+    /// <summary>Localized add members quick action label.</summary>
+    public string QuickActionAddMembersLabel => this.Get(nameof(this.QuickActionAddMembersLabel));
+
+    /// <summary>Localized manage group quick action label.</summary>
+    public string QuickActionManageGroupLabel => this.Get(nameof(this.QuickActionManageGroupLabel));
+
+    /// <summary>Localized create group quick action label.</summary>
+    public string QuickActionCreateGroupLabel => this.Get(nameof(this.QuickActionCreateGroupLabel));
+
+    /// <summary>Localized group member section title.</summary>
+    public string SectionGroupMemberTitle => this.Get(nameof(this.SectionGroupMemberTitle));
+
+    /// <summary>Localized group board section title.</summary>
+    public string SectionGroupBoardTitle => this.Get(nameof(this.SectionGroupBoardTitle));
+
+    /// <summary>Localized reminder board label.</summary>
+    public string SectionReminderBoardLabel => this.Get(nameof(this.SectionReminderBoardLabel));
+
+    /// <summary>Localized notes and pins label.</summary>
+    public string SectionNotesPinsLabel => this.Get(nameof(this.SectionNotesPinsLabel));
+
+    /// <summary>Localized photos/videos section title.</summary>
+    public string SectionPhotosVideosTitle => this.Get(nameof(this.SectionPhotosVideosTitle));
+
+    /// <summary>Localized files section title.</summary>
+    public string SectionFilesTitle => this.Get(nameof(this.SectionFilesTitle));
+
+    /// <summary>Localized links section title.</summary>
+    public string SectionLinksTitle => this.Get(nameof(this.SectionLinksTitle));
+
+    /// <summary>Localized privacy settings section title.</summary>
+    public string SectionPrivacySettingsTitle => this.Get(nameof(this.SectionPrivacySettingsTitle));
+
+    /// <summary>Localized view all button label.</summary>
+    public string ViewAllButtonLabel => this.Get(nameof(this.ViewAllButtonLabel));
+
+    /// <summary>Localized empty photos text.</summary>
+    public string NoPhotosSharedText => this.Get(nameof(this.NoPhotosSharedText));
+
+    /// <summary>Localized empty files text.</summary>
+    public string NoFilesSharedText => this.Get(nameof(this.NoFilesSharedText));
+
+    /// <summary>Localized empty links text.</summary>
+    public string NoLinksSharedText => this.Get(nameof(this.NoLinksSharedText));
+
+    /// <summary>Localized owner role label.</summary>
+    public string RoleOwnerLabel => this.Get(nameof(this.RoleOwnerLabel));
+
+    /// <summary>Localized moderator role label.</summary>
+    public string RoleModeratorLabel => this.Get(nameof(this.RoleModeratorLabel));
+
+    /// <summary>Localized view profile member action.</summary>
+    public string MemberActionViewProfile => this.Get(nameof(this.MemberActionViewProfile));
+
+    /// <summary>Localized promote admin member action.</summary>
+    public string MemberActionPromoteAdmin => this.Get(nameof(this.MemberActionPromoteAdmin));
+
+    /// <summary>Localized demote admin member action.</summary>
+    public string MemberActionDemoteAdmin => this.Get(nameof(this.MemberActionDemoteAdmin));
+
+    /// <summary>Localized remove from group member action.</summary>
+    public string MemberActionRemoveFromGroup => this.Get(nameof(this.MemberActionRemoveFromGroup));
+
+    /// <summary>Localized manage group permissions header.</summary>
+    public string ManageGroupPermissionsHeader => this.Get(nameof(this.ManageGroupPermissionsHeader));
+
+    /// <summary>Localized change group name &amp; avatar permission.</summary>
+    public string ManageGroupPermNameAvatar => this.Get(nameof(this.ManageGroupPermNameAvatar));
+
+    /// <summary>Localized pin messages/notes permission.</summary>
+    public string ManageGroupPermPin => this.Get(nameof(this.ManageGroupPermPin));
+
+    /// <summary>Localized create notes/reminders permission.</summary>
+    public string ManageGroupPermBoard => this.Get(nameof(this.ManageGroupPermBoard));
+
+    /// <summary>Localized send messages permission.</summary>
+    public string ManageGroupPermSend => this.Get(nameof(this.ManageGroupPermSend));
+
+    /// <summary>Localized highlight admin messages toggle.</summary>
+    public string ManageGroupHighlightAdminsLabel => this.Get(nameof(this.ManageGroupHighlightAdminsLabel));
+
+    /// <summary>Localized allow new members to read recent history toggle.</summary>
+    public string ManageGroupNewMemberHistoryLabel => this.Get(nameof(this.ManageGroupNewMemberHistoryLabel));
+
+    /// <summary>Localized delete group button.</summary>
+    public string DeleteGroupButtonLabel => this.Get(nameof(this.DeleteGroupButtonLabel));
+
+    /// <summary>Localized leave group button.</summary>
+    public string LeaveGroupButtonLabel => this.Get(nameof(this.LeaveGroupButtonLabel));
+
+    /// <summary>Localized delete chat history button.</summary>
+    public string DeleteChatHistoryButtonLabel => this.Get(nameof(this.DeleteChatHistoryButtonLabel));
+
+    /// <summary>Localized disappearing messages label.</summary>
+    public string DisappearingMessagesLabel => this.Get(nameof(this.DisappearingMessagesLabel));
+
+    /// <summary>Localized disappearing never option.</summary>
+    public string DisappearingNeverOption => this.Get(nameof(this.DisappearingNeverOption));
+
+    /// <summary>Localized disappearing 1 day option.</summary>
+    public string Disappearing1DayOption => this.Get(nameof(this.Disappearing1DayOption));
+
+    /// <summary>Localized disappearing 7 days option.</summary>
+    public string Disappearing7DaysOption => this.Get(nameof(this.Disappearing7DaysOption));
+
+    /// <summary>Localized disappearing 30 days option.</summary>
+    public string Disappearing30DaysOption => this.Get(nameof(this.Disappearing30DaysOption));
+
+    /// <summary>Localized hide conversation toggle.</summary>
+    public string HideConversationLabel => this.Get(nameof(this.HideConversationLabel));
+
+    /// <summary>Localized show hidden conversations menu.</summary>
+    public string ShowHiddenConversationsMenu => this.Get(nameof(this.ShowHiddenConversationsMenu));
+
+    /// <summary>Localized hide hidden conversations menu.</summary>
+    public string HideHiddenConversationsMenu => this.Get(nameof(this.HideHiddenConversationsMenu));
+
+    /// <summary>Localized mute modal title.</summary>
+    public string MuteModalTitle => this.Get(nameof(this.MuteModalTitle));
+
+    /// <summary>Localized mute modal prompt.</summary>
+    public string MuteModalPrompt => this.Get(nameof(this.MuteModalPrompt));
+
+    /// <summary>Localized mute 1 hour option.</summary>
+    public string MuteOption1Hour => this.Get(nameof(this.MuteOption1Hour));
+
+    /// <summary>Localized mute 4 hours option.</summary>
+    public string MuteOption4Hours => this.Get(nameof(this.MuteOption4Hours));
+
+    /// <summary>Localized mute until 8:00 AM option.</summary>
+    public string MuteOptionUntil8Am => this.Get(nameof(this.MuteOptionUntil8Am));
+
+    /// <summary>Localized mute until turned on option.</summary>
+    public string MuteOptionUntilOn => this.Get(nameof(this.MuteOptionUntilOn));
+
+    /// <summary>Localized confirm accept button.</summary>
+    public string ConfirmAcceptButton => this.Get(nameof(this.ConfirmAcceptButton));
+
+    /// <summary>Localized add members modal title.</summary>
+    public string AddMembersModalTitle => this.Get(nameof(this.AddMembersModalTitle));
+
+    /// <summary>Localized add members search placeholder.</summary>
+    public string AddMembersSearchPlaceholder => this.Get(nameof(this.AddMembersSearchPlaceholder));
+
+    /// <summary>Localized joined group badge.</summary>
+    public string AddMembersJoinedLabel => this.Get(nameof(this.AddMembersJoinedLabel));
+
+    /// <summary>Localized add members confirm button.</summary>
+    public string AddMembersConfirmButton => this.Get(nameof(this.AddMembersConfirmButton));
+
+    /// <summary>Localized edit group modal title.</summary>
+    public string EditGroupModalTitle => this.Get(nameof(this.EditGroupModalTitle));
+
+    /// <summary>Localized edit group name label.</summary>
+    public string EditGroupNameLabel => this.Get(nameof(this.EditGroupNameLabel));
+
+    /// <summary>Localized edit group topic label.</summary>
+    public string EditGroupTopicLabel => this.Get(nameof(this.EditGroupTopicLabel));
+
+    /// <summary>Localized search in chat placeholder.</summary>
+    public string SearchInChatPlaceholder => this.Get(nameof(this.SearchInChatPlaceholder));
+
+    /// <summary>Localized add note button.</summary>
+    public string BoardAddNoteButton => this.Get(nameof(this.BoardAddNoteButton));
+
+    /// <summary>Localized board title placeholder.</summary>
+    public string BoardTitlePlaceholder => this.Get(nameof(this.BoardTitlePlaceholder));
+
+    /// <summary>Localized board content placeholder.</summary>
+    public string BoardContentPlaceholder => this.Get(nameof(this.BoardContentPlaceholder));
+
+    /// <summary>Localized reminder kind label.</summary>
+    public string BoardReminderKindLabel => this.Get(nameof(this.BoardReminderKindLabel));
+
+    /// <summary>Localized welcome card invite prompt.</summary>
+    public string WelcomeCardInvitePrompt => this.Get(nameof(this.WelcomeCardInvitePrompt));
+
+    /// <summary>Localized welcome card mention prompt.</summary>
+    public string WelcomeCardMentionPrompt => this.Get(nameof(this.WelcomeCardMentionPrompt));
+
+    /// <summary>Localized welcome card reply prompt.</summary>
+    public string WelcomeCardReplyPrompt => this.Get(nameof(this.WelcomeCardReplyPrompt));
+
+    /// <summary>Localized composer attach image tooltip.</summary>
+    public string ComposerAttachImageTooltip => this.Get(nameof(this.ComposerAttachImageTooltip));
+
+    /// <summary>Localized composer attach file tooltip.</summary>
+    public string ComposerAttachFileTooltip => this.Get(nameof(this.ComposerAttachFileTooltip));
+
+    /// <summary>Localized header label tag tooltip.</summary>
+    public string HeaderLabelTagTooltip => this.Get(nameof(this.HeaderLabelTagTooltip));
+
+    /// <summary>Localized header search in chat tooltip.</summary>
+    public string HeaderSearchInChatTooltip => this.Get(nameof(this.HeaderSearchInChatTooltip));
+
+    /// <summary>Localized share message tooltip.</summary>
+    public string ShareMessageTooltip => this.Get(nameof(this.ShareMessageTooltip));
+
+    /// <summary>Localized more message actions tooltip.</summary>
+    public string MoreMessageActionsTooltip => this.Get(nameof(this.MoreMessageActionsTooltip));
+
+    /// <summary>Localized quick thumb reaction accessible name.</summary>
+    public string QuickReactThumbAccessibleName => this.Get(nameof(this.QuickReactThumbAccessibleName));
+
+    /// <summary>Localized copy text action.</summary>
+    public string MessageActionCopyText => this.Get(nameof(this.MessageActionCopyText));
+
+    /// <summary>Localized pin message action.</summary>
+    public string MessageActionPin => this.Get(nameof(this.MessageActionPin));
+
+    /// <summary>Localized unpin message action.</summary>
+    public string MessageActionUnpin => this.Get(nameof(this.MessageActionUnpin));
+
+    /// <summary>Localized star message action.</summary>
+    public string MessageActionStar => this.Get(nameof(this.MessageActionStar));
+
+    /// <summary>Localized unstar message action.</summary>
+    public string MessageActionUnstar => this.Get(nameof(this.MessageActionUnstar));
+
+    /// <summary>Localized view details action.</summary>
+    public string MessageActionViewDetails => this.Get(nameof(this.MessageActionViewDetails));
+
+    /// <summary>Localized delete for me action.</summary>
+    public string MessageActionDeleteForMe => this.Get(nameof(this.MessageActionDeleteForMe));
+
+    /// <summary>Localized message details modal title.</summary>
+    public string MessageDetailsModalTitle => this.Get(nameof(this.MessageDetailsModalTitle));
+
+    /// <summary>Localized message details sender label.</summary>
+    public string MessageDetailsSenderLabel => this.Get(nameof(this.MessageDetailsSenderLabel));
+
+    /// <summary>Localized message details sent-at label.</summary>
+    public string MessageDetailsSentAtLabel => this.Get(nameof(this.MessageDetailsSentAtLabel));
+
+    /// <summary>Localized message details room label.</summary>
+    public string MessageDetailsRoomLabel => this.Get(nameof(this.MessageDetailsRoomLabel));
+
+    /// <summary>Localized message details status label.</summary>
+    public string MessageDetailsStatusLabel => this.Get(nameof(this.MessageDetailsStatusLabel));
+
+    /// <summary>Localized delivered status text.</summary>
+    public string MessageStatusDelivered => this.Get(nameof(this.MessageStatusDelivered));
+
+    /// <summary>Localized seen status text.</summary>
+    public string MessageStatusSeen => this.Get(nameof(this.MessageStatusSeen));
+
+    /// <summary>Localized share modal title.</summary>
+    public string ShareModalTitle => this.Get(nameof(this.ShareModalTitle));
+
+    /// <summary>Localized share search placeholder.</summary>
+    public string ShareSearchPlaceholder => this.Get(nameof(this.ShareSearchPlaceholder));
+
+    /// <summary>Localized share recent tab label.</summary>
+    public string ShareTabRecent => this.Get(nameof(this.ShareTabRecent));
+
+    /// <summary>Localized share groups tab label.</summary>
+    public string ShareTabGroups => this.Get(nameof(this.ShareTabGroups));
+
+    /// <summary>Localized share contacts tab label.</summary>
+    public string ShareTabContacts => this.Get(nameof(this.ShareTabContacts));
+
+    /// <summary>Localized forward message header.</summary>
+    public string ShareForwardHeader => this.Get(nameof(this.ShareForwardHeader));
+
+    /// <summary>Localized share description placeholder.</summary>
+    public string ShareDescriptionPlaceholder => this.Get(nameof(this.ShareDescriptionPlaceholder));
+
+    /// <summary>Localized share confirm button.</summary>
+    public string ShareConfirmButton => this.Get(nameof(this.ShareConfirmButton));
+
+    /// <summary>Localized empty share targets message.</summary>
+    public string ShareEmptyTargetsText => this.Get(nameof(this.ShareEmptyTargetsText));
+
+    /// <summary>Localized sticker/emoji button tooltip.</summary>
+    public string ComposerStickerTooltip => this.Get(nameof(this.ComposerStickerTooltip));
+
+    /// <summary>Localized sticker tab title.</summary>
+    public string ComposerTabSticker => this.Get(nameof(this.ComposerTabSticker));
+
+    /// <summary>Localized emoji tab title.</summary>
+    public string ComposerTabEmoji => this.Get(nameof(this.ComposerTabEmoji));
+
+    /// <summary>Localized sticker search placeholder.</summary>
+    public string ComposerStickerSearchPlaceholder => this.Get(nameof(this.ComposerStickerSearchPlaceholder));
+
+    /// <summary>Localized choose file menu item.</summary>
+    public string ComposerChooseFileMenu => this.Get(nameof(this.ComposerChooseFileMenu));
+
+    /// <summary>Localized choose folder menu item.</summary>
+    public string ComposerChooseFolderMenu => this.Get(nameof(this.ComposerChooseFolderMenu));
+
+    /// <summary>Localized send contact card tooltip.</summary>
+    public string ComposerSendContactTooltip => this.Get(nameof(this.ComposerSendContactTooltip));
+
+    /// <summary>Localized send contact card modal title.</summary>
+    public string ComposerContactModalTitle => this.Get(nameof(this.ComposerContactModalTitle));
+
+    /// <summary>Localized screenshot toolbar tooltip.</summary>
+    public string ComposerScreenshotTooltip => this.Get(nameof(this.ComposerScreenshotTooltip));
+
+    /// <summary>Localized screenshot with window menu option.</summary>
+    public string ComposerScreenshotWithWindowMenu => this.Get(nameof(this.ComposerScreenshotWithWindowMenu));
+
+    /// <summary>Localized screenshot without window menu option.</summary>
+    public string ComposerScreenshotWithoutWindowMenu => this.Get(nameof(this.ComposerScreenshotWithoutWindowMenu));
+
+    /// <summary>Localized text formatting button tooltip.</summary>
+    public string ComposerFormatTextTooltip => this.Get(nameof(this.ComposerFormatTextTooltip));
+
+    /// <summary>Localized text formatting composer watermark.</summary>
+    public string ComposerFormatWatermark => this.Get(nameof(this.ComposerFormatWatermark));
+
+    /// <summary>Localized quick reply toolbar tooltip.</summary>
+    public string ComposerQuickReplyTooltip => this.Get(nameof(this.ComposerQuickReplyTooltip));
+
+    /// <summary>Localized more composer tools tooltip.</summary>
+    public string ComposerMoreToolsTooltip => this.Get(nameof(this.ComposerMoreToolsTooltip));
+
+    /// <summary>Localized create poll menu option.</summary>
+    public string ComposerCreatePollMenu => this.Get(nameof(this.ComposerCreatePollMenu));
+
+    /// <summary>Localized create reminder menu option.</summary>
+    public string ComposerCreateReminderMenu => this.Get(nameof(this.ComposerCreateReminderMenu));
+
+    /// <summary>Localized create note menu option.</summary>
+    public string ComposerCreateNoteMenu => this.Get(nameof(this.ComposerCreateNoteMenu));
+
+    /// <summary>Localized remove all pending attachments label.</summary>
+    public string ComposerRemoveAllAttachments => this.Get(nameof(this.ComposerRemoveAllAttachments));
+
+    /// <summary>Localized create poll modal title.</summary>
+    public string PollModalTitle => this.Get(nameof(this.PollModalTitle));
+
+    /// <summary>Localized poll question label.</summary>
+    public string PollQuestionLabel => this.Get(nameof(this.PollQuestionLabel));
+
+    /// <summary>Localized poll question placeholder.</summary>
+    public string PollQuestionPlaceholder => this.Get(nameof(this.PollQuestionPlaceholder));
+
+    /// <summary>Localized add poll option button.</summary>
+    public string PollAddOptionButton => this.Get(nameof(this.PollAddOptionButton));
+
+    /// <summary>Localized create poll submit button.</summary>
+    public string PollCreateButton => this.Get(nameof(this.PollCreateButton));
+
+    /// <summary>Localized quick reminder modal title.</summary>
+    public string BoardQuickReminderTitle => this.Get(nameof(this.BoardQuickReminderTitle));
+
+    /// <summary>Localized quick note modal title.</summary>
+    public string BoardQuickNoteTitle => this.Get(nameof(this.BoardQuickNoteTitle));
+
+    /// <summary>Localized contact card message prefix.</summary>
+    public string ContactCardPrefix => this.Get(nameof(this.ContactCardPrefix));
+
+    /// <summary>Localized poll message prefix.</summary>
+    public string PollMessagePrefix => this.Get(nameof(this.PollMessagePrefix));
+
+    /// <summary>Localized left rail contacts tooltip.</summary>
+    public string RailContactsTooltip => this.Get(nameof(this.RailContactsTooltip));
+
+    /// <summary>Localized friends list navigation label.</summary>
+    public string ContactsNavFriends => this.Get(nameof(this.ContactsNavFriends));
+
+    /// <summary>Localized joined groups navigation label.</summary>
+    public string ContactsNavGroups => this.Get(nameof(this.ContactsNavGroups));
+
+    /// <summary>Localized friend requests navigation label.</summary>
+    public string ContactsNavFriendRequests => this.Get(nameof(this.ContactsNavFriendRequests));
+
+    /// <summary>Localized group invitations navigation label.</summary>
+    public string ContactsNavGroupInvitations => this.Get(nameof(this.ContactsNavGroupInvitations));
+
+    /// <summary>Localized friends search placeholder.</summary>
+    public string ContactsSearchFriendsPlaceholder => this.Get(nameof(this.ContactsSearchFriendsPlaceholder));
+
+    /// <summary>Localized groups search placeholder.</summary>
+    public string ContactsSearchGroupsPlaceholder => this.Get(nameof(this.ContactsSearchGroupsPlaceholder));
+
+    /// <summary>Localized ascending name sort label.</summary>
+    public string ContactsSortNameAsc => this.Get(nameof(this.ContactsSortNameAsc));
+
+    /// <summary>Localized descending name sort label.</summary>
+    public string ContactsSortNameDesc => this.Get(nameof(this.ContactsSortNameDesc));
+
+    /// <summary>Localized newest-activity sort label.</summary>
+    public string ContactsSortActivityDesc => this.Get(nameof(this.ContactsSortActivityDesc));
+
+    /// <summary>Localized all filter option.</summary>
+    public string ContactsFilterAll => this.Get(nameof(this.ContactsFilterAll));
+
+    /// <summary>Localized message action label.</summary>
+    public string ContactsActionMessage => this.Get(nameof(this.ContactsActionMessage));
+
+    /// <summary>Localized view profile action label.</summary>
+    public string ContactsActionViewProfile => this.Get(nameof(this.ContactsActionViewProfile));
+
+    /// <summary>Localized remove friend action label.</summary>
+    public string ContactsActionRemoveFriend => this.Get(nameof(this.ContactsActionRemoveFriend));
+
+    /// <summary>Localized open group action label.</summary>
+    public string ContactsActionOpenGroup => this.Get(nameof(this.ContactsActionOpenGroup));
+
+    /// <summary>Localized leave group action label.</summary>
+    public string ContactsActionLeaveGroup => this.Get(nameof(this.ContactsActionLeaveGroup));
+
+    /// <summary>Localized empty friends list message.</summary>
+    public string ContactsFriendsEmptyText => this.Get(nameof(this.ContactsFriendsEmptyText));
+
+    /// <summary>Localized empty groups list message.</summary>
+    public string ContactsGroupsEmptyText => this.Get(nameof(this.ContactsGroupsEmptyText));
+
+    /// <summary>Localized accept button label.</summary>
+    public string ContactsAcceptButton => this.Get(nameof(this.ContactsAcceptButton));
+
+    /// <summary>Localized reject button label.</summary>
+    public string ContactsRejectButton => this.Get(nameof(this.ContactsRejectButton));
+
+    /// <summary>Localized cancel friend request button label.</summary>
+    public string ContactsCancelRequestButton => this.Get(nameof(this.ContactsCancelRequestButton));
+
+    /// <summary>Localized add friend button label.</summary>
+    public string ContactsAddFriendButton => this.Get(nameof(this.ContactsAddFriendButton));
+
+    /// <summary>Localized friend badge text.</summary>
+    public string ContactsFriendBadge => this.Get(nameof(this.ContactsFriendBadge));
+
+    /// <summary>Localized greeting input label.</summary>
+    public string ContactsGreetingLabel => this.Get(nameof(this.ContactsGreetingLabel));
+
+    /// <summary>Localized empty incoming requests message.</summary>
+    public string ContactsRequestsReceivedEmpty => this.Get(nameof(this.ContactsRequestsReceivedEmpty));
+
+    /// <summary>Localized empty outgoing requests message.</summary>
+    public string ContactsRequestsSentEmpty => this.Get(nameof(this.ContactsRequestsSentEmpty));
+
+    /// <summary>Localized empty group invitations message.</summary>
+    public string ContactsGroupInvitesEmpty => this.Get(nameof(this.ContactsGroupInvitesEmpty));
+
+    /// <summary>Localized strangers summary row title.</summary>
+    public string StrangersRowTitle => this.Get(nameof(this.StrangersRowTitle));
+
+    /// <summary>Localized strangers summary row subtitle.</summary>
+    public string StrangersRowSubtitle => this.Get(nameof(this.StrangersRowSubtitle));
+
+    /// <summary>Localized strangers filter pill label.</summary>
+    public string StrangersFilterPill => this.Get(nameof(this.StrangersFilterPill));
+
+    /// <summary>Localized stranger banner text when unconnected.</summary>
+    public string StrangerBannerNotInContacts => this.Get(nameof(this.StrangerBannerNotInContacts));
+
+    /// <summary>Localized stranger banner text for incoming request.</summary>
+    public string StrangerBannerIncomingRequest => this.Get(nameof(this.StrangerBannerIncomingRequest));
+
+    /// <summary>Localized stranger banner text for outgoing request.</summary>
+    public string StrangerBannerOutgoingRequest => this.Get(nameof(this.StrangerBannerOutgoingRequest));
+
+    /// <summary>Localized notice when a stranger blocks non-friend messages.</summary>
+    public string StrangerMessageBlockedNotice => this.Get(nameof(this.StrangerMessageBlockedNotice));
+
+    /// <summary>Localized allow-stranger-messages privacy toggle label.</summary>
+    public string SettingsAllowStrangerMessagesLabel => this.Get(nameof(this.SettingsAllowStrangerMessagesLabel));
+
+    /// <summary>Localized allow-stranger-messages privacy toggle hint.</summary>
+    public string SettingsAllowStrangerMessagesHint => this.Get(nameof(this.SettingsAllowStrangerMessagesHint));
+
+    /// <summary>Localized tooltip for opening the full-screen photo viewer.</summary>
+    public string PhotoViewerOpenTooltip => this.Get(nameof(this.PhotoViewerOpenTooltip));
+
+    /// <summary>Localized tooltip for zooming in on a photo.</summary>
+    public string PhotoViewerZoomInTooltip => this.Get(nameof(this.PhotoViewerZoomInTooltip));
+
+    /// <summary>Localized tooltip for zooming out on a photo.</summary>
+    public string PhotoViewerZoomOutTooltip => this.Get(nameof(this.PhotoViewerZoomOutTooltip));
+
+    /// <summary>Localized tooltip for resetting photo zoom to 100%.</summary>
+    public string PhotoViewerResetZoomTooltip => this.Get(nameof(this.PhotoViewerResetZoomTooltip));
+
+    /// <summary>Localized tooltip for rotating a photo 90 degrees.</summary>
+    public string PhotoViewerRotateTooltip => this.Get(nameof(this.PhotoViewerRotateTooltip));
+
+    /// <summary>Localized tooltip for copying the viewed image to clipboard.</summary>
+    public string PhotoViewerCopyTooltip => this.Get(nameof(this.PhotoViewerCopyTooltip));
+
+    /// <summary>Localized tooltip for saving the viewed image to disk.</summary>
+    public string PhotoViewerSaveTooltip => this.Get(nameof(this.PhotoViewerSaveTooltip));
+
+    /// <summary>Localized tooltip for the previous photo button.</summary>
+    public string PhotoViewerPrevTooltip => this.Get(nameof(this.PhotoViewerPrevTooltip));
+
+    /// <summary>Localized tooltip for the next photo button.</summary>
+    public string PhotoViewerNextTooltip => this.Get(nameof(this.PhotoViewerNextTooltip));
+
+    /// <summary>Localized tooltip for toggling the photo filmstrip sidebar.</summary>
+    public string PhotoViewerToggleFilmstripTooltip => this.Get(nameof(this.PhotoViewerToggleFilmstripTooltip));
+
+    /// <summary>Localized instruction banner displayed in the region screen snipping overlay.</summary>
+    public string SnipHintBannerText => this.Get(nameof(this.SnipHintBannerText));
+
+    /// <summary>Localized tooltip for drawing a rectangle annotation during snipping.</summary>
+    public string SnipDrawRectTooltip => this.Get(nameof(this.SnipDrawRectTooltip));
+
+    /// <summary>Localized tooltip for freehand drawing during snipping.</summary>
+    public string SnipDrawPenTooltip => this.Get(nameof(this.SnipDrawPenTooltip));
+
+    /// <summary>Localized tooltip for undoing the last snipping annotation.</summary>
+    public string SnipUndoTooltip => this.Get(nameof(this.SnipUndoTooltip));
+
+    /// <summary>Localized tooltip for saving the cropped snip image directly to a file.</summary>
+    public string SnipSaveTooltip => this.Get(nameof(this.SnipSaveTooltip));
+
+    /// <summary>Localized cancel button label in the screen snipping toolbar.</summary>
+    public string SnipCancelButton => this.Get(nameof(this.SnipCancelButton));
+
+    /// <summary>Localized attach button label in the screen snipping toolbar.</summary>
+    public string SnipConfirmButton => this.Get(nameof(this.SnipConfirmButton));
+
+    /// <summary>Localized omnichannel customer info drawer header title.</summary>
+    public string OmnichannelCustomerInfoHeaderTitle => this.Get(nameof(this.OmnichannelCustomerInfoHeaderTitle));
+
+    /// <summary>Localized tooltip for customer reply mode icon button.</summary>
+    public string PublicReplyModeTooltip => this.Get(nameof(this.PublicReplyModeTooltip));
+
+    /// <summary>Localized tooltip for internal note mode icon button.</summary>
+    public string InternalNoteModeTooltip => this.Get(nameof(this.InternalNoteModeTooltip));
+
+    /// <summary>Localized compact badge label when internal note mode is active.</summary>
+    public string InternalNoteActiveChip => this.Get(nameof(this.InternalNoteActiveChip));
+
+    /// <summary>Localized support status section header.</summary>
+    public string OmnichannelStatusHeader => this.Get(nameof(this.OmnichannelStatusHeader));
+
+    /// <summary>Localized open support status label.</summary>
+    public string OmnichannelStatusOpen => this.Get(nameof(this.OmnichannelStatusOpen));
+
+    /// <summary>Localized pending support status label.</summary>
+    public string OmnichannelStatusPending => this.Get(nameof(this.OmnichannelStatusPending));
+
+    /// <summary>Localized resolved support status label.</summary>
+    public string OmnichannelStatusResolved => this.Get(nameof(this.OmnichannelStatusResolved));
+
+    /// <summary>Localized unassigned agent label.</summary>
+    public string OmnichannelUnassignedLabel => this.Get(nameof(this.OmnichannelUnassignedLabel));
+
+    /// <summary>Localized assign-to-me action label.</summary>
+    public string OmnichannelAssignToMeButton => this.Get(nameof(this.OmnichannelAssignToMeButton));
+
+    /// <summary>Localized unassign agent action label.</summary>
+    public string OmnichannelUnassignButton => this.Get(nameof(this.OmnichannelUnassignButton));
+
+    /// <summary>Localized search placeholder in the agent assignee picker.</summary>
+    public string OmnichannelAssigneeSearchPlaceholder => this.Get(nameof(this.OmnichannelAssigneeSearchPlaceholder));
+
+    /// <summary>Localized online status hint for an assigned agent.</summary>
+    public string OmnichannelAssigneeOnlineHint => this.Get(nameof(this.OmnichannelAssigneeOnlineHint));
+
+    /// <summary>Localized offline status hint for an assigned agent.</summary>
+    public string OmnichannelAssigneeOfflineHint => this.Get(nameof(this.OmnichannelAssigneeOfflineHint));
+
+    /// <summary>Localized tooltip for copying customer handle.</summary>
+    public string OmnichannelCopyHandleTooltip => this.Get(nameof(this.OmnichannelCopyHandleTooltip));
+
+    /// <summary>Localized tooltip for editing customer profile info.</summary>
+    public string OmnichannelEditCustomerTooltip => this.Get(nameof(this.OmnichannelEditCustomerTooltip));
+
+    /// <summary>Localized placeholder for editing customer display name.</summary>
+    public string OmnichannelCustomerNamePlaceholder => this.Get(nameof(this.OmnichannelCustomerNamePlaceholder));
+
+    /// <summary>Localized placeholder for editing customer handle.</summary>
+    public string OmnichannelCustomerHandlePlaceholder => this.Get(nameof(this.OmnichannelCustomerHandlePlaceholder));
+
+    /// <summary>Localized add-tag button label.</summary>
+    public string OmnichannelAddTagButton => this.Get(nameof(this.OmnichannelAddTagButton));
+
+    /// <summary>Localized custom tag input placeholder.</summary>
+    public string OmnichannelCustomTagPlaceholder => this.Get(nameof(this.OmnichannelCustomTagPlaceholder));
+
+    /// <summary>Localized empty tags hint.</summary>
+    public string OmnichannelNoTagsHint => this.Get(nameof(this.OmnichannelNoTagsHint));
+
+    /// <summary>Localized remove-tag tooltip.</summary>
+    public string OmnichannelRemoveTagTooltip => this.Get(nameof(this.OmnichannelRemoveTagTooltip));
+
+    /// <summary>Localized preset VIP tag.</summary>
+    public string OmnichannelPresetTagVip => this.Get(nameof(this.OmnichannelPresetTagVip));
+
+    /// <summary>Localized preset Quote tag.</summary>
+    public string OmnichannelPresetTagQuote => this.Get(nameof(this.OmnichannelPresetTagQuote));
+
+    /// <summary>Localized preset Enterprise tag.</summary>
+    public string OmnichannelPresetTagEnterprise => this.Get(nameof(this.OmnichannelPresetTagEnterprise));
+
+    /// <summary>Localized preset Priority tag.</summary>
+    public string OmnichannelPresetTagPriority => this.Get(nameof(this.OmnichannelPresetTagPriority));
+
+    /// <summary>Localized preset Service Inquiry tag.</summary>
+    public string OmnichannelPresetTagServiceInquiry => this.Get(nameof(this.OmnichannelPresetTagServiceInquiry));
+
+    /// <summary>Localized preset Escalation tag.</summary>
+    public string OmnichannelPresetTagEscalation => this.Get(nameof(this.OmnichannelPresetTagEscalation));
+
+    /// <summary>Localized preset Contacted tag.</summary>
+    public string OmnichannelPresetTagCalled => this.Get(nameof(this.OmnichannelPresetTagCalled));
+
+    /// <summary>Localized tooltip for adding a quick reply template.</summary>
+    public string OmnichannelAddQuickReplyTooltip => this.Get(nameof(this.OmnichannelAddQuickReplyTooltip));
+
+    /// <summary>Localized tooltip for editing a quick reply template.</summary>
+    public string OmnichannelEditQuickReplyTooltip => this.Get(nameof(this.OmnichannelEditQuickReplyTooltip));
+
+    /// <summary>Localized tooltip for deleting a quick reply template.</summary>
+    public string OmnichannelDeleteQuickReplyTooltip => this.Get(nameof(this.OmnichannelDeleteQuickReplyTooltip));
+
+    /// <summary>Localized shortcut input placeholder for quick reply editor.</summary>
+    public string OmnichannelQuickReplyShortcutPlaceholder => this.Get(nameof(this.OmnichannelQuickReplyShortcutPlaceholder));
+
+    /// <summary>Localized title input placeholder for quick reply editor.</summary>
+    public string OmnichannelQuickReplyTitlePlaceholder => this.Get(nameof(this.OmnichannelQuickReplyTitlePlaceholder));
+
+    /// <summary>Localized content input placeholder for quick reply editor.</summary>
+    public string OmnichannelQuickReplyContentPlaceholder => this.Get(nameof(this.OmnichannelQuickReplyContentPlaceholder));
+
+    /// <summary>Localized search messages quick action label.</summary>
+    public string QuickActionSearchMessagesLabel => this.Get(nameof(this.QuickActionSearchMessagesLabel));
+
+    /// <summary>Localized organization-shared labels modal title.</summary>
+    public string ManageOrgLabelsModalTitle => this.Get(nameof(this.ManageOrgLabelsModalTitle));
+
+    /// <summary>Localized organization-shared labels subtitle.</summary>
+    public string OrgLabelsSubtitle => this.Get(nameof(this.OrgLabelsSubtitle));
+
+    /// <summary>Localized manage organization labels button label.</summary>
+    public string ManageOrgLabelsButton => this.Get(nameof(this.ManageOrgLabelsButton));
+
+    /// <summary>Localized assign colleague button label.</summary>
+    public string OmnichannelAssignButton => this.Get(nameof(this.OmnichannelAssignButton));
+
+    /// <summary>Localized unassign all agents button label.</summary>
+    public string OmnichannelUnassignAllButton => this.Get(nameof(this.OmnichannelUnassignAllButton));
+
+    /// <summary>Localized remove individual assignee tooltip.</summary>
+    public string OmnichannelRemoveAssigneeTooltip => this.Get(nameof(this.OmnichannelRemoveAssigneeTooltip));
+
+    /// <summary>Localized assign organization label button text.</summary>
+    public string OmnichannelAssignLabelButton => this.Get(nameof(this.OmnichannelAssignLabelButton));
+
+    /// <summary>Localized quick replies toolbar flyout header.</summary>
+    public string QuickReplyFlyoutTitle => this.Get(nameof(this.QuickReplyFlyoutTitle));
+
+    /// <summary>Localized search placeholder in quick replies toolbar flyout.</summary>
+    public string QuickReplySearchPlaceholder => this.Get(nameof(this.QuickReplySearchPlaceholder));
+
+    /// <summary>Localized empty state hint in quick replies toolbar flyout.</summary>
+    public string QuickReplyEmptyHint => this.Get(nameof(this.QuickReplyEmptyHint));
+
+    /// <summary>Localized mobile bottom tab label for Messages.</summary>
+    public string MobileTabMessages => this.Get(nameof(this.MobileTabMessages));
+
+    /// <summary>Localized mobile bottom tab label for Contacts.</summary>
+    public string MobileTabContacts => this.Get(nameof(this.MobileTabContacts));
+
+    /// <summary>Localized mobile bottom tab label for Omnichannel Support.</summary>
+    public string MobileTabSupport => this.Get(nameof(this.MobileTabSupport));
+
+    /// <summary>Localized mobile bottom tab label for Me.</summary>
+    public string MobileTabMe => this.Get(nameof(this.MobileTabMe));
+
+    /// <summary>Localized mobile Me hub item title for workspaces.</summary>
+    public string MobileMeWorkspaceTitle => this.Get(nameof(this.MobileMeWorkspaceTitle));
+
+    /// <summary>Localized mobile Me hub item subtitle for workspaces.</summary>
+    public string MobileMeWorkspaceSubtitle => this.Get(nameof(this.MobileMeWorkspaceSubtitle));
+
+    /// <summary>Localized mobile Me hub item title for labels.</summary>
+    public string MobileMeLabelsTitle => this.Get(nameof(this.MobileMeLabelsTitle));
+
+    /// <summary>Localized mobile Me hub item subtitle for labels.</summary>
+    public string MobileMeLabelsSubtitle => this.Get(nameof(this.MobileMeLabelsSubtitle));
+
+    /// <summary>Localized mobile Me hub item title for local storage.</summary>
+    public string MobileMeStorageTitle => this.Get(nameof(this.MobileMeStorageTitle));
+
+    /// <summary>Localized mobile Me hub item subtitle for local storage.</summary>
+    public string MobileMeStorageSubtitle => this.Get(nameof(this.MobileMeStorageSubtitle));
+
+    /// <summary>Localized mobile Me hub item title for message sync.</summary>
+    public string MobileMeSyncTitle => this.Get(nameof(this.MobileMeSyncTitle));
+
+    /// <summary>Localized mobile Me hub item subtitle for message sync.</summary>
+    public string MobileMeSyncSubtitle => this.Get(nameof(this.MobileMeSyncSubtitle));
+
+    /// <summary>Localized mobile Me hub item subtitle for account and security.</summary>
+    public string MobileMeAccountSubtitle => this.Get(nameof(this.MobileMeAccountSubtitle));
+
+    /// <summary>Localized mobile Me hub item subtitle for privacy.</summary>
+    public string MobileMePrivacySubtitle => this.Get(nameof(this.MobileMePrivacySubtitle));
+
+    /// <summary>Localized mobile Settings row label for switching account.</summary>
+    public string MobileSettingsSwitchAccount => this.Get(nameof(this.MobileSettingsSwitchAccount));
+
+    /// <summary>Localized mobile Settings logout button label.</summary>
+    public string MobileSettingsLogoutButton => this.Get(nameof(this.MobileSettingsLogoutButton));
+
+    /// <summary>Localized mobile composer tool grid label for Document.</summary>
+    public string MobileToolDocument => this.Get(nameof(this.MobileToolDocument));
+
+    /// <summary>Localized mobile composer tool grid label for Folder.</summary>
+    public string MobileToolFolder => this.Get(nameof(this.MobileToolFolder));
+
+    /// <summary>Localized mobile composer tool grid label for Reminder.</summary>
+    public string MobileToolReminder => this.Get(nameof(this.MobileToolReminder));
+
+    /// <summary>Localized mobile composer tool grid label for Poll.</summary>
+    public string MobileToolPoll => this.Get(nameof(this.MobileToolPoll));
+
+    /// <summary>Localized mobile composer tool grid label for Contact Card.</summary>
+    public string MobileToolContactCard => this.Get(nameof(this.MobileToolContactCard));
+
+    /// <summary>Localized mobile composer tool grid label for Note.</summary>
+    public string MobileToolNote => this.Get(nameof(this.MobileToolNote));
+
+    /// <summary>Localized mobile composer tool grid label for Quick Reply.</summary>
+    public string MobileToolQuickReply => this.Get(nameof(this.MobileToolQuickReply));
+
+    /// <summary>Localized mobile composer tool grid label for Text Formatting.</summary>
+    public string MobileToolFormat => this.Get(nameof(this.MobileToolFormat));
+
+    /// <summary>Localized mobile room details header title.</summary>
+    public string MobileDetailsInfoHeader => this.Get(nameof(this.MobileDetailsInfoHeader));
+
+    /// <summary>Localized quick action label for viewing a peer profile.</summary>
+    public string QuickActionViewProfileLabel => this.Get(nameof(this.QuickActionViewProfileLabel));
+
+    /// <summary>Localized tooltip for jumping from a shared link row to its source message.</summary>
+    public string JumpToSourceMessageTooltip => this.Get(nameof(this.JumpToSourceMessageTooltip));
+
+    /// <summary>Localized status label indicating an attachment is stored on Cloud.</summary>
+    public string AttachmentOnCloudStatus => this.Get(nameof(this.AttachmentOnCloudStatus));
+
+    /// <summary>Localized status label indicating an attachment is available locally on device.</summary>
+    public string AttachmentOnDeviceStatus => this.Get(nameof(this.AttachmentOnDeviceStatus));
+
+    /// <summary>Localized tooltip for opening the local folder containing an attachment.</summary>
+    public string AttachmentOpenFolderTooltip => this.Get(nameof(this.AttachmentOpenFolderTooltip));
+
+    /// <summary>Localized tooltip for downloading an attachment.</summary>
+    public string AttachmentDownloadTooltip => this.Get(nameof(this.AttachmentDownloadTooltip));
+
+    /// <summary>Localized delivery status pill text when a message is sent.</summary>
+    public string DeliveryPillSentLabel => this.Get(nameof(this.DeliveryPillSentLabel));
+
+    /// <summary>Localized delivery status pill text when a message has been seen.</summary>
+    public string DeliveryPillSeenLabel => this.Get(nameof(this.DeliveryPillSeenLabel));
+
+    /// <summary>Localized delivery status pill text while a message is sending.</summary>
+    public string DeliveryPillSendingLabel => this.Get(nameof(this.DeliveryPillSendingLabel));
 }

@@ -11,6 +11,9 @@ public interface IChatRoomService
     : IConnectionRoomBinder,
       IRoomLifecycleService,
       IRoomMessagingService,
-      IRoomSyncService
+      IRoomSyncService,
+      IConversationLabelService,
+      IRoomManagementService,
+      IContactRelationshipService
 {
 }

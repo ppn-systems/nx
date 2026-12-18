@@ -37,6 +37,10 @@ internal sealed class HostOptions
 
     public string? BootstrapOwnerPassword { get; init; }
 
+    public string SidecarPublicUrl { get; init; } = "http://localhost:57301";
+
+    public string? StorageTicketSecret { get; init; }
+
     public static HostOptions FromEnvironment()
     {
         ushort port = 57300;
@@ -76,6 +80,8 @@ internal sealed class HostOptions
             BootstrapOwnerEmail = ReadOptional("NX_BOOTSTRAP_OWNER_EMAIL"),
             BootstrapOwnerDisplayName = ReadOptional("NX_BOOTSTRAP_OWNER_NAME"),
             BootstrapOwnerPassword = ReadOptional("NX_BOOTSTRAP_OWNER_PASSWORD"),
+            SidecarPublicUrl = ReadOptional("NX_SIDECAR_PUBLIC_URL") ?? "http://localhost:57301",
+            StorageTicketSecret = ReadOptional("NX_STORAGE_TICKET_SECRET"),
         };
     }
 

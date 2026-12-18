@@ -19,4 +19,7 @@ public enum RoomListChangeKind : byte
 
     /// <summary>Room metadata (name, topic, or policy) was updated.</summary>
     MetadataUpdated = 4,
+
+    /// <summary>Room was deleted or archived by an owner/administrator.</summary>
+    RoomDeleted = 5,
 }

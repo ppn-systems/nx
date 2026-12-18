@@ -10,12 +10,15 @@ using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Realtime;
+using Nx.Abstractions.Storage;
 using Nx.Application.Internal;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
+using Nx.Contracts.Storage;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
+using Nx.Domain.Storage;
 
 namespace Nx.Application.Chat;
 
@@ -28,6 +31,8 @@ public sealed class RoomMessagingService : IRoomMessagingService
     private readonly IRoomTimelineStore _timelineStore;
     private readonly IMemberDirectoryReader _memberDirectory;
     private readonly IChatRealtimeNotifier _chatNotifier;
+    private readonly IStorageObjectStore? _storageStore;
+    private readonly IContactRelationshipStore? _contactStore;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
 
@@ -38,7 +43,9 @@ public sealed class RoomMessagingService : IRoomMessagingService
         IMemberDirectoryReader memberDirectory,
         IChatRealtimeNotifier chatNotifier,
         TimeProvider time,
-        ILogger logger)
+        ILogger logger,
+        IStorageObjectStore? storageStore = null,
+        IContactRelationshipStore? contactStore = null)
     {
         ArgumentNullException.ThrowIfNull(roomStore);
         ArgumentNullException.ThrowIfNull(timelineStore);
@@ -53,6 +60,8 @@ public sealed class RoomMessagingService : IRoomMessagingService
         _chatNotifier = chatNotifier;
         _time = time;
         _logger = logger;
+        _storageStore = storageStore;
+        _contactStore = contactStore;
     }
 
     /// <inheritdoc />
@@ -63,9 +72,10 @@ public sealed class RoomMessagingService : IRoomMessagingService
     {
         ArgumentNullException.ThrowIfNull(command);
 
+        bool hasAttachment = command.AttachmentObjectId is { IsEmpty: false };
         if (command.RoomId.IsEmpty
             || command.ClientMessageId == Guid.Empty
-            || !ChatDomainPolicy.IsValidMessageBody(command.Body)
+            || !ChatDomainPolicy.IsValidMessagePayload(command.Body, hasAttachment)
             || command.MentionIds.Count > ChatDomainPolicy.MaxMentionsPerMessage
             || (command.ReplyToMessageId is { } replyId && replyId.IsEmpty))
         {
@@ -105,6 +115,24 @@ public sealed class RoomMessagingService : IRoomMessagingService
             return new SendMessageResult { Status = OpStatus.Forbidden };
         }
 
+        if (room.Kind == RoomKind.Direct && _contactStore is not null)
+        {
+            MemberId? peerId = room.DirectLowMemberId == context.MemberId
+                ? room.DirectHighMemberId
+                : room.DirectLowMemberId;
+
+            if (peerId is { IsEmpty: false } recipientId)
+            {
+                bool allowed = await _contactStore
+                    .CanSendDirectMessageAsync(context.OrganizationId, context.MemberId, recipientId, ct)
+                    .ConfigureAwait(false);
+                if (!allowed)
+                {
+                    return new SendMessageResult { Status = OpStatus.Forbidden };
+                }
+            }
+        }
+
         if (command.MentionAll)
         {
             if (room.Kind == RoomKind.Direct)
@@ -140,6 +168,30 @@ public sealed class RoomMessagingService : IRoomMessagingService
             }
         }
 
+        StorageObjectRecord? attachmentObj = null;
+        if (command.AttachmentObjectId is { IsEmpty: false } attachmentId)
+        {
+            if (_storageStore is null)
+            {
+                return new SendMessageResult { Status = OpStatus.Invalid };
+            }
+
+            attachmentObj = await _storageStore
+                .GetObjectAsync(context.OrganizationId, attachmentId, ct)
+                .ConfigureAwait(false);
+            if (!StorageDomainPolicy.IsValidCommittedObject(
+                    attachmentObj,
+                    StorageObjectPurpose.ChatAttachment,
+                    command.RoomId))
+            {
+                return new SendMessageResult { Status = OpStatus.Invalid };
+            }
+        }
+
+        string effectiveBody = string.IsNullOrWhiteSpace(command.Body) && attachmentObj is not null
+            ? attachmentObj.OriginalFileName
+            : (command.Body ?? string.Empty);
+
         ChatStoreAppendRequest request = new()
         {
             RoomId = command.RoomId,
@@ -148,10 +200,16 @@ public sealed class RoomMessagingService : IRoomMessagingService
             ClientMessageId = command.ClientMessageId,
             Kind = MessageKind.User,
             ReplyToMessageId = command.ReplyToMessageId,
-            Body = command.Body,
+            Body = effectiveBody,
             MentionIds = validatedMentions,
             MentionAll = command.MentionAll,
             NowUtc = _time.GetUtcNow(),
+            AttachmentObjectId = attachmentObj?.Id,
+            AttachmentFileName = attachmentObj?.OriginalFileName ?? string.Empty,
+            AttachmentContentType = attachmentObj?.ContentType ?? string.Empty,
+            AttachmentSizeBytes = attachmentObj?.SizeBytes ?? 0L,
+            AttachmentWidth = attachmentObj?.ImageWidth ?? 0,
+            AttachmentHeight = attachmentObj?.ImageHeight ?? 0,
         };
 
         ChatStoreAppendResult appendResult = await _timelineStore

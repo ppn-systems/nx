@@ -57,4 +57,28 @@ public sealed record MessageRecord
 
     /// <summary>UTC timestamp of recall/removal, or <see langword="null"/>.</summary>
     public DateTimeOffset? RecalledAt { get; init; }
+
+    /// <summary>UTC timestamp when pinned, or <see langword="null"/>.</summary>
+    public DateTimeOffset? PinnedAt { get; init; }
+
+    /// <summary>UTC expiration timestamp for disappearing messages, or <see langword="null"/>.</summary>
+    public DateTimeOffset? ExpiresAt { get; init; }
+
+    /// <summary>Committed S3 attachment object identifier, or <see langword="null"/>.</summary>
+    public StorageObjectId? AttachmentObjectId { get; init; }
+
+    /// <summary>Original attachment file name.</summary>
+    public string AttachmentFileName { get; init; } = string.Empty;
+
+    /// <summary>Attachment MIME content type.</summary>
+    public string AttachmentContentType { get; init; } = string.Empty;
+
+    /// <summary>Attachment byte size.</summary>
+    public long AttachmentSizeBytes { get; init; }
+
+    /// <summary>Attachment image pixel width.</summary>
+    public int AttachmentWidth { get; init; }
+
+    /// <summary>Attachment image pixel height.</summary>
+    public int AttachmentHeight { get; init; }
 }

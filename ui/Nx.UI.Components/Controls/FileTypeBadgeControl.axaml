@@ -1,0 +1,50 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Nx.UI.Components.Controls.FileTypeBadgeControl"
+             Width="38"
+             Height="42">
+    <Border x:Name="BadgeBorder"
+            Width="38"
+            Height="42"
+            CornerRadius="6"
+            ClipToBounds="True">
+        <Grid>
+            <!-- Folded Top-Right Dog-Ear Corner -->
+            <Path Data="M 0,0 L 11,11 L 0,11 Z"
+                  Fill="#44FFFFFF"
+                  Width="11"
+                  Height="11"
+                  HorizontalAlignment="Right"
+                  VerticalAlignment="Top" />
+
+            <PathIcon x:Name="ImageIcon"
+                      Data="{DynamicResource Nx.Icon.ImageLandscape}"
+                      Width="18"
+                      Height="18"
+                      Foreground="#FFFFFF"
+                      HorizontalAlignment="Center"
+                      VerticalAlignment="Center"
+                      Margin="0,3,0,0"
+                      IsVisible="False" />
+
+            <PathIcon x:Name="PlayIcon"
+                      Data="{DynamicResource Nx.Icon.Play}"
+                      Width="16"
+                      Height="16"
+                      Foreground="#FFFFFF"
+                      HorizontalAlignment="Center"
+                      VerticalAlignment="Center"
+                      Margin="0,3,0,0"
+                      IsVisible="False" />
+
+            <TextBlock x:Name="BadgeLabel"
+                       FontSize="10.5"
+                       FontWeight="Bold"
+                       Foreground="#FFFFFF"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"
+                       Margin="0,4,0,0"
+                       TextAlignment="Center" />
+        </Grid>
+    </Border>
+</UserControl>

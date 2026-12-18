@@ -62,21 +62,4 @@ public sealed record PinnedServerEndpoint
                     $"{upper[..4]}-{upper[4..8]}-{upper[8..12]}-{upper[12..16]}-{upper[16..20]}-{upper[20..24]}");
         }
     }
-
-    /// <summary>Shortened hex preview (<c>abcd1234…ef567890</c>) for UI display.</summary>
-    public string ShortPublicKeyHex
-    {
-        get
-        {
-            if (string.IsNullOrWhiteSpace(this.ServerPublicKeyHex))
-            {
-                return string.Empty;
-            }
-
-            string trimmed = this.ServerPublicKeyHex.Trim().ToLowerInvariant();
-            return trimmed.Length < 16
-                ? trimmed
-                : string.Create(CultureInfo.InvariantCulture, $"{trimmed[..8]}…{trimmed[^8..]}");
-        }
-    }
 }

@@ -25,7 +25,7 @@
         <Border IsVisible="{Binding IsNotificationToastVisible}"
                 HorizontalAlignment="Right"
                 VerticalAlignment="Top"
-                Margin="0,18,18,0"
+                Margin="16,18,16,0"
                 MaxWidth="360"
                 CornerRadius="12"
                 Background="{DynamicResource Nx.SurfaceRaised}"
@@ -82,8 +82,9 @@
         <!-- Full-Window Idle/Manual Workspace Lock Overlay -->
         <Border IsVisible="{Binding IsWorkspaceLocked}"
                 Background="{DynamicResource Nx.Surface}">
-            <Border Width="420"
-                    HorizontalAlignment="Center"
+            <Border MaxWidth="420"
+                    Margin="16"
+                    HorizontalAlignment="Stretch"
                     VerticalAlignment="Center"
                     Background="{DynamicResource Nx.SurfaceRaised}"
                     BorderBrush="{DynamicResource Nx.BorderStrong}"

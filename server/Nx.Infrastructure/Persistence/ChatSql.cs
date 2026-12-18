@@ -3,22 +3,44 @@
 
 namespace Nx.Infrastructure.Persistence;
 
-internal static class ChatSql
+internal static partial class ChatSql
 {
-    internal const string GetRoom = """
-        SELECT organization_id, id, kind, name, topic, dm_low, dm_high, last_seq, meta_ver, member_count, post_policy, managed_source, legal_hold, created_by, created_at, archived_at
+    private const string RoomColumns = """
+        organization_id, id, kind, name, topic, dm_low, dm_high, last_seq, meta_ver, member_count, post_policy, managed_source, created_by, created_at, archived_at,
+               avatar_object_id, member_permissions, highlight_admin_messages, allow_new_member_history, disappearing_seconds
+        """;
+
+    private const string RoomMemberColumns = """
+        organization_id, room_id, member_id, role, joined_at, joined_seq, last_read_seq, mention_count, notify_level, muted_until,
+               is_pinned, pinned_at, is_hidden, cleared_before_seq
+        """;
+
+    private const string MessageColumns = """
+        organization_id, id, room_id, seq, mod_seq, sender_id, client_msg_id, kind, reply_to_message_id, body, mention_all, created_at, edited_at, recalled_at,
+               pinned_at, expires_at, attachment_object_id, attachment_file_name, attachment_content_type, attachment_size_bytes, attachment_width, attachment_height
+        """;
+
+    private const string MessageDeltaColumns = """
+        organization_id, id, room_id, seq, mod_seq, sender_id, client_msg_id, kind, reply_to_message_id,
+               CASE WHEN recalled_at IS NOT NULL THEN NULL ELSE body END AS body,
+               mention_all, created_at, edited_at, recalled_at,
+               pinned_at, expires_at, attachment_object_id, attachment_file_name, attachment_content_type, attachment_size_bytes, attachment_width, attachment_height
+        """;
+
+    internal const string GetRoom = $"""
+        SELECT {RoomColumns}
         FROM room
         WHERE organization_id = $1 AND id = $2;
         """;
 
-    internal const string GetRoomMember = """
-        SELECT organization_id, room_id, member_id, role, joined_at, joined_seq, last_read_seq, mention_count, notify_level, muted_until
+    internal const string GetRoomMember = $"""
+        SELECT {RoomMemberColumns}
         FROM room_member
         WHERE organization_id = $1 AND room_id = $2 AND member_id = $3;
         """;
 
-    internal const string ListRoomMembers = """
-        SELECT organization_id, room_id, member_id, role, joined_at, joined_seq, last_read_seq, mention_count, notify_level, muted_until
+    internal const string ListRoomMembers = $"""
+        SELECT {RoomMemberColumns}
         FROM room_member
         WHERE organization_id = $1 AND room_id = $2;
         """;
@@ -29,23 +51,23 @@ internal static class ChatSql
         WHERE organization_id = $1 AND member_id = $2;
         """;
 
-    internal const string TryInsertDirectRoom = """
+    internal const string TryInsertDirectRoom = $"""
         INSERT INTO room (organization_id, id, kind, dm_low, dm_high, last_seq, meta_ver, member_count, post_policy, legal_hold, created_by, created_at)
         VALUES ($1, $2, 1, $3, $4, 0, 1, 2, 0, false, $5, $6)
         ON CONFLICT (organization_id, dm_low, dm_high) WHERE kind = 1 DO NOTHING
-        RETURNING organization_id, id, kind, name, topic, dm_low, dm_high, last_seq, meta_ver, member_count, post_policy, managed_source, legal_hold, created_by, created_at, archived_at;
+        RETURNING {RoomColumns};
         """;
 
-    internal const string GetDirectRoomByPair = """
-        SELECT organization_id, id, kind, name, topic, dm_low, dm_high, last_seq, meta_ver, member_count, post_policy, managed_source, legal_hold, created_by, created_at, archived_at
+    internal const string GetDirectRoomByPair = $"""
+        SELECT {RoomColumns}
         FROM room
         WHERE organization_id = $1 AND kind = 1 AND dm_low = $2 AND dm_high = $3;
         """;
 
-    internal const string InsertChannel = """
+    internal const string InsertChannel = $"""
         INSERT INTO room (organization_id, id, kind, name, topic, last_seq, meta_ver, member_count, post_policy, managed_source, legal_hold, created_by, created_at)
         VALUES ($1, $2, $3, $4, $5, 0, $6, $7, $8, $9, false, $10, $11)
-        RETURNING organization_id, id, kind, name, topic, dm_low, dm_high, last_seq, meta_ver, member_count, post_policy, managed_source, legal_hold, created_by, created_at, archived_at;
+        RETURNING {RoomColumns};
         """;
 
     internal const string InsertRoomMemberOnConflictDoNothing = """
@@ -80,14 +102,14 @@ internal static class ChatSql
         WHERE organization_id = $1 AND id = $2;
         """;
 
-    internal const string FindMessageByIdempotency = """
-        SELECT organization_id, id, room_id, seq, mod_seq, sender_id, client_msg_id, kind, reply_to_message_id, body, mention_all, created_at, edited_at, recalled_at
+    internal const string FindMessageByIdempotency = $"""
+        SELECT {MessageColumns}
         FROM message
         WHERE organization_id = $1 AND sender_id = $2 AND client_msg_id = $3;
         """;
 
     internal const string LockRoomForSend = """
-        SELECT kind, last_seq, post_policy, archived_at
+        SELECT kind, last_seq, post_policy, archived_at, member_permissions, disappearing_seconds
         FROM room
         WHERE organization_id = $1 AND id = $2
         FOR UPDATE;
@@ -107,8 +129,11 @@ internal static class ChatSql
         """;
 
     internal const string InsertMessage = """
-        INSERT INTO message (organization_id, id, room_id, seq, mod_seq, sender_id, client_msg_id, kind, reply_to_message_id, body, mention_all, created_at)
-        VALUES ($1, $2, $3, $4, $4, $5, $6, $7, $8, $9, $10, $11);
+        INSERT INTO message (
+            organization_id, id, room_id, seq, mod_seq, sender_id, client_msg_id, kind, reply_to_message_id,
+            body, mention_all, created_at, expires_at, attachment_object_id, attachment_file_name,
+            attachment_content_type, attachment_size_bytes, attachment_width, attachment_height)
+        VALUES ($1, $2, $3, $4, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18);
         """;
 
     internal const string InsertMessageMention = """
@@ -192,11 +217,39 @@ internal static class ChatSql
                          AND m.sender_id <> rm.member_id
                        LIMIT 100
                    ) all_sub
-               ) AS all_mentions_capped
+               ) AS all_mentions_capped,
+               r.avatar_object_id,
+               rm.is_pinned,
+               rm.muted_until,
+               rm.is_hidden,
+               r.member_permissions,
+               r.highlight_admin_messages,
+               r.allow_new_member_history,
+               r.disappearing_seconds,
+               (
+                   SELECT pm.id
+                   FROM message pm
+                   WHERE pm.organization_id = rm.organization_id
+                     AND pm.room_id = rm.room_id
+                     AND pm.pinned_at IS NOT NULL
+                     AND pm.recalled_at IS NULL
+                   ORDER BY pm.pinned_at DESC, pm.seq DESC
+                   LIMIT 1
+               ) AS pinned_message_id,
+               coalesce((
+                   SELECT pm.body
+                   FROM message pm
+                   WHERE pm.organization_id = rm.organization_id
+                     AND pm.room_id = rm.room_id
+                     AND pm.pinned_at IS NOT NULL
+                     AND pm.recalled_at IS NULL
+                   ORDER BY pm.pinned_at DESC, pm.seq DESC
+                   LIMIT 1
+               ), '') AS pinned_message_preview
         FROM room_member rm
         JOIN room r ON r.organization_id = rm.organization_id AND r.id = rm.room_id
         WHERE rm.organization_id = $1 AND rm.member_id = $2 AND r.archived_at IS NULL
-        ORDER BY r.last_seq DESC, rm.room_id ASC;
+        ORDER BY rm.is_pinned DESC, r.last_seq DESC, rm.room_id ASC;
         """;
 
     internal const string GetRoomHeadSeq = """
@@ -205,32 +258,29 @@ internal static class ChatSql
         WHERE organization_id = $1 AND id = $2;
         """;
 
-    internal const string SyncRoomDelta = """
-        SELECT organization_id, id, room_id, seq, mod_seq, sender_id, client_msg_id, kind, reply_to_message_id,
-               CASE WHEN recalled_at IS NOT NULL THEN NULL ELSE body END AS body,
-               mention_all, created_at, edited_at, recalled_at
+    internal const string SyncRoomDelta = $"""
+        SELECT {MessageDeltaColumns}
         FROM message
         WHERE organization_id = $1 AND room_id = $2 AND mod_seq > $3
+          AND (expires_at IS NULL OR expires_at > now())
         ORDER BY mod_seq ASC
         LIMIT $4;
         """;
 
-    internal const string GetNewestRoomMessages = """
-        SELECT organization_id, id, room_id, seq, mod_seq, sender_id, client_msg_id, kind, reply_to_message_id,
-               CASE WHEN recalled_at IS NOT NULL THEN NULL ELSE body END AS body,
-               mention_all, created_at, edited_at, recalled_at
+    internal const string GetNewestRoomMessages = $"""
+        SELECT {MessageDeltaColumns}
         FROM message
         WHERE organization_id = $1 AND room_id = $2
+          AND (expires_at IS NULL OR expires_at > now())
         ORDER BY seq DESC
         LIMIT $3;
         """;
 
-    internal const string GetRoomHistoryBefore = """
-        SELECT organization_id, id, room_id, seq, mod_seq, sender_id, client_msg_id, kind, reply_to_message_id,
-               CASE WHEN recalled_at IS NOT NULL THEN NULL ELSE body END AS body,
-               mention_all, created_at, edited_at, recalled_at
+    internal const string GetRoomHistoryBefore = $"""
+        SELECT {MessageDeltaColumns}
         FROM message
         WHERE organization_id = $1 AND room_id = $2 AND seq < $3
+          AND (expires_at IS NULL OR expires_at > now())
         ORDER BY seq DESC
         LIMIT $4;
         """;
@@ -241,5 +291,221 @@ internal static class ChatSql
         WHERE organization_id = $1
         ORDER BY due_at ASC, id ASC
         LIMIT $2;
+        """;
+
+    internal const string ListMemberConversationLabels = """
+        SELECT organization_id, member_id, id, name, color_index, sort_order, updated_at
+        FROM conversation_label
+        WHERE organization_id = $1 AND member_id = $2
+        ORDER BY sort_order ASC, name ASC, id ASC;
+        """;
+
+    internal const string ListMemberLabelRooms = """
+        SELECT label_id, room_id
+        FROM conversation_room_label
+        WHERE organization_id = $1 AND member_id = $2
+        ORDER BY assigned_at ASC, room_id ASC;
+        """;
+
+    internal const string CountMemberConversationLabels = """
+        SELECT count(*)::integer
+        FROM conversation_label
+        WHERE organization_id = $1 AND member_id = $2;
+        """;
+
+    internal const string InsertConversationLabel = """
+        INSERT INTO conversation_label (organization_id, member_id, id, name, color_index, sort_order, updated_at)
+        VALUES ($1, $2, $3, $4, $5, $6, $7);
+        """;
+
+    internal const string UpdateConversationLabel = """
+        UPDATE conversation_label
+        SET name = $4, color_index = $5, sort_order = $6, updated_at = $7
+        WHERE organization_id = $1 AND member_id = $2 AND id = $3;
+        """;
+
+    internal const string DeleteConversationLabelRooms = """
+        DELETE FROM conversation_room_label
+        WHERE organization_id = $1 AND member_id = $2 AND label_id = $3;
+        """;
+
+    internal const string InsertConversationLabelRooms = """
+        INSERT INTO conversation_room_label (organization_id, member_id, label_id, room_id, assigned_at)
+        SELECT $1, $2, $3, rm.room_id, $5
+        FROM room_member rm
+        WHERE rm.organization_id = $1
+          AND rm.member_id = $2
+          AND rm.room_id = ANY($4)
+        ON CONFLICT (organization_id, member_id, label_id, room_id) DO NOTHING;
+        """;
+
+    internal const string DeleteConversationLabel = """
+        DELETE FROM conversation_label
+        WHERE organization_id = $1 AND member_id = $2 AND id = $3;
+        """;
+
+    internal const string DeleteRoomConversationLabels = """
+        DELETE FROM conversation_room_label
+        WHERE organization_id = $1 AND member_id = $2 AND room_id = $3;
+        """;
+
+    internal const string InsertRoomConversationLabels = """
+        INSERT INTO conversation_room_label (organization_id, member_id, label_id, room_id, assigned_at)
+        SELECT $1, $2, cl.id, $3, $5
+        FROM conversation_label cl
+        WHERE cl.organization_id = $1
+          AND cl.member_id = $2
+          AND cl.id = ANY($4)
+        ON CONFLICT (organization_id, member_id, label_id, room_id) DO NOTHING;
+        """;
+
+    internal const string ListRoomMemberSummaries = """
+        SELECT rm.member_id, m.display_name, rm.role, m.avatar_object_id, rm.joined_at
+        FROM room_member rm
+        INNER JOIN member m
+            ON m.organization_id = rm.organization_id AND m.id = rm.member_id
+        WHERE rm.organization_id = $1 AND rm.room_id = $2
+        ORDER BY rm.role DESC, m.display_name ASC;
+        """;
+
+    internal const string UpdateRoomMemberRole = """
+        UPDATE room_member
+        SET role = $4
+        WHERE organization_id = $1 AND room_id = $2 AND member_id = $3
+        RETURNING member_id;
+        """;
+
+    internal const string UpdateRoomProfile = $"""
+        UPDATE room
+        SET name = $3,
+            topic = $4,
+            avatar_object_id = $5,
+            meta_ver = meta_ver + 1
+        WHERE organization_id = $1 AND id = $2 AND archived_at IS NULL
+        RETURNING {RoomColumns};
+        """;
+
+    internal const string UpdateRoomManagement = $"""
+        UPDATE room
+        SET member_permissions = $3,
+            highlight_admin_messages = $4,
+            allow_new_member_history = $5,
+            disappearing_seconds = $6,
+            post_policy = $7,
+            meta_ver = meta_ver + 1
+        WHERE organization_id = $1 AND id = $2 AND archived_at IS NULL
+        RETURNING {RoomColumns};
+        """;
+
+    internal const string ArchiveRoom = """
+        UPDATE room
+        SET archived_at = $3, meta_ver = meta_ver + 1
+        WHERE organization_id = $1 AND id = $2 AND archived_at IS NULL
+        RETURNING id;
+        """;
+
+    internal const string UpdateRoomPreference = """
+        UPDATE room_member
+        SET is_pinned = $4,
+            pinned_at = $5,
+            muted_until = $6,
+            is_hidden = $7
+        WHERE organization_id = $1 AND room_id = $2 AND member_id = $3
+        RETURNING member_id;
+        """;
+
+    internal const string ClearRoomHistory = """
+        UPDATE room_member
+        SET cleared_before_seq = GREATEST(cleared_before_seq, $4)
+        WHERE organization_id = $1 AND room_id = $2 AND member_id = $3
+        RETURNING member_id;
+        """;
+
+    internal const string SetMessagePinned = $"""
+        UPDATE message
+        SET pinned_at = $4,
+            pinned_by = $5,
+            mod_seq = $6
+        WHERE organization_id = $1 AND room_id = $2 AND id = $3 AND recalled_at IS NULL
+        RETURNING {MessageColumns};
+        """;
+
+    internal const string SearchRoomMessages = """
+        SELECT m.organization_id, m.id, m.room_id, m.seq, m.mod_seq, m.sender_id, m.client_msg_id, m.kind, m.reply_to_message_id, m.body, m.mention_all, m.created_at, m.edited_at, m.recalled_at,
+               m.pinned_at, m.expires_at, m.attachment_object_id, m.attachment_file_name, m.attachment_content_type, m.attachment_size_bytes, m.attachment_width, m.attachment_height
+        FROM message m
+        INNER JOIN room_member rm
+            ON rm.organization_id = m.organization_id AND rm.room_id = m.room_id AND rm.member_id = $3
+        WHERE m.organization_id = $1
+          AND m.room_id = $2
+          AND m.recalled_at IS NULL
+          AND m.kind = 0
+          AND m.seq > rm.cleared_before_seq
+          AND (m.expires_at IS NULL OR m.expires_at > now())
+          AND ($4 = '' OR m.search_tsv @@ plainto_tsquery('nx_vi', $4) OR lower(nx_unaccent(coalesce(m.attachment_file_name, ''))) LIKE '%' || lower(nx_unaccent($4)) || '%')
+          AND ($5::uuid IS NULL OR m.sender_id = $5)
+          AND ($6::timestamptz IS NULL OR m.created_at >= $6)
+          AND ($7::timestamptz IS NULL OR m.created_at <= $7)
+        ORDER BY m.seq DESC
+        LIMIT $8;
+        """;
+
+    internal const string ListMutualGroups = """
+        SELECT r.id,
+               r.kind,
+               coalesce(r.name, '') AS room_name,
+               coalesce(r.topic, '') AS room_topic,
+               r.last_seq,
+               r.meta_ver,
+               r.member_count,
+               rm_self.role,
+               rm_self.last_read_seq,
+               rm_self.mention_count,
+               r.avatar_object_id,
+               rm_self.is_pinned,
+               rm_self.muted_until,
+               rm_self.is_hidden,
+               r.member_permissions,
+               r.highlight_admin_messages,
+               r.allow_new_member_history,
+               r.disappearing_seconds
+        FROM room r
+        INNER JOIN room_member rm_self
+            ON rm_self.organization_id = r.organization_id AND rm_self.room_id = r.id AND rm_self.member_id = $2
+        INNER JOIN room_member rm_peer
+            ON rm_peer.organization_id = r.organization_id AND rm_peer.room_id = r.id AND rm_peer.member_id = $3
+        WHERE r.organization_id = $1
+          AND r.archived_at IS NULL
+          AND r.kind <> 1
+        ORDER BY r.last_seq DESC, r.id ASC;
+        """;
+
+    internal const string ListRoomBoardItems = """
+        SELECT b.organization_id, b.id, b.room_id, b.author_id, m.display_name, b.kind, b.title, b.content, b.due_at, b.is_pinned, b.created_at, b.updated_at
+        FROM room_board_item b
+        INNER JOIN member m
+            ON m.organization_id = b.organization_id AND m.id = b.author_id
+        WHERE b.organization_id = $1 AND b.room_id = $2
+        ORDER BY b.is_pinned DESC, b.updated_at DESC, b.id DESC;
+        """;
+
+    internal const string UpsertRoomBoardItem = """
+        INSERT INTO room_board_item (organization_id, id, room_id, author_id, kind, title, content, due_at, is_pinned, created_at, updated_at)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+        ON CONFLICT (organization_id, id) DO UPDATE SET
+            kind = EXCLUDED.kind,
+            title = EXCLUDED.title,
+            content = EXCLUDED.content,
+            due_at = EXCLUDED.due_at,
+            is_pinned = EXCLUDED.is_pinned,
+            updated_at = EXCLUDED.updated_at
+        WHERE room_board_item.room_id = EXCLUDED.room_id
+        RETURNING organization_id, id, room_id, author_id, kind, title, content, due_at, is_pinned, created_at, updated_at;
+        """;
+
+    internal const string DeleteRoomBoardItem = """
+        DELETE FROM room_board_item
+        WHERE organization_id = $1 AND room_id = $2 AND id = $3
+        RETURNING id;
         """;
 }

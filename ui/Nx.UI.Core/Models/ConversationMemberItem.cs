@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using Nx.Contracts.Chat;
 
 namespace Nx.UI.Core.Models;
 
@@ -19,9 +20,18 @@ public sealed record ConversationMemberItem
     /// <summary>Role label (e.g. <c>Chủ phòng</c>, <c>Điều phối</c>, <c>Thành viên</c>).</summary>
     public string RoleLabel { get; init; } = string.Empty;
 
+    /// <summary>Room member role.</summary>
+    public RoomMemberRole Role { get; init; } = RoomMemberRole.Member;
+
     /// <summary>Whether the member is currently active/online.</summary>
     public bool IsOnline { get; init; }
 
     /// <summary>Deterministic avatar palette index (<c>0..5</c>).</summary>
     public int AvatarColorIndex { get; init; }
+
+    /// <summary>S3-backed avatar object identifier.</summary>
+    public Guid AvatarObjectId { get; init; }
+
+    /// <summary>Cached avatar image bytes, if available.</summary>
+    public byte[]? AvatarBytes { get; init; }
 }

@@ -9,8 +9,7 @@ namespace Nx.UI.ViewModels.Timeline;
 public sealed class DateSeparatorEntryViewModel : TimelineEntryViewModel
 {
     /// <summary>Initializes a new <see cref="DateSeparatorEntryViewModel"/>.</summary>
-    public DateSeparatorEntryViewModel(string entryKey, string label)
-        : base(entryKey) => this.Label = label;
+    public DateSeparatorEntryViewModel(string label) => this.Label = label;
 
     /// <summary>Localized date header text.</summary>
     public string Label { get; }

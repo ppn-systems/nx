@@ -47,4 +47,28 @@ public sealed record MemberRecord
 
     /// <summary>Creation timestamp (UTC).</summary>
     public DateTimeOffset CreatedAt { get; init; }
+
+    /// <summary>S3-backed avatar object identifier.</summary>
+    public StorageObjectId? AvatarObjectId { get; init; }
+
+    /// <summary>S3-backed cover image object identifier.</summary>
+    public StorageObjectId? CoverObjectId { get; init; }
+
+    /// <summary>Optional business description or bio.</summary>
+    public string BioDescription { get; init; } = string.Empty;
+
+    /// <summary>Optional self-reported gender.</summary>
+    public MemberGender Gender { get; init; }
+
+    /// <summary>Optional day of birth (<c>1..31</c>) or <c>0</c>.</summary>
+    public byte BirthDay { get; init; }
+
+    /// <summary>Optional month of birth (<c>1..12</c>) or <c>0</c>.</summary>
+    public byte BirthMonth { get; init; }
+
+    /// <summary>Optional year of birth or <c>0</c>.</summary>
+    public short BirthYear { get; init; }
+
+    /// <summary>Optional phone number.</summary>
+    public string PhoneNumber { get; init; } = string.Empty;
 }

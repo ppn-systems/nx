@@ -10,7 +10,9 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Microsoft.Extensions.Time.Testing;
+using Nx.Contracts.Common;
 using Nx.UI.Components.Behaviors;
+using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
 using Nx.UI.Core.Preferences;
@@ -293,10 +295,41 @@ public sealed class SettingsViewModelTests
                 shell.UnlockWorkspaceCommand.Execute(null);
                 Assert.False(shell.IsWorkspaceLocked);
 
+                // 2b. Account & Security: Password validation & ChangeOwnPasswordAsync wiring.
+                shell.Settings.CurrentPasswordInput = "initial-secret";
+                shell.Settings.NewPasswordInput = "short";
+                shell.Settings.ConfirmNewPasswordInput = "short";
+                await shell.Settings.ChangePasswordCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.False(shell.Settings.IsPasswordChangeSucceeded);
+                Assert.True(shell.Settings.HasPasswordChangeFeedback);
+
+                shell.Settings.NewPasswordInput = "NewStrongPass123!";
+                shell.Settings.ConfirmNewPasswordInput = "Mismatch123!";
+                await shell.Settings.ChangePasswordCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.False(shell.Settings.IsPasswordChangeSucceeded);
+
+                shell.Settings.ConfirmNewPasswordInput = "NewStrongPass123!";
+                shell.Settings.RevokeOtherSessionsOnPasswordChange = true;
+                await shell.Settings.ChangePasswordCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.True(shell.Settings.IsPasswordChangeSucceeded);
+                Assert.Equal(string.Empty, shell.Settings.CurrentPasswordInput);
+                Assert.Equal(string.Empty, shell.Settings.NewPasswordInput);
+                Assert.Equal(string.Empty, shell.Settings.ConfirmNewPasswordInput);
+                Assert.True(activeSession.LastPasswordChangeRevokedOthers);
+
+                // Old password is now rejected.
+                shell.Settings.CurrentPasswordInput = "initial-secret";
+                shell.Settings.NewPasswordInput = "AnotherStrongPass123!";
+                shell.Settings.ConfirmNewPasswordInput = "AnotherStrongPass123!";
+                await shell.Settings.ChangePasswordCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.False(shell.Settings.IsPasswordChangeSucceeded);
+
                 // 3. Privacy: ShowOnlineStatus, SendReadReceipts, SendTypingIndicator.
+                Assert.True(shell.ShowSelfOnlineStatus);
                 shell.Settings.ShowOnlineStatus = false;
+                Assert.False(shell.ShowSelfOnlineStatus);
                 Assert.False(shell.ActiveWorkspace!.ShowSelfOnlineStatus);
-                Assert.Contains(shell.ActiveWorkspace.ActiveRoomMembers, static m => !m.IsOnline);
+                Assert.Contains(shell.ActiveWorkspace.DetailedRoomMembers, static m => !m.IsOnline);
 
                 int readsBefore = activeSession.MarkReadHistory.Count;
                 shell.Settings.SendReadReceipts = false;
@@ -392,5 +425,341 @@ public sealed class SettingsViewModelTests
                 Assert.True(shell.ActiveWorkspace.HasPendingAttachment);
             }
         }
+    }
+
+    [Fact]
+    public async Task AppShellViewModel_HasMultipleServers_TogglesWithAttachedScopes()
+    {
+        FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 17, 17, 0, 0, TimeSpan.Zero));
+        AppShellViewModel shell = AppShellViewModel.CreateShowcaseShell(
+            new SynchronousUIDispatcher(),
+            time,
+            startInWorkspace: false);
+
+        await using (shell.ConfigureAwait(true))
+        {
+            ShowcaseWorkspaceSession firstSession = new(time);
+            await using (firstSession.ConfigureAwait(true))
+            {
+                ShowcaseWorkspaceSession innerSecond = new(time);
+                await using (innerSecond.ConfigureAwait(true))
+                {
+                    SecondScopeSession secondSession = new(innerSecond);
+                    await using (secondSession.ConfigureAwait(true))
+                    {
+                        await shell.AttachSessionAsync(firstSession).ConfigureAwait(true);
+                        Assert.False(shell.HasMultipleServers);
+
+                        await shell.AttachSessionAsync(secondSession).ConfigureAwait(true);
+                        Assert.True(shell.HasMultipleServers);
+
+                        await shell.SignOutActiveScopeCommand.ExecuteAsync(null).ConfigureAwait(true);
+                        Assert.False(shell.HasMultipleServers);
+                    }
+                }
+            }
+        }
+    }
+
+    private sealed class SecondScopeSession : IWorkspaceSession
+    {
+        private readonly ShowcaseWorkspaceSession _inner;
+
+        public SecondScopeSession(ShowcaseWorkspaceSession inner)
+        {
+            _inner = inner;
+            this.Account = inner.Account with
+            {
+                ScopeKey = "second-scope",
+                OrganizationId = Guid.Parse("01930000-0000-7000-8000-000000000002"),
+                OrganizationName = "Second Org",
+                OrganizationSlug = "second-org",
+            };
+        }
+
+        public ServerAccountDescriptor Account { get; }
+
+        public event Action<ChatMessageItem>? MessageReceived
+        {
+            add => _inner.MessageReceived += value;
+            remove => _inner.MessageReceived -= value;
+        }
+
+        public event Action<Guid, long, int>? RoomReadStateUpdated
+        {
+            add => _inner.RoomReadStateUpdated += value;
+            remove => _inner.RoomReadStateUpdated -= value;
+        }
+
+        public System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<ConversationRoomItem>> LoadRoomsAsync(CancellationToken ct = default)
+            => _inner.LoadRoomsAsync(ct);
+
+        public System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, CancellationToken ct = default)
+            => _inner.LoadMessagesAsync(roomId, ct);
+
+        public System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<ConversationMemberItem>> LoadMembersAsync(Guid roomId, CancellationToken ct = default)
+            => _inner.LoadMembersAsync(roomId, ct);
+
+        public System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<QuickReplyTemplate>> LoadQuickRepliesAsync(CancellationToken ct = default)
+            => _inner.LoadQuickRepliesAsync(ct);
+
+        public System.Threading.Tasks.Task<ChatMessageItem> SendMessageAsync(
+            Guid roomId,
+            Guid clientMessageId,
+            string body,
+            QuoteReplyPreview? quoteReply,
+            bool isInternalNote,
+            System.Collections.Generic.IReadOnlyList<Guid> mentionIds,
+            CancellationToken ct = default)
+            => _inner.SendMessageAsync(roomId, clientMessageId, body, quoteReply, isInternalNote, mentionIds, ct);
+
+        public System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<ReactionSummaryItem>> ToggleReactionAsync(
+            Guid roomId,
+            Guid messageId,
+            string emoji,
+            CancellationToken ct = default)
+            => _inner.ToggleReactionAsync(roomId, messageId, emoji, ct);
+
+        public System.Threading.Tasks.Task MarkReadAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
+            => _inner.MarkReadAsync(roomId, upToRoomSeq, ct);
+
+        public System.Threading.Tasks.Task SendTypingAsync(Guid roomId, bool isTyping, CancellationToken ct = default)
+            => _inner.SendTypingAsync(roomId, isTyping, ct);
+
+        public ValueTask DisposeAsync() => _inner.DisposeAsync();
+
+        public Task<ConversationRoomItem> CreateChannelAsync(
+            string name,
+            string topic,
+            bool isPrivate = true,
+            System.Collections.Generic.IReadOnlyList<Guid>? initialMemberIds = null,
+            CancellationToken ct = default)
+            => _inner.CreateChannelAsync(name, topic, isPrivate, initialMemberIds, ct);
+
+        public Task<OpStatus> ChangeOwnPasswordAsync(
+            string currentPassword,
+            string newPassword,
+            bool revokeOtherSessions = false,
+            CancellationToken ct = default)
+            => _inner.ChangeOwnPasswordAsync(currentPassword, newPassword, revokeOtherSessions, ct);
+
+        public event Action<System.Collections.Generic.IReadOnlyList<ConversationLabelItem>>? LabelsChanged
+        {
+            add => _inner.LabelsChanged += value;
+            remove => _inner.LabelsChanged -= value;
+        }
+
+        public System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<ConversationMemberItem>> LoadOrganizationDirectoryAsync(CancellationToken ct = default)
+            => _inner.LoadOrganizationDirectoryAsync(ct);
+
+        public Task<ConversationRoomItem?> OpenDirectConversationAsync(Guid peerMemberId, CancellationToken ct = default)
+            => _inner.OpenDirectConversationAsync(peerMemberId, ct);
+
+        public System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<ConversationLabelItem>> LoadLabelsAsync(CancellationToken ct = default)
+            => _inner.LoadLabelsAsync(ct);
+
+        public event Action? ContactsChanged
+        {
+            add => _inner.ContactsChanged += value;
+            remove => _inner.ContactsChanged -= value;
+        }
+
+        public Task<ContactsSnapshot> LoadContactsAsync(CancellationToken ct = default)
+            => _inner.LoadContactsAsync(ct);
+
+        public Task<(OpStatus Status, Guid RequestId, bool AutoAccepted)> SendFriendRequestAsync(
+            Guid targetMemberId,
+            string greeting,
+            string source,
+            CancellationToken ct = default)
+            => _inner.SendFriendRequestAsync(targetMemberId, greeting, source, ct);
+
+        public Task<OpStatus> RespondFriendRequestAsync(Guid requestId, bool accept, CancellationToken ct = default)
+            => _inner.RespondFriendRequestAsync(requestId, accept, ct);
+
+        public Task<OpStatus> CancelFriendRequestAsync(Guid requestId, CancellationToken ct = default)
+            => _inner.CancelFriendRequestAsync(requestId, ct);
+
+        public Task<OpStatus> RemoveFriendAsync(Guid peerMemberId, CancellationToken ct = default)
+            => _inner.RemoveFriendAsync(peerMemberId, ct);
+
+        public Task<OpStatus> SendRoomInvitationAsync(Guid roomId, Guid inviteeMemberId, CancellationToken ct = default)
+            => _inner.SendRoomInvitationAsync(roomId, inviteeMemberId, ct);
+
+        public Task<OpStatus> RespondRoomInvitationAsync(Guid invitationId, bool accept, CancellationToken ct = default)
+            => _inner.RespondRoomInvitationAsync(invitationId, accept, ct);
+
+        public Task<OpStatus> SetStrangerMessagingPrivacyAsync(bool allowStrangerMessages, CancellationToken ct = default)
+            => _inner.SetStrangerMessagingPrivacyAsync(allowStrangerMessages, ct);
+
+        public Task<(OpStatus Status, ConversationLabelItem? Label)> UpsertLabelAsync(
+            Guid labelId,
+            string name,
+            byte colorIndex,
+            int sortOrder,
+            System.Collections.Generic.IReadOnlyList<Guid> roomIds,
+            CancellationToken ct = default)
+            => _inner.UpsertLabelAsync(labelId, name, colorIndex, sortOrder, roomIds, ct);
+
+        public Task<OpStatus> DeleteLabelAsync(Guid labelId, CancellationToken ct = default)
+            => _inner.DeleteLabelAsync(labelId, ct);
+
+        public Task<OpStatus> SetRoomLabelsAsync(
+            Guid roomId,
+            System.Collections.Generic.IReadOnlyList<Guid> labelIds,
+            CancellationToken ct = default)
+            => _inner.SetRoomLabelsAsync(roomId, labelIds, ct);
+
+        public Task<(OpStatus Status, MemberProfileModel? Profile)> GetMemberProfileAsync(
+            Guid? targetMemberId = null,
+            CancellationToken ct = default)
+            => _inner.GetMemberProfileAsync(targetMemberId, ct);
+
+        public Task<(OpStatus Status, MemberProfileModel? Profile)> UpdateOwnProfileAsync(
+            string displayName,
+            string bioDescription,
+            Nx.Contracts.Identity.MemberGender gender,
+            byte birthDay,
+            byte birthMonth,
+            short birthYear,
+            string phoneNumber,
+            Guid avatarObjectId,
+            Guid coverObjectId,
+            CancellationToken ct = default)
+            => _inner.UpdateOwnProfileAsync(displayName, bioDescription, gender, birthDay, birthMonth, birthYear, phoneNumber, avatarObjectId, coverObjectId, ct);
+
+        public Task<(OpStatus Status, Guid ObjectId)> UploadProfileImageAsync(
+            Nx.Contracts.Storage.StorageObjectPurpose purpose,
+            PickedMediaFile file,
+            CancellationToken ct = default)
+            => _inner.UploadProfileImageAsync(purpose, file, ct);
+
+        public Task<OpStatus> AddRoomMembersAsync(Guid roomId, System.Collections.Generic.IReadOnlyList<Guid> memberIds, CancellationToken ct = default)
+            => _inner.AddRoomMembersAsync(roomId, memberIds, ct);
+
+        public Task<OpStatus> RemoveRoomMemberAsync(Guid roomId, Guid targetMemberId, CancellationToken ct = default)
+            => _inner.RemoveRoomMemberAsync(roomId, targetMemberId, ct);
+
+        public Task<OpStatus> SetRoomMemberRoleAsync(Guid roomId, Guid targetMemberId, Nx.Contracts.Chat.RoomMemberRole role, CancellationToken ct = default)
+            => _inner.SetRoomMemberRoleAsync(roomId, targetMemberId, role, ct);
+
+        public Task<OpStatus> UpdateRoomProfileAsync(Guid roomId, string name, string topic, Guid avatarObjectId, CancellationToken ct = default)
+            => _inner.UpdateRoomProfileAsync(roomId, name, topic, avatarObjectId, ct);
+
+        public Task<(OpStatus Status, Guid ObjectId)> UploadRoomAvatarAsync(Guid roomId, PickedMediaFile file, CancellationToken ct = default)
+            => _inner.UploadRoomAvatarAsync(roomId, file, ct);
+
+        public Task<OpStatus> UpdateRoomManagementAsync(
+            Guid roomId,
+            Nx.Contracts.Chat.RoomMemberPermissions memberPermissions,
+            bool highlightAdminMessages,
+            bool allowNewMemberHistory,
+            int disappearingSeconds,
+            CancellationToken ct = default)
+            => _inner.UpdateRoomManagementAsync(roomId, memberPermissions, highlightAdminMessages, allowNewMemberHistory, disappearingSeconds, ct);
+
+        public Task<OpStatus> LeaveRoomAsync(Guid roomId, CancellationToken ct = default)
+            => _inner.LeaveRoomAsync(roomId, ct);
+
+        public Task<OpStatus> DeleteRoomAsync(Guid roomId, CancellationToken ct = default)
+            => _inner.DeleteRoomAsync(roomId, ct);
+
+        public Task<OpStatus> SetRoomPreferenceAsync(Guid roomId, bool isPinned, long mutedUntilUnixMs, bool isHidden, CancellationToken ct = default)
+            => _inner.SetRoomPreferenceAsync(roomId, isPinned, mutedUntilUnixMs, isHidden, ct);
+
+        public Task<OpStatus> ClearRoomHistoryAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
+            => _inner.ClearRoomHistoryAsync(roomId, upToRoomSeq, ct);
+
+        public Task<OpStatus> SetMessagePinnedAsync(Guid roomId, Guid messageId, bool isPinned, CancellationToken ct = default)
+            => _inner.SetMessagePinnedAsync(roomId, messageId, isPinned, ct);
+
+        public Task<System.Collections.Generic.IReadOnlyList<ChatMessageItem>> SearchRoomMessagesAsync(
+            Guid roomId,
+            string query,
+            Guid? senderMemberId = null,
+            DateTimeOffset? fromUtc = null,
+            DateTimeOffset? toUtc = null,
+            CancellationToken ct = default)
+            => _inner.SearchRoomMessagesAsync(roomId, query, senderMemberId, fromUtc, toUtc, ct);
+
+        public Task<System.Collections.Generic.IReadOnlyList<ConversationRoomItem>> LoadMutualGroupsAsync(Guid peerMemberId, CancellationToken ct = default)
+            => _inner.LoadMutualGroupsAsync(peerMemberId, ct);
+
+        public Task<System.Collections.Generic.IReadOnlyList<RoomBoardEntryItem>> LoadRoomBoardItemsAsync(Guid roomId, CancellationToken ct = default)
+            => _inner.LoadRoomBoardItemsAsync(roomId, ct);
+
+        public Task<(OpStatus Status, RoomBoardEntryItem? Item)> UpsertRoomBoardItemAsync(
+            Guid itemId,
+            Guid roomId,
+            Nx.Contracts.Chat.RoomBoardItemKind kind,
+            string title,
+            string content,
+            DateTimeOffset? dueAtUtc,
+            bool isPinned,
+            CancellationToken ct = default)
+            => _inner.UpsertRoomBoardItemAsync(itemId, roomId, kind, title, content, dueAtUtc, isPinned, ct);
+
+        public Task<OpStatus> DeleteRoomBoardItemAsync(Guid roomId, Guid itemId, CancellationToken ct = default)
+            => _inner.DeleteRoomBoardItemAsync(roomId, itemId, ct);
+
+        public Task<ChatMessageItem> SendAttachmentMessageAsync(
+            Guid roomId,
+            Guid clientMessageId,
+            PickedMediaFile file,
+            string captionBody,
+            QuoteReplyPreview? quoteReply,
+            CancellationToken ct = default)
+            => _inner.SendAttachmentMessageAsync(roomId, clientMessageId, file, captionBody, quoteReply, ct);
+
+        public Task<byte[]?> DownloadObjectBytesAsync(Guid objectId, CancellationToken ct = default)
+            => _inner.DownloadObjectBytesAsync(objectId, ct);
+
+        public event Action<System.Collections.Generic.IReadOnlyList<ConversationLabelItem>>? OmnichannelLabelsChanged
+        {
+            add => _inner.OmnichannelLabelsChanged += value;
+            remove => _inner.OmnichannelLabelsChanged -= value;
+        }
+
+        public Task<(OpStatus Status, System.Collections.Generic.IReadOnlyList<Guid> AssigneeIds, string AssigneeSummary)> SetOmnichannelAssigneesAsync(
+            Guid roomId,
+            System.Collections.Generic.IReadOnlyList<Guid> assigneeMemberIds,
+            CancellationToken ct = default)
+            => _inner.SetOmnichannelAssigneesAsync(roomId, assigneeMemberIds, ct);
+
+        public Task<OpStatus> UpdateOmnichannelCustomerInfoAsync(Guid roomId, string customerName, string customerHandle, CancellationToken ct = default)
+            => _inner.UpdateOmnichannelCustomerInfoAsync(roomId, customerName, customerHandle, ct);
+
+        public Task<(OpStatus Status, System.Collections.Generic.IReadOnlyList<QuickReplyTemplate> Templates)> UpsertQuickReplyAsync(
+            string shortcut,
+            string title,
+            string content,
+            CancellationToken ct = default)
+            => _inner.UpsertQuickReplyAsync(shortcut, title, content, ct);
+
+        public Task<(OpStatus Status, System.Collections.Generic.IReadOnlyList<QuickReplyTemplate> Templates)> DeleteQuickReplyAsync(
+            string shortcut,
+            CancellationToken ct = default)
+            => _inner.DeleteQuickReplyAsync(shortcut, ct);
+
+        public Task<System.Collections.Generic.IReadOnlyList<ConversationLabelItem>> LoadOmnichannelLabelsAsync(CancellationToken ct = default)
+            => _inner.LoadOmnichannelLabelsAsync(ct);
+
+        public Task<(OpStatus Status, ConversationLabelItem? Label)> UpsertOmnichannelLabelAsync(
+            Guid labelId,
+            string name,
+            byte colorIndex,
+            int sortOrder,
+            System.Collections.Generic.IReadOnlyList<Guid> roomIds,
+            CancellationToken ct = default)
+            => _inner.UpsertOmnichannelLabelAsync(labelId, name, colorIndex, sortOrder, roomIds, ct);
+
+        public Task<OpStatus> DeleteOmnichannelLabelAsync(Guid labelId, CancellationToken ct = default)
+            => _inner.DeleteOmnichannelLabelAsync(labelId, ct);
+
+        public Task<OpStatus> SetOmnichannelRoomLabelsAsync(
+            Guid roomId,
+            System.Collections.Generic.IReadOnlyList<Guid> labelIds,
+            CancellationToken ct = default)
+            => _inner.SetOmnichannelRoomLabelsAsync(roomId, labelIds, ct);
     }
 }

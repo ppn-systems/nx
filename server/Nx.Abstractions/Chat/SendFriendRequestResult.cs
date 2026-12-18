@@ -1,0 +1,22 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using Nx.Contracts.Common;
+using Nx.Domain.Identifiers;
+
+namespace Nx.Abstractions.Chat;
+
+/// <summary>
+/// Result of sending an intra-organization friend request.
+/// </summary>
+public sealed record SendFriendRequestResult
+{
+    /// <summary>Operation outcome status.</summary>
+    public required OpStatus Status { get; init; }
+
+    /// <summary>Created friend request identifier, or <see cref="FriendRequestId.Empty"/>.</summary>
+    public FriendRequestId RequestId { get; init; }
+
+    /// <summary>True when a reciprocal pending request was automatically accepted.</summary>
+    public bool AutoAccepted { get; init; }
+}

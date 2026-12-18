@@ -1,0 +1,17 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace Nx.UI.Core.Abstractions;
+
+/// <summary>
+/// Segregated workspace session port for downloading private S3 object bytes.
+/// </summary>
+public interface IObjectStorageWorkspaceSession
+{
+    /// <summary>Downloads raw object bytes by <paramref name="objectId"/> using short-lived presigned URLs and local cache.</summary>
+    Task<byte[]?> DownloadObjectBytesAsync(Guid objectId, CancellationToken ct = default);
+}

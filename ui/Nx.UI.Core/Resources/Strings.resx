@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <!-- 
     Microsoft ResX Schema 
@@ -268,10 +268,82 @@
     <value>Đăng xuất</value>
   </data>
   <data name="CreateChannelTooltip" xml:space="preserve">
-    <value>Tạo kênh mới</value>
+    <value>Tạo nhóm</value>
+  </data>
+  <data name="NewDirectChatTooltip" xml:space="preserve">
+    <value>Nhắn tin riêng mới</value>
+  </data>
+  <data name="NewDirectChatModalTitle" xml:space="preserve">
+    <value>Nhắn tin riêng mới</value>
+  </data>
+  <data name="NewDirectChatSearchPlaceholder" xml:space="preserve">
+    <value>Tìm đồng nghiệp trong tổ chức</value>
+  </data>
+  <data name="NewDirectChatEmptyText" xml:space="preserve">
+    <value>Không tìm thấy đồng nghiệp phù hợp.</value>
   </data>
   <data name="SearchPlaceholder" xml:space="preserve">
-    <value>Tìm hội thoại, kênh, khách hàng...</value>
+    <value>Tìm kiếm</value>
+  </data>
+  <data name="LabelsFilterButton" xml:space="preserve">
+    <value>Phân loại</value>
+  </data>
+  <data name="LabelsByLabelHeader" xml:space="preserve">
+    <value>Theo thẻ phân loại</value>
+  </data>
+  <data name="ManageLabelsButton" xml:space="preserve">
+    <value>Quản lý thẻ phân loại</value>
+  </data>
+  <data name="MoreActionsTooltip" xml:space="preserve">
+    <value>Tùy chọn khác</value>
+  </data>
+  <data name="MarkAllReadMenuLabel" xml:space="preserve">
+    <value>Đánh dấu đã đọc tất cả</value>
+  </data>
+  <data name="ClearLabelFilterMenuLabel" xml:space="preserve">
+    <value>Bỏ lọc phân loại</value>
+  </data>
+  <data name="ManageLabelsModalTitle" xml:space="preserve">
+    <value>Quản lý thẻ phân loại</value>
+  </data>
+  <data name="YourLabelsSubtitle" xml:space="preserve">
+    <value>Danh sách thẻ phân loại</value>
+  </data>
+  <data name="AddLabelButton" xml:space="preserve">
+    <value>Thêm phân loại</value>
+  </data>
+  <data name="AddNewLabelModalTitle" xml:space="preserve">
+    <value>Thêm phân loại</value>
+  </data>
+  <data name="EditLabelModalTitle" xml:space="preserve">
+    <value>Chỉnh sửa phân loại</value>
+  </data>
+  <data name="LabelNameHeader" xml:space="preserve">
+    <value>Tên thẻ phân loại</value>
+  </data>
+  <data name="LabelNamePlaceholder" xml:space="preserve">
+    <value>Nhập tên thẻ phân loại</value>
+  </data>
+  <data name="ConversationLabelsHeader" xml:space="preserve">
+    <value>Hội thoại được gắn thẻ</value>
+  </data>
+  <data name="AddConversationToLabelButton" xml:space="preserve">
+    <value>Thêm hội thoại</value>
+  </data>
+  <data name="SaveLabelButton" xml:space="preserve">
+    <value>Lưu</value>
+  </data>
+  <data name="EditLabelTooltip" xml:space="preserve">
+    <value>Chỉnh sửa</value>
+  </data>
+  <data name="DeleteLabelTooltip" xml:space="preserve">
+    <value>Xóa thẻ</value>
+  </data>
+  <data name="LabelNameRequiredError" xml:space="preserve">
+    <value>Vui lòng nhập tên thẻ phân loại.</value>
+  </data>
+  <data name="LabelDuplicateOrFailedError" xml:space="preserve">
+    <value>Tên thẻ đã tồn tại hoặc không hợp lệ.</value>
   </data>
   <data name="DraftBadgePrefix" xml:space="preserve">
     <value>[Nháp] </value>
@@ -316,31 +388,34 @@
     <value>Chế độ xem tra cứu (chỉ đọc) — lượt xem này được lưu lịch sử theo quy định của tổ chức.</value>
   </data>
   <data name="CreateChannelModalTitle" xml:space="preserve">
-    <value>Tạo kênh trò chuyện mới</value>
+    <value>Tạo nhóm mới</value>
   </data>
   <data name="ChannelNameLabel" xml:space="preserve">
-    <value>Tên kênh</value>
+    <value>Tên nhóm</value>
   </data>
   <data name="ChannelNamePlaceholder" xml:space="preserve">
-    <value>ví dụ: kế-hoạch-quý-4</value>
+    <value>Nhập tên nhóm...</value>
   </data>
   <data name="ChannelTopicLabel" xml:space="preserve">
-    <value>Chủ đề (tùy chọn)</value>
+    <value>Mô tả nhóm (tùy chọn)</value>
   </data>
   <data name="ChannelTopicPlaceholder" xml:space="preserve">
-    <value>Mô tả ngắn gọn mục đích của kênh</value>
+    <value>Mô tả ngắn gọn về nhóm</value>
   </data>
-  <data name="ChannelPrivateCheckbox" xml:space="preserve">
-    <value>Kênh riêng tư (chỉ thành viên được mời mới thấy)</value>
+  <data name="CreateGroupSelectMembersHeader" xml:space="preserve">
+    <value>Thêm thành viên vào nhóm</value>
+  </data>
+  <data name="CreateGroupSearchMembersPlaceholder" xml:space="preserve">
+    <value>Tìm kiếm đồng nghiệp</value>
   </data>
   <data name="CreateChannelConfirmButton" xml:space="preserve">
-    <value>Tạo kênh</value>
+    <value>Tạo nhóm</value>
   </data>
   <data name="DetailsMergedProfileHeader" xml:space="preserve">
-    <value>HỒ SƠ HỢP NHẤT</value>
+    <value>Hồ sơ hợp nhất</value>
   </data>
   <data name="DetailsAssigneeHeader" xml:space="preserve">
-    <value>NHÂN VIÊN PHỤ TRÁCH</value>
+    <value>Nhân viên phụ trách</value>
   </data>
   <data name="DetailsTagsHeader" xml:space="preserve">
     <value>NHÃN PHÂN LOẠI</value>
@@ -492,8 +567,14 @@
   <data name="MenuAccountInfoLabel" xml:space="preserve">
     <value>Thông tin tài khoản</value>
   </data>
+  <data name="MenuProfileLabel" xml:space="preserve">
+    <value>Hồ sơ</value>
+  </data>
   <data name="MenuSettingsLabel" xml:space="preserve">
     <value>Cài đặt</value>
+  </data>
+  <data name="MenuLogoutLabel" xml:space="preserve">
+    <value>Đăng xuất</value>
   </data>
   <data name="MenuDataLabel" xml:space="preserve">
     <value>Quản lý dữ liệu</value>
@@ -563,6 +644,48 @@
   </data>
   <data name="SettingsLockOnIdleLabel" xml:space="preserve">
     <value>Tự động khóa ứng dụng khi không sử dụng</value>
+  </data>
+  <data name="SettingsLockSessionRowLabel" xml:space="preserve">
+    <value>Khóa màn hình phiên làm việc hiện tại</value>
+  </data>
+  <data name="SettingsPasswordHeader" xml:space="preserve">
+    <value>Đổi mật khẩu</value>
+  </data>
+  <data name="SettingsCurrentPasswordLabel" xml:space="preserve">
+    <value>Mật khẩu hiện tại</value>
+  </data>
+  <data name="SettingsNewPasswordLabel" xml:space="preserve">
+    <value>Mật khẩu mới</value>
+  </data>
+  <data name="SettingsNewPasswordPlaceholder" xml:space="preserve">
+    <value>Tối thiểu 8 ký tự</value>
+  </data>
+  <data name="SettingsConfirmPasswordLabel" xml:space="preserve">
+    <value>Nhập lại mật khẩu mới</value>
+  </data>
+  <data name="SettingsRevokeOtherSessionsLabel" xml:space="preserve">
+    <value>Đăng xuất khỏi các thiết bị khác</value>
+  </data>
+  <data name="SettingsChangePasswordButton" xml:space="preserve">
+    <value>Cập nhật mật khẩu</value>
+  </data>
+  <data name="SettingsPasswordRequiredError" xml:space="preserve">
+    <value>Vui lòng nhập đầy đủ mật khẩu hiện tại và mật khẩu mới.</value>
+  </data>
+  <data name="SettingsPasswordMinLengthError" xml:space="preserve">
+    <value>Mật khẩu mới cần có ít nhất 8 ký tự.</value>
+  </data>
+  <data name="SettingsPasswordMismatchError" xml:space="preserve">
+    <value>Mật khẩu nhập lại chưa khớp với mật khẩu mới.</value>
+  </data>
+  <data name="SettingsPasswordWrongCurrentError" xml:space="preserve">
+    <value>Mật khẩu hiện tại chưa chính xác.</value>
+  </data>
+  <data name="SettingsPasswordChangeFailedError" xml:space="preserve">
+    <value>Không thể đổi mật khẩu lúc này. Vui lòng thử lại.</value>
+  </data>
+  <data name="SettingsPasswordChangeSuccess" xml:space="preserve">
+    <value>Đã cập nhật mật khẩu thành công.</value>
   </data>
   <data name="SettingsAddWorkspaceButton" xml:space="preserve">
     <value>Thêm không gian làm việc khác</value>
@@ -785,5 +908,950 @@
   </data>
   <data name="PendingAttachmentPrefix" xml:space="preserve">
     <value>Đính kèm:</value>
+  </data>
+  <data name="ProfileModalTitle" xml:space="preserve">
+    <value>Thông tin tài khoản</value>
+  </data>
+  <data name="ProfileEditPersonalTitle" xml:space="preserve">
+    <value>Cập nhật thông tin cá nhân</value>
+  </data>
+  <data name="ProfileBusinessInfoHeader" xml:space="preserve">
+    <value>Thông tin công việc</value>
+  </data>
+  <data name="ProfilePersonalInfoHeader" xml:space="preserve">
+    <value>Thông tin cá nhân</value>
+  </data>
+  <data name="ProfileDescriptionLabel" xml:space="preserve">
+    <value>Giới thiệu</value>
+  </data>
+  <data name="ProfileDisplayNameLabel" xml:space="preserve">
+    <value>Tên hiển thị</value>
+  </data>
+  <data name="ProfileGenderLabel" xml:space="preserve">
+    <value>Giới tính</value>
+  </data>
+  <data name="ProfileGenderMale" xml:space="preserve">
+    <value>Nam</value>
+  </data>
+  <data name="ProfileGenderFemale" xml:space="preserve">
+    <value>Nữ</value>
+  </data>
+  <data name="ProfileGenderOther" xml:space="preserve">
+    <value>Khác</value>
+  </data>
+  <data name="ProfileGenderUnspecified" xml:space="preserve">
+    <value>Chưa cập nhật</value>
+  </data>
+  <data name="ProfileBirthdayLabel" xml:space="preserve">
+    <value>Ngày sinh</value>
+  </data>
+  <data name="ProfilePhoneLabel" xml:space="preserve">
+    <value>Số điện thoại</value>
+  </data>
+  <data name="ProfileEmailLabel" xml:space="preserve">
+    <value>Email</value>
+  </data>
+  <data name="ProfileUpdateButton" xml:space="preserve">
+    <value>Cập nhật</value>
+  </data>
+  <data name="ProfileSendMessageButton" xml:space="preserve">
+    <value>Nhắn tin</value>
+  </data>
+  <data name="ProfileUploadAvatarTooltip" xml:space="preserve">
+    <value>Đổi ảnh đại diện</value>
+  </data>
+  <data name="ProfileUploadCoverTooltip" xml:space="preserve">
+    <value>Đổi ảnh bìa</value>
+  </data>
+  <data name="ProfileSavedBanner" xml:space="preserve">
+    <value>Đã cập nhật hồ sơ thành công.</value>
+  </data>
+  <data name="GroupInfoHeaderTitle" xml:space="preserve">
+    <value>Thông tin nhóm</value>
+  </data>
+  <data name="ConversationInfoHeaderTitle" xml:space="preserve">
+    <value>Thông tin hội thoại</value>
+  </data>
+  <data name="DetailsMembersHeaderTitle" xml:space="preserve">
+    <value>Thành viên</value>
+  </data>
+  <data name="DetailsManageGroupHeaderTitle" xml:space="preserve">
+    <value>Quản lý nhóm</value>
+  </data>
+  <data name="DetailsGroupBoardHeaderTitle" xml:space="preserve">
+    <value>Bảng tin nhóm</value>
+  </data>
+  <data name="DetailsMediaHeaderTitle" xml:space="preserve">
+    <value>Ảnh/Video</value>
+  </data>
+  <data name="DetailsFilesHeaderTitle" xml:space="preserve">
+    <value>Tệp tin</value>
+  </data>
+  <data name="DetailsLinksHeaderTitle" xml:space="preserve">
+    <value>Liên kết</value>
+  </data>
+  <data name="DetailsMutualGroupsHeaderTitle" xml:space="preserve">
+    <value>Nhóm chung</value>
+  </data>
+  <data name="DetailsSearchChatHeaderTitle" xml:space="preserve">
+    <value>Tìm kiếm trong trò chuyện</value>
+  </data>
+  <data name="QuickActionMuteLabel" xml:space="preserve">
+    <value>Tắt thông báo</value>
+  </data>
+  <data name="QuickActionUnmuteLabel" xml:space="preserve">
+    <value>Bật thông báo</value>
+  </data>
+  <data name="QuickActionPinLabel" xml:space="preserve">
+    <value>Ghim hội thoại</value>
+  </data>
+  <data name="QuickActionUnpinLabel" xml:space="preserve">
+    <value>Bỏ ghim</value>
+  </data>
+  <data name="QuickActionAddMembersLabel" xml:space="preserve">
+    <value>Thêm thành viên</value>
+  </data>
+  <data name="QuickActionManageGroupLabel" xml:space="preserve">
+    <value>Quản lý nhóm</value>
+  </data>
+  <data name="QuickActionCreateGroupLabel" xml:space="preserve">
+    <value>Tạo nhóm</value>
+  </data>
+  <data name="SectionGroupMemberTitle" xml:space="preserve">
+    <value>Thành viên nhóm</value>
+  </data>
+  <data name="SectionGroupBoardTitle" xml:space="preserve">
+    <value>Bảng tin nhóm</value>
+  </data>
+  <data name="SectionReminderBoardLabel" xml:space="preserve">
+    <value>Danh sách nhắc hẹn</value>
+  </data>
+  <data name="SectionNotesPinsLabel" xml:space="preserve">
+    <value>Ghi chú, tin đã ghim</value>
+  </data>
+  <data name="SectionPhotosVideosTitle" xml:space="preserve">
+    <value>Ảnh/Video</value>
+  </data>
+  <data name="SectionFilesTitle" xml:space="preserve">
+    <value>Tệp tin</value>
+  </data>
+  <data name="SectionLinksTitle" xml:space="preserve">
+    <value>Liên kết</value>
+  </data>
+  <data name="SectionPrivacySettingsTitle" xml:space="preserve">
+    <value>Thiết lập bảo mật</value>
+  </data>
+  <data name="ViewAllButtonLabel" xml:space="preserve">
+    <value>Xem tất cả</value>
+  </data>
+  <data name="NoPhotosSharedText" xml:space="preserve">
+    <value>Chưa có ảnh hoặc video được chia sẻ</value>
+  </data>
+  <data name="NoFilesSharedText" xml:space="preserve">
+    <value>Chưa có tệp tin được chia sẻ</value>
+  </data>
+  <data name="NoLinksSharedText" xml:space="preserve">
+    <value>Chưa có liên kết được chia sẻ</value>
+  </data>
+  <data name="MutualGroupsCountFormat" xml:space="preserve">
+    <value>{0} nhóm chung</value>
+  </data>
+  <data name="ListingMembersCountFormat" xml:space="preserve">
+    <value>Danh sách thành viên ({0})</value>
+  </data>
+  <data name="RoleOwnerLabel" xml:space="preserve">
+    <value>Trưởng nhóm</value>
+  </data>
+  <data name="RoleModeratorLabel" xml:space="preserve">
+    <value>Phó nhóm</value>
+  </data>
+  <data name="RoleMemberLabel" xml:space="preserve">
+    <value>Thành viên</value>
+  </data>
+  <data name="MemberActionViewProfile" xml:space="preserve">
+    <value>Xem hồ sơ</value>
+  </data>
+  <data name="MemberActionPromoteAdmin" xml:space="preserve">
+    <value>Bổ nhiệm làm phó nhóm</value>
+  </data>
+  <data name="MemberActionDemoteAdmin" xml:space="preserve">
+    <value>Gỡ quyền phó nhóm</value>
+  </data>
+  <data name="MemberActionRemoveFromGroup" xml:space="preserve">
+    <value>Mời ra khỏi nhóm</value>
+  </data>
+  <data name="ManageGroupPermissionsHeader" xml:space="preserve">
+    <value>Cho phép các thành viên trong nhóm</value>
+  </data>
+  <data name="ManageGroupPermNameAvatar" xml:space="preserve">
+    <value>Thay đổi tên &amp; ảnh đại diện của nhóm</value>
+  </data>
+  <data name="ManageGroupPermPin" xml:space="preserve">
+    <value>Ghim tin nhắn, ghi chú lên đầu hội thoại</value>
+  </data>
+  <data name="ManageGroupPermBoard" xml:space="preserve">
+    <value>Tạo mới ghi chú, nhắc hẹn</value>
+  </data>
+  <data name="ManageGroupPermSend" xml:space="preserve">
+    <value>Gửi tin nhắn</value>
+  </data>
+  <data name="ManageGroupHighlightAdminsLabel" xml:space="preserve">
+    <value>Đánh dấu tin nhắn từ trưởng/phó nhóm</value>
+  </data>
+  <data name="ManageGroupNewMemberHistoryLabel" xml:space="preserve">
+    <value>Cho phép thành viên mới đọc tin nhắn gần nhất</value>
+  </data>
+  <data name="DeleteGroupButtonLabel" xml:space="preserve">
+    <value>Giải tán nhóm</value>
+  </data>
+  <data name="LeaveGroupButtonLabel" xml:space="preserve">
+    <value>Rời nhóm</value>
+  </data>
+  <data name="DeleteChatHistoryButtonLabel" xml:space="preserve">
+    <value>Xóa lịch sử trò chuyện</value>
+  </data>
+  <data name="DisappearingMessagesLabel" xml:space="preserve">
+    <value>Tin nhắn tự xóa</value>
+  </data>
+  <data name="DisappearingNeverOption" xml:space="preserve">
+    <value>Không bao giờ</value>
+  </data>
+  <data name="Disappearing1DayOption" xml:space="preserve">
+    <value>1 ngày</value>
+  </data>
+  <data name="Disappearing7DaysOption" xml:space="preserve">
+    <value>7 ngày</value>
+  </data>
+  <data name="Disappearing30DaysOption" xml:space="preserve">
+    <value>30 ngày</value>
+  </data>
+  <data name="HideConversationLabel" xml:space="preserve">
+    <value>Ẩn trò chuyện</value>
+  </data>
+  <data name="ShowHiddenConversationsMenu" xml:space="preserve">
+    <value>Hiện trò chuyện đã ẩn</value>
+  </data>
+  <data name="HideHiddenConversationsMenu" xml:space="preserve">
+    <value>Ẩn lại các trò chuyện đã ẩn</value>
+  </data>
+  <data name="MuteModalTitle" xml:space="preserve">
+    <value>Xác nhận</value>
+  </data>
+  <data name="MuteModalPrompt" xml:space="preserve">
+    <value>Bạn có chắc chắn muốn tắt thông báo hội thoại này:</value>
+  </data>
+  <data name="MuteOption1Hour" xml:space="preserve">
+    <value>Trong 1 giờ</value>
+  </data>
+  <data name="MuteOption4Hours" xml:space="preserve">
+    <value>Trong 4 giờ</value>
+  </data>
+  <data name="MuteOptionUntil8Am" xml:space="preserve">
+    <value>Cho đến 8:00 AM</value>
+  </data>
+  <data name="MuteOptionUntilOn" xml:space="preserve">
+    <value>Cho đến khi được mở lại</value>
+  </data>
+  <data name="ConfirmAcceptButton" xml:space="preserve">
+    <value>Đồng ý</value>
+  </data>
+  <data name="AddMembersModalTitle" xml:space="preserve">
+    <value>Thêm thành viên</value>
+  </data>
+  <data name="AddMembersSearchPlaceholder" xml:space="preserve">
+    <value>Nhập tên để tìm đồng nghiệp</value>
+  </data>
+  <data name="AddMembersJoinedLabel" xml:space="preserve">
+    <value>Đã tham gia</value>
+  </data>
+  <data name="AddMembersConfirmButton" xml:space="preserve">
+    <value>Xác nhận</value>
+  </data>
+  <data name="EditGroupModalTitle" xml:space="preserve">
+    <value>Đổi tên và ảnh nhóm</value>
+  </data>
+  <data name="EditGroupNameLabel" xml:space="preserve">
+    <value>Tên nhóm</value>
+  </data>
+  <data name="EditGroupTopicLabel" xml:space="preserve">
+    <value>Mô tả nhóm</value>
+  </data>
+  <data name="SearchInChatPlaceholder" xml:space="preserve">
+    <value>Nhập từ khóa cần tìm</value>
+  </data>
+  <data name="SearchInChatEmptyHint" xml:space="preserve">
+    <value>Nhập từ khóa để tìm kiếm tin nhắn và tệp tin trong hội thoại</value>
+  </data>
+  <data name="SearchFilterSenderAll" xml:space="preserve">
+    <value>Tất cả người gửi</value>
+  </data>
+  <data name="SearchFilterTimeAll" xml:space="preserve">
+    <value>Mọi thời gian</value>
+  </data>
+  <data name="SearchFilterTime7Days" xml:space="preserve">
+    <value>7 ngày qua</value>
+  </data>
+  <data name="SearchFilterTime30Days" xml:space="preserve">
+    <value>30 ngày qua</value>
+  </data>
+  <data name="BoardAddNoteButton" xml:space="preserve">
+    <value>+ Tạo ghi chú</value>
+  </data>
+  <data name="BoardAddReminderButton" xml:space="preserve">
+    <value>+ Tạo nhắc hẹn</value>
+  </data>
+  <data name="BoardTitlePlaceholder" xml:space="preserve">
+    <value>Tiêu đề</value>
+  </data>
+  <data name="BoardContentPlaceholder" xml:space="preserve">
+    <value>Nội dung chi tiết...</value>
+  </data>
+  <data name="BoardPinnedMessagesHeader" xml:space="preserve">
+    <value>Tin nhắn đã ghim</value>
+  </data>
+  <data name="BoardNoteKindLabel" xml:space="preserve">
+    <value>Ghi chú</value>
+  </data>
+  <data name="BoardReminderKindLabel" xml:space="preserve">
+    <value>Nhắc hẹn</value>
+  </data>
+  <data name="WelcomeCardInvitePrompt" xml:space="preserve">
+    <value>Thêm đồng nghiệp vào nhóm</value>
+  </data>
+  <data name="WelcomeCardMentionPrompt" xml:space="preserve">
+    <value>Nhập @ để nhắc tên thành viên</value>
+  </data>
+  <data name="WelcomeCardReplyPrompt" xml:space="preserve">
+    <value>Nhấn "Trả lời" để trích dẫn tin nhắn</value>
+  </data>
+  <data name="MessagePinAction" xml:space="preserve">
+    <value>Ghim</value>
+  </data>
+  <data name="MessageUnpinAction" xml:space="preserve">
+    <value>Bỏ ghim</value>
+  </data>
+  <data name="ComposerAttachImageTooltip" xml:space="preserve">
+    <value>Gửi hình ảnh</value>
+  </data>
+  <data name="ComposerAttachFileTooltip" xml:space="preserve">
+    <value>Đính kèm tệp tin</value>
+  </data>
+  <data name="AttachmentSaveButton" xml:space="preserve">
+    <value>Tải xuống</value>
+  </data>
+  <data name="HeaderLabelTagTooltip" xml:space="preserve">
+    <value>Gắn thẻ phân loại</value>
+  </data>
+  <data name="HeaderSearchInChatTooltip" xml:space="preserve">
+    <value>Tìm kiếm tin nhắn</value>
+  </data>
+  <data name="AdminKeyBadgeTooltip" xml:space="preserve">
+    <value>Quản trị viên nhóm</value>
+  </data>
+  <data name="ShareMessageTooltip" xml:space="preserve">
+    <value>Chia sẻ</value>
+  </data>
+  <data name="MoreMessageActionsTooltip" xml:space="preserve">
+    <value>Thêm tùy chọn</value>
+  </data>
+  <data name="QuickReactThumbAccessibleName" xml:space="preserve">
+    <value>Thích nhanh</value>
+  </data>
+  <data name="MessageActionCopyText" xml:space="preserve">
+    <value>Sao chép tin nhắn</value>
+  </data>
+  <data name="MessageActionPin" xml:space="preserve">
+    <value>Ghim tin nhắn</value>
+  </data>
+  <data name="MessageActionUnpin" xml:space="preserve">
+    <value>Bỏ ghim tin nhắn</value>
+  </data>
+  <data name="MessageActionStar" xml:space="preserve">
+    <value>Đánh dấu tin nhắn</value>
+  </data>
+  <data name="MessageActionUnstar" xml:space="preserve">
+    <value>Bỏ đánh dấu</value>
+  </data>
+  <data name="MessageActionViewDetails" xml:space="preserve">
+    <value>Xem chi tiết</value>
+  </data>
+  <data name="MessageActionDeleteForMe" xml:space="preserve">
+    <value>Xóa chỉ ở phía tôi</value>
+  </data>
+  <data name="MessageDetailsModalTitle" xml:space="preserve">
+    <value>Chi tiết tin nhắn</value>
+  </data>
+  <data name="MessageDetailsSenderLabel" xml:space="preserve">
+    <value>Người gửi</value>
+  </data>
+  <data name="MessageDetailsSentAtLabel" xml:space="preserve">
+    <value>Thời gian gửi</value>
+  </data>
+  <data name="MessageDetailsRoomLabel" xml:space="preserve">
+    <value>Hội thoại</value>
+  </data>
+  <data name="MessageDetailsStatusLabel" xml:space="preserve">
+    <value>Trạng thái</value>
+  </data>
+  <data name="MessageStatusDelivered" xml:space="preserve">
+    <value>Đã nhận</value>
+  </data>
+  <data name="MessageStatusSeen" xml:space="preserve">
+    <value>Đã xem</value>
+  </data>
+  <data name="ShareModalTitle" xml:space="preserve">
+    <value>Chia sẻ</value>
+  </data>
+  <data name="ShareSearchPlaceholder" xml:space="preserve">
+    <value>Tìm kiếm...</value>
+  </data>
+  <data name="ShareTabRecent" xml:space="preserve">
+    <value>Gần đây</value>
+  </data>
+  <data name="ShareTabGroups" xml:space="preserve">
+    <value>Nhóm</value>
+  </data>
+  <data name="ShareTabContacts" xml:space="preserve">
+    <value>Cá nhân</value>
+  </data>
+  <data name="ShareForwardHeader" xml:space="preserve">
+    <value>Chuyển tiếp tin nhắn</value>
+  </data>
+  <data name="ShareDescriptionPlaceholder" xml:space="preserve">
+    <value>Nhập tin nhắn kèm theo...</value>
+  </data>
+  <data name="ShareConfirmButton" xml:space="preserve">
+    <value>Chia sẻ</value>
+  </data>
+  <data name="ShareEmptyTargetsText" xml:space="preserve">
+    <value>Không tìm thấy hội thoại phù hợp.</value>
+  </data>
+  <data name="ComposerStickerTooltip" xml:space="preserve">
+    <value>Sticker và biểu tượng cảm xúc</value>
+  </data>
+  <data name="ComposerTabSticker" xml:space="preserve">
+    <value>STICKER</value>
+  </data>
+  <data name="ComposerTabEmoji" xml:space="preserve">
+    <value>EMOJI</value>
+  </data>
+  <data name="ComposerStickerSearchPlaceholder" xml:space="preserve">
+    <value>Tìm sticker...</value>
+  </data>
+  <data name="ComposerChooseFileMenu" xml:space="preserve">
+    <value>Chọn tập tin</value>
+  </data>
+  <data name="ComposerChooseFolderMenu" xml:space="preserve">
+    <value>Chọn thư mục (.zip)</value>
+  </data>
+  <data name="ComposerSendContactTooltip" xml:space="preserve">
+    <value>Gửi danh thiếp</value>
+  </data>
+  <data name="ComposerContactModalTitle" xml:space="preserve">
+    <value>Gửi danh thiếp</value>
+  </data>
+  <data name="ComposerScreenshotTooltip" xml:space="preserve">
+    <value>Chụp màn hình</value>
+  </data>
+  <data name="ComposerScreenshotWithWindowMenu" xml:space="preserve">
+    <value>Chụp kèm cửa sổ Nx (Ctrl + Alt + S)</value>
+  </data>
+  <data name="ComposerScreenshotWithoutWindowMenu" xml:space="preserve">
+    <value>Chụp ẩn cửa sổ Nx (Ctrl + Alt + A)</value>
+  </data>
+  <data name="ComposerFormatTextTooltip" xml:space="preserve">
+    <value>Định dạng văn bản (Ctrl + Shift + X)</value>
+  </data>
+  <data name="ComposerFormatWatermark" xml:space="preserve">
+    <value>Nhấn Ctrl + Shift + X để dùng định dạng văn bản</value>
+  </data>
+  <data name="ComposerQuickReplyTooltip" xml:space="preserve">
+    <value>Tin nhắn nhanh (/)</value>
+  </data>
+  <data name="ComposerMoreToolsTooltip" xml:space="preserve">
+    <value>Tiện ích khác</value>
+  </data>
+  <data name="ComposerCreatePollMenu" xml:space="preserve">
+    <value>Tạo bình chọn</value>
+  </data>
+  <data name="ComposerCreateReminderMenu" xml:space="preserve">
+    <value>Tạo nhắc hẹn</value>
+  </data>
+  <data name="ComposerCreateNoteMenu" xml:space="preserve">
+    <value>Tạo ghi chú</value>
+  </data>
+  <data name="ComposerPendingPhotosCountFormat" xml:space="preserve">
+    <value>{0} ảnh</value>
+  </data>
+  <data name="ComposerPendingFilesCountFormat" xml:space="preserve">
+    <value>{0} tệp đính kèm</value>
+  </data>
+  <data name="ComposerRemoveAllAttachments" xml:space="preserve">
+    <value>Xóa tất cả</value>
+  </data>
+  <data name="PollModalTitle" xml:space="preserve">
+    <value>Tạo bình chọn</value>
+  </data>
+  <data name="PollQuestionLabel" xml:space="preserve">
+    <value>Câu hỏi bình chọn</value>
+  </data>
+  <data name="PollQuestionPlaceholder" xml:space="preserve">
+    <value>Đặt câu hỏi bình chọn...</value>
+  </data>
+  <data name="PollOptionPlaceholderFormat" xml:space="preserve">
+    <value>Phương án {0}</value>
+  </data>
+  <data name="PollAddOptionButton" xml:space="preserve">
+    <value>+ Thêm phương án</value>
+  </data>
+  <data name="PollCreateButton" xml:space="preserve">
+    <value>Tạo bình chọn</value>
+  </data>
+  <data name="BoardQuickReminderTitle" xml:space="preserve">
+    <value>Tạo nhắc hẹn</value>
+  </data>
+  <data name="BoardQuickNoteTitle" xml:space="preserve">
+    <value>Tạo ghi chú</value>
+  </data>
+  <data name="ContactCardPrefix" xml:space="preserve">
+    <value>📇 Danh thiếp:</value>
+  </data>
+  <data name="PollMessagePrefix" xml:space="preserve">
+    <value>📊 Bình chọn:</value>
+  </data>
+  <data name="RailContactsTooltip" xml:space="preserve">
+    <value>Danh bạ</value>
+  </data>
+  <data name="ContactsNavFriends" xml:space="preserve">
+    <value>Danh sách bạn bè</value>
+  </data>
+  <data name="ContactsNavGroups" xml:space="preserve">
+    <value>Danh sách nhóm đã tham gia</value>
+  </data>
+  <data name="ContactsNavFriendRequests" xml:space="preserve">
+    <value>Lời mời kết bạn</value>
+  </data>
+  <data name="ContactsNavGroupInvitations" xml:space="preserve">
+    <value>Lời mời vào nhóm</value>
+  </data>
+  <data name="ContactsFriendsCountFormat" xml:space="preserve">
+    <value>Bạn bè ({0})</value>
+  </data>
+  <data name="ContactsGroupsCountFormat" xml:space="preserve">
+    <value>Nhóm đã tham gia ({0})</value>
+  </data>
+  <data name="ContactsSearchFriendsPlaceholder" xml:space="preserve">
+    <value>Tìm bạn</value>
+  </data>
+  <data name="ContactsSearchGroupsPlaceholder" xml:space="preserve">
+    <value>Tìm kiếm...</value>
+  </data>
+  <data name="ContactsSortNameAsc" xml:space="preserve">
+    <value>Tên (A-Z)</value>
+  </data>
+  <data name="ContactsSortNameDesc" xml:space="preserve">
+    <value>Tên (Z-A)</value>
+  </data>
+  <data name="ContactsSortActivityDesc" xml:space="preserve">
+    <value>Hoạt động (mới → cũ)</value>
+  </data>
+  <data name="ContactsFilterAll" xml:space="preserve">
+    <value>Tất cả</value>
+  </data>
+  <data name="ContactsFilterByLabelFormat" xml:space="preserve">
+    <value>Phân loại: {0}</value>
+  </data>
+  <data name="ContactsActionMessage" xml:space="preserve">
+    <value>Nhắn tin</value>
+  </data>
+  <data name="ContactsActionViewProfile" xml:space="preserve">
+    <value>Xem thông tin</value>
+  </data>
+  <data name="ContactsActionRemoveFriend" xml:space="preserve">
+    <value>Xóa bạn</value>
+  </data>
+  <data name="ContactsActionOpenGroup" xml:space="preserve">
+    <value>Mở trò chuyện</value>
+  </data>
+  <data name="ContactsActionLeaveGroup" xml:space="preserve">
+    <value>Rời nhóm</value>
+  </data>
+  <data name="ContactsFriendsEmptyText" xml:space="preserve">
+    <value>Chưa có bạn bè phù hợp.</value>
+  </data>
+  <data name="ContactsGroupsEmptyText" xml:space="preserve">
+    <value>Chưa có nhóm phù hợp.</value>
+  </data>
+  <data name="ContactsRequestsReceivedFormat" xml:space="preserve">
+    <value>Lời mời đã nhận ({0})</value>
+  </data>
+  <data name="ContactsRequestsSentFormat" xml:space="preserve">
+    <value>Lời mời đã gửi ({0})</value>
+  </data>
+  <data name="ContactsGroupInvitesCountFormat" xml:space="preserve">
+    <value>Lời mời vào nhóm ({0})</value>
+  </data>
+  <data name="ContactsAcceptButton" xml:space="preserve">
+    <value>Đồng ý</value>
+  </data>
+  <data name="ContactsRejectButton" xml:space="preserve">
+    <value>Từ chối</value>
+  </data>
+  <data name="ContactsCancelRequestButton" xml:space="preserve">
+    <value>Thu hồi lời mời</value>
+  </data>
+  <data name="ContactsAddFriendButton" xml:space="preserve">
+    <value>Kết bạn</value>
+  </data>
+  <data name="ContactsFriendBadge" xml:space="preserve">
+    <value>Bạn bè</value>
+  </data>
+  <data name="ContactsDefaultGreetingFormat" xml:space="preserve">
+    <value>Xin chào, mình là {0}. Kết bạn với mình nhé!</value>
+  </data>
+  <data name="ContactsGreetingLabel" xml:space="preserve">
+    <value>Lời chào kết bạn</value>
+  </data>
+  <data name="ContactsSourceDirectory" xml:space="preserve">
+    <value>Từ danh bạ tổ chức</value>
+  </data>
+  <data name="ContactsSourceChat" xml:space="preserve">
+    <value>Từ trò chuyện</value>
+  </data>
+  <data name="ContactsSourceProfile" xml:space="preserve">
+    <value>Từ hồ sơ cá nhân</value>
+  </data>
+  <data name="ContactsRequestsReceivedEmpty" xml:space="preserve">
+    <value>Không có lời mời kết bạn mới.</value>
+  </data>
+  <data name="ContactsRequestsSentEmpty" xml:space="preserve">
+    <value>Chưa có lời mời kết bạn nào đang chờ.</value>
+  </data>
+  <data name="ContactsGroupInvitesEmpty" xml:space="preserve">
+    <value>Không có lời mời vào nhóm nào đang chờ.</value>
+  </data>
+  <data name="ContactsInvitedByFormat" xml:space="preserve">
+    <value>Mời bởi {0} · {1}</value>
+  </data>
+  <data name="StrangersRowTitle" xml:space="preserve">
+    <value>Tin nhắn từ người lạ</value>
+  </data>
+  <data name="StrangersRowSubtitle" xml:space="preserve">
+    <value>Chưa có trong danh bạ</value>
+  </data>
+  <data name="StrangersFilterPill" xml:space="preserve">
+    <value>Người lạ</value>
+  </data>
+  <data name="StrangerBannerNotInContacts" xml:space="preserve">
+    <value>Chưa có trong danh bạ của bạn</value>
+  </data>
+  <data name="StrangerBannerIncomingRequest" xml:space="preserve">
+    <value>Người này đã gửi lời mời kết bạn cho bạn</value>
+  </data>
+  <data name="StrangerBannerOutgoingRequest" xml:space="preserve">
+    <value>Đã gửi lời mời kết bạn · Đang chờ đồng ý</value>
+  </data>
+  <data name="StrangerMessageBlockedNotice" xml:space="preserve">
+    <value>Người này chỉ nhận tin nhắn từ bạn bè. Hãy kết bạn trước khi nhắn tin.</value>
+  </data>
+  <data name="SettingsAllowStrangerMessagesLabel" xml:space="preserve">
+    <value>Nhận tin nhắn từ người lạ</value>
+  </data>
+  <data name="SettingsAllowStrangerMessagesHint" xml:space="preserve">
+    <value>Cho phép đồng nghiệp chưa kết bạn nhắn tin riêng cho bạn</value>
+  </data>
+  <data name="PhotoViewerWindowTitleFormat" xml:space="preserve">
+    <value>{0} — Ảnh</value>
+  </data>
+  <data name="PhotoViewerOpenTooltip" xml:space="preserve">
+    <value>Xem ảnh phóng lớn</value>
+  </data>
+  <data name="PhotoViewerZoomInTooltip" xml:space="preserve">
+    <value>Phóng to</value>
+  </data>
+  <data name="PhotoViewerZoomOutTooltip" xml:space="preserve">
+    <value>Thu nhỏ</value>
+  </data>
+  <data name="PhotoViewerResetZoomTooltip" xml:space="preserve">
+    <value>Kích thước gốc (100%)</value>
+  </data>
+  <data name="PhotoViewerRotateTooltip" xml:space="preserve">
+    <value>Xoay ảnh 90°</value>
+  </data>
+  <data name="PhotoViewerCopyTooltip" xml:space="preserve">
+    <value>Sao chép ảnh (Ctrl+C)</value>
+  </data>
+  <data name="PhotoViewerSaveTooltip" xml:space="preserve">
+    <value>Lưu ảnh về máy (Ctrl+S)</value>
+  </data>
+  <data name="PhotoViewerPrevTooltip" xml:space="preserve">
+    <value>Ảnh trước</value>
+  </data>
+  <data name="PhotoViewerNextTooltip" xml:space="preserve">
+    <value>Ảnh tiếp theo</value>
+  </data>
+  <data name="PhotoViewerToggleFilmstripTooltip" xml:space="preserve">
+    <value>Ẩn/hiện danh sách ảnh</value>
+  </data>
+  <data name="SnipHintBannerText" xml:space="preserve">
+    <value>Kéo chuột để chọn vùng chụp · Nhấn Enter để đính kèm · Esc để hủy</value>
+  </data>
+  <data name="SnipDrawRectTooltip" xml:space="preserve">
+    <value>Khoanh khung đánh dấu</value>
+  </data>
+  <data name="SnipDrawPenTooltip" xml:space="preserve">
+    <value>Vẽ tự do</value>
+  </data>
+  <data name="SnipUndoTooltip" xml:space="preserve">
+    <value>Hoàn tác nét vẽ</value>
+  </data>
+  <data name="SnipSaveTooltip" xml:space="preserve">
+    <value>Lưu vùng chụp thành tệp</value>
+  </data>
+  <data name="SnipCancelButton" xml:space="preserve">
+    <value>Hủy</value>
+  </data>
+  <data name="SnipConfirmButton" xml:space="preserve">
+    <value>Đính kèm</value>
+  </data>
+  <data name="OmnichannelCustomerInfoHeaderTitle" xml:space="preserve">
+    <value>Thông tin khách hàng</value>
+  </data>
+  <data name="PublicReplyModeTooltip" xml:space="preserve">
+    <value>Trả lời khách hàng</value>
+  </data>
+  <data name="InternalNoteModeTooltip" xml:space="preserve">
+    <value>Ghi chú nội bộ (khách hàng không nhìn thấy)</value>
+  </data>
+  <data name="InternalNoteActiveChip" xml:space="preserve">
+    <value>Ghi chú nội bộ</value>
+  </data>
+  <data name="OmnichannelStatusHeader" xml:space="preserve">
+    <value>TRẠNG THÁI HỖ TRỢ</value>
+  </data>
+  <data name="OmnichannelStatusOpen" xml:space="preserve">
+    <value>Đang mở</value>
+  </data>
+  <data name="OmnichannelStatusPending" xml:space="preserve">
+    <value>Chờ phản hồi</value>
+  </data>
+  <data name="OmnichannelStatusResolved" xml:space="preserve">
+    <value>Hoàn tất</value>
+  </data>
+  <data name="OmnichannelUnassignedLabel" xml:space="preserve">
+    <value>Chưa phân công</value>
+  </data>
+  <data name="OmnichannelAssignToMeButton" xml:space="preserve">
+    <value>Nhận phụ trách</value>
+  </data>
+  <data name="OmnichannelUnassignButton" xml:space="preserve">
+    <value>Bỏ phân công</value>
+  </data>
+  <data name="OmnichannelAssigneeSearchPlaceholder" xml:space="preserve">
+    <value>Tìm đồng nghiệp phụ trách...</value>
+  </data>
+  <data name="OmnichannelAssigneeOnlineHint" xml:space="preserve">
+    <value>Đang trực tuyến</value>
+  </data>
+  <data name="OmnichannelAssigneeOfflineHint" xml:space="preserve">
+    <value>Ngoại tuyến</value>
+  </data>
+  <data name="OmnichannelCopyHandleTooltip" xml:space="preserve">
+    <value>Sao chép thông tin liên hệ</value>
+  </data>
+  <data name="OmnichannelEditCustomerTooltip" xml:space="preserve">
+    <value>Chỉnh sửa hồ sơ khách hàng</value>
+  </data>
+  <data name="OmnichannelCustomerNamePlaceholder" xml:space="preserve">
+    <value>Tên hiển thị khách hàng</value>
+  </data>
+  <data name="OmnichannelCustomerHandlePlaceholder" xml:space="preserve">
+    <value>Số điện thoại / tài khoản liên hệ</value>
+  </data>
+  <data name="OmnichannelAddTagButton" xml:space="preserve">
+    <value>Thêm nhãn</value>
+  </data>
+  <data name="OmnichannelCustomTagPlaceholder" xml:space="preserve">
+    <value>Nhập nhãn mới...</value>
+  </data>
+  <data name="OmnichannelNoTagsHint" xml:space="preserve">
+    <value>Chưa gắn nhãn phân loại</value>
+  </data>
+  <data name="OmnichannelRemoveTagTooltip" xml:space="preserve">
+    <value>Gỡ nhãn</value>
+  </data>
+  <data name="OmnichannelPresetTagVip" xml:space="preserve">
+    <value>VIP</value>
+  </data>
+  <data name="OmnichannelPresetTagQuote" xml:space="preserve">
+    <value>Báo giá</value>
+  </data>
+  <data name="OmnichannelPresetTagEnterprise" xml:space="preserve">
+    <value>Doanh nghiệp</value>
+  </data>
+  <data name="OmnichannelPresetTagPriority" xml:space="preserve">
+    <value>Ưu tiên</value>
+  </data>
+  <data name="OmnichannelPresetTagServiceInquiry" xml:space="preserve">
+    <value>Tư vấn dịch vụ</value>
+  </data>
+  <data name="OmnichannelPresetTagEscalation" xml:space="preserve">
+    <value>Khiếu nại</value>
+  </data>
+  <data name="OmnichannelPresetTagCalled" xml:space="preserve">
+    <value>Đã liên hệ</value>
+  </data>
+  <data name="OmnichannelAddQuickReplyTooltip" xml:space="preserve">
+    <value>Thêm mẫu câu nhanh</value>
+  </data>
+  <data name="OmnichannelEditQuickReplyTooltip" xml:space="preserve">
+    <value>Sửa mẫu câu</value>
+  </data>
+  <data name="OmnichannelDeleteQuickReplyTooltip" xml:space="preserve">
+    <value>Xóa mẫu câu</value>
+  </data>
+  <data name="OmnichannelQuickReplyShortcutPlaceholder" xml:space="preserve">
+    <value>/phimtat (ví dụ: /lichhen)</value>
+  </data>
+  <data name="OmnichannelQuickReplyTitlePlaceholder" xml:space="preserve">
+    <value>Tiêu đề ngắn</value>
+  </data>
+  <data name="OmnichannelQuickReplyContentPlaceholder" xml:space="preserve">
+    <value>Nội dung tin nhắn mẫu...</value>
+  </data>
+  <data name="QuickActionSearchMessagesLabel" xml:space="preserve">
+    <value>Tìm tin nhắn</value>
+  </data>
+  <data name="ManageOrgLabelsModalTitle" xml:space="preserve">
+    <value>Quản lý nhãn tổ chức</value>
+  </data>
+  <data name="OrgLabelsSubtitle" xml:space="preserve">
+    <value>Nhãn phân loại dùng chung toàn tổ chức</value>
+  </data>
+  <data name="ManageOrgLabelsButton" xml:space="preserve">
+    <value>Quản lý nhãn tổ chức</value>
+  </data>
+  <data name="OmnichannelAssignButton" xml:space="preserve">
+    <value>Phân công</value>
+  </data>
+  <data name="OmnichannelUnassignAllButton" xml:space="preserve">
+    <value>Bỏ phân công tất cả</value>
+  </data>
+  <data name="OmnichannelRemoveAssigneeTooltip" xml:space="preserve">
+    <value>Gỡ người phụ trách</value>
+  </data>
+  <data name="OmnichannelAssignLabelButton" xml:space="preserve">
+    <value>Gắn nhãn</value>
+  </data>
+  <data name="QuickReplyFlyoutTitle" xml:space="preserve">
+    <value>Mẫu câu nhanh (/)</value>
+  </data>
+  <data name="QuickReplySearchPlaceholder" xml:space="preserve">
+    <value>Tìm phím tắt hoặc nội dung...</value>
+  </data>
+  <data name="QuickReplyEmptyHint" xml:space="preserve">
+    <value>Chưa có mẫu câu phù hợp</value>
+  </data>
+  <data name="MobileTabMessages" xml:space="preserve">
+    <value>Tin nhắn</value>
+  </data>
+  <data name="MobileTabContacts" xml:space="preserve">
+    <value>Danh bạ</value>
+  </data>
+  <data name="MobileTabSupport" xml:space="preserve">
+    <value>CSKH</value>
+  </data>
+  <data name="MobileTabMe" xml:space="preserve">
+    <value>Cá nhân</value>
+  </data>
+  <data name="MobileMeWorkspaceTitle" xml:space="preserve">
+    <value>Không gian làm việc</value>
+  </data>
+  <data name="MobileMeWorkspaceSubtitle" xml:space="preserve">
+    <value>Chuyển đổi hoặc kết nối thêm máy chủ tổ chức</value>
+  </data>
+  <data name="MobileMeLabelsTitle" xml:space="preserve">
+    <value>Thẻ phân loại hội thoại</value>
+  </data>
+  <data name="MobileMeLabelsSubtitle" xml:space="preserve">
+    <value>Gắn thẻ màu và sắp xếp nhanh các hội thoại</value>
+  </data>
+  <data name="MobileMeStorageTitle" xml:space="preserve">
+    <value>Dữ liệu trên máy</value>
+  </data>
+  <data name="MobileMeStorageSubtitle" xml:space="preserve">
+    <value>Quản lý bộ nhớ đệm và tệp đã tải về</value>
+  </data>
+  <data name="MobileMeSyncTitle" xml:space="preserve">
+    <value>Đồng bộ tin nhắn</value>
+  </data>
+  <data name="MobileMeSyncSubtitle" xml:space="preserve">
+    <value>Làm mới hội thoại và danh bạ mới nhất</value>
+  </data>
+  <data name="MobileMeAccountSubtitle" xml:space="preserve">
+    <value>Đổi mật khẩu và khóa bảo vệ ứng dụng</value>
+  </data>
+  <data name="MobileMePrivacySubtitle" xml:space="preserve">
+    <value>Trạng thái hoạt động và quyền nhận tin nhắn</value>
+  </data>
+  <data name="MobileSettingsSwitchAccount" xml:space="preserve">
+    <value>Chuyển tài khoản</value>
+  </data>
+  <data name="MobileSettingsLogoutButton" xml:space="preserve">
+    <value>Đăng xuất</value>
+  </data>
+  <data name="MobileToolDocument" xml:space="preserve">
+    <value>Tài liệu</value>
+  </data>
+  <data name="MobileToolFolder" xml:space="preserve">
+    <value>Thư mục</value>
+  </data>
+  <data name="MobileToolReminder" xml:space="preserve">
+    <value>Nhắc hẹn</value>
+  </data>
+  <data name="MobileToolPoll" xml:space="preserve">
+    <value>Bình chọn</value>
+  </data>
+  <data name="MobileToolContactCard" xml:space="preserve">
+    <value>Danh thiếp</value>
+  </data>
+  <data name="MobileToolNote" xml:space="preserve">
+    <value>Ghi chú</value>
+  </data>
+  <data name="MobileToolQuickReply" xml:space="preserve">
+    <value>Mẫu câu nhanh</value>
+  </data>
+  <data name="MobileToolFormat" xml:space="preserve">
+    <value>Định dạng</value>
+  </data>
+  <data name="MobileDetailsInfoHeader" xml:space="preserve">
+    <value>Tùy chọn</value>
+  </data>
+  <data name="QuickActionViewProfileLabel" xml:space="preserve">
+    <value>Xem hồ sơ</value>
+  </data>
+  <data name="JumpToSourceMessageTooltip" xml:space="preserve">
+    <value>Đi tới tin nhắn gốc</value>
+  </data>
+  <data name="AttachmentOnCloudStatus" xml:space="preserve">
+    <value>Trên Cloud</value>
+  </data>
+  <data name="AttachmentOnDeviceStatus" xml:space="preserve">
+    <value>Đã có trên máy</value>
+  </data>
+  <data name="AttachmentOpenFolderTooltip" xml:space="preserve">
+    <value>Mở thư mục chứa tệp</value>
+  </data>
+  <data name="AttachmentDownloadTooltip" xml:space="preserve">
+    <value>Lưu về máy</value>
+  </data>
+  <data name="DeliveryPillSentLabel" xml:space="preserve">
+    <value>Đã gửi</value>
+  </data>
+  <data name="DeliveryPillSeenLabel" xml:space="preserve">
+    <value>Đã xem</value>
+  </data>
+  <data name="DeliveryPillSendingLabel" xml:space="preserve">
+    <value>Đang gửi</value>
   </data>
 </root>

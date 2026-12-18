@@ -67,4 +67,7 @@ public sealed record ChatMessageItem
 
     /// <summary>UTC creation timestamp.</summary>
     public DateTimeOffset CreatedAtUtc { get; init; }
+
+    /// <summary>Whether this message is pinned in the room.</summary>
+    public bool IsPinned { get; init; }
 }

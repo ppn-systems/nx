@@ -34,14 +34,6 @@ public interface ISessionRealtimeControl
         CancellationToken ct = default);
 
     /// <summary>
-    /// Notifies and disconnects all live connections belonging to <paramref name="organizationId"/>.
-    /// </summary>
-    Task DisconnectOrganizationAsync(
-        OrganizationId organizationId,
-        SessionRevokeReason reason,
-        CancellationToken ct = default);
-
-    /// <summary>
     /// Updates live connections for <paramref name="memberId"/> with newly compiled RBAC permissions and pushes <c>MemberPermissionsChanged</c>.
     /// </summary>
     Task NotifyMemberPermissionsChangedAsync(

@@ -3,198 +3,1376 @@
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              xmlns:core="clr-namespace:Nx.UI.Core.Models;assembly=Nx.UI.Core"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             xmlns:conv="clr-namespace:Nx.UI.Components.Converters"
              x:Class="Nx.UI.Components.Views.ConversationDetailsView"
              x:DataType="vm:WorkspaceViewModel"
              Background="{DynamicResource Nx.SidebarBg}">
     <Grid RowDefinitions="58,*">
-        <!-- Aligned Details Header Bar -->
+        <!-- Dynamic Details Header Bar with Optional Back Button -->
         <Border Grid.Row="0"
                 Background="{DynamicResource Nx.SidebarBg}"
                 BorderBrush="{DynamicResource Nx.Border}"
                 BorderThickness="0,0,0,1"
-                Padding="16,0">
-            <TextBlock Text="{Binding L.DetailsHeaderTitle}"
-                       FontSize="15"
-                       FontWeight="Bold"
-                       HorizontalAlignment="Center"
-                       VerticalAlignment="Center"
-                       Foreground="{DynamicResource Nx.TextPrimary}" />
-        </Border>
-
-        <ScrollViewer Grid.Row="1" Padding="16">
-            <StackPanel Spacing="18">
-            <!-- Header Identity -->
-            <StackPanel HorizontalAlignment="Center" Spacing="10" Margin="0,6,0,0">
-                <controls:AvatarBadgeControl Initials="{Binding ActiveRoomInitials}"
-                                             ColorIndex="{Binding ActiveRoomColorIndex}"
-                                             IsOnline="{Binding ActiveRoomIsOnline}"
-                                             AvatarSize="64"
-                                             InitialsFontSize="21"
-                                             HorizontalAlignment="Center" />
-                <TextBlock Text="{Binding ActiveRoomTitle}"
+                Padding="12,0">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <Button x:Name="DetailsHeaderBackButton"
+                        Grid.Column="0"
+                        Command="{Binding DetailsBackCommand}"
+                        IsVisible="{Binding HasDetailsBackButton}"
+                        Width="34"
+                        Height="34"
+                        Padding="0"
+                        CornerRadius="8"
+                        Background="Transparent">
+                    <PathIcon Data="{DynamicResource Nx.Icon.ChevronLeft}"
+                              Width="20"
+                              Height="20"
+                              Foreground="{DynamicResource Nx.TextPrimary}" />
+                </Button>
+                <TextBlock Grid.Column="1"
+                           Text="{Binding DetailsHeaderTitle}"
                            FontSize="16"
                            FontWeight="Bold"
                            HorizontalAlignment="Center"
-                           TextAlignment="Center"
-                           TextWrapping="Wrap"
+                           VerticalAlignment="Center"
                            Foreground="{DynamicResource Nx.TextPrimary}" />
-                <TextBlock Text="{Binding ActiveRoomSubtitle}"
-                           FontSize="12"
-                           HorizontalAlignment="Center"
-                           TextAlignment="Center"
-                           TextWrapping="Wrap"
-                           Foreground="{DynamicResource Nx.TextMuted}" />
-            </StackPanel>
+                <Button Grid.Column="2"
+                        Command="{Binding HeaderEditOrProfileCommand}"
+                        IsVisible="{Binding IsCompactLayout}"
+                        Width="34"
+                        Height="34"
+                        Padding="0"
+                        CornerRadius="8"
+                        Background="Transparent">
+                    <PathIcon Data="{DynamicResource Nx.Icon.Edit}"
+                              Width="16"
+                              Height="16"
+                              Foreground="{DynamicResource Nx.TextPrimary}" />
+                </Button>
+            </Grid>
+        </Border>
 
-            <Border Height="1" Background="{DynamicResource Nx.Border}" />
-
-            <!-- Omnichannel Customer Profile, Merged Identities, 24h Window & Quick Replies -->
-            <StackPanel IsVisible="{Binding IsOmnichannelRoom}" Spacing="14">
-                <Border IsVisible="{Binding HasMessengerWindowStatus}"
-                        Background="{DynamicResource Nx.AccentSoft}"
-                        CornerRadius="10"
-                        Padding="12,9">
-                    <TextBlock Text="{Binding DetailsMessengerWindow}"
-                               FontSize="12"
-                               FontWeight="SemiBold"
-                               TextWrapping="Wrap"
-                               Foreground="{DynamicResource Nx.Accent}" />
-                </Border>
-
-                <StackPanel Spacing="4">
-                    <TextBlock Text="{Binding L.DetailsMergedProfileHeader}"
-                               FontSize="11"
-                               FontWeight="Bold"
-                               Foreground="{DynamicResource Nx.TextMuted}" />
-                    <Border Background="{DynamicResource Nx.Surface}"
-                            BorderBrush="{DynamicResource Nx.Border}"
-                            BorderThickness="1"
-                            CornerRadius="10"
-                            Padding="12,10">
-                        <StackPanel Spacing="4">
-                            <TextBlock Text="{Binding DetailsLinkedChannels}"
-                                       FontSize="13"
-                                       FontWeight="SemiBold"
+        <ScrollViewer Grid.Row="1">
+            <Grid>
+                <!-- 1. Overview Sub-Pane -->
+                <Border IsVisible="{Binding IsDetailsOverview}" Background="{DynamicResource Nx.Surface}">
+                    <StackPanel Spacing="5">
+                        <!-- Card 1: Identity Header + Quick Actions (+ Omnichannel section) -->
+                        <Border Background="{DynamicResource Nx.SidebarBg}" Padding="14,14,14,12">
+                            <StackPanel Spacing="14">
+                                <!-- Identity Header -->
+                                <StackPanel HorizontalAlignment="Center" Spacing="8">
+                        <controls:AvatarBadgeControl Initials="{Binding ActiveRoomInitials}"
+                                                     ColorIndex="{Binding ActiveRoomColorIndex}"
+                                                     ImageBytes="{Binding ActiveRoomAvatarBytes}"
+                                                     IsOnline="{Binding ActiveRoomIsOnline}"
+                                                     ChannelBadgeText="{Binding ActiveRoomChannelBadge}"
+                                                     AvatarSize="64"
+                                                     InitialsFontSize="21"
+                                                     HorizontalAlignment="Center" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="4">
+                            <TextBlock Text="{Binding ActiveRoomTitle}"
+                                       FontSize="15.5"
+                                       FontWeight="Bold"
+                                       HorizontalAlignment="Center"
+                                       TextAlignment="Center"
                                        TextWrapping="Wrap"
                                        Foreground="{DynamicResource Nx.TextPrimary}" />
-                            <TextBlock Text="{Binding DetailsCustomerHandle}"
-                                       FontSize="12"
-                                       Foreground="{DynamicResource Nx.TextMuted}" />
+                            <Button Command="{Binding HeaderEditOrProfileCommand}"
+                                    IsVisible="{Binding CanEditActiveRoomInfo}"
+                                    Width="24"
+                                    Height="24"
+                                    Padding="0"
+                                    CornerRadius="6"
+                                    Background="Transparent">
+                                <PathIcon Data="{DynamicResource Nx.Icon.Edit}"
+                                          Width="12"
+                                          Height="12"
+                                          Foreground="{DynamicResource Nx.TextMuted}" />
+                            </Button>
                         </StackPanel>
-                    </Border>
-                </StackPanel>
 
-                <StackPanel Spacing="4">
-                    <TextBlock Text="{Binding L.DetailsAssigneeHeader}"
-                               FontSize="11"
-                               FontWeight="Bold"
-                               Foreground="{DynamicResource Nx.TextMuted}" />
-                    <Border Background="{DynamicResource Nx.Surface}"
+                        <!-- Inline Customer Name & Handle Editor (Omnichannel) -->
+                        <Border IsVisible="{Binding IsEditingCustomerInfo}"
+                                Background="{DynamicResource Nx.Surface}"
+                                BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                BorderThickness="1"
+                                CornerRadius="10"
+                                Padding="10"
+                                Margin="0,4,0,0">
+                            <StackPanel Spacing="8">
+                                <TextBox Text="{Binding EditCustomerNameInput, Mode=TwoWay}"
+                                         PlaceholderText="{Binding L.OmnichannelCustomerNamePlaceholder}"
+                                         FontSize="12.5"
+                                         Padding="8,6" />
+                                <TextBox Text="{Binding EditCustomerHandleInput, Mode=TwoWay}"
+                                         PlaceholderText="{Binding L.OmnichannelCustomerHandlePlaceholder}"
+                                         FontSize="12.5"
+                                         Padding="8,6" />
+                                <Grid ColumnDefinitions="*,6,*">
+                                    <Button Grid.Column="0"
+                                            Command="{Binding CancelEditCustomerInfoCommand}"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Center"
+                                            Padding="8,6"
+                                            CornerRadius="6"
+                                            Background="{DynamicResource Nx.SurfacePill}">
+                                        <TextBlock Text="{Binding L.CancelButton}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextSecondary}" />
+                                    </Button>
+                                    <Button Grid.Column="2"
+                                            Command="{Binding SaveCustomerInfoCommand}"
+                                            IsEnabled="{Binding CanSaveCustomerInfo}"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Center"
+                                            Padding="8,6"
+                                            CornerRadius="6"
+                                            Background="{DynamicResource Nx.Accent}">
+                                        <TextBlock Text="{Binding L.SaveLabelButton}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextOnAccent}" />
+                                    </Button>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Omnichannel Quick Actions Bar (Mute, Pin, Search) -->
+                    <WrapPanel IsVisible="{Binding IsOmnichannelRoom}"
+                               HorizontalAlignment="Center"
+                               Orientation="Horizontal">
+                        <Button Command="{Binding OpenMuteOrUnmuteCommand}"
+                                Width="68"
+                                Padding="4,4"
+                                Background="Transparent">
+                            <StackPanel Spacing="5" HorizontalAlignment="Center">
+                                <Border Width="34" Height="34" CornerRadius="999" Background="{DynamicResource Nx.SurfacePill}" HorizontalAlignment="Center">
+                                    <Grid>
+                                        <PathIcon Data="{DynamicResource Nx.Icon.Bell}" IsVisible="{Binding !IsActiveRoomMuted}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                        <PathIcon Data="{DynamicResource Nx.Icon.BellOff}" IsVisible="{Binding IsActiveRoomMuted}" Width="15" Height="15" Foreground="{DynamicResource Nx.Accent}" />
+                                    </Grid>
+                                </Border>
+                                <Grid>
+                                    <TextBlock Text="{Binding L.QuickActionMuteLabel}" IsVisible="{Binding !IsActiveRoomMuted}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                                    <TextBlock Text="{Binding L.QuickActionUnmuteLabel}" IsVisible="{Binding IsActiveRoomMuted}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Accent}" />
+                                </Grid>
+                            </StackPanel>
+                        </Button>
+
+                        <Button Command="{Binding TogglePinConversationCommand}"
+                                Width="68"
+                                Padding="4,4"
+                                Background="Transparent">
+                            <StackPanel Spacing="5" HorizontalAlignment="Center">
+                                <Border Width="34" Height="34" CornerRadius="999" Background="{DynamicResource Nx.SurfacePill}" HorizontalAlignment="Center">
+                                    <PathIcon Data="{DynamicResource Nx.Icon.Pin}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                </Border>
+                                <Grid>
+                                    <TextBlock Text="{Binding L.QuickActionPinLabel}" IsVisible="{Binding !IsActiveRoomPinned}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                                    <TextBlock Text="{Binding L.QuickActionUnpinLabel}" IsVisible="{Binding IsActiveRoomPinned}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Accent}" />
+                                </Grid>
+                            </StackPanel>
+                        </Button>
+
+                        <Button Command="{Binding OpenSearchInChatCommand}"
+                                Width="68"
+                                Padding="4,4"
+                                Background="Transparent">
+                            <StackPanel Spacing="5" HorizontalAlignment="Center">
+                                <Border Width="34" Height="34" CornerRadius="999" Background="{DynamicResource Nx.SurfacePill}" HorizontalAlignment="Center">
+                                    <PathIcon Data="{DynamicResource Nx.Icon.Search}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                </Border>
+                                <TextBlock Text="{Binding L.QuickActionSearchMessagesLabel}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                            </StackPanel>
+                        </Button>
+                    </WrapPanel>
+
+                    <!-- 24h Messenger Reply Window Alert (if applicable) -->
+                    <Border IsVisible="{Binding HasMessengerWindowStatus}"
+                            Background="{DynamicResource Nx.AccentSoft}"
                             CornerRadius="10"
                             Padding="12,9">
-                        <TextBlock Text="{Binding DetailsAssignee}"
-                                   FontSize="13"
-                                   FontWeight="SemiBold"
-                                   Foreground="{DynamicResource Nx.TextPrimary}" />
+                        <Grid ColumnDefinitions="Auto,8,*">
+                            <Image Grid.Column="0"
+                                   Source="avares://Nx.UI.Components/Assets/facebook.png"
+                                   Width="18"
+                                   Height="18"
+                                   VerticalAlignment="Center"
+                                   RenderOptions.BitmapInterpolationMode="HighQuality" />
+                            <TextBlock Grid.Column="2"
+                                       Text="{Binding DetailsMessengerWindow}"
+                                       FontSize="12"
+                                       FontWeight="SemiBold"
+                                       TextWrapping="Wrap"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource Nx.Accent}" />
+                        </Grid>
                     </Border>
+
+                    <!-- Quick Actions Bar (Search, View Profile on 1-1, Mute, Pin, Add/Manage/Create) -->
+                    <WrapPanel IsVisible="{Binding !IsOmnichannelRoom}"
+                               HorizontalAlignment="Center"
+                               Orientation="Horizontal">
+                        <!-- Search in Chat -->
+                        <Button Command="{Binding OpenSearchInChatCommand}"
+                                Width="64"
+                                Padding="4,6"
+                                Background="Transparent">
+                            <StackPanel Spacing="6" HorizontalAlignment="Center">
+                                <Border Width="36" Height="36" CornerRadius="999" Background="{DynamicResource Nx.SurfacePill}" HorizontalAlignment="Center">
+                                    <PathIcon Data="{DynamicResource Nx.Icon.Search}" Width="16" Height="16" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                </Border>
+                                <TextBlock Text="{Binding L.QuickActionSearchMessagesLabel}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                            </StackPanel>
+                        </Button>
+
+                        <!-- View Profile (1-1 DM only) -->
+                        <Button Command="{Binding HeaderEditOrProfileCommand}"
+                                IsVisible="{Binding IsDirectRoom}"
+                                Width="64"
+                                Padding="4,6"
+                                Background="Transparent">
+                            <StackPanel Spacing="6" HorizontalAlignment="Center">
+                                <Border Width="36" Height="36" CornerRadius="999" Background="{DynamicResource Nx.SurfacePill}" HorizontalAlignment="Center">
+                                    <PathIcon Data="{DynamicResource Nx.Icon.User}" Width="16" Height="16" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                </Border>
+                                <TextBlock Text="{Binding L.QuickActionViewProfileLabel}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                            </StackPanel>
+                        </Button>
+
+                        <!-- Mute / Unmute -->
+                        <Button Command="{Binding OpenMuteOrUnmuteCommand}"
+                                Width="64"
+                                Padding="4,6"
+                                Background="Transparent">
+                            <StackPanel Spacing="6" HorizontalAlignment="Center">
+                                <Border Width="36" Height="36" CornerRadius="999" Background="{DynamicResource Nx.SurfacePill}" HorizontalAlignment="Center">
+                                    <Grid>
+                                        <PathIcon Data="{DynamicResource Nx.Icon.Bell}" IsVisible="{Binding !IsActiveRoomMuted}" Width="16" Height="16" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                        <PathIcon Data="{DynamicResource Nx.Icon.BellOff}" IsVisible="{Binding IsActiveRoomMuted}" Width="16" Height="16" Foreground="{DynamicResource Nx.Accent}" />
+                                    </Grid>
+                                </Border>
+                                <Grid>
+                                    <TextBlock Text="{Binding L.QuickActionMuteLabel}" IsVisible="{Binding !IsActiveRoomMuted}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                                    <TextBlock Text="{Binding L.QuickActionUnmuteLabel}" IsVisible="{Binding IsActiveRoomMuted}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Accent}" />
+                                </Grid>
+                            </StackPanel>
+                        </Button>
+
+                        <!-- Pin / Unpin -->
+                        <Button Command="{Binding TogglePinConversationCommand}"
+                                Width="64"
+                                Padding="4,6"
+                                Background="Transparent">
+                            <StackPanel Spacing="6" HorizontalAlignment="Center">
+                                <Border Width="36" Height="36" CornerRadius="999" Background="{DynamicResource Nx.SurfacePill}" HorizontalAlignment="Center">
+                                    <PathIcon Data="{DynamicResource Nx.Icon.Pin}" Width="16" Height="16" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                </Border>
+                                <Grid>
+                                    <TextBlock Text="{Binding L.QuickActionPinLabel}" IsVisible="{Binding !IsActiveRoomPinned}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                                    <TextBlock Text="{Binding L.QuickActionUnpinLabel}" IsVisible="{Binding IsActiveRoomPinned}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Accent}" />
+                                </Grid>
+                            </StackPanel>
+                        </Button>
+
+                        <!-- Add members (Group only) -->
+                        <Button Command="{Binding OpenAddMembersCommand}"
+                                IsVisible="{Binding IsGroupOrChannel}"
+                                Width="64"
+                                Padding="4,6"
+                                Background="Transparent">
+                            <StackPanel Spacing="6" HorizontalAlignment="Center">
+                                <Border Width="36" Height="36" CornerRadius="999" Background="{DynamicResource Nx.SurfacePill}" HorizontalAlignment="Center">
+                                    <PathIcon Data="{DynamicResource Nx.Icon.UserPlus}" Width="16" Height="16" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                </Border>
+                                <TextBlock Text="{Binding L.QuickActionAddMembersLabel}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                            </StackPanel>
+                        </Button>
+
+                        <!-- Manage group (Group Owner/Admin only) -->
+                        <Button Command="{Binding OpenManageGroupPaneCommand}"
+                                IsVisible="{Binding CanManageActiveRoom}"
+                                Width="64"
+                                Padding="4,6"
+                                Background="Transparent">
+                            <StackPanel Spacing="6" HorizontalAlignment="Center">
+                                <Border Width="36" Height="36" CornerRadius="999" Background="{DynamicResource Nx.SurfacePill}" HorizontalAlignment="Center">
+                                    <PathIcon Data="{DynamicResource Nx.Icon.Settings}" Width="16" Height="16" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                </Border>
+                                <TextBlock Text="{Binding L.QuickActionManageGroupLabel}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                            </StackPanel>
+                        </Button>
+
+                        <!-- Create group (1-1 DM only) -->
+                        <Button Command="{Binding CreateGroupWithPeerCommand}"
+                                IsVisible="{Binding IsDirectRoom}"
+                                Width="64"
+                                Padding="4,6"
+                                Background="Transparent">
+                            <StackPanel Spacing="6" HorizontalAlignment="Center">
+                                <Border Width="36" Height="36" CornerRadius="999" Background="{DynamicResource Nx.SurfacePill}" HorizontalAlignment="Center">
+                                    <PathIcon Data="{DynamicResource Nx.Icon.GroupPlus}" Width="16" Height="16" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                </Border>
+                                <TextBlock Text="{Binding L.QuickActionCreateGroupLabel}" FontSize="11" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                            </StackPanel>
+                        </Button>
+                    </WrapPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Omnichannel CRM Cards (Merged Profile & Multi-Agent Assignee) -->
+                        <StackPanel IsVisible="{Binding IsOmnichannelRoom}" Spacing="5">
+                            <!-- Card 2: Merged Customer Profile & Copyable Handle (Collapsible) -->
+                            <Border Background="{DynamicResource Nx.SidebarBg}">
+                                <StackPanel>
+                                    <Button Command="{Binding ToggleMergedProfileSectionCommand}"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Stretch"
+                                            Padding="14,11"
+                                            CornerRadius="0"
+                                            Background="Transparent">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <TextBlock Grid.Column="0"
+                                                       Text="{Binding L.DetailsMergedProfileHeader}"
+                                                       FontSize="13.5"
+                                                       FontWeight="SemiBold"
+                                                       VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            <Grid Grid.Column="1" VerticalAlignment="Center">
+                                                <PathIcon Data="{DynamicResource Nx.Icon.CaretDown}"
+                                                          IsVisible="{Binding IsMergedProfileSectionExpanded}"
+                                                          Width="11"
+                                                          Height="11"
+                                                          Foreground="{DynamicResource Nx.TextMuted}" />
+                                                <PathIcon Data="{DynamicResource Nx.Icon.CaretRight}"
+                                                          IsVisible="{Binding !IsMergedProfileSectionExpanded}"
+                                                          Width="11"
+                                                          Height="11"
+                                                          Foreground="{DynamicResource Nx.TextMuted}" />
+                                            </Grid>
+                                        </Grid>
+                                    </Button>
+
+                                    <StackPanel IsVisible="{Binding IsMergedProfileSectionExpanded}" Margin="14,0,14,12">
+                                        <Border Background="{DynamicResource Nx.Surface}"
+                                                BorderBrush="{DynamicResource Nx.Border}"
+                                                BorderThickness="1"
+                                                CornerRadius="10"
+                                                Padding="12,10">
+                                            <StackPanel Spacing="6">
+                                                <Grid ColumnDefinitions="Auto,8,*" VerticalAlignment="Center">
+                                                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                                        <Border Width="20"
+                                                                Height="20"
+                                                                CornerRadius="4.5"
+                                                                ClipToBounds="True"
+                                                                IsVisible="{Binding ActiveRoomHasZaloIdentity}">
+                                                            <Image Source="avares://Nx.UI.Components/Assets/zalo.png"
+                                                                   Stretch="UniformToFill"
+                                                                   RenderOptions.BitmapInterpolationMode="HighQuality" />
+                                                        </Border>
+                                                        <Image Source="avares://Nx.UI.Components/Assets/facebook.png"
+                                                               Width="20"
+                                                               Height="20"
+                                                               IsVisible="{Binding ActiveRoomHasFacebookIdentity}"
+                                                               RenderOptions.BitmapInterpolationMode="HighQuality" />
+                                                    </StackPanel>
+                                                    <TextBlock Grid.Column="2"
+                                                               Text="{Binding DetailsLinkedChannels}"
+                                                               FontSize="12.5"
+                                                               FontWeight="SemiBold"
+                                                               TextWrapping="Wrap"
+                                                               VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                                                </Grid>
+                                                <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+                                                    <TextBlock Grid.Column="0"
+                                                               Text="{Binding DetailsCustomerHandle}"
+                                                               FontSize="12"
+                                                               TextTrimming="CharacterEllipsis"
+                                                               VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource Nx.TextMuted}" />
+                                                    <Button Grid.Column="1"
+                                                            Command="{Binding CopyCustomerHandleCommand}"
+                                                            ToolTip.Tip="{Binding L.OmnichannelCopyHandleTooltip}"
+                                                            AutomationProperties.Name="{Binding L.OmnichannelCopyHandleTooltip}"
+                                                            Width="24"
+                                                            Height="24"
+                                                            Padding="0"
+                                                            CornerRadius="6"
+                                                            Background="Transparent">
+                                                        <Grid>
+                                                            <PathIcon Data="{DynamicResource Nx.Icon.Copy}" IsVisible="{Binding !IsCustomerHandleCopied}" Width="12" Height="12" Foreground="{DynamicResource Nx.TextMuted}" />
+                                                            <PathIcon Data="{DynamicResource Nx.Icon.Check}" IsVisible="{Binding IsCustomerHandleCopied}" Width="12" Height="12" Foreground="{DynamicResource Nx.Success}" />
+                                                        </Grid>
+                                                    </Button>
+                                                </Grid>
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Card 3: Multi-Agent Assignment (Collapsible) -->
+                            <Border Background="{DynamicResource Nx.SidebarBg}">
+                                <StackPanel>
+                                    <Button Command="{Binding ToggleAssigneeSectionCommand}"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Stretch"
+                                            Padding="14,11"
+                                            CornerRadius="0"
+                                            Background="Transparent">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <TextBlock Grid.Column="0"
+                                                       Text="{Binding L.DetailsAssigneeHeader}"
+                                                       FontSize="13.5"
+                                                       FontWeight="SemiBold"
+                                                       VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            <Grid Grid.Column="1" VerticalAlignment="Center">
+                                                <PathIcon Data="{DynamicResource Nx.Icon.CaretDown}"
+                                                          IsVisible="{Binding IsAssigneeSectionExpanded}"
+                                                          Width="11"
+                                                          Height="11"
+                                                          Foreground="{DynamicResource Nx.TextMuted}" />
+                                                <PathIcon Data="{DynamicResource Nx.Icon.CaretRight}"
+                                                          IsVisible="{Binding !IsAssigneeSectionExpanded}"
+                                                          Width="11"
+                                                          Height="11"
+                                                          Foreground="{DynamicResource Nx.TextMuted}" />
+                                            </Grid>
+                                        </Grid>
+                                    </Button>
+
+                                    <StackPanel IsVisible="{Binding IsAssigneeSectionExpanded}" Margin="14,0,14,12" Spacing="8">
+                                        <Grid ColumnDefinitions="*,Auto,Auto" VerticalAlignment="Center">
+                                            <TextBlock Grid.Column="0"
+                                                       Text="{Binding L.OmnichannelUnassignedLabel}"
+                                                       IsVisible="{Binding !HasDetailsAssignee}"
+                                                       FontSize="12"
+                                                       VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource Nx.TextMuted}" />
+                                            <Button Grid.Column="1"
+                                                    Command="{Binding AssignOmnichannelToMeCommand}"
+                                                    IsVisible="{Binding CanAssignOmnichannelToSelf}"
+                                                    Padding="6,3"
+                                                    Margin="0,0,6,0"
+                                                    CornerRadius="6"
+                                                    Background="Transparent">
+                                                <TextBlock Text="{Binding L.OmnichannelAssignToMeButton}"
+                                                           FontSize="11.5"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource Nx.Accent}" />
+                                            </Button>
+                                            <Button Grid.Column="2"
+                                                    Padding="9,4"
+                                                    CornerRadius="6"
+                                                    Background="{DynamicResource Nx.SurfacePill}">
+                                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                                    <PathIcon Data="{DynamicResource Nx.Icon.UserPlus}" Width="11" Height="11" Foreground="{DynamicResource Nx.Accent}" />
+                                                    <TextBlock Text="{Binding L.OmnichannelAssignButton}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.Accent}" />
+                                                </StackPanel>
+                                                <Button.Flyout>
+                                                    <Flyout Placement="BottomEdgeAlignedRight"
+                                                            FlyoutPresenterTheme="{DynamicResource Nx.FlyoutPresenter.Flush}">
+                                                        <Border Width="264"
+                                                                Margin="4"
+                                                                Background="{DynamicResource Nx.SidebarBg}"
+                                                                BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                                                BorderThickness="1"
+                                                                CornerRadius="12"
+                                                                Padding="8"
+                                                                BoxShadow="0 12 32 0 #66000000">
+                                                            <StackPanel Spacing="6">
+                                                                <Border Background="{DynamicResource Nx.Surface}"
+                                                                        BorderBrush="{DynamicResource Nx.Border}"
+                                                                        BorderThickness="1"
+                                                                        CornerRadius="8"
+                                                                        Padding="8,4">
+                                                                    <Grid ColumnDefinitions="Auto,6,*">
+                                                                        <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.Search}" Width="12" Height="12" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />
+                                                                        <TextBox Grid.Column="2"
+                                                                                 Text="{Binding AssigneeSearchQuery, Mode=TwoWay}"
+                                                                                 PlaceholderText="{Binding L.OmnichannelAssigneeSearchPlaceholder}"
+                                                                                 Background="Transparent"
+                                                                                 BorderThickness="0"
+                                                                                 FontSize="12"
+                                                                                 Padding="0,3"
+                                                                                 Foreground="{DynamicResource Nx.TextPrimary}" />
+                                                                    </Grid>
+                                                                </Border>
+
+                                                                <ScrollViewer MaxHeight="220">
+                                                                    <ItemsControl ItemsSource="{Binding OmnichannelAssigneeCandidates}">
+                                                                        <ItemsControl.ItemTemplate>
+                                                                            <DataTemplate x:DataType="vm:OmnichannelAssigneeOptionViewModel">
+                                                                                <Button Command="{Binding SelectCommand}"
+                                                                                        HorizontalAlignment="Stretch"
+                                                                                        HorizontalContentAlignment="Stretch"
+                                                                                        Padding="8,6"
+                                                                                        Margin="0,1"
+                                                                                        CornerRadius="8"
+                                                                                        Background="Transparent">
+                                                                                    <Grid ColumnDefinitions="Auto,8,*,Auto">
+                                                                                        <controls:AvatarBadgeControl Grid.Column="0"
+                                                                                                                     Initials="{Binding Initials}"
+                                                                                                                     ColorIndex="{Binding ColorIndex}"
+                                                                                                                     IsOnline="{Binding IsOnline}"
+                                                                                                                     AvatarSize="28"
+                                                                                                                     InitialsFontSize="10" />
+                                                                                        <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
+                                                                                            <TextBlock Text="{Binding DisplayName}"
+                                                                                                       FontSize="12.5"
+                                                                                                       FontWeight="SemiBold"
+                                                                                                       TextTrimming="CharacterEllipsis"
+                                                                                                       Foreground="{DynamicResource Nx.TextPrimary}" />
+                                                                                            <TextBlock Text="{Binding RoleLabel}"
+                                                                                                       FontSize="10.5"
+                                                                                                       TextTrimming="CharacterEllipsis"
+                                                                                                       Foreground="{DynamicResource Nx.TextMuted}" />
+                                                                                        </StackPanel>
+                                                                                        <PathIcon Grid.Column="3"
+                                                                                                  Data="{DynamicResource Nx.Icon.Check}"
+                                                                                                  IsVisible="{Binding IsSelected}"
+                                                                                                  Width="13"
+                                                                                                  Height="13"
+                                                                                                  VerticalAlignment="Center"
+                                                                                                  Foreground="{DynamicResource Nx.Accent}" />
+                                                                                    </Grid>
+                                                                                </Button>
+                                                                            </DataTemplate>
+                                                                        </ItemsControl.ItemTemplate>
+                                                                    </ItemsControl>
+                                                                </ScrollViewer>
+
+                                                                <Border IsVisible="{Binding HasDetailsAssignee}"
+                                                                        BorderBrush="{DynamicResource Nx.Border}"
+                                                                        BorderThickness="0,1,0,0"
+                                                                        Padding="0,4,0,0">
+                                                                    <Button Command="{Binding UnassignAllOmnichannelAgentsCommand}"
+                                                                            HorizontalAlignment="Stretch"
+                                                                            HorizontalContentAlignment="Left"
+                                                                            Padding="8,6"
+                                                                            CornerRadius="7"
+                                                                            Background="Transparent">
+                                                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                                                            <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="11" Height="11" Foreground="{DynamicResource Nx.Danger}" />
+                                                                            <TextBlock Text="{Binding L.OmnichannelUnassignAllButton}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Nx.Danger}" />
+                                                                        </StackPanel>
+                                                                    </Button>
+                                                                </Border>
+                                                            </StackPanel>
+                                                        </Border>
+                                                    </Flyout>
+                                                </Button.Flyout>
+                                            </Button>
+                                        </Grid>
+
+                                        <ItemsControl ItemsSource="{Binding OmnichannelAssignedAgents}"
+                                                      IsVisible="{Binding HasDetailsAssignee}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:OmnichannelAssignedAgentItemViewModel">
+                                                    <Border Background="{DynamicResource Nx.Surface}"
+                                                            BorderBrush="{DynamicResource Nx.Border}"
+                                                            BorderThickness="1"
+                                                            CornerRadius="10"
+                                                            Padding="10,7"
+                                                            Margin="0,0,0,5">
+                                                        <Grid ColumnDefinitions="Auto,10,*,Auto">
+                                                            <controls:AvatarBadgeControl Grid.Column="0"
+                                                                                         Initials="{Binding Initials}"
+                                                                                         ColorIndex="{Binding ColorIndex}"
+                                                                                         IsOnline="{Binding IsOnline}"
+                                                                                         AvatarSize="30"
+                                                                                         InitialsFontSize="11" />
+                                                            <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
+                                                                <TextBlock Text="{Binding DisplayName}"
+                                                                           FontSize="12.5"
+                                                                           FontWeight="SemiBold"
+                                                                           TextTrimming="CharacterEllipsis"
+                                                                           Foreground="{DynamicResource Nx.TextPrimary}" />
+                                                                <TextBlock Text="{Binding StatusOrRoleText}"
+                                                                           FontSize="11"
+                                                                           Foreground="{DynamicResource Nx.TextMuted}" />
+                                                            </StackPanel>
+                                                            <Button Grid.Column="3"
+                                                                    Command="{Binding RemoveCommand}"
+                                                                    ToolTip.Tip="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.OmnichannelRemoveAssigneeTooltip}"
+                                                                    Width="24"
+                                                                    Height="24"
+                                                                    Padding="0"
+                                                                    CornerRadius="999"
+                                                                    VerticalAlignment="Center"
+                                                                    Background="Transparent">
+                                                                <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="10" Height="10" Foreground="{DynamicResource Nx.TextMuted}" />
+                                                            </Button>
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- Internal Chat Exclusive Cards (1-1 Direct, Group Members, Group Board) -->
+                        <StackPanel IsVisible="{Binding !IsOmnichannelRoom}" Spacing="5">
+                            <!-- 1-1 Direct Chat Quick Card -->
+                            <Border IsVisible="{Binding IsDirectRoom}"
+                                    Background="{DynamicResource Nx.SidebarBg}"
+                                    Padding="10,6">
+                                <StackPanel Spacing="2">
+                                    <Button Command="{Binding OpenBoardPaneCommand}"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Left"
+                                            Padding="8,7"
+                                            CornerRadius="8"
+                                            Background="Transparent">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <PathIcon Data="{DynamicResource Nx.Icon.Clock}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
+                                            <TextBlock Text="{Binding L.SectionReminderBoardLabel}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Command="{Binding OpenMutualGroupsPaneCommand}"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Left"
+                                            Padding="8,7"
+                                            CornerRadius="8"
+                                            Background="Transparent">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <PathIcon Data="{DynamicResource Nx.Icon.GroupPlus}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
+                                            <TextBlock Text="{Binding ActiveRoomMutualGroupsCountText}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Group Members Collapsible Card -->
+                            <Border IsVisible="{Binding IsGroupOrChannel}"
+                                    Background="{DynamicResource Nx.SidebarBg}">
+                                <StackPanel>
+                                    <Button x:Name="ToggleMembersSectionButton"
+                                            Command="{Binding ToggleMembersSectionCommand}"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Stretch"
+                                            Padding="14,11"
+                                            CornerRadius="0"
+                                            Background="Transparent">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <TextBlock Grid.Column="0"
+                                                       Text="{Binding L.SectionGroupMemberTitle}"
+                                                       FontSize="13.5"
+                                                       FontWeight="SemiBold"
+                                                       VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            <Grid Grid.Column="1" VerticalAlignment="Center">
+                                                <PathIcon Data="{DynamicResource Nx.Icon.CaretDown}"
+                                                          IsVisible="{Binding IsMembersSectionExpanded}"
+                                                          Width="11"
+                                                          Height="11"
+                                                          Foreground="{DynamicResource Nx.TextMuted}" />
+                                                <PathIcon Data="{DynamicResource Nx.Icon.CaretRight}"
+                                                          IsVisible="{Binding !IsMembersSectionExpanded}"
+                                                          Width="11"
+                                                          Height="11"
+                                                          Foreground="{DynamicResource Nx.TextMuted}" />
+                                            </Grid>
+                                        </Grid>
+                                    </Button>
+                                    <Border IsVisible="{Binding IsMembersSectionExpanded}" Padding="10,0,10,10">
+                                        <Button Command="{Binding OpenMembersPaneCommand}"
+                                                HorizontalAlignment="Stretch"
+                                                HorizontalContentAlignment="Left"
+                                                Padding="8,8"
+                                                CornerRadius="8"
+                                                Background="Transparent">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <PathIcon Data="{DynamicResource Nx.Icon.User}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
+                                                <TextBlock Text="{Binding ActiveRoomMemberCountText}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            </StackPanel>
+                                        </Button>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Group Board Collapsible Card -->
+                            <Border IsVisible="{Binding IsGroupOrChannel}"
+                                    Background="{DynamicResource Nx.SidebarBg}">
+                                <StackPanel>
+                                    <Button x:Name="ToggleBoardSectionButton"
+                                            Command="{Binding ToggleBoardSectionCommand}"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Stretch"
+                                            Padding="14,11"
+                                            CornerRadius="0"
+                                            Background="Transparent">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <TextBlock Grid.Column="0"
+                                                       Text="{Binding L.SectionGroupBoardTitle}"
+                                                       FontSize="13.5"
+                                                       FontWeight="SemiBold"
+                                                       VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            <Grid Grid.Column="1" VerticalAlignment="Center">
+                                                <PathIcon Data="{DynamicResource Nx.Icon.CaretDown}"
+                                                          IsVisible="{Binding IsBoardSectionExpanded}"
+                                                          Width="11"
+                                                          Height="11"
+                                                          Foreground="{DynamicResource Nx.TextMuted}" />
+                                                <PathIcon Data="{DynamicResource Nx.Icon.CaretRight}"
+                                                          IsVisible="{Binding !IsBoardSectionExpanded}"
+                                                          Width="11"
+                                                          Height="11"
+                                                          Foreground="{DynamicResource Nx.TextMuted}" />
+                                            </Grid>
+                                        </Grid>
+                                    </Button>
+                                    <StackPanel IsVisible="{Binding IsBoardSectionExpanded}" Margin="10,0,10,10" Spacing="2">
+                                        <Button Command="{Binding OpenBoardPaneCommand}"
+                                                HorizontalAlignment="Stretch"
+                                                HorizontalContentAlignment="Left"
+                                                Padding="8,7"
+                                                CornerRadius="8"
+                                                Background="Transparent">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <PathIcon Data="{DynamicResource Nx.Icon.Clock}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
+                                                <TextBlock Text="{Binding L.SectionReminderBoardLabel}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Command="{Binding OpenBoardPaneCommand}"
+                                                HorizontalAlignment="Stretch"
+                                                HorizontalContentAlignment="Left"
+                                                Padding="8,7"
+                                                CornerRadius="8"
+                                                Background="Transparent">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <PathIcon Data="{DynamicResource Nx.Icon.Pin}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
+                                                <TextBlock Text="{Binding L.SectionNotesPinsLabel}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            </StackPanel>
+                                        </Button>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- Shared Media Cards (Available for both Internal Chat & Omnichannel) -->
+                        <!-- Photos / Videos Collapsible Card -->
+                            <Border Background="{DynamicResource Nx.SidebarBg}">
+                                <StackPanel>
+                                    <Button x:Name="TogglePhotosVideosSectionButton"
+                                            Command="{Binding TogglePhotosVideosSectionCommand}"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Stretch"
+                                            Padding="14,11"
+                                            CornerRadius="0"
+                                            Background="Transparent">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <TextBlock Grid.Column="0"
+                                                       Text="{Binding L.SectionPhotosVideosTitle}"
+                                                       FontSize="13.5"
+                                                       FontWeight="SemiBold"
+                                                       VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            <Grid Grid.Column="1" VerticalAlignment="Center">
+                                                <PathIcon Data="{DynamicResource Nx.Icon.CaretDown}"
+                                                          IsVisible="{Binding IsPhotosVideosSectionExpanded}"
+                                                          Width="11"
+                                                          Height="11"
+                                                          Foreground="{DynamicResource Nx.TextMuted}" />
+                                                <PathIcon Data="{DynamicResource Nx.Icon.CaretRight}"
+                                                          IsVisible="{Binding !IsPhotosVideosSectionExpanded}"
+                                                          Width="11"
+                                                          Height="11"
+                                                          Foreground="{DynamicResource Nx.TextMuted}" />
+                                            </Grid>
+                                        </Grid>
+                                    </Button>
+                                    <StackPanel IsVisible="{Binding IsPhotosVideosSectionExpanded}" Margin="14,0,14,12" Spacing="10">
+                                        <TextBlock Text="{Binding L.NoPhotosSharedText}"
+                                                   IsVisible="{Binding !HasSharedPhotosVideos}"
+                                                   FontSize="12"
+                                                   TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource Nx.TextMuted}" />
+                                        <StackPanel IsVisible="{Binding HasSharedPhotosVideos}" Spacing="10">
+                                            <ItemsControl ItemsSource="{Binding SharedPhotosVideosPreview}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <WrapPanel Orientation="Horizontal" />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="vm:SharedMediaEntryViewModel">
+                                                        <Button Command="{Binding OpenItemCommand}" Padding="0" Margin="0,0,6,6" CornerRadius="6" Background="{DynamicResource Nx.Surface}">
+                                                            <Border Width="58" Height="58" CornerRadius="6" ClipToBounds="True" Background="{DynamicResource Nx.Surface}">
+                                                                <Grid>
+                                                                    <Image IsVisible="{Binding HasThumbnail}" Source="{Binding ThumbnailBytes, Converter={x:Static conv:ByteArrayToBitmapConverter.Instance}}" Stretch="UniformToFill" />
+                                                                    <PathIcon IsVisible="{Binding !HasThumbnail}" Data="{DynamicResource Nx.Icon.Image}" Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />
+                                                                </Grid>
+                                                            </Border>
+                                                        </Button>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <Button Command="{Binding OpenPhotosVideosPaneCommand}"
+                                                    HorizontalAlignment="Stretch"
+                                                    HorizontalContentAlignment="Center"
+                                                    Padding="0,7"
+                                                    CornerRadius="6"
+                                                    Background="{DynamicResource Nx.SurfacePill}">
+                                                <TextBlock Text="{Binding L.ViewAllButtonLabel}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            </Button>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Files Collapsible Card -->
+                            <Border Background="{DynamicResource Nx.SidebarBg}">
+                                <StackPanel>
+                                    <Button x:Name="ToggleFilesSectionButton"
+                                            Command="{Binding ToggleFilesSectionCommand}"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Stretch"
+                                            Padding="14,11"
+                                            CornerRadius="0"
+                                            Background="Transparent">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <TextBlock Grid.Column="0"
+                                                       Text="{Binding L.SectionFilesTitle}"
+                                                       FontSize="13.5"
+                                                       FontWeight="SemiBold"
+                                                       VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            <Grid Grid.Column="1" VerticalAlignment="Center">
+                                                <PathIcon Data="{DynamicResource Nx.Icon.CaretDown}"
+                                                          IsVisible="{Binding IsFilesSectionExpanded}"
+                                                          Width="11"
+                                                          Height="11"
+                                                          Foreground="{DynamicResource Nx.TextMuted}" />
+                                                <PathIcon Data="{DynamicResource Nx.Icon.CaretRight}"
+                                                          IsVisible="{Binding !IsFilesSectionExpanded}"
+                                                          Width="11"
+                                                          Height="11"
+                                                          Foreground="{DynamicResource Nx.TextMuted}" />
+                                            </Grid>
+                                        </Grid>
+                                    </Button>
+                                    <StackPanel IsVisible="{Binding IsFilesSectionExpanded}" Margin="14,0,14,12" Spacing="8">
+                                        <TextBlock Text="{Binding L.NoFilesSharedText}"
+                                                   IsVisible="{Binding !HasSharedFiles}"
+                                                   FontSize="12"
+                                                   TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource Nx.TextMuted}" />
+                                        <StackPanel IsVisible="{Binding HasSharedFiles}" Spacing="8">
+                                            <ItemsControl ItemsSource="{Binding SharedFilesPreview}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="vm:SharedMediaEntryViewModel">
+                                                        <Button Command="{Binding DownloadCommand}"
+                                                                HorizontalAlignment="Stretch"
+                                                                HorizontalContentAlignment="Stretch"
+                                                                Padding="6,6"
+                                                                Margin="0,1"
+                                                                CornerRadius="6"
+                                                                Background="Transparent">
+                                                            <Grid ColumnDefinitions="Auto,10,*">
+                                                                <controls:FileTypeBadgeControl Grid.Column="0"
+                                                                                               BadgeKind="{Binding FileBadgeKind}"
+                                                                                               BadgeText="{Binding FileBadgeText}" />
+                                                                <StackPanel Grid.Column="2" Spacing="3" VerticalAlignment="Center">
+                                                                    <TextBlock Text="{Binding FileName}"
+                                                                               FontSize="12.5"
+                                                                               FontWeight="SemiBold"
+                                                                               TextTrimming="CharacterEllipsis"
+                                                                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                                                                    <Grid ColumnDefinitions="*,8,Auto">
+                                                                        <TextBlock Grid.Column="0" Text="{Binding SizeLabel}" FontSize="11" Foreground="{DynamicResource Nx.TextMuted}" />
+                                                                        <TextBlock Grid.Column="2" Text="{Binding TimestampText}" FontSize="11" Foreground="{DynamicResource Nx.TextMuted}" />
+                                                                    </Grid>
+                                                                </StackPanel>
+                                                            </Grid>
+                                                        </Button>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <Button Command="{Binding OpenFilesPaneCommand}"
+                                                    HorizontalAlignment="Stretch"
+                                                    HorizontalContentAlignment="Center"
+                                                    Padding="0,7"
+                                                    CornerRadius="6"
+                                                    Background="{DynamicResource Nx.SurfacePill}">
+                                                <TextBlock Text="{Binding L.ViewAllButtonLabel}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            </Button>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Links Collapsible Card -->
+                            <Border Background="{DynamicResource Nx.SidebarBg}">
+                                <StackPanel>
+                                    <Button x:Name="ToggleLinksSectionButton"
+                                            Command="{Binding ToggleLinksSectionCommand}"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Stretch"
+                                            Padding="14,11"
+                                            CornerRadius="0"
+                                            Background="Transparent">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <TextBlock Grid.Column="0"
+                                                       Text="{Binding L.SectionLinksTitle}"
+                                                       FontSize="13.5"
+                                                       FontWeight="SemiBold"
+                                                       VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            <Grid Grid.Column="1" VerticalAlignment="Center">
+                                                <PathIcon Data="{DynamicResource Nx.Icon.CaretDown}"
+                                                          IsVisible="{Binding IsLinksSectionExpanded}"
+                                                          Width="11"
+                                                          Height="11"
+                                                          Foreground="{DynamicResource Nx.TextMuted}" />
+                                                <PathIcon Data="{DynamicResource Nx.Icon.CaretRight}"
+                                                          IsVisible="{Binding !IsLinksSectionExpanded}"
+                                                          Width="11"
+                                                          Height="11"
+                                                          Foreground="{DynamicResource Nx.TextMuted}" />
+                                            </Grid>
+                                        </Grid>
+                                    </Button>
+                                    <StackPanel IsVisible="{Binding IsLinksSectionExpanded}" Margin="14,0,14,12" Spacing="8">
+                                        <TextBlock Text="{Binding L.NoLinksSharedText}"
+                                                   IsVisible="{Binding !HasSharedLinks}"
+                                                   FontSize="12"
+                                                   TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource Nx.TextMuted}" />
+                                        <StackPanel IsVisible="{Binding HasSharedLinks}" Spacing="8">
+                                            <ItemsControl ItemsSource="{Binding SharedLinksPreview}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="vm:SharedMediaEntryViewModel">
+                                                        <Grid ColumnDefinitions="*,Auto" Margin="0,1">
+                                                            <Button Grid.Column="0"
+                                                                    Command="{Binding OpenExternalLinkCommand}"
+                                                                    Cursor="Hand"
+                                                                    HorizontalAlignment="Stretch"
+                                                                    HorizontalContentAlignment="Stretch"
+                                                                    Padding="6,6"
+                                                                    CornerRadius="6"
+                                                                    Background="Transparent">
+                                                                <Grid ColumnDefinitions="Auto,10,*">
+                                                                    <Border Grid.Column="0"
+                                                                            Width="36"
+                                                                            Height="36"
+                                                                            CornerRadius="7"
+                                                                            Background="{DynamicResource Nx.Surface}"
+                                                                            BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                                                            BorderThickness="1">
+                                                                        <PathIcon Data="{DynamicResource Nx.Icon.Link}"
+                                                                                  Width="15"
+                                                                                  Height="15"
+                                                                                  Foreground="{DynamicResource Nx.TextSecondary}"
+                                                                                  HorizontalAlignment="Center"
+                                                                                  VerticalAlignment="Center" />
+                                                                    </Border>
+                                                                    <StackPanel Grid.Column="2" Spacing="3" VerticalAlignment="Center">
+                                                                        <TextBlock Text="{Binding FileName}"
+                                                                                   FontSize="12.5"
+                                                                                   FontWeight="SemiBold"
+                                                                                   TextTrimming="CharacterEllipsis"
+                                                                                   Foreground="{DynamicResource Nx.TextPrimary}" />
+                                                                        <Grid ColumnDefinitions="*,8,Auto">
+                                                                            <TextBlock Grid.Column="0"
+                                                                                       Text="{Binding SizeLabel}"
+                                                                                       FontSize="11"
+                                                                                       TextTrimming="CharacterEllipsis"
+                                                                                       Foreground="{DynamicResource Nx.Accent}" />
+                                                                            <TextBlock Grid.Column="2" Text="{Binding TimestampText}" FontSize="11" Foreground="{DynamicResource Nx.TextMuted}" />
+                                                                        </Grid>
+                                                                    </StackPanel>
+                                                                </Grid>
+                                                            </Button>
+                                                            <Button Grid.Column="1"
+                                                                    Command="{Binding JumpToMessageCommand}"
+                                                                    ToolTip.Tip="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.JumpToSourceMessageTooltip}"
+                                                                    AutomationProperties.Name="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.JumpToSourceMessageTooltip}"
+                                                                    Width="28"
+                                                                    Height="28"
+                                                                    Padding="0"
+                                                                    CornerRadius="6"
+                                                                    VerticalAlignment="Center"
+                                                                    Background="Transparent"
+                                                                    Foreground="{DynamicResource Nx.TextMuted}">
+                                                                <PathIcon Data="{DynamicResource Nx.Icon.Chat}" Width="13" Height="13" />
+                                                            </Button>
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <Button Command="{Binding OpenLinksPaneCommand}"
+                                                    HorizontalAlignment="Stretch"
+                                                    HorizontalContentAlignment="Center"
+                                                    Padding="0,7"
+                                                    CornerRadius="6"
+                                                    Background="{DynamicResource Nx.SurfacePill}">
+                                                <TextBlock Text="{Binding L.ViewAllButtonLabel}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            </Button>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                        <!-- Internal Chat Privacy & Danger Cards -->
+                        <StackPanel IsVisible="{Binding !IsOmnichannelRoom}" Spacing="5">
+                            <!-- Privacy Settings Collapsible Card -->
+                            <Border Background="{DynamicResource Nx.SidebarBg}">
+                                <StackPanel>
+                                    <Button x:Name="TogglePrivacySectionButton"
+                                            Command="{Binding TogglePrivacySectionCommand}"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Stretch"
+                                            Padding="14,11"
+                                            CornerRadius="0"
+                                            Background="Transparent">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <TextBlock Grid.Column="0"
+                                                       Text="{Binding L.SectionPrivacySettingsTitle}"
+                                                       FontSize="13.5"
+                                                       FontWeight="SemiBold"
+                                                       VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            <Grid Grid.Column="1" VerticalAlignment="Center">
+                                                <PathIcon Data="{DynamicResource Nx.Icon.CaretDown}"
+                                                          IsVisible="{Binding IsPrivacySectionExpanded}"
+                                                          Width="11"
+                                                          Height="11"
+                                                          Foreground="{DynamicResource Nx.TextMuted}" />
+                                                <PathIcon Data="{DynamicResource Nx.Icon.CaretRight}"
+                                                          IsVisible="{Binding !IsPrivacySectionExpanded}"
+                                                          Width="11"
+                                                          Height="11"
+                                                          Foreground="{DynamicResource Nx.TextMuted}" />
+                                            </Grid>
+                                        </Grid>
+                                    </Button>
+                                    <StackPanel IsVisible="{Binding IsPrivacySectionExpanded}" Margin="14,0,14,12" Spacing="10">
+                                        <!-- Disappearing Messages -->
+                                        <StackPanel Spacing="4">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <TextBlock Text="{Binding L.DisappearingMessagesLabel}" FontSize="12.5" Foreground="{DynamicResource Nx.TextSecondary}" />
+                                                <TextBlock Grid.Column="1" Text="{Binding ActiveRoomDisappearingText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Nx.Accent}" />
+                                            </Grid>
+                                            <WrapPanel Orientation="Horizontal">
+                                                <Button Command="{Binding SetDisappearingMessagesCommand}" Padding="8,4" Margin="0,2,4,2" CornerRadius="6" Background="{DynamicResource Nx.SurfacePill}">
+                                                    <Button.CommandParameter><x:Int32>0</x:Int32></Button.CommandParameter>
+                                                    <TextBlock Text="{Binding L.DisappearingNeverOption}" FontSize="11" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                                </Button>
+                                                <Button Command="{Binding SetDisappearingMessagesCommand}" Padding="8,4" Margin="0,2,4,2" CornerRadius="6" Background="{DynamicResource Nx.SurfacePill}">
+                                                    <Button.CommandParameter><x:Int32>86400</x:Int32></Button.CommandParameter>
+                                                    <TextBlock Text="{Binding L.Disappearing1DayOption}" FontSize="11" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                                </Button>
+                                                <Button Command="{Binding SetDisappearingMessagesCommand}" Padding="8,4" Margin="0,2,4,2" CornerRadius="6" Background="{DynamicResource Nx.SurfacePill}">
+                                                    <Button.CommandParameter><x:Int32>604800</x:Int32></Button.CommandParameter>
+                                                    <TextBlock Text="{Binding L.Disappearing7DaysOption}" FontSize="11" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                                </Button>
+                                                <Button Command="{Binding SetDisappearingMessagesCommand}" Padding="8,4" Margin="0,2,0,2" CornerRadius="6" Background="{DynamicResource Nx.SurfacePill}">
+                                                    <Button.CommandParameter><x:Int32>2592000</x:Int32></Button.CommandParameter>
+                                                    <TextBlock Text="{Binding L.Disappearing30DaysOption}" FontSize="11" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                                </Button>
+                                            </WrapPanel>
+                                        </StackPanel>
+
+                                        <!-- Hide Conversation -->
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <TextBlock Text="{Binding L.HideConversationLabel}" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            <CheckBox Grid.Column="1"
+                                                      Command="{Binding ToggleHideConversationCommand}"
+                                                      IsChecked="{Binding IsActiveRoomHidden, Mode=OneWay}" />
+                                        </Grid>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Danger Actions Card -->
+                            <Border Background="{DynamicResource Nx.SidebarBg}" Padding="10,6">
+                                <StackPanel Spacing="4">
+                                    <Button Command="{Binding ClearRoomHistoryCommand}"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Left"
+                                            Padding="8,8"
+                                            CornerRadius="8"
+                                            Background="Transparent">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <PathIcon Data="{DynamicResource Nx.Icon.Trash}" Width="14" Height="14" Foreground="{DynamicResource Nx.Danger}" />
+                                            <TextBlock Text="{Binding L.DeleteChatHistoryButtonLabel}" FontSize="13" Foreground="{DynamicResource Nx.Danger}" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Command="{Binding LeaveActiveRoomCommand}"
+                                            IsVisible="{Binding IsGroupOrChannel}"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Left"
+                                            Padding="8,8"
+                                            CornerRadius="8"
+                                            Background="Transparent">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <PathIcon Data="{DynamicResource Nx.Icon.SignOut}" Width="14" Height="14" Foreground="{DynamicResource Nx.Danger}" />
+                                            <TextBlock Text="{Binding L.LeaveGroupButtonLabel}" FontSize="13" Foreground="{DynamicResource Nx.Danger}" />
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- 2. < Members Sub-Pane -->
+                <StackPanel IsVisible="{Binding IsDetailsMembers}" Spacing="10" Margin="14,12">
+                    <Button Command="{Binding OpenAddMembersCommand}"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Center"
+                            Padding="10,8"
+                            CornerRadius="8"
+                            Background="{DynamicResource Nx.SurfacePill}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <PathIcon Data="{DynamicResource Nx.Icon.UserPlus}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextPrimary}" />
+                            <TextBlock Text="{Binding L.QuickActionAddMembersLabel}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
+                        </StackPanel>
+                    </Button>
+
+                    <ItemsControl ItemsSource="{Binding DetailedRoomMembers}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:RoomMemberEntryViewModel">
+                                <Grid ColumnDefinitions="Auto,10,*,Auto" Margin="0,5">
+                                    <controls:AvatarBadgeControl Grid.Column="0"
+                                                                 Initials="{Binding Initials}"
+                                                                 ColorIndex="{Binding ColorIndex}"
+                                                                 ImageBytes="{Binding AvatarBytes}"
+                                                                 IsOnline="{Binding IsOnline}"
+                                                                 AvatarSize="36"
+                                                                 InitialsFontSize="12" />
+                                    <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
+                                        <TextBlock Text="{Binding DisplayName}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                        <TextBlock Text="{Binding RoleBadgeText}" IsVisible="{Binding HasRoleBadge}" FontSize="11" Foreground="{DynamicResource Nx.Accent}" />
+                                    </StackPanel>
+                                    <Button Grid.Column="3"
+                                            Width="26"
+                                            Height="26"
+                                            Padding="0"
+                                            CornerRadius="6"
+                                            Background="Transparent">
+                                        <PathIcon Data="{DynamicResource Nx.Icon.MoreHorizontal}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextMuted}" />
+                                        <Button.Flyout>
+                                            <Flyout Placement="BottomEdgeAlignedRight">
+                                                <Border Width="180" Background="{DynamicResource Nx.SidebarBg}" BorderBrush="{DynamicResource Nx.BorderStrong}" BorderThickness="1" CornerRadius="8" Padding="4">
+                                                    <StackPanel Spacing="2">
+                                                        <Button Command="{Binding ViewProfileCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="8,7" CornerRadius="6" Background="Transparent">
+                                                            <TextBlock Text="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.MemberActionViewProfile}" FontSize="12.5" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                                        </Button>
+                                                        <Button Command="{Binding PromoteAdminCommand}" IsVisible="{Binding CanPromoteToAdmin}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="8,7" CornerRadius="6" Background="Transparent">
+                                                            <TextBlock Text="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.MemberActionPromoteAdmin}" FontSize="12.5" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                                        </Button>
+                                                        <Button Command="{Binding DemoteAdminCommand}" IsVisible="{Binding CanDemoteToMember}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="8,7" CornerRadius="6" Background="Transparent">
+                                                            <TextBlock Text="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.MemberActionDemoteAdmin}" FontSize="12.5" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                                        </Button>
+                                                        <Button Command="{Binding RemoveFromRoomCommand}" IsVisible="{Binding CanManageTarget}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="8,7" CornerRadius="6" Background="Transparent">
+                                                            <TextBlock Text="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.MemberActionRemoveFromGroup}" FontSize="12.5" Foreground="{DynamicResource Nx.Danger}" />
+                                                        </Button>
+                                                    </StackPanel>
+                                                </Border>
+                                            </Flyout>
+                                        </Button.Flyout>
+                                    </Button>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                 </StackPanel>
 
-                <StackPanel Spacing="6">
-                    <TextBlock Text="{Binding L.DetailsTagsHeader}"
-                               FontSize="11"
-                               FontWeight="Bold"
-                               Foreground="{DynamicResource Nx.TextMuted}" />
-                    <ItemsControl ItemsSource="{Binding DetailsTags}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <WrapPanel Orientation="Horizontal" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
+                <!-- 3. < Manage Group Sub-Pane -->
+                <StackPanel IsVisible="{Binding IsDetailsManageGroup}" Spacing="12" Margin="14,12">
+                    <TextBlock Text="{Binding L.ManageGroupPermissionsHeader}" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource Nx.TextMuted}" />
+                    <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{Binding L.ManageGroupPermNameAvatar}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" /><ToggleSwitch Grid.Column="1" IsChecked="{Binding AllowChangeGroupInfo, Mode=TwoWay}" /></Grid>
+                    <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{Binding L.ManageGroupPermPin}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" /><ToggleSwitch Grid.Column="1" IsChecked="{Binding AllowPinMessages, Mode=TwoWay}" /></Grid>
+                    <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{Binding L.ManageGroupPermBoard}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" /><ToggleSwitch Grid.Column="1" IsChecked="{Binding AllowCreateNotes, Mode=TwoWay}" /></Grid>
+                    <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{Binding L.ManageGroupPermSend}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" /><ToggleSwitch Grid.Column="1" IsChecked="{Binding AllowSendMessages, Mode=TwoWay}" /></Grid>
+                    <Border Height="1" Background="{DynamicResource Nx.Border}" />
+                    <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{Binding L.ManageGroupHighlightAdminsLabel}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" /><ToggleSwitch Grid.Column="1" IsChecked="{Binding HighlightAdminMessages, Mode=TwoWay}" /></Grid>
+                    <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{Binding L.ManageGroupNewMemberHistoryLabel}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" /><ToggleSwitch Grid.Column="1" IsChecked="{Binding AllowNewMemberHistory, Mode=TwoWay}" /></Grid>
+                    <Border Height="1" Background="{DynamicResource Nx.Border}" />
+                    <Button Command="{Binding DeleteActiveRoomCommand}"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Center"
+                            Padding="10,9"
+                            CornerRadius="8"
+                            Background="{DynamicResource Nx.DangerBg}">
+                        <TextBlock Text="{Binding L.DeleteGroupButtonLabel}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Nx.Danger}" />
+                    </Button>
+                </StackPanel>
+
+                <!-- 4. < Board Sub-Pane -->
+                <StackPanel IsVisible="{Binding IsDetailsBoard}" Spacing="10" Margin="14,12">
+                    <TextBox Text="{Binding NewBoardItemTitle, Mode=TwoWay}" PlaceholderText="{Binding L.BoardTitlePlaceholder}" />
+                    <TextBox Text="{Binding NewBoardItemContent, Mode=TwoWay}" PlaceholderText="{Binding L.BoardContentPlaceholder}" AcceptsReturn="True" MinHeight="56" TextWrapping="Wrap" />
+                    <Grid ColumnDefinitions="*,Auto">
+                        <CheckBox IsChecked="{Binding NewBoardItemIsReminder, Mode=TwoWay}" Content="{Binding L.BoardReminderKindLabel}" />
+                        <Button Grid.Column="1" Command="{Binding CreateBoardItemCommand}" Padding="12,6" CornerRadius="6" Background="{DynamicResource Nx.Accent}">
+                            <TextBlock Text="{Binding L.BoardAddNoteButton}" FontSize="12.5" FontWeight="SemiBold" Foreground="#FFFFFF" />
+                        </Button>
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding RoomBoardItems}">
                         <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="x:String">
-                                <Border Background="{DynamicResource Nx.SurfacePill}"
-                                        CornerRadius="999"
-                                        Padding="10,4"
-                                        Margin="0,0,6,6">
-                                    <TextBlock Text="{Binding}"
-                                               FontSize="11.5"
-                                               FontWeight="SemiBold"
-                                               Foreground="{DynamicResource Nx.TextSecondary}" />
+                            <DataTemplate x:DataType="vm:RoomBoardEntryViewModel">
+                                <Border Margin="0,4" Padding="10,8" CornerRadius="8" Background="{DynamicResource Nx.Surface}" BorderBrush="{DynamicResource Nx.Border}" BorderThickness="1">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <StackPanel Spacing="3">
+                                            <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            <TextBlock Text="{Binding Content}" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                                            <TextBlock FontSize="11" Foreground="{DynamicResource Nx.TextMuted}">
+                                                <Run Text="{Binding AuthorDisplayName}" />
+                                                <Run Text=" · " />
+                                                <Run Text="{Binding TimestampText}" />
+                                            </TextBlock>
+                                        </StackPanel>
+                                        <Button Grid.Column="1" Command="{Binding DeleteCommand}" Width="24" Height="24" Padding="0" Background="Transparent">
+                                            <PathIcon Data="{DynamicResource Nx.Icon.Trash}" Width="12" Height="12" Foreground="{DynamicResource Nx.TextMuted}" />
+                                        </Button>
+                                    </Grid>
                                 </Border>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </StackPanel>
 
-                <StackPanel Spacing="6">
-                    <TextBlock Text="{Binding L.DetailsQuickRepliesHeader}"
-                               FontSize="11"
-                               FontWeight="Bold"
-                               Foreground="{DynamicResource Nx.TextMuted}" />
-                    <ItemsControl ItemsSource="{Binding DrawerQuickReplies}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="core:QuickReplyTemplate">
-                                <Button Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).InsertQuickReplyCommand}"
-                                        CommandParameter="{Binding}"
-                                        HorizontalAlignment="Stretch"
-                                        HorizontalContentAlignment="Left"
-                                        Margin="0,0,0,6"
-                                        Padding="10,8"
-                                        CornerRadius="10"
-                                        Background="{DynamicResource Nx.Surface}"
-                                        BorderBrush="{DynamicResource Nx.Border}"
-                                        BorderThickness="1">
-                                    <StackPanel Spacing="2">
-                                        <TextBlock FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.Accent}">
-                                            <Run Text="{Binding Shortcut}" />
+                <!-- 5. < Photos / Videos Sub-Pane -->
+                <ItemsControl IsVisible="{Binding IsDetailsPhotosVideos}" ItemsSource="{Binding SharedPhotosVideos}" Margin="14,12">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:SharedMediaEntryViewModel">
+                            <Button Command="{Binding OpenItemCommand}" Padding="0" Margin="0,0,6,6" CornerRadius="8" Background="{DynamicResource Nx.Surface}">
+                                <Border Width="86" Height="86" CornerRadius="8" ClipToBounds="True" Background="{DynamicResource Nx.Surface}">
+                                    <Grid>
+                                        <Image IsVisible="{Binding HasThumbnail}" Source="{Binding ThumbnailBytes, Converter={x:Static conv:ByteArrayToBitmapConverter.Instance}}" Stretch="UniformToFill" />
+                                        <PathIcon IsVisible="{Binding !HasThumbnail}" Data="{DynamicResource Nx.Icon.Image}" Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />
+                                    </Grid>
+                                </Border>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <!-- 6. < Files Sub-Pane -->
+                <ItemsControl IsVisible="{Binding IsDetailsFiles}" ItemsSource="{Binding SharedFiles}" Margin="14,12">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:SharedMediaEntryViewModel">
+                            <Button Command="{Binding DownloadCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="8,7" Margin="0,3" CornerRadius="8" Background="{DynamicResource Nx.Surface}">
+                                <Grid ColumnDefinitions="Auto,10,*">
+                                    <controls:FileTypeBadgeControl Grid.Column="0"
+                                                                   BadgeKind="{Binding FileBadgeKind}"
+                                                                   BadgeText="{Binding FileBadgeText}" />
+                                    <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding FileName}" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                        <TextBlock FontSize="11" Foreground="{DynamicResource Nx.TextMuted}">
+                                            <Run Text="{Binding SizeLabel}" />
                                             <Run Text=" · " />
-                                            <Run Text="{Binding Title}" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            <Run Text="{Binding TimestampText}" />
                                         </TextBlock>
-                                        <TextBlock Text="{Binding Content}"
-                                                   FontSize="11.5"
-                                                   TextTrimming="CharacterEllipsis"
-                                                   Foreground="{DynamicResource Nx.TextMuted}" />
+                                    </StackPanel>
+                                </Grid>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <!-- 7. < Links Sub-Pane -->
+                <ItemsControl IsVisible="{Binding IsDetailsLinks}" ItemsSource="{Binding SharedLinks}" Margin="14,12">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:SharedMediaEntryViewModel">
+                            <Border Margin="0,3" CornerRadius="8" Background="{DynamicResource Nx.Surface}" Padding="4,3">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <Button Grid.Column="0"
+                                            Command="{Binding OpenExternalLinkCommand}"
+                                            Cursor="Hand"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Left"
+                                            Padding="6,5"
+                                            CornerRadius="6"
+                                            Background="Transparent">
+                                        <StackPanel Spacing="2">
+                                            <TextBlock Text="{Binding FileName}" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Nx.Accent}" />
+                                            <TextBlock FontSize="11" Foreground="{DynamicResource Nx.TextMuted}">
+                                                <Run Text="{Binding SenderName}" />
+                                                <Run Text=" · " />
+                                                <Run Text="{Binding TimestampText}" />
+                                            </TextBlock>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Grid.Column="1"
+                                            Command="{Binding JumpToMessageCommand}"
+                                            ToolTip.Tip="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.JumpToSourceMessageTooltip}"
+                                            AutomationProperties.Name="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.JumpToSourceMessageTooltip}"
+                                            Width="28"
+                                            Height="28"
+                                            Padding="0"
+                                            CornerRadius="6"
+                                            VerticalAlignment="Center"
+                                            Background="Transparent"
+                                            Foreground="{DynamicResource Nx.TextMuted}">
+                                        <PathIcon Data="{DynamicResource Nx.Icon.Chat}" Width="13" Height="13" />
+                                    </Button>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <!-- 8. < Mutual Groups Sub-Pane -->
+                <ItemsControl IsVisible="{Binding IsDetailsMutualGroups}" ItemsSource="{Binding MutualGroups}" Margin="14,12">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="core:ConversationRoomItem">
+                            <Button Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).OpenMutualGroupCommand}"
+                                    CommandParameter="{Binding RoomId}"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Left"
+                                    Padding="8,8"
+                                    Margin="0,3"
+                                    CornerRadius="8"
+                                    Background="{DynamicResource Nx.Surface}">
+                                <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <!-- 9. Search in Chat Sub-Pane -->
+                <StackPanel IsVisible="{Binding IsDetailsSearchInChat}" Spacing="10" Margin="14,12">
+                    <Grid ColumnDefinitions="*,6,Auto">
+                        <TextBox Grid.Column="0"
+                                 Text="{Binding InChatSearchQuery, Mode=TwoWay}"
+                                 PlaceholderText="{Binding L.SearchInChatPlaceholder}" />
+                        <Button Grid.Column="2"
+                                Command="{Binding ExecuteInChatSearchCommand}"
+                                Padding="10,6"
+                                CornerRadius="6"
+                                Background="{DynamicResource Nx.Accent}">
+                            <PathIcon Data="{DynamicResource Nx.Icon.Search}" Width="14" Height="14" Foreground="#FFFFFF" />
+                        </Button>
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding InChatSearchResults}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:RoomSearchHitViewModel">
+                                <Button Command="{Binding JumpCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="8,7" Margin="0,3" CornerRadius="8" Background="{DynamicResource Nx.Surface}">
+                                    <StackPanel Spacing="2">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <TextBlock Text="{Binding SenderName}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            <TextBlock Grid.Column="1" Text="{Binding TimestampText}" FontSize="11" Foreground="{DynamicResource Nx.TextMuted}" />
+                                        </Grid>
+                                        <TextBlock Text="{Binding Snippet}" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Nx.TextSecondary}" />
                                     </StackPanel>
                                 </Button>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </StackPanel>
-            </StackPanel>
-
-            <!-- Internal Chat Members Directory -->
-            <StackPanel IsVisible="{Binding !IsOmnichannelRoom}" Spacing="8">
-                <TextBlock Text="{Binding L.DetailsRoomMembersHeader}"
-                           FontSize="11"
-                           FontWeight="Bold"
-                           Foreground="{DynamicResource Nx.TextMuted}" />
-
-                <ItemsControl ItemsSource="{Binding ActiveRoomMembers}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:MemberListItemViewModel">
-                            <Grid ColumnDefinitions="Auto,10,*" Margin="0,5">
-                                <controls:AvatarBadgeControl Grid.Column="0"
-                                                             Initials="{Binding AvatarInitials}"
-                                                             ColorIndex="{Binding AvatarColorIndex}"
-                                                             IsOnline="{Binding IsOnline}"
-                                                             AvatarSize="34"
-                                                             InitialsFontSize="11.5" />
-                                <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
-                                    <TextBlock Text="{Binding DisplayName}"
-                                               FontSize="13"
-                                               FontWeight="SemiBold"
-                                               TextTrimming="CharacterEllipsis"
-                                               Foreground="{DynamicResource Nx.TextPrimary}" />
-                                    <TextBlock Text="{Binding RoleLabel}"
-                                               FontSize="11.5"
-                                               Foreground="{DynamicResource Nx.TextMuted}" />
-                                </StackPanel>
-                            </Grid>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </StackPanel>
-        </StackPanel>
+            </Grid>
         </ScrollViewer>
     </Grid>
 </UserControl>

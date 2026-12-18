@@ -6,6 +6,13 @@ namespace Nx.UI.Core.Abstractions;
 /// <summary>
 /// Isolated per-scope workspace session abstraction backed either by a live socket or an offline showcase.
 /// </summary>
-public interface IWorkspaceSession : IChatWorkspaceSession, IOmnichannelWorkspaceSession
+public interface IWorkspaceSession
+    : IChatWorkspaceSession,
+      IOmnichannelWorkspaceSession,
+      IAccountWorkspaceSession,
+      IConversationLabelWorkspaceSession,
+      IProfileWorkspaceSession,
+      IRoomManagementWorkspaceSession,
+      IContactWorkspaceSession
 {
 }

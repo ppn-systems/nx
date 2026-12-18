@@ -9,8 +9,7 @@ namespace Nx.UI.ViewModels.Timeline;
 public sealed class SystemEventEntryViewModel : TimelineEntryViewModel
 {
     /// <summary>Initializes a new <see cref="SystemEventEntryViewModel"/>.</summary>
-    public SystemEventEntryViewModel(string entryKey, string text, string timestampText)
-        : base(entryKey)
+    public SystemEventEntryViewModel(string text, string timestampText)
     {
         this.Text = text;
         this.TimestampText = timestampText;

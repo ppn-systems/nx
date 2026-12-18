@@ -18,6 +18,8 @@ internal sealed class RoomStateCache
     private readonly List<ConversationMemberItem> _activeMembers = [];
     private readonly List<QuickReplyTemplate> _quickReplies = [];
     private readonly HashSet<Guid> _manuallyLoadedAttachments = [];
+    private readonly HashSet<Guid> _starredMessages = [];
+    private readonly Dictionary<Guid, string> _savedAttachmentPaths = [];
 
     public IReadOnlyList<ConversationRoomItem> Rooms => _rooms;
 
@@ -27,14 +29,43 @@ internal sealed class RoomStateCache
 
     public IReadOnlySet<Guid> ManuallyLoadedAttachments => _manuallyLoadedAttachments;
 
+    public IReadOnlySet<Guid> StarredMessages => _starredMessages;
+
+    public bool TryGetSavedAttachmentPath(Guid messageId, out string? localPath)
+        => _savedAttachmentPaths.TryGetValue(messageId, out localPath);
+
+    public void SetSavedAttachmentPath(Guid messageId, string localPath)
+    {
+        if (messageId != Guid.Empty && !string.IsNullOrWhiteSpace(localPath))
+        {
+            _savedAttachmentPaths[messageId] = localPath;
+        }
+    }
+
     public void ReplaceMetadata(
         IReadOnlyList<ConversationRoomItem> rooms,
         IReadOnlyList<QuickReplyTemplate> quickReplies)
     {
-        _rooms.Clear();
-        _rooms.AddRange(rooms);
-        _quickReplies.Clear();
-        _quickReplies.AddRange(quickReplies);
+        if (!ReferenceEquals(rooms, _rooms))
+        {
+            _rooms.Clear();
+            _rooms.AddRange(rooms);
+        }
+
+        if (!ReferenceEquals(quickReplies, _quickReplies))
+        {
+            _quickReplies.Clear();
+            _quickReplies.AddRange(quickReplies);
+        }
+    }
+
+    public void ReplaceQuickReplies(IReadOnlyList<QuickReplyTemplate> quickReplies)
+    {
+        if (!ReferenceEquals(quickReplies, _quickReplies))
+        {
+            _quickReplies.Clear();
+            _quickReplies.AddRange(quickReplies);
+        }
     }
 
     public void ClearMessages() => _roomMessages.Clear();
@@ -42,6 +73,21 @@ internal sealed class RoomStateCache
     public void InsertRoom(int index, ConversationRoomItem room) => _rooms.Insert(index, room);
 
     public ConversationRoomItem? FindRoom(Guid roomId) => _rooms.Find(r => r.RoomId == roomId);
+
+    public void UpdateRoom(ConversationRoomItem updated)
+    {
+        int idx = _rooms.FindIndex(r => r.RoomId == updated.RoomId);
+        if (idx >= 0)
+        {
+            _rooms[idx] = updated;
+        }
+    }
+
+    public void RemoveRoom(Guid roomId)
+    {
+        _ = _rooms.RemoveAll(r => r.RoomId == roomId);
+        _ = _roomMessages.Remove(roomId);
+    }
 
     public bool HasLoadedMessages(Guid roomId) => _roomMessages.ContainsKey(roomId);
 
@@ -58,6 +104,59 @@ internal sealed class RoomStateCache
     }
 
     public void MarkAttachmentLoaded(Guid messageId) => _ = _manuallyLoadedAttachments.Add(messageId);
+
+    public bool ToggleMessageStarred(Guid messageId)
+    {
+        if (!_starredMessages.Add(messageId))
+        {
+            _ = _starredMessages.Remove(messageId);
+            return false;
+        }
+
+        return true;
+    }
+
+    public bool RemoveMessageLocal(Guid roomId, Guid messageId, LocalizationService loc)
+    {
+        if (!_roomMessages.TryGetValue(roomId, out List<ChatMessageItem>? list))
+        {
+            return false;
+        }
+
+        int removed = list.RemoveAll(m => m.MessageId == messageId);
+        if (removed == 0)
+        {
+            return false;
+        }
+
+        int roomIdx = _rooms.FindIndex(r => r.RoomId == roomId);
+        if (roomIdx >= 0)
+        {
+            ConversationRoomItem room = _rooms[roomIdx];
+            if (list.Count > 0)
+            {
+                ChatMessageItem last = list[^1];
+                _rooms[roomIdx] = room with
+                {
+                    LastMessageSenderPrefix = last.IsInternalNote
+                        ? loc.Get("PreviewInternalNotePrefix")
+                        : (last.IsMine ? loc.Get("PreviewSelfPrefix") : last.SenderName + ": "),
+                    LastMessagePreview = last.IsRecalled ? loc.Get("MessageRecalledShort") : last.Body,
+                    LastActivityAtUtc = last.CreatedAtUtc,
+                };
+            }
+            else
+            {
+                _rooms[roomIdx] = room with
+                {
+                    LastMessageSenderPrefix = string.Empty,
+                    LastMessagePreview = string.Empty,
+                };
+            }
+        }
+
+        return true;
+    }
 
     public (bool IsNewMessage, string RoomTitle, bool IsRoomMuted) AppendOrReplaceMessage(
         Guid roomId,

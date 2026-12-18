@@ -48,27 +48,44 @@ internal static class IdentityDataReaderMapper
         };
 
     public static async Task<MemberRecord> ReadMemberAsync(NpgsqlDataReader reader, CancellationToken ct)
-        => new()
+    {
+        string? email = await reader.IsDBNullAsync(3, ct).ConfigureAwait(false) ? null : reader.GetString(3);
+        string? passwordHash = await reader.IsDBNullAsync(4, ct).ConfigureAwait(false) ? null : reader.GetString(4);
+        DateTimeOffset? lastSeenAt = await reader.IsDBNullAsync(10, ct).ConfigureAwait(false)
+            ? null
+            : await reader.GetFieldValueAsync<DateTimeOffset>(10, ct).ConfigureAwait(false);
+        DateTimeOffset createdAt = await reader.GetFieldValueAsync<DateTimeOffset>(11, ct).ConfigureAwait(false);
+        StorageObjectId? avatarObjectId = await reader.IsDBNullAsync(12, ct).ConfigureAwait(false)
+            ? null
+            : new StorageObjectId(reader.GetGuid(12));
+        StorageObjectId? coverObjectId = await reader.IsDBNullAsync(13, ct).ConfigureAwait(false)
+            ? null
+            : new StorageObjectId(reader.GetGuid(13));
+
+        return new MemberRecord
         {
             OrganizationId = new OrganizationId(reader.GetGuid(0)),
             Id = new MemberId(reader.GetGuid(1)),
             DisplayName = reader.GetString(2),
-            EmailNormalized = await reader.IsDBNullAsync(3, ct).ConfigureAwait(false)
-                ? null
-                : reader.GetString(3),
-            PasswordHash = await reader.IsDBNullAsync(4, ct).ConfigureAwait(false)
-                ? null
-                : reader.GetString(4),
+            EmailNormalized = email,
+            PasswordHash = passwordHash,
             MustChangePassword = reader.GetBoolean(5),
             PermissionEpoch = reader.GetInt32(6),
             Role = (OrganizationRole)reader.GetInt16(7),
             Capabilities = (OrganizationCapabilities)reader.GetInt32(8),
             Status = (MemberStatus)reader.GetInt16(9),
-            LastSeenAt = await reader.IsDBNullAsync(10, ct).ConfigureAwait(false)
-                ? null
-                : await reader.GetFieldValueAsync<DateTimeOffset>(10, ct).ConfigureAwait(false),
-            CreatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(11, ct).ConfigureAwait(false),
+            LastSeenAt = lastSeenAt,
+            CreatedAt = createdAt,
+            AvatarObjectId = avatarObjectId,
+            CoverObjectId = coverObjectId,
+            BioDescription = reader.GetString(14),
+            Gender = (MemberGender)(byte)Math.Clamp((int)reader.GetInt16(15), 0, 3),
+            BirthDay = (byte)Math.Clamp((int)reader.GetInt16(16), 0, 31),
+            BirthMonth = (byte)Math.Clamp((int)reader.GetInt16(17), 0, 12),
+            BirthYear = reader.GetInt16(18),
+            PhoneNumber = reader.GetString(19),
         };
+    }
 
     public static async Task<DeviceSessionRecord> ReadDeviceSessionAsync(NpgsqlDataReader reader, CancellationToken ct)
         => new()
@@ -121,5 +138,26 @@ internal static class IdentityDataReaderMapper
         }
 
         return result;
+    }
+
+    public static async Task<AuditLogEntry> ReadAuditLogEntryAsync(NpgsqlDataReader reader, CancellationToken ct)
+    {
+        Guid? actorGuid = await reader.ReadNullableGuidAsync(2, ct).ConfigureAwait(false);
+        Guid? targetGuid = await reader.ReadNullableGuidAsync(3, ct).ConfigureAwait(false);
+        Guid? sessionGuid = await reader.ReadNullableGuidAsync(4, ct).ConfigureAwait(false);
+        string? detailJson = await reader.ReadNullableStringAsync(6, ct).ConfigureAwait(false);
+        DateTimeOffset createdAt = await reader.GetFieldValueAsync<DateTimeOffset>(7, ct).ConfigureAwait(false);
+
+        return new AuditLogEntry
+        {
+            OrganizationId = new OrganizationId(reader.GetGuid(0)),
+            Id = reader.GetGuid(1),
+            ActorMemberId = actorGuid is { } a ? new MemberId(a) : null,
+            TargetMemberId = targetGuid is { } t ? new MemberId(t) : null,
+            TargetSessionId = sessionGuid is { } s ? new DeviceSessionId(s) : null,
+            Action = (AuditActionKind)reader.GetInt16(5),
+            DetailJson = detailJson,
+            CreatedAt = createdAt,
+        };
     }
 }

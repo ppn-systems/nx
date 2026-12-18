@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -11,6 +12,7 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Realtime;
+using Nx.Abstractions.Storage;
 using Nx.Application.Internal;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
@@ -43,7 +45,8 @@ public sealed class IdentitySessionService : IIdentitySessionService
         IMemberPermissionResolver permissionResolver,
         ISessionRealtimeControl realtimeControl,
         TimeProvider timeProvider,
-        ILogger<IdentitySessionService> logger)
+        ILogger<IdentitySessionService> logger,
+        IStorageObjectStore? storageStore = null)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(authThrottle);
@@ -60,7 +63,7 @@ public sealed class IdentitySessionService : IIdentitySessionService
         _realtimeControl = realtimeControl;
         _timeProvider = timeProvider;
         _logger = logger;
-        _memberAccountService = new MemberAccountService(store, store, store, store, realtimeControl, timeProvider);
+        _memberAccountService = new MemberAccountService(store, store, store, store, realtimeControl, timeProvider, storageStore);
         _dummyPasswordHash = Pbkdf2.Encoded.Hash("nx-constant-time-dummy-password-guard");
     }
 
@@ -86,24 +89,12 @@ public sealed class IdentitySessionService : IIdentitySessionService
 
         if (organization is null)
         {
-            _ = Pbkdf2.Encoded.Verify(command.Password, _dummyPasswordHash);
-            bool shouldDisconnect = _authThrottle.RecordFailedAttempt(command.ConnectionKey);
-            return new SignInWithPasswordOutcome
-            {
-                Succeeded = false,
-                Failure = IdentityAuthFailure.NotProvisioned,
-                ShouldDisconnect = shouldDisconnect,
-            };
+            return this.RejectSignInAttempt(command.ConnectionKey, IdentityAuthFailure.NotProvisioned, command.Password, recordThrottle: true);
         }
 
         if (organization.Status == OrganizationStatus.Suspended)
         {
-            _ = Pbkdf2.Encoded.Verify(command.Password, _dummyPasswordHash);
-            return new SignInWithPasswordOutcome
-            {
-                Succeeded = false,
-                Failure = IdentityAuthFailure.OrganizationSuspended,
-            };
+            return this.RejectSignInAttempt(command.ConnectionKey, IdentityAuthFailure.OrganizationSuspended, command.Password, recordThrottle: false);
         }
 
         MemberRecord? member = await _memberDirectory
@@ -112,50 +103,22 @@ public sealed class IdentitySessionService : IIdentitySessionService
 
         if (member is null)
         {
-            _ = Pbkdf2.Encoded.Verify(command.Password, _dummyPasswordHash);
-            bool shouldDisconnect = _authThrottle.RecordFailedAttempt(command.ConnectionKey);
-            return new SignInWithPasswordOutcome
-            {
-                Succeeded = false,
-                Failure = IdentityAuthFailure.NotProvisioned,
-                ShouldDisconnect = shouldDisconnect,
-            };
+            return this.RejectSignInAttempt(command.ConnectionKey, IdentityAuthFailure.NotProvisioned, command.Password, recordThrottle: true);
         }
 
         if (member.Status != MemberStatus.Active && member.Status != MemberStatus.Invited)
         {
-            _ = Pbkdf2.Encoded.Verify(command.Password, _dummyPasswordHash);
-            return new SignInWithPasswordOutcome
-            {
-                Succeeded = false,
-                Failure = IdentityAuthFailure.AccountDisabled,
-            };
+            return this.RejectSignInAttempt(command.ConnectionKey, IdentityAuthFailure.AccountDisabled, command.Password, recordThrottle: false);
         }
 
-        if (string.IsNullOrWhiteSpace(member.PasswordHash))
+        if (string.IsNullOrWhiteSpace(member.PasswordHash)
+            || !Pbkdf2.Encoded.Verify(command.Password, member.PasswordHash))
         {
-            _ = Pbkdf2.Encoded.Verify(command.Password, _dummyPasswordHash);
-            bool shouldDisconnect = _authThrottle.RecordFailedAttempt(command.ConnectionKey);
-            return new SignInWithPasswordOutcome
-            {
-                Succeeded = false,
-                Failure = IdentityAuthFailure.InvalidCredentials,
-                ShouldDisconnect = shouldDisconnect,
-            };
+            string? dummyPwd = string.IsNullOrWhiteSpace(member.PasswordHash) ? command.Password : null;
+            return this.RejectSignInAttempt(command.ConnectionKey, IdentityAuthFailure.InvalidCredentials, dummyPwd, recordThrottle: true);
         }
 
-        if (!Pbkdf2.Encoded.Verify(command.Password, member.PasswordHash))
-        {
-            bool shouldDisconnect = _authThrottle.RecordFailedAttempt(command.ConnectionKey);
-            return new SignInWithPasswordOutcome
-            {
-                Succeeded = false,
-                Failure = IdentityAuthFailure.InvalidCredentials,
-                ShouldDisconnect = shouldDisconnect,
-            };
-        }
-
-        _authThrottle.ResetAttempts(command.ConnectionKey);
+        _authThrottle.ClearConnection(command.ConnectionKey);
         DateTimeOffset now = _timeProvider.GetUtcNow();
         (string token, byte[] tokenHash) = SessionToken.Mint();
         DeviceSessionRecord newSession = DeviceSessionRecord.CreateNew(
@@ -166,16 +129,13 @@ public sealed class IdentitySessionService : IIdentitySessionService
             tokenHash,
             now);
 
-        AuditLogEntry audit = new()
-        {
-            OrganizationId = organization.Id,
-            Id = Guid.CreateVersion7(),
-            ActorMemberId = member.Id,
-            TargetMemberId = member.Id,
-            TargetSessionId = newSession.Id,
-            Action = AuditActionKind.PasswordSignInSucceeded,
-            CreatedAt = now,
-        };
+        AuditLogEntry audit = AuditLogEntry.Create(
+            organization.Id,
+            member.Id,
+            AuditActionKind.PasswordSignInSucceeded,
+            now,
+            targetMemberId: member.Id,
+            targetSessionId: newSession.Id);
 
         bool activateMember = member.Status == MemberStatus.Invited;
         DeviceSessionRecord persisted = await _sessionStore
@@ -256,16 +216,13 @@ public sealed class IdentitySessionService : IIdentitySessionService
 
         if (!isCurrentToken && !isValidOverlap)
         {
-            AuditLogEntry theftAudit = new()
-            {
-                OrganizationId = organizationId,
-                Id = Guid.CreateVersion7(),
-                ActorMemberId = session.MemberId,
-                TargetMemberId = session.MemberId,
-                TargetSessionId = session.Id,
-                Action = AuditActionKind.TokenReuseDetected,
-                CreatedAt = now,
-            };
+            AuditLogEntry theftAudit = AuditLogEntry.Create(
+                organizationId,
+                session.MemberId,
+                AuditActionKind.TokenReuseDetected,
+                now,
+                targetMemberId: session.MemberId,
+                targetSessionId: session.Id);
 
             _ = await _sessionStore.RevokeDeviceSessionAsync(
                 organizationId,
@@ -367,16 +324,13 @@ public sealed class IdentitySessionService : IIdentitySessionService
     public async Task SignOutAsync(RequestContext context, bool allDevices, CancellationToken ct = default)
     {
         DateTimeOffset now = _timeProvider.GetUtcNow();
-        AuditLogEntry audit = new()
-        {
-            OrganizationId = context.OrganizationId,
-            Id = Guid.CreateVersion7(),
-            ActorMemberId = context.MemberId,
-            TargetMemberId = context.MemberId,
-            TargetSessionId = allDevices ? null : context.DeviceSessionId,
-            Action = AuditActionKind.SessionRevoked,
-            CreatedAt = now,
-        };
+        AuditLogEntry audit = AuditLogEntry.Create(
+            context.OrganizationId,
+            context.MemberId,
+            AuditActionKind.SessionRevoked,
+            now,
+            targetMemberId: context.MemberId,
+            targetSessionId: allDevices ? null : context.DeviceSessionId);
 
         if (allDevices)
         {
@@ -433,16 +387,13 @@ public sealed class IdentitySessionService : IIdentitySessionService
 
         MemberId effectiveTarget = isSelf ? context.MemberId : targetMemberId;
         DateTimeOffset now = _timeProvider.GetUtcNow();
-        AuditLogEntry audit = new()
-        {
-            OrganizationId = context.OrganizationId,
-            Id = Guid.CreateVersion7(),
-            ActorMemberId = context.MemberId,
-            TargetMemberId = effectiveTarget,
-            TargetSessionId = targetSessionId,
-            Action = AuditActionKind.SessionRevoked,
-            CreatedAt = now,
-        };
+        AuditLogEntry audit = AuditLogEntry.Create(
+            context.OrganizationId,
+            context.MemberId,
+            AuditActionKind.SessionRevoked,
+            now,
+            targetMemberId: effectiveTarget,
+            targetSessionId: targetSessionId);
 
         bool revoked = await _sessionStore.RevokeDeviceSessionAsync(
             context.OrganizationId,
@@ -481,4 +432,44 @@ public sealed class IdentitySessionService : IIdentitySessionService
         ChangeOwnPasswordCommand command,
         CancellationToken ct = default)
         => _memberAccountService.ChangeOwnPasswordAsync(context, command, ct);
+
+    /// <inheritdoc />
+    public Task<(OpStatus Status, IReadOnlyList<MemberRecord> Members)> ListOrganizationMembersAsync(
+        RequestContext context,
+        CancellationToken ct = default)
+        => _memberAccountService.ListOrganizationMembersAsync(context, ct);
+
+    /// <inheritdoc />
+    public Task<MemberProfileOutcome> GetMemberProfileAsync(
+        RequestContext context,
+        MemberId? targetMemberId,
+        CancellationToken ct = default)
+        => _memberAccountService.GetMemberProfileAsync(context, targetMemberId, ct);
+
+    /// <inheritdoc />
+    public Task<MemberProfileOutcome> UpdateOwnProfileAsync(
+        RequestContext context,
+        UpdateOwnProfileCommand command,
+        CancellationToken ct = default)
+        => _memberAccountService.UpdateOwnProfileAsync(context, command, ct);
+
+    private SignInWithPasswordOutcome RejectSignInAttempt(
+        ulong connectionKey,
+        IdentityAuthFailure failure,
+        string? dummyPassword,
+        bool recordThrottle)
+    {
+        if (dummyPassword is not null)
+        {
+            _ = Pbkdf2.Encoded.Verify(dummyPassword, _dummyPasswordHash);
+        }
+
+        bool shouldDisconnect = recordThrottle && _authThrottle.RecordFailedAttempt(connectionKey);
+        return new SignInWithPasswordOutcome
+        {
+            Succeeded = false,
+            Failure = failure,
+            ShouldDisconnect = shouldDisconnect,
+        };
+    }
 }

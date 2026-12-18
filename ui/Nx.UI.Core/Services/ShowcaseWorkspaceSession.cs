@@ -5,8 +5,11 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Contracts.Chat;
+using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
+using Nx.UI.Core.Text;
 
 namespace Nx.UI.Core.Services;
 
@@ -14,7 +17,7 @@ namespace Nx.UI.Core.Services;
 /// Rich offline showcase <see cref="IWorkspaceSession"/> demonstrating Internal Chat (DM, public/private channels,
 /// inline quote-replies, reactions, audited Oversee mode) and Omnichannel Inbox (Zalo personal + Facebook Messenger).
 /// </summary>
-public sealed class ShowcaseWorkspaceSession : IWorkspaceSession
+public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
 {
     private readonly TimeProvider _time;
     private readonly Dictionary<Guid, ConversationRoomItem> _rooms = [];
@@ -23,6 +26,8 @@ public sealed class ShowcaseWorkspaceSession : IWorkspaceSession
     private readonly List<QuickReplyTemplate> _quickReplies = [];
     private readonly List<(Guid RoomId, bool IsTyping)> _typingHistory = [];
     private readonly List<(Guid RoomId, long UpToRoomSeq)> _markedReadHistory = [];
+    private readonly List<ConversationLabelItem> _labels = [];
+    private string _showcasePassword = string.Empty;
 
     private readonly Guid _meId = Guid.Parse("01930000-0000-7000-8000-000000000100");
     private readonly Guid _minhAnhId = Guid.Parse("01930000-0000-7000-8000-000000000101");
@@ -54,14 +59,13 @@ public sealed class ShowcaseWorkspaceSession : IWorkspaceSession
             MemberId = _meId,
             DisplayName = "Nguyễn Văn Đạt",
             Email = "dat.nguyen@ppnsystems.vn",
-            IsShowcase = true,
         };
 
         this.SeedShowcaseData(now);
     }
 
     /// <inheritdoc />
-    public ServerAccountDescriptor Account { get; }
+    public ServerAccountDescriptor Account { get; private set; }
 
     /// <summary>Recorded typing indicator calls for verification in tests.</summary>
     public IReadOnlyList<(Guid RoomId, bool IsTyping)> TypingHistory => _typingHistory;
@@ -74,6 +78,9 @@ public sealed class ShowcaseWorkspaceSession : IWorkspaceSession
 
     /// <inheritdoc />
     public event Action<Guid, long, int>? RoomReadStateUpdated;
+
+    /// <inheritdoc />
+    public event Action<IReadOnlyList<ConversationLabelItem>>? LabelsChanged;
 
     /// <summary>Simulates a new incoming message from another participant on the active session.</summary>
     public ChatMessageItem SimulateIncomingMessage(Guid roomId, string senderName, string body, bool mentionsMe = false)
@@ -179,12 +186,55 @@ public sealed class ShowcaseWorkspaceSession : IWorkspaceSession
             throw new InvalidOperationException("Room not found in showcase session.");
         }
 
+        if (room.Kind == ConversationKind.Direct
+            && room.PeerMemberId != Guid.Empty
+            && !_friends.ContainsKey(room.PeerMemberId)
+            && _blockedStrangerPeers.Contains(room.PeerMemberId))
+        {
+            return Task.FromResult(new ChatMessageItem
+            {
+                MessageId = clientMessageId,
+                RoomId = roomId,
+                RoomSeq = room.LastSeq,
+                ClientMessageId = clientMessageId,
+                SenderId = _meId,
+                SenderName = this.Account.DisplayName,
+                SenderColorIndex = 0,
+                IsMine = true,
+                Body = body,
+                QuoteReply = quoteReply,
+                DeliveryState = MessageDeliveryState.Failed,
+                CreatedAtUtc = _time.GetUtcNow(),
+            });
+        }
+
+        ChatMessageItem msg = this.AppendOutgoingMessage(
+            room,
+            clientMessageId,
+            body,
+            isInternalNote,
+            quoteReply,
+            attachment: null,
+            previewText: body);
+
+        return Task.FromResult(msg);
+    }
+
+    private ChatMessageItem AppendOutgoingMessage(
+        ConversationRoomItem room,
+        Guid clientMessageId,
+        string body,
+        bool isInternalNote,
+        QuoteReplyPreview? quoteReply,
+        ChatAttachmentPreview? attachment,
+        string previewText)
+    {
         long nextSeq = room.LastSeq + 1;
         DateTimeOffset now = _time.GetUtcNow();
         ChatMessageItem msg = new()
         {
             MessageId = Guid.CreateVersion7(),
-            RoomId = roomId,
+            RoomId = room.RoomId,
             RoomSeq = nextSeq,
             ClientMessageId = clientMessageId,
             SenderId = _meId,
@@ -194,21 +244,22 @@ public sealed class ShowcaseWorkspaceSession : IWorkspaceSession
             IsInternalNote = isInternalNote,
             Body = body,
             QuoteReply = quoteReply,
+            Attachment = attachment,
             DeliveryState = MessageDeliveryState.Sent,
             CreatedAtUtc = now,
         };
 
-        _messages[roomId].Add(msg);
-        _rooms[roomId] = room with
+        _messages[room.RoomId].Add(msg);
+        _rooms[room.RoomId] = room with
         {
             LastSeq = nextSeq,
             LastReadSeq = nextSeq,
             LastMessageSenderPrefix = isInternalNote ? "Ghi chú: " : "Bạn: ",
-            LastMessagePreview = body,
+            LastMessagePreview = previewText,
             LastActivityAtUtc = now,
         };
 
-        return Task.FromResult(msg);
+        return msg;
     }
 
     /// <inheritdoc />
@@ -296,12 +347,44 @@ public sealed class ShowcaseWorkspaceSession : IWorkspaceSession
     public Task<ConversationRoomItem> CreateChannelAsync(
         string name,
         string topic,
-        bool isPrivate,
+        bool isPrivate = true,
+        IReadOnlyList<Guid>? initialMemberIds = null,
         CancellationToken ct = default)
     {
         _ = ct;
         Guid roomId = Guid.CreateVersion7();
         DateTimeOffset now = _time.GetUtcNow();
+
+        List<ConversationMemberItem> groupMembers =
+        [
+            new ConversationMemberItem
+            {
+                MemberId = _meId,
+                DisplayName = this.Account.DisplayName,
+                Role = RoomMemberRole.Owner,
+                RoleLabel = "Chủ phòng",
+                IsOnline = true,
+                AvatarColorIndex = 0,
+            },
+        ];
+
+        if (initialMemberIds is { Count: > 0 })
+        {
+            for (int i = 0; i < initialMemberIds.Count; i++)
+            {
+                Guid targetId = initialMemberIds[i];
+                if (targetId == _meId || groupMembers.Exists(m => m.MemberId == targetId))
+                {
+                    continue;
+                }
+
+                ConversationMemberItem? directoryEntry = this.FindDirectoryMember(targetId);
+                if (directoryEntry is not null)
+                {
+                    groupMembers.Add(directoryEntry with { Role = RoomMemberRole.Member, RoleLabel = "Thành viên" });
+                }
+            }
+        }
 
         ConversationRoomItem room = new()
         {
@@ -310,11 +393,12 @@ public sealed class ShowcaseWorkspaceSession : IWorkspaceSession
             Kind = isPrivate ? ConversationKind.PrivateChannel : ConversationKind.PublicChannel,
             Title = name,
             Topic = topic,
-            AvatarColorIndex = Math.Abs(roomId.GetHashCode()) % 6,
-            MemberCount = 1,
+            AvatarColorIndex = AvatarPalette.FromId(roomId),
+            MemberCount = groupMembers.Count,
+            MyRole = RoomMemberRole.Owner,
             LastSeq = 1,
             LastReadSeq = 1,
-            LastMessagePreview = "Đã tạo kênh mới",
+            LastMessagePreview = "Nhóm đã được khởi tạo.",
             LastActivityAtUtc = now,
         };
 
@@ -329,30 +413,224 @@ public sealed class ShowcaseWorkspaceSession : IWorkspaceSession
                 SenderId = _meId,
                 SenderName = this.Account.DisplayName,
                 IsSystem = true,
-                Body = isPrivate ? "Kênh riêng tư đã được khởi tạo." : "Kênh công khai đã được khởi tạo.",
+                Body = "Nhóm đã được khởi tạo.",
                 CreatedAtUtc = now,
             },
         ];
-        _members[roomId] =
-        [
-            new ConversationMemberItem
-            {
-                MemberId = _meId,
-                DisplayName = this.Account.DisplayName,
-                RoleLabel = "Chủ phòng",
-                IsOnline = true,
-                AvatarColorIndex = 0,
-            },
-        ];
+        _members[roomId] = groupMembers;
 
         return Task.FromResult(room);
+    }
+
+    private ConversationMemberItem? FindDirectoryMember(Guid memberId)
+    {
+        foreach (List<ConversationMemberItem> list in _members.Values)
+        {
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (list[i].MemberId == memberId)
+                {
+                    return list[i];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>True if the most recent showcase password change requested revoking other sessions.</summary>
+    public bool LastPasswordChangeRevokedOthers { get; private set; }
+
+    /// <inheritdoc />
+    public Task<OpStatus> ChangeOwnPasswordAsync(
+        string currentPassword,
+        string newPassword,
+        bool revokeOtherSessions = false,
+        CancellationToken ct = default)
+    {
+        _ = ct;
+        if (string.IsNullOrWhiteSpace(newPassword) || newPassword.Length < 8)
+        {
+            return Task.FromResult(OpStatus.Invalid);
+        }
+
+        if (string.IsNullOrEmpty(currentPassword)
+            || (!string.IsNullOrEmpty(_showcasePassword)
+                && !string.Equals(currentPassword, _showcasePassword, StringComparison.Ordinal)))
+        {
+            return Task.FromResult(OpStatus.Forbidden);
+        }
+
+        _showcasePassword = newPassword;
+        this.LastPasswordChangeRevokedOthers = revokeOtherSessions;
+        return Task.FromResult(OpStatus.Ok);
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<ConversationMemberItem>> LoadOrganizationDirectoryAsync(CancellationToken ct = default)
+    {
+        _ = ct;
+        return Task.FromResult(this.BuildShowcaseDirectory());
+    }
+
+    /// <inheritdoc />
+    public Task<ConversationRoomItem?> OpenDirectConversationAsync(Guid peerMemberId, CancellationToken ct = default)
+    {
+        _ = ct;
+        foreach (ConversationRoomItem existing in _rooms.Values)
+        {
+            if (existing.Section == WorkspaceSection.InternalChat
+                && existing.Kind == ConversationKind.Direct
+                && (existing.PeerMemberId == peerMemberId || existing.RoomId == peerMemberId))
+            {
+                return Task.FromResult<ConversationRoomItem?>(existing);
+            }
+        }
+
+        IReadOnlyList<ConversationMemberItem> directory = this.BuildShowcaseDirectory();
+        string title = "Đồng nghiệp";
+        for (int i = 0; i < directory.Count; i++)
+        {
+            if (directory[i].MemberId == peerMemberId)
+            {
+                title = directory[i].DisplayName;
+                break;
+            }
+        }
+
+        ConversationRoomItem created = new()
+        {
+            RoomId = Guid.CreateVersion7(),
+            Section = WorkspaceSection.InternalChat,
+            Kind = ConversationKind.Direct,
+            ExternalChannel = ExternalChannelKind.None,
+            PeerMemberId = peerMemberId,
+            IsStranger = !_friends.ContainsKey(peerMemberId),
+            Title = title,
+            AvatarColorIndex = AvatarPalette.FromId(peerMemberId),
+            IsOnline = true,
+            LastSeq = 0,
+            LastReadSeq = 0,
+            MemberCount = 2,
+            LastMessagePreview = string.Empty,
+            LastActivityAtUtc = _time.GetUtcNow(),
+        };
+
+        _rooms[created.RoomId] = created;
+        _messages[created.RoomId] = [];
+        _members[created.RoomId] =
+        [
+            new() { MemberId = _meId, DisplayName = this.Account.DisplayName, RoleLabel = "Member", IsOnline = true, AvatarColorIndex = 0 },
+            new() { MemberId = peerMemberId, DisplayName = title, RoleLabel = "Member", IsOnline = true, AvatarColorIndex = created.AvatarColorIndex },
+        ];
+
+        return Task.FromResult<ConversationRoomItem?>(created);
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<ConversationLabelItem>> LoadLabelsAsync(CancellationToken ct = default)
+    {
+        _ = ct;
+        return Task.FromResult<IReadOnlyList<ConversationLabelItem>>([.. _labels]);
+    }
+
+    /// <inheritdoc />
+    public Task<(OpStatus Status, ConversationLabelItem? Label)> UpsertLabelAsync(
+        Guid labelId,
+        string name,
+        byte colorIndex,
+        int sortOrder,
+        IReadOnlyList<Guid> roomIds,
+        CancellationToken ct = default)
+    {
+        _ = ct;
+        string trimmed = (name ?? string.Empty).Trim();
+        if (string.IsNullOrEmpty(trimmed) || trimmed.Length > 40)
+        {
+            return Task.FromResult<(OpStatus, ConversationLabelItem?)>((OpStatus.Invalid, null));
+        }
+
+        Guid targetId = labelId == Guid.Empty ? Guid.CreateVersion7() : labelId;
+        for (int i = 0; i < _labels.Count; i++)
+        {
+            if (_labels[i].LabelId != targetId
+                && string.Equals(_labels[i].Name, trimmed, StringComparison.OrdinalIgnoreCase))
+            {
+                return Task.FromResult<(OpStatus, ConversationLabelItem?)>((OpStatus.Conflict, null));
+            }
+        }
+
+        ConversationLabelItem item = new()
+        {
+            LabelId = targetId,
+            Name = trimmed,
+            ColorIndex = Math.Min(colorIndex, (byte)7),
+            SortOrder = Math.Max(0, sortOrder),
+            RoomIds = [.. roomIds],
+        };
+
+        int existingIndex = _labels.FindIndex(l => l.LabelId == targetId);
+        if (existingIndex >= 0)
+        {
+            _labels[existingIndex] = item;
+        }
+        else
+        {
+            _labels.Add(item);
+        }
+
+        this.LabelsChanged?.Invoke([.. _labels]);
+        return Task.FromResult<(OpStatus, ConversationLabelItem?)>((OpStatus.Ok, item));
+    }
+
+    /// <inheritdoc />
+    public Task<OpStatus> DeleteLabelAsync(Guid labelId, CancellationToken ct = default)
+    {
+        _ = ct;
+        int removed = _labels.RemoveAll(l => l.LabelId == labelId);
+        if (removed == 0)
+        {
+            return Task.FromResult(OpStatus.NotFound);
+        }
+
+        this.LabelsChanged?.Invoke([.. _labels]);
+        return Task.FromResult(OpStatus.Ok);
+    }
+
+    /// <inheritdoc />
+    public Task<OpStatus> SetRoomLabelsAsync(
+        Guid roomId,
+        IReadOnlyList<Guid> labelIds,
+        CancellationToken ct = default)
+    {
+        _ = ct;
+        HashSet<Guid> targetSet = [.. labelIds];
+        for (int i = 0; i < _labels.Count; i++)
+        {
+            ConversationLabelItem current = _labels[i];
+            bool shouldHave = targetSet.Contains(current.LabelId);
+            List<Guid> updated = [.. current.RoomIds];
+            if (shouldHave && !updated.Contains(roomId))
+            {
+                updated.Add(roomId);
+                _labels[i] = current with { RoomIds = updated };
+            }
+            else if (!shouldHave && updated.Remove(roomId))
+            {
+                _labels[i] = current with { RoomIds = updated };
+            }
+        }
+
+        this.LabelsChanged?.Invoke([.. _labels]);
+        return Task.FromResult(OpStatus.Ok);
     }
 
     /// <inheritdoc />
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     private void SeedShowcaseData(DateTimeOffset now)
-        => ShowcaseSeedCatalog.Populate(
+    {
+        ShowcaseSeedCatalog.Populate(
             now,
             _meId,
             _minhAnhId,
@@ -363,4 +641,50 @@ public sealed class ShowcaseWorkspaceSession : IWorkspaceSession
             _messages,
             _members,
             _quickReplies);
+
+        List<Guid> internalRoomIds = [];
+        foreach (ConversationRoomItem item in _rooms.Values)
+        {
+            if (item.Section == WorkspaceSection.InternalChat)
+            {
+                internalRoomIds.Add(item.RoomId);
+            }
+        }
+
+        this.SeedShowcaseContacts(now);
+        this.SeedShowcaseOmnichannelLabels();
+        _labels.Clear();
+        _labels.Add(new ConversationLabelItem
+        {
+            LabelId = Guid.Parse("01930000-0000-7000-8000-000000009001"),
+            Name = "Communicate",
+            ColorIndex = 0,
+            SortOrder = 0,
+            RoomIds = internalRoomIds.Count > 0 ? [internalRoomIds[0]] : [],
+        });
+        _labels.Add(new ConversationLabelItem
+        {
+            LabelId = Guid.Parse("01930000-0000-7000-8000-000000009002"),
+            Name = "Student",
+            ColorIndex = 1,
+            SortOrder = 1,
+            RoomIds = internalRoomIds.Count > 1 ? [internalRoomIds[1]] : [],
+        });
+        _labels.Add(new ConversationLabelItem
+        {
+            LabelId = Guid.Parse("01930000-0000-7000-8000-000000009003"),
+            Name = "Agency",
+            ColorIndex = 2,
+            SortOrder = 2,
+            RoomIds = internalRoomIds.Count > 2 ? [internalRoomIds[2]] : [],
+        });
+        _labels.Add(new ConversationLabelItem
+        {
+            LabelId = Guid.Parse("01930000-0000-7000-8000-000000009004"),
+            Name = "Work",
+            ColorIndex = 3,
+            SortOrder = 3,
+            RoomIds = internalRoomIds.Count > 3 ? [internalRoomIds[3]] : [],
+        });
+    }
 }

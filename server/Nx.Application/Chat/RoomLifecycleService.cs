@@ -25,6 +25,7 @@ namespace Nx.Application.Chat;
 public sealed class RoomLifecycleService : IConnectionRoomBinder, IRoomLifecycleService
 {
     private readonly IRoomStore _roomStore;
+    private readonly IRoomManagementStore? _roomManagementStore;
     private readonly IMemberDirectoryReader _memberDirectory;
     private readonly IRealtimeGroupManager _realtimeGroups;
     private readonly IChatRealtimeNotifier _chatNotifier;
@@ -38,7 +39,8 @@ public sealed class RoomLifecycleService : IConnectionRoomBinder, IRoomLifecycle
         IRealtimeGroupManager realtimeGroups,
         IChatRealtimeNotifier chatNotifier,
         TimeProvider time,
-        ILogger logger)
+        ILogger logger,
+        IRoomManagementStore? roomManagementStore = null)
     {
         ArgumentNullException.ThrowIfNull(roomStore);
         ArgumentNullException.ThrowIfNull(memberDirectory);
@@ -48,6 +50,7 @@ public sealed class RoomLifecycleService : IConnectionRoomBinder, IRoomLifecycle
         ArgumentNullException.ThrowIfNull(logger);
 
         _roomStore = roomStore;
+        _roomManagementStore = roomManagementStore;
         _memberDirectory = memberDirectory;
         _realtimeGroups = realtimeGroups;
         _chatNotifier = chatNotifier;
@@ -126,7 +129,6 @@ public sealed class RoomLifecycleService : IConnectionRoomBinder, IRoomLifecycle
                 context.OrganizationId,
                 candidateRoomId,
                 context.MemberId,
-                peerMemberId,
                 directLow,
                 directHigh,
                 nowUtc,
@@ -424,6 +426,13 @@ public sealed class RoomLifecycleService : IConnectionRoomBinder, IRoomLifecycle
         for (int i = 0; i < added.Count; i++)
         {
             MemberId addedId = added[i];
+            if (!room.AllowNewMemberHistory && _roomManagementStore is not null && room.LastSeq > 0)
+            {
+                _ = await _roomManagementStore
+                    .ClearRoomHistoryAsync(context.OrganizationId, roomId, addedId, room.LastSeq, ct)
+                    .ConfigureAwait(false);
+            }
+
             await _realtimeGroups.AddMemberToRoomGroupAsync(context.OrganizationId, addedId, roomId, ct).ConfigureAwait(false);
             await _chatNotifier.PublishRoomListChangedAsync(
                 context.OrganizationId,

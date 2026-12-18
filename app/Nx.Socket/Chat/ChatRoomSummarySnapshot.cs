@@ -22,4 +22,14 @@ public sealed record ChatRoomSummarySnapshot(
     long LastReadSeq,
     int MentionCount,
     int UnreadCountCapped,
-    int AllMentionCountCapped);
+    int AllMentionCountCapped,
+    Guid AvatarObjectId = default,
+    bool IsPinned = false,
+    long MutedUntilUnixMs = 0,
+    bool IsHidden = false,
+    RoomMemberPermissions MemberPermissions = RoomMemberPermissions.All,
+    bool HighlightAdminMessages = true,
+    bool AllowNewMemberHistory = true,
+    int DisappearingSeconds = 0,
+    Guid PinnedMessageId = default,
+    string PinnedMessagePreview = "");

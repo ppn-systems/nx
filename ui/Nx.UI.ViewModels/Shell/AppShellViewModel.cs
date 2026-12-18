@@ -7,6 +7,7 @@ using System.IO;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
@@ -33,11 +34,10 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     private readonly TimeProvider _time;
     private readonly INotificationService _notificationService;
     private readonly IdleLockMonitor _idleLockMonitor;
-    private readonly bool _hasExplicitScreenCapture;
-    private readonly bool _hasExplicitClipboard;
+    private readonly IFilePickerService _filePickerService;
+    private readonly IScreenCaptureService _screenCaptureService;
+    private readonly IClipboardService _clipboardService;
     private readonly Dictionary<string, WorkspaceViewModel> _scopes = new(StringComparer.Ordinal);
-    private IScreenCaptureService _screenCaptureService;
-    private IClipboardService _clipboardService;
     private string _toastTargetScopeKey = string.Empty;
     private Guid _toastTargetRoomId;
     private bool _disposed;
@@ -54,7 +54,8 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         INotificationService? notificationService = null,
         IScreenCaptureService? screenCaptureService = null,
         IClipboardService? clipboardService = null,
-        TimeSpan? idleLockTimeout = null)
+        TimeSpan? idleLockTimeout = null,
+        IFilePickerService? filePickerService = null)
     {
         ArgumentNullException.ThrowIfNull(dispatcher);
         ArgumentNullException.ThrowIfNull(connectionGateway);
@@ -64,8 +65,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         _loc = localization;
         _time = time ?? TimeProvider.System;
         _notificationService = notificationService ?? new InMemoryNotificationService();
-        _hasExplicitScreenCapture = screenCaptureService is not null;
-        _hasExplicitClipboard = clipboardService is not null;
+        _filePickerService = filePickerService ?? new InMemoryFilePickerService();
         _screenCaptureService = screenCaptureService ?? new InMemoryScreenCaptureService();
         _clipboardService = clipboardService ?? new InMemoryClipboardService();
         _idleLockMonitor = new IdleLockMonitor(_time, idleLockTimeout);
@@ -85,13 +85,34 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             storageService ?? new SimulatedStorageUsageService(_time),
             _time,
             () => Math.Max(0, _scopes.Count - 1),
-            this.ShowAddServer,
-            this.SignOutActiveScopeAsync,
             this.SyncActiveWorkspaceAsync,
             startupService,
             this.LockWorkspaceNow,
-            this.SendTestNotification);
+            this.SendTestNotification,
+            this.ChangeActiveAccountPasswordAsync,
+            this.ShowAddServer,
+            () => this.SignOutActiveScopeCommand.ExecuteAsync(null));
         this.Settings.PreferencesChanged += this.OnPreferencesChanged;
+
+        this.Profile = new ProfileModalViewModel(
+            _loc,
+            _filePickerService,
+            () => this.ActiveWorkspace?.Session,
+            () => this.ActiveWorkspace?.Account,
+            this.OnOwnProfileUpdated,
+            this.StartDirectChatFromProfileAsync,
+            id => this.ActiveWorkspace?.Contacts.GetRelationship(id).Kind ?? ContactRelationshipKind.Friend,
+            async id =>
+            {
+                if (this.ActiveWorkspace is { } ws)
+                {
+                    string greeting = _loc.Format("ContactsDefaultGreetingFormat", ws.Account.DisplayName);
+                    if (await ws.Session.SendFriendRequestAsync(id, greeting, "profile").ConfigureAwait(true) is (OpStatus.Ok, _, _))
+                    {
+                        await ws.Contacts.RefreshAsync().ConfigureAwait(true);
+                    }
+                }
+            });
     }
 
     /// <summary>Localized resource accessor.</summary>
@@ -106,11 +127,20 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     /// <summary>Multi-category Settings modal ViewModel.</summary>
     public SettingsViewModel Settings { get; }
 
+    /// <summary>User and colleague profile modal ViewModel.</summary>
+    public ProfileModalViewModel Profile { get; }
+
+    /// <summary>Downloaded avatar image bytes for the active signed-in user, or <see langword="null"/> to fall back to initials.</summary>
+    [ObservableProperty]
+    public partial byte[]? ActiveAccountAvatarBytes { get; set; }
+
     /// <summary>Active workspace scope, or <see langword="null"/> when onboarding.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ActiveAccountDisplayName))]
     [NotifyPropertyChangedFor(nameof(ActiveAccountInitials))]
+    [NotifyPropertyChangedFor(nameof(ActiveAccountColorIndex))]
     [NotifyPropertyChangedFor(nameof(ActiveOrganizationName))]
+    [NotifyPropertyChangedFor(nameof(ShowSelfOnlineStatus))]
     public partial WorkspaceViewModel? ActiveWorkspace { get; set; }
 
     /// <summary>True when showing the Choose-Server onboarding screen.</summary>
@@ -135,31 +165,18 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
     /// <summary>Selected Light/Dark/System theme preference.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ThemeLabel))]
     public partial ThemePreference ThemePreference { get; set; } = ThemePreference.Dark;
-
-    /// <summary>Sum of priority unread badges across all active server scopes.</summary>
-    [ObservableProperty]
-    public partial int GlobalBadgeCount { get; set; }
 
     /// <summary>True when running in a desktop lifetime that supports quitting.</summary>
     [ObservableProperty]
     public partial bool CanQuit { get; set; }
 
+    /// <summary>True when running on a narrow mobile or compact viewport.</summary>
+    [ObservableProperty]
+    public partial bool IsCompactLayout { get; set; }
+
     /// <summary>Optional desktop shutdown callback invoked by <see cref="QuitApplicationCommand"/>.</summary>
     public Action? QuitRequested { get; set; }
-
-    /// <summary>Short label for the theme toggle button.</summary>
-    public string ThemeLabel => this.ThemePreference switch
-    {
-        ThemePreference.System => _loc.Get("ThemeSystemLabel"),
-        ThemePreference.Dark => _loc.Get("ThemeDarkLabel"),
-        ThemePreference.Light => _loc.Get("ThemeLightLabel"),
-        _ => _loc.Get("ThemeSystemLabel"),
-    };
-
-    /// <summary>Short label for the language toggle button.</summary>
-    public string LocaleLabel => _loc.Locale == AppLocale.Vietnamese ? "VI" : "EN";
 
     /// <summary>Full localized name of the active language.</summary>
     public string LocaleDisplayName => _loc.Get("CurrentLanguageDisplayName");
@@ -173,7 +190,23 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     /// <summary>Organization name of the active workspace.</summary>
     public string ActiveOrganizationName => this.ActiveWorkspace?.Account.OrganizationName ?? string.Empty;
 
+    /// <summary>Deterministic avatar color index (<c>0..5</c>) for the active signed-in user.</summary>
+    public int ActiveAccountColorIndex
+        => this.ActiveWorkspace is null
+            ? 0
+            : AvatarPalette.FromId(this.ActiveWorkspace.Account.MemberId);
+
+    /// <summary>Whether the signed-in user's online presence indicator is enabled in privacy settings.</summary>
+    public bool ShowSelfOnlineStatus => this.Settings.ShowOnlineStatus;
+
+    /// <summary>True when two or more server/organization scopes are active and the server switcher rail should be shown.</summary>
+    public bool HasMultipleServers => this.Servers.Count > 1;
+
     /// <summary>Creates a ready-to-use shell with an optional pre-loaded Showcase workspace.</summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage(
+        "Reliability",
+        "CA2000:Dispose objects before losing scope",
+        Justification = "Ownership of ShowcaseWorkspaceSession transfers to AttachSessionAsync and WorkspaceViewModel.DisposeAsync.")]
     public static AppShellViewModel CreateShowcaseShell(
         IUIDispatcher dispatcher,
         TimeProvider? time = null,
@@ -186,7 +219,8 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         INotificationService? notificationService = null,
         IScreenCaptureService? screenCaptureService = null,
         IClipboardService? clipboardService = null,
-        TimeSpan? idleLockTimeout = null)
+        TimeSpan? idleLockTimeout = null,
+        IFilePickerService? filePickerService = null)
     {
         IServerConnectionGateway gateway = connectionGateway ?? new ShowcaseServerConnectionGateway();
         LocalizationService loc = localization ?? new();
@@ -201,7 +235,8 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             notificationService,
             screenCaptureService,
             clipboardService,
-            idleLockTimeout);
+            idleLockTimeout,
+            filePickerService);
 
         if (startInWorkspace)
         {
@@ -210,27 +245,6 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         }
 
         return shell;
-    }
-
-    /// <summary>Attaches platform view services when explicit services were not injected.</summary>
-    public void AttachFallbackViewServices(IScreenCaptureService screenCapture, IClipboardService clipboard)
-    {
-        ArgumentNullException.ThrowIfNull(screenCapture);
-        ArgumentNullException.ThrowIfNull(clipboard);
-
-        if (!_hasExplicitScreenCapture)
-        {
-            _screenCaptureService = screenCapture;
-        }
-
-        if (!_hasExplicitClipboard)
-        {
-            _clipboardService = clipboard;
-            foreach (WorkspaceViewModel workspace in _scopes.Values)
-            {
-                workspace.SetClipboardTextProvider(() => _clipboardService.GetTextAsync());
-            }
-        }
     }
 
     /// <summary>Records user input activity to reset the idle-lock timer.</summary>
@@ -277,8 +291,15 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             _time,
             this.RefreshRailBadges,
             () => _clipboardService.GetTextAsync(),
-            (roomId, roomTitle, senderName) => this.OnWorkspaceIncomingMessage(scopeKey, roomId, roomTitle, senderName));
+            (roomId, roomTitle, senderName) => this.OnWorkspaceIncomingMessage(scopeKey, roomId, roomTitle, senderName),
+            _filePickerService,
+            memberId => this.Profile.OpenMemberProfileAsync(memberId),
+            text => _clipboardService.SetTextAsync(text),
+            () => _clipboardService.GetMediaFilesAsync(),
+            includeWindow => this.CaptureScreenAsync(includeWindow),
+            bytes => _clipboardService.SetImageAsync(bytes));
         workspace.ApplyPreferences(this.Settings.ToPreferences());
+        workspace.SetCompactLayout(this.IsCompactLayout);
 
         _scopes[scopeKey] = workspace;
         await workspace.InitializeAsync().ConfigureAwait(true);
@@ -296,11 +317,66 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             : session.Account.OrganizationSlug;
         this.Settings.RecordLastSignIn(session.Account.Server.DisplayHost, slug, session.Account.Email);
         this.RefreshRailBadges();
+        _ = this.RefreshActiveAccountAvatarAsync(session);
+    }
+
+    /// <summary>Opens the Profile modal for the active signed-in user.</summary>
+    [RelayCommand]
+    private async Task OpenOwnProfileAsync()
+    {
+        if (this.ActiveWorkspace is null)
+        {
+            return;
+        }
+
+        await this.Profile.OpenOwnProfileAsync().ConfigureAwait(true);
+    }
+
+    /// <summary>Updates the responsive compact-layout flag across the shell, onboarding, settings, and all workspaces.</summary>
+    public void SetCompactLayout(bool isCompact)
+    {
+        if (this.IsCompactLayout == isCompact)
+        {
+            return;
+        }
+
+        this.IsCompactLayout = isCompact;
+        this.ChooseServer.IsCompactLayout = isCompact;
+        this.Settings.IsCompactLayout = isCompact;
+        foreach (WorkspaceViewModel workspace in _scopes.Values)
+        {
+            workspace.SetCompactLayout(isCompact);
+        }
     }
 
     /// <summary>Opens the Settings modal at the specified <paramref name="section"/>.</summary>
     [RelayCommand]
     private void OpenSettingsSection(SettingsSection section) => this.Settings.OpenAt(section);
+
+    /// <summary>Opens the mobile full-screen Settings category menu.</summary>
+    [RelayCommand]
+    private void OpenMobileSettingsMenu()
+    {
+        this.Settings.IsMobileSectionDetailOpen = false;
+        this.Settings.IsOpen = true;
+    }
+
+    /// <summary>Navigates to the Messages conversation list so the user can search across chats on mobile.</summary>
+    [RelayCommand]
+    private async Task FocusMobileGlobalSearchAsync()
+    {
+        if (this.ActiveWorkspace is null)
+        {
+            return;
+        }
+
+        if (this.ActiveWorkspace.ActiveSection != WorkspaceSection.InternalChat)
+        {
+            await this.ActiveWorkspace.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.InternalChat).ConfigureAwait(true);
+        }
+
+        this.ActiveWorkspace.BackToConversationListCommand.Execute(null);
+    }
 
     /// <summary>Exits the desktop application when supported.</summary>
     [RelayCommand]
@@ -351,12 +427,15 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             using Dictionary<string, WorkspaceViewModel>.Enumerator enumerator = _scopes.GetEnumerator();
             if (enumerator.MoveNext())
             {
-                this.ActivateScope(enumerator.Current.Key);
+                string nextScopeKey = enumerator.Current.Key;
+                this.RebuildServerRail(nextScopeKey);
+                this.ActivateScope(nextScopeKey);
             }
         }
         else
         {
             this.Servers.Clear();
+            this.OnPropertyChanged(nameof(this.HasMultipleServers));
             this.ChooseServer.CanCancel = false;
             UserPreferences prefs = this.Settings.ToPreferences();
             if (prefs.RememberLastSignIn)
@@ -411,23 +490,38 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         }
 
         string fileName = Path.GetFileName(outcome.SavedFilePath);
+        byte[]? bytes = File.Exists(outcome.SavedFilePath)
+            ? await File.ReadAllBytesAsync(outcome.SavedFilePath).ConfigureAwait(true)
+            : null;
+        PickedMediaFile? picked = bytes is { Length: > 0 }
+            ? new PickedMediaFile
+            {
+                FileName = fileName,
+                ContentType = "image/png",
+                Data = bytes,
+            }
+            : null;
         ChatAttachmentPreview preview = new()
         {
             FileName = fileName,
+            ContentType = "image/png",
+            SizeBytes = outcome.ByteLength,
             FileSizeLabel = StorageSizeFormatter.FormatBytes(outcome.ByteLength),
             PreviewTitle = _loc.Get("CapturedImagePreviewTitle"),
             PreviewSummary = includeAppWindow
                 ? _loc.Get("CapturedImageWithWindowSummary")
                 : _loc.Get("CapturedImageCleanSummary"),
             IsImage = true,
+            ImageBytes = bytes,
         };
 
-        this.ActiveWorkspace?.AttachCapturedScreenshot(preview);
-        _toastTargetScopeKey = this.ActiveWorkspace?.Account.ScopeKey ?? string.Empty;
-        _toastTargetRoomId = this.ActiveWorkspace?.ActiveRoomId ?? Guid.Empty;
-        this.NotificationToastTitle = _loc.Get("ToastCaptureSavedTitle");
-        this.NotificationToastSubtitle = _loc.Format("ToastCaptureSavedSubtitleFormat", fileName);
-        this.IsNotificationToastVisible = true;
+        this.ActiveWorkspace?.AttachCapturedScreenshot(preview, picked);
+        this.ShowInAppToast(
+            this.ActiveWorkspace?.Account.ScopeKey ?? string.Empty,
+            this.ActiveWorkspace?.ActiveRoomId ?? Guid.Empty,
+            _loc.Get("ToastCaptureSavedTitle"),
+            _loc.Format("ToastCaptureSavedSubtitleFormat", fileName),
+            playSound: false);
     }
 
     /// <summary>Opens the conversation referenced by the active notification toast.</summary>
@@ -484,6 +578,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         this.ActiveWorkspace = target;
         this.UpdateSettingsAccountSummary(target);
         this.IsShowingChooseServer = false;
+        _ = this.RefreshActiveAccountAvatarAsync(target.Session);
 
         for (int i = 0; i < this.Servers.Count; i++)
         {
@@ -503,6 +598,8 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             this.IsNotificationToastVisible = false;
         }
 
+        this.OnPropertyChanged(nameof(this.ShowSelfOnlineStatus));
+
         if (prefs.RememberLastSignIn)
         {
             if (!string.IsNullOrWhiteSpace(prefs.LastServerHost)
@@ -519,6 +616,11 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         foreach (WorkspaceViewModel workspace in _scopes.Values)
         {
             workspace.ApplyPreferences(prefs);
+        }
+
+        if (this.ActiveWorkspace is { } active)
+        {
+            _ = active.SetAllowStrangerMessagesPreferenceAsync(prefs.AllowStrangerMessages);
         }
     }
 
@@ -541,16 +643,12 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             return;
         }
 
-        _toastTargetScopeKey = scopeKey;
-        _toastTargetRoomId = roomId;
-        this.NotificationToastTitle = _loc.Format("ToastNewMessageTitleFormat", senderName);
-        this.NotificationToastSubtitle = _loc.Format("ToastNewMessageSubtitleFormat", roomTitle);
-        this.IsNotificationToastVisible = true;
-
-        if (this.Settings.EnableNotificationSound)
-        {
-            _notificationService.PlayNotificationSound();
-        }
+        this.ShowInAppToast(
+            scopeKey,
+            roomId,
+            _loc.Format("ToastNewMessageTitleFormat", senderName),
+            _loc.Format("ToastNewMessageSubtitleFormat", roomTitle),
+            playSound: this.Settings.EnableNotificationSound);
     }
 
     private void SendTestNotification()
@@ -566,13 +664,28 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             roomTitle = "PPN Systems";
         }
 
-        _toastTargetScopeKey = this.ActiveWorkspace?.Account.ScopeKey ?? string.Empty;
-        _toastTargetRoomId = this.ActiveWorkspace?.ActiveRoomId ?? Guid.Empty;
-        this.NotificationToastTitle = _loc.Format("ToastNewMessageTitleFormat", _loc.Get("ToastTestSenderName"));
-        this.NotificationToastSubtitle = _loc.Format("ToastNewMessageSubtitleFormat", roomTitle);
+        this.ShowInAppToast(
+            this.ActiveWorkspace?.Account.ScopeKey ?? string.Empty,
+            this.ActiveWorkspace?.ActiveRoomId ?? Guid.Empty,
+            _loc.Format("ToastNewMessageTitleFormat", _loc.Get("ToastTestSenderName")),
+            _loc.Format("ToastNewMessageSubtitleFormat", roomTitle),
+            playSound: this.Settings.EnableNotificationSound);
+    }
+
+    private void ShowInAppToast(
+        string scopeKey,
+        Guid roomId,
+        string title,
+        string subtitle,
+        bool playSound)
+    {
+        _toastTargetScopeKey = scopeKey;
+        _toastTargetRoomId = roomId;
+        this.NotificationToastTitle = title;
+        this.NotificationToastSubtitle = subtitle;
         this.IsNotificationToastVisible = true;
 
-        if (this.Settings.EnableNotificationSound)
+        if (playSound)
         {
             _notificationService.PlayNotificationSound();
         }
@@ -585,8 +698,17 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             account.DisplayName,
             account.OrganizationName,
             VietnameseTextFolder.ExtractInitials(account.DisplayName),
-            account.Server.DisplayHost);
+            account.Server.DisplayHost,
+            this.ActiveAccountColorIndex);
     }
+
+    private Task<OpStatus> ChangeActiveAccountPasswordAsync(
+        string currentPassword,
+        string newPassword,
+        bool revokeOtherSessions)
+        => this.ActiveWorkspace is null
+            ? Task.FromResult(OpStatus.Unauthorized)
+            : this.ActiveWorkspace.ChangeOwnPasswordAsync(currentPassword, newPassword, revokeOtherSessions);
 
     private async Task SyncActiveWorkspaceAsync()
     {
@@ -604,6 +726,10 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         }
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage(
+        "Reliability",
+        "CA2000:Dispose objects before losing scope",
+        Justification = "Ownership of ShowcaseWorkspaceSession transfers to AttachSessionAsync and WorkspaceViewModel.DisposeAsync.")]
     private Task OpenShowcaseAsync()
         => this.AttachSessionAsync(new ShowcaseWorkspaceSession(_time));
 
@@ -617,41 +743,56 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             items.Add(new ServerRailItemViewModel(
                 account.ScopeKey,
                 initials,
-                account.Server.DisplayHost,
                 account.OrganizationName,
-                account.IsShowcase,
                 this.ActivateScope)
             {
                 IsSelected = string.Equals(kvp.Key, activeScopeKey, StringComparison.Ordinal),
                 BadgeCount = kvp.Value.ScopePriorityBadgeCount,
-                HasPlainUnreadDot = kvp.Value.ScopeHasPlainUnread,
             });
         }
 
         this.Servers.ReplaceAll(items);
+        this.OnPropertyChanged(nameof(this.HasMultipleServers));
     }
 
     private void RefreshRailBadges()
     {
-        int globalCount = 0;
         for (int i = 0; i < this.Servers.Count; i++)
         {
             ServerRailItemViewModel item = this.Servers[i];
             if (_scopes.TryGetValue(item.ScopeKey, out WorkspaceViewModel? workspace))
             {
                 item.BadgeCount = workspace.ScopePriorityBadgeCount;
-                item.HasPlainUnreadDot = workspace.ScopeHasPlainUnread;
-                globalCount += workspace.ScopePriorityBadgeCount;
             }
         }
-
-        this.GlobalBadgeCount = globalCount;
     }
 
     private void OnLocaleChanged()
+        => this.OnPropertyChanged(nameof(this.LocaleDisplayName));
+
+    private void OnOwnProfileUpdated(MemberProfileModel profile)
     {
-        this.OnPropertyChanged(nameof(this.LocaleLabel));
-        this.OnPropertyChanged(nameof(this.LocaleDisplayName));
-        this.OnPropertyChanged(nameof(this.ThemeLabel));
+        this.ActiveAccountAvatarBytes = profile.AvatarBytes ?? this.Profile.AvatarBytes;
+        this.OnPropertyChanged(nameof(this.ActiveAccountDisplayName));
+        this.OnPropertyChanged(nameof(this.ActiveAccountInitials));
+        this.OnPropertyChanged(nameof(this.ActiveAccountColorIndex));
+        if (this.ActiveWorkspace is not null)
+        {
+            this.UpdateSettingsAccountSummary(this.ActiveWorkspace);
+        }
+    }
+
+    private async Task StartDirectChatFromProfileAsync(Guid memberId)
+    {
+        if (this.ActiveWorkspace is not null)
+        {
+            await this.ActiveWorkspace.OpenDirectConversationWithMemberAsync(memberId).ConfigureAwait(true);
+        }
+    }
+
+    private async Task RefreshActiveAccountAvatarAsync(IProfileWorkspaceSession session)
+    {
+        (OpStatus status, MemberProfileModel? profile) = await session.GetMemberProfileAsync(null).ConfigureAwait(true);
+        this.ActiveAccountAvatarBytes = status == OpStatus.Ok ? profile?.AvatarBytes : null;
     }
 }

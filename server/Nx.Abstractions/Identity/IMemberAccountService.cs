@@ -1,15 +1,18 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Contracts.Common;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
 
 namespace Nx.Abstractions.Identity;
 
 /// <summary>
-/// Segregated application service managing member provisioning and password self-service.
+/// Segregated application service managing member provisioning, password self-service, and member profiles.
 /// </summary>
 public interface IMemberAccountService
 {
@@ -23,5 +26,22 @@ public interface IMemberAccountService
     Task<OpStatus> ChangeOwnPasswordAsync(
         RequestContext context,
         ChangeOwnPasswordCommand command,
+        CancellationToken ct = default);
+
+    /// <summary>Lists active members in the authenticated caller's organization.</summary>
+    Task<(OpStatus Status, IReadOnlyList<MemberRecord> Members)> ListOrganizationMembersAsync(
+        RequestContext context,
+        CancellationToken ct = default);
+
+    /// <summary>Gets a member's profile inside the caller's organization.</summary>
+    Task<MemberProfileOutcome> GetMemberProfileAsync(
+        RequestContext context,
+        MemberId? targetMemberId,
+        CancellationToken ct = default);
+
+    /// <summary>Updates the authenticated caller's own profile.</summary>
+    Task<MemberProfileOutcome> UpdateOwnProfileAsync(
+        RequestContext context,
+        UpdateOwnProfileCommand command,
         CancellationToken ct = default);
 }

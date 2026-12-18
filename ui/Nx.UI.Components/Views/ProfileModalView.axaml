@@ -1,0 +1,400 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             xmlns:conv="clr-namespace:Nx.UI.Components.Converters"
+             x:Class="Nx.UI.Components.Views.ProfileModalView"
+             x:DataType="vm:ProfileModalViewModel">
+    <Border Background="{DynamicResource Nx.BackdropScrim}"
+            PointerPressed="OnBackdropPointerPressed">
+        <Border MaxWidth="420"
+                MaxHeight="680"
+                Margin="16"
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Center"
+                Background="{DynamicResource Nx.SidebarBg}"
+                BorderBrush="{DynamicResource Nx.BorderStrong}"
+                BorderThickness="1"
+                CornerRadius="12"
+                BoxShadow="0 16 40 0 #66000000"
+                ClipToBounds="True">
+            <Grid>
+                <!-- Read / Overview Mode -->
+                <Grid RowDefinitions="Auto,*"
+                      IsVisible="{Binding !IsEditing}">
+                    <!-- Header -->
+                    <Border Grid.Row="0"
+                            Padding="16,12"
+                            BorderBrush="{DynamicResource Nx.Border}"
+                            BorderThickness="0,0,0,1">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Text="{Binding L.ProfileModalTitle}"
+                                       FontSize="15"
+                                       FontWeight="SemiBold"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource Nx.TextPrimary}" />
+                            <Button Grid.Column="1"
+                                    Command="{Binding CloseCommand}"
+                                    Width="28"
+                                    Height="28"
+                                    Padding="0"
+                                    CornerRadius="6"
+                                    Background="Transparent">
+                                <PathIcon Data="{DynamicResource Nx.Icon.Close}"
+                                          Width="14"
+                                          Height="14"
+                                          Foreground="{DynamicResource Nx.TextSecondary}" />
+                            </Button>
+                        </Grid>
+                    </Border>
+
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                        <StackPanel Spacing="0">
+                            <!-- Cover + Overlapping Avatar -->
+                            <Grid Height="174">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="132" />
+                                    <RowDefinition Height="42" />
+                                </Grid.RowDefinitions>
+
+                                <!-- Cover Banner -->
+                                <Grid Grid.Row="0">
+                                    <Border>
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                                                <GradientStop Color="#1E3A5F" Offset="0" />
+                                                <GradientStop Color="#0D6EFD" Offset="1" />
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                    </Border>
+                                    <Image Source="{Binding CoverBytes, Converter={x:Static conv:ByteArrayToBitmapConverter.Instance}}"
+                                           Stretch="UniformToFill"
+                                           IsVisible="{Binding HasCoverImage}" />
+                                    <Button Command="{Binding UploadCoverCommand}"
+                                            IsVisible="{Binding IsOwnProfile}"
+                                            HorizontalAlignment="Right"
+                                            VerticalAlignment="Bottom"
+                                            Margin="0,0,10,10"
+                                            Width="30"
+                                            Height="30"
+                                            Padding="0"
+                                            CornerRadius="999"
+                                            Background="#AA111827"
+                                            ToolTip.Tip="{Binding L.ProfileUploadCoverTooltip}">
+                                        <PathIcon Data="{DynamicResource Nx.Icon.Camera}"
+                                                  Width="14"
+                                                  Height="14"
+                                                  Foreground="#FFFFFF" />
+                                    </Button>
+                                </Grid>
+
+                                <!-- Avatar overlapping cover -->
+                                <Grid Grid.Row="0"
+                                      Grid.RowSpan="2"
+                                      HorizontalAlignment="Left"
+                                      VerticalAlignment="Bottom"
+                                      Margin="16,0,0,4"
+                                      Width="80"
+                                      Height="80">
+                                    <Border CornerRadius="999"
+                                            BorderBrush="{DynamicResource Nx.SidebarBg}"
+                                            BorderThickness="3"
+                                            Width="80"
+                                            Height="80">
+                                        <controls:AvatarBadgeControl Initials="{Binding Initials}"
+                                                                     ColorIndex="{Binding ColorIndex}"
+                                                                     ImageBytes="{Binding AvatarBytes}"
+                                                                     AvatarSize="74"
+                                                                     InitialsFontSize="24" />
+                                    </Border>
+                                    <Button Command="{Binding UploadAvatarCommand}"
+                                            IsVisible="{Binding IsOwnProfile}"
+                                            HorizontalAlignment="Right"
+                                            VerticalAlignment="Bottom"
+                                            Width="26"
+                                            Height="26"
+                                            Padding="0"
+                                            CornerRadius="999"
+                                            Background="{DynamicResource Nx.Elevated}"
+                                            BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                            BorderThickness="1"
+                                            ToolTip.Tip="{Binding L.ProfileUploadAvatarTooltip}">
+                                        <PathIcon Data="{DynamicResource Nx.Icon.Camera}"
+                                                  Width="12"
+                                                  Height="12"
+                                                  Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    </Button>
+                                </Grid>
+                            </Grid>
+
+                            <!-- Display Name + Action -->
+                            <StackPanel Margin="16,4,16,12" Spacing="8">
+                                <Grid ColumnDefinitions="Auto,6,Auto">
+                                    <TextBlock Grid.Column="0"
+                                               Text="{Binding DisplayName}"
+                                               FontSize="17"
+                                               FontWeight="SemiBold"
+                                               VerticalAlignment="Center"
+                                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    <Button Grid.Column="2"
+                                            Command="{Binding BeginEditCommand}"
+                                            IsVisible="{Binding IsOwnProfile}"
+                                            Width="26"
+                                            Height="26"
+                                            Padding="0"
+                                            CornerRadius="6"
+                                            Background="Transparent">
+                                        <PathIcon Data="{DynamicResource Nx.Icon.Edit}"
+                                                  Width="13"
+                                                  Height="13"
+                                                  Foreground="{DynamicResource Nx.TextSecondary}" />
+                                    </Button>
+                                </Grid>
+
+                                <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding !IsOwnProfile}">
+                                    <Button Grid.Column="0"
+                                            Command="{Binding SendMessageToMemberCommand}"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Center"
+                                            Padding="12,8"
+                                            CornerRadius="8"
+                                            Background="{DynamicResource Nx.Accent}">
+                                        <TextBlock Text="{Binding L.ProfileSendMessageButton}"
+                                                   FontSize="13.5"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="#FFFFFF" />
+                                    </Button>
+
+                                    <Button Grid.Column="1"
+                                            Command="{Binding SendFriendRequestToMemberCommand}"
+                                            IsVisible="{Binding CanSendFriendRequestToMember}"
+                                            Margin="8,0,0,0"
+                                            Padding="12,8"
+                                            CornerRadius="8"
+                                            Background="{DynamicResource Nx.SurfacePill}">
+                                        <TextBlock Text="{Binding L.ContactsAddFriendButton}"
+                                                   FontSize="13.5"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    </Button>
+                                </Grid>
+
+                                <Border IsVisible="{Binding HasStatusBanner}"
+                                        Background="{DynamicResource Nx.Elevated}"
+                                        CornerRadius="6"
+                                        Padding="10,6">
+                                    <TextBlock Text="{Binding StatusBannerText}"
+                                               FontSize="12.5"
+                                               Foreground="{DynamicResource Nx.Success}" />
+                                </Border>
+                            </StackPanel>
+
+                            <Border Height="6" Background="{DynamicResource Nx.Surface}" />
+
+                            <!-- Business Info Section -->
+                            <StackPanel Margin="16,12" Spacing="10">
+                                <TextBlock Text="{Binding L.ProfileBusinessInfoHeader}"
+                                           FontSize="13.5"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource Nx.TextPrimary}" />
+                                <Grid ColumnDefinitions="110,*">
+                                    <TextBlock Grid.Column="0"
+                                               Text="{Binding L.ProfileDescriptionLabel}"
+                                               FontSize="13"
+                                               Foreground="{DynamicResource Nx.TextMuted}" />
+                                    <TextBlock Grid.Column="1"
+                                               Text="{Binding BioDescription}"
+                                               FontSize="13"
+                                               TextWrapping="Wrap"
+                                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                                </Grid>
+                                <Button Command="{Binding BeginEditCommand}"
+                                        IsVisible="{Binding IsOwnProfile}"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Center"
+                                        Padding="10,8"
+                                        CornerRadius="8"
+                                        Background="{DynamicResource Nx.Elevated}">
+                                    <TextBlock Text="{Binding L.ProfileUpdateButton}"
+                                               FontSize="13"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                                </Button>
+                            </StackPanel>
+
+                            <Border Height="6" Background="{DynamicResource Nx.Surface}" />
+
+                            <!-- Personal Info Section -->
+                            <StackPanel Margin="16,12,16,16" Spacing="10">
+                                <TextBlock Text="{Binding L.ProfilePersonalInfoHeader}"
+                                           FontSize="13.5"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource Nx.TextPrimary}" />
+                                <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="8">
+                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding L.ProfileGenderLabel}" FontSize="13" Foreground="{DynamicResource Nx.TextMuted}" />
+                                    <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding GenderText}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+
+                                    <TextBlock Grid.Row="1" Grid.Column="0" Text="{Binding L.ProfileBirthdayLabel}" FontSize="13" Foreground="{DynamicResource Nx.TextMuted}" />
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding BirthdayText}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+
+                                    <TextBlock Grid.Row="2" Grid.Column="0" Text="{Binding L.ProfilePhoneLabel}" FontSize="13" Foreground="{DynamicResource Nx.TextMuted}" />
+                                    <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding PhoneNumber}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+
+                                    <TextBlock Grid.Row="3" Grid.Column="0" Text="{Binding L.ProfileEmailLabel}" FontSize="13" Foreground="{DynamicResource Nx.TextMuted}" />
+                                    <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Email}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                </Grid>
+
+                                <Button Command="{Binding BeginEditCommand}"
+                                        IsVisible="{Binding IsOwnProfile}"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Center"
+                                        Margin="0,4,0,0"
+                                        Padding="10,8"
+                                        CornerRadius="8"
+                                        Background="{DynamicResource Nx.Elevated}">
+                                    <TextBlock Text="{Binding L.ProfileUpdateButton}"
+                                               FontSize="13"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                                </Button>
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+
+                <!-- Edit Sub-page -->
+                <Grid RowDefinitions="Auto,*,Auto"
+                      IsVisible="{Binding IsEditing}">
+                    <Border Grid.Row="0"
+                            Padding="12,12,16,12"
+                            BorderBrush="{DynamicResource Nx.Border}"
+                            BorderThickness="0,0,0,1">
+                        <Grid ColumnDefinitions="Auto,8,*,Auto">
+                            <Button Grid.Column="0"
+                                    Command="{Binding CancelEditCommand}"
+                                    Width="28"
+                                    Height="28"
+                                    Padding="0"
+                                    CornerRadius="6"
+                                    Background="Transparent">
+                                <PathIcon Data="{DynamicResource Nx.Icon.Back}"
+                                          Width="14"
+                                          Height="14"
+                                          Foreground="{DynamicResource Nx.TextPrimary}" />
+                            </Button>
+                            <TextBlock Grid.Column="2"
+                                       Text="{Binding L.ProfileEditPersonalTitle}"
+                                       FontSize="15"
+                                       FontWeight="SemiBold"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource Nx.TextPrimary}" />
+                            <Button Grid.Column="3"
+                                    Command="{Binding CloseCommand}"
+                                    Width="28"
+                                    Height="28"
+                                    Padding="0"
+                                    CornerRadius="6"
+                                    Background="Transparent">
+                                <PathIcon Data="{DynamicResource Nx.Icon.Close}"
+                                          Width="14"
+                                          Height="14"
+                                          Foreground="{DynamicResource Nx.TextSecondary}" />
+                            </Button>
+                        </Grid>
+                    </Border>
+
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="16" Spacing="14">
+                            <StackPanel Spacing="6">
+                                <TextBlock Text="{Binding L.ProfileDisplayNameLabel}"
+                                           FontSize="12.5"
+                                           Foreground="{DynamicResource Nx.TextSecondary}" />
+                                <TextBox Text="{Binding EditDisplayName}" />
+                            </StackPanel>
+
+                            <StackPanel Spacing="6">
+                                <TextBlock Text="{Binding L.ProfileDescriptionLabel}"
+                                           FontSize="12.5"
+                                           Foreground="{DynamicResource Nx.TextSecondary}" />
+                                <TextBox Text="{Binding EditBioDescription}"
+                                         AcceptsReturn="True"
+                                         MinHeight="68"
+                                         TextWrapping="Wrap" />
+                            </StackPanel>
+
+                            <StackPanel Spacing="6">
+                                <TextBlock Text="{Binding L.ProfileGenderLabel}"
+                                           FontSize="12.5"
+                                           Foreground="{DynamicResource Nx.TextSecondary}" />
+                                <StackPanel Orientation="Horizontal" Spacing="16">
+                                    <RadioButton Content="{Binding L.ProfileGenderMale}"
+                                                 IsChecked="{Binding IsMaleSelected}"
+                                                 GroupName="ProfileGender" />
+                                    <RadioButton Content="{Binding L.ProfileGenderFemale}"
+                                                 IsChecked="{Binding IsFemaleSelected}"
+                                                 GroupName="ProfileGender" />
+                                    <RadioButton Content="{Binding L.ProfileGenderOther}"
+                                                 IsChecked="{Binding IsOtherGenderSelected}"
+                                                 GroupName="ProfileGender" />
+                                </StackPanel>
+                            </StackPanel>
+
+                            <StackPanel Spacing="6">
+                                <TextBlock Text="{Binding L.ProfileBirthdayLabel}"
+                                           FontSize="12.5"
+                                           Foreground="{DynamicResource Nx.TextSecondary}" />
+                                <Grid ColumnDefinitions="*,8,*,8,*">
+                                    <ComboBox Grid.Column="0"
+                                              ItemsSource="{Binding DayOptions}"
+                                              SelectedItem="{Binding SelectedBirthDay}"
+                                              HorizontalAlignment="Stretch" />
+                                    <ComboBox Grid.Column="2"
+                                              ItemsSource="{Binding MonthOptions}"
+                                              SelectedItem="{Binding SelectedBirthMonth}"
+                                              HorizontalAlignment="Stretch" />
+                                    <ComboBox Grid.Column="4"
+                                              ItemsSource="{Binding YearOptions}"
+                                              SelectedItem="{Binding SelectedBirthYear}"
+                                              HorizontalAlignment="Stretch" />
+                                </Grid>
+                            </StackPanel>
+
+                            <StackPanel Spacing="6">
+                                <TextBlock Text="{Binding L.ProfilePhoneLabel}"
+                                           FontSize="12.5"
+                                           Foreground="{DynamicResource Nx.TextSecondary}" />
+                                <TextBox Text="{Binding EditPhoneNumber}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <Border Grid.Row="2"
+                            Padding="16,12"
+                            BorderBrush="{DynamicResource Nx.Border}"
+                            BorderThickness="0,1,0,0">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
+                            <Button Command="{Binding CancelEditCommand}"
+                                    Padding="16,8"
+                                    CornerRadius="8"
+                                    Background="{DynamicResource Nx.Elevated}">
+                                <TextBlock Text="{Binding L.CancelButton}"
+                                           FontSize="13"
+                                           Foreground="{DynamicResource Nx.TextPrimary}" />
+                            </Button>
+                            <Button Command="{Binding SaveEditCommand}"
+                                    IsEnabled="{Binding !IsBusy}"
+                                    Padding="16,8"
+                                    CornerRadius="8"
+                                    Background="{DynamicResource Nx.Accent}">
+                                <TextBlock Text="{Binding L.ProfileUpdateButton}"
+                                           FontSize="13"
+                                           FontWeight="SemiBold"
+                                           Foreground="#FFFFFF" />
+                            </Button>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Grid>
+        </Border>
+    </Border>
+</UserControl>

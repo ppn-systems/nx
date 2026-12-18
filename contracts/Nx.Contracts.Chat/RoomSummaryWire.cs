@@ -67,4 +67,44 @@ public sealed partial class RoomSummaryWire
     /// <summary>Capped <c>@all</c> mention count since <see cref="LastReadSeq"/>.</summary>
     [SerializeOrder(12)]
     public int AllMentionCountCapped { get; set; }
+
+    /// <summary>S3-backed group/channel avatar object identifier, or <see cref="Guid.Empty"/>.</summary>
+    [SerializeOrder(13)]
+    public Guid AvatarObjectId { get; set; }
+
+    /// <summary>Whether the caller pinned this conversation to the top of their sidebar.</summary>
+    [SerializeOrder(14)]
+    public bool IsPinned { get; set; }
+
+    /// <summary>UTC Unix milliseconds until notifications are muted, <c>-1</c> for indefinitely, or <c>0</c> if unmuted.</summary>
+    [SerializeOrder(15)]
+    public long MutedUntilUnixMs { get; set; }
+
+    /// <summary>Whether the caller hid this conversation from the default sidebar.</summary>
+    [SerializeOrder(16)]
+    public bool IsHidden { get; set; }
+
+    /// <summary>Member capability flags configured for the room.</summary>
+    [SerializeOrder(17)]
+    public RoomMemberPermissions MemberPermissions { get; set; } = RoomMemberPermissions.All;
+
+    /// <summary>Whether messages from room owner/moderators are visually highlighted.</summary>
+    [SerializeOrder(18)]
+    public bool HighlightAdminMessages { get; set; } = true;
+
+    /// <summary>Whether newly added members can read prior room history.</summary>
+    [SerializeOrder(19)]
+    public bool AllowNewMemberHistory { get; set; } = true;
+
+    /// <summary>Disappearing message lifetime in seconds, or <c>0</c> when disabled.</summary>
+    [SerializeOrder(20)]
+    public int DisappearingSeconds { get; set; }
+
+    /// <summary>Latest pinned message identifier in the room, or <see cref="Guid.Empty"/>.</summary>
+    [SerializeOrder(21)]
+    public Guid PinnedMessageId { get; set; }
+
+    /// <summary>Preview text of the latest pinned message.</summary>
+    [SerializeOrder(22)]
+    public string PinnedMessagePreview { get; set; } = string.Empty;
 }

@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <!-- 
     Microsoft ResX Schema 
@@ -268,10 +268,82 @@
     <value>Sign out</value>
   </data>
   <data name="CreateChannelTooltip" xml:space="preserve">
-    <value>Create channel</value>
+    <value>Create group</value>
+  </data>
+  <data name="NewDirectChatTooltip" xml:space="preserve">
+    <value>New direct chat</value>
+  </data>
+  <data name="NewDirectChatModalTitle" xml:space="preserve">
+    <value>New direct chat</value>
+  </data>
+  <data name="NewDirectChatSearchPlaceholder" xml:space="preserve">
+    <value>Search colleagues</value>
+  </data>
+  <data name="NewDirectChatEmptyText" xml:space="preserve">
+    <value>No matching colleagues found.</value>
   </data>
   <data name="SearchPlaceholder" xml:space="preserve">
-    <value>Search conversations, channels, customers...</value>
+    <value>Search</value>
+  </data>
+  <data name="LabelsFilterButton" xml:space="preserve">
+    <value>Labels</value>
+  </data>
+  <data name="LabelsByLabelHeader" xml:space="preserve">
+    <value>By label</value>
+  </data>
+  <data name="ManageLabelsButton" xml:space="preserve">
+    <value>Manage label</value>
+  </data>
+  <data name="MoreActionsTooltip" xml:space="preserve">
+    <value>More options</value>
+  </data>
+  <data name="MarkAllReadMenuLabel" xml:space="preserve">
+    <value>Mark all as read</value>
+  </data>
+  <data name="ClearLabelFilterMenuLabel" xml:space="preserve">
+    <value>Clear label filter</value>
+  </data>
+  <data name="ManageLabelsModalTitle" xml:space="preserve">
+    <value>Manage label</value>
+  </data>
+  <data name="YourLabelsSubtitle" xml:space="preserve">
+    <value>Your labels</value>
+  </data>
+  <data name="AddLabelButton" xml:space="preserve">
+    <value>Add label</value>
+  </data>
+  <data name="AddNewLabelModalTitle" xml:space="preserve">
+    <value>Add new label</value>
+  </data>
+  <data name="EditLabelModalTitle" xml:space="preserve">
+    <value>Edit label</value>
+  </data>
+  <data name="LabelNameHeader" xml:space="preserve">
+    <value>Label name</value>
+  </data>
+  <data name="LabelNamePlaceholder" xml:space="preserve">
+    <value>Input label name</value>
+  </data>
+  <data name="ConversationLabelsHeader" xml:space="preserve">
+    <value>Conversation labels</value>
+  </data>
+  <data name="AddConversationToLabelButton" xml:space="preserve">
+    <value>Add conversation</value>
+  </data>
+  <data name="SaveLabelButton" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="EditLabelTooltip" xml:space="preserve">
+    <value>Edit</value>
+  </data>
+  <data name="DeleteLabelTooltip" xml:space="preserve">
+    <value>Delete label</value>
+  </data>
+  <data name="LabelNameRequiredError" xml:space="preserve">
+    <value>Please enter a label name.</value>
+  </data>
+  <data name="LabelDuplicateOrFailedError" xml:space="preserve">
+    <value>Label name already exists or is invalid.</value>
   </data>
   <data name="DraftBadgePrefix" xml:space="preserve">
     <value>[Draft] </value>
@@ -316,31 +388,34 @@
     <value>Read-only review mode — viewing activity is recorded according to organization policy.</value>
   </data>
   <data name="CreateChannelModalTitle" xml:space="preserve">
-    <value>Create new channel</value>
+    <value>Create new group</value>
   </data>
   <data name="ChannelNameLabel" xml:space="preserve">
-    <value>Channel name</value>
+    <value>Group name</value>
   </data>
   <data name="ChannelNamePlaceholder" xml:space="preserve">
-    <value>e.g. q4-planning</value>
+    <value>Enter group name...</value>
   </data>
   <data name="ChannelTopicLabel" xml:space="preserve">
-    <value>Topic (optional)</value>
+    <value>Description (optional)</value>
   </data>
   <data name="ChannelTopicPlaceholder" xml:space="preserve">
-    <value>Short description of this channel</value>
+    <value>Short description of this group</value>
   </data>
-  <data name="ChannelPrivateCheckbox" xml:space="preserve">
-    <value>Private channel (invite-only members)</value>
+  <data name="CreateGroupSelectMembersHeader" xml:space="preserve">
+    <value>Add members to group</value>
+  </data>
+  <data name="CreateGroupSearchMembersPlaceholder" xml:space="preserve">
+    <value>Search colleagues</value>
   </data>
   <data name="CreateChannelConfirmButton" xml:space="preserve">
-    <value>Create channel</value>
+    <value>Create group</value>
   </data>
   <data name="DetailsMergedProfileHeader" xml:space="preserve">
-    <value>UNIFIED PROFILE</value>
+    <value>Merged profile</value>
   </data>
   <data name="DetailsAssigneeHeader" xml:space="preserve">
-    <value>ASSIGNEE</value>
+    <value>Assigned staff</value>
   </data>
   <data name="DetailsTagsHeader" xml:space="preserve">
     <value>TAGS</value>
@@ -492,8 +567,14 @@
   <data name="MenuAccountInfoLabel" xml:space="preserve">
     <value>Account information</value>
   </data>
+  <data name="MenuProfileLabel" xml:space="preserve">
+    <value>Profile</value>
+  </data>
   <data name="MenuSettingsLabel" xml:space="preserve">
     <value>Settings</value>
+  </data>
+  <data name="MenuLogoutLabel" xml:space="preserve">
+    <value>Log out</value>
   </data>
   <data name="MenuDataLabel" xml:space="preserve">
     <value>Data</value>
@@ -563,6 +644,48 @@
   </data>
   <data name="SettingsLockOnIdleLabel" xml:space="preserve">
     <value>Automatically lock app when idle</value>
+  </data>
+  <data name="SettingsLockSessionRowLabel" xml:space="preserve">
+    <value>Lock active workspace screen</value>
+  </data>
+  <data name="SettingsPasswordHeader" xml:space="preserve">
+    <value>Change password</value>
+  </data>
+  <data name="SettingsCurrentPasswordLabel" xml:space="preserve">
+    <value>Current password</value>
+  </data>
+  <data name="SettingsNewPasswordLabel" xml:space="preserve">
+    <value>New password</value>
+  </data>
+  <data name="SettingsNewPasswordPlaceholder" xml:space="preserve">
+    <value>At least 8 characters</value>
+  </data>
+  <data name="SettingsConfirmPasswordLabel" xml:space="preserve">
+    <value>Confirm new password</value>
+  </data>
+  <data name="SettingsRevokeOtherSessionsLabel" xml:space="preserve">
+    <value>Sign out of other devices</value>
+  </data>
+  <data name="SettingsChangePasswordButton" xml:space="preserve">
+    <value>Update password</value>
+  </data>
+  <data name="SettingsPasswordRequiredError" xml:space="preserve">
+    <value>Please enter both your current password and a new password.</value>
+  </data>
+  <data name="SettingsPasswordMinLengthError" xml:space="preserve">
+    <value>Your new password must be at least 8 characters long.</value>
+  </data>
+  <data name="SettingsPasswordMismatchError" xml:space="preserve">
+    <value>The confirmation password does not match the new password.</value>
+  </data>
+  <data name="SettingsPasswordWrongCurrentError" xml:space="preserve">
+    <value>Your current password is incorrect.</value>
+  </data>
+  <data name="SettingsPasswordChangeFailedError" xml:space="preserve">
+    <value>Unable to update your password right now. Please try again.</value>
+  </data>
+  <data name="SettingsPasswordChangeSuccess" xml:space="preserve">
+    <value>Your password has been updated.</value>
   </data>
   <data name="SettingsAddWorkspaceButton" xml:space="preserve">
     <value>Add another workspace</value>
@@ -785,5 +908,950 @@
   </data>
   <data name="PendingAttachmentPrefix" xml:space="preserve">
     <value>Attached:</value>
+  </data>
+  <data name="ProfileModalTitle" xml:space="preserve">
+    <value>Profile</value>
+  </data>
+  <data name="ProfileEditPersonalTitle" xml:space="preserve">
+    <value>Edit your personal information</value>
+  </data>
+  <data name="ProfileBusinessInfoHeader" xml:space="preserve">
+    <value>Business information</value>
+  </data>
+  <data name="ProfilePersonalInfoHeader" xml:space="preserve">
+    <value>Personal information</value>
+  </data>
+  <data name="ProfileDescriptionLabel" xml:space="preserve">
+    <value>Description</value>
+  </data>
+  <data name="ProfileDisplayNameLabel" xml:space="preserve">
+    <value>Display name</value>
+  </data>
+  <data name="ProfileGenderLabel" xml:space="preserve">
+    <value>Gender</value>
+  </data>
+  <data name="ProfileGenderMale" xml:space="preserve">
+    <value>Male</value>
+  </data>
+  <data name="ProfileGenderFemale" xml:space="preserve">
+    <value>Female</value>
+  </data>
+  <data name="ProfileGenderOther" xml:space="preserve">
+    <value>Other</value>
+  </data>
+  <data name="ProfileGenderUnspecified" xml:space="preserve">
+    <value>Not specified</value>
+  </data>
+  <data name="ProfileBirthdayLabel" xml:space="preserve">
+    <value>Birthday</value>
+  </data>
+  <data name="ProfilePhoneLabel" xml:space="preserve">
+    <value>Phone number</value>
+  </data>
+  <data name="ProfileEmailLabel" xml:space="preserve">
+    <value>Email</value>
+  </data>
+  <data name="ProfileUpdateButton" xml:space="preserve">
+    <value>Update</value>
+  </data>
+  <data name="ProfileSendMessageButton" xml:space="preserve">
+    <value>Message</value>
+  </data>
+  <data name="ProfileUploadAvatarTooltip" xml:space="preserve">
+    <value>Change avatar</value>
+  </data>
+  <data name="ProfileUploadCoverTooltip" xml:space="preserve">
+    <value>Change cover photo</value>
+  </data>
+  <data name="ProfileSavedBanner" xml:space="preserve">
+    <value>Profile updated.</value>
+  </data>
+  <data name="GroupInfoHeaderTitle" xml:space="preserve">
+    <value>Group Info</value>
+  </data>
+  <data name="ConversationInfoHeaderTitle" xml:space="preserve">
+    <value>Conversation Info</value>
+  </data>
+  <data name="DetailsMembersHeaderTitle" xml:space="preserve">
+    <value>Members</value>
+  </data>
+  <data name="DetailsManageGroupHeaderTitle" xml:space="preserve">
+    <value>Manage group</value>
+  </data>
+  <data name="DetailsGroupBoardHeaderTitle" xml:space="preserve">
+    <value>Group board</value>
+  </data>
+  <data name="DetailsMediaHeaderTitle" xml:space="preserve">
+    <value>Photos/Videos</value>
+  </data>
+  <data name="DetailsFilesHeaderTitle" xml:space="preserve">
+    <value>Files</value>
+  </data>
+  <data name="DetailsLinksHeaderTitle" xml:space="preserve">
+    <value>Links</value>
+  </data>
+  <data name="DetailsMutualGroupsHeaderTitle" xml:space="preserve">
+    <value>Mutual groups</value>
+  </data>
+  <data name="DetailsSearchChatHeaderTitle" xml:space="preserve">
+    <value>Search in chat</value>
+  </data>
+  <data name="QuickActionMuteLabel" xml:space="preserve">
+    <value>Mute</value>
+  </data>
+  <data name="QuickActionUnmuteLabel" xml:space="preserve">
+    <value>Unmute</value>
+  </data>
+  <data name="QuickActionPinLabel" xml:space="preserve">
+    <value>Pin</value>
+  </data>
+  <data name="QuickActionUnpinLabel" xml:space="preserve">
+    <value>Unpin</value>
+  </data>
+  <data name="QuickActionAddMembersLabel" xml:space="preserve">
+    <value>Add members</value>
+  </data>
+  <data name="QuickActionManageGroupLabel" xml:space="preserve">
+    <value>Manage group</value>
+  </data>
+  <data name="QuickActionCreateGroupLabel" xml:space="preserve">
+    <value>Create group</value>
+  </data>
+  <data name="SectionGroupMemberTitle" xml:space="preserve">
+    <value>Group member</value>
+  </data>
+  <data name="SectionGroupBoardTitle" xml:space="preserve">
+    <value>Group board</value>
+  </data>
+  <data name="SectionReminderBoardLabel" xml:space="preserve">
+    <value>Reminder board</value>
+  </data>
+  <data name="SectionNotesPinsLabel" xml:space="preserve">
+    <value>Note, pin</value>
+  </data>
+  <data name="SectionPhotosVideosTitle" xml:space="preserve">
+    <value>Photos/Videos</value>
+  </data>
+  <data name="SectionFilesTitle" xml:space="preserve">
+    <value>File</value>
+  </data>
+  <data name="SectionLinksTitle" xml:space="preserve">
+    <value>Link</value>
+  </data>
+  <data name="SectionPrivacySettingsTitle" xml:space="preserve">
+    <value>Privacy settings</value>
+  </data>
+  <data name="ViewAllButtonLabel" xml:space="preserve">
+    <value>View all</value>
+  </data>
+  <data name="NoPhotosSharedText" xml:space="preserve">
+    <value>No Photos/Videos shared in this conversation</value>
+  </data>
+  <data name="NoFilesSharedText" xml:space="preserve">
+    <value>No Files shared in this conversation</value>
+  </data>
+  <data name="NoLinksSharedText" xml:space="preserve">
+    <value>No Links shared in this conversation</value>
+  </data>
+  <data name="MutualGroupsCountFormat" xml:space="preserve">
+    <value>{0} mutual groups</value>
+  </data>
+  <data name="ListingMembersCountFormat" xml:space="preserve">
+    <value>Listing members ({0})</value>
+  </data>
+  <data name="RoleOwnerLabel" xml:space="preserve">
+    <value>Owner</value>
+  </data>
+  <data name="RoleModeratorLabel" xml:space="preserve">
+    <value>Admin</value>
+  </data>
+  <data name="RoleMemberLabel" xml:space="preserve">
+    <value>Member</value>
+  </data>
+  <data name="MemberActionViewProfile" xml:space="preserve">
+    <value>View profile</value>
+  </data>
+  <data name="MemberActionPromoteAdmin" xml:space="preserve">
+    <value>Make group admin</value>
+  </data>
+  <data name="MemberActionDemoteAdmin" xml:space="preserve">
+    <value>Remove admin role</value>
+  </data>
+  <data name="MemberActionRemoveFromGroup" xml:space="preserve">
+    <value>Remove from group</value>
+  </data>
+  <data name="ManageGroupPermissionsHeader" xml:space="preserve">
+    <value>Allow group members to</value>
+  </data>
+  <data name="ManageGroupPermNameAvatar" xml:space="preserve">
+    <value>Change the group name &amp; avatar</value>
+  </data>
+  <data name="ManageGroupPermPin" xml:space="preserve">
+    <value>Pin messages and notes to top of conversation</value>
+  </data>
+  <data name="ManageGroupPermBoard" xml:space="preserve">
+    <value>Create new notes &amp; reminders</value>
+  </data>
+  <data name="ManageGroupPermSend" xml:space="preserve">
+    <value>Send messages</value>
+  </data>
+  <data name="ManageGroupHighlightAdminsLabel" xml:space="preserve">
+    <value>Highlight messages from owner/admins</value>
+  </data>
+  <data name="ManageGroupNewMemberHistoryLabel" xml:space="preserve">
+    <value>Allow new members to read recent messages</value>
+  </data>
+  <data name="DeleteGroupButtonLabel" xml:space="preserve">
+    <value>Delete group</value>
+  </data>
+  <data name="LeaveGroupButtonLabel" xml:space="preserve">
+    <value>Leave group</value>
+  </data>
+  <data name="DeleteChatHistoryButtonLabel" xml:space="preserve">
+    <value>Delete chat history</value>
+  </data>
+  <data name="DisappearingMessagesLabel" xml:space="preserve">
+    <value>Disappearing messages</value>
+  </data>
+  <data name="DisappearingNeverOption" xml:space="preserve">
+    <value>Never</value>
+  </data>
+  <data name="Disappearing1DayOption" xml:space="preserve">
+    <value>1 day</value>
+  </data>
+  <data name="Disappearing7DaysOption" xml:space="preserve">
+    <value>7 days</value>
+  </data>
+  <data name="Disappearing30DaysOption" xml:space="preserve">
+    <value>30 days</value>
+  </data>
+  <data name="HideConversationLabel" xml:space="preserve">
+    <value>Hide conversation</value>
+  </data>
+  <data name="ShowHiddenConversationsMenu" xml:space="preserve">
+    <value>Show hidden conversations</value>
+  </data>
+  <data name="HideHiddenConversationsMenu" xml:space="preserve">
+    <value>Hide hidden conversations</value>
+  </data>
+  <data name="MuteModalTitle" xml:space="preserve">
+    <value>Confirm</value>
+  </data>
+  <data name="MuteModalPrompt" xml:space="preserve">
+    <value>Do not notify me of incoming messages for this conversation:</value>
+  </data>
+  <data name="MuteOption1Hour" xml:space="preserve">
+    <value>For 1 hour</value>
+  </data>
+  <data name="MuteOption4Hours" xml:space="preserve">
+    <value>For 4 hours</value>
+  </data>
+  <data name="MuteOptionUntil8Am" xml:space="preserve">
+    <value>Until 8:00 AM</value>
+  </data>
+  <data name="MuteOptionUntilOn" xml:space="preserve">
+    <value>Until turn on</value>
+  </data>
+  <data name="ConfirmAcceptButton" xml:space="preserve">
+    <value>Accept</value>
+  </data>
+  <data name="AddMembersModalTitle" xml:space="preserve">
+    <value>Add members</value>
+  </data>
+  <data name="AddMembersSearchPlaceholder" xml:space="preserve">
+    <value>Enter name to find colleagues</value>
+  </data>
+  <data name="AddMembersJoinedLabel" xml:space="preserve">
+    <value>Joined group</value>
+  </data>
+  <data name="AddMembersConfirmButton" xml:space="preserve">
+    <value>Confirm</value>
+  </data>
+  <data name="EditGroupModalTitle" xml:space="preserve">
+    <value>Edit group name &amp; photo</value>
+  </data>
+  <data name="EditGroupNameLabel" xml:space="preserve">
+    <value>Group name</value>
+  </data>
+  <data name="EditGroupTopicLabel" xml:space="preserve">
+    <value>Description</value>
+  </data>
+  <data name="SearchInChatPlaceholder" xml:space="preserve">
+    <value>Type to search</value>
+  </data>
+  <data name="SearchInChatEmptyHint" xml:space="preserve">
+    <value>Enter keywords to search messages and files in this conversation</value>
+  </data>
+  <data name="SearchFilterSenderAll" xml:space="preserve">
+    <value>All senders</value>
+  </data>
+  <data name="SearchFilterTimeAll" xml:space="preserve">
+    <value>All time</value>
+  </data>
+  <data name="SearchFilterTime7Days" xml:space="preserve">
+    <value>Last 7 days</value>
+  </data>
+  <data name="SearchFilterTime30Days" xml:space="preserve">
+    <value>Last 30 days</value>
+  </data>
+  <data name="BoardAddNoteButton" xml:space="preserve">
+    <value>+ Add note</value>
+  </data>
+  <data name="BoardAddReminderButton" xml:space="preserve">
+    <value>+ Add reminder</value>
+  </data>
+  <data name="BoardTitlePlaceholder" xml:space="preserve">
+    <value>Title</value>
+  </data>
+  <data name="BoardContentPlaceholder" xml:space="preserve">
+    <value>Details...</value>
+  </data>
+  <data name="BoardPinnedMessagesHeader" xml:space="preserve">
+    <value>Pinned messages</value>
+  </data>
+  <data name="BoardNoteKindLabel" xml:space="preserve">
+    <value>Note</value>
+  </data>
+  <data name="BoardReminderKindLabel" xml:space="preserve">
+    <value>Reminder</value>
+  </data>
+  <data name="WelcomeCardInvitePrompt" xml:space="preserve">
+    <value>Add colleagues to this group</value>
+  </data>
+  <data name="WelcomeCardMentionPrompt" xml:space="preserve">
+    <value>Type @ to mention another group member</value>
+  </data>
+  <data name="WelcomeCardReplyPrompt" xml:space="preserve">
+    <value>Press "Reply" to quote a message</value>
+  </data>
+  <data name="MessagePinAction" xml:space="preserve">
+    <value>Pin</value>
+  </data>
+  <data name="MessageUnpinAction" xml:space="preserve">
+    <value>Unpin</value>
+  </data>
+  <data name="ComposerAttachImageTooltip" xml:space="preserve">
+    <value>Send photo</value>
+  </data>
+  <data name="ComposerAttachFileTooltip" xml:space="preserve">
+    <value>Attach file</value>
+  </data>
+  <data name="AttachmentSaveButton" xml:space="preserve">
+    <value>Download</value>
+  </data>
+  <data name="HeaderLabelTagTooltip" xml:space="preserve">
+    <value>Assign label</value>
+  </data>
+  <data name="HeaderSearchInChatTooltip" xml:space="preserve">
+    <value>Search in chat</value>
+  </data>
+  <data name="AdminKeyBadgeTooltip" xml:space="preserve">
+    <value>Group admin</value>
+  </data>
+  <data name="ShareMessageTooltip" xml:space="preserve">
+    <value>Share</value>
+  </data>
+  <data name="MoreMessageActionsTooltip" xml:space="preserve">
+    <value>More options</value>
+  </data>
+  <data name="QuickReactThumbAccessibleName" xml:space="preserve">
+    <value>Quick like</value>
+  </data>
+  <data name="MessageActionCopyText" xml:space="preserve">
+    <value>Copy text</value>
+  </data>
+  <data name="MessageActionPin" xml:space="preserve">
+    <value>Pin message</value>
+  </data>
+  <data name="MessageActionUnpin" xml:space="preserve">
+    <value>Unpin message</value>
+  </data>
+  <data name="MessageActionStar" xml:space="preserve">
+    <value>Star this message</value>
+  </data>
+  <data name="MessageActionUnstar" xml:space="preserve">
+    <value>Unstar message</value>
+  </data>
+  <data name="MessageActionViewDetails" xml:space="preserve">
+    <value>View details</value>
+  </data>
+  <data name="MessageActionDeleteForMe" xml:space="preserve">
+    <value>Delete for me only</value>
+  </data>
+  <data name="MessageDetailsModalTitle" xml:space="preserve">
+    <value>Message details</value>
+  </data>
+  <data name="MessageDetailsSenderLabel" xml:space="preserve">
+    <value>Sender</value>
+  </data>
+  <data name="MessageDetailsSentAtLabel" xml:space="preserve">
+    <value>Sent at</value>
+  </data>
+  <data name="MessageDetailsRoomLabel" xml:space="preserve">
+    <value>Conversation</value>
+  </data>
+  <data name="MessageDetailsStatusLabel" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="MessageStatusDelivered" xml:space="preserve">
+    <value>Delivered</value>
+  </data>
+  <data name="MessageStatusSeen" xml:space="preserve">
+    <value>Seen</value>
+  </data>
+  <data name="ShareModalTitle" xml:space="preserve">
+    <value>Share</value>
+  </data>
+  <data name="ShareSearchPlaceholder" xml:space="preserve">
+    <value>Search...</value>
+  </data>
+  <data name="ShareTabRecent" xml:space="preserve">
+    <value>Recent</value>
+  </data>
+  <data name="ShareTabGroups" xml:space="preserve">
+    <value>Groups</value>
+  </data>
+  <data name="ShareTabContacts" xml:space="preserve">
+    <value>Contacts</value>
+  </data>
+  <data name="ShareForwardHeader" xml:space="preserve">
+    <value>Forward message</value>
+  </data>
+  <data name="ShareDescriptionPlaceholder" xml:space="preserve">
+    <value>Add description...</value>
+  </data>
+  <data name="ShareConfirmButton" xml:space="preserve">
+    <value>Share</value>
+  </data>
+  <data name="ShareEmptyTargetsText" xml:space="preserve">
+    <value>No matching conversations found.</value>
+  </data>
+  <data name="ComposerStickerTooltip" xml:space="preserve">
+    <value>Stickers and emoji</value>
+  </data>
+  <data name="ComposerTabSticker" xml:space="preserve">
+    <value>STICKER</value>
+  </data>
+  <data name="ComposerTabEmoji" xml:space="preserve">
+    <value>EMOJI</value>
+  </data>
+  <data name="ComposerStickerSearchPlaceholder" xml:space="preserve">
+    <value>Search stickers...</value>
+  </data>
+  <data name="ComposerChooseFileMenu" xml:space="preserve">
+    <value>Choose File</value>
+  </data>
+  <data name="ComposerChooseFolderMenu" xml:space="preserve">
+    <value>Choose Folder (.zip)</value>
+  </data>
+  <data name="ComposerSendContactTooltip" xml:space="preserve">
+    <value>Send contact card</value>
+  </data>
+  <data name="ComposerContactModalTitle" xml:space="preserve">
+    <value>Send contact card</value>
+  </data>
+  <data name="ComposerScreenshotTooltip" xml:space="preserve">
+    <value>Screenshot</value>
+  </data>
+  <data name="ComposerScreenshotWithWindowMenu" xml:space="preserve">
+    <value>Screenshot with Nx window (Ctrl + Alt + S)</value>
+  </data>
+  <data name="ComposerScreenshotWithoutWindowMenu" xml:space="preserve">
+    <value>Screenshot WITHOUT Nx window (Ctrl + Alt + A)</value>
+  </data>
+  <data name="ComposerFormatTextTooltip" xml:space="preserve">
+    <value>Text formatting (Ctrl + Shift + X)</value>
+  </data>
+  <data name="ComposerFormatWatermark" xml:space="preserve">
+    <value>Press Ctrl + Shift + X to use text formatting</value>
+  </data>
+  <data name="ComposerQuickReplyTooltip" xml:space="preserve">
+    <value>Quick replies (/)</value>
+  </data>
+  <data name="ComposerMoreToolsTooltip" xml:space="preserve">
+    <value>More tools</value>
+  </data>
+  <data name="ComposerCreatePollMenu" xml:space="preserve">
+    <value>Create Poll</value>
+  </data>
+  <data name="ComposerCreateReminderMenu" xml:space="preserve">
+    <value>Create reminder</value>
+  </data>
+  <data name="ComposerCreateNoteMenu" xml:space="preserve">
+    <value>Create note</value>
+  </data>
+  <data name="ComposerPendingPhotosCountFormat" xml:space="preserve">
+    <value>{0} photo(s)</value>
+  </data>
+  <data name="ComposerPendingFilesCountFormat" xml:space="preserve">
+    <value>{0} attachment(s)</value>
+  </data>
+  <data name="ComposerRemoveAllAttachments" xml:space="preserve">
+    <value>Remove all</value>
+  </data>
+  <data name="PollModalTitle" xml:space="preserve">
+    <value>Create Poll</value>
+  </data>
+  <data name="PollQuestionLabel" xml:space="preserve">
+    <value>Poll question</value>
+  </data>
+  <data name="PollQuestionPlaceholder" xml:space="preserve">
+    <value>Ask a poll question...</value>
+  </data>
+  <data name="PollOptionPlaceholderFormat" xml:space="preserve">
+    <value>Option {0}</value>
+  </data>
+  <data name="PollAddOptionButton" xml:space="preserve">
+    <value>+ Add option</value>
+  </data>
+  <data name="PollCreateButton" xml:space="preserve">
+    <value>Create</value>
+  </data>
+  <data name="BoardQuickReminderTitle" xml:space="preserve">
+    <value>Create reminder</value>
+  </data>
+  <data name="BoardQuickNoteTitle" xml:space="preserve">
+    <value>Create note</value>
+  </data>
+  <data name="ContactCardPrefix" xml:space="preserve">
+    <value>📇 Contact card:</value>
+  </data>
+  <data name="PollMessagePrefix" xml:space="preserve">
+    <value>📊 Poll:</value>
+  </data>
+  <data name="RailContactsTooltip" xml:space="preserve">
+    <value>Contacts</value>
+  </data>
+  <data name="ContactsNavFriends" xml:space="preserve">
+    <value>Friends list</value>
+  </data>
+  <data name="ContactsNavGroups" xml:space="preserve">
+    <value>Joined groups and communities</value>
+  </data>
+  <data name="ContactsNavFriendRequests" xml:space="preserve">
+    <value>Friend requests</value>
+  </data>
+  <data name="ContactsNavGroupInvitations" xml:space="preserve">
+    <value>Group invitations</value>
+  </data>
+  <data name="ContactsFriendsCountFormat" xml:space="preserve">
+    <value>Contacts ({0})</value>
+  </data>
+  <data name="ContactsGroupsCountFormat" xml:space="preserve">
+    <value>Groups and communities ({0})</value>
+  </data>
+  <data name="ContactsSearchFriendsPlaceholder" xml:space="preserve">
+    <value>Search friends</value>
+  </data>
+  <data name="ContactsSearchGroupsPlaceholder" xml:space="preserve">
+    <value>Search...</value>
+  </data>
+  <data name="ContactsSortNameAsc" xml:space="preserve">
+    <value>Name (A-Z)</value>
+  </data>
+  <data name="ContactsSortNameDesc" xml:space="preserve">
+    <value>Name (Z-A)</value>
+  </data>
+  <data name="ContactsSortActivityDesc" xml:space="preserve">
+    <value>Last updated (newest → oldest)</value>
+  </data>
+  <data name="ContactsFilterAll" xml:space="preserve">
+    <value>All</value>
+  </data>
+  <data name="ContactsFilterByLabelFormat" xml:space="preserve">
+    <value>Label: {0}</value>
+  </data>
+  <data name="ContactsActionMessage" xml:space="preserve">
+    <value>Send message</value>
+  </data>
+  <data name="ContactsActionViewProfile" xml:space="preserve">
+    <value>View profile</value>
+  </data>
+  <data name="ContactsActionRemoveFriend" xml:space="preserve">
+    <value>Remove friend</value>
+  </data>
+  <data name="ContactsActionOpenGroup" xml:space="preserve">
+    <value>Open chat</value>
+  </data>
+  <data name="ContactsActionLeaveGroup" xml:space="preserve">
+    <value>Leave group</value>
+  </data>
+  <data name="ContactsFriendsEmptyText" xml:space="preserve">
+    <value>No matching contacts.</value>
+  </data>
+  <data name="ContactsGroupsEmptyText" xml:space="preserve">
+    <value>No matching groups.</value>
+  </data>
+  <data name="ContactsRequestsReceivedFormat" xml:space="preserve">
+    <value>Requests received ({0})</value>
+  </data>
+  <data name="ContactsRequestsSentFormat" xml:space="preserve">
+    <value>Requests sent ({0})</value>
+  </data>
+  <data name="ContactsGroupInvitesCountFormat" xml:space="preserve">
+    <value>Group invitations ({0})</value>
+  </data>
+  <data name="ContactsAcceptButton" xml:space="preserve">
+    <value>Accept</value>
+  </data>
+  <data name="ContactsRejectButton" xml:space="preserve">
+    <value>Reject</value>
+  </data>
+  <data name="ContactsCancelRequestButton" xml:space="preserve">
+    <value>Cancel request</value>
+  </data>
+  <data name="ContactsAddFriendButton" xml:space="preserve">
+    <value>Add friend</value>
+  </data>
+  <data name="ContactsFriendBadge" xml:space="preserve">
+    <value>Friend</value>
+  </data>
+  <data name="ContactsDefaultGreetingFormat" xml:space="preserve">
+    <value>Hi, I am {0}. Let's connect!</value>
+  </data>
+  <data name="ContactsGreetingLabel" xml:space="preserve">
+    <value>Friend request greeting</value>
+  </data>
+  <data name="ContactsSourceDirectory" xml:space="preserve">
+    <value>From directory</value>
+  </data>
+  <data name="ContactsSourceChat" xml:space="preserve">
+    <value>From chat</value>
+  </data>
+  <data name="ContactsSourceProfile" xml:space="preserve">
+    <value>From profile</value>
+  </data>
+  <data name="ContactsRequestsReceivedEmpty" xml:space="preserve">
+    <value>No incoming friend requests.</value>
+  </data>
+  <data name="ContactsRequestsSentEmpty" xml:space="preserve">
+    <value>No pending sent requests.</value>
+  </data>
+  <data name="ContactsGroupInvitesEmpty" xml:space="preserve">
+    <value>No pending group invitations.</value>
+  </data>
+  <data name="ContactsInvitedByFormat" xml:space="preserve">
+    <value>Invited by {0} · {1}</value>
+  </data>
+  <data name="StrangersRowTitle" xml:space="preserve">
+    <value>Messages from strangers</value>
+  </data>
+  <data name="StrangersRowSubtitle" xml:space="preserve">
+    <value>Not in your contact list</value>
+  </data>
+  <data name="StrangersFilterPill" xml:space="preserve">
+    <value>Strangers</value>
+  </data>
+  <data name="StrangerBannerNotInContacts" xml:space="preserve">
+    <value>Not in your contact list</value>
+  </data>
+  <data name="StrangerBannerIncomingRequest" xml:space="preserve">
+    <value>Sent you a friend request</value>
+  </data>
+  <data name="StrangerBannerOutgoingRequest" xml:space="preserve">
+    <value>Friend request sent · Awaiting response</value>
+  </data>
+  <data name="StrangerMessageBlockedNotice" xml:space="preserve">
+    <value>This colleague only accepts messages from friends. Connect as friends first.</value>
+  </data>
+  <data name="SettingsAllowStrangerMessagesLabel" xml:space="preserve">
+    <value>Allow messages from strangers</value>
+  </data>
+  <data name="SettingsAllowStrangerMessagesHint" xml:space="preserve">
+    <value>Allow colleagues not in your friend list to send direct messages</value>
+  </data>
+  <data name="PhotoViewerWindowTitleFormat" xml:space="preserve">
+    <value>{0} — Photo</value>
+  </data>
+  <data name="PhotoViewerOpenTooltip" xml:space="preserve">
+    <value>View full photo</value>
+  </data>
+  <data name="PhotoViewerZoomInTooltip" xml:space="preserve">
+    <value>Zoom in</value>
+  </data>
+  <data name="PhotoViewerZoomOutTooltip" xml:space="preserve">
+    <value>Zoom out</value>
+  </data>
+  <data name="PhotoViewerResetZoomTooltip" xml:space="preserve">
+    <value>Original size (100%)</value>
+  </data>
+  <data name="PhotoViewerRotateTooltip" xml:space="preserve">
+    <value>Rotate 90°</value>
+  </data>
+  <data name="PhotoViewerCopyTooltip" xml:space="preserve">
+    <value>Copy image (Ctrl+C)</value>
+  </data>
+  <data name="PhotoViewerSaveTooltip" xml:space="preserve">
+    <value>Save image (Ctrl+S)</value>
+  </data>
+  <data name="PhotoViewerPrevTooltip" xml:space="preserve">
+    <value>Previous photo</value>
+  </data>
+  <data name="PhotoViewerNextTooltip" xml:space="preserve">
+    <value>Next photo</value>
+  </data>
+  <data name="PhotoViewerToggleFilmstripTooltip" xml:space="preserve">
+    <value>Toggle photo strip</value>
+  </data>
+  <data name="SnipHintBannerText" xml:space="preserve">
+    <value>Drag to select capture area · Press Enter to attach · Esc to cancel</value>
+  </data>
+  <data name="SnipDrawRectTooltip" xml:space="preserve">
+    <value>Draw rectangle</value>
+  </data>
+  <data name="SnipDrawPenTooltip" xml:space="preserve">
+    <value>Freehand draw</value>
+  </data>
+  <data name="SnipUndoTooltip" xml:space="preserve">
+    <value>Undo stroke</value>
+  </data>
+  <data name="SnipSaveTooltip" xml:space="preserve">
+    <value>Save cropped image</value>
+  </data>
+  <data name="SnipCancelButton" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="SnipConfirmButton" xml:space="preserve">
+    <value>Attach</value>
+  </data>
+  <data name="OmnichannelCustomerInfoHeaderTitle" xml:space="preserve">
+    <value>Customer info</value>
+  </data>
+  <data name="PublicReplyModeTooltip" xml:space="preserve">
+    <value>Reply to customer</value>
+  </data>
+  <data name="InternalNoteModeTooltip" xml:space="preserve">
+    <value>Internal note (hidden from customer)</value>
+  </data>
+  <data name="InternalNoteActiveChip" xml:space="preserve">
+    <value>Internal note</value>
+  </data>
+  <data name="OmnichannelStatusHeader" xml:space="preserve">
+    <value>SUPPORT STATUS</value>
+  </data>
+  <data name="OmnichannelStatusOpen" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="OmnichannelStatusPending" xml:space="preserve">
+    <value>Pending</value>
+  </data>
+  <data name="OmnichannelStatusResolved" xml:space="preserve">
+    <value>Resolved</value>
+  </data>
+  <data name="OmnichannelUnassignedLabel" xml:space="preserve">
+    <value>Unassigned</value>
+  </data>
+  <data name="OmnichannelAssignToMeButton" xml:space="preserve">
+    <value>Assign to me</value>
+  </data>
+  <data name="OmnichannelUnassignButton" xml:space="preserve">
+    <value>Unassign</value>
+  </data>
+  <data name="OmnichannelAssigneeSearchPlaceholder" xml:space="preserve">
+    <value>Search colleague...</value>
+  </data>
+  <data name="OmnichannelAssigneeOnlineHint" xml:space="preserve">
+    <value>Online</value>
+  </data>
+  <data name="OmnichannelAssigneeOfflineHint" xml:space="preserve">
+    <value>Offline</value>
+  </data>
+  <data name="OmnichannelCopyHandleTooltip" xml:space="preserve">
+    <value>Copy contact handle</value>
+  </data>
+  <data name="OmnichannelEditCustomerTooltip" xml:space="preserve">
+    <value>Edit customer info</value>
+  </data>
+  <data name="OmnichannelCustomerNamePlaceholder" xml:space="preserve">
+    <value>Customer display name</value>
+  </data>
+  <data name="OmnichannelCustomerHandlePlaceholder" xml:space="preserve">
+    <value>Phone number / contact handle</value>
+  </data>
+  <data name="OmnichannelAddTagButton" xml:space="preserve">
+    <value>Add tag</value>
+  </data>
+  <data name="OmnichannelCustomTagPlaceholder" xml:space="preserve">
+    <value>New tag...</value>
+  </data>
+  <data name="OmnichannelNoTagsHint" xml:space="preserve">
+    <value>No tags assigned</value>
+  </data>
+  <data name="OmnichannelRemoveTagTooltip" xml:space="preserve">
+    <value>Remove tag</value>
+  </data>
+  <data name="OmnichannelPresetTagVip" xml:space="preserve">
+    <value>VIP</value>
+  </data>
+  <data name="OmnichannelPresetTagQuote" xml:space="preserve">
+    <value>Quote</value>
+  </data>
+  <data name="OmnichannelPresetTagEnterprise" xml:space="preserve">
+    <value>Enterprise</value>
+  </data>
+  <data name="OmnichannelPresetTagPriority" xml:space="preserve">
+    <value>Priority</value>
+  </data>
+  <data name="OmnichannelPresetTagServiceInquiry" xml:space="preserve">
+    <value>Service inquiry</value>
+  </data>
+  <data name="OmnichannelPresetTagEscalation" xml:space="preserve">
+    <value>Escalation</value>
+  </data>
+  <data name="OmnichannelPresetTagCalled" xml:space="preserve">
+    <value>Contacted</value>
+  </data>
+  <data name="OmnichannelAddQuickReplyTooltip" xml:space="preserve">
+    <value>Add quick reply</value>
+  </data>
+  <data name="OmnichannelEditQuickReplyTooltip" xml:space="preserve">
+    <value>Edit quick reply</value>
+  </data>
+  <data name="OmnichannelDeleteQuickReplyTooltip" xml:space="preserve">
+    <value>Delete quick reply</value>
+  </data>
+  <data name="OmnichannelQuickReplyShortcutPlaceholder" xml:space="preserve">
+    <value>/shortcut (e.g. /schedule)</value>
+  </data>
+  <data name="OmnichannelQuickReplyTitlePlaceholder" xml:space="preserve">
+    <value>Short title</value>
+  </data>
+  <data name="OmnichannelQuickReplyContentPlaceholder" xml:space="preserve">
+    <value>Template message content...</value>
+  </data>
+  <data name="QuickActionSearchMessagesLabel" xml:space="preserve">
+    <value>Search</value>
+  </data>
+  <data name="ManageOrgLabelsModalTitle" xml:space="preserve">
+    <value>Manage organization labels</value>
+  </data>
+  <data name="OrgLabelsSubtitle" xml:space="preserve">
+    <value>Shared labels across your organization</value>
+  </data>
+  <data name="ManageOrgLabelsButton" xml:space="preserve">
+    <value>Manage organization labels</value>
+  </data>
+  <data name="OmnichannelAssignButton" xml:space="preserve">
+    <value>Assign</value>
+  </data>
+  <data name="OmnichannelUnassignAllButton" xml:space="preserve">
+    <value>Unassign all</value>
+  </data>
+  <data name="OmnichannelRemoveAssigneeTooltip" xml:space="preserve">
+    <value>Remove assignee</value>
+  </data>
+  <data name="OmnichannelAssignLabelButton" xml:space="preserve">
+    <value>Assign label</value>
+  </data>
+  <data name="QuickReplyFlyoutTitle" xml:space="preserve">
+    <value>Quick replies (/)</value>
+  </data>
+  <data name="QuickReplySearchPlaceholder" xml:space="preserve">
+    <value>Search shortcut or content...</value>
+  </data>
+  <data name="QuickReplyEmptyHint" xml:space="preserve">
+    <value>No matching quick replies</value>
+  </data>
+  <data name="MobileTabMessages" xml:space="preserve">
+    <value>Messages</value>
+  </data>
+  <data name="MobileTabContacts" xml:space="preserve">
+    <value>Contacts</value>
+  </data>
+  <data name="MobileTabSupport" xml:space="preserve">
+    <value>Support</value>
+  </data>
+  <data name="MobileTabMe" xml:space="preserve">
+    <value>Me</value>
+  </data>
+  <data name="MobileMeWorkspaceTitle" xml:space="preserve">
+    <value>Workspaces</value>
+  </data>
+  <data name="MobileMeWorkspaceSubtitle" xml:space="preserve">
+    <value>Switch or connect additional organization servers</value>
+  </data>
+  <data name="MobileMeLabelsTitle" xml:space="preserve">
+    <value>Conversation labels</value>
+  </data>
+  <data name="MobileMeLabelsSubtitle" xml:space="preserve">
+    <value>Color-tag and organize your conversations</value>
+  </data>
+  <data name="MobileMeStorageTitle" xml:space="preserve">
+    <value>Data on device</value>
+  </data>
+  <data name="MobileMeStorageSubtitle" xml:space="preserve">
+    <value>Manage local cache and downloaded files</value>
+  </data>
+  <data name="MobileMeSyncTitle" xml:space="preserve">
+    <value>Message sync</value>
+  </data>
+  <data name="MobileMeSyncSubtitle" xml:space="preserve">
+    <value>Refresh latest messages and contacts</value>
+  </data>
+  <data name="MobileMeAccountSubtitle" xml:space="preserve">
+    <value>Change password and lock protection</value>
+  </data>
+  <data name="MobileMePrivacySubtitle" xml:space="preserve">
+    <value>Active status and messaging permissions</value>
+  </data>
+  <data name="MobileSettingsSwitchAccount" xml:space="preserve">
+    <value>Switch account</value>
+  </data>
+  <data name="MobileSettingsLogoutButton" xml:space="preserve">
+    <value>Log out</value>
+  </data>
+  <data name="MobileToolDocument" xml:space="preserve">
+    <value>Document</value>
+  </data>
+  <data name="MobileToolFolder" xml:space="preserve">
+    <value>Folder</value>
+  </data>
+  <data name="MobileToolReminder" xml:space="preserve">
+    <value>Reminder</value>
+  </data>
+  <data name="MobileToolPoll" xml:space="preserve">
+    <value>Poll</value>
+  </data>
+  <data name="MobileToolContactCard" xml:space="preserve">
+    <value>Name Card</value>
+  </data>
+  <data name="MobileToolNote" xml:space="preserve">
+    <value>Note</value>
+  </data>
+  <data name="MobileToolQuickReply" xml:space="preserve">
+    <value>Quick messages</value>
+  </data>
+  <data name="MobileToolFormat" xml:space="preserve">
+    <value>Format</value>
+  </data>
+  <data name="MobileDetailsInfoHeader" xml:space="preserve">
+    <value>Info</value>
+  </data>
+  <data name="QuickActionViewProfileLabel" xml:space="preserve">
+    <value>View profile</value>
+  </data>
+  <data name="JumpToSourceMessageTooltip" xml:space="preserve">
+    <value>Jump to message</value>
+  </data>
+  <data name="AttachmentOnCloudStatus" xml:space="preserve">
+    <value>On Cloud</value>
+  </data>
+  <data name="AttachmentOnDeviceStatus" xml:space="preserve">
+    <value>Available on device</value>
+  </data>
+  <data name="AttachmentOpenFolderTooltip" xml:space="preserve">
+    <value>Show in folder</value>
+  </data>
+  <data name="AttachmentDownloadTooltip" xml:space="preserve">
+    <value>Download</value>
+  </data>
+  <data name="DeliveryPillSentLabel" xml:space="preserve">
+    <value>Sent</value>
+  </data>
+  <data name="DeliveryPillSeenLabel" xml:space="preserve">
+    <value>Seen</value>
+  </data>
+  <data name="DeliveryPillSendingLabel" xml:space="preserve">
+    <value>Sending</value>
   </data>
 </root>

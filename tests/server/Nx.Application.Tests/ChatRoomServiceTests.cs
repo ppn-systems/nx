@@ -227,8 +227,8 @@ public sealed class ChatRoomServiceTests
         Assert.Equal(2L, validReply.RoomSeq);
 
         // Message larger than 8 KB UTF-8 is rejected.
-        string oversized = new('a', ChatRoomService.MaxMessageBodyUtf8Bytes + 1);
-        Assert.True(Encoding.UTF8.GetByteCount(oversized) > ChatRoomService.MaxMessageBodyUtf8Bytes);
+        string oversized = new('a', ChatDomainPolicy.MaxMessageBodyUtf8Bytes + 1);
+        Assert.True(Encoding.UTF8.GetByteCount(oversized) > ChatDomainPolicy.MaxMessageBodyUtf8Bytes);
         SendMessageResult tooLarge = await _service
             .SendMessageAsync(
                 CreateContext(_orgA, _alice, OrganizationRole.Member, 101),
@@ -308,7 +308,7 @@ public sealed class ChatRoomServiceTests
                 Id = largeRoomId,
                 Kind = RoomKind.PublicChannel,
                 Name = "all-school",
-                MemberCount = ChatRoomService.LargeChannelMemberThreshold,
+                MemberCount = ChatDomainPolicy.LargeChannelMemberThreshold,
                 CreatedBy = _adminA,
                 CreatedAt = _time.GetUtcNow(),
             },
@@ -509,13 +509,26 @@ public sealed class ChatRoomServiceTests
             return Task.CompletedTask;
         }
 
+        public Task PublishConversationLabelsChangedAsync(
+            OrganizationId organizationId,
+            MemberId memberId,
+            IReadOnlyList<ConversationLabelRecord> labels,
+            ulong? excludeConnectionKey = null,
+            CancellationToken ct = default)
+            => Task.CompletedTask;
+
+        public Task PublishContactsChangedAsync(
+            OrganizationId organizationId,
+            MemberId memberId,
+            ContactsChangeKind changeKind,
+            Guid subjectId,
+            CancellationToken ct = default)
+            => Task.CompletedTask;
+
         public Task DisconnectDeviceSessionAsync(OrganizationId organizationId, MemberId memberId, DeviceSessionId sessionId, SessionRevokeReason reason, CancellationToken ct = default)
             => Task.CompletedTask;
 
         public Task DisconnectMemberAsync(OrganizationId organizationId, MemberId memberId, SessionRevokeReason reason, CancellationToken ct = default)
-            => Task.CompletedTask;
-
-        public Task DisconnectOrganizationAsync(OrganizationId organizationId, SessionRevokeReason reason, CancellationToken ct = default)
             => Task.CompletedTask;
 
         public Task NotifyMemberPermissionsChangedAsync(

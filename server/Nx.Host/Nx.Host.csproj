@@ -18,7 +18,6 @@
         <PackageReference Include="Microsoft.Extensions.Logging.Console" />
         <PackageReference Include="Nalix.Abstractions" />
         <PackageReference Include="Nalix.Codec" />
-        <PackageReference Include="Nalix.Environment" />
         <PackageReference Include="Nalix.Framework" />
         <PackageReference Include="Nalix.Hosting" />
         <PackageReference Include="Nalix.Network" />

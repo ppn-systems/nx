@@ -13,4 +13,10 @@ public enum WorkspaceSection
 
     /// <summary>Omnichannel customer agent inbox (Zalo personal &amp; Facebook Page Messenger).</summary>
     Omnichannel = 1,
+
+    /// <summary>Intra-organization contacts, friend requests, joined groups, and group invitations.</summary>
+    Contacts = 2,
+
+    /// <summary>Mobile personal account and workspace settings hub.</summary>
+    PersonalMe = 3,
 }

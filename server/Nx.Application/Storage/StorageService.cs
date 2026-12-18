@@ -1,0 +1,252 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Abstractions.Context;
+using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Storage;
+using Nx.Application.Chat;
+using Nx.Contracts.Common;
+using Nx.Contracts.Storage;
+using Nx.Domain.Chat;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
+using Nx.Domain.Storage;
+
+namespace Nx.Application.Storage;
+
+/// <summary>
+/// Application service authorizing private S3 object upload and download tickets.
+/// </summary>
+public sealed class StorageService : IStorageService
+{
+    private readonly IStorageObjectStore _objectStore;
+    private readonly IRoomStore _roomStore;
+    private readonly IMemberDirectoryReader _memberDirectory;
+    private readonly IStorageTicketSigner _ticketSigner;
+    private readonly TimeProvider _time;
+    private readonly string _sidecarBaseUrl;
+
+    /// <summary>Initializes a new <see cref="StorageService"/>.</summary>
+    public StorageService(
+        IStorageObjectStore objectStore,
+        IRoomStore roomStore,
+        IMemberDirectoryReader memberDirectory,
+        IStorageTicketSigner ticketSigner,
+        TimeProvider time,
+        string sidecarBaseUrl)
+    {
+        ArgumentNullException.ThrowIfNull(objectStore);
+        ArgumentNullException.ThrowIfNull(roomStore);
+        ArgumentNullException.ThrowIfNull(memberDirectory);
+        ArgumentNullException.ThrowIfNull(ticketSigner);
+        ArgumentNullException.ThrowIfNull(time);
+        ArgumentException.ThrowIfNullOrWhiteSpace(sidecarBaseUrl);
+
+        _objectStore = objectStore;
+        _roomStore = roomStore;
+        _memberDirectory = memberDirectory;
+        _ticketSigner = ticketSigner;
+        _time = time;
+        _sidecarBaseUrl = sidecarBaseUrl.TrimEnd('/');
+    }
+
+    /// <inheritdoc />
+    public async Task<RequestObjectUploadOutcome> RequestUploadAsync(
+        RequestContext context,
+        RequestObjectUploadCommand command,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
+        {
+            return new RequestObjectUploadOutcome { Status = OpStatus.Unauthorized };
+        }
+
+        if (!StorageDomainPolicy.TryValidateUploadRequest(
+            command.Purpose,
+            command.OriginalFileName,
+            command.ContentType,
+            command.SizeBytes,
+            out string fileName,
+            out string contentType))
+        {
+            return new RequestObjectUploadOutcome { Status = OpStatus.Invalid };
+        }
+
+        MemberRecord? caller = await OrganizationMemberValidator
+            .GetActiveCallerAsync(_memberDirectory, context, ct)
+            .ConfigureAwait(false);
+        if (caller is null)
+        {
+            return new RequestObjectUploadOutcome { Status = OpStatus.Forbidden };
+        }
+
+        RoomId? scopedRoomId = null;
+        if (command.Purpose is StorageObjectPurpose.RoomAvatar or StorageObjectPurpose.ChatAttachment)
+        {
+            RoomAccessCheck access = await CallerRoomAccessGuard
+                .RequireRoomMemberAsync(_memberDirectory, _roomStore, context, command.RoomId ?? default, requireActiveRoom: true, ct)
+                .ConfigureAwait(false);
+            if (!access.IsOk || access.Room is null)
+            {
+                return new RequestObjectUploadOutcome { Status = access.Status };
+            }
+
+            if (command.Purpose == StorageObjectPurpose.RoomAvatar
+                && !RoomAuthorizer.CanEditRoomProfile(context.Role, access.Room, access.Membership))
+            {
+                return new RequestObjectUploadOutcome { Status = OpStatus.Forbidden };
+            }
+
+            if (command.Purpose == StorageObjectPurpose.ChatAttachment
+                && !RoomAuthorizer.CanPostMessage(context.Permissions, access.Room, access.Membership))
+            {
+                return new RequestObjectUploadOutcome { Status = OpStatus.Forbidden };
+            }
+
+            scopedRoomId = access.Room.Id;
+        }
+
+        DateTimeOffset now = _time.GetUtcNow();
+        StorageObjectId objectId = StorageObjectId.NewVersion7();
+        string objectKey = StorageDomainPolicy.BuildObjectKey(context.OrganizationId, command.Purpose, objectId);
+        DateTimeOffset expiresAt = now.Add(StorageDomainPolicy.TicketLifetime);
+
+        StorageObjectRecord record = new()
+        {
+            OrganizationId = context.OrganizationId,
+            Id = objectId,
+            UploaderId = context.MemberId,
+            RoomId = scopedRoomId,
+            Purpose = command.Purpose,
+            ObjectKey = objectKey,
+            OriginalFileName = fileName,
+            ContentType = contentType,
+            SizeBytes = command.SizeBytes,
+            ImageWidth = Math.Max(0, command.ImageWidth),
+            ImageHeight = Math.Max(0, command.ImageHeight),
+            Status = StorageObjectStatus.Pending,
+            CreatedAt = now,
+        };
+
+        await _objectStore.CreatePendingObjectAsync(context.OrganizationId, record, ct).ConfigureAwait(false);
+
+        long expiresUnixMs = expiresAt.ToUnixTimeMilliseconds();
+        string ticket = _ticketSigner.Sign(new StoragePresignTicket
+        {
+            Method = "PUT",
+            OrganizationId = context.OrganizationId,
+            ObjectId = objectId,
+            ObjectKey = objectKey,
+            ContentType = contentType,
+            SizeBytes = command.SizeBytes,
+            ExpiresAtUnixMs = expiresUnixMs,
+        });
+
+        return new RequestObjectUploadOutcome
+        {
+            Status = OpStatus.Ok,
+            ObjectId = objectId,
+            SidecarBaseUrl = _sidecarBaseUrl,
+            PresignTicket = ticket,
+            ExpiresAtUnixMs = expiresUnixMs,
+        };
+    }
+
+    /// <inheritdoc />
+    public async Task<OpStatus> CompleteUploadAsync(
+        RequestContext context,
+        StorageObjectId objectId,
+        CancellationToken ct = default)
+    {
+        (OpStatus callerStatus, MemberRecord? _) = await CallerRoomAccessGuard
+            .RequireActiveCallerAsync(_memberDirectory, context, ct)
+            .ConfigureAwait(false);
+        if (callerStatus != OpStatus.Ok)
+        {
+            return callerStatus;
+        }
+
+        if (objectId.IsEmpty)
+        {
+            return OpStatus.Invalid;
+        }
+
+        bool committed = await _objectStore
+            .CommitObjectAsync(context.OrganizationId, objectId, context.MemberId, _time.GetUtcNow(), ct)
+            .ConfigureAwait(false);
+
+        return committed ? OpStatus.Ok : OpStatus.NotFound;
+    }
+
+    /// <inheritdoc />
+    public async Task<RequestObjectDownloadOutcome> RequestDownloadAsync(
+        RequestContext context,
+        StorageObjectId objectId,
+        CancellationToken ct = default)
+    {
+        (OpStatus callerStatus, MemberRecord? _) = await CallerRoomAccessGuard
+            .RequireActiveCallerAsync(_memberDirectory, context, ct)
+            .ConfigureAwait(false);
+        if (callerStatus != OpStatus.Ok)
+        {
+            return new RequestObjectDownloadOutcome { Status = callerStatus };
+        }
+
+        if (objectId.IsEmpty)
+        {
+            return new RequestObjectDownloadOutcome { Status = OpStatus.Invalid };
+        }
+
+        StorageObjectRecord? record = await _objectStore
+            .GetObjectAsync(context.OrganizationId, objectId, ct)
+            .ConfigureAwait(false);
+
+        if (record is null || record.Status != StorageObjectStatus.Committed)
+        {
+            return new RequestObjectDownloadOutcome { Status = OpStatus.NotFound };
+        }
+
+        if (record.Purpose is StorageObjectPurpose.ChatAttachment or StorageObjectPurpose.RoomAvatar
+            && record.RoomId is { } roomId)
+        {
+            RoomMemberRecord? membership = await _roomStore
+                .GetRoomMemberAsync(context.OrganizationId, roomId, context.MemberId, ct)
+                .ConfigureAwait(false);
+
+            if (membership is null)
+            {
+                return new RequestObjectDownloadOutcome { Status = OpStatus.NotFound };
+            }
+        }
+
+        DateTimeOffset expiresAt = _time.GetUtcNow().Add(StorageDomainPolicy.TicketLifetime);
+        long expiresUnixMs = expiresAt.ToUnixTimeMilliseconds();
+        string ticket = _ticketSigner.Sign(new StoragePresignTicket
+        {
+            Method = "GET",
+            OrganizationId = context.OrganizationId,
+            ObjectId = record.Id,
+            ObjectKey = record.ObjectKey,
+            ContentType = record.ContentType,
+            SizeBytes = record.SizeBytes,
+            ExpiresAtUnixMs = expiresUnixMs,
+        });
+
+        return new RequestObjectDownloadOutcome
+        {
+            Status = OpStatus.Ok,
+            ObjectId = record.Id,
+            SidecarBaseUrl = _sidecarBaseUrl,
+            PresignTicket = ticket,
+            OriginalFileName = record.OriginalFileName,
+            ContentType = record.ContentType,
+            SizeBytes = record.SizeBytes,
+            ExpiresAtUnixMs = expiresUnixMs,
+        };
+    }
+}

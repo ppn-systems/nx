@@ -1,0 +1,146 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Abstractions.Chat;
+using Nx.Abstractions.Context;
+using Nx.Abstractions.Persistence;
+using Nx.Contracts.Chat;
+using Nx.Contracts.Common;
+using Nx.Domain.Chat;
+using Nx.Domain.Identifiers;
+
+namespace Nx.Application.Chat;
+
+/// <summary>
+/// Implements group board (notes, announcements, polls, reminders) operations.
+/// </summary>
+public sealed class RoomBoardService : IRoomBoardService
+{
+    private readonly IRoomStore _roomStore;
+    private readonly IRoomManagementStore _managementStore;
+    private readonly IMemberDirectoryReader _memberDirectory;
+    private readonly TimeProvider _time;
+
+    /// <summary>Initializes a new <see cref="RoomBoardService"/>.</summary>
+    public RoomBoardService(
+        IRoomStore roomStore,
+        IRoomManagementStore managementStore,
+        IMemberDirectoryReader memberDirectory,
+        TimeProvider time)
+    {
+        ArgumentNullException.ThrowIfNull(roomStore);
+        ArgumentNullException.ThrowIfNull(managementStore);
+        ArgumentNullException.ThrowIfNull(memberDirectory);
+        ArgumentNullException.ThrowIfNull(time);
+
+        _roomStore = roomStore;
+        _managementStore = managementStore;
+        _memberDirectory = memberDirectory;
+        _time = time;
+    }
+
+    /// <inheritdoc />
+    public async Task<(OpStatus Status, IReadOnlyList<RoomBoardItemRecord> Items)> ListRoomBoardItemsAsync(
+        RequestContext context,
+        RoomId roomId,
+        CancellationToken ct = default)
+    {
+        RoomAccessCheck access = await CallerRoomAccessGuard
+            .RequireRoomMemberAsync(_memberDirectory, _roomStore, context, roomId, ct: ct)
+            .ConfigureAwait(false);
+        if (!access.IsOk)
+        {
+            return (access.Status, []);
+        }
+
+        IReadOnlyList<RoomBoardItemRecord> items = await _managementStore
+            .ListRoomBoardItemsAsync(context.OrganizationId, roomId, ct)
+            .ConfigureAwait(false);
+
+        return (OpStatus.Ok, items);
+    }
+
+    /// <inheritdoc />
+    public async Task<(OpStatus Status, RoomBoardItemRecord? Item)> UpsertRoomBoardItemAsync(
+        RequestContext context,
+        BoardItemId? itemId,
+        RoomId roomId,
+        RoomBoardItemKind kind,
+        string title,
+        string content,
+        DateTimeOffset? dueAtUtc,
+        bool isPinned,
+        CancellationToken ct = default)
+    {
+        if (roomId.IsEmpty || !ChatDomainPolicy.TryNormalizeBoardItem(title, content, out string normalizedTitle, out string normalizedContent))
+        {
+            return (OpStatus.Invalid, null);
+        }
+
+        RoomAccessCheck access = await CallerRoomAccessGuard
+            .RequireRoomMemberAsync(_memberDirectory, _roomStore, context, roomId, ct: ct)
+            .ConfigureAwait(false);
+        if (access.Status is OpStatus.Invalid or OpStatus.Unauthorized or OpStatus.NotFound || access.Caller is null || access.Room is null)
+        {
+            return (access.Status == OpStatus.Ok ? OpStatus.Forbidden : access.Status, null);
+        }
+
+        if (!RoomAuthorizer.CanManageBoardItems(context.Role, access.Room, access.Membership))
+        {
+            return (OpStatus.Forbidden, null);
+        }
+
+        DateTimeOffset now = _time.GetUtcNow();
+        RoomBoardItemRecord record = new()
+        {
+            OrganizationId = context.OrganizationId,
+            Id = itemId is { IsEmpty: false } existingId ? existingId : BoardItemId.NewVersion7(),
+            RoomId = roomId,
+            AuthorId = context.MemberId,
+            AuthorName = access.Caller.DisplayName,
+            Kind = kind,
+            Title = normalizedTitle,
+            Content = normalizedContent,
+            DueAt = dueAtUtc,
+            IsPinned = isPinned,
+            CreatedAt = now,
+            UpdatedAt = now,
+        };
+
+        RoomBoardItemRecord? saved = await _managementStore.UpsertRoomBoardItemAsync(context.OrganizationId, record, ct).ConfigureAwait(false);
+        return saved is null ? (OpStatus.NotFound, null) : (OpStatus.Ok, saved);
+    }
+
+    /// <inheritdoc />
+    public async Task<OpStatus> DeleteRoomBoardItemAsync(
+        RequestContext context,
+        RoomId roomId,
+        BoardItemId itemId,
+        CancellationToken ct = default)
+    {
+        if (roomId.IsEmpty || itemId.IsEmpty)
+        {
+            return OpStatus.Invalid;
+        }
+
+        RoomAccessCheck access = await CallerRoomAccessGuard
+            .RequireRoomMemberAsync(_memberDirectory, _roomStore, context, roomId, ct: ct)
+            .ConfigureAwait(false);
+        if (access.Status is OpStatus.Invalid or OpStatus.Unauthorized or OpStatus.NotFound || access.Room is null)
+        {
+            return access.Status == OpStatus.Ok ? OpStatus.Forbidden : access.Status;
+        }
+
+        if (!RoomAuthorizer.CanManageBoardItems(context.Role, access.Room, access.Membership))
+        {
+            return OpStatus.Forbidden;
+        }
+
+        bool deleted = await _managementStore.DeleteRoomBoardItemAsync(context.OrganizationId, roomId, itemId, ct).ConfigureAwait(false);
+        return deleted ? OpStatus.Ok : OpStatus.NotFound;
+    }
+}

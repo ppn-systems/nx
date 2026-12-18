@@ -8,7 +8,6 @@ using System.Threading;
 using Nalix.Abstractions.Networking;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Context;
-using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
@@ -29,17 +28,13 @@ internal sealed class ConnectionRegistry : IDisposable
         _hub.ConnectionUnregistered += this.OnConnectionUnregistered;
     }
 
-    public bool TryMarkNegotiated(IConnection connection, ClientPlatform platform, string build)
+    public bool TryMarkNegotiated(IConnection connection)
     {
         ArgumentNullException.ThrowIfNull(connection);
 
         ConnectionState state = new()
         {
-            ConnectionId = connection.ConnectionId,
             Connection = connection,
-            ProtocolVersion = WireProtocol.Version,
-            Platform = platform,
-            Build = build ?? string.Empty,
         };
 
         return _states.TryAdd(connection.ConnectionId, state);
@@ -185,21 +180,6 @@ internal sealed class ConnectionRegistry : IDisposable
             if (principal is not null
                 && principal.OrganizationId == organizationId
                 && principal.MemberId == memberId)
-            {
-                matches.Add(state.Connection);
-            }
-        }
-
-        return matches;
-    }
-
-    public IReadOnlyList<IConnection> FindConnectionsByOrganization(OrganizationId organizationId)
-    {
-        List<IConnection> matches = [];
-        foreach (ConnectionState state in _states.Values)
-        {
-            AuthenticatedPrincipal? principal = state.Principal;
-            if (principal is not null && principal.OrganizationId == organizationId)
             {
                 matches.Add(state.Connection);
             }

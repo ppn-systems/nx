@@ -1,0 +1,9 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Nx.UI.Components.Controls.LabelTagIconControl"
+             x:Name="Root">
+    <PathIcon x:Name="TagIcon"
+              Data="{DynamicResource Nx.Icon.LabelTag}"
+              Width="{Binding TagSize, ElementName=Root}"
+              Height="{Binding TagSize, ElementName=Root}" />
+</UserControl>

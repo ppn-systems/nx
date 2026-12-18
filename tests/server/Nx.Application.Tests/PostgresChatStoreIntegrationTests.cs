@@ -112,9 +112,9 @@ public sealed class PostgresChatStoreIntegrationTests : IAsyncLifetime
         // Concurrent DM open converges to 1 canonical room.
         (MemberId low, MemberId high) = OrderCanonical(aliceA, bobA);
         Task<(RoomRecord Room, bool Created)> dmTask1 = chatStore.OpenOrCreateDirectRoomAsync(
-            orgA, RoomId.NewVersion7(), aliceA, bobA, low, high, now);
+            orgA, RoomId.NewVersion7(), aliceA, low, high, now);
         Task<(RoomRecord Room, bool Created)> dmTask2 = chatStore.OpenOrCreateDirectRoomAsync(
-            orgA, RoomId.NewVersion7(), bobA, aliceA, low, high, now);
+            orgA, RoomId.NewVersion7(), bobA, low, high, now);
         (RoomRecord Room, bool Created)[] dmResults = await Task.WhenAll(dmTask1, dmTask2).ConfigureAwait(true);
         Assert.Equal(dmResults[0].Room.Id, dmResults[1].Room.Id);
         RoomId dmRoomId = dmResults[0].Room.Id;

@@ -1,0 +1,21 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System.Text.Json.Serialization;
+
+namespace Nx.Shell.Serialization;
+
+internal sealed record SidecarPresignRequest(
+    [property: JsonPropertyName("ticket")] string Ticket);
+
+internal sealed record SidecarPresignResponse(
+    [property: JsonPropertyName("url")] string Url,
+    [property: JsonPropertyName("method")] string Method,
+    [property: JsonPropertyName("expiresAtUnixMs")] long ExpiresAtUnixMs);
+
+[JsonSourceGenerationOptions(
+    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+[JsonSerializable(typeof(SidecarPresignRequest))]
+[JsonSerializable(typeof(SidecarPresignResponse))]
+internal sealed partial class SidecarClientJsonContext : JsonSerializerContext;

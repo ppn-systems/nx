@@ -151,7 +151,7 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             .ListOrganizationRolesAsync(context.OrganizationId, ct)
             .ConfigureAwait(false);
 
-        OrganizationRoleDefinition? existing = FindRoleBySlug(existingRoles, slug);
+        OrganizationRoleDefinition? existing = RoleAuthorizationPolicy.FindRoleBySlug(existingRoles, slug);
         if (existing is not null)
         {
             if (existing.IsSystem || !RoleAuthorizationPolicy.HasStrictPriorityAuthority(context.Permissions, existing.Priority))
@@ -202,14 +202,11 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             return new UpsertCustomRoleOutcome(OpStatus.Forbidden, default);
         }
 
-        AuditLogEntry audit = new()
-        {
-            OrganizationId = context.OrganizationId,
-            Id = Guid.CreateVersion7(),
-            ActorMemberId = context.MemberId,
-            Action = AuditActionKind.CustomRoleUpserted,
-            CreatedAt = now,
-        };
+        AuditLogEntry audit = AuditLogEntry.Create(
+            context.OrganizationId,
+            context.MemberId,
+            AuditActionKind.CustomRoleUpserted,
+            now);
 
         OrganizationRoleDefinition saved = await _roleStore
             .UpsertOrganizationRoleAsync(context.OrganizationId, candidate, audit, ct)
@@ -258,7 +255,7 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             .ListOrganizationRolesAsync(context.OrganizationId, ct)
             .ConfigureAwait(false);
 
-        OrganizationRoleDefinition? target = FindRoleBySlug(existingRoles, normalized);
+        OrganizationRoleDefinition? target = RoleAuthorizationPolicy.FindRoleBySlug(existingRoles, normalized);
         if (target is null)
         {
             return OpStatus.NotFound;
@@ -282,14 +279,11 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             .ListMembersByRolesAsync(context.OrganizationId, [target.Id], now, ct)
             .ConfigureAwait(false);
 
-        AuditLogEntry audit = new()
-        {
-            OrganizationId = context.OrganizationId,
-            Id = Guid.CreateVersion7(),
-            ActorMemberId = context.MemberId,
-            Action = AuditActionKind.CustomRoleDeleted,
-            CreatedAt = now,
-        };
+        AuditLogEntry audit = AuditLogEntry.Create(
+            context.OrganizationId,
+            context.MemberId,
+            AuditActionKind.CustomRoleDeleted,
+            now);
 
         bool deleted = await _roleStore
             .DeleteCustomOrganizationRoleAsync(context.OrganizationId, normalized, audit, ct)
@@ -367,15 +361,12 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
 
         EffectivePermissionSet nextEffective = EffectivePermissionSet.FromAssignedRoles(assignedRoles, allRoles, now);
 
-        AuditLogEntry audit = new()
-        {
-            OrganizationId = context.OrganizationId,
-            Id = Guid.CreateVersion7(),
-            ActorMemberId = context.MemberId,
-            TargetMemberId = targetMemberId,
-            Action = AuditActionKind.MemberRolesUpdated,
-            CreatedAt = now,
-        };
+        AuditLogEntry audit = AuditLogEntry.Create(
+            context.OrganizationId,
+            context.MemberId,
+            AuditActionKind.MemberRolesUpdated,
+            now,
+            targetMemberId: targetMemberId);
 
         int newEpoch = await _roleStore
             .SetMemberRolesAsync(
@@ -393,18 +384,5 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             .ConfigureAwait(false);
 
         return OpStatus.Ok;
-    }
-
-    private static OrganizationRoleDefinition? FindRoleBySlug(IReadOnlyList<OrganizationRoleDefinition> roles, string slug)
-    {
-        for (int i = 0; i < roles.Count; i++)
-        {
-            if (string.Equals(roles[i].Slug, slug, StringComparison.OrdinalIgnoreCase))
-            {
-                return roles[i];
-            }
-        }
-
-        return null;
     }
 }

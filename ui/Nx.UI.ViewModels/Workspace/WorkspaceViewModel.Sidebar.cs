@@ -12,19 +12,57 @@ namespace Nx.UI.ViewModels.Workspace;
 
 public sealed partial class WorkspaceViewModel
 {
-    /// <summary>Switches between Internal Chat and Omnichannel Inbox sections.</summary>
+    /// <summary>Switches between Internal Chat, Omnichannel Inbox, Contacts, and Mobile Me sections.</summary>
     [RelayCommand]
     private async Task SwitchSectionAsync(WorkspaceSection section)
     {
         if (this.ActiveSection == section)
         {
+            if (this.IsCompactLayout && section is WorkspaceSection.InternalChat or WorkspaceSection.Omnichannel)
+            {
+                this.BackToConversationList();
+            }
+
             return;
         }
 
+        this.IsMobileDetailsOpen = false;
+        this.IsMobileToolsOpen = false;
+        this.IsMobileQuickRepliesOpen = false;
+        this.IsMobileStickerOpen = false;
+        this.IsMobileConversationOpen = false;
+
         this.ActiveSection = section;
+        if (section == WorkspaceSection.PersonalMe)
+        {
+            return;
+        }
+
         this.ActiveFilter = ConversationFilterKind.All;
+        this.IsStrangersFilterActive = false;
         this.RebuildFilterTabs();
         this.RefreshConversationList();
+
+        if (section == WorkspaceSection.Contacts)
+        {
+            await this.Contacts.RefreshAsync().ConfigureAwait(true);
+            return;
+        }
+
+        if (this.IsCompactLayout)
+        {
+            _suppressSelectionCallback = true;
+            try
+            {
+                this.SelectedConversation = null;
+            }
+            finally
+            {
+                _suppressSelectionCallback = false;
+            }
+
+            return;
+        }
 
         if (this.Conversations.Count > 0)
         {
@@ -32,15 +70,21 @@ public sealed partial class WorkspaceViewModel
         }
     }
 
-    /// <summary>Selects a conversation by its sidebar item.</summary>
-    [RelayCommand]
-    private Task SelectConversationAsync(ConversationListItemViewModel? item)
-        => item is null ? Task.CompletedTask : this.SelectRoomAsync(item.RoomId);
-
     partial void OnSelectedConversationChanged(ConversationListItemViewModel? value)
     {
-        if (_suppressSelectionCallback || value is null || value.RoomId == this.ActiveRoomId)
+        if (_suppressSelectionCallback || value is null)
         {
+            return;
+        }
+
+        if (value.RoomId == this.ActiveRoomId)
+        {
+            if (this.IsCompactLayout && !this.IsMobileConversationOpen)
+            {
+                this.IsMobileDetailsOpen = false;
+                this.IsMobileConversationOpen = true;
+            }
+
             return;
         }
 
@@ -74,7 +118,6 @@ public sealed partial class WorkspaceViewModel
 
     private void RebuildFilterTabs()
         => this.FilterTabs.ReplaceAll(ConversationSidebarFilter.BuildFilterTabs(
-            this.ActiveSection,
             this.ActiveFilter,
             _loc,
             this.SelectFilter));
@@ -82,6 +125,7 @@ public sealed partial class WorkspaceViewModel
     private void SelectFilter(ConversationFilterKind kind)
     {
         this.ActiveFilter = kind;
+        this.IsStrangersFilterActive = false;
         foreach (FilterTabItemViewModel tab in this.FilterTabs)
         {
             tab.IsSelected = tab.Kind == kind;
@@ -103,12 +147,27 @@ public sealed partial class WorkspaceViewModel
             _draftStore,
             now,
             _loc,
-            visibleRooms);
+            visibleRooms,
+            this.ActiveLabels.GetActiveFilterRoomSet(),
+            this.ShowHiddenConversations,
+            this.IsStrangersFilterActive);
 
         this.InternalUnreadTotal = unread.InternalUnreadTotal;
         this.OmnichannelUnreadTotal = unread.OmnichannelUnreadTotal;
         this.ScopePriorityBadgeCount = unread.ScopePriorityBadgeCount;
         this.ScopeHasPlainUnread = unread.ScopeHasPlainUnread;
+        this.HasStrangerConversations = unread.StrangerRoomCount > 0;
+        this.StrangersSummaryUnreadCount = unread.StrangerUnreadTotal;
+        this.StrangersSummaryTimestampText = unread.LatestStrangerActivityAtUtc is { } latestStranger
+            ? RelativeTimeFormatter.FormatShort(latestStranger, now, _loc)
+            : string.Empty;
+        this.ShowStrangersSummaryRow = this.ActiveSection == WorkspaceSection.InternalChat
+            && this.ActiveFilter == ConversationFilterKind.All
+            && !this.IsStrangersFilterActive
+            && string.IsNullOrWhiteSpace(this.SearchQuery)
+            && !this.ActiveLabels.HasActiveFilter
+            && unread.StrangerRoomCount > 0;
+        this.Contacts.RebuildViews();
 
         bool sameSequence = this.Conversations.Count == visibleRooms.Count;
         if (sameSequence)
@@ -128,6 +187,10 @@ public sealed partial class WorkspaceViewModel
             for (int i = 0; i < visibleRooms.Count; i++)
             {
                 (ConversationRoomItem r, string timestampText, string draftSnippet) = visibleRooms[i];
+                ConversationLabelManagerViewModel manager = r.Section == WorkspaceSection.Omnichannel
+                    ? this.OmnichannelLabels
+                    : this.Labels;
+                bool hasLabel = manager.TryResolvePrimaryLabel(r.RoomId, out int labelColor);
                 this.Conversations[i].UpdateInPlace(
                     timestampText,
                     r.LastMessageSenderPrefix,
@@ -135,7 +198,9 @@ public sealed partial class WorkspaceViewModel
                     draftSnippet,
                     r.UnreadCount,
                     r.MentionCount,
-                    r.RoomId == this.ActiveRoomId);
+                    r.RoomId == this.ActiveRoomId,
+                    hasLabel,
+                    labelColor);
             }
         }
         else
@@ -144,9 +209,12 @@ public sealed partial class WorkspaceViewModel
             for (int i = 0; i < visibleRooms.Count; i++)
             {
                 (ConversationRoomItem r, string timestampText, string draftSnippet) = visibleRooms[i];
+                ConversationLabelManagerViewModel manager = r.Section == WorkspaceSection.Omnichannel
+                    ? this.OmnichannelLabels
+                    : this.Labels;
+                bool hasLabel = manager.TryResolvePrimaryLabel(r.RoomId, out int labelColor);
                 items.Add(new ConversationListItemViewModel(
                     r.RoomId,
-                    r.Section,
                     r.Kind,
                     r.ExternalChannel,
                     r.Title,
@@ -154,7 +222,6 @@ public sealed partial class WorkspaceViewModel
                     r.AvatarColorIndex,
                     r.IsOnline,
                     r.IsPinned,
-                    r.IsMuted,
                     r.IsOverseeReadOnly,
                     timestampText,
                     r.LastMessageSenderPrefix,
@@ -164,6 +231,8 @@ public sealed partial class WorkspaceViewModel
                     r.MentionCount)
                 {
                     IsSelected = r.RoomId == this.ActiveRoomId,
+                    HasPrimaryLabel = hasLabel,
+                    PrimaryLabelColorIndex = labelColor,
                 });
             }
 

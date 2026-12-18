@@ -13,7 +13,4 @@ public enum OrganizationStatus : short
 
     /// <summary>Organization is suspended; existing sessions must be revoked.</summary>
     Suspended = 2,
-
-    /// <summary>Organization is offboarding pending archival/deletion.</summary>
-    Offboarding = 3,
 }

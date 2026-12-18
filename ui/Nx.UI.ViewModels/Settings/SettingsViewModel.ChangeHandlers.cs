@@ -45,6 +45,7 @@ public sealed partial class SettingsViewModel
     partial void OnShowOnlineStatusChanged(bool value) { _ = value; this.NotifyAndSave(); }
     partial void OnSendReadReceiptsChanged(bool value) { _ = value; this.NotifyAndSave(); }
     partial void OnSendTypingIndicatorChanged(bool value) { _ = value; this.NotifyAndSave(); }
+    partial void OnAllowStrangerMessagesChanged(bool value) { _ = value; this.NotifyAndSave(); }
     partial void OnAutoPreloadMediaOnSyncChanged(bool value) { _ = value; this.NotifyAndSave(); }
     partial void OnThemeChanged(ThemePreference value) { _ = value; this.NotifyAndSave(); }
     partial void OnUseConversationTintBackgroundChanged(bool value) { _ = value; this.NotifyAndSave(); }

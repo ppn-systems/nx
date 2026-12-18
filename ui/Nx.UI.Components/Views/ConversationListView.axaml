@@ -5,46 +5,9 @@
              x:Class="Nx.UI.Components.Views.ConversationListView"
              x:DataType="vm:WorkspaceViewModel"
              Background="{DynamicResource Nx.SidebarBg}">
-    <Grid RowDefinitions="Auto,Auto,Auto,*">
-        <!-- Organization Header -->
-        <Grid Grid.Row="0" Margin="14,12,14,8">
-            <StackPanel Spacing="2">
-                <TextBlock Text="{Binding Account.OrganizationName}"
-                           FontSize="15.5"
-                           FontWeight="Bold"
-                           TextTrimming="CharacterEllipsis"
-                           Foreground="{DynamicResource Nx.TextPrimary}" />
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                    <Border Width="7"
-                            Height="7"
-                            CornerRadius="999"
-                            VerticalAlignment="Center"
-                            Classes.online="{Binding ShowSelfOnlineStatus}">
-                        <Border.Styles>
-                            <Style Selector="Border">
-                                <Setter Property="Background" Value="{DynamicResource Nx.TextMuted}" />
-                            </Style>
-                            <Style Selector="Border.online">
-                                <Setter Property="Background" Value="{DynamicResource Nx.Online}" />
-                            </Style>
-                        </Border.Styles>
-                    </Border>
-                    <TextBlock Text="{Binding Account.DisplayName}"
-                               FontSize="12"
-                               TextTrimming="CharacterEllipsis"
-                               Foreground="{DynamicResource Nx.TextSecondary}" />
-                    <TextBlock Text="·"
-                               FontSize="12"
-                               Foreground="{DynamicResource Nx.TextMuted}" />
-                    <TextBlock Text="{Binding SelfPresenceText}"
-                               FontSize="11.5"
-                               Foreground="{DynamicResource Nx.TextMuted}" />
-                </StackPanel>
-            </StackPanel>
-        </Grid>
-
-        <!-- Search Box + Create Channel (Zalo Desktop Style) -->
-        <Grid Grid.Row="1" ColumnDefinitions="*,8,Auto" Margin="12,0,12,8">
+    <Grid RowDefinitions="Auto,Auto,*">
+        <!-- Search Box + Desktop New Chat/Group OR Mobile Unified + Menu -->
+        <Grid Grid.Row="0" ColumnDefinitions="*,6,Auto,4,Auto,Auto" Margin="12,12,12,8">
             <Border Grid.Column="0"
                     Background="{DynamicResource Nx.Surface}"
                     BorderBrush="{DynamicResource Nx.Border}"
@@ -71,32 +34,114 @@
             </Border>
 
             <Button Grid.Column="2"
-                    Command="{Binding OpenCreateChannelCommand}"
-                    AutomationProperties.Name="{Binding L.CreateChannelTooltip}"
-                    ToolTip.Tip="{Binding L.CreateChannelTooltip}"
-                    Width="32"
-                    Height="32"
+                    IsVisible="{Binding !IsCompactLayout}"
+                    Command="{Binding OpenNewDirectChatCommand}"
+                    AutomationProperties.Name="{Binding L.NewDirectChatTooltip}"
+                    ToolTip.Tip="{Binding L.NewDirectChatTooltip}"
+                    Width="30"
+                    Height="30"
                     Padding="0"
                     CornerRadius="7"
                     HorizontalContentAlignment="Center"
                     VerticalContentAlignment="Center"
-                    Background="{DynamicResource Nx.SurfacePill}"
+                    Background="Transparent"
+                    Foreground="{DynamicResource Nx.TextSecondary}">
+                <PathIcon Data="{DynamicResource Nx.Icon.UserPlus}" Width="16" Height="16" />
+            </Button>
+
+            <Button Grid.Column="4"
+                    IsVisible="{Binding !IsCompactLayout}"
+                    Command="{Binding OpenCreateChannelCommand}"
+                    AutomationProperties.Name="{Binding L.CreateChannelTooltip}"
+                    ToolTip.Tip="{Binding L.CreateChannelTooltip}"
+                    Width="30"
+                    Height="30"
+                    Padding="0"
+                    CornerRadius="7"
+                    HorizontalContentAlignment="Center"
+                    VerticalContentAlignment="Center"
+                    Background="Transparent"
+                    Foreground="{DynamicResource Nx.TextSecondary}">
+                <PathIcon Data="{DynamicResource Nx.Icon.GroupPlus}" Width="17" Height="17" />
+            </Button>
+
+            <Button x:Name="MobileListPlusButton"
+                    Grid.Column="5"
+                    IsVisible="{Binding IsCompactLayout}"
+                    AutomationProperties.Name="{Binding L.CreateChannelTooltip}"
+                    Width="32"
+                    Height="32"
+                    Padding="0"
+                    CornerRadius="8"
+                    HorizontalContentAlignment="Center"
+                    VerticalContentAlignment="Center"
+                    Background="Transparent"
                     Foreground="{DynamicResource Nx.TextPrimary}">
-                <PathIcon Data="{DynamicResource Nx.Icon.Plus}" Width="15" Height="15" />
+                <PathIcon Data="{DynamicResource Nx.Icon.Plus}" Width="18" Height="18" />
+                <Button.Flyout>
+                    <Flyout Placement="BottomEdgeAlignedRight"
+                            VerticalOffset="4"
+                            FlyoutPresenterTheme="{DynamicResource Nx.FlyoutPresenter.Flush}">
+                        <Border Width="210"
+                                Margin="4"
+                                Background="{DynamicResource Nx.SidebarBg}"
+                                BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                BorderThickness="1"
+                                CornerRadius="10"
+                                Padding="6"
+                                BoxShadow="0 10 28 0 #55000000">
+                            <StackPanel Spacing="2">
+                                <Button Command="{Binding OpenNewDirectChatCommand}"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Left"
+                                        Padding="10,9"
+                                        CornerRadius="6"
+                                        Background="Transparent">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <PathIcon Data="{DynamicResource Nx.Icon.UserPlus}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextSecondary}" />
+                                        <TextBlock Text="{Binding L.NewDirectChatTooltip}" FontSize="13.5" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Command="{Binding OpenCreateChannelCommand}"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Left"
+                                        Padding="10,9"
+                                        CornerRadius="6"
+                                        Background="Transparent">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <PathIcon Data="{DynamicResource Nx.Icon.GroupPlus}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextSecondary}" />
+                                        <TextBlock Text="{Binding L.CreateChannelTooltip}" FontSize="13.5" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    </StackPanel>
+                                </Button>
+                                <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="4,2" />
+                                <Button Command="{Binding MarkAllConversationsReadCommand}"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Left"
+                                        Padding="10,9"
+                                        CornerRadius="6"
+                                        Background="Transparent">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <PathIcon Data="{DynamicResource Nx.Icon.Check}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextSecondary}" />
+                                        <TextBlock Text="{Binding L.MarkAllReadMenuLabel}" FontSize="13.5" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </Border>
+                    </Flyout>
+                </Button.Flyout>
             </Button>
         </Grid>
 
-        <!-- Zalo-Style Bottom-Underline Filter Tabs -->
-        <Border Grid.Row="2"
+        <!-- Zalo-Style Compact Filter Bar: All | Unread ... Labels v | ... -->
+        <Border Grid.Row="1"
                 BorderBrush="{DynamicResource Nx.Border}"
                 BorderThickness="0,0,0,1"
-                Padding="12,0,12,0">
-            <ScrollViewer HorizontalScrollBarVisibility="Hidden"
-                          VerticalScrollBarVisibility="Disabled">
-                <ItemsControl ItemsSource="{Binding FilterTabs}">
+                Padding="12,0,8,0">
+            <Grid ColumnDefinitions="*,Auto,2,Auto">
+                <ItemsControl Grid.Column="0" ItemsSource="{Binding FilterTabs}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
-                            <StackPanel Orientation="Horizontal" Spacing="10" />
+                            <StackPanel Orientation="Horizontal" Spacing="12" />
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
@@ -131,21 +176,263 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-            </ScrollViewer>
+
+                <Button x:Name="LabelsFilterButton"
+                        Grid.Column="1"
+                        IsVisible="{Binding !IsStrangersFilterActive}"
+                        Padding="8,4"
+                        Margin="0,0,0,3"
+                        CornerRadius="999"
+                        VerticalAlignment="Center"
+                        Classes.active="{Binding ActiveLabels.HasActiveFilter}">
+                    <Button.Styles>
+                        <Style Selector="Button">
+                            <Setter Property="Background" Value="Transparent" />
+                            <Setter Property="Foreground" Value="{DynamicResource Nx.TextSecondary}" />
+                        </Style>
+                        <Style Selector="Button.active">
+                            <Setter Property="Background" Value="{DynamicResource Nx.AccentSoft}" />
+                            <Setter Property="Foreground" Value="{DynamicResource Nx.Accent}" />
+                        </Style>
+                    </Button.Styles>
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <TextBlock Text="{Binding L.LabelsFilterButton}" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <PathIcon Data="{DynamicResource Nx.Icon.ChevronDown}" Width="11" Height="11" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <Button.Flyout>
+                        <Flyout Placement="BottomEdgeAlignedRight"
+                                VerticalOffset="4"
+                                FlyoutPresenterTheme="{DynamicResource Nx.FlyoutPresenter.Flush}">
+                            <Border Width="228"
+                                    Margin="4"
+                                    Background="{DynamicResource Nx.SidebarBg}"
+                                    BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                    BorderThickness="1"
+                                    CornerRadius="10"
+                                    Padding="8"
+                                    BoxShadow="0 12 32 0 #66000000">
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="{Binding L.LabelsByLabelHeader}"
+                                               FontSize="12"
+                                               FontWeight="SemiBold"
+                                               Margin="6,2,6,4"
+                                               Foreground="{DynamicResource Nx.TextSecondary}" />
+
+                                    <ItemsControl ItemsSource="{Binding ActiveLabels.Items}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:ConversationLabelOptionViewModel">
+                                                <CheckBox IsChecked="{Binding IsFilterChecked, Mode=TwoWay}"
+                                                          Margin="4,2"
+                                                          Foreground="{DynamicResource Nx.TextPrimary}">
+                                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                                        <controls:LabelTagIconControl ColorIndex="{Binding ColorIndex}" TagSize="14" VerticalAlignment="Center" />
+                                                        <TextBlock Text="{Binding Name}"
+                                                                   FontSize="13"
+                                                                   VerticalAlignment="Center"
+                                                                   Foreground="{DynamicResource Nx.TextPrimary}" />
+                                                    </StackPanel>
+                                                </CheckBox>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="4,4" />
+
+                                    <Button Command="{Binding ActiveLabels.OpenManageModalCommand}"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Center"
+                                            Padding="8,7"
+                                            CornerRadius="6"
+                                            Background="Transparent">
+                                        <TextBlock Text="{Binding ActiveLabels.ManageButtonLabel}"
+                                                   FontSize="13"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource Nx.Accent}" />
+                                    </Button>
+                                </StackPanel>
+                            </Border>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+
+                <Button x:Name="StrangersFilterPillButton"
+                        Grid.Column="1"
+                        Command="{Binding ClearStrangersFilterCommand}"
+                        IsVisible="{Binding IsStrangersFilterActive}"
+                        Padding="10,4"
+                        Margin="0,0,0,3"
+                        CornerRadius="999"
+                        VerticalAlignment="Center"
+                        Background="{DynamicResource Nx.AccentSoft}"
+                        Foreground="{DynamicResource Nx.Accent}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Text="{Binding L.StrangersFilterPill}" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <PathIcon Data="{DynamicResource Nx.Icon.CloseCircleFilled}" Width="14" Height="14" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+
+                <Button x:Name="ConversationMoreButton"
+                        Grid.Column="3"
+                        AutomationProperties.Name="{Binding L.MoreActionsTooltip}"
+                        ToolTip.Tip="{Binding L.MoreActionsTooltip}"
+                        Width="26"
+                        Height="26"
+                        Padding="0"
+                        Margin="0,0,0,3"
+                        CornerRadius="6"
+                        VerticalAlignment="Center"
+                        Background="Transparent"
+                        Foreground="{DynamicResource Nx.TextMuted}">
+                    <PathIcon Data="{DynamicResource Nx.Icon.MoreHorizontal}" Width="14" Height="14" />
+                    <Button.Flyout>
+                        <Flyout Placement="BottomEdgeAlignedRight" VerticalOffset="4">
+                            <Border Width="210"
+                                    Background="{DynamicResource Nx.SidebarBg}"
+                                    BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                    BorderThickness="1"
+                                    CornerRadius="8"
+                                    Padding="4">
+                                <StackPanel Spacing="2">
+                                    <Button Command="{Binding MarkAllConversationsReadCommand}"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Left"
+                                            Padding="10,8"
+                                            CornerRadius="6"
+                                            Background="Transparent">
+                                        <TextBlock Text="{Binding L.MarkAllReadMenuLabel}"
+                                                   FontSize="13"
+                                                   Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    </Button>
+                                    <Button Command="{Binding ToggleShowHiddenConversationsCommand}"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Left"
+                                            Padding="10,8"
+                                            CornerRadius="6"
+                                            Background="Transparent">
+                                        <Grid>
+                                            <TextBlock Text="{Binding L.ShowHiddenConversationsMenu}"
+                                                       IsVisible="{Binding !ShowHiddenConversations}"
+                                                       FontSize="13"
+                                                       Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            <TextBlock Text="{Binding L.HideHiddenConversationsMenu}"
+                                                       IsVisible="{Binding ShowHiddenConversations}"
+                                                       FontSize="13"
+                                                       Foreground="{DynamicResource Nx.TextPrimary}" />
+                                        </Grid>
+                                    </Button>
+                                    <Button Command="{Binding OpenStrangersFilterCommand}"
+                                            IsVisible="{Binding HasStrangerConversations}"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Left"
+                                            Padding="10,8"
+                                            CornerRadius="6"
+                                            Background="Transparent">
+                                        <TextBlock Text="{Binding L.StrangersRowTitle}"
+                                                   FontSize="13"
+                                                   Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    </Button>
+                                    <Button Command="{Binding ActiveLabels.ClearFiltersCommand}"
+                                            IsVisible="{Binding ActiveLabels.HasActiveFilter}"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Left"
+                                            Padding="10,8"
+                                            CornerRadius="6"
+                                            Background="Transparent">
+                                        <TextBlock Text="{Binding L.ClearLabelFilterMenuLabel}"
+                                                   FontSize="13"
+                                                   Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    </Button>
+                                </StackPanel>
+                            </Border>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+            </Grid>
         </Border>
 
-        <!-- Virtualized Conversation List -->
-        <ListBox Grid.Row="3"
-                 ItemsSource="{Binding Conversations}"
-                 SelectedItem="{Binding SelectedConversation, Mode=TwoWay}"
-                 SelectionMode="Single"
-                 Background="Transparent"
-                 BorderThickness="0"
-                 Padding="6,6,6,8"
-                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+        <!-- Strangers Summary Row + Virtualized Conversation List -->
+        <Grid Grid.Row="2" RowDefinitions="Auto,*">
+            <Button x:Name="StrangersSummaryRow"
+                    Grid.Row="0"
+                    Command="{Binding OpenStrangersFilterCommand}"
+                    IsVisible="{Binding ShowStrangersSummaryRow}"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Stretch"
+                    Padding="16,9"
+                    Margin="6,6,6,0"
+                    CornerRadius="7"
+                    Background="Transparent">
+                <Grid ColumnDefinitions="Auto,10,*">
+                    <Border Grid.Column="0"
+                            Width="44"
+                            Height="44"
+                            CornerRadius="999"
+                            Background="{DynamicResource Nx.Accent}">
+                        <PathIcon Data="{DynamicResource Nx.Icon.StrangerUserQuestion}"
+                                  Width="21"
+                                  Height="21"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center"
+                                  Foreground="{DynamicResource Nx.TextOnAccent}" />
+                    </Border>
+                    <Grid Grid.Column="2" RowDefinitions="Auto,4,Auto" VerticalAlignment="Center">
+                        <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+                            <TextBlock Grid.Column="0"
+                                       Text="{Binding L.StrangersRowTitle}"
+                                       FontSize="14"
+                                       FontWeight="SemiBold"
+                                       TextTrimming="CharacterEllipsis"
+                                       Foreground="{DynamicResource Nx.TextPrimary}" />
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding StrangersSummaryTimestampText}"
+                                       FontSize="11"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource Nx.TextMuted}" />
+                        </Grid>
+                        <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
+                            <Grid Grid.Column="0" ColumnDefinitions="Auto,5,*" Margin="0,0,8,0" VerticalAlignment="Center">
+                                <PathIcon Grid.Column="0"
+                                          Data="{DynamicResource Nx.Icon.Link}"
+                                          Width="12"
+                                          Height="12"
+                                          Foreground="{DynamicResource Nx.TextMuted}" />
+                                <TextBlock Grid.Column="2"
+                                           Text="{Binding L.StrangersRowSubtitle}"
+                                           FontSize="12.5"
+                                           TextTrimming="CharacterEllipsis"
+                                           Foreground="{DynamicResource Nx.TextMuted}" />
+                            </Grid>
+                            <Border Grid.Column="1"
+                                    IsVisible="{Binding HasStrangersSummaryUnread}"
+                                    Background="{DynamicResource Nx.UnreadBadge}"
+                                    CornerRadius="999"
+                                    MinWidth="20"
+                                    Padding="6,1"
+                                    VerticalAlignment="Center">
+                                <TextBlock Text="{Binding StrangersSummaryUnreadBadgeText}"
+                                           FontSize="10.5"
+                                           FontWeight="Bold"
+                                           HorizontalAlignment="Center"
+                                           Foreground="{DynamicResource Nx.TextOnAccent}" />
+                            </Border>
+                        </Grid>
+                    </Grid>
+                </Grid>
+            </Button>
+
+            <ListBox x:Name="ConversationsListBox"
+                     Grid.Row="1"
+                     ItemsSource="{Binding Conversations}"
+                     SelectedItem="{Binding SelectedConversation, Mode=TwoWay}"
+                     SelectionMode="Single"
+                     Background="Transparent"
+                     BorderThickness="0"
+                     Padding="6,6,6,8"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     ScrollViewer.BringIntoViewOnFocusChange="False">
             <ListBox.ItemsPanel>
                 <ItemsPanelTemplate>
-                    <VirtualizingStackPanel />
+                    <VirtualizingStackPanel CacheLength="1.5" />
                 </ItemsPanelTemplate>
             </ListBox.ItemsPanel>
             <ListBox.Styles>
@@ -178,16 +465,6 @@
                                 <!-- Row 0: Kind Icon + Title + Timestamp -->
                                 <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto">
                                     <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                        <TextBlock Text="#"
-                                                   FontWeight="Bold"
-                                                   FontSize="13"
-                                                   IsVisible="{Binding IsPublicChannel}"
-                                                   Foreground="{DynamicResource Nx.TextMuted}" />
-                                        <PathIcon Data="{DynamicResource Nx.Icon.Lock}"
-                                                  Width="12"
-                                                  Height="12"
-                                                  IsVisible="{Binding IsPrivateChannel}"
-                                                  Foreground="{DynamicResource Nx.TextMuted}" />
                                         <PathIcon Data="{DynamicResource Nx.Icon.Eye}"
                                                   Width="13"
                                                   Height="13"
@@ -195,14 +472,21 @@
                                                   Foreground="{DynamicResource Nx.OverseeText}" />
                                     </StackPanel>
 
-                                    <TextBlock Grid.Column="1"
-                                               Text="{Binding Title}"
-                                               FontSize="14"
-                                               FontWeight="SemiBold"
-                                               TextTrimming="CharacterEllipsis"
-                                               Margin="2,0,8,0"
-                                               VerticalAlignment="Center"
-                                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    <Grid Grid.Column="1" ColumnDefinitions="Auto,*" Margin="2,0,8,0" VerticalAlignment="Center">
+                                        <controls:LabelTagIconControl Grid.Column="0"
+                                                                      IsVisible="{Binding HasPrimaryLabel}"
+                                                                      ColorIndex="{Binding PrimaryLabelColorIndex}"
+                                                                      TagSize="12"
+                                                                      Margin="0,0,5,0"
+                                                                      VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{Binding Title}"
+                                                   FontSize="14"
+                                                   FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    </Grid>
 
                                     <TextBlock Grid.Column="2"
                                                Text="{Binding TimestampText}"
@@ -273,5 +557,6 @@
                 </DataTemplate>
             </ListBox.ItemTemplate>
         </ListBox>
+        </Grid>
     </Grid>
 </UserControl>

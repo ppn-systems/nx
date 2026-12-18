@@ -9,12 +9,33 @@ using Nalix.Abstractions.Networking.Packets;
 using Nalix.Codec.DataFrames;
 using Nalix.Codec.Extensions;
 using Nalix.Codec.Pooling;
+using Nx.Abstractions.Context;
 using Nx.Contracts.Common;
+using Nx.Handlers.Session;
 
 namespace Nx.Handlers.Internal;
 
 internal static class PacketReplies
 {
+    internal static async ValueTask ExecuteAuthenticatedMutationAsync<TRequest, TState>(
+        IPacketContext<TRequest> context,
+        ConnectionRegistry registry,
+        TState state,
+        Func<RequestContext, TState, CancellationToken, Task<OpStatus>> action)
+        where TRequest : IPacket, IPacketStaticOpcode
+    {
+        CancellationToken ct = context.CancellationToken;
+        if (!registry.TryBuildRequestContext(context.Connection, ct, out RequestContext rc))
+        {
+            await SendMutationAsync(context.Sender, OpStatus.Unauthorized, TRequest.StaticOpCode, ct)
+                .ConfigureAwait(false);
+            return;
+        }
+
+        OpStatus status = await action(rc, state, ct).ConfigureAwait(false);
+        await SendMutationAsync(context.Sender, status, TRequest.StaticOpCode, ct).ConfigureAwait(false);
+    }
+
     internal static ValueTask SendMutationAsync(
         IPacketSender sender,
         OpStatus status,

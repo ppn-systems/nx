@@ -20,18 +20,41 @@ namespace Nx.Application.Identity;
 /// </summary>
 public sealed class ServerBootstrapService
 {
-    private readonly IIdentityStore _store;
+    private readonly IOrganizationStore _organizationStore;
+    private readonly IMemberDirectoryReader _memberDirectory;
+    private readonly IMemberCredentialStore _memberStore;
+    private readonly IOrganizationRoleStore _roleStore;
     private readonly TimeProvider _timeProvider;
+
+    /// <summary>Initializes a new <see cref="ServerBootstrapService"/> from a composite identity store.</summary>
+    public ServerBootstrapService(IIdentityStore store, TimeProvider timeProvider)
+        : this(
+            store ?? throw new ArgumentNullException(nameof(store)),
+            store,
+            store,
+            store,
+            timeProvider)
+    {
+    }
 
     /// <summary>Initializes a new <see cref="ServerBootstrapService"/>.</summary>
     public ServerBootstrapService(
-        IIdentityStore store,
+        IOrganizationStore organizationStore,
+        IMemberDirectoryReader memberDirectory,
+        IMemberCredentialStore memberStore,
+        IOrganizationRoleStore roleStore,
         TimeProvider timeProvider)
     {
-        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(organizationStore);
+        ArgumentNullException.ThrowIfNull(memberDirectory);
+        ArgumentNullException.ThrowIfNull(memberStore);
+        ArgumentNullException.ThrowIfNull(roleStore);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
-        _store = store;
+        _organizationStore = organizationStore;
+        _memberDirectory = memberDirectory;
+        _memberStore = memberStore;
+        _roleStore = roleStore;
         _timeProvider = timeProvider;
     }
 
@@ -61,7 +84,7 @@ public sealed class ServerBootstrapService
         }
 
         DateTimeOffset now = _timeProvider.GetUtcNow();
-        OrganizationRecord? existingOrg = await _store.GetOrganizationBySlugAsync(slug, ct).ConfigureAwait(false);
+        OrganizationRecord? existingOrg = await _organizationStore.GetOrganizationBySlugAsync(slug, ct).ConfigureAwait(false);
 
         OrganizationRecord organization;
         if (existingOrg is null)
@@ -76,7 +99,7 @@ public sealed class ServerBootstrapService
                 CreatedAt = now,
             };
 
-            await _store.UpsertOrganizationAsync(organization, ct).ConfigureAwait(false);
+            await _organizationStore.UpsertOrganizationAsync(organization, ct).ConfigureAwait(false);
         }
         else
         {
@@ -84,9 +107,9 @@ public sealed class ServerBootstrapService
         }
 
         IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(organization.Id, now);
-        await _store.EnsureSystemRolesSeededAsync(organization.Id, systemRoles, ct).ConfigureAwait(false);
+        await _roleStore.EnsureSystemRolesSeededAsync(organization.Id, systemRoles, ct).ConfigureAwait(false);
 
-        MemberRecord? existingOwner = await _store
+        MemberRecord? existingOwner = await _memberDirectory
             .FindMemberByEmailAsync(organization.Id, normalizedEmail, ct)
             .ConfigureAwait(false);
 
@@ -113,17 +136,14 @@ public sealed class ServerBootstrapService
             CreatedAt = now,
         };
 
-        AuditLogEntry audit = new()
-        {
-            OrganizationId = organization.Id,
-            Id = Guid.CreateVersion7(),
-            ActorMemberId = ownerMemberId,
-            TargetMemberId = ownerMemberId,
-            Action = AuditActionKind.OrganizationBootstrapped,
-            CreatedAt = now,
-        };
+        AuditLogEntry audit = AuditLogEntry.Create(
+            organization.Id,
+            ownerMemberId,
+            AuditActionKind.OrganizationBootstrapped,
+            now,
+            targetMemberId: ownerMemberId);
 
-        await _store
+        await _memberStore
             .CreateProvisionedMemberAsync(
                 organization.Id,
                 owner,

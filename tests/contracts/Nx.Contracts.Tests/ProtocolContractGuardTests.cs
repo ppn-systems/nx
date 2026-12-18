@@ -17,6 +17,9 @@ using Nx.Contracts.Common.S2C;
 using Nx.Contracts.Identity;
 using Nx.Contracts.Identity.C2S;
 using Nx.Contracts.Identity.S2C;
+using Nx.Contracts.Storage;
+using Nx.Contracts.Storage.C2S;
+using Nx.Contracts.Storage.S2C;
 using Xunit;
 
 namespace Nx.Contracts.Tests;
@@ -31,6 +34,8 @@ public sealed class ProtocolContractGuardTests
     private const ushort IdentityBandEnd = 0x13FF;
     private const ushort ChatBandStart = 0x2000;
     private const ushort ChatBandEnd = 0x2FFF;
+    private const ushort StorageBandStart = 0x6000;
+    private const ushort StorageBandEnd = 0x63FF;
     private const ushort SharedBandStart = 0x7F00;
     private const ushort SharedBandEnd = 0x7FFF;
 
@@ -225,6 +230,27 @@ public sealed class ProtocolContractGuardTests
         using UpsertCustomRole upsertRoleCopy = UpsertCustomRole.Deserialize(upsertRole.Serialize());
         Assert.Equal(["omni-agent", "member"], upsertRoleCopy.Inherits);
 
+        using ListOrganizationMembers listMembers = new();
+        using ListOrganizationMembers listMembersCopy = ListOrganizationMembers.Deserialize(listMembers.Serialize());
+        Assert.Equal(IdentityOpCode.ListOrganizationMembers, listMembersCopy.OpCode);
+
+        using ListOrganizationMembersReply listMembersReply = new()
+        {
+            Status = OpStatus.Ok,
+            Members =
+            [
+                new OrganizationMemberWire
+                {
+                    MemberId = memberId,
+                    DisplayName = "Nguyễn Văn Đạt",
+                    Email = "dat@ppnsystems.vn",
+                },
+            ],
+        };
+        using ListOrganizationMembersReply listMembersReplyCopy = ListOrganizationMembersReply.Deserialize(listMembersReply.Serialize());
+        _ = Assert.Single(listMembersReplyCopy.Members);
+        Assert.Equal("Nguyễn Văn Đạt", listMembersReplyCopy.Members[0].DisplayName);
+
         using SetMemberRoles setRoles = new()
         {
             TargetMemberId = memberId,
@@ -234,6 +260,109 @@ public sealed class ProtocolContractGuardTests
         using SetMemberRoles setRolesCopy = SetMemberRoles.Deserialize(setRoles.Serialize());
         Assert.Equal(["auditor"], setRolesCopy.RoleSlugs);
         Assert.Equal([1_798_000_000_000L], setRolesCopy.RoleExpiresAtUnixMs);
+
+        using GetMemberProfile getProfile = new() { TargetMemberId = memberId };
+        using GetMemberProfile getProfileCopy = GetMemberProfile.Deserialize(getProfile.Serialize());
+        Assert.Equal(memberId, getProfileCopy.TargetMemberId);
+
+        using UpdateOwnProfile updateProfile = new()
+        {
+            DisplayName = "Nguyễn Văn Đạt",
+            BioDescription = "https://ppnsystems.vn",
+            Gender = MemberGender.Male,
+            BirthDay = 5,
+            BirthMonth = 7,
+            BirthYear = 2006,
+            PhoneNumber = "+84 900 000 000",
+            AvatarObjectId = sessionId,
+            CoverObjectId = deviceId,
+        };
+        using UpdateOwnProfile updateProfileCopy = UpdateOwnProfile.Deserialize(updateProfile.Serialize());
+        Assert.Equal(MemberGender.Male, updateProfileCopy.Gender);
+        Assert.Equal(sessionId, updateProfileCopy.AvatarObjectId);
+        Assert.Equal(deviceId, updateProfileCopy.CoverObjectId);
+    }
+
+    [Fact]
+    public void StorageOpCode_StaysWithinStorageBandAndBindsEveryConstant()
+    {
+        (Type Type, ushort OpCode)[] packets = [.. GetPacketOpCodes(typeof(StorageOpCode).Assembly)];
+        Assert.NotEmpty(packets);
+
+        foreach ((Type type, ushort opCode) in packets)
+        {
+            Assert.True(
+                opCode >= StorageBandStart && opCode <= StorageBandEnd,
+                $"{type.Name} uses 0x{opCode:X4}, outside 0x{StorageBandStart:X4}-0x{StorageBandEnd:X4}.");
+        }
+
+        HashSet<ushort> used = [.. packets.Select(static p => p.OpCode)];
+        ushort[] declared =
+        [
+            .. typeof(StorageOpCode)
+                .GetFields(BindingFlags.Public | BindingFlags.Static)
+                .Where(static f => f.IsLiteral && f.FieldType == typeof(ushort))
+                .Select(static f => (ushort)f.GetValue(null)!),
+        ];
+
+        Assert.NotEmpty(declared);
+        Assert.All(declared, op => Assert.Contains(op, used));
+    }
+
+    [Fact]
+    public void StoragePackets_RoundTrip_PreservesPayloads()
+    {
+        Guid roomId = Guid.Parse("01930000-0000-7000-8000-000000000010");
+        Guid objectId = Guid.Parse("01930000-0000-7000-8000-000000000020");
+
+        using RequestObjectUpload uploadReq = new()
+        {
+            Purpose = StorageObjectPurpose.ChatAttachment,
+            RoomId = roomId,
+            OriginalFileName = "proposal.pdf",
+            ContentType = "application/pdf",
+            SizeBytes = 1024,
+            ImageWidth = 0,
+            ImageHeight = 0,
+        };
+        using RequestObjectUpload uploadReqCopy = RequestObjectUpload.Deserialize(uploadReq.Serialize());
+        Assert.Equal(StorageObjectPurpose.ChatAttachment, uploadReqCopy.Purpose);
+        Assert.Equal("proposal.pdf", uploadReqCopy.OriginalFileName);
+
+        using RequestObjectUploadReply uploadReply = new()
+        {
+            Status = OpStatus.Ok,
+            ObjectId = objectId,
+            SidecarBaseUrl = "http://localhost:57301",
+            PresignTicket = "ticket-abc",
+            ExpiresAtUnixMs = 1_798_000_000_000L,
+        };
+        using RequestObjectUploadReply uploadReplyCopy = RequestObjectUploadReply.Deserialize(uploadReply.Serialize());
+        Assert.Equal(objectId, uploadReplyCopy.ObjectId);
+        Assert.Equal("ticket-abc", uploadReplyCopy.PresignTicket);
+
+        using CompleteObjectUpload complete = new() { ObjectId = objectId };
+        using CompleteObjectUpload completeCopy = CompleteObjectUpload.Deserialize(complete.Serialize());
+        Assert.Equal(objectId, completeCopy.ObjectId);
+
+        using RequestObjectDownload downloadReq = new() { ObjectId = objectId };
+        using RequestObjectDownload downloadReqCopy = RequestObjectDownload.Deserialize(downloadReq.Serialize());
+        Assert.Equal(objectId, downloadReqCopy.ObjectId);
+
+        using RequestObjectDownloadReply downloadReply = new()
+        {
+            Status = OpStatus.Ok,
+            ObjectId = objectId,
+            SidecarBaseUrl = "http://localhost:57301",
+            PresignTicket = "ticket-dl",
+            OriginalFileName = "proposal.pdf",
+            ContentType = "application/pdf",
+            SizeBytes = 1024,
+            ExpiresAtUnixMs = 1_798_000_000_000L,
+        };
+        using RequestObjectDownloadReply downloadReplyCopy = RequestObjectDownloadReply.Deserialize(downloadReply.Serialize());
+        Assert.Equal("application/pdf", downloadReplyCopy.ContentType);
+        Assert.Equal(1024, downloadReplyCopy.SizeBytes);
     }
 
     [Fact]
@@ -454,6 +583,210 @@ public sealed class ProtocolContractGuardTests
         using RoomListChangedEvent listChangedCopy = RoomListChangedEvent.Deserialize(listChanged.Serialize());
         Assert.Equal(RoomListChangeKind.ReadStateUpdated, listChangedCopy.ChangeKind);
         Assert.Equal(7, listChangedCopy.LastReadSeq);
+
+        Guid labelId = Guid.Parse("01930000-0000-7000-8000-000000000099");
+        ConversationLabelWire labelWire = new()
+        {
+            LabelId = labelId,
+            Name = "Work",
+            ColorIndex = 3,
+            SortOrder = 2,
+            RoomIds = [roomId],
+        };
+
+        using SyncConversationLabels syncLabels = new();
+        using SyncConversationLabels syncLabelsCopy = SyncConversationLabels.Deserialize(syncLabels.Serialize());
+        Assert.Equal(ChatOpCode.SyncConversationLabels, syncLabelsCopy.OpCode);
+
+        using SyncConversationLabelsReply syncLabelsReply = new()
+        {
+            Status = OpStatus.Ok,
+            Labels = [labelWire],
+        };
+        using SyncConversationLabelsReply syncLabelsReplyCopy = SyncConversationLabelsReply.Deserialize(syncLabelsReply.Serialize());
+        _ = Assert.Single(syncLabelsReplyCopy.Labels);
+        Assert.Equal("Work", syncLabelsReplyCopy.Labels[0].Name);
+
+        using UpsertConversationLabel upsertLabel = new()
+        {
+            LabelId = labelId,
+            Name = "Work",
+            ColorIndex = 3,
+            SortOrder = 2,
+            RoomIds = [roomId],
+        };
+        using UpsertConversationLabel upsertLabelCopy = UpsertConversationLabel.Deserialize(upsertLabel.Serialize());
+        Assert.Equal(labelId, upsertLabelCopy.LabelId);
+        Assert.Equal([roomId], upsertLabelCopy.RoomIds);
+
+        using UpsertConversationLabelReply upsertLabelReply = new()
+        {
+            Status = OpStatus.Ok,
+            Label = labelWire,
+        };
+        using UpsertConversationLabelReply upsertLabelReplyCopy = UpsertConversationLabelReply.Deserialize(upsertLabelReply.Serialize());
+        Assert.Equal(labelId, upsertLabelReplyCopy.Label.LabelId);
+
+        using DeleteConversationLabel deleteLabel = new() { LabelId = labelId };
+        using DeleteConversationLabel deleteLabelCopy = DeleteConversationLabel.Deserialize(deleteLabel.Serialize());
+        Assert.Equal(labelId, deleteLabelCopy.LabelId);
+
+        using SetRoomConversationLabels setRoomLabels = new() { RoomId = roomId, LabelIds = [labelId] };
+        using SetRoomConversationLabels setRoomLabelsCopy = SetRoomConversationLabels.Deserialize(setRoomLabels.Serialize());
+        Assert.Equal([labelId], setRoomLabelsCopy.LabelIds);
+
+        using ConversationLabelsChangedEvent labelsChanged = new() { Labels = [labelWire] };
+        using ConversationLabelsChangedEvent labelsChangedCopy = ConversationLabelsChangedEvent.Deserialize(labelsChanged.Serialize());
+        _ = Assert.Single(labelsChangedCopy.Labels);
+        Assert.Equal((byte)3, labelsChangedCopy.Labels[0].ColorIndex);
+
+        using ListRoomMembers listRoomMembers = new() { RoomId = roomId };
+        using ListRoomMembers listRoomMembersCopy = ListRoomMembers.Deserialize(listRoomMembers.Serialize());
+        Assert.Equal(roomId, listRoomMembersCopy.RoomId);
+
+        using RemoveRoomMember removeMember = new() { RoomId = roomId, TargetMemberId = member2 };
+        using RemoveRoomMember removeMemberCopy = RemoveRoomMember.Deserialize(removeMember.Serialize());
+        Assert.Equal(member2, removeMemberCopy.TargetMemberId);
+
+        using SetRoomMemberRole setRoomMemberRole = new() { RoomId = roomId, TargetMemberId = member2, Role = RoomMemberRole.Moderator };
+        using SetRoomMemberRole setRoomMemberRoleCopy = SetRoomMemberRole.Deserialize(setRoomMemberRole.Serialize());
+        Assert.Equal(RoomMemberRole.Moderator, setRoomMemberRoleCopy.Role);
+
+        using UpdateRoomProfile updateRoomProfile = new() { RoomId = roomId, Name = "Kỹ thuật", Topic = "Backend", AvatarObjectId = member1 };
+        using UpdateRoomProfile updateRoomProfileCopy = UpdateRoomProfile.Deserialize(updateRoomProfile.Serialize());
+        Assert.Equal("Kỹ thuật", updateRoomProfileCopy.Name);
+
+        using UpdateRoomManagement updateMgmt = new() { RoomId = roomId, MemberPermissions = RoomMemberPermissions.SendMessages, HighlightAdminMessages = true, AllowNewMemberHistory = false, DisappearingSeconds = 86400 };
+        using UpdateRoomManagement updateMgmtCopy = UpdateRoomManagement.Deserialize(updateMgmt.Serialize());
+        Assert.Equal(86400, updateMgmtCopy.DisappearingSeconds);
+
+        using DeleteRoom deleteRoom = new() { RoomId = roomId };
+        using DeleteRoom deleteRoomCopy = DeleteRoom.Deserialize(deleteRoom.Serialize());
+        Assert.Equal(roomId, deleteRoomCopy.RoomId);
+
+        using SetRoomPreference setPref = new() { RoomId = roomId, IsPinned = true, MutedUntilUnixMs = -1, IsHidden = false };
+        using SetRoomPreference setPrefCopy = SetRoomPreference.Deserialize(setPref.Serialize());
+        Assert.True(setPrefCopy.IsPinned);
+
+        using ClearRoomHistory clearHistory = new() { RoomId = roomId, UpToRoomSeq = 10 };
+        using ClearRoomHistory clearHistoryCopy = ClearRoomHistory.Deserialize(clearHistory.Serialize());
+        Assert.Equal(10, clearHistoryCopy.UpToRoomSeq);
+
+        using SetMessagePinned pinMsg = new() { RoomId = roomId, MessageId = messageId, IsPinned = true };
+        using SetMessagePinned pinMsgCopy = SetMessagePinned.Deserialize(pinMsg.Serialize());
+        Assert.True(pinMsgCopy.IsPinned);
+
+        using SearchRoomMessages searchMsgs = new() { RoomId = roomId, Query = "hợp đồng", SenderMemberId = member1, Limit = 25 };
+        using SearchRoomMessages searchMsgsCopy = SearchRoomMessages.Deserialize(searchMsgs.Serialize());
+        Assert.Equal("hợp đồng", searchMsgsCopy.Query);
+
+        using ListMutualGroups listMutual = new() { PeerMemberId = member2 };
+        using ListMutualGroups listMutualCopy = ListMutualGroups.Deserialize(listMutual.Serialize());
+        Assert.Equal(member2, listMutualCopy.PeerMemberId);
+
+        using ListRoomBoardItems listBoard = new() { RoomId = roomId };
+        using ListRoomBoardItems listBoardCopy = ListRoomBoardItems.Deserialize(listBoard.Serialize());
+        Assert.Equal(roomId, listBoardCopy.RoomId);
+
+        using UpsertRoomBoardItem upsertBoard = new() { ItemId = labelId, RoomId = roomId, Kind = RoomBoardItemKind.Reminder, Title = "Họp", Content = "9h sáng", DueAtUnixMs = 1_798_000_000_000L, IsPinned = true };
+        using UpsertRoomBoardItem upsertBoardCopy = UpsertRoomBoardItem.Deserialize(upsertBoard.Serialize());
+        Assert.Equal(RoomBoardItemKind.Reminder, upsertBoardCopy.Kind);
+
+        using DeleteRoomBoardItem deleteBoard = new() { RoomId = roomId, ItemId = labelId };
+        using DeleteRoomBoardItem deleteBoardCopy = DeleteRoomBoardItem.Deserialize(deleteBoard.Serialize());
+        Assert.Equal(labelId, deleteBoardCopy.ItemId);
+
+        using SyncContacts syncContacts = new();
+        using SyncContacts syncContactsCopy = SyncContacts.Deserialize(syncContacts.Serialize());
+        Assert.Equal(ChatOpCode.SyncContacts, syncContactsCopy.OpCode);
+
+        using SyncContactsReply syncContactsReply = new()
+        {
+            Status = OpStatus.Ok,
+            AllowStrangerMessages = false,
+            Friends =
+            [
+                new FriendContactWire
+                {
+                    MemberId = member2,
+                    DisplayName = "Trần Quốc Bảo",
+                    Email = "bao@ppnsystems.vn",
+                    AvatarObjectId = labelId,
+                    FriendedAtUnixMs = 1_798_000_000_000L,
+                },
+            ],
+            IncomingRequests =
+            [
+                new FriendRequestWire
+                {
+                    RequestId = clientMsgId,
+                    PeerMemberId = member1,
+                    PeerDisplayName = "Vương Bảo",
+                    PeerEmail = "vuongbao@ppnsystems.vn",
+                    PeerAvatarObjectId = Guid.Empty,
+                    Greeting = "Xin chào, kết bạn nhé!",
+                    Source = "directory",
+                    CreatedAtUnixMs = 1_798_000_001_000L,
+                },
+            ],
+            OutgoingRequests = [],
+            RoomInvitations =
+            [
+                new RoomInvitationWire
+                {
+                    InvitationId = replyToId,
+                    RoomId = roomId,
+                    RoomName = "Kế hoạch Q4",
+                    RoomAvatarObjectId = Guid.Empty,
+                    MemberCount = 8,
+                    InviterMemberId = member1,
+                    InviterDisplayName = "Nguyễn Minh Anh",
+                    CreatedAtUnixMs = 1_798_000_002_000L,
+                },
+            ],
+        };
+        using SyncContactsReply syncContactsReplyCopy = SyncContactsReply.Deserialize(syncContactsReply.Serialize());
+        Assert.False(syncContactsReplyCopy.AllowStrangerMessages);
+        _ = Assert.Single(syncContactsReplyCopy.Friends);
+        _ = Assert.Single(syncContactsReplyCopy.IncomingRequests);
+        _ = Assert.Single(syncContactsReplyCopy.RoomInvitations);
+
+        using SendFriendRequest sendFriendReq = new() { TargetMemberId = member2, Greeting = "Chào bạn", Source = "chat" };
+        using SendFriendRequest sendFriendReqCopy = SendFriendRequest.Deserialize(sendFriendReq.Serialize());
+        Assert.Equal("Chào bạn", sendFriendReqCopy.Greeting);
+
+        using SendFriendRequestReply sendFriendReqReply = new() { Status = OpStatus.Ok, RequestId = clientMsgId, AutoAccepted = true };
+        using SendFriendRequestReply sendFriendReqReplyCopy = SendFriendRequestReply.Deserialize(sendFriendReqReply.Serialize());
+        Assert.True(sendFriendReqReplyCopy.AutoAccepted);
+
+        using RespondFriendRequest respondFriendReq = new() { RequestId = clientMsgId, Accept = true };
+        using RespondFriendRequest respondFriendReqCopy = RespondFriendRequest.Deserialize(respondFriendReq.Serialize());
+        Assert.True(respondFriendReqCopy.Accept);
+
+        using CancelFriendRequest cancelFriendReq = new() { RequestId = clientMsgId };
+        using CancelFriendRequest cancelFriendReqCopy = CancelFriendRequest.Deserialize(cancelFriendReq.Serialize());
+        Assert.Equal(clientMsgId, cancelFriendReqCopy.RequestId);
+
+        using RemoveFriend removeFriend = new() { PeerMemberId = member2 };
+        using RemoveFriend removeFriendCopy = RemoveFriend.Deserialize(removeFriend.Serialize());
+        Assert.Equal(member2, removeFriendCopy.PeerMemberId);
+
+        using SendRoomInvitation sendInvite = new() { RoomId = roomId, InviteeMemberId = member2 };
+        using SendRoomInvitation sendInviteCopy = SendRoomInvitation.Deserialize(sendInvite.Serialize());
+        Assert.Equal(member2, sendInviteCopy.InviteeMemberId);
+
+        using RespondRoomInvitation respondInvite = new() { InvitationId = replyToId, Accept = true };
+        using RespondRoomInvitation respondInviteCopy = RespondRoomInvitation.Deserialize(respondInvite.Serialize());
+        Assert.True(respondInviteCopy.Accept);
+
+        using SetStrangerMessagingPrivacy setPrivacy = new() { AllowStrangerMessages = false };
+        using SetStrangerMessagingPrivacy setPrivacyCopy = SetStrangerMessagingPrivacy.Deserialize(setPrivacy.Serialize());
+        Assert.False(setPrivacyCopy.AllowStrangerMessages);
+
+        using ContactsChangedEvent contactsChanged = new() { ChangeKind = ContactsChangeKind.FriendRequestReceived, SubjectId = member1 };
+        using ContactsChangedEvent contactsChangedCopy = ContactsChangedEvent.Deserialize(contactsChanged.Serialize());
+        Assert.Equal(ContactsChangeKind.FriendRequestReceived, contactsChangedCopy.ChangeKind);
+        Assert.Equal(member1, contactsChangedCopy.SubjectId);
     }
 
     [Fact]

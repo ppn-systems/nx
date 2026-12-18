@@ -1,0 +1,22 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+namespace Nx.Contracts.Storage;
+
+/// <summary>
+/// Purpose category for an object stored in S3-compatible private storage.
+/// </summary>
+public enum StorageObjectPurpose : byte
+{
+    /// <summary>Circular avatar image for a user profile.</summary>
+    UserAvatar = 1,
+
+    /// <summary>Cover banner image for a user profile.</summary>
+    UserCover = 2,
+
+    /// <summary>Avatar image for a group or channel.</summary>
+    RoomAvatar = 3,
+
+    /// <summary>Image, video, or file attachment shared inside a room.</summary>
+    ChatAttachment = 4,
+}

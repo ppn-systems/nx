@@ -1,22 +1,29 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Class="Nx.UI.Components.Controls.AvatarBadgeControl"
-             x:Name="Root">
-    <Grid Width="{Binding AvatarSize, ElementName=Root}"
-          Height="{Binding AvatarSize, ElementName=Root}">
+             x:Class="Nx.UI.Components.Controls.AvatarBadgeControl">
+    <Grid x:Name="RootGrid"
+          Width="42"
+          Height="42">
         <Border x:Name="CircleBorder"
                 CornerRadius="999"
-                Background="{DynamicResource Nx.Avatar0}">
-            <TextBlock Text="{Binding Initials, ElementName=Root}"
-                       HorizontalAlignment="Center"
-                       VerticalAlignment="Center"
-                       FontWeight="SemiBold"
-                       FontSize="{Binding InitialsFontSize, ElementName=Root}"
-                       Foreground="{DynamicResource Nx.TextOnAccent}" />
+                ClipToBounds="True">
+            <Grid>
+                <TextBlock x:Name="InitialsText"
+                           Text="NX"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           FontWeight="SemiBold"
+                           FontSize="14"
+                           Foreground="{DynamicResource Nx.TextOnAccent}" />
+                <Image x:Name="AvatarImage"
+                       IsVisible="False"
+                       Stretch="UniformToFill" />
+            </Grid>
         </Border>
 
         <!-- Online presence dot -->
-        <Border Width="11"
+        <Border x:Name="OnlineDot"
+                Width="11"
                 Height="11"
                 CornerRadius="999"
                 HorizontalAlignment="Right"
@@ -24,24 +31,57 @@
                 Background="{DynamicResource Nx.Online}"
                 BorderBrush="{DynamicResource Nx.SidebarBg}"
                 BorderThickness="2"
-                IsVisible="{Binding IsOnline, ElementName=Root}" />
+                IsVisible="False" />
 
-        <!-- Channel identity badge (Zalo / Messenger) -->
-        <Border Width="16"
-                Height="16"
+        <!-- Channel identity badge (Official Zalo / Facebook Messenger Logo) -->
+        <Border x:Name="ChannelBadgeHost"
+                Width="19"
+                Height="19"
                 CornerRadius="999"
                 HorizontalAlignment="Right"
                 VerticalAlignment="Top"
-                IsVisible="{Binding HasChannelBadge, ElementName=Root}"
-                Background="{Binding ChannelBadgeBrush, ElementName=Root}"
-                BorderBrush="{DynamicResource Nx.SidebarBg}"
-                BorderThickness="1.5">
-            <TextBlock Text="{Binding ChannelBadgeText, ElementName=Root}"
-                       HorizontalAlignment="Center"
-                       VerticalAlignment="Center"
-                       FontSize="9"
-                       FontWeight="Bold"
-                       Foreground="{DynamicResource Nx.TextOnAccent}" />
+                Padding="1.5"
+                IsVisible="False"
+                Background="{DynamicResource Nx.SidebarBg}">
+            <Grid>
+                <Border x:Name="ChannelImageBorder"
+                        CornerRadius="999"
+                        ClipToBounds="True"
+                        IsVisible="False">
+                    <Image x:Name="ChannelLogoImage"
+                           Stretch="UniformToFill"
+                           RenderOptions.BitmapInterpolationMode="HighQuality" />
+                </Border>
+                <Border x:Name="ChannelTextBorder"
+                        CornerRadius="999"
+                        IsVisible="True">
+                    <TextBlock x:Name="ChannelBadgeLabel"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               FontSize="9"
+                               FontWeight="Bold"
+                               Foreground="{DynamicResource Nx.TextOnAccent}" />
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- Group Admin key badge -->
+        <Border x:Name="AdminKeyBadge"
+                Width="14"
+                Height="14"
+                CornerRadius="999"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Bottom"
+                IsVisible="False"
+                Background="#16191D"
+                BorderBrush="#39404A"
+                BorderThickness="1">
+            <PathIcon Data="{DynamicResource Nx.Icon.Key}"
+                      Width="9"
+                      Height="9"
+                      HorizontalAlignment="Center"
+                      VerticalAlignment="Center"
+                      Foreground="#F59E0B" />
         </Border>
     </Grid>
 </UserControl>

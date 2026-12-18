@@ -1,0 +1,105 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+namespace Nx.UI.ViewModels.Workspace;
+
+/// <summary>
+/// Thumbnail and metadata entry inside the Zalo-style Photo Viewer filmstrip.
+/// </summary>
+public sealed partial class PhotoFilmstripItemViewModel : ObservableObject
+{
+    /// <summary>Initializes a new <see cref="PhotoFilmstripItemViewModel"/>.</summary>
+    public PhotoFilmstripItemViewModel(
+        Guid messageId,
+        Guid objectId,
+        string fileName,
+        string senderName,
+        string senderInitials,
+        int senderColorIndex,
+        DateTimeOffset createdAtUtc,
+        string dateGroupKey,
+        string dateGroupHeader,
+        string sentTimestampText,
+        byte[]? imageBytes,
+        int likeCount,
+        bool likedByMe,
+        Action<Guid> onSelect)
+    {
+        ArgumentNullException.ThrowIfNull(onSelect);
+        this.MessageId = messageId;
+        this.ObjectId = objectId;
+        this.FileName = fileName;
+        this.SenderName = senderName;
+        this.SenderInitials = senderInitials;
+        this.SenderColorIndex = senderColorIndex;
+        this.CreatedAtUtc = createdAtUtc;
+        this.DateGroupKey = dateGroupKey;
+        this.DateGroupHeader = dateGroupHeader;
+        this.SentTimestampText = sentTimestampText;
+        this.ImageBytes = imageBytes;
+        this.LikeCount = likeCount;
+        this.LikedByMe = likedByMe;
+        this.SelectCommand = new RelayCommand(() => onSelect(this.MessageId));
+    }
+
+    /// <summary>Source message identifier.</summary>
+    public Guid MessageId { get; }
+
+    /// <summary>S3 storage object identifier.</summary>
+    public Guid ObjectId { get; }
+
+    /// <summary>Image file name.</summary>
+    public string FileName { get; }
+
+    /// <summary>Sender display name.</summary>
+    public string SenderName { get; }
+
+    /// <summary>Sender avatar initials.</summary>
+    public string SenderInitials { get; }
+
+    /// <summary>Sender avatar palette index.</summary>
+    public int SenderColorIndex { get; }
+
+    /// <summary>UTC timestamp when the photo was sent.</summary>
+    public DateTimeOffset CreatedAtUtc { get; }
+
+    /// <summary>Sortable date grouping key (<c>yyyy-MM-dd</c>).</summary>
+    public string DateGroupKey { get; }
+
+    /// <summary>Localized date section header displayed in the filmstrip.</summary>
+    public string DateGroupHeader { get; }
+
+    /// <summary>Formatted bottom-bar timestamp (e.g. <c>14:28 Yesterday</c>).</summary>
+    public string SentTimestampText { get; }
+
+    /// <summary>Decoded image bytes when loaded.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasImageBytes))]
+    public partial byte[]? ImageBytes { get; set; }
+
+    /// <summary>True when <see cref="ImageBytes"/> is available for display.</summary>
+    public bool HasImageBytes => this.ImageBytes is { Length: > 0 };
+
+    /// <summary>True when this thumbnail is the currently viewed photo.</summary>
+    [ObservableProperty]
+    public partial bool IsSelected { get; set; }
+
+    /// <summary>Total quick-like count on this photo message.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasLikes))]
+    public partial int LikeCount { get; set; }
+
+    /// <summary>True when at least one like reaction exists.</summary>
+    public bool HasLikes => this.LikeCount > 0;
+
+    /// <summary>True when the signed-in user liked this photo.</summary>
+    [ObservableProperty]
+    public partial bool LikedByMe { get; set; }
+
+    /// <summary>Selects this photo in the viewer.</summary>
+    public IRelayCommand SelectCommand { get; }
+}

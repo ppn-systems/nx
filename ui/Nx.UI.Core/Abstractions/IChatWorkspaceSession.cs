@@ -55,10 +55,17 @@ public interface IChatWorkspaceSession : IAsyncDisposable
     /// <summary>Notifies the room whether the local user is currently typing.</summary>
     Task SendTypingAsync(Guid roomId, bool isTyping, CancellationToken ct = default);
 
-    /// <summary>Creates a new internal chat channel.</summary>
+    /// <summary>Creates a new internal chat group or channel.</summary>
     Task<ConversationRoomItem> CreateChannelAsync(
         string name,
         string topic,
-        bool isPrivate,
+        bool isPrivate = true,
+        IReadOnlyList<Guid>? initialMemberIds = null,
         CancellationToken ct = default);
+
+    /// <summary>Loads active colleagues in the caller's organization directory.</summary>
+    Task<IReadOnlyList<ConversationMemberItem>> LoadOrganizationDirectoryAsync(CancellationToken ct = default);
+
+    /// <summary>Opens or lazily creates a 1-1 direct conversation with <paramref name="peerMemberId"/>.</summary>
+    Task<ConversationRoomItem?> OpenDirectConversationAsync(Guid peerMemberId, CancellationToken ct = default);
 }

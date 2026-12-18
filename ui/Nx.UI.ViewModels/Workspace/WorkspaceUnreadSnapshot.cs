@@ -1,10 +1,15 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using System;
+
 namespace Nx.UI.ViewModels.Workspace;
 
 internal readonly record struct WorkspaceUnreadSnapshot(
     int InternalUnreadTotal,
     int OmnichannelUnreadTotal,
     int ScopePriorityBadgeCount,
-    bool ScopeHasPlainUnread);
+    bool ScopeHasPlainUnread,
+    int StrangerRoomCount = 0,
+    int StrangerUnreadTotal = 0,
+    DateTimeOffset? LatestStrangerActivityAtUtc = null);

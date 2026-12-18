@@ -9,8 +9,7 @@ namespace Nx.UI.ViewModels.Timeline;
 public sealed class UnreadDividerEntryViewModel : TimelineEntryViewModel
 {
     /// <summary>Initializes a new <see cref="UnreadDividerEntryViewModel"/>.</summary>
-    public UnreadDividerEntryViewModel(string entryKey, string label)
-        : base(entryKey) => this.Label = label;
+    public UnreadDividerEntryViewModel(string label) => this.Label = label;
 
     /// <summary>Localized divider text.</summary>
     public string Label { get; }

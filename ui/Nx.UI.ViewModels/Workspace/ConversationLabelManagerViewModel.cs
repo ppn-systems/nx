@@ -1,0 +1,460 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Nx.Contracts.Common;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Localization;
+using Nx.UI.Core.Models;
+using Nx.UI.ViewModels.Collections;
+
+namespace Nx.UI.ViewModels.Workspace;
+
+/// <summary>
+/// Manages conversation labels, sidebar multi-label filtering, and the Manage / Add / Edit Label modal.
+/// </summary>
+public sealed partial class ConversationLabelManagerViewModel : ObservableObject
+{
+    private readonly IConversationLabelWorkspaceSession _session;
+    private readonly LocalizationService _loc;
+    private readonly Func<IReadOnlyList<ConversationRoomItem>> _getRooms;
+    private readonly Action _onLabelsOrFiltersChanged;
+    private readonly HashSet<Guid> _checkedFilterLabelIds = [];
+    private Guid _editingLabelId;
+    private bool _suppressFilterCallback;
+
+    /// <summary>Initializes a new <see cref="ConversationLabelManagerViewModel"/>.</summary>
+    public ConversationLabelManagerViewModel(
+        IConversationLabelWorkspaceSession session,
+        LocalizationService localization,
+        Func<IReadOnlyList<ConversationRoomItem>> getRooms,
+        Action onLabelsOrFiltersChanged,
+        bool isOrganizationScoped = false)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(localization);
+        ArgumentNullException.ThrowIfNull(getRooms);
+        ArgumentNullException.ThrowIfNull(onLabelsOrFiltersChanged);
+
+        _session = session;
+        _loc = localization;
+        _getRooms = getRooms;
+        _onLabelsOrFiltersChanged = onLabelsOrFiltersChanged;
+        this.IsOrganizationScoped = isOrganizationScoped;
+
+        for (byte i = 0; i < 8; i++)
+        {
+            this.ColorSwatches.Add(new LabelColorSwatchViewModel(i, this.SelectColor));
+        }
+
+        this.SelectColor(0);
+    }
+
+    /// <summary>Localized resource accessor.</summary>
+    public LocalizationService L => _loc;
+
+    /// <summary>True when managing organization-shared omnichannel labels rather than personal chat labels.</summary>
+    public bool IsOrganizationScoped { get; }
+
+    /// <summary>Localized Manage Labels modal title for the active scope.</summary>
+    public string ModalTitle => this.IsOrganizationScoped
+        ? _loc.ManageOrgLabelsModalTitle
+        : _loc.ManageLabelsModalTitle;
+
+    /// <summary>Localized Manage Labels modal subtitle for the active scope.</summary>
+    public string ModalSubtitle => this.IsOrganizationScoped
+        ? _loc.OrgLabelsSubtitle
+        : _loc.YourLabelsSubtitle;
+
+    /// <summary>Localized Manage Labels button text shown in filter and quick-assign flyouts.</summary>
+    public string ManageButtonLabel => this.IsOrganizationScoped
+        ? _loc.ManageOrgLabelsButton
+        : _loc.ManageLabelsButton;
+
+    /// <summary>Ordered personal conversation labels for this workspace scope.</summary>
+    public ObservableRangeList<ConversationLabelOptionViewModel> Items { get; } = [];
+
+    /// <summary>Eight selectable label palette color swatches (<c>0..7</c>).</summary>
+    public ObservableRangeList<LabelColorSwatchViewModel> ColorSwatches { get; } = [];
+
+    /// <summary>All workspace rooms available to assign when creating/editing a label.</summary>
+    public ObservableRangeList<LabelRoomOptionViewModel> AssignableRooms { get; } = [];
+
+    /// <summary>Subset of <see cref="AssignableRooms"/> currently assigned to the label being edited.</summary>
+    public ObservableRangeList<LabelRoomOptionViewModel> AssignedRooms { get; } = [];
+
+    /// <summary>True when one or more labels are checked in the sidebar filter flyout.</summary>
+    [ObservableProperty]
+    public partial bool HasActiveFilter { get; set; }
+
+    /// <summary>True when the Manage / Add / Edit Labels modal is visible.</summary>
+    [ObservableProperty]
+    public partial bool IsModalOpen { get; set; }
+
+    /// <summary>True when viewing the Add or Edit Label sub-page instead of the Manage Labels list.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EditorTitle))]
+    [NotifyPropertyChangedFor(nameof(SubmitButtonText))]
+    public partial bool IsEditing { get; set; }
+
+    /// <summary>True when editing an existing label; false when creating a new label.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EditorTitle))]
+    [NotifyPropertyChangedFor(nameof(SubmitButtonText))]
+    public partial bool IsExistingLabel { get; set; }
+
+    /// <summary>Label name text bound in the Add/Edit form.</summary>
+    [ObservableProperty]
+    public partial string DraftName { get; set; } = string.Empty;
+
+    /// <summary>Selected color index (<c>0..7</c>) in the Add/Edit form.</summary>
+    [ObservableProperty]
+    public partial int SelectedColorIndex { get; set; }
+
+    /// <summary>True when the inline room assignment picker is expanded.</summary>
+    [ObservableProperty]
+    public partial bool IsRoomPickerExpanded { get; set; }
+
+    /// <summary>Localized validation or server error shown in the Add/Edit form.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasValidationError))]
+    public partial string ValidationError { get; set; } = string.Empty;
+
+    /// <summary>True when <see cref="ValidationError"/> is non-empty.</summary>
+    public bool HasValidationError => !string.IsNullOrEmpty(this.ValidationError);
+
+    /// <summary>Localized header title for the Add/Edit form.</summary>
+    public string EditorTitle => this.IsExistingLabel
+        ? _loc.Get("EditLabelModalTitle")
+        : _loc.Get("AddNewLabelModalTitle");
+
+    /// <summary>Localized primary action button label for the Add/Edit form.</summary>
+    public string SubmitButtonText => this.IsExistingLabel
+        ? _loc.Get("SaveLabelButton")
+        : _loc.Get("AddLabelButton");
+
+    /// <summary>Replaces the current label list from server or showcase state.</summary>
+    public void ApplyLabels(IReadOnlyList<ConversationLabelItem> labels)
+    {
+        ArgumentNullException.ThrowIfNull(labels);
+
+        HashSet<Guid> validIds = [];
+        List<ConversationLabelOptionViewModel> options = new(labels.Count);
+        for (int i = 0; i < labels.Count; i++)
+        {
+            ConversationLabelItem item = labels[i];
+            _ = validIds.Add(item.LabelId);
+            options.Add(new ConversationLabelOptionViewModel(
+                item.LabelId,
+                item.Name,
+                item.ColorIndex,
+                item.SortOrder,
+                item.RoomIds,
+                _checkedFilterLabelIds.Contains(item.LabelId),
+                this.OnItemFilterChanged,
+                this.StartEditLabel,
+                this.DeleteLabelAsync));
+        }
+
+        _ = _checkedFilterLabelIds.RemoveWhere(id => !validIds.Contains(id));
+        _suppressFilterCallback = true;
+        this.Items.ReplaceAll(options);
+        _suppressFilterCallback = false;
+
+        this.HasActiveFilter = _checkedFilterLabelIds.Count > 0;
+        _onLabelsOrFiltersChanged();
+    }
+
+    /// <summary>
+    /// Returns the union of room IDs matching checked label filters, or <see langword="null"/> when no label filter is active.
+    /// </summary>
+    public HashSet<Guid>? GetActiveFilterRoomSet()
+    {
+        if (_checkedFilterLabelIds.Count == 0)
+        {
+            return null;
+        }
+
+        HashSet<Guid> matchingRooms = [];
+        for (int i = 0; i < this.Items.Count; i++)
+        {
+            ConversationLabelOptionViewModel option = this.Items[i];
+            if (!option.IsFilterChecked)
+            {
+                continue;
+            }
+
+            for (int r = 0; r < option.RoomIds.Count; r++)
+            {
+                _ = matchingRooms.Add(option.RoomIds[r]);
+            }
+        }
+
+        return matchingRooms;
+    }
+
+    /// <summary>Resolves the primary label color index for <paramref name="roomId"/> when tagged.</summary>
+    public bool TryResolvePrimaryLabel(Guid roomId, out int colorIndex)
+    {
+        for (int i = 0; i < this.Items.Count; i++)
+        {
+            ConversationLabelOptionViewModel option = this.Items[i];
+            for (int r = 0; r < option.RoomIds.Count; r++)
+            {
+                if (option.RoomIds[r] == roomId)
+                {
+                    colorIndex = option.ColorIndex;
+                    return true;
+                }
+            }
+        }
+
+        colorIndex = 0;
+        return false;
+    }
+
+    /// <summary>Refreshes localized computed properties when the app locale changes.</summary>
+    public void NotifyLocaleChanged()
+    {
+        this.OnPropertyChanged(nameof(this.ModalTitle));
+        this.OnPropertyChanged(nameof(this.ModalSubtitle));
+        this.OnPropertyChanged(nameof(this.ManageButtonLabel));
+        this.OnPropertyChanged(nameof(this.EditorTitle));
+        this.OnPropertyChanged(nameof(this.SubmitButtonText));
+    }
+
+    /// <summary>Opens the Manage Labels modal at the label list view.</summary>
+    [RelayCommand]
+    private void OpenManageModal()
+    {
+        this.IsEditing = false;
+        this.IsExistingLabel = false;
+        this.ValidationError = string.Empty;
+        this.IsModalOpen = true;
+    }
+
+    /// <summary>Closes the Manage / Add / Edit Labels modal.</summary>
+    [RelayCommand]
+    private void CloseModal()
+    {
+        this.IsModalOpen = false;
+        this.IsEditing = false;
+        this.ValidationError = string.Empty;
+    }
+
+    /// <summary>Switches to the Add New Label form.</summary>
+    [RelayCommand]
+    private void StartCreateLabel()
+    {
+        _editingLabelId = Guid.Empty;
+        this.IsExistingLabel = false;
+        this.DraftName = string.Empty;
+        this.SelectColor(0);
+        this.IsRoomPickerExpanded = false;
+        this.ValidationError = string.Empty;
+        this.RebuildRoomOptions([]);
+        this.IsEditing = true;
+        this.IsModalOpen = true;
+    }
+
+    /// <summary>Returns from Add/Edit form back to the Manage Labels list.</summary>
+    [RelayCommand]
+    private void BackToList()
+    {
+        this.IsEditing = false;
+        this.ValidationError = string.Empty;
+    }
+
+    /// <summary>Toggles the inline room selection checklist inside Add/Edit Label.</summary>
+    [RelayCommand]
+    private void ToggleRoomPicker() => this.IsRoomPickerExpanded = !this.IsRoomPickerExpanded;
+
+    /// <summary>Clears all checked sidebar label filters.</summary>
+    [RelayCommand]
+    private void ClearFilters()
+    {
+        if (_checkedFilterLabelIds.Count == 0)
+        {
+            return;
+        }
+
+        _suppressFilterCallback = true;
+        _checkedFilterLabelIds.Clear();
+        for (int i = 0; i < this.Items.Count; i++)
+        {
+            this.Items[i].IsFilterChecked = false;
+        }
+
+        _suppressFilterCallback = false;
+        this.HasActiveFilter = false;
+        _onLabelsOrFiltersChanged();
+    }
+
+    /// <summary>Validates and persists the created or edited label to the server/session.</summary>
+    [RelayCommand(AllowConcurrentExecutions = false)]
+    private async Task SaveLabelAsync(CancellationToken ct)
+    {
+        string trimmed = (this.DraftName ?? string.Empty).Trim();
+        if (string.IsNullOrEmpty(trimmed))
+        {
+            this.ValidationError = _loc.Get("LabelNameRequiredError");
+            return;
+        }
+
+        List<Guid> roomIds = [];
+        for (int i = 0; i < this.AssignableRooms.Count; i++)
+        {
+            if (this.AssignableRooms[i].IsAssigned)
+            {
+                roomIds.Add(this.AssignableRooms[i].RoomId);
+            }
+        }
+
+        int sortOrder = this.IsExistingLabel
+            ? this.FindExistingSortOrder(_editingLabelId)
+            : this.Items.Count;
+
+        (OpStatus status, ConversationLabelItem? saved) = await _session
+            .UpsertLabelAsync(
+                _editingLabelId,
+                trimmed,
+                (byte)Math.Clamp(this.SelectedColorIndex, 0, 7),
+                sortOrder,
+                roomIds,
+                ct)
+            .ConfigureAwait(true);
+
+        if (status != OpStatus.Ok || saved is null)
+        {
+            this.ValidationError = _loc.Get("LabelDuplicateOrFailedError");
+            return;
+        }
+
+        IReadOnlyList<ConversationLabelItem> reloaded = await _session.LoadLabelsAsync(ct).ConfigureAwait(true);
+        this.ApplyLabels(reloaded);
+        this.IsEditing = false;
+        this.ValidationError = string.Empty;
+    }
+
+    private void StartEditLabel(Guid labelId)
+    {
+        ConversationLabelOptionViewModel? target = null;
+        for (int i = 0; i < this.Items.Count; i++)
+        {
+            if (this.Items[i].LabelId == labelId)
+            {
+                target = this.Items[i];
+                break;
+            }
+        }
+
+        if (target is null)
+        {
+            return;
+        }
+
+        _editingLabelId = target.LabelId;
+        this.IsExistingLabel = true;
+        this.DraftName = target.Name;
+        this.SelectColor((byte)Math.Clamp(target.ColorIndex, 0, 7));
+        this.IsRoomPickerExpanded = false;
+        this.ValidationError = string.Empty;
+        this.RebuildRoomOptions(target.RoomIds);
+        this.IsEditing = true;
+        this.IsModalOpen = true;
+    }
+
+    private async Task DeleteLabelAsync(Guid labelId)
+    {
+        OpStatus status = await _session.DeleteLabelAsync(labelId).ConfigureAwait(true);
+        if (status != OpStatus.Ok)
+        {
+            return;
+        }
+
+        _ = _checkedFilterLabelIds.Remove(labelId);
+        IReadOnlyList<ConversationLabelItem> reloaded = await _session.LoadLabelsAsync().ConfigureAwait(true);
+        this.ApplyLabels(reloaded);
+    }
+
+    private void SelectColor(byte colorIndex)
+    {
+        byte clamped = Math.Min(colorIndex, (byte)7);
+        this.SelectedColorIndex = clamped;
+        for (int i = 0; i < this.ColorSwatches.Count; i++)
+        {
+            this.ColorSwatches[i].IsSelected = this.ColorSwatches[i].ColorIndex == clamped;
+        }
+    }
+
+    private void RebuildRoomOptions(IReadOnlyList<Guid> assignedRoomIds)
+    {
+        HashSet<Guid> assignedSet = [.. assignedRoomIds];
+        IReadOnlyList<ConversationRoomItem> rooms = _getRooms();
+        List<LabelRoomOptionViewModel> options = new(rooms.Count);
+        for (int i = 0; i < rooms.Count; i++)
+        {
+            ConversationRoomItem room = rooms[i];
+            options.Add(new LabelRoomOptionViewModel(
+                room.RoomId,
+                room.Title,
+                assignedSet.Contains(room.RoomId),
+                this.RefreshAssignedRooms));
+        }
+
+        this.AssignableRooms.ReplaceAll(options);
+        this.RefreshAssignedRooms();
+    }
+
+    private void RefreshAssignedRooms()
+    {
+        List<LabelRoomOptionViewModel> assigned = [];
+        for (int i = 0; i < this.AssignableRooms.Count; i++)
+        {
+            if (this.AssignableRooms[i].IsAssigned)
+            {
+                assigned.Add(this.AssignableRooms[i]);
+            }
+        }
+
+        this.AssignedRooms.ReplaceAll(assigned);
+    }
+
+    private void OnItemFilterChanged()
+    {
+        if (_suppressFilterCallback)
+        {
+            return;
+        }
+
+        _checkedFilterLabelIds.Clear();
+        for (int i = 0; i < this.Items.Count; i++)
+        {
+            if (this.Items[i].IsFilterChecked)
+            {
+                _ = _checkedFilterLabelIds.Add(this.Items[i].LabelId);
+            }
+        }
+
+        this.HasActiveFilter = _checkedFilterLabelIds.Count > 0;
+        _onLabelsOrFiltersChanged();
+    }
+
+    private int FindExistingSortOrder(Guid labelId)
+    {
+        for (int i = 0; i < this.Items.Count; i++)
+        {
+            if (this.Items[i].LabelId == labelId)
+            {
+                return this.Items[i].SortOrder;
+            }
+        }
+
+        return 0;
+    }
+}

@@ -35,19 +35,38 @@ internal static class ChatWireMapper
             Body = packet.Body,
             MentionIds = ToMemberIdList(packet.MentionIds),
             MentionAll = packet.MentionAll,
+            AttachmentObjectId = packet.AttachmentObjectId == Guid.Empty ? null : new StorageObjectId(packet.AttachmentObjectId),
         };
 
+    public static UpsertConversationLabelCommand ToUpsertConversationLabelCommand(UpsertConversationLabel packet)
+    {
+        return new UpsertConversationLabelCommand
+        {
+            LabelId = new LabelId(packet.LabelId),
+            Name = packet.Name,
+            ColorIndex = packet.ColorIndex,
+            SortOrder = packet.SortOrder,
+            RoomIds = ToTypedIds(packet.RoomIds, static g => new RoomId(g)),
+        };
+    }
+
     public static IReadOnlyList<MemberId> ToMemberIdList(Guid[]? ids)
+        => ToTypedIds(ids, static g => new MemberId(g));
+
+    public static LabelId[] ToLabelIds(Guid[]? ids)
+        => ToTypedIds(ids, static g => new LabelId(g));
+
+    private static TId[] ToTypedIds<TId>(Guid[]? ids, Func<Guid, TId> factory)
     {
         if (ids is null || ids.Length == 0)
         {
             return [];
         }
 
-        MemberId[] result = new MemberId[ids.Length];
+        TId[] result = new TId[ids.Length];
         for (int i = 0; i < ids.Length; i++)
         {
-            result[i] = new MemberId(ids[i]);
+            result[i] = factory(ids[i]);
         }
 
         return result;
@@ -79,6 +98,16 @@ internal static class ChatWireMapper
                 MentionCount = r.MentionCount,
                 UnreadCountCapped = r.UnreadCountCapped,
                 AllMentionCountCapped = r.AllMentionCountCapped,
+                AvatarObjectId = r.AvatarObjectId?.Value ?? Guid.Empty,
+                IsPinned = r.IsPinned,
+                MutedUntilUnixMs = r.MutedUntilUnixMs,
+                IsHidden = r.IsHidden,
+                MemberPermissions = r.MemberPermissions,
+                HighlightAdminMessages = r.HighlightAdminMessages,
+                AllowNewMemberHistory = r.AllowNewMemberHistory,
+                DisappearingSeconds = r.DisappearingSeconds,
+                PinnedMessageId = r.PinnedMessageId?.Value ?? Guid.Empty,
+                PinnedMessagePreview = r.PinnedMessagePreview,
             };
         }
 
@@ -109,6 +138,14 @@ internal static class ChatWireMapper
             CreatedAtUnixMs = record.CreatedAt.ToUnixTimeMilliseconds(),
             EditedAtUnixMs = record.EditedAt?.ToUnixTimeMilliseconds() ?? 0L,
             IsRecalled = record.RecalledAt is not null,
+            IsPinned = record.PinnedAt is not null,
+            AttachmentObjectId = record.RecalledAt is not null ? Guid.Empty : (record.AttachmentObjectId?.Value ?? Guid.Empty),
+            AttachmentFileName = record.RecalledAt is not null ? string.Empty : record.AttachmentFileName,
+            AttachmentContentType = record.RecalledAt is not null ? string.Empty : record.AttachmentContentType,
+            AttachmentSizeBytes = record.RecalledAt is not null ? 0L : record.AttachmentSizeBytes,
+            AttachmentWidth = record.RecalledAt is not null ? 0 : record.AttachmentWidth,
+            AttachmentHeight = record.RecalledAt is not null ? 0 : record.AttachmentHeight,
+            ExpiresAtUnixMs = record.ExpiresAt?.ToUnixTimeMilliseconds() ?? 0L,
         };
     }
 
@@ -123,6 +160,173 @@ internal static class ChatWireMapper
         for (int i = 0; i < messages.Count; i++)
         {
             wires[i] = ToWireMessage(messages[i]);
+        }
+
+        return wires;
+    }
+
+    public static ConversationLabelWire ToWireLabel(ConversationLabelRecord record)
+    {
+        Guid[] roomIds = record.RoomIds.Count == 0 ? [] : new Guid[record.RoomIds.Count];
+        for (int i = 0; i < record.RoomIds.Count; i++)
+        {
+            roomIds[i] = record.RoomIds[i].Value;
+        }
+
+        return new ConversationLabelWire
+        {
+            LabelId = record.Id.Value,
+            Name = record.Name,
+            ColorIndex = record.ColorIndex,
+            SortOrder = record.SortOrder,
+            RoomIds = roomIds,
+        };
+    }
+
+    public static ConversationLabelWire[] ToWireLabels(IReadOnlyList<ConversationLabelRecord> labels)
+    {
+        if (labels.Count == 0)
+        {
+            return [];
+        }
+
+        ConversationLabelWire[] wires = new ConversationLabelWire[labels.Count];
+        for (int i = 0; i < labels.Count; i++)
+        {
+            wires[i] = ToWireLabel(labels[i]);
+        }
+
+        return wires;
+    }
+
+    public static RoomMemberWire[] ToWireRoomMembers(IReadOnlyList<RoomMemberSummaryRecord> members)
+    {
+        if (members.Count == 0)
+        {
+            return [];
+        }
+
+        RoomMemberWire[] wires = new RoomMemberWire[members.Count];
+        for (int i = 0; i < members.Count; i++)
+        {
+            RoomMemberSummaryRecord m = members[i];
+            wires[i] = new RoomMemberWire
+            {
+                MemberId = m.MemberId.Value,
+                DisplayName = m.DisplayName,
+                Role = m.Role,
+                AvatarObjectId = m.AvatarObjectId?.Value ?? Guid.Empty,
+                JoinedAtUnixMs = m.JoinedAt.ToUnixTimeMilliseconds(),
+            };
+        }
+
+        return wires;
+    }
+
+    public static RoomBoardItemWire ToWireBoardItem(RoomBoardItemRecord item)
+        => new()
+        {
+            ItemId = item.Id.Value,
+            RoomId = item.RoomId.Value,
+            AuthorId = item.AuthorId.Value,
+            AuthorName = item.AuthorName,
+            Kind = item.Kind,
+            Title = item.Title,
+            Content = item.Content,
+            DueAtUnixMs = item.DueAt?.ToUnixTimeMilliseconds() ?? 0L,
+            IsPinned = item.IsPinned,
+            UpdatedAtUnixMs = item.UpdatedAt.ToUnixTimeMilliseconds(),
+        };
+
+    public static RoomBoardItemWire[] ToWireBoardItems(IReadOnlyList<RoomBoardItemRecord> items)
+    {
+        if (items.Count == 0)
+        {
+            return [];
+        }
+
+        RoomBoardItemWire[] wires = new RoomBoardItemWire[items.Count];
+        for (int i = 0; i < items.Count; i++)
+        {
+            wires[i] = ToWireBoardItem(items[i]);
+        }
+
+        return wires;
+    }
+
+    public static FriendContactWire[] ToWireFriends(IReadOnlyList<FriendContactRecord> friends)
+    {
+        if (friends.Count == 0)
+        {
+            return [];
+        }
+
+        FriendContactWire[] wires = new FriendContactWire[friends.Count];
+        for (int i = 0; i < friends.Count; i++)
+        {
+            FriendContactRecord f = friends[i];
+            wires[i] = new FriendContactWire
+            {
+                MemberId = f.MemberId.Value,
+                DisplayName = f.DisplayName,
+                Email = f.Email,
+                AvatarObjectId = f.AvatarObjectId?.Value ?? Guid.Empty,
+                FriendedAtUnixMs = f.FriendedAt.ToUnixTimeMilliseconds(),
+            };
+        }
+
+        return wires;
+    }
+
+    public static FriendRequestWire[] ToWireFriendRequests(IReadOnlyList<FriendRequestRecord> requests)
+    {
+        if (requests.Count == 0)
+        {
+            return [];
+        }
+
+        FriendRequestWire[] wires = new FriendRequestWire[requests.Count];
+        for (int i = 0; i < requests.Count; i++)
+        {
+            FriendRequestRecord r = requests[i];
+            wires[i] = new FriendRequestWire
+            {
+                RequestId = r.Id.Value,
+                PeerMemberId = r.PeerMemberId.Value,
+                PeerDisplayName = r.PeerDisplayName,
+                PeerEmail = r.PeerEmail,
+                PeerAvatarObjectId = r.PeerAvatarObjectId?.Value ?? Guid.Empty,
+                Greeting = r.Greeting,
+                Source = r.Source,
+                CreatedAtUnixMs = r.CreatedAt.ToUnixTimeMilliseconds(),
+            };
+        }
+
+        return wires;
+    }
+
+    public static RoomInvitationWire[] ToWireRoomInvitations(IReadOnlyList<RoomInvitationRecord> invitations)
+    {
+        if (invitations.Count == 0)
+        {
+            return [];
+        }
+
+        RoomInvitationWire[] wires = new RoomInvitationWire[invitations.Count];
+        for (int i = 0; i < invitations.Count; i++)
+        {
+            RoomInvitationRecord inv = invitations[i];
+            wires[i] = new RoomInvitationWire
+            {
+                InvitationId = inv.Id.Value,
+                RoomId = inv.RoomId.Value,
+                RoomName = inv.RoomName,
+                RoomAvatarObjectId = inv.RoomAvatarObjectId?.Value ?? Guid.Empty,
+                MemberCount = inv.MemberCount,
+                InviterMemberId = inv.InviterId.Value,
+                InviterDisplayName = inv.InviterDisplayName,
+                CreatedAtUnixMs = inv.CreatedAt.ToUnixTimeMilliseconds(),
+            };
         }
 
         return wires;

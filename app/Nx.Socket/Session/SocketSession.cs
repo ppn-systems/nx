@@ -2,10 +2,12 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Primitives;
+using Nalix.Codec.DataFrames;
 using Nalix.Codec.Pooling;
 using Nalix.SDK.Options;
 using Nalix.SDK.Transport;
@@ -25,7 +27,7 @@ namespace Nx.Socket.Session;
 public sealed partial class SocketSession : ISocketSession
 {
     private const int DefaultHelloTimeoutMs = 5_000;
-    private const int DefaultAuthTimeoutMs = 10_000;
+    private const int DefaultRequestTimeoutMs = 10_000;
 
     private readonly SocketSessionOptions _options;
     private readonly WebSocketSession _session;
@@ -87,9 +89,6 @@ public sealed partial class SocketSession : ISocketSession
 
         _session = new WebSocketSession(transportOptions, wsOptions);
     }
-
-    /// <summary>Gets a value indicating whether the underlying WebSocket is connected.</summary>
-    public bool IsConnected => _session.IsConnected;
 
     /// <summary>Gets a value indicating whether <see cref="WireHello"/> succeeded on this session.</summary>
     public bool IsNegotiated => _isNegotiated && _session.IsConnected;
@@ -181,25 +180,6 @@ public sealed partial class SocketSession : ISocketSession
         return _session.On(callback);
     }
 
-    /// <summary>Gracefully disconnects the underlying WebSocket transport.</summary>
-    public async Task DisconnectAsync()
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        await _connectGate.WaitAsync().ConfigureAwait(false);
-        try
-        {
-            await this.DisconnectCoreAsync().ConfigureAwait(false);
-        }
-        finally
-        {
-            _ = _connectGate.Release();
-        }
-    }
-
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
@@ -223,6 +203,45 @@ public sealed partial class SocketSession : ISocketSession
 
         await _session.DisposeAsync().ConfigureAwait(false);
         _connectGate.Dispose();
+    }
+
+    private async Task<OpStatus> SendMutationAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] TRequest>(
+        Action<TRequest> populate,
+        CancellationToken ct)
+        where TRequest : PacketBase<TRequest>, IPacketStaticOpcode, new()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        using PacketScope<TRequest> lease = PacketFactory<TRequest>.Acquire();
+        populate(lease.Value);
+
+        using MutationResult reply = await this
+            .RequestAsync<MutationResult>(lease.Value, DefaultRequestTimeoutMs, ct)
+            .ConfigureAwait(false);
+
+        return reply.Status;
+    }
+
+    private async Task<TResult> RequestPooledAsync<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] TRequest,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] TReply,
+        TResult>(
+        Action<TRequest> populate,
+        Func<TReply, TResult> map,
+        CancellationToken ct)
+        where TRequest : PacketBase<TRequest>, IPacketStaticOpcode, new()
+        where TReply : class, IPacket, IPacketStaticOpcode, IDisposable
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        using PacketScope<TRequest> lease = PacketFactory<TRequest>.Acquire();
+        populate(lease.Value);
+
+        using TReply reply = await this
+            .RequestAsync<TReply>(lease.Value, DefaultRequestTimeoutMs, ct)
+            .ConfigureAwait(false);
+
+        return map(reply);
     }
 
     private async Task DisconnectCoreAsync()

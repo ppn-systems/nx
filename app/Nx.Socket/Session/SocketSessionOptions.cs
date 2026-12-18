@@ -27,7 +27,7 @@ public sealed class SocketSessionOptions
     public ClientPlatform Platform { get; init; } = ClientPlatform.Unknown;
 
     /// <summary>Diagnostic client build stamp reported in <c>WireHello</c>.</summary>
-    public string Build { get; init; } = "0.1.0";
+    public string Build { get; init; } = ClientBuildInfo.Version;
 
     internal ushort? ProtocolVersionOverride { get; init; }
 }

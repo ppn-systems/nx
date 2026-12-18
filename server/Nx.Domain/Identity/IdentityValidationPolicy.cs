@@ -1,6 +1,8 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using System;
+
 namespace Nx.Domain.Identity;
 
 /// <summary>
@@ -17,6 +19,12 @@ public static class IdentityValidationPolicy
 
     /// <summary>Maximum allowed character length for a member display name.</summary>
     public const int MaxDisplayNameLength = 80;
+
+    /// <summary>Maximum allowed character length for a member bio/description.</summary>
+    public const int MaxBioDescriptionLength = 500;
+
+    /// <summary>Maximum allowed character length for a member phone number.</summary>
+    public const int MaxPhoneNumberLength = 32;
 
     /// <summary>Minimum allowed character length for a member password.</summary>
     public const int MinPasswordLength = 8;
@@ -75,6 +83,41 @@ public static class IdentityValidationPolicy
         }
 
         normalized = trimmed;
+        return true;
+    }
+
+    /// <summary>Validates optional birthday fields (<c>0/0/0</c> = unset, or a valid calendar date between 1900 and 2100).</summary>
+    public static bool IsValidBirthday(byte day, byte month, short year)
+    {
+        if (day == 0 && month == 0 && year == 0)
+        {
+            return true;
+        }
+
+        if (year is < 1900 or > 2100 || month is < 1 or > 12 || day is < 1 or > 31)
+        {
+            return false;
+        }
+
+        return day <= DateTime.DaysInMonth(year, month);
+    }
+
+    /// <summary>Normalizes and validates optional profile bio description and phone number.</summary>
+    public static bool TryNormalizeProfileDetails(
+        string? rawBioDescription,
+        string? rawPhoneNumber,
+        out string normalizedBio,
+        out string normalizedPhone)
+    {
+        normalizedBio = (rawBioDescription ?? string.Empty).Trim();
+        normalizedPhone = (rawPhoneNumber ?? string.Empty).Trim();
+        if (normalizedBio.Length > MaxBioDescriptionLength || normalizedPhone.Length > MaxPhoneNumberLength)
+        {
+            normalizedBio = string.Empty;
+            normalizedPhone = string.Empty;
+            return false;
+        }
+
         return true;
     }
 }
