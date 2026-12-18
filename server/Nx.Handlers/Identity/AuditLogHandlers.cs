@@ -21,7 +21,7 @@ using Nx.Handlers.Session;
 namespace Nx.Handlers.Identity;
 
 /// <summary>
-/// Handles organization audit log queries (<c>0x1020</c>).
+/// Handles organization audit log queries (<c>0x1030</c>).
 /// </summary>
 [PacketHandler("Nx.Identity.Audit")]
 public sealed class AuditLogHandlers
@@ -38,7 +38,7 @@ public sealed class AuditLogHandlers
         _registry = registry;
     }
 
-    /// <summary>Opcode <c>0x1020</c>. Lists one filtered, keyset-paged page of the organization audit log.</summary>
+    /// <summary>Opcode <c>0x1030</c>. Lists one filtered, keyset-paged page of the organization audit log.</summary>
     [PacketOpcode(IdentityOpCode.ListAuditLog)]
     [PacketPermission(PermissionLevel.GUEST)]
     [PacketEncryption(true)]
