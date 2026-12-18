@@ -172,9 +172,9 @@ public sealed class OmnichannelClaimRecoveryStoreIntegrationTests : IAsyncLifeti
         await _store.ReleaseUnstartedOutboundJobsAsync(s.Org, [unstarted.Id, started.Id]).ConfigureAwait(true);
 
         Assert.Equal(1, await this.ScalarAsync<short>($"SELECT state FROM omni_outbound_job WHERE id = '{unstarted.Id}';").ConfigureAwait(true));
-        Assert.Equal(0, await this.ScalarAsync<int>($"SELECT attempts FROM omni_outbound_job WHERE id = '{unstarted.Id}';").ConfigureAwait(true));
+        Assert.Equal((short)0, await this.ScalarAsync<short>($"SELECT attempts FROM omni_outbound_job WHERE id = '{unstarted.Id}';").ConfigureAwait(true));
         Assert.Equal(2, await this.ScalarAsync<short>($"SELECT state FROM omni_outbound_job WHERE id = '{started.Id}';").ConfigureAwait(true));
-        Assert.Equal(1, await this.ScalarAsync<int>($"SELECT attempts FROM omni_outbound_job WHERE id = '{started.Id}';").ConfigureAwait(true));
+        Assert.Equal((short)1, await this.ScalarAsync<short>($"SELECT attempts FROM omni_outbound_job WHERE id = '{started.Id}';").ConfigureAwait(true));
     }
 
     [Fact]
