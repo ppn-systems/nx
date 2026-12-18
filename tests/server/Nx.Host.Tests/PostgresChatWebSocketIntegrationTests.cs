@@ -17,6 +17,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
+using Nx.Host.Composition;
 using Nx.Host.Configuration;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
@@ -78,7 +79,7 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
         _runtimeDataSource = PostgresDataSourceFactory.Create(runtimeConn.ConnectionString);
 
         PostgresIdentityStore identityStore = new(_runtimeDataSource);
-        PostgresChatStore chatStore = new(_runtimeDataSource);
+        ChatStores chatStores = ChatComposition.CreateStores(_runtimeDataSource);
 
         DateTimeOffset now = DateTimeOffset.UtcNow;
         OrganizationId orgId = OrganizationId.NewVersion7();
@@ -131,8 +132,8 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
                     NullLogger<IdentitySessionService>.Instance);
                 return (service, rbac, authThrottle.ClearConnection);
             },
-            chatFactory: realtime => new ChatRoomService(
-                chatStore,
+            chatFactory: realtime => ChatComposition.CreateChatRoomService(
+                chatStores,
                 identityStore,
                 realtime,
                 TimeProvider.System,

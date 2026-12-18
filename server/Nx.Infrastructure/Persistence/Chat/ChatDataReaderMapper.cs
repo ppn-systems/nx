@@ -9,7 +9,7 @@ using Nx.Contracts.Chat;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Infrastructure.Persistence;
+namespace Nx.Infrastructure.Persistence.Chat;
 
 /// <summary>
 /// Maps <see cref="NpgsqlDataReader"/> rows into <c>Nx.Domain.Chat</c> records.
