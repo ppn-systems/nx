@@ -75,6 +75,28 @@
 0x2801 Nx.Contracts.Chat.S2C.RoomListChangedEvent | 0:RoomId:Guid | 1:ChangeKind:RoomListChangeKind | 2:LastReadSeq:Int64 | 3:MentionCount:Int32 | 4:MetadataVersion:Int32
 0x2802 Nx.Contracts.Chat.S2C.ConversationLabelsChangedEvent | 0:Labels:ConversationLabelWire[]
 0x2803 Nx.Contracts.Chat.S2C.ContactsChangedEvent | 0:ChangeKind:ContactsChangeKind | 1:SubjectId:Guid
+0x4000 Nx.Contracts.Omnichannel.C2S.StartZaloQrLogin | 
+0x4001 Nx.Contracts.Omnichannel.S2C.StartZaloQrLoginReply | 0:Status:OpStatus | 1:LoginId:Guid
+0x4002 Nx.Contracts.Omnichannel.C2S.CancelZaloQrLogin | 0:LoginId:Guid
+0x4004 Nx.Contracts.Omnichannel.C2S.ListChannelAccounts | 
+0x4005 Nx.Contracts.Omnichannel.S2C.ListChannelAccountsReply | 0:Status:OpStatus | 1:Accounts:ChannelAccountWire[]
+0x4006 Nx.Contracts.Omnichannel.C2S.DisconnectChannelAccount | 0:ChannelAccountId:Guid
+0x4008 Nx.Contracts.Omnichannel.C2S.ReconnectChannelAccount | 0:ChannelAccountId:Guid
+0x4010 Nx.Contracts.Omnichannel.C2S.SyncOmniConversations | 0:Limit:Int32
+0x4011 Nx.Contracts.Omnichannel.S2C.SyncOmniConversationsReply | 0:Status:OpStatus | 1:Conversations:OmniConversationWire[]
+0x4012 Nx.Contracts.Omnichannel.C2S.SyncOmniConversation | 0:ConversationId:Guid | 1:AfterSeq:Int64 | 2:Limit:Int32
+0x4013 Nx.Contracts.Omnichannel.S2C.SyncOmniConversationReply | 0:Status:OpStatus | 1:ConversationId:Guid | 2:HeadSeq:Int64 | 3:Limited:Boolean | 4:Messages:OmniMessageWire[]
+0x4014 Nx.Contracts.Omnichannel.C2S.SendOmniReply | 0:ConversationId:Guid | 1:ClientMessageId:Guid | 2:Body:String | 3:AttachmentObjectId:Guid
+0x4015 Nx.Contracts.Omnichannel.S2C.SendOmniReplyReply | 0:Status:OpStatus | 1:MessageId:Guid | 2:Seq:Int64 | 3:CreatedAtUnixMs:Int64
+0x4016 Nx.Contracts.Omnichannel.C2S.AddOmniInternalNote | 0:ConversationId:Guid | 1:ClientMessageId:Guid | 2:Body:String
+0x4017 Nx.Contracts.Omnichannel.S2C.AddOmniInternalNoteReply | 0:Status:OpStatus | 1:MessageId:Guid | 2:Seq:Int64 | 3:CreatedAtUnixMs:Int64
+0x4018 Nx.Contracts.Omnichannel.C2S.SetOmniConversationAssignees | 0:ConversationId:Guid | 1:AssigneeMemberIds:Guid[]
+0x401A Nx.Contracts.Omnichannel.C2S.SetOmniConversationState | 0:ConversationId:Guid | 1:State:OmniConversationState
+0x401C Nx.Contracts.Omnichannel.C2S.MarkOmniConversationRead | 0:ConversationId:Guid | 1:UpToSeq:Int64
+0x4800 Nx.Contracts.Omnichannel.S2C.ZaloQrLoginUpdatedEvent | 0:LoginId:Guid | 1:Status:ZaloQrLoginStatus | 2:QrImagePngBase64:String | 3:ExpiresAtUnixMs:Int64 | 4:ChannelAccountId:Guid | 5:DisplayName:String
+0x4801 Nx.Contracts.Omnichannel.S2C.ChannelAccountStatusChangedEvent | 0:Account:ChannelAccountWire
+0x4802 Nx.Contracts.Omnichannel.S2C.OmniMessageEvent | 0:Message:OmniMessageWire
+0x4803 Nx.Contracts.Omnichannel.S2C.OmniConversationChangedEvent | 0:Conversation:OmniConversationWire
 0x6000 Nx.Contracts.Storage.C2S.RequestObjectUpload | 0:Purpose:StorageObjectPurpose | 1:RoomId:Guid | 2:OriginalFileName:String | 3:ContentType:String | 4:SizeBytes:Int64 | 5:ImageWidth:Int32 | 6:ImageHeight:Int32
 0x6001 Nx.Contracts.Storage.S2C.RequestObjectUploadReply | 0:Status:OpStatus | 1:ObjectId:Guid | 2:SidecarBaseUrl:String | 3:PresignTicket:String | 4:ExpiresAtUnixMs:Int64
 0x6002 Nx.Contracts.Storage.C2S.CompleteObjectUpload | 0:ObjectId:Guid

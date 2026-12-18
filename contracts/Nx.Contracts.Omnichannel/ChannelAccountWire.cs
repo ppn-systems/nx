@@ -1,0 +1,42 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using Nalix.Abstractions.Serialization;
+
+namespace Nx.Contracts.Omnichannel;
+
+/// <summary>
+/// Wire summary of a connected channel account. Carries no session material, phone number, or external identifier.
+/// </summary>
+[GenerateFormatter]
+[SerializePackable(SerializeLayout.Explicit)]
+public sealed partial class ChannelAccountWire
+{
+    /// <summary>Factory method required by Nalix <c>LiteSerializer.Fill</c>.</summary>
+    public static ChannelAccountWire Create() => new();
+
+    /// <summary>Channel account identifier.</summary>
+    [SerializeOrder(0)]
+    public Guid ChannelAccountId { get; set; }
+
+    /// <summary>Channel kind.</summary>
+    [SerializeOrder(1)]
+    public ChannelKind Kind { get; set; }
+
+    /// <summary>Account display name.</summary>
+    [SerializeOrder(2)]
+    public string DisplayName { get; set; } = string.Empty;
+
+    /// <summary>Connection state.</summary>
+    [SerializeOrder(3)]
+    public ChannelAccountState State { get; set; }
+
+    /// <summary>Human-readable state reason, or empty.</summary>
+    [SerializeOrder(4)]
+    public string StateReason { get; set; } = string.Empty;
+
+    /// <summary>Last successful connection time in Unix milliseconds, or <c>0</c>.</summary>
+    [SerializeOrder(5)]
+    public long LastConnectedAtUnixMs { get; set; }
+}
