@@ -510,7 +510,7 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
             _orgA,
             new QuickReplyRecord
             {
-                Id = Guid.CreateVersion7(),
+                Id = Guid.Empty,
                 Scope = QuickReplyScope.Organization,
                 Shortcut = "chao",
                 Title = "Chào",
