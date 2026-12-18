@@ -12,23 +12,53 @@ namespace Nx.Infrastructure.Persistence;
 /// <summary>
 /// Opens a PostgreSQL connection + transaction and pins <c>nx.organization_id</c> transaction-locally
 /// so PostgreSQL <c>FORCE ROW LEVEL SECURITY</c> enforces tenant isolation at the database boundary.
+/// <para>
+/// <see cref="OpenAsync"/> pins the context with its own command and returns a ready session.
+/// <see cref="OpenDeferredAsync"/> defers the pin: the pin statement and the caller's first command travel
+/// in one <see cref="NpgsqlBatch"/> inside the session transaction, so the first query costs no extra
+/// round trip. <see cref="Connection"/> and <see cref="Transaction"/> of a deferred session throw until that
+/// first command has succeeded (fail-closed: no tenant query can run before the pin is confirmed).
+/// </para>
 /// </summary>
 internal sealed class OrganizationDbSession : IAsyncDisposable
 {
     private readonly NpgsqlConnection _connection;
     private readonly NpgsqlTransaction _transaction;
+    private readonly string _organizationText;
+    private NpgsqlBatch? _batch;
+    private bool _contextPinned;
     private bool _committed;
     private bool _disposed;
 
-    private OrganizationDbSession(NpgsqlConnection connection, NpgsqlTransaction transaction)
+    private OrganizationDbSession(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        string organizationText,
+        bool contextPinned)
     {
         _connection = connection;
         _transaction = transaction;
+        _organizationText = organizationText;
+        _contextPinned = contextPinned;
     }
 
-    public NpgsqlConnection Connection => _connection;
+    public NpgsqlConnection Connection
+    {
+        get
+        {
+            this.EnsurePinned();
+            return _connection;
+        }
+    }
 
-    public NpgsqlTransaction Transaction => _transaction;
+    public NpgsqlTransaction Transaction
+    {
+        get
+        {
+            this.EnsurePinned();
+            return _transaction;
+        }
+    }
 
     public static async Task<OrganizationDbSession> OpenAsync(
         NpgsqlDataSource dataSource,
@@ -50,7 +80,7 @@ internal sealed class OrganizationDbSession : IAsyncDisposable
             _ = cmd.Parameters.AddWithValue(organizationId.Value.ToString("D"));
             _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
 
-            return new OrganizationDbSession(connection, transaction);
+            return new OrganizationDbSession(connection, transaction, organizationId.Value.ToString("D"), contextPinned: true);
         }
         catch
         {
@@ -61,6 +91,140 @@ internal sealed class OrganizationDbSession : IAsyncDisposable
 
             await connection.DisposeAsync().ConfigureAwait(false);
             throw;
+        }
+    }
+
+    /// <summary>
+    /// Opens a connection and transaction without pinning the tenant context. The pin is sent together with the
+    /// first command created by <see cref="CreateFirstCommand"/>.
+    /// </summary>
+    public static async Task<OrganizationDbSession> OpenDeferredAsync(
+        NpgsqlDataSource dataSource,
+        OrganizationId organizationId,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(dataSource);
+        if (organizationId.IsEmpty)
+        {
+            throw new ArgumentException("OrganizationId cannot be empty when opening a tenant DB session.", nameof(organizationId));
+        }
+
+        NpgsqlConnection connection = await dataSource.OpenConnectionAsync(ct).ConfigureAwait(false);
+        NpgsqlTransaction? transaction = null;
+        try
+        {
+            transaction = await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
+            return new OrganizationDbSession(connection, transaction, organizationId.Value.ToString("D"), contextPinned: false);
+        }
+        catch
+        {
+            if (transaction is not null)
+            {
+                await transaction.DisposeAsync().ConfigureAwait(false);
+            }
+
+            await connection.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Creates the batch holding the tenant pin (command 0) and <paramref name="commandText"/> (command 1) and returns
+    /// command 1 so the caller can add parameters. Allowed once, on an unpinned deferred session.
+    /// </summary>
+    public NpgsqlBatchCommand CreateFirstCommand(string commandText)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(commandText);
+        if (_contextPinned || _batch is not null)
+        {
+            throw new InvalidOperationException("The first command can only be created once on an unpinned deferred session.");
+        }
+
+        NpgsqlBatch batch = new(_connection, _transaction);
+        NpgsqlBatchCommand pin = new(IdentitySql.SetTenantOrganizationContext);
+        _ = pin.Parameters.AddWithValue(_organizationText);
+        NpgsqlBatchCommand first = new(commandText);
+        batch.BatchCommands.Add(pin);
+        batch.BatchCommands.Add(first);
+        _batch = batch;
+        return first;
+    }
+
+    /// <summary>Executes the pin and the first command; returns the reader positioned on the caller's result set.</summary>
+    public async Task<NpgsqlDataReader> ExecuteFirstReaderAsync(CancellationToken ct = default)
+        => await this.ExecuteFirstCoreAsync(ct).ConfigureAwait(false);
+
+    /// <summary>Executes the pin and the first command; returns the first column of the first row, or <see langword="null"/>.</summary>
+    public async Task<object?> ExecuteFirstScalarAsync(CancellationToken ct = default)
+    {
+        NpgsqlDataReader reader = await this.ExecuteFirstCoreAsync(ct).ConfigureAwait(false);
+        await using (reader.ConfigureAwait(false))
+        {
+            if (!await reader.ReadAsync(ct).ConfigureAwait(false))
+            {
+                return null;
+            }
+
+            return reader.GetValue(0);
+        }
+    }
+
+    /// <summary>Executes the pin and the first command; returns the rows affected by the first command only.</summary>
+    public async Task<int> ExecuteFirstNonQueryAsync(CancellationToken ct = default)
+    {
+        NpgsqlDataReader reader = await this.ExecuteFirstCoreAsync(ct).ConfigureAwait(false);
+        await using (reader.ConfigureAwait(false))
+        {
+            while (await reader.NextResultAsync(ct).ConfigureAwait(false))
+            {
+            }
+        }
+
+        return _batch!.BatchCommands[1].RecordsAffected;
+    }
+
+    private async Task<NpgsqlDataReader> ExecuteFirstCoreAsync(CancellationToken ct)
+    {
+        if (_contextPinned || _batch is null)
+        {
+            throw new InvalidOperationException("No pending first command on this session.");
+        }
+
+        NpgsqlDataReader? reader = null;
+        try
+        {
+            reader = await _batch.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            if (!await reader.ReadAsync(ct).ConfigureAwait(false)
+                || !string.Equals(reader.GetString(0), _organizationText, StringComparison.Ordinal)
+                || await reader.ReadAsync(ct).ConfigureAwait(false))
+            {
+                throw new InvalidOperationException("Tenant context pin was not confirmed by the database.");
+            }
+
+            // Advance to the caller's result set. A command that returns no result set (UPDATE/INSERT without
+            // RETURNING) yields false here; the pin row above already proves the pin ran first in this
+            // transaction and any failure of the caller's command would have thrown.
+            _ = await reader.NextResultAsync(ct).ConfigureAwait(false);
+
+            _contextPinned = true;
+            return reader;
+        }
+        catch
+        {
+            if (reader is not null)
+            {
+                await reader.DisposeAsync().ConfigureAwait(false);
+            }
+
+            throw;
+        }
+    }
+
+    private void EnsurePinned()
+    {
+        if (!_contextPinned)
+        {
+            throw new InvalidOperationException("The tenant context is not pinned yet; run the first command through the session first.");
         }
     }
 
@@ -91,6 +255,7 @@ internal sealed class OrganizationDbSession : IAsyncDisposable
         }
         finally
         {
+            _batch?.Dispose();
             await _transaction.DisposeAsync().ConfigureAwait(false);
             await _connection.DisposeAsync().ConfigureAwait(false);
         }

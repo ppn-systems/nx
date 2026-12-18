@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using Nx.Infrastructure.Persistence;
 
 namespace Nx.Host.Configuration;
 
@@ -27,6 +28,8 @@ internal sealed class HostOptions
     public int MaxConnections { get; init; } = 4096;
 
     public string? PostgresConnectionString { get; init; }
+
+    public PostgresDataSourceOptions PostgresDataSource { get; init; } = PostgresDataSourceOptions.Default;
 
     public bool AutoMigrate { get; init; } = true;
 
@@ -83,6 +86,9 @@ internal sealed class HostOptions
             CertificatePath = ReadOptional("NX_CERT_PATH"),
             MaxConnections = maxConnections,
             PostgresConnectionString = ReadOptional("NX_POSTGRES_CONNECTION_STRING"),
+            PostgresDataSource = ParsePostgresDataSourceOptions(
+                Environment.GetEnvironmentVariable("NX_POSTGRES_MAX_AUTO_PREPARE"),
+                Environment.GetEnvironmentVariable("NX_POSTGRES_AUTO_PREPARE_MIN_USAGES")),
             AutoMigrate = autoMigrate,
             BootstrapOrganizationSlug = ReadOptional("NX_BOOTSTRAP_ORG_SLUG"),
             BootstrapOrganizationName = ReadOptional("NX_BOOTSTRAP_ORG_NAME"),
@@ -93,6 +99,28 @@ internal sealed class HostOptions
             StorageTicketSecret = ReadOptional("NX_STORAGE_TICKET_SECRET"),
             WebSocketAllowedOrigins = ParseAllowedOrigins(Environment.GetEnvironmentVariable(AllowedOriginsVariable)),
         };
+    }
+
+    /// <summary>
+    /// Parses the Npgsql auto-prepare variables. An unset, unparsable or out-of-range value keeps that property's default.
+    /// </summary>
+    internal static PostgresDataSourceOptions ParsePostgresDataSourceOptions(string? maxAutoPrepare, string? autoPrepareMinUsages)
+    {
+        int max = PostgresDataSourceOptions.Default.MaxAutoPrepare;
+        if (int.TryParse(maxAutoPrepare, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedMax)
+            && parsedMax is >= 0 and <= 1024)
+        {
+            max = parsedMax;
+        }
+
+        int minUsages = PostgresDataSourceOptions.Default.AutoPrepareMinUsages;
+        if (int.TryParse(autoPrepareMinUsages, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedMin)
+            && parsedMin is >= 2 and <= 1000)
+        {
+            minUsages = parsedMin;
+        }
+
+        return new PostgresDataSourceOptions { MaxAutoPrepare = max, AutoPrepareMinUsages = minUsages };
     }
 
     /// <summary>
