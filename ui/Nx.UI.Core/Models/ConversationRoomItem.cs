@@ -83,7 +83,7 @@ public sealed record ConversationRoomItem
     public string AssigneeName { get; init; } = string.Empty;
 
     /// <summary>Omnichannel conversation state; <c>0</c> when the room is not an omnichannel conversation.</summary>
-    public OmniConversationState OmniState { get; init; }
+    public ConversationState OmniState { get; init; }
 
     /// <summary>Unified omnichannel contact identifier, or <see cref="Guid.Empty"/>.</summary>
     public Guid OmniContactId { get; init; }

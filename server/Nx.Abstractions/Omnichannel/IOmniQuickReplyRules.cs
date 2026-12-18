@@ -5,7 +5,7 @@ namespace Nx.Abstractions.Omnichannel;
 
 /// <summary>
 /// Shortcut, template and tag-name rules shared with the client composer. The single source of truth is the
-/// <c>OmniQuickReplyTemplate</c> contract; the host composes an implementation that delegates to it, so server
+/// <c>QuickReplyTemplateRenderer</c> contract; the host composes an implementation that delegates to it, so server
 /// projects that do not reference the omnichannel contracts never duplicate the rules.
 /// </summary>
 public interface IOmniQuickReplyRules

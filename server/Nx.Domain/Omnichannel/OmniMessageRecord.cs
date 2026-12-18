@@ -22,7 +22,7 @@ public sealed record OmniMessageRecord
     public required Guid Id { get; init; }
 
     /// <summary>Message direction.</summary>
-    public required OmniMessageDirection Direction { get; init; }
+    public required MessageDirection Direction { get; init; }
 
     /// <summary>Provider message identifier, when known.</summary>
     public string? ProviderMessageId { get; init; }
@@ -49,7 +49,7 @@ public sealed record OmniMessageRecord
     public long AttachmentSizeBytes { get; init; }
 
     /// <summary>Delivery state.</summary>
-    public OmniDeliveryState DeliveryState { get; init; }
+    public DeliveryState DeliveryState { get; init; }
 
     /// <summary>UTC creation time.</summary>
     public DateTimeOffset CreatedAt { get; init; }

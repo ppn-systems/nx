@@ -96,9 +96,9 @@ public sealed partial class WorkspaceViewModel
 
             return room.OmniState switch
             {
-                OmniConversationState.Open => _loc.OmnichannelStatusOpen,
-                OmniConversationState.Pending => _loc.OmnichannelStatusPending,
-                OmniConversationState.Resolved => _loc.OmnichannelStatusResolved,
+                ConversationState.Open => _loc.OmnichannelStatusOpen,
+                ConversationState.Pending => _loc.OmnichannelStatusPending,
+                ConversationState.Resolved => _loc.OmnichannelStatusResolved,
                 _ => string.Empty,
             };
         }
@@ -453,15 +453,15 @@ public sealed partial class WorkspaceViewModel
         => _cache.FindRoom(this.ActiveRoomId)?.Section == WorkspaceSection.Omnichannel;
 
     [RelayCommand(CanExecute = nameof(CanSetOmnichannelState), AllowConcurrentExecutions = false)]
-    private Task SetOmnichannelStateOpenAsync() => this.ApplyOmnichannelStateAsync(OmniConversationState.Open);
+    private Task SetOmnichannelStateOpenAsync() => this.ApplyOmnichannelStateAsync(ConversationState.Open);
 
     [RelayCommand(CanExecute = nameof(CanSetOmnichannelState), AllowConcurrentExecutions = false)]
-    private Task SetOmnichannelStatePendingAsync() => this.ApplyOmnichannelStateAsync(OmniConversationState.Pending);
+    private Task SetOmnichannelStatePendingAsync() => this.ApplyOmnichannelStateAsync(ConversationState.Pending);
 
     [RelayCommand(CanExecute = nameof(CanSetOmnichannelState), AllowConcurrentExecutions = false)]
-    private Task SetOmnichannelStateResolvedAsync() => this.ApplyOmnichannelStateAsync(OmniConversationState.Resolved);
+    private Task SetOmnichannelStateResolvedAsync() => this.ApplyOmnichannelStateAsync(ConversationState.Resolved);
 
-    private async Task ApplyOmnichannelStateAsync(OmniConversationState state)
+    private async Task ApplyOmnichannelStateAsync(ConversationState state)
     {
         ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
         if (room is null || room.Section != WorkspaceSection.Omnichannel)

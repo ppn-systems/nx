@@ -38,13 +38,13 @@ public sealed class OmnichannelRoutingHandlers
     }
 
     /// <summary>Opcode <c>0x4020</c>. Returns the routing settings and pool of a channel account.</summary>
-    [PacketOpcode(OmnichannelOpCode.GetOmniRoutingSettings)]
+    [PacketOpcode(OmnichannelOpCode.GetRoutingSettings)]
     [PacketPermission(PermissionLevel.GUEST)]
     [PacketEncryption(true)]
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelChannelAccountManage)]
-    public async ValueTask HandleGetOmniRoutingSettingsAsync(IPacketContext<GetOmniRoutingSettings> context)
+    public async ValueTask HandleGetOmniRoutingSettingsAsync(IPacketContext<GetRoutingSettings> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
@@ -52,7 +52,7 @@ public sealed class OmnichannelRoutingHandlers
         CancellationToken ct = context.CancellationToken;
         if (!_registry.TryBuildRequestContext(context.Connection, ct, out RequestContext rc))
         {
-            await PacketReplies.ReplyAsync<GetOmniRoutingSettingsReply, OpStatus>(
+            await PacketReplies.ReplyAsync<GetRoutingSettingsReply, OpStatus>(
                 sender,
                 OpStatus.Unauthorized,
                 static (reply, status) => reply.Status = status,
@@ -61,7 +61,7 @@ public sealed class OmnichannelRoutingHandlers
         }
 
         OmniRoutingSettingsResult result = await _service.GetSettingsAsync(rc, context.Packet.ChannelAccountId, ct).ConfigureAwait(false);
-        await PacketReplies.ReplyAsync<GetOmniRoutingSettingsReply, OmniRoutingSettingsResult>(
+        await PacketReplies.ReplyAsync<GetRoutingSettingsReply, OmniRoutingSettingsResult>(
             sender,
             result,
             static (reply, state) =>
@@ -76,13 +76,13 @@ public sealed class OmnichannelRoutingHandlers
     }
 
     /// <summary>Opcode <c>0x4022</c>. Replaces the routing settings and pool of a channel account.</summary>
-    [PacketOpcode(OmnichannelOpCode.SetOmniRoutingSettings)]
+    [PacketOpcode(OmnichannelOpCode.SetRoutingSettings)]
     [PacketPermission(PermissionLevel.GUEST)]
     [PacketEncryption(true)]
     [PacketRateLimit(10, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelChannelAccountManage)]
-    public ValueTask HandleSetOmniRoutingSettingsAsync(IPacketContext<SetOmniRoutingSettings> context)
+    public ValueTask HandleSetOmniRoutingSettingsAsync(IPacketContext<SetRoutingSettings> context)
     {
         ArgumentNullException.ThrowIfNull(context);
         SetOmniRoutingSettingsCommand command = OmnichannelWireMapper.ToCommand(context.Packet.Settings, context.Packet.ApplyNewWeightsNow);
@@ -94,13 +94,13 @@ public sealed class OmnichannelRoutingHandlers
     }
 
     /// <summary>Opcode <c>0x4024</c>. Lists agent availability, presence and workload.</summary>
-    [PacketOpcode(OmnichannelOpCode.ListOmniAgentAvailability)]
+    [PacketOpcode(OmnichannelOpCode.ListAgentAvailability)]
     [PacketPermission(PermissionLevel.GUEST)]
     [PacketEncryption(true)]
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelConversationRead)]
-    public async ValueTask HandleListOmniAgentAvailabilityAsync(IPacketContext<ListOmniAgentAvailability> context)
+    public async ValueTask HandleListOmniAgentAvailabilityAsync(IPacketContext<ListAgentAvailability> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
@@ -108,7 +108,7 @@ public sealed class OmnichannelRoutingHandlers
         CancellationToken ct = context.CancellationToken;
         if (!_registry.TryBuildRequestContext(context.Connection, ct, out RequestContext rc))
         {
-            await PacketReplies.ReplyAsync<ListOmniAgentAvailabilityReply, OpStatus>(
+            await PacketReplies.ReplyAsync<ListAgentAvailabilityReply, OpStatus>(
                 sender,
                 OpStatus.Unauthorized,
                 static (reply, status) => reply.Status = status,
@@ -117,7 +117,7 @@ public sealed class OmnichannelRoutingHandlers
         }
 
         OmniAgentAvailabilityResult result = await _service.ListAvailabilityAsync(rc, ct).ConfigureAwait(false);
-        await PacketReplies.ReplyAsync<ListOmniAgentAvailabilityReply, OmniAgentAvailabilityResult>(
+        await PacketReplies.ReplyAsync<ListAgentAvailabilityReply, OmniAgentAvailabilityResult>(
             sender,
             result,
             static (reply, state) =>
@@ -129,13 +129,13 @@ public sealed class OmnichannelRoutingHandlers
     }
 
     /// <summary>Opcode <c>0x4026</c>. Sets an agent's receive status.</summary>
-    [PacketOpcode(OmnichannelOpCode.SetOmniAgentAvailability)]
+    [PacketOpcode(OmnichannelOpCode.SetAgentAvailability)]
     [PacketPermission(PermissionLevel.GUEST)]
     [PacketEncryption(true)]
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelConversationRead)]
-    public ValueTask HandleSetOmniAgentAvailabilityAsync(IPacketContext<SetOmniAgentAvailability> context)
+    public ValueTask HandleSetOmniAgentAvailabilityAsync(IPacketContext<SetAgentAvailability> context)
     {
         ArgumentNullException.ThrowIfNull(context);
         Guid memberId = context.Packet.MemberId;
@@ -148,13 +148,13 @@ public sealed class OmnichannelRoutingHandlers
     }
 
     /// <summary>Opcode <c>0x4028</c>. Takes an unassigned conversation (self-claim).</summary>
-    [PacketOpcode(OmnichannelOpCode.TakeOmniConversation)]
+    [PacketOpcode(OmnichannelOpCode.TakeConversation)]
     [PacketPermission(PermissionLevel.GUEST)]
     [PacketEncryption(true)]
     [PacketRateLimit(30, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelConversationHandle)]
-    public ValueTask HandleTakeOmniConversationAsync(IPacketContext<TakeOmniConversation> context)
+    public ValueTask HandleTakeOmniConversationAsync(IPacketContext<TakeConversation> context)
     {
         ArgumentNullException.ThrowIfNull(context);
         Guid conversationId = context.Packet.ConversationId;
@@ -166,13 +166,13 @@ public sealed class OmnichannelRoutingHandlers
     }
 
     /// <summary>Opcode <c>0x402A</c>. Restarts the weighted distribution cycle with the current weights.</summary>
-    [PacketOpcode(OmnichannelOpCode.ResetOmniRoutingCycle)]
+    [PacketOpcode(OmnichannelOpCode.ResetRoutingCycle)]
     [PacketPermission(PermissionLevel.GUEST)]
     [PacketEncryption(true)]
     [PacketRateLimit(10, 10)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OmnichannelChannelAccountManage)]
-    public ValueTask HandleResetOmniRoutingCycleAsync(IPacketContext<ResetOmniRoutingCycle> context)
+    public ValueTask HandleResetOmniRoutingCycleAsync(IPacketContext<ResetRoutingCycle> context)
     {
         ArgumentNullException.ThrowIfNull(context);
         Guid channelAccountId = context.Packet.ChannelAccountId;

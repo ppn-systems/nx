@@ -7,7 +7,7 @@ using Nx.Abstractions.Omnichannel;
 namespace Nx.Server.TestDoubles;
 
 /// <summary>
-/// Test copy of the <c>OmniQuickReplyTemplate</c> rules for projects that do not reference the omnichannel
+/// Test copy of the <c>QuickReplyTemplateRenderer</c> rules for projects that do not reference the omnichannel
 /// contracts. Production composes <c>OmniQuickReplyContractRules</c>, which delegates to the contract itself.
 /// </summary>
 public sealed class TestOmniQuickReplyRules : IOmniQuickReplyRules

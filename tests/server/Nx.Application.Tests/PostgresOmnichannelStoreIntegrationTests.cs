@@ -180,8 +180,8 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
 
         OmniMessageRecord? message = await _store.GetMessageAsync(org, result.MessageId).ConfigureAwait(true);
         Assert.NotNull(message);
-        Assert.Equal(OmniMessageDirection.Outbound, message.Direction);
-        Assert.Equal(OmniDeliveryState.Sent, message.DeliveryState);
+        Assert.Equal(MessageDirection.Outbound, message.Direction);
+        Assert.Equal(DeliveryState.Sent, message.DeliveryState);
         OmniConversationRecord? conversation = await _store.GetConversationAsync(org, result.ConversationId).ConfigureAwait(true);
         Assert.Null(conversation!.LastInboundAt);
     }
@@ -238,7 +238,7 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
         await _store.CompleteOutboundJobAsync(org, job.Id, "zalo-msg-9").ConfigureAwait(true);
 
         OmniMessageRecord? sent = await _store.GetMessageAsync(org, first.Value.MessageId).ConfigureAwait(true);
-        Assert.Equal(OmniDeliveryState.Sent, sent!.DeliveryState);
+        Assert.Equal(DeliveryState.Sent, sent!.DeliveryState);
         Assert.Equal("zalo-msg-9", sent.ProviderMessageId);
         Assert.Empty(await _store.ClaimOutboundJobsAsync(org, account, 10).ConfigureAwait(true));
     }

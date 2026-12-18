@@ -52,7 +52,7 @@ public sealed class SocketWorkspaceOmnichannelTests
             ConversationRoomItem omni = Assert.Single(rooms, r => r.Section == WorkspaceSection.Omnichannel);
             Assert.Equal(ConversationKind.ExternalCustomer, omni.Kind);
             Assert.Equal(ExternalChannelKind.ZaloPersonal, omni.ExternalChannel);
-            Assert.Equal(OmniConversationState.Open, omni.OmniState);
+            Assert.Equal(ConversationState.Open, omni.OmniState);
             Assert.Equal(s_contact, omni.OmniContactId);
             Assert.Equal(3, (await store.LoadRoomsAsync().ConfigureAwait(true)).Count);
         }
@@ -106,9 +106,9 @@ public sealed class SocketWorkspaceOmnichannelTests
         ArrangeChatRooms(socket);
         ArrangeOmniRooms(socket, Conv(s_omni, lastSeq: 3));
         _ = socket.SyncOmniConversationAsync(s_omni, 0, Arg.Any<int>(), Arg.Any<CancellationToken>())
-            .Returns(new SyncOmniConversationOutcome(OpStatus.Ok, s_omni, 3, true, [Msg(1, OmniMessageDirection.Inbound), Msg(2, OmniMessageDirection.Inbound)]));
+            .Returns(new SyncOmniConversationOutcome(OpStatus.Ok, s_omni, 3, true, [Msg(1, MessageDirection.Inbound), Msg(2, MessageDirection.Inbound)]));
         _ = socket.SyncOmniConversationAsync(s_omni, 2, Arg.Any<int>(), Arg.Any<CancellationToken>())
-            .Returns(new SyncOmniConversationOutcome(OpStatus.Ok, s_omni, 3, false, [Msg(3, OmniMessageDirection.Inbound)]));
+            .Returns(new SyncOmniConversationOutcome(OpStatus.Ok, s_omni, 3, false, [Msg(3, MessageDirection.Inbound)]));
 
         SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
         await using (session.ConfigureAwait(true))
@@ -135,9 +135,9 @@ public sealed class SocketWorkspaceOmnichannelTests
                 3,
                 false,
                 [
-                    Msg(1, OmniMessageDirection.Inbound),
-                    Msg(2, OmniMessageDirection.Outbound, s_me),
-                    Msg(3, OmniMessageDirection.InternalNote, s_me),
+                    Msg(1, MessageDirection.Inbound),
+                    Msg(2, MessageDirection.Outbound, s_me),
+                    Msg(3, MessageDirection.InternalNote, s_me),
                 ]));
 
         SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
@@ -328,10 +328,10 @@ public sealed class SocketWorkspaceOmnichannelTests
             List<ChatMessageItem> received = [];
             session.MessageReceived += received.Add;
 
-            pushMsg(Msg(4, OmniMessageDirection.Inbound));
+            pushMsg(Msg(4, MessageDirection.Inbound));
             pushMsg(new OmniMessageSnapshot(
-                Guid.NewGuid(), Guid.NewGuid(), 1, OmniMessageDirection.Inbound, Guid.Empty, Guid.Empty, "unknown", Guid.Empty,
-                string.Empty, string.Empty, 0, OmniDeliveryState.None, 1_700_000_000_000, Guid.Empty, false, OmniReaction.None, OmniReaction.None));
+                Guid.NewGuid(), Guid.NewGuid(), 1, MessageDirection.Inbound, Guid.Empty, Guid.Empty, "unknown", Guid.Empty,
+                string.Empty, string.Empty, 0, DeliveryState.None, 1_700_000_000_000, Guid.Empty, false, Reaction.None, Reaction.None));
 
             ChatMessageItem item = Assert.Single(received);
             Assert.Equal(s_omni, item.RoomId);
@@ -358,7 +358,7 @@ public sealed class SocketWorkspaceOmnichannelTests
             s_contact,
             "Khách",
             Guid.Empty,
-            OmniConversationState.Open,
+            ConversationState.Open,
             lastSeq,
             lastReadSeq,
             unread,
@@ -371,7 +371,7 @@ public sealed class SocketWorkspaceOmnichannelTests
             0,
             0);
 
-    private static OmniMessageSnapshot Msg(long seq, OmniMessageDirection direction, Guid sender = default)
+    private static OmniMessageSnapshot Msg(long seq, MessageDirection direction, Guid sender = default)
         => new(
             Guid.Parse($"01930000-0000-7000-8000-{seq + 0xe000:x12}"),
             s_omni,
@@ -384,12 +384,12 @@ public sealed class SocketWorkspaceOmnichannelTests
             string.Empty,
             string.Empty,
             0,
-            OmniDeliveryState.Sent,
+            DeliveryState.Sent,
             1_700_000_000_000 + seq,
             Guid.Empty,
             false,
-            OmniReaction.None,
-            OmniReaction.None);
+            Reaction.None,
+            Reaction.None);
 
     private static SocketWorkspaceSession CreateSession(ISocketSession socket, ILocalWorkspaceStore store)
         => new(

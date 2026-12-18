@@ -4,7 +4,7 @@
 namespace Nx.Domain.Omnichannel;
 
 /// <summary>Delivery state of an omnichannel message.</summary>
-public enum OmniDeliveryState : short
+public enum DeliveryState : short
 {
     /// <summary>Not applicable (inbound or internal note).</summary>
     None = 0,

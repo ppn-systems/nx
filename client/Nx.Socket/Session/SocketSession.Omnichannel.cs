@@ -17,7 +17,7 @@ public sealed partial class SocketSession
 {
     /// <inheritdoc />
     public Task<SyncOmniConversationsOutcome> SyncOmniConversationsAsync(int limit, CancellationToken ct = default)
-        => this.RequestPooledAsync<SyncOmniConversations, SyncOmniConversationsReply, SyncOmniConversationsOutcome>(
+        => this.RequestPooledAsync<SyncConversations, SyncConversationsReply, SyncOmniConversationsOutcome>(
             req => req.Limit = limit,
             static reply => new SyncOmniConversationsOutcome(reply.Status, CopyOmniConversations(reply.Conversations)),
             ct);
@@ -28,7 +28,7 @@ public sealed partial class SocketSession
         long afterSeq,
         int limit,
         CancellationToken ct = default)
-        => this.RequestPooledAsync<SyncOmniConversation, SyncOmniConversationReply, SyncOmniConversationOutcome>(
+        => this.RequestPooledAsync<SyncConversation, SyncConversationReply, SyncOmniConversationOutcome>(
             req =>
             {
                 req.ConversationId = conversationId;
@@ -49,7 +49,7 @@ public sealed partial class SocketSession
         Guid clientMessageId,
         string body,
         CancellationToken ct = default)
-        => this.RequestPooledAsync<SendOmniReply, SendOmniReplyReply, SendOmniMessageOutcome>(
+        => this.RequestPooledAsync<SendReply, SendReplyReply, SendOmniMessageOutcome>(
             req =>
             {
                 req.ConversationId = conversationId;
@@ -65,7 +65,7 @@ public sealed partial class SocketSession
         Guid clientMessageId,
         string body,
         CancellationToken ct = default)
-        => this.RequestPooledAsync<AddOmniInternalNote, AddOmniInternalNoteReply, SendOmniMessageOutcome>(
+        => this.RequestPooledAsync<AddInternalNote, AddInternalNoteReply, SendOmniMessageOutcome>(
             req =>
             {
                 req.ConversationId = conversationId;
@@ -88,7 +88,7 @@ public sealed partial class SocketSession
             ids[i] = assigneeMemberIds[i];
         }
 
-        return this.SendMutationAsync<SetOmniConversationAssignees>(
+        return this.SendMutationAsync<SetConversationAssignees>(
             req =>
             {
                 req.ConversationId = conversationId;
@@ -100,9 +100,9 @@ public sealed partial class SocketSession
     /// <inheritdoc />
     public Task<OpStatus> SetOmniConversationStateAsync(
         Guid conversationId,
-        OmniConversationState state,
+        ConversationState state,
         CancellationToken ct = default)
-        => this.SendMutationAsync<SetOmniConversationState>(
+        => this.SendMutationAsync<SetConversationState>(
             req =>
             {
                 req.ConversationId = conversationId;
@@ -115,7 +115,7 @@ public sealed partial class SocketSession
         Guid conversationId,
         long upToSeq,
         CancellationToken ct = default)
-        => this.SendMutationAsync<MarkOmniConversationRead>(
+        => this.SendMutationAsync<MarkConversationRead>(
             req =>
             {
                 req.ConversationId = conversationId;
@@ -127,17 +127,17 @@ public sealed partial class SocketSession
     public IDisposable SubscribeOmniMessages(Action<OmniMessageSnapshot> callback)
     {
         ArgumentNullException.ThrowIfNull(callback);
-        return this.Subscribe<OmniMessageEvent>(pkt => callback(CopyOmniMessage(pkt.Message)));
+        return this.Subscribe<ChannelMessageEvent>(pkt => callback(CopyOmniMessage(pkt.Message)));
     }
 
     /// <inheritdoc />
     public IDisposable SubscribeOmniConversationChanges(Action<OmniConversationSnapshot> callback)
     {
         ArgumentNullException.ThrowIfNull(callback);
-        return this.Subscribe<OmniConversationChangedEvent>(pkt => callback(CopyOmniConversation(pkt.Conversation)));
+        return this.Subscribe<ConversationChangedEvent>(pkt => callback(CopyOmniConversation(pkt.Conversation)));
     }
 
-    private static OmniConversationSnapshot[] CopyOmniConversations(OmniConversationWire[]? wire)
+    private static OmniConversationSnapshot[] CopyOmniConversations(ConversationWire[]? wire)
     {
         if (wire is null || wire.Length == 0)
         {
@@ -153,7 +153,7 @@ public sealed partial class SocketSession
         return result;
     }
 
-    private static OmniConversationSnapshot CopyOmniConversation(OmniConversationWire w)
+    private static OmniConversationSnapshot CopyOmniConversation(ConversationWire w)
         => new(
             w.ConversationId,
             w.ChannelAccountId,
@@ -174,7 +174,7 @@ public sealed partial class SocketSession
             w.WaitingSinceUnixMs,
             w.LastOutboundAtUnixMs);
 
-    private static OmniMessageSnapshot[] CopyOmniMessages(OmniMessageWire[]? wire)
+    private static OmniMessageSnapshot[] CopyOmniMessages(ChannelMessageWire[]? wire)
     {
         if (wire is null || wire.Length == 0)
         {
@@ -190,7 +190,7 @@ public sealed partial class SocketSession
         return result;
     }
 
-    private static OmniMessageSnapshot CopyOmniMessage(OmniMessageWire w)
+    private static OmniMessageSnapshot CopyOmniMessage(ChannelMessageWire w)
         => new(
             w.MessageId,
             w.ConversationId,

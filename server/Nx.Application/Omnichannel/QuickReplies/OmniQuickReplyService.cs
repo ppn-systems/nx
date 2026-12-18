@@ -310,7 +310,7 @@ public sealed class OmniQuickReplyService : IOmniQuickReplyService
     [SuppressMessage(
         "Design",
         "CA1031:Do not catch general exception types",
-        Justification = "Realtime push is best-effort; clients converge through ListOmniQuickReplies.")]
+        Justification = "Realtime push is best-effort; clients converge through ListQuickReplies.")]
     private async Task PublishAsync(RequestContext context, OmniQuickReplyScopeKind scope, CancellationToken ct)
     {
         try

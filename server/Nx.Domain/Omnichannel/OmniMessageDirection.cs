@@ -4,7 +4,7 @@
 namespace Nx.Domain.Omnichannel;
 
 /// <summary>Direction of an omnichannel message.</summary>
-public enum OmniMessageDirection : short
+public enum MessageDirection : short
 {
     /// <summary>Received from the external contact.</summary>
     Inbound = 1,

@@ -155,8 +155,8 @@ public sealed partial class PostgresOmnichannelStore
 
             long seq = lastSeq + 1;
             Guid messageId = Guid.CreateVersion7();
-            short direction = (short)(input.IsSelf ? OmniMessageDirection.Outbound : OmniMessageDirection.Inbound);
-            short delivery = (short)(input.IsSelf ? OmniDeliveryState.Sent : OmniDeliveryState.None);
+            short direction = (short)(input.IsSelf ? MessageDirection.Outbound : MessageDirection.Inbound);
+            short delivery = (short)(input.IsSelf ? DeliveryState.Sent : DeliveryState.None);
 
             bool created;
             using (NpgsqlCommand insert = new(OmnichannelSql.InsertProviderMessage, session.Connection, session.Transaction))

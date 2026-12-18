@@ -314,7 +314,7 @@ public sealed class OmniTagService : IOmniTagService
     [SuppressMessage(
         "Design",
         "CA1031:Do not catch general exception types",
-        Justification = "Realtime push is best-effort; clients converge through ListOmniTags.")]
+        Justification = "Realtime push is best-effort; clients converge through ListTags.")]
     private async Task PublishCatalogAsync(OrganizationId organizationId, CancellationToken ct)
     {
         try

@@ -189,7 +189,7 @@ internal sealed class OmnichannelEventRelay
         OmniMessageRecord? message = await _store
             .GetMessageBySeqAsync(organizationId, conversationId, seq, ct)
             .ConfigureAwait(false);
-        if (message is { Direction: OmniMessageDirection.Outbound })
+        if (message is { Direction: MessageDirection.Outbound })
         {
             await _realtime.PublishOmniMessageAsync(organizationId, message, ct).ConfigureAwait(false);
         }
