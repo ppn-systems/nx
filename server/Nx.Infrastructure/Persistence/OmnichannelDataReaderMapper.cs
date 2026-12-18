@@ -1,0 +1,127 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Npgsql;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Omnichannel;
+
+namespace Nx.Infrastructure.Persistence;
+
+/// <summary>
+/// Maps <see cref="NpgsqlDataReader"/> rows into <c>Nx.Domain.Omnichannel</c> records.
+/// Column order matches the column constants in <see cref="OmnichannelSql"/>.
+/// </summary>
+internal static class OmnichannelDataReaderMapper
+{
+    public static async Task<ChannelAccountRecord> ReadAccountAsync(NpgsqlDataReader reader, CancellationToken ct)
+    {
+        return new ChannelAccountRecord
+        {
+            OrganizationId = new OrganizationId(reader.GetGuid(0)),
+            Id = reader.GetGuid(1),
+            Kind = (ChannelKind)reader.GetInt16(2),
+            DisplayName = reader.GetString(3),
+            ExternalAccountUid = await reader.ReadNullableStringAsync(4, ct).ConfigureAwait(false),
+            State = (ChannelAccountState)reader.GetInt16(5),
+            StateReason = reader.GetString(6),
+            ProxyUrl = await reader.ReadNullableStringAsync(7, ct).ConfigureAwait(false),
+            CreatedByMemberId = new MemberId(reader.GetGuid(8)),
+            CreatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(9, ct).ConfigureAwait(false),
+            UpdatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(10, ct).ConfigureAwait(false),
+            LastConnectedAt = await reader.ReadNullableDateTimeOffsetAsync(11, ct).ConfigureAwait(false),
+        };
+    }
+
+    public static async Task<OmniConversationRecord> ReadConversationAsync(NpgsqlDataReader reader, CancellationToken ct)
+    {
+        return new OmniConversationRecord
+        {
+            OrganizationId = new OrganizationId(reader.GetGuid(0)),
+            Id = reader.GetGuid(1),
+            ChannelAccountId = reader.GetGuid(2),
+            ContactId = reader.GetGuid(3),
+            ProviderThreadId = reader.GetString(4),
+            State = (ConversationState)reader.GetInt16(5),
+            LastSeq = reader.GetInt64(6),
+            LastMessageAt = await reader.ReadNullableDateTimeOffsetAsync(7, ct).ConfigureAwait(false),
+            LastInboundAt = await reader.ReadNullableDateTimeOffsetAsync(8, ct).ConfigureAwait(false),
+            AssigneeMemberIds = await reader.GetFieldValueAsync<Guid[]>(9, ct).ConfigureAwait(false),
+            CreatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(10, ct).ConfigureAwait(false),
+            UpdatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(11, ct).ConfigureAwait(false),
+        };
+    }
+
+    public static async Task<OmniMessageRecord> ReadMessageAsync(NpgsqlDataReader reader, CancellationToken ct)
+    {
+        return new OmniMessageRecord
+        {
+            OrganizationId = new OrganizationId(reader.GetGuid(0)),
+            ConversationId = reader.GetGuid(1),
+            Seq = reader.GetInt64(2),
+            Id = reader.GetGuid(3),
+            Direction = (OmniMessageDirection)reader.GetInt16(4),
+            ProviderMessageId = await reader.ReadNullableStringAsync(5, ct).ConfigureAwait(false),
+            ClientMessageId = await reader.ReadNullableGuidAsync(6, ct).ConfigureAwait(false),
+            SenderMemberId = await reader.ReadNullableGuidAsync(7, ct).ConfigureAwait(false),
+            Body = reader.GetString(8),
+            AttachmentObjectId = await reader.ReadNullableGuidAsync(9, ct).ConfigureAwait(false),
+            AttachmentFileName = reader.GetString(10),
+            AttachmentContentType = reader.GetString(11),
+            AttachmentSizeBytes = reader.GetInt64(12),
+            DeliveryState = (OmniDeliveryState)reader.GetInt16(13),
+            CreatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(14, ct).ConfigureAwait(false),
+        };
+    }
+
+    public static async Task<InboundEventRecord> ReadInboundEventAsync(NpgsqlDataReader reader, CancellationToken ct)
+    {
+        return new InboundEventRecord
+        {
+            OrganizationId = new OrganizationId(reader.GetGuid(0)),
+            Id = reader.GetGuid(1),
+            ChannelAccountId = reader.GetGuid(2),
+            ProviderEventKey = reader.GetString(3),
+            PayloadJson = reader.GetString(4),
+            ReceivedAt = await reader.GetFieldValueAsync<DateTimeOffset>(5, ct).ConfigureAwait(false),
+            Attempts = reader.GetInt16(6),
+        };
+    }
+
+    public static async Task<OutboundJobRecord> ReadOutboundJobAsync(NpgsqlDataReader reader, CancellationToken ct)
+    {
+        return new OutboundJobRecord
+        {
+            OrganizationId = new OrganizationId(reader.GetGuid(0)),
+            Id = reader.GetGuid(1),
+            ChannelAccountId = reader.GetGuid(2),
+            ConversationId = reader.GetGuid(3),
+            MessageId = reader.GetGuid(4),
+            State = (OutboundJobState)reader.GetInt16(5),
+            Attempts = reader.GetInt16(6),
+            DueAt = await reader.GetFieldValueAsync<DateTimeOffset>(7, ct).ConfigureAwait(false),
+            LastError = reader.GetString(8),
+            ProviderMessageId = await reader.ReadNullableStringAsync(9, ct).ConfigureAwait(false),
+        };
+    }
+
+    public static async Task<ConnectorCommandRecord> ReadCommandAsync(NpgsqlDataReader reader, CancellationToken ct)
+    {
+        return new ConnectorCommandRecord
+        {
+            OrganizationId = new OrganizationId(reader.GetGuid(0)),
+            Id = reader.GetGuid(1),
+            ChannelKind = (ChannelKind)reader.GetInt16(2),
+            ChannelAccountId = await reader.ReadNullableGuidAsync(3, ct).ConfigureAwait(false),
+            Kind = (ConnectorCommandKind)reader.GetInt16(4),
+            State = (ConnectorCommandState)reader.GetInt16(5),
+            RequestedByMemberId = new MemberId(reader.GetGuid(6)),
+            ResultJson = reader.GetString(7),
+            CreatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(8, ct).ConfigureAwait(false),
+            UpdatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(9, ct).ConfigureAwait(false),
+            ExpiresAt = await reader.GetFieldValueAsync<DateTimeOffset>(10, ct).ConfigureAwait(false),
+        };
+    }
+}

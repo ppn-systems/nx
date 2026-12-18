@@ -1,0 +1,47 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using Nx.Domain.Identifiers;
+
+namespace Nx.Domain.Omnichannel;
+
+/// <summary>Connected external channel account (metadata only; session material is read separately).</summary>
+public sealed record ChannelAccountRecord
+{
+    /// <summary>Owning organization.</summary>
+    public required OrganizationId OrganizationId { get; init; }
+
+    /// <summary>Channel account identifier (UUIDv7).</summary>
+    public required Guid Id { get; init; }
+
+    /// <summary>Provider kind.</summary>
+    public required ChannelKind Kind { get; init; }
+
+    /// <summary>Human-readable account name.</summary>
+    public required string DisplayName { get; init; }
+
+    /// <summary>Provider-side account uid once known.</summary>
+    public string? ExternalAccountUid { get; init; }
+
+    /// <summary>Connection state.</summary>
+    public required ChannelAccountState State { get; init; }
+
+    /// <summary>Machine-readable reason for the current state.</summary>
+    public string StateReason { get; init; } = string.Empty;
+
+    /// <summary>Optional outbound proxy URL for the connector.</summary>
+    public string? ProxyUrl { get; init; }
+
+    /// <summary>Member who created the account.</summary>
+    public required MemberId CreatedByMemberId { get; init; }
+
+    /// <summary>UTC creation time.</summary>
+    public DateTimeOffset CreatedAt { get; init; }
+
+    /// <summary>UTC last update time.</summary>
+    public DateTimeOffset UpdatedAt { get; init; }
+
+    /// <summary>UTC time of the last successful connection.</summary>
+    public DateTimeOffset? LastConnectedAt { get; init; }
+}

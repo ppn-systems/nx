@@ -18,6 +18,9 @@ public sealed class SqlTenantIsolationGuardTests
         ["IdentitySql.UpsertOrganization"] = "Global allowlisted organization tenant registry table.",
         ["IdentitySql.GetOrganizationById"] = "Global allowlisted organization tenant registry table.",
         ["IdentitySql.GetOrganizationBySlug"] = "Global pre-auth organization lookup by slug.",
+        ["OmnichannelSql.ListRegisteredChannelAccounts"] = "Global omni_channel_account_registry read (ids only, no PII) so satellites can discover accounts before entering an organization session.",
+        ["OmnichannelSql.ListOrganizationIds"] = "Global organization registry read used by satellite fallback sweeps; returns ids only.",
+        ["OmnichannelSql.InsertRegistryRow"] = "Global omni_channel_account_registry insert (ids only) written in the same transaction as the tenant account row.",
     };
 
     [Fact]
