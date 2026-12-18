@@ -11,7 +11,7 @@ namespace Nx.Shell.Services;
 /// </summary>
 internal static class OmnichannelColorMapper
 {
-    private static readonly uint[] Palette =
+    private static readonly uint[] s_palette =
     [
         0xFFE53935,
         0xFF8E24AA,
@@ -24,7 +24,7 @@ internal static class OmnichannelColorMapper
     ];
 
     /// <summary>Returns the opaque ARGB value of a palette index (clamped to 0..7).</summary>
-    public static uint ToArgb(byte colorIndex) => Palette[Math.Min(colorIndex, (byte)(Palette.Length - 1))];
+    public static uint ToArgb(byte colorIndex) => s_palette[Math.Min(colorIndex, (byte)(s_palette.Length - 1))];
 
     /// <summary>Returns the palette index nearest to <paramref name="argb"/> (alpha ignored).</summary>
     public static byte ToIndex(uint argb)
@@ -34,11 +34,11 @@ internal static class OmnichannelColorMapper
         int b = (int)(argb & 0xFF);
         byte best = 0;
         long bestDistance = long.MaxValue;
-        for (int i = 0; i < Palette.Length; i++)
+        for (int i = 0; i < s_palette.Length; i++)
         {
-            long dr = r - (int)((Palette[i] >> 16) & 0xFF);
-            long dg = g - (int)((Palette[i] >> 8) & 0xFF);
-            long db = b - (int)(Palette[i] & 0xFF);
+            long dr = r - (int)((s_palette[i] >> 16) & 0xFF);
+            long dg = g - (int)((s_palette[i] >> 8) & 0xFF);
+            long db = b - (int)(s_palette[i] & 0xFF);
             long distance = (dr * dr) + (dg * dg) + (db * db);
             if (distance < bestDistance)
             {

@@ -1563,6 +1563,7 @@
                                                 <TextBlock Grid.Column="2" Text="{Binding L.QuickReplyFlyoutTitle}" FontSize="13.5" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
                                                 <Button Grid.Column="3"
                                                         Command="{Binding OpenNewQuickReplyEditorCommand}"
+                                                        IsVisible="{Binding CanHandleOmnichannel}"
                                                         ToolTip.Tip="{Binding L.OmnichannelAddQuickReplyTooltip}"
                                                         AutomationProperties.Name="{Binding L.OmnichannelAddQuickReplyTooltip}"
                                                         Width="26"
@@ -1618,6 +1619,15 @@
                                                              MinHeight="50"
                                                              FontSize="12"
                                                              Padding="8,5" />
+                                                    <CheckBox IsChecked="{Binding IsQuickReplyShared, Mode=TwoWay}"
+                                                              IsVisible="{Binding ShowQuickReplyScopeToggle}"
+                                                              Content="{Binding L.OmnichannelQuickReplySharedToggle}"
+                                                              FontSize="12" />
+                                                    <TextBlock Text="{Binding OmnichannelErrorText}"
+                                                               IsVisible="{Binding HasOmnichannelError}"
+                                                               TextWrapping="Wrap"
+                                                               FontSize="11.5"
+                                                               Foreground="{DynamicResource Nx.Danger}" />
                                                     <Grid ColumnDefinitions="*,6,*">
                                                         <Button Grid.Column="0"
                                                                 Command="{Binding CancelQuickReplyEditorCommand}"
@@ -1683,7 +1693,7 @@
                                                                                            Foreground="{DynamicResource Nx.TextMuted}" />
                                                                             </StackPanel>
                                                                         </Button>
-                                                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Top" Margin="2,2,2,0">
+                                                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Top" Margin="2,2,2,0" IsVisible="{Binding CanModify}">
                                                                             <Button Command="{Binding EditCommand}"
                                                                                     ToolTip.Tip="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.OmnichannelEditQuickReplyTooltip}"
                                                                                     Width="22"

@@ -589,9 +589,11 @@ public sealed partial class WorkspaceViewModel
         }
 
         this.CanManageActiveRoom = this.IsGroupOrChannel && callerIsAdmin;
-        this.CanEditActiveRoomInfo = !this.IsGroupOrChannel
-            || callerIsAdmin
-            || (room.MemberPermissions & RoomMemberPermissions.ChangeNameAndAvatar) != 0;
+        this.CanEditActiveRoomInfo = room.Section == WorkspaceSection.Omnichannel
+            ? this.CanEditCustomerInfo
+            : !this.IsGroupOrChannel
+                || callerIsAdmin
+                || (room.MemberPermissions & RoomMemberPermissions.ChangeNameAndAvatar) != 0;
 
         int memberCount = Math.Max(room.MemberCount, members.Count);
         this.ActiveRoomMemberCountText = _loc.FormatMemberCount(memberCount);
