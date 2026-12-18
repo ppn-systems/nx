@@ -43,6 +43,7 @@ internal static class Startup
         Func<IOmnichannelRealtimeNotifier, IOmnichannelService>? omnichannelFactory = null,
         Func<IOmnichannelRealtimeNotifier, IOmniPresence, IOmniRoutingService>? omniRoutingFactory = null,
         IOmniAudienceResolver? omniAudienceResolver = null,
+        IPushDeviceService? pushDeviceService = null,
         IAuditLogService? auditLogService = null)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -82,6 +83,7 @@ internal static class Startup
             omniRoutingService,
             realtimePublisher,
             configureExtraHandlers,
+            pushDeviceService,
             auditLogService);
 
         return new HostRuntime
@@ -107,6 +109,7 @@ internal static class Startup
         IOmniRoutingService? omniRoutingService,
         RealtimePublisher? realtimePublisher,
         Action<INetworkApplicationBuilder>? configureExtraHandlers,
+        IPushDeviceService? pushDeviceService,
         IAuditLogService? auditLogService)
     {
         string normalizedPath = HostOptions.NormalizeWebSocketPath(options.WebSocketPath);
@@ -131,6 +134,11 @@ internal static class Startup
         if (identityService is not null && realtimePublisher is not null)
         {
             _ = builder.MapHandlers(() => new IdentityHandlers(identityService, registry, realtimePublisher, chatService));
+        }
+
+        if (pushDeviceService is not null)
+        {
+            _ = builder.MapHandlers(() => new PushDeviceHandlers(pushDeviceService, registry));
         }
 
         if (rbacService is not null)

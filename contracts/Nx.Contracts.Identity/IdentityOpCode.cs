@@ -72,6 +72,15 @@ public static class IdentityOpCode
     /// <summary>Server reply carrying the updated member profile.</summary>
     public const ushort UpdateOwnProfileReply = 0x101D;
 
+    /// <summary>Authenticated request registering the caller's push token for the current device session.</summary>
+    public const ushort RegisterPushDevice = 0x1020;
+
+    /// <summary>Server reply carrying the registered push device identifier.</summary>
+    public const ushort RegisterPushDeviceReply = 0x1021;
+
+    /// <summary>Authenticated request unregistering one of the caller's push devices.</summary>
+    public const ushort UnregisterPushDevice = 0x1022;
+
     /// <summary>Client request listing the organization audit log (requires <c>compliance.audit.read</c>).</summary>
     public const ushort ListAuditLog = 0x1030;
 

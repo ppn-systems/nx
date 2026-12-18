@@ -1,0 +1,48 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Contracts.Identity;
+
+namespace Nx.UI.Core.Abstractions;
+
+/// <summary>
+/// Platform source of the push token for this device (FCM on Android, APNs device token on iOS).
+/// Desktop heads use <see cref="NullPushTokenSource"/> until desktop push is added.
+/// </summary>
+public interface IPushTokenSource
+{
+    /// <summary>Delivery provider the token belongs to.</summary>
+    PushDeviceProvider Provider { get; }
+
+    /// <summary>Client platform of this device.</summary>
+    PushDevicePlatform Platform { get; }
+
+    /// <summary>Gets the current token, or <see langword="null"/> when none is available (unsupported, denied, or offline).</summary>
+    ValueTask<string?> GetTokenAsync(CancellationToken ct = default);
+
+    /// <summary>Raised when the platform rotates the token. The argument is the new token.</summary>
+    event EventHandler<string>? TokenChanged;
+}
+
+/// <summary>No-op <see cref="IPushTokenSource"/> that never yields a token.</summary>
+public sealed class NullPushTokenSource : IPushTokenSource
+{
+    /// <inheritdoc />
+    public PushDeviceProvider Provider => PushDeviceProvider.Fcm;
+
+    /// <inheritdoc />
+    public PushDevicePlatform Platform => PushDevicePlatform.Windows;
+
+    /// <inheritdoc />
+    public event EventHandler<string>? TokenChanged
+    {
+        add { }
+        remove { }
+    }
+
+    /// <inheritdoc />
+    public ValueTask<string?> GetTokenAsync(CancellationToken ct = default) => ValueTask.FromResult<string?>(null);
+}

@@ -32,6 +32,7 @@ public sealed class MemberAccountService : IMemberAccountService
     private readonly ISessionRealtimeControl _realtimeControl;
     private readonly IStorageObjectStore? _storageStore;
     private readonly TimeProvider _timeProvider;
+    private readonly IPushDeviceRegistry? _pushDevices;
 
     /// <summary>Initializes a new <see cref="MemberAccountService"/>.</summary>
     public MemberAccountService(
@@ -41,7 +42,8 @@ public sealed class MemberAccountService : IMemberAccountService
         IDeviceSessionStore sessionStore,
         ISessionRealtimeControl realtimeControl,
         TimeProvider timeProvider,
-        IStorageObjectStore? storageStore = null)
+        IStorageObjectStore? storageStore = null,
+        IPushDeviceRegistry? pushDevices = null)
     {
         ArgumentNullException.ThrowIfNull(memberDirectory);
         ArgumentNullException.ThrowIfNull(credentialStore);
@@ -49,6 +51,7 @@ public sealed class MemberAccountService : IMemberAccountService
         ArgumentNullException.ThrowIfNull(sessionStore);
         ArgumentNullException.ThrowIfNull(realtimeControl);
         ArgumentNullException.ThrowIfNull(timeProvider);
+        _pushDevices = pushDevices;
 
         _memberDirectory = memberDirectory;
         _credentialStore = credentialStore;
@@ -204,6 +207,13 @@ public sealed class MemberAccountService : IMemberAccountService
 
             for (int i = 0; i < revokedSessions.Count; i++)
             {
+                if (_pushDevices is not null)
+                {
+                    _ = await _pushDevices
+                        .InvalidateDevicesForSessionAsync(context.OrganizationId, revokedSessions[i].Value, ct)
+                        .ConfigureAwait(false);
+                }
+
                 await _realtimeControl
                     .DisconnectDeviceSessionAsync(
                         context.OrganizationId,

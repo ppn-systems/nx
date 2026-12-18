@@ -10,7 +10,9 @@ using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Chat;
+using Nx.Shell.Push;
 using Nx.Socket.Identity;
+using Nx.Socket.Session;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.LocalStore;
 using Nx.UI.Core.Localization;
@@ -22,7 +24,7 @@ namespace Nx.Shell.Services;
 /// <summary>
 /// Live <see cref="IWorkspaceSession"/> wrapping a key-pinned <see cref="ISocketSession"/> over Nalix WebSocket.
 /// </summary>
-public sealed partial class SocketWorkspaceSession : IWorkspaceSession
+public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushRegistrationWorkspaceSession
 {
     private const int CachedMessageLimit = 200;
 
@@ -38,6 +40,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession
     private readonly IDisposable _omniMessagesSub;
     private readonly IDisposable _omniConversationsSub;
     private readonly ConcurrentDictionary<Guid, ConversationRoomItem> _omniRooms = new();
+    private readonly PushRegistrationCoordinator? _push;
     private bool _disposed;
 
     /// <summary>Initializes a new <see cref="SocketWorkspaceSession"/>.</summary>
@@ -67,6 +70,20 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession
         _contactsSub = _socket.SubscribeContactsChanged(this.OnContactsPush);
         _omniMessagesSub = _socket.SubscribeOmniMessages(this.OnOmniMessagePush);
         _omniConversationsSub = _socket.SubscribeOmniConversationChanges(this.OnOmniConversationPush);
+
+        // Push registration starts only now, after authentication; it never blocks and never throws into the UI.
+        if (PushRegistrationHost.IsActive && socket is SocketSession liveSocket)
+        {
+            _push = new PushRegistrationCoordinator(
+                PushRegistrationHost.TokenSource,
+                new PushDeviceSocketClient(liveSocket),
+                PushRegistrationHost.DeviceIds,
+                account.ScopeKey,
+                PushRegistrationHost.AppId,
+                _loc.ActiveCulture.Name,
+                _time);
+            _push.Start();
+        }
     }
 
     /// <inheritdoc />
@@ -454,6 +471,10 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession
     }
 
     /// <inheritdoc />
+    public Task UnregisterPushAsync(CancellationToken ct = default)
+        => _push is null ? Task.CompletedTask : _push.SignOutAsync(ct);
+
+    /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
         if (_disposed)
@@ -469,6 +490,11 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession
         _omniMessagesSub.Dispose();
         _omniConversationsSub.Dispose();
         _objectTransfer.Dispose();
+        if (_push is not null)
+        {
+            await _push.DisposeAsync().ConfigureAwait(false);
+        }
+
         await _socket.DisposeAsync().ConfigureAwait(false);
 
         Task pending;
