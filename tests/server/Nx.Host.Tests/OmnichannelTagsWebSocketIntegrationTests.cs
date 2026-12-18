@@ -137,7 +137,13 @@ public sealed class OmnichannelTagsWebSocketIntegrationTests : IAsyncLifetime
                 notifier,
                 _time,
                 NullLogger<OmnichannelService>.Instance,
-                routingStore),
+                new RoutingStores
+                {
+                    Settings = routingStore,
+                    Availability = routingStore,
+                    AutoAssign = routingStore,
+                    Queue = routingStore,
+                }),
             omniTagFactory: notifier => new TagService(
                 tagStore,
                 _omniStore,

@@ -22,10 +22,10 @@ namespace Nx.Application.Storage;
 public sealed class MediaAccess
 {
     private readonly IMediaObjectStore _media;
-    private readonly IRoutingStore? _routing;
+    private readonly IRoutingSettingsStore? _routing;
 
     /// <summary>Initializes a new <see cref="MediaAccess"/>.</summary>
-    public MediaAccess(IMediaObjectStore media, IRoutingStore? routing = null)
+    public MediaAccess(IMediaObjectStore media, IRoutingSettingsStore? routing = null)
     {
         ArgumentNullException.ThrowIfNull(media);
         _media = media;

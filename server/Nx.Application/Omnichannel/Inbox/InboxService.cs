@@ -53,7 +53,7 @@ public sealed class InboxService : IInboxService
 
     private readonly IInboxQueryStore _inbox;
     private readonly IConversationStore _conversations;
-    private readonly IRoutingStore _routing;
+    private readonly IRoutingSettingsStore _routing;
     private readonly IMemberDirectoryReader _members;
     private readonly IOmnichannelRealtimeNotifier _realtime;
     private readonly TimeProvider _time;
@@ -63,7 +63,7 @@ public sealed class InboxService : IInboxService
     public InboxService(
         IInboxQueryStore inbox,
         IConversationStore conversations,
-        IRoutingStore routing,
+        IRoutingSettingsStore routing,
         IMemberDirectoryReader members,
         IOmnichannelRealtimeNotifier realtime,
         TimeProvider time,

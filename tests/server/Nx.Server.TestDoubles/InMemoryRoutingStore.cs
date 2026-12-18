@@ -15,10 +15,10 @@ using Nx.Domain.Omnichannel.Routing;
 namespace Nx.Server.TestDoubles;
 
 /// <summary>
-/// In-memory <see cref="IRoutingStore"/> over an <see cref="InMemoryOmnichannelStore"/>. A single lock plays the
+/// In-memory routing ports (settings, availability, auto-assign, queue) over an <see cref="InMemoryOmnichannelStore"/>. A single lock plays the
 /// role of the PostgreSQL advisory lock, so concurrent assignments are serialized exactly like on one node.
 /// </summary>
-public sealed class InMemoryRoutingStore : IRoutingStore
+public sealed class InMemoryRoutingStore : IRoutingSettingsStore, IAgentAvailabilityStore, IAutoAssignStore, IRoutingQueueStore
 {
     private readonly System.Threading.Lock _gate = new();
     private readonly InMemoryOmnichannelStore _conversations;

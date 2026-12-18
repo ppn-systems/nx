@@ -37,7 +37,7 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
     private PostgresOmnichannelTestStores? _stores;
     private PostgresInboxQueryStore? _query;
     private PostgresTagStore? _tags;
-    private PostgresRoutingStore? _routing;
+    private PostgresRoutingSettingsStore? _routing;
 
     public async Task InitializeAsync()
     {
@@ -67,7 +67,7 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
         _stores = new PostgresOmnichannelTestStores(_runtimeDataSource);
         _query = new PostgresInboxQueryStore(_runtimeDataSource);
         _tags = new PostgresTagStore(_runtimeDataSource);
-        _routing = new PostgresRoutingStore(_runtimeDataSource);
+        _routing = new PostgresRoutingSettingsStore(_runtimeDataSource);
     }
 
     public async Task DisposeAsync()

@@ -1,0 +1,108 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Npgsql;
+using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Contracts.Omnichannel;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Omnichannel.Routing;
+
+namespace Nx.Infrastructure.Persistence.Omnichannel;
+
+/// <summary>
+/// PostgreSQL implementation of <see cref="IAgentAvailabilityStore"/>: hand-written AOT-safe Npgsql commands under
+/// forced row-level security.
+/// </summary>
+public sealed class PostgresAgentAvailabilityStore : IAgentAvailabilityStore
+{
+    private readonly NpgsqlDataSource _dataSource;
+    private readonly TimeProvider _timeProvider;
+
+    /// <summary>Initializes a new <see cref="PostgresAgentAvailabilityStore"/>.</summary>
+    public PostgresAgentAvailabilityStore(NpgsqlDataSource dataSource, TimeProvider? timeProvider = null)
+    {
+        ArgumentNullException.ThrowIfNull(dataSource);
+        _dataSource = dataSource;
+        _timeProvider = timeProvider ?? TimeProvider.System;
+    }
+
+    /// <inheritdoc />
+    public async Task<AgentAvailability> GetAvailabilityAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+    {
+        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(RoutingSql.GetAvailability, session.Connection, session.Transaction);
+            RoutingSessionQueries.Add(cmd, organizationId.Value);
+            RoutingSessionQueries.Add(cmd, memberId.Value);
+            object? scalar = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
+            return scalar is short value ? (AgentAvailability)value : AgentAvailability.Available;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task SetAvailabilityAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        AgentAvailability availability,
+        MemberId updatedBy,
+        CancellationToken ct = default)
+    {
+        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            await RoutingSessionQueries.ExecuteAsync(
+                session,
+                RoutingSql.UpsertAvailability,
+                ct,
+                organizationId.Value,
+                memberId.Value,
+                (short)availability,
+                _timeProvider.GetUtcNow(),
+                updatedBy.Value).ConfigureAwait(false);
+            await session.CommitAsync(ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<AgentStatus>> ListAvailabilityAsync(OrganizationId organizationId, CancellationToken ct = default)
+    {
+        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(RoutingSql.ListAvailability, session.Connection, session.Transaction);
+            RoutingSessionQueries.Add(cmd, organizationId.Value);
+
+            List<AgentStatus> rows = [];
+            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    rows.Add(new AgentStatus(reader.GetGuid(0), (AgentAvailability)(byte)reader.GetInt16(1)));
+                }
+            }
+
+            return rows;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<AgentLoad>> GetLoadsAsync(
+        OrganizationId organizationId,
+        IReadOnlyList<Guid> memberIds,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(memberIds);
+
+        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            return await RoutingSessionQueries.ReadLoadsAsync(session, organizationId, memberIds, ct).ConfigureAwait(false);
+        }
+    }
+}

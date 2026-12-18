@@ -45,6 +45,20 @@ internal static class OmnichannelComposition
         };
     }
 
+    /// <summary>Creates the routing persistence ports backed by one PostgreSQL data source.</summary>
+    internal static RoutingStores CreateRoutingStores(NpgsqlDataSource dataSource)
+    {
+        ArgumentNullException.ThrowIfNull(dataSource);
+
+        return new RoutingStores
+        {
+            Settings = new PostgresRoutingSettingsStore(dataSource),
+            Availability = new PostgresAgentAvailabilityStore(dataSource),
+            AutoAssign = new PostgresAutoAssignStore(dataSource),
+            Queue = new PostgresRoutingQueueStore(dataSource),
+        };
+    }
+
     /// <summary>Creates the omnichannel service facade and its injected collaborator graph from the store ports they use.</summary>
     internal static OmnichannelService CreateOmnichannelService(
         OmnichannelStores stores,
@@ -52,11 +66,11 @@ internal static class OmnichannelComposition
         IOmnichannelRealtimeNotifier realtime,
         TimeProvider time,
         ILogger<OmnichannelService> logger,
-        IRoutingStore? routing = null)
+        RoutingStores? routing = null)
     {
         ArgumentNullException.ThrowIfNull(stores);
 
-        CallerAccessGuard guard = new(memberDirectory, stores.Conversations, routing);
+        CallerAccessGuard guard = new(memberDirectory, stores.Conversations, routing?.Settings);
         ConversationEventPublisher publisher = new(stores.Conversations, realtime, logger);
 
         ChannelAccountService accounts = new(stores.Accounts, stores.Commands, guard, time, logger);
@@ -68,7 +82,7 @@ internal static class OmnichannelComposition
             stores.OutboundMessages,
             stores.Media,
             stores.Accounts,
-            routing,
+            routing?.AutoAssign,
             guard,
             publisher,
             logger);
@@ -87,7 +101,7 @@ internal static class OmnichannelComposition
     /// <summary>Creates the routing service.</summary>
     internal static RoutingService CreateRoutingService(
         OmnichannelStores stores,
-        IRoutingStore routing,
+        RoutingStores routing,
         IMemberDirectoryReader members,
         IOmnichannelRealtimeNotifier realtime,
         IAgentPresence presence,
@@ -97,22 +111,41 @@ internal static class OmnichannelComposition
         ArgumentNullException.ThrowIfNull(stores);
         ArgumentNullException.ThrowIfNull(loggerFactory);
 
-        return new RoutingService(
-            stores.Accounts,
+        ILogger<RoutingService> logger = loggerFactory.CreateLogger<RoutingService>();
+        RoutingAccessGuard guard = new(members);
+        RoutingEventPublisher events = new(stores.Conversations, realtime, logger);
+
+        RoutingEngine engine = new(
             stores.Conversations,
-            routing,
+            routing.Settings,
+            routing.Availability,
+            routing.AutoAssign,
+            routing.Queue,
             members,
-            realtime,
             presence,
+            events,
             time,
-            loggerFactory.CreateLogger<RoutingService>());
+            logger);
+        RoutingSettingsService settings = new(stores.Accounts, routing.Settings, members, guard, events);
+        AgentAvailabilityService availability = new(
+            stores.Accounts,
+            routing.Settings,
+            routing.Availability,
+            members,
+            presence,
+            engine,
+            guard,
+            events);
+        ConversationTakeService take = new(stores.Conversations, routing.Settings, routing.AutoAssign, guard, events);
+
+        return new RoutingService(settings, availability, take, engine);
     }
 
     /// <summary>Creates the tag service.</summary>
     internal static TagService CreateTagService(
         OmnichannelStores stores,
         ITagStore tags,
-        IRoutingStore routing,
+        RoutingStores routing,
         IMemberDirectoryReader members,
         IOmnichannelRealtimeNotifier realtime,
         TimeProvider time,
@@ -124,7 +157,7 @@ internal static class OmnichannelComposition
         return new TagService(
             tags,
             stores.Conversations,
-            routing,
+            routing.Settings,
             members,
             realtime,
             time,
@@ -157,7 +190,7 @@ internal static class OmnichannelComposition
     internal static InboxService CreateInboxService(
         OmnichannelStores stores,
         IInboxQueryStore inbox,
-        IRoutingStore routing,
+        RoutingStores routing,
         IMemberDirectoryReader members,
         IOmnichannelRealtimeNotifier realtime,
         TimeProvider time,
@@ -169,7 +202,7 @@ internal static class OmnichannelComposition
         return new InboxService(
             inbox,
             stores.Conversations,
-            routing,
+            routing.Settings,
             members,
             realtime,
             time,
@@ -177,18 +210,18 @@ internal static class OmnichannelComposition
     }
 
     /// <summary>Creates the realtime audience resolver.</summary>
-    internal static AudienceResolver CreateAudienceResolver(OmnichannelStores stores, IRoutingStore routing)
+    internal static AudienceResolver CreateAudienceResolver(OmnichannelStores stores, RoutingStores routing)
     {
         ArgumentNullException.ThrowIfNull(stores);
 
-        return new AudienceResolver(stores.Conversations, routing);
+        return new AudienceResolver(stores.Conversations, routing.Settings);
     }
 
     /// <summary>Creates the storage media-access policy for omnichannel media.</summary>
-    internal static MediaAccess CreateMediaAccess(OmnichannelStores stores, IRoutingStore routing)
+    internal static MediaAccess CreateMediaAccess(OmnichannelStores stores, RoutingStores routing)
     {
         ArgumentNullException.ThrowIfNull(stores);
 
-        return new MediaAccess(stores.Media, routing);
+        return new MediaAccess(stores.Media, routing.Settings);
     }
 }
