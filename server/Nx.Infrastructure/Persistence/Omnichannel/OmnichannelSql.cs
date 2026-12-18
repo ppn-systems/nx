@@ -430,6 +430,7 @@ internal static class OmnichannelSql
         WHERE m.organization_id = $1 AND m.id = $2;
         """;
 
+    // A failure may only be reported for a job that is still claimed; a Sent, Failed or requeued job is left untouched.
     internal const string FailOutboundJob = """
         UPDATE omni_outbound_job
         SET state = CASE WHEN $4::timestamptz IS NULL THEN 4 ELSE 1 END,
@@ -438,7 +439,7 @@ internal static class OmnichannelSql
             claimed_at = NULL,
             send_started_at = NULL,
             updated_at = now()
-        WHERE organization_id = $1 AND id = $2
+        WHERE organization_id = $1 AND id = $2 AND state = 2
         RETURNING message_id, state, kind;
         """;
 

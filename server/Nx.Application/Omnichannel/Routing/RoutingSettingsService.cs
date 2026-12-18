@@ -22,6 +22,9 @@ namespace Nx.Application.Omnichannel.Routing;
 public sealed class RoutingSettingsService : IRoutingSettingsService
 {
     private const int MaxAgents = 200;
+
+    /// <summary>Maximum working-day windows (seven days with up to four windows each); a default the owner may change.</summary>
+    private const int MaxWorkingDays = 28;
     private const int MaxWeight = 100;
     private const int MaxEscalationMinutes = 7 * 24 * 60;
     private const int MaxEscalationAgents = 10;
@@ -152,6 +155,7 @@ public sealed class RoutingSettingsService : IRoutingSettingsService
             || s.EscalateUnreadAfterMinutes is < 0 or > MaxEscalationMinutes
             || s.EscalationMaxExtraAgents is < 0 or > MaxEscalationAgents
             || s.UtcOffsetMinutes is < -720 or > 840
+            || s.WorkingDays.Count > MaxWorkingDays
             || command.Agents.Count > MaxAgents)
         {
             return OpStatus.Invalid;

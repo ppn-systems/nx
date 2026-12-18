@@ -32,6 +32,9 @@ public static class IdentityValidationPolicy
     /// <summary>Maximum stored character length for a device name.</summary>
     public const int MaxDeviceNameLength = 80;
 
+    /// <summary>Maximum normalized character length of an email address (RFC 5321 path limit; default, the owner may change it).</summary>
+    public const int MaxEmailLength = 254;
+
     /// <summary>Minimum allowed character length for a member password.</summary>
     public const int MinPasswordLength = 8;
 

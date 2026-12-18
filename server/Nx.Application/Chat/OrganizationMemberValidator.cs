@@ -8,6 +8,7 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
+using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 
@@ -42,6 +43,11 @@ internal static class OrganizationMemberValidator
         bool rejectInactiveTargets,
         CancellationToken ct)
     {
+        if (candidateIds.Count > ChatDomainPolicy.MaxMemberIdsPerRequest)
+        {
+            return (OpStatus.Invalid, []);
+        }
+
         List<MemberId> activeIds = new(candidateIds.Count);
         HashSet<MemberId> seen = [];
 
@@ -88,6 +94,11 @@ internal static class OrganizationMemberValidator
         IReadOnlyDictionary<MemberId, MemberStatus> knownStatuses,
         bool rejectInactiveTargets)
     {
+        if (candidateIds.Count > ChatDomainPolicy.MaxMemberIdsPerRequest)
+        {
+            return (OpStatus.Invalid, []);
+        }
+
         List<MemberId> activeIds = new(candidateIds.Count);
         HashSet<MemberId> seen = [];
 
