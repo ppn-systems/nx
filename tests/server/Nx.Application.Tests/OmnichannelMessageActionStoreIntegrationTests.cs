@@ -219,7 +219,12 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
         await _stores!.OutboundJobs.CompleteOutboundJobAsync(s.Org, sendJob.Id, "prov-out-1", "cli-out-1").ConfigureAwait(true);
         EnqueueActionResult recall = (await _stores.MessageActions.EnqueueRecallAsync(s.Org, s.ConversationId, reply.MessageId, MemberId.NewVersion7(), DateTimeOffset.UtcNow).ConfigureAwait(true))!.Value;
 
+        IReadOnlyList<OutboundJobRecord> claimed = await _stores.OutboundJobs.ClaimOutboundJobsAsync(s.Org, s.AccountId, 10).ConfigureAwait(true);
+        _ = Assert.Single(claimed, j => j.Id == recall.JobId);
+
         await _stores.OutboundJobs.FailOutboundJobAsync(s.Org, recall.JobId, "zalo_api_error", null).ConfigureAwait(true);
+
+        Assert.Equal(4, await this.ScalarAsync<short>($"SELECT state FROM omni_outbound_job WHERE id = '{recall.JobId}';").ConfigureAwait(true));
 
         Assert.Equal(DeliveryState.Sent, (await _stores.Messages.GetMessageAsync(s.Org, reply.MessageId).ConfigureAwait(true))!.DeliveryState);
     }

@@ -26,6 +26,11 @@ public static class EmailAddressNormalizer
         }
 
         string candidate = rawEmail.Trim().Normalize(NormalizationForm.FormC).ToLowerInvariant();
+        if (candidate.Length > IdentityValidationPolicy.MaxEmailLength)
+        {
+            return false;
+        }
+
         int atIndex = candidate.IndexOf('@', StringComparison.Ordinal);
         if (atIndex <= 0 || atIndex == candidate.Length - 1)
         {

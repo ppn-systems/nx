@@ -183,6 +183,11 @@ public sealed class RoomPreferenceService : IRoomPreferenceService
         int limit,
         CancellationToken ct = default)
     {
+        if ((query ?? string.Empty).Trim().Length > ChatDomainPolicy.MaxSearchQueryLength)
+        {
+            return (OpStatus.Invalid, []);
+        }
+
         RoomAccessCheck access = await CallerRoomAccessGuard
             .RequireRoomMemberAsync(_memberDirectory, _roomStore, context, roomId, ct: ct)
             .ConfigureAwait(false);

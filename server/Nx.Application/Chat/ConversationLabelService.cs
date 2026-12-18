@@ -85,6 +85,11 @@ public sealed class ConversationLabelService : IConversationLabelService
             return new UpsertConversationLabelResult(OpStatus.Invalid, null);
         }
 
+        if (command.RoomIds.Count > ChatDomainPolicy.MaxRoomsPerLabel)
+        {
+            return new UpsertConversationLabelResult(OpStatus.Invalid, null);
+        }
+
         bool isCreate = command.LabelId.IsEmpty;
         LabelId labelId = isCreate ? LabelId.NewVersion7() : command.LabelId;
         List<RoomId> distinctRooms = DeduplicateIds(command.RoomIds, static id => id.IsEmpty);
@@ -155,7 +160,7 @@ public sealed class ConversationLabelService : IConversationLabelService
     {
         ArgumentNullException.ThrowIfNull(labelIds);
 
-        if (roomId.IsEmpty)
+        if (roomId.IsEmpty || labelIds.Count > ChatDomainPolicy.MaxLabelsPerMember)
         {
             return OpStatus.Invalid;
         }

@@ -1,0 +1,226 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Npgsql;
+using Nx.Contracts.Omnichannel;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Omnichannel;
+using Nx.Infrastructure.Migrations;
+using Nx.Infrastructure.Persistence;
+using Testcontainers.PostgreSql;
+using Xunit;
+
+namespace Nx.Application.Tests;
+
+/// <summary><c>FailOutboundJob</c> only applies to a job that is still claimed (real PostgreSQL, forced RLS).</summary>
+[Trait("Category", "Integration")]
+public sealed class OmnichannelOutboundFailGuardStoreIntegrationTests : IAsyncLifetime
+{
+    private static readonly TimeSpan s_zero = TimeSpan.Zero;
+
+    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder()
+        .WithImage("postgres:17-alpine")
+        .Build();
+
+    private NpgsqlDataSource? _adminDataSource;
+    private NpgsqlDataSource? _runtimeDataSource;
+    private PostgresOmnichannelTestStores? _stores;
+
+    public async Task InitializeAsync()
+    {
+        await _postgres.StartAsync().ConfigureAwait(false);
+        string adminConnStr = _postgres.GetConnectionString();
+        _adminDataSource = PostgresDataSourceFactory.Create(adminConnStr);
+        await SqlMigrationRunner.MigrateAsync(_adminDataSource).ConfigureAwait(false);
+        await this.ExecAsync(
+            """
+            DO $$
+            BEGIN
+                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nx_runtime') THEN
+                    CREATE USER nx_runtime WITH PASSWORD 'nx_runtime_test' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app;
+                END IF;
+            END
+            $$;
+            """).ConfigureAwait(false);
+        NpgsqlConnectionStringBuilder runtime = new(adminConnStr) { Username = "nx_runtime", Password = "nx_runtime_test" };
+        _runtimeDataSource = PostgresDataSourceFactory.Create(runtime.ConnectionString);
+        _stores = new PostgresOmnichannelTestStores(_runtimeDataSource);
+    }
+
+    public async Task DisposeAsync()
+    {
+        if (_runtimeDataSource is not null)
+        {
+            await _runtimeDataSource.DisposeAsync().ConfigureAwait(false);
+        }
+
+        if (_adminDataSource is not null)
+        {
+            await _adminDataSource.DisposeAsync().ConfigureAwait(false);
+        }
+
+        await _postgres.DisposeAsync().ConfigureAwait(false);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FailOutboundJob_OnSentJob_IsNoOp(bool withRetry)
+    {
+        Seeded s = await this.SeedConversationAsync("sent").ConfigureAwait(true);
+        (AppendOutboundResult reply, OutboundJobRecord job) = await this.ReplyAndClaimAsync(s).ConfigureAwait(true);
+        await _stores!.OutboundJobs.CompleteOutboundJobAsync(s.Org, job.Id, "prov-1", "cli-1").ConfigureAwait(true);
+        DateTime dueBefore = await this.ScalarAsync<DateTime>($"SELECT due_at FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true);
+        DateTime updatedBefore = await this.ScalarAsync<DateTime>($"SELECT updated_at FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true);
+
+        DateTimeOffset? retryAt = withRetry ? DateTimeOffset.UtcNow.AddSeconds(30) : null;
+        await _stores.OutboundJobs.FailOutboundJobAsync(s.Org, job.Id, "zalo_api_error", retryAt).ConfigureAwait(true);
+
+        Assert.Equal(3, await this.ScalarAsync<short>($"SELECT state FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true));
+        Assert.Equal(string.Empty, await this.ScalarAsync<string>($"SELECT last_error FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true));
+        Assert.Equal("prov-1", await this.ScalarAsync<string>($"SELECT provider_message_id FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true));
+        Assert.Equal(dueBefore, await this.ScalarAsync<DateTime>($"SELECT due_at FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true));
+        Assert.Equal(updatedBefore, await this.ScalarAsync<DateTime>($"SELECT updated_at FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true));
+        Assert.Equal(DeliveryState.Sent, (await _stores.Messages.GetMessageAsync(s.Org, reply.MessageId).ConfigureAwait(true))!.DeliveryState);
+        Assert.Empty(await _stores.OutboundJobs.ClaimOutboundJobsAsync(s.Org, s.AccountId, 10).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task FailOutboundJob_OnSweepFailedJob_DoesNotResurrect()
+    {
+        Seeded s = await this.SeedConversationAsync("swept").ConfigureAwait(true);
+        (AppendOutboundResult reply, OutboundJobRecord job) = await this.ReplyAndClaimAsync(s).ConfigureAwait(true);
+        Assert.True(await _stores!.OutboundJobs.MarkOutboundSendStartedAsync(s.Org, job.Id).ConfigureAwait(true));
+        _ = await _stores.OutboundJobs.ReclaimStaleOutboundJobsAsync(s.Org, s.AccountId, s_zero, s_zero, 4).ConfigureAwait(true);
+        Assert.Equal(4, await this.ScalarAsync<short>($"SELECT state FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true));
+
+        await _stores.OutboundJobs.FailOutboundJobAsync(s.Org, job.Id, "zalo_api_error", DateTimeOffset.UtcNow.AddSeconds(30)).ConfigureAwait(true);
+
+        Assert.Equal(4, await this.ScalarAsync<short>($"SELECT state FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true));
+        Assert.Equal("send_outcome_unknown", await this.ScalarAsync<string>($"SELECT last_error FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true));
+        Assert.Empty(await _stores.OutboundJobs.ClaimOutboundJobsAsync(s.Org, s.AccountId, 10).ConfigureAwait(true));
+        Assert.Equal(DeliveryState.Failed, (await _stores.Messages.GetMessageAsync(s.Org, reply.MessageId).ConfigureAwait(true))!.DeliveryState);
+    }
+
+    [Fact]
+    public async Task FailOutboundJob_OnRequeuedJob_IsNoOp()
+    {
+        Seeded s = await this.SeedConversationAsync("requeued").ConfigureAwait(true);
+        (_, OutboundJobRecord job) = await this.ReplyAndClaimAsync(s).ConfigureAwait(true);
+        _ = await _stores!.OutboundJobs.ReclaimStaleOutboundJobsAsync(s.Org, s.AccountId, s_zero, s_zero, 4).ConfigureAwait(true);
+        Assert.Equal(1, await this.ScalarAsync<short>($"SELECT state FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true));
+
+        await _stores.OutboundJobs.FailOutboundJobAsync(s.Org, job.Id, "zalo_api_error", null).ConfigureAwait(true);
+
+        Assert.Equal(1, await this.ScalarAsync<short>($"SELECT state FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true));
+        Assert.Equal("lease_expired", await this.ScalarAsync<string>($"SELECT last_error FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true));
+        OutboundJobRecord again = Assert.Single(await _stores.OutboundJobs.ClaimOutboundJobsAsync(s.Org, s.AccountId, 10).ConfigureAwait(true));
+        Assert.Equal(job.Id, again.Id);
+        Assert.Equal(2, again.Attempts);
+    }
+
+    [Fact]
+    public async Task FailOutboundJob_OnClaimedJob_Permanent_FailsJobAndMessage()
+    {
+        Seeded s = await this.SeedConversationAsync("permanent").ConfigureAwait(true);
+        (AppendOutboundResult reply, OutboundJobRecord job) = await this.ReplyAndClaimAsync(s).ConfigureAwait(true);
+
+        await _stores!.OutboundJobs.FailOutboundJobAsync(s.Org, job.Id, "zalo_api_error", null).ConfigureAwait(true);
+
+        Assert.Equal(4, await this.ScalarAsync<short>($"SELECT state FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true));
+        Assert.Equal("zalo_api_error", await this.ScalarAsync<string>($"SELECT last_error FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true));
+        Assert.Equal(DeliveryState.Failed, (await _stores.Messages.GetMessageAsync(s.Org, reply.MessageId).ConfigureAwait(true))!.DeliveryState);
+    }
+
+    [Fact]
+    public async Task FailOutboundJob_OnClaimedJob_WithRetry_RequeuesWithDueAt()
+    {
+        Seeded s = await this.SeedConversationAsync("retry").ConfigureAwait(true);
+        (_, OutboundJobRecord job) = await this.ReplyAndClaimAsync(s).ConfigureAwait(true);
+        DateTimeOffset retryAt = new(DateTimeOffset.UtcNow.AddMinutes(5).UtcDateTime.Ticks / TimeSpan.TicksPerSecond * TimeSpan.TicksPerSecond, TimeSpan.Zero);
+
+        await _stores!.OutboundJobs.FailOutboundJobAsync(s.Org, job.Id, "transport_error", retryAt).ConfigureAwait(true);
+
+        Assert.Equal(1, await this.ScalarAsync<short>($"SELECT state FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true));
+        Assert.Equal(retryAt.UtcDateTime, await this.ScalarAsync<DateTime>($"SELECT due_at FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true));
+        Assert.True(await this.ScalarAsync<bool>($"SELECT claimed_at IS NULL FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task FailOutboundJob_AsOtherOrganization_IsNoOp()
+    {
+        Seeded a = await this.SeedConversationAsync("iso-a").ConfigureAwait(true);
+        Seeded b = await this.SeedConversationAsync("iso-b").ConfigureAwait(true);
+        (_, OutboundJobRecord jobA) = await this.ReplyAndClaimAsync(a).ConfigureAwait(true);
+
+        await _stores!.OutboundJobs.FailOutboundJobAsync(b.Org, jobA.Id, "zalo_api_error", null).ConfigureAwait(true);
+
+        Assert.Equal(2, await this.ScalarAsync<short>($"SELECT state FROM omni_outbound_job WHERE id = '{jobA.Id}';").ConfigureAwait(true));
+    }
+
+    private static InboundMessageInput Inbound(Guid account, string providerId, string cliId, string body)
+        => new()
+        {
+            ChannelAccountId = account,
+            ProviderThreadId = "thread-1",
+            ProviderUserId = "user-1",
+            DisplayName = "Khách",
+            ProviderMessageId = providerId,
+            ProviderCliMessageId = cliId,
+            Body = body,
+            SentAt = new DateTimeOffset(2026, 12, 18, 8, 0, 0, TimeSpan.Zero),
+        };
+
+    private async Task<(AppendOutboundResult Reply, OutboundJobRecord Job)> ReplyAndClaimAsync(Seeded s)
+    {
+        AppendOutboundResult reply = (await _stores!.OutboundMessages.AppendOutboundMessageAsync(
+            s.Org, s.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "trả lời", null).ConfigureAwait(false))!.Value;
+        IReadOnlyList<OutboundJobRecord> claimed = await _stores.OutboundJobs.ClaimOutboundJobsAsync(s.Org, s.AccountId, 50).ConfigureAwait(false);
+        OutboundJobRecord job = Assert.Single(claimed, j => j.Id == reply.JobId);
+        return (reply, job);
+    }
+
+    private async Task<Seeded> SeedConversationAsync(string slug)
+    {
+        OrganizationId org = OrganizationId.NewVersion7();
+        await this.ExecAsync($"INSERT INTO organization (id, slug, name, status) VALUES ('{org.Value}', '{slug}-{org.Value:N}', 'Org {slug}', 1);").ConfigureAwait(false);
+        Guid accountId = Guid.CreateVersion7();
+        _ = await _stores!.Accounts.UpsertChannelAccountAsync(new ChannelAccountRecord
+        {
+            OrganizationId = org,
+            Id = accountId,
+            Kind = ChannelKind.ZaloPersonal,
+            DisplayName = "Zalo CSKH",
+            ExternalAccountUid = "uid-account",
+            State = ChannelAccountState.Active,
+            CreatedByMemberId = MemberId.NewVersion7(),
+        }).ConfigureAwait(false);
+        ApplyInboundResult inbound = await _stores.InboundMessages.ApplyInboundMessageAsync(org, Inbound(accountId, "prov-in-1", "cli-in-1", "xin chào")).ConfigureAwait(false);
+        return new Seeded(org, accountId, inbound.ConversationId, inbound.MessageId);
+    }
+
+    private async Task ExecAsync(string sql)
+    {
+        NpgsqlConnection conn = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(false);
+        await using (conn.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(sql, conn);
+            _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
+        }
+    }
+
+    private async Task<T> ScalarAsync<T>(string sql)
+    {
+        NpgsqlConnection conn = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(false);
+        await using (conn.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(sql, conn);
+            return (T)(await cmd.ExecuteScalarAsync().ConfigureAwait(false))!;
+        }
+    }
+
+    private sealed record Seeded(OrganizationId Org, Guid AccountId, Guid ConversationId, Guid InboundMessageId);
+}
