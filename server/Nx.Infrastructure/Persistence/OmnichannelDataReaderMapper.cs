@@ -36,6 +36,9 @@ internal static class OmnichannelDataReaderMapper
     }
 
     public static async Task<OmniConversationRecord> ReadConversationAsync(NpgsqlDataReader reader, CancellationToken ct)
+        => await ReadConversationAsync(reader, 12, ct).ConfigureAwait(false);
+
+    public static async Task<OmniConversationRecord> ReadConversationAsync(NpgsqlDataReader reader, int routingOrdinal, CancellationToken ct)
     {
         return new OmniConversationRecord
         {
@@ -51,12 +54,15 @@ internal static class OmnichannelDataReaderMapper
             AssigneeMemberIds = await reader.GetFieldValueAsync<Guid[]>(9, ct).ConfigureAwait(false),
             CreatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(10, ct).ConfigureAwait(false),
             UpdatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(11, ct).ConfigureAwait(false),
+            WaitingSince = await reader.ReadNullableDateTimeOffsetAsync(routingOrdinal, ct).ConfigureAwait(false),
+            PreviousAssigneeMemberIds = await reader.GetFieldValueAsync<Guid[]>(routingOrdinal + 1, ct).ConfigureAwait(false),
+            EscalationCount = reader.GetInt32(routingOrdinal + 2),
         };
     }
 
     public static async Task<OmniConversationSummary> ReadSummaryAsync(NpgsqlDataReader reader, CancellationToken ct)
     {
-        OmniConversationRecord conversation = await ReadConversationAsync(reader, ct).ConfigureAwait(false);
+        OmniConversationRecord conversation = await ReadConversationAsync(reader, 17, ct).ConfigureAwait(false);
         return new OmniConversationSummary
         {
             Conversation = conversation,

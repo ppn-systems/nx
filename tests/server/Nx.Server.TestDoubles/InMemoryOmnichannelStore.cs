@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Persistence;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Routing;
 
 namespace Nx.Server.TestDoubles;
 
@@ -27,6 +28,9 @@ public sealed class InMemoryOmnichannelStore : IOmnichannelStore
     private readonly Dictionary<(OrganizationId OrgId, Guid Id), ConnectorCommandRecord> _commands = [];
     private readonly List<OutboundJobRecord> _jobs = [];
     private readonly List<(InboundEventRecord Event, bool Processed)> _inboundEvents = [];
+
+    /// <summary>Gets or sets the in-memory routing store used to evaluate inbox visibility modes in list queries.</summary>
+    public InMemoryOmniRoutingStore? Routing { get; set; }
 
     /// <summary>Gets a snapshot of every outbound job created through the store.</summary>
     public IReadOnlyList<OutboundJobRecord> OutboundJobs
@@ -300,6 +304,7 @@ public sealed class InMemoryOmnichannelStore : IOmnichannelStore
                 LastSeq = seq,
                 LastMessageAt = input.SentAt,
                 LastInboundAt = input.SentAt,
+                WaitingSince = conversation.WaitingSince ?? input.SentAt,
             };
             return Task.FromResult(new ApplyInboundResult(true, conversation.Id, seq, message.Id));
         }
@@ -400,6 +405,7 @@ public sealed class InMemoryOmnichannelStore : IOmnichannelStore
         OrganizationId organizationId,
         MemberId memberId,
         int limit,
+        bool applyVisibility = false,
         CancellationToken ct = default)
     {
         _ = ct;
@@ -409,6 +415,7 @@ public sealed class InMemoryOmnichannelStore : IOmnichannelStore
             [
                 .. _conversations.Values
                     .Where(c => c.OrganizationId == organizationId)
+                    .Where(c => !applyVisibility || this.IsVisible(c, memberId))
                     .OrderByDescending(static c => c.LastMessageAt)
                     .Take(limit)
                     .Select(c => this.Summarize(c, memberId)),
@@ -470,7 +477,11 @@ public sealed class InMemoryOmnichannelStore : IOmnichannelStore
                 return Task.FromResult(false);
             }
 
-            _conversations[(organizationId, conversationId)] = conversation with { AssigneeMemberIds = [.. assigneeMemberIds] };
+            _conversations[(organizationId, conversationId)] = conversation with
+            {
+                AssigneeMemberIds = [.. assigneeMemberIds],
+                PreviousAssigneeMemberIds = conversation.AssigneeMemberIds.Count > 0 ? conversation.AssigneeMemberIds : conversation.PreviousAssigneeMemberIds,
+            };
             return Task.FromResult(true);
         }
     }
@@ -574,6 +585,36 @@ public sealed class InMemoryOmnichannelStore : IOmnichannelStore
         };
     }
 
+    internal IReadOnlyList<OmniConversationRecord> SnapshotConversations(OrganizationId organizationId)
+    {
+        lock (_gate)
+        {
+            return [.. _conversations.Values.Where(c => c.OrganizationId == organizationId)];
+        }
+    }
+
+    internal T WithLock<T>(Func<Dictionary<(OrganizationId OrgId, Guid Id), OmniConversationRecord>, T> action)
+    {
+        lock (_gate)
+        {
+            return action(_conversations);
+        }
+    }
+
+    internal IReadOnlyDictionary<(OrganizationId OrgId, Guid ConversationId, MemberId MemberId), long> ReadsSnapshot()
+    {
+        lock (_gate)
+        {
+            return new Dictionary<(OrganizationId OrgId, Guid ConversationId, MemberId MemberId), long>(_reads);
+        }
+    }
+
+    private bool IsVisible(OmniConversationRecord conversation, MemberId memberId)
+    {
+        VisibilityMode mode = this.Routing?.VisibilityOf(conversation.OrganizationId, conversation.ChannelAccountId) ?? VisibilityMode.All;
+        return OmniVisibilityPolicy.CanSee(mode, false, conversation.AssigneeMemberIds, memberId.Value);
+    }
+
     private AppendOutboundResult? Append(
         OrganizationId organizationId,
         Guid conversationId,
@@ -613,7 +654,12 @@ public sealed class InMemoryOmnichannelStore : IOmnichannelStore
                 CreatedAt = now,
             };
             list.Add(message);
-            _conversations[(organizationId, conversationId)] = conversation with { LastSeq = seq, LastMessageAt = now };
+            _conversations[(organizationId, conversationId)] = conversation with
+            {
+                LastSeq = seq,
+                LastMessageAt = now,
+                WaitingSince = direction == OmniMessageDirection.Outbound ? null : conversation.WaitingSince,
+            };
 
             Guid? jobId = null;
             if (direction == OmniMessageDirection.Outbound)

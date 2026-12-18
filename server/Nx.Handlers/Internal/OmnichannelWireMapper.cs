@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using Nx.Abstractions.Omnichannel;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Routing;
 using WireChannelAccountState = Nx.Contracts.Omnichannel.ChannelAccountState;
 using WireChannelKind = Nx.Contracts.Omnichannel.ChannelKind;
 using WireDeliveryState = Nx.Contracts.Omnichannel.OmniDeliveryState;
@@ -200,4 +201,110 @@ internal static class OmnichannelWireMapper
 
         return result;
     }
+
+    public static OmniRoutingSettingsWire ToWire(RoutingSettings settings, IReadOnlyList<RoutingAgent> agents)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(agents);
+
+        OmniWorkingDayWire[] days = new OmniWorkingDayWire[settings.WorkingDays.Count];
+        for (int i = 0; i < days.Length; i++)
+        {
+            WorkingDay day = settings.WorkingDays[i];
+            days[i] = new OmniWorkingDayWire { DayOfWeek = day.DayOfWeek, StartMinute = day.StartMinute, EndMinute = day.EndMinute };
+        }
+
+        OmniRoutingAgentWire[] pool = new OmniRoutingAgentWire[agents.Count];
+        for (int i = 0; i < pool.Length; i++)
+        {
+            pool[i] = new OmniRoutingAgentWire { MemberId = agents[i].MemberId, Weight = agents[i].Weight, SortOrder = agents[i].SortOrder };
+        }
+
+        return new OmniRoutingSettingsWire
+        {
+            ChannelAccountId = settings.ChannelAccountId,
+            Mode = (OmniRoutingMode)(byte)settings.Mode,
+            OnlinePolicy = (OmniOnlinePolicy)(byte)settings.OnlinePolicy,
+            Visibility = (OmniVisibilityMode)(byte)settings.Visibility,
+            ShuffleEachCycle = settings.ShuffleEachCycle,
+            AutoAssignFirstReplier = settings.AutoAssignFirstReplier,
+            MaxUnrepliedPerAgent = settings.MaxUnrepliedPerAgent,
+            KeepReturningCustomerAgent = settings.KeepReturningCustomerAgent,
+            EscalateUnreadAfterMinutes = settings.EscalateUnreadAfterMinutes,
+            EscalationMaxExtraAgents = settings.EscalationMaxExtraAgents,
+            UseWorkingHours = settings.UseWorkingHours,
+            UtcOffsetMinutes = settings.UtcOffsetMinutes,
+            WorkingDays = days,
+            OffHoursPolicy = (OmniOffHoursPolicy)(byte)settings.OffHoursPolicy,
+            Agents = pool,
+        };
+    }
+
+    /// <summary>Maps wire settings to a domain command; a wire weight of <c>0</c> means the default weight <c>1</c>.</summary>
+    public static SetOmniRoutingSettingsCommand ToCommand(OmniRoutingSettingsWire? wire, bool applyNewWeightsNow)
+    {
+        if (wire is null)
+        {
+            // An empty channel account id fails validation with OpStatus.Invalid.
+            return new SetOmniRoutingSettingsCommand(RoutingSettings.CreateDefault(Guid.Empty), [], false);
+        }
+
+        OmniWorkingDayWire[] wireDays = wire.WorkingDays ?? [];
+        List<WorkingDay> days = new(wireDays.Length);
+        for (int i = 0; i < wireDays.Length; i++)
+        {
+            days.Add(new WorkingDay(wireDays[i].DayOfWeek, wireDays[i].StartMinute, wireDays[i].EndMinute));
+        }
+
+        OmniRoutingAgentWire[] wireAgents = wire.Agents ?? [];
+        List<RoutingAgent> agents = new(wireAgents.Length);
+        for (int i = 0; i < wireAgents.Length; i++)
+        {
+            int weight = wireAgents[i].Weight == 0 ? 1 : wireAgents[i].Weight;
+            agents.Add(new RoutingAgent(wireAgents[i].MemberId, weight, wireAgents[i].SortOrder));
+        }
+
+        RoutingSettings settings = new()
+        {
+            ChannelAccountId = wire.ChannelAccountId,
+            Mode = (RoutingMode)(byte)wire.Mode,
+            OnlinePolicy = (OnlinePolicy)(byte)wire.OnlinePolicy,
+            Visibility = (VisibilityMode)(byte)wire.Visibility,
+            ShuffleEachCycle = wire.ShuffleEachCycle,
+            AutoAssignFirstReplier = wire.AutoAssignFirstReplier,
+            MaxUnrepliedPerAgent = wire.MaxUnrepliedPerAgent,
+            KeepReturningCustomerAgent = wire.KeepReturningCustomerAgent,
+            EscalateUnreadAfterMinutes = wire.EscalateUnreadAfterMinutes,
+            EscalationMaxExtraAgents = wire.EscalationMaxExtraAgents,
+            UseWorkingHours = wire.UseWorkingHours,
+            UtcOffsetMinutes = wire.UtcOffsetMinutes,
+            WorkingDays = days,
+            OffHoursPolicy = (OffHoursPolicy)(byte)wire.OffHoursPolicy,
+        };
+        return new SetOmniRoutingSettingsCommand(settings, agents, applyNewWeightsNow);
+    }
+
+    public static OmniAgentAvailabilityWire ToWire(OmniAgentAvailabilityRow row)
+        => new()
+        {
+            MemberId = row.MemberId,
+            Availability = (OmniAgentAvailability)(byte)row.Availability,
+            IsOnline = row.IsOnline,
+            OpenAssigned = row.OpenAssigned,
+            Unreplied = row.Unreplied,
+        };
+
+    public static OmniAgentAvailabilityWire[] ToWire(IReadOnlyList<OmniAgentAvailabilityRow> rows)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        OmniAgentAvailabilityWire[] result = new OmniAgentAvailabilityWire[rows.Count];
+        for (int i = 0; i < result.Length; i++)
+        {
+            result[i] = ToWire(rows[i]);
+        }
+
+        return result;
+    }
+
+    public static AgentAvailability ToDomain(OmniAgentAvailability availability) => (AgentAvailability)(byte)availability;
 }

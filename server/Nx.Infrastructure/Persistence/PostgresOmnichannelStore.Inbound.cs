@@ -203,6 +203,7 @@ public sealed partial class PostgresOmnichannelStore
                 Add(update, sentAt);
                 Add(update, !input.IsSelf);
                 Add(update, now);
+                Add(update, input.IsSelf);
                 _ = await update.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 

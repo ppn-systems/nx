@@ -8,6 +8,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Networking;
+using Nalix.Abstractions.Networking.Packets;
 using Nalix.Codec.Pooling;
 using Nalix.Runtime.Extensions;
 using Nx.Abstractions.Omnichannel;
@@ -21,6 +22,7 @@ using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Routing;
 using Nx.Handlers.Internal;
 using Nx.Handlers.Session;
 
@@ -32,13 +34,15 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
     private readonly IConnectionBroadcaster _broadcaster;
     private readonly IConnectionGroupRegistry _groups;
     private readonly ConnectionRegistry _registry;
+    private readonly IOmniAudienceResolver? _audienceResolver;
     private readonly ConcurrentDictionary<(OrganizationId OrganizationId, RoomId RoomId), RoomSerialDispatcher> _roomDispatchers = new();
 
     public RealtimePublisher(
         IConnectionHub hub,
         IConnectionBroadcaster broadcaster,
         IConnectionGroupRegistry groups,
-        ConnectionRegistry registry)
+        ConnectionRegistry registry,
+        IOmniAudienceResolver? audienceResolver = null)
     {
         ArgumentNullException.ThrowIfNull(hub);
         ArgumentNullException.ThrowIfNull(broadcaster);
@@ -48,6 +52,7 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
         _broadcaster = broadcaster;
         _groups = groups;
         _registry = registry;
+        _audienceResolver = audienceResolver;
     }
 
     public async Task JoinAuthenticatedGroupsAsync(
@@ -71,6 +76,10 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
             && principal.Permissions.HasPermission(Permissions.OmnichannelConversationRead))
         {
             await _groups.AddToGroupAsync(FormatOmnichannelGroup(organizationId), connection, ct).ConfigureAwait(false);
+            if (principal.Permissions.HasPermission(Permissions.OmnichannelConversationAssign))
+            {
+                await _groups.AddToGroupAsync(FormatOmnichannelManagerGroup(organizationId), connection, ct).ConfigureAwait(false);
+            }
         }
     }
 
@@ -316,6 +325,16 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
                     await _groups.RemoveFromGroupAsync(FormatOmnichannelGroup(organizationId), connection, ct).ConfigureAwait(false);
                 }
 
+                if (permissions.HasPermission(Permissions.OmnichannelConversationRead)
+                    && permissions.HasPermission(Permissions.OmnichannelConversationAssign))
+                {
+                    await _groups.AddToGroupAsync(FormatOmnichannelManagerGroup(organizationId), connection, ct).ConfigureAwait(false);
+                }
+                else
+                {
+                    await _groups.RemoveFromGroupAsync(FormatOmnichannelManagerGroup(organizationId), connection, ct).ConfigureAwait(false);
+                }
+
                 using PacketScope<MemberPermissionsChanged> lease = PacketFactory<MemberPermissionsChanged>.Acquire();
                 lease.Value.RoleSlugs = roleSlugs;
                 lease.Value.EffectivePermissions = effectivePermissions;
@@ -342,11 +361,10 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
 
         try
         {
+            OmniAudience audience = await this.ResolveAudienceAsync(organizationId, message.ConversationId, ct).ConfigureAwait(false);
             using PacketScope<OmniMessageEvent> lease = PacketFactory<OmniMessageEvent>.Acquire();
             lease.Value.Message = OmnichannelWireMapper.ToWire(message);
-            await _broadcaster
-                .MulticastAsync(_groups, FormatOmnichannelGroup(organizationId), lease.Value, true, ct)
-                .ConfigureAwait(false);
+            await this.FanOutOmniAsync(organizationId, audience, lease.Value, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -367,8 +385,53 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
 
         try
         {
+            OmniAudience audience = await this.ResolveAudienceAsync(organizationId, conversation.Conversation.Id, ct).ConfigureAwait(false);
             using PacketScope<OmniConversationChangedEvent> lease = PacketFactory<OmniConversationChangedEvent>.Acquire();
             lease.Value.Conversation = OmnichannelWireMapper.ToGroupEventWire(conversation);
+            await this.FanOutOmniAsync(organizationId, audience, lease.Value, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Best-effort realtime notification.
+        }
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Best-effort omnichannel push; clients converge via GetOmniRoutingSettings.")]
+    public async Task PublishOmniRoutingSettingsChangedAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        CancellationToken ct = default)
+    {
+        try
+        {
+            using PacketScope<OmniRoutingSettingsChangedEvent> lease = PacketFactory<OmniRoutingSettingsChangedEvent>.Acquire();
+            lease.Value.ChannelAccountId = channelAccountId;
+            await _broadcaster
+                .MulticastAsync(_groups, FormatOmnichannelGroup(organizationId), lease.Value, true, ct)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Best-effort realtime notification.
+        }
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Best-effort omnichannel push; clients converge via ListOmniAgentAvailability.")]
+    public async Task PublishOmniAgentAvailabilityChangedAsync(
+        OrganizationId organizationId,
+        OmniAgentAvailabilityRow agent,
+        CancellationToken ct = default)
+    {
+        try
+        {
+            using PacketScope<OmniAgentAvailabilityChangedEvent> lease = PacketFactory<OmniAgentAvailabilityChangedEvent>.Acquire();
+            lease.Value.Agent = OmnichannelWireMapper.ToWire(agent);
             await _broadcaster
                 .MulticastAsync(_groups, FormatOmnichannelGroup(organizationId), lease.Value, true, ct)
                 .ConfigureAwait(false);
@@ -537,6 +600,68 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
 
     private static string FormatOmnichannelGroup(OrganizationId organizationId)
         => string.Concat("omni:", organizationId.Value.ToString("N"));
+
+    // Readers who also hold omnichannel.conversation.assign: they see every conversation regardless of visibility mode.
+    private static string FormatOmnichannelManagerGroup(OrganizationId organizationId)
+        => string.Concat("omni-mgr:", organizationId.Value.ToString("N"));
+
+    private async Task<OmniAudience> ResolveAudienceAsync(OrganizationId organizationId, Guid conversationId, CancellationToken ct)
+    {
+        if (_audienceResolver is null)
+        {
+            return OmniAudience.Everyone;
+        }
+
+        // Fail closed: when the audience cannot be resolved nobody outside the managers receives the push
+        // and clients converge through the sync operations.
+        try
+        {
+            return await _audienceResolver.ResolveAsync(organizationId, conversationId, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
+        {
+            return new OmniAudience(VisibilityMode.AssignedOnly, []);
+        }
+    }
+
+    // Per-connection visibility filtering: previews never reach agents outside the inbox visibility mode.
+    private async Task FanOutOmniAsync<TPacket>(OrganizationId organizationId, OmniAudience audience, TPacket packet, CancellationToken ct)
+        where TPacket : class, IPacket
+    {
+        bool everyone = audience.Visibility == VisibilityMode.All
+            || (audience.Visibility == VisibilityMode.AssignedAndUnassigned && audience.AssigneeMemberIds.Count == 0);
+        if (everyone)
+        {
+            await _broadcaster
+                .MulticastAsync(_groups, FormatOmnichannelGroup(organizationId), packet, true, ct)
+                .ConfigureAwait(false);
+            return;
+        }
+
+        await _broadcaster
+            .MulticastAsync(_groups, FormatOmnichannelManagerGroup(organizationId), packet, true, ct)
+            .ConfigureAwait(false);
+
+        for (int i = 0; i < audience.AssigneeMemberIds.Count; i++)
+        {
+            IReadOnlyList<IConnection> connections = _registry.FindConnectionsByMember(organizationId, new MemberId(audience.AssigneeMemberIds[i]));
+            for (int j = 0; j < connections.Count; j++)
+            {
+                IConnection connection = connections[j];
+                if (connection.IsDisposed
+                    || !_registry.TryGetPrincipal(connection.ConnectionId, out AuthenticatedPrincipal? principal)
+                    || principal is null
+                    || !principal.Permissions.HasPermission(Permissions.OmnichannelConversationRead)
+                    || principal.Permissions.HasPermission(Permissions.OmnichannelConversationAssign))
+                {
+                    // Managers already received the packet through their group.
+                    continue;
+                }
+
+                await connection.SendAsync(packet, true, ct).ConfigureAwait(false);
+            }
+        }
+    }
 
     private static string FormatMemberGroup(OrganizationId organizationId, MemberId memberId)
         => string.Concat("m:", organizationId.Value.ToString("N"), ":", memberId.Value.ToString("N"));

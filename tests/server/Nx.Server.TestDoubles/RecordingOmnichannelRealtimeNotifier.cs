@@ -20,6 +20,8 @@ public sealed class RecordingOmnichannelRealtimeNotifier : IOmnichannelRealtimeN
     private readonly List<(OrganizationId OrganizationId, OmniConversationSummary Conversation)> _conversations = [];
     private readonly List<(OrganizationId OrganizationId, ChannelAccountRecord Account)> _accounts = [];
     private readonly List<(OrganizationId OrganizationId, MemberId RequestedBy, ZaloQrLoginUpdate Update)> _qrUpdates = [];
+    private readonly List<(OrganizationId OrganizationId, Guid ChannelAccountId)> _routingSettings = [];
+    private readonly List<(OrganizationId OrganizationId, OmniAgentAvailabilityRow Agent)> _availability = [];
 
     /// <summary>Gets the published messages.</summary>
     public IReadOnlyList<(OrganizationId OrganizationId, OmniMessageRecord Message)> Messages
@@ -58,6 +60,36 @@ public sealed class RecordingOmnichannelRealtimeNotifier : IOmnichannelRealtimeN
 
         this.SignalChange();
 
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Gets the published routing settings change notices.</summary>
+    public IReadOnlyList<(OrganizationId OrganizationId, Guid ChannelAccountId)> RoutingSettingsChanges
+        => this.Snapshot(_routingSettings);
+
+    /// <summary>Gets the published agent availability changes.</summary>
+    public IReadOnlyList<(OrganizationId OrganizationId, OmniAgentAvailabilityRow Agent)> AvailabilityChanges
+        => this.Snapshot(_availability);
+
+    public Task PublishOmniRoutingSettingsChangedAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            _routingSettings.Add((organizationId, channelAccountId));
+        }
+
+        this.SignalChange();
+        return Task.CompletedTask;
+    }
+
+    public Task PublishOmniAgentAvailabilityChangedAsync(OrganizationId organizationId, OmniAgentAvailabilityRow agent, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            _availability.Add((organizationId, agent));
+        }
+
+        this.SignalChange();
         return Task.CompletedTask;
     }
 

@@ -33,6 +33,7 @@ internal sealed class OmnichannelInboundWorker : IDisposable
     private readonly TimeProvider _time;
     private readonly TimeSpan _sweepInterval;
     private readonly ILogger _logger;
+    private readonly IOmniRoutingService? _routing;
     private readonly SemaphoreSlim _gate = new(1, 1);
 
     /// <summary>Initializes a new <see cref="OmnichannelInboundWorker"/>.</summary>
@@ -42,7 +43,8 @@ internal sealed class OmnichannelInboundWorker : IDisposable
         IOmnichannelRealtimeNotifier realtime,
         TimeProvider time,
         TimeSpan sweepInterval,
-        ILogger logger)
+        ILogger logger,
+        IOmniRoutingService? routing = null)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(listener);
@@ -57,6 +59,7 @@ internal sealed class OmnichannelInboundWorker : IDisposable
         _time = time;
         _sweepInterval = sweepInterval;
         _logger = logger;
+        _routing = routing;
     }
 
     /// <summary>Runs until <paramref name="ct"/> is cancelled.</summary>
@@ -167,8 +170,32 @@ internal sealed class OmnichannelInboundWorker : IDisposable
             return ProcessOutcome.Replayed;
         }
 
+        await this.RouteAsync(organizationId, result, ct).ConfigureAwait(false);
         await this.PublishAsync(organizationId, result, ct).ConfigureAwait(false);
         return ProcessOutcome.Created;
+    }
+
+    // Automatic distribution runs only when this call created the inbound row (exactly-once effect); an already
+    // assigned conversation is left alone by the service, so replays and follow-up messages never re-route.
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "A routing failure must not stop inbound processing; the routing worker retries queued conversations.")]
+    private async Task RouteAsync(OrganizationId organizationId, ApplyInboundResult result, CancellationToken ct)
+    {
+        if (_routing is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _ = await _routing.RouteConversationAsync(organizationId, result.ConversationId, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
+        {
+            _logger.RelayFailed(ex, "inbound_route");
+        }
     }
 
     [SuppressMessage(

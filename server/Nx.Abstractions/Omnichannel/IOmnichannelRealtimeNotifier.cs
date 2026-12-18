@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Domain.Identifiers;
@@ -22,6 +23,12 @@ public interface IOmnichannelRealtimeNotifier
 
     /// <summary>Publishes a channel account status change to the organization's omnichannel group.</summary>
     Task PublishChannelAccountStatusChangedAsync(OrganizationId organizationId, ChannelAccountRecord account, CancellationToken ct = default);
+
+    /// <summary>Publishes a routing settings change notice to the organization's omnichannel group (ids only; clients re-read the settings).</summary>
+    Task PublishOmniRoutingSettingsChangedAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct = default);
+
+    /// <summary>Publishes an agent availability change to the organization's omnichannel group.</summary>
+    Task PublishOmniAgentAvailabilityChangedAsync(OrganizationId organizationId, OmniAgentAvailabilityRow agent, CancellationToken ct = default);
 
     /// <summary>Publishes a QR login update only to the connections of <paramref name="requestedByMemberId"/>.</summary>
     Task PublishZaloQrLoginUpdatedAsync(
