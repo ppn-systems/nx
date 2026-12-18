@@ -3,7 +3,7 @@
 
 using System;
 using System.Collections.Generic;
-using Nx.Admin.Core.Session;
+using Nx.Admin.Core.Abstractions;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
 using Nx.Socket.Abstractions;

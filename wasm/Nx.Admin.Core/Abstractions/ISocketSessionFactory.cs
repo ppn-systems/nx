@@ -3,7 +3,7 @@
 
 using Nx.Socket.Abstractions;
 
-namespace Nx.Admin.Core.Session;
+namespace Nx.Admin.Core.Abstractions;
 
 /// <summary>
 /// Creates a fresh, not yet connected socket session per connection attempt.

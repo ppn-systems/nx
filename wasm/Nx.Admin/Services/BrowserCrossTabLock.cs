@@ -5,7 +5,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.JSInterop;
-using Nx.Admin.Core.Session;
+using Nx.Admin.Core.Abstractions;
 
 namespace Nx.Admin.Services;
 

@@ -90,7 +90,9 @@ public sealed partial class SocketSession
             reply.DeviceSessionId,
             reply.DisplayName,
             reply.Role,
-            reply.Capabilities);
+            reply.Capabilities,
+            reply.RoleSlugs is null ? [] : [.. reply.RoleSlugs],
+            reply.EffectivePermissions is null ? [] : [.. reply.EffectivePermissions]);
     }
 
     /// <summary>Revokes a specific device session (caller's own or, for admins, another member's).</summary>

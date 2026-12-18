@@ -90,6 +90,25 @@ public sealed class AdminSessionTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Restore_CustomRoleAdmin_KeepsAdminAccess()
+    {
+        // Member's only admin permission comes from a custom role; the system role (Member) grants none.
+        this._vault.Local = new VaultEntry("nxs_stored", "acme", s_member.ToString(), "Owner");
+        ISocketSession session = SessionFactoryFake.NewSession();
+        _ = session.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(AuthOk("nxs_rotated", AdminPermissions.RoleRead)));
+        this._factory.Enqueue(session);
+
+        AdminSession admin = this.Create();
+        await admin.StartAsync();
+
+        Assert.Equal(AdminState.SignedIn, admin.State);
+        Assert.True(admin.Permissions.Has(AdminPermissions.RoleRead));
+        Assert.False(admin.Permissions.Has(AdminPermissions.MemberCreate));
+        Assert.NotNull(this._vault.Local);
+    }
+
+    [Fact]
     public async Task Restore_NetworkFailure_KeepsVault()
     {
         this._vault.Local = new VaultEntry("nxs_keep", "acme", s_member.ToString(), "Owner");
@@ -313,15 +332,23 @@ public sealed class AdminSessionTests : IAsyncLifetime
         ISocketSession session = SessionFactoryFake.NewSession();
         _ = session.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(AuthOk("nxs_rotated")));
-        OrganizationRoleDefinitionWire owner = new() { Slug = "owner", IsSystem = true, Permissions = ["*"] };
-        _ = session.ListOrganizationRolesAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult((OpStatus.Ok, new[] { owner })));
         this._factory.Enqueue(session);
         return session;
     }
 
-    private static SessionAuthOutcome AuthOk(string rotated)
-        => new(OpStatus.Ok, IdentityAuthFailure.None, rotated, s_org, s_member, s_deviceSession, "Owner", OrganizationRole.Owner, OrganizationCapabilities.None);
+    private static SessionAuthOutcome AuthOk(string rotated, params string[] permissions)
+        => new(
+            OpStatus.Ok,
+            IdentityAuthFailure.None,
+            rotated,
+            s_org,
+            s_member,
+            s_deviceSession,
+            "Owner",
+            OrganizationRole.Owner,
+            OrganizationCapabilities.None,
+            permissions.Length == 0 ? ["owner"] : ["custom"],
+            permissions.Length == 0 ? ["*"] : permissions);
 
     private static SessionAuthOutcome AuthFail(IdentityAuthFailure failure)
         => new(OpStatus.Unauthorized, failure, string.Empty, Guid.Empty, Guid.Empty, Guid.Empty, string.Empty, OrganizationRole.Guest, OrganizationCapabilities.None);

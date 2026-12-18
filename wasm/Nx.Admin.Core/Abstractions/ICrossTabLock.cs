@@ -5,7 +5,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Nx.Admin.Core.Session;
+namespace Nx.Admin.Core.Abstractions;
 
 /// <summary>
 /// Cross-tab mutual exclusion (<c>navigator.locks</c>). Implementations without the Web Locks API run the body unlocked.

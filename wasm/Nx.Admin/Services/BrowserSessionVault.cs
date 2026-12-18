@@ -5,6 +5,7 @@ using System;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.JSInterop;
+using Nx.Admin.Core.Abstractions;
 using Nx.Admin.Core.Session;
 
 namespace Nx.Admin.Services;

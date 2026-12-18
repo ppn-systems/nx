@@ -3,8 +3,9 @@
 
 using System;
 using System.Threading.Tasks;
+using Nx.Admin.Core.Session;
 
-namespace Nx.Admin.Core.Session;
+namespace Nx.Admin.Core.Abstractions;
 
 /// <summary>
 /// Browser storage for the session vault entry and the per-browser device identifier.

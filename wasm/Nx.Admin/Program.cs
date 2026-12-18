@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
+using Nx.Admin.Core.Abstractions;
 using Nx.Admin.Core.Configuration;
 using Nx.Admin.Core.Session;
 using Nx.Admin.Services;

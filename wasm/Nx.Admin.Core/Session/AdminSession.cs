@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Admin.Core.Abstractions;
 using Nx.Admin.Core.Configuration;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
@@ -402,39 +403,8 @@ public sealed class AdminSession : IAsyncDisposable
         string slug,
         CancellationToken ct)
     {
-        PermissionSet permissions = this.Permissions;
-        bool known = !permissions.IsEmpty;
-
-        // A resume reply carries no permission list: derive it from the member's system role and the roles reply.
-        (OpStatus rolesStatus, OrganizationRoleDefinitionWire[] roles) status;
-        try
-        {
-            status = await session.ListOrganizationRolesAsync(ct).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            await session.DisposeAsync().ConfigureAwait(false);
-            throw;
-        }
-        catch (Exception ex) when (IsTransportFailure(ex))
-        {
-            await session.DisposeAsync().ConfigureAwait(false);
-            return RestoreOutcome.Unreachable;
-        }
-
-        if (status.rolesStatus == OpStatus.Ok)
-        {
-            permissions = PermissionSet.FromRole(PermissionSet.SlugOf(auth.Role), status.roles);
-        }
-        else if (IsTransient(status.rolesStatus))
-        {
-            await session.DisposeAsync().ConfigureAwait(false);
-            return RestoreOutcome.Unreachable;
-        }
-        else if (!known)
-        {
-            permissions = PermissionSet.Empty;
-        }
+        // The resume reply carries the effective permission set, exactly as sign-in does.
+        PermissionSet permissions = new(auth.EffectivePermissions ?? []);
 
         if (!permissions.HasAdminAccess())
         {

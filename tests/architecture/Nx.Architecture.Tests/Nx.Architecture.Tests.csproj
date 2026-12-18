@@ -31,6 +31,8 @@
         <ProjectReference Include="..\..\..\app\Nx.Desktop\Nx.Desktop.csproj" />
         <ProjectReference Include="..\..\..\app\Nx.Shell\Nx.Shell.csproj" />
         <ProjectReference Include="..\..\..\client\Nx.Socket\Nx.Socket.csproj" />
+        <ProjectReference Include="..\..\..\wasm\Nx.Admin.Core\Nx.Admin.Core.csproj" />
+        <ProjectReference Include="..\..\..\wasm\Nx.Admin\Nx.Admin.csproj" />
     </ItemGroup>
 
 </Project>

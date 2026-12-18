@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using Nx.Contracts.Identity;
 
 namespace Nx.Admin.Core.Session;
 
@@ -76,57 +75,5 @@ public sealed class PermissionSet
         }
 
         return false;
-    }
-
-    /// <summary>
-    /// Builds the set of a member that holds <paramref name="roleSlug"/>, following role inheritance in <paramref name="roles"/>.
-    /// </summary>
-    public static PermissionSet FromRole(string roleSlug, IReadOnlyList<OrganizationRoleDefinitionWire> roles)
-    {
-        ArgumentNullException.ThrowIfNull(roles);
-        List<string> nodes = [];
-        HashSet<string> visited = new(StringComparer.Ordinal);
-        Collect(roleSlug, roles, visited, nodes);
-        return new PermissionSet(nodes);
-    }
-
-    /// <summary>Maps the legacy coarse <see cref="OrganizationRole"/> to its system role slug.</summary>
-    public static string SlugOf(OrganizationRole role)
-        => role switch
-        {
-            OrganizationRole.Owner => "owner",
-            OrganizationRole.Admin => "admin",
-            OrganizationRole.Member => "member",
-            OrganizationRole.Guest => "guest",
-            _ => "guest",
-        };
-
-    private static void Collect(
-        string slug,
-        IReadOnlyList<OrganizationRoleDefinitionWire> roles,
-        HashSet<string> visited,
-        List<string> nodes)
-    {
-        if (!visited.Add(slug))
-        {
-            return;
-        }
-
-        for (int i = 0; i < roles.Count; i++)
-        {
-            OrganizationRoleDefinitionWire role = roles[i];
-            if (!string.Equals(role.Slug, slug, StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            nodes.AddRange(role.Permissions);
-            for (int j = 0; j < role.Inherits.Length; j++)
-            {
-                Collect(role.Inherits[j], roles, visited, nodes);
-            }
-
-            return;
-        }
     }
 }

@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Nx.Admin.Core.Abstractions;
 using Nx.Admin.Core.Session;
 
 namespace Nx.Admin.Tests;

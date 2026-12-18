@@ -168,6 +168,8 @@ public sealed class IdentityHandlers
             reply.DisplayName = outcome.DisplayName;
             reply.Role = outcome.Role;
             reply.Capabilities = outcome.Capabilities;
+            reply.RoleSlugs = outcome.Succeeded ? [.. outcome.Permissions.RoleSlugs] : [];
+            reply.EffectivePermissions = outcome.Succeeded ? [.. outcome.Permissions.FlattenedPermissions] : [];
             await sender.ReplyAsync(reply, ct).DisposeOnCompletionAsync(lease).ConfigureAwait(false);
         }
         catch

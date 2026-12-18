@@ -44,7 +44,7 @@ Type names carry no `Nx` prefix. Local build: `-p:EnableSourceLink=false -p:Enab
 - The token rotates on every resume: read vault, `AuthenticateSessionAsync`, write vault all run inside the `navigator.locks` lock `nx-admin-session`, re-reading the vault first. Never rotate from a token cached in memory or outside the lock.
 - A restore has three outcomes: **Restored** (store the rotated token), **Rejected** (the server answered and rejected: clear the vault, go to `/login`), **Unreachable** (timeout, disconnect, transient status: keep the vault, show the offline state, retry 1 s, 2 s, 5 s, then every 10 s). Never clear the vault on a network failure.
 - Another tab removing the entry signs this tab out without a server call. `SessionRevoked` clears both storages. Sign-out revokes the device session, which signs out every tab.
-- A resume reply carries no permission list: derive it from the member's system role and the roles reply. Permission node strings are never copied into the portal except the five access-gate nodes in `AdminPermissions`; the role editor's checklist is the sorted union of the roles reply grouped by prefix.
+- A resume reply carries `RoleSlugs` and `EffectivePermissions` exactly like sign-in; restore adopts them directly (no derivation from system roles). Permission node strings are never copied into the portal except the five access-gate nodes in `AdminPermissions`; the role editor's checklist is the sorted union of the roles reply grouped by prefix.
 
 ## Security headers and caching (`wwwroot/_headers`)
 
