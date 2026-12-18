@@ -119,6 +119,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.PollModal = new CreatePollModalViewModel(
             _loc,
             this.SendPlainMessageDirectAsync);
+        _avatars = new AvatarBytesHydrator(_session, _dispatcher);
         this.Contacts = new ContactsViewModel(
             _session,
             _loc,
@@ -146,7 +147,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             id => _onOpenMemberProfile is null ? Task.CompletedTask : _onOpenMemberProfile(id),
             this.OpenGroupFromContactsAsync,
             this.LeaveGroupFromContactsAsync,
-            this.OnContactsSnapshotApplied);
+            this.OnContactsSnapshotApplied,
+            this.RequestAvatar,
+            this.TryGetAvatar);
         this.PhotoViewer = new PhotoViewerViewModel(
             _loc,
             this.DownloadPhotoBytesForViewerAsync,
