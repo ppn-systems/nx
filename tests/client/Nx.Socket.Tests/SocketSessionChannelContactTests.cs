@@ -12,7 +12,7 @@ using Xunit;
 
 namespace Nx.Socket.Tests;
 
-public sealed class SocketSessionOmniContactTests
+public sealed class SocketSessionChannelContactTests
 {
     [Fact]
     public void GetContact_PopulatesAndMapsReply()
@@ -43,7 +43,7 @@ public sealed class SocketSessionOmniContactTests
             },
         };
         using GetContactReply rc = GetContactReply.Deserialize(reply.Serialize());
-        OmniContactSnapshot snap = SocketSession.CopyOmniContact(rc.Contact);
+        ChannelContactSnapshot snap = SocketSession.CopyChannelContact(rc.Contact);
         Assert.Equal(id, snap.ContactId);
         Assert.Equal("Lan", snap.DisplayName);
         Assert.Equal("Lan Zalo", snap.ProviderDisplayName);
@@ -52,7 +52,7 @@ public sealed class SocketSessionOmniContactTests
         Assert.Equal(conv, Assert.Single(snap.ConversationIds));
         Assert.Equal(42, snap.UpdatedAtUnixMs);
 
-        OmniContactSnapshot empty = SocketSession.CopyOmniContact(new ContactWire { ConversationIds = null! });
+        ChannelContactSnapshot empty = SocketSession.CopyChannelContact(new ContactWire { ConversationIds = null! });
         Assert.Empty(empty.ConversationIds);
     }
 
@@ -80,7 +80,7 @@ public sealed class SocketSessionOmniContactTests
         Guid id = Guid.CreateVersion7();
         using ContactChangedEvent ev = new() { Contact = new ContactWire { ContactId = id, DisplayName = "B", Phone = "1" } };
         using ContactChangedEvent copy = ContactChangedEvent.Deserialize(ev.Serialize());
-        OmniContactSnapshot snap = SocketSession.CopyOmniContact(copy.Contact);
+        ChannelContactSnapshot snap = SocketSession.CopyChannelContact(copy.Contact);
         Assert.Equal(id, snap.ContactId);
         Assert.Equal("B", snap.DisplayName);
         Assert.Equal("1", snap.Phone);

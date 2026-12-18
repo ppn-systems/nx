@@ -31,31 +31,31 @@ namespace Nx.UI.Tests;
     "Reliability",
     "CA2000:Dispose objects before losing scope",
     Justification = "NSubstitute doubles and in-memory stores hold no unmanaged resources; sessions are disposed via await using.")]
-internal sealed class OmniSessionFixture : IAsyncDisposable
+internal sealed class ChannelSessionFixture : IAsyncDisposable
 {
     public static readonly Guid Me = Guid.Parse("01930000-0000-7000-8000-00000000f100");
     public static readonly Guid RoomA = Guid.Parse("01930000-0000-7000-8000-00000000f201");
     public static readonly Guid RoomB = Guid.Parse("01930000-0000-7000-8000-00000000f202");
     public static readonly Guid ContactA = Guid.Parse("01930000-0000-7000-8000-00000000f301");
 
-    private Action<IReadOnlyList<OmniTagSnapshot>>? _tags;
+    private Action<IReadOnlyList<TagSnapshot>>? _tags;
     private Action<QuickReplyScope>? _quickReplies;
-    private Action<OmniContactSnapshot>? _contact;
+    private Action<ChannelContactSnapshot>? _contact;
     private Action<string[]>? _permissions;
-    private Action<OmniConversationSnapshot>? _conversation;
+    private Action<ConversationSnapshot>? _conversation;
 
-    private OmniSessionFixture(string[] permissions)
+    private ChannelSessionFixture(string[] permissions)
     {
         this.Socket = Substitute.For<ISocketSession>();
         _ = this.Socket.SubscribeRoomTimeline(Arg.Any<Action<ChatTimelinePush>>()).Returns(Substitute.For<IDisposable>());
         _ = this.Socket.SubscribeRoomListChanges(Arg.Any<Action<ChatRoomListPush>>()).Returns(Substitute.For<IDisposable>());
         _ = this.Socket.SubscribeConversationLabelsChanged(Arg.Any<Action<IReadOnlyList<ConversationLabelSnapshot>>>()).Returns(Substitute.For<IDisposable>());
         _ = this.Socket.SubscribeContactsChanged(Arg.Any<Action<ContactsChangedPush>>()).Returns(Substitute.For<IDisposable>());
-        _ = this.Socket.SubscribeOmniMessages(Arg.Any<Action<OmniMessageSnapshot>>()).Returns(Substitute.For<IDisposable>());
-        _ = this.Socket.SubscribeOmniConversationChanges(Arg.Do<Action<OmniConversationSnapshot>>(cb => _conversation = cb)).Returns(Substitute.For<IDisposable>());
-        _ = this.Socket.SubscribeOmniTagsChanged(Arg.Do<Action<IReadOnlyList<OmniTagSnapshot>>>(cb => _tags = cb)).Returns(Substitute.For<IDisposable>());
-        _ = this.Socket.SubscribeOmniQuickRepliesChanged(Arg.Do<Action<QuickReplyScope>>(cb => _quickReplies = cb)).Returns(Substitute.For<IDisposable>());
-        _ = this.Socket.SubscribeOmniContactChanged(Arg.Do<Action<OmniContactSnapshot>>(cb => _contact = cb)).Returns(Substitute.For<IDisposable>());
+        _ = this.Socket.SubscribeChannelMessages(Arg.Any<Action<ChannelMessageSnapshot>>()).Returns(Substitute.For<IDisposable>());
+        _ = this.Socket.SubscribeConversationChanges(Arg.Do<Action<ConversationSnapshot>>(cb => _conversation = cb)).Returns(Substitute.For<IDisposable>());
+        _ = this.Socket.SubscribeTagsChanged(Arg.Do<Action<IReadOnlyList<TagSnapshot>>>(cb => _tags = cb)).Returns(Substitute.For<IDisposable>());
+        _ = this.Socket.SubscribeQuickRepliesChanged(Arg.Do<Action<QuickReplyScope>>(cb => _quickReplies = cb)).Returns(Substitute.For<IDisposable>());
+        _ = this.Socket.SubscribeChannelContactChanged(Arg.Do<Action<ChannelContactSnapshot>>(cb => _contact = cb)).Returns(Substitute.For<IDisposable>());
         _ = this.Socket.SubscribeMemberPermissionsChanged(Arg.Do<Action<string[]>>(cb => _permissions = cb)).Returns(Substitute.For<IDisposable>());
 
         this.Session = new SocketWorkspaceSession(
@@ -83,9 +83,9 @@ internal sealed class OmniSessionFixture : IAsyncDisposable
 
     public SocketWorkspaceSession Session { get; }
 
-    public static OmniSessionFixture Create(params string[] permissions) => new(permissions);
+    public static ChannelSessionFixture Create(params string[] permissions) => new(permissions);
 
-    public static OmniConversationSnapshot Conv(Guid id, Guid contactId, params Guid[] tagIds)
+    public static ConversationSnapshot Conv(Guid id, Guid contactId, params Guid[] tagIds)
         => new(
             id,
             Guid.NewGuid(),
@@ -106,13 +106,13 @@ internal sealed class OmniSessionFixture : IAsyncDisposable
             0,
             0);
 
-    public void PushConversation(OmniConversationSnapshot snapshot) => _conversation!(snapshot);
+    public void PushConversation(ConversationSnapshot snapshot) => _conversation!(snapshot);
 
-    public void PushTags(params OmniTagSnapshot[] tags) => _tags!(tags);
+    public void PushTags(params TagSnapshot[] tags) => _tags!(tags);
 
     public void PushQuickReplies(QuickReplyScope scope) => _quickReplies!(scope);
 
-    public void PushContact(OmniContactSnapshot contact) => _contact!(contact);
+    public void PushContact(ChannelContactSnapshot contact) => _contact!(contact);
 
     public void PushPermissions(params string[] nodes) => _permissions!(nodes);
 
@@ -124,7 +124,7 @@ internal sealed class OmniSessionFixture : IAsyncDisposable
     "Reliability",
     "CA2000:Dispose objects before losing scope",
     Justification = "NSubstitute doubles hold no unmanaged resources; the view model is disposed by the caller.")]
-internal static class OmniVmFixture
+internal static class ChannelVmFixture
 {
     public static readonly Guid Room = Guid.Parse("01930000-0000-7000-8000-00000000e201");
     public static readonly Guid Contact = Guid.Parse("01930000-0000-7000-8000-00000000e301");
@@ -142,8 +142,8 @@ internal static class OmniVmFixture
             ExternalChannel = ExternalChannelKind.ZaloPersonal,
             Title = "Lan",
             CustomerHandle = "0901234567",
-            OmniContactId = Contact,
-            OmniState = ConversationState.Open,
+            ChannelContactId = Contact,
+            ChannelState = ConversationState.Open,
             LastSeq = 1,
             LastActivityAtUtc = new DateTimeOffset(2026, 12, 18, 13, 0, 0, TimeSpan.Zero),
         };
@@ -160,7 +160,7 @@ internal static class OmniVmFixture
             },
             OrganizationId = Guid.Parse("01930000-0000-7000-8000-000000000001"),
             OrganizationName = "Org",
-            MemberId = OmniSessionFixture.Me,
+            MemberId = ChannelSessionFixture.Me,
             DisplayName = "Tôi",
         });
         _ = session.OmnichannelPermissions.Returns(permissions);
@@ -203,65 +203,65 @@ public sealed class OmnichannelTagsWiringTests
     [Fact]
     public async Task LoadLabels_CallsListTagsOnceAndMapsColorAndRoomIds()
     {
-        OmniSessionFixture f = OmniSessionFixture.Create(OmnichannelPermissions.Read);
+        ChannelSessionFixture f = ChannelSessionFixture.Create(OmnichannelPermissions.Read);
         await using (f.ConfigureAwait(true))
         {
-            _ = f.Socket.ListOmniTagsAsync(false, Arg.Any<CancellationToken>())
-                .Returns(new ListOmniTagsOutcome(OpStatus.Ok, [new OmniTagSnapshot(s_tag, "VIP", 0xFF1E88E5, 2, false)]));
-            f.PushConversation(OmniSessionFixture.Conv(OmniSessionFixture.RoomA, OmniSessionFixture.ContactA, s_tag));
+            _ = f.Socket.ListTagsAsync(false, Arg.Any<CancellationToken>())
+                .Returns(new ListTagsOutcome(OpStatus.Ok, [new TagSnapshot(s_tag, "VIP", 0xFF1E88E5, 2, false)]));
+            f.PushConversation(ChannelSessionFixture.Conv(ChannelSessionFixture.RoomA, ChannelSessionFixture.ContactA, s_tag));
 
             IReadOnlyList<ConversationLabelItem> labels = await f.Session.LoadOmnichannelLabelsAsync().ConfigureAwait(true);
 
-            _ = await f.Socket.Received(1).ListOmniTagsAsync(false, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await f.Socket.Received(1).ListTagsAsync(false, Arg.Any<CancellationToken>()).ConfigureAwait(true);
             ConversationLabelItem label = Assert.Single(labels);
             Assert.Equal(s_tag, label.LabelId);
             Assert.Equal("VIP", label.Name);
             Assert.Equal(3, label.ColorIndex);
-            Assert.Equal(OmniSessionFixture.RoomA, Assert.Single(label.RoomIds));
+            Assert.Equal(ChannelSessionFixture.RoomA, Assert.Single(label.RoomIds));
         }
     }
 
     [Fact]
     public async Task LoadLabels_WithoutRead_NeverCallsServer()
     {
-        OmniSessionFixture f = OmniSessionFixture.Create();
+        ChannelSessionFixture f = ChannelSessionFixture.Create();
         await using (f.ConfigureAwait(true))
         {
             IReadOnlyList<ConversationLabelItem> labels = await f.Session.LoadOmnichannelLabelsAsync().ConfigureAwait(true);
 
             Assert.Empty(labels);
-            _ = await f.Socket.DidNotReceive().ListOmniTagsAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await f.Socket.DidNotReceive().ListTagsAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
     [Fact]
     public async Task UpsertLabel_Success_SendsUpsertTagThenBulkTagWithDiff()
     {
-        OmniSessionFixture f = OmniSessionFixture.Create(OmnichannelPermissions.Read, OmnichannelPermissions.Handle, OmnichannelPermissions.Assign);
+        ChannelSessionFixture f = ChannelSessionFixture.Create(OmnichannelPermissions.Read, OmnichannelPermissions.Handle, OmnichannelPermissions.Assign);
         await using (f.ConfigureAwait(true))
         {
-            f.PushConversation(OmniSessionFixture.Conv(OmniSessionFixture.RoomA, OmniSessionFixture.ContactA));
-            f.PushConversation(OmniSessionFixture.Conv(OmniSessionFixture.RoomB, OmniSessionFixture.ContactA, s_tag));
-            _ = f.Socket.UpsertOmniTagAsync(s_tag, "VIP", 0xFF1E88E5, Arg.Any<CancellationToken>())
-                .Returns(new UpsertOmniTagOutcome(OpStatus.Ok, s_tag));
-            _ = f.Socket.BulkTagOmniConversationsAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+            f.PushConversation(ChannelSessionFixture.Conv(ChannelSessionFixture.RoomA, ChannelSessionFixture.ContactA));
+            f.PushConversation(ChannelSessionFixture.Conv(ChannelSessionFixture.RoomB, ChannelSessionFixture.ContactA, s_tag));
+            _ = f.Socket.UpsertTagAsync(s_tag, "VIP", 0xFF1E88E5, Arg.Any<CancellationToken>())
+                .Returns(new UpsertTagOutcome(OpStatus.Ok, s_tag));
+            _ = f.Socket.BulkTagConversationsAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
                 .Returns(OpStatus.Ok);
 
             // RoomB currently has the tag, RoomA does not: target = {RoomA}.
             (OpStatus status, ConversationLabelItem? label) = await f.Session
-                .UpsertOmnichannelLabelAsync(s_tag, "VIP", 3, 0, [OmniSessionFixture.RoomA])
+                .UpsertOmnichannelLabelAsync(s_tag, "VIP", 3, 0, [ChannelSessionFixture.RoomA])
                 .ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, status);
             Assert.NotNull(label);
-            _ = await f.Socket.Received(1).UpsertOmniTagAsync(s_tag, "VIP", 0xFF1E88E5, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-            _ = await f.Socket.Received(1).BulkTagOmniConversationsAsync(
-                Arg.Is<IReadOnlyList<Guid>>(c => c.SequenceEqual(new[] { OmniSessionFixture.RoomA })),
+            _ = await f.Socket.Received(1).UpsertTagAsync(s_tag, "VIP", 0xFF1E88E5, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await f.Socket.Received(1).BulkTagConversationsAsync(
+                Arg.Is<IReadOnlyList<Guid>>(c => c.SequenceEqual(new[] { ChannelSessionFixture.RoomA })),
                 Arg.Is<IReadOnlyList<Guid>>(a => a.SequenceEqual(new[] { s_tag })),
                 Arg.Is<IReadOnlyList<Guid>>(r => r.Count == 0),
                 Arg.Any<CancellationToken>()).ConfigureAwait(true);
-            _ = await f.Socket.Received(1).BulkTagOmniConversationsAsync(
-                Arg.Is<IReadOnlyList<Guid>>(c => c.SequenceEqual(new[] { OmniSessionFixture.RoomB })),
+            _ = await f.Socket.Received(1).BulkTagConversationsAsync(
+                Arg.Is<IReadOnlyList<Guid>>(c => c.SequenceEqual(new[] { ChannelSessionFixture.RoomB })),
                 Arg.Is<IReadOnlyList<Guid>>(a => a.Count == 0),
                 Arg.Is<IReadOnlyList<Guid>>(r => r.SequenceEqual(new[] { s_tag })),
                 Arg.Any<CancellationToken>()).ConfigureAwait(true);
@@ -271,40 +271,40 @@ public sealed class OmnichannelTagsWiringTests
     [Fact]
     public async Task UpsertLabel_BulkFailsAfterCreate_ReturnsCreatedTagAndRetryUsesItsId()
     {
-        OmniSessionFixture f = OmniSessionFixture.Create(OmnichannelPermissions.Handle, OmnichannelPermissions.Assign);
+        ChannelSessionFixture f = ChannelSessionFixture.Create(OmnichannelPermissions.Handle, OmnichannelPermissions.Assign);
         await using (f.ConfigureAwait(true))
         {
-            f.PushConversation(OmniSessionFixture.Conv(OmniSessionFixture.RoomA, OmniSessionFixture.ContactA));
-            _ = f.Socket.UpsertOmniTagAsync(Arg.Any<Guid>(), "VIP", Arg.Any<uint>(), Arg.Any<CancellationToken>())
-                .Returns(new UpsertOmniTagOutcome(OpStatus.Ok, s_tag));
-            _ = f.Socket.BulkTagOmniConversationsAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+            f.PushConversation(ChannelSessionFixture.Conv(ChannelSessionFixture.RoomA, ChannelSessionFixture.ContactA));
+            _ = f.Socket.UpsertTagAsync(Arg.Any<Guid>(), "VIP", Arg.Any<uint>(), Arg.Any<CancellationToken>())
+                .Returns(new UpsertTagOutcome(OpStatus.Ok, s_tag));
+            _ = f.Socket.BulkTagConversationsAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
                 .Returns(OpStatus.Fault, OpStatus.Ok);
 
             (OpStatus status, ConversationLabelItem? label) = await f.Session
-                .UpsertOmnichannelLabelAsync(Guid.Empty, "VIP", 0, 0, [OmniSessionFixture.RoomA]).ConfigureAwait(true);
+                .UpsertOmnichannelLabelAsync(Guid.Empty, "VIP", 0, 0, [ChannelSessionFixture.RoomA]).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Fault, status);
             Assert.Equal(s_tag, label?.LabelId);
 
             (OpStatus retry, _) = await f.Session
-                .UpsertOmnichannelLabelAsync(label!.LabelId, "VIP", 0, 0, [OmniSessionFixture.RoomA]).ConfigureAwait(true);
+                .UpsertOmnichannelLabelAsync(label!.LabelId, "VIP", 0, 0, [ChannelSessionFixture.RoomA]).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, retry);
-            _ = await f.Socket.Received(1).UpsertOmniTagAsync(s_tag, "VIP", Arg.Any<uint>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await f.Socket.Received(1).UpsertTagAsync(s_tag, "VIP", Arg.Any<uint>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
     [Fact]
     public async Task SaveLabel_PartialCreate_RetryUpdatesSameTag()
     {
-        IWorkspaceSession session = OmniVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
         ConversationLabelItem created = new() { LabelId = s_tag, Name = "VIP", ColorIndex = 0 };
         _ = session.UpsertOmnichannelLabelAsync(
                 Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<byte>(), Arg.Any<int>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(
                 Task.FromResult<(OpStatus, ConversationLabelItem?)>((OpStatus.Fault, created)),
                 Task.FromResult<(OpStatus, ConversationLabelItem?)>((OpStatus.Ok, created)));
-        WorkspaceViewModel vm = await OmniVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
+        WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
             vm.OmnichannelLabels.DraftName = "VIP";
@@ -323,19 +323,19 @@ public sealed class OmnichannelTagsWiringTests
     [InlineData(OpStatus.Invalid)]
     public async Task UpsertLabel_ServerRefuses_PassesStatusThroughAndSendsNoBulk(OpStatus refusal)
     {
-        OmniSessionFixture f = OmniSessionFixture.Create(OmnichannelPermissions.Handle, OmnichannelPermissions.Assign);
+        ChannelSessionFixture f = ChannelSessionFixture.Create(OmnichannelPermissions.Handle, OmnichannelPermissions.Assign);
         await using (f.ConfigureAwait(true))
         {
-            _ = f.Socket.UpsertOmniTagAsync(Guid.Empty, "VIP", Arg.Any<uint>(), Arg.Any<CancellationToken>())
-                .Returns(new UpsertOmniTagOutcome(refusal, Guid.Empty));
+            _ = f.Socket.UpsertTagAsync(Guid.Empty, "VIP", Arg.Any<uint>(), Arg.Any<CancellationToken>())
+                .Returns(new UpsertTagOutcome(refusal, Guid.Empty));
 
             (OpStatus status, ConversationLabelItem? label) = await f.Session
-                .UpsertOmnichannelLabelAsync(Guid.Empty, "VIP", 0, 0, [OmniSessionFixture.RoomA])
+                .UpsertOmnichannelLabelAsync(Guid.Empty, "VIP", 0, 0, [ChannelSessionFixture.RoomA])
                 .ConfigureAwait(true);
 
             Assert.Equal(refusal, status);
             Assert.Null(label);
-            _ = await f.Socket.DidNotReceive().BulkTagOmniConversationsAsync(
+            _ = await f.Socket.DidNotReceive().BulkTagConversationsAsync(
                 Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
@@ -343,10 +343,10 @@ public sealed class OmnichannelTagsWiringTests
     [Fact]
     public async Task UpsertLabel_SocketThrows_MapsToFault()
     {
-        OmniSessionFixture f = OmniSessionFixture.Create(OmnichannelPermissions.Assign);
+        ChannelSessionFixture f = ChannelSessionFixture.Create(OmnichannelPermissions.Assign);
         await using (f.ConfigureAwait(true))
         {
-            _ = f.Socket.UpsertOmniTagAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<uint>(), Arg.Any<CancellationToken>())
+            _ = f.Socket.UpsertTagAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<uint>(), Arg.Any<CancellationToken>())
                 .ThrowsAsync(new InvalidOperationException("boom"));
 
             (OpStatus status, _) = await f.Session.UpsertOmnichannelLabelAsync(Guid.Empty, "VIP", 0, 0, []).ConfigureAwait(true);
@@ -358,72 +358,72 @@ public sealed class OmnichannelTagsWiringTests
     [Fact]
     public async Task DeleteLabel_SendsArchiveTagTrue()
     {
-        OmniSessionFixture f = OmniSessionFixture.Create(OmnichannelPermissions.Assign);
+        ChannelSessionFixture f = ChannelSessionFixture.Create(OmnichannelPermissions.Assign);
         await using (f.ConfigureAwait(true))
         {
-            _ = f.Socket.ArchiveOmniTagAsync(s_tag, true, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+            _ = f.Socket.ArchiveTagAsync(s_tag, true, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
 
             OpStatus status = await f.Session.DeleteOmnichannelLabelAsync(s_tag).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, status);
-            _ = await f.Socket.Received(1).ArchiveOmniTagAsync(s_tag, true, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await f.Socket.Received(1).ArchiveTagAsync(s_tag, true, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
     [Fact]
     public async Task SetRoomLabels_SendsFullReplaceAndUpdatesLabels()
     {
-        OmniSessionFixture f = OmniSessionFixture.Create(OmnichannelPermissions.Read, OmnichannelPermissions.Handle);
+        ChannelSessionFixture f = ChannelSessionFixture.Create(OmnichannelPermissions.Read, OmnichannelPermissions.Handle);
         await using (f.ConfigureAwait(true))
         {
-            f.PushConversation(OmniSessionFixture.Conv(OmniSessionFixture.RoomA, OmniSessionFixture.ContactA));
-            _ = f.Socket.ListOmniTagsAsync(false, Arg.Any<CancellationToken>())
-                .Returns(new ListOmniTagsOutcome(OpStatus.Ok, [new OmniTagSnapshot(s_tag, "VIP", 0xFFE53935, 0, false)]));
-            _ = f.Socket.SetOmniConversationTagsAsync(OmniSessionFixture.RoomA, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+            f.PushConversation(ChannelSessionFixture.Conv(ChannelSessionFixture.RoomA, ChannelSessionFixture.ContactA));
+            _ = f.Socket.ListTagsAsync(false, Arg.Any<CancellationToken>())
+                .Returns(new ListTagsOutcome(OpStatus.Ok, [new TagSnapshot(s_tag, "VIP", 0xFFE53935, 0, false)]));
+            _ = f.Socket.SetConversationTagsAsync(ChannelSessionFixture.RoomA, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
                 .Returns(OpStatus.Ok);
             _ = await f.Session.LoadOmnichannelLabelsAsync().ConfigureAwait(true);
 
-            OpStatus status = await f.Session.SetOmnichannelRoomLabelsAsync(OmniSessionFixture.RoomA, [s_tag]).ConfigureAwait(true);
+            OpStatus status = await f.Session.SetOmnichannelRoomLabelsAsync(ChannelSessionFixture.RoomA, [s_tag]).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, status);
-            _ = await f.Socket.Received(1).SetOmniConversationTagsAsync(
-                OmniSessionFixture.RoomA,
+            _ = await f.Socket.Received(1).SetConversationTagsAsync(
+                ChannelSessionFixture.RoomA,
                 Arg.Is<IReadOnlyList<Guid>>(t => t.SequenceEqual(new[] { s_tag })),
                 Arg.Any<CancellationToken>()).ConfigureAwait(true);
             ConversationLabelItem label = Assert.Single(await f.Session.LoadOmnichannelLabelsAsync().ConfigureAwait(true));
-            Assert.Contains(OmniSessionFixture.RoomA, label.RoomIds);
+            Assert.Contains(ChannelSessionFixture.RoomA, label.RoomIds);
         }
     }
 
     [Fact]
     public async Task NoHandle_SetRoomLabelsAndBulkNeverCallServer()
     {
-        OmniSessionFixture f = OmniSessionFixture.Create(OmnichannelPermissions.Read, OmnichannelPermissions.Assign);
+        ChannelSessionFixture f = ChannelSessionFixture.Create(OmnichannelPermissions.Read, OmnichannelPermissions.Assign);
         await using (f.ConfigureAwait(true))
         {
-            Assert.Equal(OpStatus.Forbidden, await f.Session.SetOmnichannelRoomLabelsAsync(OmniSessionFixture.RoomA, [s_tag]).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Forbidden, await f.Session.SetOmnichannelRoomLabelsAsync(ChannelSessionFixture.RoomA, [s_tag]).ConfigureAwait(true));
             (OpStatus status, _) = await f.Session
-                .UpsertOmnichannelLabelAsync(s_tag, "VIP", 0, 0, [OmniSessionFixture.RoomA])
+                .UpsertOmnichannelLabelAsync(s_tag, "VIP", 0, 0, [ChannelSessionFixture.RoomA])
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Forbidden, status);
-            _ = await f.Socket.DidNotReceive().SetOmniConversationTagsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-            _ = await f.Socket.DidNotReceive().UpsertOmniTagAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<uint>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await f.Socket.DidNotReceive().SetConversationTagsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await f.Socket.DidNotReceive().UpsertTagAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<uint>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
     [Fact]
     public async Task TagsChangedEvent_RaisesLabelsChanged_AndArchivedTagsDisappear()
     {
-        OmniSessionFixture f = OmniSessionFixture.Create(OmnichannelPermissions.Read);
+        ChannelSessionFixture f = ChannelSessionFixture.Create(OmnichannelPermissions.Read);
         await using (f.ConfigureAwait(true))
         {
             List<IReadOnlyList<ConversationLabelItem>> raised = [];
             f.Session.OmnichannelLabelsChanged += raised.Add;
 
-            f.PushTags(new OmniTagSnapshot(s_tag, "VIP", 0xFF00BFA5, 0, false));
+            f.PushTags(new TagSnapshot(s_tag, "VIP", 0xFF00BFA5, 0, false));
             Assert.Equal(2, Assert.Single(raised[^1]).ColorIndex);
 
-            f.PushTags(new OmniTagSnapshot(s_tag, "VIP", 0xFF00BFA5, 0, true));
+            f.PushTags(new TagSnapshot(s_tag, "VIP", 0xFF00BFA5, 0, true));
             Assert.Empty(raised[^1]);
             Assert.Equal(2, raised.Count);
         }
@@ -432,18 +432,18 @@ public sealed class OmnichannelTagsWiringTests
     [Fact]
     public async Task ConversationPush_WithTagIds_ReachesLabels_AndEmptyPushKeepsPreviousTags()
     {
-        OmniSessionFixture f = OmniSessionFixture.Create(OmnichannelPermissions.Read);
+        ChannelSessionFixture f = ChannelSessionFixture.Create(OmnichannelPermissions.Read);
         await using (f.ConfigureAwait(true))
         {
-            _ = f.Socket.ListOmniTagsAsync(false, Arg.Any<CancellationToken>())
-                .Returns(new ListOmniTagsOutcome(OpStatus.Ok, [new OmniTagSnapshot(s_tag, "VIP", 0xFFE53935, 0, false)]));
+            _ = f.Socket.ListTagsAsync(false, Arg.Any<CancellationToken>())
+                .Returns(new ListTagsOutcome(OpStatus.Ok, [new TagSnapshot(s_tag, "VIP", 0xFFE53935, 0, false)]));
             _ = await f.Session.LoadOmnichannelLabelsAsync().ConfigureAwait(true);
 
-            f.PushConversation(OmniSessionFixture.Conv(OmniSessionFixture.RoomA, OmniSessionFixture.ContactA, s_tag));
-            Assert.Contains(OmniSessionFixture.RoomA, Assert.Single(await f.Session.LoadOmnichannelLabelsAsync().ConfigureAwait(true)).RoomIds);
+            f.PushConversation(ChannelSessionFixture.Conv(ChannelSessionFixture.RoomA, ChannelSessionFixture.ContactA, s_tag));
+            Assert.Contains(ChannelSessionFixture.RoomA, Assert.Single(await f.Session.LoadOmnichannelLabelsAsync().ConfigureAwait(true)).RoomIds);
 
-            f.PushConversation(OmniSessionFixture.Conv(OmniSessionFixture.RoomA, OmniSessionFixture.ContactA));
-            Assert.Contains(OmniSessionFixture.RoomA, Assert.Single(await f.Session.LoadOmnichannelLabelsAsync().ConfigureAwait(true)).RoomIds);
+            f.PushConversation(ChannelSessionFixture.Conv(ChannelSessionFixture.RoomA, ChannelSessionFixture.ContactA));
+            Assert.Contains(ChannelSessionFixture.RoomA, Assert.Single(await f.Session.LoadOmnichannelLabelsAsync().ConfigureAwait(true)).RoomIds);
         }
     }
 
@@ -452,10 +452,10 @@ public sealed class OmnichannelTagsWiringTests
     {
         LocalizationService loc = new();
         ConversationLabelItem label = new() { LabelId = s_tag, Name = "VIP", ColorIndex = 1, RoomIds = [] };
-        IWorkspaceSession session = OmniVmFixture.CreateSession(OmnichannelPermissionSet.All, labels: [label]);
-        _ = session.SetOmnichannelRoomLabelsAsync(OmniVmFixture.Room, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All, labels: [label]);
+        _ = session.SetOmnichannelRoomLabelsAsync(ChannelVmFixture.Room, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(OpStatus.Fault));
-        WorkspaceViewModel vm = await OmniVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
+        WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
             QuickLabelAssignmentItemViewModel item = Assert.Single(vm.QuickRoomLabels);
@@ -473,10 +473,10 @@ public sealed class OmnichannelTagsWiringTests
     {
         LocalizationService loc = new();
         ConversationLabelItem label = new() { LabelId = s_tag, Name = "VIP", ColorIndex = 1, RoomIds = [] };
-        IWorkspaceSession session = OmniVmFixture.CreateSession(OmnichannelPermissionSet.All, labels: [label]);
-        _ = session.SetOmnichannelRoomLabelsAsync(OmniVmFixture.Room, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All, labels: [label]);
+        _ = session.SetOmnichannelRoomLabelsAsync(ChannelVmFixture.Room, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(OpStatus.Ok));
-        WorkspaceViewModel vm = await OmniVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
+        WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
             QuickLabelAssignmentItemViewModel item = Assert.Single(vm.QuickRoomLabels);
@@ -492,8 +492,8 @@ public sealed class OmnichannelTagsWiringTests
     {
         LocalizationService loc = new();
         ConversationLabelItem label = new() { LabelId = s_tag, Name = "VIP", ColorIndex = 1, RoomIds = [] };
-        IWorkspaceSession session = OmniVmFixture.CreateSession(OmnichannelPermissionSet.Create(OmnichannelPermissions.Read), labels: [label]);
-        WorkspaceViewModel vm = await OmniVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.Create(OmnichannelPermissions.Read), labels: [label]);
+        WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
             Assert.False(vm.CanHandleOmnichannel);
@@ -511,9 +511,9 @@ public sealed class OmnichannelTagsWiringTests
     public async Task NoAssignPermission_HidesLabelManagerAndNeverCallsUpsertTag()
     {
         LocalizationService loc = new();
-        IWorkspaceSession session = OmniVmFixture.CreateSession(
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(
             OmnichannelPermissionSet.Create(OmnichannelPermissions.Read, OmnichannelPermissions.Handle));
-        WorkspaceViewModel vm = await OmniVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
+        WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
             Assert.False(vm.CanAssignOmnichannel);
@@ -530,8 +530,8 @@ public sealed class OmnichannelTagsWiringTests
     [Fact]
     public async Task ManageLabelsEntryButton_VisibleOnlyWithAssign()
     {
-        IWorkspaceSession denied = OmniVmFixture.CreateSession(OmnichannelPermissionSet.Create(OmnichannelPermissions.Read, OmnichannelPermissions.Handle));
-        WorkspaceViewModel vm = await OmniVmFixture.OpenAsync(denied, new LocalizationService()).ConfigureAwait(true);
+        IWorkspaceSession denied = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.Create(OmnichannelPermissions.Read, OmnichannelPermissions.Handle));
+        WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(denied, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
             Assert.True(vm.IsOmnichannelSection);
@@ -546,8 +546,8 @@ public sealed class OmnichannelTagsWiringTests
     [Fact]
     public async Task EmptyPermissionSet_FailsClosed()
     {
-        IWorkspaceSession session = OmniVmFixture.CreateSession(OmnichannelPermissionSet.Empty);
-        WorkspaceViewModel vm = await OmniVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.Empty);
+        WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
             Assert.False(vm.CanHandleOmnichannel);
@@ -566,11 +566,11 @@ public sealed class OmnichannelTagsWiringTests
     public async Task SaveLabel_ServerRefuses_ShowsMappedNeutralError(OpStatus status, string expectedKey)
     {
         LocalizationService loc = new();
-        IWorkspaceSession session = OmniVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
         _ = session.UpsertOmnichannelLabelAsync(
                 Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<byte>(), Arg.Any<int>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<(OpStatus, ConversationLabelItem?)>((status, null)));
-        WorkspaceViewModel vm = await OmniVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
+        WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
             vm.OmnichannelLabels.DraftName = "VIP";
@@ -585,9 +585,9 @@ public sealed class OmnichannelTagsWiringTests
     {
         LocalizationService loc = new();
         ConversationLabelItem label = new() { LabelId = s_tag, Name = "VIP", ColorIndex = 1, RoomIds = [] };
-        IWorkspaceSession session = OmniVmFixture.CreateSession(OmnichannelPermissionSet.All, labels: [label]);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All, labels: [label]);
         _ = session.DeleteOmnichannelLabelAsync(s_tag, Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Fault));
-        WorkspaceViewModel vm = await OmniVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
+        WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
             ConversationLabelOptionViewModel option = Assert.Single(vm.OmnichannelLabels.Items);
@@ -602,8 +602,8 @@ public sealed class OmnichannelTagsWiringTests
     [Fact]
     public async Task LabelsChangedEvent_UpdatesOrganizationLabels()
     {
-        IWorkspaceSession session = OmniVmFixture.CreateSession(OmnichannelPermissionSet.All);
-        WorkspaceViewModel vm = await OmniVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
             Assert.Empty(vm.OmnichannelLabels.Items);

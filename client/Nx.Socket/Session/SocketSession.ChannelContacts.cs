@@ -15,23 +15,23 @@ namespace Nx.Socket.Session;
 public sealed partial class SocketSession
 {
     /// <inheritdoc />
-    public Task<GetOmniContactOutcome> GetOmniContactAsync(Guid contactId, CancellationToken ct = default)
-        => this.RequestPooledAsync<GetContact, GetContactReply, GetOmniContactOutcome>(
+    public Task<GetChannelContactOutcome> GetChannelContactAsync(Guid contactId, CancellationToken ct = default)
+        => this.RequestPooledAsync<GetContact, GetContactReply, GetChannelContactOutcome>(
             req => PopulateGetContact(req, contactId),
-            static reply => new GetOmniContactOutcome(
+            static reply => new GetChannelContactOutcome(
                 reply.Status,
-                reply.Status == OpStatus.Ok && reply.Contact is not null ? CopyOmniContact(reply.Contact) : null),
+                reply.Status == OpStatus.Ok && reply.Contact is not null ? CopyChannelContact(reply.Contact) : null),
             ct);
 
     /// <inheritdoc />
-    public Task<OpStatus> UpdateOmniContactAsync(Guid contactId, string displayName, string phone, CancellationToken ct = default)
+    public Task<OpStatus> UpdateChannelContactAsync(Guid contactId, string displayName, string phone, CancellationToken ct = default)
         => this.SendMutationAsync<UpdateContact>(req => PopulateUpdateContact(req, contactId, displayName, phone), ct);
 
     /// <inheritdoc />
-    public IDisposable SubscribeOmniContactChanged(Action<OmniContactSnapshot> callback)
+    public IDisposable SubscribeChannelContactChanged(Action<ChannelContactSnapshot> callback)
     {
         ArgumentNullException.ThrowIfNull(callback);
-        return this.Subscribe<ContactChangedEvent>(pkt => callback(CopyOmniContact(pkt.Contact)));
+        return this.Subscribe<ContactChangedEvent>(pkt => callback(CopyChannelContact(pkt.Contact)));
     }
 
     internal static void PopulateGetContact(GetContact req, Guid contactId)
@@ -44,7 +44,7 @@ public sealed partial class SocketSession
         req.Phone = phone ?? string.Empty;
     }
 
-    internal static OmniContactSnapshot CopyOmniContact(ContactWire w)
+    internal static ChannelContactSnapshot CopyChannelContact(ContactWire w)
         => new(
             w.ContactId,
             w.DisplayName ?? string.Empty,

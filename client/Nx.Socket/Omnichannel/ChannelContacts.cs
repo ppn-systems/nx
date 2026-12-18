@@ -8,7 +8,7 @@ using Nx.Contracts.Common;
 namespace Nx.Socket.Omnichannel;
 
 /// <summary>Immutable copy of a contact profile (identities are not surfaced).</summary>
-public sealed record OmniContactSnapshot(
+public sealed record ChannelContactSnapshot(
     Guid ContactId,
     string DisplayName,
     string ProviderDisplayName,
@@ -18,7 +18,7 @@ public sealed record OmniContactSnapshot(
     long UpdatedAtUnixMs);
 
 /// <summary>Client outcome of <c>GetContact</c>.</summary>
-public sealed record GetOmniContactOutcome(OpStatus Status, OmniContactSnapshot? Contact)
+public sealed record GetChannelContactOutcome(OpStatus Status, ChannelContactSnapshot? Contact)
 {
     /// <summary>Gets a value indicating whether the call succeeded.</summary>
     public bool IsOk => this.Status == OpStatus.Ok;

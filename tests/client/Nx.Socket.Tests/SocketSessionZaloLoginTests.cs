@@ -12,7 +12,7 @@ using Xunit;
 
 namespace Nx.Socket.Tests;
 
-public sealed class SocketSessionOmniZaloLoginTests
+public sealed class SocketSessionZaloLoginTests
 {
     [Fact]
     public void ListChannelAccounts_MapsReply()
@@ -65,7 +65,7 @@ public sealed class SocketSessionOmniZaloLoginTests
         using StartZaloQrLoginReply rc = StartZaloQrLoginReply.Deserialize(reply.Serialize());
         Assert.Equal(OpStatus.Ok, rc.Status);
         Assert.Equal(loginId, rc.LoginId);
-        Assert.True(OmniChannelCapabilities.ZaloRelogin);
+        Assert.True(ChannelClientCapabilities.ZaloRelogin);
     }
 
     [Fact]

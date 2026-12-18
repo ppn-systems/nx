@@ -13,7 +13,7 @@ using Nx.Socket.Omnichannel;
 namespace Nx.Web.Tests;
 
 /// <summary>Builders for omnichannel test doubles and a recorder for the callbacks a screen subscribes.</summary>
-internal static class OmniTestSupport
+internal static class ChannelTestSupport
 {
     public static ChannelAccountSnapshot Account(
         string name,
@@ -28,8 +28,8 @@ internal static class OmniTestSupport
         IOmnichannelSocketClient client = Substitute.For<IOmnichannelSocketClient>();
         _ = client.ListChannelAccountsAsync(Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult(new ListChannelAccountsOutcome(OpStatus.Ok, accounts, true)));
-        _ = client.DisconnectOmniChannelAccountAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
-        _ = client.ReconnectOmniChannelAccountAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
+        _ = client.DisconnectChannelAccountAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
+        _ = client.ReconnectChannelAccountAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
         return client;
     }
 

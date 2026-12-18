@@ -9,7 +9,7 @@ using Nx.Contracts.Omnichannel;
 namespace Nx.Socket.Omnichannel;
 
 /// <summary>Immutable copy of one quick reply. Topic and attachment ids are carried so an edit can echo them back unchanged.</summary>
-public sealed record OmniQuickReplySnapshot(
+public sealed record QuickReplySnapshot(
     Guid Id,
     QuickReplyScope Scope,
     Guid OwnerMemberId,
@@ -23,14 +23,14 @@ public sealed record OmniQuickReplySnapshot(
     IReadOnlyList<Guid> AttachmentObjectIds);
 
 /// <summary>Client outcome of <c>ListQuickReplies</c>.</summary>
-public sealed record ListOmniQuickRepliesOutcome(OpStatus Status, IReadOnlyList<OmniQuickReplySnapshot> QuickReplies)
+public sealed record ListQuickRepliesOutcome(OpStatus Status, IReadOnlyList<QuickReplySnapshot> QuickReplies)
 {
     /// <summary>Gets a value indicating whether the call succeeded.</summary>
     public bool IsOk => this.Status == OpStatus.Ok;
 }
 
 /// <summary>Client outcome of <c>UpsertQuickReply</c>.</summary>
-public sealed record UpsertOmniQuickReplyOutcome(OpStatus Status, Guid Id)
+public sealed record UpsertQuickReplyOutcome(OpStatus Status, Guid Id)
 {
     /// <summary>Gets a value indicating whether the call succeeded.</summary>
     public bool IsOk => this.Status == OpStatus.Ok;

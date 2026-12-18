@@ -29,7 +29,7 @@ public sealed class OmnichannelSendGuardViewModelTests
     public async Task ActiveRoomSendUnavailable_ReplyMode_BlocksSend_AndShowsTheNeutralLine()
     {
         IWorkspaceSession session = CreateSession(sendUnavailable: true);
-        WorkspaceViewModel vm = await OmniVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
+        WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
             vm.ComposerText = "xin chào";
@@ -49,7 +49,7 @@ public sealed class OmnichannelSendGuardViewModelTests
     public async Task ActiveRoomSendUnavailable_NoteMode_AllowsTheNote()
     {
         IWorkspaceSession session = CreateSession(sendUnavailable: true);
-        WorkspaceViewModel vm = await OmniVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
+        WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
             vm.SetInternalNoteModeCommand.Execute(null);
@@ -61,7 +61,7 @@ public sealed class OmnichannelSendGuardViewModelTests
 
             await vm.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            _ = await session.Received(1).SendMessageAsync(OmniVmFixture.Room, Arg.Any<Guid>(), "ghi chú", Arg.Any<QuoteReplyPreview?>(), true, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await session.Received(1).SendMessageAsync(ChannelVmFixture.Room, Arg.Any<Guid>(), "ghi chú", Arg.Any<QuoteReplyPreview?>(), true, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -69,7 +69,7 @@ public sealed class OmnichannelSendGuardViewModelTests
     public async Task ConversationChanged_ForActiveRoom_TogglesSendBlockedLive()
     {
         IWorkspaceSession session = CreateSession(sendUnavailable: false);
-        WorkspaceViewModel vm = await OmniVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
+        WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
             vm.ComposerText = "xin chào";
@@ -117,7 +117,7 @@ public sealed class OmnichannelSendGuardViewModelTests
     public async Task ChannelAccountNotice_OneAndMany_UseTheTwoFormats()
     {
         IWorkspaceSession session = CreateSession(sendUnavailable: false);
-        WorkspaceViewModel vm = await OmniVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
+        WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
             IReadOnlyList<ChannelAccountNoticeItem> one = new List<ChannelAccountNoticeItem> { new(Guid.NewGuid(), "Shop A") };
@@ -137,7 +137,7 @@ public sealed class OmnichannelSendGuardViewModelTests
     public async Task ChannelAccountNotice_None_IsHidden()
     {
         IWorkspaceSession session = CreateSession(sendUnavailable: false);
-        WorkspaceViewModel vm = await OmniVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
+        WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
             Assert.False(vm.HasChannelAccountNotice);
@@ -159,7 +159,7 @@ public sealed class OmnichannelSendGuardViewModelTests
         };
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([Room(true), chat]));
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([Room(true), chat]));
-        WorkspaceViewModel vm = await OmniVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
+        WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
             await vm.SelectRoomAsync(chat.RoomId).ConfigureAwait(true);
@@ -174,13 +174,13 @@ public sealed class OmnichannelSendGuardViewModelTests
     private static ConversationRoomItem Room(bool sendUnavailable)
         => new()
         {
-            RoomId = OmniVmFixture.Room,
+            RoomId = ChannelVmFixture.Room,
             Section = WorkspaceSection.Omnichannel,
             Kind = ConversationKind.ExternalCustomer,
             ExternalChannel = ExternalChannelKind.ZaloPersonal,
             Title = "Lan",
-            OmniContactId = OmniVmFixture.Contact,
-            OmniChannelAccountId = Guid.Parse("01930000-0000-7000-8000-00000000e501"),
+            ChannelContactId = ChannelVmFixture.Contact,
+            ChannelAccountId = Guid.Parse("01930000-0000-7000-8000-00000000e501"),
             IsExternalSendUnavailable = sendUnavailable,
             LastSeq = 1,
             LastActivityAtUtc = new DateTimeOffset(2026, 12, 18, 13, 0, 0, TimeSpan.Zero),
@@ -188,7 +188,7 @@ public sealed class OmnichannelSendGuardViewModelTests
 
     private static IWorkspaceSession CreateSession(bool sendUnavailable)
     {
-        IWorkspaceSession session = OmniVmFixture.CreateSession(OmnichannelPermissionSet.Create(
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.Create(
             new HashSet<string> { "omnichannel.conversation.read", "omnichannel.conversation.handle", "omnichannel.note.write" }));
         ConversationRoomItem room = Room(sendUnavailable);
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));

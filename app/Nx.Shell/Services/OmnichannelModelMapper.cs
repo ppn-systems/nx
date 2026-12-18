@@ -18,7 +18,7 @@ internal static class OmnichannelModelMapper
 {
     /// <summary>Maps a conversation snapshot to a UI room item.</summary>
     public static ConversationRoomItem MapConversation(
-        OmniConversationSnapshot s,
+        ConversationSnapshot s,
         IReadOnlyDictionary<Guid, string> memberNames,
         LocalizationService loc,
         bool sendUnavailable)
@@ -51,9 +51,9 @@ internal static class OmnichannelModelMapper
             Title = title,
             AvatarColorIndex = AvatarPalette.FromId(s.ConversationId),
             AvatarObjectId = s.ContactAvatarObjectId,
-            OmniState = s.State,
-            OmniContactId = s.ContactId,
-            OmniChannelAccountId = s.ChannelAccountId,
+            ChannelState = s.State,
+            ChannelContactId = s.ContactId,
+            ChannelAccountId = s.ChannelAccountId,
             IsExternalSendUnavailable = sendUnavailable,
             LastSeq = s.LastSeq,
             LastReadSeq = s.LastReadSeq,
@@ -62,7 +62,7 @@ internal static class OmnichannelModelMapper
             LastActivityAtUtc = s.LastMessageAtUnixMs > 0
                 ? DateTimeOffset.FromUnixTimeMilliseconds(s.LastMessageAtUnixMs)
                 : default,
-            OmniTagIds = [.. s.TagIds],
+            ChannelTagIds = [.. s.TagIds],
             AssigneeMemberIds = [.. s.AssigneeMemberIds],
             AssigneeName = names.Count == 0 ? string.Empty : string.Join(", ", names),
         };
@@ -70,7 +70,7 @@ internal static class OmnichannelModelMapper
 
     /// <summary>Maps a message snapshot to a UI message item.</summary>
     public static ChatMessageItem MapMessage(
-        OmniMessageSnapshot m,
+        ChannelMessageSnapshot m,
         ConversationRoomItem room,
         Guid selfMemberId,
         string selfDisplayName,
@@ -82,7 +82,7 @@ internal static class OmnichannelModelMapper
 
         bool inbound = m.Direction == MessageDirection.Inbound;
         bool isMine = !inbound && m.SenderMemberId == selfMemberId;
-        Guid senderId = inbound ? room.OmniContactId : m.SenderMemberId;
+        Guid senderId = inbound ? room.ChannelContactId : m.SenderMemberId;
         string senderName;
         if (inbound)
         {

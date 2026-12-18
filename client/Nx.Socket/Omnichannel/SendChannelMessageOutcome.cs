@@ -9,7 +9,7 @@ namespace Nx.Socket.Omnichannel;
 /// <summary>
 /// Client outcome of <c>SendReply</c> or <c>AddInternalNote</c>.
 /// </summary>
-public sealed record SendOmniMessageOutcome(
+public sealed record SendChannelMessageOutcome(
     OpStatus Status,
     Guid MessageId,
     long Seq,

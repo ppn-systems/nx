@@ -9,13 +9,13 @@ using Nx.Contracts.Omnichannel;
 namespace Nx.Socket.Omnichannel;
 
 /// <summary>One member of a routing pool.</summary>
-public sealed record OmniRoutingAgentSnapshot(Guid MemberId, int Weight, int SortOrder);
+public sealed record RoutingAgentSnapshot(Guid MemberId, int Weight, int SortOrder);
 
 /// <summary>One working-hours window of a routing configuration.</summary>
-public sealed record OmniWorkingDaySnapshot(byte DayOfWeek, short StartMinute, short EndMinute);
+public sealed record WorkingDaySnapshot(byte DayOfWeek, short StartMinute, short EndMinute);
 
 /// <summary>Immutable copy of the routing settings of one channel account.</summary>
-public sealed record OmniRoutingSettingsSnapshot
+public sealed record RoutingSettingsSnapshot
 {
     /// <summary>Gets the channel account the settings belong to.</summary>
     public Guid ChannelAccountId { get; init; }
@@ -54,17 +54,17 @@ public sealed record OmniRoutingSettingsSnapshot
     public short UtcOffsetMinutes { get; init; }
 
     /// <summary>Gets the working-hours windows.</summary>
-    public IReadOnlyList<OmniWorkingDaySnapshot> WorkingDays { get; init; } = [];
+    public IReadOnlyList<WorkingDaySnapshot> WorkingDays { get; init; } = [];
 
     /// <summary>Gets the policy outside working hours.</summary>
     public OffHoursPolicy OffHoursPolicy { get; init; }
 
     /// <summary>Gets the routing pool.</summary>
-    public IReadOnlyList<OmniRoutingAgentSnapshot> Agents { get; init; } = [];
+    public IReadOnlyList<RoutingAgentSnapshot> Agents { get; init; } = [];
 }
 
 /// <summary>Client outcome of <c>GetRoutingSettings</c>.</summary>
-public sealed record GetOmniRoutingSettingsOutcome(OpStatus Status, OmniRoutingSettingsSnapshot Settings)
+public sealed record GetRoutingSettingsOutcome(OpStatus Status, RoutingSettingsSnapshot Settings)
 {
     /// <summary>Gets a value indicating whether the call succeeded.</summary>
     public bool IsOk => this.Status == OpStatus.Ok;

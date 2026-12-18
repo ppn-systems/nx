@@ -17,7 +17,7 @@ public sealed partial class SocketWorkspaceSession
     private const int BulkTagChunkSize = 100;
 
     private readonly Lock _tagLock = new();
-    private Dictionary<Guid, OmniTagSnapshot> _tagCatalog = [];
+    private Dictionary<Guid, TagSnapshot> _tagCatalog = [];
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<ConversationLabelItem>> LoadOmnichannelLabelsAsync(CancellationToken ct = default)
@@ -27,12 +27,12 @@ public sealed partial class SocketWorkspaceSession
             return this.BuildLabels();
         }
 
-        ListOmniTagsOutcome outcome = await GuardAsync(
-            () => _socket.ListOmniTagsAsync(false, ct),
-            new ListOmniTagsOutcome(OpStatus.Fault, [])).ConfigureAwait(false);
+        ListTagsOutcome outcome = await GuardAsync(
+            () => _socket.ListTagsAsync(false, ct),
+            new ListTagsOutcome(OpStatus.Fault, [])).ConfigureAwait(false);
         if (outcome.IsOk)
         {
-            Dictionary<Guid, OmniTagSnapshot> map = new(outcome.Tags.Count);
+            Dictionary<Guid, TagSnapshot> map = new(outcome.Tags.Count);
             for (int i = 0; i < outcome.Tags.Count; i++)
             {
                 if (!outcome.Tags[i].IsArchived)
@@ -84,9 +84,9 @@ public sealed partial class SocketWorkspaceSession
         }
 
         uint argb = OmnichannelColorMapper.ToArgb(colorIndex);
-        UpsertOmniTagOutcome upsert = await GuardAsync(
-            () => _socket.UpsertOmniTagAsync(labelId, trimmed, argb, ct),
-            new UpsertOmniTagOutcome(OpStatus.Fault, Guid.Empty)).ConfigureAwait(false);
+        UpsertTagOutcome upsert = await GuardAsync(
+            () => _socket.UpsertTagAsync(labelId, trimmed, argb, ct),
+            new UpsertTagOutcome(OpStatus.Fault, Guid.Empty)).ConfigureAwait(false);
         if (!upsert.IsOk)
         {
             return (upsert.Status, null);
@@ -96,12 +96,12 @@ public sealed partial class SocketWorkspaceSession
         int order = 0;
         lock (_tagLock)
         {
-            if (_tagCatalog.TryGetValue(tagId, out OmniTagSnapshot? existing))
+            if (_tagCatalog.TryGetValue(tagId, out TagSnapshot? existing))
             {
                 order = existing.SortOrder;
             }
 
-            _tagCatalog[tagId] = new OmniTagSnapshot(tagId, trimmed, argb, order, false);
+            _tagCatalog[tagId] = new TagSnapshot(tagId, trimmed, argb, order, false);
         }
 
         OpStatus bulk = await this.BulkTagAsync(toAdd, [tagId], [], ct).ConfigureAwait(false);
@@ -142,7 +142,7 @@ public sealed partial class SocketWorkspaceSession
             return OpStatus.Forbidden;
         }
 
-        OpStatus status = await GuardStatusAsync(() => _socket.ArchiveOmniTagAsync(labelId, true, ct)).ConfigureAwait(false);
+        OpStatus status = await GuardStatusAsync(() => _socket.ArchiveTagAsync(labelId, true, ct)).ConfigureAwait(false);
         if (status != OpStatus.Ok)
         {
             return status;
@@ -153,9 +153,9 @@ public sealed partial class SocketWorkspaceSession
             _ = _tagCatalog.Remove(labelId);
         }
 
-        foreach (KeyValuePair<Guid, ConversationRoomItem> pair in _omniRooms)
+        foreach (KeyValuePair<Guid, ConversationRoomItem> pair in _channelRooms)
         {
-            if (pair.Value.OmniTagIds.Contains(labelId))
+            if (pair.Value.ChannelTagIds.Contains(labelId))
             {
                 this.ApplyRoomTags(pair.Key, tags => [.. tags.Where(t => t != labelId)]);
             }
@@ -178,7 +178,7 @@ public sealed partial class SocketWorkspaceSession
         }
 
         List<Guid> distinct = [.. labelIds.Distinct()];
-        OpStatus status = await GuardStatusAsync(() => _socket.SetOmniConversationTagsAsync(roomId, distinct, ct)).ConfigureAwait(false);
+        OpStatus status = await GuardStatusAsync(() => _socket.SetConversationTagsAsync(roomId, distinct, ct)).ConfigureAwait(false);
         if (status != OpStatus.Ok)
         {
             return status;
@@ -199,7 +199,7 @@ public sealed partial class SocketWorkspaceSession
         {
             List<Guid> chunk = conversationIds.GetRange(offset, Math.Min(BulkTagChunkSize, conversationIds.Count - offset));
             OpStatus status = await GuardStatusAsync(
-                () => _socket.BulkTagOmniConversationsAsync(chunk, addTagIds, removeTagIds, ct)).ConfigureAwait(false);
+                () => _socket.BulkTagConversationsAsync(chunk, addTagIds, removeTagIds, ct)).ConfigureAwait(false);
             if (status != OpStatus.Ok)
             {
                 return status;
@@ -212,9 +212,9 @@ public sealed partial class SocketWorkspaceSession
     private HashSet<Guid> RoomIdsOfTag(Guid tagId)
     {
         HashSet<Guid> ids = [];
-        foreach (KeyValuePair<Guid, ConversationRoomItem> pair in _omniRooms)
+        foreach (KeyValuePair<Guid, ConversationRoomItem> pair in _channelRooms)
         {
-            if (pair.Value.OmniTagIds.Contains(tagId))
+            if (pair.Value.ChannelTagIds.Contains(tagId))
             {
                 _ = ids.Add(pair.Key);
             }
@@ -225,15 +225,15 @@ public sealed partial class SocketWorkspaceSession
 
     private void ApplyRoomTags(Guid roomId, Func<IReadOnlyList<Guid>, IReadOnlyList<Guid>> update)
     {
-        if (_omniRooms.TryGetValue(roomId, out ConversationRoomItem? room))
+        if (_channelRooms.TryGetValue(roomId, out ConversationRoomItem? room))
         {
-            _omniRooms[roomId] = room with { OmniTagIds = update(room.OmniTagIds) };
+            _channelRooms[roomId] = room with { ChannelTagIds = update(room.ChannelTagIds) };
         }
     }
 
     private IReadOnlyList<ConversationLabelItem> BuildLabels()
     {
-        List<OmniTagSnapshot> tags;
+        List<TagSnapshot> tags;
         lock (_tagLock)
         {
             tags = [.. _tagCatalog.Values.OrderBy(t => t.SortOrder).ThenBy(t => t.Name, StringComparer.OrdinalIgnoreCase)];
@@ -255,7 +255,7 @@ public sealed partial class SocketWorkspaceSession
         return labels;
     }
 
-    private void OnOmniTagsPush(IReadOnlyList<OmniTagSnapshot> tags)
+    private void OnTagsPush(IReadOnlyList<TagSnapshot> tags)
     {
         lock (_tagLock)
         {

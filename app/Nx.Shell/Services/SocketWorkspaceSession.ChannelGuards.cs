@@ -11,18 +11,18 @@ namespace Nx.Shell.Services;
 
 public sealed partial class SocketWorkspaceSession
 {
-    private OmnichannelPermissionSet _omniPermissions = OmnichannelPermissionSet.Empty;
+    private OmnichannelPermissionSet _channelPermissions = OmnichannelPermissionSet.Empty;
 
     /// <inheritdoc />
     public event Action<OmnichannelPermissionSet>? OmnichannelPermissionsChanged;
 
     /// <inheritdoc />
-    public OmnichannelPermissionSet OmnichannelPermissions => Volatile.Read(ref _omniPermissions);
+    public OmnichannelPermissionSet OmnichannelPermissions => Volatile.Read(ref _channelPermissions);
 
     private void OnMemberPermissionsPush(string[] nodes)
     {
         OmnichannelPermissionSet next = OmnichannelPermissionSet.Create(nodes);
-        Volatile.Write(ref _omniPermissions, next);
+        Volatile.Write(ref _channelPermissions, next);
         this.OmnichannelPermissionsChanged?.Invoke(next);
     }
 
