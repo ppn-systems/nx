@@ -16,32 +16,32 @@ namespace Nx.Socket.Session;
 public sealed partial class SocketSession
 {
     /// <inheritdoc />
-    public Task<ListOmniTagsOutcome> ListOmniTagsAsync(bool includeArchived, CancellationToken ct = default)
-        => this.RequestPooledAsync<ListTags, ListTagsReply, ListOmniTagsOutcome>(
+    public Task<ListTagsOutcome> ListTagsAsync(bool includeArchived, CancellationToken ct = default)
+        => this.RequestPooledAsync<ListTags, ListTagsReply, ListTagsOutcome>(
             req => PopulateListTags(req, includeArchived),
-            static reply => new ListOmniTagsOutcome(reply.Status, CopyOmniTags(reply.Tags)),
+            static reply => new ListTagsOutcome(reply.Status, CopyTags(reply.Tags)),
             ct);
 
     /// <inheritdoc />
-    public Task<UpsertOmniTagOutcome> UpsertOmniTagAsync(Guid tagId, string name, uint colorArgb, CancellationToken ct = default)
-        => this.RequestPooledAsync<UpsertTag, UpsertTagReply, UpsertOmniTagOutcome>(
+    public Task<UpsertTagOutcome> UpsertTagAsync(Guid tagId, string name, uint colorArgb, CancellationToken ct = default)
+        => this.RequestPooledAsync<UpsertTag, UpsertTagReply, UpsertTagOutcome>(
             req => PopulateUpsertTag(req, tagId, name, colorArgb),
-            static reply => new UpsertOmniTagOutcome(reply.Status, reply.TagId),
+            static reply => new UpsertTagOutcome(reply.Status, reply.TagId),
             ct);
 
     /// <inheritdoc />
-    public Task<OpStatus> ArchiveOmniTagAsync(Guid tagId, bool archived, CancellationToken ct = default)
+    public Task<OpStatus> ArchiveTagAsync(Guid tagId, bool archived, CancellationToken ct = default)
         => this.SendMutationAsync<ArchiveTag>(req => PopulateArchiveTag(req, tagId, archived), ct);
 
     /// <inheritdoc />
-    public Task<OpStatus> SetOmniConversationTagsAsync(Guid conversationId, IReadOnlyList<Guid> tagIds, CancellationToken ct = default)
+    public Task<OpStatus> SetConversationTagsAsync(Guid conversationId, IReadOnlyList<Guid> tagIds, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(tagIds);
         return this.SendMutationAsync<SetConversationTags>(req => PopulateSetConversationTags(req, conversationId, tagIds), ct);
     }
 
     /// <inheritdoc />
-    public Task<OpStatus> BulkTagOmniConversationsAsync(
+    public Task<OpStatus> BulkTagConversationsAsync(
         IReadOnlyList<Guid> conversationIds,
         IReadOnlyList<Guid> addTagIds,
         IReadOnlyList<Guid> removeTagIds,
@@ -57,10 +57,10 @@ public sealed partial class SocketSession
     }
 
     /// <inheritdoc />
-    public IDisposable SubscribeOmniTagsChanged(Action<IReadOnlyList<OmniTagSnapshot>> callback)
+    public IDisposable SubscribeTagsChanged(Action<IReadOnlyList<TagSnapshot>> callback)
     {
         ArgumentNullException.ThrowIfNull(callback);
-        return this.Subscribe<TagsChangedEvent>(pkt => callback(CopyOmniTags(pkt.Tags)));
+        return this.Subscribe<TagsChangedEvent>(pkt => callback(CopyTags(pkt.Tags)));
     }
 
     internal static void PopulateListTags(ListTags req, bool includeArchived)
@@ -96,18 +96,18 @@ public sealed partial class SocketSession
         req.RemoveTagIds = [.. removeTagIds];
     }
 
-    internal static OmniTagSnapshot[] CopyOmniTags(TagWire[]? wire)
+    internal static TagSnapshot[] CopyTags(TagWire[]? wire)
     {
         if (wire is null || wire.Length == 0)
         {
             return [];
         }
 
-        OmniTagSnapshot[] result = new OmniTagSnapshot[wire.Length];
+        TagSnapshot[] result = new TagSnapshot[wire.Length];
         for (int i = 0; i < wire.Length; i++)
         {
             TagWire w = wire[i];
-            result[i] = new OmniTagSnapshot(w.TagId, w.Name ?? string.Empty, w.ColorArgb, w.SortOrder, w.IsArchived);
+            result[i] = new TagSnapshot(w.TagId, w.Name ?? string.Empty, w.ColorArgb, w.SortOrder, w.IsArchived);
         }
 
         return result;

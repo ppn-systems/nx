@@ -27,20 +27,20 @@ public sealed class OmnichannelContactWiringTests
     [Fact]
     public async Task SaveCustomerInfo_Success_SendsUpdateContactWithContactIdNamePhone()
     {
-        OmniSessionFixture f = OmniSessionFixture.Create(OmnichannelPermissions.Read, OmnichannelPermissions.Handle);
+        ChannelSessionFixture f = ChannelSessionFixture.Create(OmnichannelPermissions.Read, OmnichannelPermissions.Handle);
         await using (f.ConfigureAwait(true))
         {
-            f.PushConversation(OmniSessionFixture.Conv(OmniSessionFixture.RoomA, OmniSessionFixture.ContactA));
-            _ = f.Socket.UpdateOmniContactAsync(OmniSessionFixture.ContactA, "Lan Anh", "0901234567", Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+            f.PushConversation(ChannelSessionFixture.Conv(ChannelSessionFixture.RoomA, ChannelSessionFixture.ContactA));
+            _ = f.Socket.UpdateChannelContactAsync(ChannelSessionFixture.ContactA, "Lan Anh", "0901234567", Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
             ConversationRoomItem? changed = null;
             f.Session.OmnichannelConversationChanged += room => changed = room;
 
             OpStatus status = await f.Session
-                .UpdateOmnichannelCustomerInfoAsync(OmniSessionFixture.RoomA, " Lan Anh ", " 0901234567 ")
+                .UpdateOmnichannelCustomerInfoAsync(ChannelSessionFixture.RoomA, " Lan Anh ", " 0901234567 ")
                 .ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, status);
-            _ = await f.Socket.Received(1).UpdateOmniContactAsync(OmniSessionFixture.ContactA, "Lan Anh", "0901234567", Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await f.Socket.Received(1).UpdateChannelContactAsync(ChannelSessionFixture.ContactA, "Lan Anh", "0901234567", Arg.Any<CancellationToken>()).ConfigureAwait(true);
             Assert.Null(changed);
         }
     }
@@ -51,67 +51,67 @@ public sealed class OmnichannelContactWiringTests
     [InlineData(OpStatus.Forbidden)]
     public async Task UpdateCustomerInfo_ServerRefuses_PassesStatusThrough(OpStatus refusal)
     {
-        OmniSessionFixture f = OmniSessionFixture.Create(OmnichannelPermissions.Handle);
+        ChannelSessionFixture f = ChannelSessionFixture.Create(OmnichannelPermissions.Handle);
         await using (f.ConfigureAwait(true))
         {
-            f.PushConversation(OmniSessionFixture.Conv(OmniSessionFixture.RoomA, OmniSessionFixture.ContactA));
-            _ = f.Socket.UpdateOmniContactAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(refusal);
+            f.PushConversation(ChannelSessionFixture.Conv(ChannelSessionFixture.RoomA, ChannelSessionFixture.ContactA));
+            _ = f.Socket.UpdateChannelContactAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(refusal);
 
-            Assert.Equal(refusal, await f.Session.UpdateOmnichannelCustomerInfoAsync(OmniSessionFixture.RoomA, "Lan", "x").ConfigureAwait(true));
+            Assert.Equal(refusal, await f.Session.UpdateOmnichannelCustomerInfoAsync(ChannelSessionFixture.RoomA, "Lan", "x").ConfigureAwait(true));
         }
     }
 
     [Fact]
     public async Task UpdateCustomerInfo_EmptyNameOrNoHandle_NeverCallsServer()
     {
-        OmniSessionFixture f = OmniSessionFixture.Create(OmnichannelPermissions.Read);
+        ChannelSessionFixture f = ChannelSessionFixture.Create(OmnichannelPermissions.Read);
         await using (f.ConfigureAwait(true))
         {
-            f.PushConversation(OmniSessionFixture.Conv(OmniSessionFixture.RoomA, OmniSessionFixture.ContactA));
+            f.PushConversation(ChannelSessionFixture.Conv(ChannelSessionFixture.RoomA, ChannelSessionFixture.ContactA));
 
-            Assert.Equal(OpStatus.Forbidden, await f.Session.UpdateOmnichannelCustomerInfoAsync(OmniSessionFixture.RoomA, "Lan", "1").ConfigureAwait(true));
-            _ = await f.Socket.DidNotReceive().UpdateOmniContactAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Forbidden, await f.Session.UpdateOmnichannelCustomerInfoAsync(ChannelSessionFixture.RoomA, "Lan", "1").ConfigureAwait(true));
+            _ = await f.Socket.DidNotReceive().UpdateChannelContactAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
 
-        OmniSessionFixture g = OmniSessionFixture.Create(OmnichannelPermissions.Handle);
+        ChannelSessionFixture g = ChannelSessionFixture.Create(OmnichannelPermissions.Handle);
         await using (g.ConfigureAwait(true))
         {
-            g.PushConversation(OmniSessionFixture.Conv(OmniSessionFixture.RoomA, OmniSessionFixture.ContactA));
+            g.PushConversation(ChannelSessionFixture.Conv(ChannelSessionFixture.RoomA, ChannelSessionFixture.ContactA));
 
-            Assert.Equal(OpStatus.Invalid, await g.Session.UpdateOmnichannelCustomerInfoAsync(OmniSessionFixture.RoomA, "  ", "1").ConfigureAwait(true));
-            _ = await g.Socket.DidNotReceive().UpdateOmniContactAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Invalid, await g.Session.UpdateOmnichannelCustomerInfoAsync(ChannelSessionFixture.RoomA, "  ", "1").ConfigureAwait(true));
+            _ = await g.Socket.DidNotReceive().UpdateChannelContactAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
     [Fact]
     public async Task LoadContact_CallsGetContactAndReturnsPhone()
     {
-        OmniSessionFixture f = OmniSessionFixture.Create(OmnichannelPermissions.Read);
+        ChannelSessionFixture f = ChannelSessionFixture.Create(OmnichannelPermissions.Read);
         await using (f.ConfigureAwait(true))
         {
-            f.PushConversation(OmniSessionFixture.Conv(OmniSessionFixture.RoomA, OmniSessionFixture.ContactA));
-            _ = f.Socket.GetOmniContactAsync(OmniSessionFixture.ContactA, Arg.Any<CancellationToken>()).Returns(new GetOmniContactOutcome(
+            f.PushConversation(ChannelSessionFixture.Conv(ChannelSessionFixture.RoomA, ChannelSessionFixture.ContactA));
+            _ = f.Socket.GetChannelContactAsync(ChannelSessionFixture.ContactA, Arg.Any<CancellationToken>()).Returns(new GetChannelContactOutcome(
                 OpStatus.Ok,
-                new OmniContactSnapshot(OmniSessionFixture.ContactA, "Lan", "Lan Zalo", "+84901234567", Guid.Empty, [], 1)));
+                new ChannelContactSnapshot(ChannelSessionFixture.ContactA, "Lan", "Lan Zalo", "+84901234567", Guid.Empty, [], 1)));
 
-            (OpStatus status, string phone) = await f.Session.LoadOmnichannelContactAsync(OmniSessionFixture.RoomA).ConfigureAwait(true);
+            (OpStatus status, string phone) = await f.Session.LoadOmnichannelContactAsync(ChannelSessionFixture.RoomA).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, status);
             Assert.Equal("+84901234567", phone);
-            _ = await f.Socket.Received(1).GetOmniContactAsync(OmniSessionFixture.ContactA, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await f.Socket.Received(1).GetChannelContactAsync(ChannelSessionFixture.ContactA, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
     [Fact]
     public async Task LoadContact_TypedForbidden_IsReturned()
     {
-        OmniSessionFixture f = OmniSessionFixture.Create();
+        ChannelSessionFixture f = ChannelSessionFixture.Create();
         await using (f.ConfigureAwait(true))
         {
-            f.PushConversation(OmniSessionFixture.Conv(OmniSessionFixture.RoomA, OmniSessionFixture.ContactA));
-            _ = f.Socket.GetOmniContactAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new GetOmniContactOutcome(OpStatus.Forbidden, null));
+            f.PushConversation(ChannelSessionFixture.Conv(ChannelSessionFixture.RoomA, ChannelSessionFixture.ContactA));
+            _ = f.Socket.GetChannelContactAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new GetChannelContactOutcome(OpStatus.Forbidden, null));
 
-            (OpStatus status, string phone) = await f.Session.LoadOmnichannelContactAsync(OmniSessionFixture.RoomA).ConfigureAwait(true);
+            (OpStatus status, string phone) = await f.Session.LoadOmnichannelContactAsync(ChannelSessionFixture.RoomA).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Forbidden, status);
             Assert.Empty(phone);
@@ -121,19 +121,19 @@ public sealed class OmnichannelContactWiringTests
     [Fact]
     public async Task ContactChangedPush_UpdatesTitleAndPhoneOfMatchingRooms()
     {
-        OmniSessionFixture f = OmniSessionFixture.Create(OmnichannelPermissions.Read);
+        ChannelSessionFixture f = ChannelSessionFixture.Create(OmnichannelPermissions.Read);
         await using (f.ConfigureAwait(true))
         {
             Guid otherContact = Guid.CreateVersion7();
-            f.PushConversation(OmniSessionFixture.Conv(OmniSessionFixture.RoomA, OmniSessionFixture.ContactA));
-            f.PushConversation(OmniSessionFixture.Conv(OmniSessionFixture.RoomB, otherContact));
+            f.PushConversation(ChannelSessionFixture.Conv(ChannelSessionFixture.RoomA, ChannelSessionFixture.ContactA));
+            f.PushConversation(ChannelSessionFixture.Conv(ChannelSessionFixture.RoomB, otherContact));
             List<ConversationRoomItem> raised = [];
             f.Session.OmnichannelConversationChanged += raised.Add;
 
-            f.PushContact(new OmniContactSnapshot(OmniSessionFixture.ContactA, "Lan Anh", "Lan", "0987654321", Guid.Empty, [], 2));
+            f.PushContact(new ChannelContactSnapshot(ChannelSessionFixture.ContactA, "Lan Anh", "Lan", "0987654321", Guid.Empty, [], 2));
 
             ConversationRoomItem room = Assert.Single(raised);
-            Assert.Equal(OmniSessionFixture.RoomA, room.RoomId);
+            Assert.Equal(ChannelSessionFixture.RoomA, room.RoomId);
             Assert.Equal("Lan Anh", room.Title);
             Assert.Equal("0987654321", room.CustomerHandle);
         }
@@ -143,10 +143,10 @@ public sealed class OmnichannelContactWiringTests
     public async Task SaveCustomerInfo_Success_UpdatesHeaderAndClosesEditor()
     {
         LocalizationService loc = new();
-        IWorkspaceSession session = OmniVmFixture.CreateSession(OmnichannelPermissionSet.All);
-        _ = session.UpdateOmnichannelCustomerInfoAsync(OmniVmFixture.Room, "Lan Anh", "0987654321", Arg.Any<CancellationToken>())
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        _ = session.UpdateOmnichannelCustomerInfoAsync(ChannelVmFixture.Room, "Lan Anh", "0987654321", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(OpStatus.Ok));
-        WorkspaceViewModel vm = await OmniVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
+        WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
             vm.BeginEditCustomerInfoCommand.Execute(null);
@@ -171,10 +171,10 @@ public sealed class OmnichannelContactWiringTests
     public async Task SaveCustomerInfo_ServerRefuses_RollsBackAndShowsMappedError(OpStatus failure, string expectedKey)
     {
         LocalizationService loc = new();
-        IWorkspaceSession session = OmniVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
         _ = session.UpdateOmnichannelCustomerInfoAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(failure));
-        WorkspaceViewModel vm = await OmniVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
+        WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
             string titleBefore = vm.ActiveRoomTitle;
@@ -191,15 +191,15 @@ public sealed class OmnichannelContactWiringTests
             Assert.Equal(handleBefore, vm.DetailsCustomerHandle);
             Assert.Equal(loc.Get(expectedKey), vm.OmnichannelErrorText);
             Assert.True(vm.IsEditingCustomerInfo);
-            Assert.Equal(titleBefore, vm.Conversations.First(c => c.RoomId == OmniVmFixture.Room).Title);
+            Assert.Equal(titleBefore, vm.Conversations.First(c => c.RoomId == ChannelVmFixture.Room).Title);
         }
     }
 
     [Fact]
     public async Task NoHandlePermission_DisablesSaveCustomerInfo()
     {
-        IWorkspaceSession session = OmniVmFixture.CreateSession(OmnichannelPermissionSet.Create(OmnichannelPermissions.Read));
-        WorkspaceViewModel vm = await OmniVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.Create(OmnichannelPermissions.Read));
+        WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
             Assert.False(vm.CanEditCustomerInfo);
@@ -219,13 +219,13 @@ public sealed class OmnichannelContactWiringTests
     [Fact]
     public async Task OpenDetails_LoadsPhoneViaGetContact()
     {
-        IWorkspaceSession session = OmniVmFixture.CreateSession(OmnichannelPermissionSet.All);
-        _ = session.LoadOmnichannelContactAsync(OmniVmFixture.Room, Arg.Any<CancellationToken>())
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        _ = session.LoadOmnichannelContactAsync(ChannelVmFixture.Room, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Ok, "+84911112222")));
-        WorkspaceViewModel vm = await OmniVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
+        WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            _ = await session.Received().LoadOmnichannelContactAsync(OmniVmFixture.Room, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await session.Received().LoadOmnichannelContactAsync(ChannelVmFixture.Room, Arg.Any<CancellationToken>()).ConfigureAwait(true);
             Assert.Equal("+84911112222", vm.DetailsCustomerHandle);
         }
     }
@@ -233,18 +233,18 @@ public sealed class OmnichannelContactWiringTests
     [Fact]
     public async Task ContactPush_UpdatesActiveHeader()
     {
-        IWorkspaceSession session = OmniVmFixture.CreateSession(OmnichannelPermissionSet.All);
-        WorkspaceViewModel vm = await OmniVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.All);
+        WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
             ConversationRoomItem pushed = new()
             {
-                RoomId = OmniVmFixture.Room,
+                RoomId = ChannelVmFixture.Room,
                 Section = WorkspaceSection.Omnichannel,
                 Kind = ConversationKind.ExternalCustomer,
                 Title = "Lan Anh",
                 CustomerHandle = "0987654321",
-                OmniContactId = OmniVmFixture.Contact,
+                ChannelContactId = ChannelVmFixture.Contact,
                 LastSeq = 1,
             };
 

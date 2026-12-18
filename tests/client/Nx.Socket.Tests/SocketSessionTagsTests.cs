@@ -12,7 +12,7 @@ using Xunit;
 
 namespace Nx.Socket.Tests;
 
-public sealed class SocketSessionOmniTagsTests
+public sealed class SocketSessionTagsTests
 {
     [Fact]
     public void ListTags_PopulatesAndMapsReply()
@@ -32,10 +32,10 @@ public sealed class SocketSessionOmniTagsTests
         using ListTagsReply rc = ListTagsReply.Deserialize(reply.Serialize());
         Assert.Equal(OmnichannelOpCode.ListTagsReply, ListTagsReply.StaticOpCode);
         Assert.Equal(OpStatus.Ok, rc.Status);
-        OmniTagSnapshot row = Assert.Single(SocketSession.CopyOmniTags(rc.Tags));
-        Assert.Equal(new OmniTagSnapshot(id, "VIP", 0xFFE53935, 3, true), row);
-        Assert.Empty(SocketSession.CopyOmniTags(null));
-        Assert.Empty(SocketSession.CopyOmniTags([]));
+        TagSnapshot row = Assert.Single(SocketSession.CopyTags(rc.Tags));
+        Assert.Equal(new TagSnapshot(id, "VIP", 0xFFE53935, 3, true), row);
+        Assert.Empty(SocketSession.CopyTags(null));
+        Assert.Empty(SocketSession.CopyTags([]));
     }
 
     [Fact]
@@ -113,7 +113,7 @@ public sealed class SocketSessionOmniTagsTests
         Guid id = Guid.CreateVersion7();
         using TagsChangedEvent ev = new() { Tags = [new TagWire { TagId = id, Name = "A", ColorArgb = 5, SortOrder = 1 }] };
         using TagsChangedEvent copy = TagsChangedEvent.Deserialize(ev.Serialize());
-        OmniTagSnapshot row = Assert.Single(SocketSession.CopyOmniTags(copy.Tags));
-        Assert.Equal(new OmniTagSnapshot(id, "A", 5, 1, false), row);
+        TagSnapshot row = Assert.Single(SocketSession.CopyTags(copy.Tags));
+        Assert.Equal(new TagSnapshot(id, "A", 5, 1, false), row);
     }
 }

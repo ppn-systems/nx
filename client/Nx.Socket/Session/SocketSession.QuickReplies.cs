@@ -15,34 +15,34 @@ namespace Nx.Socket.Session;
 public sealed partial class SocketSession
 {
     /// <inheritdoc />
-    public Task<ListOmniQuickRepliesOutcome> ListOmniQuickRepliesAsync(CancellationToken ct = default)
-        => this.RequestPooledAsync<ListQuickReplies, ListQuickRepliesReply, ListOmniQuickRepliesOutcome>(
+    public Task<ListQuickRepliesOutcome> ListQuickRepliesAsync(CancellationToken ct = default)
+        => this.RequestPooledAsync<ListQuickReplies, ListQuickRepliesReply, ListQuickRepliesOutcome>(
             static _ => { },
-            static reply => new ListOmniQuickRepliesOutcome(reply.Status, CopyOmniQuickReplies(reply.QuickReplies)),
+            static reply => new ListQuickRepliesOutcome(reply.Status, CopyQuickReplies(reply.QuickReplies)),
             ct);
 
     /// <inheritdoc />
-    public Task<UpsertOmniQuickReplyOutcome> UpsertOmniQuickReplyAsync(OmniQuickReplySnapshot draft, CancellationToken ct = default)
+    public Task<UpsertQuickReplyOutcome> UpsertQuickReplyAsync(QuickReplySnapshot draft, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(draft);
-        return this.RequestPooledAsync<UpsertQuickReply, UpsertQuickReplyReply, UpsertOmniQuickReplyOutcome>(
+        return this.RequestPooledAsync<UpsertQuickReply, UpsertQuickReplyReply, UpsertQuickReplyOutcome>(
             req => PopulateUpsertQuickReply(req, draft),
-            static reply => new UpsertOmniQuickReplyOutcome(reply.Status, reply.QuickReplyId),
+            static reply => new UpsertQuickReplyOutcome(reply.Status, reply.QuickReplyId),
             ct);
     }
 
     /// <inheritdoc />
-    public Task<OpStatus> DeleteOmniQuickReplyAsync(Guid quickReplyId, CancellationToken ct = default)
+    public Task<OpStatus> DeleteQuickReplyAsync(Guid quickReplyId, CancellationToken ct = default)
         => this.SendMutationAsync<DeleteQuickReply>(req => PopulateDeleteQuickReply(req, quickReplyId), ct);
 
     /// <inheritdoc />
-    public IDisposable SubscribeOmniQuickRepliesChanged(Action<QuickReplyScope> callback)
+    public IDisposable SubscribeQuickRepliesChanged(Action<QuickReplyScope> callback)
     {
         ArgumentNullException.ThrowIfNull(callback);
         return this.Subscribe<QuickRepliesChangedEvent>(pkt => callback(pkt.Scope));
     }
 
-    internal static void PopulateUpsertQuickReply(UpsertQuickReply req, OmniQuickReplySnapshot draft)
+    internal static void PopulateUpsertQuickReply(UpsertQuickReply req, QuickReplySnapshot draft)
     {
         req.QuickReply = new QuickReplyWire
         {
@@ -63,23 +63,23 @@ public sealed partial class SocketSession
     internal static void PopulateDeleteQuickReply(DeleteQuickReply req, Guid quickReplyId)
         => req.QuickReplyId = quickReplyId;
 
-    internal static OmniQuickReplySnapshot[] CopyOmniQuickReplies(QuickReplyWire[]? wire)
+    internal static QuickReplySnapshot[] CopyQuickReplies(QuickReplyWire[]? wire)
     {
         if (wire is null || wire.Length == 0)
         {
             return [];
         }
 
-        OmniQuickReplySnapshot[] result = new OmniQuickReplySnapshot[wire.Length];
+        QuickReplySnapshot[] result = new QuickReplySnapshot[wire.Length];
         for (int i = 0; i < wire.Length; i++)
         {
-            result[i] = CopyOmniQuickReply(wire[i]);
+            result[i] = CopyQuickReply(wire[i]);
         }
 
         return result;
     }
 
-    internal static OmniQuickReplySnapshot CopyOmniQuickReply(QuickReplyWire w)
+    internal static QuickReplySnapshot CopyQuickReply(QuickReplyWire w)
         => new(
             w.QuickReplyId,
             w.Scope,

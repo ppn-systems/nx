@@ -17,7 +17,7 @@ public sealed partial class SocketWorkspaceSession
 {
     private readonly Lock _quickReplyLock = new();
     private IReadOnlyList<QuickReplyTemplate> _quickReplyView = [];
-    private Dictionary<Guid, OmniQuickReplySnapshot> _quickReplySnapshots = [];
+    private Dictionary<Guid, QuickReplySnapshot> _quickReplySnapshots = [];
 
     /// <inheritdoc />
     public event Action<IReadOnlyList<QuickReplyTemplate>>? QuickRepliesChanged;
@@ -60,10 +60,10 @@ public sealed partial class SocketWorkspaceSession
             return (OpStatus.Invalid, this.CurrentQuickReplies());
         }
 
-        OmniQuickReplySnapshot draft;
+        QuickReplySnapshot draft;
         lock (_quickReplyLock)
         {
-            if (id != Guid.Empty && _quickReplySnapshots.TryGetValue(id, out OmniQuickReplySnapshot? loaded))
+            if (id != Guid.Empty && _quickReplySnapshots.TryGetValue(id, out QuickReplySnapshot? loaded))
             {
                 // Echo the loaded values back so an edit never drops topic, attachments or ordering.
                 draft = loaded with
@@ -75,7 +75,7 @@ public sealed partial class SocketWorkspaceSession
             }
             else
             {
-                draft = new OmniQuickReplySnapshot(
+                draft = new QuickReplySnapshot(
                     Guid.Empty,
                     scope,
                     Guid.Empty,
@@ -90,9 +90,9 @@ public sealed partial class SocketWorkspaceSession
             }
         }
 
-        UpsertOmniQuickReplyOutcome outcome = await GuardAsync(
-            () => _socket.UpsertOmniQuickReplyAsync(draft, ct),
-            new UpsertOmniQuickReplyOutcome(OpStatus.Fault, Guid.Empty)).ConfigureAwait(false);
+        UpsertQuickReplyOutcome outcome = await GuardAsync(
+            () => _socket.UpsertQuickReplyAsync(draft, ct),
+            new UpsertQuickReplyOutcome(OpStatus.Fault, Guid.Empty)).ConfigureAwait(false);
         if (!outcome.IsOk)
         {
             return (outcome.Status, this.CurrentQuickReplies());
@@ -115,7 +115,7 @@ public sealed partial class SocketWorkspaceSession
         QuickReplyScope scope = QuickReplyScope.Personal;
         lock (_quickReplyLock)
         {
-            if (_quickReplySnapshots.TryGetValue(id, out OmniQuickReplySnapshot? loaded))
+            if (_quickReplySnapshots.TryGetValue(id, out QuickReplySnapshot? loaded))
             {
                 scope = loaded.Scope;
             }
@@ -130,7 +130,7 @@ public sealed partial class SocketWorkspaceSession
             return (id == Guid.Empty ? OpStatus.Invalid : OpStatus.Forbidden, this.CurrentQuickReplies());
         }
 
-        OpStatus status = await GuardStatusAsync(() => _socket.DeleteOmniQuickReplyAsync(id, ct)).ConfigureAwait(false);
+        OpStatus status = await GuardStatusAsync(() => _socket.DeleteQuickReplyAsync(id, ct)).ConfigureAwait(false);
         if (status != OpStatus.Ok)
         {
             return (status, this.CurrentQuickReplies());
@@ -148,10 +148,10 @@ public sealed partial class SocketWorkspaceSession
         return (OpStatus.Ok, this.CurrentQuickReplies());
     }
 
-    private void MergeSavedQuickReply(OmniQuickReplySnapshot draft, Guid savedId)
+    private void MergeSavedQuickReply(QuickReplySnapshot draft, Guid savedId)
     {
         Guid id = draft.Id != Guid.Empty ? draft.Id : savedId;
-        OmniQuickReplySnapshot saved = draft with { Id = id };
+        QuickReplySnapshot saved = draft with { Id = id };
         QuickReplyTemplate template = new(id, saved.Scope, saved.Shortcut, saved.Title, saved.Body, true);
         lock (_quickReplyLock)
         {
@@ -181,19 +181,19 @@ public sealed partial class SocketWorkspaceSession
 
     private async Task<OpStatus> RefreshQuickRepliesAsync(CancellationToken ct)
     {
-        ListOmniQuickRepliesOutcome outcome = await GuardAsync(
-            () => _socket.ListOmniQuickRepliesAsync(ct),
-            new ListOmniQuickRepliesOutcome(OpStatus.Fault, [])).ConfigureAwait(false);
+        ListQuickRepliesOutcome outcome = await GuardAsync(
+            () => _socket.ListQuickRepliesAsync(ct),
+            new ListQuickRepliesOutcome(OpStatus.Fault, [])).ConfigureAwait(false);
         if (!outcome.IsOk)
         {
             return outcome.Status;
         }
 
-        Dictionary<Guid, OmniQuickReplySnapshot> map = new(outcome.QuickReplies.Count);
+        Dictionary<Guid, QuickReplySnapshot> map = new(outcome.QuickReplies.Count);
         List<QuickReplyTemplate> view = new(outcome.QuickReplies.Count);
         for (int i = 0; i < outcome.QuickReplies.Count; i++)
         {
-            OmniQuickReplySnapshot s = outcome.QuickReplies[i];
+            QuickReplySnapshot s = outcome.QuickReplies[i];
             map[s.Id] = s;
             bool isMine = s.Scope == QuickReplyScope.Personal || s.OwnerMemberId == this.Account.MemberId;
             view.Add(new QuickReplyTemplate(s.Id, s.Scope, s.Shortcut, s.Title, s.Body, isMine));

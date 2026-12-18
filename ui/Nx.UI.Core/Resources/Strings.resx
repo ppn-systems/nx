@@ -132,7 +132,7 @@
   <data name="GuaranteePinTitle" xml:space="preserve">
     <value>Không gian riêng biệt, bảo mật an toàn cho từng tổ chức</value>
   </data>
-  <data name="GuaranteeOmniTitle" xml:space="preserve">
+  <data name="GuaranteeInboxTitle" xml:space="preserve">
     <value>Nhắn tin nhóm nội bộ &amp; Hộp thư khách hàng Zalo, Messenger</value>
   </data>
   <data name="ServerAddressLabel" xml:space="preserve">

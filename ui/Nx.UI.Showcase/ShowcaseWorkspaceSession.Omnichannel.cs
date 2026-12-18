@@ -76,7 +76,7 @@ public sealed partial class ShowcaseWorkspaceSession
             return Task.FromResult(OpStatus.NotFound);
         }
 
-        ConversationRoomItem updated = room with { OmniState = state };
+        ConversationRoomItem updated = room with { ChannelState = state };
         _rooms[roomId] = updated;
         this.OmnichannelConversationChanged?.Invoke(updated);
         return Task.FromResult(OpStatus.Ok);

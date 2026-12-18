@@ -25,11 +25,11 @@ public sealed partial class SocketSession
         => this.SendMutationAsync<CancelZaloQrLogin>(req => PopulateCancelZaloQrLogin(req, loginId), ct);
 
     /// <inheritdoc />
-    public Task<OpStatus> DisconnectOmniChannelAccountAsync(Guid channelAccountId, CancellationToken ct = default)
+    public Task<OpStatus> DisconnectChannelAccountAsync(Guid channelAccountId, CancellationToken ct = default)
         => this.SendMutationAsync<DisconnectChannelAccount>(req => PopulateChannelAccountId(req, channelAccountId), ct);
 
     /// <inheritdoc />
-    public Task<OpStatus> ReconnectOmniChannelAccountAsync(Guid channelAccountId, CancellationToken ct = default)
+    public Task<OpStatus> ReconnectChannelAccountAsync(Guid channelAccountId, CancellationToken ct = default)
         => this.SendMutationAsync<ReconnectChannelAccount>(req => PopulateChannelAccountId(req, channelAccountId), ct);
 
     /// <inheritdoc />

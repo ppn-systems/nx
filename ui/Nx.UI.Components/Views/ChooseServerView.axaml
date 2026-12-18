@@ -170,7 +170,7 @@
                                                   VerticalAlignment="Center"
                                                   Foreground="{DynamicResource Nx.Accent}" />
                                         <TextBlock Grid.Column="2"
-                                                   Text="{Binding L.GuaranteeOmniTitle}"
+                                                   Text="{Binding L.GuaranteeInboxTitle}"
                                                    FontSize="13"
                                                    VerticalAlignment="Center"
                                                    TextWrapping="Wrap"

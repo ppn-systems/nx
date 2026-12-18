@@ -9,7 +9,7 @@ namespace Nx.Socket.Omnichannel;
 /// <summary>
 /// Immutable client-side snapshot of an omnichannel message or internal note.
 /// </summary>
-public sealed record OmniMessageSnapshot(
+public sealed record ChannelMessageSnapshot(
     Guid MessageId,
     Guid ConversationId,
     long Seq,

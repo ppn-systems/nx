@@ -320,7 +320,7 @@ public sealed class OmnichannelDetailsAndToolbarTests
 
                 Assert.Equal(vm.L.OmnichannelStatusResolved, vm.ActiveOmnichannelStateText);
                 IReadOnlyList<ConversationRoomItem> rooms = await session.LoadRoomsAsync().ConfigureAwait(true);
-                Assert.Equal(ConversationState.Resolved, rooms.Single(r => r.RoomId == vm.ActiveRoomId).OmniState);
+                Assert.Equal(ConversationState.Resolved, rooms.Single(r => r.RoomId == vm.ActiveRoomId).ChannelState);
             }
         }
     }
@@ -353,7 +353,7 @@ public sealed class OmnichannelDetailsAndToolbarTests
                     Kind = ConversationKind.ExternalCustomer,
                     ExternalChannel = ExternalChannelKind.ZaloPersonal,
                     Title = "Khách mới",
-                    OmniState = ConversationState.Open,
+                    ChannelState = ConversationState.Open,
                     LastSeq = 1,
                     UnreadCount = 1,
                     LastActivityAtUtc = time.GetUtcNow(),

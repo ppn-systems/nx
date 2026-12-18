@@ -32,18 +32,18 @@ public sealed partial class SocketWorkspaceSession
             return OpStatus.Invalid;
         }
 
-        if (!_omniRooms.TryGetValue(roomId, out ConversationRoomItem? room) || room.OmniContactId == Guid.Empty)
+        if (!_channelRooms.TryGetValue(roomId, out ConversationRoomItem? room) || room.ChannelContactId == Guid.Empty)
         {
             return OpStatus.NotFound;
         }
 
         string trimmedPhone = (customerPhone ?? string.Empty).Trim();
-        Guid contactId = room.OmniContactId;
+        Guid contactId = room.ChannelContactId;
         OpStatus status = await GuardStatusAsync(
-            () => _socket.UpdateOmniContactAsync(contactId, trimmedName, trimmedPhone, ct)).ConfigureAwait(false);
+            () => _socket.UpdateChannelContactAsync(contactId, trimmedName, trimmedPhone, ct)).ConfigureAwait(false);
         if (status == OpStatus.Ok)
         {
-            await this.UpdateOmniRoomAsync(
+            await this.UpdateChannelRoomAsync(
                 roomId,
                 r => r with { Title = trimmedName, CustomerHandle = trimmedPhone },
                 ct).ConfigureAwait(false);
@@ -55,38 +55,38 @@ public sealed partial class SocketWorkspaceSession
     /// <inheritdoc />
     public async Task<(OpStatus Status, string Phone)> LoadOmnichannelContactAsync(Guid roomId, CancellationToken ct = default)
     {
-        if (!_omniRooms.TryGetValue(roomId, out ConversationRoomItem? room) || room.OmniContactId == Guid.Empty)
+        if (!_channelRooms.TryGetValue(roomId, out ConversationRoomItem? room) || room.ChannelContactId == Guid.Empty)
         {
             return (OpStatus.NotFound, string.Empty);
         }
 
-        Guid contactId = room.OmniContactId;
-        GetOmniContactOutcome outcome = await GuardAsync(
-            () => _socket.GetOmniContactAsync(contactId, ct),
-            new GetOmniContactOutcome(OpStatus.Fault, null)).ConfigureAwait(false);
+        Guid contactId = room.ChannelContactId;
+        GetChannelContactOutcome outcome = await GuardAsync(
+            () => _socket.GetChannelContactAsync(contactId, ct),
+            new GetChannelContactOutcome(OpStatus.Fault, null)).ConfigureAwait(false);
         if (!outcome.IsOk || outcome.Contact is null)
         {
             return (outcome.IsOk ? OpStatus.NotFound : outcome.Status, string.Empty);
         }
 
         string phone = outcome.Contact.Phone;
-        await this.UpdateOmniRoomAsync(roomId, r => r with { CustomerHandle = phone }, ct).ConfigureAwait(false);
+        await this.UpdateChannelRoomAsync(roomId, r => r with { CustomerHandle = phone }, ct).ConfigureAwait(false);
         return (OpStatus.Ok, phone);
     }
 
-    private void OnOmniContactPush(OmniContactSnapshot contact)
+    private void OnChannelContactPush(ChannelContactSnapshot contact)
     {
-        foreach (KeyValuePair<Guid, ConversationRoomItem> pair in _omniRooms)
+        foreach (KeyValuePair<Guid, ConversationRoomItem> pair in _channelRooms)
         {
-            if (pair.Value.OmniContactId != contact.ContactId)
+            if (pair.Value.ChannelContactId != contact.ContactId)
             {
                 continue;
             }
 
             string title = string.IsNullOrWhiteSpace(contact.DisplayName) ? pair.Value.Title : contact.DisplayName;
             ConversationRoomItem updated = pair.Value with { Title = title, CustomerHandle = contact.Phone };
-            _omniRooms[pair.Key] = updated;
-            _ = this.PersistOmniRoomAsync(updated);
+            _channelRooms[pair.Key] = updated;
+            _ = this.PersistChannelRoomAsync(updated);
             this.OmnichannelConversationChanged?.Invoke(updated);
         }
     }

@@ -8,7 +8,7 @@ using Nx.Contracts.Common;
 namespace Nx.Socket.Omnichannel;
 
 /// <summary>Immutable copy of one omnichannel conversation tag.</summary>
-public sealed record OmniTagSnapshot(
+public sealed record TagSnapshot(
     Guid TagId,
     string Name,
     uint ColorArgb,
@@ -16,14 +16,14 @@ public sealed record OmniTagSnapshot(
     bool IsArchived);
 
 /// <summary>Client outcome of <c>ListTags</c>.</summary>
-public sealed record ListOmniTagsOutcome(OpStatus Status, IReadOnlyList<OmniTagSnapshot> Tags)
+public sealed record ListTagsOutcome(OpStatus Status, IReadOnlyList<TagSnapshot> Tags)
 {
     /// <summary>Gets a value indicating whether the call succeeded.</summary>
     public bool IsOk => this.Status == OpStatus.Ok;
 }
 
 /// <summary>Client outcome of <c>UpsertTag</c>.</summary>
-public sealed record UpsertOmniTagOutcome(OpStatus Status, Guid TagId)
+public sealed record UpsertTagOutcome(OpStatus Status, Guid TagId)
 {
     /// <summary>Gets a value indicating whether the call succeeded.</summary>
     public bool IsOk => this.Status == OpStatus.Ok;

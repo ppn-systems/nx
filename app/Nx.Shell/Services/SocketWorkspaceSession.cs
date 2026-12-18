@@ -39,16 +39,16 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     private readonly IDisposable _listSub;
     private readonly IDisposable _labelsSub;
     private readonly IDisposable _contactsSub;
-    private readonly IDisposable _omniMessagesSub;
-    private readonly IDisposable _omniConversationsSub;
-    private readonly IDisposable _omniTagsSub;
-    private readonly IDisposable _omniQuickRepliesSub;
-    private readonly IDisposable _omniContactSub;
+    private readonly IDisposable _channelMessagesSub;
+    private readonly IDisposable _channelConversationsSub;
+    private readonly IDisposable _channelTagsSub;
+    private readonly IDisposable _channelQuickRepliesSub;
+    private readonly IDisposable _channelContactSub;
     private readonly IDisposable _permissionsSub;
     private readonly IDisposable _channelAccountsSub;
     private readonly ConcurrentDictionary<Guid, (ChannelKind Kind, string DisplayName, ChannelAccountState State)> _channelAccounts = new();
     private volatile bool _callerCanManageChannelAccounts;
-    private readonly ConcurrentDictionary<Guid, ConversationRoomItem> _omniRooms = new();
+    private readonly ConcurrentDictionary<Guid, ConversationRoomItem> _channelRooms = new();
     private readonly PushRegistrationCoordinator? _push;
     private bool _disposed;
 
@@ -78,14 +78,14 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _listSub = _socket.SubscribeRoomListChanges(this.OnListPush);
         _labelsSub = _socket.SubscribeConversationLabelsChanged(this.OnLabelsPush);
         _contactsSub = _socket.SubscribeContactsChanged(this.OnContactsPush);
-        _omniMessagesSub = _socket.SubscribeOmniMessages(this.OnOmniMessagePush);
-        _omniConversationsSub = _socket.SubscribeOmniConversationChanges(this.OnOmniConversationPush);
+        _channelMessagesSub = _socket.SubscribeChannelMessages(this.OnChannelMessagePush);
+        _channelConversationsSub = _socket.SubscribeConversationChanges(this.OnConversationPush);
         _channelAccountsSub = _socket.SubscribeChannelAccountStatusChanges(this.OnChannelAccountPush);
-        _omniTagsSub = _socket.SubscribeOmniTagsChanged(this.OnOmniTagsPush);
-        _omniQuickRepliesSub = _socket.SubscribeOmniQuickRepliesChanged(this.OnQuickRepliesChangedHint);
-        _omniContactSub = _socket.SubscribeOmniContactChanged(this.OnOmniContactPush);
+        _channelTagsSub = _socket.SubscribeTagsChanged(this.OnTagsPush);
+        _channelQuickRepliesSub = _socket.SubscribeQuickRepliesChanged(this.OnQuickRepliesChangedHint);
+        _channelContactSub = _socket.SubscribeChannelContactChanged(this.OnChannelContactPush);
         _permissionsSub = _socket.SubscribeMemberPermissionsChanged(this.OnMemberPermissionsPush);
-        _omniPermissions = OmnichannelPermissionSet.Create(account.EffectivePermissions);
+        _channelPermissions = OmnichannelPermissionSet.Create(account.EffectivePermissions);
 
         // Push registration starts only now, after authentication; it never blocks and never throws into the UI.
         if (PushRegistrationHost.IsActive && socket is SocketSession liveSocket)
@@ -153,7 +153,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         {
             if (cached[i].Section == WorkspaceSection.Omnichannel)
             {
-                _omniRooms[cached[i].RoomId] = cached[i];
+                _channelRooms[cached[i].RoomId] = cached[i];
             }
         }
 
@@ -171,7 +171,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     /// <inheritdoc />
     public async Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, CancellationToken ct = default)
     {
-        if (_omniRooms.ContainsKey(roomId))
+        if (_channelRooms.ContainsKey(roomId))
         {
             return await this.LoadOmnichannelMessagesAsync(roomId, ct).ConfigureAwait(false);
         }
@@ -266,7 +266,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         IReadOnlyList<Guid> mentionIds,
         CancellationToken ct = default)
     {
-        if (_omniRooms.ContainsKey(roomId))
+        if (_channelRooms.ContainsKey(roomId))
         {
             return await this.SendOmnichannelMessageAsync(roomId, clientMessageId, body, quoteReply, isInternalNote, ct)
                 .ConfigureAwait(false);
@@ -339,7 +339,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     /// <inheritdoc />
     public async Task MarkReadAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
     {
-        if (_omniRooms.ContainsKey(roomId))
+        if (_channelRooms.ContainsKey(roomId))
         {
             await this.MarkOmnichannelReadAsync(roomId, upToRoomSeq, ct).ConfigureAwait(false);
             return;
@@ -505,12 +505,12 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _listSub.Dispose();
         _labelsSub.Dispose();
         _contactsSub.Dispose();
-        _omniMessagesSub.Dispose();
-        _omniConversationsSub.Dispose();
+        _channelMessagesSub.Dispose();
+        _channelConversationsSub.Dispose();
         _channelAccountsSub.Dispose();
-        _omniTagsSub.Dispose();
-        _omniQuickRepliesSub.Dispose();
-        _omniContactSub.Dispose();
+        _channelTagsSub.Dispose();
+        _channelQuickRepliesSub.Dispose();
+        _channelContactSub.Dispose();
         _permissionsSub.Dispose();
         _objectTransfer.Dispose();
         if (_push is not null)

@@ -15,15 +15,15 @@ namespace Nx.Socket.Session;
 public sealed partial class SocketSession
 {
     /// <inheritdoc />
-    public Task<GetOmniRoutingSettingsOutcome> GetOmniRoutingSettingsAsync(Guid channelAccountId, CancellationToken ct = default)
-        => this.RequestPooledAsync<GetRoutingSettings, GetRoutingSettingsReply, GetOmniRoutingSettingsOutcome>(
+    public Task<GetRoutingSettingsOutcome> GetRoutingSettingsAsync(Guid channelAccountId, CancellationToken ct = default)
+        => this.RequestPooledAsync<GetRoutingSettings, GetRoutingSettingsReply, GetRoutingSettingsOutcome>(
             req => PopulateChannelAccountId(req, channelAccountId),
-            static reply => new GetOmniRoutingSettingsOutcome(reply.Status, CopyOmniRoutingSettings(reply.Settings)),
+            static reply => new GetRoutingSettingsOutcome(reply.Status, CopyRoutingSettings(reply.Settings)),
             ct);
 
     /// <inheritdoc />
-    public Task<OpStatus> SetOmniRoutingSettingsAsync(
-        OmniRoutingSettingsSnapshot settings,
+    public Task<OpStatus> SetRoutingSettingsAsync(
+        RoutingSettingsSnapshot settings,
         bool applyNewWeightsNow,
         CancellationToken ct = default)
     {
@@ -32,11 +32,11 @@ public sealed partial class SocketSession
     }
 
     /// <inheritdoc />
-    public Task<OpStatus> ResetOmniRoutingCycleAsync(Guid channelAccountId, CancellationToken ct = default)
+    public Task<OpStatus> ResetRoutingCycleAsync(Guid channelAccountId, CancellationToken ct = default)
         => this.SendMutationAsync<ResetRoutingCycle>(req => PopulateChannelAccountId(req, channelAccountId), ct);
 
     /// <inheritdoc />
-    public IDisposable SubscribeOmniRoutingSettingsChanged(Action<Guid> callback)
+    public IDisposable SubscribeRoutingSettingsChanged(Action<Guid> callback)
     {
         ArgumentNullException.ThrowIfNull(callback);
         return this.Subscribe<RoutingSettingsChangedEvent>(pkt => callback(pkt.ChannelAccountId));
@@ -48,7 +48,7 @@ public sealed partial class SocketSession
     internal static void PopulateChannelAccountId(ResetRoutingCycle req, Guid channelAccountId)
         => req.ChannelAccountId = channelAccountId;
 
-    internal static void PopulateSetRoutingSettings(SetRoutingSettings req, OmniRoutingSettingsSnapshot settings, bool applyNewWeightsNow)
+    internal static void PopulateSetRoutingSettings(SetRoutingSettings req, RoutingSettingsSnapshot settings, bool applyNewWeightsNow)
     {
         RoutingSettingsWire wire = new()
         {
@@ -70,14 +70,14 @@ public sealed partial class SocketSession
         WorkingDayWire[] days = new WorkingDayWire[settings.WorkingDays.Count];
         for (int i = 0; i < days.Length; i++)
         {
-            OmniWorkingDaySnapshot d = settings.WorkingDays[i];
+            WorkingDaySnapshot d = settings.WorkingDays[i];
             days[i] = new WorkingDayWire { DayOfWeek = d.DayOfWeek, StartMinute = d.StartMinute, EndMinute = d.EndMinute };
         }
 
         RoutingAgentWire[] agents = new RoutingAgentWire[settings.Agents.Count];
         for (int i = 0; i < agents.Length; i++)
         {
-            OmniRoutingAgentSnapshot a = settings.Agents[i];
+            RoutingAgentSnapshot a = settings.Agents[i];
             agents[i] = new RoutingAgentWire { MemberId = a.MemberId, Weight = a.Weight, SortOrder = a.SortOrder };
         }
 
@@ -87,36 +87,36 @@ public sealed partial class SocketSession
         req.ApplyNewWeightsNow = applyNewWeightsNow;
     }
 
-    internal static OmniRoutingSettingsSnapshot CopyOmniRoutingSettings(RoutingSettingsWire? wire)
+    internal static RoutingSettingsSnapshot CopyRoutingSettings(RoutingSettingsWire? wire)
     {
         if (wire is null)
         {
-            return new OmniRoutingSettingsSnapshot();
+            return new RoutingSettingsSnapshot();
         }
 
-        OmniWorkingDaySnapshot[] days = [];
+        WorkingDaySnapshot[] days = [];
         if (wire.WorkingDays is { Length: > 0 })
         {
-            days = new OmniWorkingDaySnapshot[wire.WorkingDays.Length];
+            days = new WorkingDaySnapshot[wire.WorkingDays.Length];
             for (int i = 0; i < days.Length; i++)
             {
                 WorkingDayWire d = wire.WorkingDays[i];
-                days[i] = new OmniWorkingDaySnapshot(d.DayOfWeek, d.StartMinute, d.EndMinute);
+                days[i] = new WorkingDaySnapshot(d.DayOfWeek, d.StartMinute, d.EndMinute);
             }
         }
 
-        OmniRoutingAgentSnapshot[] agents = [];
+        RoutingAgentSnapshot[] agents = [];
         if (wire.Agents is { Length: > 0 })
         {
-            agents = new OmniRoutingAgentSnapshot[wire.Agents.Length];
+            agents = new RoutingAgentSnapshot[wire.Agents.Length];
             for (int i = 0; i < agents.Length; i++)
             {
                 RoutingAgentWire a = wire.Agents[i];
-                agents[i] = new OmniRoutingAgentSnapshot(a.MemberId, a.Weight, a.SortOrder);
+                agents[i] = new RoutingAgentSnapshot(a.MemberId, a.Weight, a.SortOrder);
             }
         }
 
-        return new OmniRoutingSettingsSnapshot
+        return new RoutingSettingsSnapshot
         {
             ChannelAccountId = wire.ChannelAccountId,
             Mode = wire.Mode,

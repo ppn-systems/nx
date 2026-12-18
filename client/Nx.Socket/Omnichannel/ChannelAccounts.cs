@@ -24,7 +24,7 @@ public sealed record ZaloQrLoginSnapshot(
     string DisplayName);
 
 /// <summary>Server capabilities the installed contracts expose to the client.</summary>
-public static class OmniChannelCapabilities
+public static class ChannelClientCapabilities
 {
     /// <summary>
     /// Gets a value indicating whether <c>StartZaloQrLogin</c> can target an existing account

@@ -12,7 +12,7 @@ using Xunit;
 
 namespace Nx.Socket.Tests;
 
-public sealed class SocketSessionOmniRoutingTests
+public sealed class SocketSessionRoutingTests
 {
     private static RoutingSettingsWire Sample(Guid accountId, Guid m1, Guid m2)
         => new()
@@ -53,7 +53,7 @@ public sealed class SocketSessionOmniRoutingTests
         Guid m2 = Guid.CreateVersion7();
         using GetRoutingSettingsReply reply = new() { Status = OpStatus.Ok, Settings = Sample(id, m1, m2) };
         using GetRoutingSettingsReply rc = GetRoutingSettingsReply.Deserialize(reply.Serialize());
-        OmniRoutingSettingsSnapshot s = SocketSession.CopyOmniRoutingSettings(rc.Settings);
+        RoutingSettingsSnapshot s = SocketSession.CopyRoutingSettings(rc.Settings);
         Assert.Equal(id, s.ChannelAccountId);
         Assert.Equal(RoutingMode.LoadBalanced, s.Mode);
         Assert.Equal(OnlinePolicy.PreferOnline, s.OnlinePolicy);
@@ -66,11 +66,11 @@ public sealed class SocketSessionOmniRoutingTests
         Assert.Equal(2, s.EscalationMaxExtraAgents);
         Assert.True(s.UseWorkingHours);
         Assert.Equal((short)420, s.UtcOffsetMinutes);
-        Assert.Equal(new OmniWorkingDaySnapshot(1, 480, 1020), Assert.Single(s.WorkingDays));
+        Assert.Equal(new WorkingDaySnapshot(1, 480, 1020), Assert.Single(s.WorkingDays));
         Assert.Equal(OffHoursPolicy.Queue, s.OffHoursPolicy);
         Assert.Equal(2, s.Agents.Count);
-        Assert.Equal(new OmniRoutingAgentSnapshot(m2, 7, 1), s.Agents[1]);
-        Assert.Empty(SocketSession.CopyOmniRoutingSettings(null).Agents);
+        Assert.Equal(new RoutingAgentSnapshot(m2, 7, 1), s.Agents[1]);
+        Assert.Empty(SocketSession.CopyRoutingSettings(null).Agents);
     }
 
     [Fact]
@@ -80,13 +80,13 @@ public sealed class SocketSessionOmniRoutingTests
         Guid id = Guid.CreateVersion7();
         Guid m1 = Guid.CreateVersion7();
         Guid m2 = Guid.CreateVersion7();
-        OmniRoutingSettingsSnapshot snapshot = SocketSession.CopyOmniRoutingSettings(Sample(id, m1, m2));
+        RoutingSettingsSnapshot snapshot = SocketSession.CopyRoutingSettings(Sample(id, m1, m2));
 
         using SetRoutingSettings req = new();
         SocketSession.PopulateSetRoutingSettings(req, snapshot, true);
         using SetRoutingSettings copy = SetRoutingSettings.Deserialize(req.Serialize());
         Assert.True(copy.ApplyNewWeightsNow);
-        OmniRoutingSettingsSnapshot back = SocketSession.CopyOmniRoutingSettings(copy.Settings);
+        RoutingSettingsSnapshot back = SocketSession.CopyRoutingSettings(copy.Settings);
 
         Assert.Equal(snapshot.ChannelAccountId, back.ChannelAccountId);
         Assert.Equal(snapshot.Mode, back.Mode);

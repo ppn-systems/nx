@@ -9,9 +9,9 @@ namespace Nx.Socket.Omnichannel;
 /// <summary>
 /// Client outcome of <c>SyncConversations</c>.
 /// </summary>
-public sealed record SyncOmniConversationsOutcome(
+public sealed record SyncConversationsOutcome(
     OpStatus Status,
-    IReadOnlyList<OmniConversationSnapshot> Conversations)
+    IReadOnlyList<ConversationSnapshot> Conversations)
 {
     /// <summary>Gets a value indicating whether the sync succeeded.</summary>
     public bool IsOk => this.Status == OpStatus.Ok;

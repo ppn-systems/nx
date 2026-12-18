@@ -19,7 +19,7 @@ namespace Nx.UI.ViewModels.Workspace;
 public sealed partial class WorkspaceViewModel
 {
     private readonly List<ConversationMemberItem> _omnichannelDirectoryCache = [];
-    private OmnichannelPermissionSet _omniPermissions = OmnichannelPermissionSet.Empty;
+    private OmnichannelPermissionSet _channelPermissions = OmnichannelPermissionSet.Empty;
     private Guid _editingQuickReplyId;
     private QuickReplyScope _editingQuickReplyScope = QuickReplyScope.Personal;
 
@@ -115,16 +115,16 @@ public sealed partial class WorkspaceViewModel
     public partial bool IsEditingExistingQuickReply { get; set; }
 
     /// <summary>True when the member may tag and edit conversations (handle permission).</summary>
-    public bool CanHandleOmnichannel => _omniPermissions.CanHandle;
+    public bool CanHandleOmnichannel => _channelPermissions.CanHandle;
 
     /// <summary>True when the member may manage the organization tag catalog.</summary>
-    public bool CanAssignOmnichannel => _omniPermissions.CanAssign;
+    public bool CanAssignOmnichannel => _channelPermissions.CanAssign;
 
     /// <summary>True when the member may manage organization-shared quick replies.</summary>
-    public bool CanManageSharedQuickReplies => _omniPermissions.CanManageSharedQuickReplies;
+    public bool CanManageSharedQuickReplies => _channelPermissions.CanManageSharedQuickReplies;
 
     /// <summary>True when the member may edit the customer name and phone.</summary>
-    public bool CanEditCustomerInfo => _omniPermissions.CanHandle;
+    public bool CanEditCustomerInfo => _channelPermissions.CanHandle;
 
     /// <summary>True when the "shared with organization" scope toggle is offered in the quick-reply editor.</summary>
     public bool ShowQuickReplyScopeToggle => this.CanManageSharedQuickReplies && !this.IsEditingExistingQuickReply;
@@ -140,7 +140,7 @@ public sealed partial class WorkspaceViewModel
                 return string.Empty;
             }
 
-            return room.OmniState switch
+            return room.ChannelState switch
             {
                 ConversationState.Open => _loc.OmnichannelStatusOpen,
                 ConversationState.Pending => _loc.OmnichannelStatusPending,
@@ -624,7 +624,7 @@ public sealed partial class WorkspaceViewModel
         }
 
         ConversationRoomItem current = _cache.FindRoom(room.RoomId) ?? room;
-        _cache.UpdateRoom(current with { OmniState = state });
+        _cache.UpdateRoom(current with { ChannelState = state });
         this.OnPropertyChanged(nameof(this.ActiveOmnichannelStateText));
         this.RefreshConversationList();
     }
@@ -807,8 +807,8 @@ public sealed partial class WorkspaceViewModel
 
     private void ApplyOmnichannelPermissions(OmnichannelPermissionSet permissions)
     {
-        _omniPermissions = permissions ?? OmnichannelPermissionSet.Empty;
-        this.OmnichannelLabels.CanManage = _omniPermissions.CanAssign;
+        _channelPermissions = permissions ?? OmnichannelPermissionSet.Empty;
+        this.OmnichannelLabels.CanManage = _channelPermissions.CanAssign;
         this.OnPropertyChanged(nameof(this.CanHandleOmnichannel));
         this.OnPropertyChanged(nameof(this.CanAssignOmnichannel));
         this.OnPropertyChanged(nameof(this.CanManageSharedQuickReplies));

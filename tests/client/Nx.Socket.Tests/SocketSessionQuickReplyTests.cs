@@ -12,7 +12,7 @@ using Xunit;
 
 namespace Nx.Socket.Tests;
 
-public sealed class SocketSessionOmniQuickReplyTests
+public sealed class SocketSessionQuickReplyTests
 {
     [Fact]
     public void ListQuickReplies_MapsReply()
@@ -46,7 +46,7 @@ public sealed class SocketSessionOmniQuickReplyTests
             ],
         };
         using ListQuickRepliesReply rc = ListQuickRepliesReply.Deserialize(reply.Serialize());
-        OmniQuickReplySnapshot row = Assert.Single(SocketSession.CopyOmniQuickReplies(rc.QuickReplies));
+        QuickReplySnapshot row = Assert.Single(SocketSession.CopyQuickReplies(rc.QuickReplies));
         Assert.Equal(id, row.Id);
         Assert.Equal(QuickReplyScope.Personal, row.Scope);
         Assert.Equal(owner, row.OwnerMemberId);
@@ -58,8 +58,8 @@ public sealed class SocketSessionOmniQuickReplyTests
         Assert.Equal(2, row.SortOrder);
         Assert.Equal(99, row.UpdatedAtUnixMs);
         Assert.Equal(att, Assert.Single(row.AttachmentObjectIds));
-        Assert.Empty(SocketSession.CopyOmniQuickReplies(null));
-        Assert.Empty(SocketSession.CopyOmniQuickReplies([]));
+        Assert.Empty(SocketSession.CopyQuickReplies(null));
+        Assert.Empty(SocketSession.CopyQuickReplies([]));
     }
 
     [Fact]
@@ -72,7 +72,7 @@ public sealed class SocketSessionOmniQuickReplyTests
         Guid owner = Guid.CreateVersion7();
         Guid topic = Guid.CreateVersion7();
         Guid att = Guid.CreateVersion7();
-        OmniQuickReplySnapshot draft = new(id, QuickReplyScope.Organization, owner, topic, "/gia", "Giá", "Bảng giá", true, 5, 7, [att]);
+        QuickReplySnapshot draft = new(id, QuickReplyScope.Organization, owner, topic, "/gia", "Giá", "Bảng giá", true, 5, 7, [att]);
         using UpsertQuickReply req = new();
         SocketSession.PopulateUpsertQuickReply(req, draft);
         using UpsertQuickReply copy = UpsertQuickReply.Deserialize(req.Serialize());

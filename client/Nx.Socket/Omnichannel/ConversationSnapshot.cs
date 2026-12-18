@@ -10,7 +10,7 @@ namespace Nx.Socket.Omnichannel;
 /// <summary>
 /// Immutable client-side snapshot of an omnichannel conversation copied out of pooled wire packets.
 /// </summary>
-public sealed record OmniConversationSnapshot(
+public sealed record ConversationSnapshot(
     Guid ConversationId,
     Guid ChannelAccountId,
     ChannelKind Channel,
