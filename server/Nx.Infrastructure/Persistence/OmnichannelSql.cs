@@ -306,7 +306,7 @@ internal static class OmnichannelSql
 
     internal const string ClaimOutboundJobs = """
         UPDATE omni_outbound_job AS j
-        SET state = 2, attempts = j.attempts + 1, updated_at = now()
+        SET state = 2, attempts = j.attempts + 1, claimed_at = now(), send_started_at = NULL, updated_at = now()
         WHERE j.organization_id = $1
           AND j.id IN (
               SELECT c.id
@@ -421,9 +421,60 @@ internal static class OmnichannelSql
         SET state = CASE WHEN $4::timestamptz IS NULL THEN 4 ELSE 1 END,
             last_error = $3,
             due_at = COALESCE($4::timestamptz, due_at),
+            claimed_at = NULL,
+            send_started_at = NULL,
             updated_at = now()
         WHERE organization_id = $1 AND id = $2
         RETURNING message_id, state, kind;
+        """;
+
+    internal const string MarkOutboundSendStarted = """
+        UPDATE omni_outbound_job
+        SET send_started_at = now(), updated_at = now()
+        WHERE organization_id = $1 AND id = $2 AND state = 2 AND send_started_at IS NULL
+        RETURNING id;
+        """;
+
+    internal const string ReleaseUnstartedOutboundJobs = """
+        UPDATE omni_outbound_job
+        SET state = 1, claimed_at = NULL, attempts = GREATEST(attempts - 1, 0), updated_at = now()
+        WHERE organization_id = $1 AND state = 2 AND send_started_at IS NULL AND id = ANY($2);
+        """;
+
+    // $1 org, $2 channel account, $3 claim lease seconds, $4 send lease seconds, $5 max attempts.
+    internal const string RequeueStaleOutboundJobs = """
+        UPDATE omni_outbound_job
+        SET state = 1, claimed_at = NULL, send_started_at = NULL, due_at = now(), last_error = 'lease_expired', updated_at = now()
+        WHERE organization_id = $1 AND channel_account_id = $2 AND state = 2 AND attempts < $5
+          AND ((send_started_at IS NULL AND COALESCE(claimed_at, updated_at) <= now() - make_interval(secs => $3))
+            OR (send_started_at IS NOT NULL AND kind IN (2, 3) AND send_started_at <= now() - make_interval(secs => $4)))
+        RETURNING id;
+        """;
+
+    // Runs after RequeueStaleOutboundJobs in the same transaction, so only the remainder is left.
+    internal const string FailStaleOutboundJobs = """
+        UPDATE omni_outbound_job
+        SET state = 4,
+            last_error = CASE WHEN send_started_at IS NOT NULL THEN 'send_outcome_unknown' ELSE 'claim_expired' END,
+            updated_at = now()
+        WHERE organization_id = $1 AND channel_account_id = $2 AND state = 2
+          AND ((send_started_at IS NULL AND COALESCE(claimed_at, updated_at) <= now() - make_interval(secs => $3))
+            OR (send_started_at IS NOT NULL AND send_started_at <= now() - make_interval(secs => $4)))
+        RETURNING message_id, kind;
+        """;
+
+    internal const string MarkMessagesFailed = """
+        UPDATE omni_message
+        SET delivery_state = 3
+        WHERE organization_id = $1 AND id = ANY($2) AND delivery_state <> 2;
+        """;
+
+    internal const string ExpireStaleConnectorCommands = """
+        UPDATE omni_connector_command
+        SET state = 5, result = '{"status":"expired"}'::jsonb, updated_at = now()
+        WHERE organization_id = $1 AND channel_kind = $2 AND state IN (1, 2)
+          AND expires_at <= now() - make_interval(secs => $3)
+        RETURNING id;
         """;
 
     internal const string MarkMessageFailed = """
