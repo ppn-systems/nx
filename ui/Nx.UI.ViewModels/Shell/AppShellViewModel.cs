@@ -310,7 +310,8 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         bool attached = false;
         try
         {
-            session = await restore.RestoreLastSessionAsync(ct).ConfigureAwait(true);
+            // Vault and local-store I/O must not run on the UI thread: restore off-thread, attach back on the captured context.
+            session = await Task.Run(() => restore.RestoreLastSessionAsync(ct), ct).ConfigureAwait(true);
             if (session is null)
             {
                 return;

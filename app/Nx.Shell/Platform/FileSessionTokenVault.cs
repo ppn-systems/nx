@@ -145,6 +145,7 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
     {
         byte[] plain = JsonSerializer.SerializeToUtf8Bytes(file, SessionVaultJsonContext.Default.SessionVaultFile);
         byte[]? toWrite = null;
+        string temp = _path + ".tmp";
         try
         {
             toWrite = _protect is null ? plain : _protect(plain);
@@ -159,7 +160,8 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
                 }
             }
 
-            string temp = _path + ".tmp";
+            // A stale temp keeps its old mode (UnixCreateMode applies only on creation), so never reuse one.
+            File.Delete(temp);
             FileStreamOptions options = new()
             {
                 Mode = FileMode.Create,
@@ -173,9 +175,16 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
             using (FileStream stream = new(temp, options))
             {
                 stream.Write(toWrite);
+                stream.Flush(flushToDisk: true);
             }
 
             File.Move(temp, _path, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Never leave the protected (on Unix: plaintext) temp file behind after a failed write.
+            TryDelete(temp);
+            throw;
         }
         finally
         {
@@ -184,6 +193,18 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
             {
                 CryptographicOperations.ZeroMemory(toWrite);
             }
+        }
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Best effort; the next write deletes a stale temp before creating it.
         }
     }
 

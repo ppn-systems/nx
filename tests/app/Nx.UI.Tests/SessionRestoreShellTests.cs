@@ -43,6 +43,24 @@ public sealed class SessionRestoreShellTests
     }
 
     [Fact]
+    public async Task RestoreLastSession_RunsGatewayOffTheCallingThread()
+    {
+        using ManualResetEventSlim release = new(false);
+        BlockingGateway gateway = new(release);
+        AppShellViewModel shell = this.CreateShell(gateway);
+        await using (shell.ConfigureAwait(true))
+        {
+            // If the gateway's blocking vault read ran inline, this call would not return until the wait times out.
+            Task restore = shell.RestoreLastSessionAsync();
+            Assert.False(restore.IsCompleted);
+
+            release.Set();
+            await restore.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+            Assert.True(shell.IsShowingChooseServer);
+        }
+    }
+
+    [Fact]
     public async Task RestoreLastSession_WithSession_AttachesWorkspace()
     {
         IWorkspaceSession session = CreateSession("0123456789abcdef");
@@ -171,6 +189,15 @@ public sealed class SessionRestoreShellTests
             string password,
             CancellationToken ct = default)
             => throw new NotSupportedException();
+    }
+
+    private sealed class BlockingGateway(ManualResetEventSlim release) : PlainGateway, ISessionRestoreGateway
+    {
+        public Task<IWorkspaceSession?> RestoreLastSessionAsync(CancellationToken ct = default)
+        {
+            _ = release.Wait(TimeSpan.FromSeconds(10), ct);
+            return Task.FromResult<IWorkspaceSession?>(null);
+        }
     }
 
     private sealed class RestoreGateway(IWorkspaceSession? session) : PlainGateway, ISessionRestoreGateway

@@ -155,6 +155,56 @@ public sealed class SessionLifecycleTests
     }
 
     [Fact]
+    public async Task Resume_VaultWriteFails_KeepsRotatedTokenInMemoryAndPersistsItLater()
+    {
+        using Harness h = new();
+        await h.SeedAsync("old").ConfigureAwait(true);
+        h.Vault.FailWrites = true;
+        h.Transport.EnqueueAuth(TestData.Reply("rotated-1"));
+        h.Transport.EnqueueAuth(TestData.Reply("rotated-2"));
+
+        h.Lifecycle.Resume(TestData.Entry("old"));
+        await Spin.UntilAsync(() => h.AuthenticatedCount == 1 && h.Time.TimersCreated >= 1, "restored").ConfigureAwait(true);
+
+        // Still signed in, previous entry untouched on disk.
+        Assert.Equal(SessionState.Connected, h.Lifecycle.State);
+        Assert.Equal(0, h.EndedCount);
+        Assert.Equal("old", (await h.Vault.ReadAsync(TestData.Key()).ConfigureAwait(true))!.Token);
+
+        // The disk recovers; the next monitor tick persists the in-memory token.
+        h.Vault.FailWrites = false;
+        h.Time.Advance(s_monitor);
+        await Spin.UntilAsync(() => h.Vault.Writes == 1, "token persisted").ConfigureAwait(true);
+        Assert.Equal("rotated-1", (await h.Vault.ReadAsync(TestData.Key()).ConfigureAwait(true))!.Token);
+
+        // A reconnect after a failed write presents the rotated token, never the retired one.
+        h.Vault.FailWrites = true;
+        h.Transport.IsConnectedValue = false;
+        await Spin.UntilAsync(() => h.Time.TimersCreated >= 2, "next monitor timer").ConfigureAwait(true);
+        h.Time.Advance(s_monitor);
+        await Spin.UntilAsync(() => h.AuthenticatedCount == 2, "reconnected").ConfigureAwait(true);
+        Assert.Equal(["old", "rotated-1"], [.. h.Transport.AuthTokens]);
+    }
+
+    [Fact]
+    public async Task Resume_PendingTokenIsUsedInsteadOfTheStaleVaultEntry()
+    {
+        using Harness h = new();
+        await h.SeedAsync("old").ConfigureAwait(true);
+        h.Vault.FailWrites = true;
+        h.Transport.EnqueueAuth(TestData.Reply("rotated-1"));
+
+        h.Lifecycle.Resume(TestData.Entry("old"));
+        await Spin.UntilAsync(() => h.AuthenticatedCount == 1 && h.Time.TimersCreated >= 1, "restored").ConfigureAwait(true);
+        h.Transport.IsConnectedValue = false;
+        h.Time.Advance(s_monitor);
+        await Spin.UntilAsync(() => h.AuthenticatedCount == 2, "reconnected").ConfigureAwait(true);
+
+        Assert.Equal(["old", "rotated-1"], [.. h.Transport.AuthTokens]);
+        Assert.Equal(0, h.Vault.Deletes);
+    }
+
+    [Fact]
     public async Task Resume_TransportFailure_KeepsTokenAndRetries()
     {
         using Harness h = new();

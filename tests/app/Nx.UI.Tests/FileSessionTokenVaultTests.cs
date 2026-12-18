@@ -127,6 +127,37 @@ public sealed class FileSessionTokenVaultTests : IDisposable
     }
 
     [Fact]
+    public async Task FailedWrite_LeavesNoTempFile()
+    {
+        // A directory at the target path makes the final move fail after the temp was written.
+        _ = Directory.CreateDirectory(this.FilePath);
+        FileSessionTokenVault vault = new(this.FilePath);
+
+        _ = await Assert.ThrowsAnyAsync<Exception>(async () => await vault.WriteAsync(Entry("a", "secret-token", 1)).ConfigureAwait(true)).ConfigureAwait(true);
+
+        Assert.False(File.Exists(this.FilePath + ".tmp"));
+    }
+
+    [Fact]
+    public async Task StaleTempFile_IsReplacedAndOwnerOnly()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        _ = Directory.CreateDirectory(_dir);
+        string temp = this.FilePath + ".tmp";
+        await File.WriteAllTextAsync(temp, "stale").ConfigureAwait(true);
+        File.SetUnixFileMode(temp, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
+
+        await new FileSessionTokenVault(this.FilePath).WriteAsync(Entry("a", "t", 1)).ConfigureAwait(true);
+
+        Assert.False(File.Exists(temp));
+        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(this.FilePath));
+    }
+
+    [Fact]
     public async Task UnixFileMode_IsOwnerReadWriteOnly()
     {
         if (OperatingSystem.IsWindows())

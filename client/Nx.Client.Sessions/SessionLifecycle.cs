@@ -39,6 +39,7 @@ public sealed class SessionLifecycle : IAsyncDisposable
     private SessionState _publishedState = SessionState.SignedOut;
     private volatile SessionPrincipal? _principal;
     private SessionVaultKey? _key;
+    private SessionVaultEntry? _pending;
     private CancellationTokenSource? _loopCts;
     private Task _loopTask = Task.CompletedTask;
     private TaskCompletionSource? _signOutSignal;
@@ -247,6 +248,7 @@ public sealed class SessionLifecycle : IAsyncDisposable
                 }
 
                 _principal = null;
+                _pending = null;
                 _state = SessionState.SignedOut;
             }
             finally
@@ -392,6 +394,11 @@ public sealed class SessionLifecycle : IAsyncDisposable
             {
                 if (_state == SessionState.Connected && _transport.IsConnected)
                 {
+                    if (_pending is not null)
+                    {
+                        await this.RetryPendingAsync(ct).ConfigureAwait(false);
+                    }
+
                     await Task.Delay(ReconnectBackoff.MonitorInterval, _time, ct).ConfigureAwait(false);
                     continue;
                 }
@@ -426,6 +433,19 @@ public sealed class SessionLifecycle : IAsyncDisposable
         }
     }
 
+    private async Task RetryPendingAsync(CancellationToken ct)
+    {
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            await this.TryPersistPendingAsync(ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _ = _gate.Release();
+        }
+    }
+
     private async Task<(AttemptKind Kind, SessionPrincipal? Principal)> AttemptAsync(SessionVaultKey key, CancellationToken ct)
     {
         await _gate.WaitAsync(ct).ConfigureAwait(false);
@@ -440,7 +460,8 @@ public sealed class SessionLifecycle : IAsyncDisposable
             this.PublishState();
             try
             {
-                SessionVaultEntry? entry = await _vault.ReadAsync(key, ct).ConfigureAwait(false);
+                // An entry whose rotated token could not be persisted yet is newer than whatever is on disk.
+                SessionVaultEntry? entry = _pending ?? await _vault.ReadAsync(key, ct).ConfigureAwait(false);
                 if (entry is null)
                 {
                     this.EndSession();
@@ -469,14 +490,19 @@ public sealed class SessionLifecycle : IAsyncDisposable
 
                 if (!string.IsNullOrEmpty(reply.SessionToken))
                 {
-                    await _vault.WriteAsync(
-                        entry with
-                        {
-                            Token = reply.SessionToken,
-                            DisplayName = string.IsNullOrEmpty(reply.DisplayName) ? entry.DisplayName : reply.DisplayName,
-                            LastUsedAtUnixMs = _time.GetUtcNow().ToUnixTimeMilliseconds(),
-                        },
-                        ct).ConfigureAwait(false);
+                    // The server has already rotated the token: from here on only the new one is valid.
+                    SessionVaultEntry rotated = entry with
+                    {
+                        Token = reply.SessionToken,
+                        DisplayName = string.IsNullOrEmpty(reply.DisplayName) ? entry.DisplayName : reply.DisplayName,
+                        LastUsedAtUnixMs = _time.GetUtcNow().ToUnixTimeMilliseconds(),
+                    };
+                    _pending = rotated;
+                    await this.TryPersistPendingAsync(ct).ConfigureAwait(false);
+                }
+                else
+                {
+                    _pending = null;
                 }
 
                 SessionPrincipal principal = ToPrincipal(reply);
@@ -495,8 +521,32 @@ public sealed class SessionLifecycle : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// Writes the in-memory rotated entry. A failure keeps it in memory (and the previous on-disk entry untouched)
+    /// so the next attempt authenticates with the valid token instead of the retired one.
+    /// </summary>
+    private async ValueTask TryPersistPendingAsync(CancellationToken ct)
+    {
+        SessionVaultEntry? pending = _pending;
+        if (pending is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _vault.WriteAsync(pending, ct).ConfigureAwait(false);
+            _pending = null;
+        }
+        catch (Exception ex) when (IsTransportFailure(ex))
+        {
+            // Retried on the next monitor tick or attempt; nothing token-like is reported.
+        }
+    }
+
     private void EndSession()
     {
+        _pending = null;
         _principal = null;
         _state = SessionState.SignedOut;
     }

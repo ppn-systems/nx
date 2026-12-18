@@ -202,6 +202,8 @@ internal sealed class RecordingVault(FakeSessionTransport? transport = null) : I
     private int _writes;
     private int _deletes;
 
+    public volatile bool FailWrites;
+
     public int Writes => Volatile.Read(ref _writes);
 
     public int Deletes => Volatile.Read(ref _deletes);
@@ -218,6 +220,11 @@ internal sealed class RecordingVault(FakeSessionTransport? transport = null) : I
 
     public ValueTask WriteAsync(SessionVaultEntry entry, CancellationToken ct = default)
     {
+        if (this.FailWrites)
+        {
+            return ValueTask.FromException(new IOException("disk full"));
+        }
+
         _ = Interlocked.Increment(ref _writes);
         return _inner.WriteAsync(entry, ct);
     }
