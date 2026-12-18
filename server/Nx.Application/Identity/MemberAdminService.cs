@@ -21,7 +21,7 @@ namespace Nx.Application.Identity;
 
 /// <summary>
 /// Organization administration commands over member accounts. Mutations run the shared guards
-/// (target exists, not self, strict priority authority), then one store transaction that also commits the audit row.
+/// (target exists, not self, caller outranks the target and holds every permission the target holds), then one store transaction that also commits the audit row.
 /// </summary>
 public sealed class MemberAdminService : IMemberAdminService
 {
@@ -339,7 +339,7 @@ public sealed class MemberAdminService : IMemberAdminService
             _ => OpStatus.Fault,
         };
 
-    /// <summary>Shared mutation guards, in order: target exists, target is not the caller, caller outranks the target.</summary>
+    /// <summary>Shared mutation guards, in order: target exists, target is not the caller, caller outranks the target and holds every permission the target holds.</summary>
     private async Task<(OpStatus Status, MemberRecord? Target)> GuardTargetAsync(
         RequestContext context,
         MemberId targetMemberId,
@@ -366,7 +366,8 @@ public sealed class MemberAdminService : IMemberAdminService
         EffectivePermissionSet targetPermissions = await _permissionResolver
             .ResolveEffectivePermissionsAsync(target, ct)
             .ConfigureAwait(false);
-        if (!RoleAuthorizationPolicy.HasStrictPriorityAuthority(context.Permissions, targetPermissions.MaxPriority))
+        if (!RoleAuthorizationPolicy.HasStrictPriorityAuthority(context.Permissions, targetPermissions.MaxPriority)
+            || !RoleAuthorizationPolicy.CallerHoldsAllEffectivePermissions(context.Permissions, targetPermissions))
         {
             return (OpStatus.Forbidden, null);
         }

@@ -42,22 +42,8 @@ public sealed class PostgresMemberAdministrationStore : IMemberAdministrationSto
         OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            // Lock every active owner first (id order) so two concurrent disables cannot both pass the last-owner guard.
-            List<Guid> activeOwners = [];
-            using (NpgsqlCommand lockOwners = new(IdentitySql.LockActiveOwners, db.Connection, db.Transaction))
-            {
-                _ = lockOwners.Parameters.AddWithValue(organizationId.Value);
-                _ = lockOwners.Parameters.AddWithValue(SystemRoleCatalog.OwnerSlug);
-                _ = lockOwners.Parameters.AddWithValue(nowUtc);
-                NpgsqlDataReader reader = await lockOwners.ExecuteReaderAsync(ct).ConfigureAwait(false);
-                await using (reader.ConfigureAwait(false))
-                {
-                    while (await reader.ReadAsync(ct).ConfigureAwait(false))
-                    {
-                        activeOwners.Add(reader.GetGuid(0));
-                    }
-                }
-            }
+            // Lock every active owner first (id order) so concurrent disables/demotions cannot both pass the last-owner guard.
+            List<Guid> activeOwners = await OwnerGuard.LockActiveOwnersAsync(db, organizationId, nowUtc, ct).ConfigureAwait(false);
 
             MemberStatus? current = await ReadLockedStatusAsync(db, organizationId, memberId, ct).ConfigureAwait(false);
             if (current is null)

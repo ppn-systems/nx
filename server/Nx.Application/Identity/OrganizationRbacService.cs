@@ -112,6 +112,12 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             return new UpsertCustomRoleOutcome(OpStatus.Forbidden, default);
         }
 
+        if (command.Permissions.Count > RoleAuthorizationPolicy.MaxCustomRolePermissions
+            || command.Inherits.Count > RoleAuthorizationPolicy.MaxCustomRoleInherits)
+        {
+            return new UpsertCustomRoleOutcome(OpStatus.Invalid, default);
+        }
+
         List<string> validatedPermissions = [];
         for (int i = 0; i < command.Permissions.Count; i++)
         {
@@ -370,19 +376,47 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             targetMemberId: targetMemberId,
             detailJson: AuditDetail.MemberRoles(roleSlugs));
 
-        int newEpoch = await _roleStore
+        bool keepsOwnerRole = false;
+        for (int i = 0; i < assignedRoles.Count; i++)
+        {
+            if (string.Equals(assignedRoles[i].Role.Slug, SystemRoleCatalog.OwnerSlug, StringComparison.Ordinal)
+                && assignedRoles[i].IsLiveAt(now))
+            {
+                keepsOwnerRole = true;
+                break;
+            }
+        }
+
+        SetMemberRolesOutcome outcome = await _roleStore
             .SetMemberRolesAsync(
                 context.OrganizationId,
                 targetMemberId,
                 assignments,
                 nextEffective.ToSummaryRole(),
                 nextEffective.ToSummaryCapabilities(),
+                keepsOwnerRole,
+                now,
                 audit,
                 ct)
             .ConfigureAwait(false);
 
+        if (outcome.Status == MemberMutationStatus.Conflict)
+        {
+            return OpStatus.Conflict;
+        }
+
+        if (outcome.Status == MemberMutationStatus.NotFound)
+        {
+            return OpStatus.NotFound;
+        }
+
+        if (outcome.Status != MemberMutationStatus.Applied)
+        {
+            return OpStatus.Fault;
+        }
+
         await _realtimeControl
-            .NotifyMemberPermissionsChangedAsync(context.OrganizationId, targetMemberId, nextEffective, newEpoch, ct)
+            .NotifyMemberPermissionsChangedAsync(context.OrganizationId, targetMemberId, nextEffective, outcome.PermissionEpoch, ct)
             .ConfigureAwait(false);
 
         return OpStatus.Ok;
