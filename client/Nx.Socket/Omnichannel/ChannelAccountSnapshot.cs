@@ -1,0 +1,19 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using Nx.Contracts.Omnichannel;
+
+namespace Nx.Socket.Omnichannel;
+
+/// <summary>
+/// Client copy of a channel account. <paramref name="StateReason"/> and <paramref name="LastConnectedAtUnixMs"/> are
+/// empty for callers without channel account management.
+/// </summary>
+public sealed record ChannelAccountSnapshot(
+    Guid ChannelAccountId,
+    ChannelKind Kind,
+    string DisplayName,
+    ChannelAccountState State,
+    string StateReason,
+    long LastConnectedAtUnixMs);

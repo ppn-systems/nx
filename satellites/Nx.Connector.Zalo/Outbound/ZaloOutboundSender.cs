@@ -96,6 +96,35 @@ internal sealed class ZaloOutboundSender
         }
     }
 
+    /// <summary>
+    /// Fails every pending job of an account that is logged out. Never reads a session and never calls Zalo.
+    /// Only for accounts in <c>NeedsRelogin</c> or <c>Disabled</c>: another replica may own an active account.
+    /// </summary>
+    public async Task FailPendingAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct)
+    {
+        SemaphoreSlim gate = _accountGates.GetOrAdd(channelAccountId, static _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            IReadOnlyList<OutboundJobRecord> jobs = await _store
+                .ClaimOutboundJobsAsync(organizationId, channelAccountId, ClaimLimit, ct)
+                .ConfigureAwait(false);
+            foreach (OutboundJobRecord job in jobs)
+            {
+                await this.FailAsync(organizationId, job, "account_not_active", false, ct).ConfigureAwait(false);
+            }
+
+            if (jobs.Count > 0)
+            {
+                _logger.PendingJobsFailed(channelAccountId, jobs.Count);
+            }
+        }
+        finally
+        {
+            _ = gate.Release();
+        }
+    }
+
     private async Task DeliverAsync(OrganizationId organizationId, ChannelAccountRecord? account, OutboundJobRecord job, CancellationToken ct)
     {
         ZaloSession? session = account is { State: ChannelAccountState.Active } ? _sessions.GetSession(job.ChannelAccountId) : null;

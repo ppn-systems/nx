@@ -26,4 +26,8 @@ public sealed partial class ListChannelAccountsReply : PacketBase<ListChannelAcc
     /// <summary>Channel accounts.</summary>
     [SerializeOrder(1)]
     public ChannelAccountWire[] Accounts { get; set; } = [];
+
+    /// <summary>Whether the caller holds channel account management.</summary>
+    [SerializeOrder(2)]
+    public bool CallerCanManage { get; set; }
 }

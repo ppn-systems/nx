@@ -1,0 +1,69 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.C2S;
+using Nx.Contracts.Omnichannel.S2C;
+using Xunit;
+
+namespace Nx.Contracts.Tests;
+
+/// <summary>
+/// Wire guards for channel account health: targeted Zalo re-login and the manager flag on the account list.
+/// </summary>
+public sealed class ChannelAccountHealthContractTests
+{
+    [Fact]
+    public void StartZaloQrLogin_ChannelAccountId_RoundTrips()
+    {
+        Guid id = Guid.Parse("01930000-0000-7000-8000-0000000000a1");
+        using StartZaloQrLogin packet = new() { ChannelAccountId = id };
+        using StartZaloQrLogin copy = StartZaloQrLogin.Deserialize(packet.Serialize());
+        Assert.Equal(id, copy.ChannelAccountId);
+    }
+
+    [Fact]
+    public void ListChannelAccountsReply_CallerCanManage_RoundTrips()
+    {
+        using ListChannelAccountsReply reply = new()
+        {
+            Status = OpStatus.Ok,
+            CallerCanManage = true,
+            Accounts =
+            [
+                new ChannelAccountWire
+                {
+                    ChannelAccountId = Guid.Parse("01930000-0000-7000-8000-0000000000a2"),
+                    Kind = ChannelKind.ZaloPersonal,
+                    DisplayName = "Account",
+                    State = ChannelAccountState.NeedsRelogin,
+                },
+            ],
+        };
+
+        using ListChannelAccountsReply copy = ListChannelAccountsReply.Deserialize(reply.Serialize());
+        Assert.Equal(OpStatus.Ok, copy.Status);
+        Assert.True(copy.CallerCanManage);
+        ChannelAccountWire only = Assert.Single(copy.Accounts);
+        Assert.Equal(ChannelAccountState.NeedsRelogin, only.State);
+    }
+
+    [Fact]
+    public void ZaloQrLoginStatus_AccountMismatch_IsNine()
+    {
+        Assert.Equal((byte)9, (byte)ZaloQrLoginStatus.AccountMismatch);
+        string[] names =
+        [
+            "Starting", "Pending", "Scanned", "Connected", "Expired", "Declined", "Failed", "NotFound", "Cancelled",
+        ];
+        for (int i = 0; i < names.Length; i++)
+        {
+            Assert.Equal(names[i], ((ZaloQrLoginStatus)i).ToString());
+        }
+    }
+
+    [Fact]
+    public void WireProtocol_Version_IsStillOne() => Assert.Equal((ushort)1, WireProtocol.Version);
+}

@@ -52,3 +52,11 @@ scripts/gh-bootstrap-environments.sh --list                # chỉ in tên
 Script yêu cầu `gh` đã đăng nhập; bỏ trống = bỏ qua; không bao giờ in giá trị.
 
 Chi tiết release/image: `packages.md`. Push (FCM/APNs/WNS): `push-providers.md`. Cổng quản trị (Cloudflare Pages, `deploy-admin.yml`): `admin-portal.md`.
+
+## PostgreSQL: prepared statements và connection pooler
+
+- `Nx.Host` và các satellite tự động chuẩn bị (prepare) câu lệnh SQL lặp lại: `Max Auto Prepare=64`, `Auto Prepare Min Usages=5`.
+- Compose đi kèm kết nối thẳng tới PostgreSQL, nên không cần thay đổi gì.
+- Nếu đặt PgBouncer hoặc pooler khác ở chế độ transaction phía trước PostgreSQL: đặt `NX_POSTGRES_MAX_AUTO_PREPARE=0` cho `Nx.Host`, và thêm `;Max Auto Prepare=0` vào `NX_POSTGRES_CONNECTION_STRING` của các satellite. Biến tùy chọn `NX_POSTGRES_AUTO_PREPARE_MIN_USAGES` (2..1000) chỉnh ngưỡng prepare cho `Nx.Host`.
+- Khóa viết trong connection string luôn thắng biến môi trường.
+- Sau khi chạy migration schema, khởi động lại các satellite cùng với host để plan đã cache được tạo lại.

@@ -140,6 +140,11 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
             {
                 _ = await _registry.StartAsync(organizationId, accountId, false, ct).ConfigureAwait(false);
             }
+            else if (account is { State: ChannelAccountState.NeedsRelogin or ChannelAccountState.Disabled })
+            {
+                // A removed runtime no longer drains its account's jobs; fail them here so they are not left pending.
+                await _sender.FailPendingAsync(organizationId, accountId, ct).ConfigureAwait(false);
+            }
         }
     }
 

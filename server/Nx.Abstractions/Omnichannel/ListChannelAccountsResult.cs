@@ -9,5 +9,6 @@ namespace Nx.Abstractions.Omnichannel;
 
 /// <summary>Result of listing channel accounts.</summary>
 /// <param name="Status">Operation status.</param>
-/// <param name="Accounts">The accounts of the caller's organization.</param>
-public readonly record struct ListChannelAccountsResult(OpStatus Status, IReadOnlyList<ChannelAccountRecord> Accounts);
+/// <param name="Accounts">The accounts of the caller's organization; state reason and last connection time are cleared for callers who cannot manage channel accounts.</param>
+/// <param name="CallerCanManage">Whether the caller holds channel account management.</param>
+public readonly record struct ListChannelAccountsResult(OpStatus Status, IReadOnlyList<ChannelAccountRecord> Accounts, bool CallerCanManage);
