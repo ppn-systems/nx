@@ -107,4 +107,37 @@ public interface IOmnichannelSocketClient
 
     /// <summary>Subscribes to contact profile change pushes.</summary>
     IDisposable SubscribeOmniContactChanged(Action<OmniContactSnapshot> callback);
+
+    /// <summary>Lists every channel account of the organization.</summary>
+    Task<ListOmniChannelAccountsOutcome> ListOmniChannelAccountsAsync(CancellationToken ct = default);
+
+    /// <summary>Starts a Zalo QR login; <see cref="Guid.Empty"/> adds a new account.</summary>
+    Task<StartZaloQrLoginOutcome> StartZaloQrLoginAsync(Guid channelAccountId, CancellationToken ct = default);
+
+    /// <summary>Cancels a running Zalo QR login of the caller.</summary>
+    Task<OpStatus> CancelZaloQrLoginAsync(Guid loginId, CancellationToken ct = default);
+
+    /// <summary>Disconnects a channel account (queued; the result is a later state change).</summary>
+    Task<OpStatus> DisconnectOmniChannelAccountAsync(Guid channelAccountId, CancellationToken ct = default);
+
+    /// <summary>Reconnects a degraded channel account (queued; the result is a later state change).</summary>
+    Task<OpStatus> ReconnectOmniChannelAccountAsync(Guid channelAccountId, CancellationToken ct = default);
+
+    /// <summary>Subscribes to Zalo QR login progress pushes of the caller.</summary>
+    IDisposable SubscribeZaloQrLoginUpdated(Action<ZaloQrLoginSnapshot> callback);
+
+    /// <summary>Subscribes to channel account state change pushes.</summary>
+    IDisposable SubscribeOmniChannelAccountStatusChanged(Action<OmniChannelAccountSnapshot> callback);
+
+    /// <summary>Fetches the routing settings of a channel account.</summary>
+    Task<GetOmniRoutingSettingsOutcome> GetOmniRoutingSettingsAsync(Guid channelAccountId, CancellationToken ct = default);
+
+    /// <summary>Replaces the routing settings of a channel account.</summary>
+    Task<OpStatus> SetOmniRoutingSettingsAsync(OmniRoutingSettingsSnapshot settings, bool applyNewWeightsNow, CancellationToken ct = default);
+
+    /// <summary>Restarts the round-robin cycle of a channel account.</summary>
+    Task<OpStatus> ResetOmniRoutingCycleAsync(Guid channelAccountId, CancellationToken ct = default);
+
+    /// <summary>Subscribes to routing settings change hints (carries the channel account id).</summary>
+    IDisposable SubscribeOmniRoutingSettingsChanged(Action<Guid> callback);
 }
