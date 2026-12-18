@@ -91,6 +91,42 @@ public sealed partial class PostgresOmnichannelStore
     }
 
     /// <inheritdoc />
+    public async Task<OutboundDispatch?> GetOutboundDispatchAsync(
+        OrganizationId organizationId,
+        Guid jobId,
+        CancellationToken ct = default)
+    {
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(OmnichannelSql.GetOutboundDispatch, session.Connection, session.Transaction);
+            Add(cmd, organizationId.Value);
+            Add(cmd, jobId);
+
+            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                if (!await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    return null;
+                }
+
+                Guid? attachment = await reader.IsDBNullAsync(6, ct).ConfigureAwait(false) ? null : reader.GetGuid(6);
+                return new OutboundDispatch(
+                    reader.GetGuid(0),
+                    reader.GetGuid(1),
+                    reader.GetGuid(2),
+                    reader.GetGuid(3),
+                    reader.GetString(4),
+                    reader.GetString(5),
+                    attachment);
+            }
+        }
+    }
+
+    /// <inheritdoc />
     public async Task CompleteOutboundJobAsync(
         OrganizationId organizationId,
         Guid jobId,

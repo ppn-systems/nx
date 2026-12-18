@@ -2,6 +2,19 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+using Nx.Connector.Zalo.Internal;
+using Npgsql;
+using Nx.Connector.Zalo.Commands;
+using Nx.Connector.Zalo.Configuration;
+using Nx.Connector.Zalo.Inbound;
+using Nx.Connector.Zalo.Outbound;
+using Nx.Connector.Zalo.Runtime;
+using Nx.Connector.Zalo.Security;
+using Nx.Infrastructure.Persistence;
 
 namespace Nx.Connector.Zalo;
 
@@ -12,7 +25,58 @@ namespace Nx.Connector.Zalo;
 public static class Program
 {
     /// <summary>
-    /// Starts the Zalo connector satellite.
+    /// Starts the Zalo connector satellite and runs until SIGTERM/SIGINT.
     /// </summary>
-    public static void Main() => Console.WriteLine("Nx.Connector.Zalo skeleton ready.");
+    public static async Task<int> Main()
+    {
+        ZaloConnectorOptions options;
+        try
+        {
+            options = ZaloConnectorOptions.Load(static name => Environment.GetEnvironmentVariable(name));
+        }
+        catch (ZaloConfigurationException ex)
+        {
+            await Console.Error.WriteLineAsync(ex.Message).ConfigureAwait(false);
+            return 1;
+        }
+
+        using ILoggerFactory loggerFactory = LoggerFactory.Create(static builder => builder.AddSimpleConsole());
+        ILogger logger = loggerFactory.CreateLogger("Nx.Connector.Zalo");
+
+        using CancellationTokenSource shutdown = new();
+        using PosixSignalRegistration term = PosixSignalRegistration.Create(PosixSignal.SIGTERM, context =>
+        {
+            context.Cancel = true;
+            shutdown.Cancel();
+        });
+        Console.CancelKeyPress += (_, e) =>
+        {
+            e.Cancel = true;
+            shutdown.Cancel();
+        };
+
+        NpgsqlDataSource dataSource = PostgresDataSourceFactory.Create(options.ConnectionString);
+        await using (dataSource.ConfigureAwait(false))
+        {
+            PostgresOmnichannelStore store = new(dataSource);
+            using SessionMaterialProtector protector = new(options.SecretKey);
+            PostgresNotificationListener listener = new(options.ConnectionString);
+            ZaloLeaseManager leases = new(dataSource);
+            await using (leases.ConfigureAwait(false))
+            {
+                ZaloInboundMapper inbound = new(store, logger);
+                ZaloRuntimeServices services = new(store, protector, new ZaloClientFactory(), new ZaloSessionApi(), inbound, TimeProvider.System, logger);
+                using ZaloRuntimeRegistry registry = new(services, leases, options.MaxAccounts);
+                ZaloCommandProcessor commands = new(store, services.ClientFactory, services.SessionApi, protector, registry, TimeProvider.System, logger);
+                ZaloOutboundSender sender = new(store, registry, services.SessionApi, TimeProvider.System, options.SendMinInterval, logger);
+                using ZaloConnectorSupervisor supervisor = new(store, listener, registry, commands, sender, leases, options.SweepInterval, TimeProvider.System, logger);
+
+                logger.Started(options.Environment);
+                await supervisor.RunAsync(shutdown.Token).ConfigureAwait(false);
+            }
+        }
+
+        logger.Stopped();
+        return 0;
+    }
 }

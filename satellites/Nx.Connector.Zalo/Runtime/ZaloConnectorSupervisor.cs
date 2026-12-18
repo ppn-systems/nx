@@ -1,0 +1,167 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+using Nx.Connector.Zalo.Internal;
+using Nx.Abstractions.Persistence;
+using Nx.Connector.Zalo.Commands;
+using Nx.Connector.Zalo.Outbound;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Omnichannel;
+
+namespace Nx.Connector.Zalo.Runtime;
+
+/// <summary>
+/// Long-running loop of the connector: one LISTEN connection (catch-up sweep on every (re)connect), a periodic
+/// fallback sweep, and orderly shutdown. Everything it does is driven by PostgreSQL tables; it never talks to Nx.Host.
+/// </summary>
+internal sealed class ZaloConnectorSupervisor : IDisposable
+{
+    public const string CommandChannel = "nx_omni_command";
+    public const string OutboundChannel = "nx_omni_outbound";
+
+    private static readonly TimeSpan s_shutdownBudget = TimeSpan.FromSeconds(10);
+
+    private readonly IOmnichannelStore _store;
+    private readonly IPostgresNotificationListener _listener;
+    private readonly ZaloRuntimeRegistry _registry;
+    private readonly ZaloCommandProcessor _commands;
+    private readonly ZaloOutboundSender _sender;
+    private readonly IZaloLeaseManager _leases;
+    private readonly TimeSpan _sweepInterval;
+    private readonly TimeProvider _time;
+    private readonly ILogger _logger;
+    private readonly SemaphoreSlim _sweepGate = new(1, 1);
+
+    public ZaloConnectorSupervisor(
+        IOmnichannelStore store,
+        IPostgresNotificationListener listener,
+        ZaloRuntimeRegistry registry,
+        ZaloCommandProcessor commands,
+        ZaloOutboundSender sender,
+        IZaloLeaseManager leases,
+        TimeSpan sweepInterval,
+        TimeProvider time,
+        ILogger logger)
+    {
+        _store = store;
+        _listener = listener;
+        _registry = registry;
+        _commands = commands;
+        _sender = sender;
+        _leases = leases;
+        _sweepInterval = sweepInterval;
+        _time = time;
+        _logger = logger;
+    }
+
+    public void Dispose() => _sweepGate.Dispose();
+
+    /// <summary>Runs until <paramref name="ct"/> is cancelled, then stops every runtime within 10 seconds.</summary>
+    public async Task RunAsync(CancellationToken ct)
+    {
+        Task listen = _listener.RunAsync([CommandChannel, OutboundChannel], this.OnNotificationAsync, this.SweepAsync, ct);
+        Task periodic = this.PeriodicSweepAsync(ct);
+        try
+        {
+            await Task.WhenAll(listen, periodic).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // Shutdown requested.
+        }
+        finally
+        {
+            await _registry.StopAllAsync(s_shutdownBudget).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>One full pass: restore runtimes, process commands, deliver outbound jobs.</summary>
+    public async Task SweepAsync(CancellationToken ct)
+    {
+        await _sweepGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            await _leases.PingAsync(ct).ConfigureAwait(false);
+            await this.RestoreRuntimesAsync(ct).ConfigureAwait(false);
+
+            foreach (OrganizationId organizationId in await _store.ListOrganizationIdsAsync(ct).ConfigureAwait(false))
+            {
+                await _commands.ProcessOrganizationAsync(organizationId, ct).ConfigureAwait(false);
+            }
+
+            foreach ((OrganizationId organizationId, Guid accountId) in _registry.ManagedAccounts)
+            {
+                await _sender.ProcessAccountAsync(organizationId, accountId, ct).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            _ = _sweepGate.Release();
+        }
+    }
+
+    private async Task PeriodicSweepAsync(CancellationToken ct)
+    {
+        using PeriodicTimer timer = new(_sweepInterval, _time);
+        while (await timer.WaitForNextTickAsync(ct).ConfigureAwait(false))
+        {
+            try
+            {
+                await this.SweepAsync(ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.SweepFailed(ex);
+            }
+        }
+    }
+
+    private async Task RestoreRuntimesAsync(CancellationToken ct)
+    {
+        IReadOnlyList<(OrganizationId OrganizationId, Guid ChannelAccountId)> registered = await _store
+            .ListRegisteredChannelAccountsAsync(ChannelKind.ZaloPersonal, ct)
+            .ConfigureAwait(false);
+        foreach ((OrganizationId organizationId, Guid accountId) in registered)
+        {
+            if (_registry.IsManaged(accountId))
+            {
+                continue;
+            }
+
+            ChannelAccountRecord? account = await _store.GetChannelAccountAsync(organizationId, accountId, ct).ConfigureAwait(false);
+            if (account is { State: ChannelAccountState.Active or ChannelAccountState.Degraded or ChannelAccountState.Connecting })
+            {
+                _ = await _registry.StartAsync(organizationId, accountId, false, ct).ConfigureAwait(false);
+            }
+        }
+    }
+
+    // Payloads are "<org>:<id>[:<channelAccountId>]"; they are routing hints only, the sweep logic re-reads the tables.
+    private async Task OnNotificationAsync(string channel, string payload, CancellationToken ct)
+    {
+        string[] parts = payload.Split(':');
+        if (parts.Length < 2 || !Guid.TryParse(parts[0], CultureInfo.InvariantCulture, out Guid org))
+        {
+            return;
+        }
+
+        OrganizationId organizationId = new(org);
+        if (string.Equals(channel, CommandChannel, StringComparison.Ordinal))
+        {
+            await _commands.ProcessOrganizationAsync(organizationId, ct).ConfigureAwait(false);
+        }
+        else if (string.Equals(channel, OutboundChannel, StringComparison.Ordinal)
+            && parts.Length >= 3
+            && Guid.TryParse(parts[2], CultureInfo.InvariantCulture, out Guid accountId)
+            && _registry.IsManaged(accountId))
+        {
+            await _sender.ProcessAccountAsync(organizationId, accountId, ct).ConfigureAwait(false);
+        }
+    }
+}
