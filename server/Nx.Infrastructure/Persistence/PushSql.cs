@@ -111,4 +111,34 @@ internal static class PushSql
                 invalidated_at = NULL
         RETURNING {DeviceColumns};
         """;
+
+    internal const string InvalidateDevicesForSession = """
+        UPDATE push_device
+        SET invalidated_at = $3, updated_at = $3
+        WHERE organization_id = $1 AND device_session_id = $2 AND invalidated_at IS NULL;
+        """;
+
+    internal const string InvalidateDevicesForMember = """
+        UPDATE push_device
+        SET invalidated_at = $3, updated_at = $3
+        WHERE organization_id = $1 AND member_id = $2 AND invalidated_at IS NULL;
+        """;
+
+    internal const string InvalidateOwnedDevice = """
+        UPDATE push_device
+        SET invalidated_at = $4, updated_at = $4
+        WHERE organization_id = $1 AND id = $2 AND member_id = $3 AND invalidated_at IS NULL;
+        """;
+
+    internal const string TrimActiveDevices = """
+        UPDATE push_device
+        SET invalidated_at = $3, updated_at = $3
+        WHERE organization_id = $1
+          AND id IN (
+              SELECT id
+              FROM push_device
+              WHERE organization_id = $1 AND member_id = $2 AND invalidated_at IS NULL
+              ORDER BY updated_at DESC, id DESC
+              OFFSET $4);
+        """;
 }

@@ -39,6 +39,11 @@
         <PackageVersion Include="AWSSDK.S3" Version="4.1.100.1" />
     </ItemGroup>
 
+    <!-- Android push (FCM token source; net10.0-android36.0) -->
+    <ItemGroup>
+        <PackageVersion Include="Xamarin.Firebase.Messaging" Version="126.0.2" />
+    </ItemGroup>
+
     <!-- Avalonia 12 & MVVM -->
     <ItemGroup>
         <PackageVersion Include="Avalonia" Version="12.1.6" />
