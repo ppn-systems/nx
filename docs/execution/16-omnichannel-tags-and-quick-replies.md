@@ -32,6 +32,10 @@
 > - `tests/server/Nx.Application.Tests/SqlTenantIsolationGuardTests.cs`
 > - `tests/server/Nx.Server.TestDoubles/**`
 > - `.agents/skills/omnichannel/reference/routing-and-inbox.md`
+> - `server/Nx.Domain/Omnichannel/OmniConversationSummary.cs`
+> - `server/Nx.Infrastructure/Persistence/OmnichannelDataReaderMapper.cs`
+> - `tests/server/Nx.Application.Tests/PostgresOmnichannelStoreIntegrationTests.cs`
+> - `tests/server/Nx.Host.Tests/Omnichannel*WebSocketIntegrationTests.cs`
 > - `docs/execution/16-omnichannel-tags-and-quick-replies.md`
 
 ## Context
