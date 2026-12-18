@@ -239,6 +239,7 @@
                                     <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="4,4" />
 
                                     <Button Command="{Binding ActiveLabels.OpenManageModalCommand}"
+                                            IsVisible="{Binding ActiveLabels.CanManage}"
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Center"
                                             Padding="8,7"

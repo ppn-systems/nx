@@ -1663,7 +1663,7 @@
     <value>Tên hiển thị khách hàng</value>
   </data>
   <data name="OmnichannelCustomerHandlePlaceholder" xml:space="preserve">
-    <value>Số điện thoại / tài khoản liên hệ</value>
+    <value>Số điện thoại</value>
   </data>
   <data name="OmnichannelAddTagButton" xml:space="preserve">
     <value>Thêm nhãn</value>
@@ -1850,5 +1850,35 @@
   </data>
   <data name="DeliveryPillSendingLabel" xml:space="preserve">
     <value>Đang gửi</value>
+  </data>
+  <data name="OmnichannelErrorGeneric" xml:space="preserve">
+    <value>Không thể lưu thay đổi. Vui lòng thử lại.</value>
+  </data>
+  <data name="OmnichannelErrorNoPermission" xml:space="preserve">
+    <value>Bạn không có quyền thực hiện thao tác này.</value>
+  </data>
+  <data name="OmnichannelErrorQuickReplyDuplicate" xml:space="preserve">
+    <value>Phím tắt này đã được sử dụng. Hãy chọn phím tắt khác.</value>
+  </data>
+  <data name="OmnichannelErrorQuickReplyInvalid" xml:space="preserve">
+    <value>Phím tắt, tiêu đề hoặc nội dung chưa hợp lệ hoặc đã đạt giới hạn.</value>
+  </data>
+  <data name="OmnichannelErrorTagDuplicate" xml:space="preserve">
+    <value>Tên thẻ đã tồn tại. Hãy chọn tên khác.</value>
+  </data>
+  <data name="OmnichannelErrorTagInvalid" xml:space="preserve">
+    <value>Tên thẻ cần từ 1 đến 40 ký tự hoặc đã đạt giới hạn số thẻ.</value>
+  </data>
+  <data name="OmnichannelErrorPhoneInvalid" xml:space="preserve">
+    <value>Số điện thoại chưa hợp lệ. Vui lòng kiểm tra lại.</value>
+  </data>
+  <data name="OmnichannelErrorContactNotFound" xml:space="preserve">
+    <value>Khách hàng này không còn khả dụng.</value>
+  </data>
+  <data name="OmnichannelQuickReplySharedToggle" xml:space="preserve">
+    <value>Chia sẻ với cả tổ chức</value>
+  </data>
+  <data name="OmnichannelLoadFailed" xml:space="preserve">
+    <value>Không thể tải dữ liệu. Vui lòng thử lại.</value>
   </data>
 </root>

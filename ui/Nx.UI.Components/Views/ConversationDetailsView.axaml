@@ -107,8 +107,14 @@
                                          Padding="8,6" />
                                 <TextBox Text="{Binding EditCustomerHandleInput, Mode=TwoWay}"
                                          PlaceholderText="{Binding L.OmnichannelCustomerHandlePlaceholder}"
+                                         AutomationProperties.Name="{Binding L.OmnichannelCustomerHandlePlaceholder}"
                                          FontSize="12.5"
                                          Padding="8,6" />
+                                <TextBlock Text="{Binding OmnichannelErrorText}"
+                                           IsVisible="{Binding HasOmnichannelError}"
+                                           TextWrapping="Wrap"
+                                           FontSize="11.5"
+                                           Foreground="{DynamicResource Nx.Danger}" />
                                 <Grid ColumnDefinitions="*,6,*">
                                     <Button Grid.Column="0"
                                             Command="{Binding CancelEditCustomerInfoCommand}"

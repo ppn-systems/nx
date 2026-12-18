@@ -190,7 +190,7 @@ public sealed partial class LocalizationResxTests
                 }
             }
 
-            IReadOnlyList<QuickReplyTemplate> quickReplies = await showcase.LoadQuickRepliesAsync().ConfigureAwait(true);
+            IReadOnlyList<QuickReplyTemplate> quickReplies = (await showcase.LoadQuickRepliesAsync().ConfigureAwait(true)).Templates;
             foreach (QuickReplyTemplate qr in quickReplies)
             {
                 CheckText($"QuickReply[{qr.Shortcut}].Title", qr.Title, bannedTerms, violations);

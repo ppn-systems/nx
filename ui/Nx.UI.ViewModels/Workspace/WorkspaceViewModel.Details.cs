@@ -589,9 +589,11 @@ public sealed partial class WorkspaceViewModel
         }
 
         this.CanManageActiveRoom = this.IsGroupOrChannel && callerIsAdmin;
-        this.CanEditActiveRoomInfo = !this.IsGroupOrChannel
-            || callerIsAdmin
-            || (room.MemberPermissions & RoomMemberPermissions.ChangeNameAndAvatar) != 0;
+        this.CanEditActiveRoomInfo = room.Section == WorkspaceSection.Omnichannel
+            ? this.CanEditCustomerInfo
+            : !this.IsGroupOrChannel
+                || callerIsAdmin
+                || (room.MemberPermissions & RoomMemberPermissions.ChangeNameAndAvatar) != 0;
 
         int memberCount = Math.Max(room.MemberCount, members.Count);
         this.ActiveRoomMemberCountText = _loc.FormatMemberCount(memberCount);
@@ -736,10 +738,20 @@ public sealed partial class WorkspaceViewModel
             return;
         }
 
+        bool isOmnichannel = room.Section == WorkspaceSection.Omnichannel;
+        if (isOmnichannel && !this.CanHandleOmnichannel)
+        {
+            this.FailOmnichannelAction(OpStatus.Forbidden, OmnichannelErrorKind.General);
+            this.RebuildQuickRoomLabelsFromManager(room);
+            return;
+        }
+
         List<Guid> assignedIds = [];
+        List<(QuickLabelAssignmentItemViewModel Item, bool WasAssigned)> previous = new(this.QuickRoomLabels.Count);
         for (int i = 0; i < this.QuickRoomLabels.Count; i++)
         {
             QuickLabelAssignmentItemViewModel item = this.QuickRoomLabels[i];
+            previous.Add((item, item.IsAssigned));
             if (item.LabelId == labelId)
             {
                 item.IsAssigned = !item.IsAssigned;
@@ -751,13 +763,19 @@ public sealed partial class WorkspaceViewModel
             }
         }
 
-        if (room.Section == WorkspaceSection.Omnichannel)
+        if (isOmnichannel)
         {
+            this.OmnichannelErrorText = string.Empty;
             OpStatus status = await _session.SetOmnichannelRoomLabelsAsync(room.RoomId, assignedIds).ConfigureAwait(true);
             if (status == OpStatus.Ok)
             {
                 IReadOnlyList<ConversationLabelItem> refreshed = await _session.LoadOmnichannelLabelsAsync().ConfigureAwait(true);
                 this.OmnichannelLabels.ApplyLabels(refreshed);
+            }
+            else
+            {
+                RestoreAssignments(previous);
+                this.FailOmnichannelAction(status, OmnichannelErrorKind.Tag);
             }
         }
         else
@@ -768,6 +786,18 @@ public sealed partial class WorkspaceViewModel
                 IReadOnlyList<ConversationLabelItem> refreshed = await _session.LoadLabelsAsync().ConfigureAwait(true);
                 this.Labels.ApplyLabels(refreshed);
             }
+            else
+            {
+                RestoreAssignments(previous);
+            }
+        }
+    }
+
+    private static void RestoreAssignments(List<(QuickLabelAssignmentItemViewModel Item, bool WasAssigned)> previous)
+    {
+        for (int i = 0; i < previous.Count; i++)
+        {
+            previous[i].Item.IsAssigned = previous[i].WasAssigned;
         }
     }
 

@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -18,6 +19,17 @@ namespace Nx.UI.ViewModels.Workspace;
 public sealed partial class WorkspaceViewModel
 {
     private readonly List<ConversationMemberItem> _omnichannelDirectoryCache = [];
+    private OmnichannelPermissionSet _omniPermissions = OmnichannelPermissionSet.Empty;
+    private Guid _editingQuickReplyId;
+    private QuickReplyScope _editingQuickReplyScope = QuickReplyScope.Personal;
+
+    private enum OmnichannelErrorKind
+    {
+        General,
+        QuickReply,
+        Tag,
+        Contact,
+    }
 
     /// <summary>Assigned colleagues displayed in the omnichannel details drawer.</summary>
     public ObservableRangeList<OmnichannelAssignedAgentItemViewModel> OmnichannelAssignedAgents { get; } = [];
@@ -83,6 +95,40 @@ public sealed partial class WorkspaceViewModel
     [NotifyPropertyChangedFor(nameof(CanSaveQuickReply))]
     public partial string QuickReplyContentInput { get; set; } = string.Empty;
 
+    /// <summary>Neutral localized error of the last failed omnichannel action; empty when there is none.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasOmnichannelError))]
+    public partial string OmnichannelErrorText { get; set; } = string.Empty;
+
+    /// <summary>True when <see cref="OmnichannelErrorText"/> is non-empty.</summary>
+    public bool HasOmnichannelError => !string.IsNullOrEmpty(this.OmnichannelErrorText);
+
+    /// <summary>True when the quick-reply being created is shared with the organization.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanSaveQuickReply))]
+    public partial bool IsQuickReplyShared { get; set; }
+
+    /// <summary>True when the quick-reply editor is changing an existing reply (its scope is then read-only).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowQuickReplyScopeToggle))]
+    [NotifyPropertyChangedFor(nameof(CanSaveQuickReply))]
+    public partial bool IsEditingExistingQuickReply { get; set; }
+
+    /// <summary>True when the member may tag and edit conversations (handle permission).</summary>
+    public bool CanHandleOmnichannel => _omniPermissions.CanHandle;
+
+    /// <summary>True when the member may manage the organization tag catalog.</summary>
+    public bool CanAssignOmnichannel => _omniPermissions.CanAssign;
+
+    /// <summary>True when the member may manage organization-shared quick replies.</summary>
+    public bool CanManageSharedQuickReplies => _omniPermissions.CanManageSharedQuickReplies;
+
+    /// <summary>True when the member may edit the customer name and phone.</summary>
+    public bool CanEditCustomerInfo => _omniPermissions.CanHandle;
+
+    /// <summary>True when the "shared with organization" scope toggle is offered in the quick-reply editor.</summary>
+    public bool ShowQuickReplyScopeToggle => this.CanManageSharedQuickReplies && !this.IsEditingExistingQuickReply;
+
     /// <summary>Localized open/pending/resolved state of the active omnichannel room, or empty.</summary>
     public string ActiveOmnichannelStateText
     {
@@ -123,16 +169,47 @@ public sealed partial class WorkspaceViewModel
     }
 
     /// <summary>True when the inline customer info editor can be saved.</summary>
-    public bool CanSaveCustomerInfo => !string.IsNullOrWhiteSpace(this.EditCustomerNameInput);
+    public bool CanSaveCustomerInfo
+        => this.CanEditCustomerInfo && !string.IsNullOrWhiteSpace(this.EditCustomerNameInput);
 
     /// <summary>True when <see cref="FilteredQuickReplyEntries"/> contains at least one item.</summary>
     public bool HasFilteredQuickReplies => this.FilteredQuickReplyEntries.Count > 0;
 
     /// <summary>True when the inline quick-reply editor has valid shortcut, title, and content.</summary>
     public bool CanSaveQuickReply
-        => !string.IsNullOrWhiteSpace(this.QuickReplyShortcutInput)
+        => this.CanHandleOmnichannel
+            && this.CanWriteQuickReplyScope(this.IsEditingExistingQuickReply ? _editingQuickReplyScope : this.PendingQuickReplyScope)
+            && !string.IsNullOrWhiteSpace(this.QuickReplyShortcutInput)
             && !string.IsNullOrWhiteSpace(this.QuickReplyTitleInput)
             && !string.IsNullOrWhiteSpace(this.QuickReplyContentInput);
+
+    private QuickReplyScope PendingQuickReplyScope
+        => this.IsQuickReplyShared && this.CanManageSharedQuickReplies ? QuickReplyScope.Organization : QuickReplyScope.Personal;
+
+    partial void OnEditCustomerNameInputChanged(string value)
+    {
+        _ = value;
+        this.SaveCustomerInfoCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnQuickReplyShortcutInputChanged(string value) => this.NotifySaveQuickReplyChanged(value);
+
+    partial void OnQuickReplyTitleInputChanged(string value) => this.NotifySaveQuickReplyChanged(value);
+
+    partial void OnQuickReplyContentInputChanged(string value) => this.NotifySaveQuickReplyChanged(value);
+
+    partial void OnIsQuickReplySharedChanged(bool value) => this.NotifySaveQuickReplyChanged(value);
+
+    partial void OnIsEditingExistingQuickReplyChanged(bool value) => this.NotifySaveQuickReplyChanged(value);
+
+    private void NotifySaveQuickReplyChanged(object? changed)
+    {
+        _ = changed;
+        this.SaveQuickReplyCommand.NotifyCanExecuteChanged();
+    }
+
+    private bool CanWriteQuickReplyScope(QuickReplyScope scope)
+        => scope == QuickReplyScope.Organization ? this.CanManageSharedQuickReplies : this.CanHandleOmnichannel;
 
     partial void OnAssigneeSearchQueryChanged(string value)
     {
@@ -201,7 +278,7 @@ public sealed partial class WorkspaceViewModel
     private void BeginEditCustomerInfo()
     {
         ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
-        if (room is null || room.Section != WorkspaceSection.Omnichannel)
+        if (room is null || room.Section != WorkspaceSection.Omnichannel || !this.CanEditCustomerInfo)
         {
             return;
         }
@@ -210,13 +287,18 @@ public sealed partial class WorkspaceViewModel
         this.ActiveDetailsSubPane = DetailsSubPane.Overview;
         this.EditCustomerNameInput = room.Title;
         this.EditCustomerHandleInput = room.CustomerHandle;
+        this.OmnichannelErrorText = string.Empty;
         this.IsEditingCustomerInfo = true;
     }
 
     [RelayCommand]
-    private void CancelEditCustomerInfo() => this.IsEditingCustomerInfo = false;
+    private void CancelEditCustomerInfo()
+    {
+        this.OmnichannelErrorText = string.Empty;
+        this.IsEditingCustomerInfo = false;
+    }
 
-    [RelayCommand(AllowConcurrentExecutions = false)]
+    [RelayCommand(AllowConcurrentExecutions = false, CanExecute = nameof(CanSaveCustomerInfo))]
     private async Task SaveCustomerInfoAsync()
     {
         ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
@@ -226,30 +308,51 @@ public sealed partial class WorkspaceViewModel
         }
 
         string nextName = this.EditCustomerNameInput.Trim();
-        string nextHandle = (this.EditCustomerHandleInput ?? string.Empty).Trim();
+        string nextPhone = (this.EditCustomerHandleInput ?? string.Empty).Trim();
+        string previousTitle = this.ActiveRoomTitle;
+        string previousInitials = this.ActiveRoomInitials;
+        string previousHandle = this.DetailsCustomerHandle;
+
+        // Optimistic: header, cache and details show the new values while the server call is in flight.
+        this.OmnichannelErrorText = string.Empty;
+        _cache.UpdateRoom(room with { Title = nextName, CustomerHandle = nextPhone });
+        this.ActiveRoomTitle = nextName;
+        this.ActiveRoomInitials = VietnameseTextFolder.ExtractInitials(nextName);
+        this.DetailsCustomerHandle = nextPhone;
+        this.RefreshConversationList();
+
         OpStatus status = await _session
-            .UpdateOmnichannelCustomerInfoAsync(room.RoomId, nextName, nextHandle)
+            .UpdateOmnichannelCustomerInfoAsync(room.RoomId, nextName, nextPhone)
             .ConfigureAwait(true);
 
         if (status == OpStatus.Ok)
         {
-            _cache.UpdateRoom(room with
-            {
-                Title = nextName,
-                CustomerHandle = nextHandle,
-            });
-            this.ActiveRoomTitle = nextName;
-            this.ActiveRoomInitials = VietnameseTextFolder.ExtractInitials(nextName);
-            this.DetailsCustomerHandle = nextHandle;
             this.IsEditingCustomerInfo = false;
             this.IsCustomerHandleCopied = false;
-            this.RefreshConversationList();
+            return;
         }
+
+        _cache.UpdateRoom(room);
+        this.ActiveRoomTitle = previousTitle;
+        this.ActiveRoomInitials = previousInitials;
+        this.DetailsCustomerHandle = previousHandle;
+        this.RefreshConversationList();
+        this.FailOmnichannelAction(status, OmnichannelErrorKind.Contact);
     }
 
     [RelayCommand]
     private void OpenNewQuickReplyEditor()
     {
+        if (!this.CanHandleOmnichannel)
+        {
+            return;
+        }
+
+        _editingQuickReplyId = Guid.Empty;
+        _editingQuickReplyScope = QuickReplyScope.Personal;
+        this.IsEditingExistingQuickReply = false;
+        this.IsQuickReplyShared = false;
+        this.OmnichannelErrorText = string.Empty;
         this.QuickReplyShortcutInput = string.Empty;
         this.QuickReplyTitleInput = string.Empty;
         this.QuickReplyContentInput = string.Empty;
@@ -257,9 +360,13 @@ public sealed partial class WorkspaceViewModel
     }
 
     [RelayCommand]
-    private void CancelQuickReplyEditor() => this.IsQuickReplyEditorOpen = false;
+    private void CancelQuickReplyEditor()
+    {
+        this.OmnichannelErrorText = string.Empty;
+        this.IsQuickReplyEditorOpen = false;
+    }
 
-    [RelayCommand(AllowConcurrentExecutions = false)]
+    [RelayCommand(AllowConcurrentExecutions = false, CanExecute = nameof(CanSaveQuickReply))]
     private async Task SaveQuickReplyAsync()
     {
         if (!this.CanSaveQuickReply)
@@ -267,18 +374,42 @@ public sealed partial class WorkspaceViewModel
             return;
         }
 
+        Guid id = _editingQuickReplyId;
+        QuickReplyScope scope = this.IsEditingExistingQuickReply ? _editingQuickReplyScope : this.PendingQuickReplyScope;
+        string shortcut = NormalizeQuickReplyShortcut(this.QuickReplyShortcutInput);
+        string title = this.QuickReplyTitleInput.Trim();
+        string content = this.QuickReplyContentInput.Trim();
+
+        // Optimistic: the list shows the reply while the server call is in flight.
+        List<QuickReplyTemplate> previous = [.. _cache.QuickReplies];
+        List<QuickReplyTemplate> optimistic = [.. previous];
+        QuickReplyTemplate draft = new(id == Guid.Empty ? Guid.CreateVersion7() : id, scope, shortcut, title, content, true);
+        int index = id == Guid.Empty ? -1 : optimistic.FindIndex(q => q.Id == id);
+        if (index >= 0)
+        {
+            optimistic[index] = draft;
+        }
+        else
+        {
+            optimistic.Add(draft);
+        }
+
+        this.OmnichannelErrorText = string.Empty;
+        this.ApplyUpdatedQuickReplies(optimistic);
+
         (OpStatus status, IReadOnlyList<QuickReplyTemplate> updated) = await _session
-            .UpsertQuickReplyAsync(
-                this.QuickReplyShortcutInput,
-                this.QuickReplyTitleInput,
-                this.QuickReplyContentInput)
+            .UpsertQuickReplyAsync(id, scope, this.QuickReplyShortcutInput, this.QuickReplyTitleInput, this.QuickReplyContentInput)
             .ConfigureAwait(true);
 
         if (status == OpStatus.Ok)
         {
             this.ApplyUpdatedQuickReplies(updated);
             this.IsQuickReplyEditorOpen = false;
+            return;
         }
+
+        this.ApplyUpdatedQuickReplies(previous);
+        this.FailOmnichannelAction(status, OmnichannelErrorKind.QuickReply);
     }
 
     private async Task RefreshOmnichannelDetailsAsync(ConversationRoomItem room, CancellationToken ct)
@@ -297,6 +428,23 @@ public sealed partial class WorkspaceViewModel
             .ConfigureAwait(true);
         _omnichannelDirectoryCache.Clear();
         _omnichannelDirectoryCache.AddRange(directory);
+
+        (OpStatus contactStatus, string? phone) = await _session
+            .LoadOmnichannelContactAsync(room.RoomId, ct)
+            .ConfigureAwait(true);
+        if (contactStatus == OpStatus.Ok && phone is not null)
+        {
+            ConversationRoomItem withPhone = _cache.FindRoom(room.RoomId) ?? room;
+            if (!string.Equals(withPhone.CustomerHandle, phone, StringComparison.Ordinal))
+            {
+                _cache.UpdateRoom(withPhone with { CustomerHandle = phone });
+            }
+
+            if (this.ActiveRoomId == room.RoomId && !this.IsEditingCustomerInfo)
+            {
+                this.DetailsCustomerHandle = phone;
+            }
+        }
 
         this.AssigneeSearchQuery = string.Empty;
         this.SyncAssignedAgentsVisuals(room);
@@ -493,6 +641,13 @@ public sealed partial class WorkspaceViewModel
             this.RefreshConversationList();
             if (room.RoomId == this.ActiveRoomId)
             {
+                if (!this.IsEditingCustomerInfo)
+                {
+                    this.ActiveRoomTitle = room.Title;
+                    this.ActiveRoomInitials = VietnameseTextFolder.ExtractInitials(room.Title);
+                    this.DetailsCustomerHandle = room.CustomerHandle;
+                }
+
                 this.SyncAssignedAgentsVisuals(room);
                 this.RebuildAssigneeCandidates(room.AssigneeMemberIds);
                 this.OnPropertyChanged(nameof(this.ActiveOmnichannelStateText));
@@ -529,7 +684,8 @@ public sealed partial class WorkspaceViewModel
                 replies[i],
                 this.InsertQuickReply,
                 this.EditQuickReplyCore,
-                this.DeleteQuickReplyCoreAsync));
+                this.DeleteQuickReplyCoreAsync,
+                this.CanHandleOmnichannel && this.CanWriteQuickReplyScope(replies[i].Scope)));
         }
 
         this.QuickReplyEntries.ReplaceAll(entries);
@@ -564,22 +720,46 @@ public sealed partial class WorkspaceViewModel
 
     private void EditQuickReplyCore(QuickReplyTemplate template)
     {
+        if (!this.CanHandleOmnichannel || !this.CanWriteQuickReplyScope(template.Scope))
+        {
+            return;
+        }
+
+        _editingQuickReplyId = template.Id;
+        _editingQuickReplyScope = template.Scope;
+        this.IsEditingExistingQuickReply = true;
+        this.IsQuickReplyShared = template.Scope == QuickReplyScope.Organization;
+        this.OmnichannelErrorText = string.Empty;
         this.QuickReplyShortcutInput = template.Shortcut;
         this.QuickReplyTitleInput = template.Title;
         this.QuickReplyContentInput = template.Content;
         this.IsQuickReplyEditorOpen = true;
     }
 
-    private async Task DeleteQuickReplyCoreAsync(string shortcut)
+    private async Task DeleteQuickReplyCoreAsync(Guid id)
     {
+        List<QuickReplyTemplate> previous = [.. _cache.QuickReplies];
+        QuickReplyTemplate? target = previous.Find(q => q.Id == id);
+        if (target is null || !this.CanHandleOmnichannel || !this.CanWriteQuickReplyScope(target.Scope))
+        {
+            return;
+        }
+
+        this.OmnichannelErrorText = string.Empty;
+        this.ApplyUpdatedQuickReplies([.. previous.Where(q => q.Id != id)]);
+
         (OpStatus status, IReadOnlyList<QuickReplyTemplate> updated) = await _session
-            .DeleteQuickReplyAsync(shortcut)
+            .DeleteQuickReplyAsync(id)
             .ConfigureAwait(true);
 
         if (status == OpStatus.Ok)
         {
             this.ApplyUpdatedQuickReplies(updated);
+            return;
         }
+
+        this.ApplyUpdatedQuickReplies(previous);
+        this.FailOmnichannelAction(status, OmnichannelErrorKind.QuickReply);
     }
 
     private void ApplyUpdatedQuickReplies(IReadOnlyList<QuickReplyTemplate> updated)
@@ -588,6 +768,80 @@ public sealed partial class WorkspaceViewModel
         this.DrawerQuickReplies.ReplaceAll(updated);
         this.RebuildQuickReplyEntries(updated);
         this.UpdateSuggestions(this.ComposerText);
+    }
+
+    private void OnSessionQuickRepliesChanged(IReadOnlyList<QuickReplyTemplate> replies)
+        => _dispatcher.Post(() =>
+        {
+            if (!_disposed)
+            {
+                this.ApplyUpdatedQuickReplies(replies);
+            }
+        });
+
+    private void OnSessionOmnichannelPermissionsChanged(OmnichannelPermissionSet permissions)
+        => _dispatcher.Post(() =>
+        {
+            if (!_disposed)
+            {
+                this.ApplyOmnichannelPermissions(permissions);
+            }
+        });
+
+    private void ApplyOmnichannelPermissions(OmnichannelPermissionSet permissions)
+    {
+        _omniPermissions = permissions ?? OmnichannelPermissionSet.Empty;
+        this.OmnichannelLabels.CanManage = _omniPermissions.CanAssign;
+        this.OnPropertyChanged(nameof(this.CanHandleOmnichannel));
+        this.OnPropertyChanged(nameof(this.CanAssignOmnichannel));
+        this.OnPropertyChanged(nameof(this.CanManageSharedQuickReplies));
+        this.OnPropertyChanged(nameof(this.CanEditCustomerInfo));
+        this.OnPropertyChanged(nameof(this.ShowQuickReplyScopeToggle));
+        this.OnPropertyChanged(nameof(this.CanSaveQuickReply));
+        this.OnPropertyChanged(nameof(this.CanSaveCustomerInfo));
+        this.SaveQuickReplyCommand.NotifyCanExecuteChanged();
+        this.SaveCustomerInfoCommand.NotifyCanExecuteChanged();
+        this.RebuildQuickReplyEntries(_cache.QuickReplies);
+    }
+
+    /// <summary>Records a neutral error line; a refusal also re-reads the permissions from the session.</summary>
+    private void FailOmnichannelAction(OpStatus status, OmnichannelErrorKind kind)
+    {
+        this.OmnichannelErrorText = this.OmnichannelErrorFor(status, kind);
+        if (status == OpStatus.Forbidden)
+        {
+            this.ApplyOmnichannelPermissions(_session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty);
+        }
+    }
+
+    private string OmnichannelErrorFor(OpStatus status, OmnichannelErrorKind kind)
+    {
+        if (status == OpStatus.Forbidden)
+        {
+            return _loc.OmnichannelErrorNoPermission;
+        }
+
+        return (status, kind) switch
+        {
+            (OpStatus.Conflict, OmnichannelErrorKind.QuickReply) => _loc.OmnichannelErrorQuickReplyDuplicate,
+            (OpStatus.Conflict, OmnichannelErrorKind.Tag) => _loc.OmnichannelErrorTagDuplicate,
+            (OpStatus.Invalid, OmnichannelErrorKind.QuickReply) => _loc.OmnichannelErrorQuickReplyInvalid,
+            (OpStatus.Invalid, OmnichannelErrorKind.Tag) => _loc.OmnichannelErrorTagInvalid,
+            (OpStatus.Invalid, OmnichannelErrorKind.Contact) => _loc.OmnichannelErrorPhoneInvalid,
+            (OpStatus.NotFound, OmnichannelErrorKind.Contact) => _loc.OmnichannelErrorContactNotFound,
+            _ => _loc.OmnichannelErrorGeneric,
+        };
+    }
+
+    private static string NormalizeQuickReplyShortcut(string? shortcut)
+    {
+        string trimmed = (shortcut ?? string.Empty).Trim().Replace(" ", string.Empty, StringComparison.Ordinal);
+        if (string.IsNullOrEmpty(trimmed))
+        {
+            return string.Empty;
+        }
+
+        return (trimmed.StartsWith('/') ? trimmed : "/" + trimmed).ToLowerInvariant();
     }
 
     private void NotifyOmnichannelLocaleChanged()

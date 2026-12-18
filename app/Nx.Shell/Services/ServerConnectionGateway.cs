@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
@@ -189,6 +190,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway
                 MemberId = auth.MemberId,
                 DisplayName = auth.DisplayName,
                 Email = email.Trim(),
+                EffectivePermissions = new HashSet<string>(auth.EffectivePermissions ?? [], StringComparer.OrdinalIgnoreCase),
             };
 
             localStore = await this.OpenLocalStoreAsync(descriptor.ScopeKey, ct).ConfigureAwait(false);

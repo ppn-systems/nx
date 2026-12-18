@@ -1663,7 +1663,7 @@
     <value>Customer display name</value>
   </data>
   <data name="OmnichannelCustomerHandlePlaceholder" xml:space="preserve">
-    <value>Phone number / contact handle</value>
+    <value>Phone number</value>
   </data>
   <data name="OmnichannelAddTagButton" xml:space="preserve">
     <value>Add tag</value>
@@ -1850,5 +1850,35 @@
   </data>
   <data name="DeliveryPillSendingLabel" xml:space="preserve">
     <value>Sending</value>
+  </data>
+  <data name="OmnichannelErrorGeneric" xml:space="preserve">
+    <value>Couldn't save the change. Please try again.</value>
+  </data>
+  <data name="OmnichannelErrorNoPermission" xml:space="preserve">
+    <value>You don't have permission to do this.</value>
+  </data>
+  <data name="OmnichannelErrorQuickReplyDuplicate" xml:space="preserve">
+    <value>This shortcut is already in use. Choose a different one.</value>
+  </data>
+  <data name="OmnichannelErrorQuickReplyInvalid" xml:space="preserve">
+    <value>The shortcut, title or text is invalid, or the limit was reached.</value>
+  </data>
+  <data name="OmnichannelErrorTagDuplicate" xml:space="preserve">
+    <value>A tag with this name already exists. Choose a different name.</value>
+  </data>
+  <data name="OmnichannelErrorTagInvalid" xml:space="preserve">
+    <value>The tag name must be 1 to 40 characters, or the tag limit was reached.</value>
+  </data>
+  <data name="OmnichannelErrorPhoneInvalid" xml:space="preserve">
+    <value>The phone number is not valid. Please check it.</value>
+  </data>
+  <data name="OmnichannelErrorContactNotFound" xml:space="preserve">
+    <value>This customer is no longer available.</value>
+  </data>
+  <data name="OmnichannelQuickReplySharedToggle" xml:space="preserve">
+    <value>Share with the organization</value>
+  </data>
+  <data name="OmnichannelLoadFailed" xml:space="preserve">
+    <value>Couldn't load the data. Please try again.</value>
   </data>
 </root>
