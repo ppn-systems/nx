@@ -1,0 +1,120 @@
+# Nx production/staging stack. All public traffic enters through the Cloudflare
+# Tunnel (cloudflared); no service publishes host ports.
+name: nx
+
+x-satellite: &satellite
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: [/tmp]
+  mem_limit: 256m
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: nx
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD?}
+      POSTGRES_DB: nx
+    volumes:
+      - nx_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nx -d nx"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  host:
+    image: ghcr.io/ppn-systems/nx-host:${NX_IMAGE_TAG:?}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NX_ENVIRONMENT: ${NX_ENVIRONMENT:-Production}
+      NX_WS_HOST: "*"
+      NX_WS_PORT: ${NX_WS_PORT:-57300}
+      NX_POSTGRES_CONNECTION_STRING: Host=postgres;Port=5432;Database=nx;Username=nx;Password=${POSTGRES_PASSWORD?}
+      NX_SIDECAR_PUBLIC_URL: ${NX_SIDECAR_PUBLIC_URL?}
+      NX_STORAGE_TICKET_SECRET: ${NX_STORAGE_TICKET_SECRET?}
+      NX_BOOTSTRAP_ORG_SLUG: ${NX_BOOTSTRAP_ORG_SLUG:-}
+      NX_BOOTSTRAP_ORG_NAME: ${NX_BOOTSTRAP_ORG_NAME:-}
+      NX_BOOTSTRAP_OWNER_EMAIL: ${NX_BOOTSTRAP_OWNER_EMAIL:-}
+      NX_BOOTSTRAP_OWNER_NAME: ${NX_BOOTSTRAP_OWNER_NAME:-}
+      NX_BOOTSTRAP_OWNER_PASSWORD: ${NX_BOOTSTRAP_OWNER_PASSWORD:-}
+
+  sidecar:
+    <<: *satellite
+    image: ghcr.io/ppn-systems/nx-sidecar:${NX_IMAGE_TAG:?}
+    environment:
+      NX_ENVIRONMENT: ${NX_ENVIRONMENT:-Production}
+      NX_STORAGE_TICKET_SECRET: ${NX_STORAGE_TICKET_SECRET?}
+      NX_S3_ENDPOINT: ${NX_S3_ENDPOINT?}
+      NX_S3_PUBLIC_ENDPOINT: ${NX_S3_PUBLIC_ENDPOINT:-}
+      NX_S3_BUCKET: ${NX_S3_BUCKET?}
+      NX_S3_REGION: ${NX_S3_REGION:-auto}
+      NX_S3_ACCESS_KEY: ${NX_S3_ACCESS_KEY?}
+      NX_S3_SECRET_KEY: ${NX_S3_SECRET_KEY?}
+      NX_S3_FORCE_PATH_STYLE: ${NX_S3_FORCE_PATH_STYLE:-true}
+      FACEBOOK_APP_SECRET: ${FACEBOOK_APP_SECRET:-}
+      FACEBOOK_VERIFY_TOKEN: ${FACEBOOK_VERIFY_TOKEN:-}
+
+  connector-zalo:
+    <<: *satellite
+    profiles: ["omnichannel"]
+    image: ghcr.io/ppn-systems/nx-connector-zalo:${NX_IMAGE_TAG:?}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NX_ENVIRONMENT: ${NX_ENVIRONMENT:-Production}
+      NX_POSTGRES_CONNECTION_STRING: Host=postgres;Port=5432;Database=nx;Username=nx;Password=${POSTGRES_PASSWORD?}
+      NX_OMNI_SECRET_KEY: ${NX_OMNI_SECRET_KEY:-}
+
+  connector-messenger:
+    <<: *satellite
+    profiles: ["omnichannel"]
+    image: ghcr.io/ppn-systems/nx-connector-messenger:${NX_IMAGE_TAG:?}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NX_ENVIRONMENT: ${NX_ENVIRONMENT:-Production}
+      NX_POSTGRES_CONNECTION_STRING: Host=postgres;Port=5432;Database=nx;Username=nx;Password=${POSTGRES_PASSWORD?}
+      NX_OMNI_SECRET_KEY: ${NX_OMNI_SECRET_KEY:-}
+      FACEBOOK_APP_SECRET: ${FACEBOOK_APP_SECRET:-}
+
+  # Reserved for Nx.FCM (push satellite); enable when its image exists.
+  # fcm:
+  #   <<: *satellite
+  #   profiles: ["push"]
+  #   image: ghcr.io/ppn-systems/nx-fcm:${NX_IMAGE_TAG:?}
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #   environment:
+  #     NX_POSTGRES_CONNECTION_STRING: Host=postgres;Port=5432;Database=nx;Username=nx;Password=${POSTGRES_PASSWORD?}
+  #     FCM_PROJECT_ID: ${FCM_PROJECT_ID:-}
+  #     FCM_SERVICE_ACCOUNT_JSON_B64: ${FCM_SERVICE_ACCOUNT_JSON_B64:-}
+  #     APNS_AUTH_KEY_P8_B64: ${APNS_AUTH_KEY_P8_B64:-}
+  #     APNS_KEY_ID: ${APNS_KEY_ID:-}
+  #     APNS_TEAM_ID: ${APNS_TEAM_ID:-}
+  #     APNS_BUNDLE_ID: ${APNS_BUNDLE_ID:-}
+  #     APNS_USE_SANDBOX: ${APNS_USE_SANDBOX:-false}
+  #     WNS_CLIENT_ID: ${WNS_CLIENT_ID:-}
+  #     WNS_CLIENT_SECRET: ${WNS_CLIENT_SECRET:-}
+
+  cloudflared:
+    image: cloudflare/cloudflared:${CLOUDFLARED_VERSION:-2025.11.1}
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN?}
+    depends_on:
+      - host
+      - sidecar
+
+volumes:
+  nx_postgres_data:

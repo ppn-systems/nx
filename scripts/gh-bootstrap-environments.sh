@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# Creates the GitHub Environments (staging, production) and prompts for every
+# secret/variable documented in docs/deploy/secrets-and-variables.md.
+# Usage: scripts/gh-bootstrap-environments.sh [--env staging|production|both]
+#                                             [--only-required] [--list]
+# Requires: gh (authenticated, admin on the repository). Never prints values.
+set -euo pipefail
+
+# kind|name|tier   (tier: required | reserved | optional | computed)
+CATALOG=(
+  "secret|DEPLOY_SSH_PRIVATE_KEY|required"
+  "secret|CF_ACCESS_CLIENT_ID|required"
+  "secret|CF_ACCESS_CLIENT_SECRET|required"
+  "secret|CLOUDFLARE_TUNNEL_TOKEN|required"
+  "secret|GHCR_PULL_TOKEN|required"
+  "secret|POSTGRES_PASSWORD|required"
+  "secret|NX_STORAGE_TICKET_SECRET|required"
+  "secret|NX_S3_ACCESS_KEY|required"
+  "secret|NX_S3_SECRET_KEY|required"
+  "secret|NX_BOOTSTRAP_OWNER_PASSWORD|required"
+  "secret|NX_OMNI_SECRET_KEY|reserved"
+  "secret|FACEBOOK_APP_SECRET|reserved"
+  "secret|FACEBOOK_VERIFY_TOKEN|reserved"
+  "secret|FCM_SERVICE_ACCOUNT_JSON_B64|reserved"
+  "secret|APNS_AUTH_KEY_P8_B64|reserved"
+  "secret|WNS_CLIENT_SECRET|reserved"
+  "variable|DEPLOY_SSH_HOST|required"
+  "variable|DEPLOY_SSH_USER|required"
+  "variable|DEPLOY_PATH|required"
+  "variable|NX_SIDECAR_PUBLIC_URL|required"
+  "variable|NX_S3_ENDPOINT|required"
+  "variable|NX_S3_PUBLIC_ENDPOINT|required"
+  "variable|NX_S3_BUCKET|required"
+  "variable|NX_S3_REGION|required"
+  "variable|NX_S3_FORCE_PATH_STYLE|required"
+  "variable|NX_BOOTSTRAP_ORG_SLUG|required"
+  "variable|NX_BOOTSTRAP_ORG_NAME|required"
+  "variable|NX_BOOTSTRAP_OWNER_EMAIL|required"
+  "variable|NX_BOOTSTRAP_OWNER_NAME|required"
+  "variable|CLOUDFLARED_VERSION|required"
+  "variable|NX_ENVIRONMENT|optional"
+  "variable|NX_WS_PORT|optional"
+  "variable|FCM_PROJECT_ID|reserved"
+  "variable|APNS_KEY_ID|reserved"
+  "variable|APNS_TEAM_ID|reserved"
+  "variable|APNS_BUNDLE_ID|reserved"
+  "variable|APNS_USE_SANDBOX|reserved"
+  "variable|WNS_CLIENT_ID|reserved"
+)
+# Not prompted here: set per repository (optional) / computed by the workflow.
+REPO_LEVEL=("secret|GH_PACKAGES_TOKEN|optional")
+COMPUTED=("computed|NX_IMAGE_TAG|computed")
+
+target="both"
+only_required=false
+list=false
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --env) target="${2:-}"; shift 2 ;;
+    --only-required) only_required=true; shift ;;
+    --list) list=true; shift ;;
+    -h|--help) sed -n 2,6p "$0"; exit 0 ;;
+    *) echo "Unknown argument: $1" >&2; exit 2 ;;
+  esac
+done
+
+if $list; then
+  for entry in "${CATALOG[@]}" "${REPO_LEVEL[@]}" "${COMPUTED[@]}"; do
+    IFS='|' read -r _ name _ <<<"$entry"
+    echo "$name"
+  done | sort -u
+  exit 0
+fi
+
+case "$target" in
+  staging) envs=(staging) ;;
+  production) envs=(production) ;;
+  both) envs=(staging production) ;;
+  *) echo "--env must be staging, production or both" >&2; exit 2 ;;
+esac
+
+command -v gh >/dev/null || { echo "gh CLI is required" >&2; exit 1; }
+repo="$(gh repo view --json nameWithOwner -q .nameWithOwner)"
+
+for env in "${envs[@]}"; do
+  echo "== Environment: $env ($repo)"
+  gh api -X PUT "repos/${repo}/environments/${env}" >/dev/null
+  for entry in "${CATALOG[@]}"; do
+    IFS='|' read -r kind name tier <<<"$entry"
+    if $only_required && [ "$tier" != "required" ]; then continue; fi
+    if [ "$kind" = "secret" ]; then
+      read -rsp "[$env] secret ${name} (${tier}; empty = skip): " value; echo
+    else
+      read -rp "[$env] variable ${name} (${tier}; empty = skip): " value
+    fi
+    [ -z "$value" ] && continue
+    if [ "$kind" = "secret" ]; then
+      printf '%s' "$value" | gh secret set "$name" --env "$env" --repo "$repo" >/dev/null
+    else
+      printf '%s' "$value" | gh variable set "$name" --env "$env" --repo "$repo" >/dev/null
+    fi
+    echo "  set ${kind} ${name}"
+  done
+done
+echo "Reminder: add required reviewers to the 'production' environment (Settings > Environments)."

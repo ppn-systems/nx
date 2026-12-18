@@ -1,0 +1,123 @@
+# Secrets và Variables
+
+**Quy tắc:** **Secret** = bất cứ thứ gì cấp quyền truy cập hoặc giải mã dữ liệu (khóa, token, mật khẩu). **Variable** = cấu hình không nhạy cảm (hostname, id, tên bucket, cờ bật/tắt).
+
+Nhập tự động bằng `scripts/gh-bootstrap-environments.sh` (xem `README.md`). `scripts/gh-bootstrap-environments.sh --list` in đúng danh sách tên dưới đây.
+
+## Repository
+
+| Name | Secret or Variable | Required now / Reserved (feature) | Used by (workflow/service) | How to obtain/generate | Example format |
+|:--|:--|:--|:--|:--|:--|
+| `GH_PACKAGES_TOKEN` | Secret | Optional (CI hiện có) | ci.yml | PAT `read:packages` để restore feed GitHub Packages | `ghp_…` |
+
+## Do workflow tự đặt (không cấu hình)
+
+| Name | Secret or Variable | Required now / Reserved (feature) | Used by (workflow/service) | How to obtain/generate | Example format |
+|:--|:--|:--|:--|:--|:--|
+| `NX_IMAGE_TAG` | Computed | Required now | deploy.yml → compose | Lấy từ input `version` của deploy | `1.2.3` |
+
+## Environment `staging`
+
+Cấu hình riêng cho từng environment (staging và production dùng tunnel, database, bucket và khóa khác nhau).
+
+### Secrets
+
+| Name | Secret or Variable | Required now / Reserved (feature) | Used by (workflow/service) | How to obtain/generate | Example format |
+|:--|:--|:--|:--|:--|:--|
+| `DEPLOY_SSH_PRIVATE_KEY` | Secret | Required now | deploy.yml | `ssh-keygen -t ed25519 -f nx-deploy -C nx-deploy`; public key vào `authorized_keys` của user deploy | `-----BEGIN OPENSSH PRIVATE KEY-----…` |
+| `CF_ACCESS_CLIENT_ID` | Secret | Required now | deploy.yml | Cloudflare Zero Trust → Access → Service Auth → Service Tokens | `xxxx.access` |
+| `CF_ACCESS_CLIENT_SECRET` | Secret | Required now | deploy.yml | Hiện một lần khi tạo service token | chuỗi hex 64 ký tự |
+| `CLOUDFLARE_TUNNEL_TOKEN` | Secret | Required now | service `cloudflared` | Zero Trust → Networks → Tunnels → tunnel của environment → Install connector | `eyJhIjoi…` |
+| `GHCR_PULL_TOKEN` | Secret | Required now | deploy.yml (docker login trên host) | Classic PAT với scope `read:packages` (GHCR không hỗ trợ fine-grained PAT) | `ghp_…` |
+| `POSTGRES_PASSWORD` | Secret | Required now | postgres, host, connector-* | `openssl rand -base64 32 | tr -d '/+=\n'` | 32+ ký tự |
+| `NX_STORAGE_TICKET_SECRET` | Secret | Required now | host, sidecar | `openssl rand -base64 48` | base64 ≥ 32 byte |
+| `NX_S3_ACCESS_KEY` | Secret | Required now | sidecar | R2 → Manage API tokens (S3 compatible) | `a1b2…` |
+| `NX_S3_SECRET_KEY` | Secret | Required now | sidecar | Cùng bước tạo access key | chuỗi 64 hex |
+| `NX_BOOTSTRAP_OWNER_PASSWORD` | Secret | Required now | host (bootstrap tổ chức đầu tiên) | Tự đặt, mạnh; đổi sau lần đăng nhập đầu | 16+ ký tự |
+| `NX_OMNI_SECRET_KEY` | Secret | Reserved (omnichannel) | connector-zalo, connector-messenger | `openssl rand -base64 32` (32 byte ngẫu nhiên) | base64 44 ký tự |
+| `FACEBOOK_APP_SECRET` | Secret | Reserved (omnichannel) | sidecar, connector-messenger | Meta for Developers → App settings → Basic | hex 32 ký tự |
+| `FACEBOOK_VERIFY_TOKEN` | Secret | Reserved (omnichannel) | sidecar (webhook verify) | Tự đặt chuỗi ngẫu nhiên, nhập cùng giá trị trong cấu hình webhook Meta | `openssl rand -hex 16` |
+| `FCM_SERVICE_ACCOUNT_JSON_B64` | Secret | Reserved (push) | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
+| `APNS_AUTH_KEY_P8_B64` | Secret | Reserved (push) | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
+| `WNS_CLIENT_SECRET` | Secret | Reserved (push) | Nx.FCM | Xem `push-providers.md` | chuỗi do Microsoft cấp |
+
+### Variables
+
+| Name | Secret or Variable | Required now / Reserved (feature) | Used by (workflow/service) | How to obtain/generate | Example format |
+|:--|:--|:--|:--|:--|:--|
+| `DEPLOY_SSH_HOST` | Variable | Required now | deploy.yml | Hostname SSH qua Cloudflare Access | `ssh-staging.example.com` |
+| `DEPLOY_SSH_USER` | Variable | Required now | deploy.yml | User trên host (thuộc nhóm `docker`) | `deploy` |
+| `DEPLOY_PATH` | Variable | Required now | deploy.yml | Thư mục stack trên host | `/opt/nx` |
+| `NX_SIDECAR_PUBLIC_URL` | Variable | Required now | host | URL công khai của sidecar qua tunnel | `https://files.example.com` |
+| `NX_S3_ENDPOINT` | Variable | Required now | sidecar | R2 → S3 API endpoint | `https://<account>.r2.cloudflarestorage.com` |
+| `NX_S3_PUBLIC_ENDPOINT` | Variable | Required now | sidecar | Endpoint mà client dùng cho presigned URL (có thể trùng endpoint) | `https://<account>.r2.cloudflarestorage.com` |
+| `NX_S3_BUCKET` | Variable | Required now | sidecar | Tên bucket private | `nx-staging` |
+| `NX_S3_REGION` | Variable | Required now | sidecar | R2: `auto` | `auto` |
+| `NX_S3_FORCE_PATH_STYLE` | Variable | Required now | sidecar | `true` cho MinIO, `false`/`true` cho R2 theo endpoint | `true` |
+| `NX_BOOTSTRAP_ORG_SLUG` | Variable | Required now | host | Slug tổ chức đầu tiên | `acme` |
+| `NX_BOOTSTRAP_ORG_NAME` | Variable | Required now | host | Tên hiển thị tổ chức | `Acme Corp` |
+| `NX_BOOTSTRAP_OWNER_EMAIL` | Variable | Required now | host | Email chủ sở hữu tổ chức | `owner@example.com` |
+| `NX_BOOTSTRAP_OWNER_NAME` | Variable | Required now | host | Tên hiển thị chủ sở hữu | `Nguyen Van A` |
+| `CLOUDFLARED_VERSION` | Variable | Required now | service `cloudflared` | Tag image `cloudflare/cloudflared` | `2025.11.1` |
+| `NX_ENVIRONMENT` | Variable | Optional (mặc định `Production`) | host, sidecar, connector-* | Tên môi trường runtime | `Production` |
+| `NX_WS_PORT` | Variable | Optional (mặc định `57300`) | host | Cổng WebSocket trong container (tunnel trỏ tới đây) | `57300` |
+| `FCM_PROJECT_ID` | Variable | Reserved (push) | Nx.FCM | Firebase console → Project settings | `nx-push-prod` |
+| `APNS_KEY_ID` | Variable | Reserved (push) | Nx.FCM | Apple Developer → Keys | `ABC123DEFG` |
+| `APNS_TEAM_ID` | Variable | Reserved (push) | Nx.FCM | Apple Developer → Membership | `TEAM123456` |
+| `APNS_BUNDLE_ID` | Variable | Reserved (push) | Nx.FCM | Bundle id của app macOS | `com.example.nx` |
+| `APNS_USE_SANDBOX` | Variable | Reserved (push) | Nx.FCM | `true` cho staging | `false` |
+| `WNS_CLIENT_ID` | Variable | Reserved (push) | Nx.FCM | Microsoft Partner Center → app → WNS | `ms-app://…` |
+
+## Environment `production`
+
+Cấu hình riêng cho từng environment (staging và production dùng tunnel, database, bucket và khóa khác nhau).
+
+### Secrets
+
+| Name | Secret or Variable | Required now / Reserved (feature) | Used by (workflow/service) | How to obtain/generate | Example format |
+|:--|:--|:--|:--|:--|:--|
+| `DEPLOY_SSH_PRIVATE_KEY` | Secret | Required now | deploy.yml | `ssh-keygen -t ed25519 -f nx-deploy -C nx-deploy`; public key vào `authorized_keys` của user deploy | `-----BEGIN OPENSSH PRIVATE KEY-----…` |
+| `CF_ACCESS_CLIENT_ID` | Secret | Required now | deploy.yml | Cloudflare Zero Trust → Access → Service Auth → Service Tokens | `xxxx.access` |
+| `CF_ACCESS_CLIENT_SECRET` | Secret | Required now | deploy.yml | Hiện một lần khi tạo service token | chuỗi hex 64 ký tự |
+| `CLOUDFLARE_TUNNEL_TOKEN` | Secret | Required now | service `cloudflared` | Zero Trust → Networks → Tunnels → tunnel của environment → Install connector | `eyJhIjoi…` |
+| `GHCR_PULL_TOKEN` | Secret | Required now | deploy.yml (docker login trên host) | Classic PAT với scope `read:packages` (GHCR không hỗ trợ fine-grained PAT) | `ghp_…` |
+| `POSTGRES_PASSWORD` | Secret | Required now | postgres, host, connector-* | `openssl rand -base64 32 | tr -d '/+=\n'` | 32+ ký tự |
+| `NX_STORAGE_TICKET_SECRET` | Secret | Required now | host, sidecar | `openssl rand -base64 48` | base64 ≥ 32 byte |
+| `NX_S3_ACCESS_KEY` | Secret | Required now | sidecar | R2 → Manage API tokens (S3 compatible) | `a1b2…` |
+| `NX_S3_SECRET_KEY` | Secret | Required now | sidecar | Cùng bước tạo access key | chuỗi 64 hex |
+| `NX_BOOTSTRAP_OWNER_PASSWORD` | Secret | Required now | host (bootstrap tổ chức đầu tiên) | Tự đặt, mạnh; đổi sau lần đăng nhập đầu | 16+ ký tự |
+| `NX_OMNI_SECRET_KEY` | Secret | Reserved (omnichannel) | connector-zalo, connector-messenger | `openssl rand -base64 32` (32 byte ngẫu nhiên) | base64 44 ký tự |
+| `FACEBOOK_APP_SECRET` | Secret | Reserved (omnichannel) | sidecar, connector-messenger | Meta for Developers → App settings → Basic | hex 32 ký tự |
+| `FACEBOOK_VERIFY_TOKEN` | Secret | Reserved (omnichannel) | sidecar (webhook verify) | Tự đặt chuỗi ngẫu nhiên, nhập cùng giá trị trong cấu hình webhook Meta | `openssl rand -hex 16` |
+| `FCM_SERVICE_ACCOUNT_JSON_B64` | Secret | Reserved (push) | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
+| `APNS_AUTH_KEY_P8_B64` | Secret | Reserved (push) | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
+| `WNS_CLIENT_SECRET` | Secret | Reserved (push) | Nx.FCM | Xem `push-providers.md` | chuỗi do Microsoft cấp |
+
+### Variables
+
+| Name | Secret or Variable | Required now / Reserved (feature) | Used by (workflow/service) | How to obtain/generate | Example format |
+|:--|:--|:--|:--|:--|:--|
+| `DEPLOY_SSH_HOST` | Variable | Required now | deploy.yml | Hostname SSH qua Cloudflare Access | `ssh-staging.example.com` |
+| `DEPLOY_SSH_USER` | Variable | Required now | deploy.yml | User trên host (thuộc nhóm `docker`) | `deploy` |
+| `DEPLOY_PATH` | Variable | Required now | deploy.yml | Thư mục stack trên host | `/opt/nx` |
+| `NX_SIDECAR_PUBLIC_URL` | Variable | Required now | host | URL công khai của sidecar qua tunnel | `https://files.example.com` |
+| `NX_S3_ENDPOINT` | Variable | Required now | sidecar | R2 → S3 API endpoint | `https://<account>.r2.cloudflarestorage.com` |
+| `NX_S3_PUBLIC_ENDPOINT` | Variable | Required now | sidecar | Endpoint mà client dùng cho presigned URL (có thể trùng endpoint) | `https://<account>.r2.cloudflarestorage.com` |
+| `NX_S3_BUCKET` | Variable | Required now | sidecar | Tên bucket private | `nx-staging` |
+| `NX_S3_REGION` | Variable | Required now | sidecar | R2: `auto` | `auto` |
+| `NX_S3_FORCE_PATH_STYLE` | Variable | Required now | sidecar | `true` cho MinIO, `false`/`true` cho R2 theo endpoint | `true` |
+| `NX_BOOTSTRAP_ORG_SLUG` | Variable | Required now | host | Slug tổ chức đầu tiên | `acme` |
+| `NX_BOOTSTRAP_ORG_NAME` | Variable | Required now | host | Tên hiển thị tổ chức | `Acme Corp` |
+| `NX_BOOTSTRAP_OWNER_EMAIL` | Variable | Required now | host | Email chủ sở hữu tổ chức | `owner@example.com` |
+| `NX_BOOTSTRAP_OWNER_NAME` | Variable | Required now | host | Tên hiển thị chủ sở hữu | `Nguyen Van A` |
+| `CLOUDFLARED_VERSION` | Variable | Required now | service `cloudflared` | Tag image `cloudflare/cloudflared` | `2025.11.1` |
+| `NX_ENVIRONMENT` | Variable | Optional (mặc định `Production`) | host, sidecar, connector-* | Tên môi trường runtime | `Production` |
+| `NX_WS_PORT` | Variable | Optional (mặc định `57300`) | host | Cổng WebSocket trong container (tunnel trỏ tới đây) | `57300` |
+| `FCM_PROJECT_ID` | Variable | Reserved (push) | Nx.FCM | Firebase console → Project settings | `nx-push-prod` |
+| `APNS_KEY_ID` | Variable | Reserved (push) | Nx.FCM | Apple Developer → Keys | `ABC123DEFG` |
+| `APNS_TEAM_ID` | Variable | Reserved (push) | Nx.FCM | Apple Developer → Membership | `TEAM123456` |
+| `APNS_BUNDLE_ID` | Variable | Reserved (push) | Nx.FCM | Bundle id của app macOS | `com.example.nx` |
+| `APNS_USE_SANDBOX` | Variable | Reserved (push) | Nx.FCM | `true` cho staging | `false` |
+| `WNS_CLIENT_ID` | Variable | Reserved (push) | Nx.FCM | Microsoft Partner Center → app → WNS | `ms-app://…` |
+
+Environment `production` phải bật **Required reviewers** (Settings → Environments → production); workflow `deploy.yml` không và không được bỏ qua bước phê duyệt này.
