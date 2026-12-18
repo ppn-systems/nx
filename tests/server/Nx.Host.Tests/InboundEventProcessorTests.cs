@@ -14,6 +14,7 @@ using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Application.Omnichannel.Inbound;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
@@ -403,7 +404,14 @@ public sealed class InboundEventProcessorTests
     }
 
     private InboundEventProcessor CreateProcessorWithFanOut()
-        => new(this._events, this._inboundMessages, this._media, this._conversations, this._messages, this._states, this._realtime, TimeProvider.System, this._logger, this._routing, this._inbox);
+        => new(
+            this._events,
+            this._inboundMessages,
+            this._media,
+            this._states,
+            TimeProvider.System,
+            this._logger,
+            new InboundMessageFanOut(this._conversations, this._messages, this._realtime, this._logger, this._routing, this._inbox));
 
     private static string Payload(int version, string msgType)
         => JsonSerializer.Serialize(
@@ -428,5 +436,133 @@ public sealed class InboundEventProcessorTests
         };
 
     private InboundEventProcessor CreateProcessor()
-        => new(this._events, this._inboundMessages, this._media, this._conversations, this._messages, this._states, this._realtime, TimeProvider.System, NullLogger.Instance);
+        => new(
+            this._events,
+            this._inboundMessages,
+            this._media,
+            this._states,
+            TimeProvider.System,
+            NullLogger.Instance,
+            new InboundMessageFanOut(this._conversations, this._messages, this._realtime, NullLogger.Instance));
+}
+
+/// <summary>The processor's ingest half in isolation: it only hands a created message to <see cref="IInboundMessageFanOut"/> (no database).</summary>
+public sealed class InboundEventProcessorIngestTests
+{
+    private const string SecretText = "secret customer text";
+
+    private readonly OrganizationId _org = OrganizationId.NewVersion7();
+    private readonly IInboundEventStore _events = Substitute.For<IInboundEventStore>();
+    private readonly IInboundMessageStore _inboundMessages = Substitute.For<IInboundMessageStore>();
+    private readonly IMediaObjectStore _media = Substitute.For<IMediaObjectStore>();
+    private readonly IMessageStateStore _states = Substitute.For<IMessageStateStore>();
+    private readonly IInboundMessageFanOut _fanOut = Substitute.For<IInboundMessageFanOut>();
+
+    [Fact]
+    public async Task Process_Created_CallsTheFanOutOnceAfterMarkProcessed()
+    {
+        ApplyInboundResult applied = new(true, Guid.CreateVersion7(), 7, Guid.CreateVersion7(), true);
+        _ = this._inboundMessages.ApplyInboundMessageAsync(this._org, Arg.Any<InboundMessageInput>(), Arg.Any<CancellationToken>()).Returns(applied);
+        InboundEventRecord inbound = Event(Payload("chat.text"));
+
+        InboundEventOutcome outcome = await this.CreateProcessor().ProcessAsync(this._org, inbound, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(InboundEventOutcome.Created, outcome);
+        Received.InOrder(() =>
+        {
+            _ = this._events.MarkInboundEventProcessedAsync(this._org, inbound.Id, Arg.Any<CancellationToken>());
+            _ = this._fanOut.PublishCommittedAsync(this._org, applied, Arg.Any<CancellationToken>());
+        });
+        await this._fanOut.Received(1).PublishCommittedAsync(this._org, applied, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Process_Replayed_NeverCallsTheFanOut()
+    {
+        _ = this._inboundMessages
+            .ApplyInboundMessageAsync(this._org, Arg.Any<InboundMessageInput>(), Arg.Any<CancellationToken>())
+            .Returns(new ApplyInboundResult(false, Guid.CreateVersion7(), 7, Guid.CreateVersion7()));
+
+        InboundEventOutcome outcome = await this.CreateProcessor().ProcessAsync(this._org, Event(Payload("chat.text")), CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(InboundEventOutcome.Replayed, outcome);
+        Assert.Empty(this._fanOut.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task Process_TransientFailure_NeverCallsTheFanOut()
+    {
+        _ = this._inboundMessages
+            .ApplyInboundMessageAsync(this._org, Arg.Any<InboundMessageInput>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new InvalidOperationException(SecretText));
+
+        InboundEventOutcome outcome = await this.CreateProcessor().ProcessAsync(this._org, Event(Payload("chat.text")), CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(InboundEventOutcome.Failed, outcome);
+        Assert.Empty(this._fanOut.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task Process_DeadLetter_NeverCallsTheFanOut()
+    {
+        InboundEventOutcome outcome = await this.CreateProcessor().ProcessAsync(this._org, Event("{}"), CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(InboundEventOutcome.DeadLettered, outcome);
+        Assert.Empty(this._fanOut.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task Process_RecallAction_NeverCallsTheFanOut()
+    {
+        _ = this._states
+            .MarkRecalledByProviderIdAsync(this._org, Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
+            .Returns(true);
+        string recall = JsonSerializer.Serialize(
+            new ZaloInboundPayload(3, "thread-1", "uid-1", "Khách Hàng", "m2", "c2", "chat.text", 1_800_000_000_000, false, null, [], ZaloInboundPayload.KindRecall, "m1"),
+            OmnichannelPayloadJsonContext.Default.ZaloInboundPayload);
+
+        InboundEventOutcome outcome = await this.CreateProcessor().ProcessAsync(this._org, Event(recall), CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(InboundEventOutcome.Created, outcome);
+        Assert.Empty(this._fanOut.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task Process_FanOutThrowsOperationCanceled_Propagates_AndTheEventStaysProcessed()
+    {
+        _ = this._inboundMessages
+            .ApplyInboundMessageAsync(this._org, Arg.Any<InboundMessageInput>(), Arg.Any<CancellationToken>())
+            .Returns(new ApplyInboundResult(true, Guid.CreateVersion7(), 7, Guid.CreateVersion7()));
+        _ = this._fanOut
+            .PublishCommittedAsync(this._org, Arg.Any<ApplyInboundResult>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new OperationCanceledException());
+        InboundEventRecord inbound = Event(Payload("chat.text"));
+
+        _ = await Assert.ThrowsAsync<OperationCanceledException>(
+            () => this.CreateProcessor().ProcessAsync(this._org, inbound, CancellationToken.None)).ConfigureAwait(true);
+
+        await this._events.Received(1).MarkInboundEventProcessedAsync(this._org, inbound.Id, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        await this._events.DidNotReceiveWithAnyArgs().ReleaseInboundEventAsync(default, default, default!, default, default).ConfigureAwait(true);
+        await this._events.DidNotReceiveWithAnyArgs().DeadLetterInboundEventAsync(default, default, default!, default).ConfigureAwait(true);
+    }
+
+    private static string Payload(string msgType)
+        => JsonSerializer.Serialize(
+            new ZaloInboundPayload(1, "thread-1", "uid-1", "Khách Hàng", "m1", "c1", msgType, 1_800_000_000_000, false, SecretText, []),
+            OmnichannelPayloadJsonContext.Default.ZaloInboundPayload);
+
+    private static InboundEventRecord Event(string payloadJson)
+        => new()
+        {
+            OrganizationId = OrganizationId.NewVersion7(),
+            Id = Guid.CreateVersion7(),
+            ChannelAccountId = Guid.CreateVersion7(),
+            ProviderEventKey = "msg:m1",
+            PayloadJson = payloadJson,
+            ReceivedAt = DateTimeOffset.UnixEpoch,
+            Attempts = 1,
+        };
+
+    private InboundEventProcessor CreateProcessor()
+        => new(this._events, this._inboundMessages, this._media, this._states, TimeProvider.System, NullLogger.Instance, this._fanOut);
 }
