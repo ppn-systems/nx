@@ -19,19 +19,19 @@ Invoke this skill after the implementation skills. Every gate either passes, or 
 | Touched | Local build | Local tests |
 |:--|:--|:--|
 | Docs, `.agents/skills/*`, ADRs only | none | none |
-| One production project | `dotnet build <project>.csproj -c Release` (warnings = errors) | matching test project under `tests/` (`Nx.Architecture.Tests`, `Nx.Contracts.Tests`, `Nx.Application.Tests`, `Nx.Host.Tests`, `Nx.Socket.Tests`, `Nx.UI.Tests`), plus integration tests for touched SQL or handlers |
+| One production project | `dotnet build <project>.csproj -c Release` (warnings = errors) | matching test project under `tests/` (`Nx.Architecture.Tests`, `Nx.Contracts.Tests`, `Nx.Application.Tests`, `Nx.Host.Tests`, `Nx.Sidecar.Tests`, `Nx.Connector.Zalo.Tests`, `Nx.FCM.Tests`, `Nx.Socket.Tests`, `Nx.Client.Sessions.Tests`, `Nx.UI.Tests`, `Nx.Web.Tests`; plus the CI matrix), plus integration tests for touched SQL or handlers |
 | `Nx.Contracts.*` (packets, `*OpCode` bands) | consuming `.csproj` files (`Nx.Host`, `Nx.Sidecar`, `Nx.Connector.*`, `Nx.Socket`, etc. — no root `.slnx`) | `Nx.Contracts.Tests` (golden + opcode uniqueness) plus `Nx.Host.Tests` and `Nx.Socket.Tests` |
 | `Directory.Build.props`, `Directory.Packages.props`, `.editorconfig`, `global.json` | all `.csproj` targets in `Release` (no root `.slnx`) | the whole test suite |
 | SQL migration | `Nx.Infrastructure` | integration suite against a fresh PG from zero, plus an upgrade from the previous release schema |
 
 - Zero errors, zero warnings, and `dotnet format --verify-no-changes` on touched projects.
-- A local build alone does not make a PR mergeable; CI green is the gate.
+- A local build alone does not make a PR mergeable; CI green is the gate: `Build & Test (ubuntu-latest)`, `Build & Test (windows-latest)`, five `Native AOT publish (...)` jobs and `Mobile head (android)` must pass.
 
 ## Gate 2 — Native AOT publish
 
 Run this whenever `Nx.Host`, `Nx.Sidecar`, `Nx.Connector.*`, `Nx.Infrastructure`, `Nx.Contracts.*`, or a package version changes:
 
-- `dotnet publish -c Release -r <rid>` of `Nx.Host` and `Nx.Sidecar` produces **no IL2xxx/IL3xxx/DAP warnings**, and the binary starts and answers a smoke check (handshake or discovery).
+- `dotnet publish -c Release -r <rid>` of `Nx.Host` and `Nx.Sidecar` produces **no IL2xxx/IL3xxx/DAP warnings**, and the binary starts and answers a smoke check (WebSocket handshake or `GET /healthz`). CI runs `Native AOT publish (<project>)` for Nx.Host, Nx.Sidecar, Nx.Connector.Zalo, Nx.Connector.Messenger and Nx.FCM (`.github/workflows/ci.yml:96-113`), and `Mobile head (android)` on every run; `Mobile head (ios)` runs only on manual dispatch (`:149-161`).
 - A new package went through the admission checklist (`csharp-aot` reference).
 - Native mobile client heads that trim (`Nx.iOS`, `Nx.Android`) and `Nx.Desktop` (`PublishAot=true`) publish without new trim/AOT warnings. (The chat client has no Browser/WASM head; the admin portal under `wasm/` is Blazor WebAssembly.)
 
@@ -94,7 +94,7 @@ Tests are deterministic: no fixed ports, no sleeps, injected time and ids.
 | Change | Reviewer |
 |:--|:--|
 | Protocol/wire, handshake/crypto, opcode bands | Owner (Nalix maintainer) |
-| Tenancy, permissions, auth/Tenant Registry, key pinning, discovery | Owner + security reviewer |
+| Tenancy, permissions, auth, key pinning (TOFU) | Owner + security reviewer |
 | Schema migration, retention/deletion | Owner |
 | Omnichannel outbound behavior, Zalo.Net usage | Owner + product |
 | New package, new HTTP route, stack change | Owner (ADR) |

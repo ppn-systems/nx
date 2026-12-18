@@ -4,9 +4,9 @@
 
 ```mermaid
 flowchart LR
-    APP["Avalonia Client<br/>(Desktop / Android / iOS)"] -->|"HTTPS: discovery, presign"| SIDECAR["Nx.Sidecar<br/>(ASP.NET Core Slim AOT)"]
+    APP["Avalonia Client<br/>(Desktop / Android / iOS)"] -->|"HTTPS: presign"| SIDECAR["Nx.Sidecar<br/>(ASP.NET Core Slim AOT)"]
     APP -->|"TCP / WSS (Nalix X25519 + ChaCha20)"| HOST["Nx.Host<br/>(Nalix Realtime Server)"]
-    HOST --> DB[("PostgreSQL<br/>(Npgsql + Dapper.AOT)")]
+    HOST --> DB[("PostgreSQL<br/>(Npgsql, hand-written SQL)")]
     SIDECAR --> DB
     SIDECAR --> S3[("S3 / R2 / SeaweedFS<br/>(Private + Presigned)")]
     FB["Facebook Messenger"] -->|"Webhook (X-Hub-Signature-256)"| SIDECAR
@@ -24,11 +24,11 @@ flowchart LR
 2. **Isolated channel connectors (`satellites/`):**
    - `Nx.Connector.Zalo` and `Nx.Connector.Messenger` run as separate processes communicating with `Nx.Host` durably through PostgreSQL inbox/outbox tables and `LISTEN`/`NOTIFY`.
 3. **Native AOT & zero reflection:**
-   - Server and satellites target `PublishAot=true` with warnings as errors, using source generators (`Nalix.Codec`, `Dapper.AOT`, `System.Text.Json` contexts, `[LoggerMessage]`) instead of reflection.
-4. **Organization isolation & Tenant Registry verification:**
+   - Server and satellites target `PublishAot=true` with warnings as errors, using source generators (`Nalix.Codec`, `System.Text.Json` contexts, `[LoggerMessage]`) instead of reflection.
+4. **Organization isolation & server key pinning:**
    - Every table and query is scoped by `organization_id` (fail-closed).
-   - Sign-in uses Google / Microsoft Entra OIDC followed by the `ITenantRegistry` verification contract.
-   - Clients verify server Tenant Registry activation and pin the server public key during the "choose server" flow.
+   - Sign-in is Email + Password for members pre-provisioned by organization admins (PBKDF2-HMAC-SHA512); there is no external tenant registry and no OIDC.
+   - Clients probe the Nalix WebSocket (TOFU), show the server key fingerprint, and pin the X25519 key (`AllowTofu = false` afterwards).
 5. **Privacy & security:**
    - Encrypted in transit and at rest; no E2EE (required for server-side search, audit, and omnichannel).
    - Push notification payloads (FCM/APNs/desktop) never contain message text.

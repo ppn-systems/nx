@@ -10,7 +10,7 @@ description: >-
 
 # Author an execution prompt
 
-Execution prompts are often run unattended by a smaller model (`prompt-orchestrate` dispatches Haiku executors). Write every prompt so a careful junior engineer can finish without asking a single question: exact file paths, exact C# types/methods/opcodes, exact `.csproj` verification commands, and zero "as appropriate".
+Execution prompts are often run unattended by a smaller model (`prompt-orchestrate` dispatches Sonnet executors). Write every prompt so a careful junior engineer can finish without asking a single question: exact file paths, exact C# types/methods/opcodes, exact `.csproj` verification commands, and zero "as appropriate".
 
 ## Steps
 

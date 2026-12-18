@@ -10,7 +10,7 @@ Rules for everything that happens to a message after send, plus per-member state
 | :--- | :--- | :--- | :--- |
 | `dm` | the two members | fixed at creation, immutable | Created lazily on first open; no leave (only hide). Deactivated peer → read-only. |
 | `channel_public` | every active org member can browse and join | self-join/leave | Discoverable in org directory. |
-| `channel_private` | members only (invisible to others, except overseers) | invite by owner/moderator | "Group chat" of Tenant Registry maps here. |
+| `channel_private` | members only (invisible to others, except overseers) | invite by owner/moderator | |
 | managed channel | any of the above with `managed_source` | synced from directory (class/campus/team) | Users cannot leave; sync job adds/removes; manual adds TBD. |
 
 - Room roles: `owner` (settings, delete/archive, role grants), `moderator` (remove

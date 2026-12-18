@@ -11,7 +11,7 @@ and `src/Nalix.Runtime/Security/FileCertificateStore.cs`.
 - `contracts/Nx.Contracts.{Common,Identity,Chat,Omnichannel,Storage}`: shared packets, `*OpCode`, `OpStatus`,
   `MutationResult`, `WireProtocol.Version`.
 - `satellites/Nx.Sidecar`: only HTTP/ASP.NET Core (`PublishAot=true`) surface (FB Messenger webhooks, S3 presign,
-  `/.well-known/nx-chat` discovery).
+  `/healthz`).
 - `satellites/Nx.Connector.Zalo` (`Zalo.Net`) and `satellites/Nx.Connector.Messenger`: isolated satellite processes
   communicating with `Nx.Host` via PostgreSQL inbox/outbox tables + `LISTEN/NOTIFY` (+ periodic sweep).
 - `Nx.Domain`, `Nx.Abstractions`, `Nx.Application`, `Nx.Infrastructure` never reference `Nalix.*`.
@@ -74,9 +74,8 @@ Rules:
 - Nx rule (implemented): `Nx.Host` requires an absolute `NX_CERT_PATH` outside Development (exit code 78 otherwise) and logs a
   Warning when the file is missing and a new key will be generated; generation on first start is allowed. Compose mounts the
   `nx_host_identity` volume for it.
-- `HandshakeHandlers.ServerPublicKey` exposes the public key for the activation/registration flow and logs.
-- Rotation: Nalix holds one identity per process. Procedure: register the next key with Tenant Registry → clients refresh the
-  server record on handshake failure (once) → swap key file → restart.
+- `HandshakeHandlers.ServerPublicKey` exposes the public key for the TOFU fingerprint and logs.
+- Rotation: Nalix holds one identity per process. Procedure: swap key file → restart; clients must re-confirm the new fingerprint (`HostKeyMismatch`); admin-portal deployments also update `ADMIN_SERVER_PUBLIC_KEY` (`docs/deploy/README.md:49`).
 
 ## Transports
 
@@ -96,7 +95,7 @@ proxies, firewalls, and mobile NATs.
 - WS message size: `NetworkWebSocketOptions.MaxMessageSize` and SDK `WebSocketTransportOptions.MaxMessageSize`
   (both 1 MiB default) must agree. Chat packets stay far below; files never go over Nalix.
 - `MapGet`/`MapPost` exist on the WS binding (minimal single-buffer HTTP). Nx does **not** use them for the
-  webhook/presign/discovery sidecar (`Nx.Sidecar` is a separate HTTP surface).
+  webhook/presign sidecar (`Nx.Sidecar` is a separate HTTP surface).
 - DevOps endpoints (`/metrics`, `/healthz`) are on by default on the WS port with an empty bearer token. Either
   disable or set a token and block them at the proxy.
 

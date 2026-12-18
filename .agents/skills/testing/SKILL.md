@@ -23,7 +23,7 @@ Tests are the only proof that org isolation, the wire contract, and the push-pri
 - **Wire contract is golden-tested.** Changing a field order, type, or opcode fails a golden test on purpose (see wire reference).
 - **Push and log privacy are tested.** Every push payload builder has a test asserting it carries no message text, no attachment name, and no contact PII.
 - **Deterministic.** Use no wall clock, no random ids, no fixed ports, no `Thread.Sleep`, no fixed `Task.Delay` waits, no order dependence, and no shared mutable state between tests.
-- **No production data, no real external services.** Zalo, Facebook, FCM/APNs, Google/Entra, and Tenant Registry are faked at their interface.
+- **No production data, no real external services.** Zalo, Facebook, and FCM/APNs are faked at their interface.
   Real-service smoke tests are opt-in only (`[Trait("Category","External")]`) and never run in CI.
 
 ## Stack & decisions
@@ -32,7 +32,7 @@ Tests are the only proof that org isolation, the wire contract, and the push-pri
 |:--|:--|:--|
 | Framework | xUnit 2.9.x (`xunit` + `xunit.runner.visualstudio`) | Standard xUnit 2.9.x runner compatible with `Avalonia.Headless` + `Avalonia.Skia` |
 | Assertions | `Xunit.Assert` only | FluentAssertions v8+ is commercial. One style per repo |
-| Fakes | Hand-written fakes behind Nx interfaces first; NSubstitute for incidental collaborators | Fakes encode behavior (e.g. fake Tenant Registry failure modes) |
+| Fakes | Hand-written fakes behind Nx interfaces first; NSubstitute for incidental collaborators | Fakes encode behavior |
 | Time | `Microsoft.Extensions.Time.Testing.FakeTimeProvider` injected as `TimeProvider` | Advance time explicitly |
 | Ids | Inject an id generator. Tests use a sequential deterministic generator | Stable ordering and snapshots |
 | DB | Testcontainers.PostgreSql, real schema via the real migrations | Exercise SQL, `unaccent`, indexes, constraints |
@@ -41,7 +41,7 @@ Tests are the only proof that org isolation, the wire contract, and the push-pri
 
 ## Projects & naming
 
-- Test projects live under `tests/`: `architecture/Nx.Architecture.Tests`, `contracts/Nx.Contracts.Tests`, `server/Nx.Application.Tests`, `server/Nx.Host.Tests`, `client/Nx.Socket.Tests`, and `app/Nx.UI.Tests`.
+- Test projects live under `tests/`: `architecture/Nx.Architecture.Tests`, `contracts/Nx.Contracts.Tests`, `server/Nx.{Application,Host}.Tests`, `server/Nx.Server.TestDoubles` (shared in-memory fakes, not a test project), `satellites/Nx.{Sidecar,Connector.Zalo,FCM}.Tests`, `client/Nx.{Socket,Client.Sessions}.Tests`, `app/Nx.UI.Tests`, and `wasm/Nx.Web.Tests`.
   Integration tests (needing Docker) are tagged `[Trait("Category","Integration")]` so the fast loop can filter them out.
 - Test classes are `public sealed class <Subject>Tests`, with the namespace mirroring the folder and top-level classes in file-scoped namespaces.
 - Method names follow `Method_State_Expectation`, three PascalCase segments with no `Should`/`Test` prefix and no `Async` suffix.
@@ -73,8 +73,8 @@ Tests are the only proof that org isolation, the wire contract, and the push-pri
 | Search | Vietnamese with and without diacritics (`"Nguyễn"` ↔ `"nguyen"`), other-org invisibility, private-channel invisibility to non-members |
 | Files | Presign issued only to members; URL expiry; MIME and size limits; object key contains no user-supplied path segments |
 | Push | Payload contains ids and counts only (no text); muted, DND, and online-elsewhere suppression |
-| Auth / Tenant Registry | Each failure mode in the Tenant Registry contract (org not registered, account not registered, Tenant Registry unavailable → defined behavior, cache hit/expiry) |
-| Server discovery | An unlisted or unactivated server is rejected; a key-pin mismatch is rejected |
+| Auth | wrong password and unknown org/email take the same path (constant-time dummy verification), deactivated member denied, session rotation and revoked-token reuse |
+| Server key pinning | A key-pin mismatch (`HostKeyMismatch`) is rejected |
 | Omnichannel | Inbound dedup by external message id; assignment round-robin/load-based distribution; no outbound send without an agent action; Zalo+FB identity merge; FB webhook HMAC reject |
 | Oversee / audited read | Read-only enforcement (writes denied) and an audit row written per read |
 | ViewModel | Command enablement, state transitions, error mapping. Headless view test only when there is layout or interaction logic (IME composition, virtualization) |
@@ -82,7 +82,7 @@ Tests are the only proof that org isolation, the wire contract, and the push-pri
 ## Anti-patterns
 
 - Asserting `count > 0` where an exact expected set is knowable. Assert the exact ids.
-- Mocking Npgsql or Dapper. Integration-test the SQL instead.
+- Mocking Npgsql. Integration-test the SQL instead.
 - One giant end-to-end test per feature in place of the matrix rows.
 - `[Fact(Skip = "...")]` without an issue link and an owner.
 - Integration tests that pass only because org B was never seeded.

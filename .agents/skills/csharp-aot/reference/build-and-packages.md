@@ -1,19 +1,20 @@
 # Build files, packages, and project layout
 
-Nothing here exists yet. These are the rules for when the build files are created. If an architecture ADR later fixes the layout, the ADR wins and this file gets updated in the same PR.
+These are the rules for the build files. If an architecture ADR changes the layout, the ADR wins and this file gets updated in the same PR.
 
 ## Locked project layout
 
 | Project (namespace = assembly) | Kind | AOT setting |
 |:--|:--|:--|
 | `contracts/Nx.Contracts.{Common,Identity,Chat,Omnichannel,Storage}` | Packets, per-module `*OpCode` static classes, enums, and ids shared by server, satellites, and `Nx.Socket` | `IsAotCompatible=true` |
-| `server/Nx.{Domain,Abstractions,Application,Infrastructure,Handlers}` | Domain, ports, use cases, Npgsql (hand-written SQL and readers) + S3 + Tenant Registry, and Nalix handlers | `IsAotCompatible=true` |
+| `server/Nx.{Domain,Abstractions,Application,Infrastructure,Handlers}` | Domain, ports, use cases, Npgsql (hand-written SQL and readers) + S3, and Nalix handlers | `IsAotCompatible=true` |
 | `server/Nx.Host` | Nalix host entrypoint | `PublishAot=true` |
-| `satellites/Nx.Sidecar` | ASP.NET Core slim host: FB webhook, S3 presign, `/.well-known/nx-chat` | `PublishAot=true` |
+| `satellites/Nx.Sidecar` | ASP.NET Core slim host: FB webhook, S3 presign, `/healthz` | `PublishAot=true` |
+| `satellites/Nx.FCM` | Push delivery satellite (outbound HTTPS only; PG `notification_outbox` + `LISTEN/NOTIFY`) | `PublishAot=true` |
 | `satellites/Nx.Connector.{Zalo,Messenger}` | Isolated Zalo (`Zalo.Net`) and Meta Graph API outbound satellites (PG inbox/outbox + `LISTEN/NOTIFY`) | `PublishAot=true` (TBD: verify `Zalo.Net` AOT-cleanliness) |
-| `ui/Nx.UI.{Core,ViewModels,Components}` | Shared Avalonia UI core, ViewModels, and components | `IsAotCompatible=true` on Core/ViewModels; per `avalonia-client` |
+| `ui/Nx.UI.{Core,Storage,Showcase,ViewModels,Components}` | Shared Avalonia UI core, storage, showcase, ViewModels, and components | `IsAotCompatible=true` on Core/Storage/Showcase/ViewModels; per `avalonia-client` |
 | `client/Nx.Socket`, `app/Nx.{Shell,Desktop,Android,iOS}` | `Nx.Socket` (`Nalix.SDK` wrapper), `Nx.Shell` (shared Avalonia `Application`), and native heads (Win/macOS, Android, iOS; the chat client has no Browser/WASM head; the admin portal under `wasm/` is Blazor WebAssembly) | `IsAotCompatible=true` on `Nx.Socket`; `Nx.Desktop` `PublishAot=true`; mobile heads per `avalonia-client` |
-| `tests/architecture/Nx.Architecture.Tests`, `tests/contracts/Nx.Contracts.Tests`, `tests/server/Nx.{Application,Host}.Tests`, `tests/app/Nx.{Socket,UI}.Tests` | xUnit 2.9.x | Not AOT |
+| `tests/architecture/Nx.Architecture.Tests`, `tests/contracts/Nx.Contracts.Tests`, `tests/server/Nx.{Application,Host}.Tests`, `tests/satellites/Nx.{Sidecar,Connector.Zalo,FCM}.Tests`, `tests/client/Nx.{Socket,Client.Sessions}.Tests`, `tests/app/Nx.UI.Tests`, `tests/wasm/Nx.Web.Tests` | xUnit 2.9.x | Not AOT |
 
 Dependency direction: `Nx.Contracts.*` ← `Nx.Domain` ← `Nx.Abstractions` ← `Nx.Application` ← `Nx.Infrastructure` / `Nx.Handlers` ← `Nx.Host` (satellites depend on `Nx.Contracts.*` / `Nx.Abstractions` / `Nx.Infrastructure` as needed). Client: `Nx.Contracts.*` ← `Nx.Socket` ← `Nx.UI.Core` ← `Nx.UI.ViewModels` ← `Nx.UI.Components` ← `Nx.Shell` ← `Nx.Desktop` / `Nx.Android` / `Nx.iOS`. The client never references `server/*` or `satellites/*`, and `Nx.Contracts.*` references nothing Nx-specific.
 

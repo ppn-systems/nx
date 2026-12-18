@@ -9,8 +9,7 @@ launch. Re-check for implementing circulars/amendments.
 | Deployment | Controller | Processor | Implication |
 |---|---|---|---|
 | SaaS | Customer org (school/company) | Nx operator | Data Processing Agreement per org; Nx processes only on org instructions |
-| Self-host | Customer org | — (Nx vendor gets only Tenant Registry registry identifiers) | Ship features that let the org comply; document Tenant Registry data flow |
-| Tenant Registry registry | Tenant Registry operator for registry data | — | Minimal identifiers only (see Tenant Registry contract) |
+| Self-host | Customer org | — | Ship features that let the org comply |
 | Omnichannel contacts (Zalo/FB customers) | Customer org | Nx operator (SaaS) | Org must give notice/legal basis; Nx provides tooling |
 
 - Verify: an operator whose core business is personal-data processing services is reported to be
@@ -21,7 +20,7 @@ launch. Re-check for implementing circulars/amendments.
 - Consent must be specific, informed, demonstrable; silence/pre-ticked boxes invalid. Store consent
   records: `(org_id, subject, purpose, version, granted_at, withdrawn_at, channel)`.
 - Employee/student chat use is typically under the org's legal basis (employment/education); the org
-  supplies its privacy notice URL (shown in discovery doc + first sign-in screen, versioned,
+  supplies its privacy notice URL (shown on the first sign-in screen, versioned,
   acknowledgement recorded).
 - **Children:** Vietnamese law treats under-16 as children; processing requires parent/guardian
   consent (verify exact age bands and whether the child's own consent is also needed from age 7 —
@@ -59,7 +58,7 @@ launch. Re-check for implementing circulars/amendments.
 - Engineering prerequisites: centralized security logging (auth failures, token reuse, admin
   actions, oversee reads, export, mass download), anomaly alerts, ability to scope impact per org
   (`org_id` on every log line), contact list of each org's DPO/admin, incident runbook + template.
-- Token reuse detection, Tenant Registry suspension, and key-compromise rotation (server identity, IdP secrets)
+- Token reuse detection and key-compromise rotation (server identity, push/Facebook/Zalo secrets)
   must be executable within hours.
 
 ## 6. Cross-border transfer (CB-TIA) & residency
@@ -71,10 +70,10 @@ launch. Re-check for implementing circulars/amendments.
   - Cloudflare R2 (SaaS file storage): R2 has no Vietnam jurisdiction option → treat as cross-border.
     TBD: keep R2 + dossier vs Vietnam-hosted S3-compatible storage for SaaS.
   - SaaS compute/DB location: TBD (Vietnam DC strongly preferred for schools/public sector).
-  - Google / Microsoft IdP (sign-in data), FCM / APNs (device tokens, account/room ids; never text),
-    Facebook Messenger and Zalo (customer messages transit their platforms), Tenant Registry (location TBD),
+  - FCM / APNs (device tokens, account/room ids; never text),
+    Facebook Messenger and Zalo (customer messages transit their platforms),
     error reporting/telemetry vendors (avoid or self-host).
-- Self-host on-prem in Vietnam removes Nx-side cross-border flows except IdP/push/Facebook/Tenant Registry.
+- Self-host on-prem in Vietnam removes Nx-side cross-border flows except push/Facebook/Zalo.
 - Also prepare the domestic DPIA dossier (processing impact assessment) for SaaS.
 
 ## 7. Sensitive data
@@ -92,9 +91,9 @@ trading personal data; fixed caps (reported up to VND 3 billion) for other viola
 
 ## 9. Launch checklist (owner: product + counsel)
 
-- [ ] DPA template for SaaS customers; sub-processor list (cloud, R2, FCM, APNs, IdPs, email).
+- [ ] DPA template for SaaS customers; sub-processor list (cloud, R2, FCM, APNs, email).
 - [ ] DPIA dossier + CB-TIA dossier filed (SaaS).
 - [ ] Privacy notice + consent capture + minor/guardian flow.
 - [ ] Export / erasure / retention tooling tested per org.
 - [ ] Breach runbook with 72 h clock, processor→controller notification path.
-- [ ] Data-location decision recorded (compute, DB, objects, backups, Tenant Registry).
+- [ ] Data-location decision recorded (compute, DB, objects, backups).
