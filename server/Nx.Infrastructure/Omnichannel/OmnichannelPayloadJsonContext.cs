@@ -11,6 +11,7 @@ namespace Nx.Infrastructure.Omnichannel;
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault)]
 [JsonSerializable(typeof(ZaloInboundPayload))]
 [JsonSerializable(typeof(ConnectorCommandResultPayload))]
+[JsonSerializable(typeof(ThreadActionRequest))]
 public sealed partial class OmnichannelPayloadJsonContext : JsonSerializerContext
 {
 }

@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
+using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Inbox;
@@ -159,6 +160,11 @@ internal sealed class OmnichannelInboundWorker : IDisposable
             return ProcessOutcome.Failed;
         }
 
+        if (ZaloInboundTranslator.IsAction(payload))
+        {
+            return await this.ApplyActionAsync(organizationId, inbound, payload, ct).ConfigureAwait(false);
+        }
+
         ApplyInboundResult result;
         try
         {
@@ -195,6 +201,42 @@ internal sealed class OmnichannelInboundWorker : IDisposable
         }
 
         return ProcessOutcome.Created;
+    }
+
+    // A customer recall or reaction updates the target message; the delivery relay (nx_omni_delivery) fans the change out.
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "A poisonous event must be recorded and retried without stopping the worker.")]
+    private async Task<ProcessOutcome> ApplyActionAsync(
+        OrganizationId organizationId,
+        InboundEventRecord inbound,
+        ZaloInboundPayload payload,
+        CancellationToken ct)
+    {
+        try
+        {
+            bool changed = string.Equals(payload.Kind, ZaloInboundPayload.KindRecall, StringComparison.Ordinal)
+                ? await _store
+                    .MarkRecalledByProviderIdAsync(organizationId, inbound.ChannelAccountId, payload.ThreadId, payload.TargetMsgId, _time.GetUtcNow(), ct)
+                    .ConfigureAwait(false)
+                : await _store
+                    .SetReactionByProviderIdAsync(
+                        organizationId,
+                        inbound.ChannelAccountId,
+                        payload.ThreadId,
+                        payload.TargetMsgId,
+                        Enum.IsDefined((Reaction)payload.Reaction) ? (Reaction)payload.Reaction : Reaction.None,
+                        ct)
+                    .ConfigureAwait(false);
+            await _store.MarkInboundEventProcessedAsync(organizationId, inbound.Id, ct).ConfigureAwait(false);
+            return changed ? ProcessOutcome.Created : ProcessOutcome.Replayed;
+        }
+        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
+        {
+            await this.FailAsync(organizationId, inbound, ex.GetType().Name, ct).ConfigureAwait(false);
+            return ProcessOutcome.Failed;
+        }
     }
 
     // Automatic distribution runs only when this call created the inbound row (exactly-once effect); an already

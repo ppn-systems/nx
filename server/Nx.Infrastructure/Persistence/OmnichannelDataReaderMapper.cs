@@ -97,6 +97,11 @@ internal static class OmnichannelDataReaderMapper
             AttachmentSizeBytes = reader.GetInt64(12),
             DeliveryState = (DeliveryState)(byte)reader.GetInt16(13),
             CreatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(14, ct).ConfigureAwait(false),
+            ProviderCliMessageId = await reader.ReadNullableStringAsync(15, ct).ConfigureAwait(false),
+            QuotedMessageId = await reader.ReadNullableGuidAsync(16, ct).ConfigureAwait(false),
+            RecalledAt = await reader.ReadNullableDateTimeOffsetAsync(17, ct).ConfigureAwait(false),
+            CustomerReaction = (Reaction)(byte)reader.GetInt16(18),
+            AgentReaction = (Reaction)(byte)reader.GetInt16(19),
         };
     }
 
@@ -128,6 +133,8 @@ internal static class OmnichannelDataReaderMapper
             DueAt = await reader.GetFieldValueAsync<DateTimeOffset>(7, ct).ConfigureAwait(false),
             LastError = reader.GetString(8),
             ProviderMessageId = await reader.ReadNullableStringAsync(9, ct).ConfigureAwait(false),
+            Kind = (OutboundJobKind)reader.GetInt16(10),
+            Reaction = (Reaction)(byte)reader.GetInt16(11),
         };
     }
 

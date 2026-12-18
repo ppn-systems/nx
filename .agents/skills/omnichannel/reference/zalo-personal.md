@@ -57,6 +57,17 @@ Provider media is re-hosted in Nx's private S3 bucket by the connector; the Host
 - **Download authorization:** `OmniMedia` needs `omnichannel.conversation.read` and visibility of a conversation that references the object (message attachment) or whose contact has it as avatar; `RequestObjectUpload` with `OmniMedia` is refused.
 - **Privacy:** logs carry ids, sizes, content types and failure codes only — never URLs, file names or captions.
 
+## Message actions: quote, recall, reactions, typing, seen (prompt 19)
+
+Verified against Zalo.Net 1.1.0 (`IZaloSessionApi` seam in the connector; Host/Zalo flow through PostgreSQL only).
+
+- **Quote.** `SendQuoteMessageAsync` returns only a message id (`Task<string>`), so a quote send stores no `CliMsgId`. The account's own echo (`IsSelf`) of that message carries it and **back-fills** `provider_cli_message_id` on replay; until then the message can be neither quoted, recalled nor reacted to. Quotes are text-only: a reply with an attachment and a quote is refused (`Invalid`; the connector fails such a job with `quote_attachment_not_supported`). The quoted message must be in the same conversation, not a note, not recalled, and have both provider ids. The excerpt handed to the connector is at most 200 characters and is never logged.
+- **Recall.** `UndoMessageAsync(session, threadId, msgId, cliMsgId, type)`. Allowed only for outbound messages sent from Nx (`sender_member_id` set), by the original sender or a member with `omnichannel.conversation.assign`, only while `delivery_state = sent`, and within **24 h** (Nx's conservative limit — the exact Zalo window is unknown). Idempotent: a live or finished recall makes a repeat a no-op. Recall never deletes the Nx row; `recalled_at` is set and the body stays for agents and audit (clients render it struck out). A failed recall job never marks the target message failed.
+- **Reactions.** `AddReactionAsync(...)`; mapping `Reaction` → `ZaloReactionType`: Like→`Like`, Heart→`Heart`, Haha→`Haha`, Wow→`Wow`, Cry→`Cry`, Angry→`Angry`. `Reaction.None` is refused: Zalo.Net exposes **no way to remove a reaction**. The agent reaction is stored after the provider call succeeds.
+- **Customer recall / reaction events: not surfaced.** Zalo.Net raises `MessageReceived` and `StatusChanged` only; there is no undo or reaction event, so the connector emits no recall/reaction payloads. The Host already accepts inbound payload **V3** (`Kind` = `message` | `recall` | `reaction`, `TargetMsgId`, `Reaction`) and applies customer recalls/reactions by provider id, ready for when the library surfaces them.
+- **Typing.** Instance `SendTypingAsync`, never durable: an `omni_connector_command` (kind 10) with `expires_at = now + 10 s`, throttled server-side to 1 per 3 s per (conversation, member), dropped silently when throttled, never retried; an expired command makes no call.
+- **Seen.** Instance `SendSeenV2Async`, also an ephemeral command (kind 11): enqueued only when `MarkConversationRead` advances past an inbound message **and** the caller is an assignee or holds the assign permission (a supervisor browsing never marks messages seen), at most once per 5 s per conversation, targeting the latest inbound provider id. Never sent on inbound receipt.
+
 ## Account lifecycle
 
 ```text

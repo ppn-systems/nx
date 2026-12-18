@@ -21,6 +21,7 @@ public sealed class BaselineSchemaMigrationTests
     private const string OmnichannelTagsQuickRepliesResourceName = "Nx.Infrastructure.Migrations.Scripts.0006_omnichannel_tags_quick_replies.sql";
     private const string OmnichannelInboxQueryResourceName = "Nx.Infrastructure.Migrations.Scripts.0007_omnichannel_inbox_query.sql";
     private const string OmnichannelMediaResourceName = "Nx.Infrastructure.Migrations.Scripts.0008_omnichannel_media.sql";
+    private const string OmnichannelMessageActionsResourceName = "Nx.Infrastructure.Migrations.Scripts.0009_omnichannel_message_actions.sql";
     private const string AuditLogTargetsResourceName = "Nx.Infrastructure.Migrations.Scripts.0010_audit_log_targets.sql";
 
     private static readonly string[] s_omnichannelTenantTables =
@@ -90,7 +91,7 @@ public sealed class BaselineSchemaMigrationTests
                 .OrderBy(static name => name, StringComparer.Ordinal),
         ];
 
-        Assert.Equal([BaselineResourceName, OmnichannelResourceName, PushResourceName, OmnichannelRealtimeResourceName, OmnichannelRoutingResourceName, OmnichannelTagsQuickRepliesResourceName, OmnichannelInboxQueryResourceName, OmnichannelMediaResourceName, AuditLogTargetsResourceName], sqlResources);
+        Assert.Equal([BaselineResourceName, OmnichannelResourceName, PushResourceName, OmnichannelRealtimeResourceName, OmnichannelRoutingResourceName, OmnichannelTagsQuickRepliesResourceName, OmnichannelInboxQueryResourceName, OmnichannelMediaResourceName, OmnichannelMessageActionsResourceName, AuditLogTargetsResourceName], sqlResources);
 
         using Stream? stream = infrastructureAssembly.GetManifestResourceStream(BaselineResourceName);
         Assert.NotNull(stream);
@@ -274,6 +275,32 @@ public sealed class BaselineSchemaMigrationTests
         Assert.Contains("CHECK (uploader_id IS NOT NULL OR purpose = 5)", sql, StringComparison.Ordinal);
         Assert.Contains("ADD COLUMN IF NOT EXISTS avatar_source_hash text NULL", sql, StringComparison.Ordinal);
         Assert.Contains("CREATE INDEX IF NOT EXISTS ix_omni_message_attachment_object", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("CREATE TABLE", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("DISABLE ROW LEVEL SECURITY", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("DROP TABLE", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("DROP COLUMN", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("pg_notify", sql, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void OmnichannelMessageActionsMigration_AddsActionColumns_GuardsTargets_RelaysChanges_AndIsIdempotent()
+    {
+        Assembly infrastructureAssembly = typeof(SqlMigrationRunner).Assembly;
+        using Stream? stream = infrastructureAssembly.GetManifestResourceStream(OmnichannelMessageActionsResourceName);
+        Assert.NotNull(stream);
+
+        using StreamReader reader = new(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        string sql = reader.ReadToEnd();
+
+        Assert.Contains("ADD COLUMN IF NOT EXISTS provider_cli_message_id text NULL", sql, StringComparison.Ordinal);
+        Assert.Contains("ADD COLUMN IF NOT EXISTS quoted_message_id       uuid NULL", sql, StringComparison.Ordinal);
+        Assert.Contains("ADD COLUMN IF NOT EXISTS recalled_at             timestamptz NULL", sql, StringComparison.Ordinal);
+        Assert.Contains("ADD COLUMN IF NOT EXISTS kind     smallint NOT NULL DEFAULT 1", sql, StringComparison.Ordinal);
+        Assert.Contains("only outbound messages can be recalled", sql, StringComparison.Ordinal);
+        Assert.Contains("internal notes cannot be queued for outbound delivery", sql, StringComparison.Ordinal);
+        Assert.Contains("AFTER UPDATE OF delivery_state, recalled_at, customer_reaction, agent_reaction ON omni_message", sql, StringComparison.Ordinal);
+
+        // No new table, so forced RLS from 0002 is untouched; nothing destructive; the relay payload stays ids-only (in 0004).
         Assert.DoesNotContain("CREATE TABLE", sql, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("DISABLE ROW LEVEL SECURITY", sql, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("DROP TABLE", sql, StringComparison.OrdinalIgnoreCase);

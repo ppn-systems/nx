@@ -176,6 +176,7 @@ public sealed partial class PostgresOmnichannelStore
                 Add(insert, input.AttachmentSizeBytes);
                 Add(insert, delivery);
                 Add(insert, sentAt);
+                Add(insert, string.IsNullOrEmpty(input.ProviderCliMessageId) ? null : input.ProviderCliMessageId);
 
                 object? inserted = await insert.ExecuteScalarAsync(ct).ConfigureAwait(false);
                 created = inserted is not null;
@@ -183,18 +184,34 @@ public sealed partial class PostgresOmnichannelStore
 
             if (!created)
             {
-                // Replay: return the original message and perform no derived effects.
+                // Replay: return the original message and perform no derived effects (a missing cli id is back-filled).
+                if (!string.IsNullOrEmpty(input.ProviderCliMessageId))
+                {
+                    using NpgsqlCommand fill = new(OmnichannelSql.FillProviderCliMessageId, session.Connection, session.Transaction);
+                    Add(fill, organizationId.Value);
+                    Add(fill, conversationId);
+                    Add(fill, input.ProviderMessageId);
+                    Add(fill, input.ProviderCliMessageId);
+                    _ = await fill.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                }
+
                 using NpgsqlCommand find = new(OmnichannelSql.FindMessageByProviderId, session.Connection, session.Transaction);
                 Add(find, organizationId.Value);
                 Add(find, conversationId);
                 Add(find, input.ProviderMessageId);
 
+                long replaySeq;
+                Guid replayId;
                 NpgsqlDataReader findReader = await find.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (findReader.ConfigureAwait(false))
                 {
                     _ = await findReader.ReadAsync(ct).ConfigureAwait(false);
-                    return new ApplyInboundResult(false, conversationId, findReader.GetInt64(0), findReader.GetGuid(1));
+                    replaySeq = findReader.GetInt64(0);
+                    replayId = findReader.GetGuid(1);
                 }
+
+                await session.CommitAsync(ct).ConfigureAwait(false);
+                return new ApplyInboundResult(false, conversationId, replaySeq, replayId);
             }
 
             using (NpgsqlCommand update = new(OmnichannelSql.UpdateConversationAfterMessage, session.Connection, session.Transaction))

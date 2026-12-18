@@ -18,6 +18,9 @@ internal static class ZaloInboundTranslator
     /// <summary>Payload version carrying re-hosted attachments (<c>OmniMedia</c> objects, no provider URL).</summary>
     public const int MediaVersion = 2;
 
+    /// <summary>Payload version adding <see cref="ZaloInboundPayload.Kind"/> (message, recall, reaction).</summary>
+    public const int ActionVersion = 3;
+
     /// <summary>Failure code recorded when the payload version is unknown.</summary>
     public const string UnsupportedVersionError = "unsupported_payload_version";
 
@@ -46,7 +49,7 @@ internal static class ZaloInboundTranslator
             return null;
         }
 
-        if (payload.V is not (LegacyVersion or MediaVersion))
+        if (payload.V is not (LegacyVersion or MediaVersion or ActionVersion))
         {
             error = UnsupportedVersionError;
             return null;
@@ -58,15 +61,42 @@ internal static class ZaloInboundTranslator
             return null;
         }
 
+        // A version 3 payload must name what it is; an unlabelled one is not a shape the host understands.
+        if (payload.V == ActionVersion && !IsKnownKind(payload.Kind))
+        {
+            error = UnsupportedVersionError;
+            return null;
+        }
+
+        if (IsAction(payload) && string.IsNullOrEmpty(payload.TargetMsgId))
+        {
+            error = InvalidPayloadError;
+            return null;
+        }
+
         error = string.Empty;
         return payload;
+    }
+
+    private static bool IsKnownKind(string? kind)
+        => string.Equals(kind, ZaloInboundPayload.KindMessage, StringComparison.Ordinal)
+           || string.Equals(kind, ZaloInboundPayload.KindRecall, StringComparison.Ordinal)
+           || string.Equals(kind, ZaloInboundPayload.KindReaction, StringComparison.Ordinal);
+
+    /// <summary>Whether a version 3 payload is a customer recall or reaction rather than a message.</summary>
+    public static bool IsAction(ZaloInboundPayload payload)
+    {
+        ArgumentNullException.ThrowIfNull(payload);
+        return payload.V == ActionVersion
+            && (string.Equals(payload.Kind, ZaloInboundPayload.KindRecall, StringComparison.Ordinal)
+                || string.Equals(payload.Kind, ZaloInboundPayload.KindReaction, StringComparison.Ordinal));
     }
 
     /// <summary>Gets the re-hosted object a version 2 payload wants attached, or <see cref="Guid.Empty"/> when there is none.</summary>
     public static Guid MediaObjectId(ZaloInboundPayload payload)
     {
         ArgumentNullException.ThrowIfNull(payload);
-        if (payload.V != MediaVersion || payload.Attachments is null)
+        if (payload.V < MediaVersion || payload.Attachments is null)
         {
             return Guid.Empty;
         }
@@ -110,6 +140,7 @@ internal static class ZaloInboundTranslator
             ProviderUserId = payload.ThreadId,
             DisplayName = displayName,
             ProviderMessageId = payload.MsgId,
+            ProviderCliMessageId = payload.CliMsgId ?? string.Empty,
             Body = body,
             SentAt = payload.TimestampMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(payload.TimestampMs) : time.GetUtcNow(),
             IsSelf = payload.IsSelf,
