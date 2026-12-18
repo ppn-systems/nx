@@ -73,7 +73,7 @@ internal static class IdentityDataReaderMapper
             PermissionEpoch = reader.GetInt32(6),
             Role = (OrganizationRole)reader.GetInt16(7),
             Capabilities = (OrganizationCapabilities)reader.GetInt32(8),
-            Status = (MemberStatus)reader.GetInt16(9),
+            Status = (MemberStatus)(byte)reader.GetInt16(9),
             LastSeenAt = lastSeenAt,
             CreatedAt = createdAt,
             AvatarObjectId = avatarObjectId,
@@ -86,6 +86,22 @@ internal static class IdentityDataReaderMapper
             PhoneNumber = reader.GetString(19),
         };
     }
+
+    public static async Task<AdminMemberRow> ReadAdminMemberRowAsync(NpgsqlDataReader reader, CancellationToken ct)
+        => new()
+        {
+            Id = new MemberId(reader.GetGuid(0)),
+            DisplayName = reader.GetString(1),
+            EmailNormalized = await reader.IsDBNullAsync(2, ct).ConfigureAwait(false) ? null : reader.GetString(2),
+            Status = (MemberStatus)(byte)reader.GetInt16(3),
+            MustChangePassword = reader.GetBoolean(4),
+            LastSeenAt = await reader.IsDBNullAsync(5, ct).ConfigureAwait(false)
+                ? null
+                : await reader.GetFieldValueAsync<DateTimeOffset>(5, ct).ConfigureAwait(false),
+            CreatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(6, ct).ConfigureAwait(false),
+            RoleSlugs = await reader.GetFieldValueAsync<string[]>(7, ct).ConfigureAwait(false),
+            ActiveSessionCount = reader.GetInt32(8),
+        };
 
     public static async Task<DeviceSessionRecord> ReadDeviceSessionAsync(NpgsqlDataReader reader, CancellationToken ct)
         => new()
