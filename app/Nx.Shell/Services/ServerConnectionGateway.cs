@@ -27,17 +27,20 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway
     private readonly IKnownHostStore _knownHosts;
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
+    private readonly IScopeKeyStore? _scopeKeyStore;
 
     /// <summary>Initializes a new <see cref="ServerConnectionGateway"/>.</summary>
     public ServerConnectionGateway(
         IKnownHostStore knownHosts,
         TimeProvider? time = null,
-        LocalizationService? localization = null)
+        LocalizationService? localization = null,
+        IScopeKeyStore? scopeKeyStore = null)
     {
         ArgumentNullException.ThrowIfNull(knownHosts);
         _knownHosts = knownHosts;
         _loc = localization ?? new LocalizationService();
         _time = time ?? TimeProvider.System;
+        _scopeKeyStore = scopeKeyStore;
     }
 
     /// <inheritdoc />
@@ -188,7 +191,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway
                 Email = email.Trim(),
             };
 
-            localStore = await OpenLocalStoreAsync(descriptor.ScopeKey, ct).ConfigureAwait(false);
+            localStore = await this.OpenLocalStoreAsync(descriptor.ScopeKey, ct).ConfigureAwait(false);
             IWorkspaceSession workspaceSession = new SocketWorkspaceSession(
                 descriptor,
                 session,
@@ -217,16 +220,29 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway
         }
     }
 
-    private static async Task<ILocalWorkspaceStore> OpenLocalStoreAsync(string scopeKey, CancellationToken ct)
+    private async Task<ILocalWorkspaceStore> OpenLocalStoreAsync(string scopeKey, CancellationToken ct)
     {
+        byte[]? key = null;
         try
         {
-            return await SqliteLocalWorkspaceStore.OpenAsync(scopeKey, ct: ct).ConfigureAwait(false);
+            if (_scopeKeyStore is not null)
+            {
+                key = await _scopeKeyStore.GetOrCreateDatabaseKeyAsync(scopeKey, ct).ConfigureAwait(false);
+            }
+
+            return await SqliteLocalWorkspaceStore.OpenAsync(scopeKey, databaseKey: key, ct: ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // A corrupt or locked cache file must never block sign-in.
             return new InMemoryLocalWorkspaceStore(scopeKey);
+        }
+        finally
+        {
+            if (key is not null)
+            {
+                System.Security.Cryptography.CryptographicOperations.ZeroMemory(key);
+            }
         }
     }
 

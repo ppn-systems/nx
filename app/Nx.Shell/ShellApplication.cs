@@ -41,7 +41,7 @@ public sealed class ShellApplication : Application
         UIDispatcher dispatcher = new();
         LocalizationService localization = new();
         JsonFileKnownHostStore knownHosts = new();
-        ServerConnectionGateway gateway = new(knownHosts, localization: localization);
+        ServerConnectionGateway gateway = new(knownHosts, localization: localization, scopeKeyStore: DesktopScopeKeyStore.Create());
         JsonFileUserPreferencesStore preferencesStore = new();
         LocalStorageUsageService storageService = new();
         DesktopStartupRegistrationService startupService = new();
