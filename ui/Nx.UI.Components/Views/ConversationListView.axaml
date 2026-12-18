@@ -352,9 +352,28 @@
         </Border>
 
         <!-- Strangers Summary Row + Virtualized Conversation List -->
-        <Grid Grid.Row="2" RowDefinitions="Auto,*">
+        <Grid Grid.Row="2" RowDefinitions="Auto,Auto,*">
+            <!-- Manager notice: Zalo accounts that need to be signed in again; never dismissable -->
+            <Border Grid.Row="0"
+                    Background="{DynamicResource Nx.OverseeBannerBg}"
+                    BorderBrush="{DynamicResource Nx.OverseeBannerBorder}"
+                    BorderThickness="0,0,0,1"
+                    Padding="12,8">
+                <Border.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <Binding Path="HasChannelAccountNotice" />
+                        <Binding Path="IsOmnichannelSection" />
+                    </MultiBinding>
+                </Border.IsVisible>
+                <TextBlock Text="{Binding ChannelAccountNoticeText}"
+                           FontSize="12.5"
+                           FontWeight="SemiBold"
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource Nx.OverseeText}" />
+            </Border>
+
             <Button x:Name="StrangersSummaryRow"
-                    Grid.Row="0"
+                    Grid.Row="1"
                     Command="{Binding OpenStrangersFilterCommand}"
                     IsVisible="{Binding ShowStrangersSummaryRow}"
                     HorizontalAlignment="Stretch"
@@ -422,7 +441,7 @@
             </Button>
 
             <ListBox x:Name="ConversationsListBox"
-                     Grid.Row="1"
+                     Grid.Row="2"
                      ItemsSource="{Binding Conversations}"
                      SelectedItem="{Binding SelectedConversation, Mode=TwoWay}"
                      SelectionMode="Single"

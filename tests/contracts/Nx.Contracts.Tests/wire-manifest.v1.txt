@@ -87,11 +87,11 @@
 0x2801 Nx.Contracts.Chat.S2C.RoomListChangedEvent | 0:RoomId:Guid | 1:ChangeKind:RoomListChangeKind | 2:LastReadSeq:Int64 | 3:MentionCount:Int32 | 4:MetadataVersion:Int32
 0x2802 Nx.Contracts.Chat.S2C.ConversationLabelsChangedEvent | 0:Labels:ConversationLabelWire[]
 0x2803 Nx.Contracts.Chat.S2C.ContactsChangedEvent | 0:ChangeKind:ContactsChangeKind | 1:SubjectId:Guid
-0x4000 Nx.Contracts.Omnichannel.C2S.StartZaloQrLogin | 
+0x4000 Nx.Contracts.Omnichannel.C2S.StartZaloQrLogin | 0:ChannelAccountId:Guid
 0x4001 Nx.Contracts.Omnichannel.S2C.StartZaloQrLoginReply | 0:Status:OpStatus | 1:LoginId:Guid
 0x4002 Nx.Contracts.Omnichannel.C2S.CancelZaloQrLogin | 0:LoginId:Guid
 0x4004 Nx.Contracts.Omnichannel.C2S.ListChannelAccounts | 
-0x4005 Nx.Contracts.Omnichannel.S2C.ListChannelAccountsReply | 0:Status:OpStatus | 1:Accounts:ChannelAccountWire[]
+0x4005 Nx.Contracts.Omnichannel.S2C.ListChannelAccountsReply | 0:Status:OpStatus | 1:Accounts:ChannelAccountWire[] | 2:CallerCanManage:Boolean
 0x4006 Nx.Contracts.Omnichannel.C2S.DisconnectChannelAccount | 0:ChannelAccountId:Guid
 0x4008 Nx.Contracts.Omnichannel.C2S.ReconnectChannelAccount | 0:ChannelAccountId:Guid
 0x4010 Nx.Contracts.Omnichannel.C2S.SyncConversations | 0:Limit:Int32

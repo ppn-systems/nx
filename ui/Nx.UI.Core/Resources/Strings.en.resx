@@ -384,6 +384,15 @@
   <data name="SaveNoteActionLabel" xml:space="preserve">
     <value>Save note</value>
   </data>
+  <data name="OmnichannelSendUnavailableText" xml:space="preserve">
+    <value>Messages can't be sent in this conversation right now.</value>
+  </data>
+  <data name="ChannelAccountReloginNoticeFormat" xml:space="preserve">
+    <value>Zalo account “{0}” needs to be signed in again. Sign in again on the admin portal.</value>
+  </data>
+  <data name="ChannelAccountReloginNoticeManyFormat" xml:space="preserve">
+    <value>{0} Zalo accounts need to be signed in again. Sign in again on the admin portal.</value>
+  </data>
   <data name="OverseeBannerText" xml:space="preserve">
     <value>Read-only review mode — viewing activity is recorded according to organization policy.</value>
   </data>
