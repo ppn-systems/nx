@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence;
 using Xunit;
 
@@ -14,7 +15,7 @@ public sealed class SqlTenantIsolationGuardTests
 {
     private static readonly Dictionary<string, string> s_globalSqlAllowlist = new(StringComparer.Ordinal)
     {
-        ["IdentitySql.SetTenantOrganizationContext"] = "Sets transaction-local nx.organization_id RLS GUC.",
+        ["TenancySql.SetTenantOrganizationContext"] = "Sets transaction-local nx.organization_id RLS GUC.",
         ["IdentitySql.UpsertOrganization"] = "Global allowlisted organization tenant registry table.",
         ["IdentitySql.GetOrganizationById"] = "Global allowlisted organization tenant registry table.",
         ["IdentitySql.GetOrganizationBySlug"] = "Global pre-auth organization lookup by slug.",
@@ -28,7 +29,7 @@ public sealed class SqlTenantIsolationGuardTests
     [Fact]
     public void AllSqlConstants_ContainOrganizationIdOrAreExplicitlyAllowlisted()
     {
-        Assembly infraAssembly = typeof(PostgresIdentityStore).Assembly;
+        Assembly infraAssembly = typeof(PostgresOrganizationStore).Assembly;
         IEnumerable<Type> sqlTypes = infraAssembly.GetTypes()
             .Where(static t => t.IsClass && t.IsAbstract && t.IsSealed && t.Name.EndsWith("Sql", StringComparison.Ordinal));
 

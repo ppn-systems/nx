@@ -233,7 +233,7 @@ public sealed class MemberAdminServiceTests
             FakeTimeProvider time = new(s_now);
             InMemoryIdentityStore store = new();
             RecordingRealtimeControl realtime = new();
-            (OrganizationId orgId, MemberId ownerId) = await new ServerBootstrapService(store, time).BootstrapAsync(
+            (OrganizationId orgId, MemberId ownerId) = await new ServerBootstrapService(store, store, store, store, time).BootstrapAsync(
                 new BootstrapOrganizationCommand
                 {
                     OrganizationSlug = "admin-org",

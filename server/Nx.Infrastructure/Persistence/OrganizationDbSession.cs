@@ -76,7 +76,7 @@ internal sealed class OrganizationDbSession : IAsyncDisposable
         try
         {
             transaction = await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
-            using NpgsqlCommand cmd = new(IdentitySql.SetTenantOrganizationContext, connection, transaction);
+            using NpgsqlCommand cmd = new(TenancySql.SetTenantOrganizationContext, connection, transaction);
             _ = cmd.Parameters.AddWithValue(organizationId.Value.ToString("D"));
             _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
 
@@ -141,7 +141,7 @@ internal sealed class OrganizationDbSession : IAsyncDisposable
         }
 
         NpgsqlBatch batch = new(_connection, _transaction);
-        NpgsqlBatchCommand pin = new(IdentitySql.SetTenantOrganizationContext);
+        NpgsqlBatchCommand pin = new(TenancySql.SetTenantOrganizationContext);
         _ = pin.Parameters.AddWithValue(_organizationText);
         NpgsqlBatchCommand first = new(commandText);
         batch.BatchCommands.Add(pin);

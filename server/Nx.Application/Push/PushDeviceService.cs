@@ -5,12 +5,12 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Identity;
-using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Push;
+using Nx.Abstractions.Push;
 using Nx.Contracts.Common;
 using Nx.Domain.Push;
 
-namespace Nx.Application.Identity;
+namespace Nx.Application.Push;
 
 /// <summary>
 /// Validates and stores push device registrations for the authenticated caller. Tokens are personal data and are

@@ -16,6 +16,7 @@ using Nx.Application.Omnichannel.Inbox;
 using Nx.Application.Omnichannel.QuickReplies;
 using Nx.Application.Omnichannel.Routing;
 using Nx.Application.Omnichannel.Tags;
+using Nx.Application.Push;
 using Nx.Application.Storage;
 using Nx.Host.Composition;
 using Nx.Host.Configuration;
@@ -23,6 +24,8 @@ using Nx.Host.Internal;
 using Nx.Host.Omnichannel;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
+using Nx.Infrastructure.Persistence.Identity;
+using Nx.Infrastructure.Persistence.Push;
 using Nx.Infrastructure.Storage;
 
 namespace Nx.Host;
@@ -112,7 +115,8 @@ public static class Program
                 await SqlMigrationRunner.MigrateAsync(dataSource, cts.Token).ConfigureAwait(false);
             }
 
-            PostgresIdentityStore store = new(dataSource);
+            PostgresIdentityStores identity = new(dataSource);
+            PostgresMemberDirectory store = identity.Members;
             ChatStores chatStores = ChatComposition.CreateStores(dataSource);
             PostgresStorageObjectStore storageObjectStore = new(dataSource);
             PostgresOmnichannelStore omnichannelStore = new(dataSource);
@@ -143,7 +147,7 @@ public static class Program
                 && !string.IsNullOrWhiteSpace(options.BootstrapOwnerEmail)
                 && !string.IsNullOrWhiteSpace(options.BootstrapOwnerPassword))
             {
-                ServerBootstrapService bootstrapper = new(store, TimeProvider.System);
+                ServerBootstrapService bootstrapper = new(identity.Organizations, store, identity.Credentials, identity.Roles, TimeProvider.System);
                 _ = await bootstrapper.BootstrapAsync(
                     new BootstrapOrganizationCommand
                     {
@@ -161,15 +165,31 @@ public static class Program
                 logger,
                 realtime =>
                 {
-                    OrganizationRbacService rbacService = new(store, realtime, TimeProvider.System);
-                    IdentitySessionService service = new(
+                    OrganizationRbacService rbacService = new(
+                        identity.Roles,
                         store,
+                        new MemberPermissionResolver(identity.Roles, store, realtime, TimeProvider.System),
+                        realtime,
+                        TimeProvider.System);
+                    MemberAccountService memberAccountService = new(
+                        store,
+                        identity.Credentials,
+                        identity.Roles,
+                        identity.Sessions,
+                        realtime,
+                        TimeProvider.System,
+                        storageObjectStore,
+                        pushStore);
+                    IdentitySessionService service = new(
+                        identity.Organizations,
+                        store,
+                        identity.Sessions,
+                        memberAccountService,
                         authThrottle,
                         rbacService,
                         realtime,
                         TimeProvider.System,
                         loggerFactory.CreateLogger<IdentitySessionService>(),
-                        storageObjectStore,
                         pushStore);
                     return (service, rbacService, authThrottle.ClearConnection);
                 },
@@ -213,12 +233,12 @@ public static class Program
                     TimeProvider.System,
                     loggerFactory.CreateLogger<OmniQuickReplyService>()),
                 pushDeviceService: new PushDeviceService(pushStore),
-                auditLogService: new AuditLogService(store),
+                auditLogService: new AuditLogService(identity.Audit),
                 memberAdminFactory: realtime => new MemberAdminService(
                     store,
-                    store,
-                    store,
-                    new MemberPermissionResolver(store, store, realtime, TimeProvider.System),
+                    identity.Administration,
+                    identity.Sessions,
+                    new MemberPermissionResolver(identity.Roles, store, realtime, TimeProvider.System),
                     realtime,
                     TimeProvider.System,
                     pushStore),

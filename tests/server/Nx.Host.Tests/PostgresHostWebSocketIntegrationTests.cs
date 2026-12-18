@@ -18,6 +18,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Host.Configuration;
 using Nx.Infrastructure.Migrations;
+using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence;
 using Nx.Server.TestDoubles;
 using Nx.Socket.Identity;
@@ -72,12 +73,12 @@ public sealed class PostgresHostWebSocketIntegrationTests : IAsyncLifetime
             Password = "nx_runtime_test",
         };
         _runtimeDataSource = PostgresDataSourceFactory.Create(runtimeConn.ConnectionString);
-        PostgresIdentityStore store = new(_runtimeDataSource);
+        PostgresIdentityStores store = new(_runtimeDataSource);
 
         DateTimeOffset now = DateTimeOffset.UtcNow;
         OrganizationId orgId = OrganizationId.NewVersion7();
         MemberId memberId = MemberId.NewVersion7();
-        await store.UpsertOrganizationAsync(new OrganizationRecord
+        await store.Organizations.UpsertOrganizationAsync(new OrganizationRecord
         {
             Id = orgId,
             Slug = "pg-ws",
@@ -87,7 +88,7 @@ public sealed class PostgresHostWebSocketIntegrationTests : IAsyncLifetime
         }).ConfigureAwait(false);
 
         IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(orgId, now);
-        await store.EnsureSystemRolesSeededAsync(orgId, systemRoles).ConfigureAwait(false);
+        await store.Roles.EnsureSystemRolesSeededAsync(orgId, systemRoles).ConfigureAwait(false);
         RoleId memberRoleId = default;
         for (int i = 0; i < systemRoles.Count; i++)
         {
@@ -100,7 +101,7 @@ public sealed class PostgresHostWebSocketIntegrationTests : IAsyncLifetime
 
         TestPbkdf2Config.EnsureFastIterations();
         string passwordHash = Pbkdf2.Encoded.Hash("Test-Password-123!");
-        await store.CreateProvisionedMemberAsync(
+        await store.Credentials.CreateProvisionedMemberAsync(
             orgId,
             new MemberRecord
             {
@@ -145,9 +146,12 @@ public sealed class PostgresHostWebSocketIntegrationTests : IAsyncLifetime
             NullLogger.Instance,
             realtime =>
             {
-                OrganizationRbacService rbac = new(store, realtime, TimeProvider.System);
+                OrganizationRbacService rbac = new(store.Roles, store.Members, new MemberPermissionResolver(store.Roles, store.Members, realtime, TimeProvider.System), realtime, TimeProvider.System);
                 IdentitySessionService service = new(
-                    store,
+                    store.Organizations,
+                    store.Members,
+                    store.Sessions,
+                    new MemberAccountService(store.Members, store.Credentials, store.Roles, store.Sessions, realtime, TimeProvider.System),
                     authThrottle,
                     rbac,
                     realtime,

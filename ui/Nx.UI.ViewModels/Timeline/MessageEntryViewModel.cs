@@ -141,6 +141,7 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
         this.AttachmentExtensionBadgeText = attBadgeText;
         this.AttachmentImageBytes = attachment?.ImageBytes;
         this.HasAttachmentImageBytes = attachment?.ImageBytes is { Length: > 0 };
+        this.AttachmentObjectId = attachment?.ObjectId ?? Guid.Empty;
         this.LocalSavedPath = initialLocalSavedPath;
         this.TogglePinCommand = togglePinCommand;
         this.DownloadAttachmentCommand = downloadAttachmentCommand;
@@ -416,6 +417,9 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
 
     /// <summary>Inline decoded image bytes when loaded.</summary>
     public byte[]? AttachmentImageBytes { get; }
+
+    /// <summary>Storage object id of the attachment, or <see cref="Guid.Empty"/> when there is none. Keys the thumbnail cache.</summary>
+    public Guid AttachmentObjectId { get; }
 
     /// <summary>True when <see cref="AttachmentImageBytes"/> is available for rendering.</summary>
     public bool HasAttachmentImageBytes { get; }

@@ -10,8 +10,10 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity;
+using Nx.Abstractions.Push;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Identity;
+using Nx.Application.Push;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
@@ -155,14 +157,17 @@ public sealed class PushDeviceServiceTests
         IRealtimePublisher realtime = Substitute.For<IRealtimePublisher>();
         IdentitySessionService identity = new(
             store,
+            store,
+            store,
+            new MemberAccountService(store, store, store, store, realtime, time, pushDevices: _registry),
             new ConnectionAuthThrottle(),
-            new OrganizationRbacService(store, realtime, time),
+            new OrganizationRbacService(store, store, new MemberPermissionResolver(store, store, realtime, time), realtime, time),
             realtime,
             time,
             NullLogger<IdentitySessionService>.Instance,
             pushDevices: _registry);
 
-        _ = await new ServerBootstrapService(store, time).BootstrapAsync(new BootstrapOrganizationCommand
+        _ = await new ServerBootstrapService(store, store, store, store, time).BootstrapAsync(new BootstrapOrganizationCommand
         {
             OrganizationSlug = "push-org",
             OrganizationName = "Push Org",
@@ -208,13 +213,16 @@ public sealed class PushDeviceServiceTests
         IRealtimePublisher realtime = Substitute.For<IRealtimePublisher>();
         IdentitySessionService identity = new(
             store,
+            store,
+            store,
+            new MemberAccountService(store, store, store, store, realtime, time, pushDevices: _registry),
             new ConnectionAuthThrottle(),
-            new OrganizationRbacService(store, realtime, time),
+            new OrganizationRbacService(store, store, new MemberPermissionResolver(store, store, realtime, time), realtime, time),
             realtime,
             time,
             NullLogger<IdentitySessionService>.Instance,
             pushDevices: _registry);
-        _ = await new ServerBootstrapService(store, time).BootstrapAsync(new BootstrapOrganizationCommand
+        _ = await new ServerBootstrapService(store, store, store, store, time).BootstrapAsync(new BootstrapOrganizationCommand
         {
             OrganizationSlug = "push-org",
             OrganizationName = "Push Org",

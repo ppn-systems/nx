@@ -10,6 +10,7 @@ using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Infrastructure.Migrations;
+using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence;
 using Testcontainers.PostgreSql;
 using Xunit;
@@ -83,7 +84,7 @@ public sealed class MemberAdminStoreIntegrationTests : IAsyncLifetime
         _ = await s.AddSessionAsync(target, s_now.AddDays(30), s_now.AddDays(90)).ConfigureAwait(true);
         _ = await s.AddSessionAsync(target, s_now.AddDays(-1), s_now.AddDays(90)).ConfigureAwait(true);
 
-        MemberMutationOutcome disabled = await s.Store.DisableMemberAsync(
+        MemberMutationOutcome disabled = await s.Store.Administration.DisableMemberAsync(
             s.Org,
             target,
             SessionRevokeReason.AccountDisabled,
@@ -91,7 +92,7 @@ public sealed class MemberAdminStoreIntegrationTests : IAsyncLifetime
             AuditLogEntry.Create(s.Org, s.Owner, AuditAction.MemberDisabled, s_now, targetMemberId: target)).ConfigureAwait(true);
         Assert.Equal(MemberMutationStatus.Applied, disabled.Status);
 
-        IReadOnlyList<AdminMemberRow> rows = await s.Store.ListMembersForAdminAsync(s.Org, s_now).ConfigureAwait(true);
+        IReadOnlyList<AdminMemberRow> rows = await s.Store.Members.ListMembersForAdminAsync(s.Org, s_now).ConfigureAwait(true);
 
         AdminMemberRow row = Assert.Single(rows, r => r.Id == target);
         Assert.Equal(MemberStatus.Disabled, row.Status);
@@ -111,7 +112,7 @@ public sealed class MemberAdminStoreIntegrationTests : IAsyncLifetime
         MemberId victim = await b.AddMemberAsync("victim@x.vn", "Victim", SystemRoleCatalog.MemberSlug).ConfigureAwait(true);
         DeviceSessionId victimSession = await b.AddSessionAsync(victim, s_now.AddDays(30), s_now.AddDays(90)).ConfigureAwait(true);
 
-        MemberMutationOutcome outcome = await a.Store.DisableMemberAsync(
+        MemberMutationOutcome outcome = await a.Store.Administration.DisableMemberAsync(
             a.Org,
             victim,
             SessionRevokeReason.AccountDisabled,
@@ -119,12 +120,12 @@ public sealed class MemberAdminStoreIntegrationTests : IAsyncLifetime
             AuditLogEntry.Create(a.Org, a.Owner, AuditAction.MemberDisabled, s_now, targetMemberId: victim)).ConfigureAwait(true);
 
         Assert.Equal(MemberMutationStatus.NotFound, outcome.Status);
-        MemberRecord? unchanged = await b.Store.GetMemberAsync(b.Org, victim).ConfigureAwait(true);
+        MemberRecord? unchanged = await b.Store.Members.GetMemberAsync(b.Org, victim).ConfigureAwait(true);
         Assert.Equal(MemberStatus.Active, unchanged!.Status);
-        DeviceSessionRecord? session = await b.Store.GetDeviceSessionAsync(b.Org, victimSession).ConfigureAwait(true);
+        DeviceSessionRecord? session = await b.Store.Sessions.GetDeviceSessionAsync(b.Org, victimSession).ConfigureAwait(true);
         Assert.Null(session!.RevokedAt);
-        Assert.Empty(await a.Store.ListAuditLogAsync(a.Org, new AuditLogQuery { Action = AuditAction.MemberDisabled, Limit = 10 }).ConfigureAwait(true));
-        Assert.Empty(await b.Store.ListAuditLogAsync(b.Org, new AuditLogQuery { Action = AuditAction.MemberDisabled, Limit = 10 }).ConfigureAwait(true));
+        Assert.Empty(await a.Store.Audit.ListAuditLogAsync(a.Org, new AuditLogQuery { Action = AuditAction.MemberDisabled, Limit = 10 }).ConfigureAwait(true));
+        Assert.Empty(await b.Store.Audit.ListAuditLogAsync(b.Org, new AuditLogQuery { Action = AuditAction.MemberDisabled, Limit = 10 }).ConfigureAwait(true));
     }
 
     [Fact]
@@ -132,7 +133,7 @@ public sealed class MemberAdminStoreIntegrationTests : IAsyncLifetime
     {
         Seeded s = await this.SeedAsync("ma-owner").ConfigureAwait(true);
 
-        MemberMutationOutcome outcome = await s.Store.DisableMemberAsync(
+        MemberMutationOutcome outcome = await s.Store.Administration.DisableMemberAsync(
             s.Org,
             s.Owner,
             SessionRevokeReason.AccountDisabled,
@@ -140,9 +141,9 @@ public sealed class MemberAdminStoreIntegrationTests : IAsyncLifetime
             AuditLogEntry.Create(s.Org, s.Owner, AuditAction.MemberDisabled, s_now, targetMemberId: s.Owner)).ConfigureAwait(true);
 
         Assert.Equal(MemberMutationStatus.Conflict, outcome.Status);
-        MemberRecord? owner = await s.Store.GetMemberAsync(s.Org, s.Owner).ConfigureAwait(true);
+        MemberRecord? owner = await s.Store.Members.GetMemberAsync(s.Org, s.Owner).ConfigureAwait(true);
         Assert.Equal(MemberStatus.Active, owner!.Status);
-        Assert.Empty(await s.Store.ListAuditLogAsync(s.Org, new AuditLogQuery { Action = AuditAction.MemberDisabled, Limit = 10 }).ConfigureAwait(true));
+        Assert.Empty(await s.Store.Audit.ListAuditLogAsync(s.Org, new AuditLogQuery { Action = AuditAction.MemberDisabled, Limit = 10 }).ConfigureAwait(true));
     }
 
     [Fact]
@@ -155,7 +156,7 @@ public sealed class MemberAdminStoreIntegrationTests : IAsyncLifetime
         DeviceSessionId revoked = await s.AddSessionAsync(member, s_now.AddDays(30), s_now.AddDays(90)).ConfigureAwait(true);
         _ = await s.AddSessionAsync(member, s_now.AddDays(-1), s_now.AddDays(90)).ConfigureAwait(true);
         _ = await s.AddSessionAsync(member, s_now.AddDays(30), s_now.AddDays(-1)).ConfigureAwait(true);
-        Assert.True(await s.Store.RevokeDeviceSessionAsync(
+        Assert.True(await s.Store.Sessions.RevokeDeviceSessionAsync(
             s.Org,
             revoked,
             member,
@@ -163,7 +164,7 @@ public sealed class MemberAdminStoreIntegrationTests : IAsyncLifetime
             s_now,
             AuditLogEntry.Create(s.Org, s.Owner, AuditAction.SessionRevoked, s_now, targetMemberId: member, targetSessionId: revoked)).ConfigureAwait(true));
 
-        IReadOnlyList<DeviceSessionRecord> sessions = await s.Store
+        IReadOnlyList<DeviceSessionRecord> sessions = await s.Store.Sessions
             .ListActiveDeviceSessionsAsync(s.Org, member, s_now, 100)
             .ConfigureAwait(true);
 
@@ -172,11 +173,11 @@ public sealed class MemberAdminStoreIntegrationTests : IAsyncLifetime
 
     private async Task<Seeded> SeedAsync(string slug)
     {
-        PostgresIdentityStore store = new(_runtimeDataSource!);
+        PostgresIdentityStores store = new(_runtimeDataSource!);
         OrganizationId org = OrganizationId.NewVersion7();
         MemberId owner = MemberId.NewVersion7();
 
-        await store.UpsertOrganizationAsync(new OrganizationRecord
+        await store.Organizations.UpsertOrganizationAsync(new OrganizationRecord
         {
             Id = org,
             Slug = slug,
@@ -186,15 +187,15 @@ public sealed class MemberAdminStoreIntegrationTests : IAsyncLifetime
         }).ConfigureAwait(true);
 
         IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(org, s_now);
-        await store.EnsureSystemRolesSeededAsync(org, roles).ConfigureAwait(true);
+        await store.Roles.EnsureSystemRolesSeededAsync(org, roles).ConfigureAwait(true);
         Seeded seeded = new(store, org, owner, roles);
         await seeded.CreateMemberAsync(owner, $"{slug}-owner@x.vn", "Owner", SystemRoleCatalog.OwnerSlug).ConfigureAwait(true);
         return seeded;
     }
 
-    private sealed class Seeded(PostgresIdentityStore store, OrganizationId org, MemberId owner, IReadOnlyList<OrganizationRoleDefinition> roles)
+    private sealed class Seeded(PostgresIdentityStores store, OrganizationId org, MemberId owner, IReadOnlyList<OrganizationRoleDefinition> roles)
     {
-        public PostgresIdentityStore Store { get; } = store;
+        public PostgresIdentityStores Store { get; } = store;
 
         public OrganizationId Org { get; } = org;
 
@@ -215,7 +216,7 @@ public sealed class MemberAdminStoreIntegrationTests : IAsyncLifetime
                 assignments.Add(new MemberRoleAssignment(roles.Single(r => r.Slug == roleSlugs[i]).Id, null));
             }
 
-            await this.Store.CreateProvisionedMemberAsync(
+            await this.Store.Credentials.CreateProvisionedMemberAsync(
                 this.Org,
                 new MemberRecord
                 {
@@ -239,7 +240,7 @@ public sealed class MemberAdminStoreIntegrationTests : IAsyncLifetime
             DateTimeOffset? lastSeenAt = null)
         {
             DeviceSessionId id = DeviceSessionId.NewVersion7();
-            _ = await this.Store.CompletePasswordSignInAsync(
+            _ = await this.Store.Sessions.CompletePasswordSignInAsync(
                 this.Org,
                 member,
                 activateMember: false,

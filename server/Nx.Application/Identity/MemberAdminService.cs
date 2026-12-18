@@ -9,6 +9,8 @@ using Nalix.Codec.Security.Hashing;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Identity;
+using Nx.Abstractions.Persistence.Push;
 using Nx.Abstractions.Realtime;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
@@ -27,7 +29,7 @@ public sealed class MemberAdminService : IMemberAdminService
     private const int MaxListedMembers = 5000;
 
     private readonly IMemberDirectoryReader _memberDirectory;
-    private readonly IMemberCredentialStore _credentialStore;
+    private readonly IMemberAdministrationStore _administrationStore;
     private readonly IDeviceSessionStore _sessionStore;
     private readonly IMemberPermissionResolver _permissionResolver;
     private readonly ISessionRealtimeControl _realtimeControl;
@@ -37,7 +39,7 @@ public sealed class MemberAdminService : IMemberAdminService
     /// <summary>Initializes a new <see cref="MemberAdminService"/>.</summary>
     public MemberAdminService(
         IMemberDirectoryReader memberDirectory,
-        IMemberCredentialStore credentialStore,
+        IMemberAdministrationStore administrationStore,
         IDeviceSessionStore sessionStore,
         IMemberPermissionResolver permissionResolver,
         ISessionRealtimeControl realtimeControl,
@@ -45,14 +47,14 @@ public sealed class MemberAdminService : IMemberAdminService
         IPushDeviceRegistry? pushDevices = null)
     {
         ArgumentNullException.ThrowIfNull(memberDirectory);
-        ArgumentNullException.ThrowIfNull(credentialStore);
+        ArgumentNullException.ThrowIfNull(administrationStore);
         ArgumentNullException.ThrowIfNull(sessionStore);
         ArgumentNullException.ThrowIfNull(permissionResolver);
         ArgumentNullException.ThrowIfNull(realtimeControl);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
         _memberDirectory = memberDirectory;
-        _credentialStore = credentialStore;
+        _administrationStore = administrationStore;
         _sessionStore = sessionStore;
         _permissionResolver = permissionResolver;
         _realtimeControl = realtimeControl;
@@ -135,7 +137,7 @@ public sealed class MemberAdminService : IMemberAdminService
                 now,
                 targetMemberId: target.Id);
 
-            MemberMutationOutcome outcome = await _credentialStore
+            MemberMutationOutcome outcome = await _administrationStore
                 .DisableMemberAsync(context.OrganizationId, target.Id, SessionRevokeReason.AccountDisabled, now, audit, ct)
                 .ConfigureAwait(false);
 
@@ -161,7 +163,7 @@ public sealed class MemberAdminService : IMemberAdminService
             now,
             targetMemberId: target.Id);
 
-        MemberMutationOutcome enabled = await _credentialStore
+        MemberMutationOutcome enabled = await _administrationStore
             .EnableMemberAsync(context.OrganizationId, target.Id, enableAudit, ct)
             .ConfigureAwait(false);
         return MapOutcome(enabled.Status);
@@ -229,7 +231,7 @@ public sealed class MemberAdminService : IMemberAdminService
             targetMemberId: target.Id,
             detailJson: AuditDetail.MemberFields(changed));
 
-        MemberMutationOutcome outcome = await _credentialStore
+        MemberMutationOutcome outcome = await _administrationStore
             .UpdateMemberIdentityAsync(context.OrganizationId, target.Id, normalizedName, normalizedEmail, audit, ct)
             .ConfigureAwait(false);
         return MapOutcome(outcome.Status);
@@ -272,7 +274,7 @@ public sealed class MemberAdminService : IMemberAdminService
             now,
             targetMemberId: target.Id);
 
-        MemberMutationOutcome outcome = await _credentialStore
+        MemberMutationOutcome outcome = await _administrationStore
             .ResetMemberPasswordAsync(context.OrganizationId, target.Id, hash, SessionRevokeReason.AdminRevoked, now, audit, ct)
             .ConfigureAwait(false);
 
