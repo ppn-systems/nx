@@ -26,6 +26,7 @@ using Nx.Domain.Identity;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Chat;
+using Nx.Infrastructure.Persistence.Identity;
 using Testcontainers.PostgreSql;
 using Xunit;
 
@@ -49,7 +50,7 @@ internal sealed class SendPathHarness : IAsyncDisposable
 
     internal string RuntimeConnectionString { get; private set; } = string.Empty;
 
-    internal PostgresIdentityStore Identity { get; private set; } = null!;
+    internal PostgresIdentityStores Identity { get; private set; } = null!;
 
     internal PostgresRoomStore Rooms { get; private set; } = null!;
 
@@ -96,7 +97,7 @@ internal sealed class SendPathHarness : IAsyncDisposable
         };
         harness.RuntimeConnectionString = runtimeBuilder.ConnectionString;
         harness.Runtime = PostgresDataSourceFactory.Create(harness.RuntimeConnectionString);
-        harness.Identity = new PostgresIdentityStore(harness.Runtime);
+        harness.Identity = new PostgresIdentityStores(harness.Runtime);
         harness.Rooms = new PostgresRoomStore(harness.Runtime);
         harness.Timeline = new PostgresRoomTimelineStore(harness.Runtime);
         harness.Precheck = new PostgresRoomSendPrecheckStore(harness.Runtime);
@@ -180,7 +181,7 @@ internal sealed class SendPathHarness : IAsyncDisposable
     {
         OrganizationId org = OrganizationId.NewVersion7();
         string slug = $"{slugPrefix}-{org.Value:N}"[..30];
-        await this.Identity.UpsertOrganizationAsync(new OrganizationRecord
+        await this.Identity.Organizations.UpsertOrganizationAsync(new OrganizationRecord
         {
             Id = org,
             Slug = slug,
@@ -190,7 +191,7 @@ internal sealed class SendPathHarness : IAsyncDisposable
         }).ConfigureAwait(false);
 
         IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(org, this.Now);
-        await this.Identity.EnsureSystemRolesSeededAsync(org, systemRoles).ConfigureAwait(false);
+        await this.Identity.Roles.EnsureSystemRolesSeededAsync(org, systemRoles).ConfigureAwait(false);
         RoleId memberRoleId = systemRoles.First(static r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal)).Id;
 
         List<MemberId> members = [.. Enumerable.Range(0, memberCount).Select(static _ => MemberId.NewVersion7())];
@@ -203,7 +204,7 @@ internal sealed class SendPathHarness : IAsyncDisposable
 
     internal async Task<MemberId> AddMemberAsync(OrganizationId org, MemberStatus status)
     {
-        IReadOnlyList<OrganizationRoleDefinition> roles = await this.Identity.ListOrganizationRolesAsync(org).ConfigureAwait(false);
+        IReadOnlyList<OrganizationRoleDefinition> roles = await this.Identity.Roles.ListOrganizationRolesAsync(org).ConfigureAwait(false);
         RoleId memberRoleId = roles.First(static r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal)).Id;
         MemberId id = MemberId.NewVersion7();
         await this.ProvisionAsync(org, id, memberRoleId, status).ConfigureAwait(false);
@@ -278,7 +279,7 @@ internal sealed class SendPathHarness : IAsyncDisposable
         return new RoomMessagingService(
             this.Rooms,
             this.Timeline,
-            this.Identity,
+            this.Identity.Members,
             new NoopNotifier(),
             _time,
             NullLogger<ChatRoomService>.Instance,
@@ -296,7 +297,7 @@ internal sealed class SendPathHarness : IAsyncDisposable
 
     private async Task ProvisionAsync(OrganizationId org, MemberId memberId, RoleId memberRoleId, MemberStatus status)
     {
-        await this.Identity.CreateProvisionedMemberAsync(
+        await this.Identity.Credentials.CreateProvisionedMemberAsync(
             org,
             new MemberRecord
             {
