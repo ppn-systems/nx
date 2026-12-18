@@ -1,0 +1,17 @@
+<Solution>
+  <Folder Name="/contracts/">
+    <Project Path="../contracts/Nx.Contracts.Chat/Nx.Contracts.Chat.csproj" />
+    <Project Path="../contracts/Nx.Contracts.Common/Nx.Contracts.Common.csproj" />
+    <Project Path="../contracts/Nx.Contracts.Identity/Nx.Contracts.Identity.csproj" />
+    <Project Path="../contracts/Nx.Contracts.Omnichannel/Nx.Contracts.Omnichannel.csproj" />
+    <Project Path="../contracts/Nx.Contracts.Storage/Nx.Contracts.Storage.csproj" />
+  </Folder>
+  <Folder Name="/ui/">
+    <Project Path="../ui/Nx.UI.Components/Nx.UI.Components.csproj" />
+    <Project Path="../ui/Nx.UI.Core/Nx.UI.Core.csproj" />
+    <Project Path="../ui/Nx.UI.ViewModels/Nx.UI.ViewModels.csproj" />
+  </Folder>
+  <Project Path="Nx.Desktop/Nx.Desktop.csproj" />
+  <Project Path="Nx.Shell/Nx.Shell.csproj" />
+  <Project Path="Nx.Socket/Nx.Socket.csproj" />
+</Solution>

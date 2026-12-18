@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="Nx.Contracts.Chat/Nx.Contracts.Chat.csproj" />
+  <Project Path="Nx.Contracts.Common/Nx.Contracts.Common.csproj" />
+  <Project Path="Nx.Contracts.Identity/Nx.Contracts.Identity.csproj" />
+  <Project Path="Nx.Contracts.Omnichannel/Nx.Contracts.Omnichannel.csproj" />
+  <Project Path="Nx.Contracts.Storage/Nx.Contracts.Storage.csproj" />
+</Solution>
