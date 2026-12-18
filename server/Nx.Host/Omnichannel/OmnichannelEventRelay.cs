@@ -1,0 +1,197 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+using Nx.Abstractions.Omnichannel;
+using Nx.Abstractions.Persistence;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Omnichannel;
+using Nx.Infrastructure.Omnichannel;
+
+namespace Nx.Host.Omnichannel;
+
+/// <summary>
+/// Relays connector-driven changes to agents: QR login progress (to the requesting administrator only),
+/// channel account status changes, and outbound delivery-state changes. Driven purely by notifications;
+/// all state is re-read from the tables, and clients converge through the sync operations.
+/// </summary>
+internal sealed class OmnichannelEventRelay
+{
+    /// <summary>Notification channel fired when a connector command's state or result changes.</summary>
+    public const string CommandResultChannel = "nx_omni_command_result";
+
+    /// <summary>Notification channel fired when a channel account's state, reason, or name changes.</summary>
+    public const string AccountChannel = "nx_omni_account";
+
+    /// <summary>Notification channel fired when a message's delivery state changes.</summary>
+    public const string DeliveryChannel = "nx_omni_delivery";
+
+    private readonly IOmnichannelStore _store;
+    private readonly IPostgresNotificationListener _listener;
+    private readonly IOmnichannelRealtimeNotifier _realtime;
+    private readonly ILogger _logger;
+
+    /// <summary>Initializes a new <see cref="OmnichannelEventRelay"/>.</summary>
+    public OmnichannelEventRelay(
+        IOmnichannelStore store,
+        IPostgresNotificationListener listener,
+        IOmnichannelRealtimeNotifier realtime,
+        ILogger logger)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(listener);
+        ArgumentNullException.ThrowIfNull(realtime);
+        ArgumentNullException.ThrowIfNull(logger);
+
+        _store = store;
+        _listener = listener;
+        _realtime = realtime;
+        _logger = logger;
+    }
+
+    /// <summary>Runs until <paramref name="ct"/> is cancelled.</summary>
+    public async Task RunAsync(CancellationToken ct)
+    {
+        try
+        {
+            await _listener
+                .RunAsync(
+                    [CommandResultChannel, AccountChannel, DeliveryChannel],
+                    this.OnNotificationAsync,
+                    static _ => Task.CompletedTask,
+                    ct)
+                .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // Shutdown requested.
+        }
+    }
+
+    /// <summary>Maps a connector status string to a login progress; <see langword="null"/> when it is not a QR login status.</summary>
+    internal static ZaloQrLoginProgress? MapStatus(string? status)
+        => status?.ToUpperInvariant() switch
+        {
+            "STARTING" => ZaloQrLoginProgress.Starting,
+            "PENDING" => ZaloQrLoginProgress.Pending,
+            "SCANNED" => ZaloQrLoginProgress.Scanned,
+            "CONNECTED" => ZaloQrLoginProgress.Connected,
+            "EXPIRED" => ZaloQrLoginProgress.Expired,
+            "DECLINED" => ZaloQrLoginProgress.Declined,
+            "FAILED" => ZaloQrLoginProgress.Failed,
+            "NOTFOUND" => ZaloQrLoginProgress.NotFound,
+            "CANCELLED" => ZaloQrLoginProgress.Cancelled,
+            _ => null,
+        };
+
+    /// <summary>Handles one notification (public for deterministic tests).</summary>
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "A failing relay must not stop the listener; clients converge through the sync operations.")]
+    public async Task OnNotificationAsync(string channel, string payload, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(channel);
+        ArgumentNullException.ThrowIfNull(payload);
+
+        string[] parts = payload.Split(':');
+        if (parts.Length < 2 || !Guid.TryParse(parts[0], CultureInfo.InvariantCulture, out Guid organizationGuid))
+        {
+            return;
+        }
+
+        OrganizationId organizationId = new(organizationGuid);
+        try
+        {
+            if (string.Equals(channel, CommandResultChannel, StringComparison.Ordinal)
+                && Guid.TryParse(parts[1], CultureInfo.InvariantCulture, out Guid commandId))
+            {
+                await this.RelayCommandResultAsync(organizationId, commandId, ct).ConfigureAwait(false);
+            }
+            else if (string.Equals(channel, AccountChannel, StringComparison.Ordinal)
+                && Guid.TryParse(parts[1], CultureInfo.InvariantCulture, out Guid accountId))
+            {
+                await this.RelayAccountAsync(organizationId, accountId, ct).ConfigureAwait(false);
+            }
+            else if (string.Equals(channel, DeliveryChannel, StringComparison.Ordinal)
+                && parts.Length >= 3
+                && Guid.TryParse(parts[1], CultureInfo.InvariantCulture, out Guid conversationId)
+                && long.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out long seq))
+            {
+                await this.RelayDeliveryAsync(organizationId, conversationId, seq, ct).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
+        {
+            _logger.RelayFailed(ex, channel);
+        }
+    }
+
+    private async Task RelayCommandResultAsync(OrganizationId organizationId, Guid commandId, CancellationToken ct)
+    {
+        ConnectorCommandRecord? command = await _store.GetConnectorCommandAsync(organizationId, commandId, ct).ConfigureAwait(false);
+        if (command is null
+            || command.Kind != ConnectorCommandKind.StartQrLogin
+            || command.ChannelKind != ChannelKind.ZaloPersonal)
+        {
+            return;
+        }
+
+        ConnectorCommandResultPayload? result;
+        try
+        {
+            result = JsonSerializer.Deserialize(command.ResultJson, OmnichannelPayloadJsonContext.Default.ConnectorCommandResultPayload);
+        }
+        catch (JsonException)
+        {
+            return;
+        }
+
+        ZaloQrLoginProgress? progress = MapStatus(result?.Status);
+        if (result is null || progress is null)
+        {
+            return;
+        }
+
+        // The QR image is a credential: it is relayed only while the login is pending and the command is running.
+        string qr = progress == ZaloQrLoginProgress.Pending && command.State == ConnectorCommandState.Running
+            ? result.QrImageBase64 ?? string.Empty
+            : string.Empty;
+        ZaloQrLoginUpdate update = new(
+            command.Id,
+            progress.Value,
+            qr,
+            result.ExpiresAtUnixMs,
+            result.ChannelAccountId ?? Guid.Empty,
+            result.DisplayName ?? string.Empty);
+        await _realtime
+            .PublishZaloQrLoginUpdatedAsync(organizationId, command.RequestedByMemberId, update, ct)
+            .ConfigureAwait(false);
+    }
+
+    private async Task RelayAccountAsync(OrganizationId organizationId, Guid accountId, CancellationToken ct)
+    {
+        ChannelAccountRecord? account = await _store.GetChannelAccountAsync(organizationId, accountId, ct).ConfigureAwait(false);
+        if (account is not null)
+        {
+            await _realtime.PublishChannelAccountStatusChangedAsync(organizationId, account, ct).ConfigureAwait(false);
+        }
+    }
+
+    private async Task RelayDeliveryAsync(OrganizationId organizationId, Guid conversationId, long seq, CancellationToken ct)
+    {
+        OmniMessageRecord? message = await _store
+            .GetMessageBySeqAsync(organizationId, conversationId, seq, ct)
+            .ConfigureAwait(false);
+        if (message is { Direction: OmniMessageDirection.Outbound })
+        {
+            await _realtime.PublishOmniMessageAsync(organizationId, message, ct).ConfigureAwait(false);
+        }
+    }
+}

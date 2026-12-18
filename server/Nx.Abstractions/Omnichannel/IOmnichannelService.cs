@@ -1,0 +1,69 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Abstractions.Context;
+using Nx.Contracts.Common;
+using Nx.Domain.Omnichannel;
+
+namespace Nx.Abstractions.Omnichannel;
+
+/// <summary>
+/// Application service for the omnichannel inbox: channel account management, conversation sync, replies,
+/// internal notes, assignment, state, and read position. Every operation re-checks permissions server-side.
+/// </summary>
+public interface IOmnichannelService
+{
+    /// <summary>Starts a Zalo QR login for the caller's organization.</summary>
+    Task<StartZaloQrLoginResult> StartZaloQrLoginAsync(RequestContext context, CancellationToken ct = default);
+
+    /// <summary>Cancels the caller's in-flight QR login.</summary>
+    Task<OpStatus> CancelZaloQrLoginAsync(RequestContext context, Guid loginId, CancellationToken ct = default);
+
+    /// <summary>Lists channel accounts.</summary>
+    Task<ListChannelAccountsResult> ListChannelAccountsAsync(RequestContext context, CancellationToken ct = default);
+
+    /// <summary>Requests disconnection of a channel account.</summary>
+    Task<OpStatus> DisconnectChannelAccountAsync(RequestContext context, Guid channelAccountId, CancellationToken ct = default);
+
+    /// <summary>Requests reconnection of a degraded channel account.</summary>
+    Task<OpStatus> ReconnectChannelAccountAsync(RequestContext context, Guid channelAccountId, CancellationToken ct = default);
+
+    /// <summary>Synchronizes the caller's conversation list.</summary>
+    Task<SyncOmniConversationsResult> SyncConversationsAsync(RequestContext context, int limit, CancellationToken ct = default);
+
+    /// <summary>Synchronizes messages of one conversation after a sequence.</summary>
+    Task<SyncOmniConversationResult> SyncConversationAsync(
+        RequestContext context,
+        Guid conversationId,
+        long afterSeq,
+        int limit,
+        CancellationToken ct = default);
+
+    /// <summary>Sends an agent reply (queues an outbound job).</summary>
+    Task<OmniAppendMessageResult> SendReplyAsync(RequestContext context, SendOmniReplyCommand command, CancellationToken ct = default);
+
+    /// <summary>Adds an internal note; never queues outbound delivery.</summary>
+    Task<OmniAppendMessageResult> AddInternalNoteAsync(
+        RequestContext context,
+        Guid conversationId,
+        Guid clientMessageId,
+        string body,
+        CancellationToken ct = default);
+
+    /// <summary>Replaces the conversation assignees.</summary>
+    Task<OpStatus> SetAssigneesAsync(
+        RequestContext context,
+        Guid conversationId,
+        IReadOnlyList<Guid> assigneeMemberIds,
+        CancellationToken ct = default);
+
+    /// <summary>Sets the conversation state.</summary>
+    Task<OpStatus> SetStateAsync(RequestContext context, Guid conversationId, ConversationState state, CancellationToken ct = default);
+
+    /// <summary>Advances the caller's read position.</summary>
+    Task<OpStatus> MarkReadAsync(RequestContext context, Guid conversationId, long upToSeq, CancellationToken ct = default);
+}

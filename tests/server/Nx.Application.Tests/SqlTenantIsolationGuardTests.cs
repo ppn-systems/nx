@@ -63,4 +63,28 @@ public sealed class SqlTenantIsolationGuardTests
             violations.Count == 0,
             $"SQL statements missing organization_id scope or allowlist justification: {string.Join(", ", violations)}");
     }
+
+    [Fact]
+    public void OmnichannelInboxStatements_AreRegisteredAndScopedByOrganization()
+    {
+        string[] inboxStatements =
+        [
+            nameof(OmnichannelSql.ListConversationsForMember),
+            nameof(OmnichannelSql.GetConversationSummary),
+            nameof(OmnichannelSql.MarkConversationRead),
+            nameof(OmnichannelSql.SetConversationAssignees),
+            nameof(OmnichannelSql.SetConversationState),
+            nameof(OmnichannelSql.GetMessageBySeq),
+        ];
+
+        foreach (string name in inboxStatements)
+        {
+            FieldInfo? field = typeof(OmnichannelSql).GetField(name, BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
+            Assert.NotNull(field);
+            string sql = (string)field.GetValue(null)!;
+
+            Assert.False(s_globalSqlAllowlist.ContainsKey($"OmnichannelSql.{name}"), $"{name} must not be allowlisted.");
+            Assert.Contains("organization_id = $1", sql, StringComparison.OrdinalIgnoreCase);
+        }
+    }
 }

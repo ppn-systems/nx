@@ -1,0 +1,551 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+using Nx.Abstractions.Context;
+using Nx.Abstractions.Omnichannel;
+using Nx.Abstractions.Persistence;
+using Nx.Application.Chat;
+using Nx.Contracts.Common;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
+using Nx.Domain.Omnichannel;
+
+namespace Nx.Application.Omnichannel;
+
+/// <summary>
+/// Omnichannel inbox application service. Permissions are re-checked here for every operation (defense in depth);
+/// the organization always comes from the authenticated <see cref="RequestContext"/>.
+/// </summary>
+public sealed class OmnichannelService : IOmnichannelService
+{
+    /// <summary>Version of the Zalo personal-account ToS warning the client shows before a QR login is started.</summary>
+    public const int ZaloTosWarningVersion = 1;
+
+    private const int MaxBodyLength = 4000;
+    private const int MaxAssignees = 20;
+    private const int DefaultPageSize = 100;
+    private const int MaxPageSize = 200;
+    private static readonly TimeSpan s_qrLoginLifetime = TimeSpan.FromMinutes(3);
+
+    private readonly IOmnichannelStore _store;
+    private readonly IMemberDirectoryReader _memberDirectory;
+    private readonly IOmnichannelRealtimeNotifier _realtime;
+    private readonly TimeProvider _time;
+    private readonly ILogger<OmnichannelService> _logger;
+
+    /// <summary>Initializes a new <see cref="OmnichannelService"/>.</summary>
+    public OmnichannelService(
+        IOmnichannelStore store,
+        IMemberDirectoryReader memberDirectory,
+        IOmnichannelRealtimeNotifier realtime,
+        TimeProvider time,
+        ILogger<OmnichannelService> logger)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(memberDirectory);
+        ArgumentNullException.ThrowIfNull(realtime);
+        ArgumentNullException.ThrowIfNull(time);
+        ArgumentNullException.ThrowIfNull(logger);
+
+        _store = store;
+        _memberDirectory = memberDirectory;
+        _realtime = realtime;
+        _time = time;
+        _logger = logger;
+    }
+
+    /// <inheritdoc />
+    public async Task<StartZaloQrLoginResult> StartZaloQrLoginAsync(RequestContext context, CancellationToken ct = default)
+    {
+        OpStatus gate = await this.GateAsync(context, Permissions.OmnichannelChannelAccountManage, ct).ConfigureAwait(false);
+        if (gate != OpStatus.Ok)
+        {
+            return new StartZaloQrLoginResult(gate, Guid.Empty);
+        }
+
+        // The wire packet carries no acknowledgement field, so the server records "an admin started a login
+        // after the client showed warning version N" on the command row.
+        ConnectorCommandRecord command = await _store.CreateConnectorCommandAsync(
+            new ConnectorCommandRecord
+            {
+                OrganizationId = context.OrganizationId,
+                Id = Guid.CreateVersion7(),
+                ChannelKind = ChannelKind.ZaloPersonal,
+                Kind = ConnectorCommandKind.StartQrLogin,
+                State = ConnectorCommandState.Pending,
+                RequestedByMemberId = context.MemberId,
+                ResultJson = string.Concat("{\"tosWarningVersion\":", ZaloTosWarningVersion.ToString(System.Globalization.CultureInfo.InvariantCulture), "}"),
+                ExpiresAt = _time.GetUtcNow().Add(s_qrLoginLifetime),
+            },
+            ct).ConfigureAwait(false);
+
+        _logger.ZaloQrLoginRequested(context.OrganizationId.Value, context.MemberId.Value, command.Id, ZaloTosWarningVersion);
+        return new StartZaloQrLoginResult(OpStatus.Ok, command.Id);
+    }
+
+    /// <inheritdoc />
+    public async Task<OpStatus> CancelZaloQrLoginAsync(RequestContext context, Guid loginId, CancellationToken ct = default)
+    {
+        OpStatus gate = await this.GateAsync(context, Permissions.OmnichannelChannelAccountManage, ct).ConfigureAwait(false);
+        if (gate != OpStatus.Ok)
+        {
+            return gate;
+        }
+
+        ConnectorCommandRecord? login = loginId == Guid.Empty
+            ? null
+            : await _store.GetConnectorCommandAsync(context.OrganizationId, loginId, ct).ConfigureAwait(false);
+        if (login is null
+            || login.Kind != ConnectorCommandKind.StartQrLogin
+            || login.RequestedByMemberId != context.MemberId)
+        {
+            return OpStatus.NotFound;
+        }
+
+        _ = await _store.CreateConnectorCommandAsync(
+            new ConnectorCommandRecord
+            {
+                OrganizationId = context.OrganizationId,
+                Id = Guid.CreateVersion7(),
+                ChannelKind = ChannelKind.ZaloPersonal,
+                Kind = ConnectorCommandKind.CancelQrLogin,
+                State = ConnectorCommandState.Pending,
+                RequestedByMemberId = context.MemberId,
+                ExpiresAt = _time.GetUtcNow().Add(s_qrLoginLifetime),
+            },
+            ct).ConfigureAwait(false);
+        return OpStatus.Ok;
+    }
+
+    /// <inheritdoc />
+    public async Task<ListChannelAccountsResult> ListChannelAccountsAsync(RequestContext context, CancellationToken ct = default)
+    {
+        OpStatus gate = await this.GateAsync(context, Permissions.OmnichannelChannelAccountManage, ct).ConfigureAwait(false);
+        if (gate != OpStatus.Ok)
+        {
+            return new ListChannelAccountsResult(gate, []);
+        }
+
+        IReadOnlyList<ChannelAccountRecord> accounts = await _store
+            .ListChannelAccountsAsync(context.OrganizationId, ct)
+            .ConfigureAwait(false);
+        return new ListChannelAccountsResult(OpStatus.Ok, accounts);
+    }
+
+    /// <inheritdoc />
+    public Task<OpStatus> DisconnectChannelAccountAsync(RequestContext context, Guid channelAccountId, CancellationToken ct = default)
+        => this.QueueAccountCommandAsync(context, channelAccountId, ConnectorCommandKind.DisconnectAccount, ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> ReconnectChannelAccountAsync(RequestContext context, Guid channelAccountId, CancellationToken ct = default)
+        => this.QueueAccountCommandAsync(context, channelAccountId, ConnectorCommandKind.ReconnectAccount, ct);
+
+    /// <inheritdoc />
+    public async Task<SyncOmniConversationsResult> SyncConversationsAsync(RequestContext context, int limit, CancellationToken ct = default)
+    {
+        OpStatus gate = await this.GateAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
+        if (gate != OpStatus.Ok)
+        {
+            return new SyncOmniConversationsResult(gate, []);
+        }
+
+        IReadOnlyList<OmniConversationSummary> conversations = await _store
+            .ListConversationsForMemberAsync(context.OrganizationId, context.MemberId, ClampPage(limit), ct)
+            .ConfigureAwait(false);
+        return new SyncOmniConversationsResult(OpStatus.Ok, conversations);
+    }
+
+    /// <inheritdoc />
+    public async Task<SyncOmniConversationResult> SyncConversationAsync(
+        RequestContext context,
+        Guid conversationId,
+        long afterSeq,
+        int limit,
+        CancellationToken ct = default)
+    {
+        OpStatus gate = await this.GateAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
+        if (gate != OpStatus.Ok)
+        {
+            return new SyncOmniConversationResult(gate, conversationId, 0, false, []);
+        }
+
+        if (afterSeq < 0)
+        {
+            return new SyncOmniConversationResult(OpStatus.Invalid, conversationId, 0, false, []);
+        }
+
+        OmniConversationRecord? conversation = await _store
+            .GetConversationAsync(context.OrganizationId, conversationId, ct)
+            .ConfigureAwait(false);
+        if (conversation is null)
+        {
+            return new SyncOmniConversationResult(OpStatus.NotFound, conversationId, 0, false, []);
+        }
+
+        int page = ClampPage(limit);
+        IReadOnlyList<OmniMessageRecord> rows = await _store
+            .GetConversationMessagesAsync(context.OrganizationId, conversationId, afterSeq, page + 1, ct)
+            .ConfigureAwait(false);
+
+        bool limited = rows.Count > page;
+        List<OmniMessageRecord> messages = new(Math.Min(rows.Count, page));
+        for (int i = 0; i < rows.Count && i < page; i++)
+        {
+            messages.Add(rows[i]);
+        }
+
+        return new SyncOmniConversationResult(OpStatus.Ok, conversationId, conversation.LastSeq, limited, messages);
+    }
+
+    /// <inheritdoc />
+    public async Task<OmniAppendMessageResult> SendReplyAsync(
+        RequestContext context,
+        SendOmniReplyCommand command,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        OpStatus gate = await this.GateAsync(context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
+        if (gate != OpStatus.Ok)
+        {
+            return Failed(gate);
+        }
+
+        string body = command.Body?.Trim() ?? string.Empty;
+        if (command.ConversationId == Guid.Empty
+            || command.ClientMessageId == Guid.Empty
+            || body.Length is 0 or > MaxBodyLength
+            || command.AttachmentObjectId != Guid.Empty)
+        {
+            return Failed(OpStatus.Invalid);
+        }
+
+        OmniConversationRecord? conversation = await _store
+            .GetConversationAsync(context.OrganizationId, command.ConversationId, ct)
+            .ConfigureAwait(false);
+        if (conversation is null)
+        {
+            return Failed(OpStatus.NotFound);
+        }
+
+        if (!IsAssignee(conversation, context) && !context.Permissions.HasPermission(Permissions.OmnichannelConversationAssign))
+        {
+            return Failed(OpStatus.Forbidden);
+        }
+
+        ChannelAccountRecord? account = await _store
+            .GetChannelAccountAsync(context.OrganizationId, conversation.ChannelAccountId, ct)
+            .ConfigureAwait(false);
+        if (account is null)
+        {
+            return Failed(OpStatus.NotFound);
+        }
+
+        if (account.State != ChannelAccountState.Active)
+        {
+            return Failed(OpStatus.Unavailable);
+        }
+
+        AppendOutboundResult? appended = await _store
+            .AppendOutboundMessageAsync(
+                context.OrganizationId,
+                conversation.Id,
+                command.ClientMessageId,
+                context.MemberId,
+                body,
+                null,
+                ct)
+            .ConfigureAwait(false);
+        return await this.FinishAppendAsync(context, conversation.Id, appended, ct).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<OmniAppendMessageResult> AddInternalNoteAsync(
+        RequestContext context,
+        Guid conversationId,
+        Guid clientMessageId,
+        string body,
+        CancellationToken ct = default)
+    {
+        OpStatus gate = await this.GateAsync(context, Permissions.OmnichannelNoteWrite, ct).ConfigureAwait(false);
+        if (gate == OpStatus.Ok && !context.Permissions.HasPermission(Permissions.OmnichannelConversationRead))
+        {
+            gate = OpStatus.Forbidden;
+        }
+
+        if (gate != OpStatus.Ok)
+        {
+            return Failed(gate);
+        }
+
+        string trimmed = body?.Trim() ?? string.Empty;
+        if (conversationId == Guid.Empty || clientMessageId == Guid.Empty || trimmed.Length is 0 or > MaxBodyLength)
+        {
+            return Failed(OpStatus.Invalid);
+        }
+
+        AppendOutboundResult? appended = await _store
+            .AppendInternalNoteAsync(context.OrganizationId, conversationId, clientMessageId, context.MemberId, trimmed, ct)
+            .ConfigureAwait(false);
+        return await this.FinishAppendAsync(context, conversationId, appended, ct).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<OpStatus> SetAssigneesAsync(
+        RequestContext context,
+        Guid conversationId,
+        IReadOnlyList<Guid> assigneeMemberIds,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(assigneeMemberIds);
+
+        OpStatus gate = await this.GateAsync(context, Permissions.OmnichannelConversationAssign, ct).ConfigureAwait(false);
+        if (gate != OpStatus.Ok)
+        {
+            return gate;
+        }
+
+        if (conversationId == Guid.Empty || assigneeMemberIds.Count > MaxAssignees)
+        {
+            return OpStatus.Invalid;
+        }
+
+        List<MemberId> candidates = new(assigneeMemberIds.Count);
+        for (int i = 0; i < assigneeMemberIds.Count; i++)
+        {
+            candidates.Add(new MemberId(assigneeMemberIds[i]));
+        }
+
+        (OpStatus validation, List<MemberId> active) = await OrganizationMemberValidator
+            .ValidateTargetMembersAsync(_memberDirectory, context.OrganizationId, candidates, true, ct)
+            .ConfigureAwait(false);
+        if (validation != OpStatus.Ok)
+        {
+            return validation == OpStatus.Forbidden ? OpStatus.Invalid : validation;
+        }
+
+        List<Guid> ids = new(active.Count);
+        for (int i = 0; i < active.Count; i++)
+        {
+            ids.Add(active[i].Value);
+        }
+
+        bool updated = await _store
+            .SetConversationAssigneesAsync(context.OrganizationId, conversationId, ids, ct)
+            .ConfigureAwait(false);
+        if (!updated)
+        {
+            return OpStatus.NotFound;
+        }
+
+        await this.PublishConversationChangedAsync(context.OrganizationId, conversationId, ct).ConfigureAwait(false);
+        return OpStatus.Ok;
+    }
+
+    /// <inheritdoc />
+    public async Task<OpStatus> SetStateAsync(
+        RequestContext context,
+        Guid conversationId,
+        ConversationState state,
+        CancellationToken ct = default)
+    {
+        OpStatus gate = await this.GateAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
+        if (gate != OpStatus.Ok)
+        {
+            return gate;
+        }
+
+        if (conversationId == Guid.Empty || !Enum.IsDefined(state))
+        {
+            return OpStatus.Invalid;
+        }
+
+        OmniConversationRecord? conversation = await _store
+            .GetConversationAsync(context.OrganizationId, conversationId, ct)
+            .ConfigureAwait(false);
+        if (conversation is null)
+        {
+            return OpStatus.NotFound;
+        }
+
+        bool mayAssign = context.Permissions.HasPermission(Permissions.OmnichannelConversationAssign);
+        bool assigneeWithHandle = IsAssignee(conversation, context)
+            && context.Permissions.HasPermission(Permissions.OmnichannelConversationHandle);
+        if (!mayAssign && !assigneeWithHandle)
+        {
+            return OpStatus.Forbidden;
+        }
+
+        bool updated = await _store
+            .SetConversationStateAsync(context.OrganizationId, conversationId, state, ct)
+            .ConfigureAwait(false);
+        if (!updated)
+        {
+            return OpStatus.NotFound;
+        }
+
+        await this.PublishConversationChangedAsync(context.OrganizationId, conversationId, ct).ConfigureAwait(false);
+        return OpStatus.Ok;
+    }
+
+    /// <inheritdoc />
+    public async Task<OpStatus> MarkReadAsync(RequestContext context, Guid conversationId, long upToSeq, CancellationToken ct = default)
+    {
+        OpStatus gate = await this.GateAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
+        if (gate != OpStatus.Ok)
+        {
+            return gate;
+        }
+
+        if (conversationId == Guid.Empty || upToSeq < 0)
+        {
+            return OpStatus.Invalid;
+        }
+
+        long? stored = await _store
+            .MarkConversationReadAsync(context.OrganizationId, conversationId, context.MemberId, upToSeq, ct)
+            .ConfigureAwait(false);
+        return stored is null ? OpStatus.NotFound : OpStatus.Ok;
+    }
+
+    private static OmniAppendMessageResult Failed(OpStatus status) => new(status, Guid.Empty, 0, 0);
+
+    private static int ClampPage(int limit) => limit <= 0 ? DefaultPageSize : Math.Min(limit, MaxPageSize);
+
+    private static bool IsAssignee(OmniConversationRecord conversation, RequestContext context)
+    {
+        for (int i = 0; i < conversation.AssigneeMemberIds.Count; i++)
+        {
+            if (conversation.AssigneeMemberIds[i] == context.MemberId.Value)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private async Task<OpStatus> GateAsync(RequestContext context, string permission, CancellationToken ct)
+    {
+        MemberRecord? caller = await OrganizationMemberValidator
+            .GetActiveCallerAsync(_memberDirectory, context, ct)
+            .ConfigureAwait(false);
+        if (caller is null)
+        {
+            return OpStatus.Unauthorized;
+        }
+
+        return context.Permissions.HasPermission(permission) ? OpStatus.Ok : OpStatus.Forbidden;
+    }
+
+    private async Task<OpStatus> QueueAccountCommandAsync(
+        RequestContext context,
+        Guid channelAccountId,
+        ConnectorCommandKind kind,
+        CancellationToken ct)
+    {
+        OpStatus gate = await this.GateAsync(context, Permissions.OmnichannelChannelAccountManage, ct).ConfigureAwait(false);
+        if (gate != OpStatus.Ok)
+        {
+            return gate;
+        }
+
+        ChannelAccountRecord? account = channelAccountId == Guid.Empty
+            ? null
+            : await _store.GetChannelAccountAsync(context.OrganizationId, channelAccountId, ct).ConfigureAwait(false);
+        if (account is null)
+        {
+            return OpStatus.NotFound;
+        }
+
+        _ = await _store.CreateConnectorCommandAsync(
+            new ConnectorCommandRecord
+            {
+                OrganizationId = context.OrganizationId,
+                Id = Guid.CreateVersion7(),
+                ChannelKind = account.Kind,
+                ChannelAccountId = account.Id,
+                Kind = kind,
+                State = ConnectorCommandState.Pending,
+                RequestedByMemberId = context.MemberId,
+                ExpiresAt = _time.GetUtcNow().Add(s_qrLoginLifetime),
+            },
+            ct).ConfigureAwait(false);
+        return OpStatus.Ok;
+    }
+
+    private async Task<OmniAppendMessageResult> FinishAppendAsync(
+        RequestContext context,
+        Guid conversationId,
+        AppendOutboundResult? appended,
+        CancellationToken ct)
+    {
+        if (appended is not { } result)
+        {
+            return Failed(OpStatus.NotFound);
+        }
+
+        OmniMessageRecord? message = await _store
+            .GetMessageBySeqAsync(context.OrganizationId, conversationId, result.Seq, ct)
+            .ConfigureAwait(false);
+        if (message is null)
+        {
+            return Failed(OpStatus.Fault);
+        }
+
+        _logger.ReplyQueued(context.OrganizationId.Value, conversationId, result.Seq, result.Created);
+
+        // Commit first, fan out second, and only when this call created the row (exactly-once effects).
+        if (result.Created)
+        {
+            await this.PublishMessageAsync(context.OrganizationId, message, ct).ConfigureAwait(false);
+            await this.PublishConversationChangedAsync(context.OrganizationId, conversationId, ct).ConfigureAwait(false);
+        }
+
+        return new OmniAppendMessageResult(OpStatus.Ok, message.Id, message.Seq, message.CreatedAt.ToUnixTimeMilliseconds());
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Realtime push is best-effort; clients converge through the sync operations.")]
+    private async Task PublishMessageAsync(OrganizationId organizationId, OmniMessageRecord message, CancellationToken ct)
+    {
+        try
+        {
+            await _realtime.PublishOmniMessageAsync(organizationId, message, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _logger.RealtimePublishFailed(ex, organizationId.Value, message.ConversationId);
+        }
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Realtime push is best-effort; clients converge through the sync operations.")]
+    private async Task PublishConversationChangedAsync(OrganizationId organizationId, Guid conversationId, CancellationToken ct)
+    {
+        try
+        {
+            OmniConversationSummary? summary = await _store
+                .GetConversationSummaryAsync(organizationId, MemberId.Empty, conversationId, ct)
+                .ConfigureAwait(false);
+            if (summary is not null)
+            {
+                await _realtime.PublishOmniConversationChangedAsync(organizationId, summary, ct).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _logger.RealtimePublishFailed(ex, organizationId.Value, conversationId);
+        }
+    }
+}

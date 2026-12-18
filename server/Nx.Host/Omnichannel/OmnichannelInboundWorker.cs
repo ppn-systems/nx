@@ -1,0 +1,248 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+using Nx.Abstractions.Omnichannel;
+using Nx.Abstractions.Persistence;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Omnichannel;
+
+namespace Nx.Host.Omnichannel;
+
+/// <summary>
+/// Turns <c>omni_inbound_event</c> rows into conversations and messages and pushes them to agents.
+/// Wakes on <c>nx_omni_inbound</c> notifications and a periodic fallback sweep. Effects (realtime pushes) run only
+/// when the insert actually created the message, and only after the transaction committed.
+/// </summary>
+internal sealed class OmnichannelInboundWorker : IDisposable
+{
+    /// <summary>The PostgreSQL notification channel written by the inbound-event insert trigger.</summary>
+    public const string InboundChannel = "nx_omni_inbound";
+
+    private const int ClaimBatchSize = 50;
+
+    private readonly IOmnichannelStore _store;
+    private readonly IPostgresNotificationListener _listener;
+    private readonly IOmnichannelRealtimeNotifier _realtime;
+    private readonly TimeProvider _time;
+    private readonly TimeSpan _sweepInterval;
+    private readonly ILogger _logger;
+    private readonly SemaphoreSlim _gate = new(1, 1);
+
+    /// <summary>Initializes a new <see cref="OmnichannelInboundWorker"/>.</summary>
+    public OmnichannelInboundWorker(
+        IOmnichannelStore store,
+        IPostgresNotificationListener listener,
+        IOmnichannelRealtimeNotifier realtime,
+        TimeProvider time,
+        TimeSpan sweepInterval,
+        ILogger logger)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(listener);
+        ArgumentNullException.ThrowIfNull(realtime);
+        ArgumentNullException.ThrowIfNull(time);
+        ArgumentNullException.ThrowIfNull(logger);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(sweepInterval, TimeSpan.Zero);
+
+        _store = store;
+        _listener = listener;
+        _realtime = realtime;
+        _time = time;
+        _sweepInterval = sweepInterval;
+        _logger = logger;
+    }
+
+    /// <summary>Runs until <paramref name="ct"/> is cancelled.</summary>
+    public async Task RunAsync(CancellationToken ct)
+    {
+        Task listen = _listener.RunAsync([InboundChannel], this.OnNotificationAsync, this.SweepAsync, ct);
+        Task periodic = this.PeriodicSweepAsync(ct);
+        try
+        {
+            await Task.WhenAll(listen, periodic).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // Shutdown requested.
+        }
+    }
+
+    /// <summary>Processes the pending events of every organization.</summary>
+    public async Task SweepAsync(CancellationToken ct)
+    {
+        IReadOnlyList<OrganizationId> organizations = await _store.ListOrganizationIdsAsync(ct).ConfigureAwait(false);
+        for (int i = 0; i < organizations.Count; i++)
+        {
+            _ = await this.ProcessOrganizationAsync(organizations[i], ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <inheritdoc />
+    public void Dispose() => _gate.Dispose();
+
+    /// <summary>Claims and processes pending events of one organization until a batch makes no progress.</summary>
+    /// <returns>The number of messages created.</returns>
+    public async Task<int> ProcessOrganizationAsync(OrganizationId organizationId, CancellationToken ct)
+    {
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            int created = 0;
+            while (true)
+            {
+                IReadOnlyList<InboundEventRecord> batch = await _store
+                    .ClaimInboundEventsAsync(organizationId, ClaimBatchSize, ct)
+                    .ConfigureAwait(false);
+                if (batch.Count == 0)
+                {
+                    break;
+                }
+
+                int succeeded = 0;
+                for (int i = 0; i < batch.Count; i++)
+                {
+                    ProcessOutcome outcome = await this.ProcessEventAsync(organizationId, batch[i], ct).ConfigureAwait(false);
+                    if (outcome != ProcessOutcome.Failed)
+                    {
+                        succeeded++;
+                    }
+
+                    if (outcome == ProcessOutcome.Created)
+                    {
+                        created++;
+                    }
+                }
+
+                _logger.InboundBatch(organizationId.Value, succeeded, created);
+                if (succeeded == 0)
+                {
+                    // Failed events were released for retry; the next notification or sweep picks them up again.
+                    break;
+                }
+            }
+
+            return created;
+        }
+        finally
+        {
+            _ = _gate.Release();
+        }
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "A poisonous event must be recorded and retried without stopping the worker.")]
+    private async Task<ProcessOutcome> ProcessEventAsync(OrganizationId organizationId, InboundEventRecord inbound, CancellationToken ct)
+    {
+        InboundMessageInput? input = ZaloInboundTranslator.TryTranslate(inbound, _time, out string error);
+        if (input is null)
+        {
+            await this.FailAsync(organizationId, inbound, error, ct).ConfigureAwait(false);
+            return ProcessOutcome.Failed;
+        }
+
+        ApplyInboundResult result;
+        try
+        {
+            result = await _store.ApplyInboundMessageAsync(organizationId, input, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
+        {
+            await this.FailAsync(organizationId, inbound, ex.GetType().Name, ct).ConfigureAwait(false);
+            return ProcessOutcome.Failed;
+        }
+
+        // The row is committed; mark the event processed before fanning out so a push failure never replays the apply.
+        await _store.MarkInboundEventProcessedAsync(organizationId, inbound.Id, ct).ConfigureAwait(false);
+        if (!result.Created)
+        {
+            return ProcessOutcome.Replayed;
+        }
+
+        await this.PublishAsync(organizationId, result, ct).ConfigureAwait(false);
+        return ProcessOutcome.Created;
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Realtime push is best-effort; clients converge through the sync operations.")]
+    private async Task PublishAsync(OrganizationId organizationId, ApplyInboundResult result, CancellationToken ct)
+    {
+        try
+        {
+            OmniMessageRecord? message = await _store
+                .GetMessageBySeqAsync(organizationId, result.ConversationId, result.Seq, ct)
+                .ConfigureAwait(false);
+            if (message is not null)
+            {
+                await _realtime.PublishOmniMessageAsync(organizationId, message, ct).ConfigureAwait(false);
+            }
+
+            OmniConversationSummary? summary = await _store
+                .GetConversationSummaryAsync(organizationId, MemberId.Empty, result.ConversationId, ct)
+                .ConfigureAwait(false);
+            if (summary is not null)
+            {
+                await _realtime.PublishOmniConversationChangedAsync(organizationId, summary, ct).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
+        {
+            _logger.RelayFailed(ex, "inbound_publish");
+        }
+    }
+
+    private async Task FailAsync(OrganizationId organizationId, InboundEventRecord inbound, string reason, CancellationToken ct)
+    {
+        _logger.InboundEventFailed(organizationId.Value, inbound.Id, inbound.Attempts, reason);
+        await _store.MarkInboundEventFailedAsync(organizationId, inbound.Id, reason, ct).ConfigureAwait(false);
+    }
+
+    // Payloads are "<organization>:<event>" routing hints; the sweep logic re-reads the tables.
+    private async Task OnNotificationAsync(string channel, string payload, CancellationToken ct)
+    {
+        _ = channel;
+        int separator = payload.IndexOf(':', StringComparison.Ordinal);
+        string organization = separator < 0 ? payload : payload[..separator];
+        if (Guid.TryParse(organization, CultureInfo.InvariantCulture, out Guid organizationGuid))
+        {
+            _ = await this.ProcessOrganizationAsync(new OrganizationId(organizationGuid), ct).ConfigureAwait(false);
+        }
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "A failing sweep must not stop the periodic loop.")]
+    private async Task PeriodicSweepAsync(CancellationToken ct)
+    {
+        using PeriodicTimer timer = new(_sweepInterval, _time);
+        while (await timer.WaitForNextTickAsync(ct).ConfigureAwait(false))
+        {
+            try
+            {
+                await this.SweepAsync(ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
+            {
+                _logger.SweepFailed(ex);
+            }
+        }
+    }
+
+    private enum ProcessOutcome
+    {
+        Created,
+        Replayed,
+        Failed,
+    }
+}

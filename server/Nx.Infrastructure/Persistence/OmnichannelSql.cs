@@ -119,6 +119,7 @@ internal static class OmnichannelSql
               FROM omni_inbound_event AS c
               WHERE c.organization_id = $1
                 AND c.processed_at IS NULL
+                AND c.attempts < 5
                 AND (c.claimed_at IS NULL OR c.claimed_at < now() - interval '5 minutes')
               ORDER BY c.received_at, c.id
               LIMIT $2
@@ -341,6 +342,74 @@ internal static class OmnichannelSql
         WHERE organization_id = $1 AND conversation_id = $2 AND seq > $3
         ORDER BY seq
         LIMIT $4;
+        """;
+
+    // ---- Member inbox, read position, assignment, state (migration 0004) ----
+
+    private const string SummarySelect = """
+        SELECT c.organization_id, c.id, c.channel_account_id, c.contact_id, c.provider_thread_id, c.state, c.last_seq,
+               c.last_message_at, c.last_inbound_at, c.assignee_member_ids, c.created_at, c.updated_at,
+               ct.display_name, ct.avatar_object_id,
+               COALESCE(r.last_read_seq, 0),
+               (SELECT COUNT(*)::int
+                FROM omni_message AS um
+                WHERE um.organization_id = c.organization_id
+                  AND um.conversation_id = c.id
+                  AND um.direction = 1
+                  AND um.seq > COALESCE(r.last_read_seq, 0)),
+               COALESCE((SELECT left(pm.body, 120)
+                         FROM omni_message AS pm
+                         WHERE pm.organization_id = c.organization_id
+                           AND pm.conversation_id = c.id
+                           AND pm.direction <> 3
+                         ORDER BY pm.seq DESC
+                         LIMIT 1), '')
+        FROM omni_conversation AS c
+        JOIN omni_contact AS ct
+          ON ct.organization_id = c.organization_id AND ct.id = c.contact_id
+        LEFT JOIN omni_conversation_read AS r
+          ON r.organization_id = c.organization_id AND r.conversation_id = c.id AND r.member_id = $2
+        """;
+
+    internal const string ListConversationsForMember = $"""
+        {SummarySelect}
+        WHERE c.organization_id = $1
+        ORDER BY c.last_message_at DESC NULLS LAST, c.id
+        LIMIT $3;
+        """;
+
+    internal const string GetConversationSummary = $"""
+        {SummarySelect}
+        WHERE c.organization_id = $1 AND c.id = $3;
+        """;
+
+    internal const string MarkConversationRead = """
+        INSERT INTO omni_conversation_read (organization_id, conversation_id, member_id, last_read_seq, updated_at)
+        SELECT c.organization_id, c.id, $3, GREATEST(0, LEAST($4, c.last_seq)), now()
+        FROM omni_conversation AS c
+        WHERE c.organization_id = $1 AND c.id = $2
+        ON CONFLICT (organization_id, conversation_id, member_id) DO UPDATE
+            SET last_read_seq = GREATEST(omni_conversation_read.last_read_seq, EXCLUDED.last_read_seq),
+                updated_at = now()
+        RETURNING last_read_seq;
+        """;
+
+    internal const string SetConversationAssignees = """
+        UPDATE omni_conversation
+        SET assignee_member_ids = $3, updated_at = $4
+        WHERE organization_id = $1 AND id = $2;
+        """;
+
+    internal const string SetConversationState = """
+        UPDATE omni_conversation
+        SET state = $3, updated_at = $4
+        WHERE organization_id = $1 AND id = $2;
+        """;
+
+    internal const string GetMessageBySeq = $"""
+        SELECT {MessageColumns}
+        FROM omni_message
+        WHERE organization_id = $1 AND conversation_id = $2 AND seq = $3;
         """;
 
     // ---- Connector commands ----
