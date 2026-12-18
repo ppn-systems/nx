@@ -499,6 +499,7 @@
                                                            Foreground="{DynamicResource Nx.Accent}" />
                                             </Button>
                                             <Button Grid.Column="2"
+                                                    IsVisible="{Binding CanAssignActiveOmnichannelRoom}"
                                                     Padding="9,4"
                                                     CornerRadius="6"
                                                     Background="{DynamicResource Nx.SurfacePill}">
@@ -579,10 +580,15 @@
                                                                     </ItemsControl>
                                                                 </ScrollViewer>
 
-                                                                <Border IsVisible="{Binding HasDetailsAssignee}"
-                                                                        BorderBrush="{DynamicResource Nx.Border}"
+                                                                <Border BorderBrush="{DynamicResource Nx.Border}"
                                                                         BorderThickness="0,1,0,0"
                                                                         Padding="0,4,0,0">
+                                                                    <Border.IsVisible>
+                                                                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                                                            <Binding Path="HasDetailsAssignee" />
+                                                                            <Binding Path="CanAssignActiveOmnichannelRoom" />
+                                                                        </MultiBinding>
+                                                                    </Border.IsVisible>
                                                                     <Button Command="{Binding UnassignAllOmnichannelAgentsCommand}"
                                                                             HorizontalAlignment="Stretch"
                                                                             HorizontalContentAlignment="Left"

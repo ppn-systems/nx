@@ -31,6 +31,13 @@ public interface IOmnichannelWorkspaceSession
     /// <summary>Raised when an omnichannel conversation is created or changed by the server.</summary>
     event Action<ConversationRoomItem>? OmnichannelConversationChanged;
 
+    /// <summary>
+    /// True when the signed-in member is the appointed manager of the channel account. Answers from the session's
+    /// state without a network call; false for an empty or unknown id. Defaults to false (fail closed) so a session
+    /// that has no channel accounts needs no implementation.
+    /// </summary>
+    bool IsChannelAccountManager(Guid channelAccountId) => false;
+
     /// <summary>Raised when the channel accounts that need a manager's attention changed.</summary>
     event Action<IReadOnlyList<ChannelAccountNoticeItem>>? ChannelAccountNoticesChanged;
 

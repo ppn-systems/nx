@@ -46,7 +46,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     private readonly IDisposable _channelContactSub;
     private readonly IDisposable _permissionsSub;
     private readonly IDisposable _channelAccountsSub;
-    private readonly ConcurrentDictionary<Guid, (ChannelKind Kind, string DisplayName, ChannelAccountState State)> _channelAccounts = new();
+    private readonly ConcurrentDictionary<Guid, (ChannelKind Kind, string DisplayName, ChannelAccountState State, Guid ManagerMemberId)> _channelAccounts = new();
     private volatile bool _callerCanManageChannelAccounts;
     private readonly ConcurrentDictionary<Guid, ConversationRoomItem> _channelRooms = new();
     private readonly PushRegistrationCoordinator? _push;

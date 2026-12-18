@@ -286,4 +286,21 @@
   <data name="Channels_Col_Actions" xml:space="preserve"><value>Thao tác</value></data>
   <data name="Channels_LastConnected" xml:space="preserve"><value>Kết nối gần nhất: {0}</value></data>
   <data name="Channels_Login_AccountMismatch" xml:space="preserve"><value>Bạn đã quét bằng một tài khoản Zalo khác với tài khoản cần đăng nhập lại. Hãy dùng đúng tài khoản và thử lại.</value></data>
+  <data name="Channels_Manager_None" xml:space="preserve"><value>Chưa có người quản lý</value></data>
+  <data name="Channels_Manager_Unknown" xml:space="preserve"><value>Nhân viên không còn hoạt động</value></data>
+  <data name="Channels_Manager_Appoint" xml:space="preserve"><value>Chỉ định</value></data>
+  <data name="Channels_Manager_Change" xml:space="preserve"><value>Đổi</value></data>
+  <data name="Channels_Manager_Title" xml:space="preserve"><value>Người quản lý — {0}</value></data>
+  <data name="Channels_Manager_Help" xml:space="preserve"><value>Người này được phân lại hội thoại của tài khoản này cho nhân viên khác. Mọi người có quyền xem vẫn thấy toàn bộ hội thoại.</value></data>
+  <data name="Channels_Manager_Search" xml:space="preserve"><value>Tìm nhân viên</value></data>
+  <data name="Channels_Manager_Current" xml:space="preserve"><value>Hiện tại</value></data>
+  <data name="Channels_Manager_Remove" xml:space="preserve"><value>Gỡ người quản lý</value></data>
+  <data name="Channels_Manager_Saved" xml:space="preserve"><value>Đã chỉ định người quản lý.</value></data>
+  <data name="Channels_Manager_Removed" xml:space="preserve"><value>Đã gỡ người quản lý.</value></data>
+  <data name="Channels_Manager_MembersUnavailable" xml:space="preserve"><value>Không tải được danh sách nhân viên.</value></data>
+  <data name="Channels_Manager_NoMatch" xml:space="preserve"><value>Không có nhân viên phù hợp.</value></data>
+  <data name="Audit_Name_17" xml:space="preserve"><value>Đã chỉ định người quản lý tài khoản kênh</value></data>
+  <data name="Audit_Name_18" xml:space="preserve"><value>Đã gỡ người quản lý tài khoản kênh</value></data>
+  <data name="Audit_Sentence_17" xml:space="preserve"><value>đã chỉ định {0} làm người quản lý một tài khoản kênh</value></data>
+  <data name="Audit_Sentence_18" xml:space="preserve"><value>đã gỡ {0} khỏi vai trò quản lý một tài khoản kênh</value></data>
 </root>

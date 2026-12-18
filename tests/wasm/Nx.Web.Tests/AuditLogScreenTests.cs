@@ -158,6 +158,16 @@ public sealed class AuditLogScreenTests
     }
 
     [Fact]
+    public void AuditDetail_ChannelAccountIdKey_IsNotRendered()
+    {
+        AuditDetailItem[] items = AuditDetail.Parse("{\"channelAccountId\":\"0b8f3f0e-1111-2222-3333-444455556666\",\"slug\":\"x\"}");
+
+        AuditDetailItem only = Assert.Single(items);
+        Assert.Equal("slug", only.Key);
+        Assert.Empty(AuditDetail.Parse("{\"channelAccountId\":\"0b8f3f0e-1111-2222-3333-444455556666\"}"));
+    }
+
+    [Fact]
     public async Task ApplyAsync_ExtremeDate_ShowsInvalidAndSendsNothing()
     {
         (AuditLogScreen screen, IIdentitySocketClient client) = Create([], false);
