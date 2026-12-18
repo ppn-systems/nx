@@ -112,11 +112,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: android
-            os: ubuntu-latest
-          - name: ios
-            os: macos-latest
+        # The iOS leg is off until macOS runners are available: it is only in the matrix on manual dispatch, so
+        # push/PR runs never queue for a macOS runner.
+        include: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '[{"name":"android","os":"ubuntu-latest"},{"name":"ios","os":"macos-latest"}]' || '[{"name":"android","os":"ubuntu-latest"}]') }}
 
     steps:
       - uses: actions/checkout@v7

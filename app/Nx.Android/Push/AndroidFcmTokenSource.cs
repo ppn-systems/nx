@@ -55,11 +55,13 @@ public sealed class AndroidFcmTokenSource : IPushTokenSource
                 return null;
             }
 
-            // Firebase Messaging 26: register() returns Task<Void> (it carries no token) and getToken() is obsolete, so the
-            // registration token cannot be read without a deprecated call. Register, and report no token until a
-            // non-obsolete token source is chosen (see the blocked issue for prompt 34).
-            _ = await FirebaseMessaging.Instance.Register().AsAsync<Java.Lang.Object>().ConfigureAwait(false);
-            return null;
+            // Binding 126.0.2 marks GetToken() obsolete with no successor that returns the registration token:
+            // Register() returns no token and OnRegistered only yields an installation id. Scoped, single suppression.
+#pragma warning disable CS0618
+            Java.Lang.Object? result = await FirebaseMessaging.Instance.GetToken().AsAsync<Java.Lang.Object>().ConfigureAwait(false);
+#pragma warning restore CS0618
+            string? token = result?.ToString();
+            return string.IsNullOrWhiteSpace(token) ? null : token;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

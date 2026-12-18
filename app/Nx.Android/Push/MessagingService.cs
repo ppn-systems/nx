@@ -41,6 +41,22 @@ public sealed class MessagingService : FirebaseMessagingService
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Binding 126.0.2 marks <c>OnNewToken</c> obsolete with no successor that delivers the rotated registration token
+    /// (<c>OnRegistered</c> only yields an installation id), so it is still the only way to learn a rotated token.
+    /// </remarks>
+#pragma warning disable CS0672
+    public override void OnNewToken(string token)
+#pragma warning restore CS0672
+    {
+        ArgumentNullException.ThrowIfNull(token);
+#pragma warning disable CS0618
+        base.OnNewToken(token);
+#pragma warning restore CS0618
+        AndroidFcmTokenSource.NotifyTokenChanged(token);
+    }
+
+    /// <inheritdoc />
     public override void OnMessageReceived(RemoteMessage message)
     {
         ArgumentNullException.ThrowIfNull(message);
