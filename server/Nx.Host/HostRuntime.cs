@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Nalix.Hosting;
 using Nalix.Network.Connections;
 using Nalix.Runtime.Groups;
+using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Realtime;
 using Nx.Handlers.Session;
 
@@ -25,6 +26,8 @@ internal sealed class HostRuntime : IAsyncDisposable
     public required ConnectionRegistry ConnectionRegistry { get; init; }
 
     public required IRealtimePublisher RealtimePublisher { get; init; }
+
+    public required IOmnichannelRealtimeNotifier OmnichannelNotifier { get; init; }
 
     public async ValueTask DisposeAsync()
     {

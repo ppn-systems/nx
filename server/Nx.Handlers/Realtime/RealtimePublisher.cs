@@ -10,20 +10,23 @@ using System.Threading.Tasks;
 using Nalix.Abstractions.Networking;
 using Nalix.Codec.Pooling;
 using Nalix.Runtime.Extensions;
+using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Realtime;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Chat.S2C;
 using Nx.Contracts.Identity;
 using Nx.Contracts.Identity.S2C;
+using Nx.Contracts.Omnichannel.S2C;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
+using Nx.Domain.Omnichannel;
 using Nx.Handlers.Internal;
 using Nx.Handlers.Session;
 
 namespace Nx.Handlers.Realtime;
 
-internal sealed class RealtimePublisher : IRealtimePublisher, IAsyncDisposable
+internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealtimeNotifier, IAsyncDisposable
 {
     private readonly IConnectionHub _hub;
     private readonly IConnectionBroadcaster _broadcaster;
@@ -62,6 +65,13 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IAsyncDisposable
         await _groups.MapToUserAsync(memberId.Value.ToString("N"), connection, ct).ConfigureAwait(false);
         await _groups.AddToGroupAsync(FormatOrganizationGroup(organizationId), connection, ct).ConfigureAwait(false);
         await _groups.AddToGroupAsync(FormatMemberGroup(organizationId, memberId), connection, ct).ConfigureAwait(false);
+
+        if (_registry.TryGetPrincipal(connection.ConnectionId, out AuthenticatedPrincipal? principal)
+            && principal is not null
+            && principal.Permissions.HasPermission(Permissions.OmnichannelConversationRead))
+        {
+            await _groups.AddToGroupAsync(FormatOmnichannelGroup(organizationId), connection, ct).ConfigureAwait(false);
+        }
     }
 
     public async Task JoinRoomGroupsAsync(
@@ -297,6 +307,15 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IAsyncDisposable
 
             try
             {
+                if (permissions.HasPermission(Permissions.OmnichannelConversationRead))
+                {
+                    await _groups.AddToGroupAsync(FormatOmnichannelGroup(organizationId), connection, ct).ConfigureAwait(false);
+                }
+                else
+                {
+                    await _groups.RemoveFromGroupAsync(FormatOmnichannelGroup(organizationId), connection, ct).ConfigureAwait(false);
+                }
+
                 using PacketScope<MemberPermissionsChanged> lease = PacketFactory<MemberPermissionsChanged>.Acquire();
                 lease.Value.RoleSlugs = roleSlugs;
                 lease.Value.EffectivePermissions = effectivePermissions;
@@ -306,6 +325,122 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IAsyncDisposable
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
                 // Best-effort permission push.
+            }
+        }
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Best-effort omnichannel push; clients converge via SyncOmniConversations/SyncOmniConversation.")]
+    public async Task PublishOmniMessageAsync(
+        OrganizationId organizationId,
+        OmniMessageRecord message,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+
+        try
+        {
+            using PacketScope<OmniMessageEvent> lease = PacketFactory<OmniMessageEvent>.Acquire();
+            lease.Value.Message = OmnichannelWireMapper.ToWire(message);
+            await _broadcaster
+                .MulticastAsync(_groups, FormatOmnichannelGroup(organizationId), lease.Value, true, ct)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Best-effort realtime notification.
+        }
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Best-effort omnichannel push; clients converge via SyncOmniConversations.")]
+    public async Task PublishOmniConversationChangedAsync(
+        OrganizationId organizationId,
+        OmniConversationSummary conversation,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(conversation);
+
+        try
+        {
+            using PacketScope<OmniConversationChangedEvent> lease = PacketFactory<OmniConversationChangedEvent>.Acquire();
+            lease.Value.Conversation = OmnichannelWireMapper.ToWire(conversation);
+            await _broadcaster
+                .MulticastAsync(_groups, FormatOmnichannelGroup(organizationId), lease.Value, true, ct)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Best-effort realtime notification.
+        }
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Best-effort omnichannel push; clients converge via ListChannelAccounts.")]
+    public async Task PublishChannelAccountStatusChangedAsync(
+        OrganizationId organizationId,
+        ChannelAccountRecord account,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+
+        try
+        {
+            using PacketScope<ChannelAccountStatusChangedEvent> lease = PacketFactory<ChannelAccountStatusChangedEvent>.Acquire();
+            lease.Value.Account = OmnichannelWireMapper.ToWire(account);
+            await _broadcaster
+                .MulticastAsync(_groups, FormatOmnichannelGroup(organizationId), lease.Value, true, ct)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Best-effort realtime notification.
+        }
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Best-effort QR progress push; the requester can restart the login.")]
+    public async Task PublishZaloQrLoginUpdatedAsync(
+        OrganizationId organizationId,
+        MemberId requestedByMemberId,
+        ZaloQrLoginUpdate update,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(update);
+
+        // QR images are credentials-in-waiting: deliver only to the requesting member's own connections.
+        IReadOnlyList<IConnection> connections = _registry.FindConnectionsByMember(organizationId, requestedByMemberId);
+        for (int i = 0; i < connections.Count; i++)
+        {
+            IConnection connection = connections[i];
+            if (connection.IsDisposed)
+            {
+                continue;
+            }
+
+            try
+            {
+                using PacketScope<ZaloQrLoginUpdatedEvent> lease = PacketFactory<ZaloQrLoginUpdatedEvent>.Acquire();
+                ZaloQrLoginUpdatedEvent packet = lease.Value;
+                packet.LoginId = update.LoginId;
+                packet.Status = OmnichannelWireMapper.ToWireQrStatus(update.Progress);
+                packet.QrImagePngBase64 = update.QrImagePngBase64 ?? string.Empty;
+                packet.ExpiresAtUnixMs = update.ExpiresAtUnixMs;
+                packet.ChannelAccountId = update.ChannelAccountId;
+                packet.DisplayName = update.DisplayName ?? string.Empty;
+                await connection.SendAsync(packet, true, ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                // Best-effort push to one connection.
             }
         }
     }
@@ -399,6 +534,9 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IAsyncDisposable
 
     private static string FormatOrganizationGroup(OrganizationId organizationId)
         => string.Concat("o:", organizationId.Value.ToString("N"));
+
+    private static string FormatOmnichannelGroup(OrganizationId organizationId)
+        => string.Concat("omni:", organizationId.Value.ToString("N"));
 
     private static string FormatMemberGroup(OrganizationId organizationId, MemberId memberId)
         => string.Concat("m:", organizationId.Value.ToString("N"), ":", memberId.Value.ToString("N"));

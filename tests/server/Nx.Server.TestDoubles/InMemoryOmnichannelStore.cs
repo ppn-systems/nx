@@ -26,6 +26,7 @@ public sealed class InMemoryOmnichannelStore : IOmnichannelStore
     private readonly Dictionary<(OrganizationId OrgId, Guid ConversationId, MemberId MemberId), long> _reads = [];
     private readonly Dictionary<(OrganizationId OrgId, Guid Id), ConnectorCommandRecord> _commands = [];
     private readonly List<OutboundJobRecord> _jobs = [];
+    private readonly List<(InboundEventRecord Event, bool Processed)> _inboundEvents = [];
 
     /// <summary>Gets a snapshot of every outbound job created through the store.</summary>
     public IReadOnlyList<OutboundJobRecord> OutboundJobs
@@ -180,19 +181,129 @@ public sealed class InMemoryOmnichannelStore : IOmnichannelStore
         string providerEventKey,
         string payloadJson,
         CancellationToken ct = default)
-        => throw new NotSupportedException("Connector-only operation.");
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            foreach ((InboundEventRecord existing, _) in _inboundEvents)
+            {
+                if (existing.OrganizationId == organizationId
+                    && existing.ChannelAccountId == channelAccountId
+                    && string.Equals(existing.ProviderEventKey, providerEventKey, StringComparison.Ordinal))
+                {
+                    return Task.FromResult(false);
+                }
+            }
+
+            _inboundEvents.Add((
+                new InboundEventRecord
+                {
+                    OrganizationId = organizationId,
+                    Id = Guid.CreateVersion7(),
+                    ChannelAccountId = channelAccountId,
+                    ProviderEventKey = providerEventKey,
+                    PayloadJson = payloadJson,
+                },
+                false));
+            return Task.FromResult(true);
+        }
+    }
 
     public Task<IReadOnlyList<InboundEventRecord>> ClaimInboundEventsAsync(OrganizationId organizationId, int limit, CancellationToken ct = default)
-        => throw new NotSupportedException("Covered by the PostgreSQL integration tests.");
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            IReadOnlyList<InboundEventRecord> claimed =
+            [
+                .. _inboundEvents
+                    .Where(e => !e.Processed && e.Event.OrganizationId == organizationId)
+                    .Select(static e => e.Event)
+                    .Take(limit),
+            ];
+            return Task.FromResult(claimed);
+        }
+    }
 
     public Task MarkInboundEventProcessedAsync(OrganizationId organizationId, Guid eventId, CancellationToken ct = default)
-        => throw new NotSupportedException("Covered by the PostgreSQL integration tests.");
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            for (int i = 0; i < _inboundEvents.Count; i++)
+            {
+                if (_inboundEvents[i].Event.OrganizationId == organizationId && _inboundEvents[i].Event.Id == eventId)
+                {
+                    _inboundEvents[i] = (_inboundEvents[i].Event, true);
+                }
+            }
+        }
+
+        return Task.CompletedTask;
+    }
 
     public Task MarkInboundEventFailedAsync(OrganizationId organizationId, Guid eventId, string errorMessage, CancellationToken ct = default)
-        => throw new NotSupportedException("Covered by the PostgreSQL integration tests.");
+        => this.MarkInboundEventProcessedAsync(organizationId, eventId, ct);
 
     public Task<ApplyInboundResult> ApplyInboundMessageAsync(OrganizationId organizationId, InboundMessageInput input, CancellationToken ct = default)
-        => throw new NotSupportedException("Covered by the PostgreSQL integration tests.");
+    {
+        _ = ct;
+        ArgumentNullException.ThrowIfNull(input);
+        lock (_gate)
+        {
+            OmniConversationRecord? conversation = _conversations.Values.FirstOrDefault(c =>
+                c.OrganizationId == organizationId
+                && c.ChannelAccountId == input.ChannelAccountId
+                && string.Equals(c.ProviderThreadId, input.ProviderThreadId, StringComparison.Ordinal));
+            if (conversation is null)
+            {
+                conversation = new OmniConversationRecord
+                {
+                    OrganizationId = organizationId,
+                    Id = Guid.CreateVersion7(),
+                    ChannelAccountId = input.ChannelAccountId,
+                    ContactId = Guid.CreateVersion7(),
+                    ProviderThreadId = input.ProviderThreadId,
+                    State = ConversationState.Open,
+                    CreatedAt = input.SentAt,
+                    UpdatedAt = input.SentAt,
+                };
+                _conversations[(organizationId, conversation.Id)] = conversation;
+                _contactNames[(organizationId, conversation.ContactId)] = input.DisplayName;
+                _messages[(organizationId, conversation.Id)] = [];
+            }
+
+            List<OmniMessageRecord> list = _messages[(organizationId, conversation.Id)];
+            OmniMessageRecord? duplicate = list.FirstOrDefault(m =>
+                string.Equals(m.ProviderMessageId, input.ProviderMessageId, StringComparison.Ordinal));
+            if (duplicate is not null)
+            {
+                return Task.FromResult(new ApplyInboundResult(false, conversation.Id, duplicate.Seq, duplicate.Id));
+            }
+
+            long seq = conversation.LastSeq + 1;
+            OmniMessageRecord message = new()
+            {
+                OrganizationId = organizationId,
+                ConversationId = conversation.Id,
+                Seq = seq,
+                Id = Guid.CreateVersion7(),
+                Direction = OmniMessageDirection.Inbound,
+                ProviderMessageId = input.ProviderMessageId,
+                Body = input.Body,
+                DeliveryState = OmniDeliveryState.None,
+                CreatedAt = input.SentAt,
+            };
+            list.Add(message);
+            _conversations[(organizationId, conversation.Id)] = conversation with
+            {
+                LastSeq = seq,
+                LastMessageAt = input.SentAt,
+                LastInboundAt = input.SentAt,
+            };
+            return Task.FromResult(new ApplyInboundResult(true, conversation.Id, seq, message.Id));
+        }
+    }
 
     public Task<AppendOutboundResult?> AppendOutboundMessageAsync(
         OrganizationId organizationId,

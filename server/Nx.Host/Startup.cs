@@ -12,11 +12,13 @@ using Nalix.Runtime.Handlers;
 using Nalix.Runtime.Middleware.Standard;
 using Nx.Abstractions.Chat;
 using Nx.Abstractions.Identity;
+using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Realtime;
 using Nx.Abstractions.Storage;
 using Nx.Handlers.Chat;
 using Nx.Handlers.Identity;
 using Nx.Handlers.Middleware;
+using Nx.Handlers.Omnichannel;
 using Nx.Handlers.Protocol;
 using Nx.Handlers.Realtime;
 using Nx.Handlers.Session;
@@ -37,7 +39,8 @@ internal static class Startup
         Func<IRealtimePublisher, (IIdentitySessionService Service, IOrganizationRbacService RbacService, Action<ulong>? OnConnectionRemoved)>? identityFactory = null,
         Action<INetworkApplicationBuilder>? configureExtraHandlers = null,
         Func<IRealtimePublisher, IChatRoomService>? chatFactory = null,
-        IStorageService? storageService = null)
+        IStorageService? storageService = null,
+        Func<IOmnichannelRealtimeNotifier, IOmnichannelService>? omnichannelFactory = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(logger);
@@ -58,6 +61,7 @@ internal static class Startup
         }
 
         IChatRoomService? chatService = chatFactory is not null ? chatFactory(realtimePublisher) : null;
+        IOmnichannelService? omnichannelService = omnichannelFactory is not null ? omnichannelFactory(realtimePublisher) : null;
 
         NetworkApplication app = BuildCore(
             options,
@@ -68,6 +72,7 @@ internal static class Startup
             rbacService,
             chatService,
             storageService,
+            omnichannelService,
             realtimePublisher,
             configureExtraHandlers);
 
@@ -78,6 +83,7 @@ internal static class Startup
             GroupObserver = groupObserver,
             ConnectionRegistry = registry,
             RealtimePublisher = realtimePublisher,
+            OmnichannelNotifier = realtimePublisher,
         };
     }
 
@@ -90,6 +96,7 @@ internal static class Startup
         IOrganizationRbacService? rbacService,
         IChatRoomService? chatService,
         IStorageService? storageService,
+        IOmnichannelService? omnichannelService,
         RealtimePublisher? realtimePublisher,
         Action<INetworkApplicationBuilder>? configureExtraHandlers)
     {
@@ -130,6 +137,11 @@ internal static class Startup
         if (storageService is not null)
         {
             _ = builder.MapHandlers(() => new StorageHandlers(storageService, registry));
+        }
+
+        if (omnichannelService is not null)
+        {
+            _ = builder.MapHandlers(() => new OmnichannelHandlers(omnichannelService, registry));
         }
 
         configureExtraHandlers?.Invoke(builder);
