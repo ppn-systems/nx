@@ -61,7 +61,11 @@ public sealed class AuditLogHandlers
             return;
         }
 
-        AuditLogQuery query = IdentityWireMapper.ToAuditLogQuery(packet);
+        if (!IdentityWireMapper.TryToAuditLogQuery(packet, out AuditLogQuery query))
+        {
+            await SendReplyAsync(sender, OpStatus.Invalid, [], false, ct).ConfigureAwait(false);
+            return;
+        }
 
         (OpStatus status, IReadOnlyList<AuditLogListItem> items, bool hasMore) = await _auditLogService
             .ListAsync(rc, query, ct)

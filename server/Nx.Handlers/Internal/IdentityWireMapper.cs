@@ -60,8 +60,17 @@ internal static class IdentityWireMapper
         return wireRoles;
     }
 
-    public static AuditLogQuery ToAuditLogQuery(ListAuditLog packet)
-        => new()
+    private const long MaxUnixMs = 253_402_300_799_999L; // 9999-12-31T23:59:59.999Z
+
+    public static bool TryToAuditLogQuery(ListAuditLog packet, out AuditLogQuery query)
+    {
+        query = new AuditLogQuery();
+        if (packet.FromUnixMs < 0 || packet.FromUnixMs > MaxUnixMs || packet.ToUnixMs < 0 || packet.ToUnixMs > MaxUnixMs)
+        {
+            return false;
+        }
+
+        query = new AuditLogQuery
         {
             ActorMemberId = packet.ActorMemberId == Guid.Empty ? null : new MemberId(packet.ActorMemberId),
             Action = packet.Action,
@@ -71,6 +80,8 @@ internal static class IdentityWireMapper
             BeforeId = packet.BeforeId == Guid.Empty ? null : packet.BeforeId,
             Limit = packet.Limit,
         };
+        return true;
+    }
 
     public static AuditEntryWire[] ToWireAuditEntries(IReadOnlyList<AuditLogListItem> items)
     {

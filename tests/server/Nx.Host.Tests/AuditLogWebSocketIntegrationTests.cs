@@ -176,6 +176,35 @@ public sealed class AuditLogWebSocketIntegrationTests : IAsyncLifetime
         }
     }
 
+    [Theory]
+    [InlineData(long.MaxValue, 0L)]
+    [InlineData(0L, long.MaxValue)]
+    [InlineData(-1L, 0L)]
+    public async Task ListAuditLog_OutOfRangeTimestamps_ReturnsInvalidWithoutThrowing(long fromUnixMs, long toUnixMs)
+    {
+        SocketSession owner = this.CreateClient();
+        try
+        {
+            Assert.True((await owner.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
+            _ = await owner
+                .SignInWithPasswordAsync("audit-org", "owner@audit.vn", "Owner-Password-123!", Guid.NewGuid(), "Desktop")
+                .ConfigureAwait(true);
+
+            using PacketScope<ListAuditLog> request = PacketFactory<ListAuditLog>.Acquire();
+            request.Value.FromUnixMs = fromUnixMs;
+            request.Value.ToUnixMs = toUnixMs;
+            request.Value.Limit = 10;
+            using ListAuditLogReply reply = await owner.RequestAsync<ListAuditLogReply>(request.Value).ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Invalid, reply.Status);
+            Assert.Empty(reply.Entries);
+        }
+        finally
+        {
+            await owner.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
     private SocketSession CreateClient()
         => new(new SocketSessionOptions
         {
