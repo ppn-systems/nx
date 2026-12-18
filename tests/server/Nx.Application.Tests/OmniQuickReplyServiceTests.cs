@@ -134,6 +134,34 @@ public sealed class OmniQuickReplyServiceTests
     }
 
     [Fact]
+    public async Task Attachments_RejectOmniMediaObjects()
+    {
+        OmniQuickReplyService service = await this.CreateAsync().ConfigureAwait(true);
+        StorageObjectId id = StorageObjectId.NewVersion7();
+        await _storage.CreatePendingObjectAsync(
+            s_org,
+            new StorageObjectRecord
+            {
+                OrganizationId = s_org,
+                Id = id,
+                UploaderId = s_admin,
+                Purpose = StorageObjectPurpose.OmniMedia,
+                ObjectKey = "k/" + id.Value.ToString("N"),
+                OriginalFileName = "f",
+                ContentType = "image/png",
+                SizeBytes = 10,
+                CreatedAt = _time.GetUtcNow(),
+            }).ConfigureAwait(true);
+        Assert.True(await _storage.CommitObjectAsync(s_org, id, s_admin, _time.GetUtcNow()).ConfigureAwait(true));
+
+        OmniQuickReplyUpsertOutcome outcome = await service
+            .UpsertAsync(AdminCtx, Command("pic", QuickReplyScope.Organization) with { AttachmentObjectIds = [id.Value] })
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Invalid, outcome.Status);
+    }
+
+    [Fact]
     public async Task Attachments_MustBeCommittedImagesOfTheSameOrganization_AtMostFive()
     {
         OmniQuickReplyService service = await this.CreateAsync().ConfigureAwait(true);

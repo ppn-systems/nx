@@ -179,7 +179,8 @@ public sealed class RoomMessagingService : IRoomMessagingService
             attachmentObj = await _storageStore
                 .GetObjectAsync(context.OrganizationId, attachmentId, ct)
                 .ConfigureAwait(false);
-            if (!StorageDomainPolicy.IsValidCommittedObject(
+            if (attachmentObj?.Purpose == StorageObjectPurpose.OmniMedia
+                || !StorageDomainPolicy.IsValidCommittedObject(
                     attachmentObj,
                     StorageObjectPurpose.ChatAttachment,
                     command.RoomId))

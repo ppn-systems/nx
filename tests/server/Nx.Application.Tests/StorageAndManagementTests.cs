@@ -225,6 +225,73 @@ public sealed class StorageAndManagementTests
         Assert.Empty(afterClear);
     }
 
+    private async Task<StorageObjectId> SeedCommittedOmniMediaAsync()
+    {
+        StorageObjectId id = StorageObjectId.NewVersion7();
+        await _storageStore.CreatePendingObjectAsync(
+            _orgA,
+            new StorageObjectRecord
+            {
+                OrganizationId = _orgA,
+                Id = id,
+                UploaderId = _alice,
+                Purpose = StorageObjectPurpose.OmniMedia,
+                ObjectKey = StorageDomainPolicy.BuildObjectKey(_orgA, StorageObjectPurpose.OmniMedia, id),
+                OriginalFileName = "x.png",
+                ContentType = "image/png",
+                SizeBytes = 10,
+                CreatedAt = _time.GetUtcNow(),
+            }).ConfigureAwait(false);
+        Assert.True(await _storageStore.CommitObjectAsync(_orgA, id, _alice, _time.GetUtcNow()).ConfigureAwait(false));
+        return id;
+    }
+
+    [Fact]
+    public async Task MemberAccountService_RejectsOmniMediaAsAvatarOrCover()
+    {
+        MemberAccountService accounts = new(_identityStore, _identityStore, _identityStore, _identityStore, _realtime, _time, _storageStore);
+        RequestContext aliceCtx = CreateContext(_orgA, _alice, OrganizationRole.Owner, 101);
+        StorageObjectId media = await this.SeedCommittedOmniMediaAsync().ConfigureAwait(true);
+
+        MemberProfileOutcome asAvatar = await accounts
+            .UpdateOwnProfileAsync(aliceCtx, new UpdateOwnProfileCommand { DisplayName = "Alice", AvatarObjectId = media })
+            .ConfigureAwait(true);
+        MemberProfileOutcome asCover = await accounts
+            .UpdateOwnProfileAsync(aliceCtx, new UpdateOwnProfileCommand { DisplayName = "Alice", CoverObjectId = media })
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Invalid, asAvatar.Status);
+        Assert.Equal(OpStatus.Invalid, asCover.Status);
+    }
+
+    [Fact]
+    public async Task RoomMessagingService_RejectsOmniMediaAsAttachment()
+    {
+        ChatRoomService chat = new(_chatStore, _identityStore, _realtime, _time, NullLogger<ChatRoomService>.Instance, _storageStore);
+        RequestContext aliceCtx = CreateContext(_orgA, _alice, OrganizationRole.Owner, 101);
+        OpenRoomResult room = await chat.CreateChannelAsync(aliceCtx, new CreateChannelCommand { Name = "Media", Topic = "t", Kind = RoomKind.PublicChannel }).ConfigureAwait(true);
+        StorageObjectId media = await this.SeedCommittedOmniMediaAsync().ConfigureAwait(true);
+
+        SendMessageResult sent = await chat.SendMessageAsync(
+            aliceCtx,
+            new SendMessageCommand { RoomId = room.RoomId, ClientMessageId = Guid.CreateVersion7(), Body = "pic", AttachmentObjectId = media }).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Invalid, sent.Status);
+    }
+
+    [Fact]
+    public async Task RoomModerationService_RejectsOmniMediaAsRoomAvatar()
+    {
+        ChatRoomService chat = new(_chatStore, _identityStore, _realtime, _time, NullLogger<ChatRoomService>.Instance, _storageStore);
+        RequestContext aliceCtx = CreateContext(_orgA, _alice, OrganizationRole.Owner, 101);
+        OpenRoomResult room = await chat.CreateChannelAsync(aliceCtx, new CreateChannelCommand { Name = "Media", Topic = "t", Kind = RoomKind.PublicChannel }).ConfigureAwait(true);
+        StorageObjectId media = await this.SeedCommittedOmniMediaAsync().ConfigureAwait(true);
+
+        OpStatus status = await chat.UpdateRoomProfileAsync(aliceCtx, room.RoomId, "Media", "t", media).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Invalid, status);
+    }
+
     [Fact]
     public async Task StorageService_OmniMediaUpload_IsRefusedForEveryone()
     {
