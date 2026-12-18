@@ -48,6 +48,6 @@ public static partial class ClientStoragePaths
         return Path.Combine(ScopesDirectory, scopeKey, "workspace.db");
     }
 
-    [GeneratedRegex("^[0-9a-f]{16}$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex("^[0-9a-f]{16}\\z", RegexOptions.CultureInvariant)]
     private static partial Regex ScopeKeyPattern();
 }

@@ -98,6 +98,7 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
         _ = Assert.Throws<ArgumentException>(() => ClientStoragePaths.GetWorkspaceDatabasePath("../../etc"));
         _ = Assert.Throws<ArgumentException>(() => ClientStoragePaths.GetWorkspaceDatabasePath("0123456789ABCDEF"));
         _ = Assert.Throws<ArgumentException>(() => ClientStoragePaths.GetWorkspaceDatabasePath("0123456789abcde"));
+        _ = Assert.Throws<ArgumentException>(() => ClientStoragePaths.GetWorkspaceDatabasePath("0123456789abcdef\n"));
 
         string path = ClientStoragePaths.GetWorkspaceDatabasePath(ScopeKey);
         Assert.EndsWith(Path.Combine("scopes", ScopeKey, "workspace.db"), path, StringComparison.Ordinal);
@@ -118,7 +119,11 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
         Assert.Equal(newer.RoomId, loaded[0].RoomId);
         Assert.Equal(newer.LastActivityAtUtc, loaded[0].LastActivityAtUtc);
 
-        Assert.DoesNotContain("AvatarBytes\":[", AllPayloads(this.DbPath, "rooms"), StringComparison.Ordinal);
+        Assert.DoesNotContain("AvatarBytes", AllPayloads(this.DbPath, "rooms"), StringComparison.Ordinal);
+
+        await store.ReplaceMembersAsync(newer.RoomId, [new ConversationMemberItem { MemberId = Guid.NewGuid(), DisplayName = "An", AvatarBytes = [4, 5, 6] }]).ConfigureAwait(true);
+        Assert.Null(Assert.Single(await store.LoadMembersAsync(newer.RoomId).ConfigureAwait(true)).AvatarBytes);
+        Assert.DoesNotContain("AvatarBytes", AllPayloads(this.DbPath, "members"), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -294,7 +299,7 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
         ChatMessageItem loaded = Assert.Single(await store.LoadMessagesAsync(room, 10).ConfigureAwait(true));
         Assert.Null(loaded.Attachment!.ImageBytes);
         Assert.Equal("a.png", loaded.Attachment.FileName);
-        Assert.DoesNotContain("ImageBytes\":[", AllPayloads(this.DbPath, "messages"), StringComparison.Ordinal);
+        Assert.DoesNotContain("ImageBytes", AllPayloads(this.DbPath, "messages"), StringComparison.Ordinal);
     }
 
     private static async Task ModSeqScenario(ILocalWorkspaceStore store)
