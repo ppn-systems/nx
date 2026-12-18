@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Security.Cryptography;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
@@ -130,7 +131,12 @@ public sealed class MemberAdminServiceTests
 
         Assert.Equal(OpStatus.Ok, status);
         AuditLogListItem audit = Assert.Single(await f.AuditsAsync(AuditAction.MemberUpdatedByAdmin).ConfigureAwait(true));
-        Assert.Equal("{\"fields\":[\"displayName\"]}", audit.Entry.DetailJson);
+        using JsonDocument detail = JsonDocument.Parse(audit.Entry.DetailJson!);
+        _ = Assert.Single(detail.RootElement.EnumerateObject());
+        JsonElement fields = detail.RootElement.GetProperty("fields");
+        Assert.Equal(1, fields.GetArrayLength());
+        Assert.Equal("displayName", fields[0].GetString());
+        Assert.DoesNotContain("Franklin", audit.Entry.DetailJson, StringComparison.Ordinal);
 
         // An identical second request changes nothing and writes no further audit row.
         Assert.Equal(OpStatus.Ok, await f.Service.UpdateAsync(f.Owner, target, "Franklin Secret", "frank@admin.vn").ConfigureAwait(true));
