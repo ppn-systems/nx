@@ -74,7 +74,7 @@ Rules:
 - Nx rule (implemented): `Nx.Host` requires an absolute `NX_CERT_PATH` outside Development (exit code 78 otherwise) and logs a
   Warning when the file is missing and a new key will be generated; generation on first start is allowed. Compose mounts the
   `nx_host_identity` volume for it.
-- `HandshakeHandlers.ServerPublicKey` exposes the public key for the activation/registration flow and logs.
+- `HandshakeHandlers.ServerPublicKey` exposes the public key for the TOFU fingerprint and logs.
 - Rotation: Nalix holds one identity per process. Procedure: swap key file → restart; clients must re-confirm the new fingerprint (`HostKeyMismatch`); admin-portal deployments also update `ADMIN_SERVER_PUBLIC_KEY` (`docs/deploy/README.md:49`).
 
 ## Transports

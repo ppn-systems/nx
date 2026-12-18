@@ -67,7 +67,7 @@ inbox/outbox tables + `LISTEN/NOTIFY` (+ periodic sweep).
 | Band | Class & Project | Notes |
 | :--- | :--- | :--- |
 | `0x0000–0x00FF` | Nalix reserved | Handshake, control, session, time sync (`NALIX035`). Never assign. |
-| `0x1000–0x13FF` | `IdentityOpCode` (`Nx.Contracts.Identity`) | IdP sign-in exchange, token refresh, device sessions, sign-out. |
+| `0x1000–0x13FF` | `IdentityOpCode` (`Nx.Contracts.Identity`) | Password sign-in, session authentication, sign-out, device sessions, member provisioning, roles, profiles, push-device registration, audit log. |
 | `0x2000–0x2FFF` | `ChatOpCode` (`Nx.Contracts.Chat`) | Messages, channels, DMs, threads, reactions, receipts, pins, search, sync. |
 | `0x4000–0x4FFF` | `OmnichannelOpCode` (`Nx.Contracts.Omnichannel`) | Conversations, assignment, distribution, tags, notes, quick replies, contacts. |
 | `0x6000–0x63FF` | `StorageOpCode` (`Nx.Contracts.Storage`) | Presign requests, attachment metadata. Bytes travel over `Nx.Sidecar`. |
