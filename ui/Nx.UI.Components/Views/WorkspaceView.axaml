@@ -1228,5 +1228,20 @@
         <!-- Embedded Photo Viewer Fallback (Mobile / Headless) -->
         <views:PhotoViewerView DataContext="{Binding ActiveWorkspace.PhotoViewer}"
                                IsVisible="{Binding IsEmbeddedOverlayVisible, FallbackValue=False}" />
+
+        <!-- Neutral reconnecting banner: shown only while the connection is being restored. -->
+        <Border x:Name="ReconnectingBanner"
+                IsVisible="{Binding ActiveWorkspace.IsReconnecting, FallbackValue=False}"
+                IsHitTestVisible="False"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Top"
+                Margin="0,8,0,0"
+                Padding="12,6"
+                CornerRadius="999"
+                Background="{DynamicResource Nx.SurfacePill}">
+            <TextBlock Text="{Binding L.ConnectionReconnecting}"
+                       FontSize="12"
+                       Foreground="{DynamicResource Nx.TextMuted}" />
+        </Border>
     </Grid>
 </UserControl>

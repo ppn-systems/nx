@@ -19,6 +19,15 @@ public static class RoleAuthorizationPolicy
     /// <summary>Maximum allowed priority for a custom organization role (below standing owner priority 255).</summary>
     public const short MaxCustomRolePriority = 254;
 
+    /// <summary>Maximum number of roles that can be assigned to one member in a single request.</summary>
+    public const int MaxRolesPerMember = 16;
+
+    /// <summary>Maximum number of permission grant entries in one custom role.</summary>
+    public const int MaxCustomRolePermissions = 256;
+
+    /// <summary>Maximum number of inherited parent roles in one custom role.</summary>
+    public const int MaxCustomRoleInherits = 16;
+
     /// <summary>Returns <see langword="true"/> when <paramref name="permissions"/> represents a standing organization owner.</summary>
     public static bool IsStandingOwner(EffectivePermissionSet permissions)
     {
@@ -123,6 +132,11 @@ public static class RoleAuthorizationPolicy
         ArgumentNullException.ThrowIfNull(callerPermissions);
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(requestedSlugs);
+
+        if (requestedSlugs.Count > MaxRolesPerMember)
+        {
+            return (OpStatus.Invalid, [], []);
+        }
 
         bool hasExpiryArray = requestedExpiresAtUtc is { Count: > 0 };
         if (requestedExpiresAtUtc is { Count: > 0 } expiryCheck && expiryCheck.Count != requestedSlugs.Count)

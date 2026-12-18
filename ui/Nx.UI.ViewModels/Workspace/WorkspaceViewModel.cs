@@ -168,6 +168,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             this.SharePhotoFromViewer,
             this.CopyPhotoToClipboardAsync,
             this.SavePhotoFromViewerAsync);
+        this.AttachConnection();
     }
 
     /// <summary>Updates the clipboard text provider used when <see cref="UserPreferences.SuggestClipboardLinks"/> is enabled.</summary>
@@ -779,6 +780,11 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     public async Task InitializeAsync(CancellationToken ct = default)
     {
         bool renderedFromCache = await this.RenderCachedWorkspaceAsync(ct).ConfigureAwait(true);
+        if (!this.IsSessionOnline)
+        {
+            return;
+        }
+
         if (!renderedFromCache)
         {
             await this.LoadNetworkWorkspaceAsync(false, ct).ConfigureAwait(true);
@@ -1039,6 +1045,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         }
 
         _disposed = true;
+        this.DetachConnection();
         _session.MessageReceived -= this.OnSessionMessageReceived;
         _session.RoomReadStateUpdated -= this.OnSessionRoomReadStateUpdated;
         _session.LabelsChanged -= this.OnSessionLabelsChanged;

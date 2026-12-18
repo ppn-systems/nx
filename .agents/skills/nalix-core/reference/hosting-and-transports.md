@@ -71,9 +71,9 @@ Rules:
 - `UseSecureConnections(path)` loads the X25519 identity via `FileCertificateStore`. If the file is missing it
   **auto-generates and persists a new key** (and logs a fingerprint). In a container without a volume that means a
   new key every restart → every pinned client fails the handshake.
-- Nx rule: `Nx.Host` checks the file exists before calling `UseSecureConnections`; missing key in production =
-  fail startup. Key generation is an explicit provisioning step (self-host activation with Tenant Registry registers the public
-  key; SaaS registers per node).
+- Nx rule (implemented): `Nx.Host` requires an absolute `NX_CERT_PATH` outside Development (exit code 78 otherwise) and logs a
+  Warning when the file is missing and a new key will be generated; generation on first start is allowed. Compose mounts the
+  `nx_host_identity` volume for it.
 - `HandshakeHandlers.ServerPublicKey` exposes the public key for the activation/registration flow and logs.
 - Rotation: Nalix holds one identity per process. Procedure: register the next key with Tenant Registry → clients refresh the
   server record on handshake failure (once) → swap key file → restart.

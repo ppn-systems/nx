@@ -47,4 +47,35 @@ public sealed class SocketSessionIdentityTests
 
         _ = await Assert.ThrowsAsync<ObjectDisposedException>(() => session.DeleteCustomRoleAsync("team-lead")).ConfigureAwait(true);
     }
+
+    [Fact]
+    public void SignOutSessionAsync_SendsAllDevicesFlagOnSignOutOpcode()
+    {
+        Assert.Equal(IdentityOpCode.SignOutSession, SignOutSession.StaticOpCode);
+
+        foreach (bool allDevices in new[] { true, false })
+        {
+            using SignOutSession request = new();
+            SocketSession.PopulateSignOutSession(request, allDevices);
+            using SignOutSession copy = SignOutSession.Deserialize(request.Serialize());
+
+            Assert.Equal(allDevices, copy.AllDevices);
+        }
+
+        Type method = typeof(IIdentitySocketClient);
+        Assert.Equal(typeof(Task<OpStatus>), method.GetMethod(nameof(IIdentitySocketClient.SignOutSessionAsync))!.ReturnType);
+    }
+
+    [Fact]
+    public async Task SignOutSessionAsync_DisposedSession_Throws()
+    {
+        SocketSession session = new(new SocketSessionOptions
+        {
+            WebSocketUri = new Uri("wss://nx.example.com/ws/"),
+            ServerPublicKeyHex = new string('a', 64),
+        });
+        await session.DisposeAsync().ConfigureAwait(true);
+
+        _ = await Assert.ThrowsAsync<ObjectDisposedException>(() => session.SignOutSessionAsync()).ConfigureAwait(true);
+    }
 }

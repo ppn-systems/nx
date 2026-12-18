@@ -51,12 +51,13 @@ public sealed partial class LayerDependencyTests
     private static readonly Dictionary<string, string[]> s_allowedClientReferences = new(StringComparer.Ordinal)
     {
         ["Nx.Socket"] = [],
+        ["Nx.Client.Sessions"] = [],
         ["Nx.UI.Core"] = [],
         ["Nx.UI.Storage"] = ["Nx.UI.Core"],
         ["Nx.UI.Showcase"] = ["Nx.UI.Core", "Nx.UI.Storage"],
         ["Nx.UI.ViewModels"] = ["Nx.UI.Core"],
         ["Nx.UI.Components"] = ["Nx.UI.Core", "Nx.UI.ViewModels"],
-        ["Nx.Shell"] = ["Nx.Socket", "Nx.UI.Core", "Nx.UI.Storage", "Nx.UI.ViewModels", "Nx.UI.Components"],
+        ["Nx.Shell"] = ["Nx.Socket", "Nx.Client.Sessions", "Nx.UI.Core", "Nx.UI.Storage", "Nx.UI.ViewModels", "Nx.UI.Components"],
         ["Nx.Desktop"] = ["Nx.Shell", "Nx.UI.Showcase"],
         ["Nx.Android"] = ["Nx.Shell"],
         ["Nx.iOS"] = ["Nx.Shell"],
@@ -610,6 +611,43 @@ public sealed partial class LayerDependencyTests
         Assert.True(
             violations.Count == 0,
             $"server/ projects must use Nalix cryptography instead of System.Security.Cryptography:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
+    }
+
+    [Fact]
+    public void SessionsProject_StaysFreeOfTransportAndUi()
+    {
+        ProductionProject sessions = RepositoryLayout.Projects.Single(static p => p.ProjectName == "Nx.Client.Sessions");
+        XDocument doc = XDocument.Load(sessions.ProjectPath);
+
+        Assert.Empty(doc.Descendants("PackageReference"));
+
+        string[] references = [.. doc.Descendants("ProjectReference")
+            .Select(static r => Path.GetFileNameWithoutExtension(r.Attribute("Include")!.Value.Replace('\\', '/')))
+            .Order(StringComparer.Ordinal)];
+        Assert.Equal(["Nx.Contracts.Common", "Nx.Contracts.Identity"], references);
+
+        string root = Path.GetDirectoryName(sessions.ProjectPath)!;
+        string[] banned = ["Nalix", "Avalonia", "Microsoft.JSInterop", "ILogger"];
+        List<string> violations = [];
+        foreach (string file in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
+        {
+            string normalized = file.Replace('\\', '/');
+            if (normalized.Contains("/obj/", StringComparison.Ordinal) || normalized.Contains("/bin/", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            string content = File.ReadAllText(file);
+            foreach (string word in banned)
+            {
+                if (content.Contains(word, StringComparison.Ordinal))
+                {
+                    violations.Add($"{Path.GetRelativePath(RepositoryLayout.Root, file)}: {word}");
+                }
+            }
+        }
+
+        Assert.True(violations.Count == 0, $"Nx.Client.Sessions must stay free of transport and UI:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
     }
 
     [Fact]

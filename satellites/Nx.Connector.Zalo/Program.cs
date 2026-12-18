@@ -59,6 +59,19 @@ public static class Program
         NpgsqlDataSource dataSource = PostgresDataSourceFactory.Create(options.ConnectionString);
         await using (dataSource.ConfigureAwait(false))
         {
+            PostgresRuntimeRoleGuard.RuntimeRoleStatus roleStatus =
+                await PostgresRuntimeRoleGuard.InspectAsync(dataSource, shutdown.Token).ConfigureAwait(false);
+            if (roleStatus.IsPrivileged)
+            {
+                if (!PostgresRuntimeRoleGuard.IsDevelopment(options.Environment))
+                {
+                    logger.PrivilegedRoleRefused(roleStatus.RoleName, roleStatus.IsSuperuser, roleStatus.BypassesRowLevelSecurity);
+                    return 78;
+                }
+
+                logger.PrivilegedRoleAllowedInDevelopment(roleStatus.RoleName, roleStatus.IsSuperuser, roleStatus.BypassesRowLevelSecurity);
+            }
+
             PostgresOmnichannelStore store = new(dataSource);
             using SessionMaterialProtector protector = new(options.SecretKey);
             PostgresNotificationListener listener = new(options.ConnectionString);

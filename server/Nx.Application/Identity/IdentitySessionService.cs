@@ -419,26 +419,55 @@ public sealed class IdentitySessionService : IIdentitySessionService
             return OpStatus.NotFound;
         }
 
-        bool isSelf = targetMemberId.IsEmpty || targetMemberId == context.MemberId;
-        if (!isSelf && !context.Permissions.HasPermission(Permissions.OrganizationSessionRevokeAny))
+        MemberId claimedOwner = targetMemberId.IsEmpty ? context.MemberId : targetMemberId;
+        bool claimsSelf = claimedOwner == context.MemberId;
+        if (!claimsSelf && !context.Permissions.HasPermission(Permissions.OrganizationSessionRevokeAny))
         {
             return OpStatus.Forbidden;
         }
 
-        MemberId effectiveTarget = isSelf ? context.MemberId : targetMemberId;
+        DeviceSessionRecord? row = await _sessionStore
+            .GetDeviceSessionAsync(context.OrganizationId, targetSessionId, ct)
+            .ConfigureAwait(false);
+        if (row is null || row.MemberId != claimedOwner)
+        {
+            // Unknown session or a mismatched/probing owner claim: change nothing, write no audit row.
+            return OpStatus.NotFound;
+        }
+
+        if (row.MemberId != context.MemberId)
+        {
+            MemberRecord? owner = await _memberDirectory
+                .GetMemberAsync(context.OrganizationId, row.MemberId, ct)
+                .ConfigureAwait(false);
+            if (owner is null)
+            {
+                return OpStatus.NotFound;
+            }
+
+            EffectivePermissionSet ownerPermissions = await _permissionResolver
+                .ResolveEffectivePermissionsAsync(owner, ct)
+                .ConfigureAwait(false);
+            if (!RoleAuthorizationPolicy.HasStrictPriorityAuthority(context.Permissions, ownerPermissions.MaxPriority)
+                || !RoleAuthorizationPolicy.CallerHoldsAllEffectivePermissions(context.Permissions, ownerPermissions))
+            {
+                return OpStatus.Forbidden;
+            }
+        }
+
         DateTimeOffset now = _timeProvider.GetUtcNow();
         AuditLogEntry audit = AuditLogEntry.Create(
             context.OrganizationId,
             context.MemberId,
             AuditAction.SessionRevoked,
             now,
-            targetMemberId: effectiveTarget,
-            targetSessionId: targetSessionId);
+            targetMemberId: row.MemberId,
+            targetSessionId: row.Id);
 
         bool revoked = await _sessionStore.RevokeDeviceSessionAsync(
             context.OrganizationId,
-            targetSessionId,
-            isSelf ? context.MemberId : null,
+            row.Id,
+            row.MemberId,
             SessionRevokeReason.AdminRevoked,
             now,
             audit,
@@ -452,14 +481,14 @@ public sealed class IdentitySessionService : IIdentitySessionService
         if (_pushDevices is not null)
         {
             _ = await _pushDevices
-                .InvalidateDevicesForSessionAsync(context.OrganizationId, targetSessionId.Value, ct)
+                .InvalidateDevicesForSessionAsync(context.OrganizationId, row.Id.Value, ct)
                 .ConfigureAwait(false);
         }
 
         await _realtimeControl.DisconnectDeviceSessionAsync(
             context.OrganizationId,
-            effectiveTarget,
-            targetSessionId,
+            row.MemberId,
+            row.Id,
             SessionRevokeReason.AdminRevoked,
             ct).ConfigureAwait(false);
 

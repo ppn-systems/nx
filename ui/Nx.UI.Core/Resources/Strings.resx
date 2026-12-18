@@ -1890,4 +1890,13 @@
   <data name="OmnichannelLoadFailed" xml:space="preserve">
     <value>Không thể tải dữ liệu. Vui lòng thử lại.</value>
   </data>
+  <data name="ConnectionReconnecting" xml:space="preserve">
+    <value>Đang kết nối lại…</value>
+  </data>
+  <data name="SessionEndedTitle" xml:space="preserve">
+    <value>Phiên đăng nhập đã kết thúc</value>
+  </data>
+  <data name="SessionEndedMessage" xml:space="preserve">
+    <value>Vui lòng đăng nhập lại để tiếp tục.</value>
+  </data>
 </root>

@@ -14,6 +14,7 @@ CATALOG=(
   "secret|CLOUDFLARE_TUNNEL_TOKEN|required"
   "secret|GHCR_PULL_TOKEN|required"
   "secret|POSTGRES_PASSWORD|required"
+  "secret|NX_DB_RUNTIME_PASSWORD|required"
   "secret|NX_STORAGE_TICKET_SECRET|required"
   "secret|NX_S3_ACCESS_KEY|required"
   "secret|NX_S3_SECRET_KEY|required"

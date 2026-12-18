@@ -95,6 +95,24 @@ public sealed partial class SocketSession
             reply.EffectivePermissions is null ? [] : [.. reply.EffectivePermissions]);
     }
 
+    /// <inheritdoc />
+    public async Task<OpStatus> SignOutSessionAsync(bool allDevices = false, CancellationToken ct = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        using PacketScope<SignOutSession> lease = PacketFactory<SignOutSession>.Acquire();
+        PopulateSignOutSession(lease.Value, allDevices);
+
+        using MutationResult reply = await this
+            .RequestAsync<MutationResult>(lease.Value, SignOutTimeoutMs, ct)
+            .ConfigureAwait(false);
+
+        return reply.Status;
+    }
+
+    internal static void PopulateSignOutSession(SignOutSession packet, bool allDevices)
+        => packet.AllDevices = allDevices;
+
     /// <summary>Revokes a specific device session (caller's own or, for admins, another member's).</summary>
     public Task<OpStatus> RevokeDeviceSessionAsync(
         Guid targetMemberId,

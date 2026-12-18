@@ -310,6 +310,14 @@ public sealed partial class ChooseServerViewModel : ObservableObject
         this.PendingTofuServer = null;
     }
 
+    /// <summary>Shows the neutral notice that the previous session ended and the user must sign in again.</summary>
+    public void ShowSessionEndedNotice()
+    {
+        this.HasError = true;
+        this.ErrorTitle = _loc.Get("SessionEndedTitle");
+        this.ErrorMessage = _loc.Get("SessionEndedMessage");
+    }
+
     private void ClearError()
     {
         this.HasError = false;

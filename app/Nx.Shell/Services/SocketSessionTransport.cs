@@ -1,0 +1,79 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Client.Sessions;
+using Nx.Client.Sessions.Abstractions;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
+using Nx.Socket.Abstractions;
+using Nx.Socket.Identity;
+using Nx.Socket.Session;
+
+namespace Nx.Shell.Services;
+
+/// <summary>Adapts one long-lived <see cref="ISocketSession"/> to <see cref="ISessionTransport"/>. Never disposes the socket.</summary>
+internal sealed class SocketSessionTransport(ISocketSession socket) : ISessionTransport
+{
+    public bool IsConnected => socket.IsNegotiated;
+
+    public async Task<TransportConnectStatus> ConnectAsync(CancellationToken ct = default)
+    {
+        WireHelloOutcome hello = await socket.ConnectAndNegotiateAsync(ct).ConfigureAwait(false);
+        return hello.Status switch
+        {
+            WireHelloStatus.Ok => TransportConnectStatus.Connected,
+            WireHelloStatus.VersionMismatch => TransportConnectStatus.VersionMismatch,
+            WireHelloStatus.AlreadyNegotiated => TransportConnectStatus.Unreachable,
+            _ => TransportConnectStatus.Unreachable,
+        };
+    }
+
+    public async Task<SessionAuthReply> SignInWithPasswordAsync(
+        string organizationSlug,
+        string email,
+        string password,
+        Guid deviceId,
+        string deviceName,
+        CancellationToken ct = default)
+    {
+        SignInWithPasswordOutcome o = await socket
+            .SignInWithPasswordAsync(organizationSlug, email, password, deviceId, deviceName, ct)
+            .ConfigureAwait(false);
+
+        return new SessionAuthReply(
+            o.Status,
+            o.Failure,
+            o.SessionToken ?? string.Empty,
+            o.OrganizationId,
+            o.MemberId,
+            o.DeviceSessionId,
+            o.DisplayName ?? string.Empty,
+            o.RoleSlugs ?? [],
+            o.EffectivePermissions ?? [],
+            o.MustChangePassword);
+    }
+
+    public async Task<SessionAuthReply> AuthenticateAsync(string sessionToken, Guid deviceId, CancellationToken ct = default)
+    {
+        SessionAuthOutcome o = await socket.AuthenticateSessionAsync(sessionToken, deviceId, ct).ConfigureAwait(false);
+
+        return new SessionAuthReply(
+            o.Status,
+            o.Failure,
+            o.RotatedSessionToken ?? string.Empty,
+            o.OrganizationId,
+            o.MemberId,
+            o.DeviceSessionId,
+            o.DisplayName ?? string.Empty,
+            o.RoleSlugs ?? [],
+            o.EffectivePermissions ?? [],
+            false);
+    }
+
+    public Task<OpStatus> SignOutAsync(CancellationToken ct = default) => socket.SignOutSessionAsync(false, ct);
+
+    public IDisposable SubscribeRevoked(Action<SessionRevokeReason> callback) => socket.SubscribeSessionRevoked(callback);
+}
