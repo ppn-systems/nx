@@ -131,12 +131,18 @@ public sealed class ThumbnailDecodingTests
                 Nx.UI.Components.Controls.AvatarBadgeControl avatar = new() { Initials = "AB", AvatarSize = 40 };
                 Avalonia.Controls.Window window = new() { Content = avatar };
                 window.Show();
-                avatar.ImageBytes = Png(64, 64);
-                Assert.False(avatar.HasAvatarImage);
-                avatar.ImageBytes = Png(32, 32);
-                Assert.False(avatar.HasAvatarImage);
-                Assert.Null(avatar.AvatarBitmap);
-                window.Close();
+                try
+                {
+                    avatar.ImageBytes = Png(64, 64);
+                    Assert.False(avatar.HasAvatarImage);
+                    avatar.ImageBytes = Png(32, 32);
+                    Assert.False(avatar.HasAvatarImage);
+                    Assert.Null(avatar.AvatarBitmap);
+                }
+                finally
+                {
+                    window.Close();
+                }
                 return true;
             },
             CancellationToken.None).ConfigureAwait(true);
