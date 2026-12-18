@@ -1,0 +1,313 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Time.Testing;
+using Nx.Client.Sessions.Abstractions;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
+
+namespace Nx.Client.Sessions.Tests;
+
+/// <summary>A fake clock that counts created timers so tests know when a delay is registered.</summary>
+internal sealed class TrackingTimeProvider : FakeTimeProvider
+{
+    private int _timers;
+
+    public int TimersCreated => Volatile.Read(ref _timers);
+
+    public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+    {
+        _ = Interlocked.Increment(ref _timers);
+        return base.CreateTimer(callback, state, dueTime, period);
+    }
+}
+
+internal static class Spin
+{
+    public static async Task UntilAsync(Func<bool> condition, string what)
+    {
+        Stopwatch watch = Stopwatch.StartNew();
+        while (!condition())
+        {
+            if (watch.Elapsed > TimeSpan.FromSeconds(10))
+            {
+                throw new TimeoutException("Timed out waiting for: " + what);
+            }
+
+            await Task.Yield();
+        }
+    }
+
+    public static async Task YieldManyAsync(int times = 200)
+    {
+        for (int i = 0; i < times; i++)
+        {
+            await Task.Yield();
+        }
+    }
+}
+
+internal sealed class FakeSessionTransport : ISessionTransport
+{
+    private readonly ConcurrentQueue<object> _connects = new();
+    private readonly ConcurrentQueue<object> _signIns = new();
+    private readonly ConcurrentQueue<object> _auths = new();
+    private readonly List<Action<SessionRevokeReason>> _revoked = [];
+    private int _connectCalls;
+    private int _signInCalls;
+    private int _authCalls;
+    private int _signOutCalls;
+
+    public ConcurrentQueue<string> Log { get; } = new();
+
+    public ConcurrentQueue<string> AuthTokens { get; } = new();
+
+    public ConcurrentQueue<Guid> SignInDeviceIds { get; } = new();
+
+    public ConcurrentQueue<Guid> AuthDeviceIds { get; } = new();
+
+    public volatile bool IsConnectedValue;
+
+    public bool HangSignOut { get; set; }
+
+    public bool SignOutThrows { get; set; }
+
+    public int ConnectCalls => Volatile.Read(ref _connectCalls);
+
+    public int SignInCalls => Volatile.Read(ref _signInCalls);
+
+    public int AuthCalls => Volatile.Read(ref _authCalls);
+
+    public int SignOutCalls => Volatile.Read(ref _signOutCalls);
+
+    public bool IsConnected => IsConnectedValue;
+
+    public void EnqueueConnect(TransportConnectStatus status) => _connects.Enqueue(status);
+
+    public void EnqueueConnectFailure() => _connects.Enqueue(new IOException("connect"));
+
+    public void EnqueueSignIn(SessionAuthReply reply) => _signIns.Enqueue(reply);
+
+    public void EnqueueSignInFailure() => _signIns.Enqueue(new IOException("signin"));
+
+    public void EnqueueAuth(SessionAuthReply reply) => _auths.Enqueue(reply);
+
+    public void EnqueueAuthFailure() => _auths.Enqueue(new IOException("auth"));
+
+    public Task<TransportConnectStatus> ConnectAsync(CancellationToken ct = default)
+    {
+        _ = Interlocked.Increment(ref _connectCalls);
+        TransportConnectStatus status = TransportConnectStatus.Connected;
+        if (_connects.TryDequeue(out object? next))
+        {
+            if (next is Exception ex)
+            {
+                return Task.FromException<TransportConnectStatus>(ex);
+            }
+
+            status = (TransportConnectStatus)next;
+        }
+
+        IsConnectedValue = status == TransportConnectStatus.Connected;
+        return Task.FromResult(status);
+    }
+
+    public Task<SessionAuthReply> SignInWithPasswordAsync(string organizationSlug, string email, string password, Guid deviceId, string deviceName, CancellationToken ct = default)
+    {
+        _ = Interlocked.Increment(ref _signInCalls);
+        this.SignInDeviceIds.Enqueue(deviceId);
+        return Next(_signIns, TestData.Reply("tok-1"));
+    }
+
+    public Task<SessionAuthReply> AuthenticateAsync(string sessionToken, Guid deviceId, CancellationToken ct = default)
+    {
+        this.AuthTokens.Enqueue(sessionToken);
+        this.AuthDeviceIds.Enqueue(deviceId);
+        _ = Interlocked.Increment(ref _authCalls);
+        return Next(_auths, TestData.Reply("tok-rotated"));
+    }
+
+    public Task<OpStatus> SignOutAsync(CancellationToken ct = default)
+    {
+        this.Log.Enqueue("signout");
+        _ = Interlocked.Increment(ref _signOutCalls);
+        if (this.SignOutThrows)
+        {
+            return Task.FromException<OpStatus>(new IOException("signout"));
+        }
+
+        return this.HangSignOut
+            ? new TaskCompletionSource<OpStatus>().Task
+            : Task.FromResult(OpStatus.Ok);
+    }
+
+    public IDisposable SubscribeRevoked(Action<SessionRevokeReason> callback)
+    {
+        lock (_revoked)
+        {
+            _revoked.Add(callback);
+        }
+
+        return new Subscription(this, callback);
+    }
+
+    public void RaiseRevoked(SessionRevokeReason reason = SessionRevokeReason.AdminRevoked)
+    {
+        Action<SessionRevokeReason>[] copy;
+        lock (_revoked)
+        {
+            copy = [.. _revoked];
+        }
+
+        foreach (Action<SessionRevokeReason> callback in copy)
+        {
+            callback(reason);
+        }
+    }
+
+    private static Task<SessionAuthReply> Next(ConcurrentQueue<object> queue, SessionAuthReply fallback)
+    {
+        if (queue.TryDequeue(out object? next))
+        {
+            return next is Exception ex
+                ? Task.FromException<SessionAuthReply>(ex)
+                : Task.FromResult((SessionAuthReply)next);
+        }
+
+        return Task.FromResult(fallback);
+    }
+
+    private sealed class Subscription(FakeSessionTransport owner, Action<SessionRevokeReason> callback) : IDisposable
+    {
+        public void Dispose()
+        {
+            lock (owner._revoked)
+            {
+                _ = owner._revoked.Remove(callback);
+            }
+        }
+    }
+}
+
+internal sealed class RecordingVault(FakeSessionTransport? transport = null) : ISessionTokenVault
+{
+    private readonly InMemorySessionTokenVault _inner = new();
+    private int _writes;
+    private int _deletes;
+
+    public int Writes => Volatile.Read(ref _writes);
+
+    public int Deletes => Volatile.Read(ref _deletes);
+
+    public void ResetCounters()
+    {
+        _ = Interlocked.Exchange(ref _writes, 0);
+        _ = Interlocked.Exchange(ref _deletes, 0);
+    }
+
+    public ValueTask<SessionVaultEntry?> ReadAsync(SessionVaultKey key, CancellationToken ct = default) => _inner.ReadAsync(key, ct);
+
+    public ValueTask<SessionVaultEntry?> ReadMostRecentAsync(CancellationToken ct = default) => _inner.ReadMostRecentAsync(ct);
+
+    public ValueTask WriteAsync(SessionVaultEntry entry, CancellationToken ct = default)
+    {
+        _ = Interlocked.Increment(ref _writes);
+        return _inner.WriteAsync(entry, ct);
+    }
+
+    public ValueTask DeleteAsync(SessionVaultKey key, CancellationToken ct = default)
+    {
+        _ = Interlocked.Increment(ref _deletes);
+        transport?.Log.Enqueue("delete");
+        return _inner.DeleteAsync(key, ct);
+    }
+
+    public ValueTask<Guid> GetOrCreateDeviceIdAsync(CancellationToken ct = default) => _inner.GetOrCreateDeviceIdAsync(ct);
+}
+
+internal static class TestData
+{
+    public const string ServerKey = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+
+    public static readonly Guid MemberId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+
+    public static readonly Guid OrganizationId = Guid.Parse("22222222-2222-2222-2222-222222222222");
+
+    public static readonly SessionServer Server = new(ServerKey, "nx.example.test", "wss://nx.example.test/ws/");
+
+    public static SessionVaultKey Key(string serverKey = ServerKey) => SessionVaultKey.Create(serverKey, "acme", MemberId);
+
+    public static SessionVaultEntry Entry(string token, string serverKey = ServerKey, long lastUsed = 1)
+        => new(Key(serverKey), "nx.example.test", "wss://nx.example.test/ws/", OrganizationId, "Test Member", "member@example.test", token, lastUsed);
+
+    public static SessionAuthReply Reply(string token, OpStatus status = OpStatus.Ok, IdentityAuthFailure failure = IdentityAuthFailure.None)
+        => new(status, failure, token, OrganizationId, MemberId, Guid.Parse("33333333-3333-3333-3333-333333333333"), "Test Member", ["member"], ["chat.read"], false);
+}
+
+internal sealed class Harness : IDisposable
+{
+    private int _authenticated;
+    private int _endedCount;
+
+    public Harness()
+    {
+        this.Transport = new FakeSessionTransport();
+        this.Vault = new RecordingVault(this.Transport);
+        this.Time = new TrackingTimeProvider();
+        this.Lifecycle = new SessionLifecycle(this.Transport, this.Vault, TestData.Server, this.Time, () => 0.5);
+        this.Lifecycle.StateChanged += this.States.Enqueue;
+        this.Lifecycle.Authenticated += _ => Interlocked.Increment(ref _authenticated);
+        this.Lifecycle.Ended += reason =>
+        {
+            this.EndedReasons.Enqueue(reason);
+            _ = Interlocked.Increment(ref _endedCount);
+        };
+    }
+
+    public FakeSessionTransport Transport { get; }
+
+    public RecordingVault Vault { get; }
+
+    public TrackingTimeProvider Time { get; }
+
+    public SessionLifecycle Lifecycle { get; }
+
+    public ConcurrentQueue<SessionState> States { get; } = new();
+
+    public ConcurrentQueue<SessionEndReason> EndedReasons { get; } = new();
+
+    public int AuthenticatedCount => Volatile.Read(ref _authenticated);
+
+    public int EndedCount => Volatile.Read(ref _endedCount);
+
+    /// <summary>Signs in and waits until the monitor delay is registered.</summary>
+    public async Task SignInAsync()
+    {
+        SessionSignInResult result = await this.Lifecycle.SignInAsync("Acme", " member@example.test ", "pw", "device").ConfigureAwait(true);
+        Assert(result.Status == SessionSignInStatus.SignedIn, "sign-in");
+        await Spin.UntilAsync(() => this.Time.TimersCreated >= 1, "monitor timer").ConfigureAwait(true);
+    }
+
+    public async Task SeedAsync(string token)
+    {
+        await this.Vault.WriteAsync(TestData.Entry(token)).ConfigureAwait(true);
+        this.Vault.ResetCounters();
+    }
+
+    public void Dispose() => this.Lifecycle.DisposeAsync().AsTask().GetAwaiter().GetResult();
+
+    private static void Assert(bool condition, string what)
+    {
+        if (!condition)
+        {
+            throw new InvalidOperationException("Precondition failed: " + what);
+        }
+    }
+}

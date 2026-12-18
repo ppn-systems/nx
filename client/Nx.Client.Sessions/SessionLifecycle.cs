@@ -1,0 +1,557 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Client.Sessions.Abstractions;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
+
+namespace Nx.Client.Sessions;
+
+/// <summary>
+/// UI-free session lifecycle: sign-in, restore with token rotation, automatic reconnect with backoff,
+/// server-side revocation and explicit sign-out, over one long-lived <see cref="ISessionTransport"/>.
+/// Only the vault entry is ever deleted; the password is never kept.
+/// </summary>
+public sealed class SessionLifecycle : IAsyncDisposable
+{
+    private enum AttemptKind
+    {
+        Restored,
+        Unreachable,
+        Rejected,
+        Aborted,
+    }
+
+    private readonly ISessionTransport _transport;
+    private readonly ISessionTokenVault _vault;
+    private readonly SessionServer _server;
+    private readonly TimeProvider _time;
+    private readonly Func<double> _jitter;
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly Lock _stateLock = new();
+    private readonly Lock _loopLock = new();
+    private readonly IDisposable _revokedSubscription;
+
+    private volatile SessionState _state = SessionState.SignedOut;
+    private SessionState _publishedState = SessionState.SignedOut;
+    private volatile SessionPrincipal? _principal;
+    private SessionVaultKey? _key;
+    private CancellationTokenSource? _loopCts;
+    private Task _loopTask = Task.CompletedTask;
+    private TaskCompletionSource? _signOutSignal;
+    private int _ended;
+    private volatile bool _disposed;
+
+    /// <summary>Initializes a new <see cref="SessionLifecycle"/>.</summary>
+    /// <param name="transport">The long-lived connection to the pinned server.</param>
+    /// <param name="vault">Token vault.</param>
+    /// <param name="server">The pinned server this session belongs to.</param>
+    /// <param name="time">Time source for delays and timestamps.</param>
+    /// <param name="jitterSample">Returns a value in [0, 1]; defaults to <see cref="Random.NextDouble"/>.</param>
+    public SessionLifecycle(
+        ISessionTransport transport,
+        ISessionTokenVault vault,
+        SessionServer server,
+        TimeProvider time,
+        Func<double>? jitterSample = null)
+    {
+        ArgumentNullException.ThrowIfNull(transport);
+        ArgumentNullException.ThrowIfNull(vault);
+        ArgumentNullException.ThrowIfNull(server);
+        ArgumentNullException.ThrowIfNull(time);
+
+        _transport = transport;
+        _vault = vault;
+        _server = server;
+        _time = time;
+        _jitter = jitterSample ?? Random.Shared.NextDouble;
+        _revokedSubscription = transport.SubscribeRevoked(this.OnRevoked);
+    }
+
+    /// <summary>Gets the current state; starts <see cref="SessionState.SignedOut"/>.</summary>
+    public SessionState State => _state;
+
+    /// <summary>Gets the authenticated principal, or <see langword="null"/> when signed out.</summary>
+    public SessionPrincipal? Principal => _principal;
+
+    /// <summary>Raised only when <see cref="State"/> changes.</summary>
+    public event Action<SessionState>? StateChanged;
+
+    /// <summary>Raised after every successful sign-in, restore and reconnect.</summary>
+    public event Action<SessionPrincipal>? Authenticated;
+
+    /// <summary>Raised at most once, when the server ended the session; never for an explicit sign-out.</summary>
+    public event Action<SessionEndReason>? Ended;
+
+    /// <summary>Signs in with a password and, on success, stores the token and starts monitoring the connection.</summary>
+    public async Task<SessionSignInResult> SignInAsync(
+        string organizationSlug,
+        string email,
+        string password,
+        string deviceName,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(organizationSlug);
+        ArgumentNullException.ThrowIfNull(email);
+        ArgumentNullException.ThrowIfNull(password);
+        ArgumentNullException.ThrowIfNull(deviceName);
+
+        SessionPrincipal? signedIn = null;
+        SessionSignInResult result;
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            this.CancelLoop();
+
+            TransportConnectStatus connect;
+            try
+            {
+                connect = await _transport.ConnectAsync(ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (IsTransportFailure(ex))
+            {
+                return new SessionSignInResult(SessionSignInStatus.Unreachable, IdentityAuthFailure.None, false);
+            }
+
+            if (connect == TransportConnectStatus.VersionMismatch)
+            {
+                return new SessionSignInResult(SessionSignInStatus.UpdateRequired, IdentityAuthFailure.None, false);
+            }
+
+            if (connect != TransportConnectStatus.Connected)
+            {
+                return new SessionSignInResult(SessionSignInStatus.Unreachable, IdentityAuthFailure.None, false);
+            }
+
+            SessionAuthReply reply;
+            Guid deviceId;
+            try
+            {
+                deviceId = await _vault.GetOrCreateDeviceIdAsync(ct).ConfigureAwait(false);
+                reply = await _transport
+                    .SignInWithPasswordAsync(organizationSlug, email, password, deviceId, deviceName, ct)
+                    .ConfigureAwait(false);
+            }
+            catch (Exception ex) when (IsTransportFailure(ex))
+            {
+                return new SessionSignInResult(SessionSignInStatus.Unreachable, IdentityAuthFailure.None, false);
+            }
+
+            if (IsTransient(reply.Status))
+            {
+                return new SessionSignInResult(SessionSignInStatus.ServerBusy, IdentityAuthFailure.None, false);
+            }
+
+            if (reply.Status != OpStatus.Ok)
+            {
+                return new SessionSignInResult(SessionSignInStatus.Rejected, reply.Failure, reply.MustChangePassword);
+            }
+
+            SessionVaultKey key = SessionVaultKey.Create(_server.ServerPublicKeyHex, organizationSlug, reply.MemberId);
+            if (!string.IsNullOrEmpty(reply.SessionToken))
+            {
+                await _vault.WriteAsync(
+                    new SessionVaultEntry(
+                        key,
+                        _server.HostKey,
+                        _server.WebSocketUrl,
+                        reply.OrganizationId,
+                        reply.DisplayName,
+                        email.Trim(),
+                        reply.SessionToken,
+                        _time.GetUtcNow().ToUnixTimeMilliseconds()),
+                    ct).ConfigureAwait(false);
+            }
+
+            _key = key;
+            signedIn = ToPrincipal(reply);
+            _principal = signedIn;
+            _state = SessionState.Connected;
+            _ = Interlocked.Exchange(ref _ended, 0);
+            this.StartLoop(key);
+            result = new SessionSignInResult(SessionSignInStatus.SignedIn, IdentityAuthFailure.None, reply.MustChangePassword);
+        }
+        finally
+        {
+            _ = _gate.Release();
+        }
+
+        this.PublishState();
+        this.Authenticated?.Invoke(signedIn);
+        return result;
+    }
+
+    /// <summary>Starts restoring a stored session without waiting for the network. Does no I/O itself and never throws.</summary>
+    public void Resume(SessionVaultEntry entry)
+    {
+        if (entry is null || _disposed)
+        {
+            return;
+        }
+
+        try
+        {
+            _key = entry.Key;
+            _state = SessionState.Reconnecting;
+            _ = Interlocked.Exchange(ref _ended, 0);
+            this.StartLoop(entry.Key);
+            this.PublishState();
+        }
+        catch (Exception ex) when (IsTransportFailure(ex))
+        {
+            // Resume never throws; the loop retries on the next attempt.
+        }
+    }
+
+    /// <summary>
+    /// Signs out: tells the server when connected (bounded by the server reply or the revoked push),
+    /// then always deletes the vault entry. Raises no <see cref="Ended"/>.
+    /// </summary>
+    public async Task SignOutAsync(CancellationToken ct = default)
+    {
+        if (_state == SessionState.SignedOut)
+        {
+            return;
+        }
+
+        TaskCompletionSource signal = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (Interlocked.CompareExchange(ref _signOutSignal, signal, null) is not null)
+        {
+            return;
+        }
+
+        try
+        {
+            this.CancelLoop();
+            await _gate.WaitAsync(ct).ConfigureAwait(false);
+            try
+            {
+                if (_state == SessionState.SignedOut)
+                {
+                    return;
+                }
+
+                SessionVaultKey? key = _key;
+                if (_transport.IsConnected)
+                {
+                    Task signOut = this.SendSignOutAsync(ct);
+                    _ = await Task.WhenAny(signOut, signal.Task).WaitAsync(ct).ConfigureAwait(false);
+                }
+
+                if (key is { } k)
+                {
+                    await this.DeleteTokenAsync(k).ConfigureAwait(false);
+                }
+
+                _principal = null;
+                _state = SessionState.SignedOut;
+            }
+            finally
+            {
+                _ = _gate.Release();
+            }
+
+            this.PublishState();
+        }
+        finally
+        {
+            _ = Interlocked.Exchange(ref _signOutSignal, null);
+        }
+    }
+
+    /// <summary>Stops the loop and the revocation subscription; sends nothing and never touches the vault.</summary>
+    public async ValueTask DisposeAsync()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        this.CancelLoop();
+        Task loop;
+        lock (_loopLock)
+        {
+            loop = _loopTask;
+        }
+
+        try
+        {
+            await loop.ConfigureAwait(false);
+        }
+        catch (Exception ex) when (IsTransportFailure(ex))
+        {
+            // Background work never surfaces exceptions.
+        }
+
+        _revokedSubscription.Dispose();
+        _loopCts?.Dispose();
+        _gate.Dispose();
+    }
+
+    private static bool IsTransportFailure(Exception ex) => ex is not (OperationCanceledException or OutOfMemoryException);
+
+    private static bool IsTransient(OpStatus status) => status is OpStatus.RateLimited or OpStatus.Unavailable or OpStatus.Fault;
+
+    private static SessionPrincipal ToPrincipal(SessionAuthReply reply)
+        => new(
+            reply.OrganizationId,
+            reply.MemberId,
+            reply.DeviceSessionId,
+            reply.DisplayName ?? string.Empty,
+            reply.RoleSlugs ?? [],
+            reply.EffectivePermissions ?? []);
+
+    private async Task SendSignOutAsync(CancellationToken ct)
+    {
+        try
+        {
+            _ = await _transport.SignOutAsync(ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // Cancellation is observed by the caller's wait; the token is deleted regardless.
+        }
+        catch (Exception ex) when (IsTransportFailure(ex))
+        {
+            // A transport failure is ignored: the token is deleted regardless.
+        }
+    }
+
+    private async ValueTask DeleteTokenAsync(SessionVaultKey key)
+    {
+        try
+        {
+            await _vault.DeleteAsync(key).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (IsTransportFailure(ex))
+        {
+            // Sign-out and session end never throw.
+        }
+    }
+
+    private void PublishState()
+    {
+        SessionState state;
+        lock (_stateLock)
+        {
+            state = _state;
+            if (state == _publishedState)
+            {
+                return;
+            }
+
+            _publishedState = state;
+        }
+
+        this.StateChanged?.Invoke(state);
+    }
+
+    private void RaiseEnded(SessionEndReason reason)
+    {
+        if (Interlocked.Exchange(ref _ended, 1) == 0)
+        {
+            this.Ended?.Invoke(reason);
+        }
+    }
+
+    private void StartLoop(SessionVaultKey key)
+    {
+        lock (_loopLock)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _loopCts?.Cancel();
+            CancellationTokenSource cts = new();
+            _loopCts = cts;
+            CancellationToken token = cts.Token;
+            _loopTask = Task.Run(() => this.RunLoopAsync(key, token));
+        }
+    }
+
+    private void CancelLoop()
+    {
+        lock (_loopLock)
+        {
+            _loopCts?.Cancel();
+        }
+    }
+
+    private async Task RunLoopAsync(SessionVaultKey key, CancellationToken ct)
+    {
+        int attempt = 0;
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                if (_state == SessionState.Connected && _transport.IsConnected)
+                {
+                    await Task.Delay(ReconnectBackoff.MonitorInterval, _time, ct).ConfigureAwait(false);
+                    continue;
+                }
+
+                (AttemptKind kind, SessionPrincipal? principal) = await this.AttemptAsync(key, ct).ConfigureAwait(false);
+                this.PublishState();
+                switch (kind)
+                {
+                    case AttemptKind.Restored:
+                        attempt = 0;
+                        this.Authenticated?.Invoke(principal!);
+                        break;
+                    case AttemptKind.Unreachable:
+                        await Task.Delay(ReconnectBackoff.DelayFor(attempt++, _jitter()), _time, ct).ConfigureAwait(false);
+                        break;
+                    case AttemptKind.Rejected:
+                        this.RaiseEnded(SessionEndReason.Rejected);
+                        return;
+                    case AttemptKind.Aborted:
+                    default:
+                        return;
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Stopped by sign-out, revocation or disposal.
+        }
+        catch (Exception ex) when (IsTransportFailure(ex))
+        {
+            // Background work never lets an exception escape.
+        }
+    }
+
+    private async Task<(AttemptKind Kind, SessionPrincipal? Principal)> AttemptAsync(SessionVaultKey key, CancellationToken ct)
+    {
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (_state == SessionState.SignedOut)
+            {
+                return (AttemptKind.Aborted, null);
+            }
+
+            _state = SessionState.Reconnecting;
+            this.PublishState();
+            try
+            {
+                SessionVaultEntry? entry = await _vault.ReadAsync(key, ct).ConfigureAwait(false);
+                if (entry is null)
+                {
+                    this.EndSession();
+                    return (AttemptKind.Rejected, null);
+                }
+
+                if (await _transport.ConnectAsync(ct).ConfigureAwait(false) != TransportConnectStatus.Connected)
+                {
+                    return (AttemptKind.Unreachable, null);
+                }
+
+                Guid deviceId = await _vault.GetOrCreateDeviceIdAsync(ct).ConfigureAwait(false);
+                SessionAuthReply reply = await _transport.AuthenticateAsync(entry.Token, deviceId, ct).ConfigureAwait(false);
+
+                if (IsTransient(reply.Status))
+                {
+                    return (AttemptKind.Unreachable, null);
+                }
+
+                if (reply.Status != OpStatus.Ok)
+                {
+                    await _vault.DeleteAsync(key, ct).ConfigureAwait(false);
+                    this.EndSession();
+                    return (AttemptKind.Rejected, null);
+                }
+
+                if (!string.IsNullOrEmpty(reply.SessionToken))
+                {
+                    await _vault.WriteAsync(
+                        entry with
+                        {
+                            Token = reply.SessionToken,
+                            DisplayName = string.IsNullOrEmpty(reply.DisplayName) ? entry.DisplayName : reply.DisplayName,
+                            LastUsedAtUnixMs = _time.GetUtcNow().ToUnixTimeMilliseconds(),
+                        },
+                        ct).ConfigureAwait(false);
+                }
+
+                SessionPrincipal principal = ToPrincipal(reply);
+                _principal = principal;
+                _state = SessionState.Connected;
+                return (AttemptKind.Restored, principal);
+            }
+            catch (Exception ex) when (IsTransportFailure(ex))
+            {
+                return (AttemptKind.Unreachable, null);
+            }
+        }
+        finally
+        {
+            _ = _gate.Release();
+        }
+    }
+
+    private void EndSession()
+    {
+        _principal = null;
+        _state = SessionState.SignedOut;
+    }
+
+    private void OnRevoked(SessionRevokeReason reason)
+    {
+        TaskCompletionSource? signOut = Volatile.Read(ref _signOutSignal);
+        if (signOut is not null)
+        {
+            _ = signOut.TrySetResult();
+            return;
+        }
+
+        if (_disposed || _state == SessionState.SignedOut)
+        {
+            return;
+        }
+
+        this.CancelLoop();
+        _ = Task.Run(this.HandleRevokedAsync);
+    }
+
+    private async Task HandleRevokedAsync()
+    {
+        try
+        {
+            bool ended = false;
+            await _gate.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                if (_state != SessionState.SignedOut && Volatile.Read(ref _signOutSignal) is null)
+                {
+                    if (_key is { } key)
+                    {
+                        await this.DeleteTokenAsync(key).ConfigureAwait(false);
+                    }
+
+                    this.EndSession();
+                    ended = true;
+                }
+            }
+            finally
+            {
+                _ = _gate.Release();
+            }
+
+            if (ended)
+            {
+                this.PublishState();
+                this.RaiseEnded(SessionEndReason.Revoked);
+            }
+        }
+        catch (Exception ex) when (IsTransportFailure(ex))
+        {
+            // Background work never lets an exception escape.
+        }
+    }
+}

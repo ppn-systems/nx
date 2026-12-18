@@ -1,0 +1,412 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Linq;
+using System.Threading.Tasks;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
+using Xunit;
+
+namespace Nx.Client.Sessions.Tests;
+
+public sealed class SessionLifecycleTests
+{
+    private static readonly TimeSpan s_monitor = ReconnectBackoff.MonitorInterval;
+
+    [Fact]
+    public async Task SignIn_Ok_StoresTokenAndBecomesConnected()
+    {
+        using Harness h = new();
+        await h.SignInAsync().ConfigureAwait(true);
+
+        SessionVaultEntry? stored = await h.Vault.ReadAsync(TestData.Key()).ConfigureAwait(true);
+        Assert.NotNull(stored);
+        Assert.Equal("tok-1", stored.Token);
+        Assert.Equal("member@example.test", stored.Email);
+        Assert.Equal(TestData.Server.HostKey, stored.HostKey);
+        Assert.Equal(SessionState.Connected, h.Lifecycle.State);
+        Assert.Equal(TestData.MemberId, h.Lifecycle.Principal!.MemberId);
+        Assert.Equal(1, h.AuthenticatedCount);
+        Assert.Equal([SessionState.Connected], [.. h.States]);
+        Assert.Equal(0, h.EndedCount);
+    }
+
+    [Fact]
+    public async Task SignIn_UsesTheVaultDeviceId_AndTheSameIdOnRestore()
+    {
+        using Harness h = new();
+        await h.SignInAsync().ConfigureAwait(true);
+        Guid deviceId = await h.Vault.GetOrCreateDeviceIdAsync().ConfigureAwait(true);
+        Assert.Equal(deviceId, Assert.Single(h.Transport.SignInDeviceIds));
+
+        h.Transport.IsConnectedValue = false;
+        h.Time.Advance(s_monitor);
+        await Spin.UntilAsync(() => h.Transport.AuthCalls == 1, "restore authenticate").ConfigureAwait(true);
+
+        Assert.Equal(deviceId, Assert.Single(h.Transport.AuthDeviceIds));
+    }
+
+    [Fact]
+    public async Task SignIn_Rejected_StoresNothing()
+    {
+        using Harness h = new();
+        h.Transport.EnqueueSignIn(TestData.Reply(string.Empty, OpStatus.Unauthorized, IdentityAuthFailure.InvalidCredentials));
+
+        SessionSignInResult result = await h.Lifecycle.SignInAsync("acme", "a@b.c", "pw", "d").ConfigureAwait(true);
+
+        Assert.Equal(SessionSignInStatus.Rejected, result.Status);
+        Assert.Equal(IdentityAuthFailure.InvalidCredentials, result.Failure);
+        Assert.Equal(0, h.Vault.Writes);
+        Assert.Equal(SessionState.SignedOut, h.Lifecycle.State);
+        Assert.Equal(0, h.AuthenticatedCount);
+    }
+
+    [Fact]
+    public async Task SignIn_TransportFailure_ReturnsUnreachable()
+    {
+        using Harness h = new();
+        h.Transport.EnqueueConnectFailure();
+        Assert.Equal(SessionSignInStatus.Unreachable, (await h.Lifecycle.SignInAsync("acme", "a@b.c", "pw", "d").ConfigureAwait(true)).Status);
+
+        h.Transport.EnqueueSignInFailure();
+        Assert.Equal(SessionSignInStatus.Unreachable, (await h.Lifecycle.SignInAsync("acme", "a@b.c", "pw", "d").ConfigureAwait(true)).Status);
+
+        h.Transport.EnqueueConnect(TransportConnectStatus.Unreachable);
+        Assert.Equal(SessionSignInStatus.Unreachable, (await h.Lifecycle.SignInAsync("acme", "a@b.c", "pw", "d").ConfigureAwait(true)).Status);
+        Assert.Equal(0, h.Vault.Writes);
+    }
+
+    [Fact]
+    public async Task SignIn_VersionMismatch_ReturnsUpdateRequired()
+    {
+        using Harness h = new();
+        h.Transport.EnqueueConnect(TransportConnectStatus.VersionMismatch);
+
+        SessionSignInResult result = await h.Lifecycle.SignInAsync("acme", "a@b.c", "pw", "d").ConfigureAwait(true);
+
+        Assert.Equal(SessionSignInStatus.UpdateRequired, result.Status);
+        Assert.Equal(0, h.Transport.SignInCalls);
+    }
+
+    [Theory]
+    [InlineData(OpStatus.RateLimited)]
+    [InlineData(OpStatus.Unavailable)]
+    [InlineData(OpStatus.Fault)]
+    public async Task SignIn_TransientStatus_ReturnsServerBusy(OpStatus status)
+    {
+        using Harness h = new();
+        h.Transport.EnqueueSignIn(TestData.Reply(string.Empty, status));
+
+        SessionSignInResult result = await h.Lifecycle.SignInAsync("acme", "a@b.c", "pw", "d").ConfigureAwait(true);
+
+        Assert.Equal(SessionSignInStatus.ServerBusy, result.Status);
+        Assert.Equal(0, h.Vault.Writes);
+    }
+
+    [Fact]
+    public async Task Resume_Restored_WritesRotatedTokenAndRaisesAuthenticated()
+    {
+        using Harness h = new();
+        await h.SeedAsync("old").ConfigureAwait(true);
+        h.Transport.EnqueueAuth(TestData.Reply("new"));
+
+        h.Lifecycle.Resume(TestData.Entry("old"));
+        Assert.Equal(SessionState.Reconnecting, h.Lifecycle.State);
+        await Spin.UntilAsync(() => h.AuthenticatedCount == 1, "authenticated").ConfigureAwait(true);
+
+        Assert.Equal("old", Assert.Single(h.Transport.AuthTokens));
+        Assert.Equal("new", (await h.Vault.ReadAsync(TestData.Key()).ConfigureAwait(true))!.Token);
+        Assert.Equal(1, h.Vault.Writes);
+        Assert.Equal(SessionState.Connected, h.Lifecycle.State);
+        Assert.Equal([SessionState.Reconnecting, SessionState.Connected], [.. h.States]);
+    }
+
+    [Fact]
+    public async Task Resume_RereadsVaultBeforeEveryAttempt()
+    {
+        using Harness h = new();
+        await h.SeedAsync("tok-a").ConfigureAwait(true);
+        h.Transport.EnqueueAuthFailure();
+
+        h.Lifecycle.Resume(TestData.Entry("tok-a"));
+        await Spin.UntilAsync(() => h.Transport.AuthCalls == 1 && h.Time.TimersCreated >= 1, "first attempt").ConfigureAwait(true);
+
+        await h.Vault.WriteAsync(TestData.Entry("tok-b")).ConfigureAwait(true);
+        h.Time.Advance(ReconnectBackoff.DelayFor(0, 0.5));
+        await Spin.UntilAsync(() => h.AuthenticatedCount == 1, "second attempt").ConfigureAwait(true);
+
+        Assert.Equal(["tok-a", "tok-b"], [.. h.Transport.AuthTokens]);
+    }
+
+    [Fact]
+    public async Task Resume_OverlapReplyWithEmptyToken_KeepsStoredTokenAndDoesNotWrite()
+    {
+        using Harness h = new();
+        await h.SeedAsync("stored").ConfigureAwait(true);
+        h.Transport.EnqueueAuth(TestData.Reply(string.Empty));
+
+        h.Lifecycle.Resume(TestData.Entry("stored"));
+        await Spin.UntilAsync(() => h.AuthenticatedCount == 1, "authenticated").ConfigureAwait(true);
+
+        Assert.Equal(0, h.Vault.Writes);
+        Assert.Equal("stored", (await h.Vault.ReadAsync(TestData.Key()).ConfigureAwait(true))!.Token);
+        Assert.Equal(SessionState.Connected, h.Lifecycle.State);
+    }
+
+    [Fact]
+    public async Task Resume_TransportFailure_KeepsTokenAndRetries()
+    {
+        using Harness h = new();
+        await h.SeedAsync("stored").ConfigureAwait(true);
+        h.Transport.EnqueueConnectFailure();
+        h.Transport.EnqueueAuthFailure();
+
+        h.Lifecycle.Resume(TestData.Entry("stored"));
+        await Spin.UntilAsync(() => h.Transport.ConnectCalls == 1 && h.Time.TimersCreated >= 1, "first attempt").ConfigureAwait(true);
+        h.Time.Advance(ReconnectBackoff.DelayFor(0, 0.5));
+        await Spin.UntilAsync(() => h.Transport.AuthCalls == 1 && h.Time.TimersCreated >= 2, "second attempt").ConfigureAwait(true);
+        h.Time.Advance(ReconnectBackoff.DelayFor(1, 0.5));
+        await Spin.UntilAsync(() => h.AuthenticatedCount == 1, "third attempt").ConfigureAwait(true);
+
+        Assert.Equal(0, h.Vault.Deletes);
+        Assert.NotNull(await h.Vault.ReadAsync(TestData.Key()).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Resume_TransientStatus_KeepsToken()
+    {
+        using Harness h = new();
+        await h.SeedAsync("stored").ConfigureAwait(true);
+        h.Transport.EnqueueAuth(TestData.Reply(string.Empty, OpStatus.RateLimited));
+
+        h.Lifecycle.Resume(TestData.Entry("stored"));
+        await Spin.UntilAsync(() => h.Transport.AuthCalls == 1 && h.Time.TimersCreated >= 1, "attempt").ConfigureAwait(true);
+
+        Assert.Equal(0, h.Vault.Deletes);
+        Assert.Equal(0, h.Vault.Writes);
+        Assert.Equal(SessionState.Reconnecting, h.Lifecycle.State);
+        Assert.Equal(0, h.EndedCount);
+        Assert.NotNull(await h.Vault.ReadAsync(TestData.Key()).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Resume_ServerRejects_DeletesOnlyThatEntryAndRaisesEndedRejected()
+    {
+        using Harness h = new();
+        string otherServer = new('b', 64);
+        await h.SeedAsync("stored").ConfigureAwait(true);
+        await h.Vault.WriteAsync(TestData.Entry("other", otherServer)).ConfigureAwait(true);
+        h.Transport.EnqueueAuth(TestData.Reply(string.Empty, OpStatus.Unauthorized, IdentityAuthFailure.SessionExpired));
+
+        h.Lifecycle.Resume(TestData.Entry("stored"));
+        await Spin.UntilAsync(() => h.EndedCount == 1, "ended").ConfigureAwait(true);
+
+        Assert.Equal([SessionEndReason.Rejected], [.. h.EndedReasons]);
+        Assert.Null(await h.Vault.ReadAsync(TestData.Key()).ConfigureAwait(true));
+        Assert.NotNull(await h.Vault.ReadAsync(TestData.Key(otherServer)).ConfigureAwait(true));
+        Assert.Equal(SessionState.SignedOut, h.Lifecycle.State);
+        Assert.Equal(1, h.Vault.Deletes);
+    }
+
+    [Fact]
+    public async Task Resume_EntryMissing_RaisesEndedRejected()
+    {
+        using Harness h = new();
+
+        h.Lifecycle.Resume(TestData.Entry("gone"));
+        await Spin.UntilAsync(() => h.EndedCount == 1, "ended").ConfigureAwait(true);
+
+        Assert.Equal([SessionEndReason.Rejected], [.. h.EndedReasons]);
+        Assert.Equal(0, h.Transport.ConnectCalls);
+        Assert.Equal(SessionState.SignedOut, h.Lifecycle.State);
+    }
+
+    [Fact]
+    public async Task Reconnect_BackoffSchedule_Is1_2_4_8_16_30_30Seconds()
+    {
+        using Harness h = new();
+        await h.SeedAsync("stored").ConfigureAwait(true);
+        for (int i = 0; i < 8; i++)
+        {
+            h.Transport.EnqueueConnect(TransportConnectStatus.Unreachable);
+        }
+
+        h.Lifecycle.Resume(TestData.Entry("stored"));
+        await Spin.UntilAsync(() => h.Transport.ConnectCalls == 1 && h.Time.TimersCreated == 1, "attempt 1").ConfigureAwait(true);
+
+        int[] seconds = [1, 2, 4, 8, 16, 30, 30];
+        for (int step = 0; step < seconds.Length; step++)
+        {
+            TimeSpan delay = TimeSpan.FromSeconds(seconds[step]);
+            Assert.Equal(delay, ReconnectBackoff.DelayFor(step, 0.5));
+
+            h.Time.Advance(delay - TimeSpan.FromMilliseconds(1));
+            await Spin.YieldManyAsync().ConfigureAwait(true);
+            Assert.Equal(step + 1, h.Transport.ConnectCalls);
+
+            h.Time.Advance(TimeSpan.FromMilliseconds(1));
+            int expected = step + 2;
+            await Spin.UntilAsync(() => h.Transport.ConnectCalls == expected && h.Time.TimersCreated == expected, "attempt " + expected).ConfigureAwait(true);
+        }
+
+        Assert.Equal(0, h.Vault.Deletes);
+        Assert.Equal(SessionState.Reconnecting, h.Lifecycle.State);
+    }
+
+    [Fact]
+    public async Task Reconnect_ConnectionDrop_GoesReconnectingThenConnected_AndRaisesAuthenticatedAgain()
+    {
+        using Harness h = new();
+        await h.SignInAsync().ConfigureAwait(true);
+
+        h.Transport.IsConnectedValue = false;
+        h.Time.Advance(s_monitor);
+        await Spin.UntilAsync(() => h.AuthenticatedCount == 2, "authenticated again").ConfigureAwait(true);
+
+        Assert.Equal([SessionState.Connected, SessionState.Reconnecting, SessionState.Connected], [.. h.States]);
+        Assert.Equal("tok-1", Assert.Single(h.Transport.AuthTokens));
+        Assert.Equal("tok-rotated", (await h.Vault.ReadAsync(TestData.Key()).ConfigureAwait(true))!.Token);
+        Assert.Equal(0, h.EndedCount);
+    }
+
+    [Fact]
+    public async Task Reconnect_Success_ResetsBackoff()
+    {
+        using Harness h = new();
+        await h.SeedAsync("stored").ConfigureAwait(true);
+        h.Transport.EnqueueConnect(TransportConnectStatus.Unreachable);
+        h.Transport.EnqueueConnect(TransportConnectStatus.Unreachable);
+
+        h.Lifecycle.Resume(TestData.Entry("stored"));
+        await Spin.UntilAsync(() => h.Transport.ConnectCalls == 1 && h.Time.TimersCreated == 1, "attempt 1").ConfigureAwait(true);
+        h.Time.Advance(TimeSpan.FromSeconds(1));
+        await Spin.UntilAsync(() => h.Transport.ConnectCalls == 2 && h.Time.TimersCreated == 2, "attempt 2").ConfigureAwait(true);
+        h.Time.Advance(TimeSpan.FromSeconds(2));
+        await Spin.UntilAsync(() => h.AuthenticatedCount == 1 && h.Time.TimersCreated == 3, "restored").ConfigureAwait(true);
+
+        // Drop again and fail once: the first retry waits 1 s, not the 4 s that followed the earlier failures.
+        h.Transport.EnqueueConnect(TransportConnectStatus.Unreachable);
+        h.Transport.IsConnectedValue = false;
+        h.Time.Advance(s_monitor);
+        await Spin.UntilAsync(() => h.Transport.ConnectCalls == 4 && h.Time.TimersCreated == 4, "attempt after drop").ConfigureAwait(true);
+        h.Time.Advance(TimeSpan.FromSeconds(1));
+
+        await Spin.UntilAsync(() => h.AuthenticatedCount == 2, "restored again").ConfigureAwait(true);
+        Assert.Equal(5, h.Transport.ConnectCalls);
+    }
+
+    [Fact]
+    public async Task Revoked_DeletesTokenRaisesEndedRevokedAndSendsNoSignOut()
+    {
+        using Harness h = new();
+        await h.SignInAsync().ConfigureAwait(true);
+
+        h.Transport.RaiseRevoked();
+        await Spin.UntilAsync(() => h.EndedCount == 1, "ended").ConfigureAwait(true);
+
+        Assert.Equal([SessionEndReason.Revoked], [.. h.EndedReasons]);
+        Assert.Null(await h.Vault.ReadAsync(TestData.Key()).ConfigureAwait(true));
+        Assert.Equal(0, h.Transport.SignOutCalls);
+        Assert.Equal(SessionState.SignedOut, h.Lifecycle.State);
+        Assert.Null(h.Lifecycle.Principal);
+    }
+
+    [Fact]
+    public async Task Ended_IsRaisedOnlyOnce_WhenRevokedAndRejectedRace()
+    {
+        using Harness h = new();
+        await h.SeedAsync("stored").ConfigureAwait(true);
+        h.Transport.EnqueueAuth(TestData.Reply(string.Empty, OpStatus.Unauthorized, IdentityAuthFailure.SessionRevoked));
+
+        h.Lifecycle.Resume(TestData.Entry("stored"));
+        h.Transport.RaiseRevoked();
+        await Spin.UntilAsync(() => h.EndedCount >= 1 && h.Lifecycle.State == SessionState.SignedOut, "ended").ConfigureAwait(true);
+        await Spin.YieldManyAsync(500).ConfigureAwait(true);
+
+        Assert.Equal(1, h.EndedCount);
+    }
+
+    [Fact]
+    public async Task SignOut_SendsSignOutThenDeletesToken_AndDoesNotRaiseEnded()
+    {
+        using Harness h = new();
+        await h.SignInAsync().ConfigureAwait(true);
+
+        await h.Lifecycle.SignOutAsync().ConfigureAwait(true);
+
+        Assert.Equal(["signout", "delete"], [.. h.Transport.Log]);
+        Assert.Null(await h.Vault.ReadAsync(TestData.Key()).ConfigureAwait(true));
+        Assert.Equal(0, h.EndedCount);
+        Assert.Equal(SessionState.SignedOut, h.Lifecycle.State);
+        Assert.Equal(SessionState.SignedOut, h.States.Last());
+    }
+
+    [Fact]
+    public async Task SignOut_Offline_DeletesTokenWithoutCallingTransport()
+    {
+        using Harness h = new();
+        await h.SignInAsync().ConfigureAwait(true);
+        h.Transport.IsConnectedValue = false;
+
+        await h.Lifecycle.SignOutAsync().ConfigureAwait(true);
+
+        Assert.Equal(0, h.Transport.SignOutCalls);
+        Assert.Null(await h.Vault.ReadAsync(TestData.Key()).ConfigureAwait(true));
+        Assert.Equal(SessionState.SignedOut, h.Lifecycle.State);
+    }
+
+    [Fact]
+    public async Task SignOut_TransportThrows_StillDeletesToken()
+    {
+        using Harness h = new();
+        await h.SignInAsync().ConfigureAwait(true);
+        h.Transport.SignOutThrows = true;
+
+        await h.Lifecycle.SignOutAsync().ConfigureAwait(true);
+
+        Assert.Equal(1, h.Transport.SignOutCalls);
+        Assert.Null(await h.Vault.ReadAsync(TestData.Key()).ConfigureAwait(true));
+        Assert.Equal(SessionState.SignedOut, h.Lifecycle.State);
+    }
+
+    [Fact]
+    public async Task SignOut_CompletesWhenRevokedPushArrivesBeforeTheReply()
+    {
+        using Harness h = new();
+        await h.SignInAsync().ConfigureAwait(true);
+        h.Transport.HangSignOut = true;
+
+        Task signOut = h.Lifecycle.SignOutAsync();
+        await Spin.UntilAsync(() => h.Transport.SignOutCalls == 1, "sign-out sent").ConfigureAwait(true);
+        Assert.False(signOut.IsCompleted);
+
+        h.Transport.RaiseRevoked(SessionRevokeReason.UserSignOut);
+        await signOut.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+
+        Assert.Null(await h.Vault.ReadAsync(TestData.Key()).ConfigureAwait(true));
+        Assert.Equal(0, h.EndedCount);
+        Assert.Equal(SessionState.SignedOut, h.Lifecycle.State);
+    }
+
+    [Fact]
+    public async Task Dispose_StopsLoop_AndKeepsToken()
+    {
+        using Harness h = new();
+        await h.SignInAsync().ConfigureAwait(true);
+        h.Vault.ResetCounters();
+
+        await h.Lifecycle.DisposeAsync().ConfigureAwait(true);
+        h.Transport.IsConnectedValue = false;
+        h.Time.Advance(TimeSpan.FromSeconds(60));
+        await Spin.YieldManyAsync().ConfigureAwait(true);
+
+        Assert.Equal(0, h.Transport.AuthCalls);
+        Assert.Equal(0, h.Transport.SignOutCalls);
+        Assert.Equal(0, h.Vault.Deletes);
+        Assert.NotNull(await h.Vault.ReadAsync(TestData.Key()).ConfigureAwait(true));
+        h.Transport.RaiseRevoked();
+        await Spin.YieldManyAsync().ConfigureAwait(true);
+        Assert.Equal(0, h.EndedCount);
+    }
+}
