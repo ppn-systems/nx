@@ -67,6 +67,7 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `CLOUDFLARED_VERSION` | Variable | Required now | service `cloudflared` | Tag image `cloudflare/cloudflared` | `2025.11.1` |
 | `NX_ENVIRONMENT` | Variable | Optional (mặc định `Production`) | host, sidecar, connector-* | Tên môi trường runtime | `Production` |
 | `NX_WS_PORT` | Variable | Optional (mặc định `57300`) | host | Cổng WebSocket trong container (tunnel trỏ tới đây) | `57300` |
+| `NX_WS_ALLOWED_ORIGINS` | Variable | Optional (mặc định rỗng = không kiểm tra origin) | host | Danh sách origin trình duyệt được phép mở WebSocket, phân tách bằng dấu phẩy; origin chính xác của cổng quản trị | `https://admin.example.com` |
 | `FCM_PROJECT_ID` | Variable | Required for push | Nx.FCM | Firebase console → Project settings | `nx-push-prod` |
 | `APNS_KEY_ID` | Variable | Required for push | Nx.FCM | Apple Developer → Keys | `ABC123DEFG` |
 | `APNS_TEAM_ID` | Variable | Required for push | Nx.FCM | Apple Developer → Membership | `TEAM123456` |
@@ -129,6 +130,7 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `CLOUDFLARED_VERSION` | Variable | Required now | service `cloudflared` | Tag image `cloudflare/cloudflared` | `2025.11.1` |
 | `NX_ENVIRONMENT` | Variable | Optional (mặc định `Production`) | host, sidecar, connector-* | Tên môi trường runtime | `Production` |
 | `NX_WS_PORT` | Variable | Optional (mặc định `57300`) | host | Cổng WebSocket trong container (tunnel trỏ tới đây) | `57300` |
+| `NX_WS_ALLOWED_ORIGINS` | Variable | Optional (mặc định rỗng = không kiểm tra origin) | host | Danh sách origin trình duyệt được phép mở WebSocket, phân tách bằng dấu phẩy; origin chính xác của cổng quản trị | `https://admin.example.com` |
 | `FCM_PROJECT_ID` | Variable | Required for push | Nx.FCM | Firebase console → Project settings | `nx-push-prod` |
 | `APNS_KEY_ID` | Variable | Required for push | Nx.FCM | Apple Developer → Keys | `ABC123DEFG` |
 | `APNS_TEAM_ID` | Variable | Required for push | Nx.FCM | Apple Developer → Membership | `TEAM123456` |

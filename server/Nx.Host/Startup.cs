@@ -53,6 +53,13 @@ internal static class Startup
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(logger);
 
+        if (options.WebSocketAllowedOrigins.Count == 0
+            && (string.Equals(options.EnvironmentName, "Production", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(options.EnvironmentName, "Staging", StringComparison.OrdinalIgnoreCase)))
+        {
+            logger.AllowedOriginsNotConfigured(HostOptions.AllowedOriginsVariable);
+        }
+
         ConnectionHub connectionHub = new();
         InMemoryGroupStore groupStore = new();
         GroupMembershipObserver groupObserver = new(connectionHub, groupStore);
@@ -143,6 +150,8 @@ internal static class Startup
                 o.Host = options.WebSocketHost;
                 o.Port = options.WebSocketPort;
                 o.Path = normalizedPath;
+                o.AllowedOrigins = string.Join(',', options.WebSocketAllowedOrigins);
+                o.AllowMissingOrigin = true; // Native clients send no Origin header; keep them accepted even if Nalix's default changes.
             })
             .Configure<ConnectionGuardOptions>(o => o.MaxConnections = options.MaxConnections)
             .MapHandlers(() => new WireHelloHandlers(registry));
