@@ -20,6 +20,7 @@
 > - `tests/satellites/Nx.Connector.Zalo.Tests/ZaloOutboundSenderTests.cs`
 > - `tests/satellites/Nx.Connector.Zalo.Tests/ZaloMessageActionTests.cs` (only the `QueueJob`-style helper that stubs `ClaimOutboundJobsAsync`, see Task 7)
 > - `tests/satellites/Nx.Connector.Zalo.Tests/ZaloOutboundRecoveryTests.cs` (new)
+> - `tests/server/Nx.Application.Tests/BaselineSchemaMigrationTests.cs` (amendment 1: add the new migration to the expected list only)
 > - `docs/execution/48-zalo-outbound-claim-recovery.md`
 
 ## Context
@@ -162,3 +163,7 @@ The integration tests need Docker (Testcontainers PostgreSQL). If Docker is unav
 - Any change to the retry delays, `MaxAttempts`, per-account rate limiting, `Zalo.Net`, account health / re-login (prompt 32), or client UI. No new "failed, may have been delivered" client string: the existing failed-delivery bubble is reused.
 - A host-side watchdog or a separate recovery process; the connector's existing 30 s sweep is the trigger. Jobs of an account no process manages are not swept (they are also never claimed today).
 - Wire contracts, `wire-manifest.v1.txt`, `Startup.cs` / `Program.cs`, `Directory.Packages.props`.
+
+## Coordinator amendment 1 (issue #80)
+
+`tests/server/Nx.Application.Tests/BaselineSchemaMigrationTests.cs` is added to Declared paths for one purpose only: add the new migration's embedded resource name to the expected list (and a const), exactly as migration 0010 did. Do not change any other assertion in that file. If any other test hard-codes the migration list or the latest migration number, the same one-line addition is allowed there and must be listed in the PR body.
