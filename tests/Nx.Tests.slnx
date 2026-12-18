@@ -28,7 +28,9 @@
   <Folder Name="/app/">
     <Project Path="../app/Nx.Desktop/Nx.Desktop.csproj" />
     <Project Path="../app/Nx.Shell/Nx.Shell.csproj" />
-    <Project Path="../app/Nx.Socket/Nx.Socket.csproj" />
+  </Folder>
+  <Folder Name="/client/">
+    <Project Path="../client/Nx.Socket/Nx.Socket.csproj" />
   </Folder>
   <Folder Name="/tests/architecture/">
     <Project Path="architecture/Nx.Architecture.Tests/Nx.Architecture.Tests.csproj" />
@@ -45,8 +47,10 @@
     <Project Path="satellites/Nx.FCM.Tests/Nx.FCM.Tests.csproj" />
     <Project Path="satellites/Nx.Connector.Zalo.Tests/Nx.Connector.Zalo.Tests.csproj" />
   </Folder>
+  <Folder Name="/tests/client/">
+    <Project Path="client/Nx.Socket.Tests/Nx.Socket.Tests.csproj" />
+  </Folder>
   <Folder Name="/tests/app/">
-    <Project Path="app/Nx.Socket.Tests/Nx.Socket.Tests.csproj" />
     <Project Path="app/Nx.UI.Tests/Nx.UI.Tests.csproj" />
   </Folder>
 </Solution>

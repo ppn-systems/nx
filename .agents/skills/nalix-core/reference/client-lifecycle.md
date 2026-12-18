@@ -2,11 +2,11 @@
 
 Verified against Nalix `src/Nalix.SDK/Transport/*` (`WebSocketSession`, `TransportSession`,
 `Internal/ReconnectSupervisor.cs`), `Options/TransportOptions.cs`, and `Options/WebSocketTransportOptions.cs`.
-Supported client platforms are **Windows, macOS, Android, and iOS only** (no Browser WASM head).
+Supported client platforms are **Windows, macOS, Android, and iOS only** (the chat client has no Browser WASM head; the admin portal under `wasm/` is Blazor WebAssembly).
 
 ## Layering (rule)
 
-- `app/Nx.Socket` (shared, trimming/AOT-safe, no Avalonia reference): `Nalix.SDK` wrapper exposing `INxConnection`
+- `client/Nx.Socket` (shared, trimming/AOT-safe, no Avalonia reference): `Nalix.SDK` wrapper exposing `INxConnection`
   (state, `RequestAsync`-style typed calls returning `NxResult<T>`, event streams of immutable Nx models). Only
   `Nx.Socket` references `Nalix.SDK`.
 - `ui/Nx.UI.ViewModels`, `app/Nx.Shell`, and platform heads (`app/Nx.{Desktop,Android,iOS}`) consume `INxConnection` +
