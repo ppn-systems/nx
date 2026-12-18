@@ -20,8 +20,9 @@ internal static class ChannelTestSupport
         ChannelAccountState state,
         string reason = "",
         ChannelKind kind = ChannelKind.ZaloPersonal,
-        Guid? id = null)
-        => new(id ?? Guid.CreateVersion7(), kind, name, state, reason, 1_700_000_000_000);
+        Guid? id = null,
+        Guid manager = default)
+        => new(id ?? Guid.CreateVersion7(), kind, name, state, reason, 1_700_000_000_000, manager);
 
     public static IOmnichannelSocketClient ClientWithAccounts(params ChannelAccountSnapshot[] accounts)
     {

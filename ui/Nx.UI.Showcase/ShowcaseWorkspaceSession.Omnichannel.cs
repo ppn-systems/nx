@@ -24,6 +24,10 @@ public sealed partial class ShowcaseWorkspaceSession
     public event Action<ConversationRoomItem>? OmnichannelConversationChanged;
 
     /// <inheritdoc />
+    /// <remarks>Always false: the offline showcase holds every omnichannel permission node.</remarks>
+    public bool IsChannelAccountManager(Guid channelAccountId) => false;
+
+    /// <inheritdoc />
     /// <remarks>Never raised: the offline showcase has no channel accounts.</remarks>
     public event Action<IReadOnlyList<ChannelAccountNoticeItem>>? ChannelAccountNoticesChanged
     {

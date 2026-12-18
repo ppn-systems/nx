@@ -1,0 +1,155 @@
+@implements IDisposable
+@inject ToastService Toasts
+@inject IStringLocalizer<Strings> L
+@using Nx.Socket.Identity
+
+@if (Picker is { IsOpen: true, Target: { } target })
+{
+    <div class="backdrop">
+        <div id="channel-manager-dialog" class="dialog dialog--sm dialog--picker" role="dialog" aria-modal="true" aria-labelledby="channel-manager-title" @onkeydown="OnKeyDown">
+            <div class="dialog__header">
+                <h2 id="channel-manager-title">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Channels_Manager_Title"].Value, target.DisplayName)</h2>
+            </div>
+            <div class="dialog__body">
+                <p class="field__help" id="channel-manager-help">@L["Channels_Manager_Help"]</p>
+                <div class="field">
+                    <label class="field__label" for="channel-manager-search">@L["Channels_Manager_Search"]</label>
+                    <input id="channel-manager-search" @ref="_search" type="search" autocomplete="off" value="@Picker.Query" @oninput="OnSearch" />
+                </div>
+                @if (Picker.ErrorKey is not null)
+                {
+                    <p class="error" role="alert">@L[Picker.ErrorKey]</p>
+                }
+                @if (Picker.IsLoadingMembers)
+                {
+                    <div class="state state--loading" role="status" aria-label="@L["State_Loading"]">
+                        <span class="skeleton skeleton--row"></span>
+                        <span class="skeleton skeleton--row"></span>
+                    </div>
+                }
+                else if (Picker.MembersUnavailable)
+                {
+                    <div class="state state--error" role="alert">
+                        <p class="state__title">@L["Channels_Manager_MembersUnavailable"]</p>
+                        <button type="button" class="btn btn--secondary btn--sm" @onclick="Picker.RetryAsync">@L["State_Retry"]</button>
+                    </div>
+                }
+                else if (Picker.Filtered.Count == 0)
+                {
+                    <div class="state state--empty">
+                        <p class="state__title">@L["Channels_Manager_NoMatch"]</p>
+                    </div>
+                }
+                else
+                {
+                    <fieldset class="pick-list">
+                        <legend class="visually-hidden">@L["Channels_Manager_Search"]</legend>
+                        @foreach (OrganizationMemberSnapshot member in Picker.Filtered)
+                        {
+                            Guid id = member.MemberId;
+                            bool selected = id == Picker.SelectedMemberId;
+                            <label class="@("pick" + (selected ? " is-selected" : string.Empty))" @key="id">
+                                <input type="radio" name="channel-manager" checked="@selected" disabled="@Picker.IsBusy" @onchange="() => Picker.Select(id)" />
+                                <span class="avatar" aria-hidden="true">@ChannelManagerPicker.Initials(member.DisplayName)</span>
+                                <span class="pick__text">
+                                    <span class="pick__name">@member.DisplayName</span>
+                                    <span class="pick__email">@member.Email</span>
+                                </span>
+                                @if (id == target.ManagerMemberId)
+                                {
+                                    <span class="badge badge--info">@L["Channels_Manager_Current"]</span>
+                                }
+                                <span class="pick__mark" aria-hidden="true"></span>
+                            </label>
+                        }
+                    </fieldset>
+                }
+            </div>
+            <div class="dialog__footer">
+                @if (target.ManagerMemberId != Guid.Empty)
+                {
+                    <button id="channel-manager-clear" type="button" class="btn btn--danger" disabled="@(!Picker.CanClear)" @onclick="ClearAsync">@L["Channels_Manager_Remove"]</button>
+                }
+                <button id="channel-manager-cancel" type="button" class="btn btn--secondary" @onclick="Picker.Close">@L["Common_Cancel"]</button>
+                <button id="channel-manager-save" type="button" class="@("btn btn--primary" + (Picker.IsBusy ? " is-loading" : string.Empty))" disabled="@(!Picker.CanSave)" aria-busy="@(Picker.IsBusy ? "true" : "false")" @onclick="SaveAsync">@L["Common_Save"]</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public ChannelManagerPicker Picker { get; set; } = default!;
+
+    private ChannelManagerPicker? _subscribed;
+    private ElementReference _search;
+    private bool _wasOpen;
+
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(_subscribed, Picker))
+        {
+            if (_subscribed is not null)
+            {
+                _subscribed.Changed -= OnChanged;
+            }
+
+            _subscribed = Picker;
+            Picker.Changed += OnChanged;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Move focus into the modal when it opens so Escape and the keyboard work at once.
+        if (Picker.IsOpen && !_wasOpen)
+        {
+            try
+            {
+                await _search.FocusAsync();
+            }
+            catch (InvalidOperationException)
+            {
+                // The dialog closed again before the render finished.
+            }
+        }
+
+        _wasOpen = Picker.IsOpen;
+    }
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private void OnSearch(ChangeEventArgs e) => Picker.SetQuery(e.Value?.ToString());
+
+    private void OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape" && !Picker.IsBusy)
+        {
+            Picker.Close();
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (await Picker.SaveAsync())
+        {
+            Toasts.Show(ToastKind.Success, "Channels_Manager_Saved");
+        }
+    }
+
+    private async Task ClearAsync()
+    {
+        if (await Picker.ClearAsync())
+        {
+            Toasts.Show(ToastKind.Success, "Channels_Manager_Removed");
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_subscribed is not null)
+        {
+            _subscribed.Changed -= OnChanged;
+        }
+    }
+}

@@ -1,6 +1,7 @@
 @page "/channels"
 @implements IDisposable
 @inject ChannelAccountsScreen Screen
+@inject AdminSession Session
 @inject UpdateBridge Updates
 @inject IStringLocalizer<Strings> L
 @using Nx.Contracts.Omnichannel
@@ -40,6 +41,32 @@
                     <td class="channel-name">
                         @row.DisplayName
                         <p class="field__help">@(row.Kind == ChannelKind.FacebookPage ? L["Channels_Kind_Messenger"] : L["Channels_Kind_Zalo"])</p>
+                        @{
+                            string? managerName = _picker.NameOf(row.ManagerMemberId);
+                        }
+                        <div class="manager-chip">
+                            @if (row.ManagerMemberId != Guid.Empty && managerName is not null)
+                            {
+                                <span class="avatar" aria-hidden="true">@ChannelManagerPicker.Initials(managerName)</span>
+                                <span class="manager-chip__name" title="@managerName">@managerName</span>
+                            }
+                            else if (row.ManagerMemberId != Guid.Empty && _picker.HasLoadedMembers)
+                            {
+                                <span class="manager-chip__name manager-chip__name--muted">@L["Channels_Manager_Unknown"]</span>
+                            }
+                            else if (row.ManagerMemberId != Guid.Empty)
+                            {
+                                <span class="manager-chip__name manager-chip__name--muted">@L["Channels_Manager_Assigned"]</span>
+                            }
+                            else
+                            {
+                                <span class="manager-chip__name manager-chip__name--muted">@L["Channels_Manager_None"]</span>
+                            }
+                            @if (Screen.CanManage)
+                            {
+                                <button type="button" class="btn btn--link btn--sm act-manager" @ref="_openers[row.ChannelAccountId]" @onclick="() => OpenManager(row)">@(row.ManagerMemberId == Guid.Empty ? L["Channels_Manager_Appoint"] : L["Channels_Manager_Change"])</button>
+                            }
+                        </div>
                     </td>
                     <td>
                         <span class="@("badge badge--" + modifier)">@L[labelKey]</span>
@@ -117,15 +144,27 @@
 }
 
 <ZaloLoginDialog />
+<ChannelManagerDialog Picker="_picker" />
 
 @code {
     private ChannelAccountSnapshot? _pendingDisconnect;
+    private ChannelManagerPicker _picker = default!;
+    private readonly Dictionary<Guid, ElementReference> _openers = [];
+    private Guid _openerId;
+    private bool _pickerWasOpen;
 
     protected override async Task OnInitializedAsync()
     {
+        _picker = new ChannelManagerPicker(() => Session.Omnichannel, () => Session.Client, () => Screen.LoadAsync());
+        _picker.Changed += OnChanged;
         Screen.Changed += OnChanged;
         // The shell already attached; a direct load makes the page current when it is opened.
         await Screen.SyncAsync();
+        if (Screen.CanManage)
+        {
+            _ = _picker.EnsureMembersAsync();
+        }
+
         if (Screen.Rows.Count == 0 && !Screen.IsLoading && Screen.ErrorKey is null)
         {
             await Screen.LoadAsync();
@@ -133,9 +172,34 @@
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
-        => await Updates.SetBusyAsync("channels", Screen.IsBusy || Screen.ZaloLogin.IsOpen);
+    {
+        await Updates.SetBusyAsync("channels", Screen.IsBusy || Screen.ZaloLogin.IsOpen || _picker.IsOpen || _picker.IsBusy);
+        if (_pickerWasOpen && !_picker.IsOpen)
+        {
+            // Focus goes back to the button that opened the dialog (the row may be gone after a reload).
+            if (_openers.TryGetValue(_openerId, out ElementReference opener))
+            {
+                try
+                {
+                    await opener.FocusAsync();
+                }
+                catch (InvalidOperationException)
+                {
+                    // The row was removed meanwhile.
+                }
+            }
+        }
+
+        _pickerWasOpen = _picker.IsOpen;
+    }
 
     private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private void OpenManager(ChannelAccountSnapshot row)
+    {
+        _openerId = row.ChannelAccountId;
+        _ = _picker.OpenAsync(row);
+    }
 
     private void OpenAdd() => Screen.ZaloLogin.Open(Guid.Empty, string.Empty);
 
@@ -157,6 +221,9 @@
     public void Dispose()
     {
         Screen.Changed -= OnChanged;
+        _picker.Changed -= OnChanged;
+        _picker.Close();
+        _picker.Dispose();
         _ = Screen.ZaloLogin.CloseAsync();
         _ = Updates.SetBusyAsync("channels", false);
     }

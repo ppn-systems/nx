@@ -153,12 +153,31 @@ public sealed partial class WorkspaceViewModel
     /// <summary>True when at least one agent is currently assigned to the active omnichannel room.</summary>
     public bool HasDetailsAssignee => this.OmnichannelAssignedAgents.Count > 0;
 
-    /// <summary>True when the signed-in agent is not yet among the active omnichannel room's assignees.</summary>
-    public bool CanAssignOmnichannelToSelf
+    /// <summary>
+    /// True when the signed-in member may assign the active omnichannel room: holds the assign permission or is the
+    /// appointed manager of the room's channel account. Only hides controls; the server stays the authority.
+    /// </summary>
+    public bool CanAssignActiveOmnichannelRoom
     {
         get
         {
             if (!this.IsOmnichannelRoom)
+            {
+                return false;
+            }
+
+            ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
+            return room is not null
+                && (this.CanAssignOmnichannel || _session.IsChannelAccountManager(room.ChannelAccountId));
+        }
+    }
+
+    /// <summary>True when the signed-in agent may assign the room and is not yet among its assignees.</summary>
+    public bool CanAssignOmnichannelToSelf
+    {
+        get
+        {
+            if (!this.CanAssignActiveOmnichannelRoom)
             {
                 return false;
             }
@@ -236,7 +255,7 @@ public sealed partial class WorkspaceViewModel
     private async Task AssignOmnichannelToMeAsync()
     {
         ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
-        if (room is null || room.Section != WorkspaceSection.Omnichannel)
+        if (room is null || room.Section != WorkspaceSection.Omnichannel || !this.CanAssignActiveOmnichannelRoom)
         {
             return;
         }
@@ -254,7 +273,7 @@ public sealed partial class WorkspaceViewModel
     private async Task UnassignAllOmnichannelAgentsAsync()
     {
         ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
-        if (room is null || room.Section != WorkspaceSection.Omnichannel)
+        if (room is null || room.Section != WorkspaceSection.Omnichannel || !this.CanAssignActiveOmnichannelRoom)
         {
             return;
         }
@@ -419,7 +438,7 @@ public sealed partial class WorkspaceViewModel
             this.OmnichannelAssignedAgents.Clear();
             this.OmnichannelAssigneeCandidates.Clear();
             this.OnPropertyChanged(nameof(this.HasDetailsAssignee));
-            this.OnPropertyChanged(nameof(this.CanAssignOmnichannelToSelf));
+            this.RaiseAssignRightChanged();
             return;
         }
 
@@ -478,7 +497,7 @@ public sealed partial class WorkspaceViewModel
 
         this.OmnichannelAssignedAgents.ReplaceAll(assigned);
         this.OnPropertyChanged(nameof(this.HasDetailsAssignee));
-        this.OnPropertyChanged(nameof(this.CanAssignOmnichannelToSelf));
+        this.RaiseAssignRightChanged();
     }
 
     private ConversationMemberItem? FindDirectoryMemberOrSelf(Guid memberId)
@@ -570,7 +589,7 @@ public sealed partial class WorkspaceViewModel
     private async Task ToggleOmnichannelAssigneeCoreAsync(Guid memberId)
     {
         ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
-        if (room is null || room.Section != WorkspaceSection.Omnichannel)
+        if (room is null || room.Section != WorkspaceSection.Omnichannel || !this.CanAssignActiveOmnichannelRoom)
         {
             return;
         }
@@ -664,15 +683,27 @@ public sealed partial class WorkspaceViewModel
             }
         });
 
+    private void RaiseAssignRightChanged()
+    {
+        this.OnPropertyChanged(nameof(this.CanAssignActiveOmnichannelRoom));
+        this.OnPropertyChanged(nameof(this.CanAssignOmnichannelToSelf));
+    }
+
     private void ApplyChannelAccountNotices(IReadOnlyList<ChannelAccountNoticeItem> notices)
     {
         _channelAccountNotices = notices ?? [];
+        this.RaiseAssignRightChanged();
         this.OnPropertyChanged(nameof(this.HasChannelAccountNotice));
         this.OnPropertyChanged(nameof(this.ChannelAccountNoticeText));
     }
 
     private async Task ApplyOmnichannelAssigneesAsync(ConversationRoomItem room, List<Guid> nextIds)
     {
+        if (!this.CanAssignActiveOmnichannelRoom)
+        {
+            return;
+        }
+
         (OpStatus status, IReadOnlyList<Guid> resolvedIds, string summary) = await _session
             .SetOmnichannelAssigneesAsync(room.RoomId, nextIds)
             .ConfigureAwait(true);
@@ -808,6 +839,7 @@ public sealed partial class WorkspaceViewModel
     private void ApplyOmnichannelPermissions(OmnichannelPermissionSet permissions)
     {
         _channelPermissions = permissions ?? OmnichannelPermissionSet.Empty;
+        this.RaiseAssignRightChanged();
         this.OmnichannelLabels.CanManage = _channelPermissions.CanAssign;
         this.OnPropertyChanged(nameof(this.CanHandleOmnichannel));
         this.OnPropertyChanged(nameof(this.CanAssignOmnichannel));

@@ -445,8 +445,15 @@ public sealed partial class SocketWorkspaceSession
     // (the server stays the guard). Only the state is kept here, never the reason.
     private bool IsSendUnavailable(Guid channelAccountId)
         => channelAccountId != Guid.Empty
-        && _channelAccounts.TryGetValue(channelAccountId, out (ChannelKind Kind, string DisplayName, ChannelAccountState State) account)
+        && _channelAccounts.TryGetValue(channelAccountId, out (ChannelKind Kind, string DisplayName, ChannelAccountState State, Guid ManagerMemberId) account)
         && account.State != ChannelAccountState.Active;
+
+    /// <inheritdoc />
+    public bool IsChannelAccountManager(Guid channelAccountId)
+        => channelAccountId != Guid.Empty
+        && this.Account.MemberId != Guid.Empty
+        && _channelAccounts.TryGetValue(channelAccountId, out (ChannelKind Kind, string DisplayName, ChannelAccountState State, Guid ManagerMemberId) account)
+        && account.ManagerMemberId == this.Account.MemberId;
 
     private async Task RefreshChannelAccountsAsync(CancellationToken ct)
     {
@@ -462,7 +469,7 @@ public sealed partial class SocketWorkspaceSession
             for (int i = 0; i < outcome.Accounts.Count; i++)
             {
                 ChannelAccountSnapshot account = outcome.Accounts[i];
-                _channelAccounts[account.ChannelAccountId] = (account.Kind, account.DisplayName, account.State);
+                _channelAccounts[account.ChannelAccountId] = (account.Kind, account.DisplayName, account.State, account.ManagerMemberId);
             }
 
             _callerCanManageChannelAccounts = outcome.CallerCanManage;
@@ -476,7 +483,7 @@ public sealed partial class SocketWorkspaceSession
 
     private void OnChannelAccountPush(ChannelAccountSnapshot push)
     {
-        _channelAccounts[push.ChannelAccountId] = (push.Kind, push.DisplayName, push.State);
+        _channelAccounts[push.ChannelAccountId] = (push.Kind, push.DisplayName, push.State, push.ManagerMemberId);
         bool unavailable = push.State != ChannelAccountState.Active;
         foreach (KeyValuePair<Guid, ConversationRoomItem> pair in _channelRooms)
         {

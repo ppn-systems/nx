@@ -18,6 +18,7 @@ public sealed record AuditDetailItem(string Key, bool IsKnown, IReadOnlyList<str
 public static class AuditDetail
 {
     private static readonly string[] s_knownKeys = ["slug", "priority", "permissions", "inherits", "roles", "fields"];
+    private static readonly string[] s_hiddenKeys = ["channelAccountId"];
 
     /// <summary>Gets the keys rendered as labelled lists.</summary>
     public static IReadOnlyList<string> KnownKeys => s_knownKeys;
@@ -41,6 +42,11 @@ public static class AuditDetail
             List<AuditDetailItem> items = [];
             foreach (JsonProperty property in document.RootElement.EnumerateObject())
             {
+                if (Array.IndexOf(s_hiddenKeys, property.Name) >= 0)
+                {
+                    continue;
+                }
+
                 bool known = Array.IndexOf(s_knownKeys, property.Name) >= 0;
                 items.Add(new AuditDetailItem(property.Name, known, Values(property.Value)));
             }
