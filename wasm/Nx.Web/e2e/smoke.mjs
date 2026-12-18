@@ -570,8 +570,8 @@ async function main() {
             check('the account row shows the danger badge "Cần đăng nhập lại" with the reason text',
                 (await channelRow.locator('.badge--danger').innerText()).trim() === 'Cần đăng nhập lại'
                 && (await channelRow.innerText()).includes('Phiên Zalo đã hết hạn'));
-            check('a Zalo account that needs a login shows no #act-relogin button until the server supports it',
-                (await channelRow.locator('.act-relogin').count()) === 0 && (await channelRow.innerText()).includes('chưa hỗ trợ đăng nhập lại'));
+            check('a Zalo account that needs a login shows the relogin button (no "unsupported" text)',
+                (await channelRow.locator('.act-relogin').count()) === 1 && !(await channelRow.innerText()).includes('chưa hỗ trợ đăng nhập lại'));
             check('the relogin notice is visible on /channels', await page.locator('#relogin-notice').isVisible());
             check('the nav badge reads 1', (await page.locator('nav a[href="channels"] .nav__badge').innerText()).trim() === '1');
             await page.click('nav a[href="members"]');

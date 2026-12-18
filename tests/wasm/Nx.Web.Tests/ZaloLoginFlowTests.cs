@@ -337,6 +337,33 @@ public sealed class ZaloLoginFlowTests
     }
 
     [Fact]
+    public async Task AccountMismatchEvent_IsFailedWithMismatchKey()
+    {
+        Harness h = new();
+        await h.DriveToAsync(ZaloLoginPhase.Pending);
+
+        h.Emit!(h.Event(ZaloQrLoginStatus.AccountMismatch));
+
+        Assert.Equal(ZaloLoginPhase.Failed, h.Flow.Phase);
+        Assert.Equal("Channels_Login_AccountMismatch", h.Flow.ErrorKey);
+        Assert.Null(h.Flow.QrDataUri);
+    }
+
+    [Fact]
+    public async Task Relogin_SendsTheAccountId()
+    {
+        Harness h = new();
+        Guid account = Guid.CreateVersion7();
+        h.Flow.Open(account, "Zalo Shop");
+        h.Flow.Acknowledged = true;
+
+        await h.Flow.StartAsync();
+
+        _ = await h.Client.Received(1).StartZaloQrLoginAsync(account, Arg.Any<CancellationToken>());
+        Assert.Equal(account, h.Flow.TargetAccountId);
+    }
+
+    [Fact]
     public async Task Start_TransportFailure_IsFailedWithNetworkKey()
     {
         Harness h = new();

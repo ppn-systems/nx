@@ -12,7 +12,7 @@ using Xunit;
 
 namespace Nx.Socket.Tests;
 
-public sealed class SocketSessionOmniChannelAccountTests
+public sealed class SocketSessionOmniZaloLoginTests
 {
     [Fact]
     public void ListChannelAccounts_MapsReply()
@@ -37,13 +37,12 @@ public sealed class SocketSessionOmniChannelAccountTests
             ],
         };
         using ListChannelAccountsReply rc = ListChannelAccountsReply.Deserialize(reply.Serialize());
-        OmniChannelAccountSnapshot row = Assert.Single(SocketSession.CopyOmniChannelAccounts(rc.Accounts));
+        ChannelAccountSnapshot row = Assert.Single(SocketSession.CopyChannelAccounts(rc.Accounts));
         Assert.Equal(
-            new OmniChannelAccountSnapshot(id, ChannelKind.ZaloPersonal, "Zalo A", ChannelAccountState.NeedsRelogin, "session_expired", 1_700_000_000_000),
+            new ChannelAccountSnapshot(id, ChannelKind.ZaloPersonal, "Zalo A", ChannelAccountState.NeedsRelogin, "session_expired", 1_700_000_000_000),
             row);
-        Assert.Empty(SocketSession.CopyOmniChannelAccounts(null));
-        Assert.Empty(SocketSession.CopyOmniChannelAccounts([]));
-        Assert.Equal(string.Empty, SocketSession.CopyOmniChannelAccount(null).DisplayName);
+        Assert.Empty(SocketSession.CopyChannelAccounts(null));
+        Assert.Empty(SocketSession.CopyChannelAccounts([]));
     }
 
     [Fact]
@@ -51,26 +50,22 @@ public sealed class SocketSessionOmniChannelAccountTests
     {
         Assert.Equal(OmnichannelOpCode.StartZaloQrLogin, StartZaloQrLogin.StaticOpCode);
         Assert.Equal(OmnichannelOpCode.StartZaloQrLoginReply, StartZaloQrLoginReply.StaticOpCode);
+        Guid accountId = Guid.CreateVersion7();
         using StartZaloQrLogin req = new();
-        SocketSession.PopulateStartZaloQrLogin(req, Guid.Empty);
+        SocketSession.PopulateStartZaloQrLogin(req, accountId);
         using StartZaloQrLogin copy = StartZaloQrLogin.Deserialize(req.Serialize());
-        Assert.NotNull(copy);
+        Assert.Equal(accountId, copy.ChannelAccountId);
+        using StartZaloQrLogin add = new();
+        SocketSession.PopulateStartZaloQrLogin(add, Guid.Empty);
+        using StartZaloQrLogin addCopy = StartZaloQrLogin.Deserialize(add.Serialize());
+        Assert.Equal(Guid.Empty, addCopy.ChannelAccountId);
 
         Guid loginId = Guid.CreateVersion7();
         using StartZaloQrLoginReply reply = new() { Status = OpStatus.Ok, LoginId = loginId };
         using StartZaloQrLoginReply rc = StartZaloQrLoginReply.Deserialize(reply.Serialize());
         Assert.Equal(OpStatus.Ok, rc.Status);
         Assert.Equal(loginId, rc.LoginId);
-        Assert.False(OmniChannelCapabilities.ZaloRelogin);
-    }
-
-    [Fact]
-    public async System.Threading.Tasks.Task StartZaloQrLogin_ExistingAccount_ThrowsUntilServerSupportsIt()
-    {
-        SocketSession session = new(new SocketSessionOptions { WebSocketUri = new Uri("ws://127.0.0.1:1/ws/"), AllowTofuProbe = true });
-        _ = await Assert.ThrowsAsync<ArgumentException>(
-            () => session.StartZaloQrLoginAsync(Guid.CreateVersion7()));
-        await session.DisposeAsync();
+        Assert.True(OmniChannelCapabilities.ZaloRelogin);
     }
 
     [Fact]
@@ -140,7 +135,7 @@ public sealed class SocketSessionOmniChannelAccountTests
         };
         using ChannelAccountStatusChangedEvent rc = ChannelAccountStatusChangedEvent.Deserialize(evt.Serialize());
         Assert.Equal(
-            new OmniChannelAccountSnapshot(id, ChannelKind.FacebookPage, "Page", ChannelAccountState.Degraded, "reconnecting", 5),
-            SocketSession.CopyOmniChannelAccount(rc.Account));
+            new ChannelAccountSnapshot(id, ChannelKind.FacebookPage, "Page", ChannelAccountState.Degraded, "reconnecting", 5),
+            SocketSession.CopyChannelAccount(rc.Account));
     }
 }

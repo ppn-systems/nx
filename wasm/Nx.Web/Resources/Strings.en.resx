@@ -285,4 +285,5 @@
   <data name="Toast_RoutingCycleReset" xml:space="preserve"><value>The cycle was restarted.</value></data>
   <data name="Channels_Col_Actions" xml:space="preserve"><value>Actions</value></data>
   <data name="Channels_LastConnected" xml:space="preserve"><value>Last connected: {0}</value></data>
+  <data name="Channels_Login_AccountMismatch" xml:space="preserve"><value>The code was scanned with a different Zalo account than the one to log in again. Use the right account and try again.</value></data>
 </root>

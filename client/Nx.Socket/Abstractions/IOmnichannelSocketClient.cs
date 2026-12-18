@@ -114,9 +114,6 @@ public interface IOmnichannelSocketClient
     /// <summary>Subscribes to contact profile change pushes.</summary>
     IDisposable SubscribeOmniContactChanged(Action<OmniContactSnapshot> callback);
 
-    /// <summary>Lists every channel account of the organization.</summary>
-    Task<ListOmniChannelAccountsOutcome> ListOmniChannelAccountsAsync(CancellationToken ct = default);
-
     /// <summary>Starts a Zalo QR login; <see cref="Guid.Empty"/> adds a new account.</summary>
     Task<StartZaloQrLoginOutcome> StartZaloQrLoginAsync(Guid channelAccountId, CancellationToken ct = default);
 
@@ -131,9 +128,6 @@ public interface IOmnichannelSocketClient
 
     /// <summary>Subscribes to Zalo QR login progress pushes of the caller.</summary>
     IDisposable SubscribeZaloQrLoginUpdated(Action<ZaloQrLoginSnapshot> callback);
-
-    /// <summary>Subscribes to channel account state change pushes.</summary>
-    IDisposable SubscribeOmniChannelAccountStatusChanged(Action<OmniChannelAccountSnapshot> callback);
 
     /// <summary>Fetches the routing settings of a channel account.</summary>
     Task<GetOmniRoutingSettingsOutcome> GetOmniRoutingSettingsAsync(Guid channelAccountId, CancellationToken ct = default);

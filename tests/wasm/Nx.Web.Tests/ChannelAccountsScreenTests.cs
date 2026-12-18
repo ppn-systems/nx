@@ -44,8 +44,8 @@ public sealed class ChannelAccountsScreenTests
         IOmnichannelSocketClient client = OmniTestSupport.ClientWithAccounts(OmniTestSupport.Account("A", ChannelAccountState.Active));
         using ChannelAccountsScreen screen = NewScreen(client, new FakeTimeProvider());
         await screen.SyncAsync();
-        _ = client.ListOmniChannelAccountsAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new ListOmniChannelAccountsOutcome(OpStatus.Forbidden, [])));
+        _ = client.ListChannelAccountsAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new ListChannelAccountsOutcome(OpStatus.Forbidden, [], false)));
 
         await screen.LoadAsync();
 
@@ -57,10 +57,10 @@ public sealed class ChannelAccountsScreenTests
     [Fact]
     public async Task StatusEvent_UpdatesRowAndNeedsReloginCount()
     {
-        OmniChannelAccountSnapshot a = OmniTestSupport.Account("A", ChannelAccountState.Active);
+        ChannelAccountSnapshot a = OmniTestSupport.Account("A", ChannelAccountState.Active);
         IOmnichannelSocketClient client = OmniTestSupport.ClientWithAccounts(a);
-        Action<OmniChannelAccountSnapshot>? callback = null;
-        _ = client.SubscribeOmniChannelAccountStatusChanged(Arg.Do<Action<OmniChannelAccountSnapshot>>(cb => callback = cb))
+        Action<ChannelAccountSnapshot>? callback = null;
+        _ = client.SubscribeChannelAccountStatusChanges(Arg.Do<Action<ChannelAccountSnapshot>>(cb => callback = cb))
             .Returns(Substitute.For<IDisposable>());
         using ChannelAccountsScreen screen = NewScreen(client, new FakeTimeProvider());
         await screen.SyncAsync();
@@ -68,7 +68,7 @@ public sealed class ChannelAccountsScreenTests
         screen.Changed += () => raised++;
 
         callback!(a with { State = ChannelAccountState.NeedsRelogin, StateReason = "session_expired" });
-        OmniChannelAccountSnapshot added = OmniTestSupport.Account("B", ChannelAccountState.Active);
+        ChannelAccountSnapshot added = OmniTestSupport.Account("B", ChannelAccountState.Active);
         callback(added);
 
         Assert.Equal(2, screen.Rows.Count);
@@ -87,13 +87,13 @@ public sealed class ChannelAccountsScreenTests
         IOmnichannelSocketClient client = OmniTestSupport.ClientWithAccounts(OmniTestSupport.Account("A", ChannelAccountState.Active));
         using ChannelAccountsScreen screen = NewScreen(client, time);
         await screen.SyncAsync();
-        _ = await client.Received(1).ListOmniChannelAccountsAsync(Arg.Any<CancellationToken>());
+        _ = await client.Received(1).ListChannelAccountsAsync(Arg.Any<CancellationToken>());
 
         time.Advance(TimeSpan.FromSeconds(59));
-        _ = await client.Received(1).ListOmniChannelAccountsAsync(Arg.Any<CancellationToken>());
+        _ = await client.Received(1).ListChannelAccountsAsync(Arg.Any<CancellationToken>());
         time.Advance(TimeSpan.FromSeconds(1));
 
-        _ = await client.Received(2).ListOmniChannelAccountsAsync(Arg.Any<CancellationToken>());
+        _ = await client.Received(2).ListChannelAccountsAsync(Arg.Any<CancellationToken>());
         Assert.False(screen.IsLoading);
     }
 
@@ -115,8 +115,8 @@ public sealed class ChannelAccountsScreenTests
         IOmnichannelSocketClient other = OmniTestSupport.ClientWithAccounts();
         using ChannelAccountsScreen denied = NewScreen(other, new FakeTimeProvider(), can: false);
         await denied.SyncAsync();
-        _ = other.DidNotReceive().SubscribeOmniChannelAccountStatusChanged(Arg.Any<Action<OmniChannelAccountSnapshot>>());
-        _ = await other.DidNotReceive().ListOmniChannelAccountsAsync(Arg.Any<CancellationToken>());
+        _ = other.DidNotReceive().SubscribeChannelAccountStatusChanges(Arg.Any<Action<ChannelAccountSnapshot>>());
+        _ = await other.DidNotReceive().ListChannelAccountsAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -126,24 +126,24 @@ public sealed class ChannelAccountsScreenTests
         IOmnichannelSocketClient second = OmniTestSupport.ClientWithAccounts(OmniTestSupport.Account("B", ChannelAccountState.Active));
         IOmnichannelSocketClient current = first;
         IDisposable firstSub = Substitute.For<IDisposable>();
-        _ = first.SubscribeOmniChannelAccountStatusChanged(Arg.Any<Action<OmniChannelAccountSnapshot>>()).Returns(firstSub);
+        _ = first.SubscribeChannelAccountStatusChanges(Arg.Any<Action<ChannelAccountSnapshot>>()).Returns(firstSub);
         using ChannelAccountsScreen screen = new(() => current, _ => true, new FakeTimeProvider());
         await screen.SyncAsync();
         await screen.SyncAsync();
-        _ = await first.Received(1).ListOmniChannelAccountsAsync(Arg.Any<CancellationToken>());
+        _ = await first.Received(1).ListChannelAccountsAsync(Arg.Any<CancellationToken>());
 
         current = second;
         await screen.SyncAsync();
 
         firstSub.Received(1).Dispose();
-        _ = second.Received(1).SubscribeOmniChannelAccountStatusChanged(Arg.Any<Action<OmniChannelAccountSnapshot>>());
+        _ = second.Received(1).SubscribeChannelAccountStatusChanges(Arg.Any<Action<ChannelAccountSnapshot>>());
         Assert.Equal("B", Assert.Single(screen.Rows).DisplayName);
     }
 
     [Fact]
     public async Task Disconnect_Ok_ReloadsAndDoesNotChangeStateLocally()
     {
-        OmniChannelAccountSnapshot a = OmniTestSupport.Account("A", ChannelAccountState.Active);
+        ChannelAccountSnapshot a = OmniTestSupport.Account("A", ChannelAccountState.Active);
         IOmnichannelSocketClient client = OmniTestSupport.ClientWithAccounts(a);
         using ChannelAccountsScreen screen = NewScreen(client, new FakeTimeProvider());
         await screen.SyncAsync();
@@ -152,7 +152,7 @@ public sealed class ChannelAccountsScreenTests
 
         Assert.True(ok);
         _ = await client.Received(1).DisconnectOmniChannelAccountAsync(a.ChannelAccountId, Arg.Any<CancellationToken>());
-        _ = await client.Received(2).ListOmniChannelAccountsAsync(Arg.Any<CancellationToken>());
+        _ = await client.Received(2).ListChannelAccountsAsync(Arg.Any<CancellationToken>());
         Assert.Equal(ChannelAccountState.Active, Assert.Single(screen.Rows).State);
 
         _ = client.DisconnectOmniChannelAccountAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Forbidden));
@@ -172,9 +172,9 @@ public sealed class ChannelAccountsScreenTests
     [Fact]
     public void CanRelogin_FollowsCapabilityFlag()
     {
-        OmniChannelAccountSnapshot needs = OmniTestSupport.Account("A", ChannelAccountState.NeedsRelogin);
-        OmniChannelAccountSnapshot active = OmniTestSupport.Account("A", ChannelAccountState.Active);
-        OmniChannelAccountSnapshot facebook = OmniTestSupport.Account("P", ChannelAccountState.NeedsRelogin, kind: ChannelKind.FacebookPage);
+        ChannelAccountSnapshot needs = OmniTestSupport.Account("A", ChannelAccountState.NeedsRelogin);
+        ChannelAccountSnapshot active = OmniTestSupport.Account("A", ChannelAccountState.Active);
+        ChannelAccountSnapshot facebook = OmniTestSupport.Account("P", ChannelAccountState.NeedsRelogin, kind: ChannelKind.FacebookPage);
 
         Assert.Equal(OmniChannelCapabilities.ZaloRelogin, ChannelAccountsScreen.CanRelogin(needs));
         Assert.Equal(!OmniChannelCapabilities.ZaloRelogin, ChannelAccountsScreen.NeedsUnavailableRelogin(needs));

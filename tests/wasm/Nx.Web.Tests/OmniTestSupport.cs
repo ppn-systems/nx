@@ -15,7 +15,7 @@ namespace Nx.Web.Tests;
 /// <summary>Builders for omnichannel test doubles and a recorder for the callbacks a screen subscribes.</summary>
 internal static class OmniTestSupport
 {
-    public static OmniChannelAccountSnapshot Account(
+    public static ChannelAccountSnapshot Account(
         string name,
         ChannelAccountState state,
         string reason = "",
@@ -23,11 +23,11 @@ internal static class OmniTestSupport
         Guid? id = null)
         => new(id ?? Guid.CreateVersion7(), kind, name, state, reason, 1_700_000_000_000);
 
-    public static IOmnichannelSocketClient ClientWithAccounts(params OmniChannelAccountSnapshot[] accounts)
+    public static IOmnichannelSocketClient ClientWithAccounts(params ChannelAccountSnapshot[] accounts)
     {
         IOmnichannelSocketClient client = Substitute.For<IOmnichannelSocketClient>();
-        _ = client.ListOmniChannelAccountsAsync(Arg.Any<CancellationToken>())
-            .Returns(_ => Task.FromResult(new ListOmniChannelAccountsOutcome(OpStatus.Ok, accounts)));
+        _ = client.ListChannelAccountsAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult(new ListChannelAccountsOutcome(OpStatus.Ok, accounts, true)));
         _ = client.DisconnectOmniChannelAccountAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
         _ = client.ReconnectOmniChannelAccountAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
         return client;

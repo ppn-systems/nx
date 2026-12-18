@@ -32,7 +32,7 @@
             </tr>
         </thead>
         <tbody>
-            @foreach (OmniChannelAccountSnapshot row in Screen.Rows)
+            @foreach (ChannelAccountSnapshot row in Screen.Rows)
             {
                 (string modifier, string labelKey) = ChannelAccountsScreen.StateBadge(row.State);
                 string? reasonKey = ChannelAccountsScreen.ReasonKey(row.StateReason);
@@ -119,7 +119,7 @@
 <ZaloLoginDialog />
 
 @code {
-    private OmniChannelAccountSnapshot? _pendingDisconnect;
+    private ChannelAccountSnapshot? _pendingDisconnect;
 
     protected override async Task OnInitializedAsync()
     {
@@ -139,9 +139,9 @@
 
     private void OpenAdd() => Screen.ZaloLogin.Open(Guid.Empty, string.Empty);
 
-    private void OpenRelogin(OmniChannelAccountSnapshot row) => Screen.ZaloLogin.Open(row.ChannelAccountId, row.DisplayName);
+    private void OpenRelogin(ChannelAccountSnapshot row) => Screen.ZaloLogin.Open(row.ChannelAccountId, row.DisplayName);
 
-    private async Task ReconnectAsync(OmniChannelAccountSnapshot row) => _ = await Screen.ReconnectAsync(row);
+    private async Task ReconnectAsync(ChannelAccountSnapshot row) => _ = await Screen.ReconnectAsync(row);
 
     private async Task DisconnectAsync()
     {

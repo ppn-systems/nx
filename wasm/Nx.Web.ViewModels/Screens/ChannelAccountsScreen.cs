@@ -59,7 +59,7 @@ public sealed class ChannelAccountsScreen : IDisposable
     public ZaloLoginFlow ZaloLogin { get; }
 
     /// <summary>Gets the accounts, accounts that need a new login first.</summary>
-    public IReadOnlyList<OmniChannelAccountSnapshot> Rows { get; private set; } = [];
+    public IReadOnlyList<ChannelAccountSnapshot> Rows { get; private set; } = [];
 
     /// <summary>Gets a value indicating whether the first load is running.</summary>
     public bool IsLoading { get; private set; }
@@ -103,21 +103,21 @@ public sealed class ChannelAccountsScreen : IDisposable
     }
 
     /// <summary>Returns whether the reconnect command applies (the connector accepts it only for a degraded account).</summary>
-    public static bool CanReconnect(OmniChannelAccountSnapshot row)
+    public static bool CanReconnect(ChannelAccountSnapshot row)
     {
         ArgumentNullException.ThrowIfNull(row);
         return row.State == ChannelAccountState.Degraded;
     }
 
     /// <summary>Returns whether the disconnect command applies.</summary>
-    public static bool CanDisconnect(OmniChannelAccountSnapshot row)
+    public static bool CanDisconnect(ChannelAccountSnapshot row)
     {
         ArgumentNullException.ThrowIfNull(row);
         return row.State is ChannelAccountState.Connecting or ChannelAccountState.Active or ChannelAccountState.Degraded;
     }
 
     /// <summary>Returns whether a new QR login of this account can be offered.</summary>
-    public static bool CanRelogin(OmniChannelAccountSnapshot row)
+    public static bool CanRelogin(ChannelAccountSnapshot row)
     {
         ArgumentNullException.ThrowIfNull(row);
         return row.Kind == ChannelKind.ZaloPersonal
@@ -126,7 +126,7 @@ public sealed class ChannelAccountsScreen : IDisposable
     }
 
     /// <summary>Returns whether the row is a Zalo account that needs a login the server cannot start yet.</summary>
-    public static bool NeedsUnavailableRelogin(OmniChannelAccountSnapshot row)
+    public static bool NeedsUnavailableRelogin(ChannelAccountSnapshot row)
     {
         ArgumentNullException.ThrowIfNull(row);
         return row.Kind == ChannelKind.ZaloPersonal
@@ -161,7 +161,7 @@ public sealed class ChannelAccountsScreen : IDisposable
 
         this.Detach();
         _attached = client;
-        _subscription = client.SubscribeOmniChannelAccountStatusChanged(this.OnStatusChanged);
+        _subscription = client.SubscribeChannelAccountStatusChanges(this.OnStatusChanged);
         _pollTimer = _time.CreateTimer(this.OnPoll, null, s_poll, s_poll);
         this.ZaloLogin.OnConnectionReplaced();
         await this.LoadCoreAsync(showSkeleton: true, CancellationToken.None).ConfigureAwait(false);
@@ -171,14 +171,14 @@ public sealed class ChannelAccountsScreen : IDisposable
     public Task LoadAsync(CancellationToken ct = default) => this.LoadCoreAsync(this.Rows.Count == 0, ct);
 
     /// <summary>Disconnects <paramref name="row"/>; the new state arrives from the server.</summary>
-    public Task<bool> DisconnectAsync(OmniChannelAccountSnapshot row)
+    public Task<bool> DisconnectAsync(ChannelAccountSnapshot row)
     {
         ArgumentNullException.ThrowIfNull(row);
         return this.MutateAsync(c => c.DisconnectOmniChannelAccountAsync(row.ChannelAccountId));
     }
 
     /// <summary>Reconnects the degraded <paramref name="row"/>; the new state arrives from the server.</summary>
-    public Task<bool> ReconnectAsync(OmniChannelAccountSnapshot row)
+    public Task<bool> ReconnectAsync(ChannelAccountSnapshot row)
     {
         ArgumentNullException.ThrowIfNull(row);
         return this.MutateAsync(c => c.ReconnectOmniChannelAccountAsync(row.ChannelAccountId));
@@ -250,7 +250,7 @@ public sealed class ChannelAccountsScreen : IDisposable
         this.RaiseChanged();
         try
         {
-            ListOmniChannelAccountsOutcome outcome = await client.ListOmniChannelAccountsAsync(ct).ConfigureAwait(false);
+            ListChannelAccountsOutcome outcome = await client.ListChannelAccountsAsync(ct).ConfigureAwait(false);
             if (outcome.IsOk)
             {
                 this.SetRows(outcome.Accounts);
@@ -275,9 +275,9 @@ public sealed class ChannelAccountsScreen : IDisposable
 
     private void OnPoll(object? state) => _ = this.LoadCoreAsync(showSkeleton: false, CancellationToken.None);
 
-    private void OnStatusChanged(OmniChannelAccountSnapshot account)
+    private void OnStatusChanged(ChannelAccountSnapshot account)
     {
-        List<OmniChannelAccountSnapshot> rows = [.. this.Rows];
+        List<ChannelAccountSnapshot> rows = [.. this.Rows];
         int index = rows.FindIndex(r => r.ChannelAccountId == account.ChannelAccountId);
         if (index >= 0)
         {
@@ -292,7 +292,7 @@ public sealed class ChannelAccountsScreen : IDisposable
         this.RaiseChanged();
     }
 
-    private void SetRows(IReadOnlyList<OmniChannelAccountSnapshot> rows)
+    private void SetRows(IReadOnlyList<ChannelAccountSnapshot> rows)
     {
         this.Rows = [.. rows
             .OrderBy(static r => r.State == ChannelAccountState.NeedsRelogin ? 0 : 1)

@@ -356,6 +356,11 @@ public sealed class ZaloLoginFlow : IDisposable
                 _serverTerminal = true;
                 this.SetPhase(ZaloLoginPhase.Cancelled);
                 break;
+            case ZaloQrLoginStatus.AccountMismatch:
+                _serverTerminal = true;
+                this.ErrorKey = "Channels_Login_AccountMismatch";
+                this.SetPhase(ZaloLoginPhase.Failed);
+                break;
             case ZaloQrLoginStatus.Failed:
             case ZaloQrLoginStatus.NotFound:
             default:

@@ -2,27 +2,10 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using System.Collections.Generic;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 
 namespace Nx.Socket.Omnichannel;
-
-/// <summary>Immutable copy of one connected channel account (Zalo personal or Facebook page).</summary>
-public sealed record OmniChannelAccountSnapshot(
-    Guid ChannelAccountId,
-    ChannelKind Kind,
-    string DisplayName,
-    ChannelAccountState State,
-    string StateReason,
-    long LastConnectedAtUnixMs);
-
-/// <summary>Client outcome of <c>ListChannelAccounts</c>.</summary>
-public sealed record ListOmniChannelAccountsOutcome(OpStatus Status, IReadOnlyList<OmniChannelAccountSnapshot> Accounts)
-{
-    /// <summary>Gets a value indicating whether the call succeeded.</summary>
-    public bool IsOk => this.Status == OpStatus.Ok;
-}
 
 /// <summary>Client outcome of <c>StartZaloQrLogin</c>.</summary>
 public sealed record StartZaloQrLoginOutcome(OpStatus Status, Guid LoginId)
@@ -44,8 +27,8 @@ public sealed record ZaloQrLoginSnapshot(
 public static class OmniChannelCapabilities
 {
     /// <summary>
-    /// Gets a value indicating whether <c>StartZaloQrLogin</c> can target an existing account.
-    /// Becomes <c>true</c> once prompt 32 appends <c>ChannelAccountId</c> to the request.
+    /// Gets a value indicating whether <c>StartZaloQrLogin</c> can target an existing account
+    /// (<c>StartZaloQrLogin.ChannelAccountId</c> exists and the server honours it).
     /// </summary>
-    public static bool ZaloRelogin => false;
+    public static bool ZaloRelogin => true;
 }

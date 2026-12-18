@@ -285,4 +285,5 @@
   <data name="Toast_RoutingCycleReset" xml:space="preserve"><value>Đã bắt đầu lại vòng xoay.</value></data>
   <data name="Channels_Col_Actions" xml:space="preserve"><value>Thao tác</value></data>
   <data name="Channels_LastConnected" xml:space="preserve"><value>Kết nối gần nhất: {0}</value></data>
+  <data name="Channels_Login_AccountMismatch" xml:space="preserve"><value>Bạn đã quét bằng một tài khoản Zalo khác với tài khoản cần đăng nhập lại. Hãy dùng đúng tài khoản và thử lại.</value></data>
 </root>

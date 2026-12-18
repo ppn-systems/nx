@@ -75,6 +75,7 @@ the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/CspGuardTests.cs`
 | `.notice` `--warning` `--info` | Bordered message strip (the shell's re-login notice, in-page warnings and "changed elsewhere" hints); use `role="alert"` for a problem, `role="status"` for a hint | `<div class="notice notice--warning" role="alert">…</div>` |
 | `.nav__badge` | Count pill at the right end of a navigation link (`aria-label` names what is counted) | `<span class="nav__badge" aria-label="…">2</span>` |
 | `.qr` | 264 px white square for the Zalo login QR (`<img>` only; stays white in dark mode because a QR needs dark on light) | `<img id="zalo-qr" class="qr" src="data:image/png;base64,…" alt="…" width="240" height="240" />` |
+| `table.grid.grid--compact` | Narrow table (2–3 columns) whose action cell wraps buttons, so it fits 390 px without horizontal scroll. |
 | `.page-header`, `.page-header__actions` | Title row with optional actions | `<div class="page-header"><h1>Title</h1><div class="page-header__actions">…</div></div>` |
 | `.card` | Surface panel (`.card--flush` removes padding) | `<section class="card">…</section>` |
 | `.stack` `.stack--sm\|--lg`, `.cluster` `--end\|--between`, `.toolbar` | Spacing helpers | `<div class="stack"><p>…</p><p>…</p></div>` |
