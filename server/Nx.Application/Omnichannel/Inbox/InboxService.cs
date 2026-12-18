@@ -39,6 +39,9 @@ public sealed class InboxService : IInboxService
     /// <summary>Maximum characters of the search text.</summary>
     public const int MaxTextLength = 100;
 
+    /// <summary>Maximum number of conversation states in one query (exactly three valid values; a default the owner may change).</summary>
+    public const int MaxStates = 3;
+
     /// <summary>Maximum conversations in one bulk mark-read.</summary>
     public const int MaxBulkConversations = 100;
 
@@ -262,7 +265,8 @@ public sealed class InboxService : IInboxService
 
     private static bool IsValid(InboxQuery query, long cursorSortKeyUnixMs, Guid cursorConversationId)
     {
-        if (query.ChannelAccountIds.Count > MaxAccounts
+        if (query.States.Count > MaxStates
+            || query.ChannelAccountIds.Count > MaxAccounts
             || query.TagIds.Count > MaxTags
             || query.Text is null
             || query.Text.Length > MaxTextLength
