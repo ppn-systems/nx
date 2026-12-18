@@ -2,7 +2,6 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using System.IO;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -20,7 +19,6 @@ namespace Nx.Shell.Services;
 public sealed class SidecarStorageHttpClient : IDisposable
 {
     private readonly HttpClient _http;
-    private readonly string _cacheDir;
     private bool _disposed;
 
     /// <summary>Initializes a new <see cref="SidecarStorageHttpClient"/>.</summary>
@@ -28,9 +26,11 @@ public sealed class SidecarStorageHttpClient : IDisposable
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(scopeKey);
         _http = httpClient ?? new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
-        string safeScope = scopeKey.Replace(':', '_').Replace('/', '_').Replace('\\', '_');
-        _cacheDir = Path.Combine(ClientStoragePaths.MediaDirectory, safeScope);
+        this.Cache = new MediaDiskCache(scopeKey);
     }
+
+    /// <summary>Per-scope on-disk media cache keyed by object id.</summary>
+    public MediaDiskCache Cache { get; }
 
     /// <summary>Exchanges an upload ticket for a presigned URL and uploads <paramref name="data"/> directly.</summary>
     public async Task<bool> UploadAsync(
@@ -66,7 +66,7 @@ public sealed class SidecarStorageHttpClient : IDisposable
             return false;
         }
 
-        await this.WriteCacheAsync(objectId, data, ct).ConfigureAwait(false);
+        await this.Cache.WriteAsync(objectId, data, ct).ConfigureAwait(false);
         return true;
     }
 
@@ -78,7 +78,7 @@ public sealed class SidecarStorageHttpClient : IDisposable
     {
         ArgumentNullException.ThrowIfNull(ticketFactory);
 
-        byte[]? cached = await this.TryReadCacheAsync(objectId, ct).ConfigureAwait(false);
+        byte[]? cached = await this.Cache.TryReadAsync(objectId, ct).ConfigureAwait(false);
         if (cached is not null)
         {
             return cached;
@@ -107,7 +107,7 @@ public sealed class SidecarStorageHttpClient : IDisposable
         }
 
         byte[] data = await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
-        await this.WriteCacheAsync(objectId, data, ct).ConfigureAwait(false);
+        await this.Cache.WriteAsync(objectId, data, ct).ConfigureAwait(false);
         return data;
     }
 
@@ -133,24 +133,6 @@ public sealed class SidecarStorageHttpClient : IDisposable
             ct).ConfigureAwait(false);
 
         return payload?.Url;
-    }
-
-    private async Task<byte[]?> TryReadCacheAsync(Guid objectId, CancellationToken ct)
-    {
-        string path = Path.Combine(_cacheDir, objectId.ToString("N"));
-        if (!File.Exists(path))
-        {
-            return null;
-        }
-
-        return await File.ReadAllBytesAsync(path, ct).ConfigureAwait(false);
-    }
-
-    private async Task WriteCacheAsync(Guid objectId, byte[] data, CancellationToken ct)
-    {
-        _ = Directory.CreateDirectory(_cacheDir);
-        string path = Path.Combine(_cacheDir, objectId.ToString("N"));
-        await File.WriteAllBytesAsync(path, data, ct).ConfigureAwait(false);
     }
 
     /// <inheritdoc />

@@ -107,7 +107,8 @@ public sealed partial class WorkspaceViewModel
                 return null;
             }
 
-            byte[]? downloaded = await _session.DownloadObjectBytesAsync(att.ObjectId).ConfigureAwait(true);
+            byte[]? downloaded = await _session.TryReadCachedObjectBytesAsync(att.ObjectId).ConfigureAwait(true)
+                ?? await _session.DownloadObjectBytesAsync(att.ObjectId).ConfigureAwait(true);
             if (downloaded is { Length: > 0 })
             {
                 messages[i] = msg with { Attachment = att with { ImageBytes = downloaded } };
@@ -175,7 +176,8 @@ public sealed partial class WorkspaceViewModel
         byte[]? data = cachedBytes;
         if ((data is null || data.Length == 0) && objectId != Guid.Empty)
         {
-            data = await _session.DownloadObjectBytesAsync(objectId).ConfigureAwait(true);
+            data = await _session.TryReadCachedObjectBytesAsync(objectId).ConfigureAwait(true)
+                ?? await _session.DownloadObjectBytesAsync(objectId).ConfigureAwait(true);
         }
 
         if (data is { Length: > 0 })

@@ -12,6 +12,7 @@ using Nx.Socket.Session;
 using Nx.Socket.Trust;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
+using Nx.UI.Core.LocalStore;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Services;
 using Nx.UI.Core.Trust;
@@ -149,6 +150,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway
             Platform = ResolveClientPlatform(),
             Build = ClientBuildInfo.Version,
         });
+        ILocalWorkspaceStore? localStore = null;
 
         try
         {
@@ -186,8 +188,15 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway
                 Email = email.Trim(),
             };
 
-            IWorkspaceSession workspaceSession = new SocketWorkspaceSession(descriptor, session, _loc, _time);
+            localStore = await OpenLocalStoreAsync(descriptor.ScopeKey, ct).ConfigureAwait(false);
+            IWorkspaceSession workspaceSession = new SocketWorkspaceSession(
+                descriptor,
+                session,
+                _loc,
+                _time,
+                localStore: localStore);
             session = null;
+            localStore = null;
             return new PasswordSignInOutcome(true, IdentityAuthFailure.None, workspaceSession, auth.MustChangePassword);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -200,6 +209,24 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway
             {
                 await session.DisposeAsync().ConfigureAwait(false);
             }
+
+            if (localStore is not null)
+            {
+                await localStore.DisposeAsync().ConfigureAwait(false);
+            }
+        }
+    }
+
+    private static async Task<ILocalWorkspaceStore> OpenLocalStoreAsync(string scopeKey, CancellationToken ct)
+    {
+        try
+        {
+            return await SqliteLocalWorkspaceStore.OpenAsync(scopeKey, ct: ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // A corrupt or locked cache file must never block sign-in.
+            return new InMemoryLocalWorkspaceStore(scopeKey);
         }
     }
 

@@ -45,7 +45,8 @@ internal static class TimelineEntryProjector
         Action? openInviteMembers = null,
         Func<Guid, Guid, string, byte[]?, Task<string?>>? downloadAttachmentWithPathAsync = null,
         Func<Guid, Guid, string, byte[]?, string?, Task<string?>>? openAttachmentFolderAsync = null,
-        Func<Guid, string?>? resolveSavedAttachmentPath = null)
+        Func<Guid, string?>? resolveSavedAttachmentPath = null,
+        Func<Guid, bool>? isObjectCachedLocally = null)
     {
         bool isChannelOrOmni = room.Kind != ConversationKind.Direct;
         List<TimelineEntryViewModel> entries = [];
@@ -285,7 +286,12 @@ internal static class TimelineEntryProjector
                 loc.Get("AttachmentDownloadTooltip"),
                 initialLocalPath,
                 hasBottomDeliveryPill,
-                bottomDeliveryPillText);
+                bottomDeliveryPillText)
+            {
+                IsAttachmentCachedOnDevice = msg.Attachment is { ObjectId: Guid cachedObjectId }
+                    && cachedObjectId != Guid.Empty
+                    && isObjectCachedLocally?.Invoke(cachedObjectId) == true,
+            };
 
             entries.Add(createdEntry);
         }

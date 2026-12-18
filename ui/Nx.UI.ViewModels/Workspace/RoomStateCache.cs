@@ -42,6 +42,15 @@ internal sealed class RoomStateCache
         }
     }
 
+    public void LoadSavedAttachmentPaths(IReadOnlyDictionary<Guid, string> paths)
+    {
+        ArgumentNullException.ThrowIfNull(paths);
+        foreach (KeyValuePair<Guid, string> pair in paths)
+        {
+            this.SetSavedAttachmentPath(pair.Key, pair.Value);
+        }
+    }
+
     public void ReplaceMetadata(
         IReadOnlyList<ConversationRoomItem> rooms,
         IReadOnlyList<QuickReplyTemplate> quickReplies)

@@ -343,4 +343,11 @@ public sealed partial class SocketWorkspaceSession
     /// <inheritdoc />
     public Task<byte[]?> DownloadObjectBytesAsync(Guid objectId, CancellationToken ct = default)
         => _objectTransfer.DownloadBytesAsync(objectId, ct);
+
+    /// <inheritdoc />
+    public bool IsObjectCachedLocally(Guid objectId) => _objectTransfer.IsCached(objectId);
+
+    /// <inheritdoc />
+    public Task<byte[]?> TryReadCachedObjectBytesAsync(Guid objectId, CancellationToken ct = default)
+        => _objectTransfer.TryReadCachedAsync(objectId, ct);
 }
