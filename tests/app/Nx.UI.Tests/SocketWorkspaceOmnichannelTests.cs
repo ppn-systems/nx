@@ -339,6 +339,51 @@ public sealed class SocketWorkspaceOmnichannelTests
         }
     }
 
+    [Fact]
+    public async Task PermissionsChanged_UpdatesSetAndRaisesEvent()
+    {
+        ISocketSession socket = CreateSocket(out _, out _);
+        Action<string[]>? permissionsPush = null;
+        _ = socket.SubscribeMemberPermissionsChanged(Arg.Do<Action<string[]>>(cb => permissionsPush = cb)).Returns(Substitute.For<IDisposable>());
+
+        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        await using (session.ConfigureAwait(true))
+        {
+            // The descriptor carries no permissions: fail closed.
+            Assert.False(session.OmnichannelPermissions.CanRead);
+            List<OmnichannelPermissionSet> raised = [];
+            session.OmnichannelPermissionsChanged += raised.Add;
+
+            permissionsPush!([OmnichannelPermissions.Read, OmnichannelPermissions.Handle]);
+
+            OmnichannelPermissionSet updated = Assert.Single(raised);
+            Assert.True(updated.CanRead);
+            Assert.True(updated.CanHandle);
+            Assert.False(updated.CanAssign);
+            Assert.Same(updated, session.OmnichannelPermissions);
+        }
+    }
+
+    [Fact]
+    public async Task ConversationChangedWithTagIds_MakesLoadLabelsReturnTagWithRoomId()
+    {
+        Guid tag = Guid.Parse("01930000-0000-7000-8000-00000000d777");
+        ISocketSession socket = CreateSocket(out _, out Action<OmniConversationSnapshot> pushConversation);
+        _ = socket.ListOmniTagsAsync(false, Arg.Any<CancellationToken>())
+            .Returns(new ListOmniTagsOutcome(OpStatus.Ok, [new OmniTagSnapshot(tag, "VIP", 0xFFE53935, 0, false)]));
+
+        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey), OmnichannelPermissions.Read);
+        await using (session.ConfigureAwait(true))
+        {
+            pushConversation(Conv(s_omni, lastSeq: 3) with { TagIds = [tag] });
+
+            ConversationLabelItem label = Assert.Single(await session.LoadOmnichannelLabelsAsync().ConfigureAwait(true));
+
+            Assert.Equal(tag, label.LabelId);
+            Assert.Equal(s_omni, Assert.Single(label.RoomIds));
+        }
+    }
+
     private static void ArrangeChatRooms(ISocketSession socket)
         => _ = socket.SyncRoomsAsync(Arg.Any<CancellationToken>())
             .Returns(new SyncRoomsOutcome(OpStatus.Ok, [ChatRoom(s_chatA), ChatRoom(s_chatB)]));
@@ -391,7 +436,7 @@ public sealed class SocketWorkspaceOmnichannelTests
             Reaction.None,
             Reaction.None);
 
-    private static SocketWorkspaceSession CreateSession(ISocketSession socket, ILocalWorkspaceStore store)
+    private static SocketWorkspaceSession CreateSession(ISocketSession socket, ILocalWorkspaceStore store, params string[] permissions)
         => new(
             new ServerAccountDescriptor
             {
@@ -407,6 +452,7 @@ public sealed class SocketWorkspaceOmnichannelTests
                 OrganizationSlug = "org",
                 MemberId = s_me,
                 DisplayName = "Tôi",
+                EffectivePermissions = new HashSet<string>(permissions),
             },
             socket,
             localStore: store);

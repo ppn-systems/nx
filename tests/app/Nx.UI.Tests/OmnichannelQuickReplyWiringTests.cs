@@ -1,0 +1,390 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using NSubstitute;
+using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel;
+using Nx.Socket.Omnichannel;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Localization;
+using Nx.UI.Core.Models;
+using Nx.UI.ViewModels.Workspace;
+using Xunit;
+
+namespace Nx.UI.Tests;
+
+[SuppressMessage(
+    "Reliability",
+    "CA2000:Dispose objects before losing scope",
+    Justification = "NSubstitute doubles and in-memory stores hold no unmanaged resources; sessions are disposed via await using.")]
+public sealed class OmnichannelQuickReplyWiringTests
+{
+    private static readonly Guid s_personalId = Guid.Parse("01930000-0000-7000-8000-00000000f501");
+    private static readonly Guid s_orgId = Guid.Parse("01930000-0000-7000-8000-00000000f502");
+
+    private static readonly QuickReplyTemplate s_personal = new(s_personalId, QuickReplyScope.Personal, "/chao", "Chào", "Xin chào", true);
+    private static readonly QuickReplyTemplate s_org = new(s_orgId, QuickReplyScope.Organization, "/gia", "Giá", "Bảng giá", false);
+
+    private static OmnichannelPermissionSet Perms(params string[] nodes) => OmnichannelPermissionSet.Create(nodes);
+
+    [Fact]
+    public async Task Load_ReturnsServerRepliesAndNotLocalState()
+    {
+        Guid id = Guid.CreateVersion7();
+        OmniSessionFixture first = OmniSessionFixture.Create(OmnichannelPermissions.Read, OmnichannelPermissions.Handle);
+        await using (first.ConfigureAwait(true))
+        {
+            _ = first.Socket.ListOmniQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(new ListOmniQuickRepliesOutcome(
+                OpStatus.Ok,
+                [new OmniQuickReplySnapshot(id, QuickReplyScope.Organization, Guid.Empty, Guid.Empty, "/gia", "Giá", "Bảng giá", false, 0, 0, [])]));
+
+            IReadOnlyList<QuickReplyTemplate> loaded = await first.Session.LoadQuickRepliesAsync().ConfigureAwait(true);
+
+            QuickReplyTemplate template = Assert.Single(loaded);
+            Assert.Equal(id, template.Id);
+            Assert.Equal(QuickReplyScope.Organization, template.Scope);
+            Assert.Equal("/gia", template.Shortcut);
+            Assert.Equal("Bảng giá", template.Content);
+            _ = await first.Socket.Received(1).ListOmniQuickRepliesAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        }
+
+        // A second session only sees what its own (fake) socket returns: nothing is kept locally.
+        OmniSessionFixture second = OmniSessionFixture.Create(OmnichannelPermissions.Read);
+        await using (second.ConfigureAwait(true))
+        {
+            _ = second.Socket.ListOmniQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(new ListOmniQuickRepliesOutcome(OpStatus.Ok, []));
+            Assert.Empty(await second.Session.LoadQuickRepliesAsync().ConfigureAwait(true));
+        }
+    }
+
+    [Fact]
+    public async Task Load_WithoutRead_NeverCallsServer()
+    {
+        OmniSessionFixture f = OmniSessionFixture.Create();
+        await using (f.ConfigureAwait(true))
+        {
+            Assert.Empty(await f.Session.LoadQuickRepliesAsync().ConfigureAwait(true));
+            _ = await f.Socket.DidNotReceive().ListOmniQuickRepliesAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task Upsert_Edit_EchoesTopicAttachmentsAndRelists()
+    {
+        Guid topic = Guid.CreateVersion7();
+        Guid attachment = Guid.CreateVersion7();
+        OmniQuickReplySnapshot loaded = new(s_personalId, QuickReplyScope.Personal, OmniSessionFixture.Me, topic, "/chao", "Chào", "Xin chào", true, 4, 9, [attachment]);
+        OmniSessionFixture f = OmniSessionFixture.Create(OmnichannelPermissions.Read, OmnichannelPermissions.Handle);
+        await using (f.ConfigureAwait(true))
+        {
+            _ = f.Socket.ListOmniQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(new ListOmniQuickRepliesOutcome(OpStatus.Ok, [loaded]));
+            _ = f.Socket.UpsertOmniQuickReplyAsync(Arg.Any<OmniQuickReplySnapshot>(), Arg.Any<CancellationToken>())
+                .Returns(new UpsertOmniQuickReplyOutcome(OpStatus.Ok, s_personalId));
+            _ = await f.Session.LoadQuickRepliesAsync().ConfigureAwait(true);
+
+            (OpStatus status, IReadOnlyList<QuickReplyTemplate> templates) = await f.Session
+                .UpsertQuickReplyAsync(s_personalId, QuickReplyScope.Personal, "Chao", " Chào mới ", " Nội dung ")
+                .ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Ok, status);
+            _ = Assert.Single(templates);
+            _ = await f.Socket.Received(1).UpsertOmniQuickReplyAsync(
+                Arg.Is<OmniQuickReplySnapshot>(d =>
+                    d.Id == s_personalId
+                    && d.Scope == QuickReplyScope.Personal
+                    && d.TopicId == topic
+                    && d.Shortcut == "/chao"
+                    && d.Title == "Chào mới"
+                    && d.Body == "Nội dung"
+                    && d.SendImmediately
+                    && d.SortOrder == 4
+                    && d.AttachmentObjectIds.SequenceEqual(new[] { attachment })),
+                Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await f.Socket.Received(2).ListOmniQuickRepliesAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        }
+    }
+
+    [Theory]
+    [InlineData(OpStatus.Conflict)]
+    [InlineData(OpStatus.Invalid)]
+    [InlineData(OpStatus.Forbidden)]
+    public async Task Upsert_ServerRefuses_PassesStatusThroughWithoutRelist(OpStatus refusal)
+    {
+        OmniSessionFixture f = OmniSessionFixture.Create(OmnichannelPermissions.Read, OmnichannelPermissions.Handle);
+        await using (f.ConfigureAwait(true))
+        {
+            _ = f.Socket.UpsertOmniQuickReplyAsync(Arg.Any<OmniQuickReplySnapshot>(), Arg.Any<CancellationToken>())
+                .Returns(new UpsertOmniQuickReplyOutcome(refusal, Guid.Empty));
+
+            (OpStatus status, _) = await f.Session
+                .UpsertQuickReplyAsync(Guid.Empty, QuickReplyScope.Personal, "/a", "A", "a")
+                .ConfigureAwait(true);
+
+            Assert.Equal(refusal, status);
+            _ = await f.Socket.DidNotReceive().ListOmniQuickRepliesAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task Upsert_OrganizationScopeWithoutManage_NeverCallsServer()
+    {
+        OmniSessionFixture f = OmniSessionFixture.Create(OmnichannelPermissions.Read, OmnichannelPermissions.Handle);
+        await using (f.ConfigureAwait(true))
+        {
+            (OpStatus status, _) = await f.Session
+                .UpsertQuickReplyAsync(Guid.Empty, QuickReplyScope.Organization, "/a", "A", "a")
+                .ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Forbidden, status);
+            _ = await f.Socket.DidNotReceive().UpsertOmniQuickReplyAsync(Arg.Any<OmniQuickReplySnapshot>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task Delete_SendsIdAndRelists()
+    {
+        OmniQuickReplySnapshot loaded = new(s_personalId, QuickReplyScope.Personal, OmniSessionFixture.Me, Guid.Empty, "/chao", "Chào", "x", false, 0, 0, []);
+        OmniSessionFixture f = OmniSessionFixture.Create(OmnichannelPermissions.Read, OmnichannelPermissions.Handle);
+        await using (f.ConfigureAwait(true))
+        {
+            _ = f.Socket.ListOmniQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(new ListOmniQuickRepliesOutcome(OpStatus.Ok, [loaded]));
+            _ = f.Socket.DeleteOmniQuickReplyAsync(s_personalId, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+            _ = await f.Session.LoadQuickRepliesAsync().ConfigureAwait(true);
+
+            (OpStatus status, _) = await f.Session.DeleteQuickReplyAsync(s_personalId).ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Ok, status);
+            _ = await f.Socket.Received(1).DeleteOmniQuickReplyAsync(s_personalId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task QuickRepliesChangedEvent_RelistsOnceAndRaisesEvent()
+    {
+        OmniSessionFixture f = OmniSessionFixture.Create(OmnichannelPermissions.Read);
+        await using (f.ConfigureAwait(true))
+        {
+            _ = f.Socket.ListOmniQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(new ListOmniQuickRepliesOutcome(
+                OpStatus.Ok,
+                [new OmniQuickReplySnapshot(s_orgId, QuickReplyScope.Organization, Guid.Empty, Guid.Empty, "/gia", "Giá", "x", false, 0, 0, [])]));
+            TaskCompletionSource<IReadOnlyList<QuickReplyTemplate>> raised = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            f.Session.QuickRepliesChanged += list => raised.TrySetResult(list);
+
+            f.PushQuickReplies(QuickReplyScope.Organization);
+
+            IReadOnlyList<QuickReplyTemplate> list = await raised.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+            Assert.Equal(s_orgId, Assert.Single(list).Id);
+            _ = await f.Socket.Received(1).ListOmniQuickRepliesAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task Load_OpensWorkspace_FillsDrawerOnce()
+    {
+        IWorkspaceSession session = OmniVmFixture.CreateSession(OmnichannelPermissionSet.All, replies: [s_personal, s_org]);
+        WorkspaceViewModel vm = await OmniVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            Assert.Equal(2, vm.DrawerQuickReplies.Count);
+            Assert.Equal(2, vm.QuickReplyEntries.Count);
+            _ = await session.Received(1).LoadQuickRepliesAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task Save_Success_ShowsOptimisticallyThenMatchesServerList()
+    {
+        IWorkspaceSession session = OmniVmFixture.CreateSession(OmnichannelPermissionSet.All, replies: [s_personal]);
+        TaskCompletionSource<(OpStatus, IReadOnlyList<QuickReplyTemplate>)> gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = session.UpsertQuickReplyAsync(
+                Arg.Any<Guid>(), Arg.Any<QuickReplyScope>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(gate.Task);
+        WorkspaceViewModel vm = await OmniVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            vm.OpenNewQuickReplyEditorCommand.Execute(null);
+            vm.QuickReplyShortcutInput = "tam";
+            vm.QuickReplyTitleInput = "Tạm";
+            vm.QuickReplyContentInput = "Tạm biệt";
+
+            Task save = vm.SaveQuickReplyCommand.ExecuteAsync(null);
+
+            Assert.False(save.IsCompleted);
+            Assert.Contains(vm.DrawerQuickReplies, q => q.Shortcut == "/tam");
+            Assert.Contains(vm.QuickReplyEntries, e => e.Shortcut == "/tam");
+
+            QuickReplyTemplate server = new(Guid.CreateVersion7(), QuickReplyScope.Personal, "/tam", "Tạm", "Tạm biệt", true);
+            gate.SetResult((OpStatus.Ok, [s_personal, server]));
+            await save.ConfigureAwait(true);
+
+            Assert.Equal([s_personal, server], (IReadOnlyList<QuickReplyTemplate>)[.. vm.DrawerQuickReplies]);
+            Assert.False(vm.IsQuickReplyEditorOpen);
+            Assert.False(vm.HasOmnichannelError);
+        }
+    }
+
+    [Theory]
+    [InlineData(OpStatus.Fault, "OmnichannelErrorGeneric")]
+    [InlineData(OpStatus.Conflict, "OmnichannelErrorQuickReplyDuplicate")]
+    [InlineData(OpStatus.Invalid, "OmnichannelErrorQuickReplyInvalid")]
+    [InlineData(OpStatus.Forbidden, "OmnichannelErrorNoPermission")]
+    public async Task Save_ServerFails_RollsBackListAndShowsMappedError(OpStatus failure, string expectedKey)
+    {
+        LocalizationService loc = new();
+        IWorkspaceSession session = OmniVmFixture.CreateSession(OmnichannelPermissionSet.All, replies: [s_personal]);
+        _ = session.UpsertQuickReplyAsync(
+                Arg.Any<Guid>(), Arg.Any<QuickReplyScope>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<(OpStatus, IReadOnlyList<QuickReplyTemplate>)>((failure, [s_personal])));
+        WorkspaceViewModel vm = await OmniVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            QuickReplyTemplate[] before = [.. vm.DrawerQuickReplies];
+            vm.OpenNewQuickReplyEditorCommand.Execute(null);
+            vm.QuickReplyShortcutInput = "/moi";
+            vm.QuickReplyTitleInput = "Mới";
+            vm.QuickReplyContentInput = "Nội dung";
+
+            await vm.SaveQuickReplyCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            Assert.Equal(before, (IReadOnlyList<QuickReplyTemplate>)[.. vm.DrawerQuickReplies]);
+            Assert.Equal(before.Length, vm.QuickReplyEntries.Count);
+            Assert.Equal(loc.Get(expectedKey), vm.OmnichannelErrorText);
+            Assert.True(vm.IsQuickReplyEditorOpen);
+        }
+    }
+
+    [Fact]
+    public async Task Delete_ServerFails_RestoresList()
+    {
+        LocalizationService loc = new();
+        IWorkspaceSession session = OmniVmFixture.CreateSession(OmnichannelPermissionSet.All, replies: [s_personal, s_org]);
+        _ = session.DeleteQuickReplyAsync(s_personalId, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<(OpStatus, IReadOnlyList<QuickReplyTemplate>)>((OpStatus.Fault, [s_personal, s_org])));
+        WorkspaceViewModel vm = await OmniVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            QuickReplyEntryViewModel entry = vm.QuickReplyEntries.Single(e => e.Template.Id == s_personalId);
+
+            await entry.DeleteCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            Assert.Equal([s_personal, s_org], (IReadOnlyList<QuickReplyTemplate>)[.. vm.DrawerQuickReplies]);
+            Assert.Equal(loc.OmnichannelErrorGeneric, vm.OmnichannelErrorText);
+        }
+    }
+
+    [Fact]
+    public async Task NoHandlePermission_HidesEditActionsAndNeverCallsServer()
+    {
+        IWorkspaceSession session = OmniVmFixture.CreateSession(Perms(OmnichannelPermissions.Read), replies: [s_personal, s_org]);
+        WorkspaceViewModel vm = await OmniVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            // Read still loads the list for the "/" suggestions.
+            Assert.Equal(2, vm.DrawerQuickReplies.Count);
+            Assert.False(vm.CanHandleOmnichannel);
+            Assert.All(vm.QuickReplyEntries, e =>
+            {
+                Assert.False(e.CanModify);
+                Assert.False(e.EditCommand.CanExecute(null));
+                Assert.False(e.DeleteCommand.CanExecute(null));
+            });
+
+            vm.OpenNewQuickReplyEditorCommand.Execute(null);
+            Assert.False(vm.IsQuickReplyEditorOpen);
+            vm.QuickReplyShortcutInput = "/a";
+            vm.QuickReplyTitleInput = "A";
+            vm.QuickReplyContentInput = "a";
+            Assert.False(vm.CanSaveQuickReply);
+            Assert.False(vm.SaveQuickReplyCommand.CanExecute(null));
+            await vm.SaveQuickReplyCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            _ = await session.DidNotReceive().UpsertQuickReplyAsync(
+                Arg.Any<Guid>(), Arg.Any<QuickReplyScope>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await session.DidNotReceive().DeleteQuickReplyAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task NoQuickReplyManage_HidesSharedScopeToggleAndOrgReplyEdit()
+    {
+        IWorkspaceSession session = OmniVmFixture.CreateSession(
+            Perms(OmnichannelPermissions.Read, OmnichannelPermissions.Handle), replies: [s_personal, s_org]);
+        WorkspaceViewModel vm = await OmniVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            Assert.False(vm.CanManageSharedQuickReplies);
+            vm.OpenNewQuickReplyEditorCommand.Execute(null);
+            Assert.True(vm.IsQuickReplyEditorOpen);
+            Assert.False(vm.ShowQuickReplyScopeToggle);
+
+            QuickReplyEntryViewModel org = vm.QuickReplyEntries.Single(e => e.Template.Id == s_orgId);
+            QuickReplyEntryViewModel mine = vm.QuickReplyEntries.Single(e => e.Template.Id == s_personalId);
+            Assert.False(org.CanModify);
+            Assert.False(org.EditCommand.CanExecute(null));
+            Assert.True(mine.CanModify);
+            Assert.True(mine.EditCommand.CanExecute(null));
+        }
+    }
+
+    [Fact]
+    public async Task WithQuickReplyManage_ScopeToggleOffersOrganizationAndSendsScope()
+    {
+        IWorkspaceSession session = OmniVmFixture.CreateSession(OmnichannelPermissionSet.All, replies: []);
+        _ = session.UpsertQuickReplyAsync(
+                Arg.Any<Guid>(), Arg.Any<QuickReplyScope>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<(OpStatus, IReadOnlyList<QuickReplyTemplate>)>((OpStatus.Ok, [s_org])));
+        WorkspaceViewModel vm = await OmniVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            vm.OpenNewQuickReplyEditorCommand.Execute(null);
+            Assert.True(vm.ShowQuickReplyScopeToggle);
+            vm.IsQuickReplyShared = true;
+            vm.QuickReplyShortcutInput = "/gia";
+            vm.QuickReplyTitleInput = "Giá";
+            vm.QuickReplyContentInput = "Bảng giá";
+
+            await vm.SaveQuickReplyCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            _ = await session.Received(1).UpsertQuickReplyAsync(
+                Guid.Empty, QuickReplyScope.Organization, "/gia", "Giá", "Bảng giá", Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task QuickRepliesChangedEvent_UpdatesAllCollections()
+    {
+        IWorkspaceSession session = OmniVmFixture.CreateSession(OmnichannelPermissionSet.All, replies: [s_personal]);
+        WorkspaceViewModel vm = await OmniVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            IReadOnlyList<QuickReplyTemplate> pushed = [s_personal, s_org];
+            session.QuickRepliesChanged += Raise.Event<Action<IReadOnlyList<QuickReplyTemplate>>>(pushed);
+
+            Assert.Equal(2, vm.DrawerQuickReplies.Count);
+            Assert.Equal(2, vm.QuickReplyEntries.Count);
+        }
+    }
+
+    [Fact]
+    public async Task PermissionsChangedEvent_UpdatesCanFlagsAndEntries()
+    {
+        IWorkspaceSession session = OmniVmFixture.CreateSession(OmnichannelPermissionSet.All, replies: [s_personal]);
+        WorkspaceViewModel vm = await OmniVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            Assert.True(vm.CanHandleOmnichannel);
+
+            session.OmnichannelPermissionsChanged += Raise.Event<Action<OmnichannelPermissionSet>>(Perms(OmnichannelPermissions.Read));
+
+            Assert.False(vm.CanHandleOmnichannel);
+            Assert.False(vm.OmnichannelLabels.CanManage);
+            Assert.False(Assert.Single(vm.QuickReplyEntries).CanModify);
+        }
+    }
+}

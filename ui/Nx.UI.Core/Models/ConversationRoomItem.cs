@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Omnichannel;
 
@@ -88,7 +89,11 @@ public sealed record ConversationRoomItem
     /// <summary>Unified omnichannel contact identifier, or <see cref="Guid.Empty"/>.</summary>
     public Guid OmniContactId { get; init; }
 
-    /// <summary>Organization tag identifiers applied to the conversation (omnichannel).</summary>
+    /// <summary>
+    /// Organization tag identifiers applied to the conversation (omnichannel). Live server state: never written to
+    /// the local cache, it is re-synced from the server on every load.
+    /// </summary>
+    [JsonIgnore]
     public IReadOnlyList<Guid> OmniTagIds { get; init; } = [];
 
     /// <summary>Customer phone or external handle (omnichannel).</summary>
