@@ -1,0 +1,11 @@
+@inject IStringLocalizer<Strings> L
+@* Same markup as the splash in wwwroot/index.html so the user sees one continuous screen. *@
+<div id="boot" class="boot boot-blazor" role="status" aria-live="polite">
+    <div class="boot-logo" aria-hidden="true">Nx</div>
+    <div class="boot-bar boot-bar-indeterminate"><span></span></div>
+    <p id="boot-text" class="boot-text">@(Offline ? L["Splash_Offline"] : L["Splash_Starting"])</p>
+</div>
+
+@code {
+    [Parameter] public bool Offline { get; set; }
+}

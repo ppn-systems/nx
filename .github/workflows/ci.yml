@@ -87,6 +87,8 @@ jobs:
           dotnet test tests/satellites/Nx.Connector.Zalo.Tests/Nx.Connector.Zalo.Tests.csproj -c Release --verbosity minimal @filterArgs
           dotnet test tests/client/Nx.Socket.Tests/Nx.Socket.Tests.csproj -c Release --verbosity minimal
           dotnet test tests/app/Nx.UI.Tests/Nx.UI.Tests.csproj -c Release --verbosity minimal
+          dotnet build wasm/Nx.Web/Nx.Web.csproj -c Release
+          dotnet test tests/wasm/Nx.Web.Tests/Nx.Web.Tests.csproj -c Release --verbosity minimal
 
       - name: Native AOT publish smoke check (Linux)
         if: matrix.os == 'ubuntu-latest'

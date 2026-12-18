@@ -3,6 +3,7 @@
 
 using System;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Threading;
@@ -232,6 +233,84 @@ public sealed class StandaloneAuthWebSocketIntegrationTests : IAsyncLifetime
         {
             await memberSession.DisposeAsync().ConfigureAwait(true);
             await ownerSession.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task AuthenticateSession_Success_ReturnsRoleSlugsAndEffectivePermissions()
+    {
+        SocketSession ownerSession = this.CreateClient();
+        SocketSession signInSession = this.CreateClient();
+        SocketSession resumeSession = this.CreateClient();
+        try
+        {
+            Assert.True((await ownerSession.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
+            Assert.Equal(
+                OpStatus.Ok,
+                (await ownerSession.SignInWithPasswordAsync("ppn", "owner@ppn.vn", "Owner-Password-123!", Guid.NewGuid(), "OwnerDesktop").ConfigureAwait(true)).Status);
+
+            // The only admin permission of this member comes from a custom role, never from a system role.
+            (OpStatus upsertStatus, Guid _) = await ownerSession.UpsertCustomRoleAsync(
+                "role-viewer",
+                "Role Viewer",
+                rolePriority: 160,
+                permissions: [Permissions.OrganizationRoleRead]).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, upsertStatus);
+
+            (OpStatus provStatus, Guid _) = await ownerSession.ProvisionMemberAsync(
+                "bob@ppn.vn",
+                "Bob",
+                "Temp-Password-123!",
+                mustChangePassword: false,
+                roleSlugs: ["role-viewer"]).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, provStatus);
+
+            Guid deviceId = Guid.NewGuid();
+            Assert.True((await signInSession.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
+            Nx.Socket.Identity.SignInWithPasswordOutcome signIn = await signInSession.SignInWithPasswordAsync(
+                "ppn",
+                "bob@ppn.vn",
+                "Temp-Password-123!",
+                deviceId,
+                "BobBrowser").ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, signIn.Status);
+
+            Assert.True((await resumeSession.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
+            Nx.Socket.Identity.SessionAuthOutcome resumed = await resumeSession.AuthenticateSessionAsync(signIn.SessionToken, deviceId).ConfigureAwait(true);
+
+            Assert.True(resumed.IsOk);
+            Assert.NotNull(resumed.RoleSlugs);
+            Assert.NotNull(resumed.EffectivePermissions);
+            Assert.Contains("role-viewer", resumed.RoleSlugs);
+            Assert.Contains(Permissions.OrganizationRoleRead, resumed.EffectivePermissions);
+            Assert.Equal(signIn.EffectivePermissions.Order(StringComparer.Ordinal), resumed.EffectivePermissions.Order(StringComparer.Ordinal));
+        }
+        finally
+        {
+            await resumeSession.DisposeAsync().ConfigureAwait(true);
+            await signInSession.DisposeAsync().ConfigureAwait(true);
+            await ownerSession.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task AuthenticateSession_Failure_ReturnsEmptyPermissionArrays()
+    {
+        SocketSession session = this.CreateClient();
+        try
+        {
+            Assert.True((await session.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
+            Nx.Socket.Identity.SessionAuthOutcome outcome = await session
+                .AuthenticateSessionAsync("nxs_not-a-real-token", Guid.NewGuid())
+                .ConfigureAwait(true);
+
+            Assert.False(outcome.IsOk);
+            Assert.Empty(outcome.RoleSlugs ?? []);
+            Assert.Empty(outcome.EffectivePermissions ?? []);
+        }
+        finally
+        {
+            await session.DisposeAsync().ConfigureAwait(true);
         }
     }
 

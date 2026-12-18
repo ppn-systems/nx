@@ -55,4 +55,12 @@ public sealed partial class AuthenticateSessionReply : PacketBase<AuthenticateSe
     /// <summary>Member organization capability flags.</summary>
     [SerializeOrder(8)]
     public OrganizationCapabilities Capabilities { get; set; }
+
+    /// <summary>Assigned RBAC role slugs for this member (empty on failure).</summary>
+    [SerializeOrder(9)]
+    public string[] RoleSlugs { get; set; } = [];
+
+    /// <summary>Flattened effective RBAC permission nodes for UI gating (empty on failure).</summary>
+    [SerializeOrder(10)]
+    public string[] EffectivePermissions { get; set; } = [];
 }

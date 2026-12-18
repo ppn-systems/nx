@@ -1,0 +1,67 @@
+---
+name: admin-portal
+description: >-
+  Use when creating or changing the Blazor WebAssembly organization admin portal under wasm/
+  (Nx.Web, Nx.Web.ViewModels): scope (administration only), project layout, server configuration and key
+  pinning, the persistent session vault and cross-tab token rotation, restore/reconnect rules, the
+  Content-Security-Policy and cache headers, the service worker (shell-first install, background warm),
+  silent update on a new deploy, the first-load splash, and the Playwright browser proof.
+---
+
+# Admin portal (`wasm/`)
+
+## Scope
+
+- **Administration only** (accounts, roles and permissions, device sessions, audit log, channel-account setup). Never chat, inbox or message screens.
+- A static site. It talks to `Nx.Host` only through `client/Nx.Socket` over `wss://`. No `HttpClient` to `Nx.Host` or the Sidecar, no new HTTP endpoint anywhere.
+- `wasm/` must not reference `ui/Nx.UI.*`, `app/*` or `server/*`. Only `Nx.Socket` references `Nalix.*`.
+- No TOFU in the browser. `AllowTofuProbe` is always `false`. A browser is never asked to confirm a key.
+
+## Layout
+
+| Path | Holds |
+|:--|:--|
+| `wasm/Nx.Web.ViewModels` | Session logic and screen state (no Blazor, no JS): `AdminSession`, `PermissionSet`, `ISessionVault`, `ICrossTabLock`, `Screens/*` |
+| `wasm/Nx.Web` | `Microsoft.NET.Sdk.BlazorWebAssembly`: `Program.cs`, Razor pages and layout, `Services/*` (JS interop), `Resources/Strings*.resx`, `wwwroot/` |
+| `tests/wasm/Nx.Web.Tests` | xUnit tests with in-memory vault and lock and NSubstitute sessions |
+| `wasm/Nx.Web/e2e/smoke.mjs` | Playwright proof against a real `Nx.Host` and PostgreSQL (not run in CI) |
+
+Type names carry no `Nx` prefix. Local build: `-p:EnableSourceLink=false -p:EnableSourceControlManagerQueries=false` is only needed on a clone whose git object format SourceLink cannot read.
+
+## Configuration (`wwwroot/appsettings.json`)
+
+`Server:WebSocketUrl`, `Server:PublicKeyHex` (exactly 64 hex characters), `Server:OrganizationSlug` (empty means the sign-in form asks).
+
+- Empty or malformed key: the configuration error page, and no WebSocket is ever opened.
+- `ws://` only when the page itself is served from `localhost` or `127.0.0.1`; otherwise `wss://`. The CSP allows `ws://localhost:*` only, so local development uses `localhost`.
+- Local development keys live in `appsettings.Development.json`, which is git-ignored.
+- `appsettings.json` is never cached by the service worker. When the browser is offline the worker answers it with a synthesized `{"Server":{"Unavailable":"true"}}` stub (not stored); the app shows the offline shell and reloads itself when the real file is reachable again.
+
+## Session rules
+
+- The only persisted data is the vault entry `nx.admin.session` = `{ token, organizationSlug, memberId, displayName }` plus the per-profile `nx.admin.device` Guid. Never the password, the permission list, a cookie, IndexedDB, the service-worker cache or a URL.
+- "Ghi nhớ đăng nhập" on: `localStorage`. Off: `sessionStorage` (ends with the tab).
+- The token rotates on every resume: read vault, `AuthenticateSessionAsync`, write vault all run inside the `navigator.locks` lock `nx-admin-session`, re-reading the vault first. Never rotate from a token cached in memory or outside the lock.
+- A restore has three outcomes: **Restored** (store the rotated token), **Rejected** (the server answered and rejected: clear the vault, go to `/login`), **Unreachable** (timeout, disconnect, transient status: keep the vault, show the offline state, retry 1 s, 2 s, 5 s, then every 10 s). Never clear the vault on a network failure.
+- Another tab removing the entry signs this tab out without a server call. `SessionRevoked` clears both storages. Sign-out revokes the device session, which signs out every tab.
+- A resume reply carries `RoleSlugs` and `EffectivePermissions` exactly like sign-in; restore adopts them directly (no derivation from system roles). Permission node strings are never copied into the portal except the five access-gate nodes in `AdminPermissions`; the role editor's checklist is the sorted union of the roles reply grouped by prefix.
+
+## Security headers and caching (`wwwroot/_headers`)
+
+CSP: `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self' wss: ws://localhost:*; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'`. No inline script or style, no script, font or style from another origin. This CSP is the compensating control for keeping the token in `localStorage`.
+
+`no-cache` for `/`, `/index.html`, `/service-worker.js`, `/service-worker-assets.js`, `/version.json`, `/appsettings.json`. `/_framework/*` is `no-cache` too because `blazor.webassembly.js` and `dotnet.js` keep stable names; an immutable copy of a stable name can never be replaced. `_redirects` is the single-page fallback.
+
+## Service worker and silent update
+
+- `service-worker.published.js`: `install` caches only `index.html` (rebuilt without a redirect when the host redirects), then `skipWaiting`. `activate` claims clients; the worker warms the rest of the manifest 4 at a time when the page sends `WARM` (idle) or after 30 s, copying unchanged assets from the previous deploy's cache. Navigations get the cached shell; manifest assets are cache first with write-through. `appsettings*.json`, `version.json`, `service-worker*.js` are never cached. ICU shards and satellite `*.resources.wasm` are cached on first use. Bump `REVISION` when the fetch routing changes.
+- `update.js`: build id `dev` disables every check. `version.json` is polled (`no-store`, 10 s timeout, one in flight) at start, 3 s after visible/online, every 10 minutes. A different build triggers `registration.update()`, reload on `controllerchange`, or after 15 s unregister the worker, delete `nx-admin-*` caches and reload. One forced reload per build id per tab (`sessionStorage` guard); deferred while `nxUpdate.setBusy` reports an open dialog or request. A `WireHello` version mismatch takes the same path. A failed check never reloads.
+- The build id is stamped at publish: `dotnet publish wasm/Nx.Web -p:AdminBuildId=<id>`. The stamp target rewrites the tracked `wwwroot/index.html` and `wwwroot/version.json` in place, so restore them afterwards (the smoke script does).
+
+## Splash
+
+`index.html` ships the splash (no inline script or style), styled by `css/boot.css` and driven by `js/boot.js` from `--blazor-load-percentage`. Revealed after 300 ms, indeterminate at 100 %, static under `prefers-reduced-motion`, a "Tải lại" button if `Blazor.start()` rejects. `Layout/Splash.razor` renders the same markup while the session restores.
+
+## Proof
+
+`node wasm/Nx.Web/e2e/smoke.mjs` must print `SMOKE PASSED` before a portal change is reported done.
