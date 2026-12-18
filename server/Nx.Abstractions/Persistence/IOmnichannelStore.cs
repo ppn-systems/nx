@@ -99,6 +99,9 @@ public interface IOmnichannelStore
         int limit,
         CancellationToken ct = default);
 
+    /// <summary>Gets the provider thread, body, and attachment reference needed to deliver one job, or <see langword="null"/>.</summary>
+    Task<OutboundDispatch?> GetOutboundDispatchAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default);
+
     /// <summary>Marks a job and its message as sent.</summary>
     Task CompleteOutboundJobAsync(OrganizationId organizationId, Guid jobId, string providerMessageId, CancellationToken ct = default);
 

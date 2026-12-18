@@ -244,6 +244,27 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task GetOutboundDispatch_ReturnsThreadBodyAndAttachment_ScopedToOrganization()
+    {
+        (OrganizationId org, Guid account) = await this.SeedAccountAsync("dispatch-a").ConfigureAwait(true);
+        (OrganizationId otherOrg, _) = await this.SeedAccountAsync("dispatch-b").ConfigureAwait(true);
+        ApplyInboundResult inbound = await _store!.ApplyInboundMessageAsync(org, NewInbound(account, "thread-9", "u", "m1", "hi")).ConfigureAwait(true);
+        AppendOutboundResult? reply = await _store.AppendOutboundMessageAsync(
+            org, inbound.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "trả lời", null).ConfigureAwait(true);
+        Guid jobId = reply!.Value.JobId!.Value;
+
+        OutboundDispatch? dispatch = await _store.GetOutboundDispatchAsync(org, jobId).ConfigureAwait(true);
+
+        Assert.NotNull(dispatch);
+        Assert.Equal("thread-9", dispatch.ProviderThreadId);
+        Assert.Equal("trả lời", dispatch.Body);
+        Assert.Equal(account, dispatch.ChannelAccountId);
+        Assert.Equal(reply.Value.MessageId, dispatch.MessageId);
+        Assert.Null(dispatch.AttachmentObjectId);
+        Assert.Null(await _store.GetOutboundDispatchAsync(otherOrg, jobId).ConfigureAwait(true));
+    }
+
+    [Fact]
     public async Task ClaimInboundEvents_TwoConcurrentClaimers_GetDisjointRows()
     {
         (OrganizationId org, Guid account) = await this.SeedAccountAsync("claim-a").ConfigureAwait(true);

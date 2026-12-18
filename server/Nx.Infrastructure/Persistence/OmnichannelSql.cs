@@ -264,6 +264,16 @@ internal static class OmnichannelSql
                   j.due_at, j.last_error, j.provider_message_id;
         """;
 
+    internal const string GetOutboundDispatch = """
+        SELECT j.id, j.channel_account_id, j.conversation_id, j.message_id, c.provider_thread_id, m.body, m.attachment_object_id
+        FROM omni_outbound_job AS j
+        JOIN omni_conversation AS c
+          ON c.organization_id = j.organization_id AND c.id = j.conversation_id
+        JOIN omni_message AS m
+          ON m.organization_id = j.organization_id AND m.id = j.message_id
+        WHERE j.organization_id = $1 AND j.id = $2;
+        """;
+
     internal const string CompleteOutboundJob = """
         UPDATE omni_outbound_job
         SET state = 3, provider_message_id = $3, last_error = '', updated_at = now()
