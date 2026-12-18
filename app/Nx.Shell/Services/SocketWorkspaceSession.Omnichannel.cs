@@ -6,19 +6,29 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel;
+using Nx.Socket.Omnichannel;
+using Nx.UI.Core.LocalStore;
 using Nx.UI.Core.Models;
 
 namespace Nx.Shell.Services;
 
 public sealed partial class SocketWorkspaceSession
 {
+    private const int OmniConversationSyncLimit = 200;
+    private const int OmniMaxPages = 5;
+
     private readonly List<QuickReplyTemplate> _quickReplies = [];
     private readonly List<ConversationLabelItem> _omnichannelLabels = [];
-    private readonly Dictionary<Guid, List<Guid>> _omnichannelAssignees = [];
+    private readonly Lock _namesLock = new();
+    private IReadOnlyDictionary<Guid, string>? _memberNames;
     private readonly Dictionary<Guid, (string Name, string Handle)> _omnichannelCustomerInfo = [];
 
     /// <inheritdoc />
     public event Action<IReadOnlyList<ConversationLabelItem>>? OmnichannelLabelsChanged;
+
+    /// <inheritdoc />
+    public event Action<ConversationRoomItem>? OmnichannelConversationChanged;
 
     /// <inheritdoc />
     public Task<IReadOnlyList<QuickReplyTemplate>> LoadQuickRepliesAsync(CancellationToken ct = default)
@@ -35,7 +45,8 @@ public sealed partial class SocketWorkspaceSession
     {
         ArgumentNullException.ThrowIfNull(assigneeMemberIds);
 
-        IReadOnlyList<ConversationMemberItem> directory = await this.LoadOrganizationDirectoryAsync(ct).ConfigureAwait(false);
+        IReadOnlyDictionary<Guid, string> names = await this.GetMemberNamesAsync(assigneeMemberIds, ct).ConfigureAwait(false);
+        List<Guid> requestedIds = [];
         List<Guid> resolvedIds = [];
         List<string> resolvedNames = [];
         HashSet<Guid> seen = [];
@@ -48,26 +59,43 @@ public sealed partial class SocketWorkspaceSession
                 continue;
             }
 
-            if (memberId == this.Account.MemberId)
+            requestedIds.Add(memberId);
+            if (names.TryGetValue(memberId, out string? name))
             {
                 resolvedIds.Add(memberId);
-                resolvedNames.Add(this.Account.DisplayName);
-                continue;
-            }
-
-            for (int d = 0; d < directory.Count; d++)
-            {
-                if (directory[d].MemberId == memberId)
-                {
-                    resolvedIds.Add(directory[d].MemberId);
-                    resolvedNames.Add(directory[d].DisplayName);
-                    break;
-                }
+                resolvedNames.Add(name);
             }
         }
 
-        _omnichannelAssignees[roomId] = resolvedIds;
-        return (OpStatus.Ok, resolvedIds, string.Join(", ", resolvedNames));
+        OpStatus status = await _socket
+            .SetOmniConversationAssigneesAsync(roomId, requestedIds, ct)
+            .ConfigureAwait(false);
+        if (status != OpStatus.Ok)
+        {
+            return (status, [], string.Empty);
+        }
+
+        string summary = string.Join(", ", resolvedNames);
+        await this.UpdateOmniRoomAsync(
+            roomId,
+            r => r with { AssigneeMemberIds = resolvedIds, AssigneeName = summary },
+            ct).ConfigureAwait(false);
+        return (OpStatus.Ok, resolvedIds, summary);
+    }
+
+    /// <inheritdoc />
+    public async Task<OpStatus> SetOmnichannelStateAsync(
+        Guid roomId,
+        OmniConversationState state,
+        CancellationToken ct = default)
+    {
+        OpStatus status = await _socket.SetOmniConversationStateAsync(roomId, state, ct).ConfigureAwait(false);
+        if (status == OpStatus.Ok)
+        {
+            await this.UpdateOmniRoomAsync(roomId, r => r with { OmniState = state }, ct).ConfigureAwait(false);
+        }
+
+        return status;
     }
 
     /// <inheritdoc />
@@ -249,5 +277,316 @@ public sealed partial class SocketWorkspaceSession
         }
 
         return trimmed.ToLowerInvariant();
+    }
+
+    private async Task AppendOmnichannelRoomsAsync(List<ConversationRoomItem> rooms, CancellationToken ct)
+    {
+        try
+        {
+            SyncOmniConversationsOutcome outcome = await _socket
+                .SyncOmniConversationsAsync(OmniConversationSyncLimit, ct)
+                .ConfigureAwait(false);
+
+            if (outcome.Status == OpStatus.Forbidden)
+            {
+                _omniRooms.Clear();
+                return;
+            }
+
+            if (outcome.IsOk)
+            {
+                List<Guid> assigneeIds = [];
+                for (int i = 0; i < outcome.Conversations.Count; i++)
+                {
+                    assigneeIds.AddRange(outcome.Conversations[i].AssigneeMemberIds);
+                }
+
+                IReadOnlyDictionary<Guid, string> names = await this.GetMemberNamesAsync(assigneeIds, ct).ConfigureAwait(false);
+                _omniRooms.Clear();
+                for (int i = 0; i < outcome.Conversations.Count; i++)
+                {
+                    ConversationRoomItem room = OmnichannelModelMapper.MapConversation(outcome.Conversations[i], names, _loc);
+                    _omniRooms[room.RoomId] = room;
+                    rooms.Add(room);
+                }
+
+                return;
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Fall through to the cached omnichannel rooms.
+        }
+
+        await this.AppendCachedOmnichannelRoomsAsync(rooms, ct).ConfigureAwait(false);
+    }
+
+    private async Task AppendCachedOmnichannelRoomsAsync(List<ConversationRoomItem> rooms, CancellationToken ct)
+    {
+        IReadOnlyList<ConversationRoomItem> cached = await this.LoadCachedRoomsAsync(ct).ConfigureAwait(false);
+        for (int i = 0; i < cached.Count; i++)
+        {
+            if (cached[i].Section == WorkspaceSection.Omnichannel)
+            {
+                _omniRooms[cached[i].RoomId] = cached[i];
+                rooms.Add(cached[i]);
+            }
+        }
+    }
+
+    private async Task<IReadOnlyList<ChatMessageItem>> LoadOmnichannelMessagesAsync(Guid roomId, CancellationToken ct)
+    {
+        try
+        {
+            IReadOnlyList<ChatMessageItem> cached = await _store.LoadMessagesAsync(roomId, CachedMessageLimit, ct).ConfigureAwait(false);
+            long afterSeq = 0;
+            for (int i = 0; i < cached.Count; i++)
+            {
+                if (cached[i].RoomSeq > afterSeq)
+                {
+                    afterSeq = cached[i].RoomSeq;
+                }
+            }
+
+            ConversationRoomItem room = _omniRooms[roomId];
+            if (cached.Count == 0)
+            {
+                afterSeq = Math.Max(0, room.LastSeq - CachedMessageLimit);
+            }
+
+            for (int page = 0; page < OmniMaxPages; page++)
+            {
+                SyncOmniConversationOutcome outcome = await _socket
+                    .SyncOmniConversationAsync(roomId, afterSeq, CachedMessageLimit, ct)
+                    .ConfigureAwait(false);
+                if (!outcome.IsOk)
+                {
+                    break;
+                }
+
+                if (outcome.Messages.Count > 0)
+                {
+                    List<Guid> senderIds = [];
+                    for (int i = 0; i < outcome.Messages.Count; i++)
+                    {
+                        senderIds.Add(outcome.Messages[i].SenderMemberId);
+                    }
+
+                    IReadOnlyDictionary<Guid, string> names = await this.GetMemberNamesAsync(senderIds, ct).ConfigureAwait(false);
+                    List<StoredMessage> stored = new(outcome.Messages.Count);
+                    for (int i = 0; i < outcome.Messages.Count; i++)
+                    {
+                        ChatMessageItem item = OmnichannelModelMapper.MapMessage(
+                            outcome.Messages[i], room, this.Account.MemberId, this.Account.DisplayName, names);
+                        stored.Add(new StoredMessage(item, 0, 0));
+                        if (item.RoomSeq > afterSeq)
+                        {
+                            afterSeq = item.RoomSeq;
+                        }
+                    }
+
+                    await _store.UpsertMessagesAsync(roomId, stored, ct).ConfigureAwait(false);
+                }
+
+                if (!outcome.Limited || outcome.Messages.Count == 0)
+                {
+                    break;
+                }
+            }
+
+            return await _store.LoadMessagesAsync(roomId, CachedMessageLimit, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return await this.LoadCachedMessagesAsync(roomId, ct).ConfigureAwait(false);
+        }
+    }
+
+    private async Task<ChatMessageItem> SendOmnichannelMessageAsync(
+        Guid roomId,
+        Guid clientMessageId,
+        string body,
+        QuoteReplyPreview? quoteReply,
+        bool isInternalNote,
+        CancellationToken ct)
+    {
+        SendOmniMessageOutcome outcome = isInternalNote
+            ? await _socket.AddOmniInternalNoteAsync(roomId, clientMessageId, body, ct).ConfigureAwait(false)
+            : await _socket.SendOmniReplyAsync(roomId, clientMessageId, body, ct).ConfigureAwait(false);
+
+        ChatMessageItem sent = new()
+        {
+            MessageId = outcome.IsOk ? outcome.MessageId : clientMessageId,
+            RoomId = roomId,
+            RoomSeq = outcome.Seq,
+            ClientMessageId = clientMessageId,
+            SenderId = this.Account.MemberId,
+            SenderName = this.Account.DisplayName,
+            SenderColorIndex = 0,
+            IsMine = true,
+            IsInternalNote = isInternalNote,
+            Body = body,
+            QuoteReply = quoteReply,
+            DeliveryState = outcome.IsOk ? MessageDeliveryState.Sent : MessageDeliveryState.Failed,
+            CreatedAtUtc = outcome.CreatedAtUnixMs > 0
+                ? DateTimeOffset.FromUnixTimeMilliseconds(outcome.CreatedAtUnixMs)
+                : _time.GetUtcNow(),
+        };
+
+        if (outcome.IsOk)
+        {
+            try
+            {
+                await _store.UpsertMessagesAsync(roomId, [new StoredMessage(sent, 0, 0)], ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // The cache is best-effort; a failed write never fails the send.
+            }
+        }
+
+        return sent;
+    }
+
+    private async Task MarkOmnichannelReadAsync(Guid roomId, long upToSeq, CancellationToken ct)
+    {
+        OpStatus status = await _socket.MarkOmniConversationReadAsync(roomId, upToSeq, ct).ConfigureAwait(false);
+        if (status == OpStatus.Ok)
+        {
+            await this.UpdateOmniRoomAsync(roomId, r => r with { LastReadSeq = upToSeq, UnreadCount = 0 }, ct).ConfigureAwait(false);
+        }
+    }
+
+    private async Task UpdateOmniRoomAsync(Guid roomId, Func<ConversationRoomItem, ConversationRoomItem> update, CancellationToken ct)
+    {
+        if (!_omniRooms.TryGetValue(roomId, out ConversationRoomItem? room))
+        {
+            return;
+        }
+
+        ConversationRoomItem updated = update(room);
+        _omniRooms[roomId] = updated;
+        try
+        {
+            await _store.UpsertRoomAsync(updated, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Best-effort cache write.
+        }
+    }
+
+    /// <summary>Returns member id to display name, refreshing the cached directory when an id is unknown.</summary>
+    private async Task<IReadOnlyDictionary<Guid, string>> GetMemberNamesAsync(IReadOnlyList<Guid> neededIds, CancellationToken ct)
+    {
+        IReadOnlyDictionary<Guid, string>? current;
+        lock (_namesLock)
+        {
+            current = _memberNames;
+        }
+
+        if (current is not null)
+        {
+            bool allKnown = true;
+            for (int i = 0; i < neededIds.Count; i++)
+            {
+                if (neededIds[i] != Guid.Empty && !current.ContainsKey(neededIds[i]))
+                {
+                    allKnown = false;
+                    break;
+                }
+            }
+
+            if (allKnown)
+            {
+                return current;
+            }
+        }
+
+        try
+        {
+            IReadOnlyList<ConversationMemberItem> directory = await this.LoadOrganizationDirectoryAsync(ct).ConfigureAwait(false);
+            Dictionary<Guid, string> map = new(directory.Count + 1)
+            {
+                [this.Account.MemberId] = this.Account.DisplayName,
+            };
+            for (int i = 0; i < directory.Count; i++)
+            {
+                map[directory[i].MemberId] = directory[i].DisplayName;
+            }
+
+            lock (_namesLock)
+            {
+                _memberNames = map;
+            }
+
+            return map;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return current ?? new Dictionary<Guid, string> { [this.Account.MemberId] = this.Account.DisplayName };
+        }
+    }
+
+    private void OnOmniMessagePush(OmniMessageSnapshot push)
+    {
+        if (!_omniRooms.TryGetValue(push.ConversationId, out ConversationRoomItem? room))
+        {
+            // The conversation event that follows adds the room.
+            return;
+        }
+
+        IReadOnlyDictionary<Guid, string> names;
+        lock (_namesLock)
+        {
+            names = _memberNames ?? new Dictionary<Guid, string>();
+        }
+
+        ChatMessageItem item = OmnichannelModelMapper.MapMessage(push, room, this.Account.MemberId, this.Account.DisplayName, names);
+        _ = this.PersistPushAsync(new StoredMessage(item, 0, 0));
+        this.MessageReceived?.Invoke(item);
+    }
+
+    private void OnOmniConversationPush(OmniConversationSnapshot push)
+    {
+        IReadOnlyDictionary<Guid, string> names;
+        lock (_namesLock)
+        {
+            names = _memberNames ?? new Dictionary<Guid, string>();
+        }
+
+        // The server zeroes LastReadSeq/UnreadCount on group pushes: read state stays local.
+        ConversationRoomItem mapped = OmnichannelModelMapper.MapConversation(push, names, _loc);
+        ConversationRoomItem room;
+        if (_omniRooms.TryGetValue(push.ConversationId, out ConversationRoomItem? existing))
+        {
+            room = mapped with
+            {
+                LastReadSeq = existing.LastReadSeq,
+                UnreadCount = (int)Math.Max(0, push.LastSeq - existing.LastReadSeq),
+                IsPinned = existing.IsPinned,
+                IsMuted = existing.IsMuted,
+            };
+        }
+        else
+        {
+            room = mapped with { LastReadSeq = 0, UnreadCount = (int)push.LastSeq };
+        }
+
+        _omniRooms[room.RoomId] = room;
+        _ = this.PersistOmniRoomAsync(room);
+        this.OmnichannelConversationChanged?.Invoke(room);
+    }
+
+    private async Task PersistOmniRoomAsync(ConversationRoomItem room)
+    {
+        try
+        {
+            await _store.UpsertRoomAsync(room, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Best-effort cache write.
+        }
     }
 }

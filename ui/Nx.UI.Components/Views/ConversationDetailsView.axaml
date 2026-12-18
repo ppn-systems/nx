@@ -319,6 +319,37 @@
 
                         <!-- Omnichannel CRM Cards (Merged Profile & Multi-Agent Assignee) -->
                         <StackPanel IsVisible="{Binding IsOmnichannelRoom}" Spacing="5">
+                            <!-- Support status (open / pending / resolved) -->
+                            <Border Background="{DynamicResource Nx.SidebarBg}" Padding="14,10">
+                                <StackPanel Spacing="6">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Grid.Column="0"
+                                                   Text="{Binding L.OmnichannelStatusHeader}"
+                                                   FontSize="11.5"
+                                                   FontWeight="SemiBold"
+                                                   VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource Nx.TextMuted}" />
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{Binding ActiveOmnichannelStateText}"
+                                                   FontSize="12.5"
+                                                   FontWeight="SemiBold"
+                                                   VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    </Grid>
+                                    <WrapPanel>
+                                        <Button Command="{Binding SetOmnichannelStateOpenCommand}" Padding="10,4" Margin="0,0,6,0">
+                                            <TextBlock Text="{Binding L.OmnichannelStatusOpen}" FontSize="11.5" />
+                                        </Button>
+                                        <Button Command="{Binding SetOmnichannelStatePendingCommand}" Padding="10,4" Margin="0,0,6,0">
+                                            <TextBlock Text="{Binding L.OmnichannelStatusPending}" FontSize="11.5" />
+                                        </Button>
+                                        <Button Command="{Binding SetOmnichannelStateResolvedCommand}" Padding="10,4">
+                                            <TextBlock Text="{Binding L.OmnichannelStatusResolved}" FontSize="11.5" />
+                                        </Button>
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+
                             <!-- Card 2: Merged Customer Profile & Copyable Handle (Collapsible) -->
                             <Border Background="{DynamicResource Nx.SidebarBg}">
                                 <StackPanel>

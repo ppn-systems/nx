@@ -10,7 +10,10 @@ using Avalonia.Headless;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
+using Nx.Contracts.Omnichannel;
 using Nx.UI.Components.Views;
+using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
@@ -295,5 +298,70 @@ public sealed class OmnichannelDetailsAndToolbarTests
                 }
             },
             default).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task SetOmnichannelStateResolvedCommand_UpdatesActiveRoomState()
+    {
+        FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
+        ShowcaseWorkspaceSession session = new(time);
+        await using (session.ConfigureAwait(true))
+        {
+            WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), time);
+            await using (vm.ConfigureAwait(true))
+            {
+                await vm.InitializeAsync().ConfigureAwait(true);
+                await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+                Assert.True(vm.IsOmnichannelRoom);
+                Assert.Equal(vm.L.OmnichannelStatusOpen, vm.ActiveOmnichannelStateText);
+
+                await vm.SetOmnichannelStateResolvedCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+                Assert.Equal(vm.L.OmnichannelStatusResolved, vm.ActiveOmnichannelStateText);
+                IReadOnlyList<ConversationRoomItem> rooms = await session.LoadRoomsAsync().ConfigureAwait(true);
+                Assert.Equal(OmniConversationState.Resolved, rooms.Single(r => r.RoomId == vm.ActiveRoomId).OmniState);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task OmnichannelConversationChanged_NewRoom_AppearsInOmnichannelSection()
+    {
+        FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
+        ShowcaseWorkspaceSession inner = new(time);
+        await using (inner.ConfigureAwait(true))
+        {
+            IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+            _ = session.Account.Returns(inner.Account);
+            _ = session.LoadRoomsAsync(Arg.Any<System.Threading.CancellationToken>())
+                .Returns(await inner.LoadRoomsAsync().ConfigureAwait(true));
+            _ = session.LoadContactsAsync(Arg.Any<System.Threading.CancellationToken>())
+                .Returns(await inner.LoadContactsAsync().ConfigureAwait(true));
+
+            WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), time);
+            await using (vm.ConfigureAwait(true))
+            {
+                await vm.InitializeAsync().ConfigureAwait(true);
+                await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+                int before = vm.Conversations.Count;
+
+                ConversationRoomItem fresh = new()
+                {
+                    RoomId = Guid.NewGuid(),
+                    Section = WorkspaceSection.Omnichannel,
+                    Kind = ConversationKind.ExternalCustomer,
+                    ExternalChannel = ExternalChannelKind.ZaloPersonal,
+                    Title = "Khách mới",
+                    OmniState = OmniConversationState.Open,
+                    LastSeq = 1,
+                    UnreadCount = 1,
+                    LastActivityAtUtc = time.GetUtcNow(),
+                };
+                session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(fresh);
+
+                Assert.Equal(before + 1, vm.Conversations.Count);
+                Assert.Contains(vm.Conversations, c => c.RoomId == fresh.RoomId);
+            }
+        }
     }
 }
