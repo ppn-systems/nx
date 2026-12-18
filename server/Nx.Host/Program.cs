@@ -63,7 +63,7 @@ public static class Program
             return;
         }
 
-        NpgsqlDataSource dataSource = PostgresDataSourceFactory.Create(options.PostgresConnectionString);
+        NpgsqlDataSource dataSource = PostgresDataSourceFactory.Create(options.PostgresConnectionString, options.PostgresDataSource);
         await using (dataSource.ConfigureAwait(false))
         {
             if (options.AutoMigrate)
