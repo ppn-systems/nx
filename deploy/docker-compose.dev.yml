@@ -1,3 +1,7 @@
+# Nx DEVELOPMENT dependencies only (PostgreSQL + SeaweedFS S3) — never use in production or staging.
+# Credentials here are throwaway local values. Production is deploy/docker-compose.yml.
+# Usage (from the repository root): docker compose -f deploy/docker-compose.dev.yml up -d
+name: nx
 services:
   postgres:
     image: postgres:17-alpine
@@ -22,7 +26,7 @@ services:
       - "8333:8333"
     volumes:
       - nx_seaweedfs_data:/data
-      - ./deploy/seaweedfs/s3.dev.json:/etc/seaweedfs/s3.json:ro
+      - ./seaweedfs/s3.dev.json:/etc/seaweedfs/s3.json:ro
 
   seaweedfs-init:
     image: chrislusf/seaweedfs:4.58

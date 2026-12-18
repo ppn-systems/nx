@@ -54,11 +54,13 @@ Sidecar and server share the DB; sidecar never implements chat logic. Sidecar â†
 
 ## 4. Self-host topology (single node, docker compose)
 
+Dev dependencies are `deploy/docker-compose.dev.yml` and are never used for self-host.
+
 Services: `proxy`, `nx-host`, `nx-sidecar`, `nx-connector-zalo`, `nx-connector-messenger`, `postgres`, `object-storage` (SeaweedFS, profile `self-host-storage`, optional; or `NX_STORAGE=local`).
 Rules:
 - Images: Native AOT on minimal base (chiseled/distroless), non-root, read-only root FS,
   `HEALTHCHECK`. Pin versions by digest in the shipped compose file.
-- Volumes: `pgdata`, `nx_seaweedfs_data`, `nx-identity` (server X25519 key + activation proof; verify the
+- Volumes: `nx_postgres_data`, `nx_seaweedfs_data`, `nx-identity` (server X25519 key + activation proof; verify the
   default certificate path used by Nalix `FileCertificateStore` and mount it here), `nx-config`.
 - Secrets via files (`/run/secrets/*`): DB password, S3 keys, IdP client secrets, Facebook app
   secret, Zalo session material, backup encryption key. Never env vars in plain compose for secrets
