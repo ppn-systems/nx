@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
-        <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     </PropertyGroup>
 
     <ItemGroup>
@@ -13,10 +13,10 @@
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\..\ui\Nx.UI.Components\Nx.UI.Components.csproj" />
-        <ProjectReference Include="..\..\ui\Nx.UI.Core\Nx.UI.Core.csproj" />
-        <ProjectReference Include="..\..\ui\Nx.UI.ViewModels\Nx.UI.ViewModels.csproj" />
         <ProjectReference Include="..\Nx.Socket\Nx.Socket.csproj" />
+        <ProjectReference Include="..\..\ui\Nx.UI.Core\Nx.UI.Core.csproj" />
+        <ProjectReference Include="..\..\ui\Nx.UI.Components\Nx.UI.Components.csproj" />
+        <ProjectReference Include="..\..\ui\Nx.UI.ViewModels\Nx.UI.ViewModels.csproj" />
     </ItemGroup>
 
 </Project>

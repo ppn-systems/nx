@@ -2,12 +2,12 @@
 
     <PropertyGroup>
         <OutputType>Exe</OutputType>
-        <IsPackable>false</IsPackable>
         <PublishAot>true</PublishAot>
+        <IsPackable>false</IsPackable>
+        <EnableAotAnalyzer>true</EnableAotAnalyzer>
+        <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
         <InvariantGlobalization>true</InvariantGlobalization>
         <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
-        <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
-        <EnableAotAnalyzer>true</EnableAotAnalyzer>
     </PropertyGroup>
 
     <ItemGroup>
@@ -16,13 +16,13 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="Microsoft.Extensions.Logging.Console" />
         <PackageReference Include="Zalo.Net" />
+        <PackageReference Include="Microsoft.Extensions.Logging.Console" />
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\..\server\Nx.Abstractions\Nx.Abstractions.csproj" />
         <ProjectReference Include="..\..\server\Nx.Domain\Nx.Domain.csproj" />
+        <ProjectReference Include="..\..\server\Nx.Abstractions\Nx.Abstractions.csproj" />
         <ProjectReference Include="..\..\server\Nx.Infrastructure\Nx.Infrastructure.csproj" />
     </ItemGroup>
 
