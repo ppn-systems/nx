@@ -385,6 +385,187 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task Migration0004_ForcesRlsOnReadTable_AndReappliesIdempotently()
+    {
+        Assembly infra = typeof(SqlMigrationRunner).Assembly;
+        using Stream stream = infra.GetManifestResourceStream("Nx.Infrastructure.Migrations.Scripts.0004_omnichannel_realtime.sql")
+            ?? throw new InvalidOperationException("Missing 0004 migration resource.");
+        using StreamReader reader = new(stream, Encoding.UTF8);
+        string sql = await reader.ReadToEndAsync().ConfigureAwait(true);
+
+        for (int i = 0; i < 2; i++)
+        {
+            await this.ExecAsync(sql).ConfigureAwait(true);
+        }
+
+        Assert.True(await this.ScalarAsync<bool>("SELECT relforcerowsecurity FROM pg_class WHERE relname = 'omni_conversation_read';").ConfigureAwait(true));
+        Assert.Equal(1, await this.ScalarAsync<long>("SELECT count(*) FROM pg_trigger WHERE tgname = 'trg_omni_channel_account_notify';").ConfigureAwait(true));
+        Assert.Equal(1, await this.ScalarAsync<long>("SELECT count(*) FROM pg_trigger WHERE tgname = 'trg_omni_message_delivery_notify';").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task ListConversationsForMember_ReportsUnreadPreviewAndPerMemberReadPosition()
+    {
+        (OrganizationId org, Guid account) = await this.SeedAccountAsync("inbox-a").ConfigureAwait(true);
+        MemberId alice = MemberId.NewVersion7();
+        MemberId bob = MemberId.NewVersion7();
+        ApplyInboundResult first = await _store!.ApplyInboundMessageAsync(org, NewInbound(account, "t", "u", "m1", "một")).ConfigureAwait(true);
+        _ = await _store.ApplyInboundMessageAsync(org, NewInbound(account, "t", "u", "m2", new string('x', 200))).ConfigureAwait(true);
+        _ = await _store.AppendInternalNoteAsync(org, first.ConversationId, Guid.CreateVersion7(), alice, "ghi chú không hiện trong preview").ConfigureAwait(true);
+
+        long? aliceRead = await _store.MarkConversationReadAsync(org, first.ConversationId, alice, 1).ConfigureAwait(true);
+        IReadOnlyList<OmniConversationSummary> forAlice = await _store.ListConversationsForMemberAsync(org, alice, 10).ConfigureAwait(true);
+        IReadOnlyList<OmniConversationSummary> forBob = await _store.ListConversationsForMemberAsync(org, bob, 10).ConfigureAwait(true);
+
+        Assert.Equal(1L, aliceRead);
+        OmniConversationSummary a = Assert.Single(forAlice);
+        Assert.Equal(1, a.LastReadSeq);
+        Assert.Equal(1, a.UnreadCount);
+        Assert.Equal(3, a.Conversation.LastSeq);
+        Assert.Equal(120, a.LastMessagePreview.Length);
+        Assert.Equal("Nguyễn Văn A", a.ContactDisplayName);
+        OmniConversationSummary b = Assert.Single(forBob);
+        Assert.Equal(0, b.LastReadSeq);
+        Assert.Equal(2, b.UnreadCount);
+
+        OmniConversationSummary? single = await _store.GetConversationSummaryAsync(org, alice, first.ConversationId).ConfigureAwait(true);
+        Assert.Equal(1, single!.UnreadCount);
+    }
+
+    [Fact]
+    public async Task MarkConversationRead_IsMonotonicClampedAndOrganizationScoped()
+    {
+        (OrganizationId orgA, Guid accountA) = await this.SeedAccountAsync("read-a").ConfigureAwait(true);
+        (OrganizationId orgB, _) = await this.SeedAccountAsync("read-b").ConfigureAwait(true);
+        MemberId alice = MemberId.NewVersion7();
+        ApplyInboundResult first = await _store!.ApplyInboundMessageAsync(orgA, NewInbound(accountA, "t", "u", "m1", "a")).ConfigureAwait(true);
+        _ = await _store.ApplyInboundMessageAsync(orgA, NewInbound(accountA, "t", "u", "m2", "b")).ConfigureAwait(true);
+
+        Assert.Equal(2L, await _store.MarkConversationReadAsync(orgA, first.ConversationId, alice, 2).ConfigureAwait(true));
+        Assert.Equal(2L, await _store.MarkConversationReadAsync(orgA, first.ConversationId, alice, 1).ConfigureAwait(true));
+        Assert.Equal(2L, await _store.MarkConversationReadAsync(orgA, first.ConversationId, alice, 99).ConfigureAwait(true));
+        Assert.Null(await _store.MarkConversationReadAsync(orgB, first.ConversationId, alice, 1).ConfigureAwait(true));
+        Assert.Null(await _store.MarkConversationReadAsync(orgA, Guid.CreateVersion7(), alice, 1).ConfigureAwait(true));
+
+        Assert.Equal(0, await this.CountAsRuntimeAsync(orgB, orgA, "omni_conversation_read").ConfigureAwait(true));
+        Assert.Equal(1, await this.CountAsRuntimeAsync(orgA, orgA, "omni_conversation_read").ConfigureAwait(true));
+        Assert.Empty(await _store.ListConversationsForMemberAsync(orgB, alice, 10).ConfigureAwait(true));
+        Assert.Null(await _store.GetConversationSummaryAsync(orgB, alice, first.ConversationId).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task SetAssigneesAndState_UpdateOwnOrganizationOnly()
+    {
+        (OrganizationId orgA, Guid accountA) = await this.SeedAccountAsync("assign-a").ConfigureAwait(true);
+        (OrganizationId orgB, _) = await this.SeedAccountAsync("assign-b").ConfigureAwait(true);
+        ApplyInboundResult first = await _store!.ApplyInboundMessageAsync(orgA, NewInbound(accountA, "t", "u", "m1", "a")).ConfigureAwait(true);
+        Guid assignee = Guid.CreateVersion7();
+
+        Assert.False(await _store.SetConversationAssigneesAsync(orgB, first.ConversationId, [assignee]).ConfigureAwait(true));
+        Assert.False(await _store.SetConversationStateAsync(orgB, first.ConversationId, ConversationState.Resolved).ConfigureAwait(true));
+        OmniConversationRecord? untouched = await _store.GetConversationAsync(orgA, first.ConversationId).ConfigureAwait(true);
+        Assert.Empty(untouched!.AssigneeMemberIds);
+        Assert.Equal(ConversationState.Open, untouched.State);
+
+        Assert.True(await _store.SetConversationAssigneesAsync(orgA, first.ConversationId, [assignee]).ConfigureAwait(true));
+        Assert.True(await _store.SetConversationStateAsync(orgA, first.ConversationId, ConversationState.Pending).ConfigureAwait(true));
+        Assert.False(await _store.SetConversationStateAsync(orgA, Guid.CreateVersion7(), ConversationState.Pending).ConfigureAwait(true));
+
+        OmniConversationRecord? updated = await _store.GetConversationAsync(orgA, first.ConversationId).ConfigureAwait(true);
+        Assert.Equal([assignee], updated!.AssigneeMemberIds);
+        Assert.Equal(ConversationState.Pending, updated.State);
+
+        Assert.True(await _store.SetConversationAssigneesAsync(orgA, first.ConversationId, []).ConfigureAwait(true));
+        OmniConversationRecord? cleared = await _store.GetConversationAsync(orgA, first.ConversationId).ConfigureAwait(true);
+        Assert.Empty(cleared!.AssigneeMemberIds);
+    }
+
+    [Fact]
+    public async Task GetMessageBySeq_ReturnsMessage_ScopedToOrganization()
+    {
+        (OrganizationId orgA, Guid accountA) = await this.SeedAccountAsync("seq-a").ConfigureAwait(true);
+        (OrganizationId orgB, _) = await this.SeedAccountAsync("seq-b").ConfigureAwait(true);
+        ApplyInboundResult first = await _store!.ApplyInboundMessageAsync(orgA, NewInbound(accountA, "t", "u", "m1", "nội dung")).ConfigureAwait(true);
+
+        OmniMessageRecord? own = await _store.GetMessageBySeqAsync(orgA, first.ConversationId, first.Seq).ConfigureAwait(true);
+        OmniMessageRecord? foreign = await _store.GetMessageBySeqAsync(orgB, first.ConversationId, first.Seq).ConfigureAwait(true);
+        OmniMessageRecord? missing = await _store.GetMessageBySeqAsync(orgA, first.ConversationId, 99).ConfigureAwait(true);
+
+        Assert.Equal(first.MessageId, own!.Id);
+        Assert.Null(foreign);
+        Assert.Null(missing);
+    }
+
+    [Fact]
+    public async Task Notify_AccountStateAndDeliveryState_CarryIdsOnly()
+    {
+        (OrganizationId org, Guid account) = await this.SeedAccountAsync("notify-b").ConfigureAwait(true);
+        ApplyInboundResult inbound = await _store!.ApplyInboundMessageAsync(org, NewInbound(account, "t", "u", "m1", "hi")).ConfigureAwait(true);
+        AppendOutboundResult? reply = await _store.AppendOutboundMessageAsync(org, inbound.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "nội dung bí mật", null).ConfigureAwait(true);
+
+        NpgsqlConnection listener = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(true);
+        await using (listener.ConfigureAwait(true))
+        {
+            List<string> received = [];
+            listener.Notification += (_, e) =>
+            {
+                lock (received)
+                {
+                    received.Add($"{e.Channel}|{e.Payload}");
+                }
+            };
+            using (NpgsqlCommand listen = new("LISTEN nx_omni_account; LISTEN nx_omni_delivery;", listener))
+            {
+                _ = await listen.ExecuteNonQueryAsync().ConfigureAwait(true);
+            }
+
+            await _store.SetChannelAccountStateAsync(org, account, ChannelAccountState.Degraded, "listener_down").ConfigureAwait(true);
+            await this.ExecAsync($"UPDATE omni_message SET delivery_state = 2 WHERE organization_id = '{org.Value}' AND id = '{reply!.Value.MessageId}';").ConfigureAwait(true);
+
+            using System.Threading.CancellationTokenSource timeout = new(TimeSpan.FromSeconds(15));
+            while (true)
+            {
+                lock (received)
+                {
+                    if (received.Count >= 2)
+                    {
+                        break;
+                    }
+                }
+
+                await listener.WaitAsync(timeout.Token).ConfigureAwait(true);
+            }
+
+            string accountPayload = received.Single(static r => r.StartsWith("nx_omni_account|", StringComparison.Ordinal));
+            string deliveryPayload = received.Single(static r => r.StartsWith("nx_omni_delivery|", StringComparison.Ordinal));
+            Assert.Equal($"nx_omni_account|{org.Value}:{account}", accountPayload);
+            Assert.Equal($"nx_omni_delivery|{org.Value}:{inbound.ConversationId}:{reply.Value.Seq}", deliveryPayload);
+            Assert.DoesNotContain("bí mật", deliveryPayload, StringComparison.Ordinal);
+            Assert.DoesNotContain("listener_down", accountPayload, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task ClaimInboundEvents_AfterFiveFailedAttempts_IsNoLongerClaimed()
+    {
+        (OrganizationId org, Guid account) = await this.SeedAccountAsync("attempts-a").ConfigureAwait(true);
+        Assert.True(await _store!.TryEnqueueInboundEventAsync(org, account, "poison", "{\"v\":99}").ConfigureAwait(true));
+
+        for (int attempt = 1; attempt <= 5; attempt++)
+        {
+            IReadOnlyList<InboundEventRecord> claimed = await _store.ClaimInboundEventsAsync(org, 10).ConfigureAwait(true);
+            InboundEventRecord one = Assert.Single(claimed);
+            Assert.Equal(attempt, one.Attempts);
+            await _store.MarkInboundEventFailedAsync(org, one.Id, "unsupported_payload_version").ConfigureAwait(true);
+        }
+
+        Assert.Empty(await _store.ClaimInboundEventsAsync(org, 10).ConfigureAwait(true));
+        Assert.Equal(
+            "unsupported_payload_version",
+            await this.ScalarAsync<string>($"SELECT last_error FROM omni_inbound_event WHERE organization_id = '{org.Value}';").ConfigureAwait(true));
+    }
+
     private static InboundMessageInput NewInbound(Guid account, string thread, string user, string providerMessageId, string body)
         => new()
         {

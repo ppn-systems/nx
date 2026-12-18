@@ -1,0 +1,31 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+
+namespace Nx.Domain.Omnichannel;
+
+/// <summary>
+/// A conversation as shown in one member's inbox: the conversation row plus contact display data,
+/// the member's read position, the unread inbound count, and a last-message preview.
+/// </summary>
+public sealed record OmniConversationSummary
+{
+    /// <summary>Gets the conversation row.</summary>
+    public required OmniConversationRecord Conversation { get; init; }
+
+    /// <summary>Gets the contact display name.</summary>
+    public string ContactDisplayName { get; init; } = string.Empty;
+
+    /// <summary>Gets the contact avatar object id, when present.</summary>
+    public Guid? ContactAvatarObjectId { get; init; }
+
+    /// <summary>Gets the member's last read sequence (0 when never read).</summary>
+    public long LastReadSeq { get; init; }
+
+    /// <summary>Gets the number of inbound messages after <see cref="LastReadSeq"/>.</summary>
+    public int UnreadCount { get; init; }
+
+    /// <summary>Gets the first 120 characters of the last non-note message body.</summary>
+    public string LastMessagePreview { get; init; } = string.Empty;
+}

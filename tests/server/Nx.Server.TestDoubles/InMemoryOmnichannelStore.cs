@@ -1,0 +1,637 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Abstractions.Persistence;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Omnichannel;
+
+namespace Nx.Server.TestDoubles;
+
+/// <summary>
+/// In-memory <see cref="IOmnichannelStore"/> for application-layer tests. It models the inbox, outbound job, and
+/// connector-command behavior the omnichannel service relies on; connector-only operations are intentionally unsupported.
+/// </summary>
+public sealed class InMemoryOmnichannelStore : IOmnichannelStore
+{
+    private readonly System.Threading.Lock _gate = new();
+    private readonly Dictionary<(OrganizationId OrgId, Guid Id), ChannelAccountRecord> _accounts = [];
+    private readonly Dictionary<(OrganizationId OrgId, Guid Id), OmniConversationRecord> _conversations = [];
+    private readonly Dictionary<(OrganizationId OrgId, Guid Id), string> _contactNames = [];
+    private readonly Dictionary<(OrganizationId OrgId, Guid ConversationId), List<OmniMessageRecord>> _messages = [];
+    private readonly Dictionary<(OrganizationId OrgId, Guid ConversationId, MemberId MemberId), long> _reads = [];
+    private readonly Dictionary<(OrganizationId OrgId, Guid Id), ConnectorCommandRecord> _commands = [];
+    private readonly List<OutboundJobRecord> _jobs = [];
+    private readonly List<(InboundEventRecord Event, bool Processed)> _inboundEvents = [];
+
+    /// <summary>Gets a snapshot of every outbound job created through the store.</summary>
+    public IReadOnlyList<OutboundJobRecord> OutboundJobs
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return [.. _jobs];
+            }
+        }
+    }
+
+    /// <summary>Gets a snapshot of every connector command created through the store.</summary>
+    public IReadOnlyList<ConnectorCommandRecord> Commands
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return [.. _commands.Values];
+            }
+        }
+    }
+
+    /// <summary>Seeds a channel account.</summary>
+    public void SeedAccount(ChannelAccountRecord account)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+        lock (_gate)
+        {
+            _accounts[(account.OrganizationId, account.Id)] = account;
+        }
+    }
+
+    /// <summary>Seeds a conversation and its contact name.</summary>
+    public void SeedConversation(OmniConversationRecord conversation, string contactDisplayName)
+    {
+        ArgumentNullException.ThrowIfNull(conversation);
+        lock (_gate)
+        {
+            _conversations[(conversation.OrganizationId, conversation.Id)] = conversation;
+            _contactNames[(conversation.OrganizationId, conversation.ContactId)] = contactDisplayName;
+            if (!_messages.ContainsKey((conversation.OrganizationId, conversation.Id)))
+            {
+                _messages[(conversation.OrganizationId, conversation.Id)] = [];
+            }
+        }
+    }
+
+    /// <summary>Seeds an inbound customer message and advances the conversation head.</summary>
+    public OmniMessageRecord SeedInboundMessage(OrganizationId organizationId, Guid conversationId, string body, DateTimeOffset at)
+    {
+        lock (_gate)
+        {
+            OmniConversationRecord conversation = _conversations[(organizationId, conversationId)];
+            long seq = conversation.LastSeq + 1;
+            OmniMessageRecord message = new()
+            {
+                OrganizationId = organizationId,
+                ConversationId = conversationId,
+                Seq = seq,
+                Id = Guid.CreateVersion7(),
+                Direction = OmniMessageDirection.Inbound,
+                ProviderMessageId = Guid.NewGuid().ToString("N"),
+                Body = body,
+                DeliveryState = OmniDeliveryState.None,
+                CreatedAt = at,
+            };
+            _messages[(organizationId, conversationId)].Add(message);
+            _conversations[(organizationId, conversationId)] = conversation with { LastSeq = seq, LastMessageAt = at, LastInboundAt = at };
+            return message;
+        }
+    }
+
+    public Task<IReadOnlyList<(OrganizationId OrganizationId, Guid ChannelAccountId)>> ListRegisteredChannelAccountsAsync(
+        ChannelKind kind,
+        CancellationToken ct = default)
+        => throw new NotSupportedException("Connector-only operation.");
+
+    public Task<IReadOnlyList<OrganizationId>> ListOrganizationIdsAsync(CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            IReadOnlyList<OrganizationId> ids = [.. _accounts.Keys.Select(static k => k.OrgId).Distinct()];
+            return Task.FromResult(ids);
+        }
+    }
+
+    public Task<ChannelAccountRecord> UpsertChannelAccountAsync(ChannelAccountRecord account, CancellationToken ct = default)
+    {
+        _ = ct;
+        this.SeedAccount(account);
+        return Task.FromResult(account);
+    }
+
+    public Task<ChannelAccountRecord?> GetChannelAccountAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            _ = _accounts.TryGetValue((organizationId, channelAccountId), out ChannelAccountRecord? account);
+            return Task.FromResult(account);
+        }
+    }
+
+    public Task<IReadOnlyList<ChannelAccountRecord>> ListChannelAccountsAsync(OrganizationId organizationId, CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            IReadOnlyList<ChannelAccountRecord> rows = [.. _accounts.Values.Where(a => a.OrganizationId == organizationId).OrderBy(static a => a.CreatedAt)];
+            return Task.FromResult(rows);
+        }
+    }
+
+    public Task SetChannelAccountStateAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        ChannelAccountState state,
+        string reason,
+        CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            if (_accounts.TryGetValue((organizationId, channelAccountId), out ChannelAccountRecord? account))
+            {
+                _accounts[(organizationId, channelAccountId)] = account with { State = state, StateReason = reason };
+            }
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task SaveSessionMaterialAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        byte[] encryptedMaterial,
+        string externalAccountUid,
+        string displayName,
+        CancellationToken ct = default)
+        => throw new NotSupportedException("Connector-only operation.");
+
+    public Task<byte[]?> GetSessionMaterialAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct = default)
+        => throw new NotSupportedException("Connector-only operation.");
+
+    public Task<bool> TryEnqueueInboundEventAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        string providerEventKey,
+        string payloadJson,
+        CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            foreach ((InboundEventRecord existing, _) in _inboundEvents)
+            {
+                if (existing.OrganizationId == organizationId
+                    && existing.ChannelAccountId == channelAccountId
+                    && string.Equals(existing.ProviderEventKey, providerEventKey, StringComparison.Ordinal))
+                {
+                    return Task.FromResult(false);
+                }
+            }
+
+            _inboundEvents.Add((
+                new InboundEventRecord
+                {
+                    OrganizationId = organizationId,
+                    Id = Guid.CreateVersion7(),
+                    ChannelAccountId = channelAccountId,
+                    ProviderEventKey = providerEventKey,
+                    PayloadJson = payloadJson,
+                },
+                false));
+            return Task.FromResult(true);
+        }
+    }
+
+    public Task<IReadOnlyList<InboundEventRecord>> ClaimInboundEventsAsync(OrganizationId organizationId, int limit, CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            IReadOnlyList<InboundEventRecord> claimed =
+            [
+                .. _inboundEvents
+                    .Where(e => !e.Processed && e.Event.OrganizationId == organizationId)
+                    .Select(static e => e.Event)
+                    .Take(limit),
+            ];
+            return Task.FromResult(claimed);
+        }
+    }
+
+    public Task MarkInboundEventProcessedAsync(OrganizationId organizationId, Guid eventId, CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            for (int i = 0; i < _inboundEvents.Count; i++)
+            {
+                if (_inboundEvents[i].Event.OrganizationId == organizationId && _inboundEvents[i].Event.Id == eventId)
+                {
+                    _inboundEvents[i] = (_inboundEvents[i].Event, true);
+                }
+            }
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task MarkInboundEventFailedAsync(OrganizationId organizationId, Guid eventId, string errorMessage, CancellationToken ct = default)
+        => this.MarkInboundEventProcessedAsync(organizationId, eventId, ct);
+
+    public Task<ApplyInboundResult> ApplyInboundMessageAsync(OrganizationId organizationId, InboundMessageInput input, CancellationToken ct = default)
+    {
+        _ = ct;
+        ArgumentNullException.ThrowIfNull(input);
+        lock (_gate)
+        {
+            OmniConversationRecord? conversation = _conversations.Values.FirstOrDefault(c =>
+                c.OrganizationId == organizationId
+                && c.ChannelAccountId == input.ChannelAccountId
+                && string.Equals(c.ProviderThreadId, input.ProviderThreadId, StringComparison.Ordinal));
+            if (conversation is null)
+            {
+                conversation = new OmniConversationRecord
+                {
+                    OrganizationId = organizationId,
+                    Id = Guid.CreateVersion7(),
+                    ChannelAccountId = input.ChannelAccountId,
+                    ContactId = Guid.CreateVersion7(),
+                    ProviderThreadId = input.ProviderThreadId,
+                    State = ConversationState.Open,
+                    CreatedAt = input.SentAt,
+                    UpdatedAt = input.SentAt,
+                };
+                _conversations[(organizationId, conversation.Id)] = conversation;
+                _contactNames[(organizationId, conversation.ContactId)] = input.DisplayName;
+                _messages[(organizationId, conversation.Id)] = [];
+            }
+
+            List<OmniMessageRecord> list = _messages[(organizationId, conversation.Id)];
+            OmniMessageRecord? duplicate = list.FirstOrDefault(m =>
+                string.Equals(m.ProviderMessageId, input.ProviderMessageId, StringComparison.Ordinal));
+            if (duplicate is not null)
+            {
+                return Task.FromResult(new ApplyInboundResult(false, conversation.Id, duplicate.Seq, duplicate.Id));
+            }
+
+            long seq = conversation.LastSeq + 1;
+            OmniMessageRecord message = new()
+            {
+                OrganizationId = organizationId,
+                ConversationId = conversation.Id,
+                Seq = seq,
+                Id = Guid.CreateVersion7(),
+                Direction = OmniMessageDirection.Inbound,
+                ProviderMessageId = input.ProviderMessageId,
+                Body = input.Body,
+                DeliveryState = OmniDeliveryState.None,
+                CreatedAt = input.SentAt,
+            };
+            list.Add(message);
+            _conversations[(organizationId, conversation.Id)] = conversation with
+            {
+                LastSeq = seq,
+                LastMessageAt = input.SentAt,
+                LastInboundAt = input.SentAt,
+            };
+            return Task.FromResult(new ApplyInboundResult(true, conversation.Id, seq, message.Id));
+        }
+    }
+
+    public Task<AppendOutboundResult?> AppendOutboundMessageAsync(
+        OrganizationId organizationId,
+        Guid conversationId,
+        Guid clientMessageId,
+        MemberId senderMemberId,
+        string body,
+        OmniAttachment? attachment,
+        CancellationToken ct = default)
+        => Task.FromResult(this.Append(organizationId, conversationId, clientMessageId, senderMemberId, body, OmniMessageDirection.Outbound));
+
+    public Task<AppendOutboundResult?> AppendInternalNoteAsync(
+        OrganizationId organizationId,
+        Guid conversationId,
+        Guid clientMessageId,
+        MemberId senderMemberId,
+        string body,
+        CancellationToken ct = default)
+        => Task.FromResult(this.Append(organizationId, conversationId, clientMessageId, senderMemberId, body, OmniMessageDirection.InternalNote));
+
+    public Task<IReadOnlyList<OutboundJobRecord>> ClaimOutboundJobsAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        int limit,
+        CancellationToken ct = default)
+        => throw new NotSupportedException("Connector-only operation.");
+
+    public Task<OutboundDispatch?> GetOutboundDispatchAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default)
+        => throw new NotSupportedException("Connector-only operation.");
+
+    public Task CompleteOutboundJobAsync(OrganizationId organizationId, Guid jobId, string providerMessageId, CancellationToken ct = default)
+        => throw new NotSupportedException("Connector-only operation.");
+
+    public Task FailOutboundJobAsync(OrganizationId organizationId, Guid jobId, string errorMessage, DateTimeOffset? retryAt, CancellationToken ct = default)
+        => throw new NotSupportedException("Connector-only operation.");
+
+    public Task<IReadOnlyList<OmniConversationRecord>> ListConversationsAsync(OrganizationId organizationId, int limit, CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            IReadOnlyList<OmniConversationRecord> rows =
+            [
+                .. _conversations.Values
+                    .Where(c => c.OrganizationId == organizationId)
+                    .OrderByDescending(static c => c.LastMessageAt)
+                    .Take(limit),
+            ];
+            return Task.FromResult(rows);
+        }
+    }
+
+    public Task<OmniConversationRecord?> GetConversationAsync(OrganizationId organizationId, Guid conversationId, CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            _ = _conversations.TryGetValue((organizationId, conversationId), out OmniConversationRecord? conversation);
+            return Task.FromResult(conversation);
+        }
+    }
+
+    public Task<OmniMessageRecord?> GetMessageAsync(OrganizationId organizationId, Guid messageId, CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            OmniMessageRecord? message = _messages
+                .Where(kv => kv.Key.OrgId == organizationId)
+                .SelectMany(static kv => kv.Value)
+                .FirstOrDefault(m => m.Id == messageId);
+            return Task.FromResult(message);
+        }
+    }
+
+    public Task<IReadOnlyList<OmniMessageRecord>> GetConversationMessagesAsync(
+        OrganizationId organizationId,
+        Guid conversationId,
+        long afterSeq,
+        int limit,
+        CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            IReadOnlyList<OmniMessageRecord> rows = _messages.TryGetValue((organizationId, conversationId), out List<OmniMessageRecord>? list)
+                ? [.. list.Where(m => m.Seq > afterSeq).OrderBy(static m => m.Seq).Take(limit)]
+                : [];
+            return Task.FromResult(rows);
+        }
+    }
+
+    public Task<IReadOnlyList<OmniConversationSummary>> ListConversationsForMemberAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        int limit,
+        CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            IReadOnlyList<OmniConversationSummary> rows =
+            [
+                .. _conversations.Values
+                    .Where(c => c.OrganizationId == organizationId)
+                    .OrderByDescending(static c => c.LastMessageAt)
+                    .Take(limit)
+                    .Select(c => this.Summarize(c, memberId)),
+            ];
+            return Task.FromResult(rows);
+        }
+    }
+
+    public Task<OmniConversationSummary?> GetConversationSummaryAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        Guid conversationId,
+        CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            OmniConversationSummary? summary = _conversations.TryGetValue((organizationId, conversationId), out OmniConversationRecord? conversation)
+                ? this.Summarize(conversation, memberId)
+                : null;
+            return Task.FromResult(summary);
+        }
+    }
+
+    public Task<long?> MarkConversationReadAsync(
+        OrganizationId organizationId,
+        Guid conversationId,
+        MemberId memberId,
+        long upToSeq,
+        CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            if (!_conversations.TryGetValue((organizationId, conversationId), out OmniConversationRecord? conversation))
+            {
+                return Task.FromResult<long?>(null);
+            }
+
+            long clamped = Math.Max(0, Math.Min(upToSeq, conversation.LastSeq));
+            (OrganizationId, Guid, MemberId) key = (organizationId, conversationId, memberId);
+            long stored = _reads.TryGetValue(key, out long current) ? Math.Max(current, clamped) : clamped;
+            _reads[key] = stored;
+            return Task.FromResult<long?>(stored);
+        }
+    }
+
+    public Task<bool> SetConversationAssigneesAsync(
+        OrganizationId organizationId,
+        Guid conversationId,
+        IReadOnlyList<Guid> assigneeMemberIds,
+        CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            if (!_conversations.TryGetValue((organizationId, conversationId), out OmniConversationRecord? conversation))
+            {
+                return Task.FromResult(false);
+            }
+
+            _conversations[(organizationId, conversationId)] = conversation with { AssigneeMemberIds = [.. assigneeMemberIds] };
+            return Task.FromResult(true);
+        }
+    }
+
+    public Task<bool> SetConversationStateAsync(
+        OrganizationId organizationId,
+        Guid conversationId,
+        ConversationState state,
+        CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            if (!_conversations.TryGetValue((organizationId, conversationId), out OmniConversationRecord? conversation))
+            {
+                return Task.FromResult(false);
+            }
+
+            _conversations[(organizationId, conversationId)] = conversation with { State = state };
+            return Task.FromResult(true);
+        }
+    }
+
+    public Task<OmniMessageRecord?> GetMessageBySeqAsync(
+        OrganizationId organizationId,
+        Guid conversationId,
+        long seq,
+        CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            OmniMessageRecord? message = _messages.TryGetValue((organizationId, conversationId), out List<OmniMessageRecord>? list)
+                ? list.FirstOrDefault(m => m.Seq == seq)
+                : null;
+            return Task.FromResult(message);
+        }
+    }
+
+    public Task<ConnectorCommandRecord> CreateConnectorCommandAsync(ConnectorCommandRecord command, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        _ = ct;
+        lock (_gate)
+        {
+            _commands[(command.OrganizationId, command.Id)] = command;
+            return Task.FromResult(command);
+        }
+    }
+
+    public Task<IReadOnlyList<ConnectorCommandRecord>> ClaimConnectorCommandsAsync(
+        OrganizationId organizationId,
+        ChannelKind kind,
+        int limit,
+        CancellationToken ct = default)
+        => throw new NotSupportedException("Connector-only operation.");
+
+    public Task UpdateConnectorCommandAsync(
+        OrganizationId organizationId,
+        Guid commandId,
+        ConnectorCommandState state,
+        string resultJson,
+        CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            if (_commands.TryGetValue((organizationId, commandId), out ConnectorCommandRecord? command))
+            {
+                _commands[(organizationId, commandId)] = command with { State = state, ResultJson = resultJson };
+            }
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task<ConnectorCommandRecord?> GetConnectorCommandAsync(OrganizationId organizationId, Guid commandId, CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            _ = _commands.TryGetValue((organizationId, commandId), out ConnectorCommandRecord? command);
+            return Task.FromResult(command);
+        }
+    }
+
+    private OmniConversationSummary Summarize(OmniConversationRecord conversation, MemberId memberId)
+    {
+        List<OmniMessageRecord> messages = _messages.TryGetValue((conversation.OrganizationId, conversation.Id), out List<OmniMessageRecord>? list)
+            ? list
+            : [];
+        long lastRead = _reads.TryGetValue((conversation.OrganizationId, conversation.Id, memberId), out long read) ? read : 0;
+        OmniMessageRecord? last = messages.Where(static m => m.Direction != OmniMessageDirection.InternalNote).OrderByDescending(static m => m.Seq).FirstOrDefault();
+        return new OmniConversationSummary
+        {
+            Conversation = conversation,
+            ContactDisplayName = _contactNames.GetValueOrDefault((conversation.OrganizationId, conversation.ContactId), string.Empty),
+            LastReadSeq = lastRead,
+            UnreadCount = messages.Count(m => m.Direction == OmniMessageDirection.Inbound && m.Seq > lastRead),
+            LastMessagePreview = last is null ? string.Empty : last.Body[..Math.Min(120, last.Body.Length)],
+        };
+    }
+
+    private AppendOutboundResult? Append(
+        OrganizationId organizationId,
+        Guid conversationId,
+        Guid clientMessageId,
+        MemberId senderMemberId,
+        string body,
+        OmniMessageDirection direction)
+    {
+        lock (_gate)
+        {
+            if (!_conversations.TryGetValue((organizationId, conversationId), out OmniConversationRecord? conversation))
+            {
+                return null;
+            }
+
+            List<OmniMessageRecord> list = _messages[(organizationId, conversationId)];
+            OmniMessageRecord? existing = list.FirstOrDefault(m => m.ClientMessageId == clientMessageId);
+            if (existing is not null)
+            {
+                Guid? existingJob = _jobs.FirstOrDefault(j => j.MessageId == existing.Id)?.Id;
+                return new AppendOutboundResult(false, existing.Seq, existing.Id, existingJob);
+            }
+
+            long seq = conversation.LastSeq + 1;
+            DateTimeOffset now = DateTimeOffset.UtcNow;
+            OmniMessageRecord message = new()
+            {
+                OrganizationId = organizationId,
+                ConversationId = conversationId,
+                Seq = seq,
+                Id = Guid.CreateVersion7(),
+                Direction = direction,
+                ClientMessageId = clientMessageId,
+                SenderMemberId = senderMemberId.Value,
+                Body = body,
+                DeliveryState = direction == OmniMessageDirection.Outbound ? OmniDeliveryState.Pending : OmniDeliveryState.None,
+                CreatedAt = now,
+            };
+            list.Add(message);
+            _conversations[(organizationId, conversationId)] = conversation with { LastSeq = seq, LastMessageAt = now };
+
+            Guid? jobId = null;
+            if (direction == OmniMessageDirection.Outbound)
+            {
+                jobId = Guid.CreateVersion7();
+                _jobs.Add(new OutboundJobRecord
+                {
+                    OrganizationId = organizationId,
+                    Id = jobId.Value,
+                    ChannelAccountId = conversation.ChannelAccountId,
+                    ConversationId = conversationId,
+                    MessageId = message.Id,
+                    State = OutboundJobState.Pending,
+                    DueAt = now,
+                });
+            }
+
+            return new AppendOutboundResult(true, seq, message.Id, jobId);
+        }
+    }
+}

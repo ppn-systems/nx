@@ -16,6 +16,7 @@ public sealed class BaselineSchemaMigrationTests
     private const string BaselineResourceName = "Nx.Infrastructure.Migrations.Scripts.0001_initial_schema.sql";
     private const string OmnichannelResourceName = "Nx.Infrastructure.Migrations.Scripts.0002_omnichannel.sql";
     private const string PushResourceName = "Nx.Infrastructure.Migrations.Scripts.0003_push_delivery.sql";
+    private const string OmnichannelRealtimeResourceName = "Nx.Infrastructure.Migrations.Scripts.0004_omnichannel_realtime.sql";
 
     private static readonly string[] s_omnichannelTenantTables =
     [
@@ -84,7 +85,7 @@ public sealed class BaselineSchemaMigrationTests
                 .OrderBy(static name => name, StringComparer.Ordinal),
         ];
 
-        Assert.Equal([BaselineResourceName, OmnichannelResourceName, PushResourceName], sqlResources);
+        Assert.Equal([BaselineResourceName, OmnichannelResourceName, PushResourceName, OmnichannelRealtimeResourceName], sqlResources);
 
         using Stream? stream = infrastructureAssembly.GetManifestResourceStream(BaselineResourceName);
         Assert.NotNull(stream);
@@ -142,5 +143,26 @@ public sealed class BaselineSchemaMigrationTests
         Assert.Contains("ALTER TABLE notification_outbox ADD COLUMN IF NOT EXISTS state", sql, StringComparison.Ordinal);
         Assert.Contains("AFTER INSERT ON notification_outbox", sql, StringComparison.Ordinal);
         Assert.Contains("pg_notify('nx_push', NEW.organization_id::text || ':' || NEW.id::text)", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void OmnichannelRealtimeMigration_ForcesRlsOnReadTable_AndNotifiesIdsOnly()
+    {
+        Assembly infrastructureAssembly = typeof(SqlMigrationRunner).Assembly;
+        using Stream? stream = infrastructureAssembly.GetManifestResourceStream(OmnichannelRealtimeResourceName);
+        Assert.NotNull(stream);
+
+        using StreamReader reader = new(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        string sql = reader.ReadToEnd();
+
+        Assert.DoesNotContain("ADD COLUMN", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("CREATE TABLE IF NOT EXISTS omni_conversation_read (", sql, StringComparison.Ordinal);
+        Assert.Contains("ALTER TABLE omni_conversation_read FORCE ROW LEVEL SECURITY;", sql, StringComparison.Ordinal);
+        Assert.Contains("PRIMARY KEY (organization_id, conversation_id, member_id)", sql, StringComparison.Ordinal);
+        Assert.Contains("pg_notify('nx_omni_account', NEW.organization_id::text || ':' || NEW.id::text)", sql, StringComparison.Ordinal);
+        Assert.Contains("AFTER UPDATE OF state, state_reason, display_name ON omni_channel_account", sql, StringComparison.Ordinal);
+        Assert.Contains("AFTER UPDATE OF delivery_state ON omni_message", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("NEW.body", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("display_name ||", sql, StringComparison.Ordinal);
     }
 }

@@ -1,0 +1,47 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using Microsoft.Extensions.Logging;
+
+namespace Nx.Host.Omnichannel;
+
+/// <summary>
+/// Log definitions for the omnichannel host workers (ids and counts only). They use
+/// <see cref="LoggerMessage.Define{T1,T2}(LogLevel, EventId, string)"/> delegates (AOT-safe, no reflection) because
+/// the central <c>Internal/Logging.cs</c> is outside this change's declared paths.
+/// </summary>
+internal static class OmnichannelHostLogging
+{
+    private static readonly Action<ILogger, Guid, Guid, int, string, Exception?> s_inboundEventFailed = LoggerMessage.Define<Guid, Guid, int, string>(
+        LogLevel.Warning,
+        new EventId(3101, nameof(InboundEventFailed)),
+        "Omnichannel inbound event failed OrganizationId={OrganizationId}, EventId={EventId}, Attempts={Attempts}, Reason={Reason}.");
+
+    private static readonly Action<ILogger, Guid, int, int, Exception?> s_inboundBatch = LoggerMessage.Define<Guid, int, int>(
+        LogLevel.Debug,
+        new EventId(3102, nameof(InboundBatch)),
+        "Omnichannel inbound batch OrganizationId={OrganizationId}, Processed={Processed}, Created={Created}.");
+
+    private static readonly Action<ILogger, Exception?> s_sweepFailed = LoggerMessage.Define(
+        LogLevel.Warning,
+        new EventId(3103, nameof(SweepFailed)),
+        "Omnichannel sweep failed.");
+
+    private static readonly Action<ILogger, string, Exception?> s_relayFailed = LoggerMessage.Define<string>(
+        LogLevel.Warning,
+        new EventId(3104, nameof(RelayFailed)),
+        "Omnichannel event relay failed Channel={Channel}.");
+
+    public static void InboundEventFailed(this ILogger logger, Guid organizationId, Guid eventId, int attempts, string reason)
+        => s_inboundEventFailed(logger, organizationId, eventId, attempts, reason, null);
+
+    public static void InboundBatch(this ILogger logger, Guid organizationId, int processed, int created)
+        => s_inboundBatch(logger, organizationId, processed, created, null);
+
+    public static void SweepFailed(this ILogger logger, Exception exception)
+        => s_sweepFailed(logger, exception);
+
+    public static void RelayFailed(this ILogger logger, Exception exception, string channel)
+        => s_relayFailed(logger, channel, exception);
+}

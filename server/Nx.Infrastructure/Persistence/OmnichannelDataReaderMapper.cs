@@ -54,6 +54,20 @@ internal static class OmnichannelDataReaderMapper
         };
     }
 
+    public static async Task<OmniConversationSummary> ReadSummaryAsync(NpgsqlDataReader reader, CancellationToken ct)
+    {
+        OmniConversationRecord conversation = await ReadConversationAsync(reader, ct).ConfigureAwait(false);
+        return new OmniConversationSummary
+        {
+            Conversation = conversation,
+            ContactDisplayName = reader.GetString(12),
+            ContactAvatarObjectId = await reader.ReadNullableGuidAsync(13, ct).ConfigureAwait(false),
+            LastReadSeq = reader.GetInt64(14),
+            UnreadCount = reader.GetInt32(15),
+            LastMessagePreview = reader.GetString(16),
+        };
+    }
+
     public static async Task<OmniMessageRecord> ReadMessageAsync(NpgsqlDataReader reader, CancellationToken ct)
     {
         return new OmniMessageRecord

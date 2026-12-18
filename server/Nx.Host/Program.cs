@@ -7,11 +7,14 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using Nx.Abstractions.Identity;
+using Nx.Abstractions.Omnichannel;
 using Nx.Application.Chat;
 using Nx.Application.Identity;
+using Nx.Application.Omnichannel;
 using Nx.Application.Storage;
 using Nx.Host.Configuration;
 using Nx.Host.Internal;
+using Nx.Host.Omnichannel;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Storage;
@@ -66,6 +69,7 @@ public static class Program
             PostgresIdentityStore store = new(dataSource);
             PostgresChatStore chatStore = new(dataSource);
             PostgresStorageObjectStore storageObjectStore = new(dataSource);
+            PostgresOmnichannelStore omnichannelStore = new(dataSource);
             string storageSecret = options.StorageTicketSecret
                 ?? (string.Equals(options.EnvironmentName, "Development", StringComparison.OrdinalIgnoreCase)
                     ? HmacKeccakStorageTicketSigner.DeriveDevelopmentDefaultSecret()
@@ -121,11 +125,42 @@ public static class Program
                     TimeProvider.System,
                     loggerFactory.CreateLogger<ChatRoomService>(),
                     storageObjectStore),
-                storageService: storageService);
+                storageService: storageService,
+                omnichannelFactory: notifier => new OmnichannelService(
+                    omnichannelStore,
+                    store,
+                    notifier,
+                    TimeProvider.System,
+                    loggerFactory.CreateLogger<OmnichannelService>()));
 
             await using (runtime.ConfigureAwait(false))
             {
-                await RunRuntimeAsync(runtime, options, logger, cts.Token).ConfigureAwait(false);
+                IOmnichannelRealtimeNotifier omnichannelNotifier = runtime.RealtimePublisher as IOmnichannelRealtimeNotifier
+                    ?? throw new InvalidOperationException("The realtime publisher must implement the omnichannel notifier.");
+                using OmnichannelInboundWorker inboundWorker = new(
+                    omnichannelStore,
+                    new PostgresNotificationListener(options.PostgresConnectionString),
+                    omnichannelNotifier,
+                    TimeProvider.System,
+                    TimeSpan.FromSeconds(30),
+                    loggerFactory.CreateLogger<OmnichannelInboundWorker>());
+                OmnichannelEventRelay eventRelay = new(
+                    omnichannelStore,
+                    new PostgresNotificationListener(options.PostgresConnectionString),
+                    omnichannelNotifier,
+                    loggerFactory.CreateLogger<OmnichannelEventRelay>());
+                Task inboundTask = inboundWorker.RunAsync(cts.Token);
+                Task relayTask = eventRelay.RunAsync(cts.Token);
+
+                try
+                {
+                    await RunRuntimeAsync(runtime, options, logger, cts.Token).ConfigureAwait(false);
+                }
+                finally
+                {
+                    await cts.CancelAsync().ConfigureAwait(false);
+                    await Task.WhenAll(inboundTask, relayTask).ConfigureAwait(false);
+                }
             }
         }
     }
