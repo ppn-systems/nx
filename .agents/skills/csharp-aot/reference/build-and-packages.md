@@ -44,7 +44,7 @@ There is **no root `.slnx`** file; build and test target `.csproj` files directl
 - `ManagePackageVersionsCentrally=true` and `CentralPackageTransitivePinningEnabled=true`.
 - Group the entries with comments: Nalix, data (Npgsql, Dapper.AOT), sidecar (ASP.NET Core is a framework reference, not a package),
   storage (S3 SDK — TBD: AWSSDK.S3 vs a minimal SigV4 presigner; check AOT warnings first), client (Avalonia 12.x — all Avalonia packages on one version),
-  test (xunit 2.9.x, xunit.runner.visualstudio, Testcontainers.PostgreSql, Testcontainers.Minio, Avalonia.Headless, Avalonia.Skia, Microsoft.Extensions.TimeProvider.Testing).
+  test (xunit 2.9.x, xunit.runner.visualstudio, Testcontainers.PostgreSql, Testcontainers (generic, SeaweedFS), Avalonia.Headless, Avalonia.Skia, Microsoft.Extensions.TimeProvider.Testing).
 - Nalix references: TBD whether to use NuGet packages from Nalix releases or a `ProjectReference` to `E:\Cs\nalix` during co-development.
   Never mix the two in one build. Never edit Nalix source from an Nx task; file the change upstream.
 

@@ -8,7 +8,7 @@
 | `Nx.Sidecar` | Minimal HTTP: Facebook webhooks, file presign/upload/download, `/.well-known/nx-chat` | HTTPS via reverse proxy |
 | `Nx.Connector.Zalo` / `Nx.Connector.Messenger` | Isolated omnichannel satellites (`Zalo.Net`, Meta Graph API outbound) | PG inbox/outbox + `LISTEN/NOTIFY` (+ sweep); no public port |
 | PostgreSQL | System of record (one database per deployment; org isolation by `org_id` + RLS) | Private network only |
-| Object storage | R2 (SaaS) / MinIO or local disk (self-host); private buckets, presigned URLs | Presigned URLs only |
+| Object storage | R2 (SaaS) / SeaweedFS (S3-compatible) or local disk (self-host); private buckets, presigned URLs | Presigned URLs only |
 | Reverse proxy | TLS termination for sidecar + WSS (Caddy/Traefik/nginx — TBD default) | 443 |
 
 Sidecar and server share the DB; sidecar never implements chat logic. Sidecar → server signalling
@@ -54,17 +54,17 @@ Sidecar and server share the DB; sidecar never implements chat logic. Sidecar �
 
 ## 4. Self-host topology (single node, docker compose)
 
-Services: `proxy`, `nx-host`, `nx-sidecar`, `nx-connector-zalo`, `nx-connector-messenger`, `postgres`, `minio` (optional; or `NX_STORAGE=local`).
+Services: `proxy`, `nx-host`, `nx-sidecar`, `nx-connector-zalo`, `nx-connector-messenger`, `postgres`, `object-storage` (SeaweedFS, profile `self-host-storage`, optional; or `NX_STORAGE=local`).
 Rules:
 - Images: Native AOT on minimal base (chiseled/distroless), non-root, read-only root FS,
   `HEALTHCHECK`. Pin versions by digest in the shipped compose file.
-- Volumes: `pgdata`, `minio-data`, `nx-identity` (server X25519 key + activation proof; verify the
+- Volumes: `pgdata`, `nx_seaweedfs_data`, `nx-identity` (server X25519 key + activation proof; verify the
   default certificate path used by Nalix `FileCertificateStore` and mount it here), `nx-config`.
 - Secrets via files (`/run/secrets/*`): DB password, S3 keys, IdP client secrets, Facebook app
   secret, Zalo session material, backup encryption key. Never env vars in plain compose for secrets
   meant to survive `docker inspect` review (TBD: accept env for small installs).
-- Only `proxy` (443) and the Nalix TCP port are published; postgres/minio stay on the internal network.
-  MinIO presigned URLs must use the public hostname (proxy route), not the internal one.
+- Only `proxy` (443) and the Nalix TCP port are published; postgres/object-storage stay on the internal network.
+  SeaweedFS presigned URLs must use the public hostname (`files-<env>` route, Host header not overridden), not the internal one.
 - First-run wizard (admin client, over Nalix packets): enter Tenant Registry activation code → activation →
   configure IdPs (Google client IDs/secret, Entra app id + allowed tenants) → create first org owner
   binding.
@@ -130,7 +130,7 @@ only; TBD: include `server_name` in the proof to prevent phishing renames.
 
 - PostgreSQL: continuous WAL archiving + nightly base backup (pgBackRest or WAL-G — TBD) to an
   object-store bucket separate from user files; PITR. Encrypt with a key not stored on the same host.
-- Object storage: bucket versioning + lifecycle; for self-host MinIO, `mc mirror` to off-site target.
+- Object storage: bucket versioning + lifecycle; for self-host SeaweedFS, sync to an off-site S3 target with any S3 sync tool.
 - Include `nx-identity` (sealed) and config in backups; losing the identity key = re-activation and
   every client sees a key-change warning.
 - Retention of backups must honour erasure: document that erased data persists in backups until

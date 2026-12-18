@@ -26,6 +26,46 @@ services:
       timeout: 5s
       retries: 10
 
+  # Self-host object storage (single-node). Not published: reached only by the sidecar
+  # (http://object-storage:8333) and, for presigned URLs, via the files-<env> tunnel ingress.
+  object-storage:
+    profiles: ["self-host-storage"]
+    image: chrislusf/seaweedfs:4.58
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/entrypoint.sh"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: [/tmp]
+    mem_limit: 1g
+    environment:
+      NX_S3_ACCESS_KEY: ${NX_S3_ACCESS_KEY?}
+      NX_S3_SECRET_KEY: ${NX_S3_SECRET_KEY?}
+    volumes:
+      - nx_seaweedfs_data:/data
+      - ./seaweedfs/entrypoint.sh:/entrypoint.sh:ro
+
+  # One-shot: creates the private bucket (idempotent), then exits.
+  object-storage-init:
+    profiles: ["self-host-storage"]
+    image: chrislusf/seaweedfs:4.58
+    restart: "no"
+    depends_on:
+      - object-storage
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: [/tmp]
+    mem_limit: 256m
+    environment:
+      NX_S3_BUCKET: ${NX_S3_BUCKET?}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        until echo "s3.bucket.list" | weed shell -master=object-storage:9333 >/dev/null 2>&1; do sleep 2; done;
+        echo "s3.bucket.list" | weed shell -master=object-storage:9333 | grep -qw "$$NX_S3_BUCKET" ||
+          echo "s3.bucket.create -name $$NX_S3_BUCKET" | weed shell -master=object-storage:9333
+
   host:
     image: ghcr.io/ppn-systems/nx-host:${NX_IMAGE_TAG:?}
     restart: unless-stopped
@@ -119,3 +159,4 @@ services:
 
 volumes:
   nx_postgres_data:
+  nx_seaweedfs_data:
