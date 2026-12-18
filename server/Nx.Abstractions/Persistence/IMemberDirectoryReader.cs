@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -24,6 +25,15 @@ public interface IMemberDirectoryReader
     Task<MemberRecord?> GetMemberAsync(
         OrganizationId organizationId,
         MemberId memberId,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Lists every member (any status) with role slugs and the count of non-revoked, non-expired sessions at
+    /// <paramref name="nowUtc"/>, ordered by normalized name, in a bounded number of statements.
+    /// </summary>
+    Task<IReadOnlyList<AdminMemberRow>> ListMembersForAdminAsync(
+        OrganizationId organizationId,
+        DateTimeOffset nowUtc,
         CancellationToken ct = default);
 
     /// <summary>Lists active members inside <paramref name="organizationId"/> ordered by display name.</summary>

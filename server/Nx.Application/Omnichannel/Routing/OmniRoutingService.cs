@@ -12,6 +12,7 @@ using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
 using Nx.Application.Chat;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;

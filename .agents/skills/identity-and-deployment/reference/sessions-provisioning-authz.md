@@ -103,3 +103,24 @@ Mapping to Nalix `PermissionLevel` (coarse gate on `[PacketPermission]`):
 - `detail_json` is built by `AuditDetail` (Utf8JsonWriter) from an allowlist: role slugs, permission node strings and integers (`priority`). Add a new detail shape there; never accept free text from a profile or request.
 - The action enum is the single contract enum `Nx.Contracts.Identity.AuditAction` (stored as `smallint`).
 - Reads go through `ListAuditLog` (`0x1030`/`0x1031`), gated by `compliance.audit.read` in `AuditLogService` (reply `Forbidden`, not a bare mutation result). Paging is keyset on `id` (UUIDv7, `id < BeforeId`, `ORDER BY id DESC`), limit clamped to 1..100, `HasMore` from a `Limit + 1` fetch. Never `OFFSET`, never a millisecond `created_at` cursor.
+
+## Administration commands
+
+Member administration lives in `MemberAdminService` (`IMemberAdminService`), exposed by `MemberAdminHandlers` (`0x1032–0x103B`). Disabled members and device sessions are visible only here; `ListOrganizationMembers` (`0x1018`) stays active-members-only.
+
+| Opcode | Command | Permission | Reply |
+|:--|:--|:--|:--|
+| `0x1032` | `ListMembersForAdmin` | `organization.member.read` **and** (`organization.member.update` or `.disable`) | `ListMembersForAdminReply` |
+| `0x1034` | `SetMemberDisabled` | `organization.member.disable` | `MutationResult` |
+| `0x1036` | `UpdateMemberByAdmin` | `organization.member.update` | `MutationResult` |
+| `0x1038` | `ResetMemberPassword` | `organization.member.update` | `MutationResult` |
+| `0x103A` | `ListMemberDeviceSessions` | own: `session.manage_own`; other member: `organization.session.revoke_any` | `ListMemberDeviceSessionsReply` |
+
+- **Guard order** for the three mutations, after the permission and payload checks: target not in the caller's organization → `NotFound`; target is the caller → `Invalid` (use the self-service packets); caller lacks strict priority authority (`RoleAuthorizationPolicy.HasStrictPriorityAuthority` over the target's highest role) → `Forbidden`. Checking only the packet permission would let an admin disable or reset an owner.
+- **Permission rule for the list handlers:** `[RequirePermission]` answers a denial with `MutationResult`, so the two list handlers omit it and the service replies the typed reply with `Forbidden` (same as `AuditLogHandlers`). Every system role holds `organization.member.read` (the chat directory), so the admin list adds the update-or-disable requirement.
+- **Last owner:** disabling the only active holder of the Owner system role returns `Conflict`. The store takes `FOR UPDATE` locks on all active owner rows (id order) inside the disable transaction, so two owners cannot disable each other concurrently.
+- **Disable:** one transaction sets `status = Disabled`, revokes every session with `SessionRevokeReason.AccountDisabled` (token lookups removed) and inserts `AuditAction.MemberDisabled` (13). After commit each revoked live session is disconnected and its push devices invalidated. Re-enable (`MemberEnabled` = 14) only moves `Disabled → Active`. A request for the state the member already is in returns `Ok` and writes no audit row.
+- **Admin edit:** same display-name and email validation as provisioning; an email used by another member is `Conflict` (also on the unique-index race). Audit `MemberUpdatedByAdmin` (15) has `detail_json = {"fields":[...]}` with the names of changed fields only, never values; no change → `Ok`, no row.
+- **Password reset:** provisioning password policy and Nalix PBKDF2; one transaction sets the hash with `must_change_password = true`, revokes all sessions with `SessionRevokeReason.AdminRevoked`, and inserts `PasswordResetByAdmin` (16) with `detail_json = NULL`. The handler drops the packet's plaintext reference after capturing it; managed strings cannot be zeroed.
+- **Device session list:** only sessions with `revoked_at IS NULL` and not past idle/absolute expiry, newest `last_seen_at` first, limit 100; `IsCurrent` marks the caller's own session. No token material is ever returned.
+- Audit rows hold identifiers and field names only: no password, hash, email value or display name.

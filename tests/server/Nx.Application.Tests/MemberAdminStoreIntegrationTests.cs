@@ -1,0 +1,263 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Npgsql;
+using Nx.Contracts.Identity;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
+using Nx.Infrastructure.Migrations;
+using Nx.Infrastructure.Persistence;
+using Testcontainers.PostgreSql;
+using Xunit;
+
+namespace Nx.Application.Tests;
+
+[Trait("Category", "Integration")]
+public sealed class MemberAdminStoreIntegrationTests : IAsyncLifetime
+{
+    private static readonly DateTimeOffset s_now = new(2026, 12, 18, 12, 0, 0, TimeSpan.Zero);
+
+    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder()
+        .WithImage("postgres:17-alpine")
+        .Build();
+
+    private NpgsqlDataSource? _adminDataSource;
+    private NpgsqlDataSource? _runtimeDataSource;
+
+    public async Task InitializeAsync()
+    {
+        await _postgres.StartAsync().ConfigureAwait(false);
+        string adminConnStr = _postgres.GetConnectionString();
+        _adminDataSource = PostgresDataSourceFactory.Create(adminConnStr);
+        await SqlMigrationRunner.MigrateAsync(_adminDataSource).ConfigureAwait(false);
+
+        NpgsqlConnection conn = await _adminDataSource.OpenConnectionAsync().ConfigureAwait(false);
+        await using (conn.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(
+                """
+                DO $$
+                BEGIN
+                    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nx_runtime') THEN
+                        CREATE USER nx_runtime WITH PASSWORD 'nx_runtime_test' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app;
+                    END IF;
+                END
+                $$;
+                """,
+                conn);
+            _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
+        }
+
+        NpgsqlConnectionStringBuilder runtimeBuilder = new(adminConnStr)
+        {
+            Username = "nx_runtime",
+            Password = "nx_runtime_test",
+        };
+        _runtimeDataSource = PostgresDataSourceFactory.Create(runtimeBuilder.ConnectionString);
+    }
+
+    public async Task DisposeAsync()
+    {
+        if (_runtimeDataSource is not null)
+        {
+            await _runtimeDataSource.DisposeAsync().ConfigureAwait(false);
+        }
+
+        if (_adminDataSource is not null)
+        {
+            await _adminDataSource.DisposeAsync().ConfigureAwait(false);
+        }
+
+        await _postgres.DisposeAsync().ConfigureAwait(false);
+    }
+
+    [Fact]
+    public async Task ListMembersForAdmin_ReturnsDisabledMembersWithRoleSlugs()
+    {
+        Seeded s = await this.SeedAsync("ma-list").ConfigureAwait(true);
+        MemberId target = await s.AddMemberAsync("zed@x.vn", "Zed", SystemRoleCatalog.SupervisorSlug, SystemRoleCatalog.MemberSlug).ConfigureAwait(true);
+        _ = await s.AddSessionAsync(target, s_now.AddDays(30), s_now.AddDays(90)).ConfigureAwait(true);
+        _ = await s.AddSessionAsync(target, s_now.AddDays(-1), s_now.AddDays(90)).ConfigureAwait(true);
+
+        MemberMutationOutcome disabled = await s.Store.DisableMemberAsync(
+            s.Org,
+            target,
+            SessionRevokeReason.AccountDisabled,
+            s_now,
+            AuditLogEntry.Create(s.Org, s.Owner, AuditAction.MemberDisabled, s_now, targetMemberId: target)).ConfigureAwait(true);
+        Assert.Equal(MemberMutationStatus.Applied, disabled.Status);
+
+        IReadOnlyList<AdminMemberRow> rows = await s.Store.ListMembersForAdminAsync(s.Org, s_now).ConfigureAwait(true);
+
+        AdminMemberRow row = Assert.Single(rows, r => r.Id == target);
+        Assert.Equal(MemberStatus.Disabled, row.Status);
+        Assert.Equal([SystemRoleCatalog.SupervisorSlug, SystemRoleCatalog.MemberSlug], row.RoleSlugs);
+        Assert.Equal(0, row.ActiveSessionCount);
+        AdminMemberRow owner = Assert.Single(rows, r => r.Id == s.Owner);
+        Assert.Equal(MemberStatus.Active, owner.Status);
+        Assert.Equal([SystemRoleCatalog.OwnerSlug], owner.RoleSlugs);
+        Assert.Equal(2, rows.Count);
+    }
+
+    [Fact]
+    public async Task SetMemberDisabled_OtherOrganizationTarget_ChangesNothing()
+    {
+        Seeded a = await this.SeedAsync("ma-iso-a").ConfigureAwait(true);
+        Seeded b = await this.SeedAsync("ma-iso-b").ConfigureAwait(true);
+        MemberId victim = await b.AddMemberAsync("victim@x.vn", "Victim", SystemRoleCatalog.MemberSlug).ConfigureAwait(true);
+        DeviceSessionId victimSession = await b.AddSessionAsync(victim, s_now.AddDays(30), s_now.AddDays(90)).ConfigureAwait(true);
+
+        MemberMutationOutcome outcome = await a.Store.DisableMemberAsync(
+            a.Org,
+            victim,
+            SessionRevokeReason.AccountDisabled,
+            s_now,
+            AuditLogEntry.Create(a.Org, a.Owner, AuditAction.MemberDisabled, s_now, targetMemberId: victim)).ConfigureAwait(true);
+
+        Assert.Equal(MemberMutationStatus.NotFound, outcome.Status);
+        MemberRecord? unchanged = await b.Store.GetMemberAsync(b.Org, victim).ConfigureAwait(true);
+        Assert.Equal(MemberStatus.Active, unchanged!.Status);
+        DeviceSessionRecord? session = await b.Store.GetDeviceSessionAsync(b.Org, victimSession).ConfigureAwait(true);
+        Assert.Null(session!.RevokedAt);
+        Assert.Empty(await a.Store.ListAuditLogAsync(a.Org, new AuditLogQuery { Action = AuditAction.MemberDisabled, Limit = 10 }).ConfigureAwait(true));
+        Assert.Empty(await b.Store.ListAuditLogAsync(b.Org, new AuditLogQuery { Action = AuditAction.MemberDisabled, Limit = 10 }).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task DisableMember_LastActiveOwner_ReturnsConflictAndWritesNothing()
+    {
+        Seeded s = await this.SeedAsync("ma-owner").ConfigureAwait(true);
+
+        MemberMutationOutcome outcome = await s.Store.DisableMemberAsync(
+            s.Org,
+            s.Owner,
+            SessionRevokeReason.AccountDisabled,
+            s_now,
+            AuditLogEntry.Create(s.Org, s.Owner, AuditAction.MemberDisabled, s_now, targetMemberId: s.Owner)).ConfigureAwait(true);
+
+        Assert.Equal(MemberMutationStatus.Conflict, outcome.Status);
+        MemberRecord? owner = await s.Store.GetMemberAsync(s.Org, s.Owner).ConfigureAwait(true);
+        Assert.Equal(MemberStatus.Active, owner!.Status);
+        Assert.Empty(await s.Store.ListAuditLogAsync(s.Org, new AuditLogQuery { Action = AuditAction.MemberDisabled, Limit = 10 }).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task ListDeviceSessions_ExcludesRevokedAndExpired()
+    {
+        Seeded s = await this.SeedAsync("ma-sessions").ConfigureAwait(true);
+        MemberId member = await s.AddMemberAsync("dev@x.vn", "Dev", SystemRoleCatalog.MemberSlug).ConfigureAwait(true);
+        DeviceSessionId live = await s.AddSessionAsync(member, s_now.AddDays(30), s_now.AddDays(90), s_now.AddMinutes(-5)).ConfigureAwait(true);
+        DeviceSessionId newest = await s.AddSessionAsync(member, s_now.AddDays(30), s_now.AddDays(90), s_now.AddMinutes(-1)).ConfigureAwait(true);
+        DeviceSessionId revoked = await s.AddSessionAsync(member, s_now.AddDays(30), s_now.AddDays(90)).ConfigureAwait(true);
+        _ = await s.AddSessionAsync(member, s_now.AddDays(-1), s_now.AddDays(90)).ConfigureAwait(true);
+        _ = await s.AddSessionAsync(member, s_now.AddDays(30), s_now.AddDays(-1)).ConfigureAwait(true);
+        Assert.True(await s.Store.RevokeDeviceSessionAsync(
+            s.Org,
+            revoked,
+            member,
+            SessionRevokeReason.AdminRevoked,
+            s_now,
+            AuditLogEntry.Create(s.Org, s.Owner, AuditAction.SessionRevoked, s_now, targetMemberId: member, targetSessionId: revoked)).ConfigureAwait(true));
+
+        IReadOnlyList<DeviceSessionRecord> sessions = await s.Store
+            .ListActiveDeviceSessionsAsync(s.Org, member, s_now, 100)
+            .ConfigureAwait(true);
+
+        Assert.Equal([newest, live], [.. sessions.Select(static x => x.Id)]);
+    }
+
+    private async Task<Seeded> SeedAsync(string slug)
+    {
+        PostgresIdentityStore store = new(_runtimeDataSource!);
+        OrganizationId org = OrganizationId.NewVersion7();
+        MemberId owner = MemberId.NewVersion7();
+
+        await store.UpsertOrganizationAsync(new OrganizationRecord
+        {
+            Id = org,
+            Slug = slug,
+            Name = slug,
+            Status = OrganizationStatus.Active,
+            CreatedAt = s_now,
+        }).ConfigureAwait(true);
+
+        IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(org, s_now);
+        await store.EnsureSystemRolesSeededAsync(org, roles).ConfigureAwait(true);
+        Seeded seeded = new(store, org, owner, roles);
+        await seeded.CreateMemberAsync(owner, $"{slug}-owner@x.vn", "Owner", SystemRoleCatalog.OwnerSlug).ConfigureAwait(true);
+        return seeded;
+    }
+
+    private sealed class Seeded(PostgresIdentityStore store, OrganizationId org, MemberId owner, IReadOnlyList<OrganizationRoleDefinition> roles)
+    {
+        public PostgresIdentityStore Store { get; } = store;
+
+        public OrganizationId Org { get; } = org;
+
+        public MemberId Owner { get; } = owner;
+
+        public async Task<MemberId> AddMemberAsync(string email, string name, params string[] roleSlugs)
+        {
+            MemberId id = MemberId.NewVersion7();
+            await this.CreateMemberAsync(id, email, name, roleSlugs).ConfigureAwait(false);
+            return id;
+        }
+
+        public async Task CreateMemberAsync(MemberId id, string email, string name, params string[] roleSlugs)
+        {
+            List<MemberRoleAssignment> assignments = [];
+            for (int i = 0; i < roleSlugs.Length; i++)
+            {
+                assignments.Add(new MemberRoleAssignment(roles.Single(r => r.Slug == roleSlugs[i]).Id, null));
+            }
+
+            await this.Store.CreateProvisionedMemberAsync(
+                this.Org,
+                new MemberRecord
+                {
+                    OrganizationId = this.Org,
+                    Id = id,
+                    DisplayName = name,
+                    EmailNormalized = email,
+                    Role = OrganizationRole.Member,
+                    Status = MemberStatus.Active,
+                    PasswordHash = "hash",
+                    CreatedAt = s_now,
+                },
+                assignments,
+                AuditLogEntry.Create(this.Org, null, AuditAction.MemberProvisioned, s_now, targetMemberId: id)).ConfigureAwait(false);
+        }
+
+        public async Task<DeviceSessionId> AddSessionAsync(
+            MemberId member,
+            DateTimeOffset idleExpiresAt,
+            DateTimeOffset absoluteExpiresAt,
+            DateTimeOffset? lastSeenAt = null)
+        {
+            DeviceSessionId id = DeviceSessionId.NewVersion7();
+            _ = await this.Store.CompletePasswordSignInAsync(
+                this.Org,
+                member,
+                activateMember: false,
+                new DeviceSessionRecord
+                {
+                    OrganizationId = this.Org,
+                    Id = id,
+                    MemberId = member,
+                    DeviceId = Guid.NewGuid(),
+                    DeviceName = "Device",
+                    TokenHash = System.Security.Cryptography.RandomNumberGenerator.GetBytes(32),
+                    CreatedAt = s_now.AddDays(-2),
+                    LastSeenAt = lastSeenAt ?? s_now.AddDays(-2),
+                    IdleExpiresAt = idleExpiresAt,
+                    AbsoluteExpiresAt = absoluteExpiresAt,
+                },
+                AuditLogEntry.Create(this.Org, member, AuditAction.PasswordSignInSucceeded, s_now, targetMemberId: member)).ConfigureAwait(false);
+            return id;
+        }
+    }
+}

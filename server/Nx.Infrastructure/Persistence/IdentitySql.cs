@@ -309,6 +309,74 @@ internal static class IdentitySql
         RETURNING id;
         """;
 
+    // $1 org, $2 now, $3 limit. One statement: roles and live-session count are correlated subqueries, not per-member queries.
+    public const string ListMembersForAdmin =
+        """
+        SELECT m.id, m.display_name, m.email_normalized, m.status, m.must_change_password, m.last_seen_at, m.created_at,
+               COALESCE((
+                   SELECT array_agg(r.slug ORDER BY r.priority DESC, r.slug ASC)
+                   FROM member_role mr
+                   INNER JOIN organization_role r ON r.organization_id = mr.organization_id AND r.id = mr.role_id
+                   WHERE mr.organization_id = m.organization_id AND mr.member_id = m.id
+                     AND (mr.expires_at IS NULL OR mr.expires_at > $2)), ARRAY[]::text[]) AS role_slugs,
+               (SELECT count(*)::int
+                FROM device_session s
+                WHERE s.organization_id = m.organization_id AND s.member_id = m.id
+                  AND s.revoked_at IS NULL AND s.idle_expires_at > $2 AND s.absolute_expires_at > $2) AS active_sessions
+        FROM member m
+        WHERE m.organization_id = $1
+        ORDER BY m.name_search ASC, m.id ASC
+        LIMIT $3;
+        """;
+
+    // $1 org, $2 owner role slug, $3 now. Locks every active owner row (id order) so concurrent disables serialize.
+    public const string LockActiveOwners =
+        """
+        SELECT m.id
+        FROM member m
+        WHERE m.organization_id = $1 AND m.status = 2
+          AND EXISTS (
+              SELECT 1
+              FROM member_role mr
+              INNER JOIN organization_role r ON r.organization_id = mr.organization_id AND r.id = mr.role_id
+              WHERE mr.organization_id = m.organization_id AND mr.member_id = m.id
+                AND r.slug = $2 AND (mr.expires_at IS NULL OR mr.expires_at > $3))
+        ORDER BY m.id
+        FOR UPDATE OF m;
+        """;
+
+    public const string LockMemberStatus =
+        """
+        SELECT status
+        FROM member
+        WHERE organization_id = $1 AND id = $2
+        FOR UPDATE;
+        """;
+
+    public const string SetMemberStatus =
+        """
+        UPDATE member
+        SET status = $3
+        WHERE organization_id = $1 AND id = $2;
+        """;
+
+    public const string UpdateMemberIdentity =
+        """
+        UPDATE member
+        SET display_name = $3, email_normalized = $4
+        WHERE organization_id = $1 AND id = $2;
+        """;
+
+    public const string ListActiveDeviceSessions =
+        $"""
+        SELECT {DeviceSessionColumns}
+        FROM device_session
+        WHERE organization_id = $1 AND member_id = $2
+          AND revoked_at IS NULL AND idle_expires_at > $3 AND absolute_expires_at > $3
+        ORDER BY last_seen_at DESC, id DESC
+        LIMIT $4;
+        """;
+
     public const string InsertAuditLog =
         """
         INSERT INTO audit_log (

@@ -108,6 +108,236 @@ public sealed class InMemoryIdentityStore : IIdentityStore
         }
     }
 
+    public Task<IReadOnlyList<AdminMemberRow>> ListMembersForAdminAsync(
+        OrganizationId organizationId,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            List<AdminMemberRow> rows =
+            [
+                .. _members.Values
+                    .Where(m => m.OrganizationId == organizationId)
+                    .OrderBy(static m => m.DisplayName, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(static m => m.Id.Value)
+                    .Select(m => new AdminMemberRow
+                    {
+                        Id = m.Id,
+                        DisplayName = m.DisplayName,
+                        EmailNormalized = m.EmailNormalized,
+                        Status = m.Status,
+                        MustChangePassword = m.MustChangePassword,
+                        RoleSlugs = this.EffectiveRoleSlugsLocked(organizationId, m.Id, nowUtc),
+                        LastSeenAt = m.LastSeenAt,
+                        CreatedAt = m.CreatedAt,
+                        ActiveSessionCount = _sessions.Values.Count(s =>
+                            s.OrganizationId == organizationId
+                            && s.MemberId == m.Id
+                            && IsLive(s, nowUtc)),
+                    }),
+            ];
+            return Task.FromResult<IReadOnlyList<AdminMemberRow>>(rows);
+        }
+    }
+
+    public Task<IReadOnlyList<DeviceSessionRecord>> ListActiveDeviceSessionsAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        DateTimeOffset nowUtc,
+        int limit,
+        CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            List<DeviceSessionRecord> list =
+            [
+                .. _sessions.Values
+                    .Where(s => s.OrganizationId == organizationId && s.MemberId == memberId && IsLive(s, nowUtc))
+                    .OrderByDescending(static s => s.LastSeenAt)
+                    .ThenByDescending(static s => s.Id.Value)
+                    .Take(Math.Clamp(limit, 1, 500)),
+            ];
+            return Task.FromResult<IReadOnlyList<DeviceSessionRecord>>(list);
+        }
+    }
+
+    public Task<MemberMutationOutcome> DisableMemberAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        SessionRevokeReason reason,
+        DateTimeOffset nowUtc,
+        AuditLogEntry auditEntry,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(auditEntry);
+        _ = ct;
+        lock (_gate)
+        {
+            if (!_members.TryGetValue((organizationId, memberId), out MemberRecord? member))
+            {
+                return Task.FromResult(MemberMutationOutcome.Of(MemberMutationStatus.NotFound));
+            }
+
+            if (member.Status == MemberStatus.Disabled)
+            {
+                return Task.FromResult(MemberMutationOutcome.Of(MemberMutationStatus.Unchanged));
+            }
+
+            List<MemberId> activeOwners =
+            [
+                .. _members.Values
+                    .Where(m => m.OrganizationId == organizationId
+                        && m.Status == MemberStatus.Active
+                        && this.EffectiveRoleSlugsLocked(organizationId, m.Id, nowUtc).Contains(SystemRoleCatalog.OwnerSlug))
+                    .Select(static m => m.Id),
+            ];
+            if (activeOwners.Count == 1 && activeOwners[0] == memberId)
+            {
+                return Task.FromResult(MemberMutationOutcome.Of(MemberMutationStatus.Conflict));
+            }
+
+            _members[(organizationId, memberId)] = member with { Status = MemberStatus.Disabled };
+            List<DeviceSessionId> revoked = this.RevokeAllLocked(organizationId, memberId, reason, nowUtc);
+            _audits.Add(auditEntry);
+            return Task.FromResult(new MemberMutationOutcome(MemberMutationStatus.Applied, revoked));
+        }
+    }
+
+    public Task<MemberMutationOutcome> EnableMemberAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        AuditLogEntry auditEntry,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(auditEntry);
+        _ = ct;
+        lock (_gate)
+        {
+            if (!_members.TryGetValue((organizationId, memberId), out MemberRecord? member))
+            {
+                return Task.FromResult(MemberMutationOutcome.Of(MemberMutationStatus.NotFound));
+            }
+
+            if (member.Status != MemberStatus.Disabled)
+            {
+                return Task.FromResult(MemberMutationOutcome.Of(MemberMutationStatus.Unchanged));
+            }
+
+            _members[(organizationId, memberId)] = member with { Status = MemberStatus.Active };
+            _audits.Add(auditEntry);
+            return Task.FromResult(MemberMutationOutcome.Of(MemberMutationStatus.Applied));
+        }
+    }
+
+    public Task<MemberMutationOutcome> UpdateMemberIdentityAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        string displayName,
+        string emailNormalized,
+        AuditLogEntry auditEntry,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(auditEntry);
+        _ = ct;
+        lock (_gate)
+        {
+            if (!_members.TryGetValue((organizationId, memberId), out MemberRecord? member))
+            {
+                return Task.FromResult(MemberMutationOutcome.Of(MemberMutationStatus.NotFound));
+            }
+
+            bool duplicate = _members.Values.Any(m =>
+                m.OrganizationId == organizationId
+                && m.Id != memberId
+                && string.Equals(m.EmailNormalized, emailNormalized, StringComparison.OrdinalIgnoreCase));
+            if (duplicate)
+            {
+                return Task.FromResult(MemberMutationOutcome.Of(MemberMutationStatus.Conflict));
+            }
+
+            _members[(organizationId, memberId)] = member with { DisplayName = displayName, EmailNormalized = emailNormalized };
+            _audits.Add(auditEntry);
+            return Task.FromResult(MemberMutationOutcome.Of(MemberMutationStatus.Applied));
+        }
+    }
+
+    public Task<MemberMutationOutcome> ResetMemberPasswordAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        string newPasswordHash,
+        SessionRevokeReason reason,
+        DateTimeOffset nowUtc,
+        AuditLogEntry auditEntry,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(auditEntry);
+        _ = ct;
+        lock (_gate)
+        {
+            if (!_members.TryGetValue((organizationId, memberId), out MemberRecord? member))
+            {
+                return Task.FromResult(MemberMutationOutcome.Of(MemberMutationStatus.NotFound));
+            }
+
+            _members[(organizationId, memberId)] = member with { PasswordHash = newPasswordHash, MustChangePassword = true };
+            List<DeviceSessionId> revoked = this.RevokeAllLocked(organizationId, memberId, reason, nowUtc);
+            _audits.Add(auditEntry);
+            return Task.FromResult(new MemberMutationOutcome(MemberMutationStatus.Applied, revoked));
+        }
+    }
+
+    private static bool IsLive(DeviceSessionRecord session, DateTimeOffset nowUtc)
+        => session.RevokedAt is null && session.IdleExpiresAt > nowUtc && session.AbsoluteExpiresAt > nowUtc;
+
+    private List<string> EffectiveRoleSlugsLocked(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc)
+    {
+        List<string> slugs = [];
+        if (_memberRoles.TryGetValue((organizationId, memberId), out List<MemberRoleAssignment>? assignments))
+        {
+            List<OrganizationRoleDefinition> roles = [];
+            for (int i = 0; i < assignments.Count; i++)
+            {
+                if ((assignments[i].ExpiresAtUtc is not { } expires || expires > nowUtc)
+                    && _roles.TryGetValue((organizationId, assignments[i].RoleId), out OrganizationRoleDefinition? def))
+                {
+                    roles.Add(def);
+                }
+            }
+
+            slugs.AddRange(roles.OrderByDescending(static r => r.Priority).ThenBy(static r => r.Slug, StringComparer.Ordinal).Select(static r => r.Slug));
+        }
+
+        return slugs;
+    }
+
+    private List<DeviceSessionId> RevokeAllLocked(
+        OrganizationId organizationId,
+        MemberId memberId,
+        SessionRevokeReason reason,
+        DateTimeOffset nowUtc)
+    {
+        List<DeviceSessionId> revoked = [];
+        foreach (KeyValuePair<(OrganizationId Org, DeviceSessionId Session), DeviceSessionRecord> kv in _sessions.ToArray())
+        {
+            if (kv.Key.Org == organizationId && kv.Value.MemberId == memberId && kv.Value.RevokedAt is null)
+            {
+                _sessions[kv.Key] = kv.Value with
+                {
+                    RevokedAt = nowUtc,
+                    RevokeReason = reason,
+                    RevocationEpoch = kv.Value.RevocationEpoch + 1,
+                };
+                _ = _tokenLookup.RemoveAll(t => t.Org == organizationId && t.Session == kv.Key.Session);
+                revoked.Add(kv.Key.Session);
+            }
+        }
+
+        return revoked;
+    }
+
     public Task<MemberRecord?> UpdateMemberProfileAsync(
         OrganizationId organizationId,
         MemberRecord updatedMember,
