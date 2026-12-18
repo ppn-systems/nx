@@ -15,6 +15,9 @@ public static class ThumbnailDecoder
     /// <summary>Largest width, in pixels, any decode may produce.</summary>
     public const int MaxDecodeDimension = 4096;
 
+    /// <summary>Largest declared pixel count (width * height from the header) accepted for decoding.</summary>
+    public const long MaxDecodePixels = 64L * 1000 * 1000;
+
     /// <summary>Largest encoded payload accepted for decoding.</summary>
     public const int MaxSourceBytes = 32 * 1024 * 1024;
 
@@ -45,26 +48,28 @@ public static class ThumbnailDecoder
     // so the source width is read from the header and the scaling decoder is used only to shrink.
     private static Bitmap? Decode(byte[] bytes, int width)
     {
+        // The header is trusted only to refuse: a few KB can declare a gigapixel frame, so anything over the
+        // pixel budget, and anything whose header cannot be read, is rejected before a decoder sees it.
+        if (!TryReadDimensions(bytes, out int sourceWidth, out int sourceHeight)
+            || (long)sourceWidth * sourceHeight > MaxDecodePixels)
+        {
+            return null;
+        }
+
         try
         {
             using MemoryStream stream = new(bytes, writable: false);
-            if (TryReadWidth(bytes, out int sourceWidth) && sourceWidth <= width)
+            if (sourceWidth <= width)
             {
                 return new Bitmap(stream);
             }
 
             return Bitmap.DecodeToWidth(stream, width, BitmapInterpolationMode.MediumQuality);
         }
-        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException or NotSupportedException)
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException or NotSupportedException or OutOfMemoryException)
         {
             return null;
         }
-    }
-
-    private static bool TryReadWidth(byte[] b, out int width)
-    {
-        bool ok = TryReadDimensions(b, out width, out _);
-        return ok;
     }
 
     /// <summary>Reads the pixel size from the image header (PNG, GIF, JPEG, WebP) without decoding pixels.</summary>

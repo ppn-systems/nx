@@ -33,6 +33,7 @@ public sealed class ThumbnailImage : Image
 
     private CancellationTokenSource? _cts;
     private Size _placeholder;
+    private int _decodedPixelWidth;
 
     /// <summary>Encoded image bytes.</summary>
     public byte[]? Bytes
@@ -70,7 +71,9 @@ public sealed class ThumbnailImage : Image
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        if (this.Source is null)
+
+        // Before attach the render scale is unknown (1.0); redo at the real scale if it differs.
+        if (this.Source is null || this._decodedPixelWidth != this.CurrentPixelWidth())
         {
             this.Refresh();
         }
@@ -97,6 +100,9 @@ public sealed class ThumbnailImage : Image
         => this._placeholder.Width > 0
             ? this.Stretch.CalculateSize(finalSize, this._placeholder, this.StretchDirection)
             : base.ArrangeOverride(finalSize);
+
+    private int CurrentPixelWidth()
+        => (int)Math.Ceiling(this.DecodeWidth * (TopLevel.GetTopLevel(this)?.RenderScaling ?? 1.0));
 
     private void CancelPending()
     {
@@ -127,7 +133,8 @@ public sealed class ThumbnailImage : Image
             return;
         }
 
-        int pixelWidth = (int)Math.Ceiling(this.DecodeWidth * (TopLevel.GetTopLevel(this)?.RenderScaling ?? 1.0));
+        int pixelWidth = this.CurrentPixelWidth();
+        this._decodedPixelWidth = pixelWidth;
         Guid objectId = this.ObjectId;
         ThumbnailKey key = new(objectId, pixelWidth);
         if (objectId != Guid.Empty && ThumbnailCache.Shared.TryGet(key, out Bitmap? cached))

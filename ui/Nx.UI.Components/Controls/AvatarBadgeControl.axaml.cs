@@ -279,10 +279,11 @@ public sealed partial class AvatarBadgeControl : UserControl
             previous.Dispose();
         }
 
+        // Never show the previous source's photo while the new one decodes (recycled rows).
+        this.ApplyAvatarBitmap(null);
         byte[]? bytes = this.ImageBytes;
         if (bytes is null || bytes.Length == 0)
         {
-            this.ApplyAvatarBitmap(null);
             return;
         }
 
