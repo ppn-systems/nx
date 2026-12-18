@@ -8,8 +8,11 @@ using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
+using Nx.Infrastructure.Persistence.Identity;
 
 namespace Nx.Infrastructure.Persistence.Omnichannel;
 
@@ -209,6 +212,74 @@ public sealed class PostgresChannelAccountStore : IChannelAccountStore
             Add(cmd, displayName);
             _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<ChannelAccountManagerChange> SetChannelAccountManagerAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        MemberId? managerMemberId,
+        MemberId actorMemberId,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default)
+    {
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenAsync(_dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            Guid? previous;
+            using (NpgsqlCommand lockCmd = new(OmnichannelSql.LockChannelAccountManager, session.Connection, session.Transaction))
+            {
+                Add(lockCmd, organizationId.Value);
+                Add(lockCmd, channelAccountId);
+
+                NpgsqlDataReader reader = await lockCmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                await using (reader.ConfigureAwait(false))
+                {
+                    if (!await reader.ReadAsync(ct).ConfigureAwait(false))
+                    {
+                        return ChannelAccountManagerChange.NotFound;
+                    }
+
+                    previous = await reader.ReadNullableGuidAsync(0, ct).ConfigureAwait(false);
+                }
+            }
+
+            Guid? requested = managerMemberId?.Value;
+            if (previous == requested)
+            {
+                return ChannelAccountManagerChange.Unchanged;
+            }
+
+            try
+            {
+                using NpgsqlCommand update = new(OmnichannelSql.SetChannelAccountManager, session.Connection, session.Transaction);
+                Add(update, organizationId.Value);
+                Add(update, channelAccountId);
+                Add(update, requested);
+                _ = await update.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+            catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.ForeignKeyViolation)
+            {
+                return ChannelAccountManagerChange.NotFound;
+            }
+
+            MemberId? target = managerMemberId ?? (previous is { } prior ? new MemberId(prior) : null);
+            AuditLogEntry entry = AuditLogEntry.Create(
+                organizationId,
+                actorMemberId,
+                managerMemberId is null ? AuditAction.ChannelAccountManagerCleared : AuditAction.ChannelAccountManagerSet,
+                nowUtc,
+                targetMemberId: target,
+                detailJson: string.Concat("{\"channelAccountId\":\"", channelAccountId.ToString("D"), "\"}"),
+                targetKind: AuditTargetKind.ChannelAccount,
+                targetId: channelAccountId);
+            await AuditLogWriter.InsertAuditLogAsync(session, organizationId, entry, ct).ConfigureAwait(false);
+
+            await session.CommitAsync(ct).ConfigureAwait(false);
+            return ChannelAccountManagerChange.Applied;
         }
     }
 

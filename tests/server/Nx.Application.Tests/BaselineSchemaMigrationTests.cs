@@ -24,6 +24,7 @@ public sealed class BaselineSchemaMigrationTests
     private const string OmnichannelMessageActionsResourceName = "Nx.Infrastructure.Migrations.Scripts.0009_omnichannel_message_actions.sql";
     private const string AuditLogTargetsResourceName = "Nx.Infrastructure.Migrations.Scripts.0010_audit_log_targets.sql";
     private const string OmnichannelClaimLeaseResourceName = "Nx.Infrastructure.Migrations.Scripts.0011_omni_outbound_claim_lease.sql";
+    private const string OmnichannelAccountManagerResourceName = "Nx.Infrastructure.Migrations.Scripts.0012_omni_channel_account_manager.sql";
 
     private static readonly string[] s_omnichannelTenantTables =
     [
@@ -92,7 +93,7 @@ public sealed class BaselineSchemaMigrationTests
                 .OrderBy(static name => name, StringComparer.Ordinal),
         ];
 
-        Assert.Equal([BaselineResourceName, OmnichannelResourceName, PushResourceName, OmnichannelRealtimeResourceName, OmnichannelRoutingResourceName, OmnichannelTagsQuickRepliesResourceName, OmnichannelInboxQueryResourceName, OmnichannelMediaResourceName, OmnichannelMessageActionsResourceName, AuditLogTargetsResourceName, OmnichannelClaimLeaseResourceName], sqlResources);
+        Assert.Equal([BaselineResourceName, OmnichannelResourceName, PushResourceName, OmnichannelRealtimeResourceName, OmnichannelRoutingResourceName, OmnichannelTagsQuickRepliesResourceName, OmnichannelInboxQueryResourceName, OmnichannelMediaResourceName, OmnichannelMessageActionsResourceName, AuditLogTargetsResourceName, OmnichannelClaimLeaseResourceName, OmnichannelAccountManagerResourceName], sqlResources);
 
         using Stream? stream = infrastructureAssembly.GetManifestResourceStream(BaselineResourceName);
         Assert.NotNull(stream);
@@ -307,5 +308,25 @@ public sealed class BaselineSchemaMigrationTests
         Assert.DoesNotContain("DROP TABLE", sql, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("DROP COLUMN", sql, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("pg_notify", sql, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void OmnichannelAccountManagerMigration_AddsNullableColumnForeignKeyIndexAndTriggers()
+    {
+        Assembly infrastructureAssembly = typeof(SqlMigrationRunner).Assembly;
+        using Stream? stream = infrastructureAssembly.GetManifestResourceStream(OmnichannelAccountManagerResourceName);
+        Assert.NotNull(stream);
+
+        using StreamReader reader = new(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        string sql = reader.ReadToEnd();
+
+        Assert.Contains("manager_member_id uuid NULL", sql, StringComparison.Ordinal);
+        Assert.Contains("fk_omni_channel_account_manager", sql, StringComparison.Ordinal);
+        Assert.Contains("trg_omni_channel_account_notify", sql, StringComparison.Ordinal);
+        Assert.Contains("manager_member_id ON omni_channel_account", sql, StringComparison.Ordinal);
+        Assert.Contains("trg_member_disabled_clear_account_manager", sql, StringComparison.Ordinal);
+        Assert.Contains("NEW.organization_id", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("SECURITY DEFINER", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("DISABLE ROW LEVEL SECURITY", sql, StringComparison.OrdinalIgnoreCase);
     }
 }

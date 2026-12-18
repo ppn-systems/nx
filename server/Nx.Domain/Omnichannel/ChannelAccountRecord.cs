@@ -45,4 +45,7 @@ public sealed record ChannelAccountRecord
 
     /// <summary>UTC time of the last successful connection.</summary>
     public DateTimeOffset? LastConnectedAt { get; init; }
+
+    /// <summary>Member appointed to re-assign this account's conversations, or null.</summary>
+    public MemberId? ManagerMemberId { get; init; }
 }
