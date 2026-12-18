@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Npgsql;
-using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Chat;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Identity;
 using Nx.Domain.Chat;
@@ -14,6 +14,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
+using Nx.Infrastructure.Persistence.Chat;
 using Testcontainers.PostgreSql;
 using Xunit;
 
@@ -96,7 +97,9 @@ public sealed class PostgresChatStoreIntegrationTests : IAsyncLifetime
     public async Task ChatStore_EnforcesConcurrencyGaplessSeq_Idempotency_VietnameseFts_AndTwoOrgIsolation()
     {
         PostgresIdentityStore identityStore = new(_runtimeDataSource!);
-        PostgresChatStore chatStore = new(_runtimeDataSource!);
+        PostgresRoomStore roomStore = new(_runtimeDataSource!);
+        PostgresRoomTimelineStore timelineStore = new(_runtimeDataSource!);
+        PostgresNotificationOutboxStore outboxStore = new(_runtimeDataSource!);
         DateTimeOffset now = new(2026, 12, 17, 12, 0, 0, TimeSpan.Zero);
 
         OrganizationId orgA = OrganizationId.NewVersion7();
@@ -111,9 +114,9 @@ public sealed class PostgresChatStoreIntegrationTests : IAsyncLifetime
 
         // Concurrent DM open converges to 1 canonical room.
         (MemberId low, MemberId high) = OrderCanonical(aliceA, bobA);
-        Task<(RoomRecord Room, bool Created)> dmTask1 = chatStore.OpenOrCreateDirectRoomAsync(
+        Task<(RoomRecord Room, bool Created)> dmTask1 = roomStore.OpenOrCreateDirectRoomAsync(
             orgA, RoomId.NewVersion7(), aliceA, low, high, now);
-        Task<(RoomRecord Room, bool Created)> dmTask2 = chatStore.OpenOrCreateDirectRoomAsync(
+        Task<(RoomRecord Room, bool Created)> dmTask2 = roomStore.OpenOrCreateDirectRoomAsync(
             orgA, RoomId.NewVersion7(), bobA, low, high, now);
         (RoomRecord Room, bool Created)[] dmResults = await Task.WhenAll(dmTask1, dmTask2).ConfigureAwait(true);
         Assert.Equal(dmResults[0].Room.Id, dmResults[1].Room.Id);
@@ -124,7 +127,7 @@ public sealed class PostgresChatStoreIntegrationTests : IAsyncLifetime
         for (int i = 0; i < sendTasks.Length; i++)
         {
             int index = i;
-            sendTasks[i] = chatStore.AppendMessageAsync(
+            sendTasks[i] = timelineStore.AppendMessageAsync(
                 orgA,
                 new ChatStoreAppendRequest
                 {
@@ -150,7 +153,7 @@ public sealed class PostgresChatStoreIntegrationTests : IAsyncLifetime
 
         // Idempotent retry returns Duplicate without advancing room.last_seq.
         MessageRecord firstMsg = sendResults[0].Message!;
-        ChatStoreAppendResult dup = await chatStore.AppendMessageAsync(
+        ChatStoreAppendResult dup = await timelineStore.AppendMessageAsync(
             orgA,
             new ChatStoreAppendRequest
             {
@@ -167,18 +170,18 @@ public sealed class PostgresChatStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(firstMsg.Id, dup.Message!.Id);
         Assert.Equal(firstMsg.RoomSeq, dup.Message.RoomSeq);
 
-        RoomRecord? roomAfter = await chatStore.GetRoomAsync(orgA, dmRoomId).ConfigureAwait(true);
+        RoomRecord? roomAfter = await roomStore.GetRoomAsync(orgA, dmRoomId).ConfigureAwait(true);
         Assert.NotNull(roomAfter);
         Assert.Equal(20L, roomAfter.LastSeq);
 
         // Org B cannot see Org A's room, messages, or outbox entries.
-        Assert.Null(await chatStore.GetRoomAsync(orgB, dmRoomId).ConfigureAwait(true));
-        (long orgBHead, _, IReadOnlyList<MessageRecord> orgBDelta) = await chatStore
+        Assert.Null(await roomStore.GetRoomAsync(orgB, dmRoomId).ConfigureAwait(true));
+        (long orgBHead, _, IReadOnlyList<MessageRecord> orgBDelta) = await timelineStore
             .SyncRoomDeltaAsync(orgB, dmRoomId, 0, 50)
             .ConfigureAwait(true);
         Assert.Equal(0L, orgBHead);
         Assert.Empty(orgBDelta);
-        Assert.Empty(await chatStore.ListNotificationOutboxAsync(orgB, 50).ConfigureAwait(true));
+        Assert.Empty(await outboxStore.ListNotificationOutboxAsync(orgB, 50).ConfigureAwait(true));
 
         // Vietnamese FTS on message.search_tsv matches unaccented query under Org A context.
         OrganizationDbSession session = await OrganizationDbSession
@@ -197,7 +200,7 @@ public sealed class PostgresChatStoreIntegrationTests : IAsyncLifetime
         }
 
         // Notification outbox is populated and strictly contains no message text column.
-        IReadOnlyList<NotificationOutboxEntry> outbox = await chatStore
+        IReadOnlyList<NotificationOutboxEntry> outbox = await outboxStore
             .ListNotificationOutboxAsync(orgA, 50)
             .ConfigureAwait(true);
         Assert.NotEmpty(outbox);

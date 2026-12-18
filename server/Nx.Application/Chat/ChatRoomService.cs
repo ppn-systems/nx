@@ -5,12 +5,8 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Persistence;
-using Nx.Abstractions.Realtime;
-using Nx.Abstractions.Storage;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
 using Nx.Domain.Chat;
@@ -19,70 +15,59 @@ using Nx.Domain.Identifiers;
 namespace Nx.Application.Chat;
 
 /// <summary>
-/// Composite facade implementing <see cref="IChatRoomService"/> by delegating to
-/// <see cref="RoomLifecycleService"/>, <see cref="RoomMessagingService"/>, and <see cref="RoomSyncService"/>.
+/// Composite facade implementing <see cref="IChatRoomService"/> by delegating to its injected collaborators:
+/// <see cref="IRoomLifecycleService"/>, <see cref="IRoomMessagingService"/>, <see cref="IRoomSyncService"/>,
+/// <see cref="IConversationLabelService"/>, <see cref="IRoomModerationService"/>, <see cref="IRoomPreferenceService"/>,
+/// <see cref="IRoomBoardService"/>, and <see cref="IContactRelationshipService"/>.
 /// </summary>
 public sealed class ChatRoomService : IChatRoomService
 {
-    private readonly RoomLifecycleService _lifecycle;
-    private readonly RoomMessagingService _messaging;
-    private readonly RoomSyncService _sync;
-    private readonly ConversationLabelService _labels;
-    private readonly RoomModerationService _moderation;
-    private readonly RoomPreferenceService _preferences;
-    private readonly RoomBoardService _board;
-    private readonly ContactRelationshipService _contacts;
+    private readonly IConnectionRoomBinder _roomBinder;
+    private readonly IRoomLifecycleService _lifecycle;
+    private readonly IRoomMessagingService _messaging;
+    private readonly IRoomSyncService _sync;
+    private readonly IConversationLabelService _labels;
+    private readonly IRoomModerationService _moderation;
+    private readonly IRoomPreferenceService _preferences;
+    private readonly IRoomBoardService _board;
+    private readonly IContactRelationshipService _contacts;
 
-    /// <summary>Initializes a new <see cref="ChatRoomService"/>.</summary>
+    /// <summary>Initializes a new <see cref="ChatRoomService"/> from its collaborators.</summary>
     public ChatRoomService(
-        IChatStore chatStore,
-        IMemberDirectoryReader memberDirectory,
-        IRealtimePublisher realtime,
-        TimeProvider time,
-        ILogger<ChatRoomService> logger,
-        IStorageObjectStore? storageStore = null)
+        IConnectionRoomBinder roomBinder,
+        IRoomLifecycleService lifecycle,
+        IRoomMessagingService messaging,
+        IRoomSyncService sync,
+        IConversationLabelService labels,
+        IRoomModerationService moderation,
+        IRoomPreferenceService preferences,
+        IRoomBoardService board,
+        IContactRelationshipService contacts)
     {
-        ArgumentNullException.ThrowIfNull(chatStore);
-        ArgumentNullException.ThrowIfNull(memberDirectory);
-        ArgumentNullException.ThrowIfNull(realtime);
-        ArgumentNullException.ThrowIfNull(time);
-        ArgumentNullException.ThrowIfNull(logger);
+        ArgumentNullException.ThrowIfNull(roomBinder);
+        ArgumentNullException.ThrowIfNull(lifecycle);
+        ArgumentNullException.ThrowIfNull(messaging);
+        ArgumentNullException.ThrowIfNull(sync);
+        ArgumentNullException.ThrowIfNull(labels);
+        ArgumentNullException.ThrowIfNull(moderation);
+        ArgumentNullException.ThrowIfNull(preferences);
+        ArgumentNullException.ThrowIfNull(board);
+        ArgumentNullException.ThrowIfNull(contacts);
 
-        _lifecycle = new RoomLifecycleService(
-            chatStore,
-            memberDirectory,
-            realtime,
-            realtime,
-            time,
-            logger,
-            chatStore);
-        _messaging = new RoomMessagingService(
-            chatStore,
-            chatStore,
-            memberDirectory,
-            realtime,
-            time,
-            logger,
-            storageStore,
-            chatStore);
-        _sync = new RoomSyncService(chatStore, chatStore, memberDirectory, realtime, time);
-        _labels = new ConversationLabelService(chatStore, memberDirectory, realtime, time);
-        _moderation = new RoomModerationService(chatStore, chatStore, memberDirectory, realtime, realtime, time, storageStore);
-        _preferences = new RoomPreferenceService(chatStore, chatStore, memberDirectory, realtime, time);
-        _board = new RoomBoardService(chatStore, chatStore, memberDirectory, time);
-        _contacts = new ContactRelationshipService(
-            chatStore,
-            chatStore,
-            memberDirectory,
-            realtime,
-            realtime,
-            time,
-            chatStore);
+        _roomBinder = roomBinder;
+        _lifecycle = lifecycle;
+        _messaging = messaging;
+        _sync = sync;
+        _labels = labels;
+        _moderation = moderation;
+        _preferences = preferences;
+        _board = board;
+        _contacts = contacts;
     }
 
     /// <inheritdoc />
     public Task BindConnectionRoomsAsync(RequestContext context, CancellationToken ct = default)
-        => _lifecycle.BindConnectionRoomsAsync(context, ct);
+        => _roomBinder.BindConnectionRoomsAsync(context, ct);
 
     /// <inheritdoc />
     public Task<OpenRoomResult> OpenDirectRoomAsync(

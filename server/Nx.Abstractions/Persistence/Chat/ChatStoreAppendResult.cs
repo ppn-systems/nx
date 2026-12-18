@@ -3,7 +3,7 @@
 
 using Nx.Domain.Chat;
 
-namespace Nx.Abstractions.Persistence;
+namespace Nx.Abstractions.Persistence.Chat;
 
 /// <summary>
 /// Result of <see cref="IRoomTimelineStore.AppendMessageAsync"/>.

@@ -1,0 +1,208 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Npgsql;
+using NpgsqlTypes;
+using Nx.Domain.Chat;
+using Nx.Domain.Identifiers;
+
+namespace Nx.Infrastructure.Persistence.Chat;
+
+/// <summary>Shared transaction-scoped chat queries used by more than one chat persistence store.</summary>
+internal static class ChatSessionQueries
+{
+    internal static async Task<(long LastSeq, int MetadataVersion)?> LockRoomForMembershipChangeAsync(
+        OrganizationDbSession session,
+        OrganizationId organizationId,
+        RoomId roomId,
+        CancellationToken ct)
+    {
+        using NpgsqlCommand cmd = new(ChatSql.LockRoomForMembershipChange, session.Connection, session.Transaction);
+        _ = cmd.Parameters.AddWithValue(organizationId.Value);
+        _ = cmd.Parameters.AddWithValue(roomId.Value);
+
+        NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        await using (reader.ConfigureAwait(false))
+        {
+            if (!await reader.ReadAsync(ct).ConfigureAwait(false))
+            {
+                return null;
+            }
+
+            return (reader.GetInt64(0), reader.GetInt32(1));
+        }
+    }
+
+    internal static async Task<bool> InsertRoomMemberCoreAsync(
+        OrganizationDbSession session,
+        RoomMemberRecord member,
+        CancellationToken ct)
+    {
+        using NpgsqlCommand cmd = new(ChatSql.InsertRoomMemberOnConflictDoNothing, session.Connection, session.Transaction);
+        _ = cmd.Parameters.AddWithValue(member.OrganizationId.Value);
+        _ = cmd.Parameters.AddWithValue(member.RoomId.Value);
+        _ = cmd.Parameters.AddWithValue(member.MemberId.Value);
+        _ = cmd.Parameters.AddWithValue((short)member.Role);
+        _ = cmd.Parameters.AddWithValue(member.JoinedAt);
+        _ = cmd.Parameters.AddWithValue(member.JoinedSeq);
+        _ = cmd.Parameters.AddWithValue(member.LastReadSeq);
+        _ = cmd.Parameters.AddWithValue((short)member.NotifyLevel);
+
+        object? scalar = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
+        return scalar is not null;
+    }
+
+    internal static async Task<RoomMemberRecord?> GetRoomMemberCoreAsync(
+        OrganizationDbSession session,
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId memberId,
+        CancellationToken ct)
+    {
+        using NpgsqlCommand cmd = new(ChatSql.GetRoomMember, session.Connection, session.Transaction);
+        _ = cmd.Parameters.AddWithValue(organizationId.Value);
+        _ = cmd.Parameters.AddWithValue(roomId.Value);
+        _ = cmd.Parameters.AddWithValue(memberId.Value);
+
+        NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        await using (reader.ConfigureAwait(false))
+        {
+            if (!await reader.ReadAsync(ct).ConfigureAwait(false))
+            {
+                return null;
+            }
+
+            return await ChatDataReaderMapper.ReadRoomMemberAsync(reader, ct).ConfigureAwait(false);
+        }
+    }
+
+    internal static async Task<IReadOnlyList<RoomMemberRecord>> ListRoomMembersCoreAsync(
+        OrganizationDbSession session,
+        OrganizationId organizationId,
+        RoomId roomId,
+        CancellationToken ct)
+    {
+        using NpgsqlCommand cmd = new(ChatSql.ListRoomMembers, session.Connection, session.Transaction);
+        _ = cmd.Parameters.AddWithValue(organizationId.Value);
+        _ = cmd.Parameters.AddWithValue(roomId.Value);
+
+        List<RoomMemberRecord> members = [];
+        NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        await using (reader.ConfigureAwait(false))
+        {
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            {
+                members.Add(await ChatDataReaderMapper.ReadRoomMemberAsync(reader, ct).ConfigureAwait(false));
+            }
+        }
+
+        return members;
+    }
+
+    internal static async Task<IReadOnlyList<MessageRecord>> AttachMentionsAsync(
+        OrganizationDbSession session,
+        OrganizationId organizationId,
+        RoomId roomId,
+        List<MessageRecord> messages,
+        CancellationToken ct)
+    {
+        if (messages.Count == 0)
+        {
+            return messages;
+        }
+
+        long[] seqs = new long[messages.Count];
+        for (int i = 0; i < messages.Count; i++)
+        {
+            seqs[i] = messages[i].RoomSeq;
+        }
+
+        Dictionary<long, List<MemberId>> mentionsBySeq = [];
+        using (NpgsqlCommand cmd = new(ChatSql.ListMessageMentionsForSeqs, session.Connection, session.Transaction))
+        {
+            _ = cmd.Parameters.AddWithValue(organizationId.Value);
+            _ = cmd.Parameters.AddWithValue(roomId.Value);
+            NpgsqlParameter seqsParam = new()
+            {
+                Value = seqs,
+                NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint,
+            };
+            _ = cmd.Parameters.Add(seqsParam);
+
+            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    long seq = reader.GetInt64(0);
+                    MemberId memberId = new(reader.GetGuid(1));
+                    if (!mentionsBySeq.TryGetValue(seq, out List<MemberId>? list))
+                    {
+                        list = [];
+                        mentionsBySeq[seq] = list;
+                    }
+
+                    list.Add(memberId);
+                }
+            }
+        }
+
+        if (mentionsBySeq.Count == 0)
+        {
+            return messages;
+        }
+
+        for (int i = 0; i < messages.Count; i++)
+        {
+            MessageRecord m = messages[i];
+            if (m.RecalledAt is null && mentionsBySeq.TryGetValue(m.RoomSeq, out List<MemberId>? list))
+            {
+                messages[i] = m with { MentionIds = list };
+            }
+        }
+
+        return messages;
+    }
+
+    /// <summary>Removes <paramref name="memberId"/> from <paramref name="roomId"/> and decrements the member count in one transaction.</summary>
+    internal static async Task<bool> RemoveRoomMemberAsync(
+        NpgsqlDataSource dataSource,
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId memberId,
+        CancellationToken ct)
+    {
+        OrganizationDbSession session = await OrganizationDbSession
+            .OpenAsync(dataSource, organizationId, ct)
+            .ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            _ = await LockRoomForMembershipChangeAsync(session, organizationId, roomId, ct).ConfigureAwait(false);
+
+            bool deleted;
+            using (NpgsqlCommand delCmd = new(ChatSql.DeleteRoomMember, session.Connection, session.Transaction))
+            {
+                _ = delCmd.Parameters.AddWithValue(organizationId.Value);
+                _ = delCmd.Parameters.AddWithValue(roomId.Value);
+                _ = delCmd.Parameters.AddWithValue(memberId.Value);
+
+                object? result = await delCmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
+                deleted = result is not null;
+            }
+
+            if (deleted)
+            {
+                using NpgsqlCommand decCmd = new(ChatSql.DecrementRoomMemberCount, session.Connection, session.Transaction);
+                _ = decCmd.Parameters.AddWithValue(organizationId.Value);
+                _ = decCmd.Parameters.AddWithValue(roomId.Value);
+                _ = await decCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            await session.CommitAsync(ct).ConfigureAwait(false);
+            return deleted;
+        }
+    }
+}

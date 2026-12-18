@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Chat;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
 using Nx.Domain.Chat;
@@ -21,24 +22,24 @@ namespace Nx.Application.Chat;
 public sealed class RoomBoardService : IRoomBoardService
 {
     private readonly IRoomStore _roomStore;
-    private readonly IRoomManagementStore _managementStore;
+    private readonly IRoomBoardStore _boardStore;
     private readonly IMemberDirectoryReader _memberDirectory;
     private readonly TimeProvider _time;
 
     /// <summary>Initializes a new <see cref="RoomBoardService"/>.</summary>
     public RoomBoardService(
         IRoomStore roomStore,
-        IRoomManagementStore managementStore,
+        IRoomBoardStore boardStore,
         IMemberDirectoryReader memberDirectory,
         TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(roomStore);
-        ArgumentNullException.ThrowIfNull(managementStore);
+        ArgumentNullException.ThrowIfNull(boardStore);
         ArgumentNullException.ThrowIfNull(memberDirectory);
         ArgumentNullException.ThrowIfNull(time);
 
         _roomStore = roomStore;
-        _managementStore = managementStore;
+        _boardStore = boardStore;
         _memberDirectory = memberDirectory;
         _time = time;
     }
@@ -57,7 +58,7 @@ public sealed class RoomBoardService : IRoomBoardService
             return (access.Status, []);
         }
 
-        IReadOnlyList<RoomBoardItemRecord> items = await _managementStore
+        IReadOnlyList<RoomBoardItemRecord> items = await _boardStore
             .ListRoomBoardItemsAsync(context.OrganizationId, roomId, ct)
             .ConfigureAwait(false);
 
@@ -111,7 +112,7 @@ public sealed class RoomBoardService : IRoomBoardService
             UpdatedAt = now,
         };
 
-        RoomBoardItemRecord? saved = await _managementStore.UpsertRoomBoardItemAsync(context.OrganizationId, record, ct).ConfigureAwait(false);
+        RoomBoardItemRecord? saved = await _boardStore.UpsertRoomBoardItemAsync(context.OrganizationId, record, ct).ConfigureAwait(false);
         return saved is null ? (OpStatus.NotFound, null) : (OpStatus.Ok, saved);
     }
 
@@ -140,7 +141,7 @@ public sealed class RoomBoardService : IRoomBoardService
             return OpStatus.Forbidden;
         }
 
-        bool deleted = await _managementStore.DeleteRoomBoardItemAsync(context.OrganizationId, roomId, itemId, ct).ConfigureAwait(false);
+        bool deleted = await _boardStore.DeleteRoomBoardItemAsync(context.OrganizationId, roomId, itemId, ct).ConfigureAwait(false);
         return deleted ? OpStatus.Ok : OpStatus.NotFound;
     }
 }
