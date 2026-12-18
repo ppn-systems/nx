@@ -54,34 +54,32 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
             states[i] = (short)query.States[i];
         }
 
-        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
             bool byWaiting = query.Sort == ConversationSort.WaitingLongest;
-            using NpgsqlCommand cmd = new(
-                byWaiting ? InboxQuerySql.QueryByWaiting : InboxQuerySql.QueryByLastMessage,
-                session.Connection,
-                session.Transaction);
-            Add(cmd, organizationId.Value);                     // $1
-            Add(cmd, memberId.Value);                           // $2
-            Add(cmd, applyVisibility);                          // $3
-            Add(cmd, accounts);                                 // $4
-            Add(cmd, states);                                   // $5
-            Add(cmd, (short)query.Assignee);                    // $6
-            Add(cmd, query.AssigneeMemberId);                   // $7
-            Add(cmd, (Guid[])[.. query.TagIds]);                // $8
-            Add(cmd, query.TagMatchAll);                        // $9
-            Add(cmd, query.UnreadOnly);                         // $10
-            Add(cmd, (short)query.Reply);                       // $11
-            Add(cmd, (short)query.Phone);                       // $12
-            Add(cmd, query.From);                               // $13
-            Add(cmd, query.To);                                 // $14
-            Add(cmd, query.Text);                               // $15
-            Add(cmd, cursorSortKeyUnixMs);                      // $16
-            Add(cmd, cursorConversationId);                     // $17
-            Add(cmd, limit + 1);                                // $18
+            NpgsqlBatchCommand first = session.CreateFirstCommand(
+                byWaiting ? InboxQuerySql.QueryByWaiting : InboxQuerySql.QueryByLastMessage);
+            Add(first, organizationId.Value);                     // $1
+            Add(first, memberId.Value);                           // $2
+            Add(first, applyVisibility);                          // $3
+            Add(first, accounts);                                 // $4
+            Add(first, states);                                   // $5
+            Add(first, (short)query.Assignee);                    // $6
+            Add(first, query.AssigneeMemberId);                   // $7
+            Add(first, (Guid[])[.. query.TagIds]);                // $8
+            Add(first, query.TagMatchAll);                        // $9
+            Add(first, query.UnreadOnly);                         // $10
+            Add(first, (short)query.Reply);                       // $11
+            Add(first, (short)query.Phone);                       // $12
+            Add(first, query.From);                               // $13
+            Add(first, query.To);                                 // $14
+            Add(first, query.Text);                               // $15
+            Add(first, cursorSortKeyUnixMs);                      // $16
+            Add(first, cursorConversationId);                     // $17
+            Add(first, limit + 1);                                // $18
 
-            List<ConversationSummary> rows = await ReadRowsAsync(cmd, ct).ConfigureAwait(false);
+            List<ConversationSummary> rows = await ReadRowsAsync(session, ct).ConfigureAwait(false);
             bool hasMore = rows.Count > limit;
             if (hasMore)
             {
@@ -105,14 +103,14 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
             return [];
         }
 
-        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(InboxQuerySql.GetRows, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, memberId.Value);
-            Add(cmd, (Guid[])[.. conversationIds]);
-            return await ReadRowsAsync(cmd, ct).ConfigureAwait(false);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(InboxQuerySql.GetRows);
+            Add(first, organizationId.Value);
+            Add(first, memberId.Value);
+            Add(first, (Guid[])[.. conversationIds]);
+            return await ReadRowsAsync(session, ct).ConfigureAwait(false);
         }
     }
 
@@ -173,16 +171,16 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
             return [];
         }
 
-        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(InboxQuerySql.BulkMarkRead, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, (Guid[])[.. conversationIds]);
-            Add(cmd, memberId.Value);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(InboxQuerySql.BulkMarkRead);
+            Add(first, organizationId.Value);
+            Add(first, (Guid[])[.. conversationIds]);
+            Add(first, memberId.Value);
 
             List<Guid> changed = [];
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
                 while (await reader.ReadAsync(ct).ConfigureAwait(false))
@@ -196,10 +194,10 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
         }
     }
 
-    private static async Task<List<ConversationSummary>> ReadRowsAsync(NpgsqlCommand cmd, CancellationToken ct)
+    private static async Task<List<ConversationSummary>> ReadRowsAsync(OrganizationDbSession session, CancellationToken ct)
     {
         List<ConversationSummary> rows = [];
-        NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
         await using (reader.ConfigureAwait(false))
         {
             while (await reader.ReadAsync(ct).ConfigureAwait(false))
@@ -308,5 +306,8 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
     }
 
     private static void Add(NpgsqlCommand cmd, object? value)
+        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
+
+    private static void Add(NpgsqlBatchCommand cmd, object? value)
         => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }

@@ -35,15 +35,15 @@ public sealed class PostgresContactAvatarStore : IContactAvatarStore
     {
         ArgumentException.ThrowIfNullOrEmpty(providerUserId);
 
-        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(OmnichannelSql.GetContactAvatarState, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, channelAccountId);
-            Add(cmd, providerUserId);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.GetContactAvatarState);
+            Add(first, organizationId.Value);
+            Add(first, channelAccountId);
+            Add(first, providerUserId);
 
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
                 if (!await reader.ReadAsync(ct).ConfigureAwait(false))
@@ -67,20 +67,20 @@ public sealed class PostgresContactAvatarStore : IContactAvatarStore
     {
         ArgumentException.ThrowIfNullOrEmpty(sourceHash);
 
-        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(OmnichannelSql.SetContactAvatar, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, contactId);
-            Add(cmd, objectId);
-            Add(cmd, sourceHash);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.SetContactAvatar);
+            Add(first, organizationId.Value);
+            Add(first, contactId);
+            Add(first, objectId);
+            Add(first, sourceHash);
 
-            bool updated = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is not null;
+            bool updated = await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false) is not null;
             await session.CommitAsync(ct).ConfigureAwait(false);
             return updated;
         }
     }
-    private static void Add(NpgsqlCommand cmd, object? value)
+    private static void Add(NpgsqlBatchCommand cmd, object? value)
         => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }

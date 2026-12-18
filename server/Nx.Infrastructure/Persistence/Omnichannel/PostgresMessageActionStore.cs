@@ -75,23 +75,21 @@ public sealed class PostgresMessageActionStore : IMessageActionStore
         CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
             Guid jobId = Guid.CreateVersion7();
             object? inserted;
-            using (NpgsqlCommand cmd = new(OmnichannelSql.InsertReactionJob, session.Connection, session.Transaction))
-            {
-                Add(cmd, organizationId.Value);
-                Add(cmd, conversationId);
-                Add(cmd, jobId);
-                Add(cmd, now.ToUniversalTime());
-                Add(cmd, requestedByMemberId.Value);
-                Add(cmd, messageId);
-                Add(cmd, (short)reaction);
-                inserted = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
-            }
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.InsertReactionJob);
+            Add(first, organizationId.Value);
+            Add(first, conversationId);
+            Add(first, jobId);
+            Add(first, now.ToUniversalTime());
+            Add(first, requestedByMemberId.Value);
+            Add(first, messageId);
+            Add(first, (short)reaction);
+            inserted = await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false);
 
             await session.CommitAsync(ct).ConfigureAwait(false);
             return inserted is Guid ? new EnqueueActionResult(true, jobId) : null;
@@ -102,15 +100,15 @@ public sealed class PostgresMessageActionStore : IMessageActionStore
     public async Task<ActionDispatch?> GetActionDispatchAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(OmnichannelSql.GetActionDispatch, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, jobId);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.GetActionDispatch);
+            Add(first, organizationId.Value);
+            Add(first, jobId);
 
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
                 if (!await reader.ReadAsync(ct).ConfigureAwait(false))
@@ -151,5 +149,8 @@ public sealed class PostgresMessageActionStore : IMessageActionStore
         return await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is not null;
     }
     private static void Add(NpgsqlCommand cmd, object? value)
+        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
+
+    private static void Add(NpgsqlBatchCommand cmd, object? value)
         => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }

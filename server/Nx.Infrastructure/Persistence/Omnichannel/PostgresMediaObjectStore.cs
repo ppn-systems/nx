@@ -32,14 +32,14 @@ public sealed class PostgresMediaObjectStore : IMediaObjectStore
     /// <inheritdoc />
     public async Task<StorageObjectRecord?> GetMediaObjectAsync(OrganizationId organizationId, Guid objectId, CancellationToken ct = default)
     {
-        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(OmnichannelSql.GetMediaObject, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, objectId);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.GetMediaObject);
+            Add(first, organizationId.Value);
+            Add(first, objectId);
 
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
                 if (!await reader.ReadAsync(ct).ConfigureAwait(false))
@@ -81,20 +81,20 @@ public sealed class PostgresMediaObjectStore : IMediaObjectStore
             throw new ArgumentException("Only OmniMedia objects can be inserted without an uploader.", nameof(record));
         }
 
-        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(OmnichannelSql.InsertOmniMediaObject, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, record.Id.Value);
-            Add(cmd, record.ObjectKey);
-            Add(cmd, record.OriginalFileName);
-            Add(cmd, record.ContentType);
-            Add(cmd, record.SizeBytes);
-            Add(cmd, record.ImageWidth);
-            Add(cmd, record.ImageHeight);
-            Add(cmd, record.CreatedAt);
-            _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.InsertOmniMediaObject);
+            Add(first, organizationId.Value);
+            Add(first, record.Id.Value);
+            Add(first, record.ObjectKey);
+            Add(first, record.OriginalFileName);
+            Add(first, record.ContentType);
+            Add(first, record.SizeBytes);
+            Add(first, record.ImageWidth);
+            Add(first, record.ImageHeight);
+            Add(first, record.CreatedAt);
+            _ = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
         }
     }
@@ -102,14 +102,14 @@ public sealed class PostgresMediaObjectStore : IMediaObjectStore
     /// <inheritdoc />
     public async Task<OutboundAttachment?> GetOutboundAttachmentAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default)
     {
-        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(OmnichannelSql.GetOutboundAttachment, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, jobId);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.GetOutboundAttachment);
+            Add(first, organizationId.Value);
+            Add(first, jobId);
 
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
                 return await reader.ReadAsync(ct).ConfigureAwait(false)
@@ -122,15 +122,15 @@ public sealed class PostgresMediaObjectStore : IMediaObjectStore
     /// <inheritdoc />
     public async Task<IReadOnlyList<MediaReference>> ListMediaReferencesAsync(OrganizationId organizationId, Guid objectId, CancellationToken ct = default)
     {
-        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(OmnichannelSql.ListMediaReferences, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, objectId);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.ListMediaReferences);
+            Add(first, organizationId.Value);
+            Add(first, objectId);
 
             List<MediaReference> rows = [];
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
                 while (await reader.ReadAsync(ct).ConfigureAwait(false))
@@ -144,6 +144,6 @@ public sealed class PostgresMediaObjectStore : IMediaObjectStore
             return rows;
         }
     }
-    private static void Add(NpgsqlCommand cmd, object? value)
+    private static void Add(NpgsqlBatchCommand cmd, object? value)
         => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }

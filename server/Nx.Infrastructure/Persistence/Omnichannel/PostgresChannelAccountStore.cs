@@ -41,19 +41,17 @@ public sealed class PostgresChannelAccountStore : IChannelAccountStore
         ArgumentNullException.ThrowIfNull(account);
 
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, account.OrganizationId, ct)
+            .OpenDeferredAsync(_dataSource, account.OrganizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
             DateTimeOffset now = _timeProvider.GetUtcNow();
 
-            using (NpgsqlCommand registry = new(OmnichannelSql.InsertRegistryRow, session.Connection, session.Transaction))
-            {
-                Add(registry, account.Id);
-                Add(registry, account.OrganizationId.Value);
-                Add(registry, (short)account.Kind);
-                _ = await registry.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-            }
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.InsertRegistryRow);
+            Add(first, account.Id);
+            Add(first, account.OrganizationId.Value);
+            Add(first, (short)account.Kind);
+            _ = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
 
             ChannelAccountRecord saved;
             using (NpgsqlCommand cmd = new(OmnichannelSql.UpsertChannelAccount, session.Connection, session.Transaction))
@@ -89,15 +87,15 @@ public sealed class PostgresChannelAccountStore : IChannelAccountStore
         CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(OmnichannelSql.GetChannelAccount, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, channelAccountId);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.GetChannelAccount);
+            Add(first, organizationId.Value);
+            Add(first, channelAccountId);
 
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
                 return await reader.ReadAsync(ct).ConfigureAwait(false)
@@ -115,16 +113,16 @@ public sealed class PostgresChannelAccountStore : IChannelAccountStore
         CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(OmnichannelSql.FindChannelAccountByExternalUid, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, (short)kind);
-            Add(cmd, externalAccountUid);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.FindChannelAccountByExternalUid);
+            Add(first, organizationId.Value);
+            Add(first, (short)kind);
+            Add(first, externalAccountUid);
 
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
                 return await reader.ReadAsync(ct).ConfigureAwait(false)
@@ -140,15 +138,15 @@ public sealed class PostgresChannelAccountStore : IChannelAccountStore
         CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(OmnichannelSql.ListChannelAccounts, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.ListChannelAccounts);
+            Add(first, organizationId.Value);
 
             List<ChannelAccountRecord> rows = [];
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
                 while (await reader.ReadAsync(ct).ConfigureAwait(false))
@@ -172,16 +170,16 @@ public sealed class PostgresChannelAccountStore : IChannelAccountStore
         ArgumentNullException.ThrowIfNull(reason);
 
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(OmnichannelSql.SetChannelAccountState, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, channelAccountId);
-            Add(cmd, (short)state);
-            Add(cmd, reason);
-            _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.SetChannelAccountState);
+            Add(first, organizationId.Value);
+            Add(first, channelAccountId);
+            Add(first, (short)state);
+            Add(first, reason);
+            _ = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
         }
     }
@@ -200,17 +198,17 @@ public sealed class PostgresChannelAccountStore : IChannelAccountStore
         ArgumentException.ThrowIfNullOrWhiteSpace(displayName);
 
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(OmnichannelSql.SaveSessionMaterial, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, channelAccountId);
-            Add(cmd, encryptedMaterial);
-            Add(cmd, externalAccountUid);
-            Add(cmd, displayName);
-            _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.SaveSessionMaterial);
+            Add(first, organizationId.Value);
+            Add(first, channelAccountId);
+            Add(first, encryptedMaterial);
+            Add(first, externalAccountUid);
+            Add(first, displayName);
+            _ = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
         }
     }
@@ -290,18 +288,21 @@ public sealed class PostgresChannelAccountStore : IChannelAccountStore
         CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(OmnichannelSql.GetSessionMaterial, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, channelAccountId);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.GetSessionMaterial);
+            Add(first, organizationId.Value);
+            Add(first, channelAccountId);
 
-            object? scalar = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
+            object? scalar = await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false);
             return scalar as byte[];
         }
     }
     private static void Add(NpgsqlCommand cmd, object? value)
+        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
+
+    private static void Add(NpgsqlBatchCommand cmd, object? value)
         => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }

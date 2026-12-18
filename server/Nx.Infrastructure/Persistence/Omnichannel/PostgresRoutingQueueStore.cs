@@ -36,16 +36,16 @@ public sealed class PostgresRoutingQueueStore : IRoutingQueueStore
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
 
-        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(RoutingSql.ListQueuedConversations, session.Connection, session.Transaction);
-            RoutingSessionQueries.Add(cmd, organizationId.Value);
-            RoutingSessionQueries.Add(cmd, channelAccountId);
-            RoutingSessionQueries.Add(cmd, limit);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(RoutingSql.ListQueuedConversations);
+            RoutingSessionQueries.Add(first, organizationId.Value);
+            RoutingSessionQueries.Add(first, channelAccountId);
+            RoutingSessionQueries.Add(first, limit);
 
             List<QueuedConversation> rows = [];
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
                 while (await reader.ReadAsync(ct).ConfigureAwait(false))
@@ -64,14 +64,14 @@ public sealed class PostgresRoutingQueueStore : IRoutingQueueStore
     /// <inheritdoc />
     public async Task<IReadOnlyList<Guid>> ListAutoRoutedAccountsAsync(OrganizationId organizationId, CancellationToken ct = default)
     {
-        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(RoutingSql.ListAutoRoutedAccounts, session.Connection, session.Transaction);
-            RoutingSessionQueries.Add(cmd, organizationId.Value);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(RoutingSql.ListAutoRoutedAccounts);
+            RoutingSessionQueries.Add(first, organizationId.Value);
 
             List<Guid> rows = [];
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
                 while (await reader.ReadAsync(ct).ConfigureAwait(false))
@@ -93,16 +93,16 @@ public sealed class PostgresRoutingQueueStore : IRoutingQueueStore
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
 
-        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(RoutingSql.ListEscalationCandidates, session.Connection, session.Transaction);
-            RoutingSessionQueries.Add(cmd, organizationId.Value);
-            RoutingSessionQueries.Add(cmd, now.ToUniversalTime());
-            RoutingSessionQueries.Add(cmd, limit);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(RoutingSql.ListEscalationCandidates);
+            RoutingSessionQueries.Add(first, organizationId.Value);
+            RoutingSessionQueries.Add(first, now.ToUniversalTime());
+            RoutingSessionQueries.Add(first, limit);
 
             List<EscalationCandidate> rows = [];
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
                 while (await reader.ReadAsync(ct).ConfigureAwait(false))

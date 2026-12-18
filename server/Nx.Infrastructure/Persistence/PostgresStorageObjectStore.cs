@@ -34,24 +34,24 @@ public sealed class PostgresStorageObjectStore : IStorageObjectStore
     {
         ArgumentNullException.ThrowIfNull(record);
 
-        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(StorageSql.InsertPendingObject, db.Connection, db.Transaction);
-            _ = cmd.Parameters.AddWithValue(organizationId.Value);
-            _ = cmd.Parameters.AddWithValue(record.Id.Value);
-            _ = cmd.Parameters.AddWithValue(record.UploaderId.Value);
-            _ = cmd.Parameters.AddWithValue(record.RoomId is { } r ? r.Value : DBNull.Value);
-            _ = cmd.Parameters.AddWithValue((short)record.Purpose);
-            _ = cmd.Parameters.AddWithValue(record.ObjectKey);
-            _ = cmd.Parameters.AddWithValue(record.OriginalFileName);
-            _ = cmd.Parameters.AddWithValue(record.ContentType);
-            _ = cmd.Parameters.AddWithValue(record.SizeBytes);
-            _ = cmd.Parameters.AddWithValue(record.ImageWidth);
-            _ = cmd.Parameters.AddWithValue(record.ImageHeight);
-            _ = cmd.Parameters.AddWithValue((short)record.Status);
-            _ = cmd.Parameters.AddWithValue(record.CreatedAt);
-            _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            NpgsqlBatchCommand first = db.CreateFirstCommand(StorageSql.InsertPendingObject);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(record.Id.Value);
+            _ = first.Parameters.AddWithValue(record.UploaderId.Value);
+            _ = first.Parameters.AddWithValue(record.RoomId is { } r ? r.Value : DBNull.Value);
+            _ = first.Parameters.AddWithValue((short)record.Purpose);
+            _ = first.Parameters.AddWithValue(record.ObjectKey);
+            _ = first.Parameters.AddWithValue(record.OriginalFileName);
+            _ = first.Parameters.AddWithValue(record.ContentType);
+            _ = first.Parameters.AddWithValue(record.SizeBytes);
+            _ = first.Parameters.AddWithValue(record.ImageWidth);
+            _ = first.Parameters.AddWithValue(record.ImageHeight);
+            _ = first.Parameters.AddWithValue((short)record.Status);
+            _ = first.Parameters.AddWithValue(record.CreatedAt);
+            _ = await db.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
             await db.CommitAsync(ct).ConfigureAwait(false);
         }
     }
@@ -62,14 +62,14 @@ public sealed class PostgresStorageObjectStore : IStorageObjectStore
         StorageObjectId objectId,
         CancellationToken ct = default)
     {
-        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(StorageSql.GetObjectById, db.Connection, db.Transaction);
-            _ = cmd.Parameters.AddWithValue(organizationId.Value);
-            _ = cmd.Parameters.AddWithValue(objectId.Value);
+            NpgsqlBatchCommand first = db.CreateFirstCommand(StorageSql.GetObjectById);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(objectId.Value);
 
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            NpgsqlDataReader reader = await db.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
                 if (!await reader.ReadAsync(ct).ConfigureAwait(false))
@@ -116,16 +116,16 @@ public sealed class PostgresStorageObjectStore : IStorageObjectStore
         DateTimeOffset committedAtUtc,
         CancellationToken ct = default)
     {
-        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(StorageSql.CommitPendingObject, db.Connection, db.Transaction);
-            _ = cmd.Parameters.AddWithValue(organizationId.Value);
-            _ = cmd.Parameters.AddWithValue(objectId.Value);
-            _ = cmd.Parameters.AddWithValue(uploaderId.Value);
-            _ = cmd.Parameters.AddWithValue(committedAtUtc);
+            NpgsqlBatchCommand first = db.CreateFirstCommand(StorageSql.CommitPendingObject);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(objectId.Value);
+            _ = first.Parameters.AddWithValue(uploaderId.Value);
+            _ = first.Parameters.AddWithValue(committedAtUtc);
 
-            object? scalar = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
+            object? scalar = await db.ExecuteFirstScalarAsync(ct).ConfigureAwait(false);
             await db.CommitAsync(ct).ConfigureAwait(false);
             return scalar is not null;
         }

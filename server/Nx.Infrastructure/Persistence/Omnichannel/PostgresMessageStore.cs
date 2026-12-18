@@ -34,15 +34,15 @@ public sealed class PostgresMessageStore : IMessageStore
         CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(OmnichannelSql.GetMessage, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, messageId);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.GetMessage);
+            Add(first, organizationId.Value);
+            Add(first, messageId);
 
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
                 return await reader.ReadAsync(ct).ConfigureAwait(false)
@@ -63,18 +63,18 @@ public sealed class PostgresMessageStore : IMessageStore
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
 
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(OmnichannelSql.GetConversationMessages, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, conversationId);
-            Add(cmd, afterSeq);
-            Add(cmd, limit);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.GetConversationMessages);
+            Add(first, organizationId.Value);
+            Add(first, conversationId);
+            Add(first, afterSeq);
+            Add(first, limit);
 
             List<ChannelMessageRecord> rows = [];
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
                 while (await reader.ReadAsync(ct).ConfigureAwait(false))
@@ -95,16 +95,16 @@ public sealed class PostgresMessageStore : IMessageStore
         CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(OmnichannelSql.GetMessageBySeq, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, conversationId);
-            Add(cmd, seq);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.GetMessageBySeq);
+            Add(first, organizationId.Value);
+            Add(first, conversationId);
+            Add(first, seq);
 
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
                 return await reader.ReadAsync(ct).ConfigureAwait(false)
@@ -123,18 +123,18 @@ public sealed class PostgresMessageStore : IMessageStore
         CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_dataSource, organizationId, ct)
+            .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(OmnichannelSql.GetLatestInboundProviderMessageId, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, conversationId);
-            Add(cmd, afterSeq);
-            Add(cmd, upToSeq);
-            return await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) as string;
+            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.GetLatestInboundProviderMessageId);
+            Add(first, organizationId.Value);
+            Add(first, conversationId);
+            Add(first, afterSeq);
+            Add(first, upToSeq);
+            return await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false) as string;
         }
     }
-    private static void Add(NpgsqlCommand cmd, object? value)
+    private static void Add(NpgsqlBatchCommand cmd, object? value)
         => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }

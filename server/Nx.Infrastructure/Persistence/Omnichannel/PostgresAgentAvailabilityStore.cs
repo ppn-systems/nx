@@ -33,13 +33,13 @@ public sealed class PostgresAgentAvailabilityStore : IAgentAvailabilityStore
     /// <inheritdoc />
     public async Task<AgentAvailability> GetAvailabilityAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
     {
-        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(RoutingSql.GetAvailability, session.Connection, session.Transaction);
-            RoutingSessionQueries.Add(cmd, organizationId.Value);
-            RoutingSessionQueries.Add(cmd, memberId.Value);
-            object? scalar = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(RoutingSql.GetAvailability);
+            RoutingSessionQueries.Add(first, organizationId.Value);
+            RoutingSessionQueries.Add(first, memberId.Value);
+            object? scalar = await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false);
             return scalar is short value ? (AgentAvailability)value : AgentAvailability.Available;
         }
     }
@@ -71,14 +71,14 @@ public sealed class PostgresAgentAvailabilityStore : IAgentAvailabilityStore
     /// <inheritdoc />
     public async Task<IReadOnlyList<AgentStatus>> ListAvailabilityAsync(OrganizationId organizationId, CancellationToken ct = default)
     {
-        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(RoutingSql.ListAvailability, session.Connection, session.Transaction);
-            RoutingSessionQueries.Add(cmd, organizationId.Value);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(RoutingSql.ListAvailability);
+            RoutingSessionQueries.Add(first, organizationId.Value);
 
             List<AgentStatus> rows = [];
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
                 while (await reader.ReadAsync(ct).ConfigureAwait(false))
