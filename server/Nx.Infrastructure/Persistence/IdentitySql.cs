@@ -171,7 +171,7 @@ internal static class IdentitySql
         """;
 
     public const string UpsertCustomOrganizationRole =
-        """
+        $"""
         INSERT INTO organization_role (
             organization_id, id, slug, display_name, priority, authority_tier, is_system, permissions, inherits, created_at)
         VALUES ($1, $2, $3, $4, $5, $6, false, $7, $8, $9)

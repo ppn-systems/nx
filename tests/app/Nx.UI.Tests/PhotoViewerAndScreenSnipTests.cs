@@ -175,7 +175,7 @@ public sealed partial class PhotoViewerAndScreenSnipTests
     [Fact]
     public async Task HeadlessPhotoViewerAndScreenSnipOverlay_CropRegion_Annotations_AndChooseServerWideLayout()
     {
-        using HeadlessUnitTestSession session = HeadlessUnitTestSession.StartNew(typeof(HeadlessTestApp));
+        HeadlessUnitTestSession session = SharedHeadlessSession.Instance;
 
         _ = await session.Dispatch(
             async () =>
@@ -311,7 +311,7 @@ public sealed partial class PhotoViewerAndScreenSnipTests
     [Fact]
     public async Task OfficialZaloAndFacebookLogos_AreCropped256Square_AndRenderInOmnichannelBadges()
     {
-        using HeadlessUnitTestSession session = HeadlessUnitTestSession.StartNew(typeof(HeadlessTestApp));
+        HeadlessUnitTestSession session = SharedHeadlessSession.Instance;
 
         _ = await session.Dispatch(
             async () =>
