@@ -197,7 +197,11 @@ public sealed class FriendRequestRaceIntegrationTests : IAsyncLifetime
         foreach (MemberId sender in new[] { s.Carol, dave2, ivy2 })
         {
             await _db.ExecAdminAsync(RequestInsertSql(s.Org, sender, s.Alice)).ConfigureAwait(true);
-            await _db.ExecAdminAsync(RequestInsertSql(s.Org, s.Alice, sender)).ConfigureAwait(true);
+        }
+
+        foreach (MemberId recipient in new[] { s.Bob, dave, ivy })
+        {
+            await _db.ExecAdminAsync(RequestInsertSql(s.Org, s.Alice, recipient)).ConfigureAwait(true);
         }
 
         IReadOnlyList<FriendContactRecord> friends = await s.Store.ListFriendsAsync(s.Org, s.Alice).ConfigureAwait(true);
@@ -206,7 +210,7 @@ public sealed class FriendRequestRaceIntegrationTests : IAsyncLifetime
 
         Assert.Equal(s.Bob, Assert.Single(friends).MemberId);
         Assert.Equal(s.Carol, Assert.Single(incoming).PeerMemberId);
-        Assert.Equal(s.Carol, Assert.Single(outgoing).PeerMemberId);
+        Assert.Equal(s.Bob, Assert.Single(outgoing).PeerMemberId);
 
         (OrganizationId orgB, List<MemberId> membersB) = await _db.SeedOrganizationAsync("frb", 1).ConfigureAwait(true);
         Assert.Empty(await s.Store.ListFriendsAsync(orgB, s.Alice).ConfigureAwait(true));
