@@ -16,6 +16,7 @@
         <PackageReference Include="Nalix.Network" />
         <PackageReference Include="Nalix.Runtime" />
         <PackageReference Include="Nalix.SDK" />
+        <PackageReference Include="NSubstitute" />
         <PackageReference Include="Testcontainers.PostgreSql" />
         <PackageReference Include="xunit" />
         <PackageReference Include="xunit.runner.visualstudio" />
