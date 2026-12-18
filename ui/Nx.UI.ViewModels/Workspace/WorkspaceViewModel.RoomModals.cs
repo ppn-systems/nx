@@ -495,6 +495,7 @@ public sealed partial class WorkspaceViewModel
         if (!string.IsNullOrWhiteSpace(savedPath))
         {
             _cache.SetSavedAttachmentPath(messageId, savedPath);
+            _ = _session.SetSavedAttachmentPathAsync(messageId, savedPath, CancellationToken.None);
         }
 
         return savedPath;
@@ -521,6 +522,7 @@ public sealed partial class WorkspaceViewModel
         if (!string.IsNullOrWhiteSpace(savedPath))
         {
             _cache.SetSavedAttachmentPath(messageId, savedPath);
+            _ = _session.SetSavedAttachmentPathAsync(messageId, savedPath, CancellationToken.None);
         }
 
         return savedPath;

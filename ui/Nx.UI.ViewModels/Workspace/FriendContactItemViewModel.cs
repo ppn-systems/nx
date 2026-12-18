@@ -67,7 +67,8 @@ public sealed partial class FriendContactItemViewModel : ObservableObject
     public int ColorIndex { get; }
 
     /// <summary>Cached avatar image bytes.</summary>
-    public byte[]? AvatarBytes { get; }
+    [ObservableProperty]
+    public partial byte[]? AvatarBytes { get; set; }
 
     /// <summary>Opens a 1-1 direct chat with this friend.</summary>
     [RelayCommand(AllowConcurrentExecutions = false)]

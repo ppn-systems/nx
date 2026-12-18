@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.LocalStore;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
 
@@ -27,6 +28,7 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
     private readonly List<(Guid RoomId, bool IsTyping)> _typingHistory = [];
     private readonly List<(Guid RoomId, long UpToRoomSeq)> _markedReadHistory = [];
     private readonly List<ConversationLabelItem> _labels = [];
+    private readonly InMemoryLocalWorkspaceStore _localStore = new();
     private string _showcasePassword = string.Empty;
 
     private readonly Guid _meId = Guid.Parse("01930000-0000-7000-8000-000000000100");
@@ -626,7 +628,39 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
     }
 
     /// <inheritdoc />
-    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    public Task<IReadOnlyList<ConversationRoomItem>> LoadCachedRoomsAsync(CancellationToken ct = default)
+        => this.LoadRoomsAsync(ct);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<ChatMessageItem>> LoadCachedMessagesAsync(Guid roomId, CancellationToken ct = default)
+        => this.LoadMessagesAsync(roomId, ct);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<ConversationMemberItem>> LoadCachedMembersAsync(Guid roomId, CancellationToken ct = default)
+        => this.LoadMembersAsync(roomId, ct);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<ConversationLabelItem>> LoadCachedLabelsAsync(CancellationToken ct = default)
+        => this.LoadLabelsAsync(ct);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyDictionary<Guid, RoomDraftState>> LoadDraftsAsync(CancellationToken ct = default)
+        => _localStore.LoadDraftsAsync(ct);
+
+    /// <inheritdoc />
+    public Task SaveDraftAsync(Guid roomId, RoomDraftState? draft, CancellationToken ct = default)
+        => _localStore.SaveDraftAsync(roomId, draft, ct);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyDictionary<Guid, string>> LoadSavedAttachmentPathsAsync(CancellationToken ct = default)
+        => _localStore.LoadSavedAttachmentPathsAsync(ct);
+
+    /// <inheritdoc />
+    public Task SetSavedAttachmentPathAsync(Guid messageId, string localPath, CancellationToken ct = default)
+        => _localStore.SetSavedAttachmentPathAsync(messageId, localPath, ct);
+
+    /// <inheritdoc />
+    public ValueTask DisposeAsync() => _localStore.DisposeAsync();
 
     private void SeedShowcaseData(DateTimeOffset now)
     {

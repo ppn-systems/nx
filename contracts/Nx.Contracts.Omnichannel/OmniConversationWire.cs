@@ -71,4 +71,20 @@ public sealed partial class OmniConversationWire
     /// <summary>Latest inbound message time in Unix milliseconds, or <c>0</c>.</summary>
     [SerializeOrder(13)]
     public long LastInboundAtUnixMs { get; set; }
+
+    /// <summary>Tags applied to the conversation.</summary>
+    [SerializeOrder(14)]
+    public Guid[] TagIds { get; set; } = [];
+
+    /// <summary>Whether the contact has a phone number.</summary>
+    [SerializeOrder(15)]
+    public bool HasPhone { get; set; }
+
+    /// <summary>First unreplied inbound time in Unix milliseconds, or <c>0</c> when answered.</summary>
+    [SerializeOrder(16)]
+    public long WaitingSinceUnixMs { get; set; }
+
+    /// <summary>Latest outbound message time in Unix milliseconds, or <c>0</c>.</summary>
+    [SerializeOrder(17)]
+    public long LastOutboundAtUnixMs { get; set; }
 }

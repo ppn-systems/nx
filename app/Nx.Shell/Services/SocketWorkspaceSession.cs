@@ -11,6 +11,7 @@ using Nx.Socket.Abstractions;
 using Nx.Socket.Chat;
 using Nx.Socket.Identity;
 using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.LocalStore;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
@@ -22,10 +23,13 @@ namespace Nx.Shell.Services;
 /// </summary>
 public sealed partial class SocketWorkspaceSession : IWorkspaceSession
 {
+    private const int CachedMessageLimit = 200;
+
     private readonly ISocketSession _socket;
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
     private readonly WorkspaceObjectTransferService _objectTransfer;
+    private readonly ILocalWorkspaceStore _store;
     private readonly IDisposable _timelineSub;
     private readonly IDisposable _listSub;
     private readonly IDisposable _labelsSub;
@@ -38,7 +42,8 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession
         ISocketSession socket,
         LocalizationService? localization = null,
         TimeProvider? time = null,
-        SidecarStorageHttpClient? storageClient = null)
+        SidecarStorageHttpClient? storageClient = null,
+        ILocalWorkspaceStore? localStore = null)
     {
         ArgumentNullException.ThrowIfNull(account);
         ArgumentNullException.ThrowIfNull(socket);
@@ -47,6 +52,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession
         _socket = socket;
         _loc = localization ?? new LocalizationService();
         _time = time ?? TimeProvider.System;
+        _store = localStore ?? new InMemoryLocalWorkspaceStore(account.ScopeKey, _time);
         _objectTransfer = new WorkspaceObjectTransferService(
             socket,
             storageClient ?? new SidecarStorageHttpClient(account.ScopeKey));
@@ -72,20 +78,28 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession
     /// <inheritdoc />
     public async Task<IReadOnlyList<ConversationRoomItem>> LoadRoomsAsync(CancellationToken ct = default)
     {
-        SyncRoomsOutcome outcome = await _socket.SyncRoomsAsync(ct).ConfigureAwait(false);
-        if (!outcome.IsOk)
+        try
         {
-            return [];
-        }
+            SyncRoomsOutcome outcome = await _socket.SyncRoomsAsync(ct).ConfigureAwait(false);
+            if (!outcome.IsOk)
+            {
+                return await this.LoadCachedRoomsAsync(ct).ConfigureAwait(false);
+            }
 
-        DateTimeOffset nowUtc = _time.GetUtcNow();
-        List<ConversationRoomItem> rooms = new(outcome.Rooms.Count);
-        for (int i = 0; i < outcome.Rooms.Count; i++)
+            DateTimeOffset nowUtc = _time.GetUtcNow();
+            List<ConversationRoomItem> rooms = new(outcome.Rooms.Count);
+            for (int i = 0; i < outcome.Rooms.Count; i++)
+            {
+                rooms.Add(WorkspaceModelMapper.MapRoomSummary(outcome.Rooms[i], _loc, nowUtc));
+            }
+
+            await _store.ReplaceRoomsAsync(rooms, ct).ConfigureAwait(false);
+            return rooms;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            rooms.Add(WorkspaceModelMapper.MapRoomSummary(outcome.Rooms[i], _loc, nowUtc));
+            return await this.LoadCachedRoomsAsync(ct).ConfigureAwait(false);
         }
-
-        return rooms;
     }
 
     /// <inheritdoc />
@@ -99,44 +113,84 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession
     /// <inheritdoc />
     public async Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, CancellationToken ct = default)
     {
-        SyncRoomOutcome outcome = await _socket.SyncRoomAsync(roomId, sinceModSeq: 0, limit: 200, ct: ct).ConfigureAwait(false);
-        if (!outcome.IsOk)
+        try
         {
-            return [];
-        }
+            long since = await _store.GetHighestModSeqAsync(roomId, ct).ConfigureAwait(false);
+            SyncRoomOutcome outcome = await _socket
+                .SyncRoomAsync(roomId, sinceModSeq: since, limit: CachedMessageLimit, ct: ct)
+                .ConfigureAwait(false);
+            if (!outcome.IsOk)
+            {
+                return await this.LoadCachedMessagesAsync(roomId, ct).ConfigureAwait(false);
+            }
 
-        List<ChatMessageItem> items = new(outcome.Messages.Count);
-        for (int i = 0; i < outcome.Messages.Count; i++)
+            List<StoredMessage> stored = new(outcome.Messages.Count);
+            long maxModSeq = 0;
+            for (int i = 0; i < outcome.Messages.Count; i++)
+            {
+                ChatMessageSnapshot snapshot = outcome.Messages[i];
+                stored.Add(WorkspaceModelMapper.MapStoredMessage(
+                    snapshot,
+                    this.Account.MemberId,
+                    this.Account.DisplayName,
+                    _loc));
+                if (snapshot.ModSeq > maxModSeq)
+                {
+                    maxModSeq = snapshot.ModSeq;
+                }
+            }
+
+            if (outcome.Limited)
+            {
+                // More changes than one page: the server returned the newest page, so the local copy is replaced.
+                await _store.ReplaceRoomMessagesAsync(roomId, stored, ct).ConfigureAwait(false);
+            }
+            else if (stored.Count > 0)
+            {
+                await _store.UpsertMessagesAsync(roomId, stored, ct).ConfigureAwait(false);
+            }
+
+            if (stored.Count > 0)
+            {
+                // Cursor = max mod_seq actually received, never HeadSeq (hidden/expired rows would skip a gap).
+                await _store.SetHighestModSeqAsync(roomId, maxModSeq, ct).ConfigureAwait(false);
+            }
+
+            return await _store.LoadMessagesAsync(roomId, CachedMessageLimit, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            items.Add(WorkspaceModelMapper.MapMessage(
-                outcome.Messages[i],
-                this.Account.MemberId,
-                this.Account.DisplayName,
-                _loc));
+            return await this.LoadCachedMessagesAsync(roomId, ct).ConfigureAwait(false);
         }
-
-        return items;
     }
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<ConversationMemberItem>> LoadMembersAsync(Guid roomId, CancellationToken ct = default)
     {
-        (OpStatus status, IReadOnlyList<RoomMemberSnapshot> members) = await _socket
-            .ListRoomMembersAsync(roomId, ct)
-            .ConfigureAwait(false);
-
-        if (status != OpStatus.Ok || members.Count == 0)
+        try
         {
-            return [];
-        }
+            (OpStatus status, IReadOnlyList<RoomMemberSnapshot> members) = await _socket
+                .ListRoomMembersAsync(roomId, ct)
+                .ConfigureAwait(false);
 
-        List<ConversationMemberItem> result = new(members.Count);
-        for (int i = 0; i < members.Count; i++)
+            if (status != OpStatus.Ok)
+            {
+                return await this.LoadCachedMembersAsync(roomId, ct).ConfigureAwait(false);
+            }
+
+            List<ConversationMemberItem> result = new(members.Count);
+            for (int i = 0; i < members.Count; i++)
+            {
+                result.Add(WorkspaceModelMapper.MapRoomMember(members[i], _loc));
+            }
+
+            await _store.ReplaceMembersAsync(roomId, result, ct).ConfigureAwait(false);
+            return result;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            result.Add(WorkspaceModelMapper.MapRoomMember(members[i], _loc));
+            return await this.LoadCachedMembersAsync(roomId, ct).ConfigureAwait(false);
         }
-
-        return result;
     }
 
     /// <inheritdoc />
@@ -165,7 +219,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession
             mentionAll: false,
             ct: ct).ConfigureAwait(false);
 
-        return new ChatMessageItem
+        ChatMessageItem sent = new()
         {
             MessageId = outcome.IsOk ? outcome.MessageId : clientMessageId,
             RoomId = roomId,
@@ -182,6 +236,21 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession
                 ? DateTimeOffset.FromUnixTimeMilliseconds(outcome.CreatedAtUnixMs)
                 : _time.GetUtcNow(),
         };
+
+        if (outcome.IsOk)
+        {
+            try
+            {
+                // ModSeq 0: the next delta sync replaces this row; highest_mod_seq is untouched.
+                await _store.UpsertMessagesAsync(roomId, [new StoredMessage(sent, 0, 0)], ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // The cache is best-effort; a failed write never fails the send.
+            }
+        }
+
+        return sent;
     }
 
     /// <inheritdoc />
@@ -291,8 +360,22 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession
     /// <inheritdoc />
     public async Task<IReadOnlyList<ConversationLabelItem>> LoadLabelsAsync(CancellationToken ct = default)
     {
-        SyncConversationLabelsOutcome outcome = await _socket.SyncConversationLabelsAsync(ct).ConfigureAwait(false);
-        return outcome.IsOk ? WorkspaceModelMapper.MapLabels(outcome.Labels) : [];
+        try
+        {
+            SyncConversationLabelsOutcome outcome = await _socket.SyncConversationLabelsAsync(ct).ConfigureAwait(false);
+            if (!outcome.IsOk)
+            {
+                return await this.LoadCachedLabelsAsync(ct).ConfigureAwait(false);
+            }
+
+            IReadOnlyList<ConversationLabelItem> labels = WorkspaceModelMapper.MapLabels(outcome.Labels);
+            await _store.ReplaceLabelsAsync(labels, ct).ConfigureAwait(false);
+            return labels;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return await this.LoadCachedLabelsAsync(ct).ConfigureAwait(false);
+        }
     }
 
     /// <inheritdoc />
@@ -343,17 +426,32 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession
         _contactsSub.Dispose();
         _objectTransfer.Dispose();
         await _socket.DisposeAsync().ConfigureAwait(false);
+
+        Task pending;
+        lock (_persistLock)
+        {
+            pending = _persistTail;
+        }
+
+        await pending.ConfigureAwait(false);
+
+        // Closes the connection only; the workspace.db file is kept across sign-out.
+        await _store.DisposeAsync().ConfigureAwait(false);
     }
 
     private void OnLabelsPush(IReadOnlyList<ConversationLabelSnapshot> labels)
         => this.LabelsChanged?.Invoke(WorkspaceModelMapper.MapLabels(labels));
 
     private void OnTimelinePush(ChatTimelinePush push)
-        => this.MessageReceived?.Invoke(WorkspaceModelMapper.MapMessage(
+    {
+        StoredMessage stored = WorkspaceModelMapper.MapStoredMessage(
             push.Message,
             this.Account.MemberId,
             this.Account.DisplayName,
-            _loc));
+            _loc);
+        _ = this.PersistPushAsync(stored);
+        this.MessageReceived?.Invoke(stored.Message);
+    }
 
     private void OnListPush(ChatRoomListPush push)
     {

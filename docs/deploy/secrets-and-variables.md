@@ -37,9 +37,9 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `NX_OMNI_SECRET_KEY` | Secret | Reserved (omnichannel) | connector-zalo, connector-messenger | `openssl rand -base64 32` (32 byte ngẫu nhiên) | base64 44 ký tự |
 | `FACEBOOK_APP_SECRET` | Secret | Reserved (omnichannel) | sidecar, connector-messenger | Meta for Developers → App settings → Basic | hex 32 ký tự |
 | `FACEBOOK_VERIFY_TOKEN` | Secret | Reserved (omnichannel) | sidecar (webhook verify) | Tự đặt chuỗi ngẫu nhiên, nhập cùng giá trị trong cấu hình webhook Meta | `openssl rand -hex 16` |
-| `FCM_SERVICE_ACCOUNT_JSON_B64` | Secret | Reserved (push) | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
-| `APNS_AUTH_KEY_P8_B64` | Secret | Reserved (push) | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
-| `WNS_CLIENT_SECRET` | Secret | Reserved (push) | Nx.FCM | Xem `push-providers.md` | chuỗi do Microsoft cấp |
+| `FCM_SERVICE_ACCOUNT_JSON_B64` | Secret | Required for push | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
+| `APNS_AUTH_KEY_P8_B64` | Secret | Required for push | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
+| `WNS_CLIENT_SECRET` | Secret | Required for push | Nx.FCM | Xem `push-providers.md` | chuỗi do Microsoft cấp |
 
 ### Variables
 
@@ -61,12 +61,12 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `CLOUDFLARED_VERSION` | Variable | Required now | service `cloudflared` | Tag image `cloudflare/cloudflared` | `2025.11.1` |
 | `NX_ENVIRONMENT` | Variable | Optional (mặc định `Production`) | host, sidecar, connector-* | Tên môi trường runtime | `Production` |
 | `NX_WS_PORT` | Variable | Optional (mặc định `57300`) | host | Cổng WebSocket trong container (tunnel trỏ tới đây) | `57300` |
-| `FCM_PROJECT_ID` | Variable | Reserved (push) | Nx.FCM | Firebase console → Project settings | `nx-push-prod` |
-| `APNS_KEY_ID` | Variable | Reserved (push) | Nx.FCM | Apple Developer → Keys | `ABC123DEFG` |
-| `APNS_TEAM_ID` | Variable | Reserved (push) | Nx.FCM | Apple Developer → Membership | `TEAM123456` |
-| `APNS_BUNDLE_ID` | Variable | Reserved (push) | Nx.FCM | Bundle id của app macOS | `com.example.nx` |
-| `APNS_USE_SANDBOX` | Variable | Reserved (push) | Nx.FCM | `true` cho staging | `false` |
-| `WNS_CLIENT_ID` | Variable | Reserved (push) | Nx.FCM | Microsoft Partner Center → app → WNS | `ms-app://…` |
+| `FCM_PROJECT_ID` | Variable | Required for push | Nx.FCM | Firebase console → Project settings | `nx-push-prod` |
+| `APNS_KEY_ID` | Variable | Required for push | Nx.FCM | Apple Developer → Keys | `ABC123DEFG` |
+| `APNS_TEAM_ID` | Variable | Required for push | Nx.FCM | Apple Developer → Membership | `TEAM123456` |
+| `APNS_BUNDLE_ID` | Variable | Required for push | Nx.FCM | Bundle id của app macOS | `com.example.nx` |
+| `APNS_USE_SANDBOX` | Variable | Required for push | Nx.FCM | `true` cho staging | `false` |
+| `WNS_CLIENT_ID` | Variable | Required for push | Nx.FCM | Microsoft Partner Center → app → WNS | `ms-app://…` |
 
 ## Environment `production`
 
@@ -89,9 +89,9 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `NX_OMNI_SECRET_KEY` | Secret | Reserved (omnichannel) | connector-zalo, connector-messenger | `openssl rand -base64 32` (32 byte ngẫu nhiên) | base64 44 ký tự |
 | `FACEBOOK_APP_SECRET` | Secret | Reserved (omnichannel) | sidecar, connector-messenger | Meta for Developers → App settings → Basic | hex 32 ký tự |
 | `FACEBOOK_VERIFY_TOKEN` | Secret | Reserved (omnichannel) | sidecar (webhook verify) | Tự đặt chuỗi ngẫu nhiên, nhập cùng giá trị trong cấu hình webhook Meta | `openssl rand -hex 16` |
-| `FCM_SERVICE_ACCOUNT_JSON_B64` | Secret | Reserved (push) | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
-| `APNS_AUTH_KEY_P8_B64` | Secret | Reserved (push) | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
-| `WNS_CLIENT_SECRET` | Secret | Reserved (push) | Nx.FCM | Xem `push-providers.md` | chuỗi do Microsoft cấp |
+| `FCM_SERVICE_ACCOUNT_JSON_B64` | Secret | Required for push | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
+| `APNS_AUTH_KEY_P8_B64` | Secret | Required for push | Nx.FCM | Xem `push-providers.md` | base64 một dòng |
+| `WNS_CLIENT_SECRET` | Secret | Required for push | Nx.FCM | Xem `push-providers.md` | chuỗi do Microsoft cấp |
 
 ### Variables
 
@@ -113,11 +113,11 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `CLOUDFLARED_VERSION` | Variable | Required now | service `cloudflared` | Tag image `cloudflare/cloudflared` | `2025.11.1` |
 | `NX_ENVIRONMENT` | Variable | Optional (mặc định `Production`) | host, sidecar, connector-* | Tên môi trường runtime | `Production` |
 | `NX_WS_PORT` | Variable | Optional (mặc định `57300`) | host | Cổng WebSocket trong container (tunnel trỏ tới đây) | `57300` |
-| `FCM_PROJECT_ID` | Variable | Reserved (push) | Nx.FCM | Firebase console → Project settings | `nx-push-prod` |
-| `APNS_KEY_ID` | Variable | Reserved (push) | Nx.FCM | Apple Developer → Keys | `ABC123DEFG` |
-| `APNS_TEAM_ID` | Variable | Reserved (push) | Nx.FCM | Apple Developer → Membership | `TEAM123456` |
-| `APNS_BUNDLE_ID` | Variable | Reserved (push) | Nx.FCM | Bundle id của app macOS | `com.example.nx` |
-| `APNS_USE_SANDBOX` | Variable | Reserved (push) | Nx.FCM | `true` cho staging | `false` |
-| `WNS_CLIENT_ID` | Variable | Reserved (push) | Nx.FCM | Microsoft Partner Center → app → WNS | `ms-app://…` |
+| `FCM_PROJECT_ID` | Variable | Required for push | Nx.FCM | Firebase console → Project settings | `nx-push-prod` |
+| `APNS_KEY_ID` | Variable | Required for push | Nx.FCM | Apple Developer → Keys | `ABC123DEFG` |
+| `APNS_TEAM_ID` | Variable | Required for push | Nx.FCM | Apple Developer → Membership | `TEAM123456` |
+| `APNS_BUNDLE_ID` | Variable | Required for push | Nx.FCM | Bundle id của app macOS | `com.example.nx` |
+| `APNS_USE_SANDBOX` | Variable | Required for push | Nx.FCM | `true` cho staging | `false` |
+| `WNS_CLIENT_ID` | Variable | Required for push | Nx.FCM | Microsoft Partner Center → app → WNS | `ms-app://…` |
 
 Environment `production` phải bật **Required reviewers** (Settings → Environments → production); workflow `deploy.yml` không và không được bỏ qua bước phê duyệt này.

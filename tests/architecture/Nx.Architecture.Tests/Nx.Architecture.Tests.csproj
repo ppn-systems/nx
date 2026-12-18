@@ -23,6 +23,7 @@
         <ProjectReference Include="..\..\..\server\Nx.Host\Nx.Host.csproj" />
         <ProjectReference Include="..\..\..\server\Nx.Infrastructure\Nx.Infrastructure.csproj" />
         <ProjectReference Include="..\..\..\satellites\Nx.Connector.Messenger\Nx.Connector.Messenger.csproj" />
+        <ProjectReference Include="..\..\..\satellites\Nx.FCM\Nx.FCM.csproj" />
         <ProjectReference Include="..\..\..\satellites\Nx.Connector.Zalo\Nx.Connector.Zalo.csproj" />
         <ProjectReference Include="..\..\..\ui\Nx.UI.Components\Nx.UI.Components.csproj" />
         <ProjectReference Include="..\..\..\ui\Nx.UI.Core\Nx.UI.Core.csproj" />

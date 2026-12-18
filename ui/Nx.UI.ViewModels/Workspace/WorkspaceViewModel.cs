@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -118,6 +119,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.PollModal = new CreatePollModalViewModel(
             _loc,
             this.SendPlainMessageDirectAsync);
+        _avatars = new AvatarBytesHydrator(_session, _dispatcher);
         this.Contacts = new ContactsViewModel(
             _session,
             _loc,
@@ -145,7 +147,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             id => _onOpenMemberProfile is null ? Task.CompletedTask : _onOpenMemberProfile(id),
             this.OpenGroupFromContactsAsync,
             this.LeaveGroupFromContactsAsync,
-            this.OnContactsSnapshotApplied);
+            this.OnContactsSnapshotApplied,
+            this.RequestAvatar,
+            this.TryGetAvatar);
         this.PhotoViewer = new PhotoViewerViewModel(
             _loc,
             this.DownloadPhotoBytesForViewerAsync,
@@ -688,6 +692,11 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
         if (!_autoRestoreDrafts)
         {
+            foreach (Guid draftRoomId in _draftStore.RoomIds.ToArray())
+            {
+                _ = _session.SaveDraftAsync(draftRoomId, null, CancellationToken.None);
+            }
+
             _draftStore.ClearAll();
         }
 
@@ -718,8 +727,68 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         }
     }
 
-    /// <summary>Loads rooms and quick replies for this isolated server scope.</summary>
+    /// <summary>
+    /// Loads rooms and quick replies for this isolated server scope: first from the local store (disk),
+    /// then from the network, which replaces the cached data.
+    /// </summary>
     public async Task InitializeAsync(CancellationToken ct = default)
+    {
+        bool renderedFromCache = await this.RenderCachedWorkspaceAsync(ct).ConfigureAwait(true);
+        if (!renderedFromCache)
+        {
+            await this.LoadNetworkWorkspaceAsync(false, ct).ConfigureAwait(true);
+            return;
+        }
+
+        try
+        {
+            await this.LoadNetworkWorkspaceAsync(true, ct).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Network failure: the cached UI rendered in phase 1 stays intact.
+        }
+    }
+
+    private async Task<bool> RenderCachedWorkspaceAsync(CancellationToken ct)
+    {
+        try
+        {
+            IReadOnlyList<ConversationRoomItem> cachedRooms = await _session.LoadCachedRoomsAsync(ct).ConfigureAwait(true);
+            IReadOnlyList<ConversationLabelItem> cachedLabels = await _session.LoadCachedLabelsAsync(ct).ConfigureAwait(true);
+            IReadOnlyDictionary<Guid, string> savedPaths = await _session.LoadSavedAttachmentPathsAsync(ct).ConfigureAwait(true);
+            _cache.LoadSavedAttachmentPaths(savedPaths);
+            if (_autoRestoreDrafts)
+            {
+                IReadOnlyDictionary<Guid, RoomDraftState> drafts = await _session.LoadDraftsAsync(ct).ConfigureAwait(true);
+                _draftStore.Load(drafts);
+            }
+
+            if (cachedRooms.Count == 0)
+            {
+                return false;
+            }
+
+            _cache.ReplaceMetadata(cachedRooms, _cache.QuickReplies);
+            this.Labels.ApplyLabels(cachedLabels);
+            this.RebuildFilterTabs();
+            this.RefreshConversationList();
+
+            if (this.Conversations.Count > 0)
+            {
+                await this.SelectRoomCoreAsync(this.ResolveInitialRoomId(), true, ct).ConfigureAwait(true);
+            }
+
+            return true;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // The cache is an optimization: a failed disk read falls through to the network path.
+            return false;
+        }
+    }
+
+    private async Task LoadNetworkWorkspaceAsync(bool renderedFromCache, CancellationToken ct)
     {
         IReadOnlyList<ConversationRoomItem> rooms = await _session.LoadRoomsAsync(ct).ConfigureAwait(true);
         IReadOnlyList<QuickReplyTemplate> replies = await _session.LoadQuickRepliesAsync(ct).ConfigureAwait(true);
@@ -739,13 +808,24 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
         if (this.Conversations.Count > 0)
         {
-            Guid preferredRoomId = this.ActiveRoomId;
-            ConversationListItemViewModel? preferred = preferredRoomId != Guid.Empty
-                ? this.FindConversationItem(preferredRoomId)
-                : null;
-            Guid targetRoomId = preferred?.RoomId ?? this.Conversations[0].RoomId;
-            await this.SelectRoomAsync(targetRoomId, ct).ConfigureAwait(true);
+            if (renderedFromCache)
+            {
+                // Persist the composer text before the active room is re-selected, then force a delta refresh of it.
+                this.SaveActiveDraft();
+                _cache.ClearMessages();
+            }
+
+            await this.SelectRoomAsync(this.ResolveInitialRoomId(), ct).ConfigureAwait(true);
         }
+    }
+
+    private Guid ResolveInitialRoomId()
+    {
+        Guid preferredRoomId = this.ActiveRoomId;
+        ConversationListItemViewModel? preferred = preferredRoomId != Guid.Empty
+            ? this.FindConversationItem(preferredRoomId)
+            : null;
+        return preferred?.RoomId ?? this.Conversations[0].RoomId;
     }
 
     /// <summary>Clears cached room timelines and performs a fresh synchronization from the active session.</summary>
@@ -756,7 +836,10 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     }
 
     /// <summary>Selects a room, saves outgoing drafts, loads messages, and restores the target draft.</summary>
-    public async Task SelectRoomAsync(Guid roomId, CancellationToken ct = default)
+    public Task SelectRoomAsync(Guid roomId, CancellationToken ct = default)
+        => this.SelectRoomCoreAsync(roomId, false, ct);
+
+    private async Task SelectRoomCoreAsync(Guid roomId, bool cacheOnly, CancellationToken ct)
     {
         if (this.ActiveRoomId != Guid.Empty && this.ActiveRoomId != roomId)
         {
@@ -830,11 +913,36 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
         if (!_cache.HasLoadedMessages(roomId))
         {
+            // Cache-first: render what is on disk before any network call.
+            IReadOnlyList<ChatMessageItem> cachedMessages = await _session.LoadCachedMessagesAsync(roomId, ct).ConfigureAwait(true);
+            IReadOnlyList<ConversationMemberItem> cachedMembers = await _session.LoadCachedMembersAsync(roomId, ct).ConfigureAwait(true);
+            if (cachedMessages.Count > 0 && this.ActiveRoomId == roomId)
+            {
+                _cache.SetRoomMessages(roomId, cachedMessages);
+                _cache.SetActiveMembers(cachedMembers);
+                this.RebuildTimeline(room);
+                this.ScrollToBottomRequested?.Invoke();
+            }
+
+            if (cacheOnly)
+            {
+                return;
+            }
+
             IReadOnlyList<ChatMessageItem> loaded = await _session.LoadMessagesAsync(roomId, ct).ConfigureAwait(true);
             _cache.SetRoomMessages(roomId, loaded);
         }
+        else if (cacheOnly)
+        {
+            return;
+        }
 
         IReadOnlyList<ConversationMemberItem> members = await _session.LoadMembersAsync(roomId, ct).ConfigureAwait(true);
+        if (this.ActiveRoomId != roomId)
+        {
+            return;
+        }
+
         _cache.SetActiveMembers(members);
 
         this.RebuildTimeline(room);

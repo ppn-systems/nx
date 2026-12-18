@@ -1,0 +1,56 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Globalization;
+using Nx.Domain.Chat;
+
+namespace Nx.FCM.Payload;
+
+/// <summary>Builds push messages from outbox entries using ids and fixed localized strings only.</summary>
+internal static class PushPayloadBuilder
+{
+    /// <summary>The only data keys a payload may carry.</summary>
+    public static readonly string[] AllowedKeys = ["v", "kind", "org", "room", "seq", "reason"];
+
+    private const string Title = "Nx";
+
+    /// <summary>Builds the message for <paramref name="entry"/> in the locale of <paramref name="locale"/> (<c>vi-VN</c> default).</summary>
+    public static PushMessage Build(NotificationOutboxEntry entry, string? locale)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+
+        bool english = locale is not null && locale.StartsWith("en", StringComparison.OrdinalIgnoreCase);
+        return new PushMessage(
+            Title,
+            english ? EnglishBody(entry.Reason) : VietnameseBody(entry.Reason),
+            [
+                new("v", "1"),
+                new("kind", "chat"),
+                new("org", entry.OrganizationId.Value.ToString("D")),
+                new("room", entry.RoomId.Value.ToString("D")),
+                new("seq", entry.RoomSeq.ToString(CultureInfo.InvariantCulture)),
+                new("reason", ((int)entry.Reason).ToString(CultureInfo.InvariantCulture)),
+            ]);
+    }
+
+    private static string VietnameseBody(NotificationReason reason) => reason switch
+    {
+        NotificationReason.DirectMessage => "Bạn có tin nhắn mới",
+        NotificationReason.DirectMention => "Bạn được nhắc đến",
+        NotificationReason.MentionAll => "Có thông báo cho mọi người",
+        NotificationReason.QuoteReply => "Có người trả lời tin nhắn của bạn",
+        NotificationReason.ChannelMessage => "Có tin nhắn mới trong kênh",
+        _ => "Bạn có thông báo mới",
+    };
+
+    private static string EnglishBody(NotificationReason reason) => reason switch
+    {
+        NotificationReason.DirectMessage => "You have a new message",
+        NotificationReason.DirectMention => "You were mentioned",
+        NotificationReason.MentionAll => "There is an announcement for everyone",
+        NotificationReason.QuoteReply => "Someone replied to your message",
+        NotificationReason.ChannelMessage => "New message in a channel",
+        _ => "You have a new notification",
+    };
+}
