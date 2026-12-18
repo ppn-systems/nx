@@ -119,8 +119,7 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
                 }
 
                 if (request.Kind == MessageKind.User
-                    && ((postPolicy == RoomPostPolicy.ModeratorsOnly && role == RoomMemberRole.Member)
-                        || (roomKind != RoomKind.Direct && role == RoomMemberRole.Member && !memberPermissions.HasFlag(RoomMemberPermissions.SendMessages))))
+                    && !RoomAuthorizer.CanPostUnderRoomPolicy(roomKind, postPolicy, memberPermissions, role))
                 {
                     return new ChatStoreAppendResult { Status = ChatStoreAppendStatus.PostForbidden };
                 }
