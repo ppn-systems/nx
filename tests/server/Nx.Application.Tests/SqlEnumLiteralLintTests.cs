@@ -27,7 +27,7 @@ public sealed partial class SqlEnumLiteralLintTests
     [GeneratedRegex(@"'(?:[^']|'')*'")]
     private static partial Regex StringLiteralRegex();
 
-    [GeneratedRegex(@"\b(?:[a-z_]+\.)?(?:" + Columns + @")\s*(?:=|<>|!=)\s*\d")]
+    [GeneratedRegex(@"\b(?:[a-z_]+\.)?(?:" + Columns + @")\s*(?:<>|!=|<=|>=|<|>|=)\s*\d")]
     private static partial Regex CompareRegex();
 
     [GeneratedRegex(@"\b(?:" + Columns + @")\s+(?:NOT\s+)?IN\s*\(\s*\d", RegexOptions.IgnoreCase)]
@@ -43,8 +43,14 @@ public sealed partial class SqlEnumLiteralLintTests
     [GeneratedRegex(@"\b(?:" + Columns + @")\s*=\s*CASE\b[^;]*?\b(?:THEN|ELSE)\s+\d", RegexOptions.IgnoreCase)]
     private static partial Regex CaseRegex();
 
-    [GeneratedRegex(@"INSERT\s+INTO\s+\w+\s*\(([^)]*)\)\s*VALUES\s*\((.*)\)", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
+    [GeneratedRegex(@"INSERT\s+INTO\s+\w+\s*\(([^)]*)\)\s*VALUES\s*\(", RegexOptions.IgnoreCase)]
     private static partial Regex InsertValuesRegex();
+
+    [GeneratedRegex(@"\b(?:" + Columns + @")\s*=\s*ANY\s*\(\s*ARRAY\s*\[\s*\d", RegexOptions.IgnoreCase)]
+    private static partial Regex AnyArrayRegex();
+
+    [GeneratedRegex(@"\bCASE\s+(?:[a-z_]+\.)?(?:" + Columns + @")\s+WHEN\s+\d", RegexOptions.IgnoreCase)]
+    private static partial Regex CaseWhenRegex();
 
     // A raw-string constant opener: optional $ prefix, then """ at the end of the line (the body follows).
     [GeneratedRegex("(?:=\\s*|^\\s*)\\$*\"\"\"\\s*$")]
@@ -111,6 +117,17 @@ public sealed partial class SqlEnumLiteralLintTests
         Assert.NotEmpty(FindBareEnumLiterals("UPDATE t SET state = CASE WHEN x THEN 1 ELSE state END"));
         Assert.NotEmpty(FindBareEnumLiterals("INSERT INTO t (id, kind) VALUES ($1, 1)"));
 
+        Assert.NotEmpty(FindBareEnumLiterals("INSERT INTO t (id, kind) VALUES ($1, 1) ON CONFLICT (id) DO UPDATE SET x = 1"));
+        Assert.NotEmpty(FindBareEnumLiterals("INSERT INTO t (id, kind) VALUES ($1, 1) RETURNING id"));
+        Assert.NotEmpty(FindBareEnumLiterals("SELECT 1 FROM t WHERE state >= 2"));
+        Assert.NotEmpty(FindBareEnumLiterals("SELECT 1 FROM t WHERE state <= 2"));
+        Assert.NotEmpty(FindBareEnumLiterals("SELECT 1 FROM t WHERE state < 2"));
+        Assert.NotEmpty(FindBareEnumLiterals("SELECT 1 FROM t WHERE state > 2"));
+        Assert.NotEmpty(FindBareEnumLiterals("SELECT 1 FROM t WHERE state <> 2"));
+        Assert.NotEmpty(FindBareEnumLiterals("SELECT 1 FROM t WHERE state != 2"));
+        Assert.NotEmpty(FindBareEnumLiterals("SELECT CASE state WHEN 1 THEN 'a' END FROM t"));
+        Assert.NotEmpty(FindBareEnumLiterals("SELECT 1 FROM t WHERE kind = ANY(ARRAY[1,2])"));
+        Assert.Empty(FindBareEnumLiterals("INSERT INTO t (id, kind) VALUES ($1, $2) ON CONFLICT (id) DO UPDATE SET x = 1"));
         Assert.Empty(FindBareEnumLiterals("SELECT 1"));
         Assert.Empty(FindBareEnumLiterals("WHERE ($3::smallint = 0 OR a.action = $3)"));
         Assert.Empty(FindBareEnumLiterals("SELECT id FROM t WHERE organization_id = $1 LIMIT 100"));
@@ -138,7 +155,7 @@ public sealed partial class SqlEnumLiteralLintTests
         string text = StringLiteralRegex().Replace(sql, "''");
         List<string> found = [];
 
-        foreach (Regex regex in new[] { CompareRegex(), InListRegex(), CoalesceRegex(), SmallintParamRegex(), CaseRegex() })
+        foreach (Regex regex in new[] { CompareRegex(), InListRegex(), CoalesceRegex(), SmallintParamRegex(), CaseRegex(), AnyArrayRegex(), CaseWhenRegex() })
         {
             foreach (Match match in regex.Matches(text))
             {
@@ -149,7 +166,7 @@ public sealed partial class SqlEnumLiteralLintTests
         foreach (Match insert in InsertValuesRegex().Matches(text))
         {
             List<string> columns = SplitTopLevel(insert.Groups[1].Value);
-            List<string> values = SplitTopLevel(insert.Groups[2].Value);
+            List<string> values = SplitTopLevel(FirstBalancedGroup(text, insert.Index + insert.Length));
             if (columns.Count != values.Count)
             {
                 continue;
@@ -165,6 +182,25 @@ public sealed partial class SqlEnumLiteralLintTests
         }
 
         return found;
+    }
+
+    // Returns the text up to the parenthesis that closes the group opened just before <paramref name="start"/>.
+    private static string FirstBalancedGroup(string text, int start)
+    {
+        int depth = 1;
+        for (int i = start; i < text.Length; i++)
+        {
+            if (text[i] == '(')
+            {
+                depth++;
+            }
+            else if (text[i] == ')' && --depth == 0)
+            {
+                return text[start..i];
+            }
+        }
+
+        return text[start..];
     }
 
     private static List<string> SplitTopLevel(string list)
