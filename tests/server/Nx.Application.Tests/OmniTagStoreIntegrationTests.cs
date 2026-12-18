@@ -158,6 +158,34 @@ public sealed class OmniTagStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ConversationSummaries_CarryTagIds_InListAndSingleLookups_AndStayOrgScoped()
+    {
+        OrganizationId org = await this.SeedOrgAsync("summary").ConfigureAwait(true);
+        OrganizationId other = await this.SeedOrgAsync("summary-other").ConfigureAwait(true);
+        MemberId by = MemberId.NewVersion7();
+        MemberId viewer = MemberId.NewVersion7();
+        Guid a = (await _tags!.UpsertAsync(org, Guid.Empty, "A", 0, by, 200, At(0)).ConfigureAwait(true)).Tag!.Id;
+        Guid b = (await _tags.UpsertAsync(org, Guid.Empty, "B", 0, by, 200, At(0)).ConfigureAwait(true)).Tag!.Id;
+        Guid tagged = await this.NewConversationAsync(org, "tagged").ConfigureAwait(true);
+        Guid untagged = await this.NewConversationAsync(org, "untagged").ConfigureAwait(true);
+        _ = await this.NewConversationAsync(other, "foreign").ConfigureAwait(true);
+        Assert.True(await _tags.SetConversationTagsAsync(org, tagged, [a, b], by, At(1)).ConfigureAwait(true));
+
+        IReadOnlyList<OmniConversationSummary> list = await _inbox!.ListConversationsForMemberAsync(org, viewer, 50).ConfigureAwait(true);
+        Assert.Equal(2, list.Count);
+        Assert.Equal([.. new[] { a, b }.OrderBy(static id => id)], [.. list.Single(r => r.Conversation.Id == tagged).TagIds]);
+        Assert.Empty(list.Single(r => r.Conversation.Id == untagged).TagIds);
+
+        OmniConversationSummary? single = await _inbox.GetConversationSummaryAsync(org, viewer, tagged).ConfigureAwait(true);
+        Assert.Equal(2, single!.TagIds.Count);
+
+        // Archiving a tag keeps it attached, so lists keep reporting it.
+        Assert.Equal(OmniTagWriteStatus.Ok, await _tags.SetArchivedAsync(org, b, true, 200, At(2)).ConfigureAwait(true));
+        Assert.Equal(2, (await _inbox.GetConversationSummaryAsync(org, viewer, tagged).ConfigureAwait(true))!.TagIds.Count);
+        _ = Assert.Single(await _inbox.ListConversationsForMemberAsync(other, viewer, 50).ConfigureAwait(true));
+    }
+
+    [Fact]
     public async Task Organizations_CannotSeeOrTouchEachOthersTags()
     {
         OrganizationId orgA = await this.SeedOrgAsync("tag-a").ConfigureAwait(true);

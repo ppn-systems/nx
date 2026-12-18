@@ -159,6 +159,12 @@ internal static class OmnichannelWireMapper
             assignees[i] = c.AssigneeMemberIds[i];
         }
 
+        Guid[] tagIds = new Guid[summary.TagIds.Count];
+        for (int i = 0; i < tagIds.Length; i++)
+        {
+            tagIds[i] = summary.TagIds[i];
+        }
+
         return new OmniConversationWire
         {
             ConversationId = c.Id,
@@ -176,6 +182,7 @@ internal static class OmnichannelWireMapper
             LastMessagePreview = summary.LastMessagePreview,
             AssigneeMemberIds = assignees,
             LastInboundAtUnixMs = c.LastInboundAt?.ToUnixTimeMilliseconds() ?? 0,
+            TagIds = tagIds,
         };
     }
 
