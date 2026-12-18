@@ -20,7 +20,7 @@ flowchart LR
 
 1. **Nalix for realtime, slim HTTP sidecar only for HTTP boundaries:**
    - All application commands travel over Nalix binary packets (`contracts/` → `server/Nx.Handlers`).
-   - `satellites/Nx.Sidecar` handles **only** inbound Facebook webhooks, S3 presigned URL handoff, and the server discovery document (`/.well-known/nx-chat`).
+   - `satellites/Nx.Sidecar` handles **only** inbound Facebook webhooks, S3 presigned URL handoff, and `GET /healthz`; server discovery uses the Nalix WebSocket TOFU probe.
 2. **Isolated channel connectors (`satellites/`):**
    - `Nx.Connector.Zalo` and `Nx.Connector.Messenger` run as separate processes communicating with `Nx.Host` durably through PostgreSQL inbox/outbox tables and `LISTEN`/`NOTIFY`.
 3. **Native AOT & zero reflection:**
