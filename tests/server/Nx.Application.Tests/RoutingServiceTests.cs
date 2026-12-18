@@ -331,6 +331,113 @@ public sealed class RoutingServiceTests
         Assert.Null((await this.GetAsync(conversation).ConfigureAwait(true)).WaitingSince);
     }
 
+    [Theory]
+    [InlineData(ChannelAccountState.Connecting)]
+    [InlineData(ChannelAccountState.Degraded)]
+    [InlineData(ChannelAccountState.NeedsRelogin)]
+    [InlineData(ChannelAccountState.Disabled)]
+    public async Task SelfClaim_FirstReplyWhileAccountNotActive_IsUnavailable_WithoutClaimOrPublish(ChannelAccountState state)
+    {
+        RoutingService service = await this.CreateAsync().ConfigureAwait(true);
+        await this.ConfigureAsync(service, RoutingMode.SelfClaim, [(s_a1, 1), (s_a2, 1)]).ConfigureAwait(true);
+        Guid conversation = this.SeedQueued();
+        await _store.SetChannelAccountStateAsync(s_org, s_account, state, "session_expired").ConfigureAwait(true);
+        DateTimeOffset? waitingBefore = (await this.GetAsync(conversation).ConfigureAwait(true)).WaitingSince;
+        int messagesBefore = _realtime.Messages.Count;
+        int conversationsBefore = _realtime.Conversations.Count;
+
+        AppendMessageResult reply = await _inbox!
+            .SendReplyAsync(AgentCtx(s_a1), new SendReplyCommand(conversation, Guid.CreateVersion7(), "hello", Guid.Empty))
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Unavailable, reply.Status);
+        Assert.Equal(Guid.Empty, reply.MessageId);
+        ConversationRecord after = await this.GetAsync(conversation).ConfigureAwait(true);
+        Assert.Empty(after.AssigneeMemberIds);
+        _ = Assert.NotNull(after.WaitingSince);
+        Assert.Equal(waitingBefore, after.WaitingSince);
+        Assert.Empty(_store.OutboundJobs);
+        Assert.Equal(messagesBefore, _realtime.Messages.Count);
+        Assert.Equal(conversationsBefore, _realtime.Conversations.Count);
+    }
+
+    [Fact]
+    public async Task SelfClaim_FirstReplyWhileAccountMissing_IsNotFound_WithoutClaimOrPublish()
+    {
+        RoutingService service = await this.CreateAsync().ConfigureAwait(true);
+        await this.ConfigureAsync(service, RoutingMode.SelfClaim, [(s_a1, 1), (s_a2, 1)]).ConfigureAwait(true);
+        Guid conversation = Guid.CreateVersion7();
+        Guid missingAccount = Guid.CreateVersion7();
+        _ = await _routing.SaveSettingsAsync(
+            s_org,
+            RoutingSettings.CreateDefault(missingAccount) with { Mode = RoutingMode.SelfClaim },
+            [],
+            resetCycle: false,
+            s_admin).ConfigureAwait(true);
+        _store.SeedConversation(
+            new ConversationRecord
+            {
+                OrganizationId = s_org,
+                Id = conversation,
+                ChannelAccountId = missingAccount,
+                ContactId = Guid.CreateVersion7(),
+                ProviderThreadId = "thread-" + conversation.ToString("N"),
+                State = ConversationState.Open,
+                AssigneeMemberIds = [],
+                PreviousAssigneeMemberIds = [],
+                WaitingSince = _time.GetUtcNow(),
+                CreatedAt = _time.GetUtcNow(),
+                UpdatedAt = _time.GetUtcNow(),
+            },
+            "Khách");
+        int messagesBefore = _realtime.Messages.Count;
+        int conversationsBefore = _realtime.Conversations.Count;
+
+        AppendMessageResult reply = await _inbox!
+            .SendReplyAsync(AgentCtx(s_a1), new SendReplyCommand(conversation, Guid.CreateVersion7(), "hello", Guid.Empty))
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.NotFound, reply.Status);
+        Assert.Empty((await this.GetAsync(conversation).ConfigureAwait(true)).AssigneeMemberIds);
+        Assert.Empty(_store.OutboundJobs);
+        Assert.Equal(messagesBefore, _realtime.Messages.Count);
+        Assert.Equal(conversationsBefore, _realtime.Conversations.Count);
+    }
+
+    [Fact]
+    public async Task SelfClaim_FirstReplyWithActiveAccount_StillClaimsExactlyOnce()
+    {
+        RoutingService service = await this.CreateAsync().ConfigureAwait(true);
+        await this.ConfigureAsync(service, RoutingMode.SelfClaim, [(s_a1, 1), (s_a2, 1)]).ConfigureAwait(true);
+        Guid conversation = this.SeedQueued();
+        int messagesBefore = _realtime.Messages.Count;
+        int conversationsBefore = _realtime.Conversations.Count;
+
+        AppendMessageResult reply = await _inbox!
+            .SendReplyAsync(AgentCtx(s_a1), new SendReplyCommand(conversation, Guid.CreateVersion7(), "hello", Guid.Empty))
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, reply.Status);
+        Assert.Equal([s_a1.Value], (await this.GetAsync(conversation).ConfigureAwait(true)).AssigneeMemberIds);
+        _ = Assert.Single(_store.OutboundJobs);
+        Assert.Equal(messagesBefore + 1, _realtime.Messages.Count);
+        Assert.True(_realtime.Conversations.Count > conversationsBefore);
+    }
+
+    [Fact]
+    public async Task SelfClaim_ForbiddenReplyWithInactiveAccount_StaysForbidden()
+    {
+        _ = await this.CreateAsync().ConfigureAwait(true);
+        Guid conversation = this.SeedQueued();
+        await _store.SetChannelAccountStateAsync(s_org, s_account, ChannelAccountState.NeedsRelogin, "session_expired").ConfigureAwait(true);
+
+        AppendMessageResult reply = await _inbox!
+            .SendReplyAsync(AgentCtx(s_a1), new SendReplyCommand(conversation, Guid.CreateVersion7(), "hello", Guid.Empty))
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Forbidden, reply.Status);
+    }
+
     [Fact]
     public async Task ManualMode_FirstReplyToAnUnassignedConversation_IsStillForbidden()
     {
