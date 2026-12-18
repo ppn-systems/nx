@@ -200,110 +200,127 @@ public sealed partial class PhotoViewerAndScreenSnipTests
                     };
 
                     window.Show();
-                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
-
-                    // 1. ChooseServerView outer card stretches wider than 950px on 1320px window.
-                    ChooseServerView? chooseView = view.GetVisualDescendants().OfType<ChooseServerView>().FirstOrDefault();
-                    Assert.NotNull(chooseView);
-                    Border? mainCard = chooseView.GetVisualDescendants().OfType<Border>().FirstOrDefault(static b => b.CornerRadius == new CornerRadius(16));
-                    Assert.NotNull(mainCard);
-                    Assert.True(mainCard.Bounds.Width > 950.0, $"Expected widened ChooseServer card > 950px, actual {mainCard.Bounds.Width}.");
-
-                    // 2. Enter showcase workspace and test sidebar trimming + PhotoViewerWindow.
-                    shell.ChooseServer.EnterShowcaseCommand.Execute(null);
-                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
-
-                    await shell.ActiveWorkspace!.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
-                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
-                    ConversationListView convList = view.GetVisualDescendants().OfType<ConversationListView>().First();
-                    TextBlock? lanAnhTitle = convList.GetVisualDescendants()
-                        .OfType<TextBlock>()
-                        .FirstOrDefault(static tb => string.Equals(tb.Text, "Chị Lan Anh (Công ty Minh Tâm)", StringComparison.Ordinal));
-                    TextBlock? oneMinuteStamp = convList.GetVisualDescendants()
-                        .OfType<TextBlock>()
-                        .FirstOrDefault(static tb => string.Equals(tb.Text, "1 phút", StringComparison.Ordinal));
-                    Assert.NotNull(lanAnhTitle);
-                    Assert.NotNull(oneMinuteStamp);
-                    Point titleRight = lanAnhTitle.TranslatePoint(new Point(lanAnhTitle.Bounds.Width, 0), convList)!.Value;
-                    Point stampLeft = oneMinuteStamp.TranslatePoint(new Point(0, 0), convList)!.Value;
-                    Assert.True(titleRight.X <= stampLeft.X, $"Expected sidebar title right ({titleRight.X}) <= timestamp left ({stampLeft.X}).");
-
-                    await shell.ActiveWorkspace.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.InternalChat).ConfigureAwait(true);
-                    Guid designRoomId = Guid.Parse("01930000-0000-7000-8000-000000001004");
-                    await shell.ActiveWorkspace.SelectRoomAsync(designRoomId).ConfigureAwait(true);
-                    shell.ActiveWorkspace.PhotoViewer.UseExternalWindow = true;
-                    MessageEntryViewModel imgMsg = shell.ActiveWorkspace.TimelineEntries
-                        .OfType<MessageEntryViewModel>()
-                        .First(static m => m.IsImageAttachment);
-                    imgMsg.OpenImagePreviewCommand!.Execute(null);
-
-                    PhotoViewerWindow pvWindow = new(shell.ActiveWorkspace.PhotoViewer);
-                    pvWindow.Show();
-                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
-
-                    PhotoViewerView? pvView = pvWindow.GetVisualDescendants().OfType<PhotoViewerView>().FirstOrDefault();
-                    Assert.NotNull(pvView);
-                    ScrollViewer? stageScroller = pvView.FindControl<ScrollViewer>("ImageStageScroller");
-                    Assert.NotNull(stageScroller);
-                    Assert.Equal(ScrollBarVisibility.Disabled, stageScroller.HorizontalScrollBarVisibility);
-                    foreach (PathIcon icon in pvView.GetVisualDescendants().OfType<PathIcon>())
+                    try
                     {
-                        Assert.NotNull(icon.Data);
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
+
+                        // 1. ChooseServerView outer card stretches wider than 950px on 1320px window.
+                        ChooseServerView? chooseView = view.GetVisualDescendants().OfType<ChooseServerView>().FirstOrDefault();
+                        Assert.NotNull(chooseView);
+                        Border? mainCard = chooseView.GetVisualDescendants().OfType<Border>().FirstOrDefault(static b => b.CornerRadius == new CornerRadius(16));
+                        Assert.NotNull(mainCard);
+                        Assert.True(mainCard.Bounds.Width > 950.0, $"Expected widened ChooseServer card > 950px, actual {mainCard.Bounds.Width}.");
+
+                        // 2. Enter showcase workspace and test sidebar trimming + PhotoViewerWindow.
+                        shell.ChooseServer.EnterShowcaseCommand.Execute(null);
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
+
+                        await shell.ActiveWorkspace!.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                        ConversationListView convList = view.GetVisualDescendants().OfType<ConversationListView>().First();
+                        TextBlock? lanAnhTitle = convList.GetVisualDescendants()
+                            .OfType<TextBlock>()
+                            .FirstOrDefault(static tb => string.Equals(tb.Text, "Chị Lan Anh (Công ty Minh Tâm)", StringComparison.Ordinal));
+                        TextBlock? oneMinuteStamp = convList.GetVisualDescendants()
+                            .OfType<TextBlock>()
+                            .FirstOrDefault(static tb => string.Equals(tb.Text, "1 phút", StringComparison.Ordinal));
+                        Assert.NotNull(lanAnhTitle);
+                        Assert.NotNull(oneMinuteStamp);
+                        Point titleRight = lanAnhTitle.TranslatePoint(new Point(lanAnhTitle.Bounds.Width, 0), convList)!.Value;
+                        Point stampLeft = oneMinuteStamp.TranslatePoint(new Point(0, 0), convList)!.Value;
+                        Assert.True(titleRight.X <= stampLeft.X, $"Expected sidebar title right ({titleRight.X}) <= timestamp left ({stampLeft.X}).");
+
+                        await shell.ActiveWorkspace.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.InternalChat).ConfigureAwait(true);
+                        Guid designRoomId = Guid.Parse("01930000-0000-7000-8000-000000001004");
+                        await shell.ActiveWorkspace.SelectRoomAsync(designRoomId).ConfigureAwait(true);
+                        shell.ActiveWorkspace.PhotoViewer.UseExternalWindow = true;
+                        MessageEntryViewModel imgMsg = shell.ActiveWorkspace.TimelineEntries
+                            .OfType<MessageEntryViewModel>()
+                            .First(static m => m.IsImageAttachment);
+                        imgMsg.OpenImagePreviewCommand!.Execute(null);
+
+                        PhotoViewerWindow pvWindow = new(shell.ActiveWorkspace.PhotoViewer);
+                        pvWindow.Show();
+                        try
+                        {
+                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
+
+                            PhotoViewerView? pvView = pvWindow.GetVisualDescendants().OfType<PhotoViewerView>().FirstOrDefault();
+                            Assert.NotNull(pvView);
+                            ScrollViewer? stageScroller = pvView.FindControl<ScrollViewer>("ImageStageScroller");
+                            Assert.NotNull(stageScroller);
+                            Assert.Equal(ScrollBarVisibility.Disabled, stageScroller.HorizontalScrollBarVisibility);
+                            foreach (PathIcon icon in pvView.GetVisualDescendants().OfType<PathIcon>())
+                            {
+                                Assert.NotNull(icon.Data);
+                            }
+
+                            using WriteableBitmap? photoViewerFrame = pvWindow.CaptureRenderedFrame();
+                            Assert.NotNull(photoViewerFrame);
+                        }
+                        finally
+                        {
+                            pvWindow.Close();
+                        }
+
+                        // Single-photo room hides prev/next navigation arrows.
+                        Guid backendRoomId = Guid.Parse("01930000-0000-7000-8000-000000001001");
+                        await shell.ActiveWorkspace.SelectRoomAsync(backendRoomId).ConfigureAwait(true);
+                        MessageEntryViewModel singleImgMsg = shell.ActiveWorkspace.TimelineEntries
+                            .OfType<MessageEntryViewModel>()
+                            .First(static m => m.IsImageAttachment);
+                        singleImgMsg.OpenImagePreviewCommand!.Execute(null);
+                        Assert.False(shell.ActiveWorkspace.PhotoViewer.HasMultiplePhotos);
+                        shell.ActiveWorkspace.PhotoViewer.CloseCommand.Execute(null);
+
+                        // 3. Test ScreenSnipOverlayControl crop region + red rectangle annotation + Esc cancel.
+                        using WriteableBitmap sourceBitmap = new(new PixelSize(400, 300), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Opaque);
+                        ScreenSnipOverlayControl snipControl = new(sourceBitmap, shell.L)
+                        {
+                            Width = 400,
+                            Height = 300,
+                        };
+
+                        Window snipWindow = new()
+                        {
+                            Width = 400,
+                            Height = 300,
+                            Content = snipControl,
+                        };
+                        snipWindow.Show();
+                        try
+                        {
+                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+
+                            byte[]? croppedBytes = null;
+                            bool cancelled = false;
+                            snipControl.SnipConfirmed += bytes => croppedBytes = bytes;
+                            snipControl.SnipCancelled += () => cancelled = true;
+
+                            snipControl.SetSelectionForTesting(new Rect(50, 40, 180, 120));
+                            snipControl.AddStrokeForTesting(new ScreenSnipStroke(new Rect(60, 50, 80, 50)));
+                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                            snipControl.ConfirmSelection();
+
+                            Assert.NotNull(croppedBytes);
+                            using (MemoryStream ms = new(croppedBytes))
+                            {
+                                using Bitmap decoded = new(ms);
+                                Assert.Equal(new PixelSize(180, 120), decoded.PixelSize);
+                            }
+
+                            snipControl.CancelSelection();
+                            Assert.True(cancelled);
+                        }
+                        finally
+                        {
+                            snipWindow.Close();
+                        }
                     }
-
-                    using WriteableBitmap? photoViewerFrame = pvWindow.CaptureRenderedFrame();
-                    Assert.NotNull(photoViewerFrame);
-                    pvWindow.Close();
-
-                    // Single-photo room hides prev/next navigation arrows.
-                    Guid backendRoomId = Guid.Parse("01930000-0000-7000-8000-000000001001");
-                    await shell.ActiveWorkspace.SelectRoomAsync(backendRoomId).ConfigureAwait(true);
-                    MessageEntryViewModel singleImgMsg = shell.ActiveWorkspace.TimelineEntries
-                        .OfType<MessageEntryViewModel>()
-                        .First(static m => m.IsImageAttachment);
-                    singleImgMsg.OpenImagePreviewCommand!.Execute(null);
-                    Assert.False(shell.ActiveWorkspace.PhotoViewer.HasMultiplePhotos);
-                    shell.ActiveWorkspace.PhotoViewer.CloseCommand.Execute(null);
-
-                    // 3. Test ScreenSnipOverlayControl crop region + red rectangle annotation + Esc cancel.
-                    using WriteableBitmap sourceBitmap = new(new PixelSize(400, 300), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Opaque);
-                    ScreenSnipOverlayControl snipControl = new(sourceBitmap, shell.L)
+                    finally
                     {
-                        Width = 400,
-                        Height = 300,
-                    };
-
-                    Window snipWindow = new()
-                    {
-                        Width = 400,
-                        Height = 300,
-                        Content = snipControl,
-                    };
-                    snipWindow.Show();
-                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
-
-                    byte[]? croppedBytes = null;
-                    bool cancelled = false;
-                    snipControl.SnipConfirmed += bytes => croppedBytes = bytes;
-                    snipControl.SnipCancelled += () => cancelled = true;
-
-                    snipControl.SetSelectionForTesting(new Rect(50, 40, 180, 120));
-                    snipControl.AddStrokeForTesting(new ScreenSnipStroke(new Rect(60, 50, 80, 50)));
-                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
-                    snipControl.ConfirmSelection();
-
-                    Assert.NotNull(croppedBytes);
-                    using (MemoryStream ms = new(croppedBytes))
-                    {
-                        using Bitmap decoded = new(ms);
-                        Assert.Equal(new PixelSize(180, 120), decoded.PixelSize);
+                        window.Close();
                     }
-
-                    snipControl.CancelSelection();
-                    Assert.True(cancelled);
-
-                    snipWindow.Close();
-                    window.Close();
                 }
             },
             CancellationToken.None).ConfigureAwait(true);
@@ -348,31 +365,36 @@ public sealed partial class PhotoViewerAndScreenSnipTests
                     };
 
                     window.Show();
-                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
+                    try
+                    {
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
 
-                    await shell.ActiveWorkspace!.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
-                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                        await shell.ActiveWorkspace!.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
 
-                    Assert.Equal("Z", shell.ActiveWorkspace.ActiveRoomChannelBadge);
-                    Assert.True(shell.ActiveWorkspace.ActiveRoomHasZaloIdentity);
-                    Assert.True(shell.ActiveWorkspace.ActiveRoomHasFacebookIdentity);
+                        Assert.Equal("Z", shell.ActiveWorkspace.ActiveRoomChannelBadge);
+                        Assert.True(shell.ActiveWorkspace.ActiveRoomHasZaloIdentity);
+                        Assert.True(shell.ActiveWorkspace.ActiveRoomHasFacebookIdentity);
 
-                    ConversationTimelineView timeline = view.GetVisualDescendants().OfType<ConversationTimelineView>().First();
-                    AvatarBadgeControl headerAvatar = timeline.GetVisualDescendants().OfType<AvatarBadgeControl>().First();
-                    Assert.True(headerAvatar.HasChannelBadgeImage);
-                    Assert.NotNull(headerAvatar.ChannelBadgeBitmap);
+                        ConversationTimelineView timeline = view.GetVisualDescendants().OfType<ConversationTimelineView>().First();
+                        AvatarBadgeControl headerAvatar = timeline.GetVisualDescendants().OfType<AvatarBadgeControl>().First();
+                        Assert.True(headerAvatar.HasChannelBadgeImage);
+                        Assert.NotNull(headerAvatar.ChannelBadgeBitmap);
 
-                    ConversationListItemViewModel fbConv = shell.ActiveWorkspace.Conversations.First(static c => c.ChannelBadgeText == "M");
-                    await shell.ActiveWorkspace.SelectRoomAsync(fbConv.RoomId).ConfigureAwait(true);
-                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+                        ConversationListItemViewModel fbConv = shell.ActiveWorkspace.Conversations.First(static c => c.ChannelBadgeText == "M");
+                        await shell.ActiveWorkspace.SelectRoomAsync(fbConv.RoomId).ConfigureAwait(true);
+                        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
 
-                    Assert.Equal("M", shell.ActiveWorkspace.ActiveRoomChannelBadge);
-                    Assert.False(shell.ActiveWorkspace.ActiveRoomHasZaloIdentity);
-                    Assert.True(shell.ActiveWorkspace.ActiveRoomHasFacebookIdentity);
-                    Assert.True(headerAvatar.HasChannelBadgeImage);
-                    Assert.NotNull(headerAvatar.ChannelBadgeBitmap);
-
-                    window.Close();
+                        Assert.Equal("M", shell.ActiveWorkspace.ActiveRoomChannelBadge);
+                        Assert.False(shell.ActiveWorkspace.ActiveRoomHasZaloIdentity);
+                        Assert.True(shell.ActiveWorkspace.ActiveRoomHasFacebookIdentity);
+                        Assert.True(headerAvatar.HasChannelBadgeImage);
+                        Assert.NotNull(headerAvatar.ChannelBadgeBitmap);
+                    }
+                    finally
+                    {
+                        window.Close();
+                    }
                 }
             },
             CancellationToken.None).ConfigureAwait(true);

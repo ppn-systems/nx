@@ -35,7 +35,7 @@ public sealed class PushRegistrationCoordinatorTests : IAsyncLifetime
 
         Assert.True(await coordinator.RegisterNowAsync());
 
-        (PushDeviceProvider provider, PushDevicePlatform platform, string token, string appId, string locale) = Assert.Single(_client.Registered);
+        (PushDeviceProvider provider, PushDevicePlatform platform, string token, string appId, string locale) = Assert.Single(_client.RegisteredSnapshot());
         Assert.Equal(PushDeviceProvider.Fcm, provider);
         Assert.Equal(PushDevicePlatform.Android, platform);
         Assert.Equal("fcm-1", token);
@@ -53,7 +53,7 @@ public sealed class PushRegistrationCoordinatorTests : IAsyncLifetime
         coordinator.Start();
         await _client.WaitForRegistrationsAsync(1);
 
-        Assert.Equal("fcm-bg", Assert.Single(_client.Registered).Token);
+        Assert.Equal("fcm-bg", Assert.Single(_client.RegisteredSnapshot()).Token);
     }
 
     [Fact]
@@ -69,8 +69,8 @@ public sealed class PushRegistrationCoordinatorTests : IAsyncLifetime
         _source.Raise("fcm-2");
         await _client.WaitForRegistrationsAsync(2);
 
-        Assert.Equal(["fcm-1", "fcm-2"], [.. _client.Registered.Select(r => r.Token)]);
-        await WaitUntilAsync(() => _client.Unregistered.Contains(first));
+        Assert.Equal(["fcm-1", "fcm-2"], [.. _client.RegisteredSnapshot().Select(r => r.Token)]);
+        await WaitUntilAsync(() => _client.UnregisteredSnapshot().Contains(first));
         Assert.Equal(_client.NextDeviceId, await _ids.LoadAsync(Scope));
     }
 
@@ -79,18 +79,22 @@ public sealed class PushRegistrationCoordinatorTests : IAsyncLifetime
     {
         _source.Token = "fcm-1";
         PushRegistrationCoordinator coordinator = this.Create();
-        Assert.True(await coordinator.RegisterNowAsync());
+        coordinator.Start();
+        await _client.WaitForRegistrationsAsync(1);
+        Assert.Equal(1, _source.SubscriberCount);
         Guid deviceId = _client.LastDeviceId;
 
         await coordinator.SignOutAsync();
 
-        Assert.Equal(deviceId, Assert.Single(_client.Unregistered));
+        Assert.Equal(deviceId, Assert.Single(_client.UnregisteredSnapshot()));
         Assert.Null(await _ids.LoadAsync(Scope));
 
         // After sign-out, token rotation no longer registers.
+        // SignOutAsync unsubscribes TokenChanged synchronously, so no handler can start a registration any more.
+        Assert.Equal(0, _source.SubscriberCount);
         _source.Raise("fcm-2");
-        await Task.Delay(50).ConfigureAwait(true);
-        _ = Assert.Single(_client.Registered);
+        _ = Assert.Single(_client.RegisteredSnapshot());
+        Assert.Equal(1, _client.Attempts);
     }
 
     [Fact]
@@ -114,7 +118,7 @@ public sealed class PushRegistrationCoordinatorTests : IAsyncLifetime
 
         Assert.False(await coordinator.RegisterNowAsync());
 
-        Assert.Empty(_client.Registered);
+        Assert.Empty(_client.RegisteredSnapshot());
         Assert.Null(await _ids.LoadAsync(Scope));
     }
 
@@ -130,7 +134,7 @@ public sealed class PushRegistrationCoordinatorTests : IAsyncLifetime
 
         Assert.True(await register.ConfigureAwait(true));
         Assert.Equal(3, _client.Attempts);
-        _ = Assert.Single(_client.Registered);
+        _ = Assert.Single(_client.RegisteredSnapshot());
     }
 
     [Fact]
@@ -223,14 +227,31 @@ public sealed class PushRegistrationCoordinatorTests : IAsyncLifetime
 
         public PushDevicePlatform Platform => PushDevicePlatform.Android;
 
-        public event EventHandler<string>? TokenChanged;
+        private EventHandler<string>? _tokenChanged;
+        private int _subscribers;
+
+        public int SubscriberCount => Volatile.Read(ref _subscribers);
+
+        public event EventHandler<string>? TokenChanged
+        {
+            add
+            {
+                _tokenChanged += value;
+                _ = Interlocked.Increment(ref _subscribers);
+            }
+            remove
+            {
+                _tokenChanged -= value;
+                _ = Interlocked.Decrement(ref _subscribers);
+            }
+        }
 
         public ValueTask<string?> GetTokenAsync(CancellationToken ct = default) => ValueTask.FromResult(this.Token);
 
         public void Raise(string token)
         {
             this.Token = token;
-            this.TokenChanged?.Invoke(this, token);
+            _tokenChanged?.Invoke(this, token);
         }
     }
 
@@ -239,9 +260,24 @@ public sealed class PushRegistrationCoordinatorTests : IAsyncLifetime
         private readonly Lock _gate = new();
         private int _attempts;
 
-        public List<(PushDeviceProvider Provider, PushDevicePlatform Platform, string Token, string AppId, string Locale)> Registered { get; } = [];
+        private readonly List<(PushDeviceProvider Provider, PushDevicePlatform Platform, string Token, string AppId, string Locale)> _registered = [];
+        private readonly List<Guid> _unregistered = [];
 
-        public List<Guid> Unregistered { get; } = [];
+        public IReadOnlyList<(PushDeviceProvider Provider, PushDevicePlatform Platform, string Token, string AppId, string Locale)> RegisteredSnapshot()
+        {
+            lock (_gate)
+            {
+                return [.. _registered];
+            }
+        }
+
+        public IReadOnlyList<Guid> UnregisteredSnapshot()
+        {
+            lock (_gate)
+            {
+                return [.. _unregistered];
+            }
+        }
 
         public Guid NextDeviceId { get; set; } = Guid.NewGuid();
 
@@ -276,7 +312,7 @@ public sealed class PushRegistrationCoordinatorTests : IAsyncLifetime
 
             lock (_gate)
             {
-                this.Registered.Add((provider, platform, token, appId, locale));
+                _registered.Add((provider, platform, token, appId, locale));
                 this.LastDeviceId = this.NextDeviceId;
             }
 
@@ -292,7 +328,7 @@ public sealed class PushRegistrationCoordinatorTests : IAsyncLifetime
 
             lock (_gate)
             {
-                this.Unregistered.Add(deviceId);
+                _unregistered.Add(deviceId);
             }
 
             return Task.FromResult(OpStatus.Ok);
@@ -305,7 +341,7 @@ public sealed class PushRegistrationCoordinatorTests : IAsyncLifetime
             {
                 lock (_gate)
                 {
-                    if (this.Registered.Count >= count)
+                    if (_registered.Count >= count)
                     {
                         return;
                     }
