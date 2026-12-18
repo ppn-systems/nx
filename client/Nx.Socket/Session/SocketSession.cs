@@ -28,6 +28,7 @@ public sealed partial class SocketSession : ISocketSession
 {
     private const int DefaultHelloTimeoutMs = 5_000;
     private const int DefaultRequestTimeoutMs = 10_000;
+    private const int SignOutTimeoutMs = 3_000;
 
     private readonly SocketSessionOptions _options;
     private readonly WebSocketSession _session;
@@ -79,6 +80,7 @@ public sealed partial class SocketSession : ISocketSession
             ResumeEnabled = !options.AllowTofuProbe,
             ResumeFallbackToHandshake = true,
             TimeSyncEnabled = true,
+            AutoReconnectEnabled = false,
         };
 
         WebSocketTransportOptions wsOptions = new()
@@ -243,6 +245,9 @@ public sealed partial class SocketSession : ISocketSession
 
         return map(reply);
     }
+
+    /// <summary>Test hook: closes the transport without disposing the session.</summary>
+    internal Task DropConnectionAsync() => this.DisconnectCoreAsync();
 
     private async Task DisconnectCoreAsync()
     {

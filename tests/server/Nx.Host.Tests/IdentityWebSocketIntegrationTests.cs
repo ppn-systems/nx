@@ -268,6 +268,62 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task ReconnectOnSameSocketSession_ReauthenticatesAndKeepsPushSubscriptions()
+    {
+        SocketSession target = this.CreateClient();
+        SocketSession admin = this.CreateClient();
+        try
+        {
+            Guid deviceId = Guid.CreateVersion7();
+            Assert.True((await target.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
+            SignInWithPasswordOutcome targetComplete = await target.SignInWithPasswordAsync(
+                "ws-org",
+                "member@ws.vn",
+                "Test-Password-123!",
+                deviceId,
+                "Target").ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, targetComplete.Status);
+            string firstToken = targetComplete.SessionToken;
+            Assert.False(string.IsNullOrEmpty(firstToken));
+
+            // The subscription is made before the drop and must survive the reconnect on the same instance.
+            TaskCompletionSource<SessionRevokeReason> revokedTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            using IDisposable sub = target.SubscribeSessionRevoked(reason => _ = revokedTcs.TrySetResult(reason));
+
+            await target.DropConnectionAsync().ConfigureAwait(true);
+            Assert.False(target.IsNegotiated);
+
+            Assert.True((await target.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
+            SessionAuthOutcome resumed = await target.AuthenticateSessionAsync(firstToken, deviceId).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, resumed.Status);
+            Assert.False(string.IsNullOrEmpty(resumed.RotatedSessionToken));
+            Assert.NotEqual(firstToken, resumed.RotatedSessionToken);
+
+            Assert.True((await admin.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
+            SignInWithPasswordOutcome adminComplete = await admin.SignInWithPasswordAsync(
+                "ws-org",
+                "admin@ws.vn",
+                "Test-Password-123!",
+                Guid.CreateVersion7(),
+                "Admin").ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, adminComplete.Status);
+
+            OpStatus revokeStatus = await admin
+                .RevokeDeviceSessionAsync(targetComplete.MemberId, targetComplete.DeviceSessionId)
+                .ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, revokeStatus);
+
+            SessionRevokeReason reason = await revokedTcs.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+            Assert.Equal(SessionRevokeReason.AdminRevoked, reason);
+        }
+        finally
+        {
+            await target.DisposeAsync().ConfigureAwait(true);
+            await admin.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
     private SocketSession CreateClient()
         => new(new SocketSessionOptions
         {

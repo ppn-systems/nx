@@ -31,6 +31,12 @@ public interface IIdentitySocketClient
         Guid deviceId,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Signs out the current device session (or every device session when <paramref name="allDevices"/> is set).
+    /// The reply is bounded to 3 seconds because the server may close the connection while handling the request.
+    /// </summary>
+    Task<OpStatus> SignOutSessionAsync(bool allDevices = false, CancellationToken ct = default);
+
     /// <summary>Revokes a specific device session (caller's own or, for admins, another member's).</summary>
     Task<OpStatus> RevokeDeviceSessionAsync(
         Guid targetMemberId,
