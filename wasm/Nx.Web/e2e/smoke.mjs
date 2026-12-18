@@ -10,7 +10,7 @@
 //
 // Prerequisites: .NET 10 SDK on PATH (set NX_SMOKE_DOTNET_ARGS for extra publish/build arguments),
 // Node 20+, Playwright resolvable by require('playwright'), PostgreSQL server binaries (initdb, pg_ctl, psql).
-// Usage: node wasm/Nx.Web/e2e/smoke.mjs
+// Usage: node wasm/Nx.Web/e2e/smoke.mjs   (NX_SMOKE_SHOTS=<dir> also writes screenshots of every screen and checks for horizontal overflow)
 // Exit code 0 and the final line "SMOKE PASSED" mean every step passed.
 
 import { spawn, spawnSync } from 'node:child_process';
@@ -203,7 +203,7 @@ function publishPortal() {
 const MIME = {
     '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
     '.json': 'application/json; charset=utf-8', '.wasm': 'application/wasm', '.dat': 'application/octet-stream',
-    '.png': 'image/png', '.ico': 'image/x-icon', '.svg': 'image/svg+xml',
+    '.png': 'image/png', '.ico': 'image/x-icon', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json',
 };
 
 function parseHeaders(text) {
@@ -369,8 +369,8 @@ async function main() {
         await page.click('#role-save');
         const rowTwo = page.locator(`tr:has(td.role-slug:text-is("${ROLE_SLUG}-2"))`);
         await rowTwo.waitFor({ timeout: 30000 });
-        await rowTwo.locator('button.danger').click();
-        await page.locator('.dialog button.danger').click();
+        await rowTwo.locator('button.act-delete').click();
+        await page.locator('.dialog button.btn--danger').click();
         await rowTwo.waitFor({ state: 'detached', timeout: 30000 });
         check('custom role deleted after the confirm dialog (DeleteCustomRole against the real server)',
             (await page.locator(`td.role-slug:text-is("${ROLE_SLUG}")`).count()) === 1);
@@ -519,19 +519,20 @@ async function main() {
         const cdp = await slowContext.newCDPSession(slow);
         await cdp.send('Network.enable');
         await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 40, downloadThroughput: 700 * 1024, uploadThroughput: 700 * 1024 });
-        const samples = [];
-        const sampler = (async () => {
-            for (let i = 0; i < 1200; i += 1) {
-                const text = await slow.evaluate(() => document.getElementById('boot-text')?.textContent ?? '').catch(() => '');
-                const match = /(\d+)%/.exec(text);
-                if (match) { samples.push(Number(match[1])); }
-                if (await slow.locator('#login-submit').count().catch(() => 0)) { break; }
-                await sleep(100);
-            }
-        })();
+        // Sample inside the page on every animation frame: the load can finish in well under a second, which is too
+        // fast for polling from Node (a 100 ms poll can miss every intermediate value).
+        await slow.addInitScript(() => {
+            window.__nxSamples = [];
+            const tick = () => {
+                const match = /(\d+)%/.exec(document.getElementById('boot-text')?.textContent ?? '');
+                if (match) { window.__nxSamples.push(Number(match[1])); }
+                window.requestAnimationFrame(tick);
+            };
+            window.requestAnimationFrame(tick);
+        });
         await slow.goto(`${site.base}/login`);
         await slow.waitForSelector('#login-submit', { timeout: 120000 });
-        await sampler;
+        const samples = await slow.evaluate(() => window.__nxSamples);
         const distinct = [...new Set(samples)];
         const increasing = distinct.every((value, index) => index === 0 || value > distinct[index - 1]);
         check('(g) the splash shows a percentage that increases before the app appears',
@@ -551,6 +552,41 @@ async function main() {
         await fresh.waitForSelector('#login-submit', { timeout: 60000 });
         check('unticked "remember": a new browser context starts at /login', fresh.url().endsWith('/login'));
         await tabContext.close();
+
+        // ---- Optional: NX_SMOKE_SHOTS=<dir> writes screenshots of every screen (light/dark, desktop/narrow) and checks
+        // that no page scrolls horizontally. Not part of the pass criteria otherwise.
+        if (process.env.NX_SMOKE_SHOTS) {
+            const dir = process.env.NX_SMOKE_SHOTS;
+            mkdirSync(dir, { recursive: true });
+            for (const scheme of ['light', 'dark']) {
+                for (const [label, width, height] of [['wide', 1280, 800], ['narrow', 400, 800], ['edge899', 899, 800], ['edge900', 900, 800], ['tiny360', 360, 700]]) {
+                    const shotContext = await browser.newContext({ locale: 'vi-VN', colorScheme: scheme, viewport: { width, height } });
+                    const shot = await shotContext.newPage();
+                    watch(shot);
+                    const name = `${scheme}-${label}`;
+                    await shot.goto(`${site.base}/login`);
+                    await shot.waitForSelector('#login-submit', { timeout: 60000 });
+                    await shot.screenshot({ path: join(dir, `${name}-signin.png`) });
+                    await signIn(shot, site.base);
+                    await shot.waitForSelector(`td.member-name:has-text("${OWNER_NAME}")`, { timeout: 60000 });
+                    for (const route of ['members', 'roles', 'audit', 'sessions']) {
+                        await shot.click(`nav a[href="${route}"]`);
+                        await shot.waitForSelector(route === 'audit' ? '#audit-table' : `#${route}-table`, { timeout: 30000 });
+                        await sleep(400);
+                        await shot.screenshot({ path: join(dir, `${name}-${route}.png`), fullPage: true });
+                        const overflow = await shot.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+                        check(`${name} ${route}: no horizontal page overflow`, overflow <= 0, `overflow ${overflow}px`);
+                    }
+                    await shot.click('nav a[href="members"]');
+                    await shot.waitForSelector('#members-add');
+                    await shot.click('#members-add');
+                    await shot.waitForSelector('.dialog');
+                    await sleep(500);
+                    await shot.screenshot({ path: join(dir, `${name}-dialog.png`) });
+                    await shotContext.close();
+                }
+            }
+        }
 
         const bad = consoleLines.filter(line => /OWNER_PASSWORD|Smoke-Owner/.test(line));
         check('the browser console never shows the password', bad.length === 0);

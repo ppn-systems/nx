@@ -17,3 +17,6 @@
   Cache-Control: no-cache
 /_framework/*
   Cache-Control: no-cache
+/manifest.webmanifest
+  Content-Type: application/manifest+json
+  Cache-Control: no-cache

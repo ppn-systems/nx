@@ -172,4 +172,9 @@
   <data name="Audit_Sentence_15" xml:space="preserve"><value>đã sửa thông tin của {0}</value></data>
   <data name="Audit_Sentence_16" xml:space="preserve"><value>đã đặt lại mật khẩu của {0}</value></data>
   <data name="Audit_Sentence_Unknown" xml:space="preserve"><value>Hành động #{1}</value></data>
+  <data name="Nav_Label" xml:space="preserve"><value>Điều hướng chính</value></data>
+  <data name="State_Loading" xml:space="preserve"><value>Đang tải dữ liệu</value></data>
+  <data name="State_Retry" xml:space="preserve"><value>Thử lại</value></data>
+  <data name="Toast_MemberProvisioned" xml:space="preserve"><value>Đã tạo tài khoản thành viên.</value></data>
+  <data name="Toast_RoleDeleted" xml:space="preserve"><value>Đã xóa vai trò.</value></data>
 </root>

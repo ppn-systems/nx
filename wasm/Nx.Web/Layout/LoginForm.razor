@@ -5,16 +5,26 @@
 {
     <main class="auth">
         <form class="card" @onsubmit="SubmitAsync" @onsubmit:preventDefault autocomplete="off">
+            <div class="auth__brand">
+                <BrandMark Size="lg" />
+                <p class="auth__product">@L["App_Title"]</p>
+            </div>
             <h1>@L["Login_Title"]</h1>
             @if (_screen.AsksForOrganization)
             {
-                <label for="login-org">@L["Login_Org"]</label>
-                <input id="login-org" name="organization" type="text" autocomplete="organization" @bind="_screen.OrganizationSlug" @bind:event="oninput" />
+                <div class="field">
+                    <label class="field__label" for="login-org">@L["Login_Org"]</label>
+                    <input id="login-org" name="organization" type="text" autocomplete="organization" @bind="_screen.OrganizationSlug" @bind:event="oninput" />
+                </div>
             }
-            <label for="login-email">@L["Login_Email"]</label>
-            <input id="login-email" name="email" type="email" autocomplete="username" @bind="_screen.Email" @bind:event="oninput" />
-            <label for="login-password">@L["Login_Password"]</label>
-            <input id="login-password" name="password" type="password" autocomplete="current-password" @bind="_screen.Password" @bind:event="oninput" />
+            <div class="field">
+                <label class="field__label" for="login-email">@L["Login_Email"]</label>
+                <input id="login-email" name="email" type="email" autocomplete="username" @bind="_screen.Email" @bind:event="oninput" />
+            </div>
+            <div class="field">
+                <label class="field__label" for="login-password">@L["Login_Password"]</label>
+                <input id="login-password" name="password" type="password" autocomplete="current-password" @bind="_screen.Password" @bind:event="oninput" />
+            </div>
             <label class="check">
                 <input id="login-remember" type="checkbox" @bind="_screen.Remember" />
                 <span>@L["Login_Remember"]</span>
@@ -23,7 +33,7 @@
             {
                 <p class="error" role="alert">@L[_error]</p>
             }
-            <button id="login-submit" class="primary" type="submit" disabled="@_screen.IsBusy">@(_screen.IsBusy ? L["Login_Busy"] : L["Login_Submit"])</button>
+            <button id="login-submit" class="@("btn btn--primary btn--block" + (_screen.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@_screen.IsBusy" aria-busy="@(_screen.IsBusy ? "true" : "false")">@(_screen.IsBusy ? L["Login_Busy"] : L["Login_Submit"])</button>
         </form>
     </main>
 }

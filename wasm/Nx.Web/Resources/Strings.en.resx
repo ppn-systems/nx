@@ -172,4 +172,9 @@
   <data name="Audit_Sentence_15" xml:space="preserve"><value>edited the details of {0}</value></data>
   <data name="Audit_Sentence_16" xml:space="preserve"><value>reset the password of {0}</value></data>
   <data name="Audit_Sentence_Unknown" xml:space="preserve"><value>Action #{1}</value></data>
+  <data name="Nav_Label" xml:space="preserve"><value>Main navigation</value></data>
+  <data name="State_Loading" xml:space="preserve"><value>Loading data</value></data>
+  <data name="State_Retry" xml:space="preserve"><value>Try again</value></data>
+  <data name="Toast_MemberProvisioned" xml:space="preserve"><value>Member account created.</value></data>
+  <data name="Toast_RoleDeleted" xml:space="preserve"><value>Role deleted.</value></data>
 </root>

@@ -4,7 +4,7 @@
 //  - fetch: navigations -> cached shell; manifest assets -> cache first with write-through; config and
 //    version files are never cached.
 // Bump REVISION when the fetch routing below changes, so the cache name changes with it.
-const REVISION = 1;
+const REVISION = 2;
 
 self.importScripts('./service-worker-assets.js');
 

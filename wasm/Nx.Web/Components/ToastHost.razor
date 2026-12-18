@@ -1,0 +1,20 @@
+@implements IDisposable
+@inject ToastService Toasts
+@inject IStringLocalizer<Strings> L
+<div class="toast-region" aria-live="polite" aria-atomic="false">
+    @foreach (ToastMessage toast in Toasts.Items)
+    {
+        <div class="@("toast toast--" + toast.Kind.ToString().ToLowerInvariant())" role="status" @key="toast.Id">
+            <p class="toast__text">@L[toast.Key]</p>
+            <button type="button" class="btn btn--link btn--sm" aria-label="@L["Common_Close"]" @onclick="() => Toasts.Dismiss(toast.Id)">&times;</button>
+        </div>
+    }
+</div>
+
+@code {
+    protected override void OnInitialized() => Toasts.Changed += OnChanged;
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Toasts.Changed -= OnChanged;
+}
