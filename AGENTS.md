@@ -44,8 +44,11 @@ Never reference or depend on external legacy systems, their paths, ADRs, or opco
 | `chat-domain` | Orgs, rooms, threads, `room_seq` ordering, `client_msg_id` dedupe, ack/sync, reactions, search, retention, oversee |
 | `omnichannel` | `Zalo.Net`, Facebook Messenger webhooks, contact merge, routing/assignment, tags, notes, quick replies |
 | `avalonia-client` | Avalonia 12 solution/MVVM/AOT, mobile/desktop constraints, message list, Vietnamese IME, choose-server, offline sync |
-| `identity-and-deployment` | Google/Entra OIDC, `ITenantRegistry`, sessions, RBAC, org isolation, SaaS/self-host, activation, VN PDP Law 91/2025 |
+| `identity-and-deployment` | Standalone PBKDF2 auth, server bootstrap/provisioning, sessions, 2-tier RBAC, TOFU key pinning, org isolation, SaaS/self-host, VN PDP Law 91/2025 |
 | `csharp-aot` | C# 14/.NET 10 conventions, central package management, Native AOT, Dapper.AOT, logging, allocations |
 | `testing` | xUnit, Testcontainers (PostgreSQL/MinIO), Nalix in-process tests, Avalonia headless UI, isolation & wire tests |
 | `review-gates` | Pre-commit / pre-merge checklist (AOT publish, isolation, privacy, protocol version bump, ADRs) |
 | `do-not-do` | Fast prohibition check before writing, reviewing, or committing any Nx code |
+| `prompt-author` | Authoring a numbered execution prompt under `docs/execution/<N>-<slug>.md` without executing it |
+| `prompt-execute` | Unattended execution of one or more numbered prompts from `docs/execution/` into draft PRs |
+| `prompt-orchestrate` | Coordinator mode: authoring prompts, dispatching executor/reviewer sessions, and triaging `blocked` issues |
