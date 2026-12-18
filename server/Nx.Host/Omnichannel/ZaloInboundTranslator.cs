@@ -24,6 +24,9 @@ internal static class ZaloInboundTranslator
     /// <summary>Failure code recorded when the payload version is unknown.</summary>
     public const string UnsupportedVersionError = "unsupported_payload_version";
 
+    /// <summary>Failure code recorded when a version 3 payload has an empty or unknown <c>Kind</c>.</summary>
+    public const string InvalidPayloadKindError = "invalid_payload_kind";
+
     /// <summary>Failure code recorded when the payload cannot be parsed.</summary>
     public const string InvalidPayloadError = "invalid_payload";
 
@@ -64,7 +67,7 @@ internal static class ZaloInboundTranslator
         // A version 3 payload must name what it is; an unlabelled one is not a shape the host understands.
         if (payload.V == ActionVersion && !IsKnownKind(payload.Kind))
         {
-            error = UnsupportedVersionError;
+            error = InvalidPayloadKindError;
             return null;
         }
 
