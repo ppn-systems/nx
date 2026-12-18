@@ -29,10 +29,11 @@ internal static class OmnichannelServiceComposer
 
         ChannelAccountService accounts = new(store, store, guard, time, NullLogger<OmnichannelService>.Instance);
         ConversationSyncService sync = new(store, store, guard);
-        ConversationWorkflowService workflow = new(store, memberDirectory, guard, publisher);
+        ChannelAccountManagerService accountManager = new(store, memberDirectory, guard, time, NullLogger<OmnichannelService>.Instance);
+        ConversationWorkflowService workflow = new(store, store, memberDirectory, guard, publisher);
         OutboundMessageService outbound = new(store, store, store, store, store, routing, guard, publisher, NullLogger<OmnichannelService>.Instance);
         MessageActionService actions = new(store, store, store, store, store, guard, time);
 
-        return new OmnichannelService(accounts, sync, workflow, outbound, actions);
+        return new OmnichannelService(accounts, accountManager, sync, workflow, outbound, actions);
     }
 }

@@ -126,6 +126,9 @@ public interface IOmnichannelSocketClient
     /// <summary>Reconnects a degraded channel account (queued; the result is a later state change).</summary>
     Task<OpStatus> ReconnectChannelAccountAsync(Guid channelAccountId, CancellationToken ct = default);
 
+    /// <summary>Appoints or clears (<see cref="Guid.Empty"/>) the manager of a channel account; needs channel account management.</summary>
+    Task<OpStatus> SetChannelAccountManagerAsync(Guid channelAccountId, Guid managerMemberId, CancellationToken ct = default);
+
     /// <summary>Subscribes to Zalo QR login progress pushes of the caller.</summary>
     IDisposable SubscribeZaloQrLoginUpdated(Action<ZaloQrLoginSnapshot> callback);
 

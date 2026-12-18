@@ -8,7 +8,8 @@ namespace Nx.Socket.Omnichannel;
 
 /// <summary>
 /// Client copy of a channel account. <paramref name="StateReason"/> and <paramref name="LastConnectedAtUnixMs"/> are
-/// empty for callers without channel account management.
+/// empty for callers without channel account management. <paramref name="ManagerMemberId"/> is the appointed manager member,
+/// or <see cref="Guid.Empty"/>, and is visible to every reader.
 /// </summary>
 public sealed record ChannelAccountSnapshot(
     Guid ChannelAccountId,
@@ -16,4 +17,5 @@ public sealed record ChannelAccountSnapshot(
     string DisplayName,
     ChannelAccountState State,
     string StateReason,
-    long LastConnectedAtUnixMs);
+    long LastConnectedAtUnixMs,
+    Guid ManagerMemberId = default);

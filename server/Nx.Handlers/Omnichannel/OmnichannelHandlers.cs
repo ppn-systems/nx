@@ -165,6 +165,25 @@ public sealed class OmnichannelHandlers
             static (rc, state, ct) => state._service.ReconnectChannelAccountAsync(rc, state.accountId, ct));
     }
 
+    /// <summary>Opcode <c>0x400A</c>. Appoints, replaces or clears the manager of a channel account.</summary>
+    [PacketOpcode(OmnichannelOpCode.SetChannelAccountManager)]
+    [PacketPermission(PermissionLevel.GUEST)]
+    [PacketEncryption(true)]
+    [PacketRateLimit(10, 10)]
+    [PacketTimeout(5_000)]
+    [RequirePermission(Permissions.OmnichannelChannelAccountManage)]
+    public ValueTask HandleSetChannelAccountManagerAsync(IPacketContext<SetChannelAccountManager> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        Guid accountId = context.Packet.ChannelAccountId;
+        Guid managerId = context.Packet.ManagerMemberId;
+        return PacketReplies.ExecuteAuthenticatedMutationAsync(
+            context,
+            _registry,
+            (_service, accountId, managerId),
+            static (rc, state, ct) => state._service.SetChannelAccountManagerAsync(rc, state.accountId, state.managerId, ct));
+    }
+
     /// <summary>Opcode <c>0x4010</c>. Returns the caller's visible conversation list.</summary>
     [PacketOpcode(OmnichannelOpCode.SyncConversations)]
     [PacketPermission(PermissionLevel.GUEST)]
@@ -329,13 +348,16 @@ public sealed class OmnichannelHandlers
             ct).ConfigureAwait(false);
     }
 
-    /// <summary>Opcode <c>0x4018</c>. Replaces the assignee set of a conversation.</summary>
+    /// <summary>
+    /// Opcode <c>0x4018</c>. Replaces the assignee set of a conversation. The service decides: holders of
+    /// <c>omnichannel.conversation.assign</c> or the appointed manager of the conversation's channel account.
+    /// </summary>
     [PacketOpcode(OmnichannelOpCode.SetConversationAssignees)]
     [PacketPermission(PermissionLevel.GUEST)]
     [PacketEncryption(true)]
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
-    [RequirePermission(Permissions.OmnichannelConversationAssign)]
+    [RequirePermission(Permissions.OmnichannelConversationRead)]
     public ValueTask HandleSetConversationAssigneesAsync(IPacketContext<SetConversationAssignees> context)
     {
         ArgumentNullException.ThrowIfNull(context);

@@ -17,4 +17,7 @@ public enum AuditTargetKind : byte
 
     /// <summary>RBAC role.</summary>
     Role = 3,
+
+    /// <summary>Omnichannel channel account.</summary>
+    ChannelAccount = 4,
 }

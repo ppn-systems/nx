@@ -174,7 +174,8 @@ public sealed partial class SocketSession
             w.DisplayName ?? string.Empty,
             w.State,
             w.StateReason ?? string.Empty,
-            w.LastConnectedAtUnixMs);
+            w.LastConnectedAtUnixMs,
+            w.ManagerMemberId);
 
     private static ConversationSnapshot[] CopyConversations(ConversationWire[]? wire)
     {

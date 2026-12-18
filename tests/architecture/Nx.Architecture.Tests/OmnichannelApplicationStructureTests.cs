@@ -22,6 +22,7 @@ public sealed partial class OmnichannelApplicationStructureTests
     private static readonly string[] s_collaboratorInterfaces =
     [
         "IChannelAccountService",
+        "IChannelAccountManagerService",
         "IConversationSyncService",
         "IConversationWorkflowService",
         "IOutboundMessageService",
@@ -31,6 +32,7 @@ public sealed partial class OmnichannelApplicationStructureTests
     private static readonly string[] s_serviceFiles =
     [
         "Accounts/ChannelAccountService.cs",
+        "Accounts/ChannelAccountManagerService.cs",
         "Conversations/ConversationSyncService.cs",
         "Conversations/ConversationWorkflowService.cs",
         "Messaging/OutboundMessageService.cs",

@@ -11,7 +11,7 @@ internal static class OmnichannelSql
 {
     private const string AccountColumns = """
         organization_id, id, channel_kind, display_name, external_account_uid, state, state_reason, proxy_url,
-               created_by_member_id, created_at, updated_at, last_connected_at
+               created_by_member_id, created_at, updated_at, last_connected_at, manager_member_id
         """;
 
     private const string ConversationColumns = """
@@ -92,6 +92,20 @@ internal static class OmnichannelSql
             state_reason = $4,
             updated_at = now(),
             last_connected_at = CASE WHEN $3 = 2 THEN now() ELSE last_connected_at END
+        WHERE organization_id = $1 AND id = $2;
+        """;
+
+    internal const string LockChannelAccountManager = """
+        SELECT manager_member_id
+        FROM omni_channel_account
+        WHERE organization_id = $1 AND id = $2
+        FOR UPDATE;
+        """;
+
+    internal const string SetChannelAccountManager = """
+        UPDATE omni_channel_account
+        SET manager_member_id = $3,
+            updated_at = now()
         WHERE organization_id = $1 AND id = $2;
         """;
 

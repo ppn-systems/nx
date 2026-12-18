@@ -75,7 +75,8 @@ internal static class OmnichannelComposition
 
         ChannelAccountService accounts = new(stores.Accounts, stores.Commands, guard, time, logger);
         ConversationSyncService sync = new(stores.Conversations, stores.Messages, guard);
-        ConversationWorkflowService workflow = new(stores.Conversations, memberDirectory, guard, publisher);
+        ChannelAccountManagerService accountManager = new(stores.Accounts, memberDirectory, guard, time, logger);
+        ConversationWorkflowService workflow = new(stores.Conversations, stores.Accounts, memberDirectory, guard, publisher);
         OutboundMessageService outbound = new(
             stores.Conversations,
             stores.Messages,
@@ -95,7 +96,7 @@ internal static class OmnichannelComposition
             guard,
             time);
 
-        return new OmnichannelService(accounts, sync, workflow, outbound, actions);
+        return new OmnichannelService(accounts, accountManager, sync, workflow, outbound, actions);
     }
 
     /// <summary>Creates the routing service.</summary>

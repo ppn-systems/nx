@@ -49,4 +49,10 @@ public enum AuditAction : byte
 
     /// <summary>An organization administrator reset a member's password.</summary>
     PasswordResetByAdmin = 16,
+
+    /// <summary>An administrator appointed or replaced the manager of a channel account.</summary>
+    ChannelAccountManagerSet = 17,
+
+    /// <summary>An administrator cleared the manager of a channel account.</summary>
+    ChannelAccountManagerCleared = 18,
 }

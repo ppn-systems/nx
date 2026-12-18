@@ -1363,10 +1363,211 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
         return relay.OnNotificationAsync(OmnichannelEventRelay.AccountChannel, $"{_orgA.Value}:{_accountId}", CancellationToken.None);
     }
 
-    private sealed record AccountSeen(ChannelAccountState State, string StateReason, long LastConnectedAtUnixMs)
+    private sealed record AccountSeen(ChannelAccountState State, string StateReason, long LastConnectedAtUnixMs, Guid ManagerMemberId = default)
     {
         public static AccountSeen From(ChannelAccountStatusChangedEvent e)
-            => new(e.Account.State, e.Account.StateReason ?? string.Empty, e.Account.LastConnectedAtUnixMs);
+            => new(e.Account.State, e.Account.StateReason ?? string.Empty, e.Account.LastConnectedAtUnixMs, e.Account.ManagerMemberId);
+    }
+
+    [Fact]
+    public async Task SetChannelAccountManager_Supervisor_ReturnsOkAndListShowsManager()
+    {
+        SocketSession owner = this.CreateClient();
+        try
+        {
+            await SignInAsync(owner, "omni-a", "owner1@omni-a.vn").ConfigureAwait(true);
+
+            using MutationResult set = await CallAsync<SetChannelAccountManager, MutationResult>(owner, p =>
+            {
+                p.ChannelAccountId = _accountId;
+                p.ManagerMemberId = _agentA.Value;
+            }).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, set.Status);
+            Assert.Equal(OmnichannelOpCode.SetChannelAccountManager, set.RequestOpCode);
+
+            using ListChannelAccountsReply accounts = await CallAsync<ListChannelAccounts, ListChannelAccountsReply>(owner, static _ => { }).ConfigureAwait(true);
+            Assert.Equal(_agentA.Value, Assert.Single(accounts.Accounts).ManagerMemberId);
+
+            using MutationResult unknown = await CallAsync<SetChannelAccountManager, MutationResult>(owner, p =>
+            {
+                p.ChannelAccountId = Guid.CreateVersion7();
+                p.ManagerMemberId = _agentA.Value;
+            }).ConfigureAwait(true);
+            Assert.Equal(OpStatus.NotFound, unknown.Status);
+
+            using MutationResult foreign = await CallAsync<SetChannelAccountManager, MutationResult>(owner, p =>
+            {
+                p.ChannelAccountId = _accountId;
+                p.ManagerMemberId = _agentB.Value;
+            }).ConfigureAwait(true);
+            Assert.Equal(OpStatus.NotFound, foreign.Status);
+        }
+        finally
+        {
+            await owner.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task SetChannelAccountManager_Agent_ReturnsForbiddenMutationResult()
+    {
+        SocketSession agent = this.CreateClient();
+        try
+        {
+            await SignInAsync(agent, "omni-a", "agent@omni-a.vn").ConfigureAwait(true);
+
+            await ExpectForbiddenAsync<SetChannelAccountManager>(agent, OmnichannelOpCode.SetChannelAccountManager, p =>
+            {
+                p.ChannelAccountId = _accountId;
+                p.ManagerMemberId = _agentA.Value;
+            }).ConfigureAwait(true);
+
+            Assert.Null((await _omniStore.GetChannelAccountAsync(_orgA, _accountId).ConfigureAwait(true))!.ManagerMemberId);
+        }
+        finally
+        {
+            await agent.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task SetChannelAccountManager_SessionOfAnotherOrganization_ReturnsNotFound()
+    {
+        MemberId ownerB = MemberId.NewVersion7();
+        await this.SeedMemberAsync(_orgB, ownerB, "owner@omni-b.vn", "Owner B", OrganizationRole.Owner, SystemRoleCatalog.OwnerSlug, _time.GetUtcNow()).ConfigureAwait(true);
+        SocketSession session = this.CreateClient();
+        try
+        {
+            await SignInAsync(session, "omni-b", "owner@omni-b.vn").ConfigureAwait(true);
+
+            using MutationResult result = await CallAsync<SetChannelAccountManager, MutationResult>(session, p =>
+            {
+                p.ChannelAccountId = _accountId;
+                p.ManagerMemberId = ownerB.Value;
+            }).ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.NotFound, result.Status);
+            Assert.Null((await _omniStore.GetChannelAccountAsync(_orgA, _accountId).ConfigureAwait(true))!.ManagerMemberId);
+        }
+        finally
+        {
+            await session.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task SetConversationAssignees_AccountManagerAgent_ReturnsOk()
+    {
+        ConversationRecord conversation = this.SeedConversation(_orgA, _accountId);
+        SocketSession owner = this.CreateClient();
+        SocketSession agent = this.CreateClient();
+        try
+        {
+            await SignInAsync(owner, "omni-a", "owner1@omni-a.vn").ConfigureAwait(true);
+            await SignInAsync(agent, "omni-a", "agent@omni-a.vn").ConfigureAwait(true);
+
+            await ExpectForbiddenAsync<SetConversationAssignees>(agent, OmnichannelOpCode.SetConversationAssignees, p =>
+            {
+                p.ConversationId = conversation.Id;
+                p.AssigneeMemberIds = [_plainMember.Value];
+            }).ConfigureAwait(true);
+
+            using MutationResult appointed = await CallAsync<SetChannelAccountManager, MutationResult>(owner, p =>
+            {
+                p.ChannelAccountId = _accountId;
+                p.ManagerMemberId = _agentA.Value;
+            }).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, appointed.Status);
+
+            using MutationResult assigned = await CallAsync<SetConversationAssignees, MutationResult>(agent, p =>
+            {
+                p.ConversationId = conversation.Id;
+                p.AssigneeMemberIds = [_owner2.Value];
+            }).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, assigned.Status);
+            Assert.Equal(OmnichannelOpCode.SetConversationAssignees, assigned.RequestOpCode);
+            ConversationRecord? stored = await _omniStore.GetConversationAsync(_orgA, conversation.Id).ConfigureAwait(true);
+            Assert.Equal([_owner2.Value], stored!.AssigneeMemberIds);
+        }
+        finally
+        {
+            await owner.DisposeAsync().ConfigureAwait(true);
+            await agent.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task SetConversationAssignees_AccountManagerOfAnotherAccount_ReturnsForbidden()
+    {
+        Guid otherAccount = Guid.CreateVersion7();
+        _omniStore.SeedAccount(new ChannelAccountRecord
+        {
+            OrganizationId = _orgA,
+            Id = otherAccount,
+            Kind = ChannelKind.ZaloPersonal,
+            DisplayName = "Zalo khác",
+            State = ChannelAccountState.Active,
+            CreatedByMemberId = _owner1,
+        });
+        ConversationRecord foreignConversation = this.SeedConversation(_orgA, otherAccount);
+        SocketSession owner = this.CreateClient();
+        SocketSession agent = this.CreateClient();
+        try
+        {
+            await SignInAsync(owner, "omni-a", "owner1@omni-a.vn").ConfigureAwait(true);
+            await SignInAsync(agent, "omni-a", "agent@omni-a.vn").ConfigureAwait(true);
+            using MutationResult appointed = await CallAsync<SetChannelAccountManager, MutationResult>(owner, p =>
+            {
+                p.ChannelAccountId = _accountId;
+                p.ManagerMemberId = _agentA.Value;
+            }).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, appointed.Status);
+
+            await ExpectForbiddenAsync<SetConversationAssignees>(agent, OmnichannelOpCode.SetConversationAssignees, p =>
+            {
+                p.ConversationId = foreignConversation.Id;
+                p.AssigneeMemberIds = [_owner2.Value];
+            }).ConfigureAwait(true);
+        }
+        finally
+        {
+            await owner.DisposeAsync().ConfigureAwait(true);
+            await agent.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task ChannelAccountStatusChangedEvent_AfterAppointment_ReachesReaderWithManagerIdAndEmptyReason()
+    {
+        this.SeedReloginAccount();
+        SocketSession owner = this.CreateClient();
+        SocketSession reader = this.CreateClient();
+        try
+        {
+            await SignInAsync(owner, "omni-a", "owner1@omni-a.vn").ConfigureAwait(true);
+            await SignInAsync(reader, "omni-a", "agent@omni-a.vn").ConfigureAwait(true);
+
+            TaskCompletionSource<AccountSeen> seen = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            using IDisposable subscription = reader.Subscribe<ChannelAccountStatusChangedEvent>(e => _ = seen.TrySetResult(AccountSeen.From(e)));
+
+            using MutationResult appointed = await CallAsync<SetChannelAccountManager, MutationResult>(owner, p =>
+            {
+                p.ChannelAccountId = _accountId;
+                p.ManagerMemberId = _plainMember.Value;
+            }).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, appointed.Status);
+            await _omniStore.SetChannelAccountStateAsync(_orgA, _accountId, ChannelAccountState.NeedsRelogin, "session_expired").ConfigureAwait(true);
+            await this.RelayAccountChangeAsync().ConfigureAwait(true);
+
+            AccountSeen received = await seen.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+            Assert.Equal(_plainMember.Value, received.ManagerMemberId);
+            Assert.Equal(string.Empty, received.StateReason);
+        }
+        finally
+        {
+            await owner.DisposeAsync().ConfigureAwait(true);
+            await reader.DisposeAsync().ConfigureAwait(true);
+        }
     }
 
     [Fact]

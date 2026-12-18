@@ -44,6 +44,7 @@ internal static class OmnichannelWireMapper
             State = account.State,
             StateReason = account.StateReason,
             LastConnectedAtUnixMs = account.LastConnectedAt?.ToUnixTimeMilliseconds() ?? 0,
+            ManagerMemberId = account.ManagerMemberId?.Value ?? Guid.Empty,
         };
     }
 

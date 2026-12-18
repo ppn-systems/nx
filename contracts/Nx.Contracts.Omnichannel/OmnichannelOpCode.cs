@@ -30,6 +30,9 @@ public static class OmnichannelOpCode
     /// <summary>Client request reconnecting a channel account. Replies with <c>MutationResult</c>.</summary>
     public const ushort ReconnectChannelAccount = 0x4008;
 
+    /// <summary>Client request appointing or clearing the manager of a channel account. Replies with <c>MutationResult</c>.</summary>
+    public const ushort SetChannelAccountManager = 0x400A;
+
     /// <summary>Client request listing conversations visible to the caller.</summary>
     public const ushort SyncConversations = 0x4010;
 

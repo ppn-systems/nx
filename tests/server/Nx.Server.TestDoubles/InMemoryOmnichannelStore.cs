@@ -184,6 +184,34 @@ public sealed class InMemoryOmnichannelStore :
         }
     }
 
+    public Task<ChannelAccountManagerChange> SetChannelAccountManagerAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        MemberId? managerMemberId,
+        MemberId actorMemberId,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default)
+    {
+        _ = actorMemberId;
+        _ = nowUtc;
+        _ = ct;
+        lock (_gate)
+        {
+            if (!_accounts.TryGetValue((organizationId, channelAccountId), out ChannelAccountRecord? account))
+            {
+                return Task.FromResult(ChannelAccountManagerChange.NotFound);
+            }
+
+            if (account.ManagerMemberId == managerMemberId)
+            {
+                return Task.FromResult(ChannelAccountManagerChange.Unchanged);
+            }
+
+            _accounts[(organizationId, channelAccountId)] = account with { ManagerMemberId = managerMemberId };
+            return Task.FromResult(ChannelAccountManagerChange.Applied);
+        }
+    }
+
     public Task SetChannelAccountStateAsync(
         OrganizationId organizationId,
         Guid channelAccountId,

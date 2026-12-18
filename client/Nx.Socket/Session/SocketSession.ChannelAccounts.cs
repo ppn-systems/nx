@@ -33,6 +33,10 @@ public sealed partial class SocketSession
         => this.SendMutationAsync<ReconnectChannelAccount>(req => PopulateChannelAccountId(req, channelAccountId), ct);
 
     /// <inheritdoc />
+    public Task<OpStatus> SetChannelAccountManagerAsync(Guid channelAccountId, Guid managerMemberId, CancellationToken ct = default)
+        => this.SendMutationAsync<SetChannelAccountManager>(req => PopulateSetChannelAccountManager(req, channelAccountId, managerMemberId), ct);
+
+    /// <inheritdoc />
     public IDisposable SubscribeZaloQrLoginUpdated(Action<ZaloQrLoginSnapshot> callback)
     {
         ArgumentNullException.ThrowIfNull(callback);
@@ -50,6 +54,12 @@ public sealed partial class SocketSession
 
     internal static void PopulateChannelAccountId(ReconnectChannelAccount req, Guid channelAccountId)
         => req.ChannelAccountId = channelAccountId;
+
+    internal static void PopulateSetChannelAccountManager(SetChannelAccountManager req, Guid channelAccountId, Guid managerMemberId)
+    {
+        req.ChannelAccountId = channelAccountId;
+        req.ManagerMemberId = managerMemberId;
+    }
 
     internal static ZaloQrLoginSnapshot CopyZaloQrLogin(ZaloQrLoginUpdatedEvent evt)
         => new(
