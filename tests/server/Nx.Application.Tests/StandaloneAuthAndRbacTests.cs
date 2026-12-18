@@ -100,7 +100,7 @@ public sealed class StandaloneAuthAndRbacTests
             OwnerPassword = "Owner-Password-123!",
         }).ConfigureAwait(true);
 
-        // Unknown org or email fails with NotProvisioned.
+        // Unknown org or email fails with the same InvalidCredentials as a wrong password.
         SignInWithPasswordOutcome unknownOrg = await identity.SignInWithPasswordAsync(new SignInWithPasswordCommand
         {
             ConnectionKey = 1UL,
@@ -110,7 +110,7 @@ public sealed class StandaloneAuthAndRbacTests
             DeviceId = Guid.NewGuid(),
         }).ConfigureAwait(true);
         Assert.False(unknownOrg.Succeeded);
-        Assert.Equal(IdentityAuthFailure.NotProvisioned, unknownOrg.Failure);
+        Assert.Equal(IdentityAuthFailure.InvalidCredentials, unknownOrg.Failure);
 
         SignInWithPasswordOutcome unknownEmail = await identity.SignInWithPasswordAsync(new SignInWithPasswordCommand
         {
@@ -121,7 +121,7 @@ public sealed class StandaloneAuthAndRbacTests
             DeviceId = Guid.NewGuid(),
         }).ConfigureAwait(true);
         Assert.False(unknownEmail.Succeeded);
-        Assert.Equal(IdentityAuthFailure.NotProvisioned, unknownEmail.Failure);
+        Assert.Equal(IdentityAuthFailure.InvalidCredentials, unknownEmail.Failure);
 
         // Owner signs in with valid password.
         SignInWithPasswordOutcome ownerSignIn = await identity.SignInWithPasswordAsync(new SignInWithPasswordCommand

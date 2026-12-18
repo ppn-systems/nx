@@ -38,6 +38,11 @@ public sealed class IdentityHandlers
     private readonly IRealtimeGroupManager _realtimeGroups;
     private readonly IConnectionRoomBinder? _roomBinder;
 
+    // Shared immutable outcomes for the "connection already bound / no connection state" rejections,
+    // so these hot-path handlers do not allocate.
+    private static readonly SignInWithPasswordOutcome s_signInRejected = new() { Succeeded = false, Failure = IdentityAuthFailure.InvalidRequest };
+    private static readonly AuthenticateSessionOutcome s_authenticateRejected = new() { Succeeded = false, Failure = IdentityAuthFailure.InvalidRequest };
+
     internal IdentityHandlers(
         IIdentitySessionService identityService,
         ConnectionRegistry registry,
@@ -54,7 +59,7 @@ public sealed class IdentityHandlers
         _roomBinder = roomBinder;
     }
 
-    /// <summary>Opcode <c>0x100A</c>. Signs in with organization slug, email, and password.</summary>
+    /// <summary>Opcode <c>0x100A</c>. Signs in with organization slug, email, and password. A connection already bound to an identity gets <see cref="OpStatus.Conflict"/> and is left unchanged.</summary>
     [PacketOpcode(IdentityOpCode.SignInWithPassword)]
     [PacketPermission(PermissionLevel.ESTABLISHED)]
     [PacketEncryption(true)]
@@ -70,30 +75,57 @@ public sealed class IdentityHandlers
 
         SignInWithPasswordCommand command = BuildPasswordSignInCommand(connection.ConnectionId, context.Packet);
 
-        SignInWithPasswordOutcome outcome = await _identityService
-            .SignInWithPasswordAsync(command, ct)
-            .ConfigureAwait(false);
-
-        if (outcome.Succeeded)
+        OpStatus rejectedStatus = OpStatus.Ok;
+        SignInWithPasswordOutcome outcome;
+        if (!_registry.TryGetAuthGate(connection.ConnectionId, out SemaphoreSlim? gate))
         {
-            await this.BindAuthenticatedConnectionAsync(
-                connection,
-                outcome.OrganizationId,
-                outcome.MemberId,
-                outcome.DeviceSessionId,
-                outcome.DeviceId,
-                outcome.Role,
-                outcome.Capabilities,
-                outcome.Permissions,
-                outcome.RevocationEpoch,
-                ct).ConfigureAwait(false);
+            rejectedStatus = OpStatus.Unauthorized;
+            outcome = s_signInRejected;
+        }
+        else
+        {
+            await gate.WaitAsync(ct).ConfigureAwait(false);
+            try
+            {
+                if (_registry.TryGetPrincipal(connection.ConnectionId, out _))
+                {
+                    // One identity per connection: reject, never rebind, never call the service.
+                    rejectedStatus = OpStatus.Conflict;
+                    outcome = s_signInRejected;
+                }
+                else
+                {
+                    outcome = await _identityService
+                        .SignInWithPasswordAsync(command, ct)
+                        .ConfigureAwait(false);
+
+                    if (outcome.Succeeded)
+                    {
+                        await this.BindAuthenticatedConnectionAsync(
+                            connection,
+                            outcome.OrganizationId,
+                            outcome.MemberId,
+                            outcome.DeviceSessionId,
+                            outcome.DeviceId,
+                            outcome.Role,
+                            outcome.Capabilities,
+                            outcome.Permissions,
+                            outcome.RevocationEpoch,
+                            ct).ConfigureAwait(false);
+                    }
+                }
+            }
+            finally
+            {
+                _ = gate.Release();
+            }
         }
 
         PacketScope<SignInWithPasswordReply> lease = PacketFactory<SignInWithPasswordReply>.Acquire();
         try
         {
             SignInWithPasswordReply reply = lease.Value;
-            reply.Status = outcome.Succeeded ? OpStatus.Ok : MapFailureToOpStatus(outcome.Failure);
+            reply.Status = outcome.Succeeded ? OpStatus.Ok : rejectedStatus != OpStatus.Ok ? rejectedStatus : MapFailureToOpStatus(outcome.Failure);
             reply.Failure = outcome.Failure;
             reply.SessionToken = outcome.SessionToken;
             reply.OrganizationId = outcome.OrganizationId.Value;
@@ -120,7 +152,7 @@ public sealed class IdentityHandlers
         }
     }
 
-    /// <summary>Opcode <c>0x1004</c>. Authenticates an existing <c>nxs_</c> token after <c>WireHello</c> and rotates it.</summary>
+    /// <summary>Opcode <c>0x1004</c>. Authenticates an existing <c>nxs_</c> token after <c>WireHello</c> and rotates it. A connection already bound to an identity gets <see cref="OpStatus.Conflict"/> and the token is not rotated.</summary>
     [PacketOpcode(IdentityOpCode.AuthenticateSession)]
     [PacketPermission(PermissionLevel.ESTABLISHED)]
     [PacketEncryption(true)]
@@ -136,30 +168,57 @@ public sealed class IdentityHandlers
         string sessionToken = context.Packet.SessionToken;
         Guid deviceId = context.Packet.DeviceId;
 
-        AuthenticateSessionOutcome outcome = await _identityService
-            .AuthenticateSessionAsync(sessionToken, deviceId, ct)
-            .ConfigureAwait(false);
-
-        if (outcome.Succeeded)
+        OpStatus rejectedStatus = OpStatus.Ok;
+        AuthenticateSessionOutcome outcome;
+        if (!_registry.TryGetAuthGate(connection.ConnectionId, out SemaphoreSlim? gate))
         {
-            await this.BindAuthenticatedConnectionAsync(
-                connection,
-                outcome.OrganizationId,
-                outcome.MemberId,
-                outcome.DeviceSessionId,
-                outcome.DeviceId,
-                outcome.Role,
-                outcome.Capabilities,
-                outcome.Permissions,
-                outcome.RevocationEpoch,
-                ct).ConfigureAwait(false);
+            rejectedStatus = OpStatus.Unauthorized;
+            outcome = s_authenticateRejected;
+        }
+        else
+        {
+            await gate.WaitAsync(ct).ConfigureAwait(false);
+            try
+            {
+                if (_registry.TryGetPrincipal(connection.ConnectionId, out _))
+                {
+                    // One identity per connection: reject before the service rotates the token.
+                    rejectedStatus = OpStatus.Conflict;
+                    outcome = s_authenticateRejected;
+                }
+                else
+                {
+                    outcome = await _identityService
+                        .AuthenticateSessionAsync(sessionToken, deviceId, ct)
+                        .ConfigureAwait(false);
+
+                    if (outcome.Succeeded)
+                    {
+                        await this.BindAuthenticatedConnectionAsync(
+                            connection,
+                            outcome.OrganizationId,
+                            outcome.MemberId,
+                            outcome.DeviceSessionId,
+                            outcome.DeviceId,
+                            outcome.Role,
+                            outcome.Capabilities,
+                            outcome.Permissions,
+                            outcome.RevocationEpoch,
+                            ct).ConfigureAwait(false);
+                    }
+                }
+            }
+            finally
+            {
+                _ = gate.Release();
+            }
         }
 
         PacketScope<AuthenticateSessionReply> lease = PacketFactory<AuthenticateSessionReply>.Acquire();
         try
         {
             AuthenticateSessionReply reply = lease.Value;
-            reply.Status = outcome.Succeeded ? OpStatus.Ok : MapFailureToOpStatus(outcome.Failure);
+            reply.Status = outcome.Succeeded ? OpStatus.Ok : rejectedStatus != OpStatus.Ok ? rejectedStatus : MapFailureToOpStatus(outcome.Failure);
             reply.Failure = outcome.Failure;
             reply.RotatedSessionToken = outcome.RotatedSessionToken;
             reply.OrganizationId = outcome.OrganizationId.Value;

@@ -78,6 +78,19 @@ public sealed record DeviceSessionRecord
     /// <summary>Monotonic revocation epoch checked on reconnect/resume.</summary>
     public int RevocationEpoch { get; init; } = 1;
 
+    private static string NormalizeDeviceName(string? deviceName)
+    {
+        if (string.IsNullOrWhiteSpace(deviceName))
+        {
+            return DefaultDeviceName;
+        }
+
+        string name = deviceName.Trim();
+        return name.Length > IdentityValidationPolicy.MaxDeviceNameLength
+            ? name[..IdentityValidationPolicy.MaxDeviceNameLength]
+            : name;
+    }
+
     /// <summary>Creates a new active <see cref="DeviceSessionRecord"/> with initial idle and absolute lifetimes.</summary>
     public static DeviceSessionRecord CreateNew(
         OrganizationId organizationId,
@@ -95,7 +108,7 @@ public sealed record DeviceSessionRecord
             Id = DeviceSessionId.NewVersion7(),
             MemberId = memberId,
             DeviceId = deviceId,
-            DeviceName = string.IsNullOrWhiteSpace(deviceName) ? DefaultDeviceName : deviceName.Trim(),
+            DeviceName = NormalizeDeviceName(deviceName),
             TokenHash = tokenHash,
             CreatedAt = nowUtc,
             LastSeenAt = nowUtc,

@@ -87,48 +87,58 @@ public sealed class IdentitySessionService : IIdentitySessionService
         if (command.DeviceId == Guid.Empty
             || !IdentityValidationPolicy.IsValidSlug(normalizedSlug)
             || !EmailAddressNormalizer.TryNormalize(command.Email, out string normalizedEmail)
-            || string.IsNullOrEmpty(command.Password))
+            || string.IsNullOrEmpty(command.Password)
+            || command.Password.Length > IdentityValidationPolicy.MaxPasswordLength)
         {
             return new SignInWithPasswordOutcome { Succeeded = false, Failure = IdentityAuthFailure.InvalidRequest };
+        }
+
+        string accountKey = ConnectionAuthThrottle.BuildAccountKey(normalizedSlug, normalizedEmail);
+        DateTimeOffset now = _timeProvider.GetUtcNow();
+        if (_authThrottle.IsAccountLocked(accountKey, now))
+        {
+            return new SignInWithPasswordOutcome { Succeeded = false, Failure = IdentityAuthFailure.RateLimited };
         }
 
         OrganizationRecord? organization = await _organizationStore
             .GetOrganizationBySlugAsync(normalizedSlug, ct)
             .ConfigureAwait(false);
 
-        if (organization is null)
+        MemberRecord? member = organization is null
+            ? null
+            : await _memberDirectory
+                .FindMemberByEmailAsync(organization.Id, normalizedEmail, ct)
+                .ConfigureAwait(false);
+
+        // Exactly one PBKDF2 verification on every path (real hash or the dummy), never short-circuited,
+        // so unknown organization / unknown email / disabled / suspended are indistinguishable by reply or timing.
+        bool hashPresent = member is not null && !string.IsNullOrWhiteSpace(member.PasswordHash);
+        bool passwordMatches = Pbkdf2.Encoded.Verify(command.Password, hashPresent ? member!.PasswordHash! : _dummyPasswordHash);
+        if (!hashPresent || !passwordMatches || organization is null || member is null)
         {
-            return this.RejectSignInAttempt(command.ConnectionKey, IdentityAuthFailure.NotProvisioned, command.Password, recordThrottle: true);
+            bool disconnect = _authThrottle.RecordFailedAttempt(command.ConnectionKey);
+            _authThrottle.RecordAccountFailure(accountKey, now);
+            return new SignInWithPasswordOutcome
+            {
+                Succeeded = false,
+                Failure = IdentityAuthFailure.InvalidCredentials,
+                ShouldDisconnect = disconnect,
+            };
         }
 
+        // The password is proven: only now may the account state be revealed.
         if (organization.Status == OrganizationStatus.Suspended)
         {
-            return this.RejectSignInAttempt(command.ConnectionKey, IdentityAuthFailure.OrganizationSuspended, command.Password, recordThrottle: false);
-        }
-
-        MemberRecord? member = await _memberDirectory
-            .FindMemberByEmailAsync(organization.Id, normalizedEmail, ct)
-            .ConfigureAwait(false);
-
-        if (member is null)
-        {
-            return this.RejectSignInAttempt(command.ConnectionKey, IdentityAuthFailure.NotProvisioned, command.Password, recordThrottle: true);
+            return new SignInWithPasswordOutcome { Succeeded = false, Failure = IdentityAuthFailure.OrganizationSuspended };
         }
 
         if (member.Status != MemberStatus.Active && member.Status != MemberStatus.Invited)
         {
-            return this.RejectSignInAttempt(command.ConnectionKey, IdentityAuthFailure.AccountDisabled, command.Password, recordThrottle: false);
-        }
-
-        if (string.IsNullOrWhiteSpace(member.PasswordHash)
-            || !Pbkdf2.Encoded.Verify(command.Password, member.PasswordHash))
-        {
-            string? dummyPwd = string.IsNullOrWhiteSpace(member.PasswordHash) ? command.Password : null;
-            return this.RejectSignInAttempt(command.ConnectionKey, IdentityAuthFailure.InvalidCredentials, dummyPwd, recordThrottle: true);
+            return new SignInWithPasswordOutcome { Succeeded = false, Failure = IdentityAuthFailure.AccountDisabled };
         }
 
         _authThrottle.ClearConnection(command.ConnectionKey);
-        DateTimeOffset now = _timeProvider.GetUtcNow();
+        _authThrottle.ClearAccount(accountKey);
         (string token, byte[] tokenHash) = SessionToken.Mint();
         DeviceSessionRecord newSession = DeviceSessionRecord.CreateNew(
             organization.Id,
@@ -518,24 +528,4 @@ public sealed class IdentitySessionService : IIdentitySessionService
         UpdateOwnProfileCommand command,
         CancellationToken ct = default)
         => _memberAccountService.UpdateOwnProfileAsync(context, command, ct);
-
-    private SignInWithPasswordOutcome RejectSignInAttempt(
-        ulong connectionKey,
-        IdentityAuthFailure failure,
-        string? dummyPassword,
-        bool recordThrottle)
-    {
-        if (dummyPassword is not null)
-        {
-            _ = Pbkdf2.Encoded.Verify(dummyPassword, _dummyPasswordHash);
-        }
-
-        bool shouldDisconnect = recordThrottle && _authThrottle.RecordFailedAttempt(connectionKey);
-        return new SignInWithPasswordOutcome
-        {
-            Succeeded = false,
-            Failure = failure,
-            ShouldDisconnect = shouldDisconnect,
-        };
-    }
 }

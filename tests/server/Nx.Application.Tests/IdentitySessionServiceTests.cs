@@ -104,7 +104,7 @@ public sealed class IdentitySessionServiceTests
     }
 
     [Fact]
-    public async Task SignInWithPassword_WithoutPreProvisionedMember_FailsWithNotProvisioned()
+    public async Task SignInWithPassword_WithoutPreProvisionedMember_FailsWithInvalidCredentials()
     {
         TestHarness harness = new(s_now);
         OrganizationId orgId = OrganizationId.NewVersion7();
@@ -127,7 +127,7 @@ public sealed class IdentitySessionServiceTests
         }).ConfigureAwait(true);
 
         Assert.False(signIn.Succeeded);
-        Assert.Equal(IdentityAuthFailure.NotProvisioned, signIn.Failure);
+        Assert.Equal(IdentityAuthFailure.InvalidCredentials, signIn.Failure);
         Assert.Null(await harness.Store.FindMemberByEmailAsync(orgId, "stranger@self.vn").ConfigureAwait(true));
     }
 
