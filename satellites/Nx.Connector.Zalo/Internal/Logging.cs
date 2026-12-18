@@ -71,9 +71,15 @@ internal static partial class Logging
     [LoggerMessage(EventId = 5219, Level = LogLevel.Warning, Message = "Avatar check of account {ChannelAccountId} failed on a database error ({ErrorType}); the worker continues.")]
     public static partial void AvatarStoreFailed(this ILogger logger, Guid channelAccountId, string errorType);
 
-    [LoggerMessage(EventId = 5220, Level = LogLevel.Warning, Message = "Database role {Role} is privileged (superuser={Super}, bypassrls={Bypass}); row-level security is NOT enforced; allowed only because NX_ENVIRONMENT=Development.")]
+    [LoggerMessage(EventId = 5220, Level = LogLevel.Information, Message = "Runtime of account {ChannelAccountId} ended and was removed; its lease was released.")]
+    public static partial void RuntimeRemoved(this ILogger logger, Guid channelAccountId);
+
+    [LoggerMessage(EventId = 5221, Level = LogLevel.Information, Message = "Failed {Count} pending outbound jobs of the logged-out account {ChannelAccountId}.")]
+    public static partial void PendingJobsFailed(this ILogger logger, Guid channelAccountId, int count);
+
+    [LoggerMessage(EventId = 5230, Level = LogLevel.Warning, Message = "Database role {Role} is privileged (superuser={Super}, bypassrls={Bypass}); row-level security is NOT enforced; allowed only because NX_ENVIRONMENT=Development.")]
     public static partial void PrivilegedRoleAllowedInDevelopment(this ILogger logger, string role, bool super, bool bypass);
 
-    [LoggerMessage(EventId = 5221, Level = LogLevel.Critical, Message = "Refusing to start: database role {Role} has superuser={Super} bypassrls={Bypass}; row-level security would not be enforced. Use a non-superuser, non-BYPASSRLS login role (see docs/deploy/README.md).")]
+    [LoggerMessage(EventId = 5231, Level = LogLevel.Critical, Message = "Refusing to start: database role {Role} has superuser={Super} bypassrls={Bypass}; row-level security would not be enforced. Use a non-superuser, non-BYPASSRLS login role (see docs/deploy/README.md).")]
     public static partial void PrivilegedRoleRefused(this ILogger logger, string role, bool super, bool bypass);
 }

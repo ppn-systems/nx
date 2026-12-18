@@ -51,7 +51,7 @@ public sealed class OmnichannelServiceTests
         RequestContext none = Ctx(s_agent);
         Guid client = Guid.CreateVersion7();
 
-        Assert.Equal(OpStatus.Forbidden, (await service.StartZaloQrLoginAsync(none).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Forbidden, (await service.StartZaloQrLoginAsync(none, Guid.Empty).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Forbidden, await service.CancelZaloQrLoginAsync(none, Guid.CreateVersion7()).ConfigureAwait(true));
         Assert.Equal(OpStatus.Forbidden, (await service.ListChannelAccountsAsync(none).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Forbidden, await service.DisconnectChannelAccountAsync(none, s_accountId).ConfigureAwait(true));
@@ -90,7 +90,7 @@ public sealed class OmnichannelServiceTests
         RequestContext ctx = Ctx(s_inactive, Permissions.OmnichannelConversationRead, Permissions.OmnichannelChannelAccountManage);
 
         Assert.Equal(OpStatus.Unauthorized, (await service.SyncConversationsAsync(ctx, 10).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Unauthorized, (await service.StartZaloQrLoginAsync(ctx).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Unauthorized, (await service.StartZaloQrLoginAsync(ctx, Guid.Empty).ConfigureAwait(true)).Status);
     }
 
     [Fact]
@@ -99,7 +99,7 @@ public sealed class OmnichannelServiceTests
         OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
 
         StartZaloQrLoginResult result = await service
-            .StartZaloQrLoginAsync(Ctx(s_admin, Permissions.OmnichannelChannelAccountManage))
+            .StartZaloQrLoginAsync(Ctx(s_admin, Permissions.OmnichannelChannelAccountManage), Guid.Empty)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, result.Status);
@@ -120,7 +120,7 @@ public sealed class OmnichannelServiceTests
         OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
         RequestContext admin = Ctx(s_admin, Permissions.OmnichannelChannelAccountManage);
         RequestContext otherAdmin = Ctx(s_otherAgent, Permissions.OmnichannelChannelAccountManage);
-        StartZaloQrLoginResult started = await service.StartZaloQrLoginAsync(admin).ConfigureAwait(true);
+        StartZaloQrLoginResult started = await service.StartZaloQrLoginAsync(admin, Guid.Empty).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, await service.CancelZaloQrLoginAsync(otherAdmin, started.LoginId).ConfigureAwait(true));
         Assert.Equal(OpStatus.NotFound, await service.CancelZaloQrLoginAsync(admin, Guid.CreateVersion7()).ConfigureAwait(true));
@@ -138,12 +138,124 @@ public sealed class OmnichannelServiceTests
         OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
 
         ListChannelAccountsResult result = await service
-            .ListChannelAccountsAsync(Ctx(s_admin, Permissions.OmnichannelChannelAccountManage))
+            .ListChannelAccountsAsync(Ctx(s_admin, Permissions.OmnichannelConversationRead, Permissions.OmnichannelChannelAccountManage))
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, result.Status);
         ChannelAccountRecord account = Assert.Single(result.Accounts);
         Assert.Equal(s_accountId, account.Id);
+    }
+
+    [Fact]
+    public async Task StartZaloQrLogin_WithChannelAccountId_QueuesACommandTargetingThatAccount()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+
+        StartZaloQrLoginResult result = await service
+            .StartZaloQrLoginAsync(Ctx(s_admin, Permissions.OmnichannelChannelAccountManage), s_accountId)
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, result.Status);
+        ConnectorCommandRecord command = Assert.Single(_store.Commands);
+        Assert.Equal(s_accountId, command.ChannelAccountId);
+        Assert.Equal(ConnectorCommandKind.StartQrLogin, command.Kind);
+    }
+
+    [Fact]
+    public async Task StartZaloQrLogin_WithoutChannelAccountId_QueuesAnUntargetedCommand()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+
+        _ = await service
+            .StartZaloQrLoginAsync(Ctx(s_admin, Permissions.OmnichannelChannelAccountManage), Guid.Empty)
+            .ConfigureAwait(true);
+
+        Assert.Null(Assert.Single(_store.Commands).ChannelAccountId);
+    }
+
+    [Theory]
+    [InlineData("random")]
+    [InlineData("foreign")]
+    [InlineData("facebook")]
+    public async Task StartZaloQrLogin_UnknownForeignOrNonZaloAccount_IsNotFound_AndQueuesNothing(string kind)
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        Guid target = Guid.CreateVersion7();
+        if (kind == "foreign")
+        {
+            _store.SeedAccount(this.Account(s_orgB, target, "Shop B2"));
+        }
+        else if (kind == "facebook")
+        {
+            _store.SeedAccount(this.Account(s_orgA, target, "Page") with { Kind = ChannelKind.FacebookPage });
+        }
+
+        StartZaloQrLoginResult result = await service
+            .StartZaloQrLoginAsync(Ctx(s_admin, Permissions.OmnichannelChannelAccountManage), target)
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.NotFound, result.Status);
+        Assert.Equal(Guid.Empty, result.LoginId);
+        Assert.Empty(_store.Commands);
+    }
+
+    [Fact]
+    public async Task ListChannelAccounts_Agent_GetsStatesWithoutReasonOrLastConnected_AndCannotManage()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        _store.SeedAccount(this.Account(s_orgA, s_accountId, "Shop A") with
+        {
+            State = ChannelAccountState.NeedsRelogin,
+            StateReason = "session_expired",
+            LastConnectedAt = _time.GetUtcNow(),
+        });
+
+        ListChannelAccountsResult result = await service
+            .ListChannelAccountsAsync(Ctx(s_agent, Permissions.OmnichannelConversationRead))
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, result.Status);
+        ChannelAccountRecord account = Assert.Single(result.Accounts);
+        Assert.Equal(ChannelAccountState.NeedsRelogin, account.State);
+        Assert.Equal(string.Empty, account.StateReason);
+        Assert.Null(account.LastConnectedAt);
+        Assert.False(result.CallerCanManage);
+    }
+
+    [Fact]
+    public async Task ListChannelAccounts_Manager_GetsTheReason_AndCanManage()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        DateTimeOffset connected = _time.GetUtcNow();
+        _store.SeedAccount(this.Account(s_orgA, s_accountId, "Shop A") with
+        {
+            State = ChannelAccountState.NeedsRelogin,
+            StateReason = "session_expired",
+            LastConnectedAt = connected,
+        });
+
+        ListChannelAccountsResult result = await service
+            .ListChannelAccountsAsync(Ctx(s_admin, Permissions.OmnichannelConversationRead, Permissions.OmnichannelChannelAccountManage))
+            .ConfigureAwait(true);
+
+        ChannelAccountRecord account = Assert.Single(result.Accounts);
+        Assert.Equal("session_expired", account.StateReason);
+        Assert.Equal(connected, account.LastConnectedAt);
+        Assert.True(result.CallerCanManage);
+    }
+
+    [Fact]
+    public async Task ListChannelAccounts_WithoutConversationRead_IsForbidden()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+
+        ListChannelAccountsResult onlyManage = await service
+            .ListChannelAccountsAsync(Ctx(s_admin, Permissions.OmnichannelChannelAccountManage))
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Forbidden, onlyManage.Status);
+        Assert.Empty(onlyManage.Accounts);
+        Assert.False(onlyManage.CallerCanManage);
     }
 
     [Fact]
@@ -330,17 +442,35 @@ public sealed class OmnichannelServiceTests
         Assert.Empty(_store.OutboundJobs);
     }
 
-    [Fact]
-    public async Task SendReply_ChannelAccountNotActive_IsUnavailable()
+    [Theory]
+    [InlineData(ChannelAccountState.Connecting)]
+    [InlineData(ChannelAccountState.Degraded)]
+    [InlineData(ChannelAccountState.NeedsRelogin)]
+    [InlineData(ChannelAccountState.Disabled)]
+    public async Task SendReply_ChannelAccountNotActive_IsUnavailable(ChannelAccountState state)
     {
         OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
-        await _store.SetChannelAccountStateAsync(s_orgA, s_accountId, ChannelAccountState.NeedsRelogin, "session_expired").ConfigureAwait(true);
+        await _store.SetChannelAccountStateAsync(s_orgA, s_accountId, state, "session_expired").ConfigureAwait(true);
 
         OmniAppendMessageResult result = await service
             .SendReplyAsync(Ctx(s_agent, Permissions.OmnichannelConversationHandle), new SendOmniReplyCommand(s_conversationId, Guid.CreateVersion7(), "hi", Guid.Empty))
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Unavailable, result.Status);
+        Assert.Empty(_store.OutboundJobs);
+    }
+
+    [Fact]
+    public async Task AddInternalNote_WhileAccountNeedsRelogin_Succeeds_AndCreatesNoOutboundJob()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        await _store.SetChannelAccountStateAsync(s_orgA, s_accountId, ChannelAccountState.NeedsRelogin, "session_expired").ConfigureAwait(true);
+
+        OmniAppendMessageResult result = await service
+            .AddInternalNoteAsync(Ctx(s_agent, Permissions.OmnichannelConversationRead, Permissions.OmnichannelNoteWrite), s_conversationId, Guid.CreateVersion7(), "ghi chú")
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, result.Status);
         Assert.Empty(_store.OutboundJobs);
     }
 

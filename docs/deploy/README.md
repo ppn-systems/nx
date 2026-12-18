@@ -52,7 +52,7 @@ SaaS dùng Cloudflare R2 (không cần gì thêm). Self-host một node: đặt 
 
 - Thêm secret `NX_DB_RUNTIME_PASSWORD` vào từng GitHub Environment trước lần deploy đầu tiên.
 - Lần deploy đầu tạo khóa mới trong volume rỗng (log cảnh báo `server identity key file ... does not exist`). Để giữ khóa hiện tại, sao chép khóa cũ vào volume trước khi khởi động `host`; đường dẫn khóa mặc định trong container cũ chưa được xác minh (**Suspected**), hãy xem dòng log `identity-auto-generated path=...` và so sánh `ServerPublicKeyHex` với khóa đang được pin. Nếu khóa đổi, cập nhật `ADMIN_SERVER_PUBLIC_KEY`.
-- Rollback về tag cũ hơn thay đổi này không được hỗ trợ: image `host` cũ bỏ qua `NX_MIGRATE_ONLY`.
+- Rollback về tag cũ hơn thay đổi này không được hỗ trợ: image `host` cũ bỏ qua `NX_MIGRATE_ONLY`. `remote-deploy.sh` giới hạn `compose up` bằng `NX_DEPLOY_UP_TIMEOUT` (mặc định 300 giây) và báo lỗi rõ ràng thay vì treo.
 
 ## Rollback
 
@@ -74,3 +74,11 @@ scripts/gh-bootstrap-environments.sh --list                # chỉ in tên
 Script yêu cầu `gh` đã đăng nhập; bỏ trống = bỏ qua; không bao giờ in giá trị.
 
 Chi tiết release/image: `packages.md`. Push (FCM/APNs/WNS): `push-providers.md`. Cổng quản trị (Cloudflare Pages, `deploy-admin.yml`): `admin-portal.md`.
+
+## PostgreSQL: prepared statements và connection pooler
+
+- `Nx.Host` và các satellite tự động chuẩn bị (prepare) câu lệnh SQL lặp lại: `Max Auto Prepare=64`, `Auto Prepare Min Usages=5`.
+- Compose đi kèm kết nối thẳng tới PostgreSQL, nên không cần thay đổi gì.
+- Nếu đặt PgBouncer hoặc pooler khác ở chế độ transaction phía trước PostgreSQL: đặt `NX_POSTGRES_MAX_AUTO_PREPARE=0` cho `Nx.Host`, và thêm `;Max Auto Prepare=0` vào `NX_POSTGRES_CONNECTION_STRING` của các satellite. Biến tùy chọn `NX_POSTGRES_AUTO_PREPARE_MIN_USAGES` (2..1000) chỉnh ngưỡng prepare cho `Nx.Host`.
+- Khóa viết trong connection string luôn thắng biến môi trường.
+- Sau khi chạy migration schema, khởi động lại các satellite cùng với host để plan đã cache được tạo lại.

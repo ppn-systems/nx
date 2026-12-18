@@ -53,26 +53,29 @@ public static class Program
             cts.Cancel();
         };
 
-        if (!options.MigrateOnly)
+        if (options.MigrateOnly)
         {
-            string? identityKeyError = options.ValidateIdentityKeyPath();
-            if (identityKeyError is not null)
-            {
-                logger.IdentityKeyPathInvalid(identityKeyError);
-                Environment.ExitCode = 78;
-                return;
-            }
+            Environment.ExitCode = await RunMigrateOnlyAsync(options, logger, cts.Token).ConfigureAwait(false);
+            return;
+        }
 
-            if (options.CertificatePath is { Length: > 0 } certificatePath)
+        string? identityKeyError = options.ValidateIdentityKeyPath();
+        if (identityKeyError is not null)
+        {
+            logger.IdentityKeyPathInvalid(identityKeyError);
+            Environment.ExitCode = 78;
+            return;
+        }
+
+        if (options.CertificatePath is { Length: > 0 } certificatePath)
+        {
+            if (File.Exists(certificatePath))
             {
-                if (File.Exists(certificatePath))
-                {
-                    logger.IdentityKeyFound(certificatePath);
-                }
-                else
-                {
-                    logger.IdentityKeyMissing(certificatePath);
-                }
+                logger.IdentityKeyFound(certificatePath);
+            }
+            else
+            {
+                logger.IdentityKeyMissing(certificatePath);
             }
         }
 
@@ -87,17 +90,9 @@ public static class Program
             return;
         }
 
-        NpgsqlDataSource dataSource = PostgresDataSourceFactory.Create(options.PostgresConnectionString);
+        NpgsqlDataSource dataSource = PostgresDataSourceFactory.Create(options.PostgresConnectionString, options.PostgresDataSource);
         await using (dataSource.ConfigureAwait(false))
         {
-            if (options.MigrateOnly)
-            {
-                await SqlMigrationRunner.MigrateAsync(dataSource, cts.Token).ConfigureAwait(false);
-                logger.MigrationsAppliedExiting();
-                Environment.ExitCode = 0;
-                return;
-            }
-
             PostgresRuntimeRoleGuard.RuntimeRoleStatus roleStatus =
                 await PostgresRuntimeRoleGuard.InspectAsync(dataSource, cts.Token).ConfigureAwait(false);
             if (roleStatus.IsPrivileged)
@@ -275,6 +270,37 @@ public static class Program
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// Owner-role migration job (<c>NX_MIGRATE_ONLY=true</c>): never builds or starts the server.
+    /// </summary>
+    /// <returns><c>0</c> on success; <c>78</c> without a connection string; <c>1</c> when migration fails.</returns>
+    internal static async Task<int> RunMigrateOnlyAsync(HostOptions options, ILogger logger, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(options.PostgresConnectionString))
+        {
+            logger.MigrateOnlyConnectionStringMissing();
+            return 78;
+        }
+
+        try
+        {
+            NpgsqlDataSource dataSource = PostgresDataSourceFactory.Create(options.PostgresConnectionString, options.PostgresDataSource);
+            await using (dataSource.ConfigureAwait(false))
+            {
+                await SqlMigrationRunner.MigrateAsync(dataSource, ct).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            string exceptionType = ex.GetType().Name;
+            logger.MigrationFailed(exceptionType);
+            return 1;
+        }
+
+        logger.MigrationsAppliedExiting();
+        return 0;
     }
 
     private static async Task RunRuntimeAsync(

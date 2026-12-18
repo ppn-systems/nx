@@ -1,0 +1,19 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System.Collections.Generic;
+using Nx.Contracts.Common;
+
+namespace Nx.Socket.Omnichannel;
+
+/// <summary>
+/// Client outcome of <c>ListChannelAccounts</c>.
+/// </summary>
+public sealed record ListChannelAccountsOutcome(
+    OpStatus Status,
+    IReadOnlyList<ChannelAccountSnapshot> Accounts,
+    bool CallerCanManage)
+{
+    /// <summary>Gets a value indicating whether the list succeeded.</summary>
+    public bool IsOk => this.Status == OpStatus.Ok;
+}

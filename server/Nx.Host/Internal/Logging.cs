@@ -64,4 +64,16 @@ internal static partial class Logging
         Level = LogLevel.Warning,
         Message = "Server identity key file {Path} does not exist; a NEW key pair will be generated at start. Record the logged ServerPublicKeyHex and update ADMIN_SERVER_PUBLIC_KEY; every client pinned to the old key must re-trust.")]
     public static partial void IdentityKeyMissing(this ILogger logger, string path);
+
+    [LoggerMessage(
+        EventId = 10,
+        Level = LogLevel.Critical,
+        Message = "NX_MIGRATE_ONLY requires NX_POSTGRES_CONNECTION_STRING; refusing to start the server.")]
+    public static partial void MigrateOnlyConnectionStringMissing(this ILogger logger);
+
+    [LoggerMessage(
+        EventId = 11,
+        Level = LogLevel.Critical,
+        Message = "Migration failed ({ExceptionType}); exiting.")]
+    public static partial void MigrationFailed(this ILogger logger, string exceptionType);
 }

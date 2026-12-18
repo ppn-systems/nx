@@ -89,6 +89,12 @@ public sealed record ConversationRoomItem
     /// <summary>Unified omnichannel contact identifier, or <see cref="Guid.Empty"/>.</summary>
     public Guid OmniContactId { get; init; }
 
+    /// <summary>Channel account the omnichannel conversation belongs to, or <see cref="Guid.Empty"/>.</summary>
+    public Guid OmniChannelAccountId { get; init; }
+
+    /// <summary>True when replies to the customer cannot be sent right now.</summary>
+    public bool IsExternalSendUnavailable { get; init; }
+
     /// <summary>
     /// Organization tag identifiers applied to the conversation (omnichannel). Live server state: never written to
     /// the local cache, it is re-synced from the server on every load.
