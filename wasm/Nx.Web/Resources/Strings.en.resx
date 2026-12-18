@@ -303,4 +303,5 @@
   <data name="Audit_Name_18" xml:space="preserve"><value>Channel account manager removed</value></data>
   <data name="Audit_Sentence_17" xml:space="preserve"><value>appointed {0} as manager of a channel account</value></data>
   <data name="Audit_Sentence_18" xml:space="preserve"><value>removed {0} as manager of a channel account</value></data>
+  <data name="Channels_Manager_Assigned" xml:space="preserve"><value>Manager appointed</value></data>
 </root>

@@ -241,6 +241,25 @@ public sealed class ChannelManagerPickerTests
     }
 
     [Fact]
+    public async Task HasLoadedMembers_DistinguishesLoadingFailedAndLoadedButMissing()
+    {
+        using ChannelManagerPicker loading = new(() => Omni(), () => Identity(), new Counter().Reload);
+        Assert.False(loading.HasLoadedMembers);
+        Assert.Null(loading.NameOf(s_an));
+
+        using ChannelManagerPicker failed = new(() => Omni(), () => Identity(OpStatus.Unavailable), new Counter().Reload);
+        await failed.EnsureMembersAsync();
+        Assert.False(failed.HasLoadedMembers);
+        Assert.True(failed.MembersUnavailable);
+
+        using ChannelManagerPicker loaded = new(() => Omni(), () => Identity(), new Counter().Reload);
+        await loaded.EnsureMembersAsync();
+        Assert.True(loaded.HasLoadedMembers);
+        Assert.Null(loaded.NameOf(Guid.CreateVersion7()));
+        Assert.Equal("Nguyễn Văn An", loaded.NameOf(s_an));
+    }
+
+    [Fact]
     public async Task OpenAsync_Twice_ResetsQueryAndError()
     {
         using ChannelManagerPicker picker = new(() => Omni(OpStatus.Forbidden), () => Identity(), new Counter().Reload);

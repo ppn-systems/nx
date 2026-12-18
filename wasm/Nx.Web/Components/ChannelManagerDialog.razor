@@ -14,7 +14,7 @@
                 <p class="field__help" id="channel-manager-help">@L["Channels_Manager_Help"]</p>
                 <div class="field">
                     <label class="field__label" for="channel-manager-search">@L["Channels_Manager_Search"]</label>
-                    <input id="channel-manager-search" type="search" autocomplete="off" value="@Picker.Query" @oninput="OnSearch" />
+                    <input id="channel-manager-search" @ref="_search" type="search" autocomplete="off" value="@Picker.Query" @oninput="OnSearch" />
                 </div>
                 @if (Picker.ErrorKey is not null)
                 {
@@ -82,6 +82,8 @@
     public ChannelManagerPicker Picker { get; set; } = default!;
 
     private ChannelManagerPicker? _subscribed;
+    private ElementReference _search;
+    private bool _wasOpen;
 
     protected override void OnParametersSet()
     {
@@ -95,6 +97,24 @@
             _subscribed = Picker;
             Picker.Changed += OnChanged;
         }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Move focus into the modal when it opens so Escape and the keyboard work at once.
+        if (Picker.IsOpen && !_wasOpen)
+        {
+            try
+            {
+                await _search.FocusAsync();
+            }
+            catch (InvalidOperationException)
+            {
+                // The dialog closed again before the render finished.
+            }
+        }
+
+        _wasOpen = Picker.IsOpen;
     }
 
     private void OnChanged() => _ = InvokeAsync(StateHasChanged);

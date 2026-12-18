@@ -20,12 +20,15 @@ public sealed partial class ChannelManagerAssetsTests
     [GeneratedRegex(@"@media \(max-width: 600px\)\s*\{[^}]*\.pick\b")]
     private static partial Regex SmallScreenPick();
 
+    [GeneratedRegex(@"HasLoadedMembers\)\s*\{\s*<span[^>]*>@L\[""Channels_Manager_Unknown""\]")]
+    private static partial Regex UnknownAfterLoad();
+
     private static readonly string[] s_keys =
     [
         "Channels_Manager_None", "Channels_Manager_Unknown", "Channels_Manager_Appoint", "Channels_Manager_Change",
         "Channels_Manager_Title", "Channels_Manager_Help", "Channels_Manager_Search", "Channels_Manager_Current",
         "Channels_Manager_Remove", "Channels_Manager_Saved", "Channels_Manager_Removed",
-        "Channels_Manager_MembersUnavailable", "Channels_Manager_NoMatch",
+        "Channels_Manager_MembersUnavailable", "Channels_Manager_NoMatch", "Channels_Manager_Assigned",
         "Audit_Name_17", "Audit_Name_18", "Audit_Sentence_17", "Audit_Sentence_18",
     ];
 
@@ -69,6 +72,20 @@ public sealed partial class ChannelManagerAssetsTests
         Assert.Contains("_picker.IsBusy", page, StringComparison.Ordinal);
         Assert.Contains("act-manager", page, StringComparison.Ordinal);
         Assert.DoesNotContain("MarkupString", page, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ChannelsPage_ShowsUnknownOnlyAfterMembersLoaded_AndRestoresFocusAndDisposes()
+    {
+        string page = PortalAssets.ReadSource("Pages/Channels.razor");
+        string dialog = PortalAssets.ReadSource("Components/ChannelManagerDialog.razor");
+
+        Assert.Matches(UnknownAfterLoad(), page);
+        Assert.Contains("Channels_Manager_Assigned", page, StringComparison.Ordinal);
+        Assert.Contains("opener.FocusAsync()", page, StringComparison.Ordinal);
+        Assert.Contains("_picker.Dispose()", page, StringComparison.Ordinal);
+        Assert.Contains("_search.FocusAsync()", dialog, StringComparison.Ordinal);
+        Assert.Contains("\"Escape\"", dialog, StringComparison.Ordinal);
     }
 
     [Fact]

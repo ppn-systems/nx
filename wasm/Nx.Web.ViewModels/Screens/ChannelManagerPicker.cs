@@ -51,6 +51,9 @@ public sealed class ChannelManagerPicker : IDisposable
     /// <summary>Gets a value indicating whether the member list is being loaded.</summary>
     public bool IsLoadingMembers { get; private set; }
 
+    /// <summary>Gets a value indicating whether the member list was loaded successfully, so an absent member really is not active.</summary>
+    public bool HasLoadedMembers => _loaded && !this.MembersUnavailable;
+
     /// <summary>Gets a value indicating whether the member list could not be loaded.</summary>
     public bool MembersUnavailable { get; private set; }
 
