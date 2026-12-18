@@ -28,12 +28,14 @@ internal sealed class OmnichannelRealtimeNotifier : IOmnichannelRealtimeNotifier
     private readonly IConnectionGroupRegistry _groups;
     private readonly ConnectionRegistry _registry;
     private readonly ConversationAudienceFanOut _fanOut;
+    private readonly RealtimeFailureLog _failures;
 
     public OmnichannelRealtimeNotifier(
         IConnectionBroadcaster broadcaster,
         IConnectionGroupRegistry groups,
         ConnectionRegistry registry,
-        ConversationAudienceFanOut fanOut)
+        ConversationAudienceFanOut fanOut,
+        RealtimeFailureLog? failures = null)
     {
         ArgumentNullException.ThrowIfNull(broadcaster);
         ArgumentNullException.ThrowIfNull(groups);
@@ -43,6 +45,7 @@ internal sealed class OmnichannelRealtimeNotifier : IOmnichannelRealtimeNotifier
         _groups = groups;
         _registry = registry;
         _fanOut = fanOut;
+        _failures = failures ?? RealtimeFailureLog.Disabled;
     }
 
     [SuppressMessage(
@@ -65,7 +68,7 @@ internal sealed class OmnichannelRealtimeNotifier : IOmnichannelRealtimeNotifier
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            // Best-effort realtime notification.
+            _failures.Report(RealtimeOperation.ChannelMessage, organizationId, ex);
         }
     }
 
@@ -89,7 +92,7 @@ internal sealed class OmnichannelRealtimeNotifier : IOmnichannelRealtimeNotifier
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            // Best-effort realtime notification.
+            _failures.Report(RealtimeOperation.ConversationChanged, organizationId, ex);
         }
     }
 
@@ -112,7 +115,7 @@ internal sealed class OmnichannelRealtimeNotifier : IOmnichannelRealtimeNotifier
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            // Best-effort realtime notification.
+            _failures.Report(RealtimeOperation.RoutingSettingsChanged, organizationId, ex);
         }
     }
 
@@ -135,7 +138,7 @@ internal sealed class OmnichannelRealtimeNotifier : IOmnichannelRealtimeNotifier
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            // Best-effort realtime notification.
+            _failures.Report(RealtimeOperation.AgentAvailabilityChanged, organizationId, ex);
         }
     }
 
@@ -174,7 +177,7 @@ internal sealed class OmnichannelRealtimeNotifier : IOmnichannelRealtimeNotifier
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            // Best-effort realtime notification.
+            _failures.Report(RealtimeOperation.ChannelAccountStatusChanged, organizationId, ex);
         }
     }
 
@@ -214,7 +217,7 @@ internal sealed class OmnichannelRealtimeNotifier : IOmnichannelRealtimeNotifier
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
-                // Best-effort push to one connection.
+                _failures.Report(RealtimeOperation.ZaloQrLoginUpdated, organizationId, ex);
             }
         }
     }
@@ -240,7 +243,7 @@ internal sealed class OmnichannelRealtimeNotifier : IOmnichannelRealtimeNotifier
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            // Best-effort realtime notification.
+            _failures.Report(RealtimeOperation.TagsChanged, organizationId, ex);
         }
     }
 
@@ -274,7 +277,7 @@ internal sealed class OmnichannelRealtimeNotifier : IOmnichannelRealtimeNotifier
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            // Best-effort realtime notification.
+            _failures.Report(RealtimeOperation.ConversationTagsChanged, organizationId, ex);
         }
     }
 
@@ -313,7 +316,7 @@ internal sealed class OmnichannelRealtimeNotifier : IOmnichannelRealtimeNotifier
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            // Best-effort realtime notification.
+            _failures.Report(RealtimeOperation.ChannelContactChanged, organizationId, ex);
         }
     }
 
@@ -348,15 +351,24 @@ internal sealed class OmnichannelRealtimeNotifier : IOmnichannelRealtimeNotifier
             IReadOnlyList<IConnection> connections = _registry.FindConnectionsByMember(organizationId, owner);
             for (int i = 0; i < connections.Count; i++)
             {
-                if (!connections[i].IsDisposed)
+                if (connections[i].IsDisposed)
+                {
+                    continue;
+                }
+
+                try
                 {
                     await connections[i].SendAsync(lease.Value, true, ct).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
+                {
+                    _failures.Report(RealtimeOperation.QuickRepliesChanged, organizationId, ex);
                 }
             }
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            // Best-effort realtime notification.
+            _failures.Report(RealtimeOperation.QuickRepliesChanged, organizationId, ex);
         }
     }
 }

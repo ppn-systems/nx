@@ -23,13 +23,24 @@ public sealed class ConversationAudienceFanOutTests
 {
     private readonly RealtimeTestKit _kit = new();
 
-    private ConversationAudienceFanOut Create(IAudienceResolver? resolver)
+    private ConversationAudienceFanOut Create(IAudienceResolver resolver)
         => new(_kit.Broadcaster, _kit.Groups, _kit.Registry, resolver);
 
     [Fact]
-    public async Task ResolveAudience_NoResolver_ReturnsEveryone()
+    public async Task ResolveAudience_ManagersOnlyResolver_ReturnsAssignedOnlyWithNoAssignees()
     {
-        Audience audience = await this.Create(null).ResolveAudienceAsync(RealtimeIds.NewOrg(), Guid.NewGuid(), CancellationToken.None);
+        Audience audience = await this.Create(new ManagersOnlyAudienceResolver(RealtimeFailureLog.Disabled))
+            .ResolveAudienceAsync(RealtimeIds.NewOrg(), Guid.NewGuid(), CancellationToken.None);
+
+        Assert.Equal(VisibilityMode.AssignedOnly, audience.Visibility);
+        Assert.Empty(audience.AssigneeMemberIds);
+    }
+
+    [Fact]
+    public async Task ResolveAudience_EveryoneResolver_ReturnsEveryone()
+    {
+        Audience audience = await this.Create(new EveryoneAudienceResolver())
+            .ResolveAudienceAsync(RealtimeIds.NewOrg(), Guid.NewGuid(), CancellationToken.None);
 
         Assert.Same(Audience.Everyone, audience);
     }
@@ -64,7 +75,7 @@ public sealed class ConversationAudienceFanOutTests
         await _kit.Groups.AddToGroupAsync(RealtimeIds.Omnichannel(org), reader.Connection, CancellationToken.None);
         using PacketScope<RoutingSettingsChangedEvent> lease = PacketFactory<RoutingSettingsChangedEvent>.Acquire();
 
-        await this.Create(null).FanOutAsync(org, Audience.Everyone, lease.Value, CancellationToken.None);
+        await this.Create(new EveryoneAudienceResolver()).FanOutAsync(org, Audience.Everyone, lease.Value, CancellationToken.None);
 
         Assert.Equal(RealtimeIds.Omnichannel(org), Assert.Single(_kit.Broadcaster.Multicasts).Group);
         Assert.Equal([RoutingSettingsChangedEvent.StaticOpCode], reader.OpCodes);
@@ -86,7 +97,7 @@ public sealed class ConversationAudienceFanOutTests
         Audience audience = new(VisibilityMode.AssignedOnly, new List<Guid> { manager.Value, agent.Value, noRead.Value });
         using PacketScope<RoutingSettingsChangedEvent> lease = PacketFactory<RoutingSettingsChangedEvent>.Acquire();
 
-        await this.Create(null).FanOutAsync(org, audience, lease.Value, CancellationToken.None);
+        await this.Create(new EveryoneAudienceResolver()).FanOutAsync(org, audience, lease.Value, CancellationToken.None);
 
         Assert.Equal(RealtimeIds.OmnichannelManager(org), Assert.Single(_kit.Broadcaster.Multicasts).Group);
         _ = Assert.Single(managerConnection.Received);

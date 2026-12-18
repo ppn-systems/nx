@@ -31,6 +31,7 @@ using Nx.Domain.Omnichannel;
 using Nx.Host.Composition;
 using Nx.Host.Configuration;
 using Nx.Host.Omnichannel;
+using Nx.Host.Tests.Realtime;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Omnichannel;
 using Nx.Infrastructure.Persistence;
@@ -704,7 +705,8 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
                 _identityStore,
                 notifier,
                 _time,
-                NullLogger<OmnichannelService>.Instance));
+                NullLogger<OmnichannelService>.Instance),
+            omniAudienceResolver: new EveryoneAudienceResolver());
 
         await _runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
         _serverPublicKeyHex = Startup.GetServerPublicKeyHex();

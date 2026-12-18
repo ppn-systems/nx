@@ -1,6 +1,8 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using Nx.Domain.Identifiers;
+
 namespace Nx.Domain.Chat;
 
 /// <summary>
@@ -29,4 +31,7 @@ public static class ContactDomainPolicy
         return normalizedGreeting.Length <= MaxGreetingLength
             && normalizedSource.Length <= MaxSourceLength;
     }
+
+    /// <summary>Returns true when <paramref name="peer"/> is a non-empty id different from <paramref name="caller"/>.</summary>
+    public static bool IsValidPeer(MemberId caller, MemberId peer) => !peer.IsEmpty && peer != caller;
 }

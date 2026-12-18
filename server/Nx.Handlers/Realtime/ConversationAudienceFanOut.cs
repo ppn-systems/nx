@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Networking;
@@ -22,13 +23,15 @@ internal sealed class ConversationAudienceFanOut
     private readonly IConnectionBroadcaster _broadcaster;
     private readonly IConnectionGroupRegistry _groups;
     private readonly ConnectionRegistry _registry;
-    private readonly IAudienceResolver? _audienceResolver;
+    private readonly IAudienceResolver _audienceResolver;
+    private readonly RealtimeFailureLog _failures;
 
     public ConversationAudienceFanOut(
         IConnectionBroadcaster broadcaster,
         IConnectionGroupRegistry groups,
         ConnectionRegistry registry,
-        IAudienceResolver? audienceResolver)
+        IAudienceResolver audienceResolver,
+        RealtimeFailureLog? failures = null)
     {
         ArgumentNullException.ThrowIfNull(broadcaster);
         ArgumentNullException.ThrowIfNull(groups);
@@ -36,16 +39,17 @@ internal sealed class ConversationAudienceFanOut
         _broadcaster = broadcaster;
         _groups = groups;
         _registry = registry;
+        ArgumentNullException.ThrowIfNull(audienceResolver);
         _audienceResolver = audienceResolver;
+        _failures = failures ?? RealtimeFailureLog.Disabled;
     }
 
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Best-effort audience resolution; falls back to managers only and clients converge via SyncConversations.")]
     internal async Task<Audience> ResolveAudienceAsync(OrganizationId organizationId, Guid conversationId, CancellationToken ct)
     {
-        if (_audienceResolver is null)
-        {
-            return Audience.Everyone;
-        }
-
         // Fail closed: when the audience cannot be resolved nobody outside the managers receives the push
         // and clients converge through the sync operations.
         try
@@ -54,11 +58,16 @@ internal sealed class ConversationAudienceFanOut
         }
         catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
         {
+            _failures.ReportAudienceResolutionFailed(organizationId, conversationId, ex);
             return new Audience(VisibilityMode.AssignedOnly, []);
         }
     }
 
     // Per-connection visibility filtering: previews never reach agents outside the inbox visibility mode.
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Per-recipient isolation: one failing connection must not skip the remaining recipients.")]
     internal async Task FanOutAsync<TPacket>(OrganizationId organizationId, Audience audience, TPacket packet, CancellationToken ct)
         where TPacket : class, IPacket
     {
@@ -72,9 +81,16 @@ internal sealed class ConversationAudienceFanOut
             return;
         }
 
-        await _broadcaster
-            .MulticastAsync(_groups, RealtimeGroupNames.OmnichannelManager(organizationId), packet, true, ct)
-            .ConfigureAwait(false);
+        try
+        {
+            await _broadcaster
+                .MulticastAsync(_groups, RealtimeGroupNames.OmnichannelManager(organizationId), packet, true, ct)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
+        {
+            _failures.Report(RealtimeOperation.AudienceFanOutManagers, organizationId, ex);
+        }
 
         for (int i = 0; i < audience.AssigneeMemberIds.Count; i++)
         {
@@ -92,7 +108,14 @@ internal sealed class ConversationAudienceFanOut
                     continue;
                 }
 
-                await connection.SendAsync(packet, true, ct).ConfigureAwait(false);
+                try
+                {
+                    await connection.SendAsync(packet, true, ct).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
+                {
+                    _failures.Report(RealtimeOperation.AudienceFanOutAssignee, organizationId, ex);
+                }
             }
         }
     }

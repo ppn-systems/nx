@@ -26,12 +26,14 @@ internal sealed class ChatRealtimeNotifier : IChatRealtimeNotifier, IAsyncDispos
     private readonly IConnectionGroupRegistry _groups;
     private readonly ConnectionRegistry _registry;
     private readonly RoomTimelineDispatch _timeline;
+    private readonly RealtimeFailureLog _failures;
 
     public ChatRealtimeNotifier(
         IConnectionHub hub,
         IConnectionBroadcaster broadcaster,
         IConnectionGroupRegistry groups,
-        ConnectionRegistry registry)
+        ConnectionRegistry registry,
+        RealtimeFailureLog? failures = null)
     {
         ArgumentNullException.ThrowIfNull(hub);
         ArgumentNullException.ThrowIfNull(broadcaster);
@@ -41,7 +43,8 @@ internal sealed class ChatRealtimeNotifier : IChatRealtimeNotifier, IAsyncDispos
         _broadcaster = broadcaster;
         _groups = groups;
         _registry = registry;
-        _timeline = new RoomTimelineDispatch(hub, broadcaster, groups);
+        _timeline = new RoomTimelineDispatch(hub, broadcaster, groups, failures);
+        _failures = failures ?? RealtimeFailureLog.Disabled;
     }
 
     public Task PublishRoomMessageCreatedAsync(
@@ -85,7 +88,7 @@ internal sealed class ChatRealtimeNotifier : IChatRealtimeNotifier, IAsyncDispos
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            // Best-effort realtime notification; clients converge via SyncRooms.
+            _failures.Report(RealtimeOperation.RoomListChanged, organizationId, ex);
         }
     }
 
@@ -128,7 +131,7 @@ internal sealed class ChatRealtimeNotifier : IChatRealtimeNotifier, IAsyncDispos
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
-                // Best-effort label sync push.
+                _failures.Report(RealtimeOperation.ConversationLabelsChanged, organizationId, ex);
             }
         }
     }
@@ -157,7 +160,7 @@ internal sealed class ChatRealtimeNotifier : IChatRealtimeNotifier, IAsyncDispos
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            // Best-effort realtime notification; clients converge via SyncContacts.
+            _failures.Report(RealtimeOperation.ContactsChanged, organizationId, ex);
         }
     }
 
