@@ -1,0 +1,81 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Client.Sessions;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Models;
+
+namespace Nx.Shell.Services;
+
+public sealed partial class SocketWorkspaceSession : ISessionConnectionWorkspaceSession
+{
+    private SessionLifecycle? _lifecycle;
+
+    /// <inheritdoc />
+    public event Action<WorkspaceConnectionState>? ConnectionStateChanged;
+
+    /// <inheritdoc />
+    public event Action? SessionEnded;
+
+    /// <inheritdoc />
+    public WorkspaceConnectionState ConnectionState
+        => _lifecycle is null ? WorkspaceConnectionState.Connected : Map(_lifecycle.State);
+
+    /// <inheritdoc />
+    public Task SignOutAsync(CancellationToken ct = default)
+        => _lifecycle?.SignOutAsync(ct) ?? Task.CompletedTask;
+
+    private static WorkspaceConnectionState Map(SessionState state)
+        => state switch
+        {
+            SessionState.Reconnecting => WorkspaceConnectionState.Reconnecting,
+            SessionState.SignedOut => WorkspaceConnectionState.SignedOut,
+            SessionState.Connected => WorkspaceConnectionState.Connected,
+            _ => WorkspaceConnectionState.Connected,
+        };
+
+    private void AttachLifecycle(SessionLifecycle? lifecycle)
+    {
+        _lifecycle = lifecycle;
+        if (lifecycle is null)
+        {
+            return;
+        }
+
+        lifecycle.StateChanged += this.OnLifecycleStateChanged;
+        lifecycle.Ended += this.OnLifecycleEnded;
+        lifecycle.Authenticated += this.OnLifecycleAuthenticated;
+    }
+
+    private void OnLifecycleStateChanged(SessionState state) => this.ConnectionStateChanged?.Invoke(Map(state));
+
+    private void OnLifecycleEnded(SessionEndReason reason) => this.SessionEnded?.Invoke();
+
+    private void OnLifecycleAuthenticated(SessionPrincipal principal)
+    {
+        this.Account = this.Account with
+        {
+            DisplayName = principal.DisplayName,
+            EffectivePermissions = new HashSet<string>(principal.EffectivePermissions, StringComparer.OrdinalIgnoreCase),
+        };
+        this.OnMemberPermissionsPush([.. principal.EffectivePermissions]);
+    }
+
+    private async ValueTask DetachLifecycleAsync()
+    {
+        SessionLifecycle? lifecycle = _lifecycle;
+        if (lifecycle is null)
+        {
+            return;
+        }
+
+        lifecycle.StateChanged -= this.OnLifecycleStateChanged;
+        lifecycle.Ended -= this.OnLifecycleEnded;
+        lifecycle.Authenticated -= this.OnLifecycleAuthenticated;
+        await lifecycle.DisposeAsync().ConfigureAwait(false);
+    }
+}
