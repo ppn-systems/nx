@@ -61,7 +61,7 @@ them.
 
 | Decision | Why |
 | :--- | :--- |
-| Layered projects: `Nx.UI.Core` → `Nx.UI.ViewModels` → `Nx.UI.Components` → `Nx.Shell` (bridging `Nx.Socket`) → heads | Heads stay thin. UI stays decoupled from transport. Desktop and mobile reuse 100% of logic. |
+| Layered projects: `Nx.UI.Core` → `Nx.UI.ViewModels` → `Nx.UI.Components` → `Nx.Shell` (bridging `Nx.Socket`) → heads; `Nx.UI.Storage` (SQLite local store, disk caches, JSON stores) is referenced by `Nx.Shell`, and `Nx.UI.Showcase` (offline demo) only by `Nx.Desktop` behind `--showcase` and by tests | Heads stay thin. UI stays decoupled from transport. Desktop and mobile reuse 100% of logic. |
 | CommunityToolkit.Mvvm source generators (`[ObservableProperty]` on partial properties, `[RelayCommand]`) | Zero reflection. Generated INPC is trim/AOT-safe. |
 | `ListBox`/`ItemsControl` + `VirtualizingStackPanel`, chronological order, explicit anchor management | Built into Avalonia 12 core. `ItemsRepeater` is not in core; verify package status before using it. |
 | Messages carry `width/height` (+ TBD blurhash) for media | Reserved sizes keep the virtualizer from jumping during scroll and history paging. |
@@ -82,7 +82,9 @@ directly. Shared packet contracts come from `contracts/Nx.Contracts.*`. Details 
 ```
 contracts/Nx.Contracts.*   Common (WireProtocol.Version, SharedOpCode), Identity, Chat, Omnichannel, Storage
 client/Nx.Socket              Nalix.SDK wrapper, WireHello/WireHelloReply handshake, typed request APIs, reconnect/resume (no UI)
-ui/Nx.UI.Core              local store (SQLite), media cache, server registry, discovery+Tenant Registry verify, platform interfaces (no Avalonia)
+ui/Nx.UI.Core              interfaces, models, text, localization (no SQLite, no demo, no Avalonia)
+ui/Nx.UI.Storage           SQLite local store, media/avatar disk cache, JSON file stores (only project with the SQLite package; referenced by Nx.Shell)
+ui/Nx.UI.Showcase          offline demo backend and in-memory fakes (referenced only by Nx.Desktop behind --showcase, and by tests)
 ui/Nx.UI.ViewModels        CommunityToolkit.Mvvm VMs; depends on Nx.UI.Core only (no Avalonia controls)
 ui/Nx.UI.Components        AXAML views, controls, themes, converters, DataTemplates (Avalonia)
 app/Nx.Shell               shared Avalonia Application, composition root, FluentTheme, Inter font

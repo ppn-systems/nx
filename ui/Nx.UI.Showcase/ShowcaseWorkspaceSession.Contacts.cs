@@ -9,7 +9,7 @@ using Nx.Contracts.Common;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
 
-namespace Nx.UI.Core.Services;
+namespace Nx.UI.Showcase;
 
 public sealed partial class ShowcaseWorkspaceSession
 {

@@ -8,16 +8,16 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
+using Nx.Shell.Push;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Chat;
-using Nx.Shell.Push;
 using Nx.Socket.Identity;
 using Nx.Socket.Session;
 using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.LocalStore;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
+using Nx.UI.Storage.LocalStore;
 
 namespace Nx.Shell.Services;
 

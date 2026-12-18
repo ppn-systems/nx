@@ -10,7 +10,8 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Services;
-using Nx.UI.Core.Trust;
+using Nx.UI.Showcase;
+using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Onboarding;
 using Xunit;
 

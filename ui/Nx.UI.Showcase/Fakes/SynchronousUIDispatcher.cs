@@ -4,7 +4,7 @@
 using System;
 using Nx.UI.Core.Abstractions;
 
-namespace Nx.UI.Core.Platform;
+namespace Nx.UI.Showcase.Fakes;
 
 /// <summary>
 /// Synchronous <see cref="IUIDispatcher"/> used by unit tests.

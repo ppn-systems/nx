@@ -49,7 +49,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         TimeProvider time,
         Func<int> getOtherAccountCount,
         Func<Task> onSyncNowRequested,
-        IStartupRegistrationService? startupService = null,
+        IStartupRegistrationService startupService,
         Action? onLockNowRequested = null,
         Action? onTestNotificationRequested = null,
         Func<string, string, bool, Task<OpStatus>>? onChangePasswordRequested = null,
@@ -60,13 +60,14 @@ public sealed partial class SettingsViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(preferencesStore);
         ArgumentNullException.ThrowIfNull(storageService);
         ArgumentNullException.ThrowIfNull(time);
+        ArgumentNullException.ThrowIfNull(startupService);
         ArgumentNullException.ThrowIfNull(getOtherAccountCount);
         ArgumentNullException.ThrowIfNull(onSyncNowRequested);
 
         _loc = localization;
         _preferencesStore = preferencesStore;
         _storageService = storageService;
-        _startupService = startupService ?? new InMemoryStartupRegistrationService();
+        _startupService = startupService;
         _time = time;
         _getOtherAccountCount = getOtherAccountCount;
         _onSyncNowRequested = onSyncNowRequested;

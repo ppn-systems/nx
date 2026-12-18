@@ -1,7 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
-namespace Nx.UI.Core.LocalStore;
+namespace Nx.UI.Storage.LocalStore;
 
 /// <summary>Versioned DDL of the per-scope workspace database.</summary>
 internal static class LocalStoreSchema

@@ -2,13 +2,14 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Storage;
 
-namespace Nx.UI.Core.Preferences;
+namespace Nx.UI.Storage.Preferences;
 
 /// <summary>
 /// Native AOT-safe JSON file store for <see cref="UserPreferences"/> using <see cref="UserPreferencesJsonContext"/>.
@@ -41,3 +42,7 @@ public sealed class JsonFileUserPreferencesStore : IUserPreferencesStore
         return _store.SaveAsync(preferences, ct);
     }
 }
+
+[JsonSourceGenerationOptions(WriteIndented = true)]
+[JsonSerializable(typeof(UserPreferences))]
+internal sealed partial class UserPreferencesJsonContext : JsonSerializerContext;

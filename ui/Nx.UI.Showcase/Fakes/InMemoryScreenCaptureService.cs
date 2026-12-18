@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 
-namespace Nx.UI.Core.Platform;
+namespace Nx.UI.Showcase.Fakes;
 
 /// <summary>
 /// In-memory <see cref="IScreenCaptureService"/> for headless UI and ViewModel tests.

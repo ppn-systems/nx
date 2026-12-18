@@ -1,9 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
-using Nx.UI.Core.Models;
-
-namespace Nx.UI.Core.LocalStore;
+namespace Nx.UI.Core.Models;
 
 /// <summary>A chat message together with its sync metadata for local persistence.</summary>
 /// <param name="Message">The message.</param>

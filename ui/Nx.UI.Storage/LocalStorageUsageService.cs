@@ -7,8 +7,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
+using Nx.UI.Core.Storage;
 
-namespace Nx.UI.Core.Storage;
+namespace Nx.UI.Storage;
 
 /// <summary>
 /// Local disk <see cref="IStorageUsageService"/> measuring the app's local data directory and host drive.

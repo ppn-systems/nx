@@ -20,7 +20,7 @@ using Nx.UI.Components.Controls;
 using Nx.UI.Components.Services;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Models;
-using Nx.UI.Core.Platform;
+using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Onboarding;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Timeline;
@@ -45,7 +45,7 @@ public sealed class HeadlessWorkspaceViewTests
                     FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 17, 13, 30, 0, TimeSpan.Zero));
                     AppShellView view = new();
                     VisualScreenCaptureService captureService = new(view, captureDir, time);
-                    AppShellViewModel shell = AppShellViewModel.CreateShowcaseShell(
+                    AppShellViewModel shell = ShowcaseShellFactory.Create(
                         new SynchronousUIDispatcher(),
                         time,
                         startInWorkspace: false,
@@ -414,7 +414,7 @@ public sealed class HeadlessWorkspaceViewTests
             {
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 17, 13, 30, 0, TimeSpan.Zero));
                 AppShellView view = new();
-                AppShellViewModel shell = AppShellViewModel.CreateShowcaseShell(
+                AppShellViewModel shell = ShowcaseShellFactory.Create(
                     new SynchronousUIDispatcher(),
                     time,
                     startInWorkspace: false,

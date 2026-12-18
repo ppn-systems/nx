@@ -23,7 +23,7 @@ public sealed partial class ChooseServerViewModel : ObservableObject
     private readonly IServerConnectionGateway _gateway;
     private readonly LocalizationService _loc;
     private readonly Func<IWorkspaceSession, Task> _onSessionSignedIn;
-    private readonly Func<Task> _onShowcaseRequested;
+    private readonly Func<Task>? _onShowcaseRequested;
     private readonly Action _onCancelRequested;
 
     /// <summary>Initializes a new <see cref="ChooseServerViewModel"/>.</summary>
@@ -31,13 +31,12 @@ public sealed partial class ChooseServerViewModel : ObservableObject
         IServerConnectionGateway gateway,
         LocalizationService localization,
         Func<IWorkspaceSession, Task> onSessionSignedIn,
-        Func<Task> onShowcaseRequested,
+        Func<Task>? onShowcaseRequested,
         Action onCancelRequested)
     {
         ArgumentNullException.ThrowIfNull(gateway);
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(onSessionSignedIn);
-        ArgumentNullException.ThrowIfNull(onShowcaseRequested);
         ArgumentNullException.ThrowIfNull(onCancelRequested);
 
         _gateway = gateway;
@@ -51,6 +50,9 @@ public sealed partial class ChooseServerViewModel : ObservableObject
 
     /// <summary>Localized resource accessor.</summary>
     public LocalizationService L => _loc;
+
+    /// <summary>True when the host provided an offline demo workspace, so the choose-server screen may offer it.</summary>
+    public bool IsShowcaseAvailable => _onShowcaseRequested is not null;
 
     /// <summary>Server WebSocket address or host input entered by the user.</summary>
     [ObservableProperty]
@@ -283,7 +285,7 @@ public sealed partial class ChooseServerViewModel : ObservableObject
 
     /// <summary>Opens the rich offline Vietnamese + Omnichannel showcase workspace.</summary>
     [RelayCommand(AllowConcurrentExecutions = false)]
-    private Task EnterShowcaseAsync() => _onShowcaseRequested();
+    private Task EnterShowcaseAsync() => _onShowcaseRequested?.Invoke() ?? Task.CompletedTask;
 
     /// <summary>Cancels adding a server when at least one workspace scope is active.</summary>
     [RelayCommand]

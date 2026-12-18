@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using Nx.Contracts.Chat;
 using Nx.Socket.Chat;
 using Nx.Socket.Identity;
-using Nx.UI.Core.LocalStore;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;

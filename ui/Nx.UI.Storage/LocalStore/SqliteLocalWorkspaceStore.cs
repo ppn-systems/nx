@@ -14,7 +14,7 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Storage;
 
-namespace Nx.UI.Core.LocalStore;
+namespace Nx.UI.Storage.LocalStore;
 
 /// <summary>
 /// SQLite-backed <see cref="ILocalWorkspaceStore"/>: one database file per account scope, one connection and one writer.

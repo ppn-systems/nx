@@ -22,8 +22,8 @@ using Nx.UI.Components.Views;
 using Nx.UI.Components.Windows;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Core.Platform;
-using Nx.UI.Core.Services;
+using Nx.UI.Showcase;
+using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Timeline;
 using Nx.UI.ViewModels.Workspace;
@@ -104,6 +104,7 @@ public sealed partial class PhotoViewerAndScreenSnipTests
                 session,
                 _dispatcher,
                 _loc,
+                new InMemoryFilePickerService(),
                 _time,
                 clipboardImageWriter: bytes => clipboard.SetImageAsync(bytes),
                 clipboardMediaProvider: () => clipboard.GetMediaFilesAsync());
@@ -182,7 +183,7 @@ public sealed partial class PhotoViewerAndScreenSnipTests
             {
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 4, 0, 0, TimeSpan.Zero));
                 AppShellView view = new();
-                AppShellViewModel shell = AppShellViewModel.CreateShowcaseShell(
+                AppShellViewModel shell = ShowcaseShellFactory.Create(
                     new SynchronousUIDispatcher(),
                     time,
                     startInWorkspace: false);
@@ -330,7 +331,7 @@ public sealed partial class PhotoViewerAndScreenSnipTests
 
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 4, 30, 0, TimeSpan.Zero));
                 AppShellView view = new();
-                AppShellViewModel shell = AppShellViewModel.CreateShowcaseShell(
+                AppShellViewModel shell = ShowcaseShellFactory.Create(
                     new SynchronousUIDispatcher(),
                     time,
                     startInWorkspace: true);

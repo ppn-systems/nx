@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.UI.Core.Trust;
+namespace Nx.UI.Core.Models;
 
 /// <summary>
 /// Persisted SSH-style known-host X25519 key pin for a Nalix WebSocket server.

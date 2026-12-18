@@ -4,7 +4,7 @@
 using System.Text.Json.Serialization;
 using Nx.UI.Core.Models;
 
-namespace Nx.UI.Core.LocalStore;
+namespace Nx.UI.Storage.LocalStore;
 
 [JsonSourceGenerationOptions(DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(ConversationRoomItem))]

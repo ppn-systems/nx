@@ -6,7 +6,7 @@ using System.Buffers.Binary;
 using System.IO;
 using System.IO.Compression;
 
-namespace Nx.UI.Core.Services;
+namespace Nx.UI.Showcase;
 
 /// <summary>
 /// Generates crisp, dependency-free PNG artwork for Showcase image attachments and Photo Viewer galleries.

@@ -7,7 +7,7 @@ using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
 
-namespace Nx.UI.Core.Services;
+namespace Nx.UI.Showcase;
 
 /// <summary>
 /// Rich Vietnamese internal-chat and omnichannel showcase fixture catalog used by <see cref="ShowcaseWorkspaceSession"/>.

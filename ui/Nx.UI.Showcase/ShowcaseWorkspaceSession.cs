@@ -8,11 +8,11 @@ using System.Threading.Tasks;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.LocalStore;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
+using Nx.UI.Storage.LocalStore;
 
-namespace Nx.UI.Core.Services;
+namespace Nx.UI.Showcase;
 
 /// <summary>
 /// Rich offline showcase <see cref="IWorkspaceSession"/> demonstrating Internal Chat (DM, public/private channels,

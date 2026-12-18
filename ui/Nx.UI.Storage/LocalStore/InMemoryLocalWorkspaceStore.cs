@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 
-namespace Nx.UI.Core.LocalStore;
+namespace Nx.UI.Storage.LocalStore;
 
 /// <summary>
 /// Dictionary-backed <see cref="ILocalWorkspaceStore"/> with the same semantics as the SQLite store,

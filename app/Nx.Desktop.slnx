@@ -9,6 +9,8 @@
   <Folder Name="/ui/">
     <Project Path="../ui/Nx.UI.Components/Nx.UI.Components.csproj" />
     <Project Path="../ui/Nx.UI.Core/Nx.UI.Core.csproj" />
+    <Project Path="../ui/Nx.UI.Showcase/Nx.UI.Showcase.csproj" />
+    <Project Path="../ui/Nx.UI.Storage/Nx.UI.Storage.csproj" />
     <Project Path="../ui/Nx.UI.ViewModels/Nx.UI.ViewModels.csproj" />
   </Folder>
   <Project Path="Nx.Desktop/Nx.Desktop.csproj" />

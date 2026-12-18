@@ -17,10 +17,10 @@ using Nx.Socket.Abstractions;
 using Nx.Socket.Chat;
 using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.LocalStore;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Core.Platform;
+using Nx.UI.Showcase.Fakes;
+using Nx.UI.Storage.LocalStore;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
 
@@ -184,7 +184,7 @@ internal static class OmniVmFixture
     public static async Task<WorkspaceViewModel> OpenAsync(IWorkspaceSession session, LocalizationService loc)
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 13, 15, 0, TimeSpan.Zero));
-        WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), loc, time);
+        WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), loc, new InMemoryFilePickerService(), time);
         await vm.InitializeAsync().ConfigureAwait(true);
         await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
         await vm.SelectRoomAsync(Room).ConfigureAwait(true);

@@ -12,9 +12,6 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
-using Nx.UI.Core.Preferences;
-using Nx.UI.Core.Services;
-using Nx.UI.Core.Storage;
 using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Collections;
 using Nx.UI.ViewModels.Onboarding;
@@ -34,6 +31,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     private readonly TimeProvider _time;
     private readonly INotificationService _notificationService;
     private readonly IdleLockMonitor _idleLockMonitor;
+    private readonly Func<IWorkspaceSession>? _showcaseSessionFactory;
     private readonly IFilePickerService _filePickerService;
     private readonly IScreenCaptureService _screenCaptureService;
     private readonly IClipboardService _clipboardService;
@@ -47,27 +45,36 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         IUIDispatcher dispatcher,
         IServerConnectionGateway connectionGateway,
         LocalizationService localization,
+        IUserPreferencesStore preferencesStore,
+        IStorageUsageService storageService,
+        IStartupRegistrationService startupService,
+        INotificationService notificationService,
+        IScreenCaptureService screenCaptureService,
+        IClipboardService clipboardService,
+        IFilePickerService filePickerService,
         TimeProvider? time = null,
-        IUserPreferencesStore? preferencesStore = null,
-        IStorageUsageService? storageService = null,
-        IStartupRegistrationService? startupService = null,
-        INotificationService? notificationService = null,
-        IScreenCaptureService? screenCaptureService = null,
-        IClipboardService? clipboardService = null,
         TimeSpan? idleLockTimeout = null,
-        IFilePickerService? filePickerService = null)
+        Func<IWorkspaceSession>? showcaseSessionFactory = null)
     {
         ArgumentNullException.ThrowIfNull(dispatcher);
         ArgumentNullException.ThrowIfNull(connectionGateway);
         ArgumentNullException.ThrowIfNull(localization);
+        ArgumentNullException.ThrowIfNull(preferencesStore);
+        ArgumentNullException.ThrowIfNull(storageService);
+        ArgumentNullException.ThrowIfNull(startupService);
+        ArgumentNullException.ThrowIfNull(notificationService);
+        ArgumentNullException.ThrowIfNull(screenCaptureService);
+        ArgumentNullException.ThrowIfNull(clipboardService);
+        ArgumentNullException.ThrowIfNull(filePickerService);
 
         _dispatcher = dispatcher;
         _loc = localization;
         _time = time ?? TimeProvider.System;
-        _notificationService = notificationService ?? new InMemoryNotificationService();
-        _filePickerService = filePickerService ?? new InMemoryFilePickerService();
-        _screenCaptureService = screenCaptureService ?? new InMemoryScreenCaptureService();
-        _clipboardService = clipboardService ?? new InMemoryClipboardService();
+        _notificationService = notificationService;
+        _filePickerService = filePickerService;
+        _screenCaptureService = screenCaptureService;
+        _clipboardService = clipboardService;
+        _showcaseSessionFactory = showcaseSessionFactory;
         _idleLockMonitor = new IdleLockMonitor(_time, idleLockTimeout);
 
         _loc.LocaleChanged += this.OnLocaleChanged;
@@ -76,13 +83,13 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             connectionGateway,
             _loc,
             this.AttachSessionAsync,
-            this.OpenShowcaseAsync,
+            showcaseSessionFactory is null ? null : this.OpenShowcaseAsync,
             this.CancelAddServer);
 
         this.Settings = new SettingsViewModel(
             _loc,
-            preferencesStore ?? new InMemoryUserPreferencesStore(),
-            storageService ?? new SimulatedStorageUsageService(_time),
+            preferencesStore,
+            storageService,
             _time,
             () => Math.Max(0, _scopes.Count - 1),
             this.SyncActiveWorkspaceAsync,
@@ -202,51 +209,6 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     /// <summary>True when two or more server/organization scopes are active and the server switcher rail should be shown.</summary>
     public bool HasMultipleServers => this.Servers.Count > 1;
 
-    /// <summary>Creates a ready-to-use shell with an optional pre-loaded Showcase workspace.</summary>
-    [System.Diagnostics.CodeAnalysis.SuppressMessage(
-        "Reliability",
-        "CA2000:Dispose objects before losing scope",
-        Justification = "Ownership of ShowcaseWorkspaceSession transfers to AttachSessionAsync and WorkspaceViewModel.DisposeAsync.")]
-    public static AppShellViewModel CreateShowcaseShell(
-        IUIDispatcher dispatcher,
-        TimeProvider? time = null,
-        bool startInWorkspace = true,
-        IServerConnectionGateway? connectionGateway = null,
-        LocalizationService? localization = null,
-        IUserPreferencesStore? preferencesStore = null,
-        IStorageUsageService? storageService = null,
-        IStartupRegistrationService? startupService = null,
-        INotificationService? notificationService = null,
-        IScreenCaptureService? screenCaptureService = null,
-        IClipboardService? clipboardService = null,
-        TimeSpan? idleLockTimeout = null,
-        IFilePickerService? filePickerService = null)
-    {
-        IServerConnectionGateway gateway = connectionGateway ?? new ShowcaseServerConnectionGateway();
-        LocalizationService loc = localization ?? new();
-        AppShellViewModel shell = new(
-            dispatcher,
-            gateway,
-            loc,
-            time,
-            preferencesStore,
-            storageService,
-            startupService,
-            notificationService,
-            screenCaptureService,
-            clipboardService,
-            idleLockTimeout,
-            filePickerService);
-
-        if (startInWorkspace)
-        {
-            IWorkspaceSession showcase = new ShowcaseWorkspaceSession(time);
-            _ = shell.AttachSessionAsync(showcase);
-        }
-
-        return shell;
-    }
-
     /// <summary>Records user input activity to reset the idle-lock timer.</summary>
     public void RecordUserActivity()
     {
@@ -288,11 +250,11 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             session,
             _dispatcher,
             _loc,
+            _filePickerService,
             _time,
             this.RefreshRailBadges,
             () => _clipboardService.GetTextAsync(),
             (roomId, roomTitle, senderName) => this.OnWorkspaceIncomingMessage(scopeKey, roomId, roomTitle, senderName),
-            _filePickerService,
             memberId => this.Profile.OpenMemberProfileAsync(memberId),
             text => _clipboardService.SetTextAsync(text),
             () => _clipboardService.GetMediaFilesAsync(),
@@ -734,12 +696,8 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         }
     }
 
-    [System.Diagnostics.CodeAnalysis.SuppressMessage(
-        "Reliability",
-        "CA2000:Dispose objects before losing scope",
-        Justification = "Ownership of ShowcaseWorkspaceSession transfers to AttachSessionAsync and WorkspaceViewModel.DisposeAsync.")]
     private Task OpenShowcaseAsync()
-        => this.AttachSessionAsync(new ShowcaseWorkspaceSession(_time));
+        => _showcaseSessionFactory is null ? Task.CompletedTask : this.AttachSessionAsync(_showcaseSessionFactory());
 
     private void RebuildServerRail(string activeScopeKey)
     {

@@ -7,8 +7,9 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
+using Nx.UI.Core.Services;
 
-namespace Nx.UI.Core.Services;
+namespace Nx.UI.Showcase;
 
 /// <summary>
 /// Offline <see cref="IServerConnectionGateway"/> used when running the UI in standalone showcase or headless test mode.

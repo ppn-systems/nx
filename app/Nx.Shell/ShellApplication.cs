@@ -17,9 +17,9 @@ using Nx.UI.Components.Services;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Platform;
-using Nx.UI.Core.Preferences;
-using Nx.UI.Core.Storage;
-using Nx.UI.Core.Trust;
+using Nx.UI.Storage;
+using Nx.UI.Storage.Preferences;
+using Nx.UI.Storage.Trust;
 using Nx.UI.ViewModels.Shell;
 
 namespace Nx.Shell;
@@ -27,6 +27,10 @@ namespace Nx.Shell;
 /// <summary>
 /// Shared Avalonia application entry point for all Nx client heads.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage(
+    "Design",
+    "CA1001:Types that own disposable fields should be disposable",
+    Justification = "The shell view model lives for the whole process lifetime, exactly as when it was created by the former static factory.")]
 public sealed class ShellApplication : Application
 {
     private AppShellViewModel? _shellViewModel;
@@ -52,18 +56,23 @@ public sealed class ShellApplication : Application
         DesktopFilePickerService filePickerService = new(() => (TopLevel?)_mainWindow ?? TopLevel.GetTopLevel(_rootView));
         DesktopScreenCaptureService screenCaptureService = new(() => _mainWindow, localization);
         ClipboardService clipboardService = new(() => (Visual?)_rootView ?? _mainWindow);
-        _shellViewModel = AppShellViewModel.CreateShowcaseShell(
+        _shellViewModel = new AppShellViewModel(
             dispatcher,
-            startInWorkspace: true,
-            connectionGateway: gateway,
-            localization: localization,
-            preferencesStore: preferencesStore,
-            storageService: storageService,
-            startupService: startupService,
-            notificationService: notificationService,
-            screenCaptureService: screenCaptureService,
-            clipboardService: clipboardService,
-            filePickerService: filePickerService);
+            gateway,
+            localization,
+            preferencesStore,
+            storageService,
+            startupService,
+            notificationService,
+            screenCaptureService,
+            clipboardService,
+            filePickerService,
+            showcaseSessionFactory: ShowcaseHost.SessionFactory);
+        if (ShowcaseHost.SessionFactory is { } createShowcase)
+        {
+            _ = _shellViewModel.AttachSessionAsync(createShowcase());
+        }
+
         _shellViewModel.PropertyChanged += this.OnShellPropertyChanged;
         _shellViewModel.L.LocaleChanged += this.OnLocaleChanged;
         this.ApplyThemePreference(_shellViewModel.ThemePreference);

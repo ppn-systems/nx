@@ -9,7 +9,7 @@ using System.Text.Json.Serialization.Metadata;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Nx.UI.Core.Storage;
+namespace Nx.UI.Storage;
 
 /// <summary>
 /// Serialized atomic JSON file reader/writer using <see cref="Lock"/> and Native AOT <see cref="JsonTypeInfo{T}"/>.

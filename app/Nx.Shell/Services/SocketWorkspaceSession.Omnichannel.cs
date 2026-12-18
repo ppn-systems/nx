@@ -9,7 +9,6 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.Socket.Omnichannel;
-using Nx.UI.Core.LocalStore;
 using Nx.UI.Core.Models;
 
 namespace Nx.Shell.Services;

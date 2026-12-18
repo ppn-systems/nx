@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 
-namespace Nx.UI.Core.Preferences;
+namespace Nx.UI.Showcase.Fakes;
 
 /// <summary>
 /// In-memory <see cref="IUserPreferencesStore"/> for tests and headless sessions.

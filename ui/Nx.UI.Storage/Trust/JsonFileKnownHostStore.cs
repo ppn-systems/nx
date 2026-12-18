@@ -7,9 +7,10 @@ using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Models;
 using Nx.UI.Core.Storage;
 
-namespace Nx.UI.Core.Trust;
+namespace Nx.UI.Storage.Trust;
 
 /// <summary>
 /// Native AOT-safe JSON file store for <see cref="KnownHostRecord"/> entries.

@@ -15,10 +15,10 @@ using Nx.UI.Components.Behaviors;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
-using Nx.UI.Core.Preferences;
-using Nx.UI.Core.Services;
-using Nx.UI.Core.Storage;
-using Nx.UI.Core.Trust;
+using Nx.UI.Showcase;
+using Nx.UI.Showcase.Fakes;
+using Nx.UI.Storage.Preferences;
+using Nx.UI.Storage.Trust;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Timeline;
 using Xunit;
@@ -34,7 +34,7 @@ public sealed class SettingsViewModelTests
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 17, 14, 15, 0, TimeSpan.Zero));
         InMemoryUserPreferencesStore prefStore = new();
         SimulatedStorageUsageService storage = new(time);
-        AppShellViewModel shell = AppShellViewModel.CreateShowcaseShell(
+        AppShellViewModel shell = ShowcaseShellFactory.Create(
             new SynchronousUIDispatcher(),
             time,
             startInWorkspace: true,
@@ -234,7 +234,7 @@ public sealed class SettingsViewModelTests
         InMemoryScreenCaptureService screenCapture = new();
         InMemoryClipboardService clipboard = new();
 
-        AppShellViewModel shell = AppShellViewModel.CreateShowcaseShell(
+        AppShellViewModel shell = ShowcaseShellFactory.Create(
             new SynchronousUIDispatcher(),
             time,
             startInWorkspace: false,
@@ -431,7 +431,7 @@ public sealed class SettingsViewModelTests
     public async Task AppShellViewModel_HasMultipleServers_TogglesWithAttachedScopes()
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 17, 17, 0, 0, TimeSpan.Zero));
-        AppShellViewModel shell = AppShellViewModel.CreateShowcaseShell(
+        AppShellViewModel shell = ShowcaseShellFactory.Create(
             new SynchronousUIDispatcher(),
             time,
             startInWorkspace: false);

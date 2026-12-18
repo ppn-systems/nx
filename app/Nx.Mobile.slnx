@@ -9,6 +9,7 @@
   <Folder Name="/ui/">
     <Project Path="../ui/Nx.UI.Components/Nx.UI.Components.csproj" />
     <Project Path="../ui/Nx.UI.Core/Nx.UI.Core.csproj" />
+    <Project Path="../ui/Nx.UI.Storage/Nx.UI.Storage.csproj" />
     <Project Path="../ui/Nx.UI.ViewModels/Nx.UI.ViewModels.csproj" />
   </Folder>
   <Project Path="Nx.Android/Nx.Android.csproj" />

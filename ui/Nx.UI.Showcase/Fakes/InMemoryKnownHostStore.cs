@@ -6,8 +6,9 @@ using System.Collections.Concurrent;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Models;
 
-namespace Nx.UI.Core.Trust;
+namespace Nx.UI.Showcase.Fakes;
 
 /// <summary>
 /// Thread-safe in-memory <see cref="IKnownHostStore"/> for headless tests and preview sessions.

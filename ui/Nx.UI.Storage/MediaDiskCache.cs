@@ -5,8 +5,9 @@ using System;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.UI.Core.Storage;
 
-namespace Nx.UI.Core.Storage;
+namespace Nx.UI.Storage;
 
 /// <summary>
 /// Per-scope on-disk cache of immutable object bytes stored at <c>media/&lt;scope&gt;/&lt;objectId:N&gt;</c>.

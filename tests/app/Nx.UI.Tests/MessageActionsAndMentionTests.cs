@@ -20,9 +20,9 @@ using Nx.UI.Components.Services;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Core.Platform;
-using Nx.UI.Core.Services;
 using Nx.UI.Core.Text;
+using Nx.UI.Showcase;
+using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Timeline;
 using Nx.UI.ViewModels.Workspace;
@@ -59,6 +59,7 @@ public sealed class MessageActionsAndMentionTests
                 session,
                 new SynchronousUIDispatcher(),
                 loc,
+                new InMemoryFilePickerService(),
                 time,
                 clipboardTextProvider: () => clipboard.GetTextAsync(),
                 clipboardTextWriter: text => clipboard.SetTextAsync(text));
@@ -151,7 +152,7 @@ public sealed class MessageActionsAndMentionTests
             async () =>
             {
                 FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 9, 45, 0, TimeSpan.Zero));
-                AppShellViewModel shell = AppShellViewModel.CreateShowcaseShell(new SynchronousUIDispatcher(), time, startInWorkspace: true);
+                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), time, startInWorkspace: true);
                 await using (shell.ConfigureAwait(true))
                 {
                     await shell.ActiveWorkspace!.InitializeAsync().ConfigureAwait(true);
@@ -251,6 +252,7 @@ public sealed class MessageActionsAndMentionTests
                 session,
                 new SynchronousUIDispatcher(),
                 loc,
+                new InMemoryFilePickerService(),
                 time,
                 clipboardMediaProvider: () => clipboard.GetMediaFilesAsync());
 
@@ -342,7 +344,7 @@ public sealed class MessageActionsAndMentionTests
                 {
                     FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 13, 0, 0, TimeSpan.Zero));
                     AppShellView view = new();
-                    AppShellViewModel shell = AppShellViewModel.CreateShowcaseShell(
+                    AppShellViewModel shell = ShowcaseShellFactory.Create(
                         new SynchronousUIDispatcher(),
                         time,
                         startInWorkspace: true);
@@ -475,8 +477,8 @@ public sealed class MessageActionsAndMentionTests
                 session,
                 new SynchronousUIDispatcher(),
                 loc,
-                time,
-                filePickerService: picker);
+                picker,
+                time);
 
             await using (ws.ConfigureAwait(true))
             {

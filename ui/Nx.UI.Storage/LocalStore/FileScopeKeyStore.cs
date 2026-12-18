@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Storage;
 
-namespace Nx.UI.Core.LocalStore;
+namespace Nx.UI.Storage.LocalStore;
 
 /// <summary>
 /// File-backed <see cref="IScopeKeyStore"/>: <c>scopes/&lt;scopeKey&gt;/db.key</c>, optionally wrapped by protect/unprotect hooks (DPAPI on Windows).

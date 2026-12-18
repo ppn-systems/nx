@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 
-namespace Nx.UI.Core.Platform;
+namespace Nx.UI.Showcase.Fakes;
 
 /// <summary>
 /// Deterministic in-memory <see cref="IFilePickerService"/> for headless UI tests.
