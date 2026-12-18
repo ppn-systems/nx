@@ -793,4 +793,76 @@ public sealed class ChatSendPathIntegrationTests : IAsyncLifetime
         Assert.Equal(OpStatus.Ok, ok.Status);
         Assert.Equal(1L, ok.RoomSeq);
     }
+
+    [Fact]
+    public async Task AppendMessage_SenderRemovedWhileWaitingForRoomLock_ReturnsNotMember()
+    {
+        (OrganizationId org, List<MemberId> members) = await _db.SeedOrganizationAsync("lockrm", 3).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(org, RoomKind.PrivateChannel, members[0], members).ConfigureAwait(true);
+
+        ChatStoreAppendResult result = await this.SendWhileLockedAsync(
+            org,
+            room,
+            members[1],
+            $"DELETE FROM room_member WHERE room_id = '{room.Value}' AND member_id = '{members[1].Value}'").ConfigureAwait(true);
+
+        Assert.Equal(ChatStoreAppendStatus.NotMember, result.Status);
+        Assert.Equal(0L, await _db.AdminScalarAsync<long>("SELECT last_seq FROM room WHERE id = $1", room.Value).ConfigureAwait(true));
+        Assert.Equal(0L, await _db.AdminScalarAsync<long>("SELECT count(*) FROM message WHERE room_id = $1", room.Value).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task AppendMessage_SenderDemotedWhileWaitingForRoomLock_ReturnsPostForbidden()
+    {
+        (OrganizationId org, List<MemberId> members) = await _db.SeedOrganizationAsync("lockdm", 3).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(org, RoomKind.PublicChannel, members[0], members).ConfigureAwait(true);
+        _ = await _db.Moderation.UpdateRoomManagementAsync(org, room, RoomMemberPermissions.None, false, true, 0).ConfigureAwait(true);
+        await _db.ExecAdminAsync($"UPDATE room_member SET role = 2 WHERE room_id = '{room.Value}' AND member_id = '{members[1].Value}'").ConfigureAwait(true);
+
+        ChatStoreAppendResult result = await this.SendWhileLockedAsync(
+            org,
+            room,
+            members[1],
+            $"UPDATE room_member SET role = 1 WHERE room_id = '{room.Value}' AND member_id = '{members[1].Value}'").ConfigureAwait(true);
+
+        Assert.Equal(ChatStoreAppendStatus.PostForbidden, result.Status);
+        Assert.Equal(0L, await _db.AdminScalarAsync<long>("SELECT last_seq FROM room WHERE id = $1", room.Value).ConfigureAwait(true));
+    }
+
+    /// <summary>
+    /// Holds the room row lock in an admin transaction, starts a send that must queue behind it, applies
+    /// <paramref name="changeSql"/> inside the locking transaction, commits, and returns the send result.
+    /// </summary>
+    private async Task<ChatStoreAppendResult> SendWhileLockedAsync(OrganizationId org, RoomId room, MemberId sender, string changeSql)
+    {
+        NpgsqlConnection holder = await _db.Admin.OpenConnectionAsync().ConfigureAwait(true);
+        await using (holder.ConfigureAwait(true))
+        {
+            NpgsqlTransaction tx = await holder.BeginTransactionAsync().ConfigureAwait(true);
+            await using (tx.ConfigureAwait(true))
+            {
+                using (NpgsqlCommand lockCmd = new($"SELECT 1 FROM room WHERE id = '{room.Value}' FOR UPDATE", holder, tx))
+                {
+                    _ = await lockCmd.ExecuteScalarAsync().ConfigureAwait(true);
+                }
+
+                Task<ChatStoreAppendResult> send = _db.Timeline.AppendMessageAsync(org, _db.Request(room, sender));
+
+                using CancellationTokenSource cts = new(s_bound);
+                while (await _db.AdminScalarAsync<long>("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE '%FOR UPDATE%' AND usename = 'nx_runtime'").ConfigureAwait(true) == 0)
+                {
+                    cts.Token.ThrowIfCancellationRequested();
+                    await Task.Yield();
+                }
+
+                using (NpgsqlCommand change = new(changeSql, holder, tx))
+                {
+                    _ = await change.ExecuteNonQueryAsync().ConfigureAwait(true);
+                }
+
+                await tx.CommitAsync().ConfigureAwait(true);
+                return await send.WaitAsync(s_bound).ConfigureAwait(true);
+            }
+        }
+    }
 }

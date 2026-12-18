@@ -28,13 +28,19 @@ internal static partial class ChatSql
         WHERE r.organization_id = $1 AND r.id = $2 AND r.kind = 1;
         """;
 
-    internal const string LockRoomAndGetSenderForSend = """
-        SELECT r.kind, r.last_seq, r.post_policy, r.archived_at, r.member_permissions, r.disappearing_seconds, rm.role
-        FROM room r
-        LEFT JOIN room_member rm
-               ON rm.organization_id = r.organization_id AND rm.room_id = r.id AND rm.member_id = $3
-        WHERE r.organization_id = $1 AND r.id = $2
-        FOR UPDATE OF r;
+    internal const string LockRoomRowForSend = """
+        SELECT kind, last_seq, post_policy, archived_at, member_permissions, disappearing_seconds
+        FROM room
+        WHERE organization_id = $1 AND id = $2
+        FOR UPDATE;
+        """;
+
+    // Runs as its own statement after the room lock is held, so READ COMMITTED gives it a fresh snapshot
+    // that sees any membership change committed while the lock was awaited.
+    internal const string GetSenderRoleForSend = """
+        SELECT role
+        FROM room_member
+        WHERE organization_id = $1 AND room_id = $2 AND member_id = $3;
         """;
 
     internal const string AllocateSeqAndInsertMessage = """

@@ -33,7 +33,7 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
 
     /// <inheritdoc />
     /// <remarks>
-    /// Statements: (1) idempotency lookup before the lock; (2) room lock joined to the sender membership;
+    /// Statements: (1) idempotency lookup before the lock; (2) room row lock, then (2a) the sender membership read under the lock;
     /// (2b) reply target lookup when replying; (3) sequence allocation and message insert in one statement;
     /// (4) member listing; (5) one fan-out statement for mentions and notification outbox rows, skipped when empty.
     /// </remarks>
@@ -76,11 +76,10 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
                 int disappearingSeconds;
                 RoomMemberRole? senderRole;
 
-                using (NpgsqlCommand lockCmd = new(ChatSql.LockRoomAndGetSenderForSend, session.Connection, session.Transaction))
+                using (NpgsqlCommand lockCmd = new(ChatSql.LockRoomRowForSend, session.Connection, session.Transaction))
                 {
                     _ = lockCmd.Parameters.AddWithValue(organizationId.Value);
                     _ = lockCmd.Parameters.AddWithValue(request.RoomId.Value);
-                    _ = lockCmd.Parameters.AddWithValue(request.SenderId.Value);
 
                     NpgsqlDataReader reader = await lockCmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
                     await using (reader.ConfigureAwait(false))
@@ -97,15 +96,21 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
                             : await reader.GetFieldValueAsync<DateTimeOffset>(3, ct).ConfigureAwait(false);
                         memberPermissions = (RoomMemberPermissions)reader.GetInt32(4);
                         disappearingSeconds = reader.GetInt32(5);
-                        senderRole = await reader.IsDBNullAsync(6, ct).ConfigureAwait(false)
-                            ? null
-                            : (RoomMemberRole)reader.GetInt16(6);
                     }
                 }
 
                 if (archivedAt is not null)
                 {
                     return new ChatStoreAppendResult { Status = ChatStoreAppendStatus.RoomArchived };
+                }
+
+                using (NpgsqlCommand roleCmd = new(ChatSql.GetSenderRoleForSend, session.Connection, session.Transaction))
+                {
+                    _ = roleCmd.Parameters.AddWithValue(organizationId.Value);
+                    _ = roleCmd.Parameters.AddWithValue(request.RoomId.Value);
+                    _ = roleCmd.Parameters.AddWithValue(request.SenderId.Value);
+                    object? roleScalar = await roleCmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
+                    senderRole = roleScalar is short roleValue ? (RoomMemberRole)roleValue : null;
                 }
 
                 if (senderRole is not { } role)

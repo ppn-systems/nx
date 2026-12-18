@@ -52,22 +52,22 @@ public sealed class ChatSendPathStatementCountIntegrationTests : IAsyncLifetime
 
         RoomId channel = await _db.CreateChannelAsync(org, RoomKind.PrivateChannel, sender, members).ConfigureAwait(true);
         (int channelCount, int channelPins, string channelReport) = await this.MeasureAsync(org, sender, channel).ConfigureAwait(true);
-        Assert.True(channelCount == 8, channelReport);
+        Assert.True(channelCount == 9, channelReport);
         Assert.Equal(2, channelPins);
 
         RoomId direct = await _db.OpenDirectAsync(org, sender, members[1]).ConfigureAwait(true);
         (int directCount, int directPins, string directReport) = await this.MeasureAsync(org, sender, direct).ConfigureAwait(true);
-        Assert.True(directCount == 9, directReport);
+        Assert.True(directCount == 10, directReport);
         Assert.Equal(2, directPins);
 
         RoomId alone = await _db.CreateChannelAsync(org, RoomKind.PrivateChannel, sender, [sender]).ConfigureAwait(true);
         (int aloneCount, int alonePins, string aloneReport) = await this.MeasureAsync(org, sender, alone).ConfigureAwait(true);
-        Assert.True(aloneCount == 7, aloneReport);
+        Assert.True(aloneCount == 8, aloneReport);
         Assert.Equal(2, alonePins);
 
         ChatStoreAppendResult target = await _db.Timeline.AppendMessageAsync(org, _db.Request(channel, members[1], "to-quote")).ConfigureAwait(true);
         (int replyCount, int replyPins, string replyReport) = await this.MeasureAsync(org, sender, channel, target.Message!.Id).ConfigureAwait(true);
-        Assert.True(replyCount == 9, replyReport);
+        Assert.True(replyCount == 10, replyReport);
         Assert.Equal(2, replyPins);
     }
 
