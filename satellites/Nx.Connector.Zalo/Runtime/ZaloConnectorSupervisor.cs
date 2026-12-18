@@ -11,6 +11,7 @@ using Nx.Connector.Zalo.Internal;
 using Nx.Abstractions.Persistence;
 using Nx.Connector.Zalo.Commands;
 using Nx.Connector.Zalo.Outbound;
+using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 

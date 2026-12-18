@@ -12,6 +12,7 @@ using Microsoft.Extensions.Logging;
 using Nx.Connector.Zalo.Internal;
 using Nx.Abstractions.Persistence;
 using Nx.Connector.Zalo.Runtime;
+using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Zalo.Net.Contracts;

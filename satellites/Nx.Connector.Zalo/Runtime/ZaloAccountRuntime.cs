@@ -13,6 +13,7 @@ using Nx.Connector.Zalo.Internal;
 using Nx.Abstractions.Persistence;
 using Nx.Connector.Zalo.Inbound;
 using Nx.Connector.Zalo.Security;
+using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Zalo.Net.Contracts;

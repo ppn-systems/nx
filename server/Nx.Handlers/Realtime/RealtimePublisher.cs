@@ -18,6 +18,7 @@ using Nx.Contracts.Chat.S2C;
 using Nx.Contracts.Identity;
 using Nx.Contracts.Identity.S2C;
 using Nx.Contracts.Omnichannel.S2C;
+using Nx.Contracts.Omnichannel;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
@@ -496,7 +497,7 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
                 using PacketScope<ZaloQrLoginUpdatedEvent> lease = PacketFactory<ZaloQrLoginUpdatedEvent>.Acquire();
                 ZaloQrLoginUpdatedEvent packet = lease.Value;
                 packet.LoginId = update.LoginId;
-                packet.Status = OmnichannelWireMapper.ToWireQrStatus(update.Progress);
+                packet.Status = update.Progress;
                 packet.QrImagePngBase64 = update.QrImagePngBase64 ?? string.Empty;
                 packet.ExpiresAtUnixMs = update.ExpiresAtUnixMs;
                 packet.ChannelAccountId = update.ChannelAccountId;

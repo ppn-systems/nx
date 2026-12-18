@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel;
 using Nx.Domain.Omnichannel.Routing;
 
 namespace Nx.Abstractions.Omnichannel;

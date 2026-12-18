@@ -24,6 +24,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
 using Nx.Contracts.Omnichannel.C2S;
 using Nx.Contracts.Omnichannel.S2C;
+using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
@@ -206,7 +207,7 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
 
             using MutationResult away = await CallAsync<SetAgentAvailability, MutationResult>(agent, p => p.Availability = WireOmni.AgentAvailability.Away).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, away.Status);
-            Assert.Equal(Nx.Domain.Omnichannel.Routing.AgentAvailability.Away, this.AgentAvailabilityOf(_agent1));
+            Assert.Equal(AgentAvailability.Away, this.AgentAvailabilityOf(_agent1));
 
             // Locking is admin-only.
             using MutationResult locked = await CallAsync<SetAgentAvailability, MutationResult>(agent, p => p.Availability = WireOmni.AgentAvailability.Locked).ConfigureAwait(true);
@@ -346,7 +347,7 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
         }
     }
 
-    private Nx.Domain.Omnichannel.Routing.AgentAvailability AgentAvailabilityOf(MemberId member)
+    private AgentAvailability AgentAvailabilityOf(MemberId member)
         => _routingStore!.GetAvailabilityAsync(_org, member).GetAwaiter().GetResult();
 
     private async Task<Guid> IngestInboundAsync(string thread, string providerMessageId, string text)

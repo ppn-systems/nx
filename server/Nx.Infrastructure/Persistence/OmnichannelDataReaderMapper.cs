@@ -5,6 +5,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
+using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 
@@ -22,10 +23,10 @@ internal static class OmnichannelDataReaderMapper
         {
             OrganizationId = new OrganizationId(reader.GetGuid(0)),
             Id = reader.GetGuid(1),
-            Kind = (ChannelKind)reader.GetInt16(2),
+            Kind = (ChannelKind)(byte)reader.GetInt16(2),
             DisplayName = reader.GetString(3),
             ExternalAccountUid = await reader.ReadNullableStringAsync(4, ct).ConfigureAwait(false),
-            State = (ChannelAccountState)reader.GetInt16(5),
+            State = (ChannelAccountState)(byte)reader.GetInt16(5),
             StateReason = reader.GetString(6),
             ProxyUrl = await reader.ReadNullableStringAsync(7, ct).ConfigureAwait(false),
             CreatedByMemberId = new MemberId(reader.GetGuid(8)),
@@ -47,7 +48,7 @@ internal static class OmnichannelDataReaderMapper
             ChannelAccountId = reader.GetGuid(2),
             ContactId = reader.GetGuid(3),
             ProviderThreadId = reader.GetString(4),
-            State = (ConversationState)reader.GetInt16(5),
+            State = (ConversationState)(byte)reader.GetInt16(5),
             LastSeq = reader.GetInt64(6),
             LastMessageAt = await reader.ReadNullableDateTimeOffsetAsync(7, ct).ConfigureAwait(false),
             LastInboundAt = await reader.ReadNullableDateTimeOffsetAsync(8, ct).ConfigureAwait(false),
@@ -83,7 +84,7 @@ internal static class OmnichannelDataReaderMapper
             ConversationId = reader.GetGuid(1),
             Seq = reader.GetInt64(2),
             Id = reader.GetGuid(3),
-            Direction = (MessageDirection)reader.GetInt16(4),
+            Direction = (MessageDirection)(byte)reader.GetInt16(4),
             ProviderMessageId = await reader.ReadNullableStringAsync(5, ct).ConfigureAwait(false),
             ClientMessageId = await reader.ReadNullableGuidAsync(6, ct).ConfigureAwait(false),
             SenderMemberId = await reader.ReadNullableGuidAsync(7, ct).ConfigureAwait(false),
@@ -92,7 +93,7 @@ internal static class OmnichannelDataReaderMapper
             AttachmentFileName = reader.GetString(10),
             AttachmentContentType = reader.GetString(11),
             AttachmentSizeBytes = reader.GetInt64(12),
-            DeliveryState = (DeliveryState)reader.GetInt16(13),
+            DeliveryState = (DeliveryState)(byte)reader.GetInt16(13),
             CreatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(14, ct).ConfigureAwait(false),
         };
     }
@@ -134,7 +135,7 @@ internal static class OmnichannelDataReaderMapper
         {
             OrganizationId = new OrganizationId(reader.GetGuid(0)),
             Id = reader.GetGuid(1),
-            ChannelKind = (ChannelKind)reader.GetInt16(2),
+            ChannelKind = (ChannelKind)(byte)reader.GetInt16(2),
             ChannelAccountId = await reader.ReadNullableGuidAsync(3, ct).ConfigureAwait(false),
             Kind = (ConnectorCommandKind)reader.GetInt16(4),
             State = (ConnectorCommandState)reader.GetInt16(5),

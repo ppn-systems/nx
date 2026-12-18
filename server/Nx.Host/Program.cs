@@ -17,7 +17,6 @@ using Nx.Application.Omnichannel.Tags;
 using Nx.Application.Storage;
 using Nx.Host.Configuration;
 using Nx.Host.Internal;
-using Nx.Handlers.Omnichannel;
 using Nx.Host.Omnichannel;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;

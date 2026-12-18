@@ -24,6 +24,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
 using Nx.Contracts.Omnichannel.C2S;
 using Nx.Contracts.Omnichannel.S2C;
+using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
@@ -105,15 +106,15 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("pending", ZaloQrLoginProgress.Pending)]
-    [InlineData("SCANNED", ZaloQrLoginProgress.Scanned)]
-    [InlineData("connected", ZaloQrLoginProgress.Connected)]
-    [InlineData("expired", ZaloQrLoginProgress.Expired)]
-    [InlineData("declined", ZaloQrLoginProgress.Declined)]
-    [InlineData("failed", ZaloQrLoginProgress.Failed)]
-    [InlineData("notfound", ZaloQrLoginProgress.NotFound)]
-    [InlineData("cancelled", ZaloQrLoginProgress.Cancelled)]
-    public void EventRelay_MapStatus_MapsConnectorStatusStrings(string status, ZaloQrLoginProgress expected)
+    [InlineData("pending", ZaloQrLoginStatus.Pending)]
+    [InlineData("SCANNED", ZaloQrLoginStatus.Scanned)]
+    [InlineData("connected", ZaloQrLoginStatus.Connected)]
+    [InlineData("expired", ZaloQrLoginStatus.Expired)]
+    [InlineData("declined", ZaloQrLoginStatus.Declined)]
+    [InlineData("failed", ZaloQrLoginStatus.Failed)]
+    [InlineData("notfound", ZaloQrLoginStatus.NotFound)]
+    [InlineData("cancelled", ZaloQrLoginStatus.Cancelled)]
+    public void EventRelay_MapStatus_MapsConnectorStatusStrings(string status, ZaloQrLoginStatus expected)
         => Assert.Equal(expected, OmnichannelEventRelay.MapStatus(status));
 
     [Fact]
@@ -282,7 +283,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
         Assert.Equal(org, qrOrg);
         Assert.Equal(admin, requester);
         Assert.Equal(loginId, pending.LoginId);
-        Assert.Equal(ZaloQrLoginProgress.Pending, pending.Progress);
+        Assert.Equal(ZaloQrLoginStatus.Pending, pending.Progress);
         Assert.Equal("QRBASE64", pending.QrImagePngBase64);
         Assert.Equal(1_800_000_000_000, pending.ExpiresAtUnixMs);
 
@@ -296,7 +297,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
 
         Assert.Equal(2, _realtime.QrUpdates.Count);
         ZaloQrLoginUpdate connected = _realtime.QrUpdates[1].Update;
-        Assert.Equal(ZaloQrLoginProgress.Connected, connected.Progress);
+        Assert.Equal(ZaloQrLoginStatus.Connected, connected.Progress);
         Assert.Equal(string.Empty, connected.QrImagePngBase64);
         Assert.Equal(connectedAccount, connected.ChannelAccountId);
         Assert.Equal("Zalo CSKH", connected.DisplayName);
@@ -521,9 +522,9 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
         {
             OrganizationId = _orgA,
             Id = _accountId,
-            Kind = Nx.Domain.Omnichannel.ChannelKind.ZaloPersonal,
+            Kind = ChannelKind.ZaloPersonal,
             DisplayName = "Zalo CSKH",
-            State = Nx.Domain.Omnichannel.ChannelAccountState.Active,
+            State = ChannelAccountState.Active,
             CreatedByMemberId = _owner1,
         });
 

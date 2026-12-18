@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
+using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Infrastructure.Omnichannel;
@@ -75,18 +76,18 @@ internal sealed class OmnichannelEventRelay
     }
 
     /// <summary>Maps a connector status string to a login progress; <see langword="null"/> when it is not a QR login status.</summary>
-    internal static ZaloQrLoginProgress? MapStatus(string? status)
+    internal static ZaloQrLoginStatus? MapStatus(string? status)
         => status?.ToUpperInvariant() switch
         {
-            "STARTING" => ZaloQrLoginProgress.Starting,
-            "PENDING" => ZaloQrLoginProgress.Pending,
-            "SCANNED" => ZaloQrLoginProgress.Scanned,
-            "CONNECTED" => ZaloQrLoginProgress.Connected,
-            "EXPIRED" => ZaloQrLoginProgress.Expired,
-            "DECLINED" => ZaloQrLoginProgress.Declined,
-            "FAILED" => ZaloQrLoginProgress.Failed,
-            "NOTFOUND" => ZaloQrLoginProgress.NotFound,
-            "CANCELLED" => ZaloQrLoginProgress.Cancelled,
+            "STARTING" => ZaloQrLoginStatus.Starting,
+            "PENDING" => ZaloQrLoginStatus.Pending,
+            "SCANNED" => ZaloQrLoginStatus.Scanned,
+            "CONNECTED" => ZaloQrLoginStatus.Connected,
+            "EXPIRED" => ZaloQrLoginStatus.Expired,
+            "DECLINED" => ZaloQrLoginStatus.Declined,
+            "FAILED" => ZaloQrLoginStatus.Failed,
+            "NOTFOUND" => ZaloQrLoginStatus.NotFound,
+            "CANCELLED" => ZaloQrLoginStatus.Cancelled,
             _ => null,
         };
 
@@ -153,14 +154,14 @@ internal sealed class OmnichannelEventRelay
             return;
         }
 
-        ZaloQrLoginProgress? progress = MapStatus(result?.Status);
+        ZaloQrLoginStatus? progress = MapStatus(result?.Status);
         if (result is null || progress is null)
         {
             return;
         }
 
         // The QR image is a credential: it is relayed only while the login is pending and the command is running.
-        string qr = progress == ZaloQrLoginProgress.Pending && command.State == ConnectorCommandState.Running
+        string qr = progress == ZaloQrLoginStatus.Pending && command.State == ConnectorCommandState.Running
             ? result.QrImageBase64 ?? string.Empty
             : string.Empty;
         ZaloQrLoginUpdate update = new(

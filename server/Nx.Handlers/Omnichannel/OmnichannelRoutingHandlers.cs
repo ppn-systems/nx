@@ -139,7 +139,7 @@ public sealed class OmnichannelRoutingHandlers
     {
         ArgumentNullException.ThrowIfNull(context);
         Guid memberId = context.Packet.MemberId;
-        Nx.Domain.Omnichannel.Routing.AgentAvailability availability = OmnichannelWireMapper.ToDomain(context.Packet.Availability);
+        AgentAvailability availability = context.Packet.Availability;
         return PacketReplies.ExecuteAuthenticatedMutationAsync(
             context,
             _registry,
