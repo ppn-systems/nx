@@ -10,9 +10,9 @@ using Nx.Abstractions.Storage;
 using Nx.Infrastructure.Storage;
 using Nx.Sidecar.Configuration;
 using Nx.Sidecar.Endpoints;
-using Nx.Sidecar.Storage;
 using Nx.Sidecar.Internal;
 using Nx.Sidecar.Serialization;
+using Nx.Sidecar.Storage;
 
 namespace Nx.Sidecar;
 

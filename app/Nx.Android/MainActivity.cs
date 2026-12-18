@@ -1,6 +1,8 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+#pragma warning disable IDE0005 // Using directive is unnecessary.
+
 using Android.App;
 using Android.Content.PM;
 using Avalonia;
@@ -21,6 +23,5 @@ public sealed class MainActivity : AvaloniaMainActivity<ShellApplication>
 {
     /// <inheritdoc />
     protected override AppBuilder CustomizeAppBuilder(AppBuilder builder)
-        => base.CustomizeAppBuilder(builder)
-            .WithInterFont();
+        => base.CustomizeAppBuilder(builder).WithInterFont();
 }

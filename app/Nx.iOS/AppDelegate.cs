@@ -16,6 +16,5 @@ public sealed class AppDelegate : AvaloniaAppDelegate<ShellApplication>
 {
     /// <inheritdoc />
     protected override AppBuilder CustomizeAppBuilder(AppBuilder builder)
-        => base.CustomizeAppBuilder(builder)
-            .WithInterFont();
+        => base.CustomizeAppBuilder(builder).WithInterFont();
 }
