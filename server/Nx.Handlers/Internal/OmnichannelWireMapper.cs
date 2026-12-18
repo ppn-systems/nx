@@ -176,6 +176,19 @@ internal static class OmnichannelWireMapper
         };
     }
 
+    /// <summary>
+    /// Maps a conversation for an organization-wide push. Per-member read state (<c>LastReadSeq</c>, <c>UnreadCount</c>)
+    /// is not known for a group event and is always sent as <c>0</c>; clients must merge group pushes without touching
+    /// their own read fields, which are authoritative only from <c>SyncOmniConversations</c> and their own mark-read.
+    /// </summary>
+    public static OmniConversationWire ToGroupEventWire(OmniConversationSummary summary)
+    {
+        OmniConversationWire wire = ToWire(summary);
+        wire.LastReadSeq = 0;
+        wire.UnreadCount = 0;
+        return wire;
+    }
+
     public static OmniConversationWire[] ToWire(IReadOnlyList<OmniConversationSummary> summaries)
     {
         ArgumentNullException.ThrowIfNull(summaries);

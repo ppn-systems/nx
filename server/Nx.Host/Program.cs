@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using Nx.Abstractions.Identity;
+using Nx.Abstractions.Omnichannel;
 using Nx.Application.Chat;
 using Nx.Application.Identity;
 using Nx.Application.Omnichannel;
@@ -134,17 +135,19 @@ public static class Program
 
             await using (runtime.ConfigureAwait(false))
             {
+                IOmnichannelRealtimeNotifier omnichannelNotifier = runtime.RealtimePublisher as IOmnichannelRealtimeNotifier
+                    ?? throw new InvalidOperationException("The realtime publisher must implement the omnichannel notifier.");
                 using OmnichannelInboundWorker inboundWorker = new(
                     omnichannelStore,
                     new PostgresNotificationListener(options.PostgresConnectionString),
-                    runtime.OmnichannelNotifier,
+                    omnichannelNotifier,
                     TimeProvider.System,
                     TimeSpan.FromSeconds(30),
                     loggerFactory.CreateLogger<OmnichannelInboundWorker>());
                 OmnichannelEventRelay eventRelay = new(
                     omnichannelStore,
                     new PostgresNotificationListener(options.PostgresConnectionString),
-                    runtime.OmnichannelNotifier,
+                    omnichannelNotifier,
                     loggerFactory.CreateLogger<OmnichannelEventRelay>());
                 Task inboundTask = inboundWorker.RunAsync(cts.Token);
                 Task relayTask = eventRelay.RunAsync(cts.Token);

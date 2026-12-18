@@ -83,7 +83,6 @@ internal static class Startup
             GroupObserver = groupObserver,
             ConnectionRegistry = registry,
             RealtimePublisher = realtimePublisher,
-            OmnichannelNotifier = realtimePublisher,
         };
     }
 

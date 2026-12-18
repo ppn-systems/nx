@@ -368,7 +368,7 @@ internal sealed class RealtimePublisher : IRealtimePublisher, IOmnichannelRealti
         try
         {
             using PacketScope<OmniConversationChangedEvent> lease = PacketFactory<OmniConversationChangedEvent>.Acquire();
-            lease.Value.Conversation = OmnichannelWireMapper.ToWire(conversation);
+            lease.Value.Conversation = OmnichannelWireMapper.ToGroupEventWire(conversation);
             await _broadcaster
                 .MulticastAsync(_groups, FormatOmnichannelGroup(organizationId), lease.Value, true, ct)
                 .ConfigureAwait(false);

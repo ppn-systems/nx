@@ -16,6 +16,7 @@ using Nalix.Codec.DataFrames;
 using Nalix.Codec.Pooling;
 using Nalix.Codec.Security.Hashing;
 using Npgsql;
+using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
 using Nx.Application.Identity;
 using Nx.Application.Omnichannel;
@@ -617,7 +618,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
                 System.Text.Json.JsonSerializer.Serialize(
                     new Nx.Infrastructure.Omnichannel.ConnectorCommandResultPayload("pending", "QRBASE64", 1_800_000_000_000, null, null, null),
                     Nx.Infrastructure.Omnichannel.OmnichannelPayloadJsonContext.Default.ConnectorCommandResultPayload)).ConfigureAwait(true);
-            OmnichannelEventRelay relay = new(_omniStore, new NoopListener(), _runtime!.OmnichannelNotifier, NullLogger.Instance);
+            OmnichannelEventRelay relay = new(_omniStore, new NoopListener(), (IOmnichannelRealtimeNotifier)_runtime!.RealtimePublisher, NullLogger.Instance);
             await relay.OnNotificationAsync(OmnichannelEventRelay.CommandResultChannel, $"{_orgA.Value}:{loginId}", CancellationToken.None).ConfigureAwait(true);
 
             ZaloQrLoginUpdatedEvent received = await ownerEvent.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
@@ -665,7 +666,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             using OmnichannelInboundWorker worker = new(
                 _omniStore,
                 new NoopListener(),
-                _runtime!.OmnichannelNotifier,
+                (IOmnichannelRealtimeNotifier)_runtime!.RealtimePublisher,
                 _time,
                 TimeSpan.FromMinutes(30),
                 NullLogger.Instance);
@@ -677,6 +678,10 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             OmniConversationChangedEvent conversation = await agentConversation.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
             Assert.Equal(message.Message.ConversationId, conversation.Conversation.ConversationId);
             Assert.Equal("Khách Hàng", conversation.Conversation.ContactDisplayName);
+            Assert.Equal(1L, conversation.Conversation.LastSeq);
+            // Group pushes never carry per-member read state, so they cannot reset an agent's unread count.
+            Assert.Equal(0L, conversation.Conversation.LastReadSeq);
+            Assert.Equal(0, conversation.Conversation.UnreadCount);
 
             await Task.Delay(400).ConfigureAwait(true);
             Assert.False(plainMessage.Task.IsCompleted, "a member without omnichannel.conversation.read must not receive inbox events");
@@ -938,6 +943,9 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             {
                 ConversationId = source.Conversation.ConversationId,
                 ContactDisplayName = source.Conversation.ContactDisplayName,
+                LastSeq = source.Conversation.LastSeq,
+                LastReadSeq = source.Conversation.LastReadSeq,
+                UnreadCount = source.Conversation.UnreadCount,
             },
         };
 

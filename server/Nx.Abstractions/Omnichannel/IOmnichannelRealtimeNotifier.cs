@@ -17,7 +17,7 @@ public interface IOmnichannelRealtimeNotifier
     /// <summary>Publishes a message (including internal notes and delivery-state changes) to agents holding conversation read access in the organization.</summary>
     Task PublishOmniMessageAsync(OrganizationId organizationId, OmniMessageRecord message, CancellationToken ct = default);
 
-    /// <summary>Publishes a conversation change to the organization's omnichannel group; per-member read fields are not meaningful on group events.</summary>
+    /// <summary>Publishes a conversation change to the organization's omnichannel group; per-member read fields (last read sequence, unread count) are not meaningful on group events and are sent as zero; clients merge the push without touching their own read state.</summary>
     Task PublishOmniConversationChangedAsync(OrganizationId organizationId, OmniConversationSummary conversation, CancellationToken ct = default);
 
     /// <summary>Publishes a channel account status change to the organization's omnichannel group.</summary>
