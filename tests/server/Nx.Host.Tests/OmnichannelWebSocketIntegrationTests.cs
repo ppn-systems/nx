@@ -788,7 +788,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             Assert.Equal("Xin chào", Assert.Single(sync.Messages).Body);
 
             Guid clientId = Guid.CreateVersion7();
-            using SendReplyReply reply = await CallAsync<SendReply, SendReplyReply>(agent, p =>
+            using PostMessageReply reply = await CallAsync<SendReply, PostMessageReply>(agent, p =>
             {
                 p.ConversationId = conversation.Id;
                 p.ClientMessageId = clientId;
@@ -797,7 +797,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             Assert.Equal(OpStatus.Ok, reply.Status);
             Assert.Equal(2L, reply.Seq);
 
-            using SendReplyReply replayed = await CallAsync<SendReply, SendReplyReply>(agent, p =>
+            using PostMessageReply replayed = await CallAsync<SendReply, PostMessageReply>(agent, p =>
             {
                 p.ConversationId = conversation.Id;
                 p.ClientMessageId = clientId;
@@ -806,7 +806,16 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             Assert.Equal(OpStatus.Ok, replayed.Status);
             Assert.Equal(reply.MessageId, replayed.MessageId);
 
-            using AddInternalNoteReply note = await CallAsync<AddInternalNote, AddInternalNoteReply>(agent, p =>
+            using PostMessageReply quoted = await CallAsync<SendReply, PostMessageReply>(agent, p =>
+            {
+                p.ConversationId = conversation.Id;
+                p.ClientMessageId = Guid.CreateVersion7();
+                p.Body = "Dạ em chào anh";
+                p.QuotedMessageId = Guid.CreateVersion7();
+            }).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Invalid, quoted.Status);
+
+            using PostMessageReply note = await CallAsync<AddInternalNote, PostMessageReply>(agent, p =>
             {
                 p.ConversationId = conversation.Id;
                 p.ClientMessageId = Guid.CreateVersion7();

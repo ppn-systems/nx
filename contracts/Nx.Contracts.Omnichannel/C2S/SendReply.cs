@@ -34,4 +34,8 @@ public sealed partial class SendReply : PacketBase<SendReply>, IPacketStaticOpco
     /// <summary>Attachment storage object, or <see cref="Guid.Empty"/>.</summary>
     [SerializeOrder(3)]
     public Guid AttachmentObjectId { get; set; }
+
+    /// <summary>Quoted message identifier, or <see cref="Guid.Empty"/> for no quote.</summary>
+    [SerializeOrder(4)]
+    public Guid QuotedMessageId { get; set; }
 }

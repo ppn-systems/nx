@@ -266,17 +266,22 @@ public sealed class OmnichannelHandlers
         CancellationToken ct = context.CancellationToken;
         SendReply packet = context.Packet;
         OmniAppendMessageResult result;
-        if (_registry.TryBuildRequestContext(context.Connection, ct, out RequestContext rc))
+        if (!_registry.TryBuildRequestContext(context.Connection, ct, out RequestContext rc))
+        {
+            result = new OmniAppendMessageResult(OpStatus.Unauthorized, Guid.Empty, 0, 0);
+        }
+        else if (packet.QuotedMessageId != Guid.Empty)
+        {
+            // Quoted replies are not implemented yet; reject rather than silently dropping the quote.
+            result = new OmniAppendMessageResult(OpStatus.Invalid, Guid.Empty, 0, 0);
+        }
+        else
         {
             SendOmniReplyCommand command = OmnichannelWireMapper.ToSendReplyCommand(packet);
             result = await _service.SendReplyAsync(rc, command, ct).ConfigureAwait(false);
         }
-        else
-        {
-            result = new OmniAppendMessageResult(OpStatus.Unauthorized, Guid.Empty, 0, 0);
-        }
 
-        await PacketReplies.ReplyAsync<SendReplyReply, OmniAppendMessageResult>(
+        await PacketReplies.ReplyAsync<PostMessageReply, OmniAppendMessageResult>(
             sender,
             result,
             static (reply, state) =>
@@ -315,7 +320,7 @@ public sealed class OmnichannelHandlers
             result = new OmniAppendMessageResult(OpStatus.Unauthorized, Guid.Empty, 0, 0);
         }
 
-        await PacketReplies.ReplyAsync<AddInternalNoteReply, OmniAppendMessageResult>(
+        await PacketReplies.ReplyAsync<PostMessageReply, OmniAppendMessageResult>(
             sender,
             result,
             static (reply, state) =>

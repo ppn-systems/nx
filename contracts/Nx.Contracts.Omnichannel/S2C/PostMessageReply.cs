@@ -10,21 +10,21 @@ using Nx.Contracts.Common;
 namespace Nx.Contracts.Omnichannel.S2C;
 
 /// <summary>
-/// Reply to <see cref="C2S.SendReply"/>.
+/// Reply to <see cref="C2S.SendReply"/> and <see cref="C2S.AddInternalNote"/>.
 /// </summary>
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class SendReplyReply : PacketBase<SendReplyReply>, IPacketStaticOpcode
+public sealed partial class PostMessageReply : PacketBase<PostMessageReply>, IPacketStaticOpcode
 {
     /// <inheritdoc />
-    public static ushort StaticOpCode => OmnichannelOpCode.SendReplyReply;
+    public static ushort StaticOpCode => OmnichannelOpCode.PostMessageReply;
 
     /// <summary>Operation outcome status.</summary>
     [SerializeOrder(0)]
     public OpStatus Status { get; set; }
 
-    /// <summary>Committed message identifier.</summary>
+    /// <summary>Committed message or note identifier.</summary>
     [SerializeOrder(1)]
     public Guid MessageId { get; set; }
 

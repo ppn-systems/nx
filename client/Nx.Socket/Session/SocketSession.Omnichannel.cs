@@ -49,7 +49,7 @@ public sealed partial class SocketSession
         Guid clientMessageId,
         string body,
         CancellationToken ct = default)
-        => this.RequestPooledAsync<SendReply, SendReplyReply, SendOmniMessageOutcome>(
+        => this.RequestPooledAsync<SendReply, PostMessageReply, SendOmniMessageOutcome>(
             req =>
             {
                 req.ConversationId = conversationId;
@@ -65,7 +65,7 @@ public sealed partial class SocketSession
         Guid clientMessageId,
         string body,
         CancellationToken ct = default)
-        => this.RequestPooledAsync<AddInternalNote, AddInternalNoteReply, SendOmniMessageOutcome>(
+        => this.RequestPooledAsync<AddInternalNote, PostMessageReply, SendOmniMessageOutcome>(
             req =>
             {
                 req.ConversationId = conversationId;

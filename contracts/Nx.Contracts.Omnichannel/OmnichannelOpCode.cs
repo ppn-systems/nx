@@ -45,14 +45,11 @@ public static class OmnichannelOpCode
     /// <summary>Client request sending an outbound reply to the customer.</summary>
     public const ushort SendReply = 0x4014;
 
-    /// <summary>Reply to <c>SendReply</c>.</summary>
-    public const ushort SendReplyReply = 0x4015;
+    /// <summary>Reply to <c>SendReply</c> and <c>AddInternalNote</c>.</summary>
+    public const ushort PostMessageReply = 0x4015;
 
     /// <summary>Client request adding an internal note (never sent to the customer).</summary>
     public const ushort AddInternalNote = 0x4016;
-
-    /// <summary>Reply to <c>AddInternalNote</c>.</summary>
-    public const ushort AddInternalNoteReply = 0x4017;
 
     /// <summary>Client request replacing conversation assignees. Replies with <c>MutationResult</c>.</summary>
     public const ushort SetConversationAssignees = 0x4018;
@@ -158,12 +155,6 @@ public static class OmnichannelOpCode
 
     /// <summary>Reply to <c>BulkMarkConversationsRead</c>.</summary>
     public const ushort BulkMarkConversationsReadReply = 0x4057;
-
-    /// <summary>Client request sending a reply that quotes an earlier message.</summary>
-    public const ushort SendQuotedReply = 0x4060;
-
-    /// <summary>Reply to <c>SendQuotedReply</c>.</summary>
-    public const ushort SendQuotedReplyReply = 0x4061;
 
     /// <summary>Client request recalling an outbound message. Replies with <c>MutationResult</c>.</summary>
     public const ushort RecallMessage = 0x4062;
