@@ -137,9 +137,10 @@ jobs:
             --password "$env:GH_PKG_TOKEN" `
             --store-password-in-clear-text
 
-      - name: Pin the .NET 10 SDK
+      - name: Pin the .NET 10 SDK (iOS)
+        if: matrix.name == 'ios'
         # Runner images also ship a newer SDK that would win SDK resolution and pull workloads that need a newer Xcode.
-        # The file is generated on the runner only and is not committed.
+        # The file is generated on the runner only and is not committed. Without it the iOS workload 27.x needs Xcode 27.
         shell: pwsh
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
@@ -163,4 +164,5 @@ jobs:
 
       - name: Build iOS head (simulator, unsigned)
         if: matrix.name == 'ios'
-        run: dotnet build app/Nx.iOS/Nx.iOS.csproj -c Release -p:RuntimeIdentifier=iossimulator-arm64
+        # SourceLink in SDK 10.0.405 rejects this repository's 64-character commit ids; it is irrelevant for a build-only check.
+        run: dotnet build app/Nx.iOS/Nx.iOS.csproj -c Release -p:RuntimeIdentifier=iossimulator-arm64 -p:EnableSourceLink=false -p:EnableSourceControlManagerQueries=false
