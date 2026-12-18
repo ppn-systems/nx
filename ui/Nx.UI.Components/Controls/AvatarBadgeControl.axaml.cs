@@ -3,10 +3,13 @@
 
 using System;
 using System.Globalization;
+using System.Threading;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 using Nx.UI.Components.Media;
 using Nx.UI.Core.Text;
 
@@ -222,6 +225,8 @@ public sealed partial class AvatarBadgeControl : UserControl
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
         => base.OnAttachedToVisualTree(e);
 
+    private CancellationTokenSource? _avatarDecodeCts;
+
     /// <inheritdoc />
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
@@ -267,7 +272,54 @@ public sealed partial class AvatarBadgeControl : UserControl
 
     private void UpdateAvatarBitmap()
     {
-        Bitmap? decoded = BitmapDecoder.TryDecode(this.ImageBytes);
+        CancellationTokenSource? previous = Interlocked.Exchange(ref this._avatarDecodeCts, null);
+        if (previous is not null)
+        {
+            previous.Cancel();
+            previous.Dispose();
+        }
+
+        byte[]? bytes = this.ImageBytes;
+        if (bytes is null || bytes.Length == 0)
+        {
+            this.ApplyAvatarBitmap(null);
+            return;
+        }
+
+        // Initials stay visible until the decoded bitmap arrives.
+        int pixelWidth = (int)Math.Ceiling(this.AvatarSize * (TopLevel.GetTopLevel(this)?.RenderScaling ?? 1.0));
+        CancellationTokenSource cts = new();
+        this._avatarDecodeCts = cts;
+        _ = this.DecodeAvatarAsync(bytes, pixelWidth, cts.Token);
+    }
+
+    private async Task DecodeAvatarAsync(byte[] bytes, int pixelWidth, CancellationToken token)
+    {
+        try
+        {
+            Bitmap? decoded = await Task.Run(() => ThumbnailDecoder.TryDecodeToWidth(bytes, pixelWidth), token).ConfigureAwait(false);
+            if (token.IsCancellationRequested)
+            {
+                return;
+            }
+
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    if (!token.IsCancellationRequested && ReferenceEquals(this.ImageBytes, bytes))
+                    {
+                        this.ApplyAvatarBitmap(decoded);
+                    }
+                });
+        }
+        catch (OperationCanceledException)
+        {
+            // A newer avatar superseded this decode.
+        }
+    }
+
+    private void ApplyAvatarBitmap(Bitmap? decoded)
+    {
         bool hasImage = decoded is not null;
         this.AvatarBitmap = decoded;
         this.HasAvatarImage = hasImage;

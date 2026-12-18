@@ -8,6 +8,7 @@ using System.IO;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Threading;
+using System.Threading.Channels;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
 using Nx.UI.Core.Abstractions;
@@ -31,17 +32,119 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
     private const int SqliteNotADb = 26; // SQLITE_NOTADB
 
     private readonly SqliteConnection _connection;
-    private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly TimeProvider _time;
+    private readonly Channel<Func<Task>> _queue = Channel.CreateUnbounded<Func<Task>>(
+        new UnboundedChannelOptions { SingleReader = true, SingleWriter = false, AllowSynchronousContinuations = false });
+    private readonly TaskCompletionSource _workerDone = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly Thread _worker;
     private int _disposeRequested;
     private bool _disposed;
+    private int _workerThreadId;
 
     private SqliteLocalWorkspaceStore(string scopeKey, SqliteConnection connection, TimeProvider time)
     {
         this.ScopeKey = scopeKey;
         _connection = connection;
         _time = time;
+        TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        this._worker = new Thread(() => this.WorkerLoop(started))
+        {
+            IsBackground = true,
+            Name = "Nx.LocalStore." + scopeKey,
+        };
+        this._worker.Start();
+        started.Task.GetAwaiter().GetResult();
     }
+
+    /// <summary>Managed thread id of the dedicated SQLite worker. Exists for tests.</summary>
+    public int WorkerThreadId => this._workerThreadId;
+
+    private void WorkerLoop(TaskCompletionSource started)
+    {
+        this._workerThreadId = Environment.CurrentManagedThreadId;
+        _ = started.TrySetResult();
+        try
+        {
+            // No SynchronizationContext on this thread: awaits inside work items continue on the worker.
+            IAsyncEnumerator<Func<Task>> items = this._queue.Reader.ReadAllAsync().GetAsyncEnumerator();
+            while (items.MoveNextAsync().AsTask().GetAwaiter().GetResult())
+            {
+                Func<Task> item = items.Current;
+                try
+                {
+                    item().GetAwaiter().GetResult();
+                }
+#pragma warning disable CA1031 // The worker must survive any single work item.
+                catch (Exception)
+#pragma warning restore CA1031
+                {
+                    // Work items report their own outcome through their TaskCompletionSource.
+                }
+            }
+        }
+        finally
+        {
+            _ = this._workerDone.TrySetResult();
+        }
+    }
+
+    private Task<T> RunAsync<T>(Func<CancellationToken, Task<T>> body, CancellationToken ct)
+    {
+        TaskCompletionSource<T> tcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (ct.IsCancellationRequested)
+        {
+            _ = tcs.TrySetCanceled(ct);
+            return tcs.Task;
+        }
+
+        CancellationTokenRegistration registration = ct.CanBeCanceled
+            ? ct.Register(static state => ((TaskCompletionSource<T>)state!).TrySetCanceled(), tcs)
+            : default;
+
+        async Task Item()
+        {
+            try
+            {
+                if (tcs.Task.IsCompleted || ct.IsCancellationRequested)
+                {
+                    _ = tcs.TrySetCanceled(ct);
+                    return;
+                }
+
+                T result = await body(ct).ConfigureAwait(false);
+                _ = tcs.TrySetResult(result);
+            }
+            catch (OperationCanceledException ex)
+            {
+                _ = tcs.TrySetCanceled(ex.CancellationToken);
+            }
+#pragma warning disable CA1031 // The exception is relayed to the caller through the task.
+            catch (Exception ex)
+#pragma warning restore CA1031
+            {
+                _ = tcs.TrySetException(ex);
+            }
+            finally
+            {
+                await registration.DisposeAsync().ConfigureAwait(false);
+            }
+        }
+
+        if (!this._queue.Writer.TryWrite(Item))
+        {
+            _ = registration.Unregister();
+            throw new ObjectDisposedException(nameof(SqliteLocalWorkspaceStore));
+        }
+
+        return tcs.Task;
+    }
+
+    private Task RunAsync(Func<CancellationToken, Task> body, CancellationToken ct)
+        => this.RunAsync<bool>(async workerCt =>
+        {
+            await body(workerCt).ConfigureAwait(false);
+            return true;
+        }, ct);
 
     /// <inheritdoc />
     public string ScopeKey { get; }
@@ -209,15 +312,14 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<ConversationRoomItem>> LoadRoomsAsync(CancellationToken ct = default)
+    public Task<IReadOnlyList<ConversationRoomItem>> LoadRoomsAsync(CancellationToken ct = default)
     {
-        await this._gate.WaitAsync(ct).ConfigureAwait(false);
-        try
+        return this.RunAsync<IReadOnlyList<ConversationRoomItem>>(async workerCt =>
         {
             List<ConversationRoomItem> result = [];
             using SqliteCommand cmd = this.Command("SELECT payload FROM rooms ORDER BY sort_key DESC, room_id");
-            using SqliteDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
-            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            using SqliteDataReader reader = await cmd.ExecuteReaderAsync(workerCt).ConfigureAwait(false);
+            while (await reader.ReadAsync(workerCt).ConfigureAwait(false))
             {
                 ConversationRoomItem? room = JsonSerializer.Deserialize(reader.GetString(0), LocalStoreJsonContext.Default.ConversationRoomItem);
                 if (room is not null)
@@ -227,21 +329,16 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
             }
 
             return result;
-        }
-        finally
-        {
-            _ = this._gate.Release();
-        }
+        }, ct);
     }
 
     /// <inheritdoc />
-    public async Task ReplaceRoomsAsync(IReadOnlyList<ConversationRoomItem> rooms, CancellationToken ct = default)
+    public Task ReplaceRoomsAsync(IReadOnlyList<ConversationRoomItem> rooms, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(rooms);
-        await this._gate.WaitAsync(ct).ConfigureAwait(false);
-        try
+        return this.RunAsync(async workerCt =>
         {
-            SqliteTransaction tx = await this.BeginAsync(ct).ConfigureAwait(false);
+            SqliteTransaction tx = await this.BeginAsync(workerCt).ConfigureAwait(false);
             await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
             HashSet<string> keep = new(StringComparer.Ordinal);
             foreach (ConversationRoomItem room in rooms)
@@ -251,9 +348,9 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
 
             List<string> existing = [];
             using (SqliteCommand list = this.Command("SELECT room_id FROM rooms", tx))
-            using (SqliteDataReader reader = await list.ExecuteReaderAsync(ct).ConfigureAwait(false))
+            using (SqliteDataReader reader = await list.ExecuteReaderAsync(workerCt).ConfigureAwait(false))
             {
-                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                while (await reader.ReadAsync(workerCt).ConfigureAwait(false))
                 {
                     existing.Add(reader.GetString(0));
                 }
@@ -263,60 +360,45 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
             {
                 if (!keep.Contains(roomId))
                 {
-                    await this.DeleteRoomRowsAsync(roomId, tx, ct).ConfigureAwait(false);
+                    await this.DeleteRoomRowsAsync(roomId, tx, workerCt).ConfigureAwait(false);
                 }
             }
 
-            await this.UpsertRoomsCoreAsync(rooms, tx, ct).ConfigureAwait(false);
-            await tx.CommitAsync(ct).ConfigureAwait(false);
-        }
-        finally
-        {
-            _ = this._gate.Release();
-        }
+            await this.UpsertRoomsCoreAsync(rooms, tx, workerCt).ConfigureAwait(false);
+            await tx.CommitAsync(workerCt).ConfigureAwait(false);
+        }, ct);
     }
 
     /// <inheritdoc />
-    public async Task UpsertRoomAsync(ConversationRoomItem room, CancellationToken ct = default)
+    public Task UpsertRoomAsync(ConversationRoomItem room, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(room);
-        await this._gate.WaitAsync(ct).ConfigureAwait(false);
-        try
+        return this.RunAsync(async workerCt =>
         {
-            SqliteTransaction tx = await this.BeginAsync(ct).ConfigureAwait(false);
+            SqliteTransaction tx = await this.BeginAsync(workerCt).ConfigureAwait(false);
             await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
-            await this.UpsertRoomsCoreAsync([room], tx, ct).ConfigureAwait(false);
-            await tx.CommitAsync(ct).ConfigureAwait(false);
-        }
-        finally
-        {
-            _ = this._gate.Release();
-        }
+            await this.UpsertRoomsCoreAsync([room], tx, workerCt).ConfigureAwait(false);
+            await tx.CommitAsync(workerCt).ConfigureAwait(false);
+        }, ct);
     }
 
     /// <inheritdoc />
-    public async Task RemoveRoomAsync(Guid roomId, CancellationToken ct = default)
+    public Task RemoveRoomAsync(Guid roomId, CancellationToken ct = default)
     {
-        await this._gate.WaitAsync(ct).ConfigureAwait(false);
-        try
+        return this.RunAsync(async workerCt =>
         {
-            SqliteTransaction tx = await this.BeginAsync(ct).ConfigureAwait(false);
+            SqliteTransaction tx = await this.BeginAsync(workerCt).ConfigureAwait(false);
             await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
-            await this.DeleteRoomRowsAsync(Id(roomId), tx, ct).ConfigureAwait(false);
-            await tx.CommitAsync(ct).ConfigureAwait(false);
-        }
-        finally
-        {
-            _ = this._gate.Release();
-        }
+            await this.DeleteRoomRowsAsync(Id(roomId), tx, workerCt).ConfigureAwait(false);
+            await tx.CommitAsync(workerCt).ConfigureAwait(false);
+        }, ct);
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, int limit, CancellationToken ct = default)
+    public Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, int limit, CancellationToken ct = default)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(limit);
-        await this._gate.WaitAsync(ct).ConfigureAwait(false);
-        try
+        return this.RunAsync<IReadOnlyList<ChatMessageItem>>(async workerCt =>
         {
             List<ChatMessageItem> result = [];
             using SqliteCommand cmd = this.Command(
@@ -328,8 +410,8 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
             _ = cmd.Parameters.AddWithValue("$room", Id(roomId));
             _ = cmd.Parameters.AddWithValue("$now", this._time.GetUtcNow().ToUnixTimeMilliseconds());
             _ = cmd.Parameters.AddWithValue("$limit", limit);
-            using SqliteDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
-            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            using SqliteDataReader reader = await cmd.ExecuteReaderAsync(workerCt).ConfigureAwait(false);
+            while (await reader.ReadAsync(workerCt).ConfigureAwait(false))
             {
                 ChatMessageItem? message = JsonSerializer.Deserialize(reader.GetString(0), LocalStoreJsonContext.Default.ChatMessageItem);
                 if (message is not null)
@@ -340,77 +422,57 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
 
             result.Reverse();
             return result;
-        }
-        finally
-        {
-            _ = this._gate.Release();
-        }
+        }, ct);
     }
 
     /// <inheritdoc />
-    public async Task UpsertMessagesAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, CancellationToken ct = default)
+    public Task UpsertMessagesAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(messages);
-        await this._gate.WaitAsync(ct).ConfigureAwait(false);
-        try
+        return this.RunAsync(async workerCt =>
         {
-            SqliteTransaction tx = await this.BeginAsync(ct).ConfigureAwait(false);
+            SqliteTransaction tx = await this.BeginAsync(workerCt).ConfigureAwait(false);
             await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
-            await this.UpsertMessagesCoreAsync(roomId, messages, tx, ct).ConfigureAwait(false);
-            await tx.CommitAsync(ct).ConfigureAwait(false);
-        }
-        finally
-        {
-            _ = this._gate.Release();
-        }
+            await this.UpsertMessagesCoreAsync(roomId, messages, tx, workerCt).ConfigureAwait(false);
+            await tx.CommitAsync(workerCt).ConfigureAwait(false);
+        }, ct);
     }
 
     /// <inheritdoc />
-    public async Task ReplaceRoomMessagesAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, CancellationToken ct = default)
+    public Task ReplaceRoomMessagesAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(messages);
-        await this._gate.WaitAsync(ct).ConfigureAwait(false);
-        try
+        return this.RunAsync(async workerCt =>
         {
-            SqliteTransaction tx = await this.BeginAsync(ct).ConfigureAwait(false);
+            SqliteTransaction tx = await this.BeginAsync(workerCt).ConfigureAwait(false);
             await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
             using (SqliteCommand delete = this.Command("DELETE FROM messages WHERE room_id = $room", tx))
             {
                 _ = delete.Parameters.AddWithValue("$room", Id(roomId));
-                _ = await delete.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                _ = await delete.ExecuteNonQueryAsync(workerCt).ConfigureAwait(false);
             }
 
-            await this.UpsertMessagesCoreAsync(roomId, messages, tx, ct).ConfigureAwait(false);
-            await tx.CommitAsync(ct).ConfigureAwait(false);
-        }
-        finally
-        {
-            _ = this._gate.Release();
-        }
+            await this.UpsertMessagesCoreAsync(roomId, messages, tx, workerCt).ConfigureAwait(false);
+            await tx.CommitAsync(workerCt).ConfigureAwait(false);
+        }, ct);
     }
 
     /// <inheritdoc />
-    public async Task<long> GetHighestModSeqAsync(Guid roomId, CancellationToken ct = default)
+    public Task<long> GetHighestModSeqAsync(Guid roomId, CancellationToken ct = default)
     {
-        await this._gate.WaitAsync(ct).ConfigureAwait(false);
-        try
+        return this.RunAsync<long>(async workerCt =>
         {
             using SqliteCommand cmd = this.Command("SELECT highest_mod_seq FROM room_sync_state WHERE room_id = $room");
             _ = cmd.Parameters.AddWithValue("$room", Id(roomId));
-            object? value = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
+            object? value = await cmd.ExecuteScalarAsync(workerCt).ConfigureAwait(false);
             return value is long l ? l : 0L;
-        }
-        finally
-        {
-            _ = this._gate.Release();
-        }
+        }, ct);
     }
 
     /// <inheritdoc />
-    public async Task SetHighestModSeqAsync(Guid roomId, long modSeq, CancellationToken ct = default)
+    public Task SetHighestModSeqAsync(Guid roomId, long modSeq, CancellationToken ct = default)
     {
-        await this._gate.WaitAsync(ct).ConfigureAwait(false);
-        try
+        return this.RunAsync(async workerCt =>
         {
             using SqliteCommand cmd = this.Command(
                 """
@@ -419,25 +481,20 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
                 """);
             _ = cmd.Parameters.AddWithValue("$room", Id(roomId));
             _ = cmd.Parameters.AddWithValue("$seq", modSeq);
-            _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-        }
-        finally
-        {
-            _ = this._gate.Release();
-        }
+            _ = await cmd.ExecuteNonQueryAsync(workerCt).ConfigureAwait(false);
+        }, ct);
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<ConversationMemberItem>> LoadMembersAsync(Guid roomId, CancellationToken ct = default)
+    public Task<IReadOnlyList<ConversationMemberItem>> LoadMembersAsync(Guid roomId, CancellationToken ct = default)
     {
-        await this._gate.WaitAsync(ct).ConfigureAwait(false);
-        try
+        return this.RunAsync<IReadOnlyList<ConversationMemberItem>>(async workerCt =>
         {
             List<ConversationMemberItem> result = [];
             using SqliteCommand cmd = this.Command("SELECT payload FROM members WHERE room_id = $room ORDER BY ordinal");
             _ = cmd.Parameters.AddWithValue("$room", Id(roomId));
-            using SqliteDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
-            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            using SqliteDataReader reader = await cmd.ExecuteReaderAsync(workerCt).ConfigureAwait(false);
+            while (await reader.ReadAsync(workerCt).ConfigureAwait(false))
             {
                 ConversationMemberItem? member = JsonSerializer.Deserialize(reader.GetString(0), LocalStoreJsonContext.Default.ConversationMemberItem);
                 if (member is not null)
@@ -447,26 +504,21 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
             }
 
             return result;
-        }
-        finally
-        {
-            _ = this._gate.Release();
-        }
+        }, ct);
     }
 
     /// <inheritdoc />
-    public async Task ReplaceMembersAsync(Guid roomId, IReadOnlyList<ConversationMemberItem> members, CancellationToken ct = default)
+    public Task ReplaceMembersAsync(Guid roomId, IReadOnlyList<ConversationMemberItem> members, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(members);
-        await this._gate.WaitAsync(ct).ConfigureAwait(false);
-        try
+        return this.RunAsync(async workerCt =>
         {
-            SqliteTransaction tx = await this.BeginAsync(ct).ConfigureAwait(false);
+            SqliteTransaction tx = await this.BeginAsync(workerCt).ConfigureAwait(false);
             await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
             using (SqliteCommand delete = this.Command("DELETE FROM members WHERE room_id = $room", tx))
             {
                 _ = delete.Parameters.AddWithValue("$room", Id(roomId));
-                _ = await delete.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                _ = await delete.ExecuteNonQueryAsync(workerCt).ConfigureAwait(false);
             }
 
             using SqliteCommand insert = this.Command(
@@ -483,27 +535,22 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
                 member.Value = Id(item.MemberId);
                 ordinal.Value = i;
                 payload.Value = JsonSerializer.Serialize(item with { AvatarBytes = null }, LocalStoreJsonContext.Default.ConversationMemberItem);
-                _ = await insert.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                _ = await insert.ExecuteNonQueryAsync(workerCt).ConfigureAwait(false);
             }
 
-            await tx.CommitAsync(ct).ConfigureAwait(false);
-        }
-        finally
-        {
-            _ = this._gate.Release();
-        }
+            await tx.CommitAsync(workerCt).ConfigureAwait(false);
+        }, ct);
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<ConversationLabelItem>> LoadLabelsAsync(CancellationToken ct = default)
+    public Task<IReadOnlyList<ConversationLabelItem>> LoadLabelsAsync(CancellationToken ct = default)
     {
-        await this._gate.WaitAsync(ct).ConfigureAwait(false);
-        try
+        return this.RunAsync<IReadOnlyList<ConversationLabelItem>>(async workerCt =>
         {
             List<ConversationLabelItem> result = [];
             using SqliteCommand cmd = this.Command("SELECT payload FROM labels ORDER BY ordinal");
-            using SqliteDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
-            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            using SqliteDataReader reader = await cmd.ExecuteReaderAsync(workerCt).ConfigureAwait(false);
+            while (await reader.ReadAsync(workerCt).ConfigureAwait(false))
             {
                 ConversationLabelItem? label = JsonSerializer.Deserialize(reader.GetString(0), LocalStoreJsonContext.Default.ConversationLabelItem);
                 if (label is not null)
@@ -513,25 +560,20 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
             }
 
             return result;
-        }
-        finally
-        {
-            _ = this._gate.Release();
-        }
+        }, ct);
     }
 
     /// <inheritdoc />
-    public async Task ReplaceLabelsAsync(IReadOnlyList<ConversationLabelItem> labels, CancellationToken ct = default)
+    public Task ReplaceLabelsAsync(IReadOnlyList<ConversationLabelItem> labels, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(labels);
-        await this._gate.WaitAsync(ct).ConfigureAwait(false);
-        try
+        return this.RunAsync(async workerCt =>
         {
-            SqliteTransaction tx = await this.BeginAsync(ct).ConfigureAwait(false);
+            SqliteTransaction tx = await this.BeginAsync(workerCt).ConfigureAwait(false);
             await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
             using (SqliteCommand delete = this.Command("DELETE FROM labels", tx))
             {
-                _ = await delete.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                _ = await delete.ExecuteNonQueryAsync(workerCt).ConfigureAwait(false);
             }
 
             using SqliteCommand insert = this.Command(
@@ -546,27 +588,22 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
                 label.Value = Id(item.LabelId);
                 ordinal.Value = i;
                 payload.Value = JsonSerializer.Serialize(item, LocalStoreJsonContext.Default.ConversationLabelItem);
-                _ = await insert.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                _ = await insert.ExecuteNonQueryAsync(workerCt).ConfigureAwait(false);
             }
 
-            await tx.CommitAsync(ct).ConfigureAwait(false);
-        }
-        finally
-        {
-            _ = this._gate.Release();
-        }
+            await tx.CommitAsync(workerCt).ConfigureAwait(false);
+        }, ct);
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyDictionary<Guid, RoomDraftState>> LoadDraftsAsync(CancellationToken ct = default)
+    public Task<IReadOnlyDictionary<Guid, RoomDraftState>> LoadDraftsAsync(CancellationToken ct = default)
     {
-        await this._gate.WaitAsync(ct).ConfigureAwait(false);
-        try
+        return this.RunAsync<IReadOnlyDictionary<Guid, RoomDraftState>>(async workerCt =>
         {
             Dictionary<Guid, RoomDraftState> result = [];
             using SqliteCommand cmd = this.Command("SELECT room_id, payload FROM drafts");
-            using SqliteDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
-            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            using SqliteDataReader reader = await cmd.ExecuteReaderAsync(workerCt).ConfigureAwait(false);
+            while (await reader.ReadAsync(workerCt).ConfigureAwait(false))
             {
                 RoomDraftState? draft = JsonSerializer.Deserialize(reader.GetString(1), LocalStoreJsonContext.Default.RoomDraftState);
                 if (draft is not null && Guid.TryParse(reader.GetString(0), out Guid roomId))
@@ -576,24 +613,19 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
             }
 
             return result;
-        }
-        finally
-        {
-            _ = this._gate.Release();
-        }
+        }, ct);
     }
 
     /// <inheritdoc />
-    public async Task SaveDraftAsync(Guid roomId, RoomDraftState? draft, CancellationToken ct = default)
+    public Task SaveDraftAsync(Guid roomId, RoomDraftState? draft, CancellationToken ct = default)
     {
-        await this._gate.WaitAsync(ct).ConfigureAwait(false);
-        try
+        return this.RunAsync(async workerCt =>
         {
             if (draft is null || (string.IsNullOrWhiteSpace(draft.Text) && draft.QuoteReply is null))
             {
                 using SqliteCommand delete = this.Command("DELETE FROM drafts WHERE room_id = $room");
                 _ = delete.Parameters.AddWithValue("$room", Id(roomId));
-                _ = await delete.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                _ = await delete.ExecuteNonQueryAsync(workerCt).ConfigureAwait(false);
                 return;
             }
 
@@ -601,24 +633,19 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
                 "INSERT OR REPLACE INTO drafts(room_id, payload) VALUES($room, $payload)");
             _ = upsert.Parameters.AddWithValue("$room", Id(roomId));
             _ = upsert.Parameters.AddWithValue("$payload", JsonSerializer.Serialize(draft, LocalStoreJsonContext.Default.RoomDraftState));
-            _ = await upsert.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-        }
-        finally
-        {
-            _ = this._gate.Release();
-        }
+            _ = await upsert.ExecuteNonQueryAsync(workerCt).ConfigureAwait(false);
+        }, ct);
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyDictionary<Guid, string>> LoadSavedAttachmentPathsAsync(CancellationToken ct = default)
+    public Task<IReadOnlyDictionary<Guid, string>> LoadSavedAttachmentPathsAsync(CancellationToken ct = default)
     {
-        await this._gate.WaitAsync(ct).ConfigureAwait(false);
-        try
+        return this.RunAsync<IReadOnlyDictionary<Guid, string>>(async workerCt =>
         {
             Dictionary<Guid, string> result = [];
             using SqliteCommand cmd = this.Command("SELECT message_id, local_path FROM saved_attachments");
-            using SqliteDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
-            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            using SqliteDataReader reader = await cmd.ExecuteReaderAsync(workerCt).ConfigureAwait(false);
+            while (await reader.ReadAsync(workerCt).ConfigureAwait(false))
             {
                 if (Guid.TryParse(reader.GetString(0), out Guid messageId))
                 {
@@ -627,30 +654,21 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
             }
 
             return result;
-        }
-        finally
-        {
-            _ = this._gate.Release();
-        }
+        }, ct);
     }
 
     /// <inheritdoc />
-    public async Task SetSavedAttachmentPathAsync(Guid messageId, string localPath, CancellationToken ct = default)
+    public Task SetSavedAttachmentPathAsync(Guid messageId, string localPath, CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrEmpty(localPath);
-        await this._gate.WaitAsync(ct).ConfigureAwait(false);
-        try
+        return this.RunAsync(async workerCt =>
         {
             using SqliteCommand cmd = this.Command(
                 "INSERT OR REPLACE INTO saved_attachments(message_id, local_path) VALUES($message, $path)");
             _ = cmd.Parameters.AddWithValue("$message", Id(messageId));
             _ = cmd.Parameters.AddWithValue("$path", localPath);
-            _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-        }
-        finally
-        {
-            _ = this._gate.Release();
-        }
+            _ = await cmd.ExecuteNonQueryAsync(workerCt).ConfigureAwait(false);
+        }, ct);
     }
 
     /// <inheritdoc />
@@ -661,11 +679,11 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
             return;
         }
 
-        await this._gate.WaitAsync().ConfigureAwait(false);
+        _ = this._queue.Writer.TryComplete();
+        await this._workerDone.Task.ConfigureAwait(false);
 
         this._disposed = true;
         await this._connection.DisposeAsync().ConfigureAwait(false);
-        this._gate.Dispose();
     }
 
     private static string Id(Guid id) => id.ToString("D", CultureInfo.InvariantCulture);
