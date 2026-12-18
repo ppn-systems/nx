@@ -48,11 +48,13 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
     /// <param name="scopeKey">16 lowercase hex characters.</param>
     /// <param name="databasePath">Optional explicit database path (tests); defaults to the scope's standard path.</param>
     /// <param name="time">Optional clock used for message expiry.</param>
+    /// <param name="databaseKey">Optional raw 32-byte key; when given the file is encrypted (plaintext files are encrypted in place, unreadable ones moved aside).</param>
     /// <param name="ct">Cancellation token.</param>
     public static async Task<SqliteLocalWorkspaceStore> OpenAsync(
         string scopeKey,
         string? databasePath = null,
         TimeProvider? time = null,
+        byte[]? databaseKey = null,
         CancellationToken ct = default)
     {
         string standardPath = ClientStoragePaths.GetWorkspaceDatabasePath(scopeKey); // validates the key in both cases
@@ -69,18 +71,10 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
             }
         }
 
-        SqliteConnectionStringBuilder builder = new()
-        {
-            DataSource = path,
-            Mode = SqliteOpenMode.ReadWriteCreate,
-            Cache = SqliteCacheMode.Private,
-            Pooling = false,
-        };
+        SqliteConnection connection = await OpenKeyedAsync(path, databaseKey, ct).ConfigureAwait(false);
 
-        SqliteConnection connection = new(builder.ToString());
         try
         {
-            await connection.OpenAsync(ct).ConfigureAwait(false);
             if (!OperatingSystem.IsWindows())
             {
                 File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
@@ -96,6 +90,120 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
         }
 
         return new SqliteLocalWorkspaceStore(scopeKey, connection, time ?? TimeProvider.System);
+    }
+
+    private static async Task<SqliteConnection> OpenRawAsync(string path, byte[]? key, CancellationToken ct)
+    {
+        SqliteConnectionStringBuilder builder = new()
+        {
+            DataSource = path,
+            Mode = SqliteOpenMode.ReadWriteCreate,
+            Cache = SqliteCacheMode.Private,
+            Pooling = false,
+        };
+
+        SqliteConnection connection = new(builder.ToString());
+        try
+        {
+            await connection.OpenAsync(ct).ConfigureAwait(false);
+            if (key is not null)
+            {
+                // Raw 32-byte key: must be the first statement on the connection.
+                await ExecuteAsync(connection, "PRAGMA hexkey = '" + Convert.ToHexString(key) + "'", ct).ConfigureAwait(false);
+            }
+
+            return connection;
+        }
+        catch
+        {
+            await connection.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    private static async Task<bool> TryVerifyAsync(SqliteConnection connection, CancellationToken ct)
+    {
+        try
+        {
+            using SqliteCommand cmd = connection.CreateCommand();
+            cmd.CommandText = "SELECT count(*) FROM sqlite_master";
+            _ = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
+            return true;
+        }
+        catch (SqliteException)
+        {
+            return false;
+        }
+    }
+
+    private static async Task<SqliteConnection> OpenKeyedAsync(string path, byte[]? key, CancellationToken ct)
+    {
+        if (key is null)
+        {
+            return await OpenRawAsync(path, null, ct).ConfigureAwait(false);
+        }
+
+        bool existing = File.Exists(path) && new FileInfo(path).Length > 0;
+
+        SqliteConnection keyed = await OpenRawAsync(path, key, ct).ConfigureAwait(false);
+        if (!existing || await TryVerifyAsync(keyed, ct).ConfigureAwait(false))
+        {
+            return keyed;
+        }
+
+        await keyed.DisposeAsync().ConfigureAwait(false);
+
+        // Not readable with the key: is it a plaintext database from before encryption was enabled?
+        bool converted = await TryEncryptPlaintextAsync(path, key, ct).ConfigureAwait(false);
+
+        if (converted)
+        {
+            SqliteConnection reopened = await OpenRawAsync(path, key, ct).ConfigureAwait(false);
+            if (await TryVerifyAsync(reopened, ct).ConfigureAwait(false))
+            {
+                return reopened;
+            }
+
+            await reopened.DisposeAsync().ConfigureAwait(false);
+        }
+
+        // Wrong or lost key: keep the bytes for forensics, start fresh (the server is the source of truth).
+        MoveAside(path);
+        return await OpenRawAsync(path, key, ct).ConfigureAwait(false);
+    }
+
+    private static async Task<bool> TryEncryptPlaintextAsync(string path, byte[] key, CancellationToken ct)
+    {
+        SqliteConnection plain = await OpenRawAsync(path, null, ct).ConfigureAwait(false);
+        await using ConfiguredAsyncDisposable scope = plain.ConfigureAwait(false);
+        try
+        {
+            if (!await TryVerifyAsync(plain, ct).ConfigureAwait(false))
+            {
+                return false;
+            }
+
+            await ExecuteAsync(plain, "PRAGMA journal_mode=DELETE", ct).ConfigureAwait(false);
+            await ExecuteAsync(plain, "PRAGMA hexrekey = '" + Convert.ToHexString(key) + "'", ct).ConfigureAwait(false);
+            return true;
+        }
+        catch (SqliteException)
+        {
+            return false;
+        }
+    }
+
+    private static void MoveAside(string path)
+    {
+        string suffix = ".unreadable-" + DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture);
+        foreach (string extra in new[] { string.Empty, "-wal", "-shm" })
+        {
+            string source = path + extra;
+            if (File.Exists(source))
+            {
+                File.Move(source, path + suffix + extra, overwrite: true);
+            }
+        }
     }
 
     /// <inheritdoc />

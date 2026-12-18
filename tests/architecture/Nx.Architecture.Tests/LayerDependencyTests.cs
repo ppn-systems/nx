@@ -69,6 +69,7 @@ public sealed partial class LayerDependencyTests
         ("Microsoft.Data.Sqlite", ["Nx.UI.Core"]),
         ("SQLitePCLRaw", ["Nx.UI.Core"]),
         ("SQLite3MC", ["Nx.UI.Core"]),
+        ("System.Security.Cryptography.ProtectedData", ["Nx.Shell"]),
         ("Avalonia", ["Nx.UI.Components", "Nx.Shell", "Nx.Desktop", "Nx.Android", "Nx.iOS"]),
     ];
 
