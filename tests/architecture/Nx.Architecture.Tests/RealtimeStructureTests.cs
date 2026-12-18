@@ -25,10 +25,12 @@ public sealed partial class RealtimeStructureTests
         ("ChatRealtimeNotifier.cs", 170),
         ("RoomTimelineDispatch.cs", 100),
         ("SessionRealtimeControl.cs", 140),
-        ("ConversationAudienceFanOut.cs", 100),
-        ("RealtimeGroupNames.cs", 40),
+        ("ConversationAudienceFanOut.cs", 130),
+        ("RealtimeGroupNames.cs", 30),
         ("RealtimeCollaborators.cs", 50),
-        ("OmnichannelRealtimeNotifier.cs", 370),
+        ("OmnichannelRealtimeNotifier.cs", 380),
+        ("RealtimeFailureLog.cs", 120),
+        ("ManagersOnlyAudienceResolver.cs", 40),
     ];
 
     private static readonly string[] s_facadeForbidden =

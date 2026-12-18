@@ -22,13 +22,15 @@ internal sealed class RoomTimelineDispatch : IAsyncDisposable
     private readonly IConnectionHub _hub;
     private readonly IConnectionBroadcaster _broadcaster;
     private readonly IConnectionGroupRegistry _groups;
+    private readonly RealtimeFailureLog _failures;
     private readonly ConcurrentDictionary<(OrganizationId OrganizationId, RoomId RoomId), RoomSerialDispatcher> _roomDispatchers = new();
 
-    public RoomTimelineDispatch(IConnectionHub hub, IConnectionBroadcaster broadcaster, IConnectionGroupRegistry groups)
+    public RoomTimelineDispatch(IConnectionHub hub, IConnectionBroadcaster broadcaster, IConnectionGroupRegistry groups, RealtimeFailureLog? failures = null)
     {
         _hub = hub;
         _broadcaster = broadcaster;
         _groups = groups;
+        _failures = failures ?? RealtimeFailureLog.Disabled;
     }
 
     public Task EnqueueAsync(
@@ -91,7 +93,7 @@ internal sealed class RoomTimelineDispatch : IAsyncDisposable
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            // Best-effort realtime delivery; client state machine heals any missed sequence via SyncRoom.
+            _failures.Report(RealtimeOperation.RoomTimeline, item.OrganizationId, ex);
         }
     }
 }

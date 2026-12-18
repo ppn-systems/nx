@@ -68,7 +68,7 @@ internal static class Startup
 
         Action<ulong>? onConnectionRemoved = null;
         ConnectionRegistry registry = new(connectionHub, id => onConnectionRemoved?.Invoke(id));
-        RealtimePublisher realtimePublisher = new(connectionHub, connectionHub, groupStore, registry, omniAudienceResolver);
+        RealtimePublisher realtimePublisher = new(RealtimeCollaborators.Create(connectionHub, connectionHub, groupStore, registry, omniAudienceResolver, logger));
 
         IIdentitySessionService? identityService = null;
         IOrganizationRbacService? rbacService = null;
