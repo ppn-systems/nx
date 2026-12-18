@@ -27,6 +27,11 @@
 > - `tests/server/Nx.Server.TestDoubles/**`
 > - `.agents/skills/omnichannel/reference/zalo-personal.md`
 > - `docs/execution/19-zalo-quote-recall-reaction-typing-seen.md`
+> - Coordinator amendment (issue #70):
+> - `server/Nx.Handlers/Omnichannel/OmnichannelHandlers.cs`
+> - `tests/server/Nx.Host.Tests/**`
+>
+> **Coordinator decision (issue #70):** (1) remove the "quoted replies are not implemented" rejection in `OmnichannelHandlers.cs` so `QuotedMessageId` reaches the service, with a WebSocket-level test (quote accepted; quote of a message from another conversation, a note or a recalled message rejected). (2) Add the wire-level allow/deny tests for `0x4062`, `0x4064`, `0x4066` and the V3 inbound-worker tests in `tests/server/Nx.Host.Tests`. (3) Do not special-case a V3 payload with an empty kind as `unsupported_payload_version` to keep an old test green: change `InboundWorker_UnknownPayloadVersion_IsMarkedFailedWithoutAMessage` to use a genuinely unknown version (for example 99), keep all its assertions, and give a malformed V3 payload its own explicit failure reason and test.
 
 ## Context
 
