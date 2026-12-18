@@ -48,16 +48,17 @@ public sealed class SqlPrepareSmokeIntegrationTests : IAsyncLifetime
     public async Task AllHandWrittenSqlStatements_PrepareAndPlan_AgainstTheMigratedSchema()
     {
         IReadOnlyList<SqlEntry> all = SqlSmokeCatalog.Load();
-        List<SqlEntry> statements = all
-            .Where(static e => !e.IsFragment && !SqlSmokeCatalog.NotPreparedAllowlist.ContainsKey(e.Name))
-            .ToList();
+        List<SqlEntry> statements =
+        [
+            .. all.Where(static e => !e.IsFragment && !SqlSmokeCatalog.NotPreparedAllowlist.ContainsKey(e.Name)),
+        ];
         int fragments = all.Count(static e => e.IsFragment);
 
-        SmokeReport report = await SqlSmokeRunner.RunAsync(_connection!, statements, SqlSmokeCatalog.ExplicitParameterTypes, default).ConfigureAwait(false);
+        SmokeReport report = await SqlSmokeRunner.RunAsync(_connection!, statements, SqlSmokeCatalog.ExplicitParameterTypes, default);
 
         string perClass = string.Join(
             " ",
-            statements.GroupBy(static e => e.Name.Substring(0, e.Name.IndexOf('.', StringComparison.Ordinal)), StringComparer.Ordinal)
+            statements.GroupBy(static e => e.Name[..e.Name.IndexOf('.', StringComparison.Ordinal)], StringComparer.Ordinal)
                 .OrderBy(static g => g.Key, StringComparer.Ordinal)
                 .Select(static g => $"{g.Key}={g.Count()}"));
         string line = $"SQL-SMOKE: prepared={report.Prepared} planned={report.Planned} statements={statements.Count} inline=4 fragments={fragments} {perClass}";
@@ -83,7 +84,7 @@ public sealed class SqlPrepareSmokeIntegrationTests : IAsyncLifetime
             new("Synthetic.Good", "SELECT 1 FROM member WHERE organization_id = $1", false),
         ];
 
-        SmokeReport report = await SqlSmokeRunner.RunAsync(_connection!, entries, new Dictionary<string, string[]>(), default).ConfigureAwait(false);
+        SmokeReport report = await SqlSmokeRunner.RunAsync(_connection!, entries, new Dictionary<string, string[]>(), default);
         string text = report.Format();
 
         Assert.Equal(5, report.Failures.Count);
@@ -108,7 +109,7 @@ public sealed class SqlPrepareSmokeIntegrationTests : IAsyncLifetime
         List<SqlEntry> entries = [new("Synthetic.Typed", "SELECT 1 FROM member WHERE organization_id = $1", false)];
         Dictionary<string, string[]> overrides = new(StringComparer.Ordinal) { ["Synthetic.Typed"] = ["uuid"] };
 
-        SmokeReport report = await SqlSmokeRunner.RunAsync(_connection!, entries, overrides, default).ConfigureAwait(false);
+        SmokeReport report = await SqlSmokeRunner.RunAsync(_connection!, entries, overrides, default);
 
         SmokeFailure failure = Assert.Single(report.Failures);
         Assert.Equal("STALE-OVERRIDE", failure.Kind);
@@ -116,7 +117,7 @@ public sealed class SqlPrepareSmokeIntegrationTests : IAsyncLifetime
 
     private static SmokeFailure Single(SmokeReport report, string name, string text)
     {
-        SmokeFailure[] matches = report.Failures.Where(f => f.Name == name).ToArray();
+        SmokeFailure[] matches = [.. report.Failures.Where(f => f.Name == name)];
         Assert.True(matches.Length == 1, $"expected exactly one failure for {name}:\n{text}");
         return matches[0];
     }

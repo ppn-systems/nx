@@ -23,20 +23,20 @@ internal sealed record SmokeReport(int Prepared, int Planned, IReadOnlyList<Smok
         StringBuilder sb = new();
         foreach (SmokeFailure f in this.Failures)
         {
-            sb.Append("SQL-SMOKE FAIL ").Append(f.Kind).Append(' ').Append(f.Name)
+            _ = sb.Append("SQL-SMOKE FAIL ").Append(f.Kind).Append(' ').Append(f.Name)
               .Append(" phase=").Append(f.Phase)
               .Append(" sqlstate=").Append(f.SqlState)
               .Append(" :: ").Append(f.Message)
               .Append(" :: near \"").Append(f.Near).Append('"');
             if (f.Extra.Length > 0)
             {
-                sb.Append(" :: ").Append(f.Extra);
+                _ = sb.Append(" :: ").Append(f.Extra);
             }
 
-            sb.Append('\n');
+            _ = sb.Append('\n');
         }
 
-        sb.Append(CultureInfo.InvariantCulture, $"SQL-SMOKE SUMMARY prepared={this.Prepared} planned={this.Planned} failed={this.Failures.Count}");
+        _ = sb.Append(CultureInfo.InvariantCulture, $"SQL-SMOKE SUMMARY prepared={this.Prepared} planned={this.Planned} failed={this.Failures.Count}");
         return sb.ToString();
     }
 }
@@ -126,7 +126,7 @@ internal static class SqlSmokeRunner
                     prepared++;
 
                     int count;
-                    await using (NpgsqlCommand countCmd = new(
+                    using (NpgsqlCommand countCmd = new(
                         "SELECT cardinality(parameter_types) FROM pg_prepared_statements WHERE name = '" + stmt + "'", connection))
                     {
                         object? scalar = await countCmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
@@ -165,7 +165,7 @@ internal static class SqlSmokeRunner
         {
             int start = Math.Clamp(ex.Position - 1 - prefixLength, 0, piece.Length);
             int len = Math.Min(60, piece.Length - start);
-            near = CollapseWhitespace(piece.Substring(start, len));
+            near = CollapseWhitespace(piece[start..(start + len)]);
         }
 
         return new SmokeFailure(name, kind, phase, ex.SqlState, Flatten(ex.MessageText), near);
@@ -183,14 +183,14 @@ internal static class SqlSmokeRunner
             {
                 if (!lastSpace)
                 {
-                    sb.Append(' ');
+                    _ = sb.Append(' ');
                 }
 
                 lastSpace = true;
             }
             else
             {
-                sb.Append(c);
+                _ = sb.Append(c);
                 lastSpace = false;
             }
         }
@@ -200,7 +200,7 @@ internal static class SqlSmokeRunner
 
     private static async Task ExecAsync(NpgsqlConnection connection, string sql, CancellationToken ct)
     {
-        await using NpgsqlCommand cmd = new(sql, connection);
-        await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        using NpgsqlCommand cmd = new(sql, connection);
+        _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 }

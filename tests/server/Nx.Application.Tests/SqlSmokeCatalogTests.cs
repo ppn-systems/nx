@@ -11,7 +11,7 @@ namespace Nx.Application.Tests;
 /// <summary>DB-free checks of the SQL smoke catalog (runs on every CI leg).</summary>
 public sealed class SqlSmokeCatalogTests
 {
-    private static string DeclaringType(string name) => name.Substring(0, name.IndexOf('.', StringComparison.Ordinal));
+    private static string DeclaringType(string name) => name[..name.IndexOf('.', StringComparison.Ordinal)];
 
     [Fact]
     public void Load_EveryPrivateFieldIsAFragmentContainedInASiblingStatement()
@@ -36,14 +36,16 @@ public sealed class SqlSmokeCatalogTests
     [Fact]
     public void Load_EveryStatementStartsWithAStatementKeyword()
     {
-        List<string> offenders = SqlSmokeCatalog.Load()
-            .Where(static e => !e.IsFragment && !SqlSmokeCatalog.NotPreparedAllowlist.ContainsKey(e.Name))
-            .Where(static e => !SqlSmokeCatalog.StatementKeywords.Contains(SqlSmokeCatalog.FirstKeyword(e.Sql), StringComparer.Ordinal))
-            .Select(static e => e.Name)
-            .ToList();
+        string[] offenders =
+        [
+            .. SqlSmokeCatalog.Load()
+                .Where(static e => !e.IsFragment && !SqlSmokeCatalog.NotPreparedAllowlist.ContainsKey(e.Name))
+                .Where(static e => !SqlSmokeCatalog.StatementKeywords.Contains(SqlSmokeCatalog.FirstKeyword(e.Sql), StringComparer.Ordinal))
+                .Select(static e => e.Name),
+        ];
 
         Assert.True(
-            offenders.Count == 0,
+            offenders.Length == 0,
             "Not a statement: " + string.Join(", ", offenders) + " - make it private if it is a fragment, or add a reasoned NotPreparedAllowlist entry.");
     }
 

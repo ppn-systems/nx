@@ -88,7 +88,7 @@ internal static class SqlSmokeCatalog
         {
             if (i == sql.Length || masked[i] == ';')
             {
-                string piece = sql.Substring(start, i - start).Trim();
+                string piece = sql[start..i].Trim();
                 if (piece.Length > 0)
                 {
                     pieces.Add(piece);
@@ -141,7 +141,7 @@ internal static class SqlSmokeCatalog
         StringBuilder sb = new();
         while (i < masked.Length && char.IsAsciiLetter(masked[i]))
         {
-            sb.Append(char.ToUpperInvariant(masked[i]));
+            _ = sb.Append(char.ToUpperInvariant(masked[i]));
             i++;
         }
 
@@ -225,7 +225,7 @@ internal static class SqlSmokeCatalog
 
         if (j < sql.Length && sql[j] == '$')
         {
-            tag = sql.Substring(start, j - start + 1);
+            tag = sql[start..(j + 1)];
             return true;
         }
 
