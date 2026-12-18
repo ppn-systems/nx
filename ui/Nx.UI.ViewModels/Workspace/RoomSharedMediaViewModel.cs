@@ -1,0 +1,174 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.ComponentModel;
+using Nx.UI.Core.Localization;
+using Nx.UI.Core.Models;
+using Nx.UI.Core.Text;
+using Nx.UI.ViewModels.Collections;
+
+namespace Nx.UI.ViewModels.Workspace;
+
+/// <summary>Shared photos, videos, files and links of the active room.</summary>
+public sealed partial class RoomSharedMediaViewModel : ObservableObject
+{
+    private readonly LocalizationService _loc;
+    private readonly TimeProvider _time;
+    private readonly Func<Guid, IReadOnlyList<ChatMessageItem>?> _messagesOf;
+    private readonly Action<Guid> _jumpToMessage;
+    private readonly Func<Guid, string, Task> _download;
+    private readonly Action<Guid> _openImagePreview;
+    private readonly Action<string> _openExternalLink;
+
+    /// <summary>Creates the lists over a message provider and the host actions.</summary>
+    public RoomSharedMediaViewModel(
+        LocalizationService localization,
+        TimeProvider time,
+        Func<Guid, IReadOnlyList<ChatMessageItem>?> messagesOf,
+        Action<Guid> jumpToMessage,
+        Func<Guid, string, Task> download,
+        Action<Guid> openImagePreview,
+        Action<string> openExternalLink)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        ArgumentNullException.ThrowIfNull(time);
+        ArgumentNullException.ThrowIfNull(messagesOf);
+        ArgumentNullException.ThrowIfNull(jumpToMessage);
+        ArgumentNullException.ThrowIfNull(download);
+        ArgumentNullException.ThrowIfNull(openImagePreview);
+        ArgumentNullException.ThrowIfNull(openExternalLink);
+        _loc = localization;
+        _time = time;
+        _messagesOf = messagesOf;
+        _jumpToMessage = jumpToMessage;
+        _download = download;
+        _openImagePreview = openImagePreview;
+        _openExternalLink = openExternalLink;
+    }
+
+    /// <summary>All shared photos and videos in the active room.</summary>
+    public ObservableRangeList<SharedMediaEntryViewModel> PhotosVideos { get; } = [];
+
+    /// <summary>Up to 8 recent photos/videos shown in the overview section.</summary>
+    public ObservableRangeList<SharedMediaEntryViewModel> PhotosVideosPreview { get; } = [];
+
+    /// <summary>All shared document files in the active room.</summary>
+    public ObservableRangeList<SharedMediaEntryViewModel> Files { get; } = [];
+
+    /// <summary>Up to 3 recent files shown in the overview section.</summary>
+    public ObservableRangeList<SharedMediaEntryViewModel> FilesPreview { get; } = [];
+
+    /// <summary>All shared HTTP/HTTPS links extracted from messages in the active room.</summary>
+    public ObservableRangeList<SharedMediaEntryViewModel> Links { get; } = [];
+
+    /// <summary>Up to 3 recent links shown in the overview section.</summary>
+    public ObservableRangeList<SharedMediaEntryViewModel> LinksPreview { get; } = [];
+
+    /// <summary>True when shared photos or videos exist.</summary>
+    [ObservableProperty]
+    public partial bool HasPhotosVideos { get; set; }
+
+    /// <summary>True when shared files exist.</summary>
+    [ObservableProperty]
+    public partial bool HasFiles { get; set; }
+
+    /// <summary>True when shared links exist.</summary>
+    [ObservableProperty]
+    public partial bool HasLinks { get; set; }
+
+    [GeneratedRegex(@"(?:https?://|www\.)[^\s<>""']+", RegexOptions.IgnoreCase)]
+    private static partial Regex UrlPattern();
+
+    /// <summary>Rebuilds every list from the cached messages of the given room, newest first.</summary>
+    public void Rebuild(Guid roomId)
+    {
+        List<SharedMediaEntryViewModel> photos = [];
+        List<SharedMediaEntryViewModel> files = [];
+        List<SharedMediaEntryViewModel> links = [];
+        DateTimeOffset now = _time.GetUtcNow();
+
+        IReadOnlyList<ChatMessageItem>? messages = _messagesOf(roomId);
+        if (messages is not null)
+        {
+            for (int i = messages.Count - 1; i >= 0; i--)
+            {
+                ChatMessageItem m = messages[i];
+                if (m.IsRecalled)
+                {
+                    continue;
+                }
+
+                string ts = RelativeTimeFormatter.FormatShort(m.CreatedAtUtc, now, _loc);
+                if (m.Attachment is { } att)
+                {
+                    SharedMediaEntryViewModel entry = new(
+                        m.MessageId,
+                        att.ObjectId,
+                        att.FileName,
+                        att.FileSizeLabel,
+                        m.SenderName,
+                        ts,
+                        att.IsImage,
+                        att.ImageBytes,
+                        _jumpToMessage,
+                        _download,
+                        att.IsImage ? _openImagePreview : null);
+
+                    if (att.IsImage)
+                    {
+                        photos.Add(entry);
+                    }
+                    else
+                    {
+                        files.Add(entry);
+                    }
+                }
+
+                if (!string.IsNullOrWhiteSpace(m.Body))
+                {
+                    MatchCollection matches = UrlPattern().Matches(m.Body);
+                    for (int k = 0; k < matches.Count; k++)
+                    {
+                        string rawUrl = matches[k].Value;
+                        if (!ExternalLinkValidator.TryNormalizeExternalUri(rawUrl, out Uri? parsedUri) || parsedUri is null)
+                        {
+                            continue;
+                        }
+
+                        string domainLabel = !string.IsNullOrEmpty(parsedUri.Host)
+                            ? parsedUri.Host
+                            : m.SenderName;
+                        links.Add(new SharedMediaEntryViewModel(
+                            m.MessageId,
+                            Guid.Empty,
+                            parsedUri.OriginalString,
+                            domainLabel,
+                            m.SenderName,
+                            ts,
+                            isImage: false,
+                            thumbnailBytes: null,
+                            _jumpToMessage,
+                            _download,
+                            onOpenExternalLink: _openExternalLink));
+                    }
+                }
+            }
+        }
+
+        this.PhotosVideos.ReplaceAll(photos);
+        this.PhotosVideosPreview.ReplaceAll(photos.Count > 8 ? photos.GetRange(0, 8) : photos);
+        this.HasPhotosVideos = photos.Count > 0;
+
+        this.Files.ReplaceAll(files);
+        this.FilesPreview.ReplaceAll(files.Count > 3 ? files.GetRange(0, 3) : files);
+        this.HasFiles = files.Count > 0;
+
+        this.Links.ReplaceAll(links);
+        this.LinksPreview.ReplaceAll(links.Count > 3 ? links.GetRange(0, 3) : links);
+        this.HasLinks = links.Count > 0;
+    }
+}

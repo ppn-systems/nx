@@ -351,8 +351,7 @@ public sealed partial class InMemoryChatStore :
             }
 
             if (request.Kind == MessageKind.User
-                && ((room.PostPolicy == RoomPostPolicy.ModeratorsOnly && senderMembership.Role == RoomMemberRole.Member)
-                    || (room.Kind != RoomKind.Direct && senderMembership.Role == RoomMemberRole.Member && !room.MemberPermissions.HasFlag(RoomMemberPermissions.SendMessages))))
+                && !RoomAuthorizer.CanPostUnderRoomPolicy(room.Kind, room.PostPolicy, room.MemberPermissions, senderMembership.Role))
             {
                 return Task.FromResult(new ChatStoreAppendResult { Status = ChatStoreAppendStatus.PostForbidden });
             }

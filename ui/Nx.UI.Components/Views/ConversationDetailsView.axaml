@@ -482,13 +482,13 @@
                                         <Grid ColumnDefinitions="*,Auto,Auto" VerticalAlignment="Center">
                                             <TextBlock Grid.Column="0"
                                                        Text="{Binding L.OmnichannelUnassignedLabel}"
-                                                       IsVisible="{Binding !HasDetailsAssignee}"
+                                                       IsVisible="{Binding !OmnichannelAssignment.HasAssignee}"
                                                        FontSize="12"
                                                        VerticalAlignment="Center"
                                                        Foreground="{DynamicResource Nx.TextMuted}" />
                                             <Button Grid.Column="1"
-                                                    Command="{Binding AssignOmnichannelToMeCommand}"
-                                                    IsVisible="{Binding CanAssignOmnichannelToSelf}"
+                                                    Command="{Binding OmnichannelAssignment.AssignToMeCommand}"
+                                                    IsVisible="{Binding OmnichannelAssignment.CanAssignToSelf}"
                                                     Padding="6,3"
                                                     Margin="0,0,6,0"
                                                     CornerRadius="6"
@@ -499,7 +499,7 @@
                                                            Foreground="{DynamicResource Nx.Accent}" />
                                             </Button>
                                             <Button Grid.Column="2"
-                                                    IsVisible="{Binding CanAssignActiveOmnichannelRoom}"
+                                                    IsVisible="{Binding OmnichannelAssignment.CanAssignActiveRoom}"
                                                     Padding="9,4"
                                                     CornerRadius="6"
                                                     Background="{DynamicResource Nx.SurfacePill}">
@@ -527,7 +527,7 @@
                                                                     <Grid ColumnDefinitions="Auto,6,*">
                                                                         <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.Search}" Width="12" Height="12" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />
                                                                         <TextBox Grid.Column="2"
-                                                                                 Text="{Binding AssigneeSearchQuery, Mode=TwoWay}"
+                                                                                 Text="{Binding OmnichannelAssignment.SearchQuery, Mode=TwoWay}"
                                                                                  PlaceholderText="{Binding L.OmnichannelAssigneeSearchPlaceholder}"
                                                                                  Background="Transparent"
                                                                                  BorderThickness="0"
@@ -538,7 +538,7 @@
                                                                 </Border>
 
                                                                 <ScrollViewer MaxHeight="220">
-                                                                    <ItemsControl ItemsSource="{Binding OmnichannelAssigneeCandidates}">
+                                                                    <ItemsControl ItemsSource="{Binding OmnichannelAssignment.Candidates}">
                                                                         <ItemsControl.ItemTemplate>
                                                                             <DataTemplate x:DataType="vm:OmnichannelAssigneeOptionViewModel">
                                                                                 <Button Command="{Binding SelectCommand}"
@@ -585,11 +585,11 @@
                                                                         Padding="0,4,0,0">
                                                                     <Border.IsVisible>
                                                                         <MultiBinding Converter="{x:Static BoolConverters.And}">
-                                                                            <Binding Path="HasDetailsAssignee" />
-                                                                            <Binding Path="CanAssignActiveOmnichannelRoom" />
+                                                                            <Binding Path="OmnichannelAssignment.HasAssignee" />
+                                                                            <Binding Path="OmnichannelAssignment.CanAssignActiveRoom" />
                                                                         </MultiBinding>
                                                                     </Border.IsVisible>
-                                                                    <Button Command="{Binding UnassignAllOmnichannelAgentsCommand}"
+                                                                    <Button Command="{Binding OmnichannelAssignment.UnassignAllCommand}"
                                                                             HorizontalAlignment="Stretch"
                                                                             HorizontalContentAlignment="Left"
                                                                             Padding="8,6"
@@ -608,8 +608,8 @@
                                             </Button>
                                         </Grid>
 
-                                        <ItemsControl ItemsSource="{Binding OmnichannelAssignedAgents}"
-                                                      IsVisible="{Binding HasDetailsAssignee}">
+                                        <ItemsControl ItemsSource="{Binding OmnichannelAssignment.AssignedAgents}"
+                                                      IsVisible="{Binding OmnichannelAssignment.HasAssignee}">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate x:DataType="vm:OmnichannelAssignedAgentItemViewModel">
                                                     <Border Background="{DynamicResource Nx.Surface}"
@@ -830,12 +830,12 @@
                                     </Button>
                                     <StackPanel IsVisible="{Binding IsPhotosVideosSectionExpanded}" Margin="14,0,14,12" Spacing="10">
                                         <TextBlock Text="{Binding L.NoPhotosSharedText}"
-                                                   IsVisible="{Binding !HasSharedPhotosVideos}"
+                                                   IsVisible="{Binding !SharedMedia.HasPhotosVideos}"
                                                    FontSize="12"
                                                    TextWrapping="Wrap"
                                                    Foreground="{DynamicResource Nx.TextMuted}" />
-                                        <StackPanel IsVisible="{Binding HasSharedPhotosVideos}" Spacing="10">
-                                            <ItemsControl ItemsSource="{Binding SharedPhotosVideosPreview}">
+                                        <StackPanel IsVisible="{Binding SharedMedia.HasPhotosVideos}" Spacing="10">
+                                            <ItemsControl ItemsSource="{Binding SharedMedia.PhotosVideosPreview}">
                                                 <ItemsControl.ItemsPanel>
                                                     <ItemsPanelTemplate>
                                                         <WrapPanel Orientation="Horizontal" />
@@ -900,12 +900,12 @@
                                     </Button>
                                     <StackPanel IsVisible="{Binding IsFilesSectionExpanded}" Margin="14,0,14,12" Spacing="8">
                                         <TextBlock Text="{Binding L.NoFilesSharedText}"
-                                                   IsVisible="{Binding !HasSharedFiles}"
+                                                   IsVisible="{Binding !SharedMedia.HasFiles}"
                                                    FontSize="12"
                                                    TextWrapping="Wrap"
                                                    Foreground="{DynamicResource Nx.TextMuted}" />
-                                        <StackPanel IsVisible="{Binding HasSharedFiles}" Spacing="8">
-                                            <ItemsControl ItemsSource="{Binding SharedFilesPreview}">
+                                        <StackPanel IsVisible="{Binding SharedMedia.HasFiles}" Spacing="8">
+                                            <ItemsControl ItemsSource="{Binding SharedMedia.FilesPreview}">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate x:DataType="vm:SharedMediaEntryViewModel">
                                                         <Button Command="{Binding DownloadCommand}"
@@ -981,12 +981,12 @@
                                     </Button>
                                     <StackPanel IsVisible="{Binding IsLinksSectionExpanded}" Margin="14,0,14,12" Spacing="8">
                                         <TextBlock Text="{Binding L.NoLinksSharedText}"
-                                                   IsVisible="{Binding !HasSharedLinks}"
+                                                   IsVisible="{Binding !SharedMedia.HasLinks}"
                                                    FontSize="12"
                                                    TextWrapping="Wrap"
                                                    Foreground="{DynamicResource Nx.TextMuted}" />
-                                        <StackPanel IsVisible="{Binding HasSharedLinks}" Spacing="8">
-                                            <ItemsControl ItemsSource="{Binding SharedLinksPreview}">
+                                        <StackPanel IsVisible="{Binding SharedMedia.HasLinks}" Spacing="8">
+                                            <ItemsControl ItemsSource="{Binding SharedMedia.LinksPreview}">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate x:DataType="vm:SharedMediaEntryViewModel">
                                                         <Grid ColumnDefinitions="*,Auto" Margin="0,1">
@@ -1249,15 +1249,15 @@
 
                 <!-- 4. < Board Sub-Pane -->
                 <StackPanel IsVisible="{Binding IsDetailsBoard}" Spacing="10" Margin="14,12">
-                    <TextBox Text="{Binding NewBoardItemTitle, Mode=TwoWay}" PlaceholderText="{Binding L.BoardTitlePlaceholder}" />
-                    <TextBox Text="{Binding NewBoardItemContent, Mode=TwoWay}" PlaceholderText="{Binding L.BoardContentPlaceholder}" AcceptsReturn="True" MinHeight="56" TextWrapping="Wrap" />
+                    <TextBox Text="{Binding Board.NewItemTitle, Mode=TwoWay}" PlaceholderText="{Binding L.BoardTitlePlaceholder}" />
+                    <TextBox Text="{Binding Board.NewItemContent, Mode=TwoWay}" PlaceholderText="{Binding L.BoardContentPlaceholder}" AcceptsReturn="True" MinHeight="56" TextWrapping="Wrap" />
                     <Grid ColumnDefinitions="*,Auto">
-                        <CheckBox IsChecked="{Binding NewBoardItemIsReminder, Mode=TwoWay}" Content="{Binding L.BoardReminderKindLabel}" />
-                        <Button Grid.Column="1" Command="{Binding CreateBoardItemCommand}" Padding="12,6" CornerRadius="6" Background="{DynamicResource Nx.Accent}">
+                        <CheckBox IsChecked="{Binding Board.NewItemIsReminder, Mode=TwoWay}" Content="{Binding L.BoardReminderKindLabel}" />
+                        <Button Grid.Column="1" Command="{Binding Board.CreateCommand}" Padding="12,6" CornerRadius="6" Background="{DynamicResource Nx.Accent}">
                             <TextBlock Text="{Binding L.BoardAddNoteButton}" FontSize="12.5" FontWeight="SemiBold" Foreground="#FFFFFF" />
                         </Button>
                     </Grid>
-                    <ItemsControl ItemsSource="{Binding RoomBoardItems}">
+                    <ItemsControl ItemsSource="{Binding Board.Items}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:RoomBoardEntryViewModel">
                                 <Border Margin="0,4" Padding="10,8" CornerRadius="8" Background="{DynamicResource Nx.Surface}" BorderBrush="{DynamicResource Nx.Border}" BorderThickness="1">
@@ -1282,7 +1282,7 @@
                 </StackPanel>
 
                 <!-- 5. < Photos / Videos Sub-Pane -->
-                <ItemsControl IsVisible="{Binding IsDetailsPhotosVideos}" ItemsSource="{Binding SharedPhotosVideos}" Margin="14,12">
+                <ItemsControl IsVisible="{Binding IsDetailsPhotosVideos}" ItemsSource="{Binding SharedMedia.PhotosVideos}" Margin="14,12">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <WrapPanel Orientation="Horizontal" />
@@ -1303,7 +1303,7 @@
                 </ItemsControl>
 
                 <!-- 6. < Files Sub-Pane -->
-                <ItemsControl IsVisible="{Binding IsDetailsFiles}" ItemsSource="{Binding SharedFiles}" Margin="14,12">
+                <ItemsControl IsVisible="{Binding IsDetailsFiles}" ItemsSource="{Binding SharedMedia.Files}" Margin="14,12">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:SharedMediaEntryViewModel">
                             <Button Command="{Binding DownloadCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="8,7" Margin="0,3" CornerRadius="8" Background="{DynamicResource Nx.Surface}">
@@ -1326,7 +1326,7 @@
                 </ItemsControl>
 
                 <!-- 7. < Links Sub-Pane -->
-                <ItemsControl IsVisible="{Binding IsDetailsLinks}" ItemsSource="{Binding SharedLinks}" Margin="14,12">
+                <ItemsControl IsVisible="{Binding IsDetailsLinks}" ItemsSource="{Binding SharedMedia.Links}" Margin="14,12">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:SharedMediaEntryViewModel">
                             <Border Margin="0,3" CornerRadius="8" Background="{DynamicResource Nx.Surface}" Padding="4,3">

@@ -1,0 +1,17 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using Nx.UI.Core.Models;
+using Nx.UI.ViewModels.Abstractions;
+
+namespace Nx.UI.Tests;
+
+internal sealed class FakeActiveRoomContext : IActiveRoomContext
+{
+    public Guid ActiveRoomId { get; set; }
+
+    public ConversationRoomItem? ActiveRoom { get; set; }
+
+    public bool IsOmnichannelRoom { get; set; }
+}

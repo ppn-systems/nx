@@ -51,38 +51,38 @@ public sealed class OmnichannelDetailsAndToolbarTests
                 Assert.False(vm.IsAssigneeSectionExpanded);
                 vm.ToggleAssigneeSectionCommand.Execute(null);
                 Assert.True(vm.IsAssigneeSectionExpanded);
-                Assert.True(vm.OmnichannelAssigneeCandidates.Count >= 4);
+                Assert.True(vm.OmnichannelAssignment.Candidates.Count >= 4);
 
                 // First conversation (Zalo) starts with 2 co-assignees.
-                Assert.Equal(2, vm.OmnichannelAssignedAgents.Count);
-                Assert.False(vm.CanAssignOmnichannelToSelf);
+                Assert.Equal(2, vm.OmnichannelAssignment.AssignedAgents.Count);
+                Assert.False(vm.OmnichannelAssignment.CanAssignToSelf);
 
                 // Select Anh Tuan Kiet (initially assigned to 1 colleague) -> claim adds self as 2nd co-assignee.
                 ConversationListItemViewModel fbConv = vm.Conversations.First(c => c.ChannelBadgeText == "M");
                 await vm.SelectRoomAsync(fbConv.RoomId).ConfigureAwait(true);
-                _ = Assert.Single(vm.OmnichannelAssignedAgents);
-                Assert.True(vm.CanAssignOmnichannelToSelf);
+                _ = Assert.Single(vm.OmnichannelAssignment.AssignedAgents);
+                Assert.True(vm.OmnichannelAssignment.CanAssignToSelf);
 
-                await vm.AssignOmnichannelToMeCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.Equal(2, vm.OmnichannelAssignedAgents.Count);
-                Assert.Contains(vm.OmnichannelAssignedAgents, a => a.MemberId == session.Account.MemberId);
-                Assert.False(vm.CanAssignOmnichannelToSelf);
+                await vm.OmnichannelAssignment.AssignToMeCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.Equal(2, vm.OmnichannelAssignment.AssignedAgents.Count);
+                Assert.Contains(vm.OmnichannelAssignment.AssignedAgents, a => a.MemberId == session.Account.MemberId);
+                Assert.False(vm.OmnichannelAssignment.CanAssignToSelf);
 
                 // Toggle a 3rd colleague from multi-select picker.
-                OmnichannelAssigneeOptionViewModel thirdCandidate = vm.OmnichannelAssigneeCandidates.First(c => !c.IsSelected);
+                OmnichannelAssigneeOptionViewModel thirdCandidate = vm.OmnichannelAssignment.Candidates.First(c => !c.IsSelected);
                 await thirdCandidate.SelectCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.Equal(3, vm.OmnichannelAssignedAgents.Count);
+                Assert.Equal(3, vm.OmnichannelAssignment.AssignedAgents.Count);
 
                 // Remove one individual assignee via X button.
-                Guid removedId = vm.OmnichannelAssignedAgents[0].MemberId;
-                await vm.OmnichannelAssignedAgents[0].RemoveCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.Equal(2, vm.OmnichannelAssignedAgents.Count);
-                Assert.DoesNotContain(vm.OmnichannelAssignedAgents, a => a.MemberId == removedId);
+                Guid removedId = vm.OmnichannelAssignment.AssignedAgents[0].MemberId;
+                await vm.OmnichannelAssignment.AssignedAgents[0].RemoveCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.Equal(2, vm.OmnichannelAssignment.AssignedAgents.Count);
+                Assert.DoesNotContain(vm.OmnichannelAssignment.AssignedAgents, a => a.MemberId == removedId);
 
                 // Unassign all.
-                await vm.UnassignAllOmnichannelAgentsCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.Empty(vm.OmnichannelAssignedAgents);
-                Assert.False(vm.HasDetailsAssignee);
+                await vm.OmnichannelAssignment.UnassignAllCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.Empty(vm.OmnichannelAssignment.AssignedAgents);
+                Assert.False(vm.OmnichannelAssignment.HasAssignee);
 
                 // Verify persistence in session catalog.
                 IReadOnlyList<ConversationRoomItem> reloaded = await session.LoadRoomsAsync().ConfigureAwait(true);

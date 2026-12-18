@@ -410,7 +410,7 @@ public sealed partial class WorkspaceViewModel
         this.IsQuickBoardModalOpen = false;
         if (status == Nx.Contracts.Common.OpStatus.Ok && item is not null)
         {
-            await this.ReloadBoardItemsAsync(room.RoomId).ConfigureAwait(true);
+            await this.Board.ReloadAsync(room.RoomId).ConfigureAwait(true);
             string summary = string.IsNullOrEmpty(title) ? content : (string.IsNullOrEmpty(content) ? title : $"{title} — {content}");
             await this.SendPlainMessageDirectAsync(summary).ConfigureAwait(true);
         }

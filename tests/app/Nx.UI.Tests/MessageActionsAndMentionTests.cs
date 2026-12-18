@@ -299,7 +299,7 @@ public sealed class MessageActionsAndMentionTests
                 ws.QuickBoardContent = "Trước 17:00";
                 await ws.ConfirmQuickBoardItemCommand.ExecuteAsync(null).ConfigureAwait(true);
                 Assert.False(ws.IsQuickBoardModalOpen);
-                Assert.Contains(ws.RoomBoardItems, static b => b.Title == "Kiểm tra server");
+                Assert.Contains(ws.Board.Items, static b => b.Title == "Kiểm tra server");
 
                 // 4. Send Contact Card posts formatted contact card
                 await ws.OpenSendContactModalCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -453,7 +453,7 @@ public sealed class MessageActionsAndMentionTests
                             _ = Assert.Single(launched);
 
                             // SharedLinks drawer item opens external link via OpenExternalLinkCommand.
-                            SharedMediaEntryViewModel? sharedLink = ws.SharedLinksPreview
+                            SharedMediaEntryViewModel? sharedLink = ws.SharedMedia.LinksPreview
                                 .FirstOrDefault(static l => l.FileName.Contains("tai-lieu.ppnsystems.vn", StringComparison.Ordinal));
                             Assert.NotNull(sharedLink);
                             sharedLink.OpenExternalLinkCommand.Execute(null);
