@@ -4,6 +4,7 @@
 #pragma warning disable CA2000 // Test doubles hand ownership of handlers and responses to the code under test.
 
 using System;
+using System.Linq;
 using System.Net;
 using System.Text.Json;
 using System.Threading;
@@ -177,6 +178,47 @@ public sealed class ZaloMediaPipelineTests
         Assert.False(refresher.Enqueue(_org, _account, "peer-1", session));
         _time.Advance(TimeSpan.FromDays(8));
         Assert.True(refresher.Enqueue(_org, _account, "peer-1", session));
+    }
+
+    [Fact]
+    public async Task Avatar_DatabaseFailure_DoesNotStopTheWorker()
+    {
+        IZaloSessionApi api = Substitute.For<IZaloSessionApi>();
+        _ = _store.GetContactAvatarStateAsync(_org, _account, "peer-1", Arg.Any<CancellationToken>())
+            .Returns<Task<ContactAvatarState?>>(_ => throw new FakeDbException());
+        _ = _store.GetContactAvatarStateAsync(_org, _account, "peer-2", Arg.Any<CancellationToken>())
+            .Returns(new ContactAvatarState(Guid.CreateVersion7(), "h"));
+        _ = api.GetUserProfileAsync(Arg.Any<ZaloSession>(), "peer-2", Arg.Any<CancellationToken>()).Returns(new ZaloUserProfile("peer-2", "Peer", string.Empty));
+        ZaloAvatarRefresher refresher = new(_store, api, this.Rehoster(new ScriptedHandler()), _time, NullLogger.Instance);
+        ZaloSession session = TestData.Session(TestData.Material());
+        using CancellationTokenSource stop = new();
+        Task worker = refresher.RunAsync(stop.Token);
+
+        Assert.True(refresher.Enqueue(_org, _account, "peer-1", session));
+        Assert.True(refresher.Enqueue(_org, _account, "peer-2", session));
+        await WaitUntilAsync(() => _store.ReceivedCalls().Count(c => c.GetMethodInfo().Name == nameof(IOmnichannelStore.GetContactAvatarStateAsync)) >= 2).ConfigureAwait(true);
+
+        Assert.False(worker.IsCompleted);
+        await stop.CancelAsync().ConfigureAwait(true);
+        await worker.ConfigureAwait(true);
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        for (int i = 0; i < 200 && !condition(); i++)
+        {
+            await Task.Delay(25).ConfigureAwait(false);
+        }
+
+        Assert.True(condition());
+    }
+
+    private sealed class FakeDbException : System.Data.Common.DbException
+    {
+        public FakeDbException()
+            : base("database unavailable")
+        {
+        }
     }
 
     [Fact]

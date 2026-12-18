@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Concurrent;
+using System.Data.Common;
 using System.Diagnostics.CodeAnalysis;
 using System.Security.Cryptography;
 using System.Text;
@@ -102,6 +103,12 @@ internal sealed class ZaloAvatarRefresher
         }
         catch (Exception ex) when (ex is ZaloApiException or System.IO.IOException or System.Net.Http.HttpRequestException or TimeoutException)
         {
+            outcome = "failed";
+        }
+        catch (DbException ex)
+        {
+            // A database outage (for example a restart) must not fault the worker; the next sighting retries.
+            _logger.AvatarStoreFailed(job.ChannelAccountId, ex.GetType().Name);
             outcome = "failed";
         }
 
