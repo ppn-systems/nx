@@ -861,9 +861,6 @@
   <data name="PresenceHidden" xml:space="preserve">
     <value>Đang ẩn trạng thái</value>
   </data>
-  <data name="TypingIndicatorActiveLabel" xml:space="preserve">
-    <value>Đang hiển thị trạng thái soạn tin với người nhận...</value>
-  </data>
   <data name="AttachmentLoadPreviewButton" xml:space="preserve">
     <value>Tải ảnh xem trước</value>
   </data>

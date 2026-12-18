@@ -1149,14 +1149,6 @@
                         </ItemsControl>
                     </Border>
 
-                    <!-- Typing Indicator Row -->
-                    <TextBlock IsVisible="{Binding IsShowingTypingIndicator}"
-                               Text="{Binding TypingIndicatorText}"
-                               FontSize="11.5"
-                               FontStyle="Italic"
-                               Margin="2,0,0,0"
-                               Foreground="{DynamicResource Nx.TextMuted}" />
-
                     <!-- Suggested Link from Clipboard -->
                     <Border IsVisible="{Binding HasSuggestedClipboardLink}"
                             Background="{DynamicResource Nx.Surface}"

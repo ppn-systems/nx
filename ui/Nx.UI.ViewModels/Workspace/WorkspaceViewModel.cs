@@ -614,9 +614,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     public bool CanSendMessage
         => this.IsComposerVisible && (!string.IsNullOrWhiteSpace(this.ComposerText) || this.PendingAttachments.Count > 0);
 
-    /// <summary>Localized typing status banner text shown while typing indicator is active.</summary>
-    public string TypingIndicatorText => _loc.Get("TypingIndicatorActiveLabel");
-
     /// <summary>True when a clipboard link suggestion bar should be displayed above the composer.</summary>
     public bool HasSuggestedClipboardLink => !string.IsNullOrEmpty(this.SuggestedClipboardLink);
 
@@ -1065,7 +1062,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.OnPropertyChanged(nameof(this.SendButtonLabel));
         this.OnPropertyChanged(nameof(this.OverseeBannerText));
         this.OnPropertyChanged(nameof(this.FloatingNewMessagesText));
-        this.OnPropertyChanged(nameof(this.TypingIndicatorText));
 
         this.RebuildFilterTabs();
         this.RefreshConversationList();
