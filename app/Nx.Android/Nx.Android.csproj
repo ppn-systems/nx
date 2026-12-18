@@ -9,10 +9,18 @@
         <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
         <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
         <IsPackable>false</IsPackable>
+        <AndroidManifest>AndroidManifest.xml</AndroidManifest>
     </PropertyGroup>
 
     <ItemGroup>
         <PackageReference Include="Avalonia.Android" />
+        <PackageReference Include="Xamarin.Firebase.Messaging" />
+    </ItemGroup>
+
+    <!-- google-services.json is never committed. CI/dev supplies it at build time (see docs/deploy/push-providers.md);
+         without it the app builds and runs, and the FCM token source returns null. -->
+    <ItemGroup Condition="Exists('google-services.json')">
+        <GoogleServicesJson Include="google-services.json" />
     </ItemGroup>
 
     <ItemGroup>

@@ -11,6 +11,7 @@ using Avalonia.Platform;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 using Nx.Shell.Platform;
+using Nx.Shell.Push;
 using Nx.Shell.Services;
 using Nx.UI.Components.Services;
 using Nx.UI.Components.Views;
@@ -38,6 +39,8 @@ public sealed class ShellApplication : Application
     /// <inheritdoc />
     public override void OnFrameworkInitializationCompleted()
     {
+        // Platform heads install a real token source before the shell starts; desktop keeps the no-op default.
+        PushRegistrationHost.TokenSource ??= new Nx.UI.Core.Abstractions.NullPushTokenSource();
         UIDispatcher dispatcher = new();
         LocalizationService localization = new();
         JsonFileKnownHostStore knownHosts = new();
