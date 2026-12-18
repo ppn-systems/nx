@@ -25,6 +25,7 @@
 > - `docs/deploy/admin-portal.md`
 > - `.agents/skills/identity-and-deployment/reference/deployment-topologies.md`
 > - `.agents/skills/nalix-core/reference/hosting-and-transports.md`
+> - `deploy/remote-deploy.sh` (amendment 1: bounded rollback/init wait only)
 > - `docs/execution/46-runtime-db-role-and-host-key-persistence.md`
 >
 > Not declared, do not edit: `deploy/docker-compose.dev.yml`, `deploy/remote-deploy.sh`, `server/Nx.Infrastructure/Migrations/**`, `server/Nx.Infrastructure/Persistence/OrganizationDbSession.cs`, `wasm/Nx.Web/e2e/smoke.mjs`, `tests/architecture/**`, `AGENTS.md`, `satellites/Nx.Connector.Messenger/**` (a stub with no database code), `satellites/Nx.FCM/Configuration/PushOptions.cs`.
@@ -198,3 +199,12 @@ docker compose -f deploy/docker-compose.yml config -q
 - Making the host expose a readiness check or a Compose healthcheck (the host still has none; `connector-zalo`/`fcm` now wait for `migrate-init` instead of the host).
 - Other audit findings (profile SQL bug, stranded outbound jobs, re-authentication groups, enumeration, upload limits, etc.).
 - Prompt 42's follow-ups and any edit to `AGENTS.md`.
+
+## Coordinator amendment 1 (review of PR #79)
+
+Fix every defect in the review https://github.com/ppn-systems/nx/pull/79#pullrequestreview-6415869512:
+
+1. `NX_MIGRATE_ONLY=true` must never start the server. Check `MigrateOnly` before any branch that builds or runs the host: with a missing or empty connection string it logs one Critical line (no secrets) and exits non-zero; on migration failure it exits non-zero; on success it exits 0 without binding any listener. Add unit tests for these three outcomes.
+2. `deploy/remote-deploy.sh` is added to Declared paths for one purpose only: a rollback must fail fast instead of hanging. Bound the rollback's `deploy_stack` (and the forward deploy's wait on the one-shot `-init` services) with an explicit timeout so that an image which ignores `NX_MIGRATE_ONLY` cannot block `compose up` until the job times out; on timeout print a clear message that automatic rollback to an image older than this change is not supported and exit non-zero. Do not change the health gate or the `.env.previous` logic otherwise. Keep "no rollback to older tags" in the PR body's owner actions and in `docs/deploy/README.md`.
+3. Add a test, or run and record in the PR body an explicit manual check, that a host restart with the same key file keeps the same public key (generate once, restart, compare the logged public key).
+4. Run the Native AOT publish for `Nx.Host`, `Nx.Connector.Zalo` and `Nx.FCM` and record the result (IL warnings count) in the PR body.
