@@ -1,0 +1,11 @@
+{
+  "identities": [
+    {
+      "name": "dev-admin",
+      "credentials": [
+        { "accessKey": "nxadmin", "secretKey": "nxadmin_dev_password_DO_NOT_USE_IN_PRODUCTION" }
+      ],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}

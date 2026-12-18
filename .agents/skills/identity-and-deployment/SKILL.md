@@ -68,7 +68,7 @@ Client connects directly to WebSocket (`wss://host/ws/` or loopback `ws://`)
 ## Non-negotiables — Deployment
 
 - One org lives entirely on one node. SaaS keeps an org→node map; clients learn their home node after sign-in (redirect with handoff ticket) and cache it. Keep a backplane seam (interface), do not build it.
-- Self-host = one docker compose: `Nx.Host` (`server/Nx.Host`, Native AOT), `Nx.Sidecar` (`satellites/Nx.Sidecar`), `Nx.Connector.Zalo`, `Nx.Connector.Messenger`, PostgreSQL, MinIO (or local disk), plus a TLS reverse proxy. Server must be activated with Tenant Registry before it serves sign-ins.
+- Self-host = one docker compose: `Nx.Host` (`server/Nx.Host`, Native AOT), `Nx.Sidecar` (`satellites/Nx.Sidecar`), `Nx.Connector.Zalo`, `Nx.Connector.Messenger`, PostgreSQL, SeaweedFS (or local disk), plus a TLS reverse proxy. Server must be activated with Tenant Registry before it serves sign-ins.
 - HTTP sidecar (`Nx.Sidecar`) serves only: Facebook webhooks, file presign/upload/download, discovery document (`/.well-known/nx-chat`). Any other HTTP endpoint is a violation.
 - Server X25519 identity key and activation proof are crown jewels: persisted volume, included (encrypted) in backups, rotation = re-activation.
 - Discovery doc advertises `wire_protocol_version` (must match `WireProtocol.Version` via exact `==`); `C2S/WireHello` → `S2C/WireHelloReply` rejects mismatches (`WireHelloStatus.VersionMismatch` + `RequiredVersion` + disconnect) and clients show "update required". Wire changes are additive (new opcodes), never field reorders.

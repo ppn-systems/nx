@@ -8,7 +8,7 @@ flowchart LR
     APP -->|"TCP / WSS (Nalix X25519 + ChaCha20)"| HOST["Nx.Host<br/>(Nalix Realtime Server)"]
     HOST --> DB[("PostgreSQL<br/>(Npgsql + Dapper.AOT)")]
     SIDECAR --> DB
-    SIDECAR --> S3[("S3 / R2 / MinIO<br/>(Private + Presigned)")]
+    SIDECAR --> S3[("S3 / R2 / SeaweedFS<br/>(Private + Presigned)")]
     FB["Facebook Messenger"] -->|"Webhook (X-Hub-Signature-256)"| SIDECAR
     ZALO["Zalo"] <-->|"Zalo.Net"| ZCONN["Nx.Connector.Zalo"]
     FBGRAPH["Meta Graph API"] <-- "Outbound" --> MCONN["Nx.Connector.Messenger"]
