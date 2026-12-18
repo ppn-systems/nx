@@ -2,96 +2,120 @@
 @implements IDisposable
 @inject AdminSession Session
 @inject UpdateBridge Updates
+@inject ToastService Toasts
 @inject IStringLocalizer<Strings> L
 
-<h1>@L["Roles_Title"]</h1>
-
-<div class="toolbar">
+<div class="page-header">
+    <h1>@L["Roles_Title"]</h1>
     @if (_screen.CanManage)
     {
-        <button id="roles-new" class="primary" type="button" @onclick="_screen.OpenCreate">@L["Roles_New"]</button>
+        <div class="page-header__actions">
+            <button id="roles-new" class="btn btn--primary" type="button" @onclick="_screen.OpenCreate">@L["Roles_New"]</button>
+        </div>
     }
 </div>
 
-@if (_screen.ListErrorKey is not null)
-{
-    <p class="error" role="alert">@L[_screen.ListErrorKey]</p>
-}
-
-<table class="grid" id="roles-table">
-    <thead>
-        <tr><th>@L["Roles_DisplayName"]</th><th>@L["Roles_Slug"]</th><th>@L["Roles_Priority"]</th><th></th></tr>
-    </thead>
-    <tbody>
-        @foreach (var role in _screen.Roles)
-        {
-            <tr>
-                <td class="role-name">@role.DisplayName @if (role.IsSystem) { <span class="tag">@L["Roles_System"]</span> }</td>
-                <td class="role-slug">@role.Slug</td>
-                <td>@role.Priority</td>
-                <td class="actions">
-                    @if (_screen.CanManage && !RolesScreen.IsReadOnly(role))
-                    {
-                        <button type="button" @onclick="() => _screen.OpenEdit(role)">@L["Roles_Edit"]</button>
-                        <button type="button" class="danger" @onclick="() => _screen.RequestDelete(role)">@L["Roles_Delete"]</button>
-                    }
-                </td>
-            </tr>
-        }
-    </tbody>
-</table>
-@if (!_screen.IsLoading && _screen.Roles.Count == 0)
-{
-    <p class="muted">@L["Roles_Empty"]</p>
-}
+<div class="table-wrap">
+    <table class="grid" id="roles-table">
+        <thead>
+            <tr><th>@L["Roles_DisplayName"]</th><th>@L["Roles_Slug"]</th><th>@L["Roles_Priority"]</th><th></th></tr>
+        </thead>
+        <tbody>
+            @foreach (var role in _screen.Roles)
+            {
+                <tr>
+                    <td class="role-name">@role.DisplayName @if (role.IsSystem) { <span class="badge badge--neutral">@L["Roles_System"]</span> }</td>
+                    <td class="role-slug cell-mono">@role.Slug</td>
+                    <td class="cell-num">@role.Priority</td>
+                    <td class="actions">
+                        @if (_screen.CanManage && !RolesScreen.IsReadOnly(role))
+                        {
+                            <button type="button" class="btn btn--secondary btn--sm" @onclick="() => _screen.OpenEdit(role)">@L["Roles_Edit"]</button>
+                            <button type="button" class="btn btn--danger btn--sm act-delete" @onclick="() => _screen.RequestDelete(role)">@L["Roles_Delete"]</button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    @if (_screen.IsLoading && _screen.Roles.Count == 0)
+    {
+        <div class="state state--loading" role="status" aria-label="@L["State_Loading"]">
+            <span class="skeleton skeleton--row"></span>
+            <span class="skeleton skeleton--row"></span>
+            <span class="skeleton skeleton--row"></span>
+        </div>
+    }
+    else if (_screen.ListErrorKey is not null)
+    {
+        <div class="state state--error" role="alert">
+            <p class="state__title">@L[_screen.ListErrorKey]</p>
+            <button type="button" class="btn btn--secondary btn--sm" @onclick="RetryAsync">@L["State_Retry"]</button>
+        </div>
+    }
+    else if (!_screen.IsLoading && _screen.Roles.Count == 0)
+    {
+        <div class="state state--empty">
+            <p class="state__title">@L["Roles_Empty"]</p>
+        </div>
+    }
+</div>
 
 @if (_screen.Draft is { } draft)
 {
     <div class="backdrop">
-        <form class="dialog wide" role="dialog" aria-modal="true" @onsubmit="SaveAsync" @onsubmit:preventDefault autocomplete="off">
-            <h2>@L["Roles_EditorTitle"]</h2>
-            <label for="role-slug">@L["Roles_Slug"]</label>
-            <input id="role-slug" type="text" disabled="@draft.IsEdit" @bind="draft.Slug" @bind:event="oninput" />
-            <label for="role-name">@L["Roles_DisplayName"]</label>
-            <input id="role-name" type="text" @bind="draft.DisplayName" @bind:event="oninput" />
-            <label for="role-priority">@L["Roles_Priority"]</label>
-            <input id="role-priority" type="number" min="0" max="255" @bind="draft.Priority" />
-            <fieldset>
-                <legend>@L["Roles_Permissions"]</legend>
-                @foreach (var group in _screen.PermissionCatalog)
-                {
-                    <div class="perm-group">
-                        <strong>@group.Prefix</strong>
-                        @foreach (string node in group.Nodes)
+        <form class="dialog dialog--lg" role="dialog" aria-modal="true" aria-labelledby="role-title" @onsubmit="SaveAsync" @onsubmit:preventDefault autocomplete="off">
+            <div class="dialog__header"><h2 id="role-title">@L["Roles_EditorTitle"]</h2></div>
+            <div class="dialog__body">
+                <div class="field">
+                    <label class="field__label" for="role-slug">@L["Roles_Slug"]</label>
+                    <input id="role-slug" type="text" disabled="@draft.IsEdit" @bind="draft.Slug" @bind:event="oninput" />
+                </div>
+                <div class="field">
+                    <label class="field__label" for="role-name">@L["Roles_DisplayName"]</label>
+                    <input id="role-name" type="text" @bind="draft.DisplayName" @bind:event="oninput" />
+                </div>
+                <div class="field">
+                    <label class="field__label" for="role-priority">@L["Roles_Priority"]</label>
+                    <input id="role-priority" type="number" min="0" max="255" @bind="draft.Priority" />
+                </div>
+                <fieldset>
+                    <legend>@L["Roles_Permissions"]</legend>
+                    @foreach (var group in _screen.PermissionCatalog)
+                    {
+                        <div class="perm-group">
+                            <strong>@group.Prefix</strong>
+                            @foreach (string node in group.Nodes)
+                            {
+                                <label class="check">
+                                    <input type="checkbox" checked="@draft.Permissions.Contains(node)" @onchange="e => Toggle(draft.Permissions, node, e)" />
+                                    <span class="mono">@node</span>
+                                </label>
+                            }
+                        </div>
+                    }
+                </fieldset>
+                <fieldset>
+                    <legend>@L["Roles_Inherits"]</legend>
+                    @foreach (var role in _screen.Roles)
+                    {
+                        @if (role.Slug != draft.Slug)
                         {
                             <label class="check">
-                                <input type="checkbox" checked="@draft.Permissions.Contains(node)" @onchange="e => Toggle(draft.Permissions, node, e)" />
-                                <span>@node</span>
+                                <input type="checkbox" checked="@draft.Inherits.Contains(role.Slug)" @onchange="e => Toggle(draft.Inherits, role.Slug, e)" />
+                                <span>@role.DisplayName</span>
                             </label>
                         }
-                    </div>
-                }
-            </fieldset>
-            <fieldset>
-                <legend>@L["Roles_Inherits"]</legend>
-                @foreach (var role in _screen.Roles)
-                {
-                    @if (role.Slug != draft.Slug)
-                    {
-                        <label class="check">
-                            <input type="checkbox" checked="@draft.Inherits.Contains(role.Slug)" @onchange="e => Toggle(draft.Inherits, role.Slug, e)" />
-                            <span>@role.DisplayName</span>
-                        </label>
                     }
+                </fieldset>
+                @if (_screen.EditorErrorKey is not null)
+                {
+                    <p class="error" role="alert">@L[_screen.EditorErrorKey]</p>
                 }
-            </fieldset>
-            @if (_screen.EditorErrorKey is not null)
-            {
-                <p class="error" role="alert">@L[_screen.EditorErrorKey]</p>
-            }
-            <div class="buttons">
-                <button type="button" @onclick="_screen.CloseEditor">@L["Common_Cancel"]</button>
-                <button id="role-save" class="primary" type="submit" disabled="@_screen.IsBusy">@L["Common_Save"]</button>
+            </div>
+            <div class="dialog__footer">
+                <button type="button" class="btn btn--secondary" @onclick="_screen.CloseEditor">@L["Common_Cancel"]</button>
+                <button id="role-save" class="@("btn btn--primary" + (_screen.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@_screen.IsBusy" aria-busy="@(_screen.IsBusy ? "true" : "false")">@L["Common_Save"]</button>
             </div>
         </form>
     </div>
@@ -100,15 +124,17 @@
 @if (_screen.PendingDeleteSlug is { } pending)
 {
     <div class="backdrop">
-        <div class="dialog" role="alertdialog" aria-modal="true">
-            <p>@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Roles_DeleteConfirm"].Value, pending)</p>
-            @if (_screen.DeleteErrorKey is not null)
-            {
-                <p class="error" role="alert">@L[_screen.DeleteErrorKey]</p>
-            }
-            <div class="buttons">
-                <button type="button" @onclick="_screen.CancelDelete">@L["Common_Cancel"]</button>
-                <button class="danger" type="button" disabled="@_screen.IsBusy" @onclick="DeleteAsync">@L["Common_Delete"]</button>
+        <div class="dialog dialog--sm dialog--confirm" role="alertdialog" aria-modal="true" aria-labelledby="role-delete-text">
+            <div class="dialog__body">
+                <p id="role-delete-text">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Roles_DeleteConfirm"].Value, pending)</p>
+                @if (_screen.DeleteErrorKey is not null)
+                {
+                    <p class="error" role="alert">@L[_screen.DeleteErrorKey]</p>
+                }
+            </div>
+            <div class="dialog__footer">
+                <button type="button" class="btn btn--secondary" @onclick="_screen.CancelDelete">@L["Common_Cancel"]</button>
+                <button class="@("btn btn--danger btn--solid" + (_screen.IsBusy ? " is-loading" : string.Empty))" type="button" disabled="@_screen.IsBusy" aria-busy="@(_screen.IsBusy ? "true" : "false")" @onclick="DeleteAsync">@L["Common_Delete"]</button>
             </div>
         </div>
     </div>
@@ -136,7 +162,18 @@
 
     private async Task DeleteAsync()
     {
-        await _screen.ConfirmDeleteAsync();
+        bool deleted = await _screen.ConfirmDeleteAsync();
+        if (deleted)
+        {
+            Toasts.Show(ToastKind.Success, "Toast_RoleDeleted");
+        }
+
+        StateHasChanged();
+    }
+
+    private async Task RetryAsync()
+    {
+        await _screen.LoadAsync();
         StateHasChanged();
     }
 

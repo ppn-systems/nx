@@ -3,6 +3,10 @@
 @inject IStringLocalizer<Strings> L
 <main class="auth">
     <section class="card" role="alert">
+        <div class="auth__brand">
+            <BrandMark Size="lg" />
+            <p class="auth__product">@L["App_Title"]</p>
+        </div>
         <h1>@L["Config_Title"]</h1>
         <p>@L[Key()]</p>
         <p class="muted">@L["Config_Hint"]</p>

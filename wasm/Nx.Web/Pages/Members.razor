@@ -3,122 +3,160 @@
 @inject AdminSession Session
 @inject UpdateBridge Updates
 @inject NavigationManager Nav
+@inject ToastService Toasts
 @inject IStringLocalizer<Strings> L
 @using Nx.Contracts.Identity
 @using Nx.Web.ViewModels.Text
 
-<h1>@L["Members_Title"]</h1>
-
-<div class="toolbar">
-    <input id="members-filter" type="search" placeholder="@L["Members_Filter"]" value="@_screen.Query" @oninput="OnFilter" />
-    @if (_screen.IsAdminList)
-    {
-        <select id="members-status-filter" aria-label="@L["Members_Status"]" @onchange="OnStatusFilter">
-            <option value="">@L["Members_StatusAll"]</option>
-            <option value="Active">@L["Members_Status_Active"]</option>
-            <option value="Invited">@L["Members_Status_Invited"]</option>
-            <option value="Disabled">@L["Members_Status_Disabled"]</option>
-        </select>
-    }
+<div class="page-header">
+    <h1>@L["Members_Title"]</h1>
     @if (_screen.CanProvision)
     {
-        <button id="members-add" class="primary" type="button" @onclick="OpenProvision">@L["Members_Add"]</button>
+        <div class="page-header__actions">
+            <button id="members-add" class="btn btn--primary" type="button" @onclick="OpenProvision">@L["Members_Add"]</button>
+        </div>
     }
 </div>
 
-@if (_screen.ListErrorKey is not null)
-{
-    <p class="error" role="alert">@L[_screen.ListErrorKey]</p>
-}
+<div class="toolbar">
+    <div class="field field--search">
+        <label class="field__label visually-hidden" for="members-filter">@L["Members_Filter"]</label>
+        <input id="members-filter" type="search" placeholder="@L["Members_Filter"]" value="@_screen.Query" @oninput="OnFilter" />
+    </div>
+    @if (_screen.IsAdminList)
+    {
+        <div class="field">
+            <label class="field__label visually-hidden" for="members-status-filter">@L["Members_Status"]</label>
+            <select id="members-status-filter" @onchange="OnStatusFilter">
+                <option value="">@L["Members_StatusAll"]</option>
+                <option value="Active">@L["Members_Status_Active"]</option>
+                <option value="Invited">@L["Members_Status_Invited"]</option>
+                <option value="Disabled">@L["Members_Status_Disabled"]</option>
+            </select>
+        </div>
+    }
+</div>
 
-<table class="grid" id="members-table">
-    <thead>
-        <tr>
-            <th>@L["Members_Name"]</th>
-            <th>@L["Members_Email"]</th>
-            @if (_screen.IsAdminList)
-            {
-                <th>@L["Members_Status"]</th>
-                <th>@L["Members_RolesColumn"]</th>
-                <th>@L["Members_LastSeen"]</th>
-                <th>@L["Members_Devices"]</th>
-            }
-            <th></th>
-        </tr>
-    </thead>
-    <tbody>
-        @foreach (MemberRow member in _screen.Visible)
-        {
+<div class="table-wrap">
+    <table class="grid" id="members-table">
+        <thead>
             <tr>
-                <td class="member-name">@member.DisplayName</td>
-                <td>@member.Email</td>
+                <th>@L["Members_Name"]</th>
+                <th>@L["Members_Email"]</th>
                 @if (_screen.IsAdminList)
                 {
-                    <td class="member-status">@(member.StatusKey is null ? string.Empty : L[member.StatusKey].Value)</td>
-                    <td class="member-roles">@string.Join(", ", member.RoleSlugs)</td>
-                    <td>@(member.LastSeenAtUnixMs <= 0 ? L["Members_Never"].Value : TimeText.Format(member.LastSeenAtUnixMs, TimeZoneInfo.Local))</td>
-                    <td>@member.ActiveSessionCount</td>
+                    <th>@L["Members_Status"]</th>
+                    <th>@L["Members_RolesColumn"]</th>
+                    <th>@L["Members_LastSeen"]</th>
+                    <th>@L["Members_Devices"]</th>
                 }
-                <td class="actions">
-                    @if (_screen.CanAssignRoles)
-                    {
-                        <button type="button" @onclick="() => _screen.OpenRoles(member)">@L["Members_Roles"]</button>
-                    }
-                    @if (_screen.CanEdit(member))
-                    {
-                        <button type="button" class="act-edit" @onclick="() => _screen.OpenEdit(member)">@L["Members_Edit"]</button>
-                        <button type="button" class="act-reset" @onclick="() => _screen.OpenReset(member)">@L["Members_Reset"]</button>
-                    }
-                    @if (_screen.CanLock(member))
-                    {
-                        <button type="button" class="act-lock" @onclick="() => _screen.OpenLock(member)">@(member.Status == MemberStatus.Disabled ? L["Members_Unlock"] : L["Members_Lock"])</button>
-                    }
-                    @if (_screen.CanSeeDevices)
-                    {
-                        <button type="button" class="act-devices" @onclick="() => OpenDevices(member)">@L["Members_DeviceAction"]</button>
-                    }
-                </td>
+                <th></th>
             </tr>
-        }
-    </tbody>
-</table>
-@if (!_screen.IsLoading && _screen.Visible.Count == 0)
-{
-    <p class="muted">@L["Members_Empty"]</p>
-}
+        </thead>
+        <tbody>
+            @foreach (MemberRow member in _screen.Visible)
+            {
+                <tr>
+                    <td class="member-name">@member.DisplayName</td>
+                    <td>@member.Email</td>
+                    @if (_screen.IsAdminList)
+                    {
+                        <td class="member-status">
+                            @if (member.StatusKey is not null)
+                            {
+                                <span class="@("badge badge--" + StatusBadge(member.Status))">@L[member.StatusKey].Value</span>
+                            }
+                        </td>
+                        <td class="member-roles">@string.Join(", ", member.RoleSlugs)</td>
+                        <td>@(member.LastSeenAtUnixMs <= 0 ? L["Members_Never"].Value : TimeText.Format(member.LastSeenAtUnixMs, TimeZoneInfo.Local))</td>
+                        <td class="cell-num">@member.ActiveSessionCount</td>
+                    }
+                    <td class="actions">
+                        @if (_screen.CanAssignRoles)
+                        {
+                            <button type="button" class="btn btn--secondary btn--sm" @onclick="() => _screen.OpenRoles(member)">@L["Members_Roles"]</button>
+                        }
+                        @if (_screen.CanEdit(member))
+                        {
+                            <button type="button" class="btn btn--secondary btn--sm act-edit" @onclick="() => _screen.OpenEdit(member)">@L["Members_Edit"]</button>
+                            <button type="button" class="btn btn--secondary btn--sm act-reset" @onclick="() => _screen.OpenReset(member)">@L["Members_Reset"]</button>
+                        }
+                        @if (_screen.CanLock(member))
+                        {
+                            <button type="button" class="btn btn--secondary btn--sm act-lock" @onclick="() => _screen.OpenLock(member)">@(member.Status == MemberStatus.Disabled ? L["Members_Unlock"] : L["Members_Lock"])</button>
+                        }
+                        @if (_screen.CanSeeDevices)
+                        {
+                            <button type="button" class="btn btn--secondary btn--sm act-devices" @onclick="() => OpenDevices(member)">@L["Members_DeviceAction"]</button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    @if (_screen.IsLoading && _screen.Visible.Count == 0)
+    {
+        <div class="state state--loading" role="status" aria-label="@L["State_Loading"]">
+            <span class="skeleton skeleton--row"></span>
+            <span class="skeleton skeleton--row"></span>
+            <span class="skeleton skeleton--row"></span>
+        </div>
+    }
+    else if (_screen.ListErrorKey is not null)
+    {
+        <div class="state state--error" role="alert">
+            <p class="state__title">@L[_screen.ListErrorKey]</p>
+            <button type="button" class="btn btn--secondary btn--sm" @onclick="RetryAsync">@L["State_Retry"]</button>
+        </div>
+    }
+    else if (!_screen.IsLoading && _screen.Visible.Count == 0)
+    {
+        <div class="state state--empty">
+            <p class="state__title">@L["Members_Empty"]</p>
+        </div>
+    }
+</div>
 
 @if (_screen.IsProvisionOpen)
 {
     <div class="backdrop">
-        <form class="dialog" role="dialog" aria-modal="true" @onsubmit="SubmitProvisionAsync" @onsubmit:preventDefault autocomplete="off">
-            <h2>@L["Provision_Title"]</h2>
-            <label for="pv-name">@L["Provision_Name"]</label>
-            <input id="pv-name" type="text" @bind="_screen.Draft.DisplayName" @bind:event="oninput" />
-            <label for="pv-email">@L["Provision_Email"]</label>
-            <input id="pv-email" type="email" @bind="_screen.Draft.Email" @bind:event="oninput" />
-            <label for="pv-password">@L["Provision_Password"]</label>
-            <input id="pv-password" type="password" autocomplete="new-password" @bind="_screen.Draft.InitialPassword" @bind:event="oninput" />
-            <label class="check"><input type="checkbox" @bind="_screen.Draft.MustChangePassword" /><span>@L["Provision_MustChange"]</span></label>
-            @if (_screen.Roles.Count > 0)
-            {
-                <fieldset>
-                    <legend>@L["Provision_Roles"]</legend>
-                    @foreach (var role in _screen.Roles)
-                    {
-                        <label class="check">
-                            <input type="checkbox" checked="@_screen.Draft.RoleSlugs.Contains(role.Slug)" @onchange="e => Toggle(_screen.Draft.RoleSlugs, role.Slug, e)" />
-                            <span>@role.DisplayName</span>
-                        </label>
-                    }
-                </fieldset>
-            }
-            @if (_screen.ProvisionErrorKey is not null)
-            {
-                <p class="error" role="alert">@L[_screen.ProvisionErrorKey]</p>
-            }
-            <div class="buttons">
-                <button type="button" @onclick="_screen.CloseProvision">@L["Common_Cancel"]</button>
-                <button class="primary" type="submit" disabled="@_screen.IsBusy">@L["Provision_Submit"]</button>
+        <form class="dialog dialog--md" role="dialog" aria-modal="true" aria-labelledby="pv-title" @onsubmit="SubmitProvisionAsync" @onsubmit:preventDefault autocomplete="off">
+            <div class="dialog__header"><h2 id="pv-title">@L["Provision_Title"]</h2></div>
+            <div class="dialog__body">
+                <div class="field">
+                    <label class="field__label" for="pv-name">@L["Provision_Name"]</label>
+                    <input id="pv-name" type="text" @bind="_screen.Draft.DisplayName" @bind:event="oninput" />
+                </div>
+                <div class="field">
+                    <label class="field__label" for="pv-email">@L["Provision_Email"]</label>
+                    <input id="pv-email" type="email" @bind="_screen.Draft.Email" @bind:event="oninput" />
+                </div>
+                <div class="field">
+                    <label class="field__label" for="pv-password">@L["Provision_Password"]</label>
+                    <input id="pv-password" type="password" autocomplete="new-password" @bind="_screen.Draft.InitialPassword" @bind:event="oninput" />
+                </div>
+                <label class="check"><input type="checkbox" @bind="_screen.Draft.MustChangePassword" /><span>@L["Provision_MustChange"]</span></label>
+                @if (_screen.Roles.Count > 0)
+                {
+                    <fieldset>
+                        <legend>@L["Provision_Roles"]</legend>
+                        @foreach (var role in _screen.Roles)
+                        {
+                            <label class="check">
+                                <input type="checkbox" checked="@_screen.Draft.RoleSlugs.Contains(role.Slug)" @onchange="e => Toggle(_screen.Draft.RoleSlugs, role.Slug, e)" />
+                                <span>@role.DisplayName</span>
+                            </label>
+                        }
+                    </fieldset>
+                }
+                @if (_screen.ProvisionErrorKey is not null)
+                {
+                    <p class="error" role="alert">@L[_screen.ProvisionErrorKey]</p>
+                }
+            </div>
+            <div class="dialog__footer">
+                <button type="button" class="btn btn--secondary" @onclick="_screen.CloseProvision">@L["Common_Cancel"]</button>
+                <button class="@("btn btn--primary" + (_screen.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@_screen.IsBusy" aria-busy="@(_screen.IsBusy ? "true" : "false")">@L["Provision_Submit"]</button>
             </div>
         </form>
     </div>
@@ -127,25 +165,27 @@
 @if (_screen.RolesTarget is not null)
 {
     <div class="backdrop">
-        <form class="dialog" role="dialog" aria-modal="true" @onsubmit="SubmitRolesAsync" @onsubmit:preventDefault>
-            <h2>@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["MemberRoles_Title"].Value, _screen.RolesTarget.DisplayName)</h2>
-            <p class="muted">@L["MemberRoles_Hint"]</p>
-            <fieldset>
-                @foreach (var role in _screen.Roles)
+        <form class="dialog dialog--md" role="dialog" aria-modal="true" aria-labelledby="mr-title" @onsubmit="SubmitRolesAsync" @onsubmit:preventDefault>
+            <div class="dialog__header"><h2 id="mr-title">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["MemberRoles_Title"].Value, _screen.RolesTarget.DisplayName)</h2></div>
+            <div class="dialog__body">
+                <p class="muted">@L["MemberRoles_Hint"]</p>
+                <fieldset>
+                    @foreach (var role in _screen.Roles)
+                    {
+                        <label class="check">
+                            <input type="checkbox" checked="@_screen.SelectedRoles.Contains(role.Slug)" @onchange="e => Toggle(_screen.SelectedRoles, role.Slug, e)" />
+                            <span>@role.DisplayName</span>
+                        </label>
+                    }
+                </fieldset>
+                @if (_screen.RolesErrorKey is not null)
                 {
-                    <label class="check">
-                        <input type="checkbox" checked="@_screen.SelectedRoles.Contains(role.Slug)" @onchange="e => Toggle(_screen.SelectedRoles, role.Slug, e)" />
-                        <span>@role.DisplayName</span>
-                    </label>
+                    <p class="error" role="alert">@L[_screen.RolesErrorKey]</p>
                 }
-            </fieldset>
-            @if (_screen.RolesErrorKey is not null)
-            {
-                <p class="error" role="alert">@L[_screen.RolesErrorKey]</p>
-            }
-            <div class="buttons">
-                <button type="button" @onclick="_screen.CloseRoles">@L["Common_Cancel"]</button>
-                <button class="primary" type="submit" disabled="@_screen.IsBusy">@L["Common_Save"]</button>
+            </div>
+            <div class="dialog__footer">
+                <button type="button" class="btn btn--secondary" @onclick="_screen.CloseRoles">@L["Common_Cancel"]</button>
+                <button class="@("btn btn--primary" + (_screen.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@_screen.IsBusy" aria-busy="@(_screen.IsBusy ? "true" : "false")">@L["Common_Save"]</button>
             </div>
         </form>
     </div>
@@ -155,16 +195,18 @@
 {
     bool unlock = _screen.LockTarget.Status == MemberStatus.Disabled;
     <div class="backdrop">
-        <form class="dialog" role="dialog" aria-modal="true" @onsubmit="ConfirmLockAsync" @onsubmit:preventDefault>
-            <h2>@(unlock ? L["MemberAdmin_UnlockTitle"] : L["MemberAdmin_LockTitle"])</h2>
-            <p>@string.Format(System.Globalization.CultureInfo.CurrentCulture, (unlock ? L["MemberAdmin_UnlockBody"] : L["MemberAdmin_LockBody"]).Value, _screen.LockTarget.DisplayName)</p>
-            @if (_screen.LockErrorKey is not null)
-            {
-                <p class="error" role="alert">@L[_screen.LockErrorKey]</p>
-            }
-            <div class="buttons">
-                <button type="button" @onclick="_screen.CloseLock">@L["Common_Cancel"]</button>
-                <button id="lock-confirm" class="primary" type="submit" disabled="@_screen.IsBusy">@(unlock ? L["Members_Unlock"] : L["Members_Lock"])</button>
+        <form class="dialog dialog--sm dialog--confirm" role="dialog" aria-modal="true" aria-labelledby="lock-title" @onsubmit="ConfirmLockAsync" @onsubmit:preventDefault>
+            <div class="dialog__header"><h2 id="lock-title">@(unlock ? L["MemberAdmin_UnlockTitle"] : L["MemberAdmin_LockTitle"])</h2></div>
+            <div class="dialog__body">
+                <p>@string.Format(System.Globalization.CultureInfo.CurrentCulture, (unlock ? L["MemberAdmin_UnlockBody"] : L["MemberAdmin_LockBody"]).Value, _screen.LockTarget.DisplayName)</p>
+                @if (_screen.LockErrorKey is not null)
+                {
+                    <p class="error" role="alert">@L[_screen.LockErrorKey]</p>
+                }
+            </div>
+            <div class="dialog__footer">
+                <button type="button" class="btn btn--secondary" @onclick="_screen.CloseLock">@L["Common_Cancel"]</button>
+                <button id="lock-confirm" class="@((unlock ? "btn btn--primary" : "btn btn--danger btn--solid") + (_screen.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@_screen.IsBusy" aria-busy="@(_screen.IsBusy ? "true" : "false")">@(unlock ? L["Members_Unlock"] : L["Members_Lock"])</button>
             </div>
         </form>
     </div>
@@ -173,19 +215,25 @@
 @if (_screen.EditTarget is not null)
 {
     <div class="backdrop">
-        <form class="dialog" role="dialog" aria-modal="true" @onsubmit="SubmitEditAsync" @onsubmit:preventDefault autocomplete="off">
-            <h2>@L["MemberAdmin_EditTitle"]</h2>
-            <label for="ed-name">@L["Provision_Name"]</label>
-            <input id="ed-name" type="text" @bind="_screen.EditDraft.DisplayName" @bind:event="oninput" />
-            <label for="ed-email">@L["Provision_Email"]</label>
-            <input id="ed-email" type="email" @bind="_screen.EditDraft.Email" @bind:event="oninput" />
-            @if (_screen.EditErrorKey is not null)
-            {
-                <p class="error" role="alert">@L[_screen.EditErrorKey]</p>
-            }
-            <div class="buttons">
-                <button type="button" @onclick="_screen.CloseEdit">@L["Common_Cancel"]</button>
-                <button id="edit-save" class="primary" type="submit" disabled="@_screen.IsBusy">@L["Common_Save"]</button>
+        <form class="dialog dialog--md" role="dialog" aria-modal="true" aria-labelledby="ed-title" @onsubmit="SubmitEditAsync" @onsubmit:preventDefault autocomplete="off">
+            <div class="dialog__header"><h2 id="ed-title">@L["MemberAdmin_EditTitle"]</h2></div>
+            <div class="dialog__body">
+                <div class="field">
+                    <label class="field__label" for="ed-name">@L["Provision_Name"]</label>
+                    <input id="ed-name" type="text" @bind="_screen.EditDraft.DisplayName" @bind:event="oninput" />
+                </div>
+                <div class="field">
+                    <label class="field__label" for="ed-email">@L["Provision_Email"]</label>
+                    <input id="ed-email" type="email" @bind="_screen.EditDraft.Email" @bind:event="oninput" />
+                </div>
+                @if (_screen.EditErrorKey is not null)
+                {
+                    <p class="error" role="alert">@L[_screen.EditErrorKey]</p>
+                }
+            </div>
+            <div class="dialog__footer">
+                <button type="button" class="btn btn--secondary" @onclick="_screen.CloseEdit">@L["Common_Cancel"]</button>
+                <button id="edit-save" class="@("btn btn--primary" + (_screen.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@_screen.IsBusy" aria-busy="@(_screen.IsBusy ? "true" : "false")">@L["Common_Save"]</button>
             </div>
         </form>
     </div>
@@ -194,20 +242,26 @@
 @if (_screen.ResetTarget is not null)
 {
     <div class="backdrop">
-        <form class="dialog" role="dialog" aria-modal="true" @onsubmit="SubmitResetAsync" @onsubmit:preventDefault autocomplete="off">
-            <h2>@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["MemberAdmin_ResetTitle"].Value, _screen.ResetTarget.DisplayName)</h2>
-            <p class="muted">@L["MemberAdmin_ResetBody"]</p>
-            <label for="rs-password">@L["MemberAdmin_NewPassword"]</label>
-            <input id="rs-password" type="password" autocomplete="new-password" @bind="_screen.ResetPassword" @bind:event="oninput" />
-            <label for="rs-repeat">@L["MemberAdmin_RepeatPassword"]</label>
-            <input id="rs-repeat" type="password" autocomplete="new-password" @bind="_screen.ResetPasswordRepeat" @bind:event="oninput" />
-            @if (_screen.ResetErrorKey is not null)
-            {
-                <p class="error" role="alert">@L[_screen.ResetErrorKey]</p>
-            }
-            <div class="buttons">
-                <button type="button" @onclick="_screen.CloseReset">@L["Common_Cancel"]</button>
-                <button id="reset-submit" class="primary" type="submit" disabled="@_screen.IsBusy">@L["Members_Reset"]</button>
+        <form class="dialog dialog--md" role="dialog" aria-modal="true" aria-labelledby="rs-title" @onsubmit="SubmitResetAsync" @onsubmit:preventDefault autocomplete="off">
+            <div class="dialog__header"><h2 id="rs-title">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["MemberAdmin_ResetTitle"].Value, _screen.ResetTarget.DisplayName)</h2></div>
+            <div class="dialog__body">
+                <p class="muted">@L["MemberAdmin_ResetBody"]</p>
+                <div class="field">
+                    <label class="field__label" for="rs-password">@L["MemberAdmin_NewPassword"]</label>
+                    <input id="rs-password" type="password" autocomplete="new-password" @bind="_screen.ResetPassword" @bind:event="oninput" />
+                </div>
+                <div class="field">
+                    <label class="field__label" for="rs-repeat">@L["MemberAdmin_RepeatPassword"]</label>
+                    <input id="rs-repeat" type="password" autocomplete="new-password" @bind="_screen.ResetPasswordRepeat" @bind:event="oninput" />
+                </div>
+                @if (_screen.ResetErrorKey is not null)
+                {
+                    <p class="error" role="alert">@L[_screen.ResetErrorKey]</p>
+                }
+            </div>
+            <div class="dialog__footer">
+                <button type="button" class="btn btn--secondary" @onclick="_screen.CloseReset">@L["Common_Cancel"]</button>
+                <button id="reset-submit" class="@("btn btn--primary" + (_screen.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@_screen.IsBusy" aria-busy="@(_screen.IsBusy ? "true" : "false")">@L["Members_Reset"]</button>
             </div>
         </form>
     </div>
@@ -262,9 +316,29 @@
 
     private async Task SubmitProvisionAsync()
     {
-        await _screen.SubmitProvisionAsync();
+        bool provisioned = await _screen.SubmitProvisionAsync();
+        if (provisioned)
+        {
+            Toasts.Show(ToastKind.Success, "Toast_MemberProvisioned");
+        }
+
         StateHasChanged();
     }
+
+    private async Task RetryAsync()
+    {
+        await _screen.LoadAsync();
+        StateHasChanged();
+    }
+
+    private static string StatusBadge(MemberStatus? status)
+        => status switch
+        {
+            MemberStatus.Active => "success",
+            MemberStatus.Invited => "info",
+            MemberStatus.Disabled => "danger",
+            _ => "neutral",
+        };
 
     private async Task SubmitRolesAsync()
     {
