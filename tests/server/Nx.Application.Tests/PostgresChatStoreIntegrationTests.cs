@@ -4,11 +4,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Security.Cryptography;
-using System.Text;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence;
+using Nx.Contracts.Chat;
+using Nx.Contracts.Identity;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
@@ -136,8 +136,7 @@ public sealed class PostgresChatStoreIntegrationTests : IAsyncLifetime
                     Body = index == 0 ? "Nguyễn Văn Đạt báo cáo" : $"Tin nhắn số {index}",
                     MentionIds = index == 1 ? [bobA] : [],
                     NowUtc = now.AddSeconds(index),
-                },
-                Guid.CreateVersion7);
+                });
         }
 
         ChatStoreAppendResult[] sendResults = await Task.WhenAll(sendTasks).ConfigureAwait(true);
@@ -162,8 +161,7 @@ public sealed class PostgresChatStoreIntegrationTests : IAsyncLifetime
                 Kind = MessageKind.User,
                 Body = firstMsg.Body!,
                 NowUtc = now.AddMinutes(1),
-            },
-            Guid.CreateVersion7).ConfigureAwait(true);
+            }).ConfigureAwait(true);
 
         Assert.Equal(ChatStoreAppendStatus.Duplicate, dup.Status);
         Assert.Equal(firstMsg.Id, dup.Message!.Id);
@@ -216,18 +214,19 @@ public sealed class PostgresChatStoreIntegrationTests : IAsyncLifetime
         await identityStore.UpsertOrganizationAsync(new OrganizationRecord
         {
             Id = orgId,
-            RegistryOrganizationId = $"reg-{slug}",
             Slug = slug,
             Name = slug,
             Status = OrganizationStatus.Active,
-            AllowedGoogleDomains = ["nx.vn"],
             CreatedAt = now,
         }).ConfigureAwait(false);
 
-        InviteId inviteId = InviteId.NewVersion7();
+        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(orgId, now);
+        await identityStore.EnsureSystemRolesSeededAsync(orgId, systemRoles).ConfigureAwait(false);
+        RoleId memberRoleId = systemRoles.First(static r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal)).Id;
+
         string email = $"{memberId.Value:N}@nx.vn";
 
-        await identityStore.CreateInvitedMemberAsync(
+        await identityStore.CreateProvisionedMemberAsync(
             orgId,
             new MemberRecord
             {
@@ -236,54 +235,18 @@ public sealed class PostgresChatStoreIntegrationTests : IAsyncLifetime
                 DisplayName = displayName,
                 EmailNormalized = email,
                 Role = OrganizationRole.Member,
-                Status = MemberStatus.Invited,
+                Status = MemberStatus.Active,
+                PasswordHash = "test-hash",
                 CreatedAt = now,
             },
-            new AccountInviteRecord
-            {
-                OrganizationId = orgId,
-                Id = inviteId,
-                MemberId = memberId,
-                EmailNormalized = email,
-                TokenHash = SHA256.HashData(Encoding.UTF8.GetBytes(email)),
-                ExpiresAt = now.AddDays(7),
-                CreatedBy = memberId,
-                CreatedAt = now,
-            }).ConfigureAwait(false);
-
-        _ = await identityStore.CompleteFirstSignInFromInviteAsync(
-            orgId,
-            inviteId,
-            new ExternalIdentityRecord
-            {
-                Provider = IdentityProviderKind.Google,
-                IssuerKey = "google",
-                Subject = $"sub-{memberId.Value:N}",
-                OrganizationId = orgId,
-                MemberId = memberId,
-                BoundAt = now,
-                LastSeenAt = now,
-            },
-            new DeviceSessionRecord
-            {
-                OrganizationId = orgId,
-                Id = DeviceSessionId.NewVersion7(),
-                MemberId = memberId,
-                DeviceId = Guid.NewGuid(),
-                DeviceName = "Test",
-                TokenHash = SHA256.HashData(Encoding.UTF8.GetBytes($"tok-{memberId.Value:N}")),
-                CreatedAt = now,
-                LastSeenAt = now,
-                IdleExpiresAt = now.AddDays(30),
-                AbsoluteExpiresAt = now.AddDays(90),
-            },
+            [new MemberRoleAssignment(memberRoleId, null)],
             new AuditLogEntry
             {
                 OrganizationId = orgId,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = memberId,
                 TargetMemberId = memberId,
-                Action = AuditActionKind.InviteBound,
+                Action = AuditActionKind.MemberProvisioned,
                 CreatedAt = now,
             }).ConfigureAwait(false);
     }

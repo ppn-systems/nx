@@ -2,6 +2,8 @@
 
     <PropertyGroup>
         <OutputType>WinExe</OutputType>
+        <AssemblyName>Nx</AssemblyName>
+        <ApplicationIcon>..\..\docs\assets\logo.ico</ApplicationIcon>
         <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
         <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
         <IsPackable>false</IsPackable>

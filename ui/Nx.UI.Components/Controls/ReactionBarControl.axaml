@@ -1,0 +1,37 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:tl="clr-namespace:Nx.UI.ViewModels.Timeline;assembly=Nx.UI.ViewModels"
+             x:Class="Nx.UI.Components.Controls.ReactionBarControl"
+             x:DataType="tl:MessageEntryViewModel">
+    <ItemsControl ItemsSource="{Binding Reactions}" IsVisible="{Binding HasReactions}">
+        <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal" Spacing="4" />
+            </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="tl:ReactionChipViewModel">
+                <Button Command="{Binding ToggleCommand}"
+                        Padding="8,2"
+                        CornerRadius="999"
+                        BorderThickness="1"
+                        Classes.mine="{Binding ReactedByMe}">
+                    <Button.Styles>
+                        <Style Selector="Button">
+                            <Setter Property="Background" Value="{DynamicResource Nx.ReactionBg}" />
+                            <Setter Property="BorderBrush" Value="{DynamicResource Nx.Border}" />
+                        </Style>
+                        <Style Selector="Button.mine">
+                            <Setter Property="Background" Value="{DynamicResource Nx.ReactionMineBg}" />
+                            <Setter Property="BorderBrush" Value="{DynamicResource Nx.ReactionMineBorder}" />
+                        </Style>
+                    </Button.Styles>
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <TextBlock Text="{Binding Emoji}" FontSize="12" />
+                        <TextBlock Text="{Binding Count}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
+                    </StackPanel>
+                </Button>
+            </DataTemplate>
+        </ItemsControl.ItemTemplate>
+    </ItemsControl>
+</UserControl>

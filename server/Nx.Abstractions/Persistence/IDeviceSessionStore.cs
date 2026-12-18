@@ -1,0 +1,96 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Contracts.Identity;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
+
+namespace Nx.Abstractions.Persistence;
+
+/// <summary>
+/// Segregated persistence port for device session authentication, token rotation, and revocation.
+/// </summary>
+public interface IDeviceSessionStore
+{
+    /// <summary>Resolves the owning organization and device session identifier for a presented token hash.</summary>
+    Task<DeviceSessionTokenMatch?> ResolveSessionByTokenHashAsync(byte[] tokenHash, CancellationToken ct = default);
+
+    /// <summary>Gets a device session strictly inside <paramref name="organizationId"/>.</summary>
+    Task<DeviceSessionRecord?> GetDeviceSessionAsync(
+        OrganizationId organizationId,
+        DeviceSessionId sessionId,
+        CancellationToken ct = default);
+
+    /// <summary>Activates an invited member if needed, creates/replaces a device session, and records an audit entry.</summary>
+    Task<DeviceSessionRecord> CompletePasswordSignInAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        bool activateMember,
+        DeviceSessionRecord newSession,
+        AuditLogEntry auditEntry,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Atomically rotates the active token hash while retaining the previous hash for the overlap window
+    /// and shifting up to three retired hashes for reuse/theft detection.
+    /// </summary>
+    Task<DeviceSessionRecord?> RotateDeviceSessionTokenAsync(
+        OrganizationId organizationId,
+        DeviceSessionId sessionId,
+        byte[] expectedCurrentTokenHash,
+        byte[] newTokenHash,
+        DateTimeOffset prevValidUntil,
+        DateTimeOffset nowUtc,
+        DateTimeOffset newIdleExpiresAt,
+        CancellationToken ct = default);
+
+    /// <summary>Updates last-seen and idle expiration timestamps when authenticating with an overlap token.</summary>
+    Task TouchDeviceSessionAsync(
+        OrganizationId organizationId,
+        DeviceSessionId sessionId,
+        DateTimeOffset nowUtc,
+        DateTimeOffset newIdleExpiresAt,
+        CancellationToken ct = default);
+
+    /// <summary>Revokes a single device session strictly inside <paramref name="organizationId"/> and records an audit entry.</summary>
+    Task<bool> RevokeDeviceSessionAsync(
+        OrganizationId organizationId,
+        DeviceSessionId sessionId,
+        MemberId? requiredOwnerMemberId,
+        SessionRevokeReason reason,
+        DateTimeOffset nowUtc,
+        AuditLogEntry auditEntry,
+        CancellationToken ct = default);
+
+    /// <summary>Revokes all active device sessions for <paramref name="memberId"/> inside <paramref name="organizationId"/>.</summary>
+    Task<IReadOnlyList<DeviceSessionId>> RevokeAllMemberSessionsAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        SessionRevokeReason reason,
+        DateTimeOffset nowUtc,
+        AuditLogEntry auditEntry,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Revokes all active device sessions for <paramref name="memberId"/> inside <paramref name="organizationId"/>
+    /// except <paramref name="keepSessionId"/>.
+    /// </summary>
+    Task<IReadOnlyList<DeviceSessionId>> RevokeOtherMemberSessionsAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        DeviceSessionId keepSessionId,
+        SessionRevokeReason reason,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default);
+
+    /// <summary>Revokes all active device sessions across <paramref name="organizationId"/>.</summary>
+    Task<IReadOnlyList<(MemberId MemberId, DeviceSessionId SessionId)>> RevokeAllOrganizationSessionsAsync(
+        OrganizationId organizationId,
+        SessionRevokeReason reason,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default);
+}

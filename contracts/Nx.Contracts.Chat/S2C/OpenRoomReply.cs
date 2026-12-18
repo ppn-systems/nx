@@ -30,7 +30,7 @@ public sealed partial class OpenRoomReply : PacketBase<OpenRoomReply>, IPacketSt
 
     /// <summary>Room kind.</summary>
     [SerializeOrder(2)]
-    public RoomKindWire Kind { get; set; } = RoomKindWire.Direct;
+    public RoomKind Kind { get; set; } = RoomKind.Direct;
 
     /// <summary>Whether the room was newly created by this request.</summary>
     [SerializeOrder(3)]

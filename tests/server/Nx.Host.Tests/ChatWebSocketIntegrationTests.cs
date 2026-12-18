@@ -3,17 +3,15 @@
 
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
-using System.Security.Cryptography;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
-using Nx.Abstractions.Identifiers;
-using Nx.Abstractions.Registry;
+using Nalix.Codec.Security.Hashing;
 using Nx.Application.Chat;
 using Nx.Application.Identity;
 using Nx.Contracts.Chat;
@@ -22,8 +20,7 @@ using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Host.Configuration;
-using Nx.Infrastructure.Oidc;
-using Nx.Infrastructure.Registry;
+using Nx.Server.TestDoubles;
 using Nx.Socket.Chat;
 using Nx.Socket.Identity;
 using Nx.Socket.Session;
@@ -35,10 +32,10 @@ namespace Nx.Host.Tests;
 public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
 {
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 17, 12, 0, 0, TimeSpan.Zero));
-    private readonly TestIdentityStore _identityStore = new();
-    private readonly TestChatStore _chatStore = new();
+    private readonly InMemoryIdentityStore _identityStore = new();
+    private readonly InMemoryChatStore _chatStore = new();
     private string _tempDir = string.Empty;
-    private NxHostRuntime? _runtime;
+    private HostRuntime? _runtime;
     private Uri _wsUri = new("ws://127.0.0.1:57330/ws/");
     private string _serverPublicKeyHex = string.Empty;
 
@@ -68,40 +65,32 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
         await _identityStore.UpsertOrganizationAsync(new OrganizationRecord
         {
             Id = _orgA,
-            RegistryOrganizationId = "reg-chat-a",
             Slug = "chat-a",
             Name = "Chat Org A",
             Status = OrganizationStatus.Active,
-            AllowedGoogleDomains = ["chata.vn"],
             CreatedAt = now,
         }).ConfigureAwait(false);
 
         await _identityStore.UpsertOrganizationAsync(new OrganizationRecord
         {
             Id = _orgB,
-            RegistryOrganizationId = "reg-chat-b",
             Slug = "chat-b",
             Name = "Chat Org B",
             Status = OrganizationStatus.Active,
-            AllowedGoogleDomains = ["chatb.vn"],
             CreatedAt = now,
         }).ConfigureAwait(false);
+
+        await _identityStore.EnsureSystemRolesSeededAsync(_orgA, SystemRoleCatalog.CreateSystemRoles(_orgA, now)).ConfigureAwait(false);
+        await _identityStore.EnsureSystemRolesSeededAsync(_orgB, SystemRoleCatalog.CreateSystemRoles(_orgB, now)).ConfigureAwait(false);
 
         await this.SeedMemberAsync(_orgA, _aliceId, "alice@chata.vn", "Alice", OrganizationRole.Member, now).ConfigureAwait(false);
         await this.SeedMemberAsync(_orgA, _bobId, "bob@chata.vn", "Bob", OrganizationRole.Member, now).ConfigureAwait(false);
         await this.SeedMemberAsync(_orgA, _guestAId, "guest@chata.vn", "Guest A", OrganizationRole.Guest, now).ConfigureAwait(false);
         await this.SeedMemberAsync(_orgB, _malloryBId, "mallory@chatb.vn", "Mallory", OrganizationRole.Owner, now).ConfigureAwait(false);
 
-        InMemoryTenantRegistry registry = new("Development", _time);
-        RegisterOrgAndAccounts(registry, "reg-chat-a", now, "sub-alice", "sub-bob", "sub-guesta");
-        RegisterOrgAndAccounts(registry, "reg-chat-b", now, "sub-mallory");
+        ConnectionAuthThrottle authThrottle = new();
 
-        CachingTenantRegistryDecorator cachingRegistry = new(registry, _time);
-        ConnectionNonceStore nonceStore = new(_time);
-        SandboxOidcVerifier oidc = new("Development");
-        UuidV7IdGenerator idGenerator = new();
-
-        NxHostOptions options = new()
+        HostOptions options = new()
         {
             EnvironmentName = "Development",
             WebSocketHost = "127.0.0.1",
@@ -109,7 +98,6 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             WebSocketPath = "/ws/",
             CertificatePath = Path.Combine(_tempDir, "host.cert"),
             MaxConnections = 128,
-            ServerId = "srv-chat-ws",
         };
 
         _runtime = Startup.BuildHost(
@@ -117,23 +105,21 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             NullLogger.Instance,
             realtime =>
             {
+                TestPbkdf2Config.EnsureFastIterations();
+                OrganizationRbacService rbac = new(_identityStore, realtime, _time);
                 IdentitySessionService service = new(
                     _identityStore,
-                    oidc,
-                    cachingRegistry,
-                    nonceStore,
+                    authThrottle,
+                    rbac,
                     realtime,
-                    idGenerator,
                     _time,
-                    NullLogger<IdentitySessionService>.Instance,
-                    "srv-chat-ws");
-                return (service, nonceStore.ClearConnection);
+                    NullLogger<IdentitySessionService>.Instance);
+                return (service, rbac, authThrottle.ClearConnection);
             },
             chatFactory: realtime => new ChatRoomService(
                 _chatStore,
                 _identityStore,
                 realtime,
-                idGenerator,
                 _time,
                 NullLogger<ChatRoomService>.Instance));
 
@@ -165,9 +151,9 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task DirectRoom_LiveFanOut_MultiDeviceSync_InlineQuoteReply_AndIdempotency_WorkEndToEnd()
     {
-        NxSocketSession alice1 = this.CreateClient();
-        NxSocketSession alice2 = this.CreateClient();
-        NxSocketSession bob = this.CreateClient();
+        SocketSession alice1 = this.CreateClient();
+        SocketSession alice2 = this.CreateClient();
+        SocketSession bob = this.CreateClient();
 
         try
         {
@@ -211,18 +197,18 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             });
             using IDisposable subA2L = alice2.SubscribeRoomListChanges(p =>
             {
-                if (p.ChangeKind == RoomListChangeKindWire.Joined)
+                if (p.ChangeKind == RoomListChangeKind.Joined)
                 {
                     _ = alice2JoinedTcs.TrySetResult(p);
                 }
-                else if (p.ChangeKind == RoomListChangeKindWire.ReadStateUpdated)
+                else if (p.ChangeKind == RoomListChangeKind.ReadStateUpdated)
                 {
                     _ = alice2ReadTcs.TrySetResult(p);
                 }
             });
             using IDisposable subBobL = bob.SubscribeRoomListChanges(p =>
             {
-                if (p.ChangeKind == RoomListChangeKindWire.Joined)
+                if (p.ChangeKind == RoomListChangeKind.Joined)
                 {
                     _ = bobJoinedTcs.TrySetResult(p);
                 }
@@ -290,8 +276,8 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task Reconnect_SyncRoomsAndSyncRoom_CatchUpMissedMessagesAndRejoinLiveGroup()
     {
-        NxSocketSession alice = this.CreateClient();
-        NxSocketSession bob1 = this.CreateClient();
+        SocketSession alice = this.CreateClient();
+        SocketSession bob1 = this.CreateClient();
         Guid bobDeviceId = Guid.NewGuid();
         Guid channelId;
         string bobToken;
@@ -302,7 +288,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             bobToken = await this.SignInAsync(bob1, "sub-bob", "bob@chata.vn", "Bob", "chat-a", bobDeviceId).ConfigureAwait(true);
 
             OpenRoomOutcome channel = await alice
-                .CreateChannelAsync(RoomKindWire.PublicChannel, "thong-bao")
+                .CreateChannelAsync(RoomKind.PublicChannel, "thong-bao")
                 .ConfigureAwait(true);
             Assert.True(channel.IsOk);
             channelId = channel.RoomId;
@@ -327,7 +313,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             }
 
             // Bob reconnects with session token rotation, syncs rooms & missed delta, then receives live msg 4.
-            NxSocketSession bob2 = this.CreateClient();
+            SocketSession bob2 = this.CreateClient();
             try
             {
                 Assert.True((await bob2.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
@@ -380,10 +366,10 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task PermissionsAndCrossOrganizationIsolation_AreEnforcedOverWebSocket()
     {
-        NxSocketSession alice = this.CreateClient();
-        NxSocketSession bob = this.CreateClient();
-        NxSocketSession guest = this.CreateClient();
-        NxSocketSession mallory = this.CreateClient();
+        SocketSession alice = this.CreateClient();
+        SocketSession bob = this.CreateClient();
+        SocketSession guest = this.CreateClient();
+        SocketSession mallory = this.CreateClient();
 
         try
         {
@@ -393,17 +379,17 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             _ = await this.SignInAsync(mallory, "sub-mallory", "mallory@chatb.vn", "Mallory", "chat-b").ConfigureAwait(true);
 
             OpenRoomOutcome guestCreate = await guest
-                .CreateChannelAsync(RoomKindWire.PublicChannel, "guest-nope")
+                .CreateChannelAsync(RoomKind.PublicChannel, "guest-nope")
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Forbidden, guestCreate.Status);
 
             OpenRoomOutcome publicChannel = await alice
-                .CreateChannelAsync(RoomKindWire.PublicChannel, "public-a")
+                .CreateChannelAsync(RoomKind.PublicChannel, "public-a")
                 .ConfigureAwait(true);
             Assert.True(publicChannel.IsOk);
 
             OpenRoomOutcome privateChannel = await alice
-                .CreateChannelAsync(RoomKindWire.PrivateChannel, "private-a")
+                .CreateChannelAsync(RoomKind.PrivateChannel, "private-a")
                 .ConfigureAwait(true);
             Assert.True(privateChannel.IsOk);
 
@@ -428,34 +414,30 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
     }
 
     private async Task<string> SignInAsync(
-        NxSocketSession session,
+        SocketSession session,
         string subject,
         string email,
         string displayName,
         string orgSlug,
         Guid? deviceId = null)
     {
+        _ = subject;
+        _ = displayName;
         WireHelloOutcome hello = await session.ConnectAndNegotiateAsync().ConfigureAwait(false);
         Assert.True(hello.IsOk);
 
-        BeginSignInOutcome begin = await session.BeginOidcSignInAsync(OidcProvider.Google).ConfigureAwait(false);
-        Assert.True(begin.IsOk);
-
-        CompleteSignInOutcome complete = await session.CompleteOidcSignInAsync(
-            OidcProvider.Google,
-            $"sandbox|google|{subject}|{email}|{displayName}|{begin.Nonce}",
-            string.Empty,
-            string.Empty,
-            string.Empty,
+        SignInWithPasswordOutcome complete = await session.SignInWithPasswordAsync(
+            orgSlug,
+            email,
+            "Test-Password-123!",
             deviceId ?? Guid.NewGuid(),
-            "TestDevice",
-            orgSlug).ConfigureAwait(false);
-        Assert.True(complete.IsOk);
+            "TestDevice").ConfigureAwait(false);
+        Assert.Equal(OpStatus.Ok, complete.Status);
         return complete.SessionToken;
     }
 
-    private NxSocketSession CreateClient()
-        => new(new NxSocketOptions
+    private SocketSession CreateClient()
+        => new(new SocketSessionOptions
         {
             WebSocketUri = _wsUri,
             ServerPublicKeyHex = _serverPublicKeyHex,
@@ -470,7 +452,28 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
         string displayName,
         OrganizationRole role,
         DateTimeOffset now)
-        => await _identityStore.CreateInvitedMemberAsync(
+    {
+        string roleSlug = role switch
+        {
+            OrganizationRole.Owner => SystemRoleCatalog.OwnerSlug,
+            OrganizationRole.Admin => SystemRoleCatalog.AdminSlug,
+            OrganizationRole.Member => SystemRoleCatalog.MemberSlug,
+            OrganizationRole.Guest => SystemRoleCatalog.GuestSlug,
+            _ => SystemRoleCatalog.GuestSlug,
+        };
+        IReadOnlyList<OrganizationRoleDefinition> roles = await _identityStore.ListOrganizationRolesAsync(orgId).ConfigureAwait(false);
+        RoleId roleId = default;
+        for (int i = 0; i < roles.Count; i++)
+        {
+            if (string.Equals(roles[i].Slug, roleSlug, StringComparison.Ordinal))
+            {
+                roleId = roles[i].Id;
+                break;
+            }
+        }
+
+        string passwordHash = Pbkdf2.Encoded.Hash("Test-Password-123!");
+        await _identityStore.CreateProvisionedMemberAsync(
             orgId,
             new MemberRecord
             {
@@ -479,46 +482,20 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
                 DisplayName = displayName,
                 EmailNormalized = email,
                 Role = role,
-                Status = MemberStatus.Invited,
+                Status = MemberStatus.Active,
+                PasswordHash = passwordHash,
                 CreatedAt = now,
             },
-            new AccountInviteRecord
+            [new MemberRoleAssignment(roleId, null)],
+            new AuditLogEntry
             {
                 OrganizationId = orgId,
-                Id = InviteId.NewVersion7(),
-                MemberId = memberId,
-                EmailNormalized = email,
-                TokenHash = SHA256.HashData(Encoding.UTF8.GetBytes(email)),
-                ExpiresAt = now.AddDays(7),
-                CreatedBy = memberId,
+                Id = Guid.CreateVersion7(),
+                ActorMemberId = memberId,
+                TargetMemberId = memberId,
+                Action = AuditActionKind.MemberProvisioned,
                 CreatedAt = now,
             }).ConfigureAwait(false);
-
-    private static void RegisterOrgAndAccounts(
-        InMemoryTenantRegistry registry,
-        string regOrgId,
-        DateTimeOffset now,
-        params string[] subjects)
-    {
-        registry.RegisterOrganization(new RegistryOrganization
-        {
-            RegistryOrganizationId = regOrgId,
-            Status = RegistryOrganizationStatus.Registered,
-            DisplayName = regOrgId,
-            Mode = RegistryDeploymentMode.Saas,
-            Entitlements = new RegistryEntitlements(100, true, 365),
-            IssuedAt = now,
-        });
-
-        for (int i = 0; i < subjects.Length; i++)
-        {
-            registry.RegisterAccount(regOrgId, "google", subjects[i], new RegistryAccount
-            {
-                RegistryAccountId = subjects[i],
-                Status = RegistryAccountStatus.Registered,
-                IssuedAt = now,
-            });
-        }
     }
 
     private static ushort AllocateFreeTcpPort()

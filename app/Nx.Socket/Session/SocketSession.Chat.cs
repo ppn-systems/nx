@@ -1,0 +1,336 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Nalix.Codec.Pooling;
+using Nx.Contracts.Chat;
+using Nx.Contracts.Chat.C2S;
+using Nx.Contracts.Chat.S2C;
+using Nx.Contracts.Common;
+using Nx.Socket.Chat;
+
+namespace Nx.Socket.Session;
+
+public sealed partial class SocketSession
+{
+    private const int DefaultChatTimeoutMs = 10_000;
+
+    /// <summary>Opens or lazily creates a 1-1 direct message room with <paramref name="peerMemberId"/>.</summary>
+    public async Task<OpenRoomOutcome> OpenDirectRoomAsync(
+        Guid peerMemberId,
+        CancellationToken ct = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        using PacketScope<OpenDirectRoom> lease = PacketFactory<OpenDirectRoom>.Acquire();
+        lease.Value.PeerMemberId = peerMemberId;
+
+        using OpenRoomReply reply = await this
+            .RequestAsync<OpenRoomReply>(lease.Value, DefaultChatTimeoutMs, ct)
+            .ConfigureAwait(false);
+
+        return new OpenRoomOutcome(
+            reply.Status,
+            reply.RoomId,
+            reply.Kind,
+            reply.Created,
+            reply.LastSeq,
+            reply.MetadataVersion);
+    }
+
+    /// <summary>Creates a public or private channel in the authenticated member's organization.</summary>
+    public async Task<OpenRoomOutcome> CreateChannelAsync(
+        RoomKind kind,
+        string name,
+        string topic = "",
+        RoomPostPolicy postPolicy = RoomPostPolicy.AllMembers,
+        Guid[]? initialMemberIds = null,
+        CancellationToken ct = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        using PacketScope<CreateChannel> lease = PacketFactory<CreateChannel>.Acquire();
+        CreateChannel packet = lease.Value;
+        packet.Kind = kind;
+        packet.Name = name ?? string.Empty;
+        packet.Topic = topic ?? string.Empty;
+        packet.PostPolicy = postPolicy;
+        packet.InitialMemberIds = initialMemberIds ?? [];
+
+        using OpenRoomReply reply = await this
+            .RequestAsync<OpenRoomReply>(packet, DefaultChatTimeoutMs, ct)
+            .ConfigureAwait(false);
+
+        return new OpenRoomOutcome(
+            reply.Status,
+            reply.RoomId,
+            reply.Kind,
+            reply.Created,
+            reply.LastSeq,
+            reply.MetadataVersion);
+    }
+
+    /// <summary>Joins a public channel in the authenticated member's organization.</summary>
+    public async Task<OpStatus> JoinPublicChannelAsync(Guid roomId, CancellationToken ct = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        using PacketScope<JoinPublicChannel> lease = PacketFactory<JoinPublicChannel>.Acquire();
+        lease.Value.RoomId = roomId;
+
+        using MutationResult reply = await this
+            .RequestAsync<MutationResult>(lease.Value, DefaultChatTimeoutMs, ct)
+            .ConfigureAwait(false);
+
+        return reply.Status;
+    }
+
+    /// <summary>Adds organization members to a channel.</summary>
+    public async Task<OpStatus> AddRoomMembersAsync(
+        Guid roomId,
+        Guid[] memberIds,
+        CancellationToken ct = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        using PacketScope<AddRoomMembers> lease = PacketFactory<AddRoomMembers>.Acquire();
+        lease.Value.RoomId = roomId;
+        lease.Value.MemberIds = memberIds ?? [];
+
+        using MutationResult reply = await this
+            .RequestAsync<MutationResult>(lease.Value, DefaultChatTimeoutMs, ct)
+            .ConfigureAwait(false);
+
+        return reply.Status;
+    }
+
+    /// <summary>Leaves a non-managed channel.</summary>
+    public async Task<OpStatus> LeaveRoomAsync(Guid roomId, CancellationToken ct = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        using PacketScope<LeaveRoom> lease = PacketFactory<LeaveRoom>.Acquire();
+        lease.Value.RoomId = roomId;
+
+        using MutationResult reply = await this
+            .RequestAsync<MutationResult>(lease.Value, DefaultChatTimeoutMs, ct)
+            .ConfigureAwait(false);
+
+        return reply.Status;
+    }
+
+    /// <summary>Sends a message (or inline quote-reply) idempotently to a room.</summary>
+    public async Task<SendMessageOutcome> SendMessageAsync(
+        Guid roomId,
+        Guid clientMessageId,
+        string body,
+        Guid? replyToMessageId = null,
+        Guid[]? mentionIds = null,
+        bool mentionAll = false,
+        CancellationToken ct = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        using PacketScope<SendMessage> lease = PacketFactory<SendMessage>.Acquire();
+        SendMessage packet = lease.Value;
+        packet.RoomId = roomId;
+        packet.ClientMessageId = clientMessageId;
+        packet.ReplyToMessageId = replyToMessageId ?? Guid.Empty;
+        packet.Body = body ?? string.Empty;
+        packet.MentionIds = mentionIds ?? [];
+        packet.MentionAll = mentionAll;
+
+        using SendMessageReply reply = await this
+            .RequestAsync<SendMessageReply>(packet, DefaultChatTimeoutMs, ct)
+            .ConfigureAwait(false);
+
+        return new SendMessageOutcome(
+            reply.Status,
+            reply.RoomId,
+            reply.ClientMessageId,
+            reply.MessageId,
+            reply.RoomSeq,
+            reply.CreatedAtUnixMs);
+    }
+
+    /// <summary>Advances the member's monotonic read cursor in a room.</summary>
+    public async Task<OpStatus> MarkRoomReadAsync(
+        Guid roomId,
+        long upToRoomSeq,
+        CancellationToken ct = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        using PacketScope<MarkRoomRead> lease = PacketFactory<MarkRoomRead>.Acquire();
+        lease.Value.RoomId = roomId;
+        lease.Value.UpToRoomSeq = upToRoomSeq;
+
+        using MutationResult reply = await this
+            .RequestAsync<MutationResult>(lease.Value, DefaultChatTimeoutMs, ct)
+            .ConfigureAwait(false);
+
+        return reply.Status;
+    }
+
+    /// <summary>Synchronizes the member's authoritative room list and unread state.</summary>
+    public async Task<SyncRoomsOutcome> SyncRoomsAsync(CancellationToken ct = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        using PacketScope<SyncRooms> lease = PacketFactory<SyncRooms>.Acquire();
+
+        using SyncRoomsReply reply = await this
+            .RequestAsync<SyncRoomsReply>(lease.Value, DefaultChatTimeoutMs, ct)
+            .ConfigureAwait(false);
+
+        ChatRoomSummarySnapshot[] rooms = reply.Rooms is null || reply.Rooms.Length == 0
+            ? []
+            : new ChatRoomSummarySnapshot[reply.Rooms.Length];
+
+        for (int i = 0; i < rooms.Length; i++)
+        {
+            RoomSummaryWire w = reply.Rooms![i];
+            rooms[i] = new ChatRoomSummarySnapshot(
+                w.RoomId,
+                w.Kind,
+                w.Name ?? string.Empty,
+                w.Topic ?? string.Empty,
+                w.PeerMemberId,
+                w.LastSeq,
+                w.MetadataVersion,
+                w.MemberCount,
+                w.MyRole,
+                w.LastReadSeq,
+                w.MentionCount,
+                w.UnreadCountCapped,
+                w.AllMentionCountCapped);
+        }
+
+        return new SyncRoomsOutcome(reply.Status, rooms);
+    }
+
+    /// <summary>Synchronizes state-based timeline deltas (<c>mod_seq &gt; sinceModSeq</c>) for a room.</summary>
+    public async Task<SyncRoomOutcome> SyncRoomAsync(
+        Guid roomId,
+        long sinceModSeq,
+        int limit = 200,
+        CancellationToken ct = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        using PacketScope<SyncRoom> lease = PacketFactory<SyncRoom>.Acquire();
+        lease.Value.RoomId = roomId;
+        lease.Value.SinceModSeq = sinceModSeq;
+        lease.Value.Limit = limit;
+
+        using SyncRoomReply reply = await this
+            .RequestAsync<SyncRoomReply>(lease.Value, DefaultChatTimeoutMs, ct)
+            .ConfigureAwait(false);
+
+        return new SyncRoomOutcome(
+            reply.Status,
+            reply.RoomId,
+            reply.HeadSeq,
+            reply.Limited,
+            CopyMessages(reply.Messages));
+    }
+
+    /// <summary>Fetches older messages in a room strictly before <paramref name="beforeRoomSeq"/>.</summary>
+    public async Task<RoomHistoryOutcome> GetRoomHistoryAsync(
+        Guid roomId,
+        long beforeRoomSeq,
+        int limit = 50,
+        CancellationToken ct = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        using PacketScope<GetRoomHistory> lease = PacketFactory<GetRoomHistory>.Acquire();
+        lease.Value.RoomId = roomId;
+        lease.Value.BeforeRoomSeq = beforeRoomSeq;
+        lease.Value.Limit = limit;
+
+        using GetRoomHistoryReply reply = await this
+            .RequestAsync<GetRoomHistoryReply>(lease.Value, DefaultChatTimeoutMs, ct)
+            .ConfigureAwait(false);
+
+        return new RoomHistoryOutcome(
+            reply.Status,
+            reply.RoomId,
+            reply.HasMore,
+            CopyMessages(reply.Messages));
+    }
+
+    /// <summary>
+    /// Subscribes to unsolicited room timeline pushes, copying pooled wire payloads into immutable
+    /// <see cref="ChatTimelinePush"/> snapshots inside the callback.
+    /// </summary>
+    public IDisposable SubscribeRoomTimeline(Action<ChatTimelinePush> callback)
+    {
+        ArgumentNullException.ThrowIfNull(callback);
+
+        return this.Subscribe<RoomTimelineEvent>(pkt =>
+        {
+            ChatMessageSnapshot message = CopyMessage(pkt.Message);
+            callback(new ChatTimelinePush(pkt.RoomId, pkt.RoomSeq, pkt.Kind, message));
+        });
+    }
+
+    /// <summary>
+    /// Subscribes to unsolicited room-list and read-state pushes, copying pooled wire payloads into immutable
+    /// <see cref="ChatRoomListPush"/> snapshots inside the callback.
+    /// </summary>
+    public IDisposable SubscribeRoomListChanges(Action<ChatRoomListPush> callback)
+    {
+        ArgumentNullException.ThrowIfNull(callback);
+
+        return this.Subscribe<RoomListChangedEvent>(pkt =>
+            callback(new ChatRoomListPush(
+                pkt.RoomId,
+                pkt.ChangeKind,
+                pkt.LastReadSeq,
+                pkt.MentionCount,
+                pkt.MetadataVersion)));
+    }
+
+    private static IReadOnlyList<ChatMessageSnapshot> CopyMessages(MessageWire[]? messages)
+    {
+        if (messages is null || messages.Length == 0)
+        {
+            return [];
+        }
+
+        ChatMessageSnapshot[] snapshots = new ChatMessageSnapshot[messages.Length];
+        for (int i = 0; i < messages.Length; i++)
+        {
+            snapshots[i] = CopyMessage(messages[i]);
+        }
+
+        return snapshots;
+    }
+
+    private static ChatMessageSnapshot CopyMessage(MessageWire wire)
+    {
+        Guid[] mentions = wire.MentionIds is null || wire.MentionIds.Length == 0
+            ? []
+            : (Guid[])wire.MentionIds.Clone();
+
+        return new ChatMessageSnapshot(
+            wire.MessageId,
+            wire.RoomId,
+            wire.RoomSeq,
+            wire.ModSeq,
+            wire.SenderId,
+            wire.ClientMessageId,
+            wire.Kind,
+            wire.ReplyToMessageId,
+            wire.Body ?? string.Empty,
+            mentions,
+            wire.MentionAll,
+            wire.CreatedAtUnixMs,
+            wire.EditedAtUnixMs,
+            wire.IsRecalled);
+    }
+}

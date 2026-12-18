@@ -8,25 +8,50 @@
              x:DataType="shell:AppShellViewModel"
              Background="{DynamicResource Nx.Surface}">
     <Grid>
-        <Grid ColumnDefinitions="68,Auto,*,Auto">
-            <!-- 1. Zalo-style Left Navigation Rail (Servers + Sections + Theme/Locale/SignOut) -->
+        <Grid ColumnDefinitions="60,Auto,*,Auto">
+            <!-- 1. Zalo-style Left Navigation Rail (Servers + Sections + Settings Flyout) -->
             <Border Grid.Column="0"
                     Background="{DynamicResource Nx.RailBg}"
+                    BorderBrush="{DynamicResource Nx.Border}"
+                    BorderThickness="0,0,1,0"
                     Padding="0,12">
                 <Grid RowDefinitions="Auto,*,Auto">
                     <!-- App Brand + Server Scopes -->
                     <StackPanel Grid.Row="0" Spacing="10" HorizontalAlignment="Center">
+                        <Border Width="38"
+                                Height="38"
+                                CornerRadius="10"
+                                ClipToBounds="True"
+                                Background="#000000"
+                                BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                BorderThickness="1">
+                            <Image Source="avares://Nx.UI.Components/Assets/logo.png"
+                                   Stretch="UniformToFill"
+                                   RenderOptions.BitmapInterpolationMode="HighQuality" />
+                        </Border>
+
+                        <Border Height="1" Width="28" Background="{DynamicResource Nx.Border}" Margin="0,2" />
+
                         <ItemsControl ItemsSource="{Binding Servers}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="vm:ServerRailItemViewModel">
                                     <Grid Margin="0,2" HorizontalAlignment="Center">
+                                        <Border Width="3"
+                                                Height="20"
+                                                CornerRadius="2"
+                                                HorizontalAlignment="Left"
+                                                VerticalAlignment="Center"
+                                                Margin="-8,0,0,0"
+                                                IsVisible="{Binding IsSelected}"
+                                                Background="{DynamicResource Nx.Accent}" />
+
                                         <Button Command="{Binding SelectCommand}"
                                                 ToolTip.Tip="{Binding OrganizationName}"
                                                 AutomationProperties.Name="{Binding OrganizationName}"
-                                                Width="44"
-                                                Height="44"
+                                                Width="40"
+                                                Height="40"
                                                 Padding="0"
-                                                CornerRadius="14"
+                                                CornerRadius="10"
                                                 Classes.active="{Binding IsSelected}">
                                             <Button.Styles>
                                                 <Style Selector="Button">
@@ -40,7 +65,7 @@
                                             </Button.Styles>
                                             <TextBlock Text="{Binding Initials}"
                                                        FontWeight="Bold"
-                                                       FontSize="14"
+                                                       FontSize="13.5"
                                                        HorizontalAlignment="Center"
                                                        VerticalAlignment="Center" />
                                         </Button>
@@ -48,8 +73,8 @@
                                         <Border IsVisible="{Binding HasBadge}"
                                                 Background="{DynamicResource Nx.UnreadBadge}"
                                                 CornerRadius="999"
-                                                MinWidth="18"
-                                                Height="18"
+                                                MinWidth="17"
+                                                Height="17"
                                                 Padding="4,0"
                                                 HorizontalAlignment="Right"
                                                 VerticalAlignment="Top"
@@ -67,18 +92,18 @@
                         </ItemsControl>
 
                         <Button Command="{Binding ShowAddServerCommand}"
-                                AutomationProperties.Name="Thêm máy chủ"
-                                ToolTip.Tip="Thêm máy chủ"
-                                Width="40"
-                                Height="40"
+                                AutomationProperties.Name="{Binding L.RailAddServerTooltip}"
+                                ToolTip.Tip="{Binding L.RailAddServerTooltip}"
+                                Width="38"
+                                Height="38"
                                 Padding="0"
-                                CornerRadius="12"
+                                CornerRadius="10"
                                 Background="{DynamicResource Nx.RailItemBg}"
-                                Foreground="{DynamicResource Nx.RailForeground}">
-                            <PathIcon Data="{DynamicResource Nx.Icon.Plus}" Width="16" Height="16" />
+                                Foreground="{DynamicResource Nx.RailMuted}">
+                            <PathIcon Data="{DynamicResource Nx.Icon.Plus}" Width="15" Height="15" />
                         </Button>
 
-                        <Border Height="1" Width="32" Background="{DynamicResource Nx.RailMuted}" Opacity="0.25" Margin="0,4" />
+                        <Border Height="1" Width="28" Background="{DynamicResource Nx.Border}" Margin="0,4" />
 
                         <!-- Internal Chat vs Omnichannel Section Switcher -->
                         <StackPanel DataContext="{Binding ActiveWorkspace}"
@@ -88,12 +113,12 @@
                             <Grid>
                                 <Button Command="{Binding SwitchSectionCommand}"
                                         CommandParameter="{x:Static core:WorkspaceSection.InternalChat}"
-                                        AutomationProperties.Name="Chat nội bộ"
-                                        ToolTip.Tip="Chat nội bộ"
-                                        Width="44"
-                                        Height="44"
+                                        AutomationProperties.Name="{Binding L.RailInternalChatTooltip}"
+                                        ToolTip.Tip="{Binding L.RailInternalChatTooltip}"
+                                        Width="42"
+                                        Height="42"
                                         Padding="0"
-                                        CornerRadius="13"
+                                        CornerRadius="10"
                                         Classes.active="{Binding IsInternalChatSection}">
                                     <Button.Styles>
                                         <Style Selector="Button">
@@ -101,18 +126,18 @@
                                             <Setter Property="Foreground" Value="{DynamicResource Nx.RailMuted}" />
                                         </Style>
                                         <Style Selector="Button.active">
-                                            <Setter Property="Background" Value="{DynamicResource Nx.RailItemBg}" />
-                                            <Setter Property="Foreground" Value="{DynamicResource Nx.RailForeground}" />
+                                            <Setter Property="Background" Value="{DynamicResource Nx.RailItemActiveBg}" />
+                                            <Setter Property="Foreground" Value="{DynamicResource Nx.RailItemActiveFg}" />
                                         </Style>
                                     </Button.Styles>
-                                    <PathIcon Data="{DynamicResource Nx.Icon.Chat}" Width="20" Height="20" />
+                                    <PathIcon Data="{DynamicResource Nx.Icon.Chat}" Width="19" Height="19" />
                                 </Button>
 
                                 <Border IsVisible="{Binding HasInternalUnread}"
                                         Background="{DynamicResource Nx.UnreadBadge}"
                                         CornerRadius="999"
-                                        MinWidth="18"
-                                        Height="18"
+                                        MinWidth="17"
+                                        Height="17"
                                         Padding="4,0"
                                         HorizontalAlignment="Right"
                                         VerticalAlignment="Top"
@@ -129,12 +154,12 @@
                             <Grid>
                                 <Button Command="{Binding SwitchSectionCommand}"
                                         CommandParameter="{x:Static core:WorkspaceSection.Omnichannel}"
-                                        AutomationProperties.Name="Hộp thư đa kênh"
-                                        ToolTip.Tip="Đa kênh Zalo / Facebook"
-                                        Width="44"
-                                        Height="44"
+                                        AutomationProperties.Name="{Binding L.RailOmnichannelTooltip}"
+                                        ToolTip.Tip="{Binding L.RailOmnichannelTooltip}"
+                                        Width="42"
+                                        Height="42"
                                         Padding="0"
-                                        CornerRadius="13"
+                                        CornerRadius="10"
                                         Classes.active="{Binding IsOmnichannelSection}">
                                     <Button.Styles>
                                         <Style Selector="Button">
@@ -142,18 +167,18 @@
                                             <Setter Property="Foreground" Value="{DynamicResource Nx.RailMuted}" />
                                         </Style>
                                         <Style Selector="Button.active">
-                                            <Setter Property="Background" Value="{DynamicResource Nx.RailItemBg}" />
-                                            <Setter Property="Foreground" Value="{DynamicResource Nx.RailForeground}" />
+                                            <Setter Property="Background" Value="{DynamicResource Nx.RailItemActiveBg}" />
+                                            <Setter Property="Foreground" Value="{DynamicResource Nx.RailItemActiveFg}" />
                                         </Style>
                                     </Button.Styles>
-                                    <PathIcon Data="{DynamicResource Nx.Icon.Headset}" Width="20" Height="20" />
+                                    <PathIcon Data="{DynamicResource Nx.Icon.Headset}" Width="19" Height="19" />
                                 </Button>
 
                                 <Border IsVisible="{Binding HasOmnichannelUnread}"
                                         Background="{DynamicResource Nx.UnreadBadge}"
                                         CornerRadius="999"
-                                        MinWidth="18"
-                                        Height="18"
+                                        MinWidth="17"
+                                        Height="17"
                                         Padding="4,0"
                                         HorizontalAlignment="Right"
                                         VerticalAlignment="Top"
@@ -169,46 +194,187 @@
                         </StackPanel>
                     </StackPanel>
 
-                    <!-- Bottom Rail Controls: Theme, Locale, SignOut -->
-                    <StackPanel Grid.Row="2" Spacing="8" HorizontalAlignment="Center">
-                        <Button Command="{Binding ToggleLocaleCommand}"
-                                AutomationProperties.Name="Đổi ngôn ngữ"
-                                ToolTip.Tip="Đổi ngôn ngữ VI / EN"
+                    <!-- Bottom Rail Settings Gear with Zalo-style Popover Menu -->
+                    <StackPanel Grid.Row="2" HorizontalAlignment="Center">
+                        <Button x:Name="SettingsGearButton"
+                                AutomationProperties.Name="{Binding L.RailSettingsTooltip}"
+                                ToolTip.Tip="{Binding L.RailSettingsTooltip}"
                                 Width="42"
-                                Height="34"
-                                Padding="0"
-                                CornerRadius="10"
-                                Background="{DynamicResource Nx.RailItemBg}"
-                                Foreground="{DynamicResource Nx.RailForeground}">
-                            <TextBlock Text="{Binding LocaleLabel}"
-                                       FontSize="11.5"
-                                       FontWeight="Bold"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Center" />
-                        </Button>
-
-                        <Button Command="{Binding CycleThemeCommand}"
-                                AutomationProperties.Name="Đổi giao diện Sáng/Tối"
-                                ToolTip.Tip="{Binding ThemeLabel}"
-                                Width="42"
-                                Height="36"
-                                Padding="0"
-                                CornerRadius="10"
-                                Background="{DynamicResource Nx.RailItemBg}"
-                                Foreground="{DynamicResource Nx.RailForeground}">
-                            <PathIcon Data="{DynamicResource Nx.Icon.Theme}" Width="16" Height="16" />
-                        </Button>
-
-                        <Button Command="{Binding SignOutActiveScopeCommand}"
-                                AutomationProperties.Name="Đăng xuất máy chủ hiện tại"
-                                ToolTip.Tip="Đăng xuất"
-                                Width="42"
-                                Height="36"
+                                Height="42"
                                 Padding="0"
                                 CornerRadius="10"
                                 Background="Transparent"
                                 Foreground="{DynamicResource Nx.RailMuted}">
-                            <PathIcon Data="{DynamicResource Nx.Icon.SignOut}" Width="17" Height="17" />
+                            <PathIcon Data="{DynamicResource Nx.Icon.Settings}" Width="19" Height="19" />
+                            <Button.Flyout>
+                                <Flyout Placement="TopEdgeAlignedLeft"
+                                        VerticalOffset="-8"
+                                        HorizontalOffset="-2">
+                                    <Flyout.FlyoutPresenterTheme>
+                                        <ControlTheme TargetType="FlyoutPresenter">
+                                            <Setter Property="Background" Value="Transparent" />
+                                            <Setter Property="BorderBrush" Value="Transparent" />
+                                            <Setter Property="BorderThickness" Value="0" />
+                                            <Setter Property="Padding" Value="0" />
+                                            <Setter Property="MinWidth" Value="0" />
+                                            <Setter Property="MinHeight" Value="0" />
+                                            <Setter Property="CornerRadius" Value="8" />
+                                            <Setter Property="Template">
+                                                <ControlTemplate>
+                                                    <ContentPresenter Content="{TemplateBinding Content}"
+                                                                      ContentTemplate="{TemplateBinding ContentTemplate}" />
+                                                </ControlTemplate>
+                                            </Setter>
+                                        </ControlTheme>
+                                    </Flyout.FlyoutPresenterTheme>
+                                    <Border Width="224"
+                                            Margin="4"
+                                            Background="{DynamicResource Nx.SidebarBg}"
+                                            BorderBrush="{DynamicResource Nx.BorderStrong}"
+                                            BorderThickness="1"
+                                            CornerRadius="8"
+                                            Padding="6"
+                                            BoxShadow="0 10 28 0 #55000000">
+                                        <StackPanel Spacing="2">
+                                            <!-- Account Information -->
+                                            <Button Command="{Binding OpenSettingsSectionCommand}"
+                                                    CommandParameter="{x:Static core:SettingsSection.AccountSecurity}"
+                                                    HorizontalAlignment="Stretch"
+                                                    HorizontalContentAlignment="Left"
+                                                    Padding="10,8"
+                                                    CornerRadius="6"
+                                                    Background="Transparent">
+                                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                                    <PathIcon Data="{DynamicResource Nx.Icon.User}"
+                                                              Width="15"
+                                                              Height="15"
+                                                              VerticalAlignment="Center"
+                                                              Foreground="{DynamicResource Nx.TextSecondary}" />
+                                                    <TextBlock Text="{Binding L.MenuAccountInfoLabel}"
+                                                               FontSize="13"
+                                                               VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                                                </StackPanel>
+                                            </Button>
+
+                                            <!-- Settings Modal -->
+                                            <Button Command="{Binding OpenSettingsSectionCommand}"
+                                                    CommandParameter="{x:Static core:SettingsSection.General}"
+                                                    HorizontalAlignment="Stretch"
+                                                    HorizontalContentAlignment="Left"
+                                                    Padding="10,8"
+                                                    CornerRadius="6"
+                                                    Background="Transparent">
+                                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                                    <PathIcon Data="{DynamicResource Nx.Icon.Settings}"
+                                                              Width="15"
+                                                              Height="15"
+                                                              VerticalAlignment="Center"
+                                                              Foreground="{DynamicResource Nx.TextSecondary}" />
+                                                    <TextBlock Text="{Binding L.MenuSettingsLabel}"
+                                                               FontSize="13"
+                                                               VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                                                </StackPanel>
+                                            </Button>
+
+                                            <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="6,2" />
+
+                                            <!-- Data / Storage Management -->
+                                            <Button Command="{Binding OpenSettingsSectionCommand}"
+                                                    CommandParameter="{x:Static core:SettingsSection.Storage}"
+                                                    HorizontalAlignment="Stretch"
+                                                    HorizontalContentAlignment="Stretch"
+                                                    Padding="10,8"
+                                                    CornerRadius="6"
+                                                    Background="Transparent">
+                                                <Grid ColumnDefinitions="Auto,10,*,Auto">
+                                                    <PathIcon Grid.Column="0"
+                                                              Data="{DynamicResource Nx.Icon.Database}"
+                                                              Width="15"
+                                                              Height="15"
+                                                              VerticalAlignment="Center"
+                                                              Foreground="{DynamicResource Nx.TextSecondary}" />
+                                                    <TextBlock Grid.Column="2"
+                                                               Text="{Binding L.MenuDataLabel}"
+                                                               FontSize="13"
+                                                               VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                                                    <PathIcon Grid.Column="3"
+                                                              Data="{DynamicResource Nx.Icon.ChevronRight}"
+                                                              Width="14"
+                                                              Height="14"
+                                                              VerticalAlignment="Center"
+                                                              Foreground="{DynamicResource Nx.TextMuted}" />
+                                                </Grid>
+                                            </Button>
+
+                                            <!-- Language Quick Switch -->
+                                            <Button Command="{Binding ToggleLocaleCommand}"
+                                                    HorizontalAlignment="Stretch"
+                                                    HorizontalContentAlignment="Stretch"
+                                                    Padding="10,8"
+                                                    CornerRadius="6"
+                                                    Background="Transparent">
+                                                <Grid ColumnDefinitions="Auto,10,*,Auto,4,Auto">
+                                                    <PathIcon Grid.Column="0"
+                                                              Data="{DynamicResource Nx.Icon.Globe}"
+                                                              Width="15"
+                                                              Height="15"
+                                                              VerticalAlignment="Center"
+                                                              Foreground="{DynamicResource Nx.TextSecondary}" />
+                                                    <TextBlock Grid.Column="2"
+                                                               Text="{Binding L.MenuLanguageLabel}"
+                                                               FontSize="13"
+                                                               VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                                                    <TextBlock Grid.Column="3"
+                                                               Text="{Binding LocaleDisplayName}"
+                                                               FontSize="12"
+                                                               VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource Nx.TextMuted}" />
+                                                    <PathIcon Grid.Column="5"
+                                                              Data="{DynamicResource Nx.Icon.ChevronRight}"
+                                                              Width="14"
+                                                              Height="14"
+                                                              VerticalAlignment="Center"
+                                                              Foreground="{DynamicResource Nx.TextMuted}" />
+                                                </Grid>
+                                            </Button>
+
+                                            <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="6,2" />
+
+                                            <!-- Sign Out -->
+                                            <Button Command="{Binding SignOutActiveScopeCommand}"
+                                                    HorizontalAlignment="Stretch"
+                                                    HorizontalContentAlignment="Left"
+                                                    Padding="35,8,10,8"
+                                                    CornerRadius="6"
+                                                    Background="Transparent">
+                                                <TextBlock Text="{Binding L.RailSignOutTooltip}"
+                                                           FontSize="13"
+                                                           FontWeight="SemiBold"
+                                                           VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource Nx.Danger}" />
+                                            </Button>
+
+                                            <!-- Quit Desktop App -->
+                                            <Button Command="{Binding QuitApplicationCommand}"
+                                                    IsVisible="{Binding CanQuit}"
+                                                    HorizontalAlignment="Stretch"
+                                                    HorizontalContentAlignment="Left"
+                                                    Padding="35,8,10,8"
+                                                    CornerRadius="6"
+                                                    Background="Transparent">
+                                                <TextBlock Text="{Binding L.MenuQuitLabel}"
+                                                           FontSize="13"
+                                                           VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            </Button>
+                                        </StackPanel>
+                                    </Border>
+                                </Flyout>
+                            </Button.Flyout>
                         </Button>
                     </StackPanel>
                 </Grid>
@@ -220,7 +386,7 @@
                     Width="316"
                     BorderBrush="{DynamicResource Nx.Border}"
                     BorderThickness="0,0,1,0">
-                <views:ConversationListView DataContext="{Binding ActiveWorkspace}" />
+                <views:ConversationListView x:Name="ConversationListControl" DataContext="{Binding ActiveWorkspace}" />
             </Border>
 
             <!-- 3. Conversation Timeline & Composer -->
@@ -255,14 +421,14 @@
                     BoxShadow="0 20 50 0 #55000000">
                 <StackPanel Spacing="14">
                     <Grid ColumnDefinitions="*,Auto">
-                        <TextBlock Text="Tạo kênh trò chuyện mới"
+                        <TextBlock Text="{Binding L.CreateChannelModalTitle}"
                                    FontSize="17"
                                    FontWeight="Bold"
                                    VerticalAlignment="Center"
                                    Foreground="{DynamicResource Nx.TextPrimary}" />
                         <Button Grid.Column="1"
                                 Command="{Binding CloseCreateChannelCommand}"
-                                AutomationProperties.Name="Đóng"
+                                AutomationProperties.Name="{Binding L.CloseButton}"
                                 Width="30"
                                 Height="30"
                                 Padding="0"
@@ -274,9 +440,9 @@
                     </Grid>
 
                     <StackPanel Spacing="6">
-                        <TextBlock Text="Tên kênh" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextSecondary}" />
+                        <TextBlock Text="{Binding L.ChannelNameLabel}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextSecondary}" />
                         <TextBox Text="{Binding NewChannelName, Mode=TwoWay}"
-                                 PlaceholderText="ví dụ: dự-án-nx-mobile"
+                                 PlaceholderText="{Binding L.ChannelNamePlaceholder}"
                                  Padding="12,9"
                                  CornerRadius="10"
                                  Background="{DynamicResource Nx.Surface}"
@@ -285,9 +451,9 @@
                     </StackPanel>
 
                     <StackPanel Spacing="6">
-                        <TextBlock Text="Chủ đề (tùy chọn)" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextSecondary}" />
+                        <TextBlock Text="{Binding L.ChannelTopicLabel}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextSecondary}" />
                         <TextBox Text="{Binding NewChannelTopic, Mode=TwoWay}"
-                                 PlaceholderText="Mô tả ngắn gọn mục đích của kênh"
+                                 PlaceholderText="{Binding L.ChannelTopicPlaceholder}"
                                  Padding="12,9"
                                  CornerRadius="10"
                                  Background="{DynamicResource Nx.Surface}"
@@ -296,18 +462,18 @@
                     </StackPanel>
 
                     <CheckBox IsChecked="{Binding NewChannelIsPrivate, Mode=TwoWay}"
-                              Content="Kênh riêng tư (chỉ thành viên được mời mới thấy)"
+                              Content="{Binding L.ChannelPrivateCheckbox}"
                               Foreground="{DynamicResource Nx.TextSecondary}" />
 
                     <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" Margin="0,6,0,0">
                         <Button Command="{Binding CloseCreateChannelCommand}"
-                                Content="Hủy"
+                                Content="{Binding L.CancelButton}"
                                 Padding="14,8"
                                 CornerRadius="9"
                                 Background="{DynamicResource Nx.SurfacePill}"
                                 Foreground="{DynamicResource Nx.TextPrimary}" />
                         <Button Command="{Binding CreateChannelCommand}"
-                                Content="Tạo kênh"
+                                Content="{Binding L.CreateChannelConfirmButton}"
                                 Padding="16,8"
                                 CornerRadius="9"
                                 FontWeight="SemiBold"

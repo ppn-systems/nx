@@ -19,9 +19,9 @@ public sealed partial class CreateChannel : PacketBase<CreateChannel>, IPacketSt
     /// <inheritdoc />
     public static ushort StaticOpCode => ChatOpCode.CreateChannel;
 
-    /// <summary>Channel kind (<see cref="RoomKindWire.PublicChannel"/> or <see cref="RoomKindWire.PrivateChannel"/>).</summary>
+    /// <summary>Channel kind (<see cref="RoomKind.PublicChannel"/> or <see cref="RoomKind.PrivateChannel"/>).</summary>
     [SerializeOrder(0)]
-    public RoomKindWire Kind { get; set; } = RoomKindWire.PublicChannel;
+    public RoomKind Kind { get; set; } = RoomKind.PublicChannel;
 
     /// <summary>Channel display name.</summary>
     [SerializeOrder(1)]
@@ -33,7 +33,7 @@ public sealed partial class CreateChannel : PacketBase<CreateChannel>, IPacketSt
 
     /// <summary>Initial posting policy for the channel.</summary>
     [SerializeOrder(3)]
-    public RoomPostPolicyWire PostPolicy { get; set; }
+    public RoomPostPolicy PostPolicy { get; set; }
 
     /// <summary>Initial member identifiers to add alongside the creator.</summary>
     [SerializeOrder(4)]

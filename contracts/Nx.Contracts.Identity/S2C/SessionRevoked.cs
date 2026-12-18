@@ -25,5 +25,5 @@ public sealed partial class SessionRevoked : PacketBase<SessionRevoked>, IPacket
 
     /// <summary>Reason the session was revoked.</summary>
     [SerializeOrder(1)]
-    public SessionRevokeReasonWire Reason { get; set; }
+    public SessionRevokeReason Reason { get; set; }
 }

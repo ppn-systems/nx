@@ -28,6 +28,7 @@ public sealed partial class ConversationTimelineView : UserControl
     {
         this.InitializeComponent();
         this.ComposerInput.AddHandler(KeyDownEvent, this.OnComposerKeyDown, RoutingStrategies.Tunnel);
+        this.ComposerInput.GotFocus += this.OnComposerGotFocus;
         this.TimelineListBox.TemplateApplied += this.OnTimelineTemplateApplied;
         this.DataContextChanged += this.OnDataContextChanged;
     }
@@ -96,6 +97,14 @@ public sealed partial class ConversationTimelineView : UserControl
     private void OnScrollToEntryRequested(TimelineEntryViewModel entry)
         => Dispatcher.UIThread.Post(() => this.TimelineListBox.ScrollIntoView(entry), DispatcherPriority.Background);
 
+    private void OnComposerGotFocus(object? sender, FocusChangedEventArgs e)
+    {
+        if (_attachedVm is not null)
+        {
+            _ = _attachedVm.RefreshClipboardSuggestionAsync();
+        }
+    }
+
     private void OnComposerKeyDown(object? sender, KeyEventArgs e)
     {
         if (_attachedVm is null)
@@ -107,6 +116,7 @@ public sealed partial class ConversationTimelineView : UserControl
             this.ComposerInput,
             e,
             _attachedVm.SendMessageCommand,
-            _attachedVm.CancelQuoteReplyCommand);
+            _attachedVm.CancelQuoteReplyCommand,
+            _attachedVm.SendOnEnter);
     }
 }

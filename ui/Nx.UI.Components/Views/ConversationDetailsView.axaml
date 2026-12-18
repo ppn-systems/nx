@@ -6,8 +6,23 @@
              x:Class="Nx.UI.Components.Views.ConversationDetailsView"
              x:DataType="vm:WorkspaceViewModel"
              Background="{DynamicResource Nx.SidebarBg}">
-    <ScrollViewer Padding="16">
-        <StackPanel Spacing="18">
+    <Grid RowDefinitions="58,*">
+        <!-- Aligned Details Header Bar -->
+        <Border Grid.Row="0"
+                Background="{DynamicResource Nx.SidebarBg}"
+                BorderBrush="{DynamicResource Nx.Border}"
+                BorderThickness="0,0,0,1"
+                Padding="16,0">
+            <TextBlock Text="{Binding L.DetailsHeaderTitle}"
+                       FontSize="15"
+                       FontWeight="Bold"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"
+                       Foreground="{DynamicResource Nx.TextPrimary}" />
+        </Border>
+
+        <ScrollViewer Grid.Row="1" Padding="16">
+            <StackPanel Spacing="18">
             <!-- Header Identity -->
             <StackPanel HorizontalAlignment="Center" Spacing="10" Margin="0,6,0,0">
                 <controls:AvatarBadgeControl Initials="{Binding ActiveRoomInitials}"
@@ -47,7 +62,7 @@
                 </Border>
 
                 <StackPanel Spacing="4">
-                    <TextBlock Text="HỒ SƠ HỢP NHẤT"
+                    <TextBlock Text="{Binding L.DetailsMergedProfileHeader}"
                                FontSize="11"
                                FontWeight="Bold"
                                Foreground="{DynamicResource Nx.TextMuted}" />
@@ -70,7 +85,7 @@
                 </StackPanel>
 
                 <StackPanel Spacing="4">
-                    <TextBlock Text="NHÂN VIÊN PHỤ TRÁCH"
+                    <TextBlock Text="{Binding L.DetailsAssigneeHeader}"
                                FontSize="11"
                                FontWeight="Bold"
                                Foreground="{DynamicResource Nx.TextMuted}" />
@@ -85,7 +100,7 @@
                 </StackPanel>
 
                 <StackPanel Spacing="6">
-                    <TextBlock Text="NHÃN PHÂN LOẠI"
+                    <TextBlock Text="{Binding L.DetailsTagsHeader}"
                                FontSize="11"
                                FontWeight="Bold"
                                Foreground="{DynamicResource Nx.TextMuted}" />
@@ -112,7 +127,7 @@
                 </StackPanel>
 
                 <StackPanel Spacing="6">
-                    <TextBlock Text="MẪU CÂU NHANH (/)"
+                    <TextBlock Text="{Binding L.DetailsQuickRepliesHeader}"
                                FontSize="11"
                                FontWeight="Bold"
                                Foreground="{DynamicResource Nx.TextMuted}" />
@@ -149,7 +164,7 @@
 
             <!-- Internal Chat Members Directory -->
             <StackPanel IsVisible="{Binding !IsOmnichannelRoom}" Spacing="8">
-                <TextBlock Text="THÀNH VIÊN TRONG PHÒNG"
+                <TextBlock Text="{Binding L.DetailsRoomMembersHeader}"
                            FontSize="11"
                            FontWeight="Bold"
                            Foreground="{DynamicResource Nx.TextMuted}" />
@@ -180,5 +195,6 @@
                 </ItemsControl>
             </StackPanel>
         </StackPanel>
-    </ScrollViewer>
+        </ScrollViewer>
+    </Grid>
 </UserControl>

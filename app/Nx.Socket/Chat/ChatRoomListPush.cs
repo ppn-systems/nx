@@ -11,7 +11,7 @@ namespace Nx.Socket.Chat;
 /// </summary>
 public sealed record ChatRoomListPush(
     Guid RoomId,
-    RoomListChangeKindWire ChangeKind,
+    RoomListChangeKind ChangeKind,
     long LastReadSeq,
     int MentionCount,
     int MetadataVersion);

@@ -9,21 +9,22 @@
     <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
         <!-- Conversation Header -->
         <Border Grid.Row="0"
-                Background="{DynamicResource Nx.SurfaceRaised}"
+                Height="58"
+                Background="{DynamicResource Nx.SidebarBg}"
                 BorderBrush="{DynamicResource Nx.Border}"
                 BorderThickness="0,0,0,1"
-                Padding="16,11">
+                Padding="16,0">
             <Grid ColumnDefinitions="Auto,Auto,*,Auto">
                 <Button x:Name="MobileBackButton"
                         Grid.Column="0"
                         Command="{Binding BackToConversationListCommand}"
-                        AutomationProperties.Name="Quay lại danh sách"
-                        ToolTip.Tip="Quay lại"
+                        AutomationProperties.Name="{Binding L.BackTooltip}"
+                        ToolTip.Tip="{Binding L.BackTooltip}"
                         Width="34"
                         Height="34"
                         Margin="0,0,8,0"
                         Padding="0"
-                        CornerRadius="10"
+                        CornerRadius="8"
                         IsVisible="False"
                         Background="{DynamicResource Nx.SurfacePill}"
                         Foreground="{DynamicResource Nx.TextPrimary}">
@@ -34,13 +35,13 @@
                                              Initials="{Binding ActiveRoomInitials}"
                                              ColorIndex="{Binding ActiveRoomColorIndex}"
                                              IsOnline="{Binding ActiveRoomIsOnline}"
-                                             AvatarSize="40"
+                                             AvatarSize="38"
                                              InitialsFontSize="13"
                                              Margin="0,0,12,0" />
 
                 <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
                     <TextBlock Text="{Binding ActiveRoomTitle}"
-                               FontSize="15.5"
+                               FontSize="15"
                                FontWeight="Bold"
                                TextTrimming="CharacterEllipsis"
                                Foreground="{DynamicResource Nx.TextPrimary}" />
@@ -52,15 +53,24 @@
 
                 <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                     <Button Command="{Binding ToggleDetailsPaneCommand}"
-                            AutomationProperties.Name="Thông tin hội thoại"
-                            ToolTip.Tip="Thông tin hội thoại"
-                            Width="36"
-                            Height="36"
+                            AutomationProperties.Name="{Binding L.DetailsTooltip}"
+                            ToolTip.Tip="{Binding L.DetailsTooltip}"
+                            Width="34"
+                            Height="34"
                             Padding="0"
-                            CornerRadius="10"
-                            Background="{DynamicResource Nx.SurfacePill}"
-                            Foreground="{DynamicResource Nx.TextPrimary}">
-                        <PathIcon Data="{DynamicResource Nx.Icon.SidebarRight}" Width="17" Height="17" />
+                            CornerRadius="8"
+                            Classes.active="{Binding IsDetailsPaneOpen}">
+                        <Button.Styles>
+                            <Style Selector="Button">
+                                <Setter Property="Background" Value="{DynamicResource Nx.SurfacePill}" />
+                                <Setter Property="Foreground" Value="{DynamicResource Nx.TextSecondary}" />
+                            </Style>
+                            <Style Selector="Button.active">
+                                <Setter Property="Background" Value="{DynamicResource Nx.AccentSoft}" />
+                                <Setter Property="Foreground" Value="{DynamicResource Nx.Accent}" />
+                            </Style>
+                        </Button.Styles>
+                        <PathIcon Data="{DynamicResource Nx.Icon.SidebarRight}" Width="16" Height="16" />
                     </Button>
                 </StackPanel>
             </Grid>
@@ -89,7 +99,7 @@
                                FontSize="12.5"
                                TextTrimming="CharacterEllipsis"
                                Foreground="{DynamicResource Nx.TextSecondary}">
-                        <Run Text="Ghim: " FontWeight="SemiBold" Foreground="{DynamicResource Nx.Accent}" />
+                        <Run Text="{Binding L.PinnedBannerPrefix}" FontWeight="SemiBold" Foreground="{DynamicResource Nx.Accent}" />
                         <Run Text="{Binding PinnedBannerText}" />
                     </TextBlock>
                 </Grid>
@@ -118,6 +128,10 @@
 
         <!-- Chronological Virtualized Timeline + Floating New Messages Pill -->
         <Grid Grid.Row="3">
+            <Border IsHitTestVisible="False"
+                    IsVisible="{Binding UseConversationTintBackground}"
+                    Background="{DynamicResource Nx.AccentSoft}"
+                    Opacity="0.22" />
             <ListBox x:Name="TimelineListBox"
                      ItemsSource="{Binding TimelineEntries}"
                      SelectionMode="Single"
@@ -234,7 +248,7 @@
                                         <Border Background="{DynamicResource Nx.BubbleOther}"
                                                 BorderBrush="{DynamicResource Nx.BubbleOtherBorder}"
                                                 BorderThickness="1"
-                                                CornerRadius="16,16,16,6"
+                                                CornerRadius="12,12,12,4"
                                                 Padding="13,9">
                                             <StackPanel Spacing="5">
                                                 <TextBlock Text="{Binding SenderName}"
@@ -244,29 +258,7 @@
                                                            Foreground="{DynamicResource Nx.Accent}" />
 
                                                 <!-- Inline Quote-Reply Snippet -->
-                                                <Button Command="{Binding JumpToQuoteCommand}"
-                                                        IsVisible="{Binding HasQuoteReply}"
-                                                        Background="{DynamicResource Nx.QuoteBgOther}"
-                                                        CornerRadius="8"
-                                                        Padding="9,6"
-                                                        HorizontalAlignment="Stretch"
-                                                        HorizontalContentAlignment="Left">
-                                                    <Grid ColumnDefinitions="3,8,*">
-                                                        <Border Grid.Column="0"
-                                                                Background="{DynamicResource Nx.Accent}"
-                                                                CornerRadius="2" />
-                                                        <StackPanel Grid.Column="2" Spacing="1">
-                                                            <TextBlock Text="{Binding QuoteAuthor}"
-                                                                       FontSize="11.5"
-                                                                       FontWeight="Bold"
-                                                                       Foreground="{DynamicResource Nx.Accent}" />
-                                                            <TextBlock Text="{Binding QuoteSnippet}"
-                                                                       FontSize="12"
-                                                                       TextTrimming="CharacterEllipsis"
-                                                                       Foreground="{DynamicResource Nx.TextMuted}" />
-                                                        </StackPanel>
-                                                    </Grid>
-                                                </Button>
+                                                <controls:QuoteReplyCardControl />
 
                                                 <SelectableTextBlock Text="{Binding Body}"
                                                                      IsVisible="{Binding !IsRecalled}"
@@ -274,6 +266,9 @@
                                                                      FontSize="14"
                                                                      LineHeight="20"
                                                                      Foreground="{DynamicResource Nx.TextPrimary}" />
+
+                                                <!-- Attachment Preview Card (Auto-loaded vs On-demand) -->
+                                                <controls:AttachmentPreviewControl />
 
                                                 <TextBlock Text="{Binding RecalledText}"
                                                            IsVisible="{Binding IsRecalled}"
@@ -298,54 +293,24 @@
 
                                         <!-- Reactions + Hover/Tap Quick Actions -->
                                         <StackPanel Orientation="Horizontal" Spacing="6" Margin="2,0,0,0">
-                                            <ItemsControl ItemsSource="{Binding Reactions}" IsVisible="{Binding HasReactions}">
-                                                <ItemsControl.ItemsPanel>
-                                                    <ItemsPanelTemplate>
-                                                        <StackPanel Orientation="Horizontal" Spacing="4" />
-                                                    </ItemsPanelTemplate>
-                                                </ItemsControl.ItemsPanel>
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate x:DataType="tl:ReactionChipViewModel">
-                                                        <Button Command="{Binding ToggleCommand}"
-                                                                Padding="8,2"
-                                                                CornerRadius="999"
-                                                                BorderThickness="1"
-                                                                Classes.mine="{Binding ReactedByMe}">
-                                                            <Button.Styles>
-                                                                <Style Selector="Button">
-                                                                    <Setter Property="Background" Value="{DynamicResource Nx.ReactionBg}" />
-                                                                    <Setter Property="BorderBrush" Value="{DynamicResource Nx.Border}" />
-                                                                </Style>
-                                                                <Style Selector="Button.mine">
-                                                                    <Setter Property="Background" Value="{DynamicResource Nx.ReactionMineBg}" />
-                                                                    <Setter Property="BorderBrush" Value="{DynamicResource Nx.ReactionMineBorder}" />
-                                                                </Style>
-                                                            </Button.Styles>
-                                                            <StackPanel Orientation="Horizontal" Spacing="4">
-                                                                <TextBlock Text="{Binding Emoji}" FontSize="12" />
-                                                                <TextBlock Text="{Binding Count}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
-                                                            </StackPanel>
-                                                        </Button>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
+                                            <controls:ReactionBarControl />
 
                                             <Button Command="{Binding ReplyCommand}"
-                                                    AutomationProperties.Name="Trả lời trích dẫn"
-                                                    ToolTip.Tip="Trả lời trích dẫn"
+                                                    AutomationProperties.Name="{Binding QuoteReplyTooltip}"
+                                                    ToolTip.Tip="{Binding QuoteReplyTooltip}"
                                                     Padding="7,2"
                                                     CornerRadius="999"
                                                     Background="Transparent"
                                                     Foreground="{DynamicResource Nx.TextMuted}">
                                                 <StackPanel Orientation="Horizontal" Spacing="3">
                                                     <PathIcon Data="{DynamicResource Nx.Icon.Reply}" Width="12" Height="12" />
-                                                    <TextBlock Text="Trả lời" FontSize="11" />
+                                                    <TextBlock Text="{Binding ReplyLabel}" FontSize="11" />
                                                 </StackPanel>
                                             </Button>
 
                                             <Button Command="{Binding QuickReactCommand}"
                                                     CommandParameter="❤️"
-                                                    AutomationProperties.Name="Thả tim"
+                                                    AutomationProperties.Name="{Binding QuickReactAccessibleName}"
                                                     Padding="6,2"
                                                     CornerRadius="999"
                                                     Background="Transparent">
@@ -355,53 +320,34 @@
                                     </StackPanel>
                                 </Grid>
 
-                                <!-- Outgoing Message (Right Aligned Gradient Bubble) -->
+                                <!-- Outgoing Message (Right Aligned Zalo Bubble) -->
                                 <StackPanel IsVisible="{Binding IsOutgoing}"
                                             HorizontalAlignment="Right"
                                             MaxWidth="620"
                                             Spacing="4">
                                     <Border Background="{DynamicResource Nx.BubbleMine}"
-                                            CornerRadius="16,16,6,16"
+                                            BorderBrush="{DynamicResource Nx.BubbleMineBorder}"
+                                            BorderThickness="1"
+                                            CornerRadius="12,12,4,12"
                                             Padding="13,9">
                                         <StackPanel Spacing="5">
-                                            <Button Command="{Binding JumpToQuoteCommand}"
-                                                    IsVisible="{Binding HasQuoteReply}"
-                                                    Background="{DynamicResource Nx.QuoteBgMine}"
-                                                    CornerRadius="8"
-                                                    Padding="9,6"
-                                                    HorizontalAlignment="Stretch"
-                                                    HorizontalContentAlignment="Left">
-                                                <Grid ColumnDefinitions="3,8,*">
-                                                    <Border Grid.Column="0"
-                                                            Background="{DynamicResource Nx.QuoteBarMine}"
-                                                            CornerRadius="2" />
-                                                    <StackPanel Grid.Column="2" Spacing="1">
-                                                        <TextBlock Text="{Binding QuoteAuthor}"
-                                                                   FontSize="11.5"
-                                                                   FontWeight="Bold"
-                                                                   Foreground="{DynamicResource Nx.TextOnAccent}" />
-                                                        <TextBlock Text="{Binding QuoteSnippet}"
-                                                                   FontSize="12"
-                                                                   Opacity="0.9"
-                                                                   TextTrimming="CharacterEllipsis"
-                                                                   Foreground="{DynamicResource Nx.TextOnAccent}" />
-                                                    </StackPanel>
-                                                </Grid>
-                                            </Button>
+                                            <controls:QuoteReplyCardControl />
 
                                             <SelectableTextBlock Text="{Binding Body}"
                                                                  IsVisible="{Binding !IsRecalled}"
                                                                  TextWrapping="Wrap"
                                                                  FontSize="14"
                                                                  LineHeight="20"
-                                                                 Foreground="{DynamicResource Nx.TextOnAccent}" />
+                                                                 Foreground="{DynamicResource Nx.BubbleMineText}" />
+
+                                            <!-- Attachment Preview Card (Auto-loaded vs On-demand) -->
+                                            <controls:AttachmentPreviewControl />
 
                                             <TextBlock Text="{Binding RecalledText}"
                                                        IsVisible="{Binding IsRecalled}"
                                                        FontStyle="Italic"
                                                        FontSize="13.5"
-                                                       Opacity="0.85"
-                                                       Foreground="{DynamicResource Nx.TextOnAccent}" />
+                                                       Foreground="{DynamicResource Nx.BubbleMineMuted}" />
 
                                             <StackPanel Orientation="Horizontal"
                                                         Spacing="6"
@@ -409,64 +355,33 @@
                                                 <TextBlock Text="{Binding EditedText}"
                                                            IsVisible="{Binding IsEdited}"
                                                            FontSize="10.5"
-                                                           Opacity="0.85"
-                                                           Foreground="{DynamicResource Nx.TextOnAccent}" />
+                                                           Foreground="{DynamicResource Nx.BubbleMineMuted}" />
                                                 <TextBlock Text="{Binding TimestampText}"
                                                            FontSize="10.5"
-                                                           Opacity="0.85"
-                                                           Foreground="{DynamicResource Nx.TextOnAccent}" />
+                                                           Foreground="{DynamicResource Nx.BubbleMineMuted}" />
                                                 <TextBlock Text="{Binding DeliveryGlyph}"
                                                            FontSize="11"
                                                            FontWeight="Bold"
-                                                           Foreground="{DynamicResource Nx.TextOnAccent}" />
+                                                           Foreground="{DynamicResource Nx.BubbleMineMuted}" />
                                             </StackPanel>
                                         </StackPanel>
                                     </Border>
 
                                     <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
                                         <Button Command="{Binding ReplyCommand}"
-                                                AutomationProperties.Name="Trả lời trích dẫn"
+                                                AutomationProperties.Name="{Binding QuoteReplyTooltip}"
+                                                ToolTip.Tip="{Binding QuoteReplyTooltip}"
                                                 Padding="7,2"
                                                 CornerRadius="999"
                                                 Background="Transparent"
                                                 Foreground="{DynamicResource Nx.TextMuted}">
                                             <StackPanel Orientation="Horizontal" Spacing="3">
                                                 <PathIcon Data="{DynamicResource Nx.Icon.Reply}" Width="12" Height="12" />
-                                                <TextBlock Text="Trả lời" FontSize="11" />
+                                                <TextBlock Text="{Binding ReplyLabel}" FontSize="11" />
                                             </StackPanel>
                                         </Button>
 
-                                        <ItemsControl ItemsSource="{Binding Reactions}" IsVisible="{Binding HasReactions}">
-                                            <ItemsControl.ItemsPanel>
-                                                <ItemsPanelTemplate>
-                                                    <StackPanel Orientation="Horizontal" Spacing="4" />
-                                                </ItemsPanelTemplate>
-                                            </ItemsControl.ItemsPanel>
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate x:DataType="tl:ReactionChipViewModel">
-                                                    <Button Command="{Binding ToggleCommand}"
-                                                            Padding="8,2"
-                                                            CornerRadius="999"
-                                                            BorderThickness="1"
-                                                            Classes.mine="{Binding ReactedByMe}">
-                                                        <Button.Styles>
-                                                            <Style Selector="Button">
-                                                                <Setter Property="Background" Value="{DynamicResource Nx.ReactionBg}" />
-                                                                <Setter Property="BorderBrush" Value="{DynamicResource Nx.Border}" />
-                                                            </Style>
-                                                            <Style Selector="Button.mine">
-                                                                <Setter Property="Background" Value="{DynamicResource Nx.ReactionMineBg}" />
-                                                                <Setter Property="BorderBrush" Value="{DynamicResource Nx.ReactionMineBorder}" />
-                                                            </Style>
-                                                        </Button.Styles>
-                                                        <StackPanel Orientation="Horizontal" Spacing="4">
-                                                            <TextBlock Text="{Binding Emoji}" FontSize="12" />
-                                                            <TextBlock Text="{Binding Count}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
-                                                        </StackPanel>
-                                                    </Button>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
+                                        <controls:ReactionBarControl />
                                     </StackPanel>
                                 </StackPanel>
 
@@ -493,7 +408,7 @@
                                                        TextTrimming="CharacterEllipsis"
                                                        Margin="0,0,8,0"
                                                        Foreground="{DynamicResource Nx.InternalNoteAccent}">
-                                                <Run Text="GHI CHÚ NỘI BỘ · " />
+                                                <Run Text="{Binding InternalNotePrefix}" />
                                                 <Run Text="{Binding SenderName}" />
                                             </TextBlock>
                                             <TextBlock Grid.Column="3"
@@ -535,13 +450,13 @@
             </Border>
         </Grid>
 
-        <!-- Composer Dock (Hidden in Audited Oversee Read-Only Mode) -->
+        <!-- Composer Dock (Hidden in Read-Only Review Mode) -->
         <Border Grid.Row="4"
                 IsVisible="{Binding IsComposerVisible}"
-                Background="{DynamicResource Nx.SurfaceRaised}"
+                Background="{DynamicResource Nx.SidebarBg}"
                 BorderBrush="{DynamicResource Nx.Border}"
                 BorderThickness="0,1,0,0"
-                Padding="16,10,16,14">
+                Padding="14,10,14,12">
             <StackPanel Spacing="8">
                 <!-- Omnichannel Reply vs Internal Note Mode Switcher -->
                 <WrapPanel IsVisible="{Binding IsOmnichannelRoom}"
@@ -563,7 +478,7 @@
                                 <Setter Property="Foreground" Value="{DynamicResource Nx.TextOnAccent}" />
                             </Style>
                         </Button.Styles>
-                        <TextBlock Text="Trả lời khách hàng" />
+                        <TextBlock Text="{Binding L.PublicReplyModeButton}" />
                     </Button>
 
                     <Button Command="{Binding SetInternalNoteModeCommand}"
@@ -585,7 +500,7 @@
                         </Button.Styles>
                         <StackPanel Orientation="Horizontal" Spacing="5">
                             <PathIcon Data="{DynamicResource Nx.Icon.Lock}" Width="12" Height="12" />
-                            <TextBlock Text="Ghi chú nội bộ (Không gửi khách)" />
+                            <TextBlock Text="{Binding L.InternalNoteModeButton}" />
                         </StackPanel>
                     </Button>
                 </WrapPanel>
@@ -601,7 +516,7 @@
                         <Border Grid.Column="0" Background="{DynamicResource Nx.Accent}" CornerRadius="2" />
                         <StackPanel Grid.Column="2" Spacing="1">
                             <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Nx.Accent}">
-                                <Run Text="Đang trả lời " />
+                                <Run Text="{Binding L.QuotingPrefix}" />
                                 <Run Text="{Binding QuoteReplyAuthor}" />
                             </TextBlock>
                             <TextBlock Text="{Binding QuoteReplySnippet}"
@@ -611,7 +526,7 @@
                         </StackPanel>
                         <Button Grid.Column="3"
                                 Command="{Binding CancelQuoteReplyCommand}"
-                                AutomationProperties.Name="Hủy trả lời trích dẫn"
+                                AutomationProperties.Name="{Binding L.CancelQuoteTooltip}"
                                 Width="28"
                                 Height="28"
                                 Padding="0"
@@ -664,15 +579,106 @@
                     </ItemsControl>
                 </Border>
 
+                <!-- Typing Indicator Row -->
+                <TextBlock IsVisible="{Binding IsShowingTypingIndicator}"
+                           Text="{Binding TypingIndicatorText}"
+                           FontSize="11.5"
+                           FontStyle="Italic"
+                           Margin="2,0,0,0"
+                           Foreground="{DynamicResource Nx.TextMuted}" />
+
+                <!-- Suggested Link from Clipboard -->
+                <Border IsVisible="{Binding HasSuggestedClipboardLink}"
+                        Background="{DynamicResource Nx.Surface}"
+                        BorderBrush="{DynamicResource Nx.BorderStrong}"
+                        BorderThickness="1"
+                        CornerRadius="9"
+                        Padding="10,6">
+                    <Grid ColumnDefinitions="Auto,6,*,8,Auto,6,Auto">
+                        <TextBlock Grid.Column="0"
+                                   Text="{Binding L.ClipboardSuggestedLinkPrefix}"
+                                   FontSize="12"
+                                   FontWeight="SemiBold"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource Nx.Accent}" />
+                        <TextBlock Grid.Column="2"
+                                   Text="{Binding SuggestedClipboardLink}"
+                                   FontSize="12"
+                                   TextTrimming="CharacterEllipsis"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource Nx.TextSecondary}" />
+                        <Button Grid.Column="4"
+                                Command="{Binding InsertSuggestedClipboardLinkCommand}"
+                                Content="{Binding L.ClipboardInsertLinkButton}"
+                                Padding="10,4"
+                                CornerRadius="6"
+                                FontSize="11.5"
+                                FontWeight="SemiBold"
+                                Background="{DynamicResource Nx.AccentSoft}"
+                                Foreground="{DynamicResource Nx.Accent}" />
+                        <Button Grid.Column="6"
+                                Command="{Binding DismissSuggestedClipboardLinkCommand}"
+                                AutomationProperties.Name="{Binding L.CloseButton}"
+                                Width="24"
+                                Height="24"
+                                Padding="0"
+                                CornerRadius="6"
+                                Background="Transparent"
+                                Foreground="{DynamicResource Nx.TextMuted}">
+                            <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="12" Height="12" />
+                        </Button>
+                    </Grid>
+                </Border>
+
+                <!-- Pending Screenshot Attachment Chip -->
+                <Border IsVisible="{Binding HasPendingAttachment}"
+                        Background="{DynamicResource Nx.Surface}"
+                        BorderBrush="{DynamicResource Nx.Accent}"
+                        BorderThickness="1"
+                        CornerRadius="9"
+                        Padding="10,6">
+                    <Grid ColumnDefinitions="Auto,8,Auto,6,*,8,Auto">
+                        <PathIcon Grid.Column="0"
+                                  Data="{DynamicResource Nx.Icon.Image}"
+                                  Width="14"
+                                  Height="14"
+                                  VerticalAlignment="Center"
+                                  Foreground="{DynamicResource Nx.Accent}" />
+                        <TextBlock Grid.Column="2"
+                                   Text="{Binding L.PendingAttachmentPrefix}"
+                                   FontSize="12"
+                                   FontWeight="SemiBold"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource Nx.Accent}" />
+                        <TextBlock Grid.Column="4"
+                                   Text="{Binding PendingAttachmentLabel}"
+                                   FontSize="12"
+                                   TextTrimming="CharacterEllipsis"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource Nx.TextPrimary}" />
+                        <Button Grid.Column="6"
+                                Command="{Binding ClearPendingAttachmentCommand}"
+                                AutomationProperties.Name="{Binding L.CloseButton}"
+                                Width="24"
+                                Height="24"
+                                Padding="0"
+                                CornerRadius="6"
+                                Background="Transparent"
+                                Foreground="{DynamicResource Nx.TextMuted}">
+                            <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="12" Height="12" />
+                        </Button>
+                    </Grid>
+                </Border>
+
                 <!-- Multiline IME-Safe Composer Input + Send Button -->
-                <Border CornerRadius="14"
-                        BorderThickness="1.5"
-                        Padding="12,6"
+                <Border CornerRadius="8"
+                        BorderThickness="1"
+                        Padding="12,5"
                         Classes.note="{Binding IsInternalNoteMode}">
                     <Border.Styles>
                         <Style Selector="Border">
                             <Setter Property="Background" Value="{DynamicResource Nx.Surface}" />
-                            <Setter Property="BorderBrush" Value="{DynamicResource Nx.BorderStrong}" />
+                            <Setter Property="BorderBrush" Value="{DynamicResource Nx.Border}" />
                         </Style>
                         <Style Selector="Border.note">
                             <Setter Property="Background" Value="{DynamicResource Nx.InternalNoteBackground}" />
@@ -698,11 +704,11 @@
                         <Button Grid.Column="2"
                                 Command="{Binding SendMessageCommand}"
                                 IsEnabled="{Binding CanSendMessage}"
-                                AutomationProperties.Name="Gửi tin nhắn"
+                                AutomationProperties.Name="{Binding L.SendButtonAccessibleName}"
                                 VerticalAlignment="Bottom"
                                 Padding="14,8"
-                                CornerRadius="10"
-                                Background="{DynamicResource Nx.Accent}"
+                                CornerRadius="8"
+                                Background="{DynamicResource Nx.PrimaryButtonBg}"
                                 Foreground="{DynamicResource Nx.TextOnAccent}">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <PathIcon Data="{DynamicResource Nx.Icon.Send}" Width="15" Height="15" />

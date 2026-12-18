@@ -6,97 +6,133 @@
              x:DataType="vm:WorkspaceViewModel"
              Background="{DynamicResource Nx.SidebarBg}">
     <Grid RowDefinitions="Auto,Auto,Auto,*">
-        <!-- Organization Header + Create Channel -->
-        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="16,14,14,10">
-            <StackPanel Spacing="1">
+        <!-- Organization Header -->
+        <Grid Grid.Row="0" Margin="14,12,14,8">
+            <StackPanel Spacing="2">
                 <TextBlock Text="{Binding Account.OrganizationName}"
-                           FontSize="16"
+                           FontSize="15.5"
                            FontWeight="Bold"
                            TextTrimming="CharacterEllipsis"
                            Foreground="{DynamicResource Nx.TextPrimary}" />
-                <TextBlock Text="{Binding Account.DisplayName}"
-                           FontSize="12"
-                           TextTrimming="CharacterEllipsis"
-                           Foreground="{DynamicResource Nx.TextMuted}" />
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Border Width="7"
+                            Height="7"
+                            CornerRadius="999"
+                            VerticalAlignment="Center"
+                            Classes.online="{Binding ShowSelfOnlineStatus}">
+                        <Border.Styles>
+                            <Style Selector="Border">
+                                <Setter Property="Background" Value="{DynamicResource Nx.TextMuted}" />
+                            </Style>
+                            <Style Selector="Border.online">
+                                <Setter Property="Background" Value="{DynamicResource Nx.Online}" />
+                            </Style>
+                        </Border.Styles>
+                    </Border>
+                    <TextBlock Text="{Binding Account.DisplayName}"
+                               FontSize="12"
+                               TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource Nx.TextSecondary}" />
+                    <TextBlock Text="·"
+                               FontSize="12"
+                               Foreground="{DynamicResource Nx.TextMuted}" />
+                    <TextBlock Text="{Binding SelfPresenceText}"
+                               FontSize="11.5"
+                               Foreground="{DynamicResource Nx.TextMuted}" />
+                </StackPanel>
             </StackPanel>
+        </Grid>
 
-            <Button Grid.Column="1"
+        <!-- Search Box + Create Channel (Zalo Desktop Style) -->
+        <Grid Grid.Row="1" ColumnDefinitions="*,8,Auto" Margin="12,0,12,8">
+            <Border Grid.Column="0"
+                    Background="{DynamicResource Nx.Surface}"
+                    BorderBrush="{DynamicResource Nx.Border}"
+                    BorderThickness="1"
+                    CornerRadius="7"
+                    Padding="10,3">
+                <Grid ColumnDefinitions="Auto,*">
+                    <PathIcon Data="{DynamicResource Nx.Icon.Search}"
+                              Width="14"
+                              Height="14"
+                              Margin="0,0,8,0"
+                              VerticalAlignment="Center"
+                              Foreground="{DynamicResource Nx.TextMuted}" />
+                    <TextBox x:Name="SearchInput"
+                             Grid.Column="1"
+                             Text="{Binding SearchQuery, Mode=TwoWay}"
+                             PlaceholderText="{Binding L.SearchPlaceholder}"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             FontSize="12.5"
+                             Padding="0,5"
+                             Foreground="{DynamicResource Nx.TextPrimary}" />
+                </Grid>
+            </Border>
+
+            <Button Grid.Column="2"
                     Command="{Binding OpenCreateChannelCommand}"
-                    AutomationProperties.Name="Tạo kênh mới"
-                    ToolTip.Tip="Tạo kênh mới"
-                    Width="34"
-                    Height="34"
+                    AutomationProperties.Name="{Binding L.CreateChannelTooltip}"
+                    ToolTip.Tip="{Binding L.CreateChannelTooltip}"
+                    Width="32"
+                    Height="32"
                     Padding="0"
-                    CornerRadius="10"
+                    CornerRadius="7"
                     HorizontalContentAlignment="Center"
                     VerticalContentAlignment="Center"
                     Background="{DynamicResource Nx.SurfacePill}"
                     Foreground="{DynamicResource Nx.TextPrimary}">
-                <PathIcon Data="{DynamicResource Nx.Icon.Plus}" Width="16" Height="16" />
+                <PathIcon Data="{DynamicResource Nx.Icon.Plus}" Width="15" Height="15" />
             </Button>
         </Grid>
 
-        <!-- Search Box (Vietnamese diacritic-insensitive) -->
-        <Border Grid.Row="1"
-                Margin="14,0,14,10"
-                Background="{DynamicResource Nx.Surface}"
+        <!-- Zalo-Style Bottom-Underline Filter Tabs -->
+        <Border Grid.Row="2"
                 BorderBrush="{DynamicResource Nx.Border}"
-                BorderThickness="1"
-                CornerRadius="10"
-                Padding="10,4">
-            <Grid ColumnDefinitions="Auto,*">
-                <PathIcon Data="{DynamicResource Nx.Icon.Search}"
-                          Width="15"
-                          Height="15"
-                          Margin="0,0,8,0"
-                          VerticalAlignment="Center"
-                          Foreground="{DynamicResource Nx.TextMuted}" />
-                <TextBox Grid.Column="1"
-                         Text="{Binding SearchQuery, Mode=TwoWay}"
-                         PlaceholderText="Tìm hội thoại, kênh, khách hàng..."
-                         Background="Transparent"
-                         BorderThickness="0"
-                         FontSize="13"
-                         Padding="0,5"
-                         Foreground="{DynamicResource Nx.TextPrimary}" />
-            </Grid>
+                BorderThickness="0,0,0,1"
+                Padding="12,0,12,0">
+            <ScrollViewer HorizontalScrollBarVisibility="Hidden"
+                          VerticalScrollBarVisibility="Disabled">
+                <ItemsControl ItemsSource="{Binding FilterTabs}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" Spacing="10" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:FilterTabItemViewModel">
+                            <Button Command="{Binding SelectCommand}"
+                                    Padding="2,7,2,0"
+                                    CornerRadius="0"
+                                    FontSize="12.5"
+                                    FontWeight="SemiBold"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    Classes.active="{Binding IsSelected}">
+                                <Button.Styles>
+                                    <Style Selector="Button">
+                                        <Setter Property="Foreground" Value="{DynamicResource Nx.TextMuted}" />
+                                    </Style>
+                                    <Style Selector="Button.active">
+                                        <Setter Property="Foreground" Value="{DynamicResource Nx.Accent}" />
+                                    </Style>
+                                </Button.Styles>
+                                <StackPanel Spacing="6">
+                                    <TextBlock Text="{Binding Label}" />
+                                    <Border Height="2"
+                                            CornerRadius="1"
+                                            IsVisible="{Binding IsSelected}"
+                                            Background="{DynamicResource Nx.Accent}" />
+                                    <Border Height="2"
+                                            IsVisible="{Binding !IsSelected}"
+                                            Background="Transparent" />
+                                </StackPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
         </Border>
-
-        <!-- Filter Pills -->
-        <ScrollViewer Grid.Row="2"
-                      HorizontalScrollBarVisibility="Hidden"
-                      VerticalScrollBarVisibility="Disabled"
-                      Margin="14,0,14,10">
-            <ItemsControl ItemsSource="{Binding FilterTabs}">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <StackPanel Orientation="Horizontal" Spacing="6" />
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:FilterTabItemViewModel">
-                        <Button Command="{Binding SelectCommand}"
-                                Padding="11,5"
-                                CornerRadius="999"
-                                FontSize="12"
-                                FontWeight="SemiBold"
-                                Classes.active="{Binding IsSelected}">
-                            <Button.Styles>
-                                <Style Selector="Button">
-                                    <Setter Property="Background" Value="{DynamicResource Nx.SurfacePill}" />
-                                    <Setter Property="Foreground" Value="{DynamicResource Nx.TextSecondary}" />
-                                </Style>
-                                <Style Selector="Button.active">
-                                    <Setter Property="Background" Value="{DynamicResource Nx.Accent}" />
-                                    <Setter Property="Foreground" Value="{DynamicResource Nx.TextOnAccent}" />
-                                </Style>
-                            </Button.Styles>
-                            <TextBlock Text="{Binding Label}" />
-                        </Button>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-        </ScrollViewer>
 
         <!-- Virtualized Conversation List -->
         <ListBox Grid.Row="3"
@@ -105,7 +141,7 @@
                  SelectionMode="Single"
                  Background="Transparent"
                  BorderThickness="0"
-                 Padding="8,0,8,10"
+                 Padding="6,6,6,8"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled">
             <ListBox.ItemsPanel>
                 <ItemsPanelTemplate>
@@ -116,7 +152,7 @@
                 <Style Selector="ListBoxItem">
                     <Setter Property="Padding" Value="0" />
                     <Setter Property="Margin" Value="0,1" />
-                    <Setter Property="CornerRadius" Value="12" />
+                    <Setter Property="CornerRadius" Value="7" />
                     <Setter Property="Background" Value="Transparent" />
                 </Style>
                 <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter">
@@ -128,7 +164,7 @@
             </ListBox.Styles>
             <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="vm:ConversationListItemViewModel">
-                    <Border Padding="10,9" CornerRadius="12">
+                    <Border Padding="10,9" CornerRadius="7">
                         <Grid ColumnDefinitions="Auto,10,*">
                             <controls:AvatarBadgeControl Grid.Column="0"
                                                          Initials="{Binding AvatarInitials}"
@@ -193,7 +229,7 @@
                                                VerticalAlignment="Center"
                                                IsVisible="{Binding HasDraft}"
                                                Foreground="{DynamicResource Nx.Danger}">
-                                        <Run Text="[Nháp] " FontWeight="SemiBold" />
+                                        <Run Text="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.DraftBadgePrefix}" FontWeight="SemiBold" />
                                         <Run Text="{Binding DraftPreviewText}" Foreground="{DynamicResource Nx.TextMuted}" />
                                     </TextBlock>
 

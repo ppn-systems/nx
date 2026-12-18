@@ -8,7 +8,7 @@
 [JsonSerializable(typeof(PresignUploadRequest))]
 [JsonSerializable(typeof(PresignUploadResponse))]
 [JsonSerializable(typeof(DiscoveryDocument))]
-internal sealed partial class NxSidecarJsonContext : JsonSerializerContext;
+internal sealed partial class SidecarJsonContext : JsonSerializerContext;
 ```
 
 - Register the context first in `TypeInfoResolverChain`. Set `JsonSerializerIsReflectionEnabledByDefault=false` in the sidecar `.csproj`, so a forgotten type fails loudly instead of falling back to reflection.

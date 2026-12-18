@@ -17,7 +17,7 @@ namespace Nx.Android;
     Theme = "@style/Theme.AppCompat.Light.NoActionBar",
     MainLauncher = true,
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.UiMode)]
-public sealed class MainActivity : AvaloniaMainActivity<NxApplication>
+public sealed class MainActivity : AvaloniaMainActivity<ShellApplication>
 {
     /// <inheritdoc />
     protected override AppBuilder CustomizeAppBuilder(AppBuilder builder)

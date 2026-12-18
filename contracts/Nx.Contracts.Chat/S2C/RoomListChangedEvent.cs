@@ -25,13 +25,13 @@ public sealed partial class RoomListChangedEvent : PacketBase<RoomListChangedEve
 
     /// <summary>Kind of room-list or read-state change.</summary>
     [SerializeOrder(1)]
-    public RoomListChangeKindWire ChangeKind { get; set; } = RoomListChangeKindWire.Joined;
+    public RoomListChangeKind ChangeKind { get; set; } = RoomListChangeKind.Joined;
 
-    /// <summary>Updated read sequence when <see cref="ChangeKind"/> is <see cref="RoomListChangeKindWire.ReadStateUpdated"/>.</summary>
+    /// <summary>Updated read sequence when <see cref="ChangeKind"/> is <see cref="RoomListChangeKind.ReadStateUpdated"/>.</summary>
     [SerializeOrder(2)]
     public long LastReadSeq { get; set; }
 
-    /// <summary>Updated direct mention count when <see cref="ChangeKind"/> is <see cref="RoomListChangeKindWire.ReadStateUpdated"/>.</summary>
+    /// <summary>Updated direct mention count when <see cref="ChangeKind"/> is <see cref="RoomListChangeKind.ReadStateUpdated"/>.</summary>
     [SerializeOrder(3)]
     public int MentionCount { get; set; }
 

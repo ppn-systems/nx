@@ -2,6 +2,8 @@
 
     <ItemGroup>
         <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+        <PackageReference Include="Nalix.Codec" />
+        <PackageReference Include="Nalix.Environment" />
     </ItemGroup>
 
     <ItemGroup>

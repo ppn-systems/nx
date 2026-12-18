@@ -2,11 +2,10 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
-using System.Security.Cryptography;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -18,8 +17,7 @@ using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
 using Nalix.Codec.Extensions;
 using Nalix.Codec.Pooling;
-using Nx.Abstractions.Identifiers;
-using Nx.Abstractions.Registry;
+using Nalix.Codec.Security.Hashing;
 using Nx.Application.Identity;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
@@ -28,8 +26,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Handlers.Security;
 using Nx.Host.Configuration;
-using Nx.Infrastructure.Oidc;
-using Nx.Infrastructure.Registry;
+using Nx.Server.TestDoubles;
 using Nx.Socket.Identity;
 using Nx.Socket.Session;
 using Xunit;
@@ -45,9 +42,9 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
     private const ushort FaultTriggerOpCode = 0xF104;
 
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 17, 12, 0, 0, TimeSpan.Zero));
-    private readonly TestIdentityStore _store = new();
+    private readonly InMemoryIdentityStore _store = new();
     private string _tempDir = string.Empty;
-    private NxHostRuntime? _runtime;
+    private HostRuntime? _runtime;
     private Uri _wsUri = new("ws://127.0.0.1:57310/ws/");
     private string _serverPublicKeyHex = string.Empty;
 
@@ -73,37 +70,23 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
         await _store.UpsertOrganizationAsync(new OrganizationRecord
         {
             Id = _orgId,
-            RegistryOrganizationId = "reg-ws-org",
             Slug = "ws-org",
             Name = "WS Org",
             Status = OrganizationStatus.Active,
-            AllowedGoogleDomains = ["ws.vn"],
             CreatedAt = now,
         }).ConfigureAwait(false);
+
+        await _store.EnsureSystemRolesSeededAsync(
+            _orgId,
+            SystemRoleCatalog.CreateSystemRoles(_orgId, now)).ConfigureAwait(false);
 
         await this.SeedMemberAsync(_memberId, "member@ws.vn", "Member", OrganizationRole.Member, now).ConfigureAwait(false);
         await this.SeedMemberAsync(_guestId, "guest@ws.vn", "Guest", OrganizationRole.Guest, now).ConfigureAwait(false);
         await this.SeedMemberAsync(_adminId, "admin@ws.vn", "Admin", OrganizationRole.Admin, now).ConfigureAwait(false);
 
-        InMemoryTenantRegistry registry = new("Development", _time);
-        registry.RegisterOrganization(new RegistryOrganization
-        {
-            RegistryOrganizationId = "reg-ws-org",
-            Status = RegistryOrganizationStatus.Registered,
-            DisplayName = "WS Org",
-            Mode = RegistryDeploymentMode.Saas,
-            Entitlements = new RegistryEntitlements(100, true, 365),
-            IssuedAt = now,
-        });
-        RegisterMember(registry, "sub-member");
-        RegisterMember(registry, "sub-guest");
-        RegisterMember(registry, "sub-admin");
+        ConnectionAuthThrottle authThrottle = new();
 
-        CachingTenantRegistryDecorator cachingRegistry = new(registry, _time);
-        ConnectionNonceStore nonceStore = new(_time);
-        SandboxOidcVerifier oidc = new("Development");
-
-        NxHostOptions options = new()
+        HostOptions options = new()
         {
             EnvironmentName = "Development",
             WebSocketHost = "127.0.0.1",
@@ -111,7 +94,6 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
             WebSocketPath = "/ws/",
             CertificatePath = Path.Combine(_tempDir, "host.cert"),
             MaxConnections = 128,
-            ServerId = "srv-ws-1",
         };
 
         ILogger logger = NullLogger.Instance;
@@ -120,17 +102,16 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
             logger,
             realtime =>
             {
+                TestPbkdf2Config.EnsureFastIterations();
+                OrganizationRbacService rbac = new(_store, realtime, _time);
                 IdentitySessionService service = new(
                     _store,
-                    oidc,
-                    cachingRegistry,
-                    nonceStore,
+                    authThrottle,
+                    rbac,
                     realtime,
-                    new UuidV7IdGenerator(),
                     _time,
-                    NullLogger<IdentitySessionService>.Instance,
-                    "srv-ws-1");
-                return (service, nonceStore.ClearConnection);
+                    NullLogger<IdentitySessionService>.Instance);
+                return (service, rbac, authThrottle.ClearConnection);
             },
             b => _ = b.MapHandlers(static () => new TestProtectedHandlers()));
 
@@ -165,7 +146,7 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
         Guid deviceId = Guid.NewGuid();
         string sessionToken;
 
-        NxSocketSession session1 = this.CreateClient();
+        SocketSession session1 = this.CreateClient();
         try
         {
             WireHelloOutcome hello = await session1.ConnectAndNegotiateAsync().ConfigureAwait(true);
@@ -181,19 +162,14 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
                     .ConfigureAwait(true);
             }).ConfigureAwait(true);
 
-            BeginSignInOutcome begin = await session1.BeginOidcSignInAsync(OidcProvider.Google).ConfigureAwait(true);
-            Assert.True(begin.IsOk);
-
-            CompleteSignInOutcome complete = await session1.CompleteOidcSignInAsync(
-                OidcProvider.Google,
-                $"sandbox|google|sub-member|member@ws.vn|Member|{begin.Nonce}",
-                string.Empty,
-                string.Empty,
-                string.Empty,
+            SignInWithPasswordOutcome complete = await session1.SignInWithPasswordAsync(
+                "ws-org",
+                "member@ws.vn",
+                "Test-Password-123!",
                 deviceId,
                 "Desktop").ConfigureAwait(true);
 
-            Assert.True(complete.IsOk);
+            Assert.Equal(OpStatus.Ok, complete.Status);
             Assert.True(session1.IsAuthenticated);
             Assert.Equal(_orgId.Value, complete.OrganizationId);
             Assert.Equal(_memberId.Value, complete.MemberId);
@@ -205,7 +181,7 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
         }
 
         // Reconnect on fresh WebSocket, run WireHello, then AuthenticateSession -> rotates token and unlocks handlers.
-        NxSocketSession session2 = this.CreateClient();
+        SocketSession session2 = this.CreateClient();
         try
         {
             Assert.True((await session2.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
@@ -249,47 +225,41 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task AdminRevokeDeviceSession_SendsSessionRevokedPushAndDisconnectsTarget()
     {
-        NxSocketSession target = this.CreateClient();
-        NxSocketSession admin = this.CreateClient();
+        SocketSession target = this.CreateClient();
+        SocketSession admin = this.CreateClient();
         try
         {
             Assert.True((await target.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
-            BeginSignInOutcome targetBegin = await target.BeginOidcSignInAsync(OidcProvider.Google).ConfigureAwait(true);
-            CompleteSignInOutcome targetComplete = await target.CompleteOidcSignInAsync(
-                OidcProvider.Google,
-                $"sandbox|google|sub-member|member@ws.vn|Member|{targetBegin.Nonce}",
-                string.Empty,
-                string.Empty,
-                string.Empty,
+            SignInWithPasswordOutcome targetComplete = await target.SignInWithPasswordAsync(
+                "ws-org",
+                "member@ws.vn",
+                "Test-Password-123!",
                 Guid.NewGuid(),
                 "Target").ConfigureAwait(true);
-            Assert.True(targetComplete.IsOk);
+            Assert.Equal(OpStatus.Ok, targetComplete.Status);
 
-            TaskCompletionSource<(Guid SessionId, SessionRevokeReasonWire Reason)> revokedTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            TaskCompletionSource<(Guid SessionId, SessionRevokeReason Reason)> revokedTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
             using IDisposable sub = target.Subscribe<SessionRevoked>(pkt => _ = revokedTcs.TrySetResult((pkt.DeviceSessionId, pkt.Reason)));
 
             Assert.True((await admin.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
-            BeginSignInOutcome adminBegin = await admin.BeginOidcSignInAsync(OidcProvider.Google).ConfigureAwait(true);
-            CompleteSignInOutcome adminComplete = await admin.CompleteOidcSignInAsync(
-                OidcProvider.Google,
-                $"sandbox|google|sub-admin|admin@ws.vn|Admin|{adminBegin.Nonce}",
-                string.Empty,
-                string.Empty,
-                string.Empty,
+            SignInWithPasswordOutcome adminComplete = await admin.SignInWithPasswordAsync(
+                "ws-org",
+                "admin@ws.vn",
+                "Test-Password-123!",
                 Guid.NewGuid(),
                 "Admin").ConfigureAwait(true);
-            Assert.True(adminComplete.IsOk);
+            Assert.Equal(OpStatus.Ok, adminComplete.Status);
 
             OpStatus revokeStatus = await admin
                 .RevokeDeviceSessionAsync(targetComplete.MemberId, targetComplete.DeviceSessionId)
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, revokeStatus);
 
-            (Guid pushedSessionId, SessionRevokeReasonWire pushedReason) = await revokedTcs.Task
+            (Guid pushedSessionId, SessionRevokeReason pushedReason) = await revokedTcs.Task
                 .WaitAsync(TimeSpan.FromSeconds(5))
                 .ConfigureAwait(true);
             Assert.Equal(targetComplete.DeviceSessionId, pushedSessionId);
-            Assert.Equal(SessionRevokeReasonWire.AdminRevoked, pushedReason);
+            Assert.Equal(SessionRevokeReason.AdminRevoked, pushedReason);
         }
         finally
         {
@@ -298,8 +268,8 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
         }
     }
 
-    private NxSocketSession CreateClient()
-        => new(new NxSocketOptions
+    private SocketSession CreateClient()
+        => new(new SocketSessionOptions
         {
             WebSocketUri = _wsUri,
             ServerPublicKeyHex = _serverPublicKeyHex,
@@ -313,7 +283,28 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
         string displayName,
         OrganizationRole role,
         DateTimeOffset now)
-        => await _store.CreateInvitedMemberAsync(
+    {
+        string roleSlug = role switch
+        {
+            OrganizationRole.Owner => SystemRoleCatalog.OwnerSlug,
+            OrganizationRole.Admin => SystemRoleCatalog.AdminSlug,
+            OrganizationRole.Member => SystemRoleCatalog.MemberSlug,
+            OrganizationRole.Guest => SystemRoleCatalog.GuestSlug,
+            _ => SystemRoleCatalog.GuestSlug,
+        };
+        IReadOnlyList<OrganizationRoleDefinition> roles = await _store.ListOrganizationRolesAsync(_orgId).ConfigureAwait(false);
+        RoleId roleId = default;
+        for (int i = 0; i < roles.Count; i++)
+        {
+            if (string.Equals(roles[i].Slug, roleSlug, StringComparison.Ordinal))
+            {
+                roleId = roles[i].Id;
+                break;
+            }
+        }
+
+        string passwordHash = Pbkdf2.Encoded.Hash("Test-Password-123!");
+        await _store.CreateProvisionedMemberAsync(
             _orgId,
             new MemberRecord
             {
@@ -322,28 +313,21 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
                 DisplayName = displayName,
                 EmailNormalized = email,
                 Role = role,
-                Status = MemberStatus.Invited,
+                Status = MemberStatus.Active,
+                PasswordHash = passwordHash,
                 CreatedAt = now,
             },
-            new AccountInviteRecord
+            [new MemberRoleAssignment(roleId, null)],
+            new AuditLogEntry
             {
                 OrganizationId = _orgId,
-                Id = InviteId.NewVersion7(),
-                MemberId = memberId,
-                EmailNormalized = email,
-                TokenHash = SHA256.HashData(Encoding.UTF8.GetBytes(email)),
-                ExpiresAt = now.AddDays(7),
-                CreatedBy = memberId,
+                Id = Guid.CreateVersion7(),
+                ActorMemberId = memberId,
+                TargetMemberId = memberId,
+                Action = AuditActionKind.MemberProvisioned,
                 CreatedAt = now,
             }).ConfigureAwait(false);
-
-    private static void RegisterMember(InMemoryTenantRegistry registry, string subject)
-        => registry.RegisterAccount("reg-ws-org", "google", subject, new RegistryAccount
-        {
-            RegistryAccountId = subject,
-            Status = RegistryAccountStatus.Registered,
-            IssuedAt = DateTimeOffset.UtcNow,
-        });
+    }
 
     private static ushort AllocateFreeTcpPort()
     {
@@ -398,7 +382,7 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
         [PacketOpcode(ProtectedRoomOpCode)]
         [PacketPermission(PermissionLevel.USER)]
         [PacketEncryption(true)]
-        [NxRequire(NxPermissionKind.RoomPost)]
+        [RequirePermission(Permissions.ChatMessagePost)]
         public static ValueTask HandleEchoAsync(IPacketContext<TestRoomEchoRequest> context)
         {
             ArgumentNullException.ThrowIfNull(context);
@@ -422,7 +406,7 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
         [PacketOpcode(ProtectedAdminOpCode)]
         [PacketPermission(PermissionLevel.USER)]
         [PacketEncryption(true)]
-        [NxRequire(NxPermissionKind.MemberManage)]
+        [RequirePermission(Permissions.OrganizationMemberCreate)]
         public static ValueTask HandleAdminOnlyAsync(IPacketContext<TestAdminOnlyRequest> context)
         {
             ArgumentNullException.ThrowIfNull(context);

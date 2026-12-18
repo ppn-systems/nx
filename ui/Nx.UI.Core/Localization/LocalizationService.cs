@@ -1,0 +1,79 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
+using System.Resources;
+using Nx.UI.Core.Platform;
+
+namespace Nx.UI.Core.Localization;
+
+/// <summary>
+/// <c>.resx</c>-backed localization service supporting live switching between Vietnamese (<c>vi-VN</c>) and English (<c>en-US</c>).
+/// Native AOT and trimming safe via <see cref="ResourceManager"/>.
+/// </summary>
+public sealed partial class LocalizationService : INotifyPropertyChanged
+{
+    private static readonly CultureInfo s_viCulture = CultureInfo.GetCultureInfo("vi-VN");
+    private static readonly CultureInfo s_enCulture = CultureInfo.GetCultureInfo("en-US");
+
+    private readonly ResourceManager _resources = new(
+        "Nx.UI.Core.Resources.Strings",
+        typeof(LocalizationService).Assembly);
+
+    private AppLocale _locale = AppLocale.Vietnamese;
+
+    /// <summary>Raised whenever <see cref="Locale"/> changes.</summary>
+    public event Action? LocaleChanged;
+
+    /// <inheritdoc />
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    /// <summary>Gets or sets the active UI locale.</summary>
+    public AppLocale Locale
+    {
+        get => _locale;
+        set
+        {
+            if (_locale == value)
+            {
+                return;
+            }
+
+            _locale = value;
+            this.PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
+            this.LocaleChanged?.Invoke();
+        }
+    }
+
+    /// <summary>Gets the active <see cref="CultureInfo"/>.</summary>
+    public CultureInfo ActiveCulture => _locale == AppLocale.Vietnamese ? s_viCulture : s_enCulture;
+
+    /// <summary>Toggles between Vietnamese and English.</summary>
+    public void ToggleLocale()
+        => this.Locale = _locale == AppLocale.Vietnamese ? AppLocale.English : AppLocale.Vietnamese;
+
+    /// <summary>Reads a localized string by <paramref name="key"/> from <c>Strings.resx</c>.</summary>
+    [SuppressMessage("Naming", "CA1716:Identifiers should not match keywords", Justification = "Matches localized string lookup convention used across ViewModels.")]
+    public string Get(string key)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        return _resources.GetString(key, this.ActiveCulture) ?? key;
+    }
+
+    /// <summary>Formats a localized template string by <paramref name="key"/> from <c>Strings.resx</c>.</summary>
+    public string Format(string key, params object?[] args)
+        => string.Format(this.ActiveCulture, this.Get(key), args);
+
+    /// <summary>Formats <paramref name="count"/> new messages pill label.</summary>
+    public string FormatNewMessagesPill(int count)
+        => this.Format("NewMessagesPillFormat", count);
+
+    /// <summary>Formats member count subtitle.</summary>
+    public string FormatMemberCount(int count)
+        => count == 1
+            ? this.Format("MemberCountSingularFormat", count)
+            : this.Format("MemberCountFormat", count);
+}

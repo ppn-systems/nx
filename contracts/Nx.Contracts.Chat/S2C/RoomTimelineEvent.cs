@@ -29,7 +29,7 @@ public sealed partial class RoomTimelineEvent : PacketBase<RoomTimelineEvent>, I
 
     /// <summary>Timeline event kind.</summary>
     [SerializeOrder(2)]
-    public RoomTimelineEventKindWire Kind { get; set; } = RoomTimelineEventKindWire.MessageCreated;
+    public RoomTimelineEventKind Kind { get; set; } = RoomTimelineEventKind.MessageCreated;
 
     /// <summary>Full current message snapshot for this event.</summary>
     [SerializeOrder(3)]

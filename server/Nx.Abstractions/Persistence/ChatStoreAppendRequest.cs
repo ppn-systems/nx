@@ -3,13 +3,13 @@
 
 using System;
 using System.Collections.Generic;
-using Nx.Domain.Chat;
+using Nx.Contracts.Chat;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Abstractions.Persistence;
 
 /// <summary>
-/// Input parameters for <see cref="IChatStore.AppendMessageAsync"/>.
+/// Input parameters for <see cref="IRoomTimelineStore.AppendMessageAsync"/>.
 /// </summary>
 public sealed record ChatStoreAppendRequest
 {

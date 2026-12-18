@@ -10,6 +10,9 @@
         <PackageReference Include="Dapper.AOT" />
         <PackageReference Include="Microsoft.Extensions.Caching.Memory" />
         <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+        <PackageReference Include="Nalix.Abstractions" />
+        <PackageReference Include="Nalix.Codec" />
+        <PackageReference Include="Nalix.Environment" />
         <PackageReference Include="Npgsql" />
     </ItemGroup>
 

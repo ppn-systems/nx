@@ -50,9 +50,9 @@ public sealed partial class AuthenticateSessionReply : PacketBase<AuthenticateSe
 
     /// <summary>Member organization role.</summary>
     [SerializeOrder(7)]
-    public OrganizationRoleWire Role { get; set; }
+    public OrganizationRole Role { get; set; }
 
     /// <summary>Member organization capability flags.</summary>
     [SerializeOrder(8)]
-    public OrganizationCapabilitiesWire Capabilities { get; set; }
+    public OrganizationCapabilities Capabilities { get; set; }
 }

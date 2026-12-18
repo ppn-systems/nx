@@ -1,0 +1,60 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Domain.Chat;
+using Nx.Domain.Identifiers;
+
+namespace Nx.Abstractions.Persistence;
+
+/// <summary>
+/// Segregated persistence port for room messages, monotonic read cursors, and delta/history queries.
+/// </summary>
+public interface IRoomTimelineStore
+{
+    /// <summary>
+    /// Atomically checks idempotency, allocates the next gapless <c>room_seq</c>, inserts the message + mentions +
+    /// privacy-preserving <c>notification_outbox</c> rows, and commits.
+    /// </summary>
+    Task<ChatStoreAppendResult> AppendMessageAsync(
+        OrganizationId organizationId,
+        ChatStoreAppendRequest request,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Monotonically advances <c>last_read_seq</c> clamped to <c>room.last_seq</c> and recomputes <c>mention_count</c>.
+    /// </summary>
+    Task<(long LastReadSeq, int MentionCount)?> MarkRoomReadAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId memberId,
+        long upToRoomSeq,
+        CancellationToken ct = default);
+
+    /// <summary>Loads authoritative room summaries and capped unread counts for <paramref name="memberId"/>.</summary>
+    Task<IReadOnlyList<RoomSummaryRecord>> SyncRoomsAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Returns state-based delta messages (<c>mod_seq &gt; sinceModSeq</c>) up to <paramref name="limit"/>,
+    /// or the newest page with <c>Limited = true</c> when more than <paramref name="limit"/> changes exist.
+    /// </summary>
+    Task<(long HeadSeq, bool Limited, IReadOnlyList<MessageRecord> Messages)> SyncRoomDeltaAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        long sinceModSeq,
+        int limit,
+        CancellationToken ct = default);
+
+    /// <summary>Returns an older keyset page of messages strictly before <paramref name="beforeRoomSeq"/> in ascending sequence order.</summary>
+    Task<(bool HasMore, IReadOnlyList<MessageRecord> Messages)> GetRoomHistoryBeforeAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        long beforeRoomSeq,
+        int limit,
+        CancellationToken ct = default);
+}

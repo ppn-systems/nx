@@ -33,13 +33,9 @@ GRANT EXECUTE ON FUNCTION nx_unaccent(text) TO nx_app;
 
 CREATE TABLE IF NOT EXISTS organization (
     id                      uuid PRIMARY KEY,
-    registry_organization_id text NOT NULL UNIQUE,
     slug                    text NOT NULL UNIQUE,
     name                    text NOT NULL,
     status                  smallint NOT NULL,
-    allowed_google_domains  text[] NOT NULL DEFAULT '{}',
-    allowed_entra_tenants   text[] NOT NULL DEFAULT '{}',
-    allow_consumer_google   boolean NOT NULL DEFAULT false,
     home_websocket_url      text,
     created_at              timestamptz NOT NULL DEFAULT now()
 );
@@ -62,36 +58,6 @@ CREATE TABLE IF NOT EXISTS member (
 
 CREATE INDEX IF NOT EXISTS ix_member_name_trgm ON member USING gin (name_search gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS ix_member_org ON member (organization_id, status);
-
-CREATE TABLE IF NOT EXISTS external_identity (
-    provider            smallint NOT NULL,
-    issuer_key          text NOT NULL,
-    subject             text NOT NULL,
-    organization_id     uuid NOT NULL,
-    member_id           uuid NOT NULL,
-    bound_at            timestamptz NOT NULL DEFAULT now(),
-    last_seen_at        timestamptz NOT NULL DEFAULT now(),
-    PRIMARY KEY (provider, issuer_key, subject),
-    FOREIGN KEY (organization_id, member_id) REFERENCES member (organization_id, id)
-);
-
-CREATE TABLE IF NOT EXISTS account_invite (
-    organization_id     uuid NOT NULL,
-    id                  uuid NOT NULL,
-    member_id           uuid NOT NULL,
-    email_normalized    text NOT NULL,
-    token_hash          bytea NOT NULL,
-    expires_at          timestamptz NOT NULL,
-    consumed_at         timestamptz,
-    created_by          uuid NOT NULL,
-    created_at          timestamptz NOT NULL DEFAULT now(),
-    PRIMARY KEY (organization_id, id),
-    FOREIGN KEY (organization_id, member_id) REFERENCES member (organization_id, id)
-);
-
-CREATE UNIQUE INDEX IF NOT EXISTS ux_account_invite_pending_email
-    ON account_invite (organization_id, email_normalized)
-    WHERE consumed_at IS NULL;
 
 CREATE TABLE IF NOT EXISTS device_session (
     organization_id     uuid NOT NULL,
@@ -154,14 +120,6 @@ CREATE POLICY nx_member_org_isolation ON member
     USING (organization_id = current_setting('nx.organization_id')::uuid)
     WITH CHECK (organization_id = current_setting('nx.organization_id')::uuid);
 
-ALTER TABLE account_invite ENABLE ROW LEVEL SECURITY;
-ALTER TABLE account_invite FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS nx_account_invite_org_isolation ON account_invite;
-CREATE POLICY nx_account_invite_org_isolation ON account_invite
-    FOR ALL TO PUBLIC
-    USING (organization_id = current_setting('nx.organization_id')::uuid)
-    WITH CHECK (organization_id = current_setting('nx.organization_id')::uuid);
-
 ALTER TABLE device_session ENABLE ROW LEVEL SECURITY;
 ALTER TABLE device_session FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS nx_device_session_org_isolation ON device_session;
@@ -178,5 +136,5 @@ CREATE POLICY nx_audit_log_org_isolation ON audit_log
     USING (organization_id = current_setting('nx.organization_id')::uuid)
     WITH CHECK (organization_id = current_setting('nx.organization_id')::uuid);
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON organization, external_identity, device_session_token_lookup, member, account_invite, device_session TO nx_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON organization, device_session_token_lookup, member, device_session TO nx_app;
 GRANT SELECT, INSERT ON audit_log TO nx_app;

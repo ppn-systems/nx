@@ -33,7 +33,8 @@ public static class ComposerKeyboardBehavior
         TextBox textBox,
         KeyEventArgs e,
         ICommand? sendCommand,
-        ICommand? escapeCommand)
+        ICommand? escapeCommand,
+        bool sendOnEnter = true)
     {
         ArgumentNullException.ThrowIfNull(textBox);
         ArgumentNullException.ThrowIfNull(e);
@@ -50,7 +51,11 @@ public static class ComposerKeyboardBehavior
             return;
         }
 
-        if (e.Key == Key.Enter && !e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+        bool shouldSend = sendOnEnter
+            ? e.Key == Key.Enter && !e.KeyModifiers.HasFlag(KeyModifiers.Shift)
+            : e.Key == Key.Enter && (e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Meta));
+
+        if (shouldSend)
         {
             if (sendCommand is not null && sendCommand.CanExecute(null))
             {

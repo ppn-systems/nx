@@ -113,7 +113,7 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
     [ObservableProperty]
     public partial string TimestampText { get; set; }
 
-    /// <summary>Sender prefix on preview (<c>Bạn: </c>, <c>Minh Anh: </c>).</summary>
+    /// <summary>Sender prefix on preview (<c>You: </c>, <c>Alice: </c>).</summary>
     [ObservableProperty]
     public partial string PreviewPrefix { get; set; }
 
@@ -152,4 +152,22 @@ public sealed partial class ConversationListItemViewModel : ObservableObject
     /// <summary>Whether this conversation is currently selected.</summary>
     [ObservableProperty]
     public partial bool IsSelected { get; set; }
+
+    internal void UpdateInPlace(
+        string timestampText,
+        string previewPrefix,
+        string previewText,
+        string draftPreviewText,
+        int unreadCount,
+        int mentionCount,
+        bool isSelected)
+    {
+        this.TimestampText = timestampText;
+        this.PreviewPrefix = previewPrefix;
+        this.PreviewText = previewText;
+        this.DraftPreviewText = draftPreviewText;
+        this.UnreadCount = unreadCount;
+        this.MentionCount = mentionCount;
+        this.IsSelected = isSelected;
+    }
 }

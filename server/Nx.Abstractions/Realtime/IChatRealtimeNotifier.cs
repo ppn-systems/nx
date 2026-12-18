@@ -1,0 +1,38 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Contracts.Chat;
+using Nx.Domain.Chat;
+using Nx.Domain.Identifiers;
+
+namespace Nx.Abstractions.Realtime;
+
+/// <summary>
+/// Segregated realtime port publishing committed message events and room-list/read-state changes.
+/// </summary>
+public interface IChatRealtimeNotifier
+{
+    /// <summary>
+    /// Enqueues a committed message timeline event on the room's single-writer queue for ordered fan-out.
+    /// </summary>
+    Task PublishRoomMessageCreatedAsync(
+        OrganizationId organizationId,
+        MessageRecord message,
+        ulong? excludeConnectionKey = null,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Pushes a room-list or read-state change to all live connections of <paramref name="memberId"/> in <paramref name="organizationId"/>.
+    /// </summary>
+    Task PublishRoomListChangedAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        RoomId roomId,
+        RoomListChangeKind changeKind,
+        long lastReadSeq = 0,
+        int mentionCount = 0,
+        int metadataVersion = 0,
+        CancellationToken ct = default);
+}

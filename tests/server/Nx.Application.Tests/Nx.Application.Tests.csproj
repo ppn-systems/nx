@@ -8,6 +8,8 @@
         <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
         <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
         <PackageReference Include="Microsoft.NET.Test.Sdk" />
+        <PackageReference Include="Nalix.Codec" />
+        <PackageReference Include="Nalix.Environment" />
         <PackageReference Include="Npgsql" />
         <PackageReference Include="NSubstitute" />
         <PackageReference Include="Testcontainers.PostgreSql" />
@@ -21,6 +23,7 @@
         <ProjectReference Include="..\..\..\server\Nx.Application\Nx.Application.csproj" />
         <ProjectReference Include="..\..\..\server\Nx.Domain\Nx.Domain.csproj" />
         <ProjectReference Include="..\..\..\server\Nx.Infrastructure\Nx.Infrastructure.csproj" />
+        <ProjectReference Include="..\Nx.Server.TestDoubles\Nx.Server.TestDoubles.csproj" />
     </ItemGroup>
 
 </Project>

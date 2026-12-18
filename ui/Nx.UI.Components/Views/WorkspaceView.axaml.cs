@@ -3,7 +3,12 @@
 
 using System;
 using System.ComponentModel;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Nx.UI.Components.Behaviors;
+using Nx.UI.ViewModels.Settings;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
 
@@ -16,6 +21,7 @@ public sealed partial class WorkspaceView : UserControl
 {
     private const double CompactBreakpointWidth = 780.0;
     private AppShellViewModel? _shell;
+    private SettingsViewModel? _settings;
     private WorkspaceViewModel? _workspace;
 
     /// <summary>Initializes a new <see cref="WorkspaceView"/>.</summary>
@@ -23,18 +29,89 @@ public sealed partial class WorkspaceView : UserControl
     {
         this.InitializeComponent();
         this.DataContextChanged += this.OnDataContextChanged;
+        this.DetachedFromVisualTree += this.OnDetachedFromVisualTree;
         this.SizeChanged += this.OnSizeChanged;
+        this.AddHandler(KeyDownEvent, this.OnWorkspaceKeyDown, RoutingStrategies.Tunnel);
     }
 
     private void OnDataContextChanged(object? sender, EventArgs e)
     {
         _shell?.PropertyChanged -= this.OnShellPropertyChanged;
+        _settings?.PropertyChanged -= this.OnSettingsPropertyChanged;
 
         _shell = this.DataContext as AppShellViewModel;
         _shell?.PropertyChanged += this.OnShellPropertyChanged;
 
+        _settings = _shell?.Settings;
+        _settings?.PropertyChanged += this.OnSettingsPropertyChanged;
+
         this.HookWorkspace(_shell?.ActiveWorkspace);
         this.UpdateResponsiveLayout();
+    }
+
+    private void OnDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        _shell?.PropertyChanged -= this.OnShellPropertyChanged;
+        _settings?.PropertyChanged -= this.OnSettingsPropertyChanged;
+        _workspace?.PropertyChanged -= this.OnWorkspacePropertyChanged;
+    }
+
+    private void OnSettingsPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (string.Equals(e.PropertyName, nameof(SettingsViewModel.IsOpen), StringComparison.Ordinal)
+            && _settings?.IsOpen == true)
+        {
+            this.SettingsGearButton.Flyout?.Hide();
+        }
+    }
+
+    private void OnWorkspaceKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (_shell is null
+            || _settings is null
+            || _settings.IsOpen
+            || _shell.IsWorkspaceLocked
+            || _shell.IsShowingChooseServer)
+        {
+            return;
+        }
+
+        if (ShortcutKeyMatcher.IsMatch(
+            e,
+            _settings.QuickSearchCtrl,
+            _settings.QuickSearchAlt,
+            _settings.QuickSearchShift,
+            _settings.QuickSearchKey))
+        {
+            TextBox? searchInput = this.ListPaneHost.FindControl<ConversationListView>("ConversationListControl")?
+                .FindControl<TextBox>("SearchInput");
+            _ = searchInput?.Focus();
+            e.Handled = true;
+            return;
+        }
+
+        if (ShortcutKeyMatcher.IsMatch(
+            e,
+            _settings.CaptureWindowCtrl,
+            _settings.CaptureWindowAlt,
+            _settings.CaptureWindowShift,
+            _settings.CaptureWindowKey))
+        {
+            _ = _shell.CaptureScreenCommand.ExecuteAsync(true);
+            e.Handled = true;
+            return;
+        }
+
+        if (ShortcutKeyMatcher.IsMatch(
+            e,
+            _settings.CaptureCleanCtrl,
+            _settings.CaptureCleanAlt,
+            _settings.CaptureCleanShift,
+            _settings.CaptureCleanKey))
+        {
+            _ = _shell.CaptureScreenCommand.ExecuteAsync(false);
+            e.Handled = true;
+        }
     }
 
     private void OnShellPropertyChanged(object? sender, PropertyChangedEventArgs e)

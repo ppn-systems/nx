@@ -1,0 +1,155 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.IO;
+using System.Security;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.UI.Core.Abstractions;
+
+namespace Nx.Shell.Platform;
+
+/// <summary>
+/// Cross-platform <see cref="IStartupRegistrationService"/> managing user-level autostart entries.
+/// </summary>
+public sealed class DesktopStartupRegistrationService : IStartupRegistrationService
+{
+    private readonly string _entryPath;
+    private readonly string _executablePath;
+
+    /// <summary>Initializes a new <see cref="DesktopStartupRegistrationService"/>.</summary>
+    public DesktopStartupRegistrationService(string? executablePath = null, string? startupDirectoryOverride = null)
+    {
+        _executablePath = string.IsNullOrWhiteSpace(executablePath)
+            ? (Environment.ProcessPath ?? string.Empty)
+            : executablePath;
+
+        string dir = ResolveStartupDirectory(startupDirectoryOverride);
+        string fileName = ResolveEntryFileName();
+        _entryPath = Path.Combine(dir, fileName);
+    }
+
+    /// <summary>Resolved startup registration file path.</summary>
+    public string EntryPath => _entryPath;
+
+    /// <inheritdoc />
+    public Task<bool> IsRegisteredAsync(CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult(!string.IsNullOrEmpty(_entryPath) && File.Exists(_entryPath));
+    }
+
+    /// <inheritdoc />
+    public async Task SetRegisteredAsync(bool enabled, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (string.IsNullOrEmpty(_entryPath))
+        {
+            return;
+        }
+
+        try
+        {
+            if (!enabled)
+            {
+                if (File.Exists(_entryPath))
+                {
+                    File.Delete(_entryPath);
+                }
+
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(_executablePath))
+            {
+                return;
+            }
+
+            string? parentDir = Path.GetDirectoryName(_entryPath);
+            if (!string.IsNullOrEmpty(parentDir))
+            {
+                _ = Directory.CreateDirectory(parentDir);
+            }
+
+            string content = this.BuildEntryContent();
+            await File.WriteAllBytesAsync(_entryPath, Encoding.UTF8.GetBytes(content), ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
+        {
+            // Keep preferences responsive if OS startup folder is restricted.
+        }
+    }
+
+    private string BuildEntryContent()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return $"@echo off\r\nstart \"\" \"{_executablePath}\"\r\n";
+        }
+
+        if (OperatingSystem.IsMacOS())
+        {
+            string escaped = SecurityElement.Escape(_executablePath) ?? _executablePath;
+            return
+                "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+                + "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
+                + "<plist version=\"1.0\">\n"
+                + "<dict>\n"
+                + "    <key>Label</key>\n"
+                + "    <string>vn.ppnsystems.nx</string>\n"
+                + "    <key>ProgramArguments</key>\n"
+                + "    <array>\n"
+                + $"        <string>{escaped}</string>\n"
+                + "    </array>\n"
+                + "    <key>RunAtLoad</key>\n"
+                + "    <true/>\n"
+                + "</dict>\n"
+                + "</plist>\n";
+        }
+
+        return
+            "[Desktop Entry]\n"
+            + "Type=Application\n"
+            + "Name=Nx\n"
+            + $"Exec=\"{_executablePath}\"\n"
+            + "X-GNOME-Autostart-enabled=true\n";
+    }
+
+    private static string ResolveStartupDirectory(string? overrideDirectory)
+    {
+        if (!string.IsNullOrWhiteSpace(overrideDirectory))
+        {
+            return overrideDirectory;
+        }
+
+        if (OperatingSystem.IsWindows())
+        {
+            return Environment.GetFolderPath(Environment.SpecialFolder.Startup);
+        }
+
+        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        if (OperatingSystem.IsMacOS())
+        {
+            return Path.Combine(home, "Library", "LaunchAgents");
+        }
+
+        return Path.Combine(home, ".config", "autostart");
+    }
+
+    private static string ResolveEntryFileName()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return "PPNSystems.Nx.cmd";
+        }
+
+        if (OperatingSystem.IsMacOS())
+        {
+            return "vn.ppnsystems.nx.plist";
+        }
+
+        return "vn.ppnsystems.nx.desktop";
+    }
+}

@@ -1,0 +1,789 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="WindowTitle" xml:space="preserve">
+    <value>Nx</value>
+  </data>
+  <data name="BrandSubtitle" xml:space="preserve">
+    <value>Nhắn tin nội bộ &amp; Chăm sóc khách hàng</value>
+  </data>
+  <data name="HeroTitle" xml:space="preserve">
+    <value>Kết nối không gian làm việc của tổ chức</value>
+  </data>
+  <data name="HeroSubtitle" xml:space="preserve">
+    <value>Trò chuyện nội bộ nhanh chóng và quản lý tin nhắn khách hàng từ Zalo, Facebook tập trung tại một nơi duy nhất.</value>
+  </data>
+  <data name="GuaranteePinTitle" xml:space="preserve">
+    <value>Không gian riêng biệt, bảo mật an toàn cho từng tổ chức</value>
+  </data>
+  <data name="GuaranteeOmniTitle" xml:space="preserve">
+    <value>Nhắn tin nhóm nội bộ &amp; Hộp thư khách hàng Zalo, Messenger</value>
+  </data>
+  <data name="ServerAddressLabel" xml:space="preserve">
+    <value>Tên máy chủ</value>
+  </data>
+  <data name="ServerAddressPlaceholder" xml:space="preserve">
+    <value>chat.congty.vn</value>
+  </data>
+  <data name="ConnectProbeButton" xml:space="preserve">
+    <value>Tiếp tục</value>
+  </data>
+  <data name="ChangeServerButton" xml:space="preserve">
+    <value>Đổi máy chủ</value>
+  </data>
+  <data name="CloseButton" xml:space="preserve">
+    <value>Đóng</value>
+  </data>
+  <data name="CancelButton" xml:space="preserve">
+    <value>Hủy</value>
+  </data>
+  <data name="PinnedBadgeLabel" xml:space="preserve">
+    <value>Đã kết nối</value>
+  </data>
+  <data name="OrganizationSlugLabel" xml:space="preserve">
+    <value>Mã tổ chức</value>
+  </data>
+  <data name="OrganizationSlugPlaceholder" xml:space="preserve">
+    <value>ví dụ: cong-ty-abc</value>
+  </data>
+  <data name="EmailLabel" xml:space="preserve">
+    <value>Email công việc</value>
+  </data>
+  <data name="EmailPlaceholder" xml:space="preserve">
+    <value>ten@congty.vn</value>
+  </data>
+  <data name="PasswordLabel" xml:space="preserve">
+    <value>Mật khẩu</value>
+  </data>
+  <data name="PasswordPlaceholder" xml:space="preserve">
+    <value>Nhập mật khẩu</value>
+  </data>
+  <data name="SignInPasswordButton" xml:space="preserve">
+    <value>Đăng nhập</value>
+  </data>
+  <data name="PreProvisionedNotice" xml:space="preserve">
+    <value>Đăng nhập bằng tài khoản đã được quản trị viên tổ chức cấp cho bạn.</value>
+  </data>
+  <data name="ShowcaseButtonLabel" xml:space="preserve">
+    <value>Xem trước không gian mẫu</value>
+  </data>
+  <data name="TofuModalTitle" xml:space="preserve">
+    <value>Xác nhận kết nối máy chủ mới</value>
+  </data>
+  <data name="TofuModalDescriptionFormat" xml:space="preserve">
+    <value>Đây là lần đầu bạn kết nối đến máy chủ '{0}' trên thiết bị này. Vui lòng kiểm tra đúng tên máy chủ của tổ chức trước khi tiếp tục.</value>
+  </data>
+  <data name="TofuEndpointLabel" xml:space="preserve">
+    <value>TÊN MÁY CHỦ</value>
+  </data>
+  <data name="TofuPublicKeyLabel" xml:space="preserve">
+    <value>MÃ ĐỐI CHIẾU BẢO MẬT</value>
+  </data>
+  <data name="TofuRiskQuestion" xml:space="preserve">
+    <value>Sau khi xác nhận, ứng dụng sẽ ghi nhớ máy chủ này và tự động bảo vệ tài khoản của bạn trong những lần đăng nhập tiếp theo.</value>
+  </data>
+  <data name="TofuTrustAndPinButton" xml:space="preserve">
+    <value>Tin cậy &amp; Tiếp tục</value>
+  </data>
+  <data name="TofuRejectButton" xml:space="preserve">
+    <value>Hủy</value>
+  </data>
+  <data name="ErrorInvalidEndpointTitle" xml:space="preserve">
+    <value>Tên máy chủ chưa đúng</value>
+  </data>
+  <data name="ErrorInvalidEndpointMessage" xml:space="preserve">
+    <value>Vui lòng nhập tên máy chủ hợp lệ, ví dụ: chat.congty.vn.</value>
+  </data>
+  <data name="ErrorTlsRequiredTitle" xml:space="preserve">
+    <value>Kết nối chưa được bảo mật</value>
+  </data>
+  <data name="ErrorTlsRequiredMessage" xml:space="preserve">
+    <value>Máy chủ này yêu cầu kết nối an toàn. Vui lòng nhập trực tiếp tên máy chủ (ví dụ: chat.congty.vn) hoặc liên hệ quản trị viên.</value>
+  </data>
+  <data name="ErrorHostKeyChangedTitle" xml:space="preserve">
+    <value>Không thể xác minh an toàn máy chủ</value>
+  </data>
+  <data name="ErrorHostKeyChangedMessageFormat" xml:space="preserve">
+    <value>Thông tin nhận diện của máy chủ '{0}' đã thay đổi so với lần kết nối trước. Để bảo vệ tài khoản của bạn, kết nối đã tạm dừng. Vui lòng liên hệ quản trị viên tổ chức.</value>
+  </data>
+  <data name="ErrorUpgradeRequiredTitle" xml:space="preserve">
+    <value>Cần cập nhật ứng dụng</value>
+  </data>
+  <data name="ErrorUpgradeRequiredMessageFormat" xml:space="preserve">
+    <value>Phiên bản ứng dụng hiện tại không còn tương thích với máy chủ (bản {0}). Vui lòng cập nhật ứng dụng lên phiên bản mới nhất.</value>
+  </data>
+  <data name="ErrorNetworkTitle" xml:space="preserve">
+    <value>Không thể kết nối máy chủ</value>
+  </data>
+  <data name="ErrorNetworkDefaultMessage" xml:space="preserve">
+    <value>Không thể kết nối đến máy chủ đã nhập. Vui lòng kiểm tra lại tên máy chủ hoặc kết nối mạng của bạn.</value>
+  </data>
+  <data name="ErrorSignInTitle" xml:space="preserve">
+    <value>Đăng nhập thất bại</value>
+  </data>
+  <data name="ErrorNotProvisionedMessage" xml:space="preserve">
+    <value>Không tìm thấy mã tổ chức hoặc tài khoản trên máy chủ này. Vui lòng kiểm tra lại hoặc liên hệ quản trị viên.</value>
+  </data>
+  <data name="ErrorInvalidCredentialsMessage" xml:space="preserve">
+    <value>Email hoặc mật khẩu không chính xác.</value>
+  </data>
+  <data name="ErrorAccountDisabledMessage" xml:space="preserve">
+    <value>Tài khoản đã bị vô hiệu hóa.</value>
+  </data>
+  <data name="ErrorOrganizationSuspendedMessage" xml:space="preserve">
+    <value>Tổ chức hiện đang bị tạm ngưng.</value>
+  </data>
+  <data name="RailAddServerTooltip" xml:space="preserve">
+    <value>Thêm máy chủ</value>
+  </data>
+  <data name="RailInternalChatTooltip" xml:space="preserve">
+    <value>Chat nội bộ</value>
+  </data>
+  <data name="RailOmnichannelTooltip" xml:space="preserve">
+    <value>Hộp thư đa kênh Zalo / Facebook</value>
+  </data>
+  <data name="RailToggleLocaleTooltip" xml:space="preserve">
+    <value>Đổi ngôn ngữ VI / EN</value>
+  </data>
+  <data name="RailToggleThemeTooltip" xml:space="preserve">
+    <value>Đổi giao diện Sáng / Tối</value>
+  </data>
+  <data name="RailSignOutTooltip" xml:space="preserve">
+    <value>Đăng xuất</value>
+  </data>
+  <data name="CreateChannelTooltip" xml:space="preserve">
+    <value>Tạo kênh mới</value>
+  </data>
+  <data name="SearchPlaceholder" xml:space="preserve">
+    <value>Tìm hội thoại, kênh, khách hàng...</value>
+  </data>
+  <data name="DraftBadgePrefix" xml:space="preserve">
+    <value>[Nháp] </value>
+  </data>
+  <data name="PinnedBannerPrefix" xml:space="preserve">
+    <value>Ghim: </value>
+  </data>
+  <data name="BackTooltip" xml:space="preserve">
+    <value>Quay lại</value>
+  </data>
+  <data name="DetailsTooltip" xml:space="preserve">
+    <value>Thông tin hội thoại</value>
+  </data>
+  <data name="PublicReplyModeButton" xml:space="preserve">
+    <value>Trả lời khách hàng</value>
+  </data>
+  <data name="InternalNoteModeButton" xml:space="preserve">
+    <value>Ghi chú nội bộ (Không gửi khách)</value>
+  </data>
+  <data name="QuotingPrefix" xml:space="preserve">
+    <value>Đang trả lời </value>
+  </data>
+  <data name="CancelQuoteTooltip" xml:space="preserve">
+    <value>Hủy trả lời trích dẫn</value>
+  </data>
+  <data name="SendButtonAccessibleName" xml:space="preserve">
+    <value>Gửi tin nhắn</value>
+  </data>
+  <data name="ComposerPublicPlaceholder" xml:space="preserve">
+    <value>@, Tin nhắn {0}</value>
+  </data>
+  <data name="ComposerNotePlaceholder" xml:space="preserve">
+    <value>Viết ghi chú nội bộ (chỉ nhân viên xem, không gửi ra Zalo/FB)...</value>
+  </data>
+  <data name="SendActionLabel" xml:space="preserve">
+    <value>Gửi</value>
+  </data>
+  <data name="SaveNoteActionLabel" xml:space="preserve">
+    <value>Lưu ghi chú</value>
+  </data>
+  <data name="OverseeBannerText" xml:space="preserve">
+    <value>Chế độ xem tra cứu (chỉ đọc) — lượt xem này được lưu lịch sử theo quy định của tổ chức.</value>
+  </data>
+  <data name="CreateChannelModalTitle" xml:space="preserve">
+    <value>Tạo kênh trò chuyện mới</value>
+  </data>
+  <data name="ChannelNameLabel" xml:space="preserve">
+    <value>Tên kênh</value>
+  </data>
+  <data name="ChannelNamePlaceholder" xml:space="preserve">
+    <value>ví dụ: kế-hoạch-quý-4</value>
+  </data>
+  <data name="ChannelTopicLabel" xml:space="preserve">
+    <value>Chủ đề (tùy chọn)</value>
+  </data>
+  <data name="ChannelTopicPlaceholder" xml:space="preserve">
+    <value>Mô tả ngắn gọn mục đích của kênh</value>
+  </data>
+  <data name="ChannelPrivateCheckbox" xml:space="preserve">
+    <value>Kênh riêng tư (chỉ thành viên được mời mới thấy)</value>
+  </data>
+  <data name="CreateChannelConfirmButton" xml:space="preserve">
+    <value>Tạo kênh</value>
+  </data>
+  <data name="DetailsMergedProfileHeader" xml:space="preserve">
+    <value>HỒ SƠ HỢP NHẤT</value>
+  </data>
+  <data name="DetailsAssigneeHeader" xml:space="preserve">
+    <value>NHÂN VIÊN PHỤ TRÁCH</value>
+  </data>
+  <data name="DetailsTagsHeader" xml:space="preserve">
+    <value>NHÃN PHÂN LOẠI</value>
+  </data>
+  <data name="DetailsQuickRepliesHeader" xml:space="preserve">
+    <value>MẪU CÂU NHANH (/)</value>
+  </data>
+  <data name="DetailsRoomMembersHeader" xml:space="preserve">
+    <value>THÀNH VIÊN TRONG PHÒNG</value>
+  </data>
+  <data name="FilterAll" xml:space="preserve">
+    <value>Tất cả</value>
+  </data>
+  <data name="FilterUnread" xml:space="preserve">
+    <value>Chưa đọc</value>
+  </data>
+  <data name="FilterMentions" xml:space="preserve">
+    <value>Nhắc tên</value>
+  </data>
+  <data name="FilterChannels" xml:space="preserve">
+    <value>Kênh</value>
+  </data>
+  <data name="FilterDirect" xml:space="preserve">
+    <value>Cá nhân</value>
+  </data>
+  <data name="FilterUnassigned" xml:space="preserve">
+    <value>Chưa nhận</value>
+  </data>
+  <data name="FilterMine" xml:space="preserve">
+    <value>Của tôi</value>
+  </data>
+  <data name="FilterZalo" xml:space="preserve">
+    <value>Zalo</value>
+  </data>
+  <data name="FilterMessenger" xml:space="preserve">
+    <value>Messenger</value>
+  </data>
+  <data name="ThemeSystemLabel" xml:space="preserve">
+    <value>Hệ thống</value>
+  </data>
+  <data name="ThemeDarkLabel" xml:space="preserve">
+    <value>Tối</value>
+  </data>
+  <data name="ThemeLightLabel" xml:space="preserve">
+    <value>Sáng</value>
+  </data>
+  <data name="NewMessagesPillFormat" xml:space="preserve">
+    <value>{0} tin nhắn mới</value>
+  </data>
+  <data name="MemberCountFormat" xml:space="preserve">
+    <value>{0} thành viên</value>
+  </data>
+  <data name="MemberCountSingularFormat" xml:space="preserve">
+    <value>{0} thành viên</value>
+  </data>
+  <data name="ComposerOmnichannelReplyPlaceholder" xml:space="preserve">
+    <value>Trả lời khách hàng... (gõ / để mở mẫu câu nhanh)</value>
+  </data>
+  <data name="UnreadMessagesDivider" xml:space="preserve">
+    <value>Tin nhắn chưa đọc</value>
+  </data>
+  <data name="MessageRecalledShort" xml:space="preserve">
+    <value>Tin nhắn đã thu hồi</value>
+  </data>
+  <data name="MessageRecalledTombstone" xml:space="preserve">
+    <value>Tin nhắn đã được thu hồi</value>
+  </data>
+  <data name="MessageEditedLabel" xml:space="preserve">
+    <value>đã sửa</value>
+  </data>
+  <data name="PreviewInternalNotePrefix" xml:space="preserve">
+    <value>Ghi chú: </value>
+  </data>
+  <data name="PreviewSelfPrefix" xml:space="preserve">
+    <value>Bạn: </value>
+  </data>
+  <data name="OverseeRoomSubtitle" xml:space="preserve">
+    <value>Chế độ chỉ đọc · Có lưu lịch sử xem</value>
+  </data>
+  <data name="PresenceOnline" xml:space="preserve">
+    <value>Đang hoạt động</value>
+  </data>
+  <data name="PresenceOffline" xml:space="preserve">
+    <value>Ngoại tuyến</value>
+  </data>
+  <data name="ReplyActionLabel" xml:space="preserve">
+    <value>Trả lời</value>
+  </data>
+  <data name="QuoteReplyTooltip" xml:space="preserve">
+    <value>Trả lời trích dẫn</value>
+  </data>
+  <data name="QuickReactHeartAccessibleName" xml:space="preserve">
+    <value>Thả tim</value>
+  </data>
+  <data name="InternalNoteCardPrefix" xml:space="preserve">
+    <value>GHI CHÚ NỘI BỘ · </value>
+  </data>
+  <data name="TimeJustNow" xml:space="preserve">
+    <value>Vừa xong</value>
+  </data>
+  <data name="TimeMinutesAgoFormat" xml:space="preserve">
+    <value>{0} phút</value>
+  </data>
+  <data name="TimeYesterday" xml:space="preserve">
+    <value>Hôm qua</value>
+  </data>
+  <data name="TimeShortDatePattern" xml:space="preserve">
+    <value>dd/MM</value>
+  </data>
+  <data name="DateTodayFormat" xml:space="preserve">
+    <value>Hôm nay, {0}</value>
+  </data>
+  <data name="DateYesterdayFormat" xml:space="preserve">
+    <value>Hôm qua, {0}</value>
+  </data>
+  <data name="DateMonthDayPattern" xml:space="preserve">
+    <value>dd/MM</value>
+  </data>
+  <data name="DateFullPattern" xml:space="preserve">
+    <value>dd 'tháng' MM, yyyy</value>
+  </data>
+  <data name="FallbackMemberNameFormat" xml:space="preserve">
+    <value>Thành viên {0}</value>
+  </data>
+  <data name="FallbackColleagueNameFormat" xml:space="preserve">
+    <value>Đồng nghiệp {0}</value>
+  </data>
+  <data name="QuoteOriginalAuthorFallback" xml:space="preserve">
+    <value>Tin nhắn gốc</value>
+  </data>
+  <data name="QuoteOriginalSnippetFallback" xml:space="preserve">
+    <value>Xem tin nhắn được trích dẫn</value>
+  </data>
+  <data name="RailSettingsTooltip" xml:space="preserve">
+    <value>Cài đặt</value>
+  </data>
+  <data name="MenuAppearanceLabel" xml:space="preserve">
+    <value>Giao diện</value>
+  </data>
+  <data name="MenuLanguageLabel" xml:space="preserve">
+    <value>Ngôn ngữ</value>
+  </data>
+  <data name="DetailsHeaderTitle" xml:space="preserve">
+    <value>Thông tin hội thoại</value>
+  </data>
+  <data name="CurrentLanguageDisplayName" xml:space="preserve">
+    <value>Tiếng Việt</value>
+  </data>
+  <data name="MenuAccountInfoLabel" xml:space="preserve">
+    <value>Thông tin tài khoản</value>
+  </data>
+  <data name="MenuSettingsLabel" xml:space="preserve">
+    <value>Cài đặt</value>
+  </data>
+  <data name="MenuDataLabel" xml:space="preserve">
+    <value>Quản lý dữ liệu</value>
+  </data>
+  <data name="MenuQuitLabel" xml:space="preserve">
+    <value>Thoát</value>
+  </data>
+  <data name="SettingsModalTitle" xml:space="preserve">
+    <value>Cài đặt</value>
+  </data>
+  <data name="SettingsNavGeneral" xml:space="preserve">
+    <value>Cài đặt chung</value>
+  </data>
+  <data name="SettingsNavAccount" xml:space="preserve">
+    <value>Tài khoản và bảo mật</value>
+  </data>
+  <data name="SettingsNavPrivacy" xml:space="preserve">
+    <value>Quyền riêng tư</value>
+  </data>
+  <data name="SettingsNavSync" xml:space="preserve">
+    <value>Đồng bộ tin nhắn</value>
+  </data>
+  <data name="SettingsNavStorage" xml:space="preserve">
+    <value>Quản lý dữ liệu</value>
+  </data>
+  <data name="SettingsNavTheme" xml:space="preserve">
+    <value>Giao diện</value>
+  </data>
+  <data name="SettingsNavNotification" xml:space="preserve">
+    <value>Thông báo</value>
+  </data>
+  <data name="SettingsNavMessage" xml:space="preserve">
+    <value>Tin nhắn</value>
+  </data>
+  <data name="SettingsNavUtilities" xml:space="preserve">
+    <value>Tiện ích</value>
+  </data>
+  <data name="SettingsLanguageHeader" xml:space="preserve">
+    <value>Ngôn ngữ</value>
+  </data>
+  <data name="SettingsChangeLanguageLabel" xml:space="preserve">
+    <value>Thay đổi ngôn ngữ hiển thị</value>
+  </data>
+  <data name="LanguageOptionVietnamese" xml:space="preserve">
+    <value>Tiếng Việt</value>
+  </data>
+  <data name="LanguageOptionEnglish" xml:space="preserve">
+    <value>English</value>
+  </data>
+  <data name="SettingsStartupHeader" xml:space="preserve">
+    <value>Khởi động &amp; ghi nhớ tài khoản</value>
+  </data>
+  <data name="SettingsStartOnBootLabel" xml:space="preserve">
+    <value>Khởi động ứng dụng cùng hệ thống</value>
+  </data>
+  <data name="SettingsRememberAccountLabel" xml:space="preserve">
+    <value>Ghi nhớ tài khoản đăng nhập gần nhất</value>
+  </data>
+  <data name="SettingsAccountActiveHeader" xml:space="preserve">
+    <value>Tài khoản đang đăng nhập</value>
+  </data>
+  <data name="SettingsAccountServerPrefix" xml:space="preserve">
+    <value>Máy chủ: </value>
+  </data>
+  <data name="SettingsSecurityHeader" xml:space="preserve">
+    <value>Bảo mật phiên làm việc</value>
+  </data>
+  <data name="SettingsLockOnIdleLabel" xml:space="preserve">
+    <value>Tự động khóa ứng dụng khi không sử dụng</value>
+  </data>
+  <data name="SettingsAddWorkspaceButton" xml:space="preserve">
+    <value>Thêm không gian làm việc khác</value>
+  </data>
+  <data name="SettingsPrivacyActivityHeader" xml:space="preserve">
+    <value>Trạng thái hoạt động &amp; đã xem</value>
+  </data>
+  <data name="SettingsShowOnlineLabel" xml:space="preserve">
+    <value>Hiển thị trạng thái Đang hoạt động</value>
+  </data>
+  <data name="SettingsReadReceiptsLabel" xml:space="preserve">
+    <value>Hiển thị trạng thái Đã xem tin nhắn</value>
+  </data>
+  <data name="SettingsTypingIndicatorLabel" xml:space="preserve">
+    <value>Hiển thị trạng thái Đang soạn tin nhắn</value>
+  </data>
+  <data name="SettingsSyncHeader" xml:space="preserve">
+    <value>Đồng bộ hội thoại</value>
+  </data>
+  <data name="SettingsSyncDescription" xml:space="preserve">
+    <value>Tự động đồng bộ tin nhắn mới nhất giữa máy tính và điện thoại của bạn.</value>
+  </data>
+  <data name="SettingsAutoPreloadMediaLabel" xml:space="preserve">
+    <value>Tự động tải ảnh xem trước khi đồng bộ</value>
+  </data>
+  <data name="SettingsSyncNowButton" xml:space="preserve">
+    <value>Đồng bộ ngay</value>
+  </data>
+  <data name="SettingsLastSyncedFormat" xml:space="preserve">
+    <value>Đồng bộ gần nhất lúc {0}</value>
+  </data>
+  <data name="SettingsStorageDataTitle" xml:space="preserve">
+    <value>Dữ liệu trên thiết bị</value>
+  </data>
+  <data name="SettingsStorageLocationLabel" xml:space="preserve">
+    <value>Vị trí lưu trữ</value>
+  </data>
+  <data name="SettingsStorageLegendApp" xml:space="preserve">
+    <value>Nx</value>
+  </data>
+  <data name="SettingsStorageLegendOther" xml:space="preserve">
+    <value>Ứng dụng khác</value>
+  </data>
+  <data name="SettingsStorageFreeFormat" xml:space="preserve">
+    <value>Còn trống {0}</value>
+  </data>
+  <data name="SettingsStorageMediaTitle" xml:space="preserve">
+    <value>Ảnh, video và tệp tin</value>
+  </data>
+  <data name="SettingsStorageMediaDesc" xml:space="preserve">
+    <value>Ảnh, video và tài liệu đã tải về trên máy tính này</value>
+  </data>
+  <data name="SettingsStorageCacheTitle" xml:space="preserve">
+    <value>Bộ nhớ đệm</value>
+  </data>
+  <data name="SettingsStorageCacheDesc" xml:space="preserve">
+    <value>Dữ liệu tạm giúp tăng tốc ứng dụng, có thể xóa để giải phóng dung lượng</value>
+  </data>
+  <data name="SettingsStorageClearCacheTooltip" xml:space="preserve">
+    <value>Xóa bộ nhớ đệm</value>
+  </data>
+  <data name="SettingsStorageSystemTitle" xml:space="preserve">
+    <value>Dữ liệu hệ thống</value>
+  </data>
+  <data name="SettingsStorageSystemDesc" xml:space="preserve">
+    <value>Tin nhắn văn bản và thiết lập cần thiết cho ứng dụng</value>
+  </data>
+  <data name="SettingsStorageOtherSection" xml:space="preserve">
+    <value>Dữ liệu khác</value>
+  </data>
+  <data name="SettingsStorageOtherAccountsTitle" xml:space="preserve">
+    <value>Tài khoản khác</value>
+  </data>
+  <data name="SettingsStorageOtherAccountsDesc" xml:space="preserve">
+    <value>Dữ liệu của các tài khoản khác đã đăng nhập trên thiết bị này</value>
+  </data>
+  <data name="SettingsStorageUpdatedFormat" xml:space="preserve">
+    <value>Cập nhật lần cuối lúc {0}.</value>
+  </data>
+  <data name="SettingsStorageRefreshLink" xml:space="preserve">
+    <value>Làm mới</value>
+  </data>
+  <data name="SettingsThemeSetupHeader" xml:space="preserve">
+    <value>Thiết lập giao diện</value>
+  </data>
+  <data name="SettingsChatBgHeader" xml:space="preserve">
+    <value>Hình nền trò chuyện</value>
+  </data>
+  <data name="SettingsChatBgTintLabel" xml:space="preserve">
+    <value>Đồng bộ sắc độ nền dịu theo cuộc trò chuyện</value>
+  </data>
+  <data name="SettingsNotifHeader" xml:space="preserve">
+    <value>Bật thông báo</value>
+  </data>
+  <data name="SettingsNotifSubtitle" xml:space="preserve">
+    <value>Hiển thị thông báo khi có tin nhắn mới</value>
+  </data>
+  <data name="SettingsNotifOnLabel" xml:space="preserve">
+    <value>Bật</value>
+  </data>
+  <data name="SettingsNotifOffLabel" xml:space="preserve">
+    <value>Tắt</value>
+  </data>
+  <data name="SettingsNotifSoundHeader" xml:space="preserve">
+    <value>Âm thanh thông báo</value>
+  </data>
+  <data name="SettingsNotifSoundLabel" xml:space="preserve">
+    <value>Phát âm thanh khi có tin nhắn và thông báo mới</value>
+  </data>
+  <data name="SettingsMessageComposerHeader" xml:space="preserve">
+    <value>Soạn thảo tin nhắn</value>
+  </data>
+  <data name="SettingsSendOnEnterLabel" xml:space="preserve">
+    <value>Nhấn phím Enter để gửi tin nhắn</value>
+  </data>
+  <data name="SettingsSendOnEnterDesc" xml:space="preserve">
+    <value>Khi tắt, nhấn Ctrl + Enter để gửi và phím Enter để xuống dòng</value>
+  </data>
+  <data name="SettingsAutoDraftsLabel" xml:space="preserve">
+    <value>Tự động lưu và khôi phục tin nhắn nháp khi chuyển hội thoại</value>
+  </data>
+  <data name="SettingsUtilitiesShortcutHeader" xml:space="preserve">
+    <value>Phím tắt chụp &amp; tìm kiếm nhanh</value>
+  </data>
+  <data name="SettingsShortcutCaptureWindowLabel" xml:space="preserve">
+    <value>Chụp màn hình kèm cửa sổ Nx</value>
+  </data>
+  <data name="SettingsShortcutCaptureCleanLabel" xml:space="preserve">
+    <value>Chụp màn hình ẩn cửa sổ Nx</value>
+  </data>
+  <data name="SettingsShortcutQuickSearchLabel" xml:space="preserve">
+    <value>Tìm kiếm nhanh hội thoại</value>
+  </data>
+  <data name="SettingsSuggestedLinkHeader" xml:space="preserve">
+    <value>Gợi ý liên kết</value>
+  </data>
+  <data name="SettingsSuggestedLinkLabel" xml:space="preserve">
+    <value>Hiển thị gợi ý liên kết vừa sao chép từ bộ nhớ tạm</value>
+  </data>
+  <data name="SettingsAtShortcutsHeader" xml:space="preserve">
+    <value>Phím tắt gõ nhanh</value>
+  </data>
+  <data name="SettingsSuggestMentionTitle" xml:space="preserve">
+    <value>Gợi ý nhắc tên (@)</value>
+  </data>
+  <data name="SettingsSuggestMentionDesc" xml:space="preserve">
+    <value>Hiển thị danh sách thành viên khi gõ ký tự @</value>
+  </data>
+  <data name="SettingsQuickReplyShortcutTitle" xml:space="preserve">
+    <value>Tìm mẫu câu nhanh (/)</value>
+  </data>
+  <data name="SettingsQuickReplyShortcutDesc" xml:space="preserve">
+    <value>Nhập ký tự / để tìm và chèn mẫu câu chăm sóc khách hàng</value>
+  </data>
+  <data name="SettingsEmojiShortcutTitle" xml:space="preserve">
+    <value>Gợi ý biểu tượng cảm xúc</value>
+  </data>
+  <data name="SettingsEmojiShortcutDesc" xml:space="preserve">
+    <value>Tự động chuyển ký hiệu cảm xúc phổ biến khi gõ tin nhắn</value>
+  </data>
+  <data name="SettingsLockNowButton" xml:space="preserve">
+    <value>Khóa ứng dụng ngay</value>
+  </data>
+  <data name="LockScreenTitle" xml:space="preserve">
+    <value>Không gian làm việc đang tạm khóa</value>
+  </data>
+  <data name="LockScreenSubtitle" xml:space="preserve">
+    <value>Ứng dụng đã được khóa để bảo vệ nội dung trò chuyện trên thiết bị này.</value>
+  </data>
+  <data name="LockScreenUnlockButton" xml:space="preserve">
+    <value>Mở khóa tiếp tục làm việc</value>
+  </data>
+  <data name="PresenceHidden" xml:space="preserve">
+    <value>Đang ẩn trạng thái</value>
+  </data>
+  <data name="TypingIndicatorActiveLabel" xml:space="preserve">
+    <value>Đang hiển thị trạng thái soạn tin với người nhận...</value>
+  </data>
+  <data name="AttachmentLoadPreviewButton" xml:space="preserve">
+    <value>Tải ảnh xem trước</value>
+  </data>
+  <data name="AttachmentImageBadge" xml:space="preserve">
+    <value>ẢNH XEM TRƯỚC</value>
+  </data>
+  <data name="CapturedImagePreviewTitle" xml:space="preserve">
+    <value>Ảnh chụp màn hình từ ứng dụng</value>
+  </data>
+  <data name="CapturedImageWithWindowSummary" xml:space="preserve">
+    <value>Ảnh chụp kèm giao diện cửa sổ ứng dụng</value>
+  </data>
+  <data name="CapturedImageCleanSummary" xml:space="preserve">
+    <value>Ảnh chụp gọn không kèm thanh công cụ</value>
+  </data>
+  <data name="CapturedImageDefaultBodyFormat" xml:space="preserve">
+    <value>Đã gửi ảnh chụp màn hình ({0})</value>
+  </data>
+  <data name="ToastCaptureSavedTitle" xml:space="preserve">
+    <value>Đã chụp màn hình</value>
+  </data>
+  <data name="ToastCaptureSavedSubtitleFormat" xml:space="preserve">
+    <value>Đã đính kèm {0} vào khung soạn tin nhắn</value>
+  </data>
+  <data name="ToastNewMessageTitleFormat" xml:space="preserve">
+    <value>Tin nhắn mới từ {0}</value>
+  </data>
+  <data name="ToastNewMessageSubtitleFormat" xml:space="preserve">
+    <value>Trong hội thoại {0}</value>
+  </data>
+  <data name="ToastTestSenderName" xml:space="preserve">
+    <value>Thông báo kiểm tra</value>
+  </data>
+  <data name="SettingsTestNotificationButton" xml:space="preserve">
+    <value>Xem thử thông báo</value>
+  </data>
+  <data name="ClipboardSuggestedLinkPrefix" xml:space="preserve">
+    <value>Liên kết vừa sao chép:</value>
+  </data>
+  <data name="ClipboardInsertLinkButton" xml:space="preserve">
+    <value>Chèn</value>
+  </data>
+  <data name="PendingAttachmentPrefix" xml:space="preserve">
+    <value>Đính kèm:</value>
+  </data>
+</root>

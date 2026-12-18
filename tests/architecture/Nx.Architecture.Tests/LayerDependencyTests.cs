@@ -7,6 +7,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using Xunit;
 
 namespace Nx.Architecture.Tests;
@@ -14,14 +15,16 @@ namespace Nx.Architecture.Tests;
 /// <summary>
 /// Enforces repository layer boundaries, intra-layer DAGs, and NuGet package quarantine rules.
 /// </summary>
-public sealed class LayerDependencyTests
+public sealed partial class LayerDependencyTests
 {
+    private static readonly Regex s_lowercaseUiRegex = MyRegex();
+
     private static readonly Dictionary<string, string[]> s_allowedLayerReferences = new(StringComparer.Ordinal)
     {
         ["contracts"] = ["contracts"],
         ["server"] = ["contracts", "server"],
         ["satellites"] = ["contracts", "server", "satellites"],
-        ["ui"] = ["contracts", "ui", "app"],
+        ["ui"] = ["contracts", "ui"],
         ["app"] = ["contracts", "ui", "app"],
     };
 
@@ -31,7 +34,7 @@ public sealed class LayerDependencyTests
         ["Nx.Abstractions"] = ["Nx.Domain"],
         ["Nx.Application"] = ["Nx.Domain", "Nx.Abstractions"],
         ["Nx.Infrastructure"] = ["Nx.Domain", "Nx.Abstractions"],
-        ["Nx.Handlers"] = ["Nx.Domain", "Nx.Abstractions", "Nx.Application"],
+        ["Nx.Handlers"] = ["Nx.Domain", "Nx.Abstractions"],
         ["Nx.Host"] = ["Nx.Domain", "Nx.Abstractions", "Nx.Application", "Nx.Infrastructure", "Nx.Handlers"],
     };
 
@@ -45,10 +48,10 @@ public sealed class LayerDependencyTests
     private static readonly Dictionary<string, string[]> s_allowedClientReferences = new(StringComparer.Ordinal)
     {
         ["Nx.Socket"] = [],
-        ["Nx.UI.Core"] = ["Nx.Socket"],
+        ["Nx.UI.Core"] = [],
         ["Nx.UI.ViewModels"] = ["Nx.UI.Core"],
         ["Nx.UI.Components"] = ["Nx.UI.Core", "Nx.UI.ViewModels"],
-        ["Nx.Shell"] = ["Nx.UI.Core", "Nx.UI.ViewModels", "Nx.UI.Components"],
+        ["Nx.Shell"] = ["Nx.Socket", "Nx.UI.Core", "Nx.UI.ViewModels", "Nx.UI.Components"],
         ["Nx.Desktop"] = ["Nx.Shell"],
         ["Nx.Android"] = ["Nx.Shell"],
         ["Nx.iOS"] = ["Nx.Shell"],
@@ -94,7 +97,7 @@ public sealed class LayerDependencyTests
         List<string> missing = [];
         foreach (ProductionProject project in RepositoryLayout.Projects)
         {
-            if (RepositoryLayout.NonReferencedProjects.Contains(project.AssemblyName))
+            if (RepositoryLayout.NonReferencedProjects.Contains(project.ProjectName))
             {
                 continue;
             }
@@ -220,15 +223,15 @@ public sealed class LayerDependencyTests
     public void ClientProjects_RespectMvvmAndHeadDag()
     {
         Dictionary<string, string> assemblyByPath = RepositoryLayout.Projects
-            .ToDictionary(static p => Path.GetFullPath(p.ProjectPath), static p => p.AssemblyName, StringComparer.OrdinalIgnoreCase);
+            .ToDictionary(static p => Path.GetFullPath(p.ProjectPath), static p => p.ProjectName, StringComparer.OrdinalIgnoreCase);
 
         List<string> violations = [];
 
         foreach (ProductionProject project in RepositoryLayout.Projects.Where(static p => p.Layer is "ui" or "app"))
         {
-            if (!s_allowedClientReferences.TryGetValue(project.AssemblyName, out string[]? allowed))
+            if (!s_allowedClientReferences.TryGetValue(project.ProjectName, out string[]? allowed))
             {
-                violations.Add($"Unregistered client project: {project.AssemblyName}");
+                violations.Add($"Unregistered client project: {project.ProjectName}");
                 continue;
             }
 
@@ -243,7 +246,7 @@ public sealed class LayerDependencyTests
                 string targetName = assemblyByPath[Path.GetFullPath(reference)];
                 if (!allowed.Contains(targetName, StringComparer.Ordinal))
                 {
-                    violations.Add($"{project.AssemblyName} -> {targetName}");
+                    violations.Add($"{project.ProjectName} -> {targetName}");
                 }
             }
         }
@@ -273,9 +276,9 @@ public sealed class LayerDependencyTests
                     bool matches = package.Equals(prefix, StringComparison.OrdinalIgnoreCase)
                         || package.StartsWith(prefix + ".", StringComparison.OrdinalIgnoreCase);
 
-                    if (matches && !allowedProjects.Contains(project.AssemblyName, StringComparer.Ordinal))
+                    if (matches && !allowedProjects.Contains(project.ProjectName, StringComparer.Ordinal))
                     {
-                        violations.Add($"{project.AssemblyName} references quarantined package {package}");
+                        violations.Add($"{project.ProjectName} references quarantined package {package}");
                     }
                 }
             }
@@ -370,4 +373,259 @@ public sealed class LayerDependencyTests
             violations.Count == 0,
             $"Found customer-specific identifier in:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
     }
+
+    [Fact]
+    public void AllServerInterfaces_LiveStrictlyInNxAbstractions()
+    {
+        HashSet<string> otherServerAssemblies = new(StringComparer.Ordinal)
+        {
+            "Nx.Domain",
+            "Nx.Application",
+            "Nx.Infrastructure",
+            "Nx.Handlers",
+            "Nx.Host",
+        };
+
+        List<string> violations = [];
+        foreach ((ProductionProject project, Assembly assembly) in RepositoryLayout.Assemblies)
+        {
+            if (!otherServerAssemblies.Contains(project.AssemblyName))
+            {
+                continue;
+            }
+
+            foreach (Type type in assembly.GetTypes())
+            {
+                if (IsUserDeclaredType(type) && type.IsInterface)
+                {
+                    violations.Add($"{project.AssemblyName}: {type.FullName}");
+                }
+            }
+        }
+
+        Assert.True(
+            violations.Count == 0,
+            $"Server interfaces must live in Nx.Abstractions:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
+    }
+
+    [Fact]
+    public void NxAbstractions_ContainsZeroConcreteServiceClasses()
+    {
+        (ProductionProject _, Assembly abstractionsAssembly) = RepositoryLayout.Assemblies
+            .Single(static pair => pair.Project.AssemblyName == "Nx.Abstractions");
+
+        List<string> violations = [];
+        foreach (Type type in abstractionsAssembly.GetTypes())
+        {
+            if (!IsUserDeclaredType(type))
+            {
+                continue;
+            }
+
+            if (type.IsInterface || type.IsEnum || type.IsValueType)
+            {
+                continue;
+            }
+
+            if (type.GetMethod("<Clone>$") is null)
+            {
+                violations.Add(type.FullName ?? type.Name);
+            }
+        }
+
+        Assert.True(
+            violations.Count == 0,
+            $"Nx.Abstractions must contain only interfaces, enums, value objects, and data records:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
+    }
+
+    [Fact]
+    public void AllClientInterfaces_LiveStrictlyInAbstractionsNamespaces()
+    {
+        List<string> violations = [];
+
+        foreach ((ProductionProject project, Assembly assembly) in RepositoryLayout.Assemblies)
+        {
+            if (project.Layer is not ("ui" or "app"))
+            {
+                continue;
+            }
+
+            foreach (Type type in assembly.GetTypes())
+            {
+                if (!IsUserDeclaredType(type) || !type.IsInterface)
+                {
+                    continue;
+                }
+
+                if (type.Namespace is null || !type.Namespace.EndsWith(".Abstractions", StringComparison.Ordinal))
+                {
+                    violations.Add($"{project.AssemblyName}: {type.FullName}");
+                }
+            }
+        }
+
+        Assert.True(
+            violations.Count == 0,
+            $"Client interfaces must live in *.Abstractions namespaces:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
+    }
+
+    [Fact]
+    public void NoDeclaredTypes_UseForbiddenPrefixesOrLowercaseUiAcronym()
+    {
+        List<string> violations = [];
+
+        foreach ((ProductionProject project, Assembly assembly) in RepositoryLayout.Assemblies)
+        {
+            foreach (Type type in assembly.GetTypes())
+            {
+                if (!IsUserDeclaredType(type))
+                {
+                    continue;
+                }
+
+                if (type.Name.StartsWith("Nx", StringComparison.Ordinal)
+                    || type.Name.Contains("Nalix", StringComparison.OrdinalIgnoreCase)
+                    || type.Name.Contains("Avalonia", StringComparison.OrdinalIgnoreCase)
+                    || s_lowercaseUiRegex.IsMatch(type.Name))
+                {
+                    violations.Add($"{project.AssemblyName}: {type.FullName}");
+                }
+            }
+        }
+
+        Assert.True(
+            violations.Count == 0,
+            $"Type names must not use 'Nx'/'Nalix'/'Avalonia' prefixes or lowercase 'Ui' acronym:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
+    }
+
+    [Fact]
+    public void NoServerSourceFiles_UseSystemSecurityCryptography()
+    {
+        string serverRoot = Path.Combine(RepositoryLayout.Root, "server");
+        List<string> violations = [];
+
+        foreach (string file in Directory.EnumerateFiles(serverRoot, "*.cs", SearchOption.AllDirectories))
+        {
+            string normalized = file.Replace('\\', '/');
+            if (normalized.Contains("/obj/", StringComparison.Ordinal)
+                || normalized.Contains("/bin/", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            string content = File.ReadAllText(file);
+            if (content.Contains("System.Security.Cryptography", StringComparison.Ordinal))
+            {
+                violations.Add(Path.GetRelativePath(RepositoryLayout.Root, file));
+            }
+        }
+
+        Assert.True(
+            violations.Count == 0,
+            $"server/ projects must use Nalix cryptography instead of System.Security.Cryptography:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
+    }
+
+    [Fact]
+    public void DesktopHead_OutputsNxExecutableWithEmbeddedApplicationIcon()
+    {
+        ProductionProject desktop = RepositoryLayout.Projects.Single(static p => p.ProjectName == "Nx.Desktop");
+        Assert.Equal("Nx", desktop.AssemblyName);
+
+        XDocument doc = XDocument.Load(desktop.ProjectPath);
+        string? iconRel = doc.Descendants("ApplicationIcon").FirstOrDefault()?.Value.Trim();
+        Assert.False(string.IsNullOrWhiteSpace(iconRel));
+
+        string iconFullPath = Path.GetFullPath(Path.Combine(
+            Path.GetDirectoryName(desktop.ProjectPath)!,
+            iconRel!.Replace('\\', Path.DirectorySeparatorChar)));
+        Assert.True(File.Exists(iconFullPath), $"ApplicationIcon does not exist at '{iconFullPath}'.");
+        Assert.Equal(".ico", Path.GetExtension(iconFullPath), ignoreCase: true);
+    }
+
+    [Fact]
+    public void AllLoggerMessageDeclarations_LiveStrictlyInCentralizedInternalLoggingFiles()
+    {
+        string[] roots = ["contracts", "server", "satellites", "ui", "app"];
+        List<string> locationViolations = [];
+        List<string> eventIdViolations = [];
+        Dictionary<int, string> seenEventIds = [];
+
+        foreach (string root in roots)
+        {
+            string dir = Path.Combine(RepositoryLayout.Root, root);
+            if (!Directory.Exists(dir))
+            {
+                continue;
+            }
+
+            foreach (string file in Directory.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories)
+                .OrderBy(static p => p, StringComparer.Ordinal))
+            {
+                string normalizedPath = file.Replace('\\', '/');
+                if (normalizedPath.Contains("/bin/", StringComparison.OrdinalIgnoreCase)
+                    || normalizedPath.Contains("/obj/", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                string content = File.ReadAllText(file);
+                if (!content.Contains("[LoggerMessage", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                string relative = RepositoryLayout.Relative(file).Replace('\\', '/');
+                if (!normalizedPath.EndsWith("/Internal/Logging.cs", StringComparison.Ordinal))
+                {
+                    locationViolations.Add(relative);
+                    continue;
+                }
+
+                if (!content.Contains("internal static partial class Logging", StringComparison.Ordinal))
+                {
+                    locationViolations.Add($"{relative} (must declare internal static partial class Logging)");
+                }
+
+                MatchCollection attributeMatches = LoggerMessageAttributeRegex().Matches(content);
+                MatchCollection eventIdMatches = LoggerEventIdRegex().Matches(content);
+                if (attributeMatches.Count != eventIdMatches.Count)
+                {
+                    eventIdViolations.Add($"{relative}: every [LoggerMessage] must specify an explicit EventId.");
+                }
+
+                foreach (Match match in eventIdMatches)
+                {
+                    int eventId = int.Parse(match.Groups["id"].Value, System.Globalization.CultureInfo.InvariantCulture);
+                    if (!seenEventIds.TryAdd(eventId, relative))
+                    {
+                        eventIdViolations.Add(
+                            $"Duplicate LoggerMessage EventId={eventId} in {relative} (already used in {seenEventIds[eventId]}).");
+                    }
+                }
+            }
+        }
+
+        Assert.True(
+            locationViolations.Count == 0,
+            $"[LoggerMessage] declarations must live strictly in <Project>/Internal/Logging.cs:{Environment.NewLine}{string.Join(Environment.NewLine, locationViolations)}");
+        Assert.True(
+            eventIdViolations.Count == 0,
+            $"LoggerMessage EventId violations:{Environment.NewLine}{string.Join(Environment.NewLine, eventIdViolations)}");
+    }
+
+    private static bool IsUserDeclaredType(Type type)
+        => !type.IsNested
+           && !type.Name.StartsWith('<')
+           && (type.Namespace is null
+               || (!type.Namespace.Contains(".AutoGenerated.", StringComparison.Ordinal)
+                   && !type.Namespace.StartsWith("CompiledAvaloniaXaml", StringComparison.Ordinal)));
+
+    [GeneratedRegex("(^|[A-Za-z])Ui([A-Z]|$)", RegexOptions.CultureInvariant)]
+    private static partial Regex MyRegex();
+
+    [GeneratedRegex(@"\[LoggerMessage\s*\(", RegexOptions.CultureInvariant)]
+    private static partial Regex LoggerMessageAttributeRegex();
+
+    [GeneratedRegex(@"\bEventId\s*=\s*(?<id>\d+)\b", RegexOptions.CultureInvariant)]
+    private static partial Regex LoggerEventIdRegex();
 }

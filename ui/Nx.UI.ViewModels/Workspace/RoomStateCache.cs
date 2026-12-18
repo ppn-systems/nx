@@ -1,0 +1,147 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using Nx.UI.Core.Localization;
+using Nx.UI.Core.Models;
+
+namespace Nx.UI.ViewModels.Workspace;
+
+/// <summary>
+/// Isolated per-scope in-memory room, message, member, quick-reply, and attachment-load cache.
+/// </summary>
+internal sealed class RoomStateCache
+{
+    private readonly List<ConversationRoomItem> _rooms = [];
+    private readonly Dictionary<Guid, List<ChatMessageItem>> _roomMessages = [];
+    private readonly List<ConversationMemberItem> _activeMembers = [];
+    private readonly List<QuickReplyTemplate> _quickReplies = [];
+    private readonly HashSet<Guid> _manuallyLoadedAttachments = [];
+
+    public IReadOnlyList<ConversationRoomItem> Rooms => _rooms;
+
+    public IReadOnlyList<ConversationMemberItem> ActiveMembers => _activeMembers;
+
+    public IReadOnlyList<QuickReplyTemplate> QuickReplies => _quickReplies;
+
+    public IReadOnlySet<Guid> ManuallyLoadedAttachments => _manuallyLoadedAttachments;
+
+    public void ReplaceMetadata(
+        IReadOnlyList<ConversationRoomItem> rooms,
+        IReadOnlyList<QuickReplyTemplate> quickReplies)
+    {
+        _rooms.Clear();
+        _rooms.AddRange(rooms);
+        _quickReplies.Clear();
+        _quickReplies.AddRange(quickReplies);
+    }
+
+    public void ClearMessages() => _roomMessages.Clear();
+
+    public void InsertRoom(int index, ConversationRoomItem room) => _rooms.Insert(index, room);
+
+    public ConversationRoomItem? FindRoom(Guid roomId) => _rooms.Find(r => r.RoomId == roomId);
+
+    public bool HasLoadedMessages(Guid roomId) => _roomMessages.ContainsKey(roomId);
+
+    public void SetRoomMessages(Guid roomId, IReadOnlyList<ChatMessageItem> messages)
+        => _roomMessages[roomId] = [.. messages];
+
+    public bool TryGetRoomMessages(Guid roomId, out List<ChatMessageItem>? messages)
+        => _roomMessages.TryGetValue(roomId, out messages);
+
+    public void SetActiveMembers(IReadOnlyList<ConversationMemberItem> members)
+    {
+        _activeMembers.Clear();
+        _activeMembers.AddRange(members);
+    }
+
+    public void MarkAttachmentLoaded(Guid messageId) => _ = _manuallyLoadedAttachments.Add(messageId);
+
+    public (bool IsNewMessage, string RoomTitle, bool IsRoomMuted) AppendOrReplaceMessage(
+        Guid roomId,
+        ChatMessageItem message,
+        Guid activeRoomId,
+        bool isAtBottom,
+        LocalizationService loc)
+    {
+        if (!_roomMessages.TryGetValue(roomId, out List<ChatMessageItem>? list))
+        {
+            list = [];
+            _roomMessages[roomId] = list;
+        }
+
+        int existingIdx = list.FindIndex(m =>
+            m.MessageId == message.MessageId
+            || (message.ClientMessageId != Guid.Empty && m.ClientMessageId == message.ClientMessageId));
+
+        if (existingIdx >= 0)
+        {
+            list[existingIdx] = message;
+        }
+        else
+        {
+            list.Add(message);
+        }
+
+        int roomIdx = _rooms.FindIndex(r => r.RoomId == roomId);
+        string roomTitle = string.Empty;
+        bool isRoomMuted = false;
+        if (roomIdx >= 0)
+        {
+            ConversationRoomItem room = _rooms[roomIdx];
+            roomTitle = room.Title;
+            isRoomMuted = room.IsMuted;
+            bool incrementUnread = !message.IsMine && (activeRoomId != roomId || !isAtBottom);
+            _rooms[roomIdx] = room with
+            {
+                LastSeq = Math.Max(room.LastSeq, message.RoomSeq),
+                LastReadSeq = activeRoomId == roomId && isAtBottom ? Math.Max(room.LastReadSeq, message.RoomSeq) : room.LastReadSeq,
+                UnreadCount = incrementUnread ? room.UnreadCount + 1 : room.UnreadCount,
+                LastMessageSenderPrefix = message.IsInternalNote
+                    ? loc.Get("PreviewInternalNotePrefix")
+                    : (message.IsMine ? loc.Get("PreviewSelfPrefix") : message.SenderName + ": "),
+                LastMessagePreview = message.Body,
+                LastActivityAtUtc = message.CreatedAtUtc,
+            };
+        }
+
+        return (existingIdx < 0, roomTitle, isRoomMuted);
+    }
+
+    public bool UpdateRoomReadState(Guid roomId, long lastReadSeq, int mentionCount)
+    {
+        int idx = _rooms.FindIndex(r => r.RoomId == roomId);
+        if (idx < 0)
+        {
+            return false;
+        }
+
+        ConversationRoomItem r = _rooms[idx];
+        _rooms[idx] = r with
+        {
+            LastReadSeq = Math.Max(r.LastReadSeq, lastReadSeq),
+            UnreadCount = lastReadSeq >= r.LastSeq ? 0 : r.UnreadCount,
+            MentionCount = mentionCount,
+        };
+        return true;
+    }
+
+    public void UpdateMessageReactions(Guid roomId, Guid messageId, IReadOnlyList<ReactionSummaryItem> updated)
+    {
+        if (!_roomMessages.TryGetValue(roomId, out List<ChatMessageItem>? list))
+        {
+            return;
+        }
+
+        for (int i = 0; i < list.Count; i++)
+        {
+            if (list[i].MessageId == messageId)
+            {
+                list[i] = list[i] with { Reactions = updated };
+                break;
+            }
+        }
+    }
+}

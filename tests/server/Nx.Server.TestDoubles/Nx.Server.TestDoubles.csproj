@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <IsTestProject>false</IsTestProject>
+        <IsPackable>false</IsPackable>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Nalix.Codec" />
+        <PackageReference Include="Nalix.Environment" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\..\contracts\Nx.Contracts.Common\Nx.Contracts.Common.csproj" />
+        <ProjectReference Include="..\..\..\contracts\Nx.Contracts.Identity\Nx.Contracts.Identity.csproj" />
+        <ProjectReference Include="..\..\..\contracts\Nx.Contracts.Chat\Nx.Contracts.Chat.csproj" />
+        <ProjectReference Include="..\..\..\server\Nx.Abstractions\Nx.Abstractions.csproj" />
+        <ProjectReference Include="..\..\..\server\Nx.Domain\Nx.Domain.csproj" />
+    </ItemGroup>
+
+</Project>

@@ -1,7 +1,13 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using System;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using Nx.UI.Components.Services;
+using Nx.UI.ViewModels.Shell;
 
 namespace Nx.UI.Components.Views;
 
@@ -10,6 +16,59 @@ namespace Nx.UI.Components.Views;
 /// </summary>
 public sealed partial class AppShellView : UserControl
 {
+    private readonly DispatcherTimer _idleTimer;
+    private AppShellViewModel? _shell;
+    private long _lastPointerMoveTickMs;
+
     /// <summary>Initializes a new <see cref="AppShellView"/>.</summary>
-    public AppShellView() => this.InitializeComponent();
+    public AppShellView()
+    {
+        this.InitializeComponent();
+        _idleTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
+        _idleTimer.Tick += this.OnIdleTimerTick;
+
+        this.DataContextChanged += this.OnDataContextChanged;
+        this.AttachedToVisualTree += this.OnAttachedToVisualTree;
+        this.DetachedFromVisualTree += this.OnDetachedFromVisualTree;
+        this.AddHandler(PointerPressedEvent, this.OnUserInputActivity, RoutingStrategies.Tunnel);
+        this.AddHandler(PointerMovedEvent, this.OnUserInputActivity, RoutingStrategies.Tunnel);
+        this.AddHandler(KeyDownEvent, this.OnUserInputActivity, RoutingStrategies.Tunnel);
+    }
+
+    private void OnDataContextChanged(object? sender, EventArgs e)
+    {
+        _shell = this.DataContext as AppShellViewModel;
+        _shell?.AttachFallbackViewServices(new VisualScreenCaptureService(this), new ClipboardService(this));
+    }
+
+    private void OnAttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        _idleTimer.Tick -= this.OnIdleTimerTick;
+        _idleTimer.Tick += this.OnIdleTimerTick;
+        _idleTimer.Start();
+    }
+
+    private void OnDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        _idleTimer.Stop();
+        _idleTimer.Tick -= this.OnIdleTimerTick;
+    }
+
+    private void OnIdleTimerTick(object? sender, EventArgs e) => _ = _shell?.EvaluateIdleLock();
+
+    private void OnUserInputActivity(object? sender, RoutedEventArgs e)
+    {
+        if (e.RoutedEvent == PointerMovedEvent)
+        {
+            long now = Environment.TickCount64;
+            if ((now - _lastPointerMoveTickMs) < 1000)
+            {
+                return;
+            }
+
+            _lastPointerMoveTickMs = now;
+        }
+
+        _shell?.RecordUserActivity();
+    }
 }

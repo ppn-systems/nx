@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Npgsql;
 using NpgsqlTypes;
 using Nx.Abstractions.Persistence;
+using Nx.Contracts.Chat;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 
@@ -54,7 +55,7 @@ public sealed class PostgresChatStore : IChatStore
                     return null;
                 }
 
-                return await ReadRoomAsync(reader, ct).ConfigureAwait(false);
+                return await ChatDataReaderMapper.ReadRoomAsync(reader, ct).ConfigureAwait(false);
             }
         }
     }
@@ -150,7 +151,7 @@ public sealed class PostgresChatStore : IChatStore
                 {
                     if (await reader.ReadAsync(ct).ConfigureAwait(false))
                     {
-                        inserted = await ReadRoomAsync(reader, ct).ConfigureAwait(false);
+                        inserted = await ChatDataReaderMapper.ReadRoomAsync(reader, ct).ConfigureAwait(false);
                     }
                 }
             }
@@ -202,7 +203,7 @@ public sealed class PostgresChatStore : IChatStore
                     throw new InvalidOperationException("Direct room conflict occurred, but existing room could not be selected.");
                 }
 
-                RoomRecord existing = await ReadRoomAsync(selectReader, ct).ConfigureAwait(false);
+                RoomRecord existing = await ChatDataReaderMapper.ReadRoomAsync(selectReader, ct).ConfigureAwait(false);
                 return (existing, false);
             }
         }
@@ -246,7 +247,7 @@ public sealed class PostgresChatStore : IChatStore
                         throw new InvalidOperationException("Failed to insert channel row.");
                     }
 
-                    created = await ReadRoomAsync(reader, ct).ConfigureAwait(false);
+                    created = await ChatDataReaderMapper.ReadRoomAsync(reader, ct).ConfigureAwait(false);
                 }
             }
 
@@ -412,11 +413,9 @@ public sealed class PostgresChatStore : IChatStore
     public async Task<ChatStoreAppendResult> AppendMessageAsync(
         OrganizationId organizationId,
         ChatStoreAppendRequest request,
-        Func<Guid> outboxIdFactory,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        ArgumentNullException.ThrowIfNull(outboxIdFactory);
 
         try
         {
@@ -596,7 +595,7 @@ public sealed class PostgresChatStore : IChatStore
                         continue;
                     }
 
-                    NotificationReason? reason = EvaluateNotificationReason(
+                    NotificationReason? reason = NotificationPolicy.EvaluateReason(
                         roomKind,
                         recipient,
                         mentionedSet.Contains(recipient.MemberId),
@@ -610,7 +609,7 @@ public sealed class PostgresChatStore : IChatStore
 
                     using NpgsqlCommand outboxCmd = new(ChatSql.InsertNotificationOutbox, session.Connection, session.Transaction);
                     _ = outboxCmd.Parameters.AddWithValue(organizationId.Value);
-                    _ = outboxCmd.Parameters.AddWithValue(outboxIdFactory());
+                    _ = outboxCmd.Parameters.AddWithValue(Guid.CreateVersion7());
                     _ = outboxCmd.Parameters.AddWithValue(recipient.MemberId.Value);
                     _ = outboxCmd.Parameters.AddWithValue(request.RoomId.Value);
                     _ = outboxCmd.Parameters.AddWithValue(assignedSeq);
@@ -790,7 +789,7 @@ public sealed class PostgresChatStore : IChatStore
                 {
                     while (await reader.ReadAsync(ct).ConfigureAwait(false))
                     {
-                        delta.Add(await ReadMessageRowAsync(reader, ct).ConfigureAwait(false));
+                        delta.Add(await ChatDataReaderMapper.ReadMessageRowAsync(reader, ct).ConfigureAwait(false));
                     }
                 }
             }
@@ -810,7 +809,7 @@ public sealed class PostgresChatStore : IChatStore
                 {
                     while (await reader.ReadAsync(ct).ConfigureAwait(false))
                     {
-                        page.Add(await ReadMessageRowAsync(reader, ct).ConfigureAwait(false));
+                        page.Add(await ChatDataReaderMapper.ReadMessageRowAsync(reader, ct).ConfigureAwait(false));
                     }
                 }
 
@@ -854,7 +853,7 @@ public sealed class PostgresChatStore : IChatStore
                 {
                     while (await reader.ReadAsync(ct).ConfigureAwait(false))
                     {
-                        rows.Add(await ReadMessageRowAsync(reader, ct).ConfigureAwait(false));
+                        rows.Add(await ChatDataReaderMapper.ReadMessageRowAsync(reader, ct).ConfigureAwait(false));
                     }
                 }
             }
@@ -911,45 +910,6 @@ public sealed class PostgresChatStore : IChatStore
 
             return entries;
         }
-    }
-
-    private static NotificationReason? EvaluateNotificationReason(
-        RoomKind roomKind,
-        RoomMemberRecord recipient,
-        bool isDirectMention,
-        bool isMentionAll,
-        bool isQuoteReply)
-    {
-        NotifyLevel effectiveLevel = recipient.NotifyLevel == NotifyLevel.Default
-            ? (roomKind is RoomKind.Direct or RoomKind.PrivateChannel ? NotifyLevel.All : NotifyLevel.Mentions)
-            : recipient.NotifyLevel;
-
-        if (effectiveLevel == NotifyLevel.None)
-        {
-            return isDirectMention ? NotificationReason.DirectMention : null;
-        }
-
-        if (isDirectMention)
-        {
-            return NotificationReason.DirectMention;
-        }
-
-        if (isQuoteReply)
-        {
-            return NotificationReason.QuoteReply;
-        }
-
-        if (isMentionAll)
-        {
-            return NotificationReason.MentionAll;
-        }
-
-        if (roomKind == RoomKind.Direct)
-        {
-            return NotificationReason.DirectMessage;
-        }
-
-        return effectiveLevel == NotifyLevel.All ? NotificationReason.ChannelMessage : null;
     }
 
     private static async Task<(long LastSeq, int MetadataVersion)?> LockRoomForMembershipChangeAsync(
@@ -1013,7 +973,7 @@ public sealed class PostgresChatStore : IChatStore
                 return null;
             }
 
-            return await ReadRoomMemberAsync(reader, ct).ConfigureAwait(false);
+            return await ChatDataReaderMapper.ReadRoomMemberAsync(reader, ct).ConfigureAwait(false);
         }
     }
 
@@ -1033,7 +993,7 @@ public sealed class PostgresChatStore : IChatStore
         {
             while (await reader.ReadAsync(ct).ConfigureAwait(false))
             {
-                members.Add(await ReadRoomMemberAsync(reader, ct).ConfigureAwait(false));
+                members.Add(await ChatDataReaderMapper.ReadRoomMemberAsync(reader, ct).ConfigureAwait(false));
             }
         }
 
@@ -1059,7 +1019,7 @@ public sealed class PostgresChatStore : IChatStore
             {
                 if (await reader.ReadAsync(ct).ConfigureAwait(false))
                 {
-                    found = await ReadMessageRowAsync(reader, ct).ConfigureAwait(false);
+                    found = await ChatDataReaderMapper.ReadMessageRowAsync(reader, ct).ConfigureAwait(false);
                 }
             }
         }
@@ -1142,92 +1102,5 @@ public sealed class PostgresChatStore : IChatStore
         }
 
         return messages;
-    }
-
-    private static async Task<RoomRecord> ReadRoomAsync(NpgsqlDataReader reader, CancellationToken ct)
-    {
-        string? name = await reader.IsDBNullAsync(3, ct).ConfigureAwait(false) ? null : reader.GetString(3);
-        string? topic = await reader.IsDBNullAsync(4, ct).ConfigureAwait(false) ? null : reader.GetString(4);
-        MemberId? dmLow = await reader.IsDBNullAsync(5, ct).ConfigureAwait(false) ? null : new MemberId(reader.GetGuid(5));
-        MemberId? dmHigh = await reader.IsDBNullAsync(6, ct).ConfigureAwait(false) ? null : new MemberId(reader.GetGuid(6));
-        string? managedSource = await reader.IsDBNullAsync(11, ct).ConfigureAwait(false) ? null : reader.GetString(11);
-        DateTimeOffset createdAt = await reader.GetFieldValueAsync<DateTimeOffset>(14, ct).ConfigureAwait(false);
-        DateTimeOffset? archivedAt = await reader.IsDBNullAsync(15, ct).ConfigureAwait(false)
-            ? null
-            : await reader.GetFieldValueAsync<DateTimeOffset>(15, ct).ConfigureAwait(false);
-
-        return new RoomRecord
-        {
-            OrganizationId = new OrganizationId(reader.GetGuid(0)),
-            Id = new RoomId(reader.GetGuid(1)),
-            Kind = (RoomKind)reader.GetInt16(2),
-            Name = name,
-            Topic = topic,
-            DirectLowMemberId = dmLow,
-            DirectHighMemberId = dmHigh,
-            LastSeq = reader.GetInt64(7),
-            MetadataVersion = reader.GetInt32(8),
-            MemberCount = reader.GetInt32(9),
-            PostPolicy = (RoomPostPolicy)reader.GetInt16(10),
-            ManagedSource = managedSource,
-            LegalHold = reader.GetBoolean(12),
-            CreatedBy = new MemberId(reader.GetGuid(13)),
-            CreatedAt = createdAt,
-            ArchivedAt = archivedAt,
-        };
-    }
-
-    private static async Task<RoomMemberRecord> ReadRoomMemberAsync(NpgsqlDataReader reader, CancellationToken ct)
-    {
-        DateTimeOffset joinedAt = await reader.GetFieldValueAsync<DateTimeOffset>(4, ct).ConfigureAwait(false);
-        DateTimeOffset? mutedUntil = await reader.IsDBNullAsync(9, ct).ConfigureAwait(false)
-            ? null
-            : await reader.GetFieldValueAsync<DateTimeOffset>(9, ct).ConfigureAwait(false);
-
-        return new RoomMemberRecord
-        {
-            OrganizationId = new OrganizationId(reader.GetGuid(0)),
-            RoomId = new RoomId(reader.GetGuid(1)),
-            MemberId = new MemberId(reader.GetGuid(2)),
-            Role = (RoomMemberRole)reader.GetInt16(3),
-            JoinedAt = joinedAt,
-            JoinedSeq = reader.GetInt64(5),
-            LastReadSeq = reader.GetInt64(6),
-            MentionCount = reader.GetInt32(7),
-            NotifyLevel = (NotifyLevel)reader.GetInt16(8),
-            MutedUntil = mutedUntil,
-        };
-    }
-
-    private static async Task<MessageRecord> ReadMessageRowAsync(NpgsqlDataReader reader, CancellationToken ct)
-    {
-        Guid? clientMsgId = await reader.IsDBNullAsync(6, ct).ConfigureAwait(false) ? null : reader.GetGuid(6);
-        MessageId? replyTo = await reader.IsDBNullAsync(8, ct).ConfigureAwait(false) ? null : new MessageId(reader.GetGuid(8));
-        string? body = await reader.IsDBNullAsync(9, ct).ConfigureAwait(false) ? null : reader.GetString(9);
-        DateTimeOffset createdAt = await reader.GetFieldValueAsync<DateTimeOffset>(11, ct).ConfigureAwait(false);
-        DateTimeOffset? editedAt = await reader.IsDBNullAsync(12, ct).ConfigureAwait(false)
-            ? null
-            : await reader.GetFieldValueAsync<DateTimeOffset>(12, ct).ConfigureAwait(false);
-        DateTimeOffset? recalledAt = await reader.IsDBNullAsync(13, ct).ConfigureAwait(false)
-            ? null
-            : await reader.GetFieldValueAsync<DateTimeOffset>(13, ct).ConfigureAwait(false);
-
-        return new MessageRecord
-        {
-            OrganizationId = new OrganizationId(reader.GetGuid(0)),
-            Id = new MessageId(reader.GetGuid(1)),
-            RoomId = new RoomId(reader.GetGuid(2)),
-            RoomSeq = reader.GetInt64(3),
-            ModSeq = reader.GetInt64(4),
-            SenderId = new MemberId(reader.GetGuid(5)),
-            ClientMessageId = clientMsgId,
-            Kind = (MessageKind)reader.GetInt16(7),
-            ReplyToMessageId = replyTo,
-            Body = recalledAt is not null ? null : body,
-            MentionAll = reader.GetBoolean(10),
-            CreatedAt = createdAt,
-            EditedAt = editedAt,
-            RecalledAt = recalledAt,
-        };
     }
 }

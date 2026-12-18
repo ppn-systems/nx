@@ -1,0 +1,19 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+namespace Nx.Abstractions.Identity;
+
+/// <summary>
+/// Command for an authenticated member to change their own password.
+/// </summary>
+public sealed record ChangeOwnPasswordCommand
+{
+    /// <summary>Current password (required when the member already has a password).</summary>
+    public required string CurrentPassword { get; init; }
+
+    /// <summary>New password.</summary>
+    public required string NewPassword { get; init; }
+
+    /// <summary>True to revoke all other active device sessions.</summary>
+    public bool RevokeOtherSessions { get; init; }
+}

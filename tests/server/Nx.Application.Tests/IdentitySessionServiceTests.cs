@@ -3,21 +3,22 @@
 
 using System;
 using System.Collections.Generic;
-using System.Security.Cryptography;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using Nalix.Codec.Security.Hashing;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Identifiers;
+using Nx.Abstractions.Identity;
 using Nx.Abstractions.Realtime;
-using Nx.Abstractions.Registry;
 using Nx.Application.Identity;
+using Nx.Contracts.Chat;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
-using Nx.Infrastructure.Oidc;
+using Nx.Server.TestDoubles;
 using Xunit;
 
 namespace Nx.Application.Tests;
@@ -27,104 +28,55 @@ public sealed class IdentitySessionServiceTests
     private static readonly DateTimeOffset s_now = new(2026, 12, 17, 12, 0, 0, TimeSpan.Zero);
 
     [Fact]
-    public async Task NonceLifecycle_SingleUseAndConnectionBoundAndMaxThreeAndFiveFailureDisconnect()
+    public async Task AuthThrottle_FiveFailedPasswordAttempts_TriggersShouldDisconnect()
     {
         TestHarness harness = new(s_now);
+        _ = await harness.SeedProvisionedMemberAsync("school-a", "teacher@school.edu.vn", OrganizationRole.Member);
 
-        BeginOidcSignInOutcome n1 = harness.Service.BeginOidcSignIn(101UL);
-        BeginOidcSignInOutcome n2 = harness.Service.BeginOidcSignIn(101UL);
-        BeginOidcSignInOutcome n3 = harness.Service.BeginOidcSignIn(101UL);
-        BeginOidcSignInOutcome n4 = harness.Service.BeginOidcSignIn(101UL);
-
-        Assert.True(n1.Succeeded);
-        Assert.True(n2.Succeeded);
-        Assert.True(n3.Succeeded);
-        Assert.False(n4.Succeeded);
-        Assert.Equal(IdentityAuthFailureReason.RateLimited, n4.Failure);
-
-        // Wrong connection cannot consume connection 101's nonce.
-        CompleteOidcSignInOutcome wrongConn = await harness.Service.CompleteOidcSignInAsync(new CompleteOidcSignInCommand
+        for (int i = 0; i < 4; i++)
         {
-            ConnectionKey = 202UL,
-            Provider = IdentityProviderKind.Google,
-            IdToken = $"sandbox|google|sub-1|user@school.edu.vn|User|{n1.Nonce}",
-            DeviceId = Guid.NewGuid(),
-        });
-        Assert.False(wrongConn.Succeeded);
-        Assert.Equal(IdentityAuthFailureReason.NonceMismatch, wrongConn.Failure);
-
-        // 5 consecutive failures on connection 202 trigger ShouldDisconnect = true.
-        for (int i = 0; i < 3; i++)
-        {
-            CompleteOidcSignInOutcome fail = await harness.Service.CompleteOidcSignInAsync(new CompleteOidcSignInCommand
+            SignInWithPasswordOutcome fail = await harness.Service.SignInWithPasswordAsync(new SignInWithPasswordCommand
             {
                 ConnectionKey = 202UL,
-                Provider = IdentityProviderKind.Google,
-                IdToken = "sandbox|google|sub-1|user@school.edu.vn|User|bad",
+                OrganizationSlug = "school-a",
+                Email = "teacher@school.edu.vn",
+                Password = "wrong-password",
                 DeviceId = Guid.NewGuid(),
             });
+            Assert.False(fail.Succeeded);
+            Assert.Equal(IdentityAuthFailure.InvalidCredentials, fail.Failure);
             Assert.False(fail.ShouldDisconnect);
         }
 
-        CompleteOidcSignInOutcome fifth = await harness.Service.CompleteOidcSignInAsync(new CompleteOidcSignInCommand
+        SignInWithPasswordOutcome fifth = await harness.Service.SignInWithPasswordAsync(new SignInWithPasswordCommand
         {
             ConnectionKey = 202UL,
-            Provider = IdentityProviderKind.Google,
-            IdToken = "sandbox|google|sub-1|user@school.edu.vn|User|bad",
+            OrganizationSlug = "school-a",
+            Email = "teacher@school.edu.vn",
+            Password = "wrong-password",
             DeviceId = Guid.NewGuid(),
         });
+        Assert.False(fifth.Succeeded);
         Assert.True(fifth.ShouldDisconnect);
     }
 
     [Fact]
-    public async Task SignIn_InviteBindAndImmutableSubjectAndTokenRotationAndTheftDetection()
+    public async Task SignInWithPassword_TokenRotation_OverlapWindow_AndTheftDetection()
     {
         TestHarness harness = new(s_now);
-        (OrganizationId orgId, MemberId memberId) = await harness.SeedInvitedGoogleMemberAsync(
-            "reg-org-1",
+        (OrganizationId orgId, MemberId memberId) = await harness.SeedProvisionedMemberAsync(
             "school-a",
-            "school.edu.vn",
             "teacher@school.edu.vn",
             OrganizationRole.Member);
 
-        BeginOidcSignInOutcome begin = harness.Service.BeginOidcSignIn(10UL);
         Guid deviceId = Guid.NewGuid();
-        CompleteOidcSignInOutcome first = await harness.Service.CompleteOidcSignInAsync(new CompleteOidcSignInCommand
-        {
-            ConnectionKey = 10UL,
-            Provider = IdentityProviderKind.Google,
-            IdToken = $"sandbox|google|sub-teacher-1|teacher@school.edu.vn|Co Giao|{begin.Nonce}",
-            DeviceId = deviceId,
-            DeviceName = "Laptop",
-        });
+        SignInWithPasswordOutcome first = await harness.SignInPasswordAsync(10UL, "school-a", "teacher@school.edu.vn", deviceId);
 
         Assert.True(first.Succeeded);
-        Assert.StartsWith(SessionTokenCodec.TokenPrefix, first.SessionToken, StringComparison.Ordinal);
+        Assert.StartsWith(SessionToken.TokenPrefix, first.SessionToken, StringComparison.Ordinal);
         Assert.Equal(orgId, first.OrganizationId);
         Assert.Equal(memberId, first.MemberId);
-
-        // Reusing the same nonce fails.
-        CompleteOidcSignInOutcome replay = await harness.Service.CompleteOidcSignInAsync(new CompleteOidcSignInCommand
-        {
-            ConnectionKey = 10UL,
-            Provider = IdentityProviderKind.Google,
-            IdToken = $"sandbox|google|sub-teacher-1|teacher@school.edu.vn|Co Giao|{begin.Nonce}",
-            DeviceId = deviceId,
-        });
-        Assert.False(replay.Succeeded);
-        Assert.Equal(IdentityAuthFailureReason.NonceMismatch, replay.Failure);
-
-        // Subsequent sign-in resolves by immutable (provider, issuer, subject) even if email changed.
-        BeginOidcSignInOutcome begin2 = harness.Service.BeginOidcSignIn(11UL);
-        CompleteOidcSignInOutcome secondSignIn = await harness.Service.CompleteOidcSignInAsync(new CompleteOidcSignInCommand
-        {
-            ConnectionKey = 11UL,
-            Provider = IdentityProviderKind.Google,
-            IdToken = $"sandbox|google|sub-teacher-1|renamed@school.edu.vn|Co Giao|{begin2.Nonce}",
-            DeviceId = deviceId,
-        });
-        Assert.True(secondSignIn.Succeeded);
-        string token1 = secondSignIn.SessionToken;
+        string token1 = first.SessionToken;
 
         // Rotate token1 -> token2.
         AuthenticateSessionOutcome rot1 = await harness.Service.AuthenticateSessionAsync(token1, deviceId);
@@ -142,107 +94,172 @@ public sealed class IdentitySessionServiceTests
         harness.Time.Advance(TimeSpan.FromSeconds(45));
         AuthenticateSessionOutcome theft = await harness.Service.AuthenticateSessionAsync(token1, deviceId);
         Assert.False(theft.Succeeded);
-        Assert.Equal(IdentityAuthFailureReason.SessionRevoked, theft.Failure);
+        Assert.Equal(IdentityAuthFailure.SessionRevoked, theft.Failure);
         Assert.Contains(harness.Realtime.DisconnectedSessions, d => d.SessionId == rot1.DeviceSessionId && d.Reason == SessionRevokeReason.TokenReuseDetected);
 
         // Now even token2 is rejected because the session was revoked and its lookup entries were purged.
         AuthenticateSessionOutcome afterRevoke = await harness.Service.AuthenticateSessionAsync(token2, deviceId);
         Assert.False(afterRevoke.Succeeded);
-        Assert.Equal(IdentityAuthFailureReason.SessionExpired, afterRevoke.Failure);
+        Assert.Equal(IdentityAuthFailure.SessionExpired, afterRevoke.Failure);
     }
 
     [Fact]
-    public async Task RegistryOutageGrace_NewSignInFailsClosedWhileExistingSessionRespects24hSaasAnd72hSelfHost()
+    public async Task SignInWithPassword_WithoutPreProvisionedMember_FailsWithNotProvisioned()
     {
         TestHarness harness = new(s_now);
-        (_, _) = await harness.SeedInvitedGoogleMemberAsync(
-            "reg-selfhost",
-            "selfhost-org",
-            "self.vn",
-            "u@self.vn",
-            OrganizationRole.Member);
-        harness.Registry.SetOrganizationMode("reg-selfhost", RegistryDeploymentMode.SelfHost);
+        OrganizationId orgId = OrganizationId.NewVersion7();
+        await harness.Store.UpsertOrganizationAsync(new OrganizationRecord
+        {
+            Id = orgId,
+            Slug = "standalone-org",
+            Name = "Standalone Org",
+            Status = OrganizationStatus.Active,
+            CreatedAt = s_now,
+        }).ConfigureAwait(true);
 
-        BeginOidcSignInOutcome begin = harness.Service.BeginOidcSignIn(1UL);
-        Guid deviceId = Guid.NewGuid();
-        CompleteOidcSignInOutcome signIn = await harness.Service.CompleteOidcSignInAsync(new CompleteOidcSignInCommand
+        SignInWithPasswordOutcome signIn = await harness.Service.SignInWithPasswordAsync(new SignInWithPasswordCommand
         {
             ConnectionKey = 1UL,
-            Provider = IdentityProviderKind.Google,
-            IdToken = $"sandbox|google|sub-self|u@self.vn|User|{begin.Nonce}",
-            DeviceId = deviceId,
-        });
-        Assert.True(signIn.Succeeded);
-
-        // Warm last-known-good via one rotation while the tenant registry is up.
-        AuthenticateSessionOutcome warm = await harness.Service.AuthenticateSessionAsync(signIn.SessionToken, deviceId);
-        Assert.True(warm.Succeeded);
-        string activeToken = warm.RotatedSessionToken;
-
-        // Now make the tenant registry return Unavailable and advance past 10-min cache TTL.
-        harness.Registry.ForceUnavailable = true;
-        harness.Time.Advance(TimeSpan.FromMinutes(15));
-
-        // New sign-in MUST fail closed immediately.
-        BeginOidcSignInOutcome beginNew = harness.Service.BeginOidcSignIn(2UL);
-        CompleteOidcSignInOutcome newSignIn = await harness.Service.CompleteOidcSignInAsync(new CompleteOidcSignInCommand
-        {
-            ConnectionKey = 2UL,
-            Provider = IdentityProviderKind.Google,
-            IdToken = $"sandbox|google|sub-self|u@self.vn|User|{beginNew.Nonce}",
+            OrganizationSlug = "standalone-org",
+            Email = "stranger@self.vn",
+            Password = "Any-Password-123!",
             DeviceId = Guid.NewGuid(),
-        });
-        Assert.False(newSignIn.Succeeded);
-        Assert.Equal(IdentityAuthFailureReason.RegistryUnavailable, newSignIn.Failure);
+        }).ConfigureAwait(true);
 
-        // Existing session at +48h (within 72h SelfHost grace) succeeds!
-        harness.Time.Advance(TimeSpan.FromHours(48));
-        AuthenticateSessionOutcome inGrace = await harness.Service.AuthenticateSessionAsync(activeToken, deviceId);
-        Assert.True(inGrace.Succeeded);
-        activeToken = inGrace.RotatedSessionToken;
-
-        // Existing session at +75h (past 72h SelfHost grace) fails closed!
-        harness.Time.Advance(TimeSpan.FromHours(30));
-        AuthenticateSessionOutcome pastGrace = await harness.Service.AuthenticateSessionAsync(activeToken, deviceId);
-        Assert.False(pastGrace.Succeeded);
-        Assert.Equal(IdentityAuthFailureReason.RegistryUnavailable, pastGrace.Failure);
+        Assert.False(signIn.Succeeded);
+        Assert.Equal(IdentityAuthFailure.NotProvisioned, signIn.Failure);
+        Assert.Null(await harness.Store.FindMemberByEmailAsync(orgId, "stranger@self.vn").ConfigureAwait(true));
     }
 
     [Fact]
     public async Task RevokeDeviceSession_EnforcesRoleAndCrossOrganizationIsolation()
     {
         TestHarness harness = new(s_now);
-        (OrganizationId orgA, MemberId adminA) = await harness.SeedInvitedGoogleMemberAsync(
-            "reg-a",
+        (OrganizationId orgA, MemberId adminA) = await harness.SeedProvisionedMemberAsync(
             "org-a",
-            "a.vn",
             "admin@a.vn",
             OrganizationRole.Admin);
-        MemberId memberA = await harness.SeedAdditionalInvitedMemberAsync(orgA, "reg-a", "m@a.vn", OrganizationRole.Member);
-        (_, MemberId memberB) = await harness.SeedInvitedGoogleMemberAsync(
-            "reg-b",
+        MemberId memberA = await harness.SeedAdditionalProvisionedMemberAsync(orgA, "m@a.vn", OrganizationRole.Member);
+        (_, MemberId memberB) = await harness.SeedProvisionedMemberAsync(
             "org-b",
-            "b.vn",
             "user@b.vn",
             OrganizationRole.Member);
 
-        CompleteOidcSignInOutcome memberASignIn = await harness.SignInSandboxAsync(1UL, "sub-ma", "m@a.vn", Guid.NewGuid());
-        CompleteOidcSignInOutcome memberBSignIn = await harness.SignInSandboxAsync(2UL, "sub-mb", "user@b.vn", Guid.NewGuid());
+        SignInWithPasswordOutcome memberASignIn = await harness.SignInPasswordAsync(1UL, "org-a", "m@a.vn", Guid.NewGuid());
+        SignInWithPasswordOutcome memberBSignIn = await harness.SignInPasswordAsync(2UL, "org-b", "user@b.vn", Guid.NewGuid());
 
-        NxRequestContext memberAContext = new(orgA, memberA, memberASignIn.DeviceSessionId, Guid.NewGuid(), OrganizationRole.Member, OrganizationCapabilities.None, 1, 1UL, CancellationToken.None);
-        NxRequestContext adminAContext = new(orgA, adminA, DeviceSessionId.NewVersion7(), Guid.NewGuid(), OrganizationRole.Admin, OrganizationCapabilities.None, 1, 3UL, CancellationToken.None);
+        RequestContext memberAContext = new(
+            orgA,
+            memberA,
+            memberASignIn.DeviceSessionId,
+            Guid.NewGuid(),
+            OrganizationRole.Member,
+            OrganizationCapabilities.None,
+            CreateEffectivePermissions(orgA, SystemRoleCatalog.MemberSlug),
+            1,
+            1UL,
+            CancellationToken.None);
+        RequestContext adminAContext = new(
+            orgA,
+            adminA,
+            DeviceSessionId.NewVersion7(),
+            Guid.NewGuid(),
+            OrganizationRole.Admin,
+            OrganizationCapabilities.None,
+            CreateEffectivePermissions(orgA, SystemRoleCatalog.AdminSlug),
+            1,
+            3UL,
+            CancellationToken.None);
 
         // Regular member cannot revoke another member's session.
-        RevokeSessionStatus denied = await harness.Service.RevokeDeviceSessionAsync(memberAContext, adminA, memberASignIn.DeviceSessionId);
-        Assert.Equal(RevokeSessionStatus.Forbidden, denied);
+        OpStatus denied = await harness.Service.RevokeDeviceSessionAsync(memberAContext, adminA, memberASignIn.DeviceSessionId);
+        Assert.Equal(OpStatus.Forbidden, denied);
 
         // Admin in Org A cannot revoke Org B's session even with exact MemberId + SessionId.
-        RevokeSessionStatus crossOrg = await harness.Service.RevokeDeviceSessionAsync(adminAContext, memberB, memberBSignIn.DeviceSessionId);
-        Assert.Equal(RevokeSessionStatus.NotFound, crossOrg);
+        OpStatus crossOrg = await harness.Service.RevokeDeviceSessionAsync(adminAContext, memberB, memberBSignIn.DeviceSessionId);
+        Assert.Equal(OpStatus.NotFound, crossOrg);
 
         // Admin in Org A CAN revoke memberA's session in Org A.
-        RevokeSessionStatus allowed = await harness.Service.RevokeDeviceSessionAsync(adminAContext, memberA, memberASignIn.DeviceSessionId);
-        Assert.Equal(RevokeSessionStatus.Revoked, allowed);
+        OpStatus allowed = await harness.Service.RevokeDeviceSessionAsync(adminAContext, memberA, memberASignIn.DeviceSessionId);
+        Assert.Equal(OpStatus.Ok, allowed);
+    }
+
+    [Fact]
+    public async Task ChangeOwnPassword_WithRevokeOtherSessions_RevokesOtherDevicesAndPreservesCurrent()
+    {
+        TestHarness harness = new(s_now);
+        (OrganizationId orgId, MemberId memberId) = await harness.SeedProvisionedMemberAsync(
+            "revoke-others",
+            "user@revoke.vn",
+            OrganizationRole.Member);
+
+        Guid deviceA = Guid.NewGuid();
+        Guid deviceB = Guid.NewGuid();
+        SignInWithPasswordOutcome signInA = await harness.Service.SignInWithPasswordAsync(new SignInWithPasswordCommand
+        {
+            ConnectionKey = 10UL,
+            OrganizationSlug = "revoke-others",
+            Email = "user@revoke.vn",
+            Password = "Test-Password-123!",
+            DeviceId = deviceA,
+        });
+        SignInWithPasswordOutcome signInB = await harness.Service.SignInWithPasswordAsync(new SignInWithPasswordCommand
+        {
+            ConnectionKey = 11UL,
+            OrganizationSlug = "revoke-others",
+            Email = "user@revoke.vn",
+            Password = "Test-Password-123!",
+            DeviceId = deviceB,
+        });
+        Assert.True(signInA.Succeeded);
+        Assert.True(signInB.Succeeded);
+
+        RequestContext currentContext = new(
+            orgId,
+            memberId,
+            signInA.DeviceSessionId,
+            deviceA,
+            OrganizationRole.Member,
+            OrganizationCapabilities.None,
+            CreateEffectivePermissions(orgId, SystemRoleCatalog.MemberSlug),
+            1,
+            10UL,
+            CancellationToken.None);
+
+        OpStatus changeStatus = await harness.Service.ChangeOwnPasswordAsync(
+            currentContext,
+            new ChangeOwnPasswordCommand
+            {
+                CurrentPassword = "Test-Password-123!",
+                NewPassword = "New-Strong-Password-456!",
+                RevokeOtherSessions = true,
+            });
+        Assert.Equal(OpStatus.Ok, changeStatus);
+
+        AuthenticateSessionOutcome currentStillValid = await harness.Service.AuthenticateSessionAsync(signInA.SessionToken, deviceA);
+        Assert.True(currentStillValid.Succeeded);
+
+        AuthenticateSessionOutcome otherRevoked = await harness.Service.AuthenticateSessionAsync(signInB.SessionToken, deviceB);
+        Assert.False(otherRevoked.Succeeded);
+
+        DeviceSessionRecord? revokedSession = await harness.Store.GetDeviceSessionAsync(orgId, signInB.DeviceSessionId);
+        Assert.NotNull(revokedSession);
+        Assert.True(revokedSession.RevokedAt.HasValue);
+    }
+
+    private static EffectivePermissionSet CreateEffectivePermissions(OrganizationId orgId, string roleSlug)
+    {
+        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(orgId, s_now);
+        List<OrganizationRoleDefinition> matched = [];
+        for (int i = 0; i < systemRoles.Count; i++)
+        {
+            if (string.Equals(systemRoles[i].Slug, roleSlug, StringComparison.Ordinal))
+            {
+                matched.Add(systemRoles[i]);
+            }
+        }
+
+        return EffectivePermissionSet.FromDefinitions(matched);
     }
 
     private sealed class TestHarness
@@ -251,65 +268,78 @@ public sealed class IdentitySessionServiceTests
 
         public InMemoryIdentityStore Store { get; } = new();
 
-        public ScenarioTenantRegistry Registry { get; }
-
         public RecordingRealtimePublisher Realtime { get; } = new();
 
         public IdentitySessionService Service { get; }
 
         public TestHarness(DateTimeOffset start)
         {
+            TestPbkdf2Config.EnsureFastIterations();
             this.Time = new FakeTimeProvider(start);
-            this.Registry = new ScenarioTenantRegistry(this.Time);
-            CachingTenantRegistryDecorator cachingRegistry = new(this.Registry, this.Time);
-            ConnectionNonceStore nonceStore = new(this.Time);
+            ConnectionAuthThrottle authThrottle = new();
+            OrganizationRbacService rbac = new(this.Store, this.Realtime, this.Time);
             this.Service = new IdentitySessionService(
                 this.Store,
-                new SandboxOidcVerifier("Development"),
-                cachingRegistry,
-                nonceStore,
+                authThrottle,
+                rbac,
                 this.Realtime,
-                new UuidV7IdGenerator(),
                 this.Time,
-                NullLogger<IdentitySessionService>.Instance,
-                "srv-1");
+                NullLogger<IdentitySessionService>.Instance);
         }
 
-        public async Task<(OrganizationId OrganizationId, MemberId MemberId)> SeedInvitedGoogleMemberAsync(
-            string registryOrgId,
+        public async Task<(OrganizationId OrganizationId, MemberId MemberId)> SeedProvisionedMemberAsync(
             string slug,
-            string domain,
             string email,
             OrganizationRole role)
         {
             OrganizationId orgId = OrganizationId.NewVersion7();
+            DateTimeOffset now = this.Time.GetUtcNow();
             await this.Store.UpsertOrganizationAsync(new OrganizationRecord
             {
                 Id = orgId,
-                RegistryOrganizationId = registryOrgId,
                 Slug = slug,
                 Name = slug,
                 Status = OrganizationStatus.Active,
-                AllowedGoogleDomains = [domain],
-                CreatedAt = this.Time.GetUtcNow(),
+                CreatedAt = now,
             }).ConfigureAwait(true);
 
-            this.Registry.SetOrganization(registryOrgId, RegistryOrganizationStatus.Registered, RegistryDeploymentMode.Saas);
-            MemberId memberId = await this.SeedAdditionalInvitedMemberAsync(orgId, registryOrgId, email, role).ConfigureAwait(true);
+            await this.Store.EnsureSystemRolesSeededAsync(
+                orgId,
+                SystemRoleCatalog.CreateSystemRoles(orgId, now)).ConfigureAwait(true);
+
+            MemberId memberId = await this.SeedAdditionalProvisionedMemberAsync(orgId, email, role).ConfigureAwait(true);
             return (orgId, memberId);
         }
 
-        public async Task<MemberId> SeedAdditionalInvitedMemberAsync(
+        public async Task<MemberId> SeedAdditionalProvisionedMemberAsync(
             OrganizationId orgId,
-            string registryOrgId,
             string email,
             OrganizationRole role)
         {
             _ = EmailAddressNormalizer.TryNormalize(email, out string normalized);
             MemberId memberId = MemberId.NewVersion7();
             DateTimeOffset now = this.Time.GetUtcNow();
+            string roleSlug = role switch
+            {
+                OrganizationRole.Owner => SystemRoleCatalog.OwnerSlug,
+                OrganizationRole.Admin => SystemRoleCatalog.AdminSlug,
+                OrganizationRole.Member => SystemRoleCatalog.MemberSlug,
+                OrganizationRole.Guest => SystemRoleCatalog.GuestSlug,
+                _ => SystemRoleCatalog.GuestSlug,
+            };
 
-            await this.Store.CreateInvitedMemberAsync(
+            IReadOnlyList<OrganizationRoleDefinition> roles = await this.Store.ListOrganizationRolesAsync(orgId).ConfigureAwait(true);
+            RoleId roleId = default;
+            for (int i = 0; i < roles.Count; i++)
+            {
+                if (string.Equals(roles[i].Slug, roleSlug, StringComparison.Ordinal))
+                {
+                    roleId = roles[i].Id;
+                    break;
+                }
+            }
+
+            await this.Store.CreateProvisionedMemberAsync(
                 orgId,
                 new MemberRecord
                 {
@@ -318,125 +348,45 @@ public sealed class IdentitySessionServiceTests
                     DisplayName = normalized,
                     EmailNormalized = normalized,
                     Role = role,
-                    Status = MemberStatus.Invited,
+                    Status = MemberStatus.Active,
+                    PasswordHash = Pbkdf2.Encoded.Hash("Test-Password-123!"),
                     CreatedAt = now,
                 },
-                new AccountInviteRecord
+                [new MemberRoleAssignment(roleId, null)],
+                new AuditLogEntry
                 {
                     OrganizationId = orgId,
-                    Id = InviteId.NewVersion7(),
-                    MemberId = memberId,
-                    EmailNormalized = normalized,
-                    TokenHash = SHA256.HashData(Encoding.UTF8.GetBytes(normalized)),
-                    ExpiresAt = now.AddDays(7),
-                    CreatedBy = memberId,
+                    Id = Guid.CreateVersion7(),
+                    ActorMemberId = memberId,
+                    TargetMemberId = memberId,
+                    Action = AuditActionKind.MemberProvisioned,
                     CreatedAt = now,
                 }).ConfigureAwait(true);
 
-            this.Registry.AllowAllForOrg(registryOrgId);
             return memberId;
         }
 
-        public async Task<CompleteOidcSignInOutcome> SignInSandboxAsync(
+        public Task<SignInWithPasswordOutcome> SignInPasswordAsync(
             ulong connKey,
-            string subject,
+            string slug,
             string email,
             Guid deviceId)
-        {
-            BeginOidcSignInOutcome begin = this.Service.BeginOidcSignIn(connKey);
-            return await this.Service.CompleteOidcSignInAsync(new CompleteOidcSignInCommand
+            => this.Service.SignInWithPasswordAsync(new SignInWithPasswordCommand
             {
                 ConnectionKey = connKey,
-                Provider = IdentityProviderKind.Google,
-                IdToken = $"sandbox|google|{subject}|{email}|User|{begin.Nonce}",
+                OrganizationSlug = slug,
+                Email = email,
+                Password = "Test-Password-123!",
                 DeviceId = deviceId,
-            }).ConfigureAwait(true);
-        }
-    }
-
-    private sealed class ScenarioTenantRegistry(TimeProvider time) : ITenantRegistry
-    {
-        private readonly Dictionary<string, (RegistryOrganizationStatus Status, RegistryDeploymentMode Mode)> _orgs = new(StringComparer.Ordinal);
-        private readonly HashSet<string> _allowedAccountOrgs = new(StringComparer.Ordinal);
-
-        public bool ForceUnavailable { get; set; }
-
-        public void SetOrganization(string registryOrgId, RegistryOrganizationStatus status, RegistryDeploymentMode mode)
-            => _orgs[registryOrgId] = (status, mode);
-
-        public void SetOrganizationMode(string registryOrgId, RegistryDeploymentMode mode)
-        {
-            if (_orgs.TryGetValue(registryOrgId, out (RegistryOrganizationStatus Status, RegistryDeploymentMode Mode) existing))
-            {
-                _orgs[registryOrgId] = (existing.Status, mode);
-            }
-        }
-
-        public void AllowAllForOrg(string registryOrgId) => _ = _allowedAccountOrgs.Add(registryOrgId);
-
-        public ValueTask<RegistryResult<RegistryOrganization>> CheckOrganizationAsync(RegistryOrganizationQuery query, CancellationToken ct = default)
-        {
-            _ = ct;
-            if (this.ForceUnavailable)
-            {
-                return ValueTask.FromResult(RegistryResult.Failure<RegistryOrganization>(
-                    new RegistryError(RegistryErrorCode.Unavailable, true, "c1")));
-            }
-
-            if (query.RegistryOrganizationId is not null
-                && _orgs.TryGetValue(query.RegistryOrganizationId, out (RegistryOrganizationStatus Status, RegistryDeploymentMode Mode) org))
-            {
-                return ValueTask.FromResult(RegistryResult.Success(new RegistryOrganization
-                {
-                    RegistryOrganizationId = query.RegistryOrganizationId,
-                    Status = org.Status,
-                    DisplayName = query.RegistryOrganizationId,
-                    Mode = org.Mode,
-                    Entitlements = new RegistryEntitlements(100, true, 365),
-                    IssuedAt = time.GetUtcNow(),
-                }));
-            }
-
-            return ValueTask.FromResult(RegistryResult.Failure<RegistryOrganization>(
-                new RegistryError(RegistryErrorCode.NotRegistered, false, "c2")));
-        }
-
-        public ValueTask<RegistryResult<RegistryAccount>> CheckAccountAsync(RegistryAccountQuery query, CancellationToken ct = default)
-        {
-            _ = ct;
-            if (this.ForceUnavailable)
-            {
-                return ValueTask.FromResult(RegistryResult.Failure<RegistryAccount>(
-                    new RegistryError(RegistryErrorCode.Unavailable, true, "c3")));
-            }
-
-            if (_allowedAccountOrgs.Contains(query.RegistryOrganizationId))
-            {
-                return ValueTask.FromResult(RegistryResult.Success(new RegistryAccount
-                {
-                    RegistryAccountId = query.Subject,
-                    Status = RegistryAccountStatus.Registered,
-                    IssuedAt = time.GetUtcNow(),
-                }));
-            }
-
-            return ValueTask.FromResult(RegistryResult.Failure<RegistryAccount>(
-                new RegistryError(RegistryErrorCode.NotRegistered, false, "c4")));
-        }
-
-        public ValueTask<RegistryResult<ServerActivation>> ActivateServerAsync(ServerActivationRequest request, CancellationToken ct = default)
-            => throw new NotSupportedException();
-
-        public ValueTask<RegistryResult<ServerActivation>> RenewActivationAsync(ServerActivationRenewRequest request, CancellationToken ct = default)
-            => throw new NotSupportedException();
-
-        public ValueTask<RegistryResult<RegistryServerStatus>> GetServerStatusAsync(string serverId, CancellationToken ct = default)
-            => ValueTask.FromResult(RegistryResult.Success(new RegistryServerStatus(RegistryServerStatusKind.Active, time.GetUtcNow())));
+                DeviceName = "TestDevice",
+            });
     }
 
     private sealed class RecordingRealtimePublisher : IRealtimePublisher
     {
         public List<(OrganizationId OrgId, MemberId MemberId, DeviceSessionId SessionId, SessionRevokeReason Reason)> DisconnectedSessions { get; } = [];
+
+        public List<(OrganizationId OrgId, MemberId MemberId, EffectivePermissionSet Permissions, int Epoch)> PermissionUpdates { get; } = [];
 
         public Task JoinAuthenticatedGroupsAsync(ulong connectionKey, OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
             => Task.CompletedTask;
@@ -475,5 +425,16 @@ public sealed class IdentitySessionServiceTests
 
         public Task DisconnectOrganizationAsync(OrganizationId organizationId, SessionRevokeReason reason, CancellationToken ct = default)
             => Task.CompletedTask;
+
+        public Task NotifyMemberPermissionsChangedAsync(
+            OrganizationId organizationId,
+            MemberId memberId,
+            EffectivePermissionSet permissions,
+            int permissionEpoch,
+            CancellationToken ct = default)
+        {
+            this.PermissionUpdates.Add((organizationId, memberId, permissions, permissionEpoch));
+            return Task.CompletedTask;
+        }
     }
 }

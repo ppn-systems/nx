@@ -12,7 +12,7 @@ namespace Nx.iOS;
 /// iOS application delegate hosting the Nx Avalonia application.
 /// </summary>
 [Register("AppDelegate")]
-public sealed class AppDelegate : AvaloniaAppDelegate<NxApplication>
+public sealed class AppDelegate : AvaloniaAppDelegate<ShellApplication>
 {
     /// <inheritdoc />
     protected override AppBuilder CustomizeAppBuilder(AppBuilder builder)

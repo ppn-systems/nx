@@ -11,6 +11,7 @@
         <PackageReference Include="Microsoft.NET.Test.Sdk" />
         <PackageReference Include="Nalix.Abstractions" />
         <PackageReference Include="Nalix.Codec" />
+        <PackageReference Include="Nalix.Environment" />
         <PackageReference Include="Nalix.Hosting" />
         <PackageReference Include="Nalix.Network" />
         <PackageReference Include="Nalix.Runtime" />
@@ -26,6 +27,7 @@
         <ProjectReference Include="..\..\..\server\Nx.Handlers\Nx.Handlers.csproj" />
         <ProjectReference Include="..\..\..\server\Nx.Host\Nx.Host.csproj" />
         <ProjectReference Include="..\..\..\server\Nx.Infrastructure\Nx.Infrastructure.csproj" />
+        <ProjectReference Include="..\Nx.Server.TestDoubles\Nx.Server.TestDoubles.csproj" />
     </ItemGroup>
 
 </Project>

@@ -3,10 +3,11 @@
 
 using System;
 using System.Collections.Generic;
-using System.Security.Cryptography;
-using System.Text;
 using System.Threading.Tasks;
+using Nalix.Abstractions.Security;
 using Npgsql;
+using Nx.Application.Identity;
+using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Infrastructure.Migrations;
@@ -122,26 +123,29 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
         await store.UpsertOrganizationAsync(new OrganizationRecord
         {
             Id = orgA,
-            RegistryOrganizationId = "reg-pg-a",
             Slug = "pg-a",
             Name = "PG Org A",
             Status = OrganizationStatus.Active,
-            AllowedGoogleDomains = ["a.vn"],
             CreatedAt = now,
         }).ConfigureAwait(true);
 
         await store.UpsertOrganizationAsync(new OrganizationRecord
         {
             Id = orgB,
-            RegistryOrganizationId = "reg-pg-b",
             Slug = "pg-b",
             Name = "PG Org B",
             Status = OrganizationStatus.Active,
-            AllowedGoogleDomains = ["b.vn"],
             CreatedAt = now,
         }).ConfigureAwait(true);
 
-        await store.CreateInvitedMemberAsync(
+        IReadOnlyList<OrganizationRoleDefinition> rolesAInit = SystemRoleCatalog.CreateSystemRoles(orgA, now);
+        IReadOnlyList<OrganizationRoleDefinition> rolesBInit = SystemRoleCatalog.CreateSystemRoles(orgB, now);
+        await store.EnsureSystemRolesSeededAsync(orgA, rolesAInit).ConfigureAwait(true);
+        await store.EnsureSystemRolesSeededAsync(orgB, rolesBInit).ConfigureAwait(true);
+        RoleId adminRoleA = rolesAInit[1].Id;
+        RoleId memberRoleB = rolesBInit[2].Id;
+
+        await store.CreateProvisionedMemberAsync(
             orgA,
             new MemberRecord
             {
@@ -150,23 +154,22 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
                 DisplayName = "Nguyễn Văn A",
                 EmailNormalized = "a@a.vn",
                 Role = OrganizationRole.Admin,
-                Status = MemberStatus.Invited,
+                Status = MemberStatus.Active,
+                PasswordHash = "hash-a",
                 CreatedAt = now,
             },
-            new AccountInviteRecord
+            [new MemberRoleAssignment(adminRoleA, null)],
+            new AuditLogEntry
             {
                 OrganizationId = orgA,
-                Id = InviteId.NewVersion7(),
-                MemberId = memberA,
-                EmailNormalized = "a@a.vn",
-                TokenHash = SHA256.HashData(Encoding.UTF8.GetBytes("inv-a")),
-                ExpiresAt = now.AddDays(7),
-                CreatedBy = memberA,
+                Id = Guid.CreateVersion7(),
+                ActorMemberId = memberA,
+                TargetMemberId = memberA,
+                Action = AuditActionKind.MemberProvisioned,
                 CreatedAt = now,
             }).ConfigureAwait(true);
 
-        InviteId inviteBId = InviteId.NewVersion7();
-        await store.CreateInvitedMemberAsync(
+        await store.CreateProvisionedMemberAsync(
             orgB,
             new MemberRecord
             {
@@ -175,40 +178,31 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
                 DisplayName = "Trần Thị B",
                 EmailNormalized = "b@b.vn",
                 Role = OrganizationRole.Member,
-                Status = MemberStatus.Invited,
+                Status = MemberStatus.Active,
+                PasswordHash = "hash-b",
                 CreatedAt = now,
             },
-            new AccountInviteRecord
+            [new MemberRoleAssignment(memberRoleB, null)],
+            new AuditLogEntry
             {
                 OrganizationId = orgB,
-                Id = inviteBId,
-                MemberId = memberB,
-                EmailNormalized = "b@b.vn",
-                TokenHash = SHA256.HashData(Encoding.UTF8.GetBytes("inv-b")),
-                ExpiresAt = now.AddDays(7),
-                CreatedBy = memberB,
+                Id = Guid.CreateVersion7(),
+                ActorMemberId = memberB,
+                TargetMemberId = memberB,
+                Action = AuditActionKind.MemberProvisioned,
                 CreatedAt = now,
             }).ConfigureAwait(true);
 
-        // Org A cannot read Org B's member or invite even when passing Org B's IDs!
+        // Org A cannot read Org B's member even when passing Org B's IDs!
         Assert.Null(await store.GetMemberAsync(orgA, memberB).ConfigureAwait(true));
-        Assert.Null(await store.FindPendingInviteByEmailAsync(orgA, "b@b.vn", now).ConfigureAwait(true));
+        Assert.Null(await store.FindMemberByEmailAsync(orgA, "b@b.vn").ConfigureAwait(true));
 
-        byte[] hashB1 = SHA256.HashData(Encoding.UTF8.GetBytes("nxs_b1"));
+        (_, byte[] hashB1) = SessionToken.Mint();
         DeviceSessionId sessionBId = DeviceSessionId.NewVersion7();
-        _ = await store.CompleteFirstSignInFromInviteAsync(
+        _ = await store.CompletePasswordSignInAsync(
             orgB,
-            inviteBId,
-            new ExternalIdentityRecord
-            {
-                Provider = IdentityProviderKind.Google,
-                IssuerKey = "google",
-                Subject = "sub-pg-b",
-                OrganizationId = orgB,
-                MemberId = memberB,
-                BoundAt = now,
-                LastSeenAt = now,
-            },
+            memberB,
+            activateMember: false,
             new DeviceSessionRecord
             {
                 OrganizationId = orgB,
@@ -229,13 +223,14 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
                 ActorMemberId = memberB,
                 TargetMemberId = memberB,
                 TargetSessionId = sessionBId,
-                Action = AuditActionKind.InviteBound,
+                Action = AuditActionKind.PasswordSignInSucceeded,
                 CreatedAt = now,
             }).ConfigureAwait(true);
 
         // Org A cannot read, revoke, or see audit logs for Org B's session.
         Assert.Null(await store.GetDeviceSessionAsync(orgA, sessionBId).ConfigureAwait(true));
-        Assert.Empty(await store.ListAuditLogsAsync(orgA, 50).ConfigureAwait(true));
+        IReadOnlyList<AuditLogEntry> orgAAudits = await store.ListAuditLogsAsync(orgA, 50).ConfigureAwait(true);
+        Assert.DoesNotContain(orgAAudits, a => a.TargetMemberId == memberB);
         bool crossRevoke = await store.RevokeDeviceSessionAsync(
             orgA,
             sessionBId,
@@ -252,7 +247,7 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
         Assert.False(crossRevoke);
 
         // Org B rotation keeps lookup table working for active and previous tokens.
-        byte[] hashB2 = SHA256.HashData(Encoding.UTF8.GetBytes("nxs_b2"));
+        (_, byte[] hashB2) = SessionToken.Mint();
         DeviceSessionRecord? rotated = await store.RotateDeviceSessionTokenAsync(
             orgB,
             sessionBId,
@@ -266,6 +261,126 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
         _ = Assert.NotNull(await store.ResolveSessionByTokenHashAsync(hashB2).ConfigureAwait(true));
 
         IReadOnlyList<AuditLogEntry> orgBAudits = await store.ListAuditLogsAsync(orgB, 50).ConfigureAwait(true);
-        _ = Assert.Single(orgBAudits);
+        Assert.Equal(2, orgBAudits.Count);
+    }
+
+    [Fact]
+    public async Task StandaloneAuthAndRbac_RolesAndMembersAreTenantIsolated()
+    {
+        PostgresIdentityStore store = new(_runtimeDataSource!);
+        DateTimeOffset now = new(2026, 12, 17, 13, 0, 0, TimeSpan.Zero);
+
+        OrganizationId orgA = OrganizationId.NewVersion7();
+        OrganizationId orgB = OrganizationId.NewVersion7();
+
+        await store.UpsertOrganizationAsync(new OrganizationRecord
+        {
+            Id = orgA,
+            Slug = "rbac-org-a",
+            Name = "RBAC Org A",
+            Status = OrganizationStatus.Active,
+            CreatedAt = now,
+        }).ConfigureAwait(true);
+
+        await store.UpsertOrganizationAsync(new OrganizationRecord
+        {
+            Id = orgB,
+            Slug = "rbac-org-b",
+            Name = "RBAC Org B",
+            Status = OrganizationStatus.Active,
+            CreatedAt = now,
+        }).ConfigureAwait(true);
+
+        OrganizationRecord? bySlug = await store.GetOrganizationBySlugAsync("RBAC-ORG-A").ConfigureAwait(true);
+        Assert.NotNull(bySlug);
+        Assert.Equal(orgA, bySlug.Id);
+
+        IReadOnlyList<OrganizationRoleDefinition> systemRolesA = SystemRoleCatalog.CreateSystemRoles(orgA, now);
+        await store.EnsureSystemRolesSeededAsync(orgA, systemRolesA).ConfigureAwait(true);
+
+        IReadOnlyList<OrganizationRoleDefinition> rolesA = await store.ListOrganizationRolesAsync(orgA).ConfigureAwait(true);
+        IReadOnlyList<OrganizationRoleDefinition> rolesB = await store.ListOrganizationRolesAsync(orgB).ConfigureAwait(true);
+        Assert.Equal(8, rolesA.Count);
+        Assert.Empty(rolesB);
+
+        RoleId memberRoleA = rolesA[0].Id;
+        MemberId aliceId = MemberId.NewVersion7();
+        await store.CreateProvisionedMemberAsync(
+            orgA,
+            new MemberRecord
+            {
+                OrganizationId = orgA,
+                Id = aliceId,
+                DisplayName = "Alice",
+                EmailNormalized = "alice@a.vn",
+                Role = OrganizationRole.Member,
+                Status = MemberStatus.Invited,
+                PasswordHash = "pbkdf2-sha512$1000$abc$def",
+                MustChangePassword = true,
+                CreatedAt = now,
+            },
+            [new MemberRoleAssignment(memberRoleA, null)],
+            new AuditLogEntry
+            {
+                OrganizationId = orgA,
+                Id = Guid.CreateVersion7(),
+                TargetMemberId = aliceId,
+                Action = AuditActionKind.MemberProvisioned,
+                CreatedAt = now,
+            }).ConfigureAwait(true);
+
+        Assert.NotNull(await store.FindMemberByEmailAsync(orgA, "alice@a.vn").ConfigureAwait(true));
+        Assert.Null(await store.FindMemberByEmailAsync(orgB, "alice@a.vn").ConfigureAwait(true));
+        Assert.Empty(await store.ListMemberRoleAssignmentsAsync(orgB, aliceId).ConfigureAwait(true));
+
+        OrganizationRoleDefinition customA = await store.UpsertOrganizationRoleAsync(
+            orgA,
+            new OrganizationRoleDefinition
+            {
+                Id = new RoleId(Guid.CreateVersion7()),
+                OrganizationId = orgA,
+                Slug = "support-lead",
+                DisplayName = "Support Lead",
+                Priority = 120,
+                AuthorityTier = PermissionLevel.USER,
+                IsSystem = false,
+                Permissions = ["chat.*", "omnichannel.assign"],
+                Inherits = ["omni-agent"],
+                CreatedAt = now,
+            },
+            new AuditLogEntry
+            {
+                OrganizationId = orgA,
+                Id = Guid.CreateVersion7(),
+                Action = AuditActionKind.CustomRoleUpserted,
+                CreatedAt = now,
+            }).ConfigureAwait(true);
+
+        DateTimeOffset expiresAt = now.AddHours(2);
+        int epoch = await store.SetMemberRolesAsync(
+            orgA,
+            aliceId,
+            [new MemberRoleAssignment(customA.Id, expiresAt)],
+            OrganizationRole.Member,
+            OrganizationCapabilities.None,
+            new AuditLogEntry
+            {
+                OrganizationId = orgA,
+                Id = Guid.CreateVersion7(),
+                TargetMemberId = aliceId,
+                Action = AuditActionKind.MemberRolesUpdated,
+                CreatedAt = now,
+            }).ConfigureAwait(true);
+        Assert.Equal(2, epoch);
+
+        IReadOnlyList<MemberAssignedRole> aliceRoles = await store.ListMemberRoleAssignmentsAsync(orgA, aliceId).ConfigureAwait(true);
+        _ = Assert.Single(aliceRoles);
+        Assert.Equal("support-lead", aliceRoles[0].Role.Slug);
+        Assert.Equal(["omni-agent"], aliceRoles[0].Role.Inherits);
+        Assert.Equal(expiresAt, aliceRoles[0].ExpiresAtUtc);
+
+        IReadOnlyList<MemberId> liveHolders = await store.ListMembersByRolesAsync(orgA, [customA.Id], now.AddHours(1)).ConfigureAwait(true);
+        _ = Assert.Single(liveHolders);
+        Assert.Empty(await store.ListMembersByRolesAsync(orgA, [customA.Id], now.AddHours(2)).ConfigureAwait(true));
     }
 }
