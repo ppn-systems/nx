@@ -66,7 +66,7 @@ public sealed class IdentitySessionService : IIdentitySessionService
         _timeProvider = timeProvider;
         _logger = logger;
         _pushDevices = pushDevices;
-        _memberAccountService = new MemberAccountService(store, store, store, store, realtimeControl, timeProvider, storageStore);
+        _memberAccountService = new MemberAccountService(store, store, store, store, realtimeControl, timeProvider, storageStore, pushDevices);
         _dummyPasswordHash = Pbkdf2.Encoded.Hash("nx-constant-time-dummy-password-guard");
     }
 

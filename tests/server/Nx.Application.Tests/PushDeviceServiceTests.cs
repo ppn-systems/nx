@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -196,6 +197,59 @@ public sealed class PushDeviceServiceTests
         await identity.SignOutAsync(laptopCtx, allDevices: true);
         Assert.Empty(_registry.Active(phone.OrganizationId, phone.MemberId));
         Assert.Equal(3, _registry.Rows.Count);
+    }
+
+    [Fact]
+    public async Task ChangeOwnPassword_RevokingOtherSessions_InvalidatesTheirDevicesOnly()
+    {
+        TestPbkdf2Config.EnsureFastIterations();
+        FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
+        InMemoryIdentityStore store = new();
+        IRealtimePublisher realtime = Substitute.For<IRealtimePublisher>();
+        IdentitySessionService identity = new(
+            store,
+            new ConnectionAuthThrottle(),
+            new OrganizationRbacService(store, realtime, time),
+            realtime,
+            time,
+            NullLogger<IdentitySessionService>.Instance,
+            pushDevices: _registry);
+        _ = await new ServerBootstrapService(store, time).BootstrapAsync(new BootstrapOrganizationCommand
+        {
+            OrganizationSlug = "push-org",
+            OrganizationName = "Push Org",
+            OwnerEmail = "owner@push.vn",
+            OwnerDisplayName = "Owner",
+            OwnerPassword = "Test-Password-123!",
+        });
+
+        SignInWithPasswordOutcome current = await SignInAsync(identity, 1UL);
+        SignInWithPasswordOutcome other = await SignInAsync(identity, 2UL);
+        EffectivePermissionSet ownerPermissions = EffectivePermissionSet.FromDefinitions(
+            [.. SystemRoleCatalog.CreateSystemRoles(current.OrganizationId, time.GetUtcNow()).Where(r => r.Slug == SystemRoleCatalog.OwnerSlug)]);
+        RequestContext currentCtx = Context(current.MemberId) with
+        {
+            OrganizationId = current.OrganizationId,
+            DeviceSessionId = current.DeviceSessionId,
+            Permissions = ownerPermissions,
+        };
+        RequestContext otherCtx = currentCtx with { DeviceSessionId = other.DeviceSessionId };
+        _ = await _service.RegisterAsync(currentCtx, Command(PushProvider.Fcm, PushPlatform.Android, "current"));
+        _ = await _service.RegisterAsync(otherCtx, Command(PushProvider.Fcm, PushPlatform.Android, "other"));
+
+        OpStatus status = await identity.ChangeOwnPasswordAsync(
+            currentCtx,
+            new ChangeOwnPasswordCommand
+            {
+                CurrentPassword = "Test-Password-123!",
+                NewPassword = "New-Password-456!",
+                RevokeOtherSessions = true,
+            });
+
+        Assert.Equal(OpStatus.Ok, status);
+        PushDeviceRecord remaining = Assert.Single(_registry.Active(current.OrganizationId, current.MemberId));
+        Assert.Equal("current", remaining.Token);
+        Assert.Equal(2, _registry.Rows.Count);
     }
 
     private static Task<SignInWithPasswordOutcome> SignInAsync(IdentitySessionService identity, ulong connection)

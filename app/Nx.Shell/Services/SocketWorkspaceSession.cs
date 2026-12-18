@@ -24,7 +24,7 @@ namespace Nx.Shell.Services;
 /// <summary>
 /// Live <see cref="IWorkspaceSession"/> wrapping a key-pinned <see cref="ISocketSession"/> over Nalix WebSocket.
 /// </summary>
-public sealed partial class SocketWorkspaceSession : IWorkspaceSession
+public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushRegistrationWorkspaceSession
 {
     private const int CachedMessageLimit = 200;
 
@@ -470,10 +470,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession
         return _socket.SetRoomConversationLabelsAsync(roomId, rawLabelIds, ct);
     }
 
-    /// <summary>
-    /// Unregisters this device's push token (best effort, never throws). Call on explicit sign-out before
-    /// <see cref="DisposeAsync"/>; plain disposal (app quit) keeps the registration so pushes continue.
-    /// </summary>
+    /// <inheritdoc />
     public Task UnregisterPushAsync(CancellationToken ct = default)
         => _push is null ? Task.CompletedTask : _push.SignOutAsync(ct);
 

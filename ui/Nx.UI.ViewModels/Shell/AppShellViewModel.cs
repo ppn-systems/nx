@@ -418,6 +418,14 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
         string scopeKey = this.ActiveWorkspace.Account.ScopeKey;
         _ = _scopes.Remove(scopeKey);
+
+        // Explicit sign-out only: stop pushes to this device before the socket closes. App quit disposes
+        // workspaces elsewhere and keeps the registration.
+        if (this.ActiveWorkspace.Session is IPushRegistrationWorkspaceSession push)
+        {
+            await push.UnregisterPushAsync().ConfigureAwait(true);
+        }
+
         await this.ActiveWorkspace.DisposeAsync().ConfigureAwait(true);
 
         this.ActiveWorkspace = null;
