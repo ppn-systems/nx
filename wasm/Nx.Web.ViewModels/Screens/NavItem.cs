@@ -27,6 +27,11 @@ public sealed record NavItem(string Href, string LabelKey)
             items.Add(new NavItem("roles", "Nav_Roles"));
         }
 
+        if (can(AdminPermissions.ChannelAccountManage))
+        {
+            items.Add(new NavItem("channels", "Nav_Channels"));
+        }
+
         if (can(AdminPermissions.AuditRead))
         {
             items.Add(new NavItem("audit", "Nav_Audit"));

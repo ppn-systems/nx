@@ -118,6 +118,9 @@ public sealed class AdminSession : IAsyncDisposable
     /// <summary>Gets the identity client of the live connection, or null when not connected.</summary>
     public IIdentitySocketClient? Client => _session;
 
+    /// <summary>Gets the omnichannel client of the live connection, or null when not connected.</summary>
+    public IOmnichannelSocketClient? Omnichannel => _session;
+
     /// <summary>Returns whether the signed-in member holds <paramref name="node"/>.</summary>
     public bool Can(string node) => this.Permissions.Has(node);
 

@@ -1,0 +1,427 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel;
+using Nx.Socket.Abstractions;
+using Nx.Socket.Identity;
+using Nx.Socket.Omnichannel;
+
+namespace Nx.Web.ViewModels.Screens;
+
+/// <summary>One editable row of the routing pool.</summary>
+public sealed class RoutingAgentRow
+{
+    /// <summary>Initializes a row.</summary>
+    public RoutingAgentRow(Guid memberId, int weight)
+    {
+        this.MemberId = memberId;
+        this.Weight = weight;
+    }
+
+    /// <summary>Gets the member.</summary>
+    public Guid MemberId { get; }
+
+    /// <summary>Gets or sets the weight (1..100).</summary>
+    public int Weight { get; set; }
+}
+
+/// <summary>
+/// State of <c>/channels/{id}/routing</c>: edits the routing mode and the agent pool of one channel account.
+/// Fields the form does not show (visibility, working hours, escalation) go back to the server unchanged.
+/// </summary>
+public sealed class RoutingScreen : IDisposable
+{
+    /// <summary>Highest accepted weight.</summary>
+    public const int MaxWeight = 100;
+
+    /// <summary>Highest accepted value of <see cref="MaxUnrepliedPerAgent"/>.</summary>
+    public const int MaxUnrepliedLimit = 10_000;
+
+    /// <summary>Highest accepted pool size.</summary>
+    public const int MaxAgents = 200;
+
+    private static readonly TimeSpan s_selfEcho = TimeSpan.FromSeconds(3);
+
+    private readonly Func<IOmnichannelSocketClient?> _omni;
+    private readonly Func<IIdentitySocketClient?> _identity;
+    private readonly Guid _channelAccountId;
+    private readonly TimeProvider _time;
+    private readonly List<RoutingAgentRow> _agents = [];
+    private readonly Dictionary<Guid, OrganizationMemberSnapshot> _memberById = [];
+
+    private IOmnichannelSocketClient? _attached;
+    private IDisposable? _subscription;
+    private DateTimeOffset _savedAt = DateTimeOffset.MinValue;
+
+    /// <summary>Initializes the screen.</summary>
+    /// <param name="omni">Accessor of the omnichannel client.</param>
+    /// <param name="identity">Accessor of the identity client (member names).</param>
+    /// <param name="channelAccountId">The account being configured.</param>
+    /// <param name="time">Time source (own-save echo detection); defaults to the system clock.</param>
+    public RoutingScreen(
+        Func<IOmnichannelSocketClient?> omni,
+        Func<IIdentitySocketClient?> identity,
+        Guid channelAccountId,
+        TimeProvider? time = null)
+    {
+        ArgumentNullException.ThrowIfNull(omni);
+        ArgumentNullException.ThrowIfNull(identity);
+        _omni = omni;
+        _identity = identity;
+        _channelAccountId = channelAccountId;
+        _time = time ?? TimeProvider.System;
+    }
+
+    /// <summary>Raised after any observable state change.</summary>
+    public event Action? Changed;
+
+    /// <summary>Gets the snapshot as loaded from the server, or null.</summary>
+    public OmniRoutingSettingsSnapshot? Loaded { get; private set; }
+
+    /// <summary>Gets a value indicating whether the settings are loading.</summary>
+    public bool IsLoading { get; private set; }
+
+    /// <summary>Gets a value indicating whether a save is in flight.</summary>
+    public bool IsBusy { get; private set; }
+
+    /// <summary>Gets the localization key of the last error, or null.</summary>
+    public string? ErrorKey { get; private set; }
+
+    /// <summary>Gets a value indicating whether another session changed the settings since they were loaded.</summary>
+    public bool HasRemoteChange { get; private set; }
+
+    /// <summary>Gets a value indicating whether the member list was refused (the add control is disabled).</summary>
+    public bool MembersUnavailable { get; private set; }
+
+    /// <summary>Gets the organization members.</summary>
+    public IReadOnlyList<OrganizationMemberSnapshot> Members { get; private set; } = [];
+
+    /// <summary>Gets or sets the assignment mode.</summary>
+    public RoutingMode Mode { get; set; } = RoutingMode.Manual;
+
+    /// <summary>Gets or sets the online policy.</summary>
+    public OnlinePolicy OnlinePolicy { get; set; } = OnlinePolicy.IgnoreOnline;
+
+    /// <summary>Gets or sets a value indicating whether the pool is shuffled each cycle.</summary>
+    public bool ShuffleEachCycle { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether the first replier is auto-assigned.</summary>
+    public bool AutoAssignFirstReplier { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether a returning customer keeps their agent.</summary>
+    public bool KeepReturningCustomerAgent { get; set; }
+
+    /// <summary>Gets or sets the maximum unreplied conversations per agent (0 = unlimited).</summary>
+    public int MaxUnrepliedPerAgent { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether new weights apply to the running cycle now.</summary>
+    public bool ApplyNewWeightsNow { get; set; }
+
+    /// <summary>Gets the editable pool, in order.</summary>
+    public IList<RoutingAgentRow> Agents => _agents;
+
+    /// <summary>Gets a value indicating whether a cycle-based mode has an empty pool.</summary>
+    public bool ShowEmptyPoolWarning => this.Loaded is not null && _agents.Count == 0 && this.Mode is RoutingMode.RoundRobin or RoutingMode.LoadBalanced;
+
+    /// <summary>Gets the members that are not yet in the pool.</summary>
+    public IReadOnlyList<OrganizationMemberSnapshot> AvailableMembers
+        => [.. this.Members.Where(m => _agents.All(a => a.MemberId != m.MemberId))];
+
+    /// <summary>Returns the display name of a pool member, or null when the member is not in the organization list.</summary>
+    public string? DisplayNameOf(Guid memberId)
+        => _memberById.TryGetValue(memberId, out OrganizationMemberSnapshot? m) ? m.DisplayName : null;
+
+    /// <summary>Loads the settings and the member list and (re)subscribes to change hints.</summary>
+    public async Task LoadAsync(CancellationToken ct = default)
+    {
+        IOmnichannelSocketClient? omni = _omni();
+        if (omni is null)
+        {
+            return;
+        }
+
+        this.Attach(omni);
+        this.IsLoading = this.Loaded is null;
+        this.ErrorKey = null;
+        this.RaiseChanged();
+        try
+        {
+            GetOmniRoutingSettingsOutcome outcome = await omni.GetOmniRoutingSettingsAsync(_channelAccountId, ct).ConfigureAwait(false);
+            if (outcome.IsOk)
+            {
+                this.Adopt(outcome.Settings);
+            }
+            else
+            {
+                this.ErrorKey = outcome.Status == OpStatus.NotFound ? "Routing_Error_AccountGone" : ScreenErrors.ForStatus(outcome.Status);
+            }
+
+            await this.LoadMembersAsync(ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
+        {
+            this.ErrorKey = ScreenErrors.Network;
+        }
+        finally
+        {
+            this.IsLoading = false;
+        }
+
+        this.RaiseChanged();
+    }
+
+    /// <summary>Re-attaches the change subscription after the connection was replaced.</summary>
+    public void Sync()
+    {
+        IOmnichannelSocketClient? omni = _omni();
+        if (omni is not null && !ReferenceEquals(omni, _attached))
+        {
+            this.Attach(omni);
+            this.HasRemoteChange = true;
+            this.RaiseChanged();
+        }
+    }
+
+    /// <summary>Adds <paramref name="memberId"/> to the pool; returns false for a duplicate or a full pool.</summary>
+    public bool AddAgent(Guid memberId)
+    {
+        if (_agents.Count >= MaxAgents || _agents.Any(a => a.MemberId == memberId))
+        {
+            return false;
+        }
+
+        _agents.Add(new RoutingAgentRow(memberId, 1));
+        this.RaiseChanged();
+        return true;
+    }
+
+    /// <summary>Removes the pool row at <paramref name="index"/>.</summary>
+    public void RemoveAgent(int index)
+    {
+        if (index >= 0 && index < _agents.Count)
+        {
+            _agents.RemoveAt(index);
+            this.RaiseChanged();
+        }
+    }
+
+    /// <summary>Moves a pool row one position up.</summary>
+    public void MoveUp(int index) => this.Swap(index, index - 1);
+
+    /// <summary>Moves a pool row one position down.</summary>
+    public void MoveDown(int index) => this.Swap(index, index + 1);
+
+    /// <summary>Validates and saves; returns true when the server accepted the change.</summary>
+    public async Task<bool> SaveAsync(CancellationToken ct = default)
+    {
+        IOmnichannelSocketClient? omni = _omni();
+        OmniRoutingSettingsSnapshot? loaded = this.Loaded;
+        if (omni is null || loaded is null || this.IsBusy)
+        {
+            return false;
+        }
+
+        string? invalid = this.Validate();
+        if (invalid is not null)
+        {
+            this.ErrorKey = invalid;
+            this.RaiseChanged();
+            return false;
+        }
+
+        OmniRoutingSettingsSnapshot edited = loaded with
+        {
+            Mode = this.Mode,
+            OnlinePolicy = this.OnlinePolicy,
+            ShuffleEachCycle = this.ShuffleEachCycle,
+            AutoAssignFirstReplier = this.AutoAssignFirstReplier,
+            KeepReturningCustomerAgent = this.KeepReturningCustomerAgent,
+            MaxUnrepliedPerAgent = this.MaxUnrepliedPerAgent,
+            Agents = [.. _agents.Select(static (a, i) => new OmniRoutingAgentSnapshot(a.MemberId, a.Weight, i))],
+        };
+
+        this.IsBusy = true;
+        this.ErrorKey = null;
+        this.RaiseChanged();
+        bool ok = false;
+        try
+        {
+            OpStatus status = await omni.SetOmniRoutingSettingsAsync(edited, this.ApplyNewWeightsNow, ct).ConfigureAwait(false);
+            if (status == OpStatus.Ok)
+            {
+                ok = true;
+                _savedAt = _time.GetUtcNow();
+                this.Adopt(edited);
+            }
+            else
+            {
+                this.ErrorKey = status == OpStatus.Invalid ? "Routing_Error_Invalid"
+                    : status == OpStatus.NotFound ? "Routing_Error_AccountGone"
+                    : ScreenErrors.ForStatus(status);
+            }
+        }
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
+        {
+            this.ErrorKey = ScreenErrors.Network;
+        }
+        finally
+        {
+            this.IsBusy = false;
+        }
+
+        this.RaiseChanged();
+        return ok;
+    }
+
+    /// <summary>Restarts the round-robin cycle; returns true when the server accepted it.</summary>
+    public async Task<bool> ResetCycleAsync(CancellationToken ct = default)
+    {
+        IOmnichannelSocketClient? omni = _omni();
+        if (omni is null || this.IsBusy)
+        {
+            return false;
+        }
+
+        this.IsBusy = true;
+        this.ErrorKey = null;
+        this.RaiseChanged();
+        bool ok = false;
+        try
+        {
+            OpStatus status = await omni.ResetOmniRoutingCycleAsync(_channelAccountId, ct).ConfigureAwait(false);
+            if (status == OpStatus.Ok)
+            {
+                ok = true;
+            }
+            else
+            {
+                this.ErrorKey = status == OpStatus.NotFound ? "Routing_Error_AccountGone" : ScreenErrors.ForStatus(status);
+            }
+        }
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
+        {
+            this.ErrorKey = ScreenErrors.Network;
+        }
+        finally
+        {
+            this.IsBusy = false;
+        }
+
+        this.RaiseChanged();
+        return ok;
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        _subscription?.Dispose();
+        _subscription = null;
+        _attached = null;
+    }
+
+    private string? Validate()
+    {
+        if (this.MaxUnrepliedPerAgent is < 0 or > MaxUnrepliedLimit)
+        {
+            return "Routing_Error_MaxUnreplied";
+        }
+
+        if (_agents.Count > MaxAgents)
+        {
+            return "Routing_Error_TooManyAgents";
+        }
+
+        if (_agents.Any(static a => a.Weight is < 1 or > MaxWeight))
+        {
+            return "Routing_Error_Weight";
+        }
+
+        if (_agents.Select(static a => a.MemberId).Distinct().Count() != _agents.Count)
+        {
+            return "Routing_Error_Duplicate";
+        }
+
+        return null;
+    }
+
+    private void Swap(int a, int b)
+    {
+        if (a < 0 || b < 0 || a >= _agents.Count || b >= _agents.Count)
+        {
+            return;
+        }
+
+        (_agents[a], _agents[b]) = (_agents[b], _agents[a]);
+        this.RaiseChanged();
+    }
+
+    private void Adopt(OmniRoutingSettingsSnapshot settings)
+    {
+        this.Loaded = settings;
+        this.Mode = settings.Mode;
+        this.OnlinePolicy = settings.OnlinePolicy;
+        this.ShuffleEachCycle = settings.ShuffleEachCycle;
+        this.AutoAssignFirstReplier = settings.AutoAssignFirstReplier;
+        this.KeepReturningCustomerAgent = settings.KeepReturningCustomerAgent;
+        this.MaxUnrepliedPerAgent = settings.MaxUnrepliedPerAgent;
+        this.ApplyNewWeightsNow = false;
+        _agents.Clear();
+        _agents.AddRange(settings.Agents.OrderBy(static a => a.SortOrder).Select(static a => new RoutingAgentRow(a.MemberId, a.Weight)));
+        this.HasRemoteChange = false;
+    }
+
+    private async Task LoadMembersAsync(CancellationToken ct)
+    {
+        IIdentitySocketClient? identity = _identity();
+        if (identity is null)
+        {
+            this.MembersUnavailable = true;
+            return;
+        }
+
+        (OpStatus status, IReadOnlyList<OrganizationMemberSnapshot> members) = await identity.ListOrganizationMembersAsync(ct).ConfigureAwait(false);
+        this.MembersUnavailable = status != OpStatus.Ok;
+        this.Members = status == OpStatus.Ok ? members : [];
+        _memberById.Clear();
+        foreach (OrganizationMemberSnapshot m in this.Members)
+        {
+            _memberById[m.MemberId] = m;
+        }
+    }
+
+    private void Attach(IOmnichannelSocketClient omni)
+    {
+        if (ReferenceEquals(omni, _attached))
+        {
+            return;
+        }
+
+        _subscription?.Dispose();
+        _attached = omni;
+        _subscription = omni.SubscribeOmniRoutingSettingsChanged(this.OnRemoteChange);
+    }
+
+    private void OnRemoteChange(Guid channelAccountId)
+    {
+        if (channelAccountId != _channelAccountId)
+        {
+            return;
+        }
+
+        if (_time.GetUtcNow() - _savedAt <= s_selfEcho)
+        {
+            return;
+        }
+
+        this.HasRemoteChange = true;
+        this.RaiseChanged();
+    }
+
+    private void RaiseChanged() => this.Changed?.Invoke();
+}
