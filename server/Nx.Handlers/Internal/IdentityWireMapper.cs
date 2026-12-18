@@ -130,6 +130,64 @@ internal static class IdentityWireMapper
         return wires;
     }
 
+    public static AdminMemberWire[] ToWireAdminMembers(IReadOnlyList<AdminMemberRow> rows)
+    {
+        if (rows.Count == 0)
+        {
+            return [];
+        }
+
+        AdminMemberWire[] wires = new AdminMemberWire[rows.Count];
+        for (int i = 0; i < rows.Count; i++)
+        {
+            AdminMemberRow row = rows[i];
+            string[] slugs = new string[row.RoleSlugs.Count];
+            for (int j = 0; j < slugs.Length; j++)
+            {
+                slugs[j] = row.RoleSlugs[j];
+            }
+
+            wires[i] = new AdminMemberWire
+            {
+                MemberId = row.Id.Value,
+                DisplayName = row.DisplayName,
+                Email = row.EmailNormalized ?? string.Empty,
+                Status = row.Status,
+                MustChangePassword = row.MustChangePassword,
+                RoleSlugs = slugs,
+                LastSeenAtUnixMs = row.LastSeenAt?.ToUnixTimeMilliseconds() ?? 0,
+                CreatedAtUnixMs = row.CreatedAt.ToUnixTimeMilliseconds(),
+                ActiveSessionCount = row.ActiveSessionCount,
+            };
+        }
+
+        return wires;
+    }
+
+    public static DeviceSessionWire[] ToWireDeviceSessions(IReadOnlyList<DeviceSessionRecord> sessions, DeviceSessionId currentSessionId)
+    {
+        if (sessions.Count == 0)
+        {
+            return [];
+        }
+
+        DeviceSessionWire[] wires = new DeviceSessionWire[sessions.Count];
+        for (int i = 0; i < sessions.Count; i++)
+        {
+            DeviceSessionRecord session = sessions[i];
+            wires[i] = new DeviceSessionWire
+            {
+                DeviceSessionId = session.Id.Value,
+                DeviceName = session.DeviceName,
+                CreatedAtUnixMs = session.CreatedAt.ToUnixTimeMilliseconds(),
+                LastSeenAtUnixMs = session.LastSeenAt.ToUnixTimeMilliseconds(),
+                IsCurrent = !currentSessionId.IsEmpty && session.Id == currentSessionId,
+            };
+        }
+
+        return wires;
+    }
+
     public static UpdateOwnProfileCommand ToUpdateProfileCommand(UpdateOwnProfile packet)
         => new()
         {

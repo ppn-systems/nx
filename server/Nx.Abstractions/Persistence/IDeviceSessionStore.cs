@@ -66,6 +66,17 @@ public interface IDeviceSessionStore
         AuditLogEntry auditEntry,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Lists a member's sessions that are not revoked and not past idle/absolute expiry at <paramref name="nowUtc"/>,
+    /// newest <c>last_seen_at</c> first, at most <paramref name="limit"/> rows.
+    /// </summary>
+    Task<IReadOnlyList<DeviceSessionRecord>> ListActiveDeviceSessionsAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        DateTimeOffset nowUtc,
+        int limit,
+        CancellationToken ct = default);
+
     /// <summary>Revokes all active device sessions for <paramref name="memberId"/> inside <paramref name="organizationId"/>.</summary>
     Task<IReadOnlyList<DeviceSessionId>> RevokeAllMemberSessionsAsync(
         OrganizationId organizationId,

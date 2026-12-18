@@ -1,0 +1,396 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Nalix.Codec.Security.Hashing;
+using Nx.Abstractions.Context;
+using Nx.Abstractions.Identity;
+using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Realtime;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
+
+namespace Nx.Application.Identity;
+
+/// <summary>
+/// Organization administration commands over member accounts. Mutations run the shared guards
+/// (target exists, not self, strict priority authority), then one store transaction that also commits the audit row.
+/// </summary>
+public sealed class MemberAdminService : IMemberAdminService
+{
+    private const int MaxDeviceSessions = 100;
+    private const int MaxListedMembers = 5000;
+
+    private readonly IMemberDirectoryReader _memberDirectory;
+    private readonly IMemberCredentialStore _credentialStore;
+    private readonly IDeviceSessionStore _sessionStore;
+    private readonly IMemberPermissionResolver _permissionResolver;
+    private readonly ISessionRealtimeControl _realtimeControl;
+    private readonly TimeProvider _timeProvider;
+    private readonly IPushDeviceRegistry? _pushDevices;
+
+    /// <summary>Initializes a new <see cref="MemberAdminService"/>.</summary>
+    public MemberAdminService(
+        IMemberDirectoryReader memberDirectory,
+        IMemberCredentialStore credentialStore,
+        IDeviceSessionStore sessionStore,
+        IMemberPermissionResolver permissionResolver,
+        ISessionRealtimeControl realtimeControl,
+        TimeProvider timeProvider,
+        IPushDeviceRegistry? pushDevices = null)
+    {
+        ArgumentNullException.ThrowIfNull(memberDirectory);
+        ArgumentNullException.ThrowIfNull(credentialStore);
+        ArgumentNullException.ThrowIfNull(sessionStore);
+        ArgumentNullException.ThrowIfNull(permissionResolver);
+        ArgumentNullException.ThrowIfNull(realtimeControl);
+        ArgumentNullException.ThrowIfNull(timeProvider);
+
+        _memberDirectory = memberDirectory;
+        _credentialStore = credentialStore;
+        _sessionStore = sessionStore;
+        _permissionResolver = permissionResolver;
+        _realtimeControl = realtimeControl;
+        _timeProvider = timeProvider;
+        _pushDevices = pushDevices;
+    }
+
+    /// <inheritdoc />
+    public async Task<(OpStatus Status, IReadOnlyList<AdminMemberRow> Members)> ListMembersAsync(
+        RequestContext context,
+        CancellationToken ct = default)
+    {
+        if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
+        {
+            return (OpStatus.Unauthorized, []);
+        }
+
+        // Every standard role holds organization.member.read (the chat directory), but this list also exposes status,
+        // roles, last-seen and session counts, so it additionally requires a member-administration permission.
+        if (!context.Permissions.HasPermission(Permissions.OrganizationMemberRead)
+            || !(context.Permissions.HasPermission(Permissions.OrganizationMemberUpdate)
+                || context.Permissions.HasPermission(Permissions.OrganizationMemberDisable)))
+        {
+            return (OpStatus.Forbidden, []);
+        }
+
+        IReadOnlyList<AdminMemberRow> rows = await _memberDirectory
+            .ListMembersForAdminAsync(context.OrganizationId, _timeProvider.GetUtcNow(), ct)
+            .ConfigureAwait(false);
+
+        if (rows.Count > MaxListedMembers)
+        {
+            List<AdminMemberRow> page = new(MaxListedMembers);
+            for (int i = 0; i < MaxListedMembers; i++)
+            {
+                page.Add(rows[i]);
+            }
+
+            return (OpStatus.Ok, page);
+        }
+
+        return (OpStatus.Ok, rows);
+    }
+
+    /// <inheritdoc />
+    public async Task<OpStatus> SetDisabledAsync(
+        RequestContext context,
+        MemberId targetMemberId,
+        bool disabled,
+        CancellationToken ct = default)
+    {
+        if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
+        {
+            return OpStatus.Unauthorized;
+        }
+
+        if (!context.Permissions.HasPermission(Permissions.OrganizationMemberDisable))
+        {
+            return OpStatus.Forbidden;
+        }
+
+        (OpStatus guard, MemberRecord? target) = await this.GuardTargetAsync(context, targetMemberId, ct).ConfigureAwait(false);
+        if (guard != OpStatus.Ok || target is null)
+        {
+            return guard;
+        }
+
+        DateTimeOffset now = _timeProvider.GetUtcNow();
+        if (disabled)
+        {
+            if (target.Status == MemberStatus.Disabled)
+            {
+                return OpStatus.Ok;
+            }
+
+            AuditLogEntry audit = AuditLogEntry.Create(
+                context.OrganizationId,
+                context.MemberId,
+                AuditAction.MemberDisabled,
+                now,
+                targetMemberId: target.Id);
+
+            MemberMutationOutcome outcome = await _credentialStore
+                .DisableMemberAsync(context.OrganizationId, target.Id, SessionRevokeReason.AccountDisabled, now, audit, ct)
+                .ConfigureAwait(false);
+
+            if (outcome.Status != MemberMutationStatus.Applied)
+            {
+                return MapOutcome(outcome.Status);
+            }
+
+            await this.DisconnectAsync(context.OrganizationId, target.Id, outcome.RevokedSessionIds, SessionRevokeReason.AccountDisabled, ct)
+                .ConfigureAwait(false);
+            return OpStatus.Ok;
+        }
+
+        if (target.Status != MemberStatus.Disabled)
+        {
+            return OpStatus.Ok;
+        }
+
+        AuditLogEntry enableAudit = AuditLogEntry.Create(
+            context.OrganizationId,
+            context.MemberId,
+            AuditAction.MemberEnabled,
+            now,
+            targetMemberId: target.Id);
+
+        MemberMutationOutcome enabled = await _credentialStore
+            .EnableMemberAsync(context.OrganizationId, target.Id, enableAudit, ct)
+            .ConfigureAwait(false);
+        return MapOutcome(enabled.Status);
+    }
+
+    /// <inheritdoc />
+    public async Task<OpStatus> UpdateAsync(
+        RequestContext context,
+        MemberId targetMemberId,
+        string displayName,
+        string email,
+        CancellationToken ct = default)
+    {
+        if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
+        {
+            return OpStatus.Unauthorized;
+        }
+
+        if (!context.Permissions.HasPermission(Permissions.OrganizationMemberUpdate))
+        {
+            return OpStatus.Forbidden;
+        }
+
+        if (!IdentityValidationPolicy.TryNormalizeDisplayName(displayName, out string normalizedName)
+            || !EmailAddressNormalizer.TryNormalize(email, out string normalizedEmail))
+        {
+            return OpStatus.Invalid;
+        }
+
+        (OpStatus guard, MemberRecord? target) = await this.GuardTargetAsync(context, targetMemberId, ct).ConfigureAwait(false);
+        if (guard != OpStatus.Ok || target is null)
+        {
+            return guard;
+        }
+
+        List<string> changed = new(2);
+        if (!string.Equals(target.DisplayName, normalizedName, StringComparison.Ordinal))
+        {
+            changed.Add("displayName");
+        }
+
+        if (!string.Equals(target.EmailNormalized, normalizedEmail, StringComparison.Ordinal))
+        {
+            changed.Add("email");
+
+            MemberRecord? duplicate = await _memberDirectory
+                .FindMemberByEmailAsync(context.OrganizationId, normalizedEmail, ct)
+                .ConfigureAwait(false);
+            if (duplicate is not null && duplicate.Id != target.Id)
+            {
+                return OpStatus.Conflict;
+            }
+        }
+
+        if (changed.Count == 0)
+        {
+            return OpStatus.Ok;
+        }
+
+        AuditLogEntry audit = AuditLogEntry.Create(
+            context.OrganizationId,
+            context.MemberId,
+            AuditAction.MemberUpdatedByAdmin,
+            _timeProvider.GetUtcNow(),
+            targetMemberId: target.Id,
+            detailJson: AuditDetail.MemberFields(changed));
+
+        MemberMutationOutcome outcome = await _credentialStore
+            .UpdateMemberIdentityAsync(context.OrganizationId, target.Id, normalizedName, normalizedEmail, audit, ct)
+            .ConfigureAwait(false);
+        return MapOutcome(outcome.Status);
+    }
+
+    /// <inheritdoc />
+    public async Task<OpStatus> ResetPasswordAsync(
+        RequestContext context,
+        MemberId targetMemberId,
+        string newPassword,
+        CancellationToken ct = default)
+    {
+        if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
+        {
+            return OpStatus.Unauthorized;
+        }
+
+        if (!context.Permissions.HasPermission(Permissions.OrganizationMemberUpdate))
+        {
+            return OpStatus.Forbidden;
+        }
+
+        if (!IdentityValidationPolicy.IsValidPassword(newPassword))
+        {
+            return OpStatus.Invalid;
+        }
+
+        (OpStatus guard, MemberRecord? target) = await this.GuardTargetAsync(context, targetMemberId, ct).ConfigureAwait(false);
+        if (guard != OpStatus.Ok || target is null)
+        {
+            return guard;
+        }
+
+        DateTimeOffset now = _timeProvider.GetUtcNow();
+        string hash = Pbkdf2.Encoded.Hash(newPassword);
+        AuditLogEntry audit = AuditLogEntry.Create(
+            context.OrganizationId,
+            context.MemberId,
+            AuditAction.PasswordResetByAdmin,
+            now,
+            targetMemberId: target.Id);
+
+        MemberMutationOutcome outcome = await _credentialStore
+            .ResetMemberPasswordAsync(context.OrganizationId, target.Id, hash, SessionRevokeReason.AdminRevoked, now, audit, ct)
+            .ConfigureAwait(false);
+
+        if (outcome.Status != MemberMutationStatus.Applied)
+        {
+            return MapOutcome(outcome.Status);
+        }
+
+        await this.DisconnectAsync(context.OrganizationId, target.Id, outcome.RevokedSessionIds, SessionRevokeReason.AdminRevoked, ct)
+            .ConfigureAwait(false);
+        return OpStatus.Ok;
+    }
+
+    /// <inheritdoc />
+    public async Task<(OpStatus Status, IReadOnlyList<DeviceSessionRecord> Sessions)> ListDeviceSessionsAsync(
+        RequestContext context,
+        MemberId targetMemberId,
+        CancellationToken ct = default)
+    {
+        if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
+        {
+            return (OpStatus.Unauthorized, []);
+        }
+
+        bool isSelf = targetMemberId.IsEmpty || targetMemberId == context.MemberId;
+        if (isSelf)
+        {
+            if (!context.Permissions.HasPermission(Permissions.SessionManageOwn))
+            {
+                return (OpStatus.Forbidden, []);
+            }
+        }
+        else
+        {
+            if (!context.Permissions.HasPermission(Permissions.OrganizationSessionRevokeAny))
+            {
+                return (OpStatus.Forbidden, []);
+            }
+
+            MemberRecord? target = await _memberDirectory
+                .GetMemberAsync(context.OrganizationId, targetMemberId, ct)
+                .ConfigureAwait(false);
+            if (target is null)
+            {
+                return (OpStatus.NotFound, []);
+            }
+        }
+
+        MemberId effective = isSelf ? context.MemberId : targetMemberId;
+        IReadOnlyList<DeviceSessionRecord> sessions = await _sessionStore
+            .ListActiveDeviceSessionsAsync(context.OrganizationId, effective, _timeProvider.GetUtcNow(), MaxDeviceSessions, ct)
+            .ConfigureAwait(false);
+        return (OpStatus.Ok, sessions);
+    }
+
+    private static OpStatus MapOutcome(MemberMutationStatus status)
+        => status switch
+        {
+            MemberMutationStatus.Applied or MemberMutationStatus.Unchanged => OpStatus.Ok,
+            MemberMutationStatus.NotFound => OpStatus.NotFound,
+            MemberMutationStatus.Conflict => OpStatus.Conflict,
+            _ => OpStatus.Fault,
+        };
+
+    /// <summary>Shared mutation guards, in order: target exists, target is not the caller, caller outranks the target.</summary>
+    private async Task<(OpStatus Status, MemberRecord? Target)> GuardTargetAsync(
+        RequestContext context,
+        MemberId targetMemberId,
+        CancellationToken ct)
+    {
+        if (targetMemberId.IsEmpty)
+        {
+            return (OpStatus.NotFound, null);
+        }
+
+        MemberRecord? target = await _memberDirectory
+            .GetMemberAsync(context.OrganizationId, targetMemberId, ct)
+            .ConfigureAwait(false);
+        if (target is null)
+        {
+            return (OpStatus.NotFound, null);
+        }
+
+        if (target.Id == context.MemberId)
+        {
+            return (OpStatus.Invalid, null);
+        }
+
+        EffectivePermissionSet targetPermissions = await _permissionResolver
+            .ResolveEffectivePermissionsAsync(target, ct)
+            .ConfigureAwait(false);
+        if (!RoleAuthorizationPolicy.HasStrictPriorityAuthority(context.Permissions, targetPermissions.MaxPriority))
+        {
+            return (OpStatus.Forbidden, null);
+        }
+
+        return (OpStatus.Ok, target);
+    }
+
+    private async Task DisconnectAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        IReadOnlyList<DeviceSessionId> sessionIds,
+        SessionRevokeReason reason,
+        CancellationToken ct)
+    {
+        for (int i = 0; i < sessionIds.Count; i++)
+        {
+            if (_pushDevices is not null)
+            {
+                _ = await _pushDevices
+                    .InvalidateDevicesForSessionAsync(organizationId, sessionIds[i].Value, ct)
+                    .ConfigureAwait(false);
+            }
+
+            await _realtimeControl
+                .DisconnectDeviceSessionAsync(organizationId, memberId, sessionIds[i], reason, ct)
+                .ConfigureAwait(false);
+        }
+    }
+}

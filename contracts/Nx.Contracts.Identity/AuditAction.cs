@@ -37,4 +37,16 @@ public enum AuditAction : byte
 
     /// <summary>An organization and initial owner were bootstrapped on the server.</summary>
     OrganizationBootstrapped = 12,
+
+    /// <summary>An organization administrator disabled a member account.</summary>
+    MemberDisabled = 13,
+
+    /// <summary>An organization administrator re-enabled a disabled member account.</summary>
+    MemberEnabled = 14,
+
+    /// <summary>An organization administrator edited a member's display name or email.</summary>
+    MemberUpdatedByAdmin = 15,
+
+    /// <summary>An organization administrator reset a member's password.</summary>
+    PasswordResetByAdmin = 16,
 }

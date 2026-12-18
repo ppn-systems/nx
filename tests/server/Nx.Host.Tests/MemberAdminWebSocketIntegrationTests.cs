@@ -1,0 +1,266 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
+using Nalix.Codec.Pooling;
+using Nx.Abstractions.Identity;
+using Nx.Application.Identity;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.C2S;
+using Nx.Contracts.Identity.S2C;
+using Nx.Domain.Identity;
+using Nx.Host.Configuration;
+using Nx.Server.TestDoubles;
+using Nx.Socket.Session;
+using Xunit;
+
+namespace Nx.Host.Tests;
+
+[Collection("NxHostWebSocket")]
+public sealed class MemberAdminWebSocketIntegrationTests : IAsyncLifetime
+{
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 17, 15, 0, 0, TimeSpan.Zero));
+    private readonly InMemoryIdentityStore _store = new();
+    private string _tempDir = string.Empty;
+    private HostRuntime? _runtime;
+    private Uri _wsUri = new("ws://127.0.0.1:57360/ws/");
+    private string _serverPublicKeyHex = string.Empty;
+
+    public async Task InitializeAsync()
+    {
+        _tempDir = Path.Combine(Path.GetTempPath(), "nx-host-memberadmin-" + Guid.NewGuid().ToString("N"));
+        _ = Directory.CreateDirectory(_tempDir);
+
+        ushort port = AllocateFreeTcpPort();
+        _wsUri = new Uri($"ws://127.0.0.1:{port}/ws/");
+
+        TestPbkdf2Config.EnsureFastIterations();
+        _ = await new ServerBootstrapService(_store, _time).BootstrapAsync(new BootstrapOrganizationCommand
+        {
+            OrganizationSlug = "admin-org",
+            OrganizationName = "Admin Org",
+            OwnerEmail = "owner@admin.vn",
+            OwnerDisplayName = "Admin Owner",
+            OwnerPassword = "Owner-Password-123!",
+        }).ConfigureAwait(false);
+
+        ConnectionAuthThrottle authThrottle = new();
+        HostOptions options = new()
+        {
+            EnvironmentName = "Development",
+            WebSocketHost = "127.0.0.1",
+            WebSocketPort = port,
+            WebSocketPath = "/ws/",
+            CertificatePath = Path.Combine(_tempDir, "host.cert"),
+            MaxConnections = 128,
+        };
+
+        _runtime = Startup.BuildHost(
+            options,
+            NullLogger.Instance,
+            realtime =>
+            {
+                OrganizationRbacService rbac = new(_store, realtime, _time);
+                IdentitySessionService service = new(
+                    _store,
+                    authThrottle,
+                    rbac,
+                    realtime,
+                    _time,
+                    NullLogger<IdentitySessionService>.Instance);
+                return (service, rbac, authThrottle.ClearConnection);
+            },
+            memberAdminFactory: realtime => new MemberAdminService(
+                _store,
+                _store,
+                _store,
+                new MemberPermissionResolver(_store, _store, realtime, _time),
+                realtime,
+                _time));
+
+        await _runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
+        _serverPublicKeyHex = Startup.GetServerPublicKeyHex();
+    }
+
+    public async Task DisposeAsync()
+    {
+        if (_runtime is not null)
+        {
+            await _runtime.Application.DeactivateAsync(CancellationToken.None).ConfigureAwait(false);
+            await _runtime.DisposeAsync().ConfigureAwait(false);
+        }
+
+        if (!string.IsNullOrEmpty(_tempDir) && Directory.Exists(_tempDir))
+        {
+            try
+            {
+                Directory.Delete(_tempDir, recursive: true);
+            }
+            catch (IOException)
+            {
+                // Ignore temp cleanup races on Windows.
+            }
+        }
+    }
+
+    [Fact]
+    public async Task SetMemberDisabled_DisconnectsTargetAndBlocksSignIn()
+    {
+        SocketSession owner = this.CreateClient();
+        SocketSession alice = this.CreateClient();
+        SocketSession retry = this.CreateClient();
+        try
+        {
+            await SignInOwnerAsync(owner).ConfigureAwait(true);
+            (OpStatus provStatus, Guid aliceId) = await owner
+                .ProvisionMemberAsync("alice@admin.vn", "Alice", "Temp-Password-123!", mustChangePassword: false, roleSlugs: [SystemRoleCatalog.MemberSlug])
+                .ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, provStatus);
+
+            Assert.True((await alice.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
+            Nx.Socket.Identity.SignInWithPasswordOutcome aliceSignIn = await alice
+                .SignInWithPasswordAsync("admin-org", "alice@admin.vn", "Temp-Password-123!", Guid.NewGuid(), "Phone")
+                .ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, aliceSignIn.Status);
+
+            TaskCompletionSource<(Guid SessionId, SessionRevokeReason Reason)> revokedTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            using IDisposable sub = alice.Subscribe<SessionRevoked>(pkt => _ = revokedTcs.TrySetResult((pkt.DeviceSessionId, pkt.Reason)));
+
+            using PacketScope<SetMemberDisabled> request = PacketFactory<SetMemberDisabled>.Acquire();
+            request.Value.TargetMemberId = aliceId;
+            request.Value.Disabled = true;
+            using MutationResult result = await owner.RequestAsync<MutationResult>(request.Value).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, result.Status);
+
+            (Guid pushedSession, SessionRevokeReason pushedReason) = await revokedTcs.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+            Assert.Equal(aliceSignIn.DeviceSessionId, pushedSession);
+            Assert.Equal(SessionRevokeReason.AccountDisabled, pushedReason);
+
+            Assert.True((await retry.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
+            Nx.Socket.Identity.SignInWithPasswordOutcome blocked = await retry
+                .SignInWithPasswordAsync("admin-org", "alice@admin.vn", "Temp-Password-123!", Guid.NewGuid(), "Phone")
+                .ConfigureAwait(true);
+            Assert.Equal(IdentityAuthFailure.AccountDisabled, blocked.Failure);
+        }
+        finally
+        {
+            await owner.DisposeAsync().ConfigureAwait(true);
+            await alice.DisposeAsync().ConfigureAwait(true);
+            await retry.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task ResetMemberPassword_OldPasswordFails_NewPasswordRequiresChange()
+    {
+        SocketSession owner = this.CreateClient();
+        SocketSession oldTry = this.CreateClient();
+        SocketSession newTry = this.CreateClient();
+        try
+        {
+            await SignInOwnerAsync(owner).ConfigureAwait(true);
+            (OpStatus provStatus, Guid bobId) = await owner
+                .ProvisionMemberAsync("bob@admin.vn", "Bob", "Old-Password-123!", mustChangePassword: false, roleSlugs: [SystemRoleCatalog.MemberSlug])
+                .ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, provStatus);
+
+            using PacketScope<ResetMemberPassword> request = PacketFactory<ResetMemberPassword>.Acquire();
+            request.Value.TargetMemberId = bobId;
+            request.Value.NewPassword = "Reset-Password-456!";
+            using MutationResult result = await owner.RequestAsync<MutationResult>(request.Value).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, result.Status);
+
+            Assert.True((await oldTry.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
+            Nx.Socket.Identity.SignInWithPasswordOutcome oldOutcome = await oldTry
+                .SignInWithPasswordAsync("admin-org", "bob@admin.vn", "Old-Password-123!", Guid.NewGuid(), "Phone")
+                .ConfigureAwait(true);
+            Assert.NotEqual(OpStatus.Ok, oldOutcome.Status);
+
+            Assert.True((await newTry.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
+            Nx.Socket.Identity.SignInWithPasswordOutcome newOutcome = await newTry
+                .SignInWithPasswordAsync("admin-org", "bob@admin.vn", "Reset-Password-456!", Guid.NewGuid(), "Phone")
+                .ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, newOutcome.Status);
+            Assert.True(newOutcome.MustChangePassword);
+        }
+        finally
+        {
+            await owner.DisposeAsync().ConfigureAwait(true);
+            await oldTry.DisposeAsync().ConfigureAwait(true);
+            await newTry.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task ListMembersForAdmin_AsPlainMember_ReturnsForbidden()
+    {
+        SocketSession owner = this.CreateClient();
+        SocketSession member = this.CreateClient();
+        try
+        {
+            await SignInOwnerAsync(owner).ConfigureAwait(true);
+            (OpStatus provStatus, _) = await owner
+                .ProvisionMemberAsync("carol@admin.vn", "Carol", "Temp-Password-123!", mustChangePassword: false, roleSlugs: [SystemRoleCatalog.MemberSlug])
+                .ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, provStatus);
+
+            Assert.True((await member.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
+            Nx.Socket.Identity.SignInWithPasswordOutcome signIn = await member
+                .SignInWithPasswordAsync("admin-org", "carol@admin.vn", "Temp-Password-123!", Guid.NewGuid(), "Phone")
+                .ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, signIn.Status);
+
+            using PacketScope<ListMembersForAdmin> request = PacketFactory<ListMembersForAdmin>.Acquire();
+            using ListMembersForAdminReply denied = await member.RequestAsync<ListMembersForAdminReply>(request.Value).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Forbidden, denied.Status);
+            Assert.Empty(denied.Members);
+
+            using PacketScope<ListMembersForAdmin> ownerRequest = PacketFactory<ListMembersForAdmin>.Acquire();
+            using ListMembersForAdminReply allowed = await owner.RequestAsync<ListMembersForAdminReply>(ownerRequest.Value).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, allowed.Status);
+            AdminMemberWire carol = Assert.Single(allowed.Members, m => m.Email == "carol@admin.vn");
+            Assert.Equal(MemberStatus.Active, carol.Status);
+            Assert.Equal([SystemRoleCatalog.MemberSlug], carol.RoleSlugs);
+        }
+        finally
+        {
+            await owner.DisposeAsync().ConfigureAwait(true);
+            await member.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    private static async Task SignInOwnerAsync(SocketSession owner)
+    {
+        Assert.True((await owner.ConnectAndNegotiateAsync().ConfigureAwait(false)).IsOk);
+        Nx.Socket.Identity.SignInWithPasswordOutcome signIn = await owner
+            .SignInWithPasswordAsync("admin-org", "owner@admin.vn", "Owner-Password-123!", Guid.NewGuid(), "Desktop")
+            .ConfigureAwait(false);
+        Assert.Equal(OpStatus.Ok, signIn.Status);
+    }
+
+    private SocketSession CreateClient()
+        => new(new SocketSessionOptions
+        {
+            WebSocketUri = _wsUri,
+            ServerPublicKeyHex = _serverPublicKeyHex,
+            Platform = ClientPlatform.Windows,
+            Build = "test-audit",
+        });
+
+    private static ushort AllocateFreeTcpPort()
+    {
+        using TcpListener listener = new(IPAddress.Loopback, 0);
+        listener.Start();
+        ushort port = (ushort)((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+        return port;
+    }
+}

@@ -149,7 +149,15 @@ public static class Program
                     loggerFactory.CreateLogger<OmniRoutingService>()),
                 omniAudienceResolver: omniAudienceResolver,
                 pushDeviceService: new PushDeviceService(pushStore),
-                auditLogService: new AuditLogService(store));
+                auditLogService: new AuditLogService(store),
+                memberAdminFactory: realtime => new MemberAdminService(
+                    store,
+                    store,
+                    store,
+                    new MemberPermissionResolver(store, store, realtime, TimeProvider.System),
+                    realtime,
+                    TimeProvider.System,
+                    pushStore));
 
             await using (runtime.ConfigureAwait(false))
             {
