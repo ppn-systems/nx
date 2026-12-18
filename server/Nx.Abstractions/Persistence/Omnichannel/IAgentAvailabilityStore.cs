@@ -1,0 +1,39 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Contracts.Omnichannel;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Omnichannel.Routing;
+
+namespace Nx.Abstractions.Persistence.Omnichannel;
+
+/// <summary>
+/// Persistence port for the agent availability concern: per-member receive status and the open-conversation load counts.
+/// Every method is scoped by <see cref="OrganizationId"/>.
+/// </summary>
+public interface IAgentAvailabilityStore
+{
+    /// <summary>Gets the receive status of one member; members without a row are <see cref="AgentAvailability.Available"/>.</summary>
+    Task<AgentAvailability> GetAvailabilityAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default);
+
+    /// <summary>Sets the receive status of one member.</summary>
+    Task SetAvailabilityAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        AgentAvailability availability,
+        MemberId updatedBy,
+        CancellationToken ct = default);
+
+    /// <summary>Lists the explicit receive statuses of the organization (members without a row are available).</summary>
+    Task<IReadOnlyList<AgentStatus>> ListAvailabilityAsync(OrganizationId organizationId, CancellationToken ct = default);
+
+    /// <summary>Counts open-assigned and unreplied conversations for the given members.</summary>
+    Task<IReadOnlyList<AgentLoad>> GetLoadsAsync(
+        OrganizationId organizationId,
+        IReadOnlyList<Guid> memberIds,
+        CancellationToken ct = default);
+}

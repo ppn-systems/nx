@@ -41,7 +41,7 @@ public sealed class TagService : ITagService
 
     private readonly ITagStore _tags;
     private readonly IConversationStore _conversations;
-    private readonly IRoutingStore _routing;
+    private readonly IRoutingSettingsStore _routing;
     private readonly IMemberDirectoryReader _members;
     private readonly IOmnichannelRealtimeNotifier _realtime;
     private readonly TimeProvider _time;
@@ -51,7 +51,7 @@ public sealed class TagService : ITagService
     public TagService(
         ITagStore tags,
         IConversationStore conversations,
-        IRoutingStore routing,
+        IRoutingSettingsStore routing,
         IMemberDirectoryReader members,
         IOmnichannelRealtimeNotifier realtime,
         TimeProvider time,

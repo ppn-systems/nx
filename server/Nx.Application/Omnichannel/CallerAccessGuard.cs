@@ -24,10 +24,10 @@ public sealed class CallerAccessGuard
 {
     private readonly IMemberDirectoryReader _memberDirectory;
     private readonly IConversationStore _conversations;
-    private readonly IRoutingStore? _routing;
+    private readonly IRoutingSettingsStore? _routing;
 
     /// <summary>Initializes a new <see cref="CallerAccessGuard"/>.</summary>
-    public CallerAccessGuard(IMemberDirectoryReader memberDirectory, IConversationStore conversations, IRoutingStore? routing)
+    public CallerAccessGuard(IMemberDirectoryReader memberDirectory, IConversationStore conversations, IRoutingSettingsStore? routing)
     {
         ArgumentNullException.ThrowIfNull(memberDirectory);
         ArgumentNullException.ThrowIfNull(conversations);

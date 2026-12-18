@@ -37,7 +37,7 @@ internal static class ConversationAccess
 
     /// <summary>Evaluates the inbox visibility mode for the caller; assigners always see every conversation.</summary>
     public static async Task<bool> CanSeeAsync(
-        IRoutingStore routing,
+        IRoutingSettingsStore routing,
         RequestContext context,
         ConversationRecord conversation,
         CancellationToken ct)

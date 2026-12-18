@@ -31,7 +31,10 @@ public sealed class RoutingStoreIntegrationTests : IAsyncLifetime
     private NpgsqlDataSource? _adminDataSource;
     private NpgsqlDataSource? _runtimeDataSource;
     private PostgresOmnichannelTestStores? _stores;
-    private PostgresRoutingStore? _routing;
+    private PostgresRoutingSettingsStore? _routingSettings;
+    private PostgresAgentAvailabilityStore? _availability;
+    private PostgresAutoAssignStore? _autoAssign;
+    private PostgresRoutingQueueStore? _queue;
 
     public async Task InitializeAsync()
     {
@@ -59,7 +62,10 @@ public sealed class RoutingStoreIntegrationTests : IAsyncLifetime
         };
         _runtimeDataSource = PostgresDataSourceFactory.Create(runtimeBuilder.ConnectionString);
         _stores = new PostgresOmnichannelTestStores(_runtimeDataSource);
-        _routing = new PostgresRoutingStore(_runtimeDataSource);
+        _routingSettings = new PostgresRoutingSettingsStore(_runtimeDataSource);
+        _availability = new PostgresAgentAvailabilityStore(_runtimeDataSource);
+        _autoAssign = new PostgresAutoAssignStore(_runtimeDataSource);
+        _queue = new PostgresRoutingQueueStore(_runtimeDataSource);
     }
 
     public async Task DisposeAsync()
@@ -97,7 +103,7 @@ public sealed class RoutingStoreIntegrationTests : IAsyncLifetime
     {
         (OrganizationId org, Guid account) = await this.SeedAccountAsync("settings").ConfigureAwait(true);
 
-        RoutingSettings defaults = await _routing!.GetSettingsAsync(org, account).ConfigureAwait(true);
+        RoutingSettings defaults = await _routingSettings!.GetSettingsAsync(org, account).ConfigureAwait(true);
         Assert.Equal(RoutingMode.Manual, defaults.Mode);
         Assert.Equal(VisibilityMode.All, defaults.Visibility);
 
@@ -113,18 +119,18 @@ public sealed class RoutingStoreIntegrationTests : IAsyncLifetime
             MaxUnrepliedPerAgent = 3,
         };
         Guid a = Guid.CreateVersion7();
-        RoutingSettings? first = await _routing.SaveSettingsAsync(org, desired, [new RoutingAgent(a, 2, 0)], resetCycle: false, actor).ConfigureAwait(true);
-        RoutingSettings? second = await _routing.SaveSettingsAsync(org, desired, [new RoutingAgent(a, 4, 0)], resetCycle: false, actor).ConfigureAwait(true);
+        RoutingSettings? first = await _routingSettings.SaveSettingsAsync(org, desired, [new RoutingAgent(a, 2, 0)], resetCycle: false, actor).ConfigureAwait(true);
+        RoutingSettings? second = await _routingSettings.SaveSettingsAsync(org, desired, [new RoutingAgent(a, 4, 0)], resetCycle: false, actor).ConfigureAwait(true);
 
         Assert.Equal(1, first!.Version);
         Assert.Equal(2, second!.Version);
-        RoutingSettings read = await _routing.GetSettingsAsync(org, account).ConfigureAwait(true);
+        RoutingSettings read = await _routingSettings.GetSettingsAsync(org, account).ConfigureAwait(true);
         Assert.Equal(RoutingMode.RoundRobin, read.Mode);
         Assert.Equal(3, read.MaxUnrepliedPerAgent);
         Assert.Equal([new WorkingDay(1, 540, 1020), new WorkingDay(5, 1320, 360)], read.WorkingDays);
-        Assert.Equal(4, Assert.Single(await _routing.GetAgentsAsync(org, account).ConfigureAwait(true)).Weight);
+        Assert.Equal(4, Assert.Single(await _routingSettings.GetAgentsAsync(org, account).ConfigureAwait(true)).Weight);
 
-        Assert.Null(await _routing.SaveSettingsAsync(org, desired with { ChannelAccountId = Guid.CreateVersion7() }, [], false, actor).ConfigureAwait(true));
+        Assert.Null(await _routingSettings.SaveSettingsAsync(org, desired with { ChannelAccountId = Guid.CreateVersion7() }, [], false, actor).ConfigureAwait(true));
     }
 
     [Fact]
@@ -138,7 +144,7 @@ public sealed class RoutingStoreIntegrationTests : IAsyncLifetime
 
         AutoAssignRequest request = new() { Mode = RoutingMode.RoundRobin, Candidates = [a, b] };
         AutoAssignResult[] results = await Task.WhenAll(
-            Enumerable.Range(0, 8).Select(_ => _routing!.TryAutoAssignAsync(org, conversation, request))).ConfigureAwait(true);
+            Enumerable.Range(0, 8).Select(_ => _autoAssign!.TryAutoAssignAsync(org, conversation, request))).ConfigureAwait(true);
 
         _ = Assert.Single(results, r => r.AssignedMemberId is not null);
         ConversationRecord? stored = await _stores!.Conversations.GetConversationAsync(org, conversation).ConfigureAwait(true);
@@ -162,7 +168,7 @@ public sealed class RoutingStoreIntegrationTests : IAsyncLifetime
         }
 
         AutoAssignRequest request = new() { Mode = RoutingMode.RoundRobin, Candidates = [a, b] };
-        AutoAssignResult[] results = await Task.WhenAll(conversations.Select(c => _routing!.TryAutoAssignAsync(org, c, request))).ConfigureAwait(true);
+        AutoAssignResult[] results = await Task.WhenAll(conversations.Select(c => _autoAssign!.TryAutoAssignAsync(org, c, request))).ConfigureAwait(true);
 
         Assert.All(results, r => Assert.NotNull(r.AssignedMemberId));
         Assert.Equal(25, results.Count(r => r.AssignedMemberId == a));
@@ -176,17 +182,18 @@ public sealed class RoutingStoreIntegrationTests : IAsyncLifetime
         Guid a = Guid.CreateVersion7();
         Guid b = Guid.CreateVersion7();
         MemberId actor = MemberId.NewVersion7();
-        _ = await _routing!.SaveSettingsAsync(org, new RoutingSettings { ChannelAccountId = account, Mode = RoutingMode.RoundRobin }, [new RoutingAgent(a, 2, 0), new RoutingAgent(b, 1, 1)], true, actor).ConfigureAwait(true);
+        _ = await _routingSettings!.SaveSettingsAsync(org, new RoutingSettings { ChannelAccountId = account, Mode = RoutingMode.RoundRobin }, [new RoutingAgent(a, 2, 0), new RoutingAgent(b, 1, 1)], true, actor).ConfigureAwait(true);
         AutoAssignRequest request = new() { Mode = RoutingMode.RoundRobin, Candidates = [a, b] };
 
-        Assert.Equal(a, (await _routing.TryAutoAssignAsync(org, await this.NewConversationAsync(org, account, "p1").ConfigureAwait(true), request).ConfigureAwait(true)).AssignedMemberId);
+        Assert.Equal(a, (await _autoAssign!.TryAutoAssignAsync(org, await this.NewConversationAsync(org, account, "p1").ConfigureAwait(true), request).ConfigureAwait(true)).AssignedMemberId);
 
-        PostgresRoutingStore restarted = new(_runtimeDataSource!);
+        PostgresAutoAssignStore restarted = new(_runtimeDataSource!);
+        PostgresRoutingSettingsStore restartedSettings = new(_runtimeDataSource!);
         Assert.Equal(a, (await restarted.TryAutoAssignAsync(org, await this.NewConversationAsync(org, account, "p2").ConfigureAwait(true), request).ConfigureAwait(true)).AssignedMemberId);
         Assert.Equal(b, (await restarted.TryAutoAssignAsync(org, await this.NewConversationAsync(org, account, "p3").ConfigureAwait(true), request).ConfigureAwait(true)).AssignedMemberId);
 
-        await restarted.ResetCycleAsync(org, account).ConfigureAwait(true);
-        Assert.Empty(await restarted.GetCycleAsync(org, account).ConfigureAwait(true));
+        await restartedSettings.ResetCycleAsync(org, account).ConfigureAwait(true);
+        Assert.Empty(await restartedSettings.GetCycleAsync(org, account).ConfigureAwait(true));
     }
 
     [Fact]
@@ -225,7 +232,7 @@ public sealed class RoutingStoreIntegrationTests : IAsyncLifetime
         Guid a = Guid.CreateVersion7();
         await this.ConfigureAsync(org, account, a).ConfigureAwait(true);
         Guid conversation = await this.NewConversationAsync(org, account, "reopen-thread").ConfigureAwait(true);
-        Assert.Equal(a, (await _routing!.TryAutoAssignAsync(org, conversation, new AutoAssignRequest { Mode = RoutingMode.RoundRobin, Candidates = [a] }).ConfigureAwait(true)).AssignedMemberId);
+        Assert.Equal(a, (await _autoAssign!.TryAutoAssignAsync(org, conversation, new AutoAssignRequest { Mode = RoutingMode.RoundRobin, Candidates = [a] }).ConfigureAwait(true)).AssignedMemberId);
 
         _ = await _stores!.Conversations.SetConversationStateAsync(org, conversation, ConversationState.Resolved).ConfigureAwait(true);
         _ = await _stores.InboundMessages.ApplyInboundMessageAsync(org, NewInbound(account, "reopen-thread", "u", "reopen-2", "tôi quay lại", sentAt: At(30))).ConfigureAwait(true);
@@ -234,10 +241,10 @@ public sealed class RoutingStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(ConversationState.Open, reopened!.State);
         Assert.Empty(reopened.AssigneeMemberIds);
         Assert.Equal([a], reopened.PreviousAssigneeMemberIds);
-        Assert.Contains(await _routing.ListQueuedConversationsAsync(org, account, 10).ConfigureAwait(true), q => q.ConversationId == conversation);
+        Assert.Contains(await _queue!.ListQueuedConversationsAsync(org, account, 10).ConfigureAwait(true), q => q.ConversationId == conversation);
 
         // The sticky agent takes the conversation back even when the cap is exhausted.
-        AutoAssignResult sticky = await _routing.TryAutoAssignAsync(
+        AutoAssignResult sticky = await _autoAssign.TryAutoAssignAsync(
             org,
             conversation,
             new AutoAssignRequest { Mode = RoutingMode.RoundRobin, Candidates = [], StickyMemberId = a, MaxUnrepliedPerAgent = 1 }).ConfigureAwait(true);
@@ -258,17 +265,17 @@ public sealed class RoutingStoreIntegrationTests : IAsyncLifetime
         _ = await _stores.Conversations.SetConversationAssigneesAsync(org, second, [b]).ConfigureAwait(true);
 
         // a has one unreplied conversation: a cap of 1 makes only b eligible for the next pick.
-        AutoAssignResult capped = await _routing!.TryAutoAssignAsync(org, third, new AutoAssignRequest { Mode = RoutingMode.RoundRobin, Candidates = [a], MaxUnrepliedPerAgent = 1 }).ConfigureAwait(true);
+        AutoAssignResult capped = await _autoAssign!.TryAutoAssignAsync(org, third, new AutoAssignRequest { Mode = RoutingMode.RoundRobin, Candidates = [a], MaxUnrepliedPerAgent = 1 }).ConfigureAwait(true);
         Assert.Null(capped.AssignedMemberId);
-        IReadOnlyList<AgentLoad> loads = await _routing.GetLoadsAsync(org, [a, b]).ConfigureAwait(true);
+        IReadOnlyList<AgentLoad> loads = await _availability!.GetLoadsAsync(org, [a, b]).ConfigureAwait(true);
         Assert.All(loads, l => Assert.Equal(1, l.OpenAssigned));
 
         // Visibility modes apply per channel account.
-        _ = await _routing.SaveSettingsAsync(org, new RoutingSettings { ChannelAccountId = account, Mode = RoutingMode.Manual, Visibility = VisibilityMode.AssignedAndUnassigned }, [], false, MemberId.NewVersion7()).ConfigureAwait(true);
+        _ = await _routingSettings!.SaveSettingsAsync(org, new RoutingSettings { ChannelAccountId = account, Mode = RoutingMode.Manual, Visibility = VisibilityMode.AssignedAndUnassigned }, [], false, MemberId.NewVersion7()).ConfigureAwait(true);
         IReadOnlyList<ConversationSummary> forA = await _stores.Conversations.ListConversationsForMemberAsync(org, new MemberId(a), 10, applyVisibility: true).ConfigureAwait(true);
         Assert.Equal(new HashSet<Guid> { first, third }, [.. forA.Select(static c => c.Conversation.Id)]);
 
-        _ = await _routing.SaveSettingsAsync(org, new RoutingSettings { ChannelAccountId = account, Mode = RoutingMode.Manual, Visibility = VisibilityMode.AssignedOnly }, [], false, MemberId.NewVersion7()).ConfigureAwait(true);
+        _ = await _routingSettings.SaveSettingsAsync(org, new RoutingSettings { ChannelAccountId = account, Mode = RoutingMode.Manual, Visibility = VisibilityMode.AssignedOnly }, [], false, MemberId.NewVersion7()).ConfigureAwait(true);
         IReadOnlyList<ConversationSummary> onlyA = await _stores.Conversations.ListConversationsForMemberAsync(org, new MemberId(a), 10, applyVisibility: true).ConfigureAwait(true);
         Assert.Equal([first], onlyA.Select(static c => c.Conversation.Id));
         Assert.Equal(3, (await _stores.Conversations.ListConversationsForMemberAsync(org, new MemberId(a), 10).ConfigureAwait(true)).Count);
@@ -281,7 +288,7 @@ public sealed class RoutingStoreIntegrationTests : IAsyncLifetime
         Guid a = Guid.CreateVersion7();
         Guid b = Guid.CreateVersion7();
         MemberId actor = MemberId.NewVersion7();
-        _ = await _routing!.SaveSettingsAsync(
+        _ = await _routingSettings!.SaveSettingsAsync(
             org,
             new RoutingSettings { ChannelAccountId = account, Mode = RoutingMode.RoundRobin, EscalateUnreadAfterMinutes = 10, EscalationMaxExtraAgents = 1 },
             [new RoutingAgent(a, 1, 0), new RoutingAgent(b, 1, 1)],
@@ -290,22 +297,22 @@ public sealed class RoutingStoreIntegrationTests : IAsyncLifetime
         ApplyInboundResult inbound = await _stores!.InboundMessages.ApplyInboundMessageAsync(org, NewInbound(account, "esc", "u", "e1", "hi", sentAt: At(0))).ConfigureAwait(true);
         _ = await _stores.Conversations.SetConversationAssigneesAsync(org, inbound.ConversationId, [a]).ConfigureAwait(true);
 
-        Assert.Empty(await _routing.ListEscalationCandidatesAsync(org, At(5), 10).ConfigureAwait(true));
-        EscalationCandidate candidate = Assert.Single(await _routing.ListEscalationCandidatesAsync(org, At(15), 10).ConfigureAwait(true));
+        Assert.Empty(await _queue!.ListEscalationCandidatesAsync(org, At(5), 10).ConfigureAwait(true));
+        EscalationCandidate candidate = Assert.Single(await _queue.ListEscalationCandidatesAsync(org, At(15), 10).ConfigureAwait(true));
         Assert.Equal(inbound.ConversationId, candidate.ConversationId);
 
-        AutoAssignResult extra = await _routing.TryEscalateAsync(org, inbound.ConversationId, new AutoAssignRequest { Mode = RoutingMode.RoundRobin, Candidates = [a, b] }).ConfigureAwait(true);
+        AutoAssignResult extra = await _autoAssign!.TryEscalateAsync(org, inbound.ConversationId, new AutoAssignRequest { Mode = RoutingMode.RoundRobin, Candidates = [a, b] }).ConfigureAwait(true);
         Assert.Equal(b, extra.AssignedMemberId);
         ConversationRecord? stored = await _stores.Conversations.GetConversationAsync(org, inbound.ConversationId).ConfigureAwait(true);
         Assert.Equal([a, b], stored!.AssigneeMemberIds);
         Assert.Equal(1, stored.EscalationCount);
-        Assert.Empty(await _routing.ListEscalationCandidatesAsync(org, At(60), 10).ConfigureAwait(true));
+        Assert.Empty(await _queue.ListEscalationCandidatesAsync(org, At(60), 10).ConfigureAwait(true));
 
         // A read by an assignee also removes a conversation from the candidate list.
         ApplyInboundResult second = await _stores.InboundMessages.ApplyInboundMessageAsync(org, NewInbound(account, "esc2", "u2", "e2", "hi", sentAt: At(0))).ConfigureAwait(true);
         _ = await _stores.Conversations.SetConversationAssigneesAsync(org, second.ConversationId, [a]).ConfigureAwait(true);
         _ = await _stores.Conversations.MarkConversationReadAsync(org, second.ConversationId, new MemberId(a), second.Seq).ConfigureAwait(true);
-        Assert.DoesNotContain(await _routing.ListEscalationCandidatesAsync(org, At(60), 10).ConfigureAwait(true), c => c.ConversationId == second.ConversationId);
+        Assert.DoesNotContain(await _queue.ListEscalationCandidatesAsync(org, At(60), 10).ConfigureAwait(true), c => c.ConversationId == second.ConversationId);
     }
 
     [Fact]
@@ -314,12 +321,12 @@ public sealed class RoutingStoreIntegrationTests : IAsyncLifetime
         (OrganizationId org, _) = await this.SeedAccountAsync("avail").ConfigureAwait(true);
         MemberId member = MemberId.NewVersion7();
 
-        Assert.Equal(AgentAvailability.Available, await _routing!.GetAvailabilityAsync(org, member).ConfigureAwait(true));
-        await _routing.SetAvailabilityAsync(org, member, AgentAvailability.Away, member).ConfigureAwait(true);
-        await _routing.SetAvailabilityAsync(org, member, AgentAvailability.Locked, MemberId.NewVersion7()).ConfigureAwait(true);
+        Assert.Equal(AgentAvailability.Available, await _availability!.GetAvailabilityAsync(org, member).ConfigureAwait(true));
+        await _availability.SetAvailabilityAsync(org, member, AgentAvailability.Away, member).ConfigureAwait(true);
+        await _availability.SetAvailabilityAsync(org, member, AgentAvailability.Locked, MemberId.NewVersion7()).ConfigureAwait(true);
 
-        Assert.Equal(AgentAvailability.Locked, await _routing.GetAvailabilityAsync(org, member).ConfigureAwait(true));
-        Assert.Equal(new AgentStatus(member.Value, AgentAvailability.Locked), Assert.Single(await _routing.ListAvailabilityAsync(org).ConfigureAwait(true)));
+        Assert.Equal(AgentAvailability.Locked, await _availability.GetAvailabilityAsync(org, member).ConfigureAwait(true));
+        Assert.Equal(new AgentStatus(member.Value, AgentAvailability.Locked), Assert.Single(await _availability.ListAvailabilityAsync(org).ConfigureAwait(true)));
     }
 
     [Fact]
@@ -329,8 +336,8 @@ public sealed class RoutingStoreIntegrationTests : IAsyncLifetime
         (OrganizationId orgB, Guid accountB) = await this.SeedAccountAsync("rls-b").ConfigureAwait(true);
         Guid agent = Guid.CreateVersion7();
         await this.ConfigureAsync(orgA, accountA, agent).ConfigureAwait(true);
-        await _routing!.SetAvailabilityAsync(orgA, new MemberId(agent), AgentAvailability.Away, new MemberId(agent)).ConfigureAwait(true);
-        _ = await _routing.TryAutoAssignAsync(orgA, await this.NewConversationAsync(orgA, accountA, "rls").ConfigureAwait(true), new AutoAssignRequest { Mode = RoutingMode.RoundRobin, Candidates = [agent] }).ConfigureAwait(true);
+        await _availability!.SetAvailabilityAsync(orgA, new MemberId(agent), AgentAvailability.Away, new MemberId(agent)).ConfigureAwait(true);
+        _ = await _autoAssign!.TryAutoAssignAsync(orgA, await this.NewConversationAsync(orgA, accountA, "rls").ConfigureAwait(true), new AutoAssignRequest { Mode = RoutingMode.RoundRobin, Candidates = [agent] }).ConfigureAwait(true);
 
         foreach (string table in new[] { "omni_routing_settings", "omni_routing_agent", "omni_routing_cycle", "omni_agent_status" })
         {
@@ -339,10 +346,10 @@ public sealed class RoutingStoreIntegrationTests : IAsyncLifetime
         }
 
         // Org B reads defaults and an empty pool for org A's account.
-        Assert.Equal(RoutingMode.Manual, (await _routing.GetSettingsAsync(orgB, accountA).ConfigureAwait(true)).Mode);
-        Assert.Empty(await _routing.GetAgentsAsync(orgB, accountA).ConfigureAwait(true));
-        Assert.Empty(await _routing.ListQueuedConversationsAsync(orgB, accountB, 10).ConfigureAwait(true));
-        Assert.Null((await _routing.TryAutoAssignAsync(orgB, Guid.CreateVersion7(), new AutoAssignRequest { Mode = RoutingMode.RoundRobin, Candidates = [agent] }).ConfigureAwait(true)).AssignedMemberId);
+        Assert.Equal(RoutingMode.Manual, (await _routingSettings!.GetSettingsAsync(orgB, accountA).ConfigureAwait(true)).Mode);
+        Assert.Empty(await _routingSettings.GetAgentsAsync(orgB, accountA).ConfigureAwait(true));
+        Assert.Empty(await _queue!.ListQueuedConversationsAsync(orgB, accountB, 10).ConfigureAwait(true));
+        Assert.Null((await _autoAssign.TryAutoAssignAsync(orgB, Guid.CreateVersion7(), new AutoAssignRequest { Mode = RoutingMode.RoundRobin, Candidates = [agent] }).ConfigureAwait(true)).AssignedMemberId);
     }
 
     private static DateTimeOffset At(int minutes) => new DateTimeOffset(2026, 12, 18, 8, 0, 0, TimeSpan.Zero).AddMinutes(minutes);
@@ -376,7 +383,7 @@ public sealed class RoutingStoreIntegrationTests : IAsyncLifetime
             pool.Add(new RoutingAgent(agents[i], 1, i));
         }
 
-        _ = await _routing!.SaveSettingsAsync(
+        _ = await _routingSettings!.SaveSettingsAsync(
             org,
             new RoutingSettings { ChannelAccountId = account, Mode = RoutingMode.RoundRobin },
             pool,

@@ -16,10 +16,10 @@ namespace Nx.Application.Omnichannel.Routing;
 public sealed class AudienceResolver : IAudienceResolver
 {
     private readonly IConversationStore _conversations;
-    private readonly IRoutingStore _routing;
+    private readonly IRoutingSettingsStore _routing;
 
     /// <summary>Initializes a new <see cref="AudienceResolver"/>.</summary>
-    public AudienceResolver(IConversationStore conversations, IRoutingStore routing)
+    public AudienceResolver(IConversationStore conversations, IRoutingSettingsStore routing)
     {
         ArgumentNullException.ThrowIfNull(conversations);
         ArgumentNullException.ThrowIfNull(routing);

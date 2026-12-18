@@ -5,7 +5,6 @@ using System;
 using Microsoft.Extensions.Logging.Abstractions;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
-using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Application.Omnichannel;
 using Nx.Application.Omnichannel.Accounts;
 using Nx.Application.Omnichannel.Conversations;
@@ -23,7 +22,7 @@ internal static class OmnichannelServiceComposer
         IMemberDirectoryReader memberDirectory,
         IOmnichannelRealtimeNotifier realtime,
         TimeProvider time,
-        IRoutingStore? routing = null)
+        InMemoryRoutingStore? routing = null)
     {
         CallerAccessGuard guard = new(memberDirectory, store, routing);
         ConversationEventPublisher publisher = new(store, realtime, NullLogger<OmnichannelService>.Instance);
