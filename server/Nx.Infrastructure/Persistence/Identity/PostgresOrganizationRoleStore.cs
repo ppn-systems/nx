@@ -65,14 +65,14 @@ public sealed class PostgresOrganizationRoleStore : IOrganizationRoleStore
         OrganizationId organizationId,
         CancellationToken ct = default)
     {
-        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(IdentitySql.ListOrganizationRoles, db.Connection, db.Transaction);
-            _ = cmd.Parameters.AddWithValue(organizationId.Value);
+            NpgsqlBatchCommand first = db.CreateFirstCommand(IdentitySql.ListOrganizationRoles);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
 
             List<OrganizationRoleDefinition> roles = [];
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            NpgsqlDataReader reader = await db.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
                 while (await reader.ReadAsync(ct).ConfigureAwait(false))
@@ -91,15 +91,15 @@ public sealed class PostgresOrganizationRoleStore : IOrganizationRoleStore
         MemberId memberId,
         CancellationToken ct = default)
     {
-        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(IdentitySql.ListMemberRoleAssignments, db.Connection, db.Transaction);
-            _ = cmd.Parameters.AddWithValue(organizationId.Value);
-            _ = cmd.Parameters.AddWithValue(memberId.Value);
+            NpgsqlBatchCommand first = db.CreateFirstCommand(IdentitySql.ListMemberRoleAssignments);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(memberId.Value);
 
             List<MemberAssignedRole> assignments = [];
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            NpgsqlDataReader reader = await db.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
                 while (await reader.ReadAsync(ct).ConfigureAwait(false))
@@ -136,16 +136,16 @@ public sealed class PostgresOrganizationRoleStore : IOrganizationRoleStore
             rawIds[i] = roleIds[i].Value;
         }
 
-        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(IdentitySql.ListMembersByRoles, db.Connection, db.Transaction);
-            _ = cmd.Parameters.AddWithValue(organizationId.Value);
-            _ = cmd.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Uuid, rawIds);
-            _ = cmd.Parameters.AddWithValue(nowUtc);
+            NpgsqlBatchCommand first = db.CreateFirstCommand(IdentitySql.ListMembersByRoles);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Uuid, rawIds);
+            _ = first.Parameters.AddWithValue(nowUtc);
 
             List<MemberId> members = [];
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            NpgsqlDataReader reader = await db.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
                 while (await reader.ReadAsync(ct).ConfigureAwait(false))
@@ -166,15 +166,15 @@ public sealed class PostgresOrganizationRoleStore : IOrganizationRoleStore
         OrganizationCapabilities summaryCapabilities,
         CancellationToken ct = default)
     {
-        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new(IdentitySql.UpdateMemberRoleSummaryAndEpoch, db.Connection, db.Transaction);
-            _ = cmd.Parameters.AddWithValue(organizationId.Value);
-            _ = cmd.Parameters.AddWithValue(memberId.Value);
-            _ = cmd.Parameters.AddWithValue((short)summaryRole);
-            _ = cmd.Parameters.AddWithValue((int)summaryCapabilities);
-            object? epochObj = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
+            NpgsqlBatchCommand first = db.CreateFirstCommand(IdentitySql.UpdateMemberRoleSummaryAndEpoch);
+            _ = first.Parameters.AddWithValue(organizationId.Value);
+            _ = first.Parameters.AddWithValue(memberId.Value);
+            _ = first.Parameters.AddWithValue((short)summaryRole);
+            _ = first.Parameters.AddWithValue((int)summaryCapabilities);
+            object? epochObj = await db.ExecuteFirstScalarAsync(ct).ConfigureAwait(false);
             await db.CommitAsync(ct).ConfigureAwait(false);
             return epochObj is int epoch ? epoch : 1;
         }
@@ -190,23 +190,23 @@ public sealed class PostgresOrganizationRoleStore : IOrganizationRoleStore
         ArgumentNullException.ThrowIfNull(role);
         ArgumentNullException.ThrowIfNull(auditEntry);
 
-        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
             OrganizationRoleDefinition saved;
-            using (NpgsqlCommand cmd = new(IdentitySql.UpsertCustomOrganizationRole, db.Connection, db.Transaction))
             {
-                _ = cmd.Parameters.AddWithValue(organizationId.Value);
-                _ = cmd.Parameters.AddWithValue(role.Id.Value);
-                _ = cmd.Parameters.AddWithValue(role.Slug);
-                _ = cmd.Parameters.AddWithValue(role.DisplayName);
-                _ = cmd.Parameters.AddWithValue(role.Priority);
-                _ = cmd.Parameters.AddWithValue((short)role.AuthorityTier);
-                _ = cmd.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Text, IdentityDataReaderMapper.ToStringArray(role.Permissions));
-                _ = cmd.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Text, IdentityDataReaderMapper.ToStringArray(role.Inherits));
-                _ = cmd.Parameters.AddWithValue(role.CreatedAt);
+                NpgsqlBatchCommand first = db.CreateFirstCommand(IdentitySql.UpsertCustomOrganizationRole);
+                _ = first.Parameters.AddWithValue(organizationId.Value);
+                _ = first.Parameters.AddWithValue(role.Id.Value);
+                _ = first.Parameters.AddWithValue(role.Slug);
+                _ = first.Parameters.AddWithValue(role.DisplayName);
+                _ = first.Parameters.AddWithValue(role.Priority);
+                _ = first.Parameters.AddWithValue((short)role.AuthorityTier);
+                _ = first.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Text, IdentityDataReaderMapper.ToStringArray(role.Permissions));
+                _ = first.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Text, IdentityDataReaderMapper.ToStringArray(role.Inherits));
+                _ = first.Parameters.AddWithValue(role.CreatedAt);
 
-                NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                NpgsqlDataReader reader = await db.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
                 {
                     if (!await reader.ReadAsync(ct).ConfigureAwait(false))
@@ -234,15 +234,15 @@ public sealed class PostgresOrganizationRoleStore : IOrganizationRoleStore
         ArgumentException.ThrowIfNullOrWhiteSpace(slug);
         ArgumentNullException.ThrowIfNull(auditEntry);
 
-        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
             int affected;
-            using (NpgsqlCommand cmd = new(IdentitySql.DeleteCustomOrganizationRole, db.Connection, db.Transaction))
             {
-                _ = cmd.Parameters.AddWithValue(organizationId.Value);
-                _ = cmd.Parameters.AddWithValue(slug);
-                affected = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                NpgsqlBatchCommand first = db.CreateFirstCommand(IdentitySql.DeleteCustomOrganizationRole);
+                _ = first.Parameters.AddWithValue(organizationId.Value);
+                _ = first.Parameters.AddWithValue(slug);
+                affected = await db.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
             }
 
             if (affected == 0)
