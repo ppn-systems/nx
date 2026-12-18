@@ -42,7 +42,9 @@ internal static class Startup
         IStorageService? storageService = null,
         Func<IOmnichannelRealtimeNotifier, IOmnichannelService>? omnichannelFactory = null,
         Func<IOmnichannelRealtimeNotifier, IOmniPresence, IOmniRoutingService>? omniRoutingFactory = null,
-        IOmniAudienceResolver? omniAudienceResolver = null)
+        IOmniAudienceResolver? omniAudienceResolver = null,
+        Func<IOmnichannelRealtimeNotifier, IOmniTagService>? omniTagFactory = null,
+        Func<IOmnichannelRealtimeNotifier, IOmniQuickReplyService>? omniQuickReplyFactory = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(logger);
@@ -67,6 +69,8 @@ internal static class Startup
         IOmniRoutingService? omniRoutingService = omniRoutingFactory is not null
             ? omniRoutingFactory(realtimePublisher, new ConnectionRegistryOmniPresence(registry))
             : null;
+        IOmniTagService? omniTagService = omniTagFactory is not null ? omniTagFactory(realtimePublisher) : null;
+        IOmniQuickReplyService? omniQuickReplyService = omniQuickReplyFactory is not null ? omniQuickReplyFactory(realtimePublisher) : null;
 
         NetworkApplication app = BuildCore(
             options,
@@ -79,6 +83,8 @@ internal static class Startup
             storageService,
             omnichannelService,
             omniRoutingService,
+            omniTagService,
+            omniQuickReplyService,
             realtimePublisher,
             configureExtraHandlers);
 
@@ -103,6 +109,8 @@ internal static class Startup
         IStorageService? storageService,
         IOmnichannelService? omnichannelService,
         IOmniRoutingService? omniRoutingService,
+        IOmniTagService? omniTagService,
+        IOmniQuickReplyService? omniQuickReplyService,
         RealtimePublisher? realtimePublisher,
         Action<INetworkApplicationBuilder>? configureExtraHandlers)
     {
@@ -153,6 +161,16 @@ internal static class Startup
         if (omniRoutingService is not null)
         {
             _ = builder.MapHandlers(() => new OmnichannelRoutingHandlers(omniRoutingService, registry));
+        }
+
+        if (omniTagService is not null)
+        {
+            _ = builder.MapHandlers(() => new OmnichannelTagHandlers(omniTagService, registry));
+        }
+
+        if (omniQuickReplyService is not null)
+        {
+            _ = builder.MapHandlers(() => new OmnichannelQuickReplyHandlers(omniQuickReplyService, registry));
         }
 
         configureExtraHandlers?.Invoke(builder);

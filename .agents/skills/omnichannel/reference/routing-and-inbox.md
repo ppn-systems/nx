@@ -38,9 +38,12 @@ UX reference: Pancake-style auto distribution (per channel account). Settings li
 
 ## Tags
 
-- Org-scoped tag catalog (`name`, `color`, `archived`); unique on `(org_id, lower(unaccent(name)))`.
-- Apply to conversations (and optionally contacts — TBD v1). Tag changes write activity rows.
-- Filtering by tag in the conversation list; tags never sent to providers (do not sync with Zalo labels — Zalo.Net has `GetLabelsAsync`/`UpdateLabelsAsync`, intentionally unused).
+- Org-scoped tag catalog in `omni_tag` (`name` 1–40 chars after trim, `color_argb`, `sort_order`, `archived`); unique on the folded name `lower(unaccent(name))` among **non-archived** tags, so `Khách VIP` and `khach vip` conflict. At most 200 active tags per org.
+- Conversation tags live in the join table `omni_conversation_tag(org, conversation, tag)`, never as an array on `omni_conversation` (rename/archive and the tag filter must stay consistent). Conversation-level only in v1 (no contact tags).
+- Archiving keeps a tag attached to conversations (clients render it greyed) and frees its name; an archived tag cannot be newly applied, and restoring can conflict on the name.
+- Permissions: manage the catalog (upsert, archive, reorder) with `omnichannel.conversation.assign`; list with `omnichannel.conversation.read`; set or bulk tag with `omnichannel.conversation.handle` **and** visibility of every conversation (prompt 15 visibility modes). Bulk is ≤ 100 conversations × ≤ 10 added and ≤ 10 removed tags, one transaction, fail-closed: one invisible/unknown conversation or tag changes nothing.
+- Realtime after commit: `OmniTagsChangedEvent` (full catalog incl. archived) to every inbox reader, and `OmniConversationChangedEvent` (with `TagIds`) per changed conversation through the per-connection visibility filter.
+- Tags never go to providers (not synced with Zalo labels — `GetLabelsAsync`/`UpdateLabelsAsync` stay unused). Logs carry ids and counts, never tag names.
 
 ## Internal notes
 
@@ -50,10 +53,12 @@ UX reference: Pancake-style auto distribution (per channel account). Settings li
 
 ## Quick replies (canned responses)
 
-- Scope: org-wide (admin-managed) and personal (agent-owned). Fields: `shortcut` (e.g. `/chao`), `title`, `body` with variables (`{{contact.name}}`, `{{agent.name}}`) — TBD variable set; optional attachment references (S3 objects).
-- Composer: `/` trigger with prefix + `unaccent` fuzzy search (Vietnamese users type without diacritics).
-- Insert into composer for editing; never auto-send. On Messenger outside 24 h the result is still subject to the window/`HUMAN_AGENT` rules (agent must press send).
-- Not synced with Zalo quick messages (`GetQuickMessagesAsync` etc. unused).
+- Scope: org-wide (`omnichannel.quick_reply.manage`, ≤ 500) and personal (`omnichannel.conversation.handle`, ≤ 200 per member). The server forces `OwnerMemberId` to the caller and ignores the wire value; personal replies are listed only to their owner and a foreign id reads as not found. Scope cannot change after creation.
+- Fields: `shortcut` (trim, drop one leading `/`, lower-case; 1–32 of `[a-z0-9_-]`; unique per scope — per owner for personal, so `/chao` and `chao` are the same), `title` (1–80), `body` (≤ 4000) with the variables `{{contact.name}}`, `{{contact.first_name}}`, `{{agent.name}}`, `{{account.name}}` — any other `{{…}}` token is invalid (`OmniQuickReplyTemplate.TryValidate` is the single source of truth), optional colored `topic` (org-wide, ordered; deleting a topic keeps the replies and nulls `topic_id`).
+- Attachments (≤ 5): committed `storage_object`s of the same org with an `image/*` content type; a body may be empty when an image is present. Outbound image sending arrives with the media prompt.
+- `SendImmediately` is a client-side hint only (submit the rendered template without editing). The server never auto-sends a quick reply; sending stays a normal `SendOmniReply`. On Messenger outside 24 h the result is still subject to the window/`HUMAN_AGENT` rules (agent must press send).
+- Composer: `/` trigger with prefix + `unaccent` fuzzy search on the folded title (Vietnamese users type without diacritics); variables are rendered client-side by `OmniQuickReplyTemplate.Render`.
+- Realtime: `OmniQuickRepliesChangedEvent(scope)` — org scope to every inbox reader, personal scope only to the owner's connections. Not synced with Zalo quick messages (`GetQuickMessagesAsync` etc. unused). Logs never carry bodies.
 
 ## Typing, read state, unread
 

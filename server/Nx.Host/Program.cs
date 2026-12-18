@@ -11,10 +11,13 @@ using Nx.Abstractions.Omnichannel;
 using Nx.Application.Chat;
 using Nx.Application.Identity;
 using Nx.Application.Omnichannel;
+using Nx.Application.Omnichannel.QuickReplies;
 using Nx.Application.Omnichannel.Routing;
+using Nx.Application.Omnichannel.Tags;
 using Nx.Application.Storage;
 using Nx.Host.Configuration;
 using Nx.Host.Internal;
+using Nx.Handlers.Omnichannel;
 using Nx.Host.Omnichannel;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
@@ -72,6 +75,9 @@ public static class Program
             PostgresStorageObjectStore storageObjectStore = new(dataSource);
             PostgresOmnichannelStore omnichannelStore = new(dataSource);
             PostgresOmniRoutingStore omniRoutingStore = new(dataSource);
+            PostgresOmniTagStore omniTagStore = new(dataSource);
+            PostgresOmniQuickReplyStore omniQuickReplyStore = new(dataSource);
+            OmniQuickReplyContractRules omniQuickReplyRules = new();
             OmniAudienceResolver omniAudienceResolver = new(omnichannelStore, omniRoutingStore);
             IOmniRoutingService? omniRoutingService = null;
             string storageSecret = options.StorageTicketSecret
@@ -145,7 +151,24 @@ public static class Program
                     presence,
                     TimeProvider.System,
                     loggerFactory.CreateLogger<OmniRoutingService>()),
-                omniAudienceResolver: omniAudienceResolver);
+                omniAudienceResolver: omniAudienceResolver,
+                omniTagFactory: notifier => new OmniTagService(
+                    omniQuickReplyRules,
+                    omniTagStore,
+                    omnichannelStore,
+                    omniRoutingStore,
+                    store,
+                    notifier,
+                    TimeProvider.System,
+                    loggerFactory.CreateLogger<OmniTagService>()),
+                omniQuickReplyFactory: notifier => new OmniQuickReplyService(
+                    omniQuickReplyRules,
+                    omniQuickReplyStore,
+                    storageObjectStore,
+                    store,
+                    notifier,
+                    TimeProvider.System,
+                    loggerFactory.CreateLogger<OmniQuickReplyService>()));
 
             await using (runtime.ConfigureAwait(false))
             {

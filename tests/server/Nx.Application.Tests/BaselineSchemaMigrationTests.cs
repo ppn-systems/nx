@@ -18,6 +18,7 @@ public sealed class BaselineSchemaMigrationTests
     private const string PushResourceName = "Nx.Infrastructure.Migrations.Scripts.0003_push_delivery.sql";
     private const string OmnichannelRealtimeResourceName = "Nx.Infrastructure.Migrations.Scripts.0004_omnichannel_realtime.sql";
     private const string OmnichannelRoutingResourceName = "Nx.Infrastructure.Migrations.Scripts.0005_omnichannel_routing.sql";
+    private const string OmnichannelTagsQuickRepliesResourceName = "Nx.Infrastructure.Migrations.Scripts.0006_omnichannel_tags_quick_replies.sql";
 
     private static readonly string[] s_omnichannelTenantTables =
     [
@@ -86,7 +87,7 @@ public sealed class BaselineSchemaMigrationTests
                 .OrderBy(static name => name, StringComparer.Ordinal),
         ];
 
-        Assert.Equal([BaselineResourceName, OmnichannelResourceName, PushResourceName, OmnichannelRealtimeResourceName, OmnichannelRoutingResourceName], sqlResources);
+        Assert.Equal([BaselineResourceName, OmnichannelResourceName, PushResourceName, OmnichannelRealtimeResourceName, OmnichannelRoutingResourceName, OmnichannelTagsQuickRepliesResourceName], sqlResources);
 
         using Stream? stream = infrastructureAssembly.GetManifestResourceStream(BaselineResourceName);
         Assert.NotNull(stream);
@@ -194,5 +195,37 @@ public sealed class BaselineSchemaMigrationTests
         Assert.Contains("USING GIN (assignee_member_ids)", sql, StringComparison.Ordinal);
         Assert.DoesNotContain("DROP TABLE", sql, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("body", sql, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void OmnichannelTagsQuickRepliesMigration_AddsForcedRlsTablesWithOrganizationFirstKeysAndStaysIdempotent()
+    {
+        Assembly infrastructureAssembly = typeof(SqlMigrationRunner).Assembly;
+        using Stream? stream = infrastructureAssembly.GetManifestResourceStream(OmnichannelTagsQuickRepliesResourceName);
+        Assert.NotNull(stream);
+
+        using StreamReader reader = new(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        string sql = reader.ReadToEnd();
+
+        foreach (string table in new[] { "omni_tag", "omni_conversation_tag", "omni_quick_reply_topic", "omni_quick_reply" })
+        {
+            Assert.Contains($"CREATE TABLE IF NOT EXISTS {table} (", sql, StringComparison.Ordinal);
+            Assert.Contains($"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY;", sql, StringComparison.Ordinal);
+            Assert.Contains($"ALTER TABLE {table} FORCE ROW LEVEL SECURITY;", sql, StringComparison.Ordinal);
+            Assert.Contains($"DROP POLICY IF EXISTS nx_{table}_org_isolation ON {table};", sql, StringComparison.Ordinal);
+        }
+
+        // Tags are a catalog plus a join table, never an array on the conversation row.
+        Assert.Contains("PRIMARY KEY (organization_id, id)", sql, StringComparison.Ordinal);
+        Assert.Contains("PRIMARY KEY (organization_id, conversation_id, tag_id)", sql, StringComparison.Ordinal);
+        Assert.Contains("lower(nx_unaccent(name))", sql, StringComparison.Ordinal);
+        Assert.Contains("ON omni_tag (organization_id, name_folded) WHERE NOT archived", sql, StringComparison.Ordinal);
+        Assert.Contains("ON omni_conversation_tag (organization_id, tag_id)", sql, StringComparison.Ordinal);
+        Assert.Contains("ON omni_quick_reply (organization_id, shortcut_folded) WHERE scope = 1", sql, StringComparison.Ordinal);
+        Assert.Contains("ON omni_quick_reply (organization_id, owner_member_id, shortcut_folded) WHERE scope = 2", sql, StringComparison.Ordinal);
+        Assert.Contains("(scope = 1 AND owner_member_id IS NULL) OR (scope = 2 AND owner_member_id IS NOT NULL)", sql, StringComparison.Ordinal);
+        Assert.Contains("USING GIN (title_folded gin_trgm_ops)", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("ALTER TABLE omni_conversation ", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("DROP TABLE", sql, StringComparison.OrdinalIgnoreCase);
     }
 }
