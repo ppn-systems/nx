@@ -11,6 +11,7 @@ using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Infrastructure.Migrations;
+using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence;
 using Testcontainers.PostgreSql;
 using Xunit;
@@ -112,7 +113,7 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task Store_EnforcesTwoOrganizationIsolationAndTokenRotation()
     {
-        PostgresIdentityStore store = new(_runtimeDataSource!);
+        PostgresIdentityStores store = new(_runtimeDataSource!);
         DateTimeOffset now = new(2026, 12, 17, 12, 0, 0, TimeSpan.Zero);
 
         OrganizationId orgA = OrganizationId.NewVersion7();
@@ -120,7 +121,7 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
         MemberId memberA = MemberId.NewVersion7();
         MemberId memberB = MemberId.NewVersion7();
 
-        await store.UpsertOrganizationAsync(new OrganizationRecord
+        await store.Organizations.UpsertOrganizationAsync(new OrganizationRecord
         {
             Id = orgA,
             Slug = "pg-a",
@@ -129,7 +130,7 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
             CreatedAt = now,
         }).ConfigureAwait(true);
 
-        await store.UpsertOrganizationAsync(new OrganizationRecord
+        await store.Organizations.UpsertOrganizationAsync(new OrganizationRecord
         {
             Id = orgB,
             Slug = "pg-b",
@@ -140,12 +141,12 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
 
         IReadOnlyList<OrganizationRoleDefinition> rolesAInit = SystemRoleCatalog.CreateSystemRoles(orgA, now);
         IReadOnlyList<OrganizationRoleDefinition> rolesBInit = SystemRoleCatalog.CreateSystemRoles(orgB, now);
-        await store.EnsureSystemRolesSeededAsync(orgA, rolesAInit).ConfigureAwait(true);
-        await store.EnsureSystemRolesSeededAsync(orgB, rolesBInit).ConfigureAwait(true);
+        await store.Roles.EnsureSystemRolesSeededAsync(orgA, rolesAInit).ConfigureAwait(true);
+        await store.Roles.EnsureSystemRolesSeededAsync(orgB, rolesBInit).ConfigureAwait(true);
         RoleId adminRoleA = rolesAInit[1].Id;
         RoleId memberRoleB = rolesBInit[2].Id;
 
-        await store.CreateProvisionedMemberAsync(
+        await store.Credentials.CreateProvisionedMemberAsync(
             orgA,
             new MemberRecord
             {
@@ -169,7 +170,7 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
                 CreatedAt = now,
             }).ConfigureAwait(true);
 
-        await store.CreateProvisionedMemberAsync(
+        await store.Credentials.CreateProvisionedMemberAsync(
             orgB,
             new MemberRecord
             {
@@ -194,12 +195,12 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
             }).ConfigureAwait(true);
 
         // Org A cannot read Org B's member even when passing Org B's IDs!
-        Assert.Null(await store.GetMemberAsync(orgA, memberB).ConfigureAwait(true));
-        Assert.Null(await store.FindMemberByEmailAsync(orgA, "b@b.vn").ConfigureAwait(true));
+        Assert.Null(await store.Members.GetMemberAsync(orgA, memberB).ConfigureAwait(true));
+        Assert.Null(await store.Members.FindMemberByEmailAsync(orgA, "b@b.vn").ConfigureAwait(true));
 
         (_, byte[] hashB1) = SessionToken.Mint();
         DeviceSessionId sessionBId = DeviceSessionId.NewVersion7();
-        _ = await store.CompletePasswordSignInAsync(
+        _ = await store.Sessions.CompletePasswordSignInAsync(
             orgB,
             memberB,
             activateMember: false,
@@ -228,10 +229,10 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
             }).ConfigureAwait(true);
 
         // Org A cannot read, revoke, or see audit logs for Org B's session.
-        Assert.Null(await store.GetDeviceSessionAsync(orgA, sessionBId).ConfigureAwait(true));
-        IReadOnlyList<AuditLogListItem> orgAAudits = await store.ListAuditLogAsync(orgA, new AuditLogQuery { Limit = 50 }).ConfigureAwait(true);
+        Assert.Null(await store.Sessions.GetDeviceSessionAsync(orgA, sessionBId).ConfigureAwait(true));
+        IReadOnlyList<AuditLogListItem> orgAAudits = await store.Audit.ListAuditLogAsync(orgA, new AuditLogQuery { Limit = 50 }).ConfigureAwait(true);
         Assert.DoesNotContain(orgAAudits, a => a.Entry.TargetMemberId == memberB);
-        bool crossRevoke = await store.RevokeDeviceSessionAsync(
+        bool crossRevoke = await store.Sessions.RevokeDeviceSessionAsync(
             orgA,
             sessionBId,
             null,
@@ -248,7 +249,7 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
 
         // Org B rotation keeps lookup table working for active and previous tokens.
         (_, byte[] hashB2) = SessionToken.Mint();
-        DeviceSessionRecord? rotated = await store.RotateDeviceSessionTokenAsync(
+        DeviceSessionRecord? rotated = await store.Sessions.RotateDeviceSessionTokenAsync(
             orgB,
             sessionBId,
             hashB1,
@@ -257,23 +258,23 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
             now.AddSeconds(1),
             now.AddDays(30)).ConfigureAwait(true);
         Assert.NotNull(rotated);
-        _ = Assert.NotNull(await store.ResolveSessionByTokenHashAsync(hashB1).ConfigureAwait(true));
-        _ = Assert.NotNull(await store.ResolveSessionByTokenHashAsync(hashB2).ConfigureAwait(true));
+        _ = Assert.NotNull(await store.Sessions.ResolveSessionByTokenHashAsync(hashB1).ConfigureAwait(true));
+        _ = Assert.NotNull(await store.Sessions.ResolveSessionByTokenHashAsync(hashB2).ConfigureAwait(true));
 
-        IReadOnlyList<AuditLogListItem> orgBAudits = await store.ListAuditLogAsync(orgB, new AuditLogQuery { Limit = 50 }).ConfigureAwait(true);
+        IReadOnlyList<AuditLogListItem> orgBAudits = await store.Audit.ListAuditLogAsync(orgB, new AuditLogQuery { Limit = 50 }).ConfigureAwait(true);
         Assert.Equal(2, orgBAudits.Count);
     }
 
     [Fact]
     public async Task StandaloneAuthAndRbac_RolesAndMembersAreTenantIsolated()
     {
-        PostgresIdentityStore store = new(_runtimeDataSource!);
+        PostgresIdentityStores store = new(_runtimeDataSource!);
         DateTimeOffset now = new(2026, 12, 17, 13, 0, 0, TimeSpan.Zero);
 
         OrganizationId orgA = OrganizationId.NewVersion7();
         OrganizationId orgB = OrganizationId.NewVersion7();
 
-        await store.UpsertOrganizationAsync(new OrganizationRecord
+        await store.Organizations.UpsertOrganizationAsync(new OrganizationRecord
         {
             Id = orgA,
             Slug = "rbac-org-a",
@@ -282,7 +283,7 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
             CreatedAt = now,
         }).ConfigureAwait(true);
 
-        await store.UpsertOrganizationAsync(new OrganizationRecord
+        await store.Organizations.UpsertOrganizationAsync(new OrganizationRecord
         {
             Id = orgB,
             Slug = "rbac-org-b",
@@ -291,21 +292,21 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
             CreatedAt = now,
         }).ConfigureAwait(true);
 
-        OrganizationRecord? bySlug = await store.GetOrganizationBySlugAsync("RBAC-ORG-A").ConfigureAwait(true);
+        OrganizationRecord? bySlug = await store.Organizations.GetOrganizationBySlugAsync("RBAC-ORG-A").ConfigureAwait(true);
         Assert.NotNull(bySlug);
         Assert.Equal(orgA, bySlug.Id);
 
         IReadOnlyList<OrganizationRoleDefinition> systemRolesA = SystemRoleCatalog.CreateSystemRoles(orgA, now);
-        await store.EnsureSystemRolesSeededAsync(orgA, systemRolesA).ConfigureAwait(true);
+        await store.Roles.EnsureSystemRolesSeededAsync(orgA, systemRolesA).ConfigureAwait(true);
 
-        IReadOnlyList<OrganizationRoleDefinition> rolesA = await store.ListOrganizationRolesAsync(orgA).ConfigureAwait(true);
-        IReadOnlyList<OrganizationRoleDefinition> rolesB = await store.ListOrganizationRolesAsync(orgB).ConfigureAwait(true);
+        IReadOnlyList<OrganizationRoleDefinition> rolesA = await store.Roles.ListOrganizationRolesAsync(orgA).ConfigureAwait(true);
+        IReadOnlyList<OrganizationRoleDefinition> rolesB = await store.Roles.ListOrganizationRolesAsync(orgB).ConfigureAwait(true);
         Assert.Equal(8, rolesA.Count);
         Assert.Empty(rolesB);
 
         RoleId memberRoleA = rolesA[0].Id;
         MemberId aliceId = MemberId.NewVersion7();
-        await store.CreateProvisionedMemberAsync(
+        await store.Credentials.CreateProvisionedMemberAsync(
             orgA,
             new MemberRecord
             {
@@ -329,11 +330,11 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
                 CreatedAt = now,
             }).ConfigureAwait(true);
 
-        Assert.NotNull(await store.FindMemberByEmailAsync(orgA, "alice@a.vn").ConfigureAwait(true));
-        Assert.Null(await store.FindMemberByEmailAsync(orgB, "alice@a.vn").ConfigureAwait(true));
-        Assert.Empty(await store.ListMemberRoleAssignmentsAsync(orgB, aliceId).ConfigureAwait(true));
+        Assert.NotNull(await store.Members.FindMemberByEmailAsync(orgA, "alice@a.vn").ConfigureAwait(true));
+        Assert.Null(await store.Members.FindMemberByEmailAsync(orgB, "alice@a.vn").ConfigureAwait(true));
+        Assert.Empty(await store.Roles.ListMemberRoleAssignmentsAsync(orgB, aliceId).ConfigureAwait(true));
 
-        OrganizationRoleDefinition customA = await store.UpsertOrganizationRoleAsync(
+        OrganizationRoleDefinition customA = await store.Roles.UpsertOrganizationRoleAsync(
             orgA,
             new OrganizationRoleDefinition
             {
@@ -357,7 +358,7 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
             }).ConfigureAwait(true);
 
         DateTimeOffset expiresAt = now.AddHours(2);
-        int epoch = await store.SetMemberRolesAsync(
+        int epoch = await store.Roles.SetMemberRolesAsync(
             orgA,
             aliceId,
             [new MemberRoleAssignment(customA.Id, expiresAt)],
@@ -373,14 +374,14 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
             }).ConfigureAwait(true);
         Assert.Equal(2, epoch);
 
-        IReadOnlyList<MemberAssignedRole> aliceRoles = await store.ListMemberRoleAssignmentsAsync(orgA, aliceId).ConfigureAwait(true);
+        IReadOnlyList<MemberAssignedRole> aliceRoles = await store.Roles.ListMemberRoleAssignmentsAsync(orgA, aliceId).ConfigureAwait(true);
         _ = Assert.Single(aliceRoles);
         Assert.Equal("support-lead", aliceRoles[0].Role.Slug);
         Assert.Equal(["omni-agent"], aliceRoles[0].Role.Inherits);
         Assert.Equal(expiresAt, aliceRoles[0].ExpiresAtUtc);
 
-        IReadOnlyList<MemberId> liveHolders = await store.ListMembersByRolesAsync(orgA, [customA.Id], now.AddHours(1)).ConfigureAwait(true);
+        IReadOnlyList<MemberId> liveHolders = await store.Roles.ListMembersByRolesAsync(orgA, [customA.Id], now.AddHours(1)).ConfigureAwait(true);
         _ = Assert.Single(liveHolders);
-        Assert.Empty(await store.ListMembersByRolesAsync(orgA, [customA.Id], now.AddHours(2)).ConfigureAwait(true));
+        Assert.Empty(await store.Roles.ListMembersByRolesAsync(orgA, [customA.Id], now.AddHours(2)).ConfigureAwait(true));
     }
 }

@@ -8,6 +8,7 @@ using System.Threading.Channels;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Push;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Push;
 using Nx.FCM.Internal;

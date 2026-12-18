@@ -1,0 +1,47 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using Npgsql;
+
+namespace Nx.Infrastructure.Persistence.Identity;
+
+/// <summary>
+/// Composition helper that builds one instance of every identity persistence store from a single data source.
+/// </summary>
+public sealed class PostgresIdentityStores
+{
+    /// <summary>Gets the organization store.</summary>
+    public PostgresOrganizationStore Organizations { get; }
+
+    /// <summary>Gets the member directory.</summary>
+    public PostgresMemberDirectory Members { get; }
+
+    /// <summary>Gets the member credential store.</summary>
+    public PostgresMemberCredentialStore Credentials { get; }
+
+    /// <summary>Gets the member administration store.</summary>
+    public PostgresMemberAdministrationStore Administration { get; }
+
+    /// <summary>Gets the device session store.</summary>
+    public PostgresDeviceSessionStore Sessions { get; }
+
+    /// <summary>Gets the organization role store.</summary>
+    public PostgresOrganizationRoleStore Roles { get; }
+
+    /// <summary>Gets the identity audit reader.</summary>
+    public PostgresIdentityAuditReader Audit { get; }
+
+    /// <summary>Initializes a new <see cref="PostgresIdentityStores"/>.</summary>
+    public PostgresIdentityStores(NpgsqlDataSource dataSource)
+    {
+        ArgumentNullException.ThrowIfNull(dataSource);
+        this.Organizations = new PostgresOrganizationStore(dataSource);
+        this.Members = new PostgresMemberDirectory(dataSource);
+        this.Credentials = new PostgresMemberCredentialStore(dataSource);
+        this.Administration = new PostgresMemberAdministrationStore(dataSource);
+        this.Sessions = new PostgresDeviceSessionStore(dataSource);
+        this.Roles = new PostgresOrganizationRoleStore(dataSource);
+        this.Audit = new PostgresIdentityAuditReader(dataSource);
+    }
+}

@@ -100,8 +100,9 @@ public sealed class AuditLogDetailTests
         TestPbkdf2Config.EnsureFastIterations();
         FakeTimeProvider time = new(s_now);
         InMemoryIdentityStore store = new();
-        OrganizationRbacService rbac = new(store, store, new NoopRealtimeControl(), time);
-        (OrganizationId orgId, MemberId ownerId) = await new ServerBootstrapService(store, time).BootstrapAsync(
+        NoopRealtimeControl realtimeControl = new();
+        OrganizationRbacService rbac = new(store, store, new MemberPermissionResolver(store, store, realtimeControl, time), realtimeControl, time);
+        (OrganizationId orgId, MemberId ownerId) = await new ServerBootstrapService(store, store, store, store, time).BootstrapAsync(
             new BootstrapOrganizationCommand
             {
                 OrganizationSlug = "detail-org",

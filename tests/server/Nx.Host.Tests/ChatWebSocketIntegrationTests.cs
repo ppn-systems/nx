@@ -107,9 +107,12 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             realtime =>
             {
                 TestPbkdf2Config.EnsureFastIterations();
-                OrganizationRbacService rbac = new(_identityStore, realtime, _time);
+                OrganizationRbacService rbac = new(_identityStore, _identityStore, new MemberPermissionResolver(_identityStore, _identityStore, realtime, _time), realtime, _time);
                 IdentitySessionService service = new(
                     _identityStore,
+                    _identityStore,
+                    _identityStore,
+                    new MemberAccountService(_identityStore, _identityStore, _identityStore, _identityStore, realtime, _time),
                     authThrottle,
                     rbac,
                     realtime,
