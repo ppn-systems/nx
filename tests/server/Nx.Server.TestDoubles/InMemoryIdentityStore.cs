@@ -8,13 +8,14 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Codec.Security.Primitives;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 
 namespace Nx.Server.TestDoubles;
 
-public sealed class InMemoryIdentityStore : IIdentityStore
+public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectoryReader, IMemberCredentialStore, IMemberAdministrationStore, IDeviceSessionStore, IOrganizationRoleStore, IIdentityAuditReader
 {
     private readonly Lock _gate = new();
     private readonly Dictionary<OrganizationId, OrganizationRecord> _organizations = new();

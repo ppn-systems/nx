@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Nalix.Codec.Security.Hashing;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
@@ -25,17 +26,6 @@ public sealed class ServerBootstrapService
     private readonly IMemberCredentialStore _memberStore;
     private readonly IOrganizationRoleStore _roleStore;
     private readonly TimeProvider _timeProvider;
-
-    /// <summary>Initializes a new <see cref="ServerBootstrapService"/> from a composite identity store.</summary>
-    public ServerBootstrapService(IIdentityStore store, TimeProvider timeProvider)
-        : this(
-            store ?? throw new ArgumentNullException(nameof(store)),
-            store,
-            store,
-            store,
-            timeProvider)
-    {
-    }
 
     /// <summary>Initializes a new <see cref="ServerBootstrapService"/>.</summary>
     public ServerBootstrapService(

@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Identity;
+using Nx.Abstractions.Push;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
 using Nx.Contracts.Identity.C2S;
@@ -18,7 +18,7 @@ using Nx.Handlers.Internal;
 using Nx.Handlers.Security;
 using Nx.Handlers.Session;
 
-namespace Nx.Handlers.Identity;
+namespace Nx.Handlers.Push;
 
 /// <summary>
 /// Handles client push device registration and unregistration for the authenticated caller.

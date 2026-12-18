@@ -20,6 +20,7 @@ using Nx.Domain.Identity;
 using Nx.Host.Composition;
 using Nx.Host.Configuration;
 using Nx.Infrastructure.Migrations;
+using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence;
 using Nx.Server.TestDoubles;
 using Nx.Socket.Chat;
@@ -78,7 +79,7 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
         };
         _runtimeDataSource = PostgresDataSourceFactory.Create(runtimeConn.ConnectionString);
 
-        PostgresIdentityStore identityStore = new(_runtimeDataSource);
+        PostgresIdentityStores identityStore = new(_runtimeDataSource);
         ChatStores chatStores = ChatComposition.CreateStores(_runtimeDataSource);
 
         DateTimeOffset now = DateTimeOffset.UtcNow;
@@ -86,7 +87,7 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
         _aliceId = MemberId.NewVersion7();
         _bobId = MemberId.NewVersion7();
 
-        await identityStore.UpsertOrganizationAsync(new OrganizationRecord
+        await identityStore.Organizations.UpsertOrganizationAsync(new OrganizationRecord
         {
             Id = orgId,
             Slug = "pg-chat",
@@ -95,7 +96,7 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
             CreatedAt = now,
         }).ConfigureAwait(false);
 
-        await identityStore.EnsureSystemRolesSeededAsync(orgId, SystemRoleCatalog.CreateSystemRoles(orgId, now)).ConfigureAwait(false);
+        await identityStore.Roles.EnsureSystemRolesSeededAsync(orgId, SystemRoleCatalog.CreateSystemRoles(orgId, now)).ConfigureAwait(false);
 
         await SeedProvisionedAsync(identityStore, orgId, _aliceId, "alice@pgchat.vn", "Alice", now).ConfigureAwait(false);
         await SeedProvisionedAsync(identityStore, orgId, _bobId, "bob@pgchat.vn", "Bob", now).ConfigureAwait(false);
@@ -122,9 +123,12 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
             realtime =>
             {
                 TestPbkdf2Config.EnsureFastIterations();
-                OrganizationRbacService rbac = new(identityStore, realtime, TimeProvider.System);
+                OrganizationRbacService rbac = new(identityStore.Roles, identityStore.Members, new MemberPermissionResolver(identityStore.Roles, identityStore.Members, realtime, TimeProvider.System), realtime, TimeProvider.System);
                 IdentitySessionService service = new(
-                    identityStore,
+                    identityStore.Organizations,
+                    identityStore.Members,
+                    identityStore.Sessions,
+                    new MemberAccountService(identityStore.Members, identityStore.Credentials, identityStore.Roles, identityStore.Sessions, realtime, TimeProvider.System),
                     authThrottle,
                     rbac,
                     realtime,
@@ -134,7 +138,7 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
             },
             chatFactory: realtime => ChatComposition.CreateChatRoomService(
                 chatStores,
-                identityStore,
+                identityStore.Members,
                 realtime,
                 TimeProvider.System,
                 NullLogger<ChatRoomService>.Instance));
@@ -246,14 +250,14 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
     }
 
     private static async Task SeedProvisionedAsync(
-        PostgresIdentityStore store,
+        PostgresIdentityStores store,
         OrganizationId orgId,
         MemberId memberId,
         string email,
         string displayName,
         DateTimeOffset now)
     {
-        IReadOnlyList<OrganizationRoleDefinition> roles = await store.ListOrganizationRolesAsync(orgId).ConfigureAwait(false);
+        IReadOnlyList<OrganizationRoleDefinition> roles = await store.Roles.ListOrganizationRolesAsync(orgId).ConfigureAwait(false);
         RoleId memberRoleId = default;
         for (int i = 0; i < roles.Count; i++)
         {
@@ -265,7 +269,7 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
         }
 
         string passwordHash = Pbkdf2.Encoded.Hash("Test-Password-123!");
-        await store.CreateProvisionedMemberAsync(
+        await store.Credentials.CreateProvisionedMemberAsync(
             orgId,
             new MemberRecord
             {

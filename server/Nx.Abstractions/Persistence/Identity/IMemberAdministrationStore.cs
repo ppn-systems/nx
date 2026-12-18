@@ -2,37 +2,19 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 
-namespace Nx.Abstractions.Persistence;
+namespace Nx.Abstractions.Persistence.Identity;
 
 /// <summary>
-/// Segregated persistence port for provisioning member accounts and updating password credentials.
+/// Segregated persistence port for administrator-driven member mutations (disable, enable, identity update, password reset).
 /// </summary>
-public interface IMemberCredentialStore
+public interface IMemberAdministrationStore
 {
-    /// <summary>Creates a pre-provisioned member with password hash and RBAC roles inside <paramref name="organizationId"/>.</summary>
-    Task CreateProvisionedMemberAsync(
-        OrganizationId organizationId,
-        MemberRecord member,
-        IReadOnlyList<MemberRoleAssignment> roleAssignments,
-        AuditLogEntry auditEntry,
-        CancellationToken ct = default);
-
-    /// <summary>Updates a member's password hash and clears/sets <c>must_change_password</c> inside <paramref name="organizationId"/>.</summary>
-    Task UpdateMemberPasswordAsync(
-        OrganizationId organizationId,
-        MemberId memberId,
-        string newPasswordHash,
-        bool mustChangePassword,
-        AuditLogEntry auditEntry,
-        CancellationToken ct = default);
-
     /// <summary>
     /// Atomically disables a member, revokes all their sessions with <paramref name="reason"/>, and commits
     /// <paramref name="auditEntry"/>. Returns <see cref="MemberMutationStatus.Conflict"/> (nothing written) when the member is
@@ -79,11 +61,5 @@ public interface IMemberCredentialStore
         SessionRevokeReason reason,
         DateTimeOffset nowUtc,
         AuditLogEntry auditEntry,
-        CancellationToken ct = default);
-
-    /// <summary>Updates a member's profile columns inside <paramref name="organizationId"/>.</summary>
-    Task<MemberRecord?> UpdateMemberProfileAsync(
-        OrganizationId organizationId,
-        MemberRecord updatedMember,
         CancellationToken ct = default);
 }

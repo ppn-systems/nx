@@ -12,6 +12,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Nalix.Codec.Pooling;
 using Nx.Application.Identity;
+using Nx.Application.Push;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
 using Nx.Contracts.Identity.C2S;
@@ -45,7 +46,7 @@ public sealed class PushDeviceWebSocketIntegrationTests : IAsyncLifetime
         ushort port = AllocateFreeTcpPort();
         _wsUri = new Uri($"ws://127.0.0.1:{port}/ws/");
 
-        _ = await new ServerBootstrapService(_store, _time).BootstrapAsync(new BootstrapOrganizationCommand
+        _ = await new ServerBootstrapService(_store, _store, _store, _store, _time).BootstrapAsync(new BootstrapOrganizationCommand
         {
             OrganizationSlug = "push-ws",
             OrganizationName = "Push WS",
@@ -71,9 +72,12 @@ public sealed class PushDeviceWebSocketIntegrationTests : IAsyncLifetime
             logger,
             realtime =>
             {
-                OrganizationRbacService rbac = new(_store, realtime, _time);
+                OrganizationRbacService rbac = new(_store, _store, new MemberPermissionResolver(_store, _store, realtime, _time), realtime, _time);
                 IdentitySessionService service = new(
                     _store,
+                    _store,
+                    _store,
+                    new MemberAccountService(_store, _store, _store, _store, realtime, _time, pushDevices: _devices),
                     authThrottle,
                     rbac,
                     realtime,
