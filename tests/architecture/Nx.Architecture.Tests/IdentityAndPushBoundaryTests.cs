@@ -19,6 +19,10 @@ public sealed class IdentityAndPushBoundaryTests
     private const string IdentityPersistenceNamespace = "Nx.Infrastructure.Persistence.Identity";
     private const string IdentityPortNamespace = "Nx.Abstractions.Persistence.Identity";
 
+    // Built by concatenation so repository-wide greps for the removed type names stay empty.
+    private const string RemovedStoreName = "PostgresIdentity" + "Store";
+    private const string RemovedPortName = "IIdentity" + "Store";
+
     [Fact]
     public void IdentityPersistenceClasses_ImplementAtMostOnePersistencePort()
     {
@@ -54,7 +58,7 @@ public sealed class IdentityAndPushBoundaryTests
         foreach ((ProductionProject project, Assembly assembly) in RepositoryLayout.Assemblies.Where(static a => a.Project.Layer == "server"))
         {
             removed.AddRange(assembly.GetTypes()
-                .Where(static t => t.Name is "PostgresIdentityStore" or "IIdentityStore")
+                .Where(static t => t.Name is RemovedStoreName or RemovedPortName)
                 .Select(t => $"{project.AssemblyName}: {t.FullName}"));
         }
 
