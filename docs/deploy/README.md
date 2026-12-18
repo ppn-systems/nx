@@ -3,15 +3,15 @@
 ## Packages
 
 Mỗi service là một image Native AOT riêng trên GHCR (`ghcr.io/<owner>/nx-<service>`):
-`nx-host`, `nx-sidecar`, `nx-connector-zalo`, `nx-connector-messenger` (`nx-fcm` dành riêng, chưa có).
+`nx-host`, `nx-sidecar`, `nx-connector-zalo`, `nx-connector-messenger`, `nx-fcm`.
 
 ## Khi nào build
 
-Image **chỉ** được build khi publish một GitHub Release hoặc chạy tay `packages.yml` (`workflow_dispatch`). Không build ở mỗi push/PR (CI `ci.yml` chỉ build/test).
+Image **chỉ** được build khi publish một GitHub Release hoặc chạy tay `packages.yml` (`workflow_dispatch`). Không build ở mỗi push/PR (CI `ci.yml` chỉ build, test, kiểm tra Native AOT publish và build mobile head, không build image).
 
 ## Luồng triển khai
 
-1. Publish release (draft từ Release Drafter) → `packages.yml` build 4 image → tự gọi `deploy.yml` với `target: staging`.
+1. Publish release (draft từ Release Drafter) → `packages.yml` build 5 image → tự gọi `deploy.yml` với `target: staging`.
 2. Production: chạy tay `deploy.yml` (`target: production`, `version`). Environment `production` yêu cầu reviewer phê duyệt.
 3. `deploy.yml` SSH qua Cloudflare Access, cập nhật `.env`, `docker compose pull && up -d`, rồi health gate 120 s (mọi service `running`, không restart, `GET http://sidecar:8080/healthz` = 200).
 

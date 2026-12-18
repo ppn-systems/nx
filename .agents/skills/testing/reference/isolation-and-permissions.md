@@ -11,7 +11,7 @@ TBD: database-per-org vs a shared schema with `organization_id`. These rules ass
 - A unit test enumerates those constants **through the compiled assembly at test time**. Reflection is fine in tests.
   Each statement must satisfy one of the following:
   - it references `organization_id` in a predicate, or in the column list of an `INSERT`, or
-  - it is on an allowlist (`TenantScopeAllowlist`) whose entry carries a written reason (e.g. the `organizations` table itself, the migration history, or a global Tenant Registry cache keyed by org id).
+  - it is on an allowlist (`TenantScopeAllowlist`) whose entry carries a written reason (e.g. the `organizations` table itself, the migration history).
 - Strip SQL comments (`--` and `/* */`) before matching, so that a comment cannot satisfy the guard.
 - The allowlist can only shrink without review. Adding an entry triggers a security review (`review-gates`).
 

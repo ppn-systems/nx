@@ -59,8 +59,6 @@ Rules:
   only after these hooks finish, and pending `RequestAsync` calls wait for it (bounded by their timeout).
 - On `WireHelloStatus.VersionMismatch`: stop reconnecting (`DisconnectGracefullyAsync`), surface an upgrade
   prompt comparing local `WireProtocol.Version` with `reply.RequiredVersion`.
-- The discovery document (`/.well-known/nx-chat` on `Nx.Sidecar`, Tenant Registry-verified) can also expose version info
-  so the "choose server" screen can warn before connecting; `WireHelloReply` remains authoritative.
 
 ## Testing
 

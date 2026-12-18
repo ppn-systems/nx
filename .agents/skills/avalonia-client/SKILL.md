@@ -6,7 +6,7 @@ description: >-
   (CommunityToolkit.Mvvm), XAML or compiled bindings, AOT or trimming problems in client
   heads, the message list (virtualization, history paging, scroll anchor, markdown, emoji,
   image previews), the composer and Vietnamese IME (Telex/VNI), the "choose server" flow
-  (discovery, Tenant Registry verification, key pinning, sign-in), multi-server or multi-account local
+  (server probe, TOFU key pinning, sign-in), multi-server or multi-account local
   storage, unread badges, the offline cache or sync engine, push handoff (FCM/APNs/desktop),
   mobile lifecycle, accessibility, or theming.
 ---
@@ -22,9 +22,8 @@ them.
 
 ## Non-negotiables
 
-- **All app commands go over Nalix packets.** HTTP is allowed only for: (1) the discovery
-  document from the sidecar (which provides `webSocketUrl`), (2) presigned upload/download URLs, (3) the Tenant Registry registry check and
-  the IdP OAuth flow. Never add a client REST call for chat features.
+- **All app commands go over Nalix packets.** HTTP is allowed only for presigned upload/download URLs.
+  Never add a client REST call for chat features.
 - **Trimming-safe and AOT-safe everywhere.** Desktop heads publish Native AOT. Every head must
   build with zero `IL2xxx`/`IL3xxx` warnings. Do not blanket-suppress them in `NoWarn`. Fix the
   cause or isolate it behind a `[DynamicDependency]` with a written justification.
@@ -40,8 +39,8 @@ them.
   Nalix session, SQLite file, media cache, secure-store entries, and messenger. No static
   caches, no `WeakReferenceMessenger.Default` for scoped events, and no ViewModel shared across
   servers. Signing out wipes exactly that scope.
-- **Only verified servers.** A server is added only after its discovery document passes Tenant Registry
-  verification. Its X25519 key is pinned in `TransportOptions.ServerPublicKey` with
+- **Only verified servers.** A server is added only after a Nalix WebSocket probe and the user's confirmation of its
+  key fingerprint. Its X25519 key is pinned in `TransportOptions.ServerPublicKey` with
   `AllowTofu = false`. The SDK default is `AllowTofu = true`, so always override it. A key
   mismatch is a hard stop. There is never an "accept anyway" button.
 - **Never break Vietnamese IME.** Do not rewrite, trim, or reformat composer text while a
@@ -66,9 +65,7 @@ them.
 | `ListBox`/`ItemsControl` + `VirtualizingStackPanel`, chronological order, explicit anchor management | Built into Avalonia 12 core. `ItemsRepeater` is not in core; verify package status before using it. |
 | Messages carry `width/height` (+ TBD blurhash) for media | Reserved sizes keep the virtualizer from jumping during scroll and history paging. |
 | One SQLite DB per (server, org, account) | Mirrors Mattermost/Rocket.Chat mobile. Wipe = delete a folder. No cross-tenant joins are possible. |
-| Server identity = Tenant Registry `serverId`, not URL | URLs change (domain migration). Identity and pinning must not. |
 | Per-room sync cursors + outbox with client message id | Idempotent resend after reconnect or resume. Dedupe optimistic echoes (`chat-domain`). |
-| Sign-in via system browser + PKCE (never an embedded WebView) | Google blocks embedded WebViews (RFC 8252). It also keeps IdP cookies out of the app. |
 | Embed Inter (`Avalonia.Fonts.Inter`) in `Nx.Shell`; rely on OS color emoji fallback | Consistent Vietnamese typography across desktop/mobile; system fonts handle color emoji natively. |
 | Fluent theme + token resource dictionaries; Light/Dark/System via `ThemeVariant` | Matches existing team conventions. Theme changes need no restyle. |
 | Code-first `App` class in `Nx.Shell`, central package management, no root `.slnx` (target `.csproj` directly), layered `Directory.Build.props` | Existing repo conventions. |
@@ -99,8 +96,7 @@ tests/app/Nx.UI.Tests      xunit 2.9.x + Avalonia.Headless + Avalonia.Skia view 
 
 - **Wide layout:** server rail | room list | conversation | optional details pane (no separate
   Slack-style thread side pane; replies are inline quote-replies via `ReplyToMessageId` in the
-  main timeline, Zalo/Telegram style). This is a 3-pane inbox plus a server rail, at parity with
-  the existing Tenant Registry chat.
+  main timeline, Zalo/Telegram style). This is a 3-pane inbox plus a server rail.
 - **Narrow/mobile:** stack navigation using the same ViewModels.
 - **Per-room drafts** are persisted locally and survive restarts.
 - **Read-only "oversee" mode:** show a persistent banner that says reads are audited, and hide
@@ -132,7 +128,7 @@ tests/app/Nx.UI.Tests      xunit 2.9.x + Avalonia.Headless + Avalonia.Skia view 
 | :--- | :--- |
 | Creating projects, csproj/props, DI/composition, ViewModel patterns, AOT/trim settings, view mapping | `reference/solution-layout-and-mvvm.md` |
 | Message list, history paging, scroll anchor, markdown/emoji/images/video, composer, IME matrix | `reference/message-list-and-composer.md` |
-| Choose-server flow, discovery document, Tenant Registry check, key pinning, sign-in, multi-server/account, badges | `reference/choose-server-and-multi-server.md` |
+| Choose-server flow, server probe, key pinning, sign-in, multi-server/account, badges | `reference/choose-server-and-multi-server.md` |
 | Android/iOS/desktop constraints, lifecycle, push handoff, notifications, deep links | `reference/platform-heads.md` |
 | Local DB schema, offline cache, outbox, per-room cursors, media cache, wipe/retention | `reference/offline-sync-and-storage.md` |
 | Accessibility, theming, localization (vi/en), UI testing | `reference/a11y-theming-testing.md` |

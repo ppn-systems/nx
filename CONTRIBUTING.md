@@ -10,7 +10,7 @@ Thank you for contributing to **Nx**. Please read [AGENTS.md](AGENTS.md) and the
 - **Central Package Management:** All NuGet package versions live in `Directory.Packages.props`. Never put `Version=` in a `.csproj`.
 - **Organization isolation:** Every domain table and SQL query must be scoped by `organization_id` and accompanied by a multi-tenant isolation test.
 - **Wire compatibility:** Never reorder, renumber, retype, or remove shipped `[SerializeOrder]` packet fields, and never reuse retired opcodes.
-- **Sidecar boundary:** Do not add HTTP/REST endpoints to `Nx.Sidecar` beyond webhooks, file presign, and server discovery without an approved ADR.
+- **Sidecar boundary:** Do not add HTTP/REST endpoints to `Nx.Sidecar` beyond webhooks, file presign, and `/healthz` without an approved ADR.
 
 ## Pull Request Checklist
 

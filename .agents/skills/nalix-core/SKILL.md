@@ -14,7 +14,7 @@ description: >-
 
 Nalix (owner's .NET framework) is the only realtime/core transport. Every app command is a Nalix packet.
 `satellites/Nx.Sidecar` is the only HTTP/ASP.NET Core surface (FB Messenger webhooks, S3 presign, and
-`/.well-known/nx-chat` discovery) and is out of scope here; `satellites/Nx.Connector.Zalo` and
+`/healthz`) and is out of scope here; `satellites/Nx.Connector.Zalo` and
 `satellites/Nx.Connector.Messenger` run as isolated processes communicating with `Nx.Host` via PostgreSQL
 inbox/outbox tables + `LISTEN/NOTIFY` (+ periodic sweep).
 
@@ -42,7 +42,7 @@ inbox/outbox tables + `LISTEN/NOTIFY` (+ periodic sweep).
   `Nx.Contracts.Common`) is compared strictly for exact equality (`==`), never `>=` or `min..max` ranges.
   On mismatch, the server sends `WireHelloReply` (`WireHelloStatus.VersionMismatch`) and disconnects.
 - **Encrypt and pin, always.** Server: `UseSecureConnections(<explicit identity path on a persistent volume>)`.
-  Client: `ServerPublicKey` = key from the Tenant Registry-verified server record, `AllowTofu = false`,
+  Client: `ServerPublicKey` = the key pinned in `IKnownHostStore` after the user confirmed the TOFU fingerprint, `AllowTofu = false`,
   `EncryptRequestsByDefault = true`. Every Nx handler carries `[PacketEncryption(true)]`.
 - **Explicit policy on every handler:** `[PacketOpcode]`, `[PacketPermission]`, `[PacketEncryption(true)]`,
   plus `[PacketTimeout]` and `[PacketRateLimit]` where the defaults are wrong. `PermissionMiddleware` is
@@ -110,13 +110,13 @@ the built-ins to re-order. Detail: `reference/handlers-and-middleware.md`.
 
 - `ListenTcp`/`ListenWebSocket` (obsolete), or relying on `UseSecureConnections()` without a path (auto-generates
   a new identity in an empty container: every pinned client breaks).
-- `AllowTofu = true` or pinning a key typed by the user. The key comes only from the Tenant Registry-verified record.
+- `AllowTofu = true` or pinning a key typed by the user. The key comes only from the TOFU probe the user confirmed (`IKnownHostStore`), never typed or pasted.
 - Keeping default `ConnectionQuotaOptions.MaxConnectionsPerIpAddress = 10` in production (one school = one IP).
 - Client `KeepAliveIntervalMillis = 0` (default) against server `IdleTimeoutMs = 60 000`: idle sockets get reaped.
 - Storing "hello done"/auth state as a plain connection attribute: attributes are copied on resume.
 - Retrying a non-idempotent request after timeout. `[PacketIdempotent]` is advisory only; Nx dedupe uses
   client-generated IDs (see the `chat-domain` skill).
-- Long DB/Tenant Registry work in a handler without `[PacketTimeout]`: packets on one connection run strictly FIFO, so one
+- Long DB work in a handler without `[PacketTimeout]`: packets on one connection run strictly FIFO, so one
   slow handler stalls that client's typing, receipts and sends.
 - Broadcasting with `BroadcastAsync` (all connections on the node). Use org/channel/user groups.
 - Raw-buffer broadcast overloads (`NALIX_NET001`): they bypass compression and encryption.

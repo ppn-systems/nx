@@ -1,6 +1,6 @@
 # Session prompt templates
 
-Fill every `<…>` placeholder before dispatching. `<repo>` is `ppn-systems/nx`. Each template is the complete `prompt` for a new worker session (**Executor**, **Reviewer**) or the `message` sent to an existing executor session (**Fix**, **Decision**). Every worker session runs against `source_revision: "master"` on the lightweight worker model (`model: "haiku"`).
+Fill every `<…>` placeholder before dispatching. `<repo>` is `ppn-systems/nx`. Each template is the complete `prompt` for a new worker session (**Executor**, **Reviewer**) or the `message` sent to an existing executor session (**Fix**, **Decision**). Every worker session runs against `source_revision: "master"` on the Sonnet worker model (`model: "sonnet"`).
 
 ## Executor
 
@@ -20,7 +20,7 @@ You are an unattended Nx executor session. Execute prompt <N> (docs/execution/<N
    gh api repos/<repo>/issues -f title="[exec <N>] <one-line blocker>" -f "labels[]=blocked" \
      -f body="<what blocks; evidence file:line; options considered; what was completed>"
 5. Push completed work to `<branch>` and open a draft PR against `master` (`gh api repos/<repo>/pulls -f base=master -f head=<branch> -F draft=true -f title="…" -f body="…"`), following `.github/pull_request_template.md` sections and linking any blocker issue.
-6. Do not merge, do not modify undeclared paths, and do not touch other branches.
+6. Do not merge (the orchestrator merges, not you), do not modify undeclared paths, and do not touch other branches.
 7. End your final message with these exact lines:
    EXEC-PR: <PR URL or "none">
    EXEC-HEAD: <head sha>
@@ -30,12 +30,11 @@ You are an unattended Nx executor session. Execute prompt <N> (docs/execution/<N
 ## Reviewer
 
 ```text
-You are an unattended Nx reviewer session for PR #<n> in <repo> (prompt <N>, branch <branch>). Round <1|2> of at most 2.
+You are an unattended Nx reviewer session for PR #<n> in <repo> (prompt <N>, branch <branch>). This is the only review round for this PR.
 
 1. If `.git/shallow` exists, run `git fetch --unshallow origin`. Run `git fetch origin master <branch>`.
    Review ONLY commit range `<range>`:
-   - Round 1: `origin/master...<head sha>`
-   - Round 2: `<round-1 head>..<head sha>` (strictly commits pushed after Round 1 — do not re-review or comment on unchanged Round 1 code).
+   - `origin/master...<head sha>`
 2. Verify the diff against:
    - Prompt <N>'s `Definition of done` (every item literally), `Constraints`, and `Declared paths`
    - Root `AGENTS.md` plus `.agents/skills/do-not-do/SKILL.md`, `.agents/skills/review-gates/SKILL.md`, and the area skills in `.agents/skills/` for the touched layers (`nalix-core`, `chat-domain`, `omnichannel`, `avalonia-client`, `identity-and-deployment`, `csharp-aot`, `testing`).
@@ -50,8 +49,8 @@ You are an unattended Nx reviewer session for PR #<n> in <repo> (prompt <N>, bra
 ## Fix (sent to the original executor session)
 
 ```text
-Review round <1|2> on PR #<n> reported defects: <review URL>.
-Fix each finding on `<branch>` with new incremental commit(s); do NOT rebase or force-push over reviewed commits. Reply under each inline review comment with the fixing commit SHA or a concrete technical reason why no code change was made.
+Review on PR #<n> reported defects: <review URL>.
+Fix each finding on `<branch>` with new incremental commit(s); do NOT rebase or force-push over reviewed commits. Reply under each inline review comment with the fixing commit SHA or a concrete technical reason why no code change was made. Your fix will not get a second review, so verify each fix locally against the cited comment and `Declared paths` before pushing.
 Same unattended rules apply: never ask a human (open a `blocked` issue if genuinely blocked), run `.csproj` builds/tests sequentially, push `<branch>`, and end your final message with:
 EXEC-PR: <PR URL>
 EXEC-HEAD: <new head sha>
