@@ -54,8 +54,8 @@ them.
   `TransportOptions.Dispatcher` unset. Write to the local store, then post batched UI updates
   through `IUIDispatcher`, coalesced per frame (~16–50 ms). Never run SQLite, decoding, or
   markdown parsing on the UI thread.
-- **No secrets in plain files.** Tokens go only in the OS secure store (DPAPI/Credential
-  Manager, Keychain, Android Keystore).
+- **No secrets in plain files.** Tokens go only in the OS secure store (Windows DPAPI today;
+  macOS/Linux/mobile use an owner-only file until the keychain follow-up).
 
 ## Decisions (with rationale)
 
@@ -82,6 +82,7 @@ directly. Shared packet contracts come from `contracts/Nx.Contracts.*`. Details 
 ```
 contracts/Nx.Contracts.*   Common (WireProtocol.Version, SharedOpCode), Identity, Chat, Omnichannel, Storage
 client/Nx.Socket              Nalix.SDK wrapper, WireHello/WireHelloReply handshake, typed request APIs, reconnect/resume (no UI)
+client/Nx.Client.Sessions   session lifecycle state machine (sign-in, restore with rotation, reconnect, revocation, sign-out) behind ISessionTokenVault / ISessionTransport; no Nalix, no Avalonia
 ui/Nx.UI.Core              interfaces, models, text, localization (no SQLite, no demo, no Avalonia)
 ui/Nx.UI.Storage           SQLite local store, media/avatar disk cache, JSON file stores (only project with the SQLite package; referenced by Nx.Shell)
 ui/Nx.UI.Showcase          offline demo backend and in-memory fakes (referenced only by Nx.Desktop behind --showcase, and by tests)

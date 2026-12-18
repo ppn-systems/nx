@@ -187,14 +187,7 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
                 return Task.FromResult(MemberMutationOutcome.Of(MemberMutationStatus.Unchanged));
             }
 
-            List<MemberId> activeOwners =
-            [
-                .. _members.Values
-                    .Where(m => m.OrganizationId == organizationId
-                        && m.Status == MemberStatus.Active
-                        && this.EffectiveRoleSlugsLocked(organizationId, m.Id, nowUtc).Contains(SystemRoleCatalog.OwnerSlug))
-                    .Select(static m => m.Id),
-            ];
+            List<MemberId> activeOwners = this.ActiveOwnerIdsLocked(organizationId, nowUtc);
             if (activeOwners.Count == 1 && activeOwners[0] == memberId)
             {
                 return Task.FromResult(MemberMutationOutcome.Of(MemberMutationStatus.Conflict));
@@ -850,12 +843,23 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
         }
     }
 
-    public Task<int> SetMemberRolesAsync(
+    private List<MemberId> ActiveOwnerIdsLocked(OrganizationId organizationId, DateTimeOffset nowUtc)
+        => [
+            .. _members.Values
+                .Where(m => m.OrganizationId == organizationId
+                    && m.Status == MemberStatus.Active
+                    && this.EffectiveRoleSlugsLocked(organizationId, m.Id, nowUtc).Contains(SystemRoleCatalog.OwnerSlug))
+                .Select(static m => m.Id),
+        ];
+
+    public Task<SetMemberRolesOutcome> SetMemberRolesAsync(
         OrganizationId organizationId,
         MemberId targetMemberId,
         IReadOnlyList<MemberRoleAssignment> roleAssignments,
         OrganizationRole summaryRole,
         OrganizationCapabilities summaryCapabilities,
+        bool keepsOwnerRole,
+        DateTimeOffset nowUtc,
         AuditLogEntry auditEntry,
         CancellationToken ct = default)
     {
@@ -866,7 +870,16 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
         {
             if (!_members.TryGetValue((organizationId, targetMemberId), out MemberRecord? member))
             {
-                return Task.FromResult(0);
+                return Task.FromResult(new SetMemberRolesOutcome(MemberMutationStatus.NotFound, 0));
+            }
+
+            if (!keepsOwnerRole)
+            {
+                List<MemberId> activeOwners = this.ActiveOwnerIdsLocked(organizationId, nowUtc);
+                if (activeOwners.Count == 1 && activeOwners[0] == targetMemberId)
+                {
+                    return Task.FromResult(new SetMemberRolesOutcome(MemberMutationStatus.Conflict, 0));
+                }
             }
 
             int nextEpoch = member.PermissionEpoch + 1;
@@ -878,7 +891,7 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
                 PermissionEpoch = nextEpoch,
             };
             _audits.Add(auditEntry);
-            return Task.FromResult(nextEpoch);
+            return Task.FromResult(new SetMemberRolesOutcome(MemberMutationStatus.Applied, nextEpoch));
         }
     }
 

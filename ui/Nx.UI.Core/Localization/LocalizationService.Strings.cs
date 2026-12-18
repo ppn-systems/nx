@@ -1407,4 +1407,13 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized omnichannel string <c>OmnichannelLoadFailed</c>.</summary>
     public string OmnichannelLoadFailed => this.Get(nameof(this.OmnichannelLoadFailed));
+
+    /// <summary>Localized string <c>ConnectionReconnecting</c>.</summary>
+    public string ConnectionReconnecting => this.Get(nameof(this.ConnectionReconnecting));
+
+    /// <summary>Localized string <c>SessionEndedTitle</c>.</summary>
+    public string SessionEndedTitle => this.Get(nameof(this.SessionEndedTitle));
+
+    /// <summary>Localized string <c>SessionEndedMessage</c>.</summary>
+    public string SessionEndedMessage => this.Get(nameof(this.SessionEndedMessage));
 }

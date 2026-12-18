@@ -69,6 +69,19 @@ public static class Program
             }
 
             using NpgsqlDataSource dataSource = PostgresDataSourceFactory.Create(options.PostgresConnectionString);
+            PostgresRuntimeRoleGuard.RuntimeRoleStatus roleStatus =
+                await PostgresRuntimeRoleGuard.InspectAsync(dataSource, cts.Token).ConfigureAwait(false);
+            if (roleStatus.IsPrivileged)
+            {
+                if (!PostgresRuntimeRoleGuard.IsDevelopment(Environment.GetEnvironmentVariable("NX_ENVIRONMENT")))
+                {
+                    logger.PrivilegedRoleRefused(roleStatus.RoleName, roleStatus.IsSuperuser, roleStatus.BypassesRowLevelSecurity);
+                    return 78;
+                }
+
+                logger.PrivilegedRoleAllowedInDevelopment(roleStatus.RoleName, roleStatus.IsSuperuser, roleStatus.BypassesRowLevelSecurity);
+            }
+
             PostgresPushDeliveryStore store = new(dataSource);
             PostgresNotificationListener listener = new(
                 options.PostgresConnectionString,

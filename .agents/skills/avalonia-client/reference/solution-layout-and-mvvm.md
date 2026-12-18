@@ -12,6 +12,7 @@ contracts/
   Nx.Contracts.*/                # Common (WireProtocol.Version, SharedOpCode), Identity, Chat, Omnichannel, Storage
 client/
   Nx.Socket/                     # net10.0; refs Nalix.SDK + Nx.Contracts.*. NO Avalonia.
+  Nx.Client.Sessions/            # client/Nx.Client.Sessions   session lifecycle state machine (sign-in, restore with rotation, reconnect, revocation, sign-out) behind ISessionTokenVault / ISessionTransport; no Nalix, no Avalonia
 app/
   Nx.Shell/                      # net10.0; shared Avalonia Application, DI, FluentTheme, Inter font.
   Nx.Desktop/                    # net10.0 WinExe; Avalonia.Desktop; PublishAot=true (win-x64, win-arm64, osx-arm64, osx-x64)

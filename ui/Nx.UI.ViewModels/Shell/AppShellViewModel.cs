@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -35,6 +36,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     private readonly IFilePickerService _filePickerService;
     private readonly IScreenCaptureService _screenCaptureService;
     private readonly IClipboardService _clipboardService;
+    private readonly IServerConnectionGateway _gateway;
     private readonly Dictionary<string, WorkspaceViewModel> _scopes = new(StringComparer.Ordinal);
     private string _toastTargetScopeKey = string.Empty;
     private Guid _toastTargetRoomId;
@@ -68,6 +70,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         ArgumentNullException.ThrowIfNull(filePickerService);
 
         _dispatcher = dispatcher;
+        _gateway = connectionGateway;
         _loc = localization;
         _time = time ?? TimeProvider.System;
         _notificationService = notificationService;
@@ -264,6 +267,16 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         workspace.SetCompactLayout(this.IsCompactLayout);
 
         _scopes[scopeKey] = workspace;
+        if (session is ISessionConnectionWorkspaceSession connection)
+        {
+            connection.SessionEnded += () => _dispatcher.Post(() => this.OnSessionEnded(scopeKey, session));
+            if (connection.ConnectionState == WorkspaceConnectionState.SignedOut)
+            {
+                // The server ended the session before this subscription existed.
+                _dispatcher.Post(() => this.OnSessionEnded(scopeKey, session));
+            }
+        }
+
         await workspace.InitializeAsync().ConfigureAwait(true);
 
         this.RebuildServerRail(scopeKey);
@@ -280,6 +293,68 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         this.Settings.RecordLastSignIn(session.Account.Server.DisplayHost, slug, session.Account.Email);
         this.RefreshRailBadges();
         _ = this.RefreshActiveAccountAvatarAsync(session);
+    }
+
+    /// <summary>
+    /// Restores the last signed-in account without waiting for the network and shows its cached data;
+    /// does nothing when a scope is already attached or the gateway cannot restore. Never throws.
+    /// </summary>
+    public async Task RestoreLastSessionAsync(CancellationToken ct = default)
+    {
+        if (_gateway is not ISessionRestoreGateway restore || _scopes.Count > 0)
+        {
+            return;
+        }
+
+        IWorkspaceSession? session = null;
+        bool attached = false;
+        try
+        {
+            // Vault and local-store I/O must not run on the UI thread: restore off-thread, attach back on the captured context.
+            session = await Task.Run(() => restore.RestoreLastSessionAsync(ct), ct).ConfigureAwait(true);
+            if (session is null)
+            {
+                return;
+            }
+
+            await this.AttachSessionAsync(session).ConfigureAwait(true);
+            attached = true;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // A failed restore falls back to the choose-server screen.
+        }
+        finally
+        {
+            if (!attached && session is not null && !_scopes.ContainsKey(session.Account.ScopeKey))
+            {
+                await session.DisposeAsync().ConfigureAwait(true);
+            }
+        }
+    }
+
+    private void OnSessionEnded(string scopeKey, IWorkspaceSession session)
+    {
+        if (_disposed
+            || !_scopes.TryGetValue(scopeKey, out WorkspaceViewModel? workspace)
+            || !ReferenceEquals(workspace.Session, session))
+        {
+            return;
+        }
+
+        _ = this.RemoveEndedScopeAsync(scopeKey);
+    }
+
+    private async Task RemoveEndedScopeAsync(string scopeKey)
+    {
+        try
+        {
+            await this.RemoveScopeAsync(scopeKey, endedByServer: true).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Removing an ended scope never surfaces an exception to the UI thread.
+        }
     }
 
     /// <summary>Opens the Profile modal for the active signed-in user.</summary>
@@ -369,7 +444,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         this.IsShowingChooseServer = true;
     }
 
-    /// <summary>Signs out and wipes only the active server scope.</summary>
+    /// <summary>Signs out of the active server scope; only the session token is removed, never local data.</summary>
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task SignOutActiveScopeAsync()
     {
@@ -378,17 +453,43 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             return;
         }
 
-        string scopeKey = this.ActiveWorkspace.Account.ScopeKey;
-        _ = _scopes.Remove(scopeKey);
+        await this.RemoveScopeAsync(this.ActiveWorkspace.Account.ScopeKey, endedByServer: false).ConfigureAwait(true);
+    }
 
-        // Explicit sign-out only: stop pushes to this device before the socket closes. App quit disposes
-        // workspaces elsewhere and keeps the registration.
-        if (this.ActiveWorkspace.Session is IPushRegistrationWorkspaceSession push)
+    private async Task RemoveScopeAsync(string scopeKey, bool endedByServer)
+    {
+        if (!_scopes.TryGetValue(scopeKey, out WorkspaceViewModel? workspace))
         {
-            await push.UnregisterPushAsync().ConfigureAwait(true);
+            return;
         }
 
-        await this.ActiveWorkspace.DisposeAsync().ConfigureAwait(true);
+        bool wasActive = ReferenceEquals(this.ActiveWorkspace, workspace);
+        _ = _scopes.Remove(scopeKey);
+
+        // Explicit sign-out only: stop pushes to this device and tell the server before the socket closes. A session ended
+        // by the server, and app quit (which disposes workspaces elsewhere), send nothing.
+        IWorkspaceSession session = workspace.Session;
+        if (!endedByServer)
+        {
+            if (session is IPushRegistrationWorkspaceSession push)
+            {
+                await push.UnregisterPushAsync().ConfigureAwait(true);
+            }
+
+            if (session is ISessionConnectionWorkspaceSession connection)
+            {
+                await connection.SignOutAsync().ConfigureAwait(true);
+            }
+        }
+
+        await workspace.DisposeAsync().ConfigureAwait(true);
+
+        if (!wasActive)
+        {
+            this.RebuildServerRail(this.ActiveWorkspace?.Account.ScopeKey ?? string.Empty);
+            this.RefreshRailBadges();
+            return;
+        }
 
         this.ActiveWorkspace = null;
         this.IsWorkspaceLocked = false;
@@ -418,6 +519,10 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             }
 
             this.IsShowingChooseServer = true;
+            if (endedByServer)
+            {
+                this.ChooseServer.ShowSessionEndedNotice();
+            }
         }
 
         this.RefreshRailBadges();

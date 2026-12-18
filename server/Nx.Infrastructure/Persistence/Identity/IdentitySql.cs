@@ -102,7 +102,7 @@ internal static class IdentitySql
         """;
 
     public const string UpdateMemberProfile =
-        """
+        $"""
         UPDATE member
         SET display_name = $3,
             bio_description = $4,

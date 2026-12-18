@@ -32,6 +32,28 @@ SaaS dùng Cloudflare R2 (không cần gì thêm). Self-host một node: đặt 
 - Nếu trước đây bạn chạy `docker-compose.yml` ở thư mục gốc từ thư mục clone tên `nx`, dữ liệu dev được giữ nguyên (project name vẫn là `nx`); nếu thư mục clone có tên khác, volume mới sẽ rỗng — volume cũ xóa bằng `docker volume rm <tên_thư_mục>_nx_postgres_data <tên_thư_mục>_nx_seaweedfs_data`.
 - Trước khi pull: chạy `docker compose down` (không `-v`) với file gốc cũ, hoặc sau khi pull chỉ cần `docker compose -f deploy/docker-compose.dev.yml up -d` (cùng project `nx`, container được tạo lại tại chỗ).
 
+## Vai trò cơ sở dữ liệu
+
+- Owner `nx` (superuser, mật khẩu `POSTGRES_PASSWORD`) chỉ được dùng bởi `postgres`, `postgres-roles-init` và `migrate-init`. Migration phải chạy bằng owner vì có DML trên các bảng `FORCE ROW LEVEL SECURITY`.
+- Role `nx_runtime` (không superuser, không `BYPASSRLS`, mật khẩu `NX_DB_RUNTIME_PASSWORD`) được dùng bởi `host`, `connector-zalo` và `fcm`; row-level security chỉ có hiệu lực với role này.
+- Tạo secret: `openssl rand -base64 32 | tr -d '/+=\n'` (không chứa `;`, `=` hoặc dấu nháy vì được ghép vào connection string).
+- Thứ tự khởi động: `postgres` → `postgres-roles-init` → `migrate-init` → `host` / satellites.
+- Nếu `NX_ENVIRONMENT` khác `Development` và role là superuser/`BYPASSRLS`, `host`, `connector-zalo` và `fcm` từ chối chạy (mã thoát 78, log `Critical` chỉ chứa tên role). Development (`docker-compose.dev.yml`) vẫn dùng superuser `nx` và chỉ cảnh báo.
+- Kiểm tra thủ công: `docker compose exec postgres psql -U nx -d nx -c "select rolname, rolsuper, rolbypassrls from pg_roles where rolname in ('nx','nx_runtime')"`.
+
+## Khóa định danh của host
+
+- Volume `nx_host_identity` mount tại `/var/lib/nx/identity`; `NX_CERT_PATH=/var/lib/nx/identity/host.cert` (khóa riêng) và `host.public` (khóa công khai). Ngoài Development, `Nx.Host` bắt buộc `NX_CERT_PATH` là đường dẫn tuyệt đối.
+- Không bao giờ chạy `docker compose down -v`.
+- Sao lưu: `docker run --rm -v nx_nx_host_identity:/src:ro -v "$PWD":/out alpine tar -C /src -czf /out/nx-host-identity.tgz .` rồi mã hóa trước khi lưu.
+- Mất khóa = mọi client phải tin cậy lại và phải cập nhật `ADMIN_SERVER_PUBLIC_KEY`.
+
+## Triển khai lần đầu sau thay đổi này
+
+- Thêm secret `NX_DB_RUNTIME_PASSWORD` vào từng GitHub Environment trước lần deploy đầu tiên.
+- Lần deploy đầu tạo khóa mới trong volume rỗng (log cảnh báo `server identity key file ... does not exist`). Để giữ khóa hiện tại, sao chép khóa cũ vào volume trước khi khởi động `host`; đường dẫn khóa mặc định trong container cũ chưa được xác minh (**Suspected**), hãy xem dòng log `identity-auto-generated path=...` và so sánh `ServerPublicKeyHex` với khóa đang được pin. Nếu khóa đổi, cập nhật `ADMIN_SERVER_PUBLIC_KEY`.
+- Rollback về tag cũ hơn thay đổi này không được hỗ trợ: image `host` cũ bỏ qua `NX_MIGRATE_ONLY`. `remote-deploy.sh` giới hạn `compose up` bằng `NX_DEPLOY_UP_TIMEOUT` (mặc định 300 giây) và báo lỗi rõ ràng thay vì treo.
+
 ## Rollback
 
 - Tự động: nếu health gate thất bại, `deploy/remote-deploy.sh` khôi phục `.env.previous` (tag cũ) và job báo lỗi.

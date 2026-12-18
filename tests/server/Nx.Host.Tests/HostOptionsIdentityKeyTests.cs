@@ -1,0 +1,46 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System.IO;
+using Nx.Host.Configuration;
+using Xunit;
+
+namespace Nx.Host.Tests;
+
+public sealed class HostOptionsIdentityKeyTests
+{
+    [Fact]
+    public void Production_WithoutCertificatePath_ReturnsError()
+    {
+        HostOptions options = new() { EnvironmentName = "Production", CertificatePath = null };
+
+        string? error = options.ValidateIdentityKeyPath();
+
+        Assert.NotNull(error);
+        Assert.Contains("NX_CERT_PATH", error, System.StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Staging_WithRelativePath_ReturnsError()
+        => Assert.NotNull(new HostOptions { EnvironmentName = "Staging", CertificatePath = "host.cert" }.ValidateIdentityKeyPath());
+
+    [Fact]
+    public void Production_WithAbsolutePath_ReturnsNull()
+        => Assert.Null(new HostOptions
+        {
+            EnvironmentName = "Production",
+            CertificatePath = Path.Combine(Path.GetTempPath(), "host.cert"),
+        }.ValidateIdentityKeyPath());
+
+    [Fact]
+    public void Development_WithoutCertificatePath_ReturnsNull()
+        => Assert.Null(new HostOptions { EnvironmentName = "Development" }.ValidateIdentityKeyPath());
+
+    [Fact]
+    public void Development_IsCaseInsensitive()
+        => Assert.Null(new HostOptions { EnvironmentName = "development" }.ValidateIdentityKeyPath());
+
+    [Fact]
+    public void MigrateOnly_DefaultsToFalse()
+        => Assert.False(new HostOptions().MigrateOnly);
+}
