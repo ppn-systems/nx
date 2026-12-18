@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 
 namespace Nx.Host.Configuration;
 
@@ -29,6 +30,11 @@ internal sealed class HostOptions
     public string? PostgresConnectionString { get; init; }
 
     public bool AutoMigrate { get; init; } = true;
+
+    /// <summary>
+    /// When true (<c>NX_MIGRATE_ONLY</c>), the process applies migrations as the owner role and exits.
+    /// </summary>
+    public bool MigrateOnly { get; init; }
 
     public string? BootstrapOrganizationSlug { get; init; }
 
@@ -70,6 +76,12 @@ internal sealed class HostOptions
             autoMigrate = envMigrate;
         }
 
+        bool migrateOnly = false;
+        if (bool.TryParse(Environment.GetEnvironmentVariable("NX_MIGRATE_ONLY"), out bool envMigrateOnly))
+        {
+            migrateOnly = envMigrateOnly;
+        }
+
         string environmentName = ReadOptional("NX_ENVIRONMENT") ?? "Production";
         string host = ReadOptional("NX_WS_HOST") ?? "*";
         string path = NormalizeWebSocketPath(ReadOptional("NX_WS_PATH") ?? "/ws/");
@@ -84,6 +96,7 @@ internal sealed class HostOptions
             MaxConnections = maxConnections,
             PostgresConnectionString = ReadOptional("NX_POSTGRES_CONNECTION_STRING"),
             AutoMigrate = autoMigrate,
+            MigrateOnly = migrateOnly,
             BootstrapOrganizationSlug = ReadOptional("NX_BOOTSTRAP_ORG_SLUG"),
             BootstrapOrganizationName = ReadOptional("NX_BOOTSTRAP_ORG_NAME"),
             BootstrapOwnerEmail = ReadOptional("NX_BOOTSTRAP_OWNER_EMAIL"),
@@ -93,6 +106,22 @@ internal sealed class HostOptions
             StorageTicketSecret = ReadOptional("NX_STORAGE_TICKET_SECRET"),
             WebSocketAllowedOrigins = ParseAllowedOrigins(Environment.GetEnvironmentVariable(AllowedOriginsVariable)),
         };
+    }
+
+    /// <summary>
+    /// Validates that the server identity key has a persistent, absolute path outside Development.
+    /// </summary>
+    /// <returns><see langword="null"/> when valid; otherwise a one-line error.</returns>
+    internal string? ValidateIdentityKeyPath()
+    {
+        if (string.Equals(this.EnvironmentName, "Development", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        return string.IsNullOrWhiteSpace(this.CertificatePath) || !Path.IsPathRooted(this.CertificatePath)
+            ? "NX_CERT_PATH must be set to an absolute path on a persistent volume outside Development; otherwise the server identity key can change on redeploy and break every pinned client."
+            : null;
     }
 
     /// <summary>
