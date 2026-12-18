@@ -1,0 +1,153 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Contracts.Chat;
+using Nx.Contracts.Chat.S2C;
+using Nx.Domain.Identifiers;
+using Nx.Handlers.Realtime;
+using Xunit;
+
+namespace Nx.Host.Tests.Realtime;
+
+public sealed class ChatRealtimeNotifierTests
+{
+    private readonly RealtimeTestKit _kit = new();
+
+    private ChatRealtimeNotifier Create() => new(_kit.Hub, _kit.Broadcaster, _kit.Groups, _kit.Registry);
+
+    [Fact]
+    public async Task PublishRoomMessageCreated_MulticastsToRoomGroupOfThatOrganizationOnly()
+    {
+        OrganizationId orgA = RealtimeIds.NewOrg();
+        OrganizationId orgB = RealtimeIds.NewOrg();
+        MemberId member = RealtimeIds.NewMember();
+        RoomId room = RoomId.NewVersion7();
+        TestConnection inA = _kit.Connect(orgA, member);
+        TestConnection inB = _kit.Connect(orgB, member);
+        await _kit.Groups.AddToGroupAsync(RealtimeIds.Room(orgA, room), inA.Connection, CancellationToken.None);
+        await _kit.Groups.AddToGroupAsync(RealtimeIds.Room(orgB, RoomId.NewVersion7()), inB.Connection, CancellationToken.None);
+        await using ChatRealtimeNotifier notifier = this.Create();
+
+        await notifier.PublishRoomMessageCreatedAsync(orgA, RealtimeHelpers.Message(orgA, room, 1), null, CancellationToken.None);
+
+        Multicast sent = Assert.Single(_kit.Broadcaster.Multicasts);
+        Assert.Equal(RealtimeIds.Room(orgA, room), sent.Group);
+        Assert.Equal(RoomTimelineEvent.StaticOpCode, sent.OpCode);
+        _ = Assert.Single(inA.Received);
+        Assert.Empty(inB.Received);
+    }
+
+    [Fact]
+    public async Task PublishRoomMessageCreated_ExcludedConnection_UsesMulticastExcept()
+    {
+        OrganizationId org = RealtimeIds.NewOrg();
+        RoomId room = RoomId.NewVersion7();
+        TestConnection sender = _kit.Connect(org, RealtimeIds.NewMember());
+        TestConnection peer = _kit.Connect(org, RealtimeIds.NewMember());
+        await _kit.Groups.AddToGroupAsync(RealtimeIds.Room(org, room), sender.Connection, CancellationToken.None);
+        await _kit.Groups.AddToGroupAsync(RealtimeIds.Room(org, room), peer.Connection, CancellationToken.None);
+        await using ChatRealtimeNotifier notifier = this.Create();
+
+        await notifier.PublishRoomMessageCreatedAsync(org, RealtimeHelpers.Message(org, room, 1), sender.Id, CancellationToken.None);
+
+        Assert.True(Assert.Single(_kit.Broadcaster.Multicasts).Except);
+        Assert.Empty(sender.Received);
+        _ = Assert.Single(peer.Received);
+    }
+
+    [Fact]
+    public async Task PublishRoomMessageCreated_SameRoom_DeliversInEnqueueOrder()
+    {
+        OrganizationId org = RealtimeIds.NewOrg();
+        RoomId room = RoomId.NewVersion7();
+        TestConnection reader = _kit.Connect(org, RealtimeIds.NewMember());
+        await _kit.Groups.AddToGroupAsync(RealtimeIds.Room(org, room), reader.Connection, CancellationToken.None);
+        await using ChatRealtimeNotifier notifier = this.Create();
+
+        List<Task> pending = [];
+        for (int seq = 1; seq <= 20; seq++)
+        {
+            pending.Add(notifier.PublishRoomMessageCreatedAsync(org, RealtimeHelpers.Message(org, room, seq), null, CancellationToken.None));
+        }
+
+        await Task.WhenAll(pending);
+
+        long[] delivered = [.. reader.Received.Select(p => RoomTimelineEvent.Deserialize(p.Bytes).RoomSeq)];
+        Assert.Equal(Enumerable.Range(1, 20).Select(i => (long)i), delivered);
+    }
+
+    [Fact]
+    public async Task PublishRoomListChanged_TargetsMemberGroupOfThatOrganization()
+    {
+        OrganizationId org = RealtimeIds.NewOrg();
+        OrganizationId otherOrg = RealtimeIds.NewOrg();
+        MemberId member = RealtimeIds.NewMember();
+        TestConnection own = _kit.Connect(org, member);
+        TestConnection foreign = _kit.Connect(otherOrg, member);
+        await _kit.Groups.AddToGroupAsync(RealtimeIds.Member(org, member), own.Connection, CancellationToken.None);
+        await _kit.Groups.AddToGroupAsync(RealtimeIds.Member(otherOrg, member), foreign.Connection, CancellationToken.None);
+        await using ChatRealtimeNotifier notifier = this.Create();
+
+        await notifier.PublishRoomListChangedAsync(org, member, RoomId.NewVersion7(), RoomListChangeKind.Joined, 0, 0, 0, CancellationToken.None);
+
+        Assert.Equal(RealtimeIds.Member(org, member), Assert.Single(_kit.Broadcaster.Multicasts).Group);
+        Assert.Equal([RoomListChangedEvent.StaticOpCode], own.OpCodes);
+        Assert.Empty(foreign.Received);
+    }
+
+    [Fact]
+    public async Task PublishContactsChanged_TargetsMemberGroupOfThatOrganization()
+    {
+        OrganizationId org = RealtimeIds.NewOrg();
+        OrganizationId otherOrg = RealtimeIds.NewOrg();
+        MemberId member = RealtimeIds.NewMember();
+        TestConnection own = _kit.Connect(org, member);
+        TestConnection foreign = _kit.Connect(otherOrg, member);
+        await _kit.Groups.AddToGroupAsync(RealtimeIds.Member(org, member), own.Connection, CancellationToken.None);
+        await _kit.Groups.AddToGroupAsync(RealtimeIds.Member(otherOrg, member), foreign.Connection, CancellationToken.None);
+        await using ChatRealtimeNotifier notifier = this.Create();
+
+        await notifier.PublishContactsChangedAsync(org, member, ContactsChangeKind.FriendRequestReceived, Guid.NewGuid(), CancellationToken.None);
+
+        Assert.Equal(RealtimeIds.Member(org, member), Assert.Single(_kit.Broadcaster.Multicasts).Group);
+        Assert.Equal([ContactsChangedEvent.StaticOpCode], own.OpCodes);
+        Assert.Empty(foreign.Received);
+    }
+
+    [Fact]
+    public async Task PublishConversationLabelsChanged_SendsToEveryConnectionOfTheMemberExceptTheExcludedOne()
+    {
+        OrganizationId org = RealtimeIds.NewOrg();
+        OrganizationId otherOrg = RealtimeIds.NewOrg();
+        MemberId member = RealtimeIds.NewMember();
+        TestConnection first = _kit.Connect(org, member);
+        TestConnection second = _kit.Connect(org, member);
+        TestConnection foreign = _kit.Connect(otherOrg, member);
+        await using ChatRealtimeNotifier notifier = this.Create();
+
+        await notifier.PublishConversationLabelsChangedAsync(org, member, [], first.Id, CancellationToken.None);
+
+        Assert.Empty(first.Received);
+        Assert.Equal([ConversationLabelsChangedEvent.StaticOpCode], second.OpCodes);
+        Assert.Empty(foreign.Received);
+        Assert.Empty(_kit.Broadcaster.Multicasts);
+    }
+
+    [Fact]
+    public async Task PublishRoomListChanged_BroadcasterThrows_IsSwallowed()
+    {
+        OrganizationId org = RealtimeIds.NewOrg();
+        MemberId member = RealtimeIds.NewMember();
+        _kit.Broadcaster.ThrowOnMulticast = true;
+        await using ChatRealtimeNotifier notifier = this.Create();
+
+        await notifier.PublishRoomListChangedAsync(org, member, RoomId.NewVersion7(), RoomListChangeKind.Joined, 0, 0, 0, CancellationToken.None);
+
+        Assert.Empty(_kit.Broadcaster.Multicasts);
+    }
+}

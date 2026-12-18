@@ -1,0 +1,164 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Nalix.Abstractions.Networking;
+using Nalix.Runtime.Extensions;
+using Nx.Abstractions.Realtime;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
+using Nx.Handlers.Session;
+
+namespace Nx.Handlers.Realtime;
+
+internal sealed class ConnectionGroupMembership : IRealtimeGroupManager
+{
+    private readonly IConnectionHub _hub;
+    private readonly IConnectionGroupRegistry _groups;
+    private readonly ConnectionRegistry _registry;
+
+    public ConnectionGroupMembership(IConnectionHub hub, IConnectionGroupRegistry groups, ConnectionRegistry registry)
+    {
+        ArgumentNullException.ThrowIfNull(hub);
+        ArgumentNullException.ThrowIfNull(groups);
+        ArgumentNullException.ThrowIfNull(registry);
+        _hub = hub;
+        _groups = groups;
+        _registry = registry;
+    }
+
+    public async Task JoinAuthenticatedGroupsAsync(
+        ulong connectionKey,
+        OrganizationId organizationId,
+        MemberId memberId,
+        CancellationToken ct = default)
+    {
+        IConnection? connection = _hub.GetConnection(connectionKey);
+        if (connection is null || connection.IsDisposed)
+        {
+            return;
+        }
+
+        await _groups.MapToUserAsync(memberId.Value.ToString("N"), connection, ct).ConfigureAwait(false);
+        await _groups.AddToGroupAsync(RealtimeGroupNames.Organization(organizationId), connection, ct).ConfigureAwait(false);
+        await _groups.AddToGroupAsync(RealtimeGroupNames.Member(organizationId, memberId), connection, ct).ConfigureAwait(false);
+
+        if (_registry.TryGetPrincipal(connection.ConnectionId, out AuthenticatedPrincipal? principal)
+            && principal is not null
+            && principal.Permissions.HasPermission(Permissions.OmnichannelConversationRead))
+        {
+            await _groups.AddToGroupAsync(RealtimeGroupNames.Omnichannel(organizationId), connection, ct).ConfigureAwait(false);
+            if (principal.Permissions.HasPermission(Permissions.OmnichannelConversationAssign))
+            {
+                await _groups.AddToGroupAsync(RealtimeGroupNames.OmnichannelManager(organizationId), connection, ct).ConfigureAwait(false);
+            }
+
+            if (principal.Permissions.HasPermission(Permissions.OmnichannelChannelAccountManage))
+            {
+                await _groups.AddToGroupAsync(RealtimeGroupNames.OmnichannelAccountManager(organizationId), connection, ct).ConfigureAwait(false);
+            }
+        }
+    }
+
+    public async Task JoinRoomGroupsAsync(
+        ulong connectionKey,
+        OrganizationId organizationId,
+        IReadOnlyList<RoomId> roomIds,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(roomIds);
+
+        IConnection? connection = _hub.GetConnection(connectionKey);
+        if (connection is null || connection.IsDisposed)
+        {
+            return;
+        }
+
+        for (int i = 0; i < roomIds.Count; i++)
+        {
+            if (connection.IsDisposed)
+            {
+                break;
+            }
+
+            await _groups.AddToGroupAsync(RealtimeGroupNames.Room(organizationId, roomIds[i]), connection, ct).ConfigureAwait(false);
+        }
+    }
+
+    public async Task AddMemberToRoomGroupAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        RoomId roomId,
+        CancellationToken ct = default)
+    {
+        IReadOnlyList<IConnection> connections = _registry.FindConnectionsByMember(organizationId, memberId);
+        string groupName = RealtimeGroupNames.Room(organizationId, roomId);
+
+        for (int i = 0; i < connections.Count; i++)
+        {
+            IConnection connection = connections[i];
+            if (!connection.IsDisposed)
+            {
+                await _groups.AddToGroupAsync(groupName, connection, ct).ConfigureAwait(false);
+            }
+        }
+    }
+
+    public async Task RemoveMemberFromRoomGroupAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        RoomId roomId,
+        CancellationToken ct = default)
+    {
+        IReadOnlyList<IConnection> connections = _registry.FindConnectionsByMember(organizationId, memberId);
+        string groupName = RealtimeGroupNames.Room(organizationId, roomId);
+
+        for (int i = 0; i < connections.Count; i++)
+        {
+            IConnection connection = connections[i];
+            if (!connection.IsDisposed)
+            {
+                await _groups.RemoveFromGroupAsync(groupName, connection, ct).ConfigureAwait(false);
+            }
+        }
+    }
+
+    internal async Task SyncOmnichannelGroupsAsync(
+        OrganizationId organizationId,
+        IConnection connection,
+        EffectivePermissionSet permissions,
+        CancellationToken ct)
+    {
+        if (permissions.HasPermission(Permissions.OmnichannelConversationRead))
+        {
+            await _groups.AddToGroupAsync(RealtimeGroupNames.Omnichannel(organizationId), connection, ct).ConfigureAwait(false);
+        }
+        else
+        {
+            await _groups.RemoveFromGroupAsync(RealtimeGroupNames.Omnichannel(organizationId), connection, ct).ConfigureAwait(false);
+        }
+
+        if (permissions.HasPermission(Permissions.OmnichannelConversationRead)
+            && permissions.HasPermission(Permissions.OmnichannelConversationAssign))
+        {
+            await _groups.AddToGroupAsync(RealtimeGroupNames.OmnichannelManager(organizationId), connection, ct).ConfigureAwait(false);
+        }
+        else
+        {
+            await _groups.RemoveFromGroupAsync(RealtimeGroupNames.OmnichannelManager(organizationId), connection, ct).ConfigureAwait(false);
+        }
+
+        if (permissions.HasPermission(Permissions.OmnichannelConversationRead)
+            && permissions.HasPermission(Permissions.OmnichannelChannelAccountManage))
+        {
+            await _groups.AddToGroupAsync(RealtimeGroupNames.OmnichannelAccountManager(organizationId), connection, ct).ConfigureAwait(false);
+        }
+        else
+        {
+            await _groups.RemoveFromGroupAsync(RealtimeGroupNames.OmnichannelAccountManager(organizationId), connection, ct).ConfigureAwait(false);
+        }
+    }
+}

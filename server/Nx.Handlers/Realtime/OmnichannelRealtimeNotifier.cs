@@ -1,0 +1,362 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Threading;
+using System.Threading.Tasks;
+using Nalix.Abstractions.Networking;
+using Nalix.Codec.Pooling;
+using Nalix.Runtime.Extensions;
+using Nx.Abstractions.Omnichannel;
+using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.S2C;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Inbox;
+using Nx.Domain.Omnichannel.Routing;
+using Nx.Domain.Omnichannel.Tags;
+using Nx.Handlers.Internal;
+using Nx.Handlers.Session;
+
+namespace Nx.Handlers.Realtime;
+
+internal sealed class OmnichannelRealtimeNotifier : IOmnichannelRealtimeNotifier
+{
+    private readonly IConnectionBroadcaster _broadcaster;
+    private readonly IConnectionGroupRegistry _groups;
+    private readonly ConnectionRegistry _registry;
+    private readonly ConversationAudienceFanOut _fanOut;
+
+    public OmnichannelRealtimeNotifier(
+        IConnectionBroadcaster broadcaster,
+        IConnectionGroupRegistry groups,
+        ConnectionRegistry registry,
+        ConversationAudienceFanOut fanOut)
+    {
+        ArgumentNullException.ThrowIfNull(broadcaster);
+        ArgumentNullException.ThrowIfNull(groups);
+        ArgumentNullException.ThrowIfNull(registry);
+        ArgumentNullException.ThrowIfNull(fanOut);
+        _broadcaster = broadcaster;
+        _groups = groups;
+        _registry = registry;
+        _fanOut = fanOut;
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Best-effort omnichannel push; clients converge via SyncConversations/SyncConversation.")]
+    public async Task PublishChannelMessageAsync(
+        OrganizationId organizationId,
+        ChannelMessageRecord message,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+
+        try
+        {
+            Audience audience = await _fanOut.ResolveAudienceAsync(organizationId, message.ConversationId, ct).ConfigureAwait(false);
+            using PacketScope<ChannelMessageEvent> lease = PacketFactory<ChannelMessageEvent>.Acquire();
+            lease.Value.Message = OmnichannelWireMapper.ToWire(message);
+            await _fanOut.FanOutAsync(organizationId, audience, lease.Value, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Best-effort realtime notification.
+        }
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Best-effort omnichannel push; clients converge via SyncConversations.")]
+    public async Task PublishConversationChangedAsync(
+        OrganizationId organizationId,
+        ConversationSummary conversation,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(conversation);
+
+        try
+        {
+            Audience audience = await _fanOut.ResolveAudienceAsync(organizationId, conversation.Conversation.Id, ct).ConfigureAwait(false);
+            using PacketScope<ConversationChangedEvent> lease = PacketFactory<ConversationChangedEvent>.Acquire();
+            lease.Value.Conversation = OmnichannelWireMapper.ToGroupEventWire(conversation);
+            await _fanOut.FanOutAsync(organizationId, audience, lease.Value, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Best-effort realtime notification.
+        }
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Best-effort omnichannel push; clients converge via GetRoutingSettings.")]
+    public async Task PublishRoutingSettingsChangedAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        CancellationToken ct = default)
+    {
+        try
+        {
+            using PacketScope<RoutingSettingsChangedEvent> lease = PacketFactory<RoutingSettingsChangedEvent>.Acquire();
+            lease.Value.ChannelAccountId = channelAccountId;
+            await _broadcaster
+                .MulticastAsync(_groups, RealtimeGroupNames.Omnichannel(organizationId), lease.Value, true, ct)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Best-effort realtime notification.
+        }
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Best-effort omnichannel push; clients converge via ListAgentAvailability.")]
+    public async Task PublishAgentAvailabilityChangedAsync(
+        OrganizationId organizationId,
+        AgentAvailabilityRow agent,
+        CancellationToken ct = default)
+    {
+        try
+        {
+            using PacketScope<AgentAvailabilityChangedEvent> lease = PacketFactory<AgentAvailabilityChangedEvent>.Acquire();
+            lease.Value.Agent = OmnichannelWireMapper.ToWire(agent);
+            await _broadcaster
+                .MulticastAsync(_groups, RealtimeGroupNames.Omnichannel(organizationId), lease.Value, true, ct)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Best-effort realtime notification.
+        }
+    }
+
+    /// <summary>
+    /// Publishes a channel account change. Every omnichannel reader receives the account with the state reason and
+    /// last connection time cleared; connections that also hold channel account management receive a second event with
+    /// the full account. Both events carry the same state, so managers get the redacted event first and the full one second.
+    /// The full account is never sent to the reader group.
+    /// </summary>
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Best-effort omnichannel push; clients converge via ListChannelAccounts.")]
+    public async Task PublishChannelAccountStatusChangedAsync(
+        OrganizationId organizationId,
+        ChannelAccountRecord account,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+
+        try
+        {
+            using (PacketScope<ChannelAccountStatusChangedEvent> redacted = PacketFactory<ChannelAccountStatusChangedEvent>.Acquire())
+            {
+                redacted.Value.Account = OmnichannelWireMapper.ToWire(account with { StateReason = string.Empty, LastConnectedAt = null });
+                await _broadcaster
+                    .MulticastAsync(_groups, RealtimeGroupNames.Omnichannel(organizationId), redacted.Value, true, ct)
+                    .ConfigureAwait(false);
+            }
+
+            using PacketScope<ChannelAccountStatusChangedEvent> full = PacketFactory<ChannelAccountStatusChangedEvent>.Acquire();
+            full.Value.Account = OmnichannelWireMapper.ToWire(account);
+            await _broadcaster
+                .MulticastAsync(_groups, RealtimeGroupNames.OmnichannelAccountManager(organizationId), full.Value, true, ct)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Best-effort realtime notification.
+        }
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Best-effort QR progress push; the requester can restart the login.")]
+    public async Task PublishZaloQrLoginUpdatedAsync(
+        OrganizationId organizationId,
+        MemberId requestedByMemberId,
+        ZaloQrLoginUpdate update,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(update);
+
+        // QR images are credentials-in-waiting: deliver only to the requesting member's own connections.
+        IReadOnlyList<IConnection> connections = _registry.FindConnectionsByMember(organizationId, requestedByMemberId);
+        for (int i = 0; i < connections.Count; i++)
+        {
+            IConnection connection = connections[i];
+            if (connection.IsDisposed)
+            {
+                continue;
+            }
+
+            try
+            {
+                using PacketScope<ZaloQrLoginUpdatedEvent> lease = PacketFactory<ZaloQrLoginUpdatedEvent>.Acquire();
+                ZaloQrLoginUpdatedEvent packet = lease.Value;
+                packet.LoginId = update.LoginId;
+                packet.Status = update.Progress;
+                packet.QrImagePngBase64 = update.QrImagePngBase64 ?? string.Empty;
+                packet.ExpiresAtUnixMs = update.ExpiresAtUnixMs;
+                packet.ChannelAccountId = update.ChannelAccountId;
+                packet.DisplayName = update.DisplayName ?? string.Empty;
+                await connection.SendAsync(packet, true, ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                // Best-effort push to one connection.
+            }
+        }
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Best-effort omnichannel push; clients converge via ListTags.")]
+    public async Task PublishTagsChangedAsync(
+        OrganizationId organizationId,
+        IReadOnlyList<TagRecord> tags,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(tags);
+
+        try
+        {
+            using PacketScope<TagsChangedEvent> lease = PacketFactory<TagsChangedEvent>.Acquire();
+            lease.Value.Tags = OmnichannelWireMapper.ToWire(tags);
+            await _broadcaster
+                .MulticastAsync(_groups, RealtimeGroupNames.Omnichannel(organizationId), lease.Value, true, ct)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Best-effort realtime notification.
+        }
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Best-effort omnichannel push; clients converge via SyncConversations.")]
+    public async Task PublishConversationTagsChangedAsync(
+        OrganizationId organizationId,
+        ConversationSummary conversation,
+        IReadOnlyList<Guid> tagIds,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(conversation);
+        ArgumentNullException.ThrowIfNull(tagIds);
+
+        try
+        {
+            Audience audience = await _fanOut.ResolveAudienceAsync(organizationId, conversation.Conversation.Id, ct).ConfigureAwait(false);
+            using PacketScope<ConversationChangedEvent> lease = PacketFactory<ConversationChangedEvent>.Acquire();
+            Nx.Contracts.Omnichannel.ConversationWire wire = OmnichannelWireMapper.ToGroupEventWire(conversation);
+            Guid[] ids = new Guid[tagIds.Count];
+            for (int i = 0; i < ids.Length; i++)
+            {
+                ids[i] = tagIds[i];
+            }
+
+            wire.TagIds = ids;
+            lease.Value.Conversation = wire;
+            await _fanOut.FanOutAsync(organizationId, audience, lease.Value, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Best-effort realtime notification.
+        }
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Best-effort omnichannel push; clients converge via GetContact and SyncConversations.")]
+    public async Task PublishChannelContactChangedAsync(
+        OrganizationId organizationId,
+        ContactProfile contact,
+        IReadOnlyList<ConversationSummary> conversations,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(contact);
+        ArgumentNullException.ThrowIfNull(conversations);
+
+        try
+        {
+            using PacketScope<ContactChangedEvent> contactLease = PacketFactory<ContactChangedEvent>.Acquire();
+            contactLease.Value.Contact = OmnichannelWireMapper.ToWire(contact);
+            if (conversations.Count == 0)
+            {
+                // No conversation grants visibility: only managers receive the contact.
+                await _fanOut.FanOutAsync(organizationId, new Audience(VisibilityMode.AssignedOnly, []), contactLease.Value, ct).ConfigureAwait(false);
+            }
+
+            for (int i = 0; i < conversations.Count; i++)
+            {
+                Audience audience = await _fanOut.ResolveAudienceAsync(organizationId, conversations[i].Conversation.Id, ct).ConfigureAwait(false);
+                await _fanOut.FanOutAsync(organizationId, audience, contactLease.Value, ct).ConfigureAwait(false);
+
+                using PacketScope<ConversationChangedEvent> lease = PacketFactory<ConversationChangedEvent>.Acquire();
+                lease.Value.Conversation = OmnichannelWireMapper.ToGroupEventWire(conversations[i]);
+                await _fanOut.FanOutAsync(organizationId, audience, lease.Value, ct).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Best-effort realtime notification.
+        }
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Best-effort omnichannel push; clients converge via ListQuickReplies.")]
+    public async Task PublishQuickRepliesChangedAsync(
+        OrganizationId organizationId,
+        QuickReplyScope scope,
+        MemberId? ownerMemberId,
+        CancellationToken ct = default)
+    {
+        try
+        {
+            using PacketScope<QuickRepliesChangedEvent> lease = PacketFactory<QuickRepliesChangedEvent>.Acquire();
+            lease.Value.Scope = scope;
+            if (scope == QuickReplyScope.Organization)
+            {
+                await _broadcaster
+                    .MulticastAsync(_groups, RealtimeGroupNames.Omnichannel(organizationId), lease.Value, true, ct)
+                    .ConfigureAwait(false);
+                return;
+            }
+
+            // Personal quick replies may contain private snippets: only the owner's own connections hear about them.
+            if (ownerMemberId is not { } owner)
+            {
+                return;
+            }
+
+            IReadOnlyList<IConnection> connections = _registry.FindConnectionsByMember(organizationId, owner);
+            for (int i = 0; i < connections.Count; i++)
+            {
+                if (!connections[i].IsDisposed)
+                {
+                    await connections[i].SendAsync(lease.Value, true, ct).ConfigureAwait(false);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Best-effort realtime notification.
+        }
+    }
+}
