@@ -2,10 +2,13 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.QuickReplies;
+using Nx.Domain.Omnichannel.Tags;
 
 namespace Nx.Abstractions.Omnichannel;
 
@@ -35,5 +38,22 @@ public interface IOmnichannelRealtimeNotifier
         OrganizationId organizationId,
         MemberId requestedByMemberId,
         ZaloQrLoginUpdate update,
+        CancellationToken ct = default);
+
+    /// <summary>Publishes the full tag catalog (including archived tags) to every omnichannel reader.</summary>
+    Task PublishOmniTagsChangedAsync(OrganizationId organizationId, IReadOnlyList<OmniTagRecord> tags, CancellationToken ct = default);
+
+    /// <summary>Publishes a conversation after its tag set changed, carrying <paramref name="tagIds"/> and honouring per-connection visibility.</summary>
+    Task PublishOmniConversationTagsChangedAsync(
+        OrganizationId organizationId,
+        OmniConversationSummary conversation,
+        IReadOnlyList<Guid> tagIds,
+        CancellationToken ct = default);
+
+    /// <summary>Publishes a quick-reply change: organization scope to every reader, personal scope only to <paramref name="ownerMemberId"/>.</summary>
+    Task PublishOmniQuickRepliesChangedAsync(
+        OrganizationId organizationId,
+        OmniQuickReplyScopeKind scope,
+        MemberId? ownerMemberId,
         CancellationToken ct = default);
 }

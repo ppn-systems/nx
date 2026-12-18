@@ -386,8 +386,14 @@ internal static class OmnichannelSql
                            AND pm.direction <> 3
                          ORDER BY pm.seq DESC
                          LIMIT 1), ''),
-               c.waiting_since, c.previous_assignee_member_ids, c.escalation_count::int
+               c.waiting_since, c.previous_assignee_member_ids, c.escalation_count::int,
+               tg.tag_ids
         FROM omni_conversation AS c
+        CROSS JOIN LATERAL (
+            SELECT COALESCE(array_agg(t.tag_id ORDER BY t.tag_id), ARRAY[]::uuid[]) AS tag_ids
+            FROM omni_conversation_tag AS t
+            WHERE t.organization_id = c.organization_id AND t.conversation_id = c.id
+        ) AS tg
         JOIN omni_contact AS ct
           ON ct.organization_id = c.organization_id AND ct.id = c.contact_id
         LEFT JOIN omni_conversation_read AS r

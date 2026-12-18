@@ -71,6 +71,7 @@ internal static class OmnichannelDataReaderMapper
             LastReadSeq = reader.GetInt64(14),
             UnreadCount = reader.GetInt32(15),
             LastMessagePreview = reader.GetString(16),
+            TagIds = await reader.GetFieldValueAsync<Guid[]>(20, ct).ConfigureAwait(false),
         };
     }
 
