@@ -1,0 +1,43 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using Nx.Contracts.Identity;
+using Nx.Domain.Identifiers;
+
+namespace Nx.Domain.Identity;
+
+/// <summary>
+/// Read model of one member as shown in the organization administration list
+/// (any status, with role slugs and the live session count).
+/// </summary>
+public sealed record AdminMemberRow
+{
+    /// <summary>Member identifier.</summary>
+    public required MemberId Id { get; init; }
+
+    /// <summary>Display name.</summary>
+    public required string DisplayName { get; init; }
+
+    /// <summary>Normalized email address, or <see langword="null"/>.</summary>
+    public string? EmailNormalized { get; init; }
+
+    /// <summary>Lifecycle status.</summary>
+    public required MemberStatus Status { get; init; }
+
+    /// <summary>True while the member must rotate a temporary password.</summary>
+    public bool MustChangePassword { get; init; }
+
+    /// <summary>Slugs of the currently effective (non-expired) assigned roles, highest priority first.</summary>
+    public IReadOnlyList<string> RoleSlugs { get; init; } = [];
+
+    /// <summary>Coarse last-seen timestamp (UTC).</summary>
+    public DateTimeOffset? LastSeenAt { get; init; }
+
+    /// <summary>Creation timestamp (UTC).</summary>
+    public DateTimeOffset CreatedAt { get; init; }
+
+    /// <summary>Number of non-revoked, non-expired device sessions.</summary>
+    public int ActiveSessionCount { get; init; }
+}

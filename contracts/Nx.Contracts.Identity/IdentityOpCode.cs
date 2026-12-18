@@ -87,6 +87,27 @@ public static class IdentityOpCode
     /// <summary>Server reply carrying one page of audit log entries.</summary>
     public const ushort ListAuditLogReply = 0x1031;
 
+    /// <summary>Client request listing every member of the organization in any status (requires <c>organization.member.read</c>).</summary>
+    public const ushort ListMembersForAdmin = 0x1032;
+
+    /// <summary>Server reply carrying every member of the organization with admin-facing fields.</summary>
+    public const ushort ListMembersForAdminReply = 0x1033;
+
+    /// <summary>Organization-admin request disabling or re-enabling a member account.</summary>
+    public const ushort SetMemberDisabled = 0x1034;
+
+    /// <summary>Organization-admin request editing a member's display name and email.</summary>
+    public const ushort UpdateMemberByAdmin = 0x1036;
+
+    /// <summary>Organization-admin request resetting a member's password.</summary>
+    public const ushort ResetMemberPassword = 0x1038;
+
+    /// <summary>Client request listing the active device sessions of the caller or another member.</summary>
+    public const ushort ListMemberDeviceSessions = 0x103A;
+
+    /// <summary>Server reply carrying active device sessions.</summary>
+    public const ushort ListMemberDeviceSessionsReply = 0x103B;
+
     /// <summary>Unsolicited server push notifying a live connection that its device session was revoked.</summary>
     public const ushort SessionRevoked = 0x1200;
 

@@ -46,7 +46,8 @@ internal static class Startup
         Func<IOmnichannelRealtimeNotifier, IOmniTagService>? omniTagFactory = null,
         Func<IOmnichannelRealtimeNotifier, IOmniQuickReplyService>? omniQuickReplyFactory = null,
         IPushDeviceService? pushDeviceService = null,
-        IAuditLogService? auditLogService = null)
+        IAuditLogService? auditLogService = null,
+        Func<IRealtimePublisher, IMemberAdminService>? memberAdminFactory = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(logger);
@@ -68,6 +69,7 @@ internal static class Startup
 
         IChatRoomService? chatService = chatFactory is not null ? chatFactory(realtimePublisher) : null;
         IOmnichannelService? omnichannelService = omnichannelFactory is not null ? omnichannelFactory(realtimePublisher) : null;
+        IMemberAdminService? memberAdminService = memberAdminFactory is not null ? memberAdminFactory(realtimePublisher) : null;
         IOmniRoutingService? omniRoutingService = omniRoutingFactory is not null
             ? omniRoutingFactory(realtimePublisher, new ConnectionRegistryOmniPresence(registry))
             : null;
@@ -90,7 +92,8 @@ internal static class Startup
             realtimePublisher,
             configureExtraHandlers,
             pushDeviceService,
-            auditLogService);
+            auditLogService,
+            memberAdminService);
 
         return new HostRuntime
         {
@@ -118,7 +121,8 @@ internal static class Startup
         RealtimePublisher? realtimePublisher,
         Action<INetworkApplicationBuilder>? configureExtraHandlers,
         IPushDeviceService? pushDeviceService,
-        IAuditLogService? auditLogService)
+        IAuditLogService? auditLogService,
+        IMemberAdminService? memberAdminService)
     {
         string normalizedPath = HostOptions.NormalizeWebSocketPath(options.WebSocketPath);
 
@@ -157,6 +161,11 @@ internal static class Startup
         if (auditLogService is not null)
         {
             _ = builder.MapHandlers(() => new AuditLogHandlers(auditLogService, registry));
+        }
+
+        if (memberAdminService is not null)
+        {
+            _ = builder.MapHandlers(() => new MemberAdminHandlers(memberAdminService, registry));
         }
 
         if (chatService is not null)

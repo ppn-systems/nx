@@ -11,6 +11,7 @@ using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Realtime;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
