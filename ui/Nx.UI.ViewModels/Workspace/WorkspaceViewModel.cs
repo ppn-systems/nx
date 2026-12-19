@@ -264,6 +264,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     /// <summary>Localized resource accessor.</summary>
     public LocalizationService L => _loc;
 
+    /// <summary>Agent receive status of the signed-in member and the supervisor team view.</summary>
+    public AgentAvailabilityViewModel AgentStatus => field ??= new(_session, _dispatcher);
+
     /// <summary>Personal conversation label manager and sidebar multi-label filter controller for Internal Chat.</summary>
     public ConversationLabelManagerViewModel Labels { get; }
 

@@ -99,6 +99,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _subscriptions.Add(_socket.SubscribeChannelContactChanged(_channelContacts.OnPush));
         _subscriptions.Add(_socket.SubscribeMemberPermissionsChanged(this.OnMemberPermissionsPush));
         this.Presence = new RoomPresenceBridge(socket, account.MemberId);
+        this.AgentAvailabilityClient = new AgentAvailabilitySessionService(socket);
         _channelPermissions = OmnichannelPermissionSet.Create(account.EffectivePermissions);
 
         // Push registration starts only now, after authentication; it never blocks and never throws into the UI.
@@ -122,11 +123,10 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     /// <inheritdoc />
     public IRoomPresenceSource Presence { get; }
 
-    ServerAccountDescriptor IWorkspaceSessionState.Account
-    {
-        get => this.Account;
-        set => this.Account = value;
-    }
+    /// <inheritdoc />
+    public IAgentAvailabilityClient AgentAvailabilityClient { get; }
+
+    ServerAccountDescriptor IWorkspaceSessionState.Account { get => this.Account; set => this.Account = value; }
 
     OmnichannelPermissionSet IWorkspaceSessionState.OmnichannelPermissions => this.OmnichannelPermissions;
 
