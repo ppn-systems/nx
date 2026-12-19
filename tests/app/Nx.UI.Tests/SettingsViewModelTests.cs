@@ -362,27 +362,27 @@ public sealed class SettingsViewModelTests
                 shell.Settings.EnableNotifications = true;
                 shell.Settings.EnableNotificationSound = true;
                 shell.Settings.TestNotificationCommand.Execute(null);
-                Assert.True(shell.IsNotificationToastVisible);
+                Assert.True(shell.Toast.IsVisible);
                 Assert.Equal(1, notifications.SoundPlayedCount);
-                shell.DismissNotificationToastCommand.Execute(null);
+                shell.Toast.DismissCommand.Execute(null);
 
                 Guid dmRoomId = Guid.Parse("01930000-0000-7000-8000-000000001002");
                 _ = activeSession.SimulateIncomingMessage(dmRoomId, "Nguyễn Minh Anh", "Đã gửi tài liệu mới");
-                Assert.True(shell.IsNotificationToastVisible);
+                Assert.True(shell.Toast.IsVisible);
                 Assert.Equal(2, notifications.SoundPlayedCount);
 
-                await shell.OpenNotificationToastCommand.ExecuteAsync(null).ConfigureAwait(true);
+                await shell.Toast.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
                 Assert.Equal(dmRoomId, shell.ActiveWorkspace.ActiveRoomId);
 
                 shell.Settings.EnableNotificationSound = false;
                 _ = activeSession.SimulateIncomingMessage(backendRoomId, "Nguyễn Minh Anh", "Tin nhắn không âm thanh");
-                Assert.True(shell.IsNotificationToastVisible);
+                Assert.True(shell.Toast.IsVisible);
                 Assert.Equal(2, notifications.SoundPlayedCount);
-                shell.DismissNotificationToastCommand.Execute(null);
+                shell.Toast.DismissCommand.Execute(null);
 
                 shell.Settings.EnableNotifications = false;
                 _ = activeSession.SimulateIncomingMessage(backendRoomId, "Nguyễn Minh Anh", "Tin nhắn khi tắt thông báo");
-                Assert.False(shell.IsNotificationToastVisible);
+                Assert.False(shell.Toast.IsVisible);
                 Assert.Equal(2, notifications.SoundPlayedCount);
 
                 // 9. Utilities: SuggestClipboardLinks + InsertSuggestedClipboardLinkCommand.

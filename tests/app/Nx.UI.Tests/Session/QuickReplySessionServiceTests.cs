@@ -163,7 +163,8 @@ public sealed class QuickReplySessionServiceTests
 
         service.OnChangedHint(QuickReplyScope.Organization);
 
-        IReadOnlyList<QuickReplyTemplate> list = await raised.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+        Assert.True(raised.Task.IsCompleted);
+        IReadOnlyList<QuickReplyTemplate> list = await raised.Task.ConfigureAwait(true);
         Assert.Equal(s_id, Assert.Single(list).Id);
         Assert.Equal(1, Volatile.Read(ref count));
         _ = await socket.Received(1).ListQuickRepliesAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
@@ -194,34 +195,37 @@ public sealed class QuickReplySessionServiceTests
         state.OmnichannelPermissions = Perms(OmnichannelPermissions.Read);
         service.OnChangedHint(QuickReplyScope.Personal);
 
-        await raised.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+        Assert.True(raised.Task.IsCompleted);
         _ = await socket.Received(1).ListQuickRepliesAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
-    public async Task NoSynchronizationContextCapture()
+    public void NoSynchronizationContextCapture()
     {
         (QuickReplySessionService service, ISocketSession socket, _) = Create(OmnichannelPermissions.Read);
-        TaskCompletionSource<ListQuickRepliesOutcome> gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<ListQuickRepliesOutcome> gate = new();
         _ = socket.ListQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(gate.Task);
-        TaskCompletionSource raised = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource raised = new();
         service.QuickRepliesChanged += list => _ = raised.TrySetResult();
         CountingSynchronizationContext context = new();
-        TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        Thread thread = new(() =>
+        SynchronizationContext? previous = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(context);
+        try
         {
-            SynchronizationContext.SetSynchronizationContext(context);
             service.OnChangedHint(QuickReplyScope.Organization);
+
+            // The relist is parked on the gate. The continuation only runs inline when no context is current
+            // (the test runner's own context would force a thread-pool hop), so clear it before completing.
             SynchronizationContext.SetSynchronizationContext(null);
-            _ = started.TrySetResult();
-        });
-        thread.Start();
-        await started.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+            gate.SetResult(new ListQuickRepliesOutcome(OpStatus.Ok, []));
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previous);
+        }
 
-        gate.SetResult(new ListQuickRepliesOutcome(OpStatus.Ok, []));
-        await raised.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
-
+        Assert.True(raised.Task.IsCompleted);
         Assert.Equal(0, context.PostCount);
     }
 }
