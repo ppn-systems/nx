@@ -1114,6 +1114,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _session.OmnichannelPermissionsChanged -= this.OnSessionOmnichannelPermissionsChanged;
         _session.ContactsChanged -= this.OnSessionContactsChanged;
         _loc.LocaleChanged -= this.OnLocaleChanged;
+        this.Presence.Dispose();
         await _session.DisposeAsync().ConfigureAwait(true);
     }
 

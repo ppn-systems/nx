@@ -353,4 +353,40 @@
   <data name="Channels_Reason_auth_expired" xml:space="preserve"><value>Facebook từ chối token. Dán token Trang mới.</value></data>
   <data name="Channels_Reason_page_token_missing" xml:space="preserve"><value>Chưa có token Trang. Dán token Trang mới.</value></data>
   <data name="Channels_Reason_page_token_unreadable" xml:space="preserve"><value>Không đọc được token Trang đã lưu. Dán token Trang mới.</value></data>
+  <data name="Nav_Units" xml:space="preserve"><value>Nhóm tổ chức</value></data>
+  <data name="Units_Title" xml:space="preserve"><value>Nhóm tổ chức</value></data>
+  <data name="Units_New" xml:space="preserve"><value>Thêm nhóm</value></data>
+  <data name="Units_NewTitle" xml:space="preserve"><value>Thêm nhóm</value></data>
+  <data name="Units_EditTitle" xml:space="preserve"><value>Đổi tên nhóm</value></data>
+  <data name="Units_Name" xml:space="preserve"><value>Tên nhóm</value></data>
+  <data name="Units_Kind" xml:space="preserve"><value>Loại</value></data>
+  <data name="Units_KindAll" xml:space="preserve"><value>Tất cả loại</value></data>
+  <data name="Units_Members" xml:space="preserve"><value>Thành viên</value></data>
+  <data name="Units_Rename" xml:space="preserve"><value>Đổi tên</value></data>
+  <data name="Units_Empty" xml:space="preserve"><value>Chưa có nhóm nào.</value></data>
+  <data name="Units_DeleteConfirm" xml:space="preserve"><value>Xóa nhóm "{0}"? Kênh của nhóm sẽ được lưu trữ, không bị xóa.</value></data>
+  <data name="Units_Error_NameRequired" xml:space="preserve"><value>Vui lòng nhập tên nhóm.</value></data>
+  <data name="Units_Error_NameInUse" xml:space="preserve"><value>Tên nhóm đã tồn tại.</value></data>
+  <data name="Units_Error_TooManyMembers" xml:space="preserve"><value>Số thành viên vượt quá giới hạn.</value></data>
+  <data name="UnitKind_Class" xml:space="preserve"><value>Lớp</value></data>
+  <data name="UnitKind_Campus" xml:space="preserve"><value>Cơ sở</value></data>
+  <data name="UnitKind_Team" xml:space="preserve"><value>Đội nhóm</value></data>
+  <data name="UnitKind_Unknown" xml:space="preserve"><value>Khác</value></data>
+  <data name="UnitMembers_Title" xml:space="preserve"><value>Thành viên nhóm</value></data>
+  <data name="UnitMembers_Back" xml:space="preserve"><value>Quay lại</value></data>
+  <data name="UnitMembers_Assigned" xml:space="preserve"><value>Đã thêm</value></data>
+  <data name="UnitMembers_Add" xml:space="preserve"><value>Thêm thành viên</value></data>
+  <data name="UnitMembers_AddButton" xml:space="preserve"><value>Thêm</value></data>
+  <data name="UnitMembers_Remove" xml:space="preserve"><value>Bỏ</value></data>
+  <data name="UnitMembers_Saved" xml:space="preserve"><value>Đã lưu: thêm {0}, bỏ {1}.</value></data>
+  <data name="Toast_UnitDeleted" xml:space="preserve"><value>Đã xóa nhóm.</value></data>
+  <data name="Toast_UnitMembersSaved" xml:space="preserve"><value>Đã lưu thành viên nhóm.</value></data>
+  <data name="Audit_Name_31" xml:space="preserve"><value>Đã tạo nhóm tổ chức</value></data>
+  <data name="Audit_Name_32" xml:space="preserve"><value>Đã đổi tên nhóm tổ chức</value></data>
+  <data name="Audit_Name_33" xml:space="preserve"><value>Đã xóa nhóm tổ chức</value></data>
+  <data name="Audit_Name_34" xml:space="preserve"><value>Đã đổi thành viên nhóm tổ chức</value></data>
+  <data name="Audit_Sentence_31" xml:space="preserve"><value>đã tạo nhóm {0}</value></data>
+  <data name="Audit_Sentence_32" xml:space="preserve"><value>đã đổi tên nhóm {0}</value></data>
+  <data name="Audit_Sentence_33" xml:space="preserve"><value>đã xóa nhóm {0}</value></data>
+  <data name="Audit_Sentence_34" xml:space="preserve"><value>đã đổi thành viên nhóm {0}</value></data>
 </root>
