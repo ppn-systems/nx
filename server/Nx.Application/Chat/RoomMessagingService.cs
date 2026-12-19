@@ -10,6 +10,7 @@ using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Chat;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Realtime;
 using Nx.Abstractions.Storage;
 using Nx.Application.Internal;
@@ -35,6 +36,8 @@ public sealed class RoomMessagingService : IRoomMessagingService
     private readonly IChatRealtimeNotifier _chatNotifier;
     private readonly IStorageObjectStore? _storageStore;
     private readonly IRoomSendPrecheckStore _sendPrecheckStore;
+    private readonly IOrganizationStore? _organizations;
+    private readonly IRoomPresenceNotifier? _presence;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
 
@@ -47,7 +50,9 @@ public sealed class RoomMessagingService : IRoomMessagingService
         TimeProvider time,
         ILogger logger,
         IStorageObjectStore? storageStore,
-        IRoomSendPrecheckStore sendPrecheckStore)
+        IRoomSendPrecheckStore sendPrecheckStore,
+        IOrganizationStore? organizations = null,
+        IRoomPresenceNotifier? presence = null)
     {
         ArgumentNullException.ThrowIfNull(roomStore);
         ArgumentNullException.ThrowIfNull(timelineStore);
@@ -65,6 +70,8 @@ public sealed class RoomMessagingService : IRoomMessagingService
         _logger = logger;
         _storageStore = storageStore;
         _sendPrecheckStore = sendPrecheckStore;
+        _organizations = organizations;
+        _presence = presence;
     }
 
     /// <inheritdoc />
@@ -300,6 +307,10 @@ public sealed class RoomMessagingService : IRoomMessagingService
             return OpStatus.NotFound;
         }
 
+        RoomMemberRecord? prior = await _roomStore
+            .GetRoomMemberAsync(context.OrganizationId, roomId, context.MemberId, ct)
+            .ConfigureAwait(false);
+
         (long LastReadSeq, int MentionCount)? updated = await _timelineStore
             .MarkRoomReadAsync(context.OrganizationId, roomId, context.MemberId, upToRoomSeq, ct)
             .ConfigureAwait(false);
@@ -319,6 +330,29 @@ public sealed class RoomMessagingService : IRoomMessagingService
             metadataVersion: room.MetadataVersion,
             ct: ct).ConfigureAwait(false);
 
+        if (prior is not null && updated.Value.LastReadSeq > prior.LastReadSeq)
+        {
+            await this.PublishReadReceiptAsync(context, room, updated.Value.LastReadSeq, ct).ConfigureAwait(false);
+        }
+
         return OpStatus.Ok;
+    }
+
+    private async Task PublishReadReceiptAsync(RequestContext context, RoomRecord room, long lastReadSeq, CancellationToken ct)
+    {
+        if (_presence is null || _organizations is null || !ChatReceiptPolicy.IsSmallRoom(room.MemberCount))
+        {
+            return;
+        }
+
+        OrganizationRecord? organization = await _organizations
+            .GetOrganizationAsync(context.OrganizationId, ct)
+            .ConfigureAwait(false);
+        if (organization is { ChatReceiptsEnabled: true })
+        {
+            await _presence
+                .PublishReadReceiptAsync(context.OrganizationId, room.Id, context.MemberId, lastReadSeq, ct)
+                .ConfigureAwait(false);
+        }
     }
 }

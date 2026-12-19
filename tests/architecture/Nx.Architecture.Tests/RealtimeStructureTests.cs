@@ -31,6 +31,7 @@ public sealed partial class RealtimeStructureTests
         ("OmnichannelRealtimeNotifier.cs", 380),
         ("RealtimeFailureLog.cs", 120),
         ("ManagersOnlyAudienceResolver.cs", 40),
+        ("RoomPresenceNotifier.cs", 110),
     ];
 
     private static readonly string[] s_facadeForbidden =

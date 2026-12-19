@@ -4,6 +4,7 @@
 using System;
 using Microsoft.Extensions.Logging.Abstractions;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Realtime;
 using Nx.Abstractions.Storage;
 using Nx.Application.Chat;
@@ -19,10 +20,12 @@ internal static class ChatRoomServiceComposer
         IMemberDirectoryReader memberDirectory,
         IRealtimePublisher realtime,
         TimeProvider time,
-        IStorageObjectStore? storageStore = null)
+        IStorageObjectStore? storageStore = null,
+        IOrganizationStore? organizations = null,
+        IRoomPresenceNotifier? presence = null)
     {
         RoomLifecycleService lifecycle = new(chatStore, memberDirectory, realtime, realtime, time, NullLogger<ChatRoomService>.Instance, chatStore);
-        RoomMessagingService messaging = new(chatStore, chatStore, memberDirectory, realtime, time, NullLogger<ChatRoomService>.Instance, storageStore, new InMemorySendPrecheckStore(chatStore, chatStore, memberDirectory));
+        RoomMessagingService messaging = new(chatStore, chatStore, memberDirectory, realtime, time, NullLogger<ChatRoomService>.Instance, storageStore, new InMemorySendPrecheckStore(chatStore, chatStore, memberDirectory), organizations, presence);
         RoomSyncService sync = new(chatStore, chatStore, memberDirectory, realtime, time);
         ConversationLabelService labels = new(chatStore, memberDirectory, realtime, time);
         RoomModerationService moderation = new(chatStore, chatStore, memberDirectory, realtime, realtime, time, storageStore);
@@ -31,6 +34,7 @@ internal static class ChatRoomServiceComposer
         RoomInvitationService invitations = new(chatStore, chatStore, memberDirectory, realtime, realtime, time, chatStore);
         ContactRelationshipService contacts = new(chatStore, chatStore, chatStore, memberDirectory, realtime, invitations, time);
         RoomOverseeService oversee = new(chatStore, memberDirectory, time);
-        return new ChatRoomService(lifecycle, lifecycle, messaging, sync, labels, moderation, preferences, board, contacts, oversee);
+        RoomPresenceService roomPresence = new(chatStore, memberDirectory, organizations, presence);
+        return new ChatRoomService(lifecycle, lifecycle, messaging, sync, labels, moderation, preferences, board, contacts, oversee, roomPresence);
     }
 }
