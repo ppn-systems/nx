@@ -1874,6 +1874,7 @@
   </data>
   <data name="NotifyLevelOptionNone" xml:space="preserve">
     <value>Tắt (trừ khi được @nhắc trực tiếp)</value>
+  </data>
   <data name="MessageActionEdit" xml:space="preserve">
     <value>Chỉnh sửa</value>
   </data>

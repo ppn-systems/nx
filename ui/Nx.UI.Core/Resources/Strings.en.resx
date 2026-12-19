@@ -1874,6 +1874,7 @@
   </data>
   <data name="NotifyLevelOptionNone" xml:space="preserve">
     <value>Off (except direct @mentions)</value>
+  </data>
   <data name="MessageActionEdit" xml:space="preserve">
     <value>Edit</value>
   </data>

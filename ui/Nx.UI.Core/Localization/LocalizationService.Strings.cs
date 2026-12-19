@@ -1494,6 +1494,7 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized NotifyLevelOptionNone text.</summary>
     public string NotifyLevelOptionNone => this.Get(nameof(this.NotifyLevelOptionNone));
+
     /// <summary>Localized string <c>MessageActionEdit</c>.</summary>
     public string MessageActionEdit => this.Get(nameof(this.MessageActionEdit));
 
