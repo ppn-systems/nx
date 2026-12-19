@@ -412,7 +412,7 @@ public sealed partial class SocketSession
         return snapshots;
     }
 
-    private static ChatMessageSnapshot CopyMessage(MessageWire wire)
+    internal static ChatMessageSnapshot CopyMessage(MessageWire wire)
     {
         Guid[] mentions = wire.MentionIds is null || wire.MentionIds.Length == 0
             ? []
@@ -440,7 +440,27 @@ public sealed partial class SocketSession
             wire.AttachmentSizeBytes,
             wire.AttachmentWidth,
             wire.AttachmentHeight,
-            wire.ExpiresAtUnixMs);
+            wire.ExpiresAtUnixMs,
+            wire.SenderErased,
+            CopyReactions(wire.Reactions));
+    }
+
+    private static IReadOnlyList<ChatReactionSnapshot> CopyReactions(ReactionWire[]? reactions)
+    {
+        if (reactions is null || reactions.Length == 0)
+        {
+            return [];
+        }
+
+        ChatReactionSnapshot[] chips = new ChatReactionSnapshot[reactions.Length];
+        for (int i = 0; i < chips.Length; i++)
+        {
+            ReactionWire chip = reactions[i];
+            Guid[] reactorIds = chip.ReactorIds is null || chip.ReactorIds.Length == 0 ? [] : (Guid[])chip.ReactorIds.Clone();
+            chips[i] = new ChatReactionSnapshot(chip.Emoji ?? string.Empty, chip.Count, chip.ReactedByMe, reactorIds);
+        }
+
+        return chips;
     }
 
     internal static ChatRoomSummarySnapshot CopyRoomSummary(RoomSummaryWire w)

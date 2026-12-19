@@ -510,8 +510,9 @@ public sealed class SettingsViewModelTests
             QuoteReplyPreview? quoteReply,
             bool isInternalNote,
             System.Collections.Generic.IReadOnlyList<Guid> mentionIds,
+            bool mentionAll = false,
             CancellationToken ct = default)
-            => _inner.SendMessageAsync(roomId, clientMessageId, body, quoteReply, isInternalNote, mentionIds, ct);
+            => _inner.SendMessageAsync(roomId, clientMessageId, body, quoteReply, isInternalNote, mentionIds, mentionAll, ct);
 
         public System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<ReactionSummaryItem>> ToggleReactionAsync(
             Guid roomId,

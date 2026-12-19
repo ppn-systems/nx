@@ -393,6 +393,88 @@ public sealed partial class SocketSession
             ct);
     }
 
+    /// <summary>Creates a data-subject request.</summary>
+    public Task<(OpStatus Status, Guid RequestId)> CreateDataSubjectRequestAsync(
+        DataSubjectRequestKind kind,
+        Guid targetMemberId,
+        Guid targetContactId,
+        string confirmation,
+        CancellationToken ct = default)
+        => this.RequestPooledAsync<CreateDataSubjectRequest, CreateDataSubjectRequestReply, (OpStatus, Guid)>(
+            packet => PopulateCreateDataSubjectRequest(packet, kind, targetMemberId, targetContactId, confirmation),
+            static reply => (reply.Status, reply.RequestId),
+            ct);
+
+    /// <summary>Lists data-subject requests, newest first.</summary>
+    public Task<(OpStatus Status, IReadOnlyList<DataSubjectRequestSnapshot> Items)> ListDataSubjectRequestsAsync(
+        int limit,
+        Guid beforeRequestId,
+        CancellationToken ct = default)
+        => this.RequestPooledAsync<ListDataSubjectRequests, ListDataSubjectRequestsReply, (OpStatus, IReadOnlyList<DataSubjectRequestSnapshot>)>(
+            packet =>
+            {
+                packet.Limit = limit;
+                packet.BeforeRequestId = beforeRequestId;
+            },
+            static reply => (reply.Status, CopyDataSubjectRequests(reply.Items)),
+            ct);
+
+    /// <summary>Requests a short-lived export download URL.</summary>
+    public Task<(OpStatus Status, DataSubjectExportDownloadSnapshot? Download)> GetDataSubjectExportDownloadAsync(
+        Guid requestId,
+        CancellationToken ct = default)
+        => this.RequestPooledAsync<GetDataSubjectExportDownload, GetDataSubjectExportDownloadReply, (OpStatus, DataSubjectExportDownloadSnapshot?)>(
+            packet => packet.RequestId = requestId,
+            static reply => (
+                reply.Status,
+                reply.Status == OpStatus.Ok
+                    ? new DataSubjectExportDownloadSnapshot(reply.Url ?? string.Empty, reply.ExpiresAtUnixMs, reply.FileName ?? string.Empty)
+                    : null),
+            ct);
+
+    internal static void PopulateCreateDataSubjectRequest(
+        CreateDataSubjectRequest packet,
+        DataSubjectRequestKind kind,
+        Guid targetMemberId,
+        Guid targetContactId,
+        string? confirmation)
+    {
+        packet.Kind = kind;
+        packet.TargetMemberId = targetMemberId;
+        packet.TargetContactId = targetContactId;
+        packet.Confirmation = confirmation ?? string.Empty;
+    }
+
+    internal static DataSubjectRequestSnapshot[] CopyDataSubjectRequests(DataSubjectRequestWire[]? wires)
+    {
+        if (wires is null || wires.Length == 0)
+        {
+            return [];
+        }
+
+        DataSubjectRequestSnapshot[] result = new DataSubjectRequestSnapshot[wires.Length];
+        for (int i = 0; i < result.Length; i++)
+        {
+            DataSubjectRequestWire w = wires[i];
+            result[i] = new DataSubjectRequestSnapshot(
+                w.RequestId,
+                w.Kind,
+                w.Status,
+                w.SubjectMemberId,
+                w.SubjectContactId,
+                w.RequestedBy,
+                w.RequestedAtUnixMs,
+                w.DueAtUnixMs,
+                w.CompletedAtUnixMs,
+                w.ExpiresAtUnixMs,
+                w.ResultSizeBytes,
+                w.FailureCode,
+                w.IsOverdue);
+        }
+
+        return result;
+    }
+
     internal static void PopulateSetMemberDisabled(SetMemberDisabled packet, Guid memberId, bool disabled)
     {
         packet.TargetMemberId = memberId;
