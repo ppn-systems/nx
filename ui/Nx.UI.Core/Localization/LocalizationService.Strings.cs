@@ -1366,6 +1366,35 @@ public sealed partial class LocalizationService
     /// <summary>Localized string <c>ReactionPickerAccessibleName</c>.</summary>
     public string ReactionPickerAccessibleName => this.Get(nameof(this.ReactionPickerAccessibleName));
 
+    /// <summary>Localized omnichannel string <c>OmnichannelMergeCustomerButton</c>.</summary>
+    public string OmnichannelMergeCustomerButton => this.Get(nameof(this.OmnichannelMergeCustomerButton));
+
+    /// <summary>Localized omnichannel string <c>OmnichannelMergePickerTitle</c>.</summary>
+    public string OmnichannelMergePickerTitle => this.Get(nameof(this.OmnichannelMergePickerTitle));
+
+    /// <summary>Localized omnichannel string <c>OmnichannelMergeSearchPlaceholder</c>.</summary>
+    public string OmnichannelMergeSearchPlaceholder => this.Get(nameof(this.OmnichannelMergeSearchPlaceholder));
+
+    /// <summary>Localized omnichannel string <c>OmnichannelMergeConversationCount</c>.</summary>
+    public string OmnichannelMergeConversationCount => this.Get(nameof(this.OmnichannelMergeConversationCount));
+
+    /// <summary>Localized omnichannel string <c>OmnichannelMergeSameAccountWarning</c>.</summary>
+    public string OmnichannelMergeSameAccountWarning => this.Get(nameof(this.OmnichannelMergeSameAccountWarning));
+
+    /// <summary>Localized omnichannel string <c>OmnichannelMergeConfirmText</c>.</summary>
+    public string OmnichannelMergeConfirmText => this.Get(nameof(this.OmnichannelMergeConfirmText));
+
+    /// <summary>Localized omnichannel string <c>OmnichannelMergeConfirmButton</c>.</summary>
+    public string OmnichannelMergeConfirmButton => this.Get(nameof(this.OmnichannelMergeConfirmButton));
+
+    /// <summary>Localized omnichannel string <c>OmnichannelMergeErrorForbidden</c>.</summary>
+    public string OmnichannelMergeErrorForbidden => this.Get(nameof(this.OmnichannelMergeErrorForbidden));
+
+    /// <summary>Localized omnichannel string <c>OmnichannelMergeErrorNotFound</c>.</summary>
+    public string OmnichannelMergeErrorNotFound => this.Get(nameof(this.OmnichannelMergeErrorNotFound));
+
+    /// <summary>Localized omnichannel string <c>OmnichannelMergeErrorInvalid</c>.</summary>
+    public string OmnichannelMergeErrorInvalid => this.Get(nameof(this.OmnichannelMergeErrorInvalid));
     /// <summary>Localized string <c>OverseeEntryLabel</c>.</summary>
     public string OverseeEntryLabel => this.Get(nameof(this.OverseeEntryLabel));
 

@@ -144,6 +144,7 @@
 0x4054 Nx.Contracts.Omnichannel.C2S.UpdateContact | 0:ContactId:Guid | 1:DisplayName:String | 2:Phone:String
 0x4056 Nx.Contracts.Omnichannel.C2S.BulkMarkConversationsRead | 0:ConversationIds:Guid[]
 0x4057 Nx.Contracts.Omnichannel.S2C.BulkMarkConversationsReadReply | 0:Status:OpStatus | 1:Updated:Int32
+0x4058 Nx.Contracts.Omnichannel.C2S.MergeContacts | 0:TargetContactId:Guid | 1:SourceContactIds:Guid[]
 0x4062 Nx.Contracts.Omnichannel.C2S.RecallMessage | 0:ConversationId:Guid | 1:MessageId:Guid
 0x4064 Nx.Contracts.Omnichannel.C2S.ReactMessage | 0:ConversationId:Guid | 1:MessageId:Guid | 2:Reaction:Reaction
 0x4066 Nx.Contracts.Omnichannel.C2S.SendTyping | 0:ConversationId:Guid

@@ -15,6 +15,8 @@ namespace Nx.UI.ViewModels.Workspace;
 
 public sealed partial class WorkspaceViewModel
 {
+    /// <summary>"Merge customers" flow of the omnichannel details pane.</summary>
+    public OmnichannelMergeViewModel OmnichannelMerge => field ??= new(_session, _loc, this, () => _channelPermissions.CanHandle, () => _cache.Rooms);
     /// <summary>Edit and recall dialogs of the message menu.</summary>
     public MessageActionsViewModel MessageActions => field ??= new MessageActionsViewModel(_session, _loc, () => this.ActiveRoomId);
     [RelayCommand]
@@ -38,12 +40,10 @@ public sealed partial class WorkspaceViewModel
             return;
         }
 
-        if (!this.CanEditActiveRoomInfo)
+        if (this.CanEditActiveRoomInfo)
         {
-            return;
+            this.EditRoomProfileModal.Open(room, this.ActiveRoomAvatarBytes, this.ActiveRoomInitials, this.ActiveRoomColorIndex);
         }
-
-        this.EditRoomProfileModal.Open(room, this.ActiveRoomAvatarBytes, this.ActiveRoomInitials, this.ActiveRoomColorIndex);
     }
 
     private void ApplyRoomMuteChanged(ConversationRoomItem updated)
@@ -70,7 +70,6 @@ public sealed partial class WorkspaceViewModel
     }
 
     private int _pickerOpen;
-
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task PickAndSendImageAsync(CancellationToken ct)
     {

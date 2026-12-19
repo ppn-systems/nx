@@ -1746,6 +1746,36 @@
   <data name="ReactionPickerAccessibleName" xml:space="preserve">
     <value>Chọn cảm xúc</value>
   </data>
+  <data name="OmnichannelMergeCustomerButton" xml:space="preserve">
+    <value>Gộp khách hàng</value>
+  </data>
+  <data name="OmnichannelMergePickerTitle" xml:space="preserve">
+    <value>Chọn khách hàng cần gộp vào khách hàng này</value>
+  </data>
+  <data name="OmnichannelMergeSearchPlaceholder" xml:space="preserve">
+    <value>Tìm khách hàng</value>
+  </data>
+  <data name="OmnichannelMergeConversationCount" xml:space="preserve">
+    <value>{0} cuộc trò chuyện</value>
+  </data>
+  <data name="OmnichannelMergeSameAccountWarning" xml:space="preserve">
+    <value>Hai khách hàng cùng thuộc một tài khoản kênh, hãy kiểm tra kỹ trước khi gộp.</value>
+  </data>
+  <data name="OmnichannelMergeConfirmText" xml:space="preserve">
+    <value>Toàn bộ cuộc trò chuyện, thẻ và ghi chú của các khách hàng đã chọn sẽ chuyển sang khách hàng hiện tại. Thao tác này không thể hoàn tác trong ứng dụng.</value>
+  </data>
+  <data name="OmnichannelMergeConfirmButton" xml:space="preserve">
+    <value>Gộp</value>
+  </data>
+  <data name="OmnichannelMergeErrorForbidden" xml:space="preserve">
+    <value>Bạn không có quyền gộp khách hàng.</value>
+  </data>
+  <data name="OmnichannelMergeErrorNotFound" xml:space="preserve">
+    <value>Không tìm thấy một trong các khách hàng đã chọn.</value>
+  </data>
+  <data name="OmnichannelMergeErrorInvalid" xml:space="preserve">
+    <value>Chưa có khách hàng hợp lệ để gộp (tối đa 10 khách hàng).</value>
+  </data>
   <data name="OverseeEntryLabel" xml:space="preserve">
     <value>Tra cứu (chỉ đọc)</value>
   </data>

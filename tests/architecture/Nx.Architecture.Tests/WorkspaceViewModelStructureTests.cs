@@ -48,6 +48,7 @@ public sealed partial class WorkspaceViewModelStructureTests
         "NewDirectChatModalViewModel.cs",
         "IActiveRoomContext.cs",
         "OmnichannelAssignmentViewModel.cs",
+        "OmnichannelMergeViewModel.cs",
         "RoomSharedMediaViewModel.cs",
         "RoomBoardViewModel.cs",
         "QuickBoardModalViewModel.cs",

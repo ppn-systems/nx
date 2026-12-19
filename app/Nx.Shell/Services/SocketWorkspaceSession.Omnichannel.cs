@@ -354,4 +354,7 @@ public sealed partial class SocketWorkspaceSession
         => this.Oversee.ReadHistoryAsync(roomId, beforeRoomSeq, limit, ct);
 
     private OverseeSessionService Oversee => field ??= new(_socket, this, _loc, _time);
+
+    /// <inheritdoc />
+    public Task<OpStatus> MergeOmnichannelCustomersAsync(Guid roomId, IReadOnlyList<Guid> sourceContactIds, CancellationToken ct = default) => new ChannelContactMergeService(_socket, this, _channelRoomStore).MergeAsync(roomId, sourceContactIds, ct);
 }
