@@ -44,6 +44,7 @@ public sealed partial class WorkspaceViewModelStructureTests
         "AddRoomMembersModalViewModel.cs",
         "WorkspacePreferences.cs",
         "MuteConversationModalViewModel.cs",
+        "RoomNotifyLevelViewModel.cs",
         "EditRoomProfileModalViewModel.cs",
         "CreateGroupModalViewModel.cs",
         "NewDirectChatModalViewModel.cs",

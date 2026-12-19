@@ -97,7 +97,8 @@ Rules for everything that happens to a message after send, plus per-member state
 | `@all` | push | push | — | badge only |
 | Quote-reply to your message | push | push | badge only (TBD) | badge only |
 
-- Defaults (TBD): DM/private ≤ threshold → `all`; public and large channels → `mentions`.
+- Defaults: `Default` (stored as `0`) resolves to `all` for DM and private channels and to `mentions` for public
+  channels; a member changes it per room with `SetRoomNotifyLevel` (`0x2090`).
 - Push only when the member has no foreground-active connection (presence ≠ active) or
   per device policy; desktop shows OS notification from the live connection instead.
 - Payload: `{organization_id, room_id, seq, reason}` + badge count. Never text, sender-authored

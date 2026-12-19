@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Contracts.Chat;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 
@@ -24,6 +25,14 @@ public interface IRoomPreferenceStore
         DateTimeOffset? pinnedAtUtc,
         DateTimeOffset? mutedUntilUtc,
         bool isHidden,
+        CancellationToken ct = default);
+
+    /// <summary>Updates the caller's notification level for <paramref name="roomId"/>; false when the caller has no membership row.</summary>
+    Task<bool> SetRoomNotifyLevelAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        MemberId memberId,
+        NotifyLevel level,
         CancellationToken ct = default);
 
     /// <summary>Advances the caller's <c>cleared_before_seq</c> cursor inside <paramref name="roomId"/>.</summary>
