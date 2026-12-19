@@ -141,6 +141,7 @@ public sealed class ChatNotifyLevelWebSocketIntegrationTests : IAsyncLifetime
                     Friendships = _chatStore,
                     Invitations = _chatStore,
                     Oversee = _chatStore,
+                    Mutations = _chatStore,
                 },
                 _identityStore,
                 realtime,
