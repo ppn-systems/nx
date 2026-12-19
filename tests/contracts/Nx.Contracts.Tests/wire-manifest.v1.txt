@@ -42,6 +42,8 @@
 0x2010 Nx.Contracts.Chat.C2S.SendMessage | 0:RoomId:Guid | 1:ClientMessageId:Guid | 2:ReplyToMessageId:Guid | 3:Body:String | 4:MentionIds:Guid[] | 5:MentionAll:Boolean | 6:AttachmentObjectId:Guid
 0x2011 Nx.Contracts.Chat.S2C.SendMessageReply | 0:Status:OpStatus | 1:RoomId:Guid | 2:ClientMessageId:Guid | 3:MessageId:Guid | 4:RoomSeq:Int64 | 5:CreatedAtUnixMs:Int64
 0x2012 Nx.Contracts.Chat.C2S.MarkRoomRead | 0:RoomId:Guid | 1:UpToRoomSeq:Int64
+0x2014 Nx.Contracts.Chat.C2S.EditMessage | 0:RoomId:Guid | 1:MessageId:Guid | 2:Body:String
+0x2016 Nx.Contracts.Chat.C2S.RecallMessage | 0:RoomId:Guid | 1:MessageId:Guid
 0x2020 Nx.Contracts.Chat.C2S.SyncRooms | 
 0x2021 Nx.Contracts.Chat.S2C.SyncRoomsReply | 0:Status:OpStatus | 1:Rooms:RoomSummaryWire[]
 0x2022 Nx.Contracts.Chat.C2S.SyncRoom | 0:RoomId:Guid | 1:SinceModSeq:Int64 | 2:Limit:Int32

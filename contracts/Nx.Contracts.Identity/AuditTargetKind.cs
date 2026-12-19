@@ -20,4 +20,7 @@ public enum AuditTargetKind : byte
 
     /// <summary>Omnichannel channel account.</summary>
     ChannelAccount = 4,
+
+    /// <summary>Chat message.</summary>
+    Message = 5,
 }

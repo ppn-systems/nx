@@ -67,4 +67,7 @@ public enum AuditAction : byte
 
     /// <summary>An administrator replaced the access token of a connected Facebook Page account.</summary>
     ChannelAccountTokenUpdated = 22,
+
+    /// <summary>A room moderator or administrator recalled another member's message.</summary>
+    ChatMessageRemovedByModerator = 23,
 }
