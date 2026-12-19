@@ -169,12 +169,15 @@ public sealed class ProtocolContractGuardTests
             Status = OpStatus.Ok,
             Failure = IdentityAuthFailure.None,
             SessionToken = "nxs_x",
-            OrganizationId = orgId,
-            MemberId = memberId,
-            DeviceSessionId = sessionId,
-            DisplayName = "Nguyen Van Dat",
-            RoleSlugs = ["owner"],
-            EffectivePermissions = ["a.b", "c.d"],
+            Principal = new SessionPrincipalWire
+            {
+                OrganizationId = orgId,
+                MemberId = memberId,
+                DeviceSessionId = sessionId,
+                DisplayName = "Nguyen Van Dat",
+                RoleSlugs = ["owner"],
+                EffectivePermissions = ["a.b", "c.d"],
+            },
             MustChangePassword = true,
             HomeNodeWebSocketUrl = "wss://h/ws/",
         };
@@ -182,14 +185,44 @@ public sealed class ProtocolContractGuardTests
         Assert.Equal(OpStatus.Ok, copy.Status);
         Assert.Equal(IdentityAuthFailure.None, copy.Failure);
         Assert.Equal("nxs_x", copy.SessionToken);
-        Assert.Equal(orgId, copy.OrganizationId);
-        Assert.Equal(memberId, copy.MemberId);
-        Assert.Equal(sessionId, copy.DeviceSessionId);
-        Assert.Equal("Nguyen Van Dat", copy.DisplayName);
-        Assert.Equal(["owner"], copy.RoleSlugs);
-        Assert.Equal(["a.b", "c.d"], copy.EffectivePermissions);
+        Assert.Equal(orgId, copy.Principal.OrganizationId);
+        Assert.Equal(memberId, copy.Principal.MemberId);
+        Assert.Equal(sessionId, copy.Principal.DeviceSessionId);
+        Assert.Equal("Nguyen Van Dat", copy.Principal.DisplayName);
+        Assert.Equal(["owner"], copy.Principal.RoleSlugs);
+        Assert.Equal(["a.b", "c.d"], copy.Principal.EffectivePermissions);
         Assert.True(copy.MustChangePassword);
         Assert.Equal("wss://h/ws/", copy.HomeNodeWebSocketUrl);
+    }
+
+    [Fact]
+    public void RoleGrants_RoundTrip_PreservesSlugAndExpiry()
+    {
+        Guid memberId = Guid.Parse("01930000-0000-7000-8000-000000000002");
+
+        using SetMemberRoles setRoles = new()
+        {
+            TargetMemberId = memberId,
+            RoleGrants = [RoleGrantWire.Permanent("auditor"), new RoleGrantWire { Slug = "support", ExpiresAtUnixMs = 1_798_000_000_000L }],
+        };
+        using SetMemberRoles setCopy = SetMemberRoles.Deserialize(setRoles.Serialize());
+        Assert.Equal(2, setCopy.RoleGrants.Length);
+        Assert.Equal("auditor", setCopy.RoleGrants[0].Slug);
+        Assert.Equal(0L, setCopy.RoleGrants[0].ExpiresAtUnixMs);
+        Assert.Equal("support", setCopy.RoleGrants[1].Slug);
+        Assert.Equal(1_798_000_000_000L, setCopy.RoleGrants[1].ExpiresAtUnixMs);
+
+        using ProvisionMember provision = new()
+        {
+            Email = "a@b.vn",
+            RoleGrants = [RoleGrantWire.Permanent("auditor"), new RoleGrantWire { Slug = "support", ExpiresAtUnixMs = 1_798_000_000_000L }],
+        };
+        using ProvisionMember provisionCopy = ProvisionMember.Deserialize(provision.Serialize());
+        Assert.Equal(2, provisionCopy.RoleGrants.Length);
+        Assert.Equal("auditor", provisionCopy.RoleGrants[0].Slug);
+        Assert.Equal(0L, provisionCopy.RoleGrants[0].ExpiresAtUnixMs);
+        Assert.Equal("support", provisionCopy.RoleGrants[1].Slug);
+        Assert.Equal(1_798_000_000_000L, provisionCopy.RoleGrants[1].ExpiresAtUnixMs);
     }
 
     [Fact]
@@ -210,17 +243,24 @@ public sealed class ProtocolContractGuardTests
             Status = OpStatus.Ok,
             Failure = IdentityAuthFailure.None,
             RotatedSessionToken = "nxs_new",
-            OrganizationId = orgId,
-            MemberId = memberId,
-            DeviceSessionId = sessionId,
-            DisplayName = "Nguyen Van Dat",
-            RoleSlugs = ["owner"],
-            EffectivePermissions = ["a.b", "c.d"],
+            Principal = new SessionPrincipalWire
+            {
+                OrganizationId = orgId,
+                MemberId = memberId,
+                DeviceSessionId = sessionId,
+                DisplayName = "Nguyen Van Dat",
+                RoleSlugs = ["owner"],
+                EffectivePermissions = ["a.b", "c.d"],
+            },
         };
         using AuthenticateSessionReply authReplyCopy = AuthenticateSessionReply.Deserialize(authReply.Serialize());
         Assert.Equal("nxs_new", authReplyCopy.RotatedSessionToken);
-        Assert.Equal(["owner"], authReplyCopy.RoleSlugs);
-        Assert.Equal(["a.b", "c.d"], authReplyCopy.EffectivePermissions);
+        Assert.Equal(orgId, authReplyCopy.Principal.OrganizationId);
+        Assert.Equal(memberId, authReplyCopy.Principal.MemberId);
+        Assert.Equal(sessionId, authReplyCopy.Principal.DeviceSessionId);
+        Assert.Equal("Nguyen Van Dat", authReplyCopy.Principal.DisplayName);
+        Assert.Equal(["owner"], authReplyCopy.Principal.RoleSlugs);
+        Assert.Equal(["a.b", "c.d"], authReplyCopy.Principal.EffectivePermissions);
 
         using SignOutSession signOut = new() { AllDevices = true };
         using SignOutSession signOutCopy = SignOutSession.Deserialize(signOut.Serialize());
@@ -258,7 +298,7 @@ public sealed class ProtocolContractGuardTests
         Assert.Equal("acme-vn", pwdSignInCopy.OrganizationSlug);
         Assert.Equal("an@acme.vn", pwdSignInCopy.Email);
 
-        using UpsertCustomRole upsertRole = new()
+        using UpsertOrganizationRole upsertRole = new()
         {
             Slug = "lead-agent",
             DisplayName = "Lead Agent",
@@ -266,7 +306,7 @@ public sealed class ProtocolContractGuardTests
             Permissions = ["chat.message.pin"],
             Inherits = ["omni-agent", "member"],
         };
-        using UpsertCustomRole upsertRoleCopy = UpsertCustomRole.Deserialize(upsertRole.Serialize());
+        using UpsertOrganizationRole upsertRoleCopy = UpsertOrganizationRole.Deserialize(upsertRole.Serialize());
         Assert.Equal(["omni-agent", "member"], upsertRoleCopy.Inherits);
 
         using ListOrganizationMembers listMembers = new();
@@ -293,12 +333,12 @@ public sealed class ProtocolContractGuardTests
         using SetMemberRoles setRoles = new()
         {
             TargetMemberId = memberId,
-            RoleSlugs = ["auditor"],
-            RoleExpiresAtUnixMs = [1_798_000_000_000L],
+            RoleGrants = [new RoleGrantWire { Slug = "auditor", ExpiresAtUnixMs = 1_798_000_000_000L }],
         };
         using SetMemberRoles setRolesCopy = SetMemberRoles.Deserialize(setRoles.Serialize());
-        Assert.Equal(["auditor"], setRolesCopy.RoleSlugs);
-        Assert.Equal([1_798_000_000_000L], setRolesCopy.RoleExpiresAtUnixMs);
+        RoleGrantWire setGrant = Assert.Single(setRolesCopy.RoleGrants);
+        Assert.Equal("auditor", setGrant.Slug);
+        Assert.Equal(1_798_000_000_000L, setGrant.ExpiresAtUnixMs);
 
         using GetMemberProfile getProfile = new() { TargetMemberId = memberId };
         using GetMemberProfile getProfileCopy = GetMemberProfile.Deserialize(getProfile.Serialize());

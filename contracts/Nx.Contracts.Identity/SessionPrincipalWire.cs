@@ -1,0 +1,42 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using Nalix.Abstractions.Serialization;
+
+namespace Nx.Contracts.Identity;
+
+/// <summary>
+/// Packable authenticated principal shared by the sign-in and session-resume replies.
+/// </summary>
+[GenerateFormatter]
+[SerializePackable(SerializeLayout.Explicit)]
+public sealed partial class SessionPrincipalWire
+{
+    /// <summary>Factory method required by Nalix <c>LiteSerializer.Fill</c>.</summary>
+    public static SessionPrincipalWire Create() => new();
+
+    /// <summary>Authenticated organization identifier.</summary>
+    [SerializeOrder(0)]
+    public Guid OrganizationId { get; set; }
+
+    /// <summary>Authenticated member identifier inside <see cref="OrganizationId"/>.</summary>
+    [SerializeOrder(1)]
+    public Guid MemberId { get; set; }
+
+    /// <summary>Authenticated device session identifier.</summary>
+    [SerializeOrder(2)]
+    public Guid DeviceSessionId { get; set; }
+
+    /// <summary>Member display name.</summary>
+    [SerializeOrder(3)]
+    public string DisplayName { get; set; } = string.Empty;
+
+    /// <summary>Assigned RBAC role slugs for this member (empty on failure).</summary>
+    [SerializeOrder(4)]
+    public string[] RoleSlugs { get; set; } = [];
+
+    /// <summary>Flattened effective RBAC permission nodes for UI gating (empty on failure).</summary>
+    [SerializeOrder(5)]
+    public string[] EffectivePermissions { get; set; } = [];
+}

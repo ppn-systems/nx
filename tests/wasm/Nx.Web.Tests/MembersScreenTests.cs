@@ -45,10 +45,33 @@ public sealed class MembersScreenTests
     }
 
     [Fact]
+    public async Task Provision_TickedRoles_SendsPermanentGrants()
+    {
+        IIdentitySocketClient client = Substitute.For<IIdentitySocketClient>();
+        RoleGrantWire[]? sent = null;
+        _ = client.ProvisionMemberAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Do<RoleGrantWire[]>(g => sent = g), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult((OpStatus.Forbidden, Guid.Empty)));
+        MembersScreen screen = new(() => client, static _ => true);
+        screen.OpenProvision();
+        screen.Draft.Email = "new@acme.vn";
+        screen.Draft.DisplayName = "New";
+        screen.Draft.InitialPassword = "Temp-Pass-1";
+        screen.Draft.RoleSlugs.Clear();
+        _ = screen.Draft.RoleSlugs.Add("member");
+        _ = screen.Draft.RoleSlugs.Add("auditor");
+
+        _ = await screen.SubmitProvisionAsync();
+
+        Assert.NotNull(sent);
+        Assert.Equal(["auditor", "member"], sent.Select(static g => g.Slug).Order(StringComparer.Ordinal));
+        Assert.All(sent, static g => Assert.Equal(0L, g.ExpiresAtUnixMs));
+    }
+
+    [Fact]
     public async Task Provision_Forbidden_ShowsErrorAndKeepsDialogOpen()
     {
         IIdentitySocketClient client = Substitute.For<IIdentitySocketClient>();
-        _ = client.ProvisionMemberAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<string[]>(), Arg.Any<long[]?>(), Arg.Any<CancellationToken>())
+        _ = client.ProvisionMemberAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<RoleGrantWire[]>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Forbidden, Guid.Empty)));
         MembersScreen screen = new(() => client, static _ => true);
         screen.OpenProvision();

@@ -15,28 +15,66 @@ namespace Nx.Socket.Tests;
 public sealed class SocketSessionIdentityTests
 {
     [Fact]
-    public void DeleteCustomRoleAsync_SendsSlugAndReturnsStatus()
+    public void DeleteOrganizationRoleAsync_SendsSlugAndReturnsStatus()
     {
-        // The request carries the slug on the DeleteCustomRole opcode ...
-        using DeleteCustomRole request = new();
-        SocketSession.PopulateDeleteCustomRole(request, "team-lead");
-        using DeleteCustomRole copy = DeleteCustomRole.Deserialize(request.Serialize());
+        // The request carries the slug on the DeleteOrganizationRole opcode ...
+        using DeleteOrganizationRole request = new();
+        SocketSession.PopulateDeleteOrganizationRole(request, "team-lead");
+        using DeleteOrganizationRole copy = DeleteOrganizationRole.Deserialize(request.Serialize());
 
-        Assert.Equal(IdentityOpCode.DeleteCustomRole, DeleteCustomRole.StaticOpCode);
+        Assert.Equal(IdentityOpCode.DeleteOrganizationRole, DeleteOrganizationRole.StaticOpCode);
         Assert.Equal("team-lead", copy.Slug);
 
         // ... a null slug is sent as empty (the server rejects it as Invalid) ...
-        using DeleteCustomRole empty = new();
-        SocketSession.PopulateDeleteCustomRole(empty, null);
+        using DeleteOrganizationRole empty = new();
+        SocketSession.PopulateDeleteOrganizationRole(empty, null);
         Assert.Equal(string.Empty, empty.Slug);
 
         // ... and the status of the shared mutation reply is what the caller receives.
         Type method = typeof(IIdentitySocketClient);
-        Assert.Equal(typeof(Task<OpStatus>), method.GetMethod(nameof(IIdentitySocketClient.DeleteCustomRoleAsync))!.ReturnType);
+        Assert.Equal(typeof(Task<OpStatus>), method.GetMethod(nameof(IIdentitySocketClient.DeleteOrganizationRoleAsync))!.ReturnType);
     }
 
     [Fact]
-    public async Task DeleteCustomRoleAsync_DisposedSession_Throws()
+    public void ReadPrincipal_CopiesAllSixFields_AndNullYieldsEmpty()
+    {
+        Guid org = Guid.NewGuid();
+        Guid member = Guid.NewGuid();
+        Guid device = Guid.NewGuid();
+        SessionPrincipalWire wire = new()
+        {
+            OrganizationId = org,
+            MemberId = member,
+            DeviceSessionId = device,
+            DisplayName = "An",
+            RoleSlugs = ["owner"],
+            EffectivePermissions = ["a.b"],
+        };
+
+        (Guid o, Guid m, Guid d, string name, string[] roles, string[] perms) = SocketSession.ReadPrincipal(wire);
+        Assert.Equal(org, o);
+        Assert.Equal(member, m);
+        Assert.Equal(device, d);
+        Assert.Equal("An", name);
+        Assert.Equal(["owner"], roles);
+        Assert.Equal(["a.b"], perms);
+
+        wire.RoleSlugs[0] = "changed";
+        wire.EffectivePermissions[0] = "changed";
+        Assert.Equal(["owner"], roles);
+        Assert.Equal(["a.b"], perms);
+
+        (Guid o2, Guid m2, Guid d2, string name2, string[] roles2, string[] perms2) = SocketSession.ReadPrincipal(null);
+        Assert.Equal(Guid.Empty, o2);
+        Assert.Equal(Guid.Empty, m2);
+        Assert.Equal(Guid.Empty, d2);
+        Assert.Equal(string.Empty, name2);
+        Assert.Empty(roles2);
+        Assert.Empty(perms2);
+    }
+
+    [Fact]
+    public async Task DeleteOrganizationRoleAsync_DisposedSession_Throws()
     {
         SocketSession session = new(new SocketSessionOptions
         {
@@ -45,7 +83,7 @@ public sealed class SocketSessionIdentityTests
         });
         await session.DisposeAsync().ConfigureAwait(true);
 
-        _ = await Assert.ThrowsAsync<ObjectDisposedException>(() => session.DeleteCustomRoleAsync("team-lead")).ConfigureAwait(true);
+        _ = await Assert.ThrowsAsync<ObjectDisposedException>(() => session.DeleteOrganizationRoleAsync("team-lead")).ConfigureAwait(true);
     }
 
     [Fact]

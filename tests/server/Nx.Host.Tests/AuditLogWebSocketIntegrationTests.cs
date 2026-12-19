@@ -121,7 +121,7 @@ public sealed class AuditLogWebSocketIntegrationTests : IAsyncLifetime
             Assert.Equal(OpStatus.Ok, signIn.Status);
 
             (OpStatus provStatus, Guid memberGuid) = await owner
-                .ProvisionMemberAsync("alice@audit.vn", "Alice", "Temp-Password-123!", mustChangePassword: false, roleSlugs: [SystemRoleCatalog.MemberSlug])
+                .ProvisionMemberAsync("alice@audit.vn", "Alice", "Temp-Password-123!", mustChangePassword: false, roleGrants: [RoleGrantWire.Permanent(SystemRoleCatalog.MemberSlug)])
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, provStatus);
 
@@ -155,7 +155,7 @@ public sealed class AuditLogWebSocketIntegrationTests : IAsyncLifetime
                 .SignInWithPasswordAsync("audit-org", "owner@audit.vn", "Owner-Password-123!", Guid.NewGuid(), "Desktop")
                 .ConfigureAwait(true);
             (OpStatus provStatus, _) = await owner
-                .ProvisionMemberAsync("bob@audit.vn", "Bob", "Temp-Password-123!", mustChangePassword: false, roleSlugs: [SystemRoleCatalog.MemberSlug])
+                .ProvisionMemberAsync("bob@audit.vn", "Bob", "Temp-Password-123!", mustChangePassword: false, roleGrants: [RoleGrantWire.Permanent(SystemRoleCatalog.MemberSlug)])
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, provStatus);
 

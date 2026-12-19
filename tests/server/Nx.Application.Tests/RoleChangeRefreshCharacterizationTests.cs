@@ -76,9 +76,9 @@ public sealed class RoleChangeRefreshCharacterizationTests
         RoleChangeHarness h = await RoleChangeHarness.CreateAsync(liveHolders: 3, withInheritor: false).ConfigureAwait(true);
         h.Counting.Reset();
 
-        UpsertCustomRoleOutcome outcome = await h.Rbac.UpsertCustomRoleAsync(
+        UpsertOrganizationRoleOutcome outcome = await h.Rbac.UpsertOrganizationRoleAsync(
             h.Owner,
-            new UpsertCustomRoleCommand
+            new UpsertOrganizationRoleCommand
             {
                 Slug = "brand-new",
                 DisplayName = "Brand new",
@@ -97,7 +97,7 @@ public sealed class RoleChangeRefreshCharacterizationTests
         DeleteScenario s = await DeleteScenario.CreateAsync().ConfigureAwait(true);
         Dictionary<MemberId, int> before = await s.Harness.EpochsAsync([.. s.OnlyTemp, .. s.TempAndOther]).ConfigureAwait(true);
 
-        OpStatus status = await s.Harness.Rbac.DeleteCustomRoleAsync(s.Harness.Owner, "temp").ConfigureAwait(true);
+        OpStatus status = await s.Harness.Rbac.DeleteOrganizationRoleAsync(s.Harness.Owner, "temp").ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, status);
         Assert.Equal(4, s.Harness.Realtime.Pushes.Count);
@@ -183,8 +183,8 @@ public sealed class RoleChangeRefreshCharacterizationTests
         public static async Task<DeleteScenario> CreateAsync()
         {
             RoleChangeHarness h = await RoleChangeHarness.CreateAsync(liveHolders: 1, withInheritor: false).ConfigureAwait(false);
-            _ = await h.Rbac.UpsertCustomRoleAsync(h.Owner, new UpsertCustomRoleCommand { Slug = "temp", DisplayName = "Temp", Priority = 30, Permissions = [Permissions.ChatMessagePost] }).ConfigureAwait(false);
-            _ = await h.Rbac.UpsertCustomRoleAsync(h.Owner, new UpsertCustomRoleCommand { Slug = "other", DisplayName = "Other", Priority = 20, Permissions = [Permissions.ChatMentionAll] }).ConfigureAwait(false);
+            _ = await h.Rbac.UpsertOrganizationRoleAsync(h.Owner, new UpsertOrganizationRoleCommand { Slug = "temp", DisplayName = "Temp", Priority = 30, Permissions = [Permissions.ChatMessagePost] }).ConfigureAwait(false);
+            _ = await h.Rbac.UpsertOrganizationRoleAsync(h.Owner, new UpsertOrganizationRoleCommand { Slug = "other", DisplayName = "Other", Priority = 20, Permissions = [Permissions.ChatMentionAll] }).ConfigureAwait(false);
             RoleId temp = await h.RoleIdAsync("temp").ConfigureAwait(false);
             RoleId other = await h.RoleIdAsync("other").ConfigureAwait(false);
 
@@ -430,7 +430,7 @@ internal sealed class RoleChangeHarness
             1UL,
             CancellationToken.None);
 
-        _ = await rbac.UpsertCustomRoleAsync(h.Owner, new UpsertCustomRoleCommand
+        _ = await rbac.UpsertOrganizationRoleAsync(h.Owner, new UpsertOrganizationRoleCommand
         {
             Slug = "support",
             DisplayName = "Support",
@@ -449,7 +449,7 @@ internal sealed class RoleChangeHarness
 
         if (withInheritor)
         {
-            _ = await rbac.UpsertCustomRoleAsync(h.Owner, new UpsertCustomRoleCommand
+            _ = await rbac.UpsertOrganizationRoleAsync(h.Owner, new UpsertOrganizationRoleCommand
             {
                 Slug = "support-lead",
                 DisplayName = "Support lead",
@@ -519,7 +519,7 @@ internal sealed class RoleChangeHarness
 
     public async Task EditSupportRoleAsync()
     {
-        UpsertCustomRoleOutcome outcome = await this.Rbac.UpsertCustomRoleAsync(this.Owner, new UpsertCustomRoleCommand
+        UpsertOrganizationRoleOutcome outcome = await this.Rbac.UpsertOrganizationRoleAsync(this.Owner, new UpsertOrganizationRoleCommand
         {
             Slug = "support",
             DisplayName = "Support",

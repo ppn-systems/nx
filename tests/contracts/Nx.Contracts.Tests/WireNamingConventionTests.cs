@@ -55,6 +55,30 @@ public sealed class WireNamingConventionTests
         Assert.True(offenders.Count == 0, "Removed members came back: " + string.Join(", ", offenders));
     }
 
+    [Fact]
+    public void RemovedIdentityParallelArrays_StayRemoved()
+    {
+        List<string> offenders = [];
+        Collect(offenders, "ProvisionMember", ["RoleSlugs", "RoleExpiresAtUnixMs"]);
+        Collect(offenders, "SetMemberRoles", ["RoleSlugs", "RoleExpiresAtUnixMs"]);
+        string[] principalFields = ["OrganizationId", "MemberId", "DeviceSessionId", "DisplayName", "RoleSlugs", "EffectivePermissions"];
+        Collect(offenders, "AuthenticateSessionReply", principalFields);
+        Collect(offenders, "SignInWithPasswordReply", principalFields);
+
+        foreach (string dll in Directory.GetFiles(AppContext.BaseDirectory, "Nx.Contracts.Identity.dll"))
+        {
+            foreach (Type type in Assembly.LoadFrom(dll).GetTypes())
+            {
+                if (type.Name.Contains("CustomRole", StringComparison.Ordinal))
+                {
+                    offenders.Add(type.FullName ?? type.Name);
+                }
+            }
+        }
+
+        Assert.True(offenders.Count == 0, "Removed Identity wire members came back: " + string.Join(", ", offenders));
+    }
+
     private static void Collect(List<string> offenders, string typeName, string[] forbidden)
     {
         Type type = PacketTypes(".C2S").Concat(PacketTypes(".S2C")).Single(t => t.Name == typeName);
