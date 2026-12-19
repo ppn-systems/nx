@@ -156,8 +156,9 @@ public sealed class RoomInvitationAcceptServiceTests
     [Fact]
     public async Task Accept_RealtimeGroupThrowsAfterCommit_PropagatesButInvitationAndMembershipArePersisted()
     {
-        InMemoryChatStore chat = new();
         DateTimeOffset now = new(2026, 12, 18, 3, 0, 0, TimeSpan.Zero);
+        FakeTimeProvider time = new(now);
+        InMemoryChatStore chat = new(time);
         chat.SeedRoom(
             new RoomRecord { OrganizationId = s_org, Id = s_room, Kind = RoomKind.PrivateChannel, Name = "r", MemberCount = 1, CreatedBy = s_inviter, CreatedAt = now },
             new RoomMemberRecord { OrganizationId = s_org, RoomId = s_room, MemberId = s_inviter, Role = RoomMemberRole.Owner, JoinedAt = now });
@@ -168,7 +169,7 @@ public sealed class RoomInvitationAcceptServiceTests
 
         IRealtimeGroupManager groups = Substitute.For<IRealtimeGroupManager>();
         _ = groups.AddMemberToRoomGroupAsync(default, default, default, default).ReturnsForAnyArgs(Task.FromException(new InvalidOperationException("group down")));
-        RoomInvitationService service = new(chat, chat, Fixture.ActiveDirectory(), groups, new RecordingNotifier(), new FakeTimeProvider(now));
+        RoomInvitationService service = new(chat, chat, Fixture.ActiveDirectory(), groups, new RecordingNotifier(), time);
 
         _ = await Assert.ThrowsAsync<InvalidOperationException>(
             () => service.RespondRoomInvitationAsync(Fixture.Ctx(), invitationId, accept: true)).ConfigureAwait(true);

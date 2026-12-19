@@ -182,9 +182,9 @@ public sealed class ChatReadVisibilityTests
     }
 
     [Fact]
-    public async Task InMemoryChatStore_DefaultCtor_StillWorksWithoutTimeProvider()
+    public async Task InMemoryChatStore_SystemClock_StillWorks()
     {
-        InMemoryChatStore store = new();
+        InMemoryChatStore store = new(TimeProvider.System);
         OrganizationId org = OrganizationId.NewVersion7();
         RoomId room = RoomId.NewVersion7();
         MemberId member = MemberId.NewVersion7();

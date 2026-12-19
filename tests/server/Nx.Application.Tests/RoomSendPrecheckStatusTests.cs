@@ -26,7 +26,7 @@ namespace Nx.Application.Tests;
 public sealed class RoomSendPrecheckStatusTests
 {
     private readonly InMemoryIdentityStore _identityStore = new();
-    private readonly InMemoryChatStore _chatStore = new();
+    private readonly InMemoryChatStore _chatStore;
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 17, 12, 0, 0, TimeSpan.Zero));
     private readonly ChatRoomService _service;
 
@@ -40,6 +40,7 @@ public sealed class RoomSendPrecheckStatusTests
 
     public RoomSendPrecheckStatusTests()
     {
+        _chatStore = new InMemoryChatStore(_time);
         _service = ChatRoomServiceComposer.Create(_chatStore, _identityStore, new NullRealtimePublisher(), _time);
         this.Seed(_org, _alice, OrganizationRole.Member, MemberStatus.Active);
         this.Seed(_org, _bob, OrganizationRole.Member, MemberStatus.Active);
