@@ -20,9 +20,9 @@ public sealed partial class ShowcaseWorkspaceSession
     /// <inheritdoc />
     public event Action<IReadOnlyList<ConversationLabelItem>>? OmnichannelLabelsChanged;
 
-    /// <inheritdoc />
-    /// <remarks>Never raised: the offline showcase has no inbound omnichannel traffic.</remarks>
+// The offline showcase has no inbound omnichannel traffic, so this event is never raised.
 #pragma warning disable CS0067
+    /// <inheritdoc />
     public event Action<ConversationRoomItem>? OmnichannelConversationChanged;
 #pragma warning restore CS0067
 
