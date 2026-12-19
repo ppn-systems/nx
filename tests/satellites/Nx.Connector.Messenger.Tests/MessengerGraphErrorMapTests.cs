@@ -1,0 +1,33 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using Nx.Connector.Messenger.Graph;
+using Xunit;
+
+namespace Nx.Connector.Messenger.Tests;
+
+public sealed class MessengerGraphErrorMapTests
+{
+    [Theory]
+    [InlineData(400, 190, 0, "auth_expired", "AuthExpired")]
+    [InlineData(400, 102, 0, "auth_expired", "AuthExpired")]
+    [InlineData(400, 10, 2018278, "window_closed", "Fail")]
+    [InlineData(400, 551, 0, "recipient_unavailable", "Fail")]
+    [InlineData(400, 100, 2018001, "recipient_not_found", "Fail")]
+    [InlineData(400, 4, 0, "rate_limited", "Retry")]
+    [InlineData(400, 17, 0, "rate_limited", "Retry")]
+    [InlineData(400, 32, 0, "rate_limited", "Retry")]
+    [InlineData(400, 613, 0, "rate_limited", "Retry")]
+    [InlineData(400, 200, 0, "permission_denied", "Fail")]
+    [InlineData(500, 0, 0, "graph_error_unknown", "Unknown")]
+    [InlineData(400, 2, 0, "graph_error_unknown", "Unknown")]
+    [InlineData(400, 1, 0, "graph_error_unknown", "Unknown")]
+    [InlineData(400, 9999, 0, "graph_error_unknown", "Unknown")]
+    public void Classify_MapsCodeToOutcome(int status, int code, int subcode, string reason, string outcome)
+    {
+        (string actualReason, GraphOutcome actualOutcome) = MessengerGraphErrorMap.Classify(status, code, subcode);
+
+        Assert.Equal(reason, actualReason);
+        Assert.Equal(outcome, actualOutcome.ToString());
+    }
+}
