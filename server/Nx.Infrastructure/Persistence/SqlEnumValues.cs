@@ -31,8 +31,6 @@ internal static class SqlEnumValues
 
     public const string MessageKindUser = "0";
 
-    public const string AuditActionPasswordSignInSucceeded = "6";
-
     public const string StorageObjectStatusPending = "1";
     public const string StorageObjectStatusCommitted = "2";
     public const string StorageObjectStatusRecalled = "4";
@@ -92,12 +90,7 @@ internal static class SqlEnumValues
     public const string DataSubjectRequestStatusCompleted = "3";
     public const string DataSubjectRequestStatusFailed = "4";
     public const string DataSubjectRequestStatusExpired = "5";
-    public const string DataSubjectRequestStatusBlocked = "6";
-
     public const string DataSubjectRequestKindExport = "1";
-    public const string DataSubjectRequestKindMemberErasure = "2";
-    public const string DataSubjectRequestKindContactErasure = "3";
-
     public const string StorageObjectPurposeDataExport = "6";
 
     public const string DataSubjectFailureCodeCancelled = "5";
