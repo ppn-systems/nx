@@ -32,7 +32,7 @@ public sealed class ZaloMediaGuardTests
             ["zadn.vn"],
             1024 * 1024,
             TimeSpan.FromSeconds(5),
-            MediaSniffer.SniffImageContentType,
+            MediaSniffer.SniffContentType,
             handler,
             (_, _) => Task.FromResult(new[] { IPAddress.Parse(address) }));
         return new ZaloMediaRehoster(downloader, this._blobs, Substitute.For<IMediaObjectStore>(), this._time, NullLogger.Instance);

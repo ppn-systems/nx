@@ -63,7 +63,7 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `NX_S3_REGION` | Variable | Required now | sidecar, connector-zalo, connector-messenger | R2: `auto` | `auto` |
 | `NX_S3_FORCE_PATH_STYLE` | Variable | Required now | sidecar, connector-zalo, connector-messenger | `true` cho SeaweedFS (self-host), `false`/`true` cho R2 theo endpoint | `true` |
 | `NX_S3_SSE` | Variable | Optional | connector-zalo, connector-messenger | Header mã hóa phía server khi connector ghi media (ví dụ `AES256`); bỏ trống nếu bucket đã mã hóa mặc định | `AES256` |
-| `NX_ZALO_MEDIA_MAX_BYTES` | Variable | Optional | connector-zalo | Giới hạn kích thước một file media tải về/gửi đi (mặc định 25 MB = 26214400) | `26214400` |
+| `NX_ZALO_MEDIA_MAX_BYTES` | Variable | Optional | connector-zalo | Giới hạn kích thước ảnh, voice, file và avatar tải về (mặc định 25 MB = 26214400, tối đa 52428800); video luôn bị giới hạn 50 MB; PDF gửi đi tối đa 25 MB | `26214400` |
 | `NX_MESSENGER_MEDIA_MAX_BYTES` | Variable | Optional | connector-messenger | Giới hạn kích thước một attachment Messenger tải về (mặc định và tối đa 25 MB = 26214400) | `26214400` |
 | `NX_MESSENGER_MEDIA_HOST_SUFFIXES` | Variable | Optional | connector-messenger | Hậu tố host CDN của Meta được phép tải attachment, phân tách bằng dấu phẩy (mặc định `fbcdn.net,fbsbx.com`) | `fbcdn.net,fbsbx.com` |
 | `NX_MESSENGER_MEDIA_TIMEOUT_SECONDS` | Variable | Optional | connector-messenger | Thời gian tối đa cho một lần tải attachment, 1-60 giây (mặc định 30) | `30` |
@@ -157,7 +157,7 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `NX_S3_REGION` | Variable | Required now | sidecar, connector-zalo, connector-messenger | R2: `auto` | `auto` |
 | `NX_S3_FORCE_PATH_STYLE` | Variable | Required now | sidecar, connector-zalo, connector-messenger | `true` cho SeaweedFS (self-host), `false`/`true` cho R2 theo endpoint | `true` |
 | `NX_S3_SSE` | Variable | Optional | connector-zalo, connector-messenger | Header mã hóa phía server khi connector ghi media (ví dụ `AES256`); bỏ trống nếu bucket đã mã hóa mặc định | `AES256` |
-| `NX_ZALO_MEDIA_MAX_BYTES` | Variable | Optional | connector-zalo | Giới hạn kích thước một file media tải về/gửi đi (mặc định 25 MB = 26214400) | `26214400` |
+| `NX_ZALO_MEDIA_MAX_BYTES` | Variable | Optional | connector-zalo | Giới hạn kích thước ảnh, voice, file và avatar tải về (mặc định 25 MB = 26214400, tối đa 52428800); video luôn bị giới hạn 50 MB; PDF gửi đi tối đa 25 MB | `26214400` |
 | `NX_ZALO_MEDIA_HOST_SUFFIXES` | Variable | Optional | connector-zalo | Danh sách hậu tố host CDN Zalo được phép tải media, phân tách bằng dấu phẩy (mặc định `zadn.vn,zdn.vn,zalo.me,zaloapp.com`) | `zadn.vn,zdn.vn,zalo.me,zaloapp.com` |
 | `NX_SELF_HOST_STORAGE` | Variable | Optional | deploy/remote-deploy.sh | `true` để bật compose profile `self-host-storage` (SeaweedFS); bỏ trống với R2 | `true` |
 | `NX_OMNICHANNEL_CONNECTORS` | Variable | Optional | deploy/remote-deploy.sh | Connector cần chạy, phân tách bằng dấu phẩy: `zalo`, `messenger`; bỏ trống = không chạy connector nào; bỏ một connector khỏi danh sách (hoặc để trống) thì container của nó bị dừng và xóa ở lần deploy kế tiếp (dòng inbox/outbox trong PostgreSQL được giữ) | `messenger` |

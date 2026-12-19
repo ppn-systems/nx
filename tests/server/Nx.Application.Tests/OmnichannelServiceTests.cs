@@ -419,7 +419,7 @@ public sealed class OmnichannelServiceTests
         OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
         RequestContext agent = Ctx(s_agent, Permissions.OmnichannelConversationHandle);
         StorageObjectId foreign = this.SeedMedia(s_orgB, StorageObjectPurpose.OmniMedia, "image/png");
-        StorageObjectId notImage = this.SeedMedia(s_orgA, StorageObjectPurpose.ChatAttachment, "application/pdf");
+        StorageObjectId notImage = this.SeedMedia(s_orgA, StorageObjectPurpose.ChatAttachment, "text/html");
         StorageObjectId roomScoped = this.SeedMedia(s_orgA, StorageObjectPurpose.ChatAttachment, "image/png", RoomId.NewVersion7());
         StorageObjectId pending = this.SeedMedia(s_orgA, StorageObjectPurpose.OmniMedia, "image/png", status: StorageObjectStatus.Pending);
 
@@ -431,6 +431,38 @@ public sealed class OmnichannelServiceTests
         ];
 
         Assert.All(statuses, static status => Assert.Equal(OpStatus.Invalid, status));
+        Assert.Empty(_store.OutboundJobs);
+        Assert.Empty(_realtime.Messages);
+    }
+
+    [Fact]
+    public async Task SendChannelMessage_PdfAttachmentOfTheCaller_IsAccepted()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        RequestContext agent = Ctx(s_agent, Permissions.OmnichannelConversationHandle);
+        StorageObjectId media = this.SeedMedia(s_orgA, StorageObjectPurpose.ChatAttachment, "application/pdf");
+
+        AppendMessageResult result = await service
+            .SendChannelMessageAsync(agent, new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), string.Empty, media.Value))
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, result.Status);
+        (_, ChannelMessageRecord published) = Assert.Single(_realtime.Messages);
+        Assert.Equal("application/pdf", published.AttachmentContentType);
+    }
+
+    [Fact]
+    public async Task SendChannelMessage_VideoAttachment_ReturnsInvalid()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        RequestContext agent = Ctx(s_agent, Permissions.OmnichannelConversationHandle);
+        StorageObjectId media = this.SeedMedia(s_orgA, StorageObjectPurpose.ChatAttachment, "video/mp4");
+
+        AppendMessageResult result = await service
+            .SendChannelMessageAsync(agent, new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), "hi", media.Value))
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Invalid, result.Status);
         Assert.Empty(_store.OutboundJobs);
         Assert.Empty(_realtime.Messages);
     }

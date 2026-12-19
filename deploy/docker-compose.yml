@@ -214,6 +214,7 @@ services:
   connector-zalo:
     <<: *satellite
     profiles: ["omnichannel", "connector-zalo"]
+    mem_limit: 512m # one buffered 50 MiB video peaks near 150 MiB plus the AOT runtime
     image: ghcr.io/ppn-systems/nx-connector-zalo:${NX_IMAGE_TAG:?}
     depends_on:
       postgres:
