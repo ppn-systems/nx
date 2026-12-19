@@ -1,0 +1,313 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Abstractions.Context;
+using Nx.Abstractions.Identity;
+using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.DataSubjects;
+using Nx.Abstractions.Persistence.Identity;
+using Nx.Abstractions.Storage;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
+using Nx.Contracts.Storage;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
+using Nx.Domain.Storage;
+
+namespace Nx.Application.Identity;
+
+/// <summary>
+/// PDP data-subject requests created by organization administrators: member export, member erasure and customer-contact erasure.
+/// Rows and audit detail hold ids, enums and integers only; the typed erasure confirmation is compared and discarded.
+/// </summary>
+public sealed class DataSubjectService : IDataSubjectService
+{
+    private readonly IDataSubjectStore _store;
+    private readonly IMemberDirectoryReader _memberDirectory;
+    private readonly IMemberPermissionResolver _permissionResolver;
+    private readonly IStorageObjectStore _objectStore;
+    private readonly IStoredObjectWriter _objectWriter;
+    private readonly IIdentityAuditWriter _auditWriter;
+    private readonly TimeProvider _timeProvider;
+    private readonly DataSubjectSettings _settings;
+
+    /// <summary>Initializes a new <see cref="DataSubjectService"/>.</summary>
+    public DataSubjectService(
+        IDataSubjectStore store,
+        IMemberDirectoryReader memberDirectory,
+        IMemberPermissionResolver permissionResolver,
+        IStorageObjectStore objectStore,
+        IStoredObjectWriter objectWriter,
+        IIdentityAuditWriter auditWriter,
+        TimeProvider timeProvider,
+        DataSubjectSettings? settings = null)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(memberDirectory);
+        ArgumentNullException.ThrowIfNull(permissionResolver);
+        ArgumentNullException.ThrowIfNull(objectStore);
+        ArgumentNullException.ThrowIfNull(objectWriter);
+        ArgumentNullException.ThrowIfNull(auditWriter);
+        ArgumentNullException.ThrowIfNull(timeProvider);
+
+        _store = store;
+        _memberDirectory = memberDirectory;
+        _permissionResolver = permissionResolver;
+        _objectStore = objectStore;
+        _objectWriter = objectWriter;
+        _auditWriter = auditWriter;
+        _timeProvider = timeProvider;
+        _settings = settings ?? new DataSubjectSettings();
+    }
+
+    /// <inheritdoc />
+    public async Task<(OpStatus Status, Guid RequestId)> CreateAsync(
+        RequestContext context,
+        DataSubjectRequestKind kind,
+        Guid targetMemberId,
+        Guid targetContactId,
+        string confirmation,
+        CancellationToken ct = default)
+    {
+        if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
+        {
+            return (OpStatus.Unauthorized, Guid.Empty);
+        }
+
+        if (kind is not (DataSubjectRequestKind.Export or DataSubjectRequestKind.MemberErasure or DataSubjectRequestKind.ContactErasure))
+        {
+            return (OpStatus.Invalid, Guid.Empty);
+        }
+
+        string requiredPermission = kind == DataSubjectRequestKind.Export ? Permissions.ComplianceExport : Permissions.ComplianceErase;
+        if (!context.Permissions.HasPermission(requiredPermission))
+        {
+            return (OpStatus.Forbidden, Guid.Empty);
+        }
+
+        bool isContact = kind == DataSubjectRequestKind.ContactErasure;
+        if ((isContact && targetContactId == Guid.Empty) || (!isContact && targetMemberId == Guid.Empty))
+        {
+            return (OpStatus.NotFound, Guid.Empty);
+        }
+
+        DateTimeOffset now = _timeProvider.GetUtcNow();
+        MemberRecord? member = null;
+        if (!isContact)
+        {
+            member = await _memberDirectory
+                .GetMemberAsync(context.OrganizationId, new MemberId(targetMemberId), ct)
+                .ConfigureAwait(false);
+            if (member is null)
+            {
+                return (OpStatus.NotFound, Guid.Empty);
+            }
+        }
+
+        DataSubjectSubjectState state = isContact
+            ? await _store.GetContactStateAsync(context.OrganizationId, targetContactId, ct).ConfigureAwait(false)
+            : await _store.GetMemberStateAsync(context.OrganizationId, member!.Id, now, ct).ConfigureAwait(false);
+        if (!state.Exists)
+        {
+            return (OpStatus.NotFound, Guid.Empty);
+        }
+
+        if (state.Erased)
+        {
+            return (OpStatus.Conflict, Guid.Empty);
+        }
+
+        if (kind == DataSubjectRequestKind.MemberErasure)
+        {
+            OpStatus guard = await this.GuardMemberErasureAsync(context, member!, state, confirmation, ct).ConfigureAwait(false);
+            if (guard != OpStatus.Ok)
+            {
+                return (guard, Guid.Empty);
+            }
+        }
+
+        bool blocked = kind != DataSubjectRequestKind.Export
+            && await _store.IsOrganizationOnLegalHoldAsync(context.OrganizationId, ct).ConfigureAwait(false);
+
+        Guid requestId = Guid.CreateVersion7();
+        AuditAction auditAction = blocked
+            ? AuditAction.DataSubjectRequestBlocked
+            : kind == DataSubjectRequestKind.Export ? AuditAction.DataSubjectExportRequested : AuditAction.DataSubjectErasureRequested;
+        // Ids and the integer kind only: who asked, which subject, which request. The completion row (MemberErased or ContactErased)
+        // is written by the worker; this one records the request itself, in the same transaction as the queue insert.
+        AuditLogEntry audit = AuditLogEntry.Create(
+            context.OrganizationId,
+            context.MemberId,
+            auditAction,
+            now,
+            targetMemberId: isContact ? null : new MemberId(targetMemberId),
+            detailJson: auditAction == AuditAction.DataSubjectErasureRequested
+                ? AuditDetail.DataSubjectErasureRequest((int)kind, requestId)
+                : AuditDetail.DataSubjectKind((int)kind),
+            targetKind: auditAction == AuditAction.DataSubjectErasureRequested && isContact ? AuditTargetKind.OmniContact : AuditTargetKind.DataSubjectRequest,
+            targetId: auditAction == AuditAction.DataSubjectErasureRequested && isContact ? targetContactId : requestId);
+
+        DataSubjectRequest row = new()
+        {
+            OrganizationId = context.OrganizationId,
+            Id = requestId,
+            Kind = kind,
+            SubjectMemberId = isContact ? null : new MemberId(targetMemberId),
+            SubjectContactId = isContact ? targetContactId : null,
+            Status = blocked ? DataSubjectRequestStatus.Blocked : DataSubjectRequestStatus.Queued,
+            RequestedBy = context.MemberId,
+            RequestedAt = now,
+            DueAt = now.AddDays(_settings.DueDays),
+            NextAttemptAt = now,
+        };
+
+        (Guid id, _) = await _store.InsertAsync(row, audit, ct).ConfigureAwait(false);
+        if (blocked)
+        {
+            return (OpStatus.Conflict, id);
+        }
+
+        return id == Guid.Empty ? (OpStatus.Fault, Guid.Empty) : (OpStatus.Ok, id);
+    }
+
+    /// <inheritdoc />
+    public async Task<(OpStatus Status, IReadOnlyList<DataSubjectRequestView> Items)> ListAsync(
+        RequestContext context,
+        int limit,
+        Guid beforeRequestId,
+        CancellationToken ct = default)
+    {
+        if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
+        {
+            return (OpStatus.Unauthorized, []);
+        }
+
+        if (!context.Permissions.HasPermission(Permissions.ComplianceExport)
+            && !context.Permissions.HasPermission(Permissions.ComplianceErase))
+        {
+            return (OpStatus.Forbidden, []);
+        }
+
+        int clamped = Math.Clamp(limit, 1, DataSubjectPolicy.MaxListLimit);
+        IReadOnlyList<DataSubjectRequest> rows = await _store
+            .ListAsync(context.OrganizationId, clamped, beforeRequestId, ct)
+            .ConfigureAwait(false);
+
+        DateTimeOffset now = _timeProvider.GetUtcNow();
+        List<DataSubjectRequestView> items = new(rows.Count);
+        for (int i = 0; i < rows.Count; i++)
+        {
+            DataSubjectRequest r = rows[i];
+            bool overdue = r.DueAt < now && r.Status is DataSubjectRequestStatus.Queued or DataSubjectRequestStatus.Running;
+            items.Add(new DataSubjectRequestView(r, overdue));
+        }
+
+        return (OpStatus.Ok, items);
+    }
+
+    /// <inheritdoc />
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "A failed audit write must fail closed without surfacing details.")]
+    public async Task<(OpStatus Status, string Url, DateTimeOffset ExpiresAt, string FileName)> GetExportDownloadAsync(
+        RequestContext context,
+        Guid requestId,
+        CancellationToken ct = default)
+    {
+        static (OpStatus Status, string Url, DateTimeOffset ExpiresAt, string FileName) none(OpStatus status)
+            => (status, string.Empty, default, string.Empty);
+
+        if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
+        {
+            return none(OpStatus.Unauthorized);
+        }
+
+        if (!context.Permissions.HasPermission(Permissions.ComplianceExport))
+        {
+            return none(OpStatus.Forbidden);
+        }
+
+        DataSubjectRequest? request = requestId == Guid.Empty
+            ? null
+            : await _store.GetAsync(context.OrganizationId, requestId, ct).ConfigureAwait(false);
+        DateTimeOffset now = _timeProvider.GetUtcNow();
+        if (request is null
+            || request.Kind != DataSubjectRequestKind.Export
+            || request.RequestedBy != context.MemberId
+            || request.Status != DataSubjectRequestStatus.Completed
+            || request.ResultObjectId is not { } objectId
+            || request.ExpiresAt is not { } expiresAt
+            || expiresAt <= now)
+        {
+            return none(OpStatus.NotFound);
+        }
+
+        StorageObjectRecord? record = await _objectStore.GetObjectAsync(context.OrganizationId, objectId, ct).ConfigureAwait(false);
+        if (record is null || record.Purpose != StorageObjectPurpose.DataExport || record.Status != StorageObjectStatus.Committed)
+        {
+            return none(OpStatus.NotFound);
+        }
+
+        string? url = await _objectWriter
+            .PresignDownloadAsync(context.OrganizationId, record.Id, record.ObjectKey, record.ContentType, record.SizeBytes, ct)
+            .ConfigureAwait(false);
+        if (string.IsNullOrEmpty(url))
+        {
+            return none(OpStatus.Unavailable);
+        }
+
+        // Fail closed: the download is audited before the URL (a bearer credential) leaves the service.
+        try
+        {
+            AuditLogEntry audit = AuditLogEntry.Create(
+                context.OrganizationId,
+                context.MemberId,
+                AuditAction.DataSubjectExportDownloaded,
+                now,
+                targetMemberId: request.SubjectMemberId,
+                detailJson: AuditDetail.DataSubjectKind((int)request.Kind),
+                targetKind: AuditTargetKind.DataSubjectRequest,
+                targetId: request.Id);
+            await _auditWriter.AppendAsync(context.OrganizationId, audit, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+        {
+            return none(OpStatus.Unavailable);
+        }
+
+        DateTimeOffset urlExpires = now.Add(StorageDomainPolicy.TicketLifetime);
+        string fileName = string.Create(CultureInfo.InvariantCulture, $"member-export-{request.Id:N}.zip");
+        return (OpStatus.Ok, url, urlExpires, fileName);
+    }
+
+    private async Task<OpStatus> GuardMemberErasureAsync(
+        RequestContext context,
+        MemberRecord target,
+        DataSubjectSubjectState state,
+        string confirmation,
+        CancellationToken ct)
+    {
+        if (target.Id == context.MemberId || state.IsLastActiveOwner)
+        {
+            return OpStatus.Conflict;
+        }
+
+        EffectivePermissionSet targetPermissions = await _permissionResolver
+            .ResolveEffectivePermissionsAsync(target, ct)
+            .ConfigureAwait(false);
+        if (!RoleAuthorizationPolicy.HasStrictPriorityAuthority(context.Permissions, targetPermissions.MaxPriority))
+        {
+            return OpStatus.Forbidden;
+        }
+
+        string expected = !string.IsNullOrWhiteSpace(target.EmailNormalized) ? target.EmailNormalized : target.DisplayName;
+        return !string.IsNullOrWhiteSpace(confirmation)
+            && string.Equals(confirmation.Trim(), expected, StringComparison.OrdinalIgnoreCase)
+            ? OpStatus.Ok
+            : OpStatus.Invalid;
+    }
+}

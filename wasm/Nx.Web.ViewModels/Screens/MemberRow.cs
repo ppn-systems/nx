@@ -19,6 +19,14 @@ public sealed record MemberRow(
     long LastSeenAtUnixMs,
     int ActiveSessionCount)
 {
+    /// <summary>
+    /// Gets a value indicating whether this member's personal data was erased: erasure leaves a disabled account with
+    /// an empty name and no e-mail, which no normal account has.
+    /// </summary>
+    public bool IsErased => this.Status == MemberStatus.Disabled
+        && string.IsNullOrEmpty(this.DisplayName)
+        && string.IsNullOrEmpty(this.Email);
+
     /// <summary>Gets the localization key of the status cell, or null for a basic row.</summary>
     public string? StatusKey => this.Status switch
     {

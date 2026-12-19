@@ -77,6 +77,9 @@ internal sealed class HostOptions
     /// <summary>Retention purge worker settings (<c>NX_RETENTION_*</c>).</summary>
     public RetentionOptions Retention { get; init; } = new();
 
+    /// <summary>PDP data-subject request settings (<c>NX_DSR_*</c>).</summary>
+    public DataSubjectOptions DataSubjects { get; init; } = new();
+
     public static HostOptions FromEnvironment()
     {
         ushort port = 57300;
@@ -133,6 +136,7 @@ internal sealed class HostOptions
             WebSocketAllowedOrigins = ParseAllowedOrigins(Environment.GetEnvironmentVariable(AllowedOriginsVariable)),
             ClientAddress = ClientAddressOptions.Parse(ReadOptional(ClientAddressOptions.TrustedProxiesVariable), ReadOptional(ClientAddressOptions.HeaderVariable)),
             Retention = RetentionOptions.FromEnvironment(),
+            DataSubjects = DataSubjectOptions.FromEnvironment(),
             ResumeMaxConcurrent = ResumeAdmissionSizing.ParseOverride(ReadOptional(ResumeAdmissionSizing.OverrideVariable)),
             Throttling = ThrottlingOptions.Parse(ReadOptional(ThrottlingOptions.MaxConnectionsPerIpVariable), ReadOptional(ThrottlingOptions.ConnectAttemptsVariable), ReadOptional(ThrottlingOptions.RateLimitCapacityVariable), ReadOptional(ThrottlingOptions.RateLimitRefillVariable), ReadOptional(ThrottlingOptions.RateLimitAggregateMultiplierVariable)),
         };

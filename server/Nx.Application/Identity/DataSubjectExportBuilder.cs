@@ -1,0 +1,417 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.IO.Compression;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Abstractions.Persistence.DataSubjects;
+using Nx.Domain.Identity;
+
+namespace Nx.Application.Identity;
+
+/// <summary>Outcome of a successful export build.</summary>
+public readonly record struct DataSubjectExportResult(long MessageCount, long SizeBytes);
+
+/// <summary>Raised when the generated export would exceed the configured cap; no partial export is ever delivered.</summary>
+public sealed class DataSubjectExportTooLargeException : Exception
+{
+    /// <summary>Initializes a new <see cref="DataSubjectExportTooLargeException"/>.</summary>
+    public DataSubjectExportTooLargeException()
+        : base("The data-subject export exceeds the configured size cap.")
+    {
+    }
+}
+
+/// <summary>
+/// Builds <c>member-export-&lt;requestId&gt;.zip</c>: JSON files (manifest, profile, memberships, messages, attachment metadata,
+/// audit events, privacy acknowledgements, sessions). Never writes the password hash, token hashes or file bytes.
+/// </summary>
+public sealed class DataSubjectExportBuilder
+{
+    /// <summary>Maximum message objects per <c>messages-NNNN.json</c> file.</summary>
+    public const int MessagesPerFile = 5000;
+
+    private const int ReadBatch = 2000;
+
+    private readonly IDataSubjectStore _store;
+    private readonly TimeProvider _timeProvider;
+
+    /// <summary>Initializes a new <see cref="DataSubjectExportBuilder"/>.</summary>
+    public DataSubjectExportBuilder(IDataSubjectStore store, TimeProvider timeProvider)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(timeProvider);
+        _store = store;
+        _timeProvider = timeProvider;
+    }
+
+    /// <summary>Writes the export zip for <paramref name="request"/> into <paramref name="destination"/> (seekable, left open).</summary>
+    /// <exception cref="DataSubjectExportTooLargeException">The archive exceeded <paramref name="maxBytes"/>.</exception>
+    public async Task<DataSubjectExportResult> BuildAsync(DataSubjectRequest request, Stream destination, long maxBytes, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(destination);
+        if (request.SubjectMemberId is not { } member)
+        {
+            throw new ArgumentException("An export request needs a subject member.", nameof(request));
+        }
+
+        Nx.Domain.Identifiers.OrganizationId org = request.OrganizationId;
+        long messageCount = 0;
+        int messageFiles = 0;
+
+        ZipArchive zip = new(destination, ZipArchiveMode.Create, leaveOpen: true);
+        await using (zip.ConfigureAwait(false))
+        {
+            DataSubjectExportProfile? profile = await _store.GetExportProfileAsync(org, member, ct).ConfigureAwait(false);
+            await WriteEntryAsync(zip, "profile.json", w => WriteProfile(w, profile), ct).ConfigureAwait(false);
+            this.CheckSize(destination, maxBytes);
+
+            IReadOnlyList<DataSubjectExportMembership> memberships = await _store.ListExportMembershipsAsync(org, member, ct).ConfigureAwait(false);
+            await WriteEntryAsync(zip, "memberships.json", w => WriteMemberships(w, memberships), ct).ConfigureAwait(false);
+
+            // Messages: keyset paging, files of at most MessagesPerFile objects.
+            DateTimeOffset afterCreatedAt = DateTimeOffset.MinValue;
+            Guid afterId = Guid.Empty;
+            ZipArchiveEntry? entry = null;
+            Stream? entryStream = null;
+            Utf8JsonWriter? writer = null;
+            int inFile = 0;
+            try
+            {
+                while (true)
+                {
+                    IReadOnlyList<DataSubjectExportMessage> batch = await _store
+                        .ListExportMessagesAsync(org, member, afterCreatedAt, afterId, ReadBatch, ct)
+                        .ConfigureAwait(false);
+                    for (int i = 0; i < batch.Count; i++)
+                    {
+                        if (writer is null)
+                        {
+                            messageFiles++;
+                            entry = zip.CreateEntry(string.Create(CultureInfo.InvariantCulture, $"messages-{messageFiles:D4}.json"), CompressionLevel.Optimal);
+                            entryStream = await entry.OpenAsync(ct).ConfigureAwait(false);
+#pragma warning disable CA2000 // Disposed by CloseArrayAsync, or by the finally block when the loop faults.
+                            writer = new Utf8JsonWriter(entryStream);
+#pragma warning restore CA2000
+                            writer.WriteStartArray();
+                            inFile = 0;
+                        }
+
+                        WriteMessage(writer, batch[i]);
+                        inFile++;
+                        messageCount++;
+                        if (inFile >= MessagesPerFile)
+                        {
+                            await CloseArrayAsync(writer, entryStream!).ConfigureAwait(false);
+                            writer = null;
+                            entryStream = null;
+                            this.CheckSize(destination, maxBytes);
+                        }
+                    }
+
+                    if (batch.Count < ReadBatch)
+                    {
+                        break;
+                    }
+
+                    afterCreatedAt = batch[^1].CreatedAt;
+                    afterId = batch[^1].MessageId;
+                    ct.ThrowIfCancellationRequested();
+                }
+
+                if (writer is not null)
+                {
+                    await CloseArrayAsync(writer, entryStream!).ConfigureAwait(false);
+                    writer = null;
+                    entryStream = null;
+                    this.CheckSize(destination, maxBytes);
+                }
+            }
+            finally
+            {
+                if (writer is not null)
+                {
+                    await writer.DisposeAsync().ConfigureAwait(false);
+                }
+
+                if (entryStream is not null)
+                {
+                    await entryStream.DisposeAsync().ConfigureAwait(false);
+                }
+            }
+
+            if (messageFiles == 0)
+            {
+                messageFiles = 1;
+                await WriteEntryAsync(zip, "messages-0001.json", static w => { w.WriteStartArray(); w.WriteEndArray(); }, ct).ConfigureAwait(false);
+            }
+
+            IReadOnlyList<DataSubjectExportAttachment> attachments = await _store.ListExportAttachmentsAsync(org, member, ct).ConfigureAwait(false);
+            await WriteEntryAsync(zip, "attachments.json", w => WriteAttachments(w, attachments), ct).ConfigureAwait(false);
+
+            IReadOnlyList<DataSubjectExportAuditEvent> audit = await _store.ListExportAuditEventsAsync(org, member, ct).ConfigureAwait(false);
+            await WriteEntryAsync(zip, "audit-events.json", w => WriteAudit(w, audit), ct).ConfigureAwait(false);
+
+            IReadOnlyList<DataSubjectExportAck> acks = await _store.ListExportAcknowledgementsAsync(org, member, ct).ConfigureAwait(false);
+            await WriteEntryAsync(zip, "privacy-acknowledgements.json", w => WriteAcks(w, acks), ct).ConfigureAwait(false);
+
+            IReadOnlyList<DataSubjectExportSession> sessions = await _store.ListExportSessionsAsync(org, member, ct).ConfigureAwait(false);
+            await WriteEntryAsync(zip, "sessions.json", w => WriteSessions(w, sessions), ct).ConfigureAwait(false);
+
+            DateTimeOffset generatedAt = _timeProvider.GetUtcNow();
+            int fileCount = messageFiles;
+            long totalMessages = messageCount;
+            await WriteEntryAsync(
+                zip,
+                "manifest.json",
+                w =>
+                {
+                    w.WriteStartObject();
+                    w.WriteNumber("schemaVersion", 1);
+                    w.WriteString("requestId", request.Id.ToString("N", CultureInfo.InvariantCulture));
+                    w.WriteString("memberId", member.Value.ToString("N", CultureInfo.InvariantCulture));
+                    w.WriteString("generatedAt", Iso(generatedAt));
+                    w.WriteStartObject("sections");
+                    WriteSection(w, "profile", profile is null ? 0 : 1, null);
+                    WriteSection(w, "memberships", memberships.Count, null);
+                    WriteSection(w, "messages", totalMessages, fileCount);
+                    WriteSection(w, "attachments", attachments.Count, null);
+                    WriteSection(w, "auditEvents", audit.Count, null);
+                    WriteSection(w, "privacyAcknowledgements", acks.Count, null);
+                    WriteSection(w, "sessions", sessions.Count, null);
+                    w.WriteEndObject();
+                    w.WriteEndObject();
+                },
+                ct).ConfigureAwait(false);
+        }
+
+        this.CheckSize(destination, maxBytes);
+        return new DataSubjectExportResult(messageCount, destination.Length);
+    }
+
+    private static string Iso(DateTimeOffset value)
+        => value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.FFFFFFF'Z'", CultureInfo.InvariantCulture);
+
+    private void CheckSize(Stream destination, long maxBytes)
+    {
+        if (destination.CanSeek && destination.Length > maxBytes)
+        {
+            throw new DataSubjectExportTooLargeException();
+        }
+    }
+
+    private static async Task CloseArrayAsync(Utf8JsonWriter writer, Stream entryStream)
+    {
+        writer.WriteEndArray();
+        await writer.FlushAsync().ConfigureAwait(false);
+        await writer.DisposeAsync().ConfigureAwait(false);
+        await entryStream.DisposeAsync().ConfigureAwait(false);
+    }
+
+    private static async Task WriteEntryAsync(ZipArchive zip, string name, Action<Utf8JsonWriter> write, CancellationToken ct)
+    {
+        ZipArchiveEntry entry = zip.CreateEntry(name, CompressionLevel.Optimal);
+        Stream stream = await entry.OpenAsync(ct).ConfigureAwait(false);
+        await using (stream.ConfigureAwait(false))
+        {
+            Utf8JsonWriter writer = new(stream);
+            await using (writer.ConfigureAwait(false))
+            {
+                write(writer);
+                await writer.FlushAsync(ct).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private static void WriteSection(Utf8JsonWriter w, string name, long count, int? files)
+    {
+        w.WriteStartObject(name);
+        w.WriteNumber("count", count);
+        if (files is { } f)
+        {
+            w.WriteNumber("files", f);
+        }
+
+        w.WriteBoolean("complete", true);
+        w.WriteEndObject();
+    }
+
+    private static void WriteNullableGuid(Utf8JsonWriter w, string name, Guid? value)
+    {
+        if (value is { } g)
+        {
+            w.WriteString(name, g);
+        }
+        else
+        {
+            w.WriteNull(name);
+        }
+    }
+
+    private static void WriteNullableDate(Utf8JsonWriter w, string name, DateTimeOffset? value)
+    {
+        if (value is { } d)
+        {
+            w.WriteString(name, Iso(d));
+        }
+        else
+        {
+            w.WriteNull(name);
+        }
+    }
+
+    private static void WriteProfile(Utf8JsonWriter w, DataSubjectExportProfile? p)
+    {
+        w.WriteStartObject();
+        if (p is not null)
+        {
+            w.WriteString("memberId", p.MemberId);
+            w.WriteString("displayName", p.DisplayName);
+            w.WriteString("email", p.Email);
+            w.WriteString("phoneNumber", p.PhoneNumber);
+            w.WriteString("bio", p.Bio);
+            w.WriteNumber("gender", p.Gender);
+            w.WriteNumber("birthDay", p.BirthDay);
+            w.WriteNumber("birthMonth", p.BirthMonth);
+            w.WriteNumber("birthYear", p.BirthYear);
+            w.WriteNumber("status", p.Status);
+            w.WriteStartArray("roles");
+            for (int i = 0; i < p.RoleSlugs.Count; i++)
+            {
+                w.WriteStringValue(p.RoleSlugs[i]);
+            }
+
+            w.WriteEndArray();
+            w.WriteString("createdAt", Iso(p.CreatedAt));
+            WriteNullableDate(w, "lastSeenAt", p.LastSeenAt);
+            WriteNullableGuid(w, "avatarObjectId", p.AvatarObjectId);
+            WriteNullableGuid(w, "coverObjectId", p.CoverObjectId);
+            WriteNullableDate(w, "erasedAt", p.ErasedAt);
+        }
+
+        w.WriteEndObject();
+    }
+
+    private static void WriteMemberships(Utf8JsonWriter w, IReadOnlyList<DataSubjectExportMembership> rows)
+    {
+        w.WriteStartArray();
+        for (int i = 0; i < rows.Count; i++)
+        {
+            DataSubjectExportMembership r = rows[i];
+            w.WriteStartObject();
+            w.WriteString("roomId", r.RoomId);
+            w.WriteNumber("roomKind", r.RoomKind);
+            w.WriteNumber("memberRole", r.Role);
+            w.WriteString("joinedAt", Iso(r.JoinedAt));
+            w.WriteNumber("lastReadSeq", r.LastReadSeq);
+            w.WriteNumber("clearedBeforeSeq", r.ClearedBeforeSeq);
+            w.WriteEndObject();
+        }
+
+        w.WriteEndArray();
+    }
+
+    private static void WriteMessage(Utf8JsonWriter w, DataSubjectExportMessage m)
+    {
+        w.WriteStartObject();
+        w.WriteString("messageId", m.MessageId);
+        w.WriteString("roomId", m.RoomId);
+        w.WriteNumber("roomSeq", m.RoomSeq);
+        w.WriteString("createdAt", Iso(m.CreatedAt));
+        WriteNullableDate(w, "editedAt", m.EditedAt);
+        WriteNullableDate(w, "recalledAt", m.RecalledAt);
+        w.WriteNumber("kind", m.Kind);
+        WriteNullableGuid(w, "replyToMessageId", m.ReplyToMessageId);
+        w.WriteString("body", m.Body);
+        WriteNullableGuid(w, "attachmentObjectId", m.AttachmentObjectId);
+        w.WriteEndObject();
+    }
+
+    private static void WriteAttachments(Utf8JsonWriter w, IReadOnlyList<DataSubjectExportAttachment> rows)
+    {
+        w.WriteStartArray();
+        for (int i = 0; i < rows.Count; i++)
+        {
+            DataSubjectExportAttachment r = rows[i];
+            w.WriteStartObject();
+            w.WriteString("objectId", r.ObjectId);
+            w.WriteNumber("purpose", r.Purpose);
+            w.WriteString("fileName", r.FileName);
+            w.WriteString("contentType", r.ContentType);
+            w.WriteNumber("sizeBytes", r.SizeBytes);
+            w.WriteString("createdAt", Iso(r.CreatedAt));
+            WriteNullableDate(w, "committedAt", r.CommittedAt);
+            w.WriteEndObject();
+        }
+
+        w.WriteEndArray();
+    }
+
+    private static void WriteAudit(Utf8JsonWriter w, IReadOnlyList<DataSubjectExportAuditEvent> rows)
+    {
+        w.WriteStartArray();
+        for (int i = 0; i < rows.Count; i++)
+        {
+            DataSubjectExportAuditEvent r = rows[i];
+            w.WriteStartObject();
+            w.WriteString("id", r.Id);
+            w.WriteNumber("action", r.Action);
+            w.WriteString("createdAt", Iso(r.CreatedAt));
+            w.WriteNumber("targetKind", r.TargetKind);
+            WriteNullableGuid(w, "targetId", r.TargetId);
+            WriteNullableGuid(w, "actorMemberId", r.ActorMemberId);
+            WriteNullableGuid(w, "targetMemberId", r.TargetMemberId);
+            w.WriteString("detailJson", r.DetailJson);
+            w.WriteEndObject();
+        }
+
+        w.WriteEndArray();
+    }
+
+    private static void WriteAcks(Utf8JsonWriter w, IReadOnlyList<DataSubjectExportAck> rows)
+    {
+        w.WriteStartArray();
+        for (int i = 0; i < rows.Count; i++)
+        {
+            w.WriteStartObject();
+            w.WriteNumber("noticeVersion", rows[i].NoticeVersion);
+            w.WriteString("acknowledgedAt", Iso(rows[i].AcknowledgedAt));
+            w.WriteEndObject();
+        }
+
+        w.WriteEndArray();
+    }
+
+    private static void WriteSessions(Utf8JsonWriter w, IReadOnlyList<DataSubjectExportSession> rows)
+    {
+        w.WriteStartArray();
+        for (int i = 0; i < rows.Count; i++)
+        {
+            DataSubjectExportSession r = rows[i];
+            w.WriteStartObject();
+            w.WriteString("sessionId", r.Id);
+            w.WriteString("deviceName", r.DeviceName);
+            w.WriteString("createdAt", Iso(r.CreatedAt));
+            w.WriteString("lastSeenAt", Iso(r.LastSeenAt));
+            WriteNullableDate(w, "revokedAt", r.RevokedAt);
+            if (r.RevokeReason is { } reason)
+            {
+                w.WriteNumber("revokeReason", reason);
+            }
+            else
+            {
+                w.WriteNull("revokeReason");
+            }
+
+            w.WriteEndObject();
+        }
+
+        w.WriteEndArray();
+    }
+}

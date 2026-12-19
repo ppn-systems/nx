@@ -1,0 +1,676 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Abstractions.Persistence.DataSubjects;
+using Nx.Contracts.Identity;
+using Nx.Contracts.Storage;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
+using Nx.Domain.Storage;
+
+namespace Nx.Server.TestDoubles;
+
+/// <summary>In-memory <see cref="IDataSubjectStore"/> mirroring the SQL semantics (active-request idempotency, lease claim, audit-on-status-change, export reads and erasure phases with one-shot fault injection).</summary>
+public sealed class InMemoryDataSubjectStore : IDataSubjectStore
+{
+    private readonly Lock _gate = new();
+    private readonly InMemoryIdentityStore? _identity;
+    private readonly List<DataSubjectRequest> _requests = [];
+    private readonly List<AuditLogEntry> _audits = [];
+    private readonly HashSet<(OrganizationId Org, Guid Id)> _erasedMembers = [];
+    private readonly HashSet<(OrganizationId Org, Guid Id)> _lastOwners = [];
+    private readonly Dictionary<(OrganizationId Org, Guid Id), bool> _contacts = [];
+    private readonly HashSet<OrganizationId> _legalHold = [];
+    private readonly Dictionary<(OrganizationId Org, Guid Member), DataSubjectExportProfile> _profiles = [];
+    private readonly List<(OrganizationId Org, Guid Member, DataSubjectExportMessage Message)> _messages = [];
+    private readonly Dictionary<(OrganizationId Org, Guid Member), List<DataSubjectExportMembership>> _memberships = [];
+    private readonly Dictionary<(OrganizationId Org, Guid Member), List<DataSubjectExportAttachment>> _attachments = [];
+    private readonly Dictionary<(OrganizationId Org, Guid Member), List<DataSubjectExportAuditEvent>> _auditEvents = [];
+    private readonly Dictionary<(OrganizationId Org, Guid Member), List<DataSubjectExportAck>> _acks = [];
+    private readonly Dictionary<(OrganizationId Org, Guid Member), List<DataSubjectExportSession>> _sessions = [];
+    private readonly Dictionary<(OrganizationId Org, Guid Member), List<DeviceSessionId>> _activeSessions = [];
+    private readonly Dictionary<(OrganizationId Org, Guid Member), int> _relations = [];
+    private readonly Dictionary<(OrganizationId Organization, Guid Member), int> _membershipCounts = [];
+    private readonly Dictionary<(OrganizationId Org, Guid Contact), int> _inbound = [];
+    private readonly List<InMemoryStoredObject> _objects = [];
+    private readonly Dictionary<string, Exception> _faults = [];
+
+    /// <summary>Initializes the store; <paramref name="identity"/> (optional) supplies member existence.</summary>
+    public InMemoryDataSubjectStore(InMemoryIdentityStore? identity = null)
+        => _identity = identity;
+
+    /// <summary>Gets a snapshot of the audit rows written through this store.</summary>
+    public IReadOnlyList<AuditLogEntry> Audits
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return [.. _audits];
+            }
+        }
+    }
+
+    /// <summary>Gets a snapshot of every request row.</summary>
+    public IReadOnlyList<DataSubjectRequest> Requests
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return [.. _requests];
+            }
+        }
+    }
+
+    /// <summary>Marks a member as erased (<c>member.erased_at</c> set).</summary>
+    public void MarkMemberErased(OrganizationId organizationId, MemberId memberId)
+    {
+        lock (_gate)
+        {
+            _ = _erasedMembers.Add((organizationId, memberId.Value));
+        }
+    }
+
+    /// <summary>Marks a member as the last active owner.</summary>
+    public void MarkLastActiveOwner(OrganizationId organizationId, MemberId memberId)
+    {
+        lock (_gate)
+        {
+            _ = _lastOwners.Add((organizationId, memberId.Value));
+        }
+    }
+
+    /// <summary>Registers a customer contact (and whether it is already erased).</summary>
+    public void AddContact(OrganizationId organizationId, Guid contactId, bool erased = false)
+    {
+        lock (_gate)
+        {
+            _contacts[(organizationId, contactId)] = erased;
+        }
+    }
+
+    /// <summary>Sets the organization-level legal hold.</summary>
+    public void SetLegalHold(OrganizationId organizationId, bool hold)
+    {
+        lock (_gate)
+        {
+            _ = hold ? _legalHold.Add(organizationId) : _legalHold.Remove(organizationId);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<DataSubjectSubjectState> GetMemberStateAsync(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc, CancellationToken ct = default)
+    {
+        bool exists = _identity is not null && await _identity.GetMemberAsync(organizationId, memberId, ct).ConfigureAwait(false) is not null;
+        lock (_gate)
+        {
+            return new DataSubjectSubjectState(
+                exists,
+                _erasedMembers.Contains((organizationId, memberId.Value)),
+                _lastOwners.Contains((organizationId, memberId.Value)));
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<DataSubjectSubjectState> GetContactStateAsync(OrganizationId organizationId, Guid contactId, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            return Task.FromResult(_contacts.TryGetValue((organizationId, contactId), out bool erased)
+                ? new DataSubjectSubjectState(true, erased, false)
+                : new DataSubjectSubjectState(false, false, false));
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<bool> IsMemberErasedAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            return Task.FromResult(_erasedMembers.Contains((organizationId, memberId.Value)));
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<bool> IsOrganizationOnLegalHoldAsync(OrganizationId organizationId, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            return Task.FromResult(_legalHold.Contains(organizationId));
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<(Guid RequestId, bool Created)> InsertAsync(DataSubjectRequest request, AuditLogEntry? audit, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        lock (_gate)
+        {
+            Guid subject = request.SubjectMemberId?.Value ?? request.SubjectContactId ?? Guid.Empty;
+            DataSubjectRequest? active = _requests.FirstOrDefault(r =>
+                r.OrganizationId == request.OrganizationId
+                && r.Kind == request.Kind
+                && (r.SubjectMemberId?.Value ?? r.SubjectContactId ?? Guid.Empty) == subject
+                && r.Status is DataSubjectRequestStatus.Queued or DataSubjectRequestStatus.Running);
+            if (request.Status is DataSubjectRequestStatus.Queued or DataSubjectRequestStatus.Running && active is not null)
+            {
+                return Task.FromResult((active.Id, false));
+            }
+
+            _requests.Add(request);
+            if (audit is not null)
+            {
+                _audits.Add(audit);
+            }
+
+            return Task.FromResult((request.Id, true));
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<DataSubjectRequest?> GetAsync(OrganizationId organizationId, Guid requestId, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            return Task.FromResult(_requests.FirstOrDefault(r => r.OrganizationId == organizationId && r.Id == requestId));
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectRequest>> ListAsync(OrganizationId organizationId, int limit, Guid beforeRequestId, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            IEnumerable<DataSubjectRequest> query = _requests
+                .Where(r => r.OrganizationId == organizationId)
+                .OrderByDescending(static r => r.RequestedAt)
+                .ThenByDescending(static r => r.Id);
+            if (beforeRequestId != Guid.Empty)
+            {
+                DataSubjectRequest? cursor = _requests.FirstOrDefault(r => r.OrganizationId == organizationId && r.Id == beforeRequestId);
+                if (cursor is not null)
+                {
+                    query = query.Where(r => r.RequestedAt < cursor.RequestedAt
+                        || (r.RequestedAt == cursor.RequestedAt && r.Id.CompareTo(cursor.Id) < 0));
+                }
+            }
+
+            return Task.FromResult<IReadOnlyList<DataSubjectRequest>>([.. query.Take(limit)]);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<DataSubjectRequest?> ClaimNextAsync(OrganizationId organizationId, DateTimeOffset nowUtc, DateTimeOffset leaseUntil, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            DataSubjectRequest? due = _requests
+                .Where(r => r.OrganizationId == organizationId
+                    && ((r.Status == DataSubjectRequestStatus.Queued && r.NextAttemptAt <= nowUtc)
+                        || (r.Status == DataSubjectRequestStatus.Running && r.LockedUntil < nowUtc)))
+                .OrderBy(static r => r.DueAt)
+                .ThenBy(static r => r.Id)
+                .FirstOrDefault();
+            if (due is null)
+            {
+                return Task.FromResult<DataSubjectRequest?>(null);
+            }
+
+            DataSubjectRequest claimed = due with
+            {
+                Status = DataSubjectRequestStatus.Running,
+                LockedUntil = leaseUntil,
+                Attempts = (short)(due.Attempts + 1),
+                StartedAt = due.StartedAt ?? nowUtc,
+            };
+            _requests[_requests.IndexOf(due)] = claimed;
+            return Task.FromResult<DataSubjectRequest?>(claimed);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<bool> SaveAsync(DataSubjectRequest request, AuditLogEntry? audit, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        lock (_gate)
+        {
+            int index = _requests.FindIndex(r => r.OrganizationId == request.OrganizationId && r.Id == request.Id);
+            if (index < 0)
+            {
+                return Task.FromResult(false);
+            }
+
+            DataSubjectRequestStatus previous = _requests[index].Status;
+            bool previousTerminal = previous is not (DataSubjectRequestStatus.Queued or DataSubjectRequestStatus.Running);
+
+            // Compare-and-set, same rule as the Postgres store: a terminal request only moves Completed to Expired, and the phase
+            // never moves backwards.
+            if (previousTerminal && !(previous == DataSubjectRequestStatus.Completed && request.Status == DataSubjectRequestStatus.Expired))
+            {
+                return Task.FromResult(false);
+            }
+
+            request = request with { Phase = Math.Max(_requests[index].Phase, request.Phase) };
+            bool changed = previous != request.Status;
+            _requests[index] = request;
+            if (changed && audit is not null)
+            {
+                _audits.Add(audit);
+            }
+
+            return Task.FromResult(changed);
+        }
+    }
+
+    /// <summary>Gets how many times phase 1 of member erasure ran.</summary>
+    public int ScrubMemberCalls { get; private set; }
+
+    /// <summary>Gets how many relation-delete batches ran.</summary>
+    public int RelationBatchCalls { get; private set; }
+
+    /// <summary>Gets how many times avatar and cover objects were queued.</summary>
+    public int ProfileObjectCalls { get; private set; }
+
+    /// <summary>Gets how many times phase 1 of contact erasure ran.</summary>
+    public int ScrubContactCalls { get; private set; }
+
+    /// <summary>Gets the number of inbound customer messages blanked so far.</summary>
+    public int BlankedInboundMessages { get; private set; }
+
+    /// <summary>Gets a snapshot of the tracked storage objects.</summary>
+    public IReadOnlyList<InMemoryStoredObject> Objects
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return [.. _objects];
+            }
+        }
+    }
+
+    /// <summary>Seeds the exported profile of a member (also registers the member as existing for export reads).</summary>
+    public void SeedProfile(OrganizationId organizationId, DataSubjectExportProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        lock (_gate)
+        {
+            _profiles[(organizationId, profile.MemberId)] = profile;
+        }
+    }
+
+    /// <summary>Seeds authored messages of a member.</summary>
+    public void SeedMessages(OrganizationId organizationId, MemberId memberId, IEnumerable<DataSubjectExportMessage> messages)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+        lock (_gate)
+        {
+            foreach (DataSubjectExportMessage message in messages)
+            {
+                _messages.Add((organizationId, memberId.Value, message));
+            }
+        }
+    }
+
+    /// <summary>Seeds the other export sections of a member.</summary>
+    public void SeedSections(
+        OrganizationId organizationId,
+        MemberId memberId,
+        IReadOnlyList<DataSubjectExportMembership>? memberships = null,
+        IReadOnlyList<DataSubjectExportAttachment>? attachments = null,
+        IReadOnlyList<DataSubjectExportAuditEvent>? auditEvents = null,
+        IReadOnlyList<DataSubjectExportAck>? acks = null,
+        IReadOnlyList<DataSubjectExportSession>? sessions = null)
+    {
+        lock (_gate)
+        {
+            (OrganizationId, Guid) key = (organizationId, memberId.Value);
+            _memberships[key] = [.. memberships ?? []];
+            _attachments[key] = [.. attachments ?? []];
+            _auditEvents[key] = [.. auditEvents ?? []];
+            _acks[key] = [.. acks ?? []];
+            _sessions[key] = [.. sessions ?? []];
+        }
+    }
+
+    /// <summary>Seeds not-yet-revoked device sessions that phase 1 will report as revoked.</summary>
+    public void SeedActiveSessions(OrganizationId organizationId, MemberId memberId, params DeviceSessionId[] sessionIds)
+    {
+        lock (_gate)
+        {
+            _activeSessions[(organizationId, memberId.Value)] = [.. sessionIds];
+        }
+    }
+
+    /// <summary>Seeds relation rows (friendships, requests, invitations, labels, outbox) of a member.</summary>
+    public void SeedRelations(OrganizationId organizationId, MemberId memberId, int count)
+    {
+        lock (_gate)
+        {
+            _relations[(organizationId, memberId.Value)] = count;
+        }
+    }
+
+    /// <summary>Seeds the number of inbound (customer-authored) messages of a contact that still hold content.</summary>
+    public void SeedInboundMessages(OrganizationId organizationId, Guid contactId, int count)
+    {
+        lock (_gate)
+        {
+            _inbound[(organizationId, contactId)] = count;
+        }
+    }
+
+    /// <summary>Seeds a tracked storage object.</summary>
+    public void SeedObject(OrganizationId organizationId, StorageObjectId objectId, StorageObjectPurpose purpose, MemberId? uploader, StorageObjectStatus status = StorageObjectStatus.Committed)
+    {
+        lock (_gate)
+        {
+            _objects.Add(new InMemoryStoredObject(organizationId, objectId, purpose, uploader, status));
+        }
+    }
+
+    /// <summary>Makes the next call of <paramref name="operation"/> throw <paramref name="fault"/> once (operations: scrub, relations, objects, contact-scrub, contact-blank, complete-export).</summary>
+    public void FailNext(string operation, Exception fault)
+    {
+        ArgumentNullException.ThrowIfNull(fault);
+        lock (_gate)
+        {
+            _faults[operation] = fault;
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<DataSubjectExportProfile?> GetExportProfileAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            return Task.FromResult(_profiles.TryGetValue((organizationId, memberId.Value), out DataSubjectExportProfile? profile) ? profile : null);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportMembership>> ListExportMembershipsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<DataSubjectExportMembership>>(this.Section(_memberships, organizationId, memberId));
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportMessage>> ListExportMessagesAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        DateTimeOffset afterCreatedAt,
+        Guid afterMessageId,
+        int limit,
+        CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            IReadOnlyList<DataSubjectExportMessage> page =
+            [
+                .. _messages
+                    .Where(m => m.Org == organizationId && m.Member == memberId.Value)
+                    .Select(static m => m.Message)
+                    .Where(m => m.CreatedAt > afterCreatedAt || (m.CreatedAt == afterCreatedAt && m.MessageId.CompareTo(afterMessageId) > 0))
+                    .OrderBy(static m => m.CreatedAt)
+                    .ThenBy(static m => m.MessageId)
+                    .Take(limit),
+            ];
+            return Task.FromResult(page);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportAttachment>> ListExportAttachmentsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<DataSubjectExportAttachment>>(this.Section(_attachments, organizationId, memberId));
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportAuditEvent>> ListExportAuditEventsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<DataSubjectExportAuditEvent>>(this.Section(_auditEvents, organizationId, memberId));
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportAck>> ListExportAcknowledgementsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<DataSubjectExportAck>>(this.Section(_acks, organizationId, memberId));
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportSession>> ListExportSessionsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<DataSubjectExportSession>>(this.Section(_sessions, organizationId, memberId));
+
+    /// <inheritdoc />
+    public Task EnsureExportObjectAsync(StorageObjectRecord pending, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(pending);
+        lock (_gate)
+        {
+            _ = _objects.RemoveAll(o => o.OrganizationId == pending.OrganizationId && o.Id == pending.Id);
+            _objects.Add(new InMemoryStoredObject(pending.OrganizationId, pending.Id, StorageObjectPurpose.DataExport, pending.UploaderId, StorageObjectStatus.Pending));
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public Task<bool> CompleteExportAsync(DataSubjectRequest completed, AuditLogEntry audit, DateTimeOffset nowUtc, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(completed);
+        lock (_gate)
+        {
+            this.ThrowIfFaulted("complete-export");
+            if (completed.ResultObjectId is { } objectId)
+            {
+                int index = _objects.FindIndex(o => o.OrganizationId == completed.OrganizationId && o.Id == objectId);
+                if (index >= 0)
+                {
+                    _objects[index] = _objects[index] with { Status = StorageObjectStatus.Committed };
+                }
+            }
+        }
+
+        return this.SaveAsync(completed, audit, ct);
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectRequest>> ListExpiredExportsAsync(OrganizationId organizationId, DateTimeOffset nowUtc, int limit, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            IReadOnlyList<DataSubjectRequest> expired =
+            [
+                .. _requests
+                    .Where(r => r.OrganizationId == organizationId
+                        && r.Kind == DataSubjectRequestKind.Export
+                        && r.Status == DataSubjectRequestStatus.Completed
+                        && r.ExpiresAt <= nowUtc)
+                    .OrderBy(static r => r.ExpiresAt)
+                    .Take(limit),
+            ];
+            return Task.FromResult(expired);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<bool> QueueObjectDeletionAsync(OrganizationId organizationId, StorageObjectId objectId, DateTimeOffset nowUtc, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            int index = _objects.FindIndex(o => o.OrganizationId == organizationId && o.Id == objectId);
+            if (index < 0)
+            {
+                return Task.FromResult(false);
+            }
+
+            _objects[index] = _objects[index] with { Status = StorageObjectStatus.PendingDelete };
+            return Task.FromResult(true);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DeviceSessionId>> ScrubMemberAsync(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc, byte revokeReason, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            this.ThrowIfFaulted("scrub");
+            this.ScrubMemberCalls++;
+            _ = _erasedMembers.Add((organizationId, memberId.Value));
+            for (int i = 0; i < _requests.Count; i++)
+            {
+                DataSubjectRequest r = _requests[i];
+                if (r.OrganizationId != organizationId || r.Kind != DataSubjectRequestKind.Export || r.SubjectMemberId != memberId)
+                {
+                    continue;
+                }
+
+                StorageObjectId exportObject = r.ResultObjectId ?? new StorageObjectId(r.Id);
+                int objectIndex = _objects.FindIndex(o => o.OrganizationId == organizationId && o.Id == exportObject && o.Purpose == StorageObjectPurpose.DataExport);
+                if (objectIndex >= 0)
+                {
+                    _objects[objectIndex] = _objects[objectIndex] with { Status = StorageObjectStatus.PendingDelete };
+                }
+
+                _requests[i] = r.Status switch
+                {
+                    DataSubjectRequestStatus.Completed => r with { Status = DataSubjectRequestStatus.Expired, LockedUntil = null },
+                    DataSubjectRequestStatus.Queued or DataSubjectRequestStatus.Running
+                        => r with { Status = DataSubjectRequestStatus.Failed, LockedUntil = null, FailureCode = (byte)DataSubjectFailureCode.Cancelled },
+                    DataSubjectRequestStatus.Failed or DataSubjectRequestStatus.Expired or DataSubjectRequestStatus.Blocked => r,
+                    _ => r,
+                };
+            }
+
+            (OrganizationId, Guid) key = (organizationId, memberId.Value);
+            IReadOnlyList<DeviceSessionId> revoked = _activeSessions.TryGetValue(key, out List<DeviceSessionId>? active) ? [.. active] : [];
+            _ = _activeSessions.Remove(key);
+            return Task.FromResult(revoked);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<int> DeleteMemberRelationsBatchAsync(OrganizationId organizationId, MemberId memberId, int limit, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            this.ThrowIfFaulted("relations");
+            this.RelationBatchCalls++;
+            (OrganizationId, Guid) key = (organizationId, memberId.Value);
+            int remaining = _relations.TryGetValue(key, out int count) ? count : 0;
+            int deleted = Math.Min(limit, remaining);
+            _relations[key] = remaining - deleted;
+            return Task.FromResult(deleted);
+        }
+    }
+
+    /// <summary>Gets how many membership-removal batches ran.</summary>
+    public int OrganizationUnitBatchCalls { get; private set; }
+
+    /// <summary>Seeds the number of organization unit assignments the member still holds.</summary>
+    public void SeedOrganizationUnitAssignments(OrganizationId organizationId, MemberId memberId, int count)
+    {
+        lock (_gate)
+        {
+            _membershipCounts[(organizationId, memberId.Value)] = count;
+        }
+    }
+
+    /// <summary>Gets the number of organization unit assignments still held by the member.</summary>
+    public int OrganizationUnitAssignmentsRemaining(OrganizationId organizationId, MemberId memberId)
+    {
+        lock (_gate)
+        {
+            return _membershipCounts.TryGetValue((organizationId, memberId.Value), out int count) ? count : 0;
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<int> RemoveMemberOrganizationUnitAssignmentsBatchAsync(OrganizationId organizationId, MemberId memberId, int limit, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            this.ThrowIfFaulted("organizationUnits");
+            this.OrganizationUnitBatchCalls++;
+            (OrganizationId, Guid) key = (organizationId, memberId.Value);
+            int remaining = _membershipCounts.TryGetValue(key, out int count) ? count : 0;
+            int removed = Math.Min(limit, remaining);
+            _membershipCounts[key] = remaining - removed;
+            return Task.FromResult(removed);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<int> QueueMemberProfileObjectsAsync(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            this.ThrowIfFaulted("objects");
+            this.ProfileObjectCalls++;
+            int queued = 0;
+            for (int i = 0; i < _objects.Count; i++)
+            {
+                InMemoryStoredObject o = _objects[i];
+                if (o.OrganizationId == organizationId
+                    && o.Uploader == memberId
+                    && o.Purpose is StorageObjectPurpose.UserAvatar or StorageObjectPurpose.UserCover
+                    && o.Status is StorageObjectStatus.Pending or StorageObjectStatus.Committed)
+                {
+                    _objects[i] = o with { Status = StorageObjectStatus.PendingDelete };
+                    queued++;
+                }
+            }
+
+            return Task.FromResult(queued);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task ScrubContactAsync(OrganizationId organizationId, Guid contactId, DateTimeOffset nowUtc, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            this.ThrowIfFaulted("contact-scrub");
+            this.ScrubContactCalls++;
+            _contacts[(organizationId, contactId)] = true;
+            return Task.CompletedTask;
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<int> BlankInboundMessagesBatchAsync(OrganizationId organizationId, Guid contactId, DateTimeOffset nowUtc, int limit, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            this.ThrowIfFaulted("contact-blank");
+            (OrganizationId, Guid) key = (organizationId, contactId);
+            int remaining = _inbound.TryGetValue(key, out int count) ? count : 0;
+            int blanked = Math.Min(limit, remaining);
+            _inbound[key] = remaining - blanked;
+            this.BlankedInboundMessages += blanked;
+            return Task.FromResult(blanked);
+        }
+    }
+
+    private List<T> Section<T>(Dictionary<(OrganizationId Org, Guid Member), List<T>> source, OrganizationId organizationId, MemberId memberId)
+    {
+        lock (_gate)
+        {
+            return source.TryGetValue((organizationId, memberId.Value), out List<T>? rows) ? [.. rows] : [];
+        }
+    }
+
+    private void ThrowIfFaulted(string operation)
+    {
+        if (_faults.Remove(operation, out Exception? fault))
+        {
+            throw fault;
+        }
+    }
+}
+
+/// <summary>A tracked storage object of <see cref="InMemoryDataSubjectStore"/>.</summary>
+public sealed record InMemoryStoredObject(
+    OrganizationId OrganizationId,
+    StorageObjectId Id,
+    StorageObjectPurpose Purpose,
+    MemberId? Uploader,
+    StorageObjectStatus Status);

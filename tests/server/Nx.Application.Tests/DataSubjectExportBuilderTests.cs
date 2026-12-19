@@ -1,0 +1,249 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Time.Testing;
+using Nx.Abstractions.Persistence.DataSubjects;
+using Nx.Application.Identity;
+using Nx.Contracts.Identity;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
+using Nx.Server.TestDoubles;
+using Xunit;
+
+namespace Nx.Application.Tests;
+
+public sealed class DataSubjectExportBuilderTests
+{
+    private static readonly DateTimeOffset s_now = new(2026, 12, 19, 9, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public async Task Export_ContainsAllSections_AndManifestCounts()
+    {
+        Fixture f = new();
+        f.SeedMessages(3, recalled: false);
+
+        (Dictionary<string, string> entries, DataSubjectExportResult result) = await f.BuildAsync().ConfigureAwait(true);
+
+        foreach (string name in new[] { "manifest.json", "profile.json", "memberships.json", "messages-0001.json", "attachments.json", "audit-events.json", "privacy-acknowledgements.json", "sessions.json" })
+        {
+            Assert.True(entries.ContainsKey(name), name);
+        }
+
+        Assert.Equal(3, result.MessageCount);
+        using JsonDocument manifest = JsonDocument.Parse(entries["manifest.json"]);
+        JsonElement sections = manifest.RootElement.GetProperty("sections");
+        Assert.Equal(3, sections.GetProperty("messages").GetProperty("count").GetInt64());
+        Assert.Equal(1, sections.GetProperty("memberships").GetProperty("count").GetInt64());
+        Assert.Equal(1, sections.GetProperty("attachments").GetProperty("count").GetInt64());
+        Assert.Equal(1, sections.GetProperty("auditEvents").GetProperty("count").GetInt64());
+        Assert.Equal(1, sections.GetProperty("privacyAcknowledgements").GetProperty("count").GetInt64());
+        Assert.Equal(1, sections.GetProperty("sessions").GetProperty("count").GetInt64());
+        Assert.True(sections.GetProperty("messages").GetProperty("complete").GetBoolean());
+        Assert.Equal(1, manifest.RootElement.GetProperty("schemaVersion").GetInt32());
+        Assert.Equal(f.Request.Id.ToString("N"), manifest.RootElement.GetProperty("requestId").GetString());
+    }
+
+    [Fact]
+    public async Task Export_MessagesPagedAcrossFiles_NoDuplicatesNoGaps()
+    {
+        Fixture f = new();
+        f.SeedMessages((DataSubjectExportBuilder.MessagesPerFile * 2) + 1, recalled: false);
+
+        (Dictionary<string, string> entries, DataSubjectExportResult result) = await f.BuildAsync().ConfigureAwait(true);
+
+        string[] files = [.. entries.Keys.Where(static k => k.StartsWith("messages-", StringComparison.Ordinal)).Order(StringComparer.Ordinal)];
+        Assert.Equal(["messages-0001.json", "messages-0002.json", "messages-0003.json"], files);
+        List<long> seqs = [];
+        foreach (string file in files)
+        {
+            using JsonDocument doc = JsonDocument.Parse(entries[file]);
+            seqs.AddRange(doc.RootElement.EnumerateArray().Select(static e => e.GetProperty("roomSeq").GetInt64()));
+        }
+
+        Assert.Equal((DataSubjectExportBuilder.MessagesPerFile * 2) + 1, result.MessageCount);
+        Assert.Equal(Enumerable.Range(1, (DataSubjectExportBuilder.MessagesPerFile * 2) + 1).Select(static i => (long)i), seqs);
+    }
+
+    [Fact]
+    public async Task Export_OmitsPasswordHashAndTokenHashes()
+    {
+        Fixture f = new();
+        f.SeedMessages(1, recalled: false);
+
+        (Dictionary<string, string> entries, _) = await f.BuildAsync().ConfigureAwait(true);
+
+        foreach (string text in entries.Values)
+        {
+            Assert.DoesNotContain("password", text, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("tokenHash", text, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("token_hash", text, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
+    public async Task Export_TooLarge_FailsWithoutDelivering()
+    {
+        Fixture f = new();
+        f.SeedMessages(500, recalled: false);
+
+        _ = await Assert.ThrowsAsync<DataSubjectExportTooLargeException>(async () =>
+        {
+            using MemoryStream buffer = new();
+            _ = await f.Builder.BuildAsync(f.Request, buffer, maxBytes: 100, CancellationToken.None).ConfigureAwait(true);
+        }).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Export_IncludesRecalledMessages()
+    {
+        Fixture f = new();
+        f.SeedMessages(2, recalled: true);
+
+        (Dictionary<string, string> entries, DataSubjectExportResult result) = await f.BuildAsync().ConfigureAwait(true);
+
+        Assert.Equal(2, result.MessageCount);
+        using JsonDocument doc = JsonDocument.Parse(entries["messages-0001.json"]);
+        JsonElement first = doc.RootElement[0];
+        Assert.NotEqual(JsonValueKind.Null, first.GetProperty("recalledAt").ValueKind);
+    }
+
+    [Fact]
+    public async Task Export_Retry_OverwritesSameObjectId()
+    {
+        Fixture f = new();
+        f.SeedMessages(1, recalled: false);
+        InMemoryStoredObjectWriter writer = new();
+        FakeTimeProvider time0 = new(s_now);
+        DataSubjectJobRunner runner = new(
+            f.Store,
+            f.Builder,
+            new DataSubjectErasureRunner(f.Store, new NoopRealtime(), time0),
+            writer,
+            time0,
+            new DataSubjectSettings(),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+        _ = await f.Store.InsertAsync(f.Request with { Status = DataSubjectRequestStatus.Queued, Attempts = 0 }, null).ConfigureAwait(true);
+
+        // A crash after the PUT but before the completion write: the request is retried and reuses the same object id and key.
+        f.Store.FailNext("complete-export", new IOException("crash"));
+        _ = await runner.RunOnceAsync(f.Org, CancellationToken.None).ConfigureAwait(true);
+        Assert.Equal(1, writer.PutCount);
+        DataSubjectRequest afterCrash = (await f.Store.GetAsync(f.Org, f.Request.Id).ConfigureAwait(true))!;
+        Assert.Equal(DataSubjectRequestStatus.Queued, afterCrash.Status);
+
+        time0.Advance(TimeSpan.FromHours(1));
+        _ = await runner.RunOnceAsync(f.Org, CancellationToken.None).ConfigureAwait(true);
+        DataSubjectRequest done = (await f.Store.GetAsync(f.Org, f.Request.Id).ConfigureAwait(true))!;
+
+        Assert.Equal(DataSubjectRequestStatus.Completed, done.Status);
+        Assert.Equal(new StorageObjectId(f.Request.Id), done.ResultObjectId);
+        _ = Assert.Single(f.Store.Objects, static o => o.Purpose == Nx.Contracts.Storage.StorageObjectPurpose.DataExport);
+        Assert.Equal(2, writer.PutCount);
+        Assert.Equal(1, writer.KeyCount);
+    }
+
+    private sealed class NoopRealtime : Nx.Abstractions.Realtime.ISessionRealtimeControl
+    {
+        public Task DisconnectDeviceSessionAsync(OrganizationId organizationId, MemberId memberId, DeviceSessionId sessionId, Nx.Contracts.Identity.SessionRevokeReason reason, CancellationToken ct = default)
+            => Task.CompletedTask;
+
+        public Task DisconnectMemberAsync(OrganizationId organizationId, MemberId memberId, Nx.Contracts.Identity.SessionRevokeReason reason, CancellationToken ct = default)
+            => Task.CompletedTask;
+
+        public Task NotifyMemberPermissionsChangedAsync(OrganizationId organizationId, MemberId memberId, EffectivePermissionSet permissions, int permissionEpoch, CancellationToken ct = default)
+            => Task.CompletedTask;
+    }
+
+    private sealed class Fixture
+    {
+        public Fixture()
+        {
+            this.Org = OrganizationId.NewVersion7();
+            this.Member = MemberId.NewVersion7();
+            this.Store = new InMemoryDataSubjectStore();
+            this.Builder = new DataSubjectExportBuilder(this.Store, new FakeTimeProvider(s_now));
+            this.Request = new DataSubjectRequest
+            {
+                OrganizationId = this.Org,
+                Id = Guid.CreateVersion7(),
+                Kind = DataSubjectRequestKind.Export,
+                SubjectMemberId = this.Member,
+                Status = DataSubjectRequestStatus.Running,
+                RequestedBy = MemberId.NewVersion7(),
+                RequestedAt = s_now,
+                DueAt = s_now.AddDays(15),
+                NextAttemptAt = s_now,
+            };
+            Guid room = Guid.CreateVersion7();
+            this.Store.SeedProfile(
+                this.Org,
+                new DataSubjectExportProfile(this.Member.Value, "Canary Person", "canary@example.test", "0900000000", "bio", 1, 1, 2, 1990, 2, ["member"], s_now.AddDays(-30), s_now.AddDays(-1), null, null, null));
+            this.Store.SeedSections(
+                this.Org,
+                this.Member,
+                memberships: [new DataSubjectExportMembership(room, 2, 1, s_now.AddDays(-20), 5, 0)],
+                attachments: [new DataSubjectExportAttachment(Guid.CreateVersion7(), 4, "a.png", "image/png", 10, s_now.AddDays(-2), s_now.AddDays(-2))],
+                auditEvents: [new DataSubjectExportAuditEvent(Guid.CreateVersion7(), 6, s_now.AddDays(-1), 1, this.Member.Value, this.Member.Value, this.Member.Value, "{\"kind\":1}")],
+                acks: [new DataSubjectExportAck(1, s_now.AddDays(-25))],
+                sessions: [new DataSubjectExportSession(Guid.CreateVersion7(), "Laptop", s_now.AddDays(-3), s_now.AddDays(-1), null, null)]);
+        }
+
+        public OrganizationId Org { get; }
+
+        public MemberId Member { get; }
+
+        public InMemoryDataSubjectStore Store { get; }
+
+        public DataSubjectExportBuilder Builder { get; }
+
+        public DataSubjectRequest Request { get; }
+
+        public void SeedMessages(int count, bool recalled)
+        {
+            Guid room = Guid.CreateVersion7();
+            this.Store.SeedMessages(
+                this.Org,
+                this.Member,
+                Enumerable.Range(1, count).Select(i => new DataSubjectExportMessage(
+                    Guid.CreateVersion7(),
+                    room,
+                    i,
+                    s_now.AddSeconds(i),
+                    null,
+                    recalled ? s_now.AddDays(1) : null,
+                    0,
+                    null,
+                    recalled ? null : "hello " + i,
+                    null)));
+        }
+
+        public async Task<(Dictionary<string, string> Entries, DataSubjectExportResult Result)> BuildAsync()
+        {
+            using MemoryStream buffer = new();
+            DataSubjectExportResult result = await this.Builder.BuildAsync(this.Request, buffer, DataSubjectPolicy.DefaultExportMaxBytes, CancellationToken.None).ConfigureAwait(false);
+            buffer.Position = 0;
+            Dictionary<string, string> entries = new(StringComparer.Ordinal);
+            using ZipArchive zip = new(buffer, ZipArchiveMode.Read);
+            foreach (ZipArchiveEntry entry in zip.Entries)
+            {
+                Stream entryStream = await entry.OpenAsync().ConfigureAwait(false);
+                await using (entryStream.ConfigureAwait(false))
+                {
+                    using StreamReader reader = new(entryStream, Encoding.UTF8);
+                    entries[entry.FullName] = await reader.ReadToEndAsync().ConfigureAwait(false);
+                }
+            }
+
+            return (entries, result);
+        }
+    }
+}

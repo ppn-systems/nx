@@ -498,6 +498,9 @@
   <data name="FallbackColleagueNameFormat" xml:space="preserve">
     <value>Teammate {0}</value>
   </data>
+  <data name="ErasedMemberName" xml:space="preserve">
+    <value>Deleted user</value>
+  </data>
   <data name="QuoteOriginalAuthorFallback" xml:space="preserve">
     <value>Original message</value>
   </data>

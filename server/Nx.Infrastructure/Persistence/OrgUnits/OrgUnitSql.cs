@@ -72,7 +72,7 @@ internal static class OrgUnitSql
     internal const string CountExistingMembers = """
         SELECT count(*)::integer
         FROM member
-        WHERE organization_id = $1 AND id = ANY($2::uuid[]);
+        WHERE organization_id = $1 AND id = ANY($2::uuid[]) AND erased_at IS NULL;
         """;
 
     internal const string DeleteDroppedAssignments = """
@@ -120,5 +120,12 @@ internal static class OrgUnitSql
     internal const string DeleteUnit = """
         DELETE FROM org_unit
         WHERE organization_id = $1 AND id = $2;
+        """;
+
+    /// <summary>Removes up to <c>$3</c> organization unit assignments of an erased member (room memberships are not touched).</summary>
+    internal const string DeleteMemberOrganizationUnitAssignmentsBatch = """
+        DELETE FROM org_unit_member
+        WHERE organization_id = $1
+          AND ctid IN (SELECT ctid FROM org_unit_member WHERE organization_id = $1 AND member_id = $2 LIMIT $3);
         """;
 }

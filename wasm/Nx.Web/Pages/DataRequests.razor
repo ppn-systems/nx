@@ -1,0 +1,208 @@
+@page "/data-requests"
+@implements IDisposable
+@inject AdminSession Session
+@inject NavigationManager Nav
+@inject TimeProvider Time
+@inject IStringLocalizer<Strings> L
+@using System.Threading
+@using Nx.Contracts.Identity
+@using Nx.Socket.Identity
+@using Nx.Web.ViewModels.Text
+
+<div class="page-header">
+    <h1>@L["Dsr_Title"]</h1>
+</div>
+
+@if (_screen is not null && _screen.CanView)
+{
+    <div class="table-wrap">
+        <table class="grid" id="dsr-table">
+            <thead>
+                <tr>
+                    <th>@L["Dsr_Col_Kind"]</th>
+                    <th>@L["Dsr_Col_Subject"]</th>
+                    <th>@L["Dsr_Col_Requested"]</th>
+                    <th>@L["Dsr_Col_Due"]</th>
+                    <th>@L["Dsr_Col_Status"]</th>
+                    <th>@L["Dsr_Col_Size"]</th>
+                    <th>@L["Dsr_Col_Expires"]</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (DataSubjectRequestSnapshot item in _screen.Items)
+                {
+                    <tr>
+                        <td>@L[KindKey(item.Kind)]</td>
+                        <td>@(item.Kind == DataSubjectRequestKind.ContactErasure ? L["Dsr_Subject_Contact"].Value : (_screen.SubjectName(item) ?? L["ErasedMemberName"].Value))</td>
+                        <td>@TimeText.Format(item.RequestedAtUnixMs, TimeZoneInfo.Local)</td>
+                        <td>
+                            @TimeText.Format(item.DueAtUnixMs, TimeZoneInfo.Local)
+                            @if (item.IsOverdue)
+                            {
+                                <span class="badge badge--danger dsr-overdue">@L["Dsr_Overdue"]</span>
+                            }
+                        </td>
+                        <td><span class="@("badge badge--" + StatusBadge(item.Status))">@L[StatusKey(item.Status)]</span></td>
+                        <td class="cell-num">@(item.ResultSizeBytes > 0 ? FormatSize(item.ResultSizeBytes) : "—")</td>
+                        <td>@TimeText.Format(item.ExpiresAtUnixMs, TimeZoneInfo.Local)</td>
+                        <td class="actions">
+                            @if (_screen.CanDownload(item))
+                            {
+                                <button type="button" class="btn btn--secondary btn--sm act-download" @onclick="() => DownloadAsync(item)">@L["Dsr_Download"]</button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        @if (_screen.IsLoading && _screen.Items.Count == 0)
+        {
+            <div class="state state--loading" role="status" aria-label="@L["State_Loading"]">
+                <span class="skeleton skeleton--row"></span>
+                <span class="skeleton skeleton--row"></span>
+            </div>
+        }
+        else if (_screen.ErrorKey is not null)
+        {
+            <div class="state state--error" role="alert">
+                <p class="state__title">@L[_screen.ErrorKey]</p>
+                <button type="button" class="btn btn--secondary btn--sm" @onclick="ReloadAsync">@L["State_Retry"]</button>
+            </div>
+        }
+        else if (!_screen.IsLoading && _screen.Items.Count == 0)
+        {
+            <div class="state state--empty">
+                <p class="state__title">@L["Dsr_Empty"]</p>
+            </div>
+        }
+    </div>
+
+    @if (_screen.HasMore)
+    {
+        <button id="dsr-more" type="button" class="btn btn--secondary" disabled="@_screen.IsLoading" @onclick="LoadMoreAsync">@L["Audit_LoadMore"]</button>
+    }
+}
+
+@code {
+    private DataRequestsScreen? _screen;
+    private CancellationTokenSource? _poll;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _screen = new DataRequestsScreen(() => Session.Client, Session.Can, Time);
+        await _screen.LoadAsync();
+        this.EnsurePolling();
+    }
+
+    private async Task ReloadAsync()
+    {
+        await _screen!.LoadAsync();
+        this.EnsurePolling();
+    }
+
+    private async Task LoadMoreAsync()
+    {
+        await _screen!.LoadMoreAsync();
+        StateHasChanged();
+    }
+
+    private async Task DownloadAsync(DataSubjectRequestSnapshot item)
+    {
+        // The presigned URL is a bearer credential: it goes straight to the browser and is never stored or logged.
+        string? url = await _screen!.GetDownloadUrlAsync(item);
+        if (url is not null)
+        {
+            Nav.NavigateTo(url, forceLoad: true);
+            url = null;
+        }
+
+        StateHasChanged();
+    }
+
+    // Poll every 10 s, only while a request is queued or running; the loop ends by itself when nothing is active.
+    private void EnsurePolling()
+    {
+        if (_poll is not null || !_screen!.ShouldPoll)
+        {
+            return;
+        }
+
+        CancellationTokenSource cts = new();
+        _poll = cts;
+        _ = this.PollAsync(cts);
+    }
+
+    private async Task PollAsync(CancellationTokenSource cts)
+    {
+        using PeriodicTimer timer = new(TimeSpan.FromSeconds(10), Time);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(cts.Token))
+            {
+                await InvokeAsync(async () =>
+                {
+                    await _screen!.LoadAsync(cts.Token);
+                    StateHasChanged();
+                });
+                if (!_screen!.ShouldPoll)
+                {
+                    break;
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // disposed
+        }
+        finally
+        {
+            if (ReferenceEquals(_poll, cts))
+            {
+                _poll = null;
+            }
+        }
+    }
+
+    private static string KindKey(DataSubjectRequestKind kind)
+        => kind switch
+        {
+            DataSubjectRequestKind.Export => "Dsr_Kind_Export",
+            DataSubjectRequestKind.MemberErasure => "Dsr_Kind_MemberErasure",
+            DataSubjectRequestKind.ContactErasure => "Dsr_Kind_ContactErasure",
+            _ => "Dsr_Kind_Export",
+        };
+
+    private static string StatusKey(DataSubjectRequestStatus status)
+        => status switch
+        {
+            DataSubjectRequestStatus.Queued => "Dsr_Status_Queued",
+            DataSubjectRequestStatus.Running => "Dsr_Status_Running",
+            DataSubjectRequestStatus.Completed => "Dsr_Status_Completed",
+            DataSubjectRequestStatus.Failed => "Dsr_Status_Failed",
+            DataSubjectRequestStatus.Expired => "Dsr_Status_Expired",
+            DataSubjectRequestStatus.Blocked => "Dsr_Status_Blocked",
+            _ => "Dsr_Status_Queued",
+        };
+
+    private static string StatusBadge(DataSubjectRequestStatus status)
+        => status switch
+        {
+            DataSubjectRequestStatus.Completed => "success",
+            DataSubjectRequestStatus.Failed or DataSubjectRequestStatus.Blocked => "danger",
+            DataSubjectRequestStatus.Running => "info",
+            _ => "neutral",
+        };
+
+    private static string FormatSize(long bytes)
+        => bytes >= 1024 * 1024
+            ? (bytes / (1024.0 * 1024.0)).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " MB"
+            : Math.Max(1, bytes / 1024).ToString(System.Globalization.CultureInfo.InvariantCulture) + " KB";
+
+    public void Dispose()
+    {
+        _poll?.Cancel();
+        _poll?.Dispose();
+        _poll = null;
+    }
+}

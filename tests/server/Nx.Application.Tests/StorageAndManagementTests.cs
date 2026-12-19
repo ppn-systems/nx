@@ -104,6 +104,48 @@ public sealed class StorageAndManagementTests
     }
 
     [Fact]
+    public async Task StorageService_RequestDownload_DataExportPurpose_IsNotFound()
+    {
+        StorageService storage = new(_storageStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080");
+        RequestContext aliceCtx = CreateContext(_orgA, _alice, OrganizationRole.Owner, 101);
+        StorageObjectId id = StorageObjectId.NewVersion7();
+        await _storageStore.CreatePendingObjectAsync(
+            _orgA,
+            new StorageObjectRecord
+            {
+                OrganizationId = _orgA,
+                Id = id,
+                UploaderId = _alice,
+                Purpose = StorageObjectPurpose.DataExport,
+                ObjectKey = StorageDomainPolicy.BuildObjectKey(_orgA, StorageObjectPurpose.DataExport, id),
+                OriginalFileName = "member-export.zip",
+                ContentType = "application/zip",
+                SizeBytes = 10,
+                Status = StorageObjectStatus.Committed,
+                CreatedAt = _time.GetUtcNow(),
+            }).ConfigureAwait(true);
+
+        RequestObjectDownloadOutcome download = await storage.RequestDownloadAsync(aliceCtx, id).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.NotFound, download.Status);
+        Assert.Contains("data-exports", StorageDomainPolicy.BuildObjectKey(_orgA, StorageObjectPurpose.DataExport, id), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task StorageService_RequestUpload_DataExportPurpose_IsInvalid()
+    {
+        StorageService storage = new(_storageStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080");
+        RequestContext aliceCtx = CreateContext(_orgA, _alice, OrganizationRole.Owner, 101);
+
+        RequestObjectUploadOutcome upload = await storage.RequestUploadAsync(
+            aliceCtx,
+            new RequestObjectUploadCommand { Purpose = StorageObjectPurpose.DataExport, OriginalFileName = "x.zip", ContentType = "application/zip", SizeBytes = 10 },
+            CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Invalid, upload.Status);
+    }
+
+    [Fact]
     public async Task MemberAccountService_GetAndUpdateOwnProfile_PersistsFields()
     {
         MemberAccountService accounts = new(

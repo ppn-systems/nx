@@ -64,7 +64,7 @@ public sealed class SqlMigrationRunnerHistoryIntegrationTests : IAsyncLifetime
         await SqlMigrationRunner.MigrateAsync(_dataSource!).ConfigureAwait(true);
         await SqlMigrationRunner.MigrateAsync(_dataSource!).ConfigureAwait(true);
 
-        Assert.Equal(["0001_baseline.sql", "0002_registry_external_account_uid.sql", "0003_inbound_event_payload_redaction_index.sql", "0004_member_privacy_ack.sql", "0005_retention_purge.sql", "0006_omni_contact_merge_log.sql", "0007_org_unit_auto_groups.sql", "0009_message_reaction.sql", "0012_storage_object_recalled_index.sql"], await this.VersionsAsync().ConfigureAwait(true));
+        Assert.Equal(["0001_baseline.sql", "0002_registry_external_account_uid.sql", "0003_inbound_event_payload_redaction_index.sql", "0004_member_privacy_ack.sql", "0005_retention_purge.sql", "0006_omni_contact_merge_log.sql", "0007_org_unit_auto_groups.sql", "0008_data_subject_requests.sql", "0009_message_reaction.sql", "0012_storage_object_recalled_index.sql"], await this.VersionsAsync().ConfigureAwait(true));
     }
 
     [Fact]

@@ -57,7 +57,7 @@
             @foreach (MemberRow member in _screen.Visible)
             {
                 <tr>
-                    <td class="member-name">@member.DisplayName</td>
+                    <td class="member-name">@(member.IsErased ? L["ErasedMemberName"].Value : member.DisplayName)</td>
                     <td>@member.Email</td>
                     @if (_screen.IsAdminList)
                     {
@@ -84,6 +84,14 @@
                         @if (_screen.CanLock(member))
                         {
                             <button type="button" class="btn btn--secondary btn--sm act-lock" @onclick="() => _screen.OpenLock(member)">@(member.Status == MemberStatus.Disabled ? L["Members_Unlock"] : L["Members_Lock"])</button>
+                        }
+                        @if (_screen.CanExport(member))
+                        {
+                            <button type="button" class="btn btn--secondary btn--sm act-export" @onclick="() => _screen.OpenExport(member)">@L["Dsr_Action_Export"]</button>
+                        }
+                        @if (_screen.CanErase(member))
+                        {
+                            <button type="button" class="btn btn--secondary btn--sm act-erase" @onclick="() => _screen.OpenErase(member)">@L["Dsr_Action_Erase"]</button>
                         }
                         @if (_screen.CanSeeDevices)
                         {
@@ -267,6 +275,9 @@
     </div>
 }
 
+<ExportMemberDialog Screen="_screen" OnSubmit="SubmitExportAsync" />
+<EraseMemberDialog Screen="_screen" OnSubmit="SubmitEraseAsync" />
+
 @code {
     private MembersScreen _screen = default!;
     private bool _wasOffline;
@@ -295,6 +306,29 @@
     private async Task ConfirmLockAsync()
     {
         await _screen.ConfirmLockAsync();
+        StateHasChanged();
+    }
+
+    private async Task SubmitExportAsync()
+    {
+        bool queued = await _screen.ConfirmExportAsync();
+        if (queued)
+        {
+            Toasts.Show(ToastKind.Success, "Dsr_Toast_ExportQueued");
+        }
+
+        StateHasChanged();
+    }
+
+    private async Task SubmitEraseAsync()
+    {
+        bool queued = await _screen.ConfirmEraseAsync();
+        if (queued)
+        {
+            Toasts.Show(ToastKind.Success, "Dsr_Toast_EraseQueued");
+            await _screen.LoadAsync();
+        }
+
         StateHasChanged();
     }
 
