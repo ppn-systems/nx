@@ -69,7 +69,6 @@ internal static class Samples
         RoomSeq = 42,
         Reason = reason,
         Attempts = attempts,
-        DueAt = DateTimeOffset.UnixEpoch,
     };
 
     public static PushDeviceRecord Device(PushProvider provider, PushPlatform platform, string token, string locale = "vi-VN") => new()

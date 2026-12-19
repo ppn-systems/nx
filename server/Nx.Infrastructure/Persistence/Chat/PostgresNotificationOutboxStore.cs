@@ -56,7 +56,6 @@ public sealed class PostgresNotificationOutboxStore : INotificationOutboxStore
                         RoomSeq = reader.GetInt64(4),
                         Reason = (NotificationReason)reader.GetInt16(5),
                         Attempts = reader.GetInt16(6),
-                        DueAt = await reader.GetFieldValueAsync<DateTimeOffset>(7, ct).ConfigureAwait(false),
                     });
                 }
             }

@@ -311,7 +311,7 @@ internal static partial class ChatSql
         """;
 
     internal const string ListNotificationOutbox = """
-        SELECT organization_id, id, member_id, room_id, seq, reason, attempts, due_at
+        SELECT organization_id, id, member_id, room_id, seq, reason, attempts
         FROM notification_outbox
         WHERE organization_id = $1
         ORDER BY due_at ASC, id ASC

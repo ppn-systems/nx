@@ -159,9 +159,8 @@ public sealed class PushDeviceServiceTests
             store,
             store,
             store,
-            new MemberAccountService(store, store, store, store, realtime, time, pushDevices: _registry),
             new ConnectionAuthThrottle(),
-            new OrganizationRbacService(store, store, new MemberPermissionResolver(store, store, store, realtime, time), realtime, time),
+            new MemberPermissionResolver(store, store, store, realtime, time),
             realtime,
             time,
             NullLogger<IdentitySessionService>.Instance,
@@ -211,13 +210,13 @@ public sealed class PushDeviceServiceTests
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
         InMemoryIdentityStore store = new();
         IRealtimePublisher realtime = Substitute.For<IRealtimePublisher>();
+        MemberAccountService accounts = new(store, store, store, store, realtime, time, pushDevices: _registry);
         IdentitySessionService identity = new(
             store,
             store,
             store,
-            new MemberAccountService(store, store, store, store, realtime, time, pushDevices: _registry),
             new ConnectionAuthThrottle(),
-            new OrganizationRbacService(store, store, new MemberPermissionResolver(store, store, store, realtime, time), realtime, time),
+            new MemberPermissionResolver(store, store, store, realtime, time),
             realtime,
             time,
             NullLogger<IdentitySessionService>.Instance,
@@ -245,7 +244,7 @@ public sealed class PushDeviceServiceTests
         _ = await _service.RegisterAsync(currentCtx, Command(PushProvider.Fcm, PushPlatform.Android, "current"));
         _ = await _service.RegisterAsync(otherCtx, Command(PushProvider.Fcm, PushPlatform.Android, "other"));
 
-        OpStatus status = await identity.ChangeOwnPasswordAsync(
+        OpStatus status = await accounts.ChangeOwnPasswordAsync(
             currentCtx,
             new ChangeOwnPasswordCommand
             {

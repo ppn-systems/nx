@@ -78,14 +78,14 @@ public sealed class StandaloneAuthAndRbacTests
         FakeTimeProvider time = new(s_now);
         InMemoryIdentityStore store = new();
         RecordingRealtimePublisher realtime = new();
-        OrganizationRbacService rbac = new(store, store, new MemberPermissionResolver(store, store, store, realtime, time), realtime, time);
+        MemberPermissionResolver permissionResolver = new(store, store, store, realtime, time);
+        MemberAccountService accounts = new(store, store, store, store, realtime, time);
         IdentitySessionService identity = new(
             store,
             store,
             store,
-            new MemberAccountService(store, store, store, store, realtime, time),
             new ConnectionAuthThrottle(),
-            rbac,
+            permissionResolver,
             realtime,
             time,
             NullLogger<IdentitySessionService>.Instance);
@@ -148,7 +148,7 @@ public sealed class StandaloneAuthAndRbacTests
             2UL,
             CancellationToken.None);
 
-        ProvisionMemberOutcome provisioned = await identity.ProvisionMemberAsync(ownerCtx, new ProvisionMemberCommand
+        ProvisionMemberOutcome provisioned = await accounts.ProvisionMemberAsync(ownerCtx, new ProvisionMemberCommand
         {
             Email = "staff@acme.vn",
             DisplayName = "Staff",
@@ -199,14 +199,14 @@ public sealed class StandaloneAuthAndRbacTests
             4UL,
             CancellationToken.None);
 
-        OpStatus badCurrent = await identity.ChangeOwnPasswordAsync(staffCtx, new ChangeOwnPasswordCommand
+        OpStatus badCurrent = await accounts.ChangeOwnPasswordAsync(staffCtx, new ChangeOwnPasswordCommand
         {
             CurrentPassword = "not-temp-password",
             NewPassword = "New-Password-456!",
         }).ConfigureAwait(true);
         Assert.NotEqual(OpStatus.Ok, badCurrent);
 
-        OpStatus changed = await identity.ChangeOwnPasswordAsync(staffCtx, new ChangeOwnPasswordCommand
+        OpStatus changed = await accounts.ChangeOwnPasswordAsync(staffCtx, new ChangeOwnPasswordCommand
         {
             CurrentPassword = "Temp-Password-123!",
             NewPassword = "New-Password-456!",
@@ -250,18 +250,10 @@ public sealed class StandaloneAuthAndRbacTests
         FakeTimeProvider time = new(s_now);
         InMemoryIdentityStore store = new();
         RecordingRealtimePublisher realtime = new();
-        OrganizationRbacService rbac = new(store, store, new MemberPermissionResolver(store, store, store, realtime, time), realtime, time);
+        MemberPermissionResolver permissionResolver = new(store, store, store, realtime, time);
+        OrganizationRbacService rbac = new(store, store, permissionResolver, realtime, time);
         ServerBootstrapService bootstrap = new(store, store, store, store, time);
-        IdentitySessionService identity = new(
-            store,
-            store,
-            store,
-            new MemberAccountService(store, store, store, store, realtime, time),
-            new ConnectionAuthThrottle(),
-            rbac,
-            realtime,
-            time,
-            NullLogger<IdentitySessionService>.Instance);
+        MemberAccountService accounts = new(store, store, store, store, realtime, time);
 
         (OrganizationId organizationId, MemberId ownerId) = await bootstrap.BootstrapAsync(new BootstrapOrganizationCommand
         {
@@ -287,7 +279,7 @@ public sealed class StandaloneAuthAndRbacTests
             CancellationToken.None);
 
         // Provision an Admin and a Member.
-        ProvisionMemberOutcome adminProvision = await identity.ProvisionMemberAsync(ownerCtx, new ProvisionMemberCommand
+        ProvisionMemberOutcome adminProvision = await accounts.ProvisionMemberAsync(ownerCtx, new ProvisionMemberCommand
         {
             Email = "admin@rbac.vn",
             DisplayName = "Admin",
@@ -296,7 +288,7 @@ public sealed class StandaloneAuthAndRbacTests
         }).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, adminProvision.Status);
 
-        ProvisionMemberOutcome memberProvision = await identity.ProvisionMemberAsync(ownerCtx, new ProvisionMemberCommand
+        ProvisionMemberOutcome memberProvision = await accounts.ProvisionMemberAsync(ownerCtx, new ProvisionMemberCommand
         {
             Email = "member@rbac.vn",
             DisplayName = "Member",
@@ -411,18 +403,10 @@ public sealed class StandaloneAuthAndRbacTests
         FakeTimeProvider time = new(s_now);
         InMemoryIdentityStore store = new();
         RecordingRealtimePublisher realtime = new();
-        OrganizationRbacService rbac = new(store, store, new MemberPermissionResolver(store, store, store, realtime, time), realtime, time);
+        MemberPermissionResolver permissionResolver = new(store, store, store, realtime, time);
+        OrganizationRbacService rbac = new(store, store, permissionResolver, realtime, time);
         ServerBootstrapService bootstrap = new(store, store, store, store, time);
-        IdentitySessionService identity = new(
-            store,
-            store,
-            store,
-            new MemberAccountService(store, store, store, store, realtime, time),
-            new ConnectionAuthThrottle(),
-            rbac,
-            realtime,
-            time,
-            NullLogger<IdentitySessionService>.Instance);
+        MemberAccountService accounts = new(store, store, store, store, realtime, time);
 
         (OrganizationId organizationId, MemberId ownerId) = await bootstrap.BootstrapAsync(new BootstrapOrganizationCommand
         {
@@ -446,7 +430,7 @@ public sealed class StandaloneAuthAndRbacTests
             1UL,
             CancellationToken.None);
 
-        ProvisionMemberOutcome adminProv = await identity.ProvisionMemberAsync(ownerCtx, new ProvisionMemberCommand
+        ProvisionMemberOutcome adminProv = await accounts.ProvisionMemberAsync(ownerCtx, new ProvisionMemberCommand
         {
             Email = "admin@nxpro.vn",
             DisplayName = "Admin",
@@ -455,7 +439,7 @@ public sealed class StandaloneAuthAndRbacTests
         }).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, adminProv.Status);
 
-        ProvisionMemberOutcome staffProv = await identity.ProvisionMemberAsync(ownerCtx, new ProvisionMemberCommand
+        ProvisionMemberOutcome staffProv = await accounts.ProvisionMemberAsync(ownerCtx, new ProvisionMemberCommand
         {
             Email = "staff@nxpro.vn",
             DisplayName = "Staff",
@@ -483,7 +467,7 @@ public sealed class StandaloneAuthAndRbacTests
             [SystemRoleCatalog.AuditorSlug]).ConfigureAwait(true);
         Assert.Equal(OpStatus.Forbidden, adminAssignAuditor);
 
-        ProvisionMemberOutcome adminProvAuditor = await identity.ProvisionMemberAsync(adminCtx, new ProvisionMemberCommand
+        ProvisionMemberOutcome adminProvAuditor = await accounts.ProvisionMemberAsync(adminCtx, new ProvisionMemberCommand
         {
             Email = "sneaky@nxpro.vn",
             DisplayName = "Sneaky",
@@ -569,7 +553,7 @@ public sealed class StandaloneAuthAndRbacTests
         realtime.PermissionUpdates.Clear();
         Assert.Equal(OpStatus.Ok, await rbac.SetMemberRolesAsync(adminCtx, staffProv.MemberId, ["lead-agent"]).ConfigureAwait(true));
         MemberRecord staffAfterAssign = (await store.GetMemberAsync(organizationId, staffProv.MemberId).ConfigureAwait(true))!;
-        EffectivePermissionSet staffEffective = await rbac.ResolveEffectivePermissionsAsync(staffAfterAssign).ConfigureAwait(true);
+        EffectivePermissionSet staffEffective = await permissionResolver.ResolveEffectivePermissionsAsync(staffAfterAssign).ConfigureAwait(true);
         Assert.True(staffEffective.HasPermission(Permissions.OmnichannelConversationHandle));
         Assert.True(staffEffective.HasPermission(Permissions.OmnichannelConversationAssign));
 
@@ -599,17 +583,17 @@ public sealed class StandaloneAuthAndRbacTests
             OpStatus.Ok,
             await rbac.SetMemberRolesAsync(ownerCtx, staffProv.MemberId, [SystemRoleCatalog.AuditorSlug], [expiry]).ConfigureAwait(true));
 
-        EffectivePermissionSet beforeExpiry = await rbac.ResolveEffectivePermissionsAsync(staffAfterAssign).ConfigureAwait(true);
+        EffectivePermissionSet beforeExpiry = await permissionResolver.ResolveEffectivePermissionsAsync(staffAfterAssign).ConfigureAwait(true);
         Assert.True(beforeExpiry.HasPermission(Permissions.ComplianceOverseeRead));
-        Assert.Null(await rbac.RefreshPermissionsIfExpiredAsync(organizationId, staffProv.MemberId, beforeExpiry).ConfigureAwait(true));
+        Assert.Null(await permissionResolver.RefreshPermissionsIfExpiredAsync(organizationId, staffProv.MemberId, beforeExpiry).ConfigureAwait(true));
 
         time.Advance(TimeSpan.FromMinutes(30));
-        EffectivePermissionSet atExpiry = await rbac.ResolveEffectivePermissionsAsync(staffAfterAssign).ConfigureAwait(true);
+        EffectivePermissionSet atExpiry = await permissionResolver.ResolveEffectivePermissionsAsync(staffAfterAssign).ConfigureAwait(true);
         Assert.False(atExpiry.HasPermission(Permissions.ComplianceOverseeRead));
         Assert.Empty(atExpiry.RoleSlugs);
 
         realtime.PermissionUpdates.Clear();
-        EffectivePermissionSet? refreshedOnExpire = await rbac
+        EffectivePermissionSet? refreshedOnExpire = await permissionResolver
             .RefreshPermissionsIfExpiredAsync(organizationId, staffProv.MemberId, beforeExpiry)
             .ConfigureAwait(true);
         Assert.NotNull(refreshedOnExpire);

@@ -11,8 +11,11 @@ internal sealed record ChatServices
     /// <summary>Gets the connection-to-room binder.</summary>
     public required IConnectionRoomBinder RoomBinder { get; init; }
 
-    /// <summary>Gets the room lifecycle service.</summary>
-    public required IRoomLifecycleService Lifecycle { get; init; }
+    /// <summary>Gets the room creation service.</summary>
+    public required IRoomCreationService RoomCreation { get; init; }
+
+    /// <summary>Gets the room membership service.</summary>
+    public required IRoomMembershipService RoomMembership { get; init; }
 
     /// <summary>Gets the room messaging service.</summary>
     public required IRoomMessagingService Messaging { get; init; }

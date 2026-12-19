@@ -472,7 +472,6 @@ public sealed partial class InMemoryChatStore :
                         RoomId = request.RoomId,
                         RoomSeq = nextSeq,
                         Reason = reason.Value,
-                        DueAt = request.NowUtc,
                     });
                 }
             }

@@ -226,7 +226,7 @@ public sealed class IdentitySessionServiceTests
             10UL,
             CancellationToken.None);
 
-        OpStatus changeStatus = await harness.Service.ChangeOwnPasswordAsync(
+        OpStatus changeStatus = await harness.Accounts.ChangeOwnPasswordAsync(
             currentContext,
             new ChangeOwnPasswordCommand
             {
@@ -272,19 +272,21 @@ public sealed class IdentitySessionServiceTests
 
         public IdentitySessionService Service { get; }
 
+        public MemberAccountService Accounts { get; }
+
         public TestHarness(DateTimeOffset start)
         {
             TestPbkdf2Config.EnsureFastIterations();
             this.Time = new FakeTimeProvider(start);
             ConnectionAuthThrottle authThrottle = new();
-            OrganizationRbacService rbac = new(this.Store, this.Store, new MemberPermissionResolver(this.Store, this.Store, this.Store, this.Realtime, this.Time), this.Realtime, this.Time);
+            MemberPermissionResolver permissionResolver = new(this.Store, this.Store, this.Store, this.Realtime, this.Time);
+            this.Accounts = new MemberAccountService(this.Store, this.Store, this.Store, this.Store, this.Realtime, this.Time);
             this.Service = new IdentitySessionService(
                 this.Store,
                 this.Store,
                 this.Store,
-                new MemberAccountService(this.Store, this.Store, this.Store, this.Store, this.Realtime, this.Time),
                 authThrottle,
-                rbac,
+                permissionResolver,
                 this.Realtime,
                 this.Time,
                 NullLogger<IdentitySessionService>.Instance);

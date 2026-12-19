@@ -116,18 +116,26 @@ public sealed class OrganizationSettingsWebSocketIntegrationTests : IAsyncLifeti
             realtime =>
             {
                 TestPbkdf2Config.EnsureFastIterations();
-                OrganizationRbacService rbac = new(_identityStore, _identityStore, new MemberPermissionResolver(_identityStore, _identityStore, _identityStore, realtime, _time), realtime, _time);
+                MemberPermissionResolver permissionResolver = new(_identityStore, _identityStore, _identityStore, realtime, _time);
+                MemberAccountService members = new(_identityStore, _identityStore, _identityStore, _identityStore, realtime, _time);
+                OrganizationRbacService rbac = new(_identityStore, _identityStore, permissionResolver, realtime, _time);
                 IdentitySessionService service = new(
                     _identityStore,
                     _identityStore,
                     _identityStore,
-                    new MemberAccountService(_identityStore, _identityStore, _identityStore, _identityStore, realtime, _time),
                     authThrottle,
-                    rbac,
+                    permissionResolver,
                     realtime,
                     _time,
                     NullLogger<IdentitySessionService>.Instance);
-                return (service, rbac, authThrottle.ClearConnection);
+                return new IdentityServices
+                {
+                    Sessions = service,
+                    Members = members,
+                    Rbac = rbac,
+                    PermissionResolver = permissionResolver,
+                    OnConnectionRemoved = authThrottle.ClearConnection,
+                };
             },
             organizationSettingsFactory: () => new OrganizationSettingsService(_identityStore, _time),
             auditLogService: new AuditLogService(_identityStore),
