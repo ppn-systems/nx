@@ -53,7 +53,9 @@ jobs:
       NX_BOOTSTRAP_OWNER_PASSWORD: ${{ secrets.NX_BOOTSTRAP_OWNER_PASSWORD }}
       NX_OMNI_SECRET_KEY: ${{ secrets.NX_OMNI_SECRET_KEY }}
       FACEBOOK_APP_SECRET: ${{ secrets.FACEBOOK_APP_SECRET }}
+      FACEBOOK_APP_SECRET_PREVIOUS: ${{ secrets.FACEBOOK_APP_SECRET_PREVIOUS }}
       FACEBOOK_VERIFY_TOKEN: ${{ secrets.FACEBOOK_VERIFY_TOKEN }}
+      NX_MESSENGER_PAGE_TOKENS: ${{ secrets.NX_MESSENGER_PAGE_TOKENS }}
       FCM_SERVICE_ACCOUNT_JSON_B64: ${{ secrets.FCM_SERVICE_ACCOUNT_JSON_B64 }}
       APNS_AUTH_KEY_P8_B64: ${{ secrets.APNS_AUTH_KEY_P8_B64 }}
       WNS_CLIENT_SECRET: ${{ secrets.WNS_CLIENT_SECRET }}
@@ -88,6 +90,7 @@ jobs:
       NX_MAX_CONNECTIONS: ${{ vars.NX_MAX_CONNECTIONS }}
       NX_TRUSTED_PROXIES: ${{ vars.NX_TRUSTED_PROXIES }}
       NX_CLIENT_IP_HEADER: ${{ vars.NX_CLIENT_IP_HEADER }}
+      NX_OMNICHANNEL_CONNECTORS: ${{ vars.NX_OMNICHANNEL_CONNECTORS }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -110,6 +113,44 @@ jobs:
             fi
           done
           exit "$missing"
+
+      - name: Validate omnichannel configuration
+        run: |
+          set -euo pipefail
+          bad=0
+          zalo=false; messenger=false
+          IFS=',' read -r -a items <<<"${NX_OMNICHANNEL_CONNECTORS:-}"
+          for item in ${items[@]+"${items[@]}"}; do
+            item="${item// /}"
+            case "$item" in
+              '') ;;
+              zalo) zalo=true ;;
+              messenger) messenger=true ;;
+              *) echo "::error::NX_OMNICHANNEL_CONNECTORS is invalid"; bad=1 ;;
+            esac
+          done
+          if [ "$zalo" = true ] && [ -z "${NX_OMNI_SECRET_KEY:-}" ]; then
+            echo "::error::NX_OMNI_SECRET_KEY is missing"; bad=1
+          fi
+          if [ -n "${FACEBOOK_APP_SECRET:-}" ] && [ -z "${FACEBOOK_VERIFY_TOKEN:-}" ]; then
+            echo "::error::FACEBOOK_VERIFY_TOKEN is missing"; bad=1
+          fi
+          if [ -z "${FACEBOOK_APP_SECRET:-}" ] && [ -n "${FACEBOOK_VERIFY_TOKEN:-}" ]; then
+            echo "::error::FACEBOOK_APP_SECRET is missing"; bad=1
+          fi
+          if [ -n "${FACEBOOK_APP_SECRET_PREVIOUS:-}" ] && [ -z "${FACEBOOK_APP_SECRET:-}" ]; then
+            echo "::error::FACEBOOK_APP_SECRET is missing"; bad=1
+          fi
+          if [ -n "${NX_MESSENGER_PAGE_TOKENS:-}" ]; then
+            if ! grep -Eq '^[0-9]{1,32}=[A-Za-z0-9._~-]{1,512}(,[0-9]{1,32}=[A-Za-z0-9._~-]{1,512})*$' <<<"$NX_MESSENGER_PAGE_TOKENS"; then
+              echo "::error::NX_MESSENGER_PAGE_TOKENS is invalid"; bad=1
+            elif [ -n "$(tr ',' '\n' <<<"$NX_MESSENGER_PAGE_TOKENS" | cut -d= -f1 | sort | uniq -d)" ]; then
+              echo "::error::NX_MESSENGER_PAGE_TOKENS is invalid (duplicate Page id)"; bad=1
+            fi
+          elif [ "$messenger" = true ]; then
+            echo "::warning::NX_MESSENGER_PAGE_TOKENS is empty; no Page can send until one is set"
+          fi
+          exit "$bad"
 
       - name: Install cloudflared
         run: |
