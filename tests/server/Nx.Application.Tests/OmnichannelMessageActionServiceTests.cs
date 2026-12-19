@@ -151,7 +151,7 @@ public sealed class OmnichannelMessageActionServiceTests
 
         Assert.Equal(OpStatus.Ok, await service.ReactMessageAsync(Handle(s_agent), s_conversationId, inbound.Id, reaction).ConfigureAwait(true));
 
-        Assert.Single(_store.OutboundJobs);
+        _ = Assert.Single(_store.OutboundJobs);
         Assert.All(_store.OutboundJobs, j =>
         {
             Assert.Equal(OutboundJobKind.React, j.Kind);
