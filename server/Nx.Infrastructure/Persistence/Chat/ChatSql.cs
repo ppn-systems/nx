@@ -1,6 +1,8 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using static Nx.Infrastructure.Persistence.SqlEnumValues;
+
 namespace Nx.Infrastructure.Persistence.Chat;
 
 internal static partial class ChatSql
@@ -53,15 +55,15 @@ internal static partial class ChatSql
 
     internal const string TryInsertDirectRoom = $"""
         INSERT INTO room (organization_id, id, kind, dm_low, dm_high, last_seq, meta_ver, member_count, post_policy, legal_hold, created_by, created_at)
-        VALUES ($1, $2, 1, $3, $4, 0, 1, 2, 0, false, $5, $6)
-        ON CONFLICT (organization_id, dm_low, dm_high) WHERE kind = 1 DO NOTHING
+        VALUES ($1, $2, {RoomKindDirect}, $3, $4, 0, 1, 2, {RoomPostPolicyAllMembers}, false, $5, $6)
+        ON CONFLICT (organization_id, dm_low, dm_high) WHERE kind = {RoomKindDirect} DO NOTHING
         RETURNING {RoomColumns};
         """;
 
     internal const string GetDirectRoomByPair = $"""
         SELECT {RoomColumns}
         FROM room
-        WHERE organization_id = $1 AND kind = 1 AND dm_low = $2 AND dm_high = $3;
+        WHERE organization_id = $1 AND kind = {RoomKindDirect} AND dm_low = $2 AND dm_high = $3;
         """;
 
     internal const string InsertChannel = $"""
@@ -148,12 +150,12 @@ internal static partial class ChatSql
         RETURNING rm.last_read_seq, rm.mention_count;
         """;
 
-    internal const string SyncRooms = """
+    internal const string SyncRooms = $"""
         SELECT rm.room_id,
                r.kind,
                coalesce(r.name, '') AS room_name,
                coalesce(r.topic, '') AS room_topic,
-               CASE WHEN r.kind = 1 THEN CASE WHEN r.dm_low = $2 THEN r.dm_high ELSE r.dm_low END ELSE NULL END AS peer_member_id,
+               CASE WHEN r.kind = {RoomKindDirect} THEN CASE WHEN r.dm_low = $2 THEN r.dm_high ELSE r.dm_low END ELSE NULL END AS peer_member_id,
                r.last_seq,
                r.meta_ver,
                r.member_count,
@@ -167,7 +169,7 @@ internal static partial class ChatSql
                        WHERE m.organization_id = rm.organization_id
                          AND m.room_id = rm.room_id
                          AND m.seq > rm.last_read_seq
-                         AND m.kind = 0
+                         AND m.kind = {MessageKindUser}
                          AND m.recalled_at IS NULL
                          AND m.sender_id <> rm.member_id
                        LIMIT 100
@@ -398,7 +400,7 @@ internal static partial class ChatSql
         RETURNING {MessageColumns};
         """;
 
-    internal const string SearchRoomMessages = """
+    internal const string SearchRoomMessages = $"""
         SELECT m.organization_id, m.id, m.room_id, m.seq, m.mod_seq, m.sender_id, m.client_msg_id, m.kind, m.reply_to_message_id, m.body, m.mention_all, m.created_at, m.edited_at, m.recalled_at,
                m.pinned_at, m.expires_at, m.attachment_object_id, m.attachment_file_name, m.attachment_content_type, m.attachment_size_bytes, m.attachment_width, m.attachment_height
         FROM message m
@@ -407,7 +409,7 @@ internal static partial class ChatSql
         WHERE m.organization_id = $1
           AND m.room_id = $2
           AND m.recalled_at IS NULL
-          AND m.kind = 0
+          AND m.kind = {MessageKindUser}
           AND m.seq > rm.cleared_before_seq
           AND (m.expires_at IS NULL OR m.expires_at > now())
           AND ($4 = '' OR m.search_tsv @@ plainto_tsquery('nx_vi', $4) OR lower(nx_unaccent(coalesce(m.attachment_file_name, ''))) LIKE '%' || lower(nx_unaccent($4)) || '%')
@@ -418,7 +420,7 @@ internal static partial class ChatSql
         LIMIT $8;
         """;
 
-    internal const string ListMutualGroups = """
+    internal const string ListMutualGroups = $"""
         SELECT r.id,
                r.kind,
                coalesce(r.name, '') AS room_name,
@@ -444,7 +446,7 @@ internal static partial class ChatSql
             ON rm_peer.organization_id = r.organization_id AND rm_peer.room_id = r.id AND rm_peer.member_id = $3
         WHERE r.organization_id = $1
           AND r.archived_at IS NULL
-          AND r.kind <> 1
+          AND r.kind <> {RoomKindDirect}
         ORDER BY r.last_seq DESC, r.id ASC;
         """;
 

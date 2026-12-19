@@ -1,0 +1,92 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+namespace Nx.Infrastructure.Persistence;
+
+/// <summary>
+/// Compile-time SQL fragments for enum-valued integer columns. Each constant is named
+/// <c>&lt;EnumTypeName&gt;&lt;MemberName&gt;</c> and holds the member's decimal value, so SQL text reads
+/// <c>m.status = {MemberStatusActive}</c> instead of a bare integer. A unit test pins every value to its C# enum member;
+/// they are <c>const string</c> so interpolating them into a <c>const</c> SQL statement yields identical text with no
+/// runtime formatting. Persisted values must never be renumbered.
+/// </summary>
+internal static class SqlEnumValues
+{
+    public const string MemberStatusActive = "2";
+
+    public const string FriendRequestStatusPending = "1";
+    public const string FriendRequestStatusAccepted = "2";
+    public const string FriendRequestStatusRejected = "3";
+    public const string FriendRequestStatusCancelled = "4";
+
+    public const string RoomInvitationStatusPending = "1";
+
+    public const string RoomKindDirect = "1";
+
+    public const string RoomPostPolicyAllMembers = "0";
+
+    public const string MessageKindUser = "0";
+
+    public const string StorageObjectStatusPending = "1";
+    public const string StorageObjectStatusCommitted = "2";
+
+    public const string StorageObjectPurposeChatAttachment = "4";
+    public const string StorageObjectPurposeOmniMedia = "5";
+
+    public const string MessageDirectionInbound = "1";
+    public const string MessageDirectionInternalNote = "3";
+
+    public const string VisibilityModeAll = "1";
+    public const string VisibilityModeAssignedAndUnassigned = "2";
+
+    public const string AssigneeFilterAny = "0";
+    public const string AssigneeFilterMe = "1";
+    public const string AssigneeFilterUnassigned = "2";
+    public const string AssigneeFilterMember = "3";
+
+    public const string ReplyFilterAny = "0";
+    public const string ReplyFilterUnreplied = "1";
+    public const string ReplyFilterReadNotReplied = "2";
+
+    public const string PhoneFilterAny = "0";
+    public const string PhoneFilterHasPhone = "1";
+    public const string PhoneFilterNoPhone = "2";
+
+    public const string ContactPhoneSourceNone = "0";
+    public const string ContactPhoneSourceDetected = "1";
+    public const string ContactPhoneSourceAgent = "2";
+
+    public const string ChannelAccountStateActive = "2";
+
+    public const string ConversationStateOpen = "1";
+    public const string ConversationStateResolved = "3";
+
+    public const string RoutingModeRoundRobin = "3";
+    public const string RoutingModeLoadBalanced = "4";
+
+    public const string OutboundJobKindSend = "1";
+    public const string OutboundJobKindRecall = "2";
+    public const string OutboundJobKindReact = "3";
+
+    public const string OutboundJobStatePending = "1";
+    public const string OutboundJobStateSending = "2";
+    public const string OutboundJobStateSent = "3";
+    public const string OutboundJobStateFailed = "4";
+
+    public const string DeliveryStateSent = "2";
+    public const string DeliveryStateFailed = "3";
+
+    public const string ReactionNone = "0";
+
+    public const string ConnectorCommandStatePending = "1";
+    public const string ConnectorCommandStateRunning = "2";
+    public const string ConnectorCommandStateExpired = "5";
+
+    public const string PushDeliveryStatePending = "1";
+    public const string PushDeliveryStateSending = "2";
+    public const string PushDeliveryStateSent = "3";
+    public const string PushDeliveryStateFailed = "4";
+
+    public const string QuickReplyScopeOrganization = "1";
+    public const string QuickReplyScopePersonal = "2";
+}

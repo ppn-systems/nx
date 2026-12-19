@@ -1,6 +1,8 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using static Nx.Infrastructure.Persistence.SqlEnumValues;
+
 namespace Nx.Infrastructure.Persistence;
 
 internal static class StorageSql
@@ -21,10 +23,10 @@ internal static class StorageSql
         WHERE organization_id = $1 AND id = $2;
         """;
 
-    internal const string CommitPendingObject = """
+    internal const string CommitPendingObject = $"""
         UPDATE storage_object
-        SET status = 2, committed_at = $4
-        WHERE organization_id = $1 AND id = $2 AND uploader_id = $3 AND status = 1
+        SET status = {StorageObjectStatusCommitted}, committed_at = $4
+        WHERE organization_id = $1 AND id = $2 AND uploader_id = $3 AND status = {StorageObjectStatusPending}
         RETURNING id;
         """;
 }
