@@ -1,0 +1,144 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Contracts.Common;
+using Nx.Shell.Services.Abstractions;
+using Nx.Socket.Abstractions;
+using Nx.Socket.Chat;
+using Nx.Socket.Omnichannel;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Models;
+
+namespace Nx.Shell.Services;
+
+/// <summary>Sends internal chat and omnichannel messages and writes the sent row to the local cache.</summary>
+internal sealed class ChatMessageSendService(
+    ISocketSession socket,
+    ILocalWorkspaceStore store,
+    TimeProvider time,
+    IWorkspaceSessionState state,
+    ChannelRoomStore channelRooms)
+{
+    /// <summary>Sends a message to an internal room.</summary>
+    public async Task<ChatMessageItem> SendInternalAsync(
+        Guid roomId,
+        Guid clientMessageId,
+        string body,
+        QuoteReplyPreview? quoteReply,
+        bool isInternalNote,
+        IReadOnlyList<Guid> mentionIds,
+        bool mentionAll,
+        CancellationToken ct)
+    {
+        if (isInternalNote)
+        {
+            throw new NotSupportedException("Omnichannel internal notes are not supported over the internal chat socket session.");
+        }
+        ArgumentNullException.ThrowIfNull(mentionIds);
+        Guid[] mentions = mentionIds.Count == 0 ? [] : [.. mentionIds];
+
+        SendMessageOutcome outcome = await socket.SendMessageAsync(
+            roomId,
+            clientMessageId,
+            body,
+            quoteReply?.TargetMessageId,
+            mentions,
+            mentionAll: mentionAll,
+            ct: ct).ConfigureAwait(false);
+
+        ChatMessageItem sent = this.BuildSent(
+            roomId, clientMessageId, body, quoteReply, false, outcome.IsOk, outcome.MessageId, outcome.RoomSeq,
+            outcome.CreatedAtUnixMs, mentions, mentionAll);
+        if (outcome.IsOk)
+        {
+            await this.CacheSentAsync(roomId, sent, ct).ConfigureAwait(false);
+        }
+
+        return sent;
+    }
+
+    /// <summary>Sends a message or an internal note to an omnichannel conversation.</summary>
+    public async Task<ChatMessageItem> SendChannelAsync(
+        Guid roomId,
+        Guid clientMessageId,
+        string body,
+        QuoteReplyPreview? quoteReply,
+        bool isInternalNote,
+        CancellationToken ct)
+    {
+        SendChannelMessageOutcome outcome = isInternalNote
+            ? await socket.AddInternalNoteAsync(roomId, clientMessageId, body, ct).ConfigureAwait(false)
+            : await socket.SendChannelMessageAsync(roomId, clientMessageId, body, ct: ct).ConfigureAwait(false);
+
+        ChatMessageItem sent = this.BuildSent(
+            roomId, clientMessageId, body, quoteReply, isInternalNote, outcome.IsOk, outcome.MessageId, outcome.Seq,
+            outcome.CreatedAtUnixMs, [], false);
+
+        if (!isInternalNote && outcome.Status == OpStatus.Unavailable)
+        {
+            // The server refused because the account cannot send; remember it so the composer shows the same state.
+            await channelRooms.UpdateAsync(roomId, r => r with { IsExternalSendUnavailable = true }, ct).ConfigureAwait(false);
+            if (channelRooms.TryGet(roomId, out ConversationRoomItem? unavailableRoom))
+            {
+                channelRooms.RaiseRoomChanged(unavailableRoom);
+            }
+        }
+
+        if (outcome.IsOk)
+        {
+            await this.CacheSentAsync(roomId, sent, ct).ConfigureAwait(false);
+        }
+
+        return sent;
+    }
+
+    private ChatMessageItem BuildSent(
+        Guid roomId,
+        Guid clientMessageId,
+        string body,
+        QuoteReplyPreview? quoteReply,
+        bool isInternalNote,
+        bool ok,
+        Guid serverMessageId,
+        long seq,
+        long createdAtUnixMs,
+        Guid[] mentions,
+        bool mentionAll)
+        => new()
+        {
+            MessageId = ok ? serverMessageId : clientMessageId,
+            RoomId = roomId,
+            RoomSeq = seq,
+            ClientMessageId = clientMessageId,
+            SenderId = state.Account.MemberId,
+            SenderName = state.Account.DisplayName,
+            SenderColorIndex = 0,
+            IsMine = true,
+            IsInternalNote = isInternalNote,
+            Body = body,
+            MentionedMemberIds = mentions,
+            MentionAll = mentionAll,
+            QuoteReply = quoteReply,
+            DeliveryState = ok ? MessageDeliveryState.Sent : MessageDeliveryState.Failed,
+            CreatedAtUtc = createdAtUnixMs > 0
+                ? DateTimeOffset.FromUnixTimeMilliseconds(createdAtUnixMs)
+                : time.GetUtcNow(),
+        };
+
+    private async Task CacheSentAsync(Guid roomId, ChatMessageItem sent, CancellationToken ct)
+    {
+        try
+        {
+            // ModSeq 0: the next delta sync replaces this row; highest_mod_seq is untouched.
+            await store.UpsertMessagesAsync(roomId, [new StoredMessage(sent, 0, 0)], ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // The cache is best-effort; a failed write never fails the send.
+        }
+    }
+}
