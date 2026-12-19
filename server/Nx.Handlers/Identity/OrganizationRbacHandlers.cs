@@ -70,14 +70,14 @@ public sealed class OrganizationRbacHandlers
         await SendListRolesReplyAsync(sender, OpStatus.Ok, wireRoles, ct).ConfigureAwait(false);
     }
 
-    /// <summary>Opcode <c>0x1012</c>. Creates or updates a custom RBAC role in the caller's organization.</summary>
-    [PacketOpcode(IdentityOpCode.UpsertCustomRole)]
+    /// <summary>Opcode <c>0x1012</c>. Creates or updates an organization RBAC role in the caller's organization.</summary>
+    [PacketOpcode(IdentityOpCode.UpsertOrganizationRole)]
     [PacketPermission(PermissionLevel.TENANT_ADMINISTRATOR)]
     [PacketEncryption(true)]
     [PacketRateLimit(20, 60)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OrganizationRoleManage)]
-    public async ValueTask HandleUpsertCustomRoleAsync(IPacketContext<UpsertCustomRole> context)
+    public async ValueTask HandleUpsertOrganizationRoleAsync(IPacketContext<UpsertOrganizationRole> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
@@ -85,7 +85,7 @@ public sealed class OrganizationRbacHandlers
         IPacketSender sender = context.Sender;
         CancellationToken ct = context.CancellationToken;
 
-        UpsertCustomRoleCommand command = BuildUpsertRoleCommand(context.Packet);
+        UpsertOrganizationRoleCommand command = BuildUpsertRoleCommand(context.Packet);
 
         if (!_registry.TryBuildRequestContext(connection, ct, out RequestContext rc))
         {
@@ -93,8 +93,8 @@ public sealed class OrganizationRbacHandlers
             return;
         }
 
-        UpsertCustomRoleOutcome outcome = await _rbacService
-            .UpsertCustomRoleAsync(rc, command, ct)
+        UpsertOrganizationRoleOutcome outcome = await _rbacService
+            .UpsertOrganizationRoleAsync(rc, command, ct)
             .ConfigureAwait(false);
 
         await SendUpsertRoleReplyAsync(
@@ -105,13 +105,13 @@ public sealed class OrganizationRbacHandlers
     }
 
     /// <summary>Opcode <c>0x1014</c>. Deletes a custom (non-system) RBAC role in the caller's organization.</summary>
-    [PacketOpcode(IdentityOpCode.DeleteCustomRole)]
+    [PacketOpcode(IdentityOpCode.DeleteOrganizationRole)]
     [PacketPermission(PermissionLevel.TENANT_ADMINISTRATOR)]
     [PacketEncryption(true)]
     [PacketRateLimit(20, 60)]
     [PacketTimeout(5_000)]
     [RequirePermission(Permissions.OrganizationRoleManage)]
-    public ValueTask HandleDeleteCustomRoleAsync(IPacketContext<DeleteCustomRole> context)
+    public ValueTask HandleDeleteOrganizationRoleAsync(IPacketContext<DeleteOrganizationRole> context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
@@ -120,7 +120,7 @@ public sealed class OrganizationRbacHandlers
             context,
             _registry,
             (_rbacService, slug),
-            static (rc, state, ct) => state._rbacService.DeleteCustomRoleAsync(rc, state.slug, ct));
+            static (rc, state, ct) => state._rbacService.DeleteOrganizationRoleAsync(rc, state.slug, ct));
     }
 
     /// <summary>Opcode <c>0x1016</c>. Replaces the RBAC roles assigned to a member in the caller's organization.</summary>
@@ -135,9 +135,8 @@ public sealed class OrganizationRbacHandlers
         ArgumentNullException.ThrowIfNull(context);
 
         MemberId targetMemberId = new(context.Packet.TargetMemberId);
-        string[] roleSlugs = context.Packet.RoleSlugs;
 
-        if (!IdentityWireMapper.TryParseRoleExpiries(context.Packet.RoleExpiresAtUnixMs, out IReadOnlyList<DateTimeOffset?>? expiresAtUtc))
+        if (!IdentityWireMapper.TryToRoleGrants(context.Packet.RoleGrants, out string[] roleSlugs, out IReadOnlyList<DateTimeOffset?>? expiresAtUtc))
         {
             return PacketReplies.SendMutationAsync(context.Sender, OpStatus.Invalid, IdentityOpCode.SetMemberRoles, context.CancellationToken);
         }
@@ -169,7 +168,7 @@ public sealed class OrganizationRbacHandlers
         OpStatus status,
         Guid roleId,
         CancellationToken ct)
-        => PacketReplies.ReplyAsync<UpsertCustomRoleReply, (OpStatus Status, Guid RoleId)>(
+        => PacketReplies.ReplyAsync<UpsertOrganizationRoleReply, (OpStatus Status, Guid RoleId)>(
             sender,
             (status, roleId),
             static (reply, state) =>
@@ -179,7 +178,7 @@ public sealed class OrganizationRbacHandlers
             },
             ct);
 
-    private static UpsertCustomRoleCommand BuildUpsertRoleCommand(UpsertCustomRole packet)
+    private static UpsertOrganizationRoleCommand BuildUpsertRoleCommand(UpsertOrganizationRole packet)
         => new()
         {
             Slug = packet.Slug,

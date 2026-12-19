@@ -93,16 +93,16 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
     }
 
     /// <inheritdoc />
-    public async Task<UpsertCustomRoleOutcome> UpsertCustomRoleAsync(
+    public async Task<UpsertOrganizationRoleOutcome> UpsertOrganizationRoleAsync(
         RequestContext context,
-        UpsertCustomRoleCommand command,
+        UpsertOrganizationRoleCommand command,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(command);
 
         if (!context.Permissions.HasPermission(Permissions.OrganizationRoleManage))
         {
-            return new UpsertCustomRoleOutcome(OpStatus.Forbidden, default);
+            return new UpsertOrganizationRoleOutcome(OpStatus.Forbidden, default);
         }
 
         string slug = IdentityValidationPolicy.NormalizeSlug(command.Slug);
@@ -111,18 +111,18 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             || command.Priority < RoleAuthorizationPolicy.MinCustomRolePriority
             || command.Priority > RoleAuthorizationPolicy.MaxCustomRolePriority)
         {
-            return new UpsertCustomRoleOutcome(OpStatus.Invalid, default);
+            return new UpsertOrganizationRoleOutcome(OpStatus.Invalid, default);
         }
 
         if (!RoleAuthorizationPolicy.HasStrictPriorityAuthority(context.Permissions, command.Priority))
         {
-            return new UpsertCustomRoleOutcome(OpStatus.Forbidden, default);
+            return new UpsertOrganizationRoleOutcome(OpStatus.Forbidden, default);
         }
 
         if (command.Permissions.Count > RoleAuthorizationPolicy.MaxCustomRolePermissions
             || command.Inherits.Count > RoleAuthorizationPolicy.MaxCustomRoleInherits)
         {
-            return new UpsertCustomRoleOutcome(OpStatus.Invalid, default);
+            return new UpsertOrganizationRoleOutcome(OpStatus.Invalid, default);
         }
 
         List<string> validatedPermissions = [];
@@ -131,7 +131,7 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             string raw = command.Permissions[i];
             if (!Permissions.IsValidGrantEntry(raw))
             {
-                return new UpsertCustomRoleOutcome(OpStatus.Invalid, default);
+                return new UpsertOrganizationRoleOutcome(OpStatus.Invalid, default);
             }
 
             validatedPermissions.Add(raw.Trim().ToLowerInvariant());
@@ -144,7 +144,7 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             string parentSlug = IdentityValidationPolicy.NormalizeSlug(command.Inherits[i]);
             if (parentSlug.Length == 0 || !seenInherits.Add(parentSlug))
             {
-                return new UpsertCustomRoleOutcome(OpStatus.Invalid, default);
+                return new UpsertOrganizationRoleOutcome(OpStatus.Invalid, default);
             }
 
             normalizedInherits.Add(parentSlug);
@@ -164,13 +164,13 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
         {
             if (existing.IsSystem || !RoleAuthorizationPolicy.HasStrictPriorityAuthority(context.Permissions, existing.Priority))
             {
-                return new UpsertCustomRoleOutcome(OpStatus.Forbidden, default);
+                return new UpsertOrganizationRoleOutcome(OpStatus.Forbidden, default);
             }
         }
 
         if (!RoleHierarchyCompiler.TryValidateCandidate(existingRoles, slug, normalizedInherits))
         {
-            return new UpsertCustomRoleOutcome(OpStatus.Invalid, default);
+            return new UpsertOrganizationRoleOutcome(OpStatus.Invalid, default);
         }
 
         OrganizationRoleDefinition candidate = new()
@@ -207,7 +207,7 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
         Dictionary<string, CompiledRole> compiledCandidate = RoleHierarchyCompiler.CompileCatalog(candidateCatalog);
         if (!RoleAuthorizationPolicy.CallerHoldsAllRolePermissions(context.Permissions, compiledCandidate[slug]))
         {
-            return new UpsertCustomRoleOutcome(OpStatus.Forbidden, default);
+            return new UpsertOrganizationRoleOutcome(OpStatus.Forbidden, default);
         }
 
         AuditLogEntry audit = AuditLogEntry.Create(
@@ -239,11 +239,11 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
                 .ConfigureAwait(false);
         }
 
-        return new UpsertCustomRoleOutcome(OpStatus.Ok, saved.Id);
+        return new UpsertOrganizationRoleOutcome(OpStatus.Ok, saved.Id);
     }
 
     /// <inheritdoc />
-    public async Task<OpStatus> DeleteCustomRoleAsync(
+    public async Task<OpStatus> DeleteOrganizationRoleAsync(
         RequestContext context,
         string slug,
         CancellationToken ct = default)

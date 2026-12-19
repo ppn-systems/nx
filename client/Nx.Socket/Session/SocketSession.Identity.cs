@@ -44,16 +44,17 @@ public sealed partial class SocketSession
             _isAuthenticated = true;
         }
 
+        (Guid organizationId, Guid memberId, Guid deviceSessionId, string displayName, string[] roleSlugs, string[] effectivePermissions) = ReadPrincipal(reply.Principal);
         return new SignInWithPasswordOutcome(
             reply.Status,
             reply.Failure,
             reply.SessionToken,
-            reply.OrganizationId,
-            reply.MemberId,
-            reply.DeviceSessionId,
-            reply.DisplayName,
-            reply.RoleSlugs is null ? [] : [.. reply.RoleSlugs],
-            reply.EffectivePermissions is null ? [] : [.. reply.EffectivePermissions],
+            organizationId,
+            memberId,
+            deviceSessionId,
+            displayName,
+            roleSlugs,
+            effectivePermissions,
             reply.MustChangePassword,
             reply.HomeNodeWebSocketUrl);
     }
@@ -79,17 +80,30 @@ public sealed partial class SocketSession
             _isAuthenticated = true;
         }
 
+        (Guid organizationId, Guid memberId, Guid deviceSessionId, string displayName, string[] roleSlugs, string[] effectivePermissions) = ReadPrincipal(reply.Principal);
         return new SessionAuthOutcome(
             reply.Status,
             reply.Failure,
             reply.RotatedSessionToken,
-            reply.OrganizationId,
-            reply.MemberId,
-            reply.DeviceSessionId,
-            reply.DisplayName,
-            reply.RoleSlugs is null ? [] : [.. reply.RoleSlugs],
-            reply.EffectivePermissions is null ? [] : [.. reply.EffectivePermissions]);
+            organizationId,
+            memberId,
+            deviceSessionId,
+            displayName,
+            roleSlugs,
+            effectivePermissions);
     }
+
+    /// <summary>Copies a <see cref="SessionPrincipalWire"/> into plain values; a null wire yields empty values.</summary>
+    internal static (Guid OrganizationId, Guid MemberId, Guid DeviceSessionId, string DisplayName, string[] RoleSlugs, string[] EffectivePermissions) ReadPrincipal(SessionPrincipalWire? wire)
+        => wire is null
+            ? (Guid.Empty, Guid.Empty, Guid.Empty, string.Empty, [], [])
+            : (
+                wire.OrganizationId,
+                wire.MemberId,
+                wire.DeviceSessionId,
+                wire.DisplayName ?? string.Empty,
+                wire.RoleSlugs is null ? [] : [.. wire.RoleSlugs],
+                wire.EffectivePermissions is null ? [] : [.. wire.EffectivePermissions]);
 
     /// <inheritdoc />
     public async Task<OpStatus> SignOutSessionAsync(bool allDevices = false, CancellationToken ct = default)
@@ -128,8 +142,7 @@ public sealed partial class SocketSession
         string displayName,
         string initialPassword,
         bool mustChangePassword,
-        string[] roleSlugs,
-        long[]? roleExpiresAtUnixMs = null,
+        RoleGrantWire[] roleGrants,
         CancellationToken ct = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -139,8 +152,7 @@ public sealed partial class SocketSession
         lease.Value.DisplayName = displayName ?? string.Empty;
         lease.Value.InitialPassword = initialPassword ?? string.Empty;
         lease.Value.MustChangePassword = mustChangePassword;
-        lease.Value.RoleSlugs = roleSlugs ?? [];
-        lease.Value.RoleExpiresAtUnixMs = roleExpiresAtUnixMs ?? [];
+        lease.Value.RoleGrants = roleGrants ?? [];
 
         using ProvisionMemberReply reply = await this
             .RequestAsync<ProvisionMemberReply>(lease.Value, DefaultRequestTimeoutMs, ct)
@@ -204,8 +216,8 @@ public sealed partial class SocketSession
         return (reply.Status, cloned);
     }
 
-    /// <summary>Creates or updates a custom RBAC role inside the caller's organization.</summary>
-    public async Task<(OpStatus Status, Guid RoleId)> UpsertCustomRoleAsync(
+    /// <summary>Creates or updates an organization RBAC role inside the caller's organization.</summary>
+    public async Task<(OpStatus Status, Guid RoleId)> UpsertOrganizationRoleAsync(
         string slug,
         string displayName,
         short rolePriority,
@@ -215,27 +227,27 @@ public sealed partial class SocketSession
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        using PacketScope<UpsertCustomRole> lease = PacketFactory<UpsertCustomRole>.Acquire();
+        using PacketScope<UpsertOrganizationRole> lease = PacketFactory<UpsertOrganizationRole>.Acquire();
         lease.Value.Slug = slug ?? string.Empty;
         lease.Value.DisplayName = displayName ?? string.Empty;
         lease.Value.RolePriority = rolePriority;
         lease.Value.Permissions = permissions ?? [];
         lease.Value.Inherits = inheritedRoleSlugs ?? [];
 
-        using UpsertCustomRoleReply reply = await this
-            .RequestAsync<UpsertCustomRoleReply>(lease.Value, DefaultRequestTimeoutMs, ct)
+        using UpsertOrganizationRoleReply reply = await this
+            .RequestAsync<UpsertOrganizationRoleReply>(lease.Value, DefaultRequestTimeoutMs, ct)
             .ConfigureAwait(false);
 
         return (reply.Status, reply.RoleId);
     }
 
     /// <summary>Deletes a custom (non-system) RBAC role inside the caller's organization.</summary>
-    public Task<OpStatus> DeleteCustomRoleAsync(string slug, CancellationToken ct = default)
-        => this.SendMutationAsync<DeleteCustomRole>(
-            packet => PopulateDeleteCustomRole(packet, slug),
+    public Task<OpStatus> DeleteOrganizationRoleAsync(string slug, CancellationToken ct = default)
+        => this.SendMutationAsync<DeleteOrganizationRole>(
+            packet => PopulateDeleteOrganizationRole(packet, slug),
             ct);
 
-    internal static void PopulateDeleteCustomRole(DeleteCustomRole packet, string? slug)
+    internal static void PopulateDeleteOrganizationRole(DeleteOrganizationRole packet, string? slug)
         => packet.Slug = slug ?? string.Empty;
 
     /// <summary>Subscribes to server pushes that revoke this device session.</summary>
@@ -256,15 +268,13 @@ public sealed partial class SocketSession
     /// <summary>Replaces the RBAC roles assigned to a member in the caller's organization.</summary>
     public Task<OpStatus> SetMemberRolesAsync(
         Guid targetMemberId,
-        string[] roleSlugs,
-        long[]? roleExpiresAtUnixMs = null,
+        RoleGrantWire[] roleGrants,
         CancellationToken ct = default)
         => this.SendMutationAsync<SetMemberRoles>(
             packet =>
             {
                 packet.TargetMemberId = targetMemberId;
-                packet.RoleSlugs = roleSlugs ?? [];
-                packet.RoleExpiresAtUnixMs = roleExpiresAtUnixMs ?? [];
+                packet.RoleGrants = roleGrants ?? [];
             },
             ct);
 

@@ -14,30 +14,46 @@ namespace Nx.Handlers.Internal;
 
 internal static class IdentityWireMapper
 {
-    public static bool TryParseRoleExpiries(long[]? unixMsArray, out IReadOnlyList<DateTimeOffset?>? parsed)
+    public static bool TryToRoleGrants(RoleGrantWire[]? grants, out string[] slugs, out IReadOnlyList<DateTimeOffset?>? expiresAtUtc)
     {
-        if (unixMsArray is null || unixMsArray.Length == 0)
+        if (grants is null || grants.Length == 0)
         {
-            parsed = null;
+            slugs = [];
+            expiresAtUtc = null;
             return true;
         }
 
-        DateTimeOffset?[] result = new DateTimeOffset?[unixMsArray.Length];
-        for (int i = 0; i < unixMsArray.Length; i++)
+        string[] slugResult = new string[grants.Length];
+        DateTimeOffset?[] expiryResult = new DateTimeOffset?[grants.Length];
+        for (int i = 0; i < grants.Length; i++)
         {
-            long ms = unixMsArray[i];
-            if (ms < 0 || ms > WireTimestamp.MaxUnixMs)
+            RoleGrantWire? grant = grants[i];
+            if (grant is null || grant.ExpiresAtUnixMs < 0 || grant.ExpiresAtUnixMs > WireTimestamp.MaxUnixMs)
             {
-                parsed = null;
+                slugs = [];
+                expiresAtUtc = null;
                 return false;
             }
 
-            result[i] = ms == 0 ? null : DateTimeOffset.FromUnixTimeMilliseconds(ms);
+            slugResult[i] = grant.Slug;
+            expiryResult[i] = grant.ExpiresAtUnixMs == 0 ? null : DateTimeOffset.FromUnixTimeMilliseconds(grant.ExpiresAtUnixMs);
         }
 
-        parsed = result;
+        slugs = slugResult;
+        expiresAtUtc = expiryResult;
         return true;
     }
+
+    public static SessionPrincipalWire ToPrincipalWire(Guid organizationId, Guid memberId, Guid deviceSessionId, string displayName, EffectivePermissionSet permissions)
+        => new()
+        {
+            OrganizationId = organizationId,
+            MemberId = memberId,
+            DeviceSessionId = deviceSessionId,
+            DisplayName = displayName,
+            RoleSlugs = [.. permissions.RoleSlugs],
+            EffectivePermissions = [.. permissions.FlattenedPermissions],
+        };
 
     public static OrganizationRoleDefinitionWire[] ToWireRoles(IReadOnlyList<OrganizationRoleDefinition> roles)
     {

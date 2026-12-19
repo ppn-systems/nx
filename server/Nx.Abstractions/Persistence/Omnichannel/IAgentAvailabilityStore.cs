@@ -31,7 +31,7 @@ public interface IAgentAvailabilityStore
     /// <summary>Lists the explicit receive statuses of the organization (members without a row are available).</summary>
     Task<IReadOnlyList<AgentStatus>> ListAvailabilityAsync(OrganizationId organizationId, CancellationToken ct = default);
 
-    /// <summary>Counts open-assigned and unreplied conversations for the given members.</summary>
+    /// <summary>Counts assigned and unreplied conversations for the given members.</summary>
     Task<IReadOnlyList<AgentLoad>> GetLoadsAsync(
         OrganizationId organizationId,
         IReadOnlyList<Guid> memberIds,

@@ -25,11 +25,11 @@ public sealed class AuditLogDetailTests
     private static readonly DateTimeOffset s_now = new(2026, 12, 17, 14, 0, 0, TimeSpan.Zero);
 
     [Fact]
-    public async Task UpsertCustomRole_WritesSlugPriorityAndPermissions()
+    public async Task UpsertOrganizationRole_WritesSlugPriorityAndPermissions()
     {
         (InMemoryIdentityStore store, OrganizationRbacService rbac, RequestContext owner) = await ArrangeAsync().ConfigureAwait(true);
 
-        UpsertCustomRoleOutcome outcome = await rbac.UpsertCustomRoleAsync(owner, new UpsertCustomRoleCommand
+        UpsertOrganizationRoleOutcome outcome = await rbac.UpsertOrganizationRoleAsync(owner, new UpsertOrganizationRoleCommand
         {
             Slug = "support-lead",
             DisplayName = "Support Lead",

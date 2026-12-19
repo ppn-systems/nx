@@ -24,19 +24,19 @@ public interface IOrganizationRbacService : IMemberPermissionResolver
         CancellationToken ct = default);
 
     /// <summary>
-    /// Creates or updates a custom RBAC role with strict priority, inheritance DAG validation,
+    /// Creates or updates an organization RBAC role with strict priority, inheritance DAG validation,
     /// permission-subset anti-escalation, and live fan-out to transitively affected members.
     /// </summary>
-    Task<UpsertCustomRoleOutcome> UpsertCustomRoleAsync(
+    Task<UpsertOrganizationRoleOutcome> UpsertOrganizationRoleAsync(
         RequestContext context,
-        UpsertCustomRoleCommand command,
+        UpsertOrganizationRoleCommand command,
         CancellationToken ct = default);
 
     /// <summary>
     /// Deletes a custom (non-system) RBAC role if unused as a parent, caller holds its permissions and
     /// strictly higher priority, and pushes live permission updates to affected members.
     /// </summary>
-    Task<OpStatus> DeleteCustomRoleAsync(
+    Task<OpStatus> DeleteOrganizationRoleAsync(
         RequestContext context,
         string slug,
         CancellationToken ct = default);

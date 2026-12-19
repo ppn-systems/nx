@@ -364,10 +364,10 @@ public sealed class InMemoryOmnichannelStore :
                 ConversationId = conversation.Id,
                 Seq = seq,
                 Id = Guid.CreateVersion7(),
-                Direction = MessageDirection.Inbound,
+                Direction = input.IsSelf ? MessageDirection.Outbound : MessageDirection.Inbound,
                 ProviderMessageId = input.ProviderMessageId,
                 Body = input.Body,
-                DeliveryState = DeliveryState.None,
+                DeliveryState = input.IsSelf ? DeliveryState.Sent : DeliveryState.None,
                 CreatedAt = input.SentAt,
             };
             list.Add(message);
@@ -375,8 +375,8 @@ public sealed class InMemoryOmnichannelStore :
             {
                 LastSeq = seq,
                 LastMessageAt = input.SentAt,
-                LastInboundAt = input.SentAt,
-                WaitingSince = conversation.WaitingSince ?? input.SentAt,
+                LastInboundAt = input.IsSelf ? conversation.LastInboundAt : input.SentAt,
+                WaitingSince = input.IsSelf ? null : conversation.WaitingSince ?? input.SentAt,
             };
             bool contactChanged = false;
             if (!input.IsSelf && VietnamesePhoneDetector.TryDetect(input.Body, out string phone))

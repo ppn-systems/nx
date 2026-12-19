@@ -10,10 +10,10 @@
 
 | State | Meaning | Counts toward agent load | Transitions |
 | :--- | :--- | :--- | :--- |
-| `open` | Needs agent attention | Yes (if assigned) | → pending, snoozed, resolved |
-| `pending` | Waiting on customer / parked | No | → open (customer replies or agent), resolved |
-| `snoozed` | Hidden until `snooze_until` | No | → open (timer or customer reply) |
-| `resolved` | Done | No | → open (customer replies, or agent reopens) |
+| `open` | Needs agent attention | Only while `waiting_since` is set (customer message not yet answered); the state itself no longer matters | → pending, snoozed, resolved |
+| `pending` | Waiting on customer / parked | Only while `waiting_since` is set (customer message not yet answered); the state itself no longer matters | → open (customer replies or agent), resolved |
+| `snoozed` | Hidden until `snooze_until` | Only while `waiting_since` is set (customer message not yet answered); the state itself no longer matters | → open (timer or customer reply) |
+| `resolved` | Done | Only while `waiting_since` is set (customer message not yet answered); the state itself no longer matters | → open (customer replies, or agent reopens) |
 
 - Customer inbound on `resolved`/`pending`/`snoozed` → `open`. On reopen of a resolved conversation: keep previous assignee if they are still available and under capacity, else return to queue (per-inbox setting, default: keep if available).
 - Every transition writes an activity row (system message in the thread: "Assigned to X by Y", "Resolved by Z") — visible to agents only, never sent outward (same rule as notes).
@@ -23,11 +23,11 @@
 
 UX reference: Pancake-style auto distribution (per channel account). Settings live in `omni_routing_settings` / `omni_routing_agent` / `omni_routing_cycle` / `omni_agent_status` (baseline schema), all `organization_id`-first with forced RLS. Wire: opcodes `0x4020`–`0x402A` (Get/Set settings, List/Set agent availability, Take, Reset cycle); server code in `Nx.Application/Omnichannel/Routing`, store `PostgresOmniRoutingStore`.
 
-- **Modes** (`RoutingMode`): `Manual` (queue; supervisors assign), `SelfClaim` (agents `Take`; optional `AutoAssignFirstReplier` claims on first reply), `RoundRobin` (weighted, persisted cycle), `LoadBalanced` (lowest open load, tie → oldest `last_assigned_at`).
+- **Modes** (`RoutingMode`): `Manual` (queue; supervisors assign), `SelfClaim` (agents `Take`; optional `AutoAssignFirstReplier` claims on first reply), `RoundRobin` (weighted, persisted cycle), `LoadBalanced` (lowest unreplied load: conversations assigned to the agent whose latest customer message is unanswered, tie → oldest `last_assigned_at`).
 - **Weighted cycle:** each pool agent has `Weight` 1–100; the cycle expands to `weight` slots (optionally shuffled per refill with `Random.Shared`, never `System.Security.Cryptography` in `server/`), is consumed one slot per assignment and persisted so it survives restarts. Saving settings keeps the remaining cycle unless `ApplyNewWeightsNow` / Reset is requested.
 - **Availability** (`AgentAvailability`): `Available`, `Away` (agent self-service), `Locked` (admin only). Only `Available` agents are candidates. Self-service cannot lift a `Locked` status.
 - **Online policy:** `IgnoreOnline`, `OnlineOnly`, `PreferOnline` (online candidates first, fall back to all). Presence = at least one live Nalix connection (`IOmniPresence`).
-- **Max unreplied cap** per agent (`MaxUnrepliedPerAgent`, 0 = unlimited): counted from open conversations with `waiting_since` set; enforced again inside the assignment transaction.
+- **Max unreplied cap** per agent (`MaxUnrepliedPerAgent`, 0 = unlimited): counted from conversations with `waiting_since` set, regardless of `state`; enforced again inside the assignment transaction.
 - **Returning customers** (`KeepReturningCustomerAgent`): a reopened conversation under automatic routing is cleared of assignees but remembers `previous_assignee_member_ids`; the sticky agent gets it back if still eligible, ignoring the cap.
 - **Working hours:** `UseWorkingHours` + `WorkingDays` (minutes of day, overnight ranges supported) + `UtcOffsetMinutes`; outside hours `OffHoursPolicy` = `AssignAnyway` / `OnlineOnly` / `Queue`.
 - **Escalation:** after `EscalateUnreadAfterMinutes` of unread waiting, up to `EscalationMaxExtraAgents` extra agents are added; the original assignee is kept (`escalation_count`, `last_escalated_at`).

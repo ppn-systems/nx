@@ -23,14 +23,7 @@ public sealed partial class SetMemberRoles : PacketBase<SetMemberRoles>, IPacket
     [SerializeOrder(0)]
     public Guid TargetMemberId { get; set; }
 
-    /// <summary>Canonical lowercase role slugs to assign.</summary>
+    /// <summary>Role grants that replace the member's current roles.</summary>
     [SerializeOrder(1)]
-    public string[] RoleSlugs { get; set; } = [];
-
-    /// <summary>
-    /// Optional parallel UTC Unix-millisecond expirations for <see cref="RoleSlugs"/>
-    /// (empty = all permanent; otherwise length matches <see cref="RoleSlugs"/> with <c>0</c> = permanent).
-    /// </summary>
-    [SerializeOrder(2)]
-    public long[] RoleExpiresAtUnixMs { get; set; } = [];
+    public RoleGrantWire[] RoleGrants { get; set; } = [];
 }

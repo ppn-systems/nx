@@ -6,9 +6,9 @@ using System.Collections.Generic;
 namespace Nx.Abstractions.Identity;
 
 /// <summary>
-/// Command to create or update a custom RBAC role inside an organization.
+/// Command to create or update an organization RBAC role inside an organization.
 /// </summary>
-public sealed record UpsertCustomRoleCommand
+public sealed record UpsertOrganizationRoleCommand
 {
     /// <summary>Canonical lowercase slug.</summary>
     public required string Slug { get; init; }

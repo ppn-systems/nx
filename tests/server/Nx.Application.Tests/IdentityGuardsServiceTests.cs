@@ -189,13 +189,13 @@ public sealed class IdentityGuardsServiceTests
     }
 
     [Fact]
-    public async Task UpsertCustomRole_MoreThan256Permissions_ReturnsInvalid()
+    public async Task UpsertOrganizationRole_MoreThan256Permissions_ReturnsInvalid()
     {
         Harness h = await Harness.CreateAsync().ConfigureAwait(true);
 
-        UpsertCustomRoleOutcome outcome = await h.Rbac.UpsertCustomRoleAsync(
+        UpsertOrganizationRoleOutcome outcome = await h.Rbac.UpsertOrganizationRoleAsync(
             h.Owner,
-            new UpsertCustomRoleCommand
+            new UpsertOrganizationRoleCommand
             {
                 Slug = "too-many-perms",
                 DisplayName = "Too many",
@@ -207,14 +207,14 @@ public sealed class IdentityGuardsServiceTests
     }
 
     [Fact]
-    public async Task UpsertCustomRole_Exactly256Permissions_PassesTheCapCheck()
+    public async Task UpsertOrganizationRole_Exactly256Permissions_PassesTheCapCheck()
     {
         Harness h = await Harness.CreateAsync().ConfigureAwait(true);
 
         // Fewer than 256 distinct nodes exist; IsValidGrantEntry accepts repeated valid entries, so the boundary uses repeats.
-        UpsertCustomRoleOutcome outcome = await h.Rbac.UpsertCustomRoleAsync(
+        UpsertOrganizationRoleOutcome outcome = await h.Rbac.UpsertOrganizationRoleAsync(
             h.Owner,
-            new UpsertCustomRoleCommand
+            new UpsertOrganizationRoleCommand
             {
                 Slug = "max-perms",
                 DisplayName = "Max",
@@ -226,14 +226,14 @@ public sealed class IdentityGuardsServiceTests
     }
 
     [Fact]
-    public async Task UpsertCustomRole_MoreThan16Inherits_ReturnsInvalid()
+    public async Task UpsertOrganizationRole_MoreThan16Inherits_ReturnsInvalid()
     {
         Harness h = await Harness.CreateAsync().ConfigureAwait(true);
         List<string> parents = await h.CreateRolesAsync(RoleAuthorizationPolicy.MaxCustomRoleInherits + 1).ConfigureAwait(true);
 
-        UpsertCustomRoleOutcome outcome = await h.Rbac.UpsertCustomRoleAsync(
+        UpsertOrganizationRoleOutcome outcome = await h.Rbac.UpsertOrganizationRoleAsync(
             h.Owner,
-            new UpsertCustomRoleCommand
+            new UpsertOrganizationRoleCommand
             {
                 Slug = "too-many-parents",
                 DisplayName = "Too many parents",

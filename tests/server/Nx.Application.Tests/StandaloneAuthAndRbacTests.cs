@@ -319,7 +319,7 @@ public sealed class StandaloneAuthAndRbacTests
             CancellationToken.None);
 
         // Admin (priority 200) CANNOT create a role with priority >= 200.
-        UpsertCustomRoleOutcome tooHighPriority = await rbac.UpsertCustomRoleAsync(adminCtx, new UpsertCustomRoleCommand
+        UpsertOrganizationRoleOutcome tooHighPriority = await rbac.UpsertOrganizationRoleAsync(adminCtx, new UpsertOrganizationRoleCommand
         {
             Slug = "super-admin",
             DisplayName = "Super Admin",
@@ -329,7 +329,7 @@ public sealed class StandaloneAuthAndRbacTests
         Assert.Equal(OpStatus.Forbidden, tooHighPriority.Status);
 
         // Admin CANNOT grant a permission it does not hold (compliance.oversee.read).
-        UpsertCustomRoleOutcome escalatedPerm = await rbac.UpsertCustomRoleAsync(adminCtx, new UpsertCustomRoleCommand
+        UpsertOrganizationRoleOutcome escalatedPerm = await rbac.UpsertOrganizationRoleAsync(adminCtx, new UpsertOrganizationRoleCommand
         {
             Slug = "sneaky-auditor",
             DisplayName = "Sneaky",
@@ -339,7 +339,7 @@ public sealed class StandaloneAuthAndRbacTests
         Assert.Equal(OpStatus.Forbidden, escalatedPerm.Status);
 
         // Admin CAN create a custom role strictly below priority 200 with subset permissions.
-        UpsertCustomRoleOutcome customCreated = await rbac.UpsertCustomRoleAsync(adminCtx, new UpsertCustomRoleCommand
+        UpsertOrganizationRoleOutcome customCreated = await rbac.UpsertOrganizationRoleAsync(adminCtx, new UpsertOrganizationRoleCommand
         {
             Slug = "support-lead",
             DisplayName = "Support Lead",
@@ -492,7 +492,7 @@ public sealed class StandaloneAuthAndRbacTests
         }).ConfigureAwait(true);
         Assert.Equal(OpStatus.Forbidden, adminProvAuditor.Status);
 
-        UpsertCustomRoleOutcome inheritAuditor = await rbac.UpsertCustomRoleAsync(adminCtx, new UpsertCustomRoleCommand
+        UpsertOrganizationRoleOutcome inheritAuditor = await rbac.UpsertOrganizationRoleAsync(adminCtx, new UpsertOrganizationRoleCommand
         {
             Slug = "sneaky-inherit",
             DisplayName = "Sneaky Inherit",
@@ -503,7 +503,7 @@ public sealed class StandaloneAuthAndRbacTests
         Assert.Equal(OpStatus.Forbidden, inheritAuditor.Status);
 
         // Owner CAN create a high-priority custom role (220), and Admin CANNOT overwrite it with a lower priority.
-        UpsertCustomRoleOutcome ownerHighRole = await rbac.UpsertCustomRoleAsync(ownerCtx, new UpsertCustomRoleCommand
+        UpsertOrganizationRoleOutcome ownerHighRole = await rbac.UpsertOrganizationRoleAsync(ownerCtx, new UpsertOrganizationRoleCommand
         {
             Slug = "senior-ops",
             DisplayName = "Senior Ops",
@@ -512,7 +512,7 @@ public sealed class StandaloneAuthAndRbacTests
         }).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, ownerHighRole.Status);
 
-        UpsertCustomRoleOutcome adminDemoteHigh = await rbac.UpsertCustomRoleAsync(adminCtx, new UpsertCustomRoleCommand
+        UpsertOrganizationRoleOutcome adminDemoteHigh = await rbac.UpsertOrganizationRoleAsync(adminCtx, new UpsertOrganizationRoleCommand
         {
             Slug = "senior-ops",
             DisplayName = "Demoted Ops",
@@ -522,7 +522,7 @@ public sealed class StandaloneAuthAndRbacTests
         Assert.Equal(OpStatus.Forbidden, adminDemoteHigh.Status);
 
         // #4 Role Inheritance DAG: omni-base -> lead-agent flattens permissions; cycles & missing parents rejected.
-        UpsertCustomRoleOutcome baseCreated = await rbac.UpsertCustomRoleAsync(adminCtx, new UpsertCustomRoleCommand
+        UpsertOrganizationRoleOutcome baseCreated = await rbac.UpsertOrganizationRoleAsync(adminCtx, new UpsertOrganizationRoleCommand
         {
             Slug = "omni-base",
             DisplayName = "Omni Base",
@@ -531,7 +531,7 @@ public sealed class StandaloneAuthAndRbacTests
         }).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, baseCreated.Status);
 
-        UpsertCustomRoleOutcome childCreated = await rbac.UpsertCustomRoleAsync(adminCtx, new UpsertCustomRoleCommand
+        UpsertOrganizationRoleOutcome childCreated = await rbac.UpsertOrganizationRoleAsync(adminCtx, new UpsertOrganizationRoleCommand
         {
             Slug = "lead-agent",
             DisplayName = "Lead Agent",
@@ -541,7 +541,7 @@ public sealed class StandaloneAuthAndRbacTests
         }).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, childCreated.Status);
 
-        UpsertCustomRoleOutcome missingParent = await rbac.UpsertCustomRoleAsync(adminCtx, new UpsertCustomRoleCommand
+        UpsertOrganizationRoleOutcome missingParent = await rbac.UpsertOrganizationRoleAsync(adminCtx, new UpsertOrganizationRoleCommand
         {
             Slug = "bad-role",
             DisplayName = "Bad",
@@ -551,7 +551,7 @@ public sealed class StandaloneAuthAndRbacTests
         }).ConfigureAwait(true);
         Assert.Equal(OpStatus.Invalid, missingParent.Status);
 
-        UpsertCustomRoleOutcome cyclic = await rbac.UpsertCustomRoleAsync(adminCtx, new UpsertCustomRoleCommand
+        UpsertOrganizationRoleOutcome cyclic = await rbac.UpsertOrganizationRoleAsync(adminCtx, new UpsertOrganizationRoleCommand
         {
             Slug = "omni-base",
             DisplayName = "Omni Base Cyclic",
@@ -562,7 +562,7 @@ public sealed class StandaloneAuthAndRbacTests
         Assert.Equal(OpStatus.Invalid, cyclic.Status);
 
         // Cannot delete parent role while child still inherits from it (Conflict).
-        OpStatus deleteWithDependent = await rbac.DeleteCustomRoleAsync(adminCtx, "omni-base").ConfigureAwait(true);
+        OpStatus deleteWithDependent = await rbac.DeleteOrganizationRoleAsync(adminCtx, "omni-base").ConfigureAwait(true);
         Assert.Equal(OpStatus.Conflict, deleteWithDependent);
 
         // Assign child role "lead-agent" to staff -> staff holds both omni-base & lead-agent permissions.
@@ -575,7 +575,7 @@ public sealed class StandaloneAuthAndRbacTests
 
         // #3 Live Fan-out: Updating parent "omni-base" transitively pushes update to staff holding "lead-agent".
         realtime.PermissionUpdates.Clear();
-        UpsertCustomRoleOutcome baseUpdated = await rbac.UpsertCustomRoleAsync(adminCtx, new UpsertCustomRoleCommand
+        UpsertOrganizationRoleOutcome baseUpdated = await rbac.UpsertOrganizationRoleAsync(adminCtx, new UpsertOrganizationRoleCommand
         {
             Slug = "omni-base",
             DisplayName = "Omni Base+",
@@ -620,7 +620,7 @@ public sealed class StandaloneAuthAndRbacTests
         // #3 Live Fan-out on Delete: deleting a standalone custom role downgrades its holders to Empty.
         Assert.Equal(OpStatus.Ok, await rbac.SetMemberRolesAsync(adminCtx, staffProv.MemberId, ["lead-agent"]).ConfigureAwait(true));
         realtime.PermissionUpdates.Clear();
-        Assert.Equal(OpStatus.Ok, await rbac.DeleteCustomRoleAsync(adminCtx, "lead-agent").ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await rbac.DeleteOrganizationRoleAsync(adminCtx, "lead-agent").ConfigureAwait(true));
         _ = Assert.Single(realtime.PermissionUpdates);
         Assert.Empty(realtime.PermissionUpdates[0].Permissions.RoleSlugs);
     }

@@ -128,12 +128,7 @@ public sealed class IdentityHandlers
             reply.Status = outcome.Succeeded ? OpStatus.Ok : rejectedStatus != OpStatus.Ok ? rejectedStatus : MapFailureToOpStatus(outcome.Failure);
             reply.Failure = outcome.Failure;
             reply.SessionToken = outcome.SessionToken;
-            reply.OrganizationId = outcome.OrganizationId.Value;
-            reply.MemberId = outcome.MemberId.Value;
-            reply.DeviceSessionId = outcome.DeviceSessionId.Value;
-            reply.DisplayName = outcome.DisplayName;
-            reply.RoleSlugs = [.. outcome.Permissions.RoleSlugs];
-            reply.EffectivePermissions = [.. outcome.Permissions.FlattenedPermissions];
+            reply.Principal = IdentityWireMapper.ToPrincipalWire(outcome.OrganizationId.Value, outcome.MemberId.Value, outcome.DeviceSessionId.Value, outcome.DisplayName, outcome.Succeeded ? outcome.Permissions : EffectivePermissionSet.Empty);
             reply.MustChangePassword = outcome.MustChangePassword;
             reply.HomeNodeWebSocketUrl = outcome.HomeWebSocketUrl;
             await sender.ReplyAsync(reply, ct).DisposeOnCompletionAsync(lease).ConfigureAwait(false);
@@ -219,12 +214,7 @@ public sealed class IdentityHandlers
             reply.Status = outcome.Succeeded ? OpStatus.Ok : rejectedStatus != OpStatus.Ok ? rejectedStatus : MapFailureToOpStatus(outcome.Failure);
             reply.Failure = outcome.Failure;
             reply.RotatedSessionToken = outcome.RotatedSessionToken;
-            reply.OrganizationId = outcome.OrganizationId.Value;
-            reply.MemberId = outcome.MemberId.Value;
-            reply.DeviceSessionId = outcome.DeviceSessionId.Value;
-            reply.DisplayName = outcome.DisplayName;
-            reply.RoleSlugs = outcome.Succeeded ? [.. outcome.Permissions.RoleSlugs] : [];
-            reply.EffectivePermissions = outcome.Succeeded ? [.. outcome.Permissions.FlattenedPermissions] : [];
+            reply.Principal = IdentityWireMapper.ToPrincipalWire(outcome.OrganizationId.Value, outcome.MemberId.Value, outcome.DeviceSessionId.Value, outcome.DisplayName, outcome.Succeeded ? outcome.Permissions : EffectivePermissionSet.Empty);
             await sender.ReplyAsync(reply, ct).DisposeOnCompletionAsync(lease).ConfigureAwait(false);
         }
         catch
@@ -396,7 +386,7 @@ public sealed class IdentityHandlers
 
     private static bool TryBuildProvisionMemberCommand(ProvisionMember packet, out ProvisionMemberCommand command)
     {
-        if (!IdentityWireMapper.TryParseRoleExpiries(packet.RoleExpiresAtUnixMs, out IReadOnlyList<DateTimeOffset?>? expiresAtUtc))
+        if (!IdentityWireMapper.TryToRoleGrants(packet.RoleGrants, out string[] slugs, out IReadOnlyList<DateTimeOffset?>? expiresAtUtc))
         {
             command = null!;
             return false;
@@ -408,7 +398,7 @@ public sealed class IdentityHandlers
             DisplayName = packet.DisplayName,
             InitialPassword = packet.InitialPassword,
             MustChangePassword = packet.MustChangePassword,
-            RoleSlugs = packet.RoleSlugs,
+            RoleSlugs = slugs,
             RoleExpiresAtUtc = expiresAtUtc ?? [],
         };
         return true;

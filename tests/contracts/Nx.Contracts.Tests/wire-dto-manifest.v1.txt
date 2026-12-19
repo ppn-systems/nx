@@ -1,0 +1,70 @@
+Nx.Contracts.Chat.ConversationLabelWire | 0:LabelId:Guid | 1:Name:String | 2:ColorIndex:Byte | 3:SortOrder:Int32 | 4:RoomIds:Guid[]
+Nx.Contracts.Chat.FriendContactWire | 0:MemberId:Guid | 1:DisplayName:String | 2:Email:String | 3:AvatarObjectId:Guid | 4:FriendedAtUnixMs:Int64
+Nx.Contracts.Chat.FriendRequestWire | 0:RequestId:Guid | 1:PeerMemberId:Guid | 2:PeerDisplayName:String | 3:PeerEmail:String | 4:PeerAvatarObjectId:Guid | 5:Greeting:String | 6:Source:String | 7:CreatedAtUnixMs:Int64
+Nx.Contracts.Chat.MessageWire | 0:MessageId:Guid | 1:RoomId:Guid | 2:RoomSeq:Int64 | 3:ModSeq:Int64 | 4:SenderId:Guid | 5:ClientMessageId:Guid | 6:Kind:MessageKind | 7:ReplyToMessageId:Guid | 8:Body:String | 9:MentionIds:Guid[] | 10:MentionAll:Boolean | 11:CreatedAtUnixMs:Int64 | 12:EditedAtUnixMs:Int64 | 13:IsRecalled:Boolean | 14:IsPinned:Boolean | 15:AttachmentObjectId:Guid | 16:AttachmentFileName:String | 17:AttachmentContentType:String | 18:AttachmentSizeBytes:Int64 | 19:AttachmentWidth:Int32 | 20:AttachmentHeight:Int32 | 21:ExpiresAtUnixMs:Int64
+Nx.Contracts.Chat.RoomBoardItemWire | 0:ItemId:Guid | 1:RoomId:Guid | 2:AuthorId:Guid | 3:AuthorName:String | 4:Kind:RoomBoardItemKind | 5:Title:String | 6:Content:String | 7:DueAtUnixMs:Int64 | 8:IsPinned:Boolean | 9:UpdatedAtUnixMs:Int64
+Nx.Contracts.Chat.RoomInvitationWire | 0:InvitationId:Guid | 1:RoomId:Guid | 2:RoomName:String | 3:RoomAvatarObjectId:Guid | 4:MemberCount:Int32 | 5:InviterMemberId:Guid | 6:InviterDisplayName:String | 7:CreatedAtUnixMs:Int64
+Nx.Contracts.Chat.RoomMemberWire | 0:MemberId:Guid | 1:DisplayName:String | 2:Role:RoomMemberRole | 3:AvatarObjectId:Guid | 4:JoinedAtUnixMs:Int64
+Nx.Contracts.Chat.RoomSummaryWire | 0:RoomId:Guid | 1:Kind:RoomKind | 2:Name:String | 3:Topic:String | 4:PeerMemberId:Guid | 5:LastSeq:Int64 | 6:MetadataVersion:Int32 | 7:MemberCount:Int32 | 8:MyRole:RoomMemberRole | 9:LastReadSeq:Int64 | 10:MentionCount:Int32 | 11:UnreadCountCapped:Int32 | 12:AllMentionCountCapped:Int32 | 13:AvatarObjectId:Guid | 14:IsPinned:Boolean | 15:MutedUntilUnixMs:Int64 | 16:IsHidden:Boolean | 17:MemberPermissions:RoomMemberPermissions | 18:HighlightAdminMessages:Boolean | 19:AllowNewMemberHistory:Boolean | 20:DisappearingSeconds:Int32 | 21:PinnedMessageId:Guid | 22:PinnedMessagePreview:String
+Nx.Contracts.Identity.AdminMemberWire | 0:MemberId:Guid | 1:DisplayName:String | 2:Email:String | 3:Status:MemberStatus | 4:MustChangePassword:Boolean | 5:RoleSlugs:String[] | 6:LastSeenAtUnixMs:Int64 | 7:CreatedAtUnixMs:Int64 | 8:ActiveSessionCount:Int32
+Nx.Contracts.Identity.AuditEntryWire | 0:Id:Guid | 1:CreatedAtUnixMs:Int64 | 2:Action:AuditAction | 3:ActorMemberId:Guid | 4:ActorDisplayName:String | 5:TargetKind:AuditTargetKind | 6:TargetId:Guid | 7:TargetMemberId:Guid | 8:TargetDisplayName:String | 9:Detail:String
+Nx.Contracts.Identity.DeviceSessionWire | 0:DeviceSessionId:Guid | 1:DeviceName:String | 2:CreatedAtUnixMs:Int64 | 3:LastSeenAtUnixMs:Int64 | 4:IsCurrent:Boolean
+Nx.Contracts.Identity.MemberProfileWire | 0:MemberId:Guid | 1:DisplayName:String | 2:Email:String | 3:PhoneNumber:String | 4:BioDescription:String | 5:Gender:MemberGender | 6:BirthDay:Byte | 7:BirthMonth:Byte | 8:BirthYear:Int16 | 9:AvatarObjectId:Guid | 10:CoverObjectId:Guid
+Nx.Contracts.Identity.OrganizationMemberWire | 0:MemberId:Guid | 1:DisplayName:String | 2:Email:String | 3:AvatarObjectId:Guid
+Nx.Contracts.Identity.OrganizationRoleDefinitionWire | 0:RoleId:Guid | 1:Slug:String | 2:DisplayName:String | 3:Priority:Int16 | 4:AuthorityTier:PermissionLevel | 5:IsSystem:Boolean | 6:Permissions:String[] | 7:Inherits:String[]
+Nx.Contracts.Identity.RoleGrantWire | 0:Slug:String | 1:ExpiresAtUnixMs:Int64
+Nx.Contracts.Identity.SessionPrincipalWire | 0:OrganizationId:Guid | 1:MemberId:Guid | 2:DeviceSessionId:Guid | 3:DisplayName:String | 4:RoleSlugs:String[] | 5:EffectivePermissions:String[]
+Nx.Contracts.Omnichannel.AgentAvailabilityWire | 0:MemberId:Guid | 1:Availability:AgentAvailability | 2:IsOnline:Boolean | 3:OpenAssigned:Int32 | 4:Unreplied:Int32
+Nx.Contracts.Omnichannel.ChannelAccountWire | 0:ChannelAccountId:Guid | 1:Kind:ChannelKind | 2:DisplayName:String | 3:State:ChannelAccountState | 4:StateReason:String | 5:LastConnectedAtUnixMs:Int64 | 6:ManagerMemberId:Guid
+Nx.Contracts.Omnichannel.ChannelMessageWire | 0:MessageId:Guid | 1:ConversationId:Guid | 2:Seq:Int64 | 3:Direction:MessageDirection | 4:SenderMemberId:Guid | 5:ClientMessageId:Guid | 6:Body:String | 7:AttachmentObjectId:Guid | 8:AttachmentFileName:String | 9:AttachmentContentType:String | 10:AttachmentSizeBytes:Int64 | 11:DeliveryState:DeliveryState | 12:CreatedAtUnixMs:Int64 | 13:QuotedMessageId:Guid | 14:IsRecalled:Boolean | 15:CustomerReaction:Reaction | 16:AgentReaction:Reaction
+Nx.Contracts.Omnichannel.ContactIdentityWire | 0:ChannelAccountId:Guid | 1:Channel:ChannelKind | 2:ProviderDisplayName:String | 3:FirstSeenAtUnixMs:Int64 | 4:LastSeenAtUnixMs:Int64
+Nx.Contracts.Omnichannel.ContactWire | 0:ContactId:Guid | 1:DisplayName:String | 2:ProviderDisplayName:String | 3:Phone:String | 4:AvatarObjectId:Guid | 5:Identities:ContactIdentityWire[] | 6:ConversationIds:Guid[] | 7:UpdatedAtUnixMs:Int64
+Nx.Contracts.Omnichannel.ConversationQueryWire | 0:ChannelAccountIds:Guid[] | 1:States:ConversationState[] | 2:Assignee:AssigneeFilter | 3:AssigneeMemberId:Guid | 4:TagIds:Guid[] | 5:TagMatchAll:Boolean | 6:UnreadOnly:Boolean | 7:Reply:ReplyFilter | 8:Phone:PhoneFilter | 9:FromUnixMs:Int64 | 10:ToUnixMs:Int64 | 11:Text:String | 12:Sort:ConversationSort
+Nx.Contracts.Omnichannel.ConversationWire | 0:ConversationId:Guid | 1:ChannelAccountId:Guid | 2:Channel:ChannelKind | 3:ContactId:Guid | 4:ContactDisplayName:String | 5:ContactAvatarObjectId:Guid | 6:State:ConversationState | 7:LastSeq:Int64 | 8:LastReadSeq:Int64 | 9:UnreadCount:Int32 | 10:LastMessageAtUnixMs:Int64 | 11:LastMessagePreview:String | 12:AssigneeMemberIds:Guid[] | 13:LastInboundAtUnixMs:Int64 | 14:TagIds:Guid[] | 15:HasPhone:Boolean | 16:WaitingSinceUnixMs:Int64 | 17:LastOutboundAtUnixMs:Int64
+Nx.Contracts.Omnichannel.QuickReplyTopicWire | 0:TopicId:Guid | 1:Name:String | 2:ColorArgb:UInt32 | 3:SortOrder:Int32
+Nx.Contracts.Omnichannel.QuickReplyWire | 0:QuickReplyId:Guid | 1:Scope:QuickReplyScope | 2:OwnerMemberId:Guid | 3:TopicId:Guid | 4:Shortcut:String | 5:Title:String | 6:Body:String | 7:AttachmentObjectIds:Guid[] | 8:SendImmediately:Boolean | 9:SortOrder:Int32 | 10:UpdatedAtUnixMs:Int64
+Nx.Contracts.Omnichannel.RoutingAgentWire | 0:MemberId:Guid | 1:Weight:Int32 | 2:SortOrder:Int32
+Nx.Contracts.Omnichannel.RoutingSettingsWire | 0:ChannelAccountId:Guid | 1:Mode:RoutingMode | 2:OnlinePolicy:OnlinePolicy | 3:Visibility:VisibilityMode | 4:ShuffleEachCycle:Boolean | 5:AutoAssignFirstReplier:Boolean | 6:MaxUnrepliedPerAgent:Int32 | 7:KeepReturningCustomerAgent:Boolean | 8:EscalateUnreadAfterMinutes:Int32 | 9:EscalationMaxExtraAgents:Int32 | 10:UseWorkingHours:Boolean | 11:UtcOffsetMinutes:Int16 | 12:WorkingDays:WorkingDayWire[] | 13:OffHoursPolicy:OffHoursPolicy | 14:Agents:RoutingAgentWire[]
+Nx.Contracts.Omnichannel.TagWire | 0:TagId:Guid | 1:Name:String | 2:ColorArgb:UInt32 | 3:SortOrder:Int32 | 4:IsArchived:Boolean
+Nx.Contracts.Omnichannel.WorkingDayWire | 0:DayOfWeek:Byte | 1:StartMinute:Int16 | 2:EndMinute:Int16
+enum Nx.Contracts.Chat.ContactsChangeKind : Byte | SnapshotChanged=0 | FriendRequestReceived=1 | FriendRequestAccepted=2 | FriendRequestUpdated=3 | FriendRemoved=4 | RoomInvitationReceived=5 | RoomInvitationUpdated=6 | PrivacyUpdated=7
+enum Nx.Contracts.Chat.MessageKind : Byte | User=0 | System=1
+enum Nx.Contracts.Chat.RoomBoardItemKind : Byte | Note=1 | Reminder=2
+enum Nx.Contracts.Chat.RoomKind : Byte | Direct=1 | PublicChannel=2 | PrivateChannel=3
+enum Nx.Contracts.Chat.RoomListChangeKind : Byte | Joined=1 | Left=2 | ReadStateUpdated=3 | MetadataUpdated=4 | RoomDeleted=5
+enum Nx.Contracts.Chat.RoomMemberPermissions : Int32 | None=0 | ChangeNameAndAvatar=1 | PinMessagesAndNotes=2 | CreateNotesAndReminders=4 | SendMessages=8 | All=15
+enum Nx.Contracts.Chat.RoomMemberRole : Byte | Member=1 | Moderator=2 | Owner=3
+enum Nx.Contracts.Chat.RoomPostPolicy : Byte | AllMembers=0 | ModeratorsOnly=1
+enum Nx.Contracts.Chat.RoomTimelineEventKind : Byte | MessageCreated=1
+enum Nx.Contracts.Common.ClientPlatform : Byte | Unknown=0 | Windows=1 | MacOs=2 | Android=3 | Ios=4 | Web=5
+enum Nx.Contracts.Common.OpStatus : Byte | Ok=0 | Unauthorized=1 | Forbidden=2 | NotFound=3 | Invalid=4 | Conflict=5 | RateLimited=6 | Unavailable=7 | Fault=8
+enum Nx.Contracts.Common.ServerProbeStatus : Byte | TrustedPinned=0 | TofuConfirmationRequired=1 | HostKeyMismatch=2 | InvalidEndpoint=3 | TlsRequired=4 | ProtocolVersionMismatch=5 | NetworkError=6
+enum Nx.Contracts.Common.WireHelloStatus : Byte | Ok=0 | VersionMismatch=1 | AlreadyNegotiated=2
+enum Nx.Contracts.Identity.AuditAction : Byte | None=0 | SessionRevoked=3 | TokenReuseDetected=4 | PasswordSignInSucceeded=6 | PasswordChanged=7 | MemberProvisioned=8 | CustomRoleUpserted=9 | CustomRoleDeleted=10 | MemberRolesUpdated=11 | OrganizationBootstrapped=12 | MemberDisabled=13 | MemberEnabled=14 | MemberUpdatedByAdmin=15 | PasswordResetByAdmin=16 | ChannelAccountManagerSet=17 | ChannelAccountManagerCleared=18
+enum Nx.Contracts.Identity.AuditTargetKind : Byte | None=0 | Member=1 | DeviceSession=2 | Role=3 | ChannelAccount=4
+enum Nx.Contracts.Identity.IdentityAuthFailure : Byte | None=0 | InvalidRequest=1 | NotProvisioned=2 | InvalidCredentials=3 | AccountDisabled=4 | OrganizationSuspended=5 | SessionExpired=6 | SessionRevoked=7 | RateLimited=8 | PasswordChangeRequired=9 | InsufficientRolePriority=10
+enum Nx.Contracts.Identity.MemberGender : Byte | Unspecified=0 | Male=1 | Female=2 | Other=3
+enum Nx.Contracts.Identity.MemberStatus : Byte | Invited=1 | Active=2 | Disabled=3
+enum Nx.Contracts.Identity.OrganizationCapabilities : UInt16 | None=0 | OmniAgent=1 | OmniSupervisor=2 | Oversee=4 | ComplianceExport=8
+enum Nx.Contracts.Identity.OrganizationRole : Byte | Guest=1 | Member=2 | Admin=3 | Owner=4
+enum Nx.Contracts.Identity.PushDevicePlatform : Byte | Android=1 | Ios=2 | MacOs=3 | Windows=4
+enum Nx.Contracts.Identity.PushDeviceProvider : Byte | Fcm=1 | Apns=2 | Wns=3
+enum Nx.Contracts.Identity.SessionRevokeReason : Byte | UserSignOut=1 | AdminRevoked=2 | AccountDisabled=3 | OrganizationSuspended=4 | TokenReuseDetected=5 | RoleChanged=6
+enum Nx.Contracts.Omnichannel.AgentAvailability : Byte | Available=1 | Away=2 | Locked=3
+enum Nx.Contracts.Omnichannel.AssigneeFilter : Byte | Any=0 | Me=1 | Unassigned=2 | Member=3
+enum Nx.Contracts.Omnichannel.ChannelAccountState : Byte | Connecting=1 | Active=2 | Degraded=3 | NeedsRelogin=4 | Disabled=5
+enum Nx.Contracts.Omnichannel.ChannelKind : Byte | ZaloPersonal=1 | FacebookPage=2
+enum Nx.Contracts.Omnichannel.ConversationSort : Byte | LastMessageDesc=1 | WaitingLongest=2
+enum Nx.Contracts.Omnichannel.ConversationState : Byte | Open=1 | Pending=2 | Resolved=3
+enum Nx.Contracts.Omnichannel.DeliveryState : Byte | None=0 | Pending=1 | Sent=2 | Failed=3
+enum Nx.Contracts.Omnichannel.MessageDirection : Byte | Inbound=1 | Outbound=2 | InternalNote=3
+enum Nx.Contracts.Omnichannel.OffHoursPolicy : Byte | AssignAnyway=1 | OnlineOnly=2 | Queue=3
+enum Nx.Contracts.Omnichannel.OnlinePolicy : Byte | IgnoreOnline=1 | OnlineOnly=2 | PreferOnline=3
+enum Nx.Contracts.Omnichannel.PhoneFilter : Byte | Any=0 | HasPhone=1 | NoPhone=2
+enum Nx.Contracts.Omnichannel.QuickReplyScope : Byte | Organization=1 | Personal=2
+enum Nx.Contracts.Omnichannel.Reaction : Byte | None=0 | Like=1 | Heart=2 | Haha=3 | Wow=4 | Cry=5 | Angry=6
+enum Nx.Contracts.Omnichannel.ReplyFilter : Byte | Any=0 | Unreplied=1 | ReadNotReplied=2
+enum Nx.Contracts.Omnichannel.RoutingMode : Byte | Manual=1 | SelfClaim=2 | RoundRobin=3 | LoadBalanced=4
+enum Nx.Contracts.Omnichannel.VisibilityMode : Byte | All=1 | AssignedAndUnassigned=2 | AssignedOnly=3
+enum Nx.Contracts.Omnichannel.ZaloQrLoginStatus : Byte | Starting=0 | Pending=1 | Scanned=2 | Connected=3 | Expired=4 | Declined=5 | Failed=6 | NotFound=7 | Cancelled=8 | AccountMismatch=9
+enum Nx.Contracts.Storage.StorageObjectPurpose : Byte | UserAvatar=1 | UserCover=2 | RoomAvatar=3 | ChatAttachment=4 | OmniMedia=5

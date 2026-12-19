@@ -161,7 +161,7 @@ public sealed class RolesScreen
     /// <summary>Closes the editor.</summary>
     public void CloseEditor() => this.Draft = null;
 
-    /// <summary>Saves the draft with <c>UpsertCustomRole</c>; on failure the editor stays open.</summary>
+    /// <summary>Saves the draft with <c>UpsertOrganizationRole</c>; on failure the editor stays open.</summary>
     public async Task<bool> SaveAsync(CancellationToken ct = default)
     {
         IIdentitySocketClient? client = _client();
@@ -179,7 +179,7 @@ public sealed class RolesScreen
             Array.Sort(permissions, StringComparer.Ordinal);
             string[] inherits = [.. draft.Inherits];
             Array.Sort(inherits, StringComparer.Ordinal);
-            (OpStatus status, _) = await client.UpsertCustomRoleAsync(
+            (OpStatus status, _) = await client.UpsertOrganizationRoleAsync(
                 draft.Slug.Trim().ToLowerInvariant(),
                 draft.DisplayName.Trim(),
                 draft.Priority,
@@ -238,7 +238,7 @@ public sealed class RolesScreen
         this.DeleteErrorKey = null;
         try
         {
-            OpStatus status = await client.DeleteCustomRoleAsync(slug, ct).ConfigureAwait(false);
+            OpStatus status = await client.DeleteOrganizationRoleAsync(slug, ct).ConfigureAwait(false);
             if (status != OpStatus.Ok)
             {
                 this.DeleteErrorKey = ScreenErrors.ForStatus(status);
