@@ -6,7 +6,6 @@
 
     <ItemGroup>
         <PackageReference Include="Avalonia" />
-        <PackageReference Include="Avalonia.Themes.Fluent" />
     </ItemGroup>
 
     <ItemGroup>
