@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using System.Diagnostics.CodeAnalysis;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
@@ -14,8 +15,11 @@ namespace Nx.Contracts.Common.C2S;
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class WireHello : PacketBase<WireHello>, IPacketStaticOpcode
+public sealed partial class WireHello : PacketBase<WireHello>, IPacketStaticOpcode, IPacketValidatable
 {
+    /// <summary>Wire-level bound for <see cref="Build"/>; must equal a fixed product bound (no service limit).</summary>
+    public const int MaxBuild = 64;
+
     /// <inheritdoc />
     public static ushort StaticOpCode => SharedOpCode.WireHello;
 
@@ -30,4 +34,17 @@ public sealed partial class WireHello : PacketBase<WireHello>, IPacketStaticOpco
     /// <summary>Client build identifier for diagnostics only.</summary>
     [SerializeOrder(2)]
     public string Build { get; set; } = string.Empty;
+
+    /// <inheritdoc />
+    public bool Validate([NotNullWhen(false)] out string? failureReason)
+    {
+        if (!WireBounds.Within(this.Build, MaxBuild))
+        {
+            failureReason = "Build exceeds the wire bound.";
+            return false;
+        }
+
+        failureReason = null;
+        return true;
+    }
 }

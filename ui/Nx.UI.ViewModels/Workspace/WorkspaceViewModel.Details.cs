@@ -238,7 +238,7 @@ public sealed partial class WorkspaceViewModel
         }
         else
         {
-            OpStatus status = await _session.SetRoomLabelsAsync(room.RoomId, assignedIds).ConfigureAwait(true);
+            OpStatus status = Composer.ComposerLimits.SelectionFits(assignedIds.Count, Composer.ComposerLimits.MaxLabelsPerRoom) ? await _session.SetRoomLabelsAsync(room.RoomId, assignedIds).ConfigureAwait(true) : OpStatus.Invalid;
             if (status == OpStatus.Ok)
             {
                 IReadOnlyList<ConversationLabelItem> refreshed = await _session.LoadLabelsAsync().ConfigureAwait(true);

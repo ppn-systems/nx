@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.C2S;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Web.ViewModels.Session;
@@ -26,6 +27,9 @@ public sealed class OrgUnitMembersScreen
     private readonly HashSet<Guid> _original = [];
     private readonly HashSet<Guid> _selected = [];
     private List<AdminMemberSnapshot> _directory = [];
+
+    /// <summary>Service limit of a unit name (wire bound minus <see cref="WireBounds.TextSlack"/>); used as the <c>maxlength</c> of the unit name input.</summary>
+    public const int UnitNameMaxLength = UpsertOrgUnit.MaxName - WireBounds.TextSlack;
 
     /// <summary>Initializes the screen for one unit.</summary>
     public OrgUnitMembersScreen(
@@ -64,8 +68,17 @@ public sealed class OrgUnitMembersScreen
     /// <summary>Gets the counts of the last successful save, or null.</summary>
     public (int Added, int Removed)? LastResult { get; private set; }
 
-    /// <summary>Gets a value indicating whether the selection differs from the loaded state (enables Save).</summary>
+    /// <summary>Gets a value indicating whether the selection differs from the loaded state.</summary>
     public bool IsDirty => !_selected.SetEquals(_original);
+
+    /// <summary>Gets a value indicating whether the selection can be saved (dirty and within the wire cap; enables Save).</summary>
+    public bool CanSave => this.IsDirty && _selected.Count <= SetOrgUnitMembers.MaxMemberIds;
+
+    /// <summary>Gets a value indicating whether another member can still be selected.</summary>
+    public bool CanAddMore => _selected.Count < SetOrgUnitMembers.MaxMemberIds;
+
+    /// <summary>Gets the number of selected members.</summary>
+    public int SelectedCount => _selected.Count;
 
     /// <summary>Gets a value indicating whether unsaved edits exist (defers silent updates).</summary>
     public bool HasOpenDialog => this.IsDirty;
@@ -138,6 +151,12 @@ public sealed class OrgUnitMembersScreen
     public void Add(Guid memberId)
     {
         this.LastResult = null;
+        if (!_selected.Contains(memberId) && !this.CanAddMore)
+        {
+            this.SaveErrorKey = "Units_Error_TooManyMembers";
+            return;
+        }
+
         _ = _selected.Add(memberId);
     }
 
@@ -152,7 +171,7 @@ public sealed class OrgUnitMembersScreen
     public async Task<bool> SaveAsync(CancellationToken ct = default)
     {
         IOrgUnitSocketClient? client = _units();
-        if (client is null || this.IsBusy || !this.IsDirty)
+        if (client is null || this.IsBusy || !this.CanSave)
         {
             return false;
         }

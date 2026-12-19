@@ -9,6 +9,7 @@ using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
+using Nx.UI.ViewModels.Composer;
 
 namespace Nx.UI.ViewModels.Workspace;
 
@@ -42,7 +43,11 @@ public sealed partial class MessageActionsViewModel : ObservableObject
 
     /// <summary>Editable text of the message being edited.</summary>
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SaveEditCommand))]
     public partial string EditDraft { get; set; } = string.Empty;
+
+    /// <summary>True when the edited text (trimmed, as sent) fits the wire byte limit.</summary>
+    public bool CanSaveEdit => ComposerLimits.EditBodyFits(this.EditDraft?.Trim());
 
     /// <summary>Localized failure notice of the last attempt; empty when none.</summary>
     [ObservableProperty]
@@ -74,7 +79,7 @@ public sealed partial class MessageActionsViewModel : ObservableObject
     }
 
     /// <summary>Sends the edited text.</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanSaveEdit))]
     private async Task SaveEditAsync()
     {
         if (_roomId == Guid.Empty || _targetId == Guid.Empty || string.IsNullOrWhiteSpace(this.EditDraft))

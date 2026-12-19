@@ -2,9 +2,11 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
+using Nx.Contracts.Common;
 
 namespace Nx.Contracts.Chat.C2S;
 
@@ -14,8 +16,14 @@ namespace Nx.Contracts.Chat.C2S;
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class UpsertConversationLabel : PacketBase<UpsertConversationLabel>, IPacketStaticOpcode
+public sealed partial class UpsertConversationLabel : PacketBase<UpsertConversationLabel>, IPacketStaticOpcode, IPacketValidatable
 {
+    /// <summary>Wire-level bound for <see cref="Name"/>; must equal ChatDomainPolicy.MaxLabelNameLength plus <c>WireBounds.TextSlack</c> (the service trims before checking).</summary>
+    public const int MaxName = 40 + WireBounds.TextSlack;
+
+    /// <summary>Wire-level bound for <see cref="RoomIds"/>; must equal ChatDomainPolicy.MaxRoomsPerLabel.</summary>
+    public const int MaxRoomIds = 1000;
+
     /// <inheritdoc />
     public static ushort StaticOpCode => ChatOpCode.UpsertConversationLabel;
 
@@ -38,4 +46,23 @@ public sealed partial class UpsertConversationLabel : PacketBase<UpsertConversat
     /// <summary>Room identifiers assigned to this label.</summary>
     [SerializeOrder(4)]
     public Guid[] RoomIds { get; set; } = [];
+
+    /// <inheritdoc />
+    public bool Validate([NotNullWhen(false)] out string? failureReason)
+    {
+        if (!WireBounds.Within(this.Name, MaxName))
+        {
+            failureReason = "Name exceeds the wire bound.";
+            return false;
+        }
+
+        if (!WireBounds.Within(this.RoomIds, MaxRoomIds))
+        {
+            failureReason = "RoomIds exceeds the wire bound.";
+            return false;
+        }
+
+        failureReason = null;
+        return true;
+    }
 }

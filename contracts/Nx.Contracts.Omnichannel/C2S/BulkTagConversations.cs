@@ -2,9 +2,11 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
+using Nx.Contracts.Common;
 
 namespace Nx.Contracts.Omnichannel.C2S;
 
@@ -14,8 +16,17 @@ namespace Nx.Contracts.Omnichannel.C2S;
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class BulkTagConversations : PacketBase<BulkTagConversations>, IPacketStaticOpcode
+public sealed partial class BulkTagConversations : PacketBase<BulkTagConversations>, IPacketStaticOpcode, IPacketValidatable
 {
+    /// <summary>Wire-level bound for <see cref="ConversationIds"/>; must equal <c>TagService.MaxBulkConversations</c>.</summary>
+    public const int MaxConversationIds = 100;
+
+    /// <summary>Wire-level bound for <see cref="AddTagIds"/>; must equal <c>TagService.MaxBulkTags</c>.</summary>
+    public const int MaxAddTagIds = 10;
+
+    /// <summary>Wire-level bound for <see cref="RemoveTagIds"/>; must equal <c>TagService.MaxBulkTags</c>.</summary>
+    public const int MaxRemoveTagIds = 10;
+
     /// <inheritdoc />
     public static ushort StaticOpCode => OmnichannelOpCode.BulkTagConversations;
 
@@ -30,4 +41,29 @@ public sealed partial class BulkTagConversations : PacketBase<BulkTagConversatio
     /// <summary>Tags to remove.</summary>
     [SerializeOrder(2)]
     public Guid[] RemoveTagIds { get; set; } = [];
+
+    /// <inheritdoc />
+    public bool Validate([NotNullWhen(false)] out string? failureReason)
+    {
+        if (!WireBounds.Within(this.ConversationIds, MaxConversationIds))
+        {
+            failureReason = "ConversationIds exceeds the wire bound.";
+            return false;
+        }
+
+        if (!WireBounds.Within(this.AddTagIds, MaxAddTagIds))
+        {
+            failureReason = "AddTagIds exceeds the wire bound.";
+            return false;
+        }
+
+        if (!WireBounds.Within(this.RemoveTagIds, MaxRemoveTagIds))
+        {
+            failureReason = "RemoveTagIds exceeds the wire bound.";
+            return false;
+        }
+
+        failureReason = null;
+        return true;
+    }
 }

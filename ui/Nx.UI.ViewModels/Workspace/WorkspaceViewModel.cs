@@ -15,6 +15,7 @@ using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Collections;
+using Nx.UI.ViewModels.Composer;
 using Nx.UI.ViewModels.Timeline;
 
 namespace Nx.UI.ViewModels.Workspace;
@@ -721,7 +722,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     /// <summary>True when the Send button can submit a message.</summary>
     public bool CanSendMessage
-        => this.IsComposerVisible && !this.IsSendBlocked && (!string.IsNullOrWhiteSpace(this.ComposerText) || this.PendingAttachments.Count > 0);
+        => this.IsComposerVisible && !this.IsSendBlocked && ComposerLimits.BodyFits(this.ComposerText, this.IsOmnichannelRoom, this.IsInternalNoteMode) && (!string.IsNullOrWhiteSpace(this.ComposerText) || this.PendingAttachments.Count > 0);
 
     /// <summary>True when a clipboard link suggestion bar should be displayed above the composer.</summary>
     public bool HasSuggestedClipboardLink => !string.IsNullOrEmpty(this.SuggestedClipboardLink);

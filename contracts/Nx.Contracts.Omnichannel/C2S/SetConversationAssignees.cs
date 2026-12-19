@@ -2,9 +2,11 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
+using Nx.Contracts.Common;
 
 namespace Nx.Contracts.Omnichannel.C2S;
 
@@ -14,8 +16,11 @@ namespace Nx.Contracts.Omnichannel.C2S;
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class SetConversationAssignees : PacketBase<SetConversationAssignees>, IPacketStaticOpcode
+public sealed partial class SetConversationAssignees : PacketBase<SetConversationAssignees>, IPacketStaticOpcode, IPacketValidatable
 {
+    /// <summary>Wire-level bound for <see cref="AssigneeMemberIds"/>; must equal <c>ConversationWorkflowService.MaxAssignees</c>.</summary>
+    public const int MaxAssigneeMemberIds = 20;
+
     /// <inheritdoc />
     public static ushort StaticOpCode => OmnichannelOpCode.SetConversationAssignees;
 
@@ -26,4 +31,17 @@ public sealed partial class SetConversationAssignees : PacketBase<SetConversatio
     /// <summary>Assigned member identifiers.</summary>
     [SerializeOrder(1)]
     public Guid[] AssigneeMemberIds { get; set; } = [];
+
+    /// <inheritdoc />
+    public bool Validate([NotNullWhen(false)] out string? failureReason)
+    {
+        if (!WireBounds.Within(this.AssigneeMemberIds, MaxAssigneeMemberIds))
+        {
+            failureReason = "AssigneeMemberIds exceeds the wire bound.";
+            return false;
+        }
+
+        failureReason = null;
+        return true;
+    }
 }
