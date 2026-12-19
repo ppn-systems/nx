@@ -135,10 +135,14 @@ public sealed partial class MessengerDeploymentWiringTests
         foreach (string file in new[]
         {
             ".github/workflows/deploy.yml", "deploy/docker-compose.yml", "deploy/.env.example",
-            "docs/deploy/messenger-webhook.md",
         })
         {
             Assert.DoesNotContain("NX_MESSENGER_PAGE_TOKEN_", Read(file), StringComparison.Ordinal);
+        }
+
+        foreach (string file in Directory.EnumerateFiles(Path.Combine(RepositoryLayout.Root, "docs", "deploy"), "*.md", SearchOption.AllDirectories))
+        {
+            Assert.DoesNotContain("NX_MESSENGER_PAGE_TOKEN_", File.ReadAllText(file), StringComparison.Ordinal);
         }
     }
 
