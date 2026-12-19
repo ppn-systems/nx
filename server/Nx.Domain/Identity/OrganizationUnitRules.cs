@@ -14,7 +14,6 @@ public static class OrganizationUnitRules
     /// <summary>Maximum number of members assigned to one unit.</summary>
     public const int MaxAssignedMembers = 5000;
 
-    private const string ManagedSourcePrefix = "organization_unit:";
     private const string ManagedSourceClass = "organization_unit:class";
     private const string ManagedSourceCampus = "organization_unit:campus";
     private const string ManagedSourceTeam = "organization_unit:team";
@@ -75,8 +74,4 @@ public static class OrganizationUnitRules
         ManagedSourceTeam => OrganizationUnitKind.Team,
         _ => OrganizationUnitKind.None,
     };
-
-    /// <summary>Returns true when <paramref name="managedSource"/> denotes an organization unit room.</summary>
-    public static bool IsOrganizationUnitSource(string? managedSource)
-        => managedSource is not null && managedSource.StartsWith(ManagedSourcePrefix, StringComparison.Ordinal);
 }
