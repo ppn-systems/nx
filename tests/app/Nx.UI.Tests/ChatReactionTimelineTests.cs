@@ -256,7 +256,7 @@ public sealed class ChatReactionTimelineTests
             {
                 RoomId = s_room,
                 Section = WorkspaceSection.InternalChat,
-                Kind = ConversationKind.PublicChannel,
+                Kind = ConversationKind.Direct,
                 Title = "kênh",
                 MyRole = RoomMemberRole.Member,
                 LastSeq = head,
