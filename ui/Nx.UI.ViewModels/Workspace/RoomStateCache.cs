@@ -196,13 +196,19 @@ internal sealed class RoomStateCache
             m.MessageId == message.MessageId
             || (message.ClientMessageId != Guid.Empty && m.ClientMessageId == message.ClientMessageId));
 
-        if (existingIdx >= 0)
+        if (existingIdx < 0)
         {
-            list[existingIdx] = message;
+            InsertBySeq(list, message);
+        }
+        else if (list[existingIdx].RoomSeq == 0 && message.RoomSeq > 0)
+        {
+            // An acked send replacing an unsequenced entry moves to its sequenced position.
+            list.RemoveAt(existingIdx);
+            InsertBySeq(list, message);
         }
         else
         {
-            list.Add(message);
+            list[existingIdx] = message;
         }
 
         int roomIdx = _rooms.FindIndex(r => r.RoomId == roomId);
@@ -213,21 +219,47 @@ internal sealed class RoomStateCache
             ConversationRoomItem room = _rooms[roomIdx];
             roomTitle = room.Title;
             isRoomMuted = room.IsMuted;
-            bool incrementUnread = !message.IsMine && (activeRoomId != roomId || !isAtBottom);
-            _rooms[roomIdx] = room with
+            bool incrementUnread = existingIdx < 0 && !message.IsMine && (activeRoomId != roomId || !isAtBottom);
+
+            // Pushes can arrive out of RoomSeq order: an older message must not regress the preview.
+            bool isLatest = message.RoomSeq == 0 || message.RoomSeq >= room.LastSeq;
+            ConversationRoomItem updated = room with
             {
                 LastSeq = Math.Max(room.LastSeq, message.RoomSeq),
                 LastReadSeq = activeRoomId == roomId && isAtBottom ? Math.Max(room.LastReadSeq, message.RoomSeq) : room.LastReadSeq,
                 UnreadCount = incrementUnread ? room.UnreadCount + 1 : room.UnreadCount,
-                LastMessageSenderPrefix = message.IsInternalNote
-                    ? loc.Get("PreviewInternalNotePrefix")
-                    : (message.IsMine ? loc.Get("PreviewSelfPrefix") : message.SenderName + ": "),
-                LastMessagePreview = message.Body,
-                LastActivityAtUtc = message.CreatedAtUtc,
             };
+            _rooms[roomIdx] = isLatest
+                ? updated with
+                {
+                    LastMessageSenderPrefix = message.IsInternalNote
+                        ? loc.Get("PreviewInternalNotePrefix")
+                        : (message.IsMine ? loc.Get("PreviewSelfPrefix") : message.SenderName + ": "),
+                    LastMessagePreview = message.Body,
+                    LastActivityAtUtc = message.CreatedAtUtc,
+                }
+                : updated;
         }
 
         return (existingIdx < 0, roomTitle, isRoomMuted);
+    }
+
+    private static void InsertBySeq(List<ChatMessageItem> list, ChatMessageItem message)
+    {
+        if (message.RoomSeq <= 0)
+        {
+            list.Add(message);
+            return;
+        }
+
+        // Pushes are almost always the newest message: scan only the tail, never past an unsequenced item.
+        int i = list.Count;
+        while (i > 0 && list[i - 1].RoomSeq > message.RoomSeq)
+        {
+            i--;
+        }
+
+        list.Insert(i, message);
     }
 
     public bool UpdateRoomReadState(Guid roomId, long lastReadSeq, int mentionCount)
