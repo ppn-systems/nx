@@ -8,7 +8,7 @@ using System.Net;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Connector.Messenger.Media;
+using Nx.Satellites.Media;
 
 #pragma warning disable CA2000 // Test doubles hand ownership of responses and handlers to the code under test.
 

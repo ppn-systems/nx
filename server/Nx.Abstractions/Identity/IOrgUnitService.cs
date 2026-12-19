@@ -1,0 +1,46 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Abstractions.Context;
+using Nx.Contracts.Common;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
+
+namespace Nx.Abstractions.Identity;
+
+/// <summary>
+/// Organization-unit administration (class, campus, team). Every operation requires <c>organization.unit.manage</c>.
+/// </summary>
+public interface IOrgUnitService
+{
+    /// <summary>Lists the organization's units.</summary>
+    Task<(OpStatus Status, IReadOnlyList<OrgUnitRecord> Units)> ListUnitsAsync(RequestContext context, CancellationToken ct = default);
+
+    /// <summary>Creates a unit (empty <paramref name="unitId"/>) or renames an existing one (kind is ignored on update).</summary>
+    Task<(OpStatus Status, Guid UnitId, RoomId RoomId)> UpsertUnitAsync(
+        RequestContext context,
+        Guid unitId,
+        OrgUnitKind kind,
+        string? name,
+        CancellationToken ct = default);
+
+    /// <summary>Deletes a unit and archives its managed room.</summary>
+    Task<OpStatus> DeleteUnitAsync(RequestContext context, Guid unitId, CancellationToken ct = default);
+
+    /// <summary>Lists the member ids assigned to a unit.</summary>
+    Task<(OpStatus Status, IReadOnlyList<MemberId> MemberIds)> ListUnitMembersAsync(
+        RequestContext context,
+        Guid unitId,
+        CancellationToken ct = default);
+
+    /// <summary>Replaces the assigned member set of a unit (idempotent).</summary>
+    Task<(OpStatus Status, int Added, int Removed)> SetUnitMembersAsync(
+        RequestContext context,
+        Guid unitId,
+        IReadOnlyList<MemberId> memberIds,
+        CancellationToken ct = default);
+}

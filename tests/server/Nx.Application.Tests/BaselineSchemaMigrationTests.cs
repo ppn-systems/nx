@@ -73,7 +73,7 @@ public sealed class BaselineSchemaMigrationTests
                 .OrderBy(static name => name, StringComparer.Ordinal),
         ];
 
-        Assert.Equal([BaselineResourceName, "Nx.Infrastructure.Migrations.Scripts.0002_registry_external_account_uid.sql", "Nx.Infrastructure.Migrations.Scripts.0003_inbound_event_payload_redaction_index.sql", "Nx.Infrastructure.Migrations.Scripts.0004_member_privacy_ack.sql", "Nx.Infrastructure.Migrations.Scripts.0005_retention_purge.sql", "Nx.Infrastructure.Migrations.Scripts.0006_omni_contact_merge_log.sql", "Nx.Infrastructure.Migrations.Scripts.0012_storage_object_recalled_index.sql"], sqlResources);
+        Assert.Equal([BaselineResourceName, "Nx.Infrastructure.Migrations.Scripts.0002_registry_external_account_uid.sql", "Nx.Infrastructure.Migrations.Scripts.0003_inbound_event_payload_redaction_index.sql", "Nx.Infrastructure.Migrations.Scripts.0004_member_privacy_ack.sql", "Nx.Infrastructure.Migrations.Scripts.0005_retention_purge.sql", "Nx.Infrastructure.Migrations.Scripts.0006_omni_contact_merge_log.sql", "Nx.Infrastructure.Migrations.Scripts.0007_org_unit_auto_groups.sql", "Nx.Infrastructure.Migrations.Scripts.0012_storage_object_recalled_index.sql"], sqlResources);
     }
 
     [Fact]

@@ -106,7 +106,7 @@ public static class RoomAuthorizer
         ArgumentNullException.ThrowIfNull(permissions);
         ArgumentNullException.ThrowIfNull(room);
 
-        if (room.Kind == RoomKind.Direct)
+        if (room.Kind == RoomKind.Direct || room.ManagedSource is not null)
         {
             return false;
         }
@@ -308,6 +308,7 @@ public static class RoomAuthorizer
         ArgumentNullException.ThrowIfNull(targetMembership);
 
         if (room.Kind == RoomKind.Direct
+            || room.ManagedSource is not null
             || newRole is not (RoomMemberRole.Member or RoomMemberRole.Moderator)
             || targetMembership.Role == RoomMemberRole.Owner)
         {

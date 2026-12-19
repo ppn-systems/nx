@@ -12,6 +12,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Storage;
 using Nx.Infrastructure.Omnichannel;
 using Nx.Satellites.Http;
+using Nx.Satellites.Media;
 using Zalo.Net.Contracts;
 
 namespace Nx.Connector.Zalo.Media;
