@@ -1776,4 +1776,7 @@
   <data name="OmnichannelMergeErrorInvalid" xml:space="preserve">
     <value>There is no valid customer to merge (at most 10 customers).</value>
   </data>
+  <data name="RateLimitedNotice" xml:space="preserve">
+    <value>Too many requests, please try again shortly</value>
+  </data>
 </root>

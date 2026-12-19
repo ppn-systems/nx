@@ -35,7 +35,7 @@ public sealed partial class WorkspaceViewModel
         this.IsReconnecting = connection.ConnectionState == WorkspaceConnectionState.Reconnecting;
     }
 
-    private void DetachConnection() => _connection?.ConnectionStateChanged -= this.OnConnectionStateChanged;
+    private void DetachConnection() => this.ReleaseSessionSubscriptions();
 
     private void OnConnectionStateChanged(WorkspaceConnectionState state)
         => _dispatcher.Post(() =>

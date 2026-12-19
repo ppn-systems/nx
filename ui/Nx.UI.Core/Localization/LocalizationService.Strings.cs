@@ -1395,4 +1395,7 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized omnichannel string <c>OmnichannelMergeErrorInvalid</c>.</summary>
     public string OmnichannelMergeErrorInvalid => this.Get(nameof(this.OmnichannelMergeErrorInvalid));
+
+    /// <summary>Localized string <c>RateLimitedNotice</c>.</summary>
+    public string RateLimitedNotice => this.Get(nameof(this.RateLimitedNotice));
 }
