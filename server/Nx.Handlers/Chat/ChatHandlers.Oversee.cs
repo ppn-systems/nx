@@ -15,9 +15,7 @@ using Nx.Contracts.Chat.C2S;
 using Nx.Contracts.Chat.S2C;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
 using Nx.Handlers.Internal;
-using Nx.Handlers.Security;
 
 namespace Nx.Handlers.Chat;
 
@@ -29,7 +27,9 @@ public sealed partial class ChatHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(10, 10)]
     [PacketTimeout(10_000)]
-    [RequirePermission(Permissions.ComplianceOverseeRead)]
+    // No [RequirePermission]: OrganizationScopeMiddleware would answer a denial with a generic MutationResult, which a client awaiting
+    // the typed reply never sees (same constraint as AuditLogHandlers). RoomOverseeService.CheckCallerAsync enforces
+    // compliance.oversee.read fail-closed before any store call and the typed reply carries OpStatus.Forbidden.
     [SuppressMessage(
         "Design",
         "CA1031:Do not catch general exception types",
@@ -70,7 +70,9 @@ public sealed partial class ChatHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(10, 10)]
     [PacketTimeout(10_000)]
-    [RequirePermission(Permissions.ComplianceOverseeRead)]
+    // No [RequirePermission]: OrganizationScopeMiddleware would answer a denial with a generic MutationResult, which a client awaiting
+    // the typed reply never sees (same constraint as AuditLogHandlers). RoomOverseeService.CheckCallerAsync enforces
+    // compliance.oversee.read fail-closed before any store call and the typed reply carries OpStatus.Forbidden.
     [SuppressMessage(
         "Design",
         "CA1031:Do not catch general exception types",
