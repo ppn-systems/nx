@@ -6,7 +6,7 @@
 | :--- | :--- | :--- |
 | Direct chat | `dm` room, pair-unique | Required |
 | Group chat | `channel_private` | Required |
-| Auto-groups by class / campus / team | Managed channels (`managed_source`), membership synced from the org directory; users cannot leave | Required; sync source TBD (Nx admin import vs. directory sync) |
+| Auto-groups by class / campus / team | Managed channels (`managed_source`), membership synced from the organization directory; users cannot leave | Required; sync source TBD (Nx admin import vs. directory sync) |
 | Mentions | `@user` + `@all` with notification matrix | Required (Nx adds `@all` policy) |
 | Drafts | Server-synced drafts per room, debounced | Required (Nx adds cross-device) |
 | Photo attachments | Files, images, video via presigned object storage, thumbnails | Required (superset) |
@@ -16,7 +16,7 @@
 ## v1 feature checklist (internal chat)
 
 - [ ] 1-1 DM (pair-unique, lazy creation, read-only when peer deactivated)
-- [ ] Public channels (browse/join within org) and private channels (invite)
+- [ ] Public channels (browse/join within organization) and private channels (invite)
 - [ ] Inline quote-replies (`reply_to_message_id` / `ReplyToMessageId` in main timeline, Zalo/Telegram style)
 - [ ] Emoji reactions (set semantics, limits)
 - [ ] Edit (window, revision kept) and recall/unsend (window, tombstone)

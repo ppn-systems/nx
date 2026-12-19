@@ -14,7 +14,6 @@ using Nx.Socket.Chat;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Core.Text;
 
 namespace Nx.Shell.Services;
 
@@ -24,15 +23,17 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
     private readonly ISocketSession _socket;
     private readonly WorkspaceObjectTransferService _objectTransfer;
     private readonly TimeProvider _time;
-    private readonly IWorkspaceSessionState _state;
     private readonly MessageSearchSessionService _search;
+    private readonly AttachmentSessionService _attachments;
 
     public RoomManagementSessionService(
         ISocketSession socket,
         WorkspaceObjectTransferService objectTransfer,
         LocalizationService localization,
         TimeProvider time,
-        IWorkspaceSessionState state)
+        IWorkspaceSessionState state,
+        ChannelRoomStore channelRooms,
+        ILocalWorkspaceStore store)
     {
         ArgumentNullException.ThrowIfNull(socket);
         ArgumentNullException.ThrowIfNull(objectTransfer);
@@ -42,8 +43,8 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
         _socket = socket;
         _objectTransfer = objectTransfer;
         _time = time;
-        _state = state;
         _search = new MessageSearchSessionService(socket, localization, state);
+        _attachments = new AttachmentSessionService(socket, objectTransfer, channelRooms, store, state, time);
     }
 
     public Task<OpStatus> AddRoomMembersAsync(
@@ -197,63 +198,14 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
     public Task<OpStatus> DeleteRoomBoardItemAsync(Guid roomId, Guid itemId, CancellationToken ct = default)
         => _socket.DeleteRoomBoardItemAsync(roomId, itemId, ct);
 
-    public async Task<ChatMessageItem> SendAttachmentMessageAsync(
+    public Task<ChatMessageItem> SendAttachmentMessageAsync(
         Guid roomId,
         Guid clientMessageId,
         PickedMediaFile file,
         string captionBody,
         QuoteReplyPreview? quoteReply,
         CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(file);
-
-        (OpStatus uploadStatus, Guid objectId) = await _objectTransfer
-            .UploadAndCommitAsync(StorageObjectPurpose.ChatAttachment, roomId, file, ct)
-            .ConfigureAwait(false);
-
-        if (uploadStatus != OpStatus.Ok || objectId == Guid.Empty)
-        {
-            throw new InvalidOperationException("Failed to upload attachment.");
-        }
-
-        string effectiveBody = string.IsNullOrWhiteSpace(captionBody) ? file.FileName : captionBody.Trim();
-        SendMessageOutcome ack = await _socket.SendMessageAsync(
-            roomId,
-            clientMessageId,
-            effectiveBody,
-            quoteReply?.TargetMessageId,
-            mentionIds: null,
-            mentionAll: false,
-            attachmentObjectId: objectId,
-            ct: ct).ConfigureAwait(false);
-
-        bool isImage = file.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
-        return new ChatMessageItem
-        {
-            MessageId = ack.MessageId == Guid.Empty ? clientMessageId : ack.MessageId,
-            RoomId = roomId,
-            RoomSeq = ack.RoomSeq,
-            ClientMessageId = clientMessageId,
-            SenderId = _state.Account.MemberId,
-            SenderName = _state.Account.DisplayName,
-            SenderColorIndex = AvatarPalette.FromId(_state.Account.MemberId),
-            IsMine = true,
-            Body = effectiveBody,
-            QuoteReply = quoteReply,
-            Attachment = ChatAttachmentPreview.Create(
-                objectId,
-                file.FileName,
-                file.ContentType,
-                file.Data.LongLength,
-                isImage ? file.Data : null,
-                file.ImageWidth,
-                file.ImageHeight),
-            DeliveryState = ack.IsOk ? MessageDeliveryState.Sent : MessageDeliveryState.Failed,
-            CreatedAtUtc = ack.CreatedAtUnixMs > 0
-                ? DateTimeOffset.FromUnixTimeMilliseconds(ack.CreatedAtUnixMs)
-                : _time.GetUtcNow(),
-        };
-    }
+        => _attachments.SendAsync(roomId, clientMessageId, file, captionBody, quoteReply, ct);
 
     public Task<byte[]?> DownloadObjectBytesAsync(Guid objectId, CancellationToken ct = default)
         => _objectTransfer.DownloadBytesAsync(objectId, ct);

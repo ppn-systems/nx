@@ -64,7 +64,7 @@ public sealed class IdentitySessionServiceTests
     public async Task SignInWithPassword_TokenRotation_OverlapWindow_AndTheftDetection()
     {
         TestHarness harness = new(s_now);
-        (OrganizationId orgId, MemberId memberId) = await harness.SeedProvisionedMemberAsync(
+        (OrganizationId organizationId, MemberId memberId) = await harness.SeedProvisionedMemberAsync(
             "school-a",
             "teacher@school.edu.vn",
             OrganizationRole.Member);
@@ -74,7 +74,7 @@ public sealed class IdentitySessionServiceTests
 
         Assert.True(first.Succeeded);
         Assert.StartsWith(SessionToken.TokenPrefix, first.SessionToken, StringComparison.Ordinal);
-        Assert.Equal(orgId, first.OrganizationId);
+        Assert.Equal(organizationId, first.OrganizationId);
         Assert.Equal(memberId, first.MemberId);
         string token1 = first.SessionToken;
 
@@ -107,12 +107,12 @@ public sealed class IdentitySessionServiceTests
     public async Task SignInWithPassword_WithoutPreProvisionedMember_FailsWithInvalidCredentials()
     {
         TestHarness harness = new(s_now);
-        OrganizationId orgId = OrganizationId.NewVersion7();
+        OrganizationId organizationId = OrganizationId.NewVersion7();
         await harness.Store.UpsertOrganizationAsync(new OrganizationRecord
         {
-            Id = orgId,
-            Slug = "standalone-org",
-            Name = "Standalone Org",
+            Id = organizationId,
+            Slug = "standalone-organization",
+            Name = "Standalone Organization",
             Status = OrganizationStatus.Active,
             CreatedAt = s_now,
         }).ConfigureAwait(true);
@@ -120,7 +120,7 @@ public sealed class IdentitySessionServiceTests
         SignInWithPasswordOutcome signIn = await harness.Service.SignInWithPasswordAsync(new SignInWithPasswordCommand
         {
             ConnectionKey = 1UL,
-            OrganizationSlug = "standalone-org",
+            OrganizationSlug = "standalone-organization",
             Email = "stranger@self.vn",
             Password = "Any-Password-123!",
             DeviceId = Guid.NewGuid(),
@@ -128,45 +128,45 @@ public sealed class IdentitySessionServiceTests
 
         Assert.False(signIn.Succeeded);
         Assert.Equal(IdentityAuthFailure.InvalidCredentials, signIn.Failure);
-        Assert.Null(await harness.Store.FindMemberByEmailAsync(orgId, "stranger@self.vn").ConfigureAwait(true));
+        Assert.Null(await harness.Store.FindMemberByEmailAsync(organizationId, "stranger@self.vn").ConfigureAwait(true));
     }
 
     [Fact]
     public async Task RevokeDeviceSession_EnforcesRoleAndCrossOrganizationIsolation()
     {
         TestHarness harness = new(s_now);
-        (OrganizationId orgA, MemberId adminA) = await harness.SeedProvisionedMemberAsync(
-            "org-a",
+        (OrganizationId organizationA, MemberId adminA) = await harness.SeedProvisionedMemberAsync(
+            "organization-a",
             "admin@a.vn",
             OrganizationRole.Admin);
-        MemberId memberA = await harness.SeedAdditionalProvisionedMemberAsync(orgA, "m@a.vn", OrganizationRole.Member);
+        MemberId memberA = await harness.SeedAdditionalProvisionedMemberAsync(organizationA, "m@a.vn", OrganizationRole.Member);
         (_, MemberId memberB) = await harness.SeedProvisionedMemberAsync(
-            "org-b",
+            "organization-b",
             "user@b.vn",
             OrganizationRole.Member);
 
-        SignInWithPasswordOutcome memberASignIn = await harness.SignInPasswordAsync(1UL, "org-a", "m@a.vn", Guid.NewGuid());
-        SignInWithPasswordOutcome memberBSignIn = await harness.SignInPasswordAsync(2UL, "org-b", "user@b.vn", Guid.NewGuid());
+        SignInWithPasswordOutcome memberASignIn = await harness.SignInPasswordAsync(1UL, "organization-a", "m@a.vn", Guid.NewGuid());
+        SignInWithPasswordOutcome memberBSignIn = await harness.SignInPasswordAsync(2UL, "organization-b", "user@b.vn", Guid.NewGuid());
 
         RequestContext memberAContext = new(
-            orgA,
+            organizationA,
             memberA,
             memberASignIn.DeviceSessionId,
             Guid.NewGuid(),
             OrganizationRole.Member,
             OrganizationCapabilities.None,
-            CreateEffectivePermissions(orgA, SystemRoleCatalog.MemberSlug),
+            CreateEffectivePermissions(organizationA, SystemRoleCatalog.MemberSlug),
             1,
             1UL,
             CancellationToken.None);
         RequestContext adminAContext = new(
-            orgA,
+            organizationA,
             adminA,
             DeviceSessionId.NewVersion7(),
             Guid.NewGuid(),
             OrganizationRole.Admin,
             OrganizationCapabilities.None,
-            CreateEffectivePermissions(orgA, SystemRoleCatalog.AdminSlug),
+            CreateEffectivePermissions(organizationA, SystemRoleCatalog.AdminSlug),
             1,
             3UL,
             CancellationToken.None);
@@ -175,11 +175,11 @@ public sealed class IdentitySessionServiceTests
         OpStatus denied = await harness.Service.RevokeDeviceSessionAsync(memberAContext, adminA, memberASignIn.DeviceSessionId);
         Assert.Equal(OpStatus.Forbidden, denied);
 
-        // Admin in Org A cannot revoke Org B's session even with exact MemberId + SessionId.
-        OpStatus crossOrg = await harness.Service.RevokeDeviceSessionAsync(adminAContext, memberB, memberBSignIn.DeviceSessionId);
-        Assert.Equal(OpStatus.NotFound, crossOrg);
+        // Admin in Organization A cannot revoke Organization B's session even with exact MemberId + SessionId.
+        OpStatus crossOrganization = await harness.Service.RevokeDeviceSessionAsync(adminAContext, memberB, memberBSignIn.DeviceSessionId);
+        Assert.Equal(OpStatus.NotFound, crossOrganization);
 
-        // Admin in Org A CAN revoke memberA's session in Org A.
+        // Admin in Organization A CAN revoke memberA's session in Organization A.
         OpStatus allowed = await harness.Service.RevokeDeviceSessionAsync(adminAContext, memberA, memberASignIn.DeviceSessionId);
         Assert.Equal(OpStatus.Ok, allowed);
     }
@@ -188,7 +188,7 @@ public sealed class IdentitySessionServiceTests
     public async Task ChangeOwnPassword_WithRevokeOtherSessions_RevokesOtherDevicesAndPreservesCurrent()
     {
         TestHarness harness = new(s_now);
-        (OrganizationId orgId, MemberId memberId) = await harness.SeedProvisionedMemberAsync(
+        (OrganizationId organizationId, MemberId memberId) = await harness.SeedProvisionedMemberAsync(
             "revoke-others",
             "user@revoke.vn",
             OrganizationRole.Member);
@@ -215,13 +215,13 @@ public sealed class IdentitySessionServiceTests
         Assert.True(signInB.Succeeded);
 
         RequestContext currentContext = new(
-            orgId,
+            organizationId,
             memberId,
             signInA.DeviceSessionId,
             deviceA,
             OrganizationRole.Member,
             OrganizationCapabilities.None,
-            CreateEffectivePermissions(orgId, SystemRoleCatalog.MemberSlug),
+            CreateEffectivePermissions(organizationId, SystemRoleCatalog.MemberSlug),
             1,
             10UL,
             CancellationToken.None);
@@ -242,14 +242,14 @@ public sealed class IdentitySessionServiceTests
         AuthenticateSessionOutcome otherRevoked = await harness.Service.AuthenticateSessionAsync(signInB.SessionToken, deviceB);
         Assert.False(otherRevoked.Succeeded);
 
-        DeviceSessionRecord? revokedSession = await harness.Store.GetDeviceSessionAsync(orgId, signInB.DeviceSessionId);
+        DeviceSessionRecord? revokedSession = await harness.Store.GetDeviceSessionAsync(organizationId, signInB.DeviceSessionId);
         Assert.NotNull(revokedSession);
         Assert.True(revokedSession.RevokedAt.HasValue);
     }
 
-    private static EffectivePermissionSet CreateEffectivePermissions(OrganizationId orgId, string roleSlug)
+    private static EffectivePermissionSet CreateEffectivePermissions(OrganizationId organizationId, string roleSlug)
     {
-        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(orgId, s_now);
+        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(organizationId, s_now);
         List<OrganizationRoleDefinition> matched = [];
         for (int i = 0; i < systemRoles.Count; i++)
         {
@@ -295,11 +295,11 @@ public sealed class IdentitySessionServiceTests
             string email,
             OrganizationRole role)
         {
-            OrganizationId orgId = OrganizationId.NewVersion7();
+            OrganizationId organizationId = OrganizationId.NewVersion7();
             DateTimeOffset now = this.Time.GetUtcNow();
             await this.Store.UpsertOrganizationAsync(new OrganizationRecord
             {
-                Id = orgId,
+                Id = organizationId,
                 Slug = slug,
                 Name = slug,
                 Status = OrganizationStatus.Active,
@@ -307,15 +307,15 @@ public sealed class IdentitySessionServiceTests
             }).ConfigureAwait(true);
 
             await this.Store.EnsureSystemRolesSeededAsync(
-                orgId,
-                SystemRoleCatalog.CreateSystemRoles(orgId, now)).ConfigureAwait(true);
+                organizationId,
+                SystemRoleCatalog.CreateSystemRoles(organizationId, now)).ConfigureAwait(true);
 
-            MemberId memberId = await this.SeedAdditionalProvisionedMemberAsync(orgId, email, role).ConfigureAwait(true);
-            return (orgId, memberId);
+            MemberId memberId = await this.SeedAdditionalProvisionedMemberAsync(organizationId, email, role).ConfigureAwait(true);
+            return (organizationId, memberId);
         }
 
         public async Task<MemberId> SeedAdditionalProvisionedMemberAsync(
-            OrganizationId orgId,
+            OrganizationId organizationId,
             string email,
             OrganizationRole role)
         {
@@ -331,7 +331,7 @@ public sealed class IdentitySessionServiceTests
                 _ => SystemRoleCatalog.GuestSlug,
             };
 
-            IReadOnlyList<OrganizationRoleDefinition> roles = await this.Store.ListOrganizationRolesAsync(orgId).ConfigureAwait(true);
+            IReadOnlyList<OrganizationRoleDefinition> roles = await this.Store.ListOrganizationRolesAsync(organizationId).ConfigureAwait(true);
             RoleId roleId = default;
             for (int i = 0; i < roles.Count; i++)
             {
@@ -343,10 +343,10 @@ public sealed class IdentitySessionServiceTests
             }
 
             await this.Store.CreateProvisionedMemberAsync(
-                orgId,
+                organizationId,
                 new MemberRecord
                 {
-                    OrganizationId = orgId,
+                    OrganizationId = organizationId,
                     Id = memberId,
                     DisplayName = normalized,
                     EmailNormalized = normalized,
@@ -358,7 +358,7 @@ public sealed class IdentitySessionServiceTests
                 [new MemberRoleAssignment(roleId, null)],
                 new AuditLogEntry
                 {
-                    OrganizationId = orgId,
+                    OrganizationId = organizationId,
                     Id = Guid.CreateVersion7(),
                     ActorMemberId = memberId,
                     TargetMemberId = memberId,
@@ -387,9 +387,9 @@ public sealed class IdentitySessionServiceTests
 
     private sealed class RecordingRealtimePublisher : IRealtimePublisher
     {
-        public List<(OrganizationId OrgId, MemberId MemberId, DeviceSessionId SessionId, SessionRevokeReason Reason)> DisconnectedSessions { get; } = [];
+        public List<(OrganizationId OrganizationId, MemberId MemberId, DeviceSessionId SessionId, SessionRevokeReason Reason)> DisconnectedSessions { get; } = [];
 
-        public List<(OrganizationId OrgId, MemberId MemberId, EffectivePermissionSet Permissions, int Epoch)> PermissionUpdates { get; } = [];
+        public List<(OrganizationId OrganizationId, MemberId MemberId, EffectivePermissionSet Permissions, int Epoch)> PermissionUpdates { get; } = [];
 
         public Task JoinAuthenticatedGroupsAsync(ulong connectionKey, OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
             => Task.CompletedTask;

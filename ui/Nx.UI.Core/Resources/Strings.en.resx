@@ -645,9 +645,6 @@
   <data name="SettingsShowOnlineLabel" xml:space="preserve">
     <value>Show online status</value>
   </data>
-  <data name="SettingsReadReceiptsLabel" xml:space="preserve">
-    <value>Send read receipts</value>
-  </data>
   <data name="SettingsTypingIndicatorLabel" xml:space="preserve">
     <value>Show typing indicator</value>
   </data>
@@ -1131,6 +1128,15 @@
   <data name="ComposerAttachFileTooltip" xml:space="preserve">
     <value>Attach file</value>
   </data>
+  <data name="ComposerAttachmentNoteNotAllowed" xml:space="preserve">
+    <value>Internal notes cannot carry files. Switch to replying to the customer to send a file.</value>
+  </data>
+  <data name="ComposerAttachmentKindNotAccepted" xml:space="preserve">
+    <value>This channel does not accept this file type. Only images or PDFs within the channel limits can be sent.</value>
+  </data>
+  <data name="ComposerAttachmentTooLarge" xml:space="preserve">
+    <value>The file is larger than this channel allows.</value>
+  </data>
   <data name="HeaderLabelTagTooltip" xml:space="preserve">
     <value>Assign label</value>
   </data>
@@ -1560,13 +1566,13 @@
   <data name="QuickActionSearchMessagesLabel" xml:space="preserve">
     <value>Search</value>
   </data>
-  <data name="ManageOrgLabelsModalTitle" xml:space="preserve">
+  <data name="ManageOrganizationLabelsModalTitle" xml:space="preserve">
     <value>Manage organization labels</value>
   </data>
-  <data name="OrgLabelsSubtitle" xml:space="preserve">
+  <data name="OrganizationLabelsSubtitle" xml:space="preserve">
     <value>Shared labels across your organization</value>
   </data>
-  <data name="ManageOrgLabelsButton" xml:space="preserve">
+  <data name="ManageOrganizationLabelsButton" xml:space="preserve">
     <value>Manage organization labels</value>
   </data>
   <data name="OmnichannelAssignButton" xml:space="preserve">

@@ -85,7 +85,7 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
     private Uri _wsUri = new("ws://127.0.0.1:57351/ws/");
     private string _serverPublicKeyHex = string.Empty;
 
-    private OrganizationId _org;
+    private OrganizationId _organization;
     private MemberId _owner;
     private MemberId _agent1;
     private MemberId _agent2;
@@ -99,23 +99,23 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
         ushort port = AllocateFreeTcpPort();
         _wsUri = new Uri($"ws://127.0.0.1:{port}/ws/");
 
-        _org = OrganizationId.NewVersion7();
+        _organization = OrganizationId.NewVersion7();
         _owner = MemberId.NewVersion7();
         _agent1 = MemberId.NewVersion7();
         _agent2 = MemberId.NewVersion7();
         _plain = MemberId.NewVersion7();
         DateTimeOffset now = _time.GetUtcNow();
 
-        await this.SeedOrganizationAsync(_org, "route-a", now).ConfigureAwait(false);
-        await this.SeedMemberAsync(_org, _owner, "owner@route-a.vn", "Owner", OrganizationRole.Owner, SystemRoleCatalog.OwnerSlug, now).ConfigureAwait(false);
-        await this.SeedMemberAsync(_org, _agent1, "agent1@route-a.vn", "Agent 1", OrganizationRole.Member, SystemRoleCatalog.OmniAgentSlug, now).ConfigureAwait(false);
-        await this.SeedMemberAsync(_org, _agent2, "agent2@route-a.vn", "Agent 2", OrganizationRole.Member, SystemRoleCatalog.OmniAgentSlug, now).ConfigureAwait(false);
-        await this.SeedMemberAsync(_org, _plain, "plain@route-a.vn", "Plain", OrganizationRole.Member, SystemRoleCatalog.MemberSlug, now).ConfigureAwait(false);
+        await this.SeedOrganizationAsync(_organization, "route-a", now).ConfigureAwait(false);
+        await this.SeedMemberAsync(_organization, _owner, "owner@route-a.vn", "Owner", OrganizationRole.Owner, SystemRoleCatalog.OwnerSlug, now).ConfigureAwait(false);
+        await this.SeedMemberAsync(_organization, _agent1, "agent1@route-a.vn", "Agent 1", OrganizationRole.Member, SystemRoleCatalog.OmniAgentSlug, now).ConfigureAwait(false);
+        await this.SeedMemberAsync(_organization, _agent2, "agent2@route-a.vn", "Agent 2", OrganizationRole.Member, SystemRoleCatalog.OmniAgentSlug, now).ConfigureAwait(false);
+        await this.SeedMemberAsync(_organization, _plain, "plain@route-a.vn", "Plain", OrganizationRole.Member, SystemRoleCatalog.MemberSlug, now).ConfigureAwait(false);
 
         _accountId = Guid.CreateVersion7();
         _omniStore.SeedAccount(new ChannelAccountRecord
         {
-            OrganizationId = _org,
+            OrganizationId = _organization,
             Id = _accountId,
             Kind = ChannelKind.ZaloPersonal,
             DisplayName = "Zalo CSKH",
@@ -300,7 +300,7 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
 
             Guid[] assignees = await assignee1.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
             Assert.Equal([_agent1.Value], assignees);
-            ConversationRecord? stored = await _omniStore.GetConversationAsync(_org, conversationId).ConfigureAwait(true);
+            ConversationRecord? stored = await _omniStore.GetConversationAsync(_organization, conversationId).ConfigureAwait(true);
             Assert.Equal([_agent1.Value], stored!.AssigneeMemberIds);
 
             await Task.Delay(400).ConfigureAwait(true);
@@ -359,7 +359,7 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
 
             Guid unassigned = await this.IngestInboundAsync("thread-u", "mu", "chưa ai nhận").ConfigureAwait(true);
             Guid assigned = await this.IngestInboundAsync("thread-a", "ma", "đã giao").ConfigureAwait(true);
-            _ = await _omniStore.SetConversationAssigneesAsync(_org, assigned, [_agent1.Value]).ConfigureAwait(true);
+            _ = await _omniStore.SetConversationAssigneesAsync(_organization, assigned, [_agent1.Value]).ConfigureAwait(true);
 
             using SyncConversationsReply list = await CallAsync<SyncConversations, SyncConversationsReply>(agent2, p => p.Limit = 20).ConfigureAwait(true);
             Assert.Equal(unassigned, Assert.Single(list.Conversations).ConversationId);
@@ -367,7 +367,7 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
             // Self-claiming an unassigned conversation works exactly once.
             using MutationResult take = await CallAsync<TakeConversation, MutationResult>(agent2, p => p.ConversationId = unassigned).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, take.Status);
-            ConversationRecord? stored = await _omniStore.GetConversationAsync(_org, unassigned).ConfigureAwait(true);
+            ConversationRecord? stored = await _omniStore.GetConversationAsync(_organization, unassigned).ConfigureAwait(true);
             Assert.Equal([_agent2.Value], stored!.AssigneeMemberIds);
         }
         finally
@@ -378,14 +378,14 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
     }
 
     private AgentAvailability AgentAvailabilityOf(MemberId member)
-        => _routingStore!.GetAvailabilityAsync(_org, member).GetAwaiter().GetResult();
+        => _routingStore!.GetAvailabilityAsync(_organization, member).GetAwaiter().GetResult();
 
     private async Task<Guid> IngestInboundAsync(string thread, string providerMessageId, string text)
     {
         string payload = JsonSerializer.Serialize(
             new ZaloInboundPayload(1, thread, "uid-" + thread, "Khách Hàng", providerMessageId, "c-" + providerMessageId, "chat.text", 1_800_000_000_000, false, text, []),
             OmnichannelPayloadJsonContext.Default.ZaloInboundPayload);
-        Assert.True(await _omniStore.TryEnqueueInboundEventAsync(_org, _accountId, "msg:" + providerMessageId, payload).ConfigureAwait(false));
+        Assert.True(await _omniStore.TryEnqueueInboundEventAsync(_organization, _accountId, "msg:" + providerMessageId, payload).ConfigureAwait(false));
         IRoutingService routing = OmnichannelComposition.CreateRoutingService(
             AllStores(_omniStore),
             AllRoutingStores(_routingStore!),
@@ -408,9 +408,9 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
             TimeSpan.FromMinutes(30),
             NullLogger.Instance,
             routing);
-        Assert.Equal(1, await worker.ProcessOrganizationAsync(_org, CancellationToken.None).ConfigureAwait(false));
+        Assert.Equal(1, await worker.ProcessOrganizationAsync(_organization, CancellationToken.None).ConfigureAwait(false));
 
-        IReadOnlyList<ConversationSummary> all = await _omniStore.ListConversationsForMemberAsync(_org, _owner, 100).ConfigureAwait(false);
+        IReadOnlyList<ConversationSummary> all = await _omniStore.ListConversationsForMemberAsync(_organization, _owner, 100).ConfigureAwait(false);
         foreach (ConversationSummary item in all)
         {
             if (string.Equals(item.Conversation.ProviderThreadId, thread, StringComparison.Ordinal))
@@ -439,11 +439,11 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
         Assert.Equal(opCode, result.RequestOpCode);
     }
 
-    private static async Task SignInAsync(SocketSession session, string orgSlug, string email)
+    private static async Task SignInAsync(SocketSession session, string organizationSlug, string email)
     {
         Assert.True((await session.ConnectAndNegotiateAsync().ConfigureAwait(false)).IsOk);
         SignInWithPasswordOutcome complete = await session.SignInWithPasswordAsync(
-            orgSlug,
+            organizationSlug,
             email,
             Password,
             Guid.NewGuid(),
@@ -460,21 +460,21 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
             Build = "omni-routing-e2e",
         });
 
-    private async Task SeedOrganizationAsync(OrganizationId org, string slug, DateTimeOffset now)
+    private async Task SeedOrganizationAsync(OrganizationId organization, string slug, DateTimeOffset now)
     {
         await _identityStore.UpsertOrganizationAsync(new OrganizationRecord
         {
-            Id = org,
+            Id = organization,
             Slug = slug,
-            Name = "Org " + slug,
+            Name = "Organization " + slug,
             Status = OrganizationStatus.Active,
             CreatedAt = now,
         }).ConfigureAwait(false);
-        await _identityStore.EnsureSystemRolesSeededAsync(org, SystemRoleCatalog.CreateSystemRoles(org, now)).ConfigureAwait(false);
+        await _identityStore.EnsureSystemRolesSeededAsync(organization, SystemRoleCatalog.CreateSystemRoles(organization, now)).ConfigureAwait(false);
     }
 
     private async Task SeedMemberAsync(
-        OrganizationId orgId,
+        OrganizationId organizationId,
         MemberId memberId,
         string email,
         string displayName,
@@ -482,7 +482,7 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
         string roleSlug,
         DateTimeOffset now)
     {
-        IReadOnlyList<OrganizationRoleDefinition> roles = await _identityStore.ListOrganizationRolesAsync(orgId).ConfigureAwait(false);
+        IReadOnlyList<OrganizationRoleDefinition> roles = await _identityStore.ListOrganizationRolesAsync(organizationId).ConfigureAwait(false);
         RoleId roleId = default;
         for (int i = 0; i < roles.Count; i++)
         {
@@ -494,10 +494,10 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
         }
 
         await _identityStore.CreateProvisionedMemberAsync(
-            orgId,
+            organizationId,
             new MemberRecord
             {
-                OrganizationId = orgId,
+                OrganizationId = organizationId,
                 Id = memberId,
                 DisplayName = displayName,
                 EmailNormalized = email,
@@ -509,7 +509,7 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
             [new MemberRoleAssignment(roleId, null)],
             new AuditLogEntry
             {
-                OrganizationId = orgId,
+                OrganizationId = organizationId,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = memberId,
                 TargetMemberId = memberId,

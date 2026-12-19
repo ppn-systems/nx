@@ -59,8 +59,8 @@ public sealed record ConversationRoomItem
     /// <summary>Direct mention count.</summary>
     public int MentionCount { get; init; }
 
-    /// <summary>Organization unit kind when this room is the managed room of a class, campus or team; otherwise <see cref="OrgUnitKind.None"/>.</summary>
-    public OrgUnitKind ManagedUnitKind { get; init; }
+    /// <summary>Organization unit kind when this room is the managed room of a class, campus or team; otherwise <see cref="OrganizationUnitKind.None"/>.</summary>
+    public OrganizationUnitKind ManagedUnitKind { get; init; }
 
     /// <summary>Member count for channels.</summary>
     public int MemberCount { get; init; }

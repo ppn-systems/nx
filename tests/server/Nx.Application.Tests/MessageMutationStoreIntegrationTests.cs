@@ -40,12 +40,12 @@ public sealed class MessageMutationStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task EditMessage_Success_AllocatesExactlyOneSeqAndSetsModSeqAndEditedAt()
     {
-        (OrganizationId org, List<MemberId> members) = await _db.SeedOrganizationAsync("edit", 2).ConfigureAwait(true);
-        RoomId room = await _db.CreateChannelAsync(org, RoomKind.PublicChannel, members[0], members).ConfigureAwait(true);
-        ChatStoreAppendResult sent = await _db.Timeline.AppendMessageAsync(org, _db.Request(room, members[0], SecretBody)).ConfigureAwait(true);
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("edit", 2).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], members).ConfigureAwait(true);
+        ChatStoreAppendResult sent = await _db.Timeline.AppendMessageAsync(organization, _db.Request(room, members[0], SecretBody)).ConfigureAwait(true);
         Assert.Equal(1L, await this.LastSeqAsync(room).ConfigureAwait(true));
 
-        MessageMutationResult edited = await _store.EditMessageAsync(org, room, sent.Message!.Id, members[0], "new text", _db.Now).ConfigureAwait(true);
+        MessageMutationResult edited = await _store.EditMessageAsync(organization, room, sent.Message!.Id, members[0], "new text", _db.Now).ConfigureAwait(true);
 
         Assert.Equal(MessageMutationStatus.Updated, edited.Status);
         Assert.Equal(2L, edited.Message!.ModSeq);
@@ -60,18 +60,18 @@ public sealed class MessageMutationStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task EditMessage_NoOpAndDenied_LeaveLastSeqUnchanged()
     {
-        (OrganizationId org, List<MemberId> members) = await _db.SeedOrganizationAsync("editn", 2).ConfigureAwait(true);
-        RoomId room = await _db.CreateChannelAsync(org, RoomKind.PublicChannel, members[0], members).ConfigureAwait(true);
-        ChatStoreAppendResult sent = await _db.Timeline.AppendMessageAsync(org, _db.Request(room, members[0], SecretBody)).ConfigureAwait(true);
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("editn", 2).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], members).ConfigureAwait(true);
+        ChatStoreAppendResult sent = await _db.Timeline.AppendMessageAsync(organization, _db.Request(room, members[0], SecretBody)).ConfigureAwait(true);
         Guid id = sent.Message!.Id.Value;
 
-        Assert.Equal(MessageMutationStatus.NoOp, (await _store.EditMessageAsync(org, room, sent.Message.Id, members[0], SecretBody, _db.Now).ConfigureAwait(true)).Status);
-        Assert.Equal(MessageMutationStatus.NotAuthor, (await _store.EditMessageAsync(org, room, sent.Message.Id, members[1], "x", _db.Now).ConfigureAwait(true)).Status);
-        Assert.Equal(MessageMutationStatus.NotFound, (await _store.EditMessageAsync(org, room, MessageId.NewVersion7(), members[0], "x", _db.Now).ConfigureAwait(true)).Status);
-        Assert.Equal(MessageMutationStatus.NotFound, (await _store.EditMessageAsync(org, RoomId.NewVersion7(), sent.Message.Id, members[0], "x", _db.Now).ConfigureAwait(true)).Status);
+        Assert.Equal(MessageMutationStatus.NoOp, (await _store.EditMessageAsync(organization, room, sent.Message.Id, members[0], SecretBody, _db.Now).ConfigureAwait(true)).Status);
+        Assert.Equal(MessageMutationStatus.NotAuthor, (await _store.EditMessageAsync(organization, room, sent.Message.Id, members[1], "x", _db.Now).ConfigureAwait(true)).Status);
+        Assert.Equal(MessageMutationStatus.NotFound, (await _store.EditMessageAsync(organization, room, MessageId.NewVersion7(), members[0], "x", _db.Now).ConfigureAwait(true)).Status);
+        Assert.Equal(MessageMutationStatus.NotFound, (await _store.EditMessageAsync(organization, RoomId.NewVersion7(), sent.Message.Id, members[0], "x", _db.Now).ConfigureAwait(true)).Status);
 
         await _db.ExecAdminAsync($"UPDATE message SET attachment_object_id = '{Guid.CreateVersion7()}' WHERE id = '{id}'").ConfigureAwait(true);
-        Assert.Equal(MessageMutationStatus.NotEditable, (await _store.EditMessageAsync(org, room, sent.Message.Id, members[0], "x", _db.Now).ConfigureAwait(true)).Status);
+        Assert.Equal(MessageMutationStatus.NotEditable, (await _store.EditMessageAsync(organization, room, sent.Message.Id, members[0], "x", _db.Now).ConfigureAwait(true)).Status);
 
         Assert.Equal(1L, await this.LastSeqAsync(room).ConfigureAwait(true));
         Assert.Equal(1L, await _db.AdminScalarAsync<long>("SELECT mod_seq FROM message WHERE id = $1", id).ConfigureAwait(true));
@@ -80,17 +80,17 @@ public sealed class MessageMutationStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task RecallMessage_Success_NullsBodyClearsAttachmentPinMentionsAndPendingOutbox()
     {
-        (OrganizationId org, List<MemberId> members) = await _db.SeedOrganizationAsync("recall", 3).ConfigureAwait(true);
-        RoomId room = await _db.CreateChannelAsync(org, RoomKind.PublicChannel, members[0], members).ConfigureAwait(true);
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("recall", 3).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], members).ConfigureAwait(true);
         ChatStoreAppendResult sent = await _db.Timeline
-            .AppendMessageAsync(org, _db.Request(room, members[0], SecretBody, mentions: [members[1]]))
+            .AppendMessageAsync(organization, _db.Request(room, members[0], SecretBody, mentions: [members[1]]))
             .ConfigureAwait(true);
         Guid id = sent.Message!.Id.Value;
         Guid objectId = Guid.CreateVersion7();
         await _db.ExecAdminAsync(
             $"""
             INSERT INTO storage_object (organization_id, id, uploader_id, room_id, purpose, object_key, original_file_name, content_type, size_bytes, status, created_at, committed_at)
-            VALUES ('{org.Value}', '{objectId}', '{members[0].Value}', '{room.Value}', 4, 'k/{objectId}', 'plan.pdf', 'application/pdf', 10, 2, now(), now());
+            VALUES ('{organization.Value}', '{objectId}', '{members[0].Value}', '{room.Value}', 4, 'k/{objectId}', 'plan.pdf', 'application/pdf', 10, 2, now(), now());
             UPDATE message SET attachment_object_id = '{objectId}', attachment_file_name = 'plan.pdf', attachment_content_type = 'application/pdf',
                    attachment_size_bytes = 10, attachment_width = 3, attachment_height = 4, attachment_count = 1,
                    pinned_at = now(), pinned_by = '{members[0].Value}'
@@ -101,7 +101,7 @@ public sealed class MessageMutationStoreIntegrationTests : IAsyncLifetime
         Assert.True(mentionBefore >= 1);
 
         MessageMutationResult recalled = await _store
-            .RecallMessageAsync(org, room, sent.Message.Id, members[0], canRecallOwn: true, canRemoveOthers: false, ChatDomainPolicy.AuthorRecallWindow, _db.Now)
+            .RecallMessageAsync(organization, room, sent.Message.Id, members[0], canRecallOwn: true, canRemoveOthers: false, ChatDomainPolicy.AuthorRecallWindow, _db.Now)
             .ConfigureAwait(true);
 
         Assert.Equal(MessageMutationStatus.Updated, recalled.Status);
@@ -122,14 +122,14 @@ public sealed class MessageMutationStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task RecallMessage_AttachmentObject_IsNoLongerDownloadableByRoomMembers()
     {
-        (OrganizationId org, List<MemberId> members) = await _db.SeedOrganizationAsync("dl", 2).ConfigureAwait(true);
-        RoomId room = await _db.CreateChannelAsync(org, RoomKind.PublicChannel, members[0], members).ConfigureAwait(true);
-        ChatStoreAppendResult sent = await _db.Timeline.AppendMessageAsync(org, _db.Request(room, members[0], "with file")).ConfigureAwait(true);
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("dl", 2).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], members).ConfigureAwait(true);
+        ChatStoreAppendResult sent = await _db.Timeline.AppendMessageAsync(organization, _db.Request(room, members[0], "with file")).ConfigureAwait(true);
         Guid objectId = Guid.CreateVersion7();
         await _db.ExecAdminAsync(
             $"""
             INSERT INTO storage_object (organization_id, id, uploader_id, room_id, purpose, object_key, original_file_name, content_type, size_bytes, status, created_at, committed_at)
-            VALUES ('{org.Value}', '{objectId}', '{members[0].Value}', '{room.Value}', 4, 'k/{objectId}', 'plan.pdf', 'application/pdf', 10, 2, now(), now());
+            VALUES ('{organization.Value}', '{objectId}', '{members[0].Value}', '{room.Value}', 4, 'k/{objectId}', 'plan.pdf', 'application/pdf', 10, 2, now(), now());
             UPDATE message SET attachment_object_id = '{objectId}', attachment_file_name = 'plan.pdf', attachment_count = 1 WHERE id = '{sent.Message!.Id.Value}';
             """).ConfigureAwait(true);
         StorageService storage = new(
@@ -140,14 +140,14 @@ public sealed class MessageMutationStoreIntegrationTests : IAsyncLifetime
             _db.Time,
             "http://127.0.0.1:8080");
 
-        RequestObjectDownloadOutcome before = await storage.RequestDownloadAsync(_db.Context(org, members[1]), new StorageObjectId(objectId)).ConfigureAwait(true);
+        RequestObjectDownloadOutcome before = await storage.RequestDownloadAsync(_db.Context(organization, members[1]), new StorageObjectId(objectId)).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, before.Status);
 
-        _ = await _store.RecallMessageAsync(org, room, sent.Message.Id, members[0], true, false, ChatDomainPolicy.AuthorRecallWindow, _db.Now).ConfigureAwait(true);
+        _ = await _store.RecallMessageAsync(organization, room, sent.Message.Id, members[0], true, false, ChatDomainPolicy.AuthorRecallWindow, _db.Now).ConfigureAwait(true);
 
         foreach (MemberId member in members)
         {
-            RequestObjectDownloadOutcome after = await storage.RequestDownloadAsync(_db.Context(org, member), new StorageObjectId(objectId)).ConfigureAwait(true);
+            RequestObjectDownloadOutcome after = await storage.RequestDownloadAsync(_db.Context(organization, member), new StorageObjectId(objectId)).ConfigureAwait(true);
             Assert.Equal(OpStatus.NotFound, after.Status);
         }
     }
@@ -155,13 +155,13 @@ public sealed class MessageMutationStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task RecallMessage_TombstoneStaysInSyncRoomDelta()
     {
-        (OrganizationId org, List<MemberId> members) = await _db.SeedOrganizationAsync("recsync", 2).ConfigureAwait(true);
-        RoomId room = await _db.CreateChannelAsync(org, RoomKind.PublicChannel, members[0], members).ConfigureAwait(true);
-        ChatStoreAppendResult sent = await _db.Timeline.AppendMessageAsync(org, _db.Request(room, members[0], SecretBody)).ConfigureAwait(true);
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("recsync", 2).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], members).ConfigureAwait(true);
+        ChatStoreAppendResult sent = await _db.Timeline.AppendMessageAsync(organization, _db.Request(room, members[0], SecretBody)).ConfigureAwait(true);
 
-        _ = await _store.RecallMessageAsync(org, room, sent.Message!.Id, members[0], true, false, ChatDomainPolicy.AuthorRecallWindow, _db.Now).ConfigureAwait(true);
+        _ = await _store.RecallMessageAsync(organization, room, sent.Message!.Id, members[0], true, false, ChatDomainPolicy.AuthorRecallWindow, _db.Now).ConfigureAwait(true);
 
-        (long head, _, IReadOnlyList<MessageRecord> delta) = await _db.Timeline.SyncRoomDeltaAsync(org, room, members[1], 1, 100).ConfigureAwait(true);
+        (long head, _, IReadOnlyList<MessageRecord> delta) = await _db.Timeline.SyncRoomDeltaAsync(organization, room, members[1], 1, 100).ConfigureAwait(true);
         Assert.Equal(2L, head);
         MessageRecord row = Assert.Single(delta);
         Assert.Equal(sent.Message.Id, row.Id);
@@ -173,14 +173,14 @@ public sealed class MessageMutationStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task EditThenRecall_OfflineClientConverges_SyncRoomReturnsOnlyLatestState()
     {
-        (OrganizationId org, List<MemberId> members) = await _db.SeedOrganizationAsync("conv", 2).ConfigureAwait(true);
-        RoomId room = await _db.CreateChannelAsync(org, RoomKind.PublicChannel, members[0], members).ConfigureAwait(true);
-        ChatStoreAppendResult sent = await _db.Timeline.AppendMessageAsync(org, _db.Request(room, members[0], "v1")).ConfigureAwait(true);
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("conv", 2).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], members).ConfigureAwait(true);
+        ChatStoreAppendResult sent = await _db.Timeline.AppendMessageAsync(organization, _db.Request(room, members[0], "v1")).ConfigureAwait(true);
 
-        _ = await _store.EditMessageAsync(org, room, sent.Message!.Id, members[0], "v2", _db.Now).ConfigureAwait(true);
-        _ = await _store.RecallMessageAsync(org, room, sent.Message.Id, members[0], true, false, ChatDomainPolicy.AuthorRecallWindow, _db.Now).ConfigureAwait(true);
+        _ = await _store.EditMessageAsync(organization, room, sent.Message!.Id, members[0], "v2", _db.Now).ConfigureAwait(true);
+        _ = await _store.RecallMessageAsync(organization, room, sent.Message.Id, members[0], true, false, ChatDomainPolicy.AuthorRecallWindow, _db.Now).ConfigureAwait(true);
 
-        (long head, _, IReadOnlyList<MessageRecord> delta) = await _db.Timeline.SyncRoomDeltaAsync(org, room, members[1], 1, 100).ConfigureAwait(true);
+        (long head, _, IReadOnlyList<MessageRecord> delta) = await _db.Timeline.SyncRoomDeltaAsync(organization, room, members[1], 1, 100).ConfigureAwait(true);
         Assert.Equal(3L, head);
         MessageRecord row = Assert.Single(delta);
         Assert.Equal(3L, row.ModSeq);
@@ -191,15 +191,15 @@ public sealed class MessageMutationStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task RecallMessage_ByModerator_WritesAuditRowWithoutBodyText()
     {
-        (OrganizationId org, List<MemberId> members) = await _db.SeedOrganizationAsync("audit", 2).ConfigureAwait(true);
-        RoomId room = await _db.CreateChannelAsync(org, RoomKind.PublicChannel, members[0], members).ConfigureAwait(true);
-        ChatStoreAppendResult sent = await _db.Timeline.AppendMessageAsync(org, _db.Request(room, members[1], SecretBody)).ConfigureAwait(true);
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("audit", 2).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], members).ConfigureAwait(true);
+        ChatStoreAppendResult sent = await _db.Timeline.AppendMessageAsync(organization, _db.Request(room, members[1], SecretBody)).ConfigureAwait(true);
 
-        MessageMutationResult denied = await _store.RecallMessageAsync(org, room, sent.Message!.Id, members[0], true, false, ChatDomainPolicy.AuthorRecallWindow, _db.Now).ConfigureAwait(true);
+        MessageMutationResult denied = await _store.RecallMessageAsync(organization, room, sent.Message!.Id, members[0], true, false, ChatDomainPolicy.AuthorRecallWindow, _db.Now).ConfigureAwait(true);
         Assert.Equal(MessageMutationStatus.NotAuthor, denied.Status);
         Assert.Equal(1L, await this.LastSeqAsync(room).ConfigureAwait(true));
 
-        MessageMutationResult removed = await _store.RecallMessageAsync(org, room, sent.Message.Id, members[0], true, true, ChatDomainPolicy.AuthorRecallWindow, _db.Now.AddDays(30)).ConfigureAwait(true);
+        MessageMutationResult removed = await _store.RecallMessageAsync(organization, room, sent.Message.Id, members[0], true, true, ChatDomainPolicy.AuthorRecallWindow, _db.Now.AddDays(30)).ConfigureAwait(true);
         Assert.Equal(MessageMutationStatus.Updated, removed.Status);
 
         List<object?[]> rows = await _db.AdminRowsAsync(
@@ -216,12 +216,12 @@ public sealed class MessageMutationStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task RecallMessage_AuthorAfterWindowWithoutRemovalRight_IsWindowExpiredAndRollsBack()
     {
-        (OrganizationId org, List<MemberId> members) = await _db.SeedOrganizationAsync("window", 2).ConfigureAwait(true);
-        RoomId room = await _db.CreateChannelAsync(org, RoomKind.PublicChannel, members[0], members).ConfigureAwait(true);
-        ChatStoreAppendResult sent = await _db.Timeline.AppendMessageAsync(org, _db.Request(room, members[0], SecretBody)).ConfigureAwait(true);
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("window", 2).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], members).ConfigureAwait(true);
+        ChatStoreAppendResult sent = await _db.Timeline.AppendMessageAsync(organization, _db.Request(room, members[0], SecretBody)).ConfigureAwait(true);
 
         MessageMutationResult late = await _store
-            .RecallMessageAsync(org, room, sent.Message!.Id, members[0], true, false, ChatDomainPolicy.AuthorRecallWindow, _db.Now.AddHours(25))
+            .RecallMessageAsync(organization, room, sent.Message!.Id, members[0], true, false, ChatDomainPolicy.AuthorRecallWindow, _db.Now.AddHours(25))
             .ConfigureAwait(true);
 
         Assert.Equal(MessageMutationStatus.WindowExpired, late.Status);
@@ -232,12 +232,12 @@ public sealed class MessageMutationStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task ConcurrentEditAndSend_BothCommit_SeqsAreContiguousAndUnique()
     {
-        (OrganizationId org, List<MemberId> members) = await _db.SeedOrganizationAsync("conc", 2).ConfigureAwait(true);
-        RoomId room = await _db.CreateChannelAsync(org, RoomKind.PublicChannel, members[0], members).ConfigureAwait(true);
-        ChatStoreAppendResult first = await _db.Timeline.AppendMessageAsync(org, _db.Request(room, members[0], "seed")).ConfigureAwait(true);
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("conc", 2).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], members).ConfigureAwait(true);
+        ChatStoreAppendResult first = await _db.Timeline.AppendMessageAsync(organization, _db.Request(room, members[0], "seed")).ConfigureAwait(true);
 
-        Task<MessageMutationResult> edit = _store.EditMessageAsync(org, room, first.Message!.Id, members[0], "edited", _db.Now);
-        Task<ChatStoreAppendResult>[] sends = [.. Enumerable.Range(0, 4).Select(i => _db.Timeline.AppendMessageAsync(org, _db.Request(room, members[1], $"m{i}")))];
+        Task<MessageMutationResult> edit = _store.EditMessageAsync(organization, room, first.Message!.Id, members[0], "edited", _db.Now);
+        Task<ChatStoreAppendResult>[] sends = [.. Enumerable.Range(0, 4).Select(i => _db.Timeline.AppendMessageAsync(organization, _db.Request(room, members[1], $"m{i}")))];
         _ = await Task.WhenAll(sends.Cast<Task>().Append(edit)).ContinueWith(static _ => 0, TaskScheduler.Default).ConfigureAwait(true);
 
         Assert.Equal(MessageMutationStatus.Updated, (await edit.ConfigureAwait(true)).Status);
@@ -253,14 +253,14 @@ public sealed class MessageMutationStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task ReplyToRecalledMessage_StillSyncs_ReplyToMessageIdIntact()
     {
-        (OrganizationId org, List<MemberId> members) = await _db.SeedOrganizationAsync("reply", 2).ConfigureAwait(true);
-        RoomId room = await _db.CreateChannelAsync(org, RoomKind.PublicChannel, members[0], members).ConfigureAwait(true);
-        ChatStoreAppendResult target = await _db.Timeline.AppendMessageAsync(org, _db.Request(room, members[0], SecretBody)).ConfigureAwait(true);
-        ChatStoreAppendResult reply = await _db.Timeline.AppendMessageAsync(org, _db.Request(room, members[1], "re", replyTo: target.Message!.Id)).ConfigureAwait(true);
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("reply", 2).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PublicChannel, members[0], members).ConfigureAwait(true);
+        ChatStoreAppendResult target = await _db.Timeline.AppendMessageAsync(organization, _db.Request(room, members[0], SecretBody)).ConfigureAwait(true);
+        ChatStoreAppendResult reply = await _db.Timeline.AppendMessageAsync(organization, _db.Request(room, members[1], "re", replyTo: target.Message!.Id)).ConfigureAwait(true);
 
-        _ = await _store.RecallMessageAsync(org, room, target.Message.Id, members[0], true, false, ChatDomainPolicy.AuthorRecallWindow, _db.Now).ConfigureAwait(true);
+        _ = await _store.RecallMessageAsync(organization, room, target.Message.Id, members[0], true, false, ChatDomainPolicy.AuthorRecallWindow, _db.Now).ConfigureAwait(true);
 
-        (_, _, IReadOnlyList<MessageRecord> delta) = await _db.Timeline.SyncRoomDeltaAsync(org, room, members[1], 0, 100).ConfigureAwait(true);
+        (_, _, IReadOnlyList<MessageRecord> delta) = await _db.Timeline.SyncRoomDeltaAsync(organization, room, members[1], 0, 100).ConfigureAwait(true);
         Assert.Equal(2, delta.Count);
         MessageRecord replyRow = delta.Single(m => m.Id == reply.Message!.Id);
         Assert.Equal(target.Message.Id, replyRow.ReplyToMessageId);

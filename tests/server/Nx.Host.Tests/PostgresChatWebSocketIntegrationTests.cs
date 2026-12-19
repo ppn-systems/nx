@@ -80,23 +80,23 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
         ChatStores chatStores = ChatComposition.CreateStores(_runtimeDataSource);
 
         DateTimeOffset now = DateTimeOffset.UtcNow;
-        OrganizationId orgId = OrganizationId.NewVersion7();
+        OrganizationId organizationId = OrganizationId.NewVersion7();
         _aliceId = MemberId.NewVersion7();
         _bobId = MemberId.NewVersion7();
 
         await identityStore.Organizations.UpsertOrganizationAsync(new OrganizationRecord
         {
-            Id = orgId,
+            Id = organizationId,
             Slug = "pg-chat",
-            Name = "PG Chat Org",
+            Name = "PG Chat Organization",
             Status = OrganizationStatus.Active,
             CreatedAt = now,
         }).ConfigureAwait(false);
 
-        await identityStore.Roles.EnsureSystemRolesSeededAsync(orgId, SystemRoleCatalog.CreateSystemRoles(orgId, now)).ConfigureAwait(false);
+        await identityStore.Roles.EnsureSystemRolesSeededAsync(organizationId, SystemRoleCatalog.CreateSystemRoles(organizationId, now)).ConfigureAwait(false);
 
-        await SeedProvisionedAsync(identityStore, orgId, _aliceId, "alice@pgchat.vn", "Alice", now).ConfigureAwait(false);
-        await SeedProvisionedAsync(identityStore, orgId, _bobId, "bob@pgchat.vn", "Bob", now).ConfigureAwait(false);
+        await SeedProvisionedAsync(identityStore, organizationId, _aliceId, "alice@pgchat.vn", "Alice", now).ConfigureAwait(false);
+        await SeedProvisionedAsync(identityStore, organizationId, _bobId, "bob@pgchat.vn", "Bob", now).ConfigureAwait(false);
 
         _tempDir = Path.Combine(Path.GetTempPath(), "nx-pg-chat-" + Guid.NewGuid().ToString("N"));
         _ = Directory.CreateDirectory(_tempDir);
@@ -248,13 +248,13 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
 
     private static async Task SeedProvisionedAsync(
         PostgresIdentityStores store,
-        OrganizationId orgId,
+        OrganizationId organizationId,
         MemberId memberId,
         string email,
         string displayName,
         DateTimeOffset now)
     {
-        IReadOnlyList<OrganizationRoleDefinition> roles = await store.Roles.ListOrganizationRolesAsync(orgId).ConfigureAwait(false);
+        IReadOnlyList<OrganizationRoleDefinition> roles = await store.Roles.ListOrganizationRolesAsync(organizationId).ConfigureAwait(false);
         RoleId memberRoleId = default;
         for (int i = 0; i < roles.Count; i++)
         {
@@ -267,10 +267,10 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
 
         string passwordHash = Pbkdf2.Encoded.Hash("Test-Password-123!");
         await store.Credentials.CreateProvisionedMemberAsync(
-            orgId,
+            organizationId,
             new MemberRecord
             {
-                OrganizationId = orgId,
+                OrganizationId = organizationId,
                 Id = memberId,
                 DisplayName = displayName,
                 EmailNormalized = email,
@@ -282,7 +282,7 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
             [new MemberRoleAssignment(memberRoleId, null)],
             new AuditLogEntry
             {
-                OrganizationId = orgId,
+                OrganizationId = organizationId,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = memberId,
                 TargetMemberId = memberId,

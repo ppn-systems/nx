@@ -1,7 +1,7 @@
 # Nx protocol version handshake (`WireHello`)
 
 Nalix authenticates the *server* (pinned X25519) and encrypts the channel. It knows nothing about Nx protocol
-versions, users, or orgs. `WireHello` is the Nx application protocol handshake that runs on **every**
+versions, users, or organizations. `WireHello` is the Nx application protocol handshake that runs on **every**
 connection — fresh handshake and resume alike — before any other app opcode is permitted.
 
 ## Versioning model

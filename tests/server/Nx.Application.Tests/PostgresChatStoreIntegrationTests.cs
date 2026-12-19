@@ -93,7 +93,7 @@ public sealed class PostgresChatStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ChatStore_EnforcesConcurrencyGaplessSeq_Idempotency_VietnameseFts_AndTwoOrgIsolation()
+    public async Task ChatStore_EnforcesConcurrencyGaplessSeq_Idempotency_VietnameseFts_AndTwoOrganizationIsolation()
     {
         PostgresIdentityStores identityStore = new(_runtimeDataSource!);
         PostgresRoomStore roomStore = new(_runtimeDataSource!);
@@ -101,22 +101,22 @@ public sealed class PostgresChatStoreIntegrationTests : IAsyncLifetime
         PostgresNotificationOutboxStore outboxStore = new(_runtimeDataSource!);
         DateTimeOffset now = new(2026, 12, 17, 12, 0, 0, TimeSpan.Zero);
 
-        OrganizationId orgA = OrganizationId.NewVersion7();
-        OrganizationId orgB = OrganizationId.NewVersion7();
+        OrganizationId organizationA = OrganizationId.NewVersion7();
+        OrganizationId organizationB = OrganizationId.NewVersion7();
         MemberId aliceA = MemberId.NewVersion7();
         MemberId bobA = MemberId.NewVersion7();
         MemberId malloryB = MemberId.NewVersion7();
 
-        await SeedActiveMemberAsync(identityStore, orgA, "pg-chat-a", aliceA, "Alice A", now).ConfigureAwait(true);
-        await SeedActiveMemberAsync(identityStore, orgA, "pg-chat-a", bobA, "Bob A", now).ConfigureAwait(true);
-        await SeedActiveMemberAsync(identityStore, orgB, "pg-chat-b", malloryB, "Mallory B", now).ConfigureAwait(true);
+        await SeedActiveMemberAsync(identityStore, organizationA, "pg-chat-a", aliceA, "Alice A", now).ConfigureAwait(true);
+        await SeedActiveMemberAsync(identityStore, organizationA, "pg-chat-a", bobA, "Bob A", now).ConfigureAwait(true);
+        await SeedActiveMemberAsync(identityStore, organizationB, "pg-chat-b", malloryB, "Mallory B", now).ConfigureAwait(true);
 
         // Concurrent DM open converges to 1 canonical room.
         (MemberId low, MemberId high) = OrderCanonical(aliceA, bobA);
         Task<(RoomRecord Room, bool Created)> dmTask1 = roomStore.OpenOrCreateDirectRoomAsync(
-            orgA, RoomId.NewVersion7(), aliceA, low, high, now);
+            organizationA, RoomId.NewVersion7(), aliceA, low, high, now);
         Task<(RoomRecord Room, bool Created)> dmTask2 = roomStore.OpenOrCreateDirectRoomAsync(
-            orgA, RoomId.NewVersion7(), bobA, low, high, now);
+            organizationA, RoomId.NewVersion7(), bobA, low, high, now);
         (RoomRecord Room, bool Created)[] dmResults = await Task.WhenAll(dmTask1, dmTask2).ConfigureAwait(true);
         Assert.Equal(dmResults[0].Room.Id, dmResults[1].Room.Id);
         RoomId dmRoomId = dmResults[0].Room.Id;
@@ -127,7 +127,7 @@ public sealed class PostgresChatStoreIntegrationTests : IAsyncLifetime
         {
             int index = i;
             sendTasks[i] = timelineStore.AppendMessageAsync(
-                orgA,
+                organizationA,
                 new ChatStoreAppendRequest
                 {
                     RoomId = dmRoomId,
@@ -153,7 +153,7 @@ public sealed class PostgresChatStoreIntegrationTests : IAsyncLifetime
         // Idempotent retry returns Duplicate without advancing room.last_seq.
         MessageRecord firstMsg = sendResults[0].Message!;
         ChatStoreAppendResult dup = await timelineStore.AppendMessageAsync(
-            orgA,
+            organizationA,
             new ChatStoreAppendRequest
             {
                 RoomId = dmRoomId,
@@ -169,22 +169,22 @@ public sealed class PostgresChatStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(firstMsg.Id, dup.Message!.Id);
         Assert.Equal(firstMsg.RoomSeq, dup.Message.RoomSeq);
 
-        RoomRecord? roomAfter = await roomStore.GetRoomAsync(orgA, dmRoomId).ConfigureAwait(true);
+        RoomRecord? roomAfter = await roomStore.GetRoomAsync(organizationA, dmRoomId).ConfigureAwait(true);
         Assert.NotNull(roomAfter);
         Assert.Equal(20L, roomAfter.LastSeq);
 
-        // Org B cannot see Org A's room, messages, or outbox entries.
-        Assert.Null(await roomStore.GetRoomAsync(orgB, dmRoomId).ConfigureAwait(true));
-        (long orgBHead, _, IReadOnlyList<MessageRecord> orgBDelta) = await timelineStore
-            .SyncRoomDeltaAsync(orgB, dmRoomId, malloryB, 0, 50)
+        // Organization B cannot see Organization A's room, messages, or outbox entries.
+        Assert.Null(await roomStore.GetRoomAsync(organizationB, dmRoomId).ConfigureAwait(true));
+        (long organizationBHead, _, IReadOnlyList<MessageRecord> organizationBDelta) = await timelineStore
+            .SyncRoomDeltaAsync(organizationB, dmRoomId, malloryB, 0, 50)
             .ConfigureAwait(true);
-        Assert.Equal(0L, orgBHead);
-        Assert.Empty(orgBDelta);
-        Assert.Empty(await outboxStore.ListNotificationOutboxAsync(orgB, 50).ConfigureAwait(true));
+        Assert.Equal(0L, organizationBHead);
+        Assert.Empty(organizationBDelta);
+        Assert.Empty(await outboxStore.ListNotificationOutboxAsync(organizationB, 50).ConfigureAwait(true));
 
-        // Vietnamese FTS on message.search_tsv matches unaccented query under Org A context.
+        // Vietnamese FTS on message.search_tsv matches unaccented query under Organization A context.
         OrganizationDbSession session = await OrganizationDbSession
-            .OpenAsync(_runtimeDataSource!, orgA)
+            .OpenAsync(_runtimeDataSource!, organizationA)
             .ConfigureAwait(true);
         await using (session.ConfigureAwait(true))
         {
@@ -192,7 +192,7 @@ public sealed class PostgresChatStoreIntegrationTests : IAsyncLifetime
                 "SELECT count(*) FROM message WHERE organization_id = $1 AND room_id = $2 AND search_tsv @@ plainto_tsquery('nx_vi', 'nguyen van dat');",
                 session.Connection,
                 session.Transaction);
-            _ = ftsCmd.Parameters.AddWithValue(orgA.Value);
+            _ = ftsCmd.Parameters.AddWithValue(organizationA.Value);
             _ = ftsCmd.Parameters.AddWithValue(dmRoomId.Value);
             object? matches = await ftsCmd.ExecuteScalarAsync().ConfigureAwait(true);
             Assert.Equal(1L, matches);
@@ -200,14 +200,14 @@ public sealed class PostgresChatStoreIntegrationTests : IAsyncLifetime
 
         // Notification outbox is populated and strictly contains no message text column.
         IReadOnlyList<NotificationOutboxEntry> outbox = await outboxStore
-            .ListNotificationOutboxAsync(orgA, 50)
+            .ListNotificationOutboxAsync(organizationA, 50)
             .ConfigureAwait(true);
         Assert.NotEmpty(outbox);
     }
 
     private static async Task SeedActiveMemberAsync(
         PostgresIdentityStores identityStore,
-        OrganizationId orgId,
+        OrganizationId organizationId,
         string slug,
         MemberId memberId,
         string displayName,
@@ -215,24 +215,24 @@ public sealed class PostgresChatStoreIntegrationTests : IAsyncLifetime
     {
         await identityStore.Organizations.UpsertOrganizationAsync(new OrganizationRecord
         {
-            Id = orgId,
+            Id = organizationId,
             Slug = slug,
             Name = slug,
             Status = OrganizationStatus.Active,
             CreatedAt = now,
         }).ConfigureAwait(false);
 
-        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(orgId, now);
-        await identityStore.Roles.EnsureSystemRolesSeededAsync(orgId, systemRoles).ConfigureAwait(false);
+        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(organizationId, now);
+        await identityStore.Roles.EnsureSystemRolesSeededAsync(organizationId, systemRoles).ConfigureAwait(false);
         RoleId memberRoleId = systemRoles.First(static r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal)).Id;
 
         string email = $"{memberId.Value:N}@nx.vn";
 
         await identityStore.Credentials.CreateProvisionedMemberAsync(
-            orgId,
+            organizationId,
             new MemberRecord
             {
-                OrganizationId = orgId,
+                OrganizationId = organizationId,
                 Id = memberId,
                 DisplayName = displayName,
                 EmailNormalized = email,
@@ -244,7 +244,7 @@ public sealed class PostgresChatStoreIntegrationTests : IAsyncLifetime
             [new MemberRoleAssignment(memberRoleId, null)],
             new AuditLogEntry
             {
-                OrganizationId = orgId,
+                OrganizationId = organizationId,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = memberId,
                 TargetMemberId = memberId,

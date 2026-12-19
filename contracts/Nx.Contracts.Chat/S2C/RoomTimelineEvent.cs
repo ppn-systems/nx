@@ -9,7 +9,7 @@ using Nalix.Codec.DataFrames;
 namespace Nx.Contracts.Chat.S2C;
 
 /// <summary>
-/// Unsolicited server push delivering a committed timeline event to live members in <c>r:{org}:{room}</c>.
+/// Unsolicited server push delivering a committed timeline event to live members in <c>r:{organization}:{room}</c>.
 /// </summary>
 [Packet]
 [GenerateFormatter]

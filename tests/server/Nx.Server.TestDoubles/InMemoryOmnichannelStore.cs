@@ -40,16 +40,16 @@ public sealed class InMemoryOmnichannelStore :
     IContactAvatarStore
 {
     private readonly System.Threading.Lock _gate = new();
-    private readonly Dictionary<(OrganizationId OrgId, Guid Id), ChannelAccountRecord> _accounts = [];
-    private readonly Dictionary<(OrganizationId OrgId, Guid Id), ConversationRecord> _conversations = [];
-    private readonly Dictionary<(OrganizationId OrgId, Guid Id), string> _contactNames = [];
-    private readonly Dictionary<(OrganizationId OrgId, Guid Id), (string Phone, bool AgentSet)> _contactPhones = [];
-    private readonly Dictionary<(OrganizationId OrgId, Guid ConversationId), List<ChannelMessageRecord>> _messages = [];
-    private readonly Dictionary<(OrganizationId OrgId, Guid ConversationId, MemberId MemberId), long> _reads = [];
-    private readonly Dictionary<(OrganizationId OrgId, Guid Id), ConnectorCommandRecord> _commands = [];
-    private readonly Dictionary<(OrganizationId OrgId, Guid Id), byte[]> _material = [];
+    private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), ChannelAccountRecord> _accounts = [];
+    private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), ConversationRecord> _conversations = [];
+    private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), string> _contactNames = [];
+    private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), (string Phone, bool AgentSet)> _contactPhones = [];
+    private readonly Dictionary<(OrganizationId OrganizationId, Guid ConversationId), List<ChannelMessageRecord>> _messages = [];
+    private readonly Dictionary<(OrganizationId OrganizationId, Guid ConversationId, MemberId MemberId), long> _reads = [];
+    private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), ConnectorCommandRecord> _commands = [];
+    private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), byte[]> _material = [];
     private readonly List<RecordedAudit> _audits = [];
-    private readonly Dictionary<(OrganizationId OrgId, Guid Id), StorageObjectRecord> _mediaObjects = [];
+    private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), StorageObjectRecord> _mediaObjects = [];
     private readonly List<OutboundJobRecord> _jobs = [];
     private readonly List<(InboundEventRecord Event, DateTimeOffset? ProcessedAt)> _inboundEvents = [];
     private readonly TimeProvider _time;
@@ -171,7 +171,7 @@ public sealed class InMemoryOmnichannelStore :
         _ = ct;
         lock (_gate)
         {
-            IReadOnlyList<OrganizationId> ids = [.. _accounts.Keys.Select(static k => k.OrgId).Distinct()];
+            IReadOnlyList<OrganizationId> ids = [.. _accounts.Keys.Select(static k => k.OrganizationId).Distinct()];
             return Task.FromResult(ids);
         }
     }
@@ -803,7 +803,7 @@ public sealed class InMemoryOmnichannelStore :
             IReadOnlyList<MediaReference> rows =
             [
                 .. _messages
-                    .Where(kv => kv.Key.OrgId == organizationId)
+                    .Where(kv => kv.Key.OrganizationId == organizationId)
                     .Where(kv => kv.Value.Any(m => m.AttachmentObjectId == objectId))
                     .Select(kv => _conversations[(organizationId, kv.Key.ConversationId)])
                     .Select(c => new MediaReference(c.ChannelAccountId, c.AssigneeMemberIds)),
@@ -868,7 +868,7 @@ public sealed class InMemoryOmnichannelStore :
         lock (_gate)
         {
             ChannelMessageRecord? message = _messages
-                .Where(kv => kv.Key.OrgId == organizationId)
+                .Where(kv => kv.Key.OrganizationId == organizationId)
                 .SelectMany(static kv => kv.Value)
                 .FirstOrDefault(m => m.Id == messageId);
             return Task.FromResult(message);
@@ -1066,7 +1066,7 @@ public sealed class InMemoryOmnichannelStore :
         }
     }
 
-    internal T WithLock<T>(Func<Dictionary<(OrganizationId OrgId, Guid Id), ConversationRecord>, T> action)
+    internal T WithLock<T>(Func<Dictionary<(OrganizationId OrganizationId, Guid Id), ConversationRecord>, T> action)
     {
         lock (_gate)
         {
@@ -1074,11 +1074,11 @@ public sealed class InMemoryOmnichannelStore :
         }
     }
 
-    internal IReadOnlyDictionary<(OrganizationId OrgId, Guid ConversationId, MemberId MemberId), long> ReadsSnapshot()
+    internal IReadOnlyDictionary<(OrganizationId OrganizationId, Guid ConversationId, MemberId MemberId), long> ReadsSnapshot()
     {
         lock (_gate)
         {
-            return new Dictionary<(OrganizationId OrgId, Guid ConversationId, MemberId MemberId), long>(_reads);
+            return new Dictionary<(OrganizationId OrganizationId, Guid ConversationId, MemberId MemberId), long>(_reads);
         }
     }
 
@@ -1092,9 +1092,9 @@ public sealed class InMemoryOmnichannelStore :
     {
         lock (_gate)
         {
-            foreach (((OrganizationId org, Guid conversationId), List<ChannelMessageRecord> list) in _messages)
+            foreach (((OrganizationId organization, Guid conversationId), List<ChannelMessageRecord> list) in _messages)
             {
-                if (org != organizationId)
+                if (organization != organizationId)
                 {
                     continue;
                 }

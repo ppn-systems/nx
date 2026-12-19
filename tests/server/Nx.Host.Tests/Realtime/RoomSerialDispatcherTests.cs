@@ -17,11 +17,11 @@ public sealed class RoomSerialDispatcherTests
 {
     private static readonly TimeSpan s_bound = TimeSpan.FromSeconds(10);
 
-    private static readonly OrganizationId s_org = RealtimeIds.NewOrg();
+    private static readonly OrganizationId s_organization = RealtimeIds.NewOrganization();
     private static readonly RoomId s_room = RoomId.NewVersion7();
 
     private static bool Enqueue(RoomSerialDispatcher d, long seq, out Task completion)
-        => d.TryEnqueue(s_org, RealtimeHelpers.Message(s_org, s_room, seq), RoomTimelineEventKind.MessageCreated, null, CancellationToken.None, out completion);
+        => d.TryEnqueue(s_organization, RealtimeHelpers.Message(s_organization, s_room, seq), RoomTimelineEventKind.MessageCreated, null, CancellationToken.None, out completion);
 
     [Fact]
     public async Task Worker_ThrowsForOneItem_FaultsThatCompletionOnly_AndLaterItemsStillRun()

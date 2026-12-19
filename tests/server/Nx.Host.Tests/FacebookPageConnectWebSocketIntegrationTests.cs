@@ -138,8 +138,8 @@ public sealed class FacebookPageConnectWebSocketIntegrationTests : IAsyncLifetim
             await agent.DisposeAsync().ConfigureAwait(true);
         }
 
-        OrganizationId org = await this.OrgAsync("fb-a").ConfigureAwait(true);
-        Assert.Empty(await _omniStore.ListChannelAccountsAsync(org).ConfigureAwait(true));
+        OrganizationId organization = await this.OrganizationAsync("fb-a").ConfigureAwait(true);
+        Assert.Empty(await _omniStore.ListChannelAccountsAsync(organization).ConfigureAwait(true));
     }
 
     [Fact]
@@ -160,7 +160,7 @@ public sealed class FacebookPageConnectWebSocketIntegrationTests : IAsyncLifetim
             await owner.DisposeAsync().ConfigureAwait(true);
         }
 
-        Assert.Empty(await _omniStore.ListChannelAccountsAsync(await this.OrgAsync("fb-a").ConfigureAwait(true)).ConfigureAwait(true));
+        Assert.Empty(await _omniStore.ListChannelAccountsAsync(await this.OrganizationAsync("fb-a").ConfigureAwait(true)).ConfigureAwait(true));
     }
 
     [Fact]
@@ -185,7 +185,7 @@ public sealed class FacebookPageConnectWebSocketIntegrationTests : IAsyncLifetim
             Assert.Equal(OpStatus.Conflict, conflict.Status);
             using ListChannelAccountsReply listB = await CallAsync<ListChannelAccounts, ListChannelAccountsReply>(ownerB, static _ => { }).ConfigureAwait(true);
             Assert.Empty(listB.Accounts);
-            Assert.Equal(ChannelAccountState.Active, (await _omniStore.GetChannelAccountAsync(await this.OrgAsync("fb-a").ConfigureAwait(true), accountId).ConfigureAwait(true))!.State);
+            Assert.Equal(ChannelAccountState.Active, (await _omniStore.GetChannelAccountAsync(await this.OrganizationAsync("fb-a").ConfigureAwait(true), accountId).ConfigureAwait(true))!.State);
         }
         finally
         {
@@ -203,10 +203,10 @@ public sealed class FacebookPageConnectWebSocketIntegrationTests : IAsyncLifetim
             p.PageAccessToken = token;
         };
 
-    private async Task<OrganizationId> OrgAsync(string slug)
+    private async Task<OrganizationId> OrganizationAsync(string slug)
     {
-        OrganizationRecord? org = await _identityStore.GetOrganizationBySlugAsync(slug).ConfigureAwait(false);
-        return org!.Id;
+        OrganizationRecord? organization = await _identityStore.GetOrganizationBySlugAsync(slug).ConfigureAwait(false);
+        return organization!.Id;
     }
 
     private async Task StartHostAsync(bool withProtector)
@@ -217,13 +217,13 @@ public sealed class FacebookPageConnectWebSocketIntegrationTests : IAsyncLifetim
         _wsUri = new Uri($"ws://127.0.0.1:{port}/ws/");
         DateTimeOffset now = _time.GetUtcNow();
 
-        OrganizationId orgA = OrganizationId.NewVersion7();
-        OrganizationId orgB = OrganizationId.NewVersion7();
-        await this.SeedOrganizationAsync(orgA, "fb-a", now).ConfigureAwait(false);
-        await this.SeedOrganizationAsync(orgB, "fb-b", now).ConfigureAwait(false);
-        await this.SeedMemberAsync(orgA, "owner@fb-a.vn", OrganizationRole.Owner, SystemRoleCatalog.OwnerSlug, now).ConfigureAwait(false);
-        await this.SeedMemberAsync(orgA, "agent@fb-a.vn", OrganizationRole.Member, SystemRoleCatalog.OmniAgentSlug, now).ConfigureAwait(false);
-        await this.SeedMemberAsync(orgB, "owner@fb-b.vn", OrganizationRole.Owner, SystemRoleCatalog.OwnerSlug, now).ConfigureAwait(false);
+        OrganizationId organizationA = OrganizationId.NewVersion7();
+        OrganizationId organizationB = OrganizationId.NewVersion7();
+        await this.SeedOrganizationAsync(organizationA, "fb-a", now).ConfigureAwait(false);
+        await this.SeedOrganizationAsync(organizationB, "fb-b", now).ConfigureAwait(false);
+        await this.SeedMemberAsync(organizationA, "owner@fb-a.vn", OrganizationRole.Owner, SystemRoleCatalog.OwnerSlug, now).ConfigureAwait(false);
+        await this.SeedMemberAsync(organizationA, "agent@fb-a.vn", OrganizationRole.Member, SystemRoleCatalog.OmniAgentSlug, now).ConfigureAwait(false);
+        await this.SeedMemberAsync(organizationB, "owner@fb-b.vn", OrganizationRole.Owner, SystemRoleCatalog.OwnerSlug, now).ConfigureAwait(false);
 
         if (withProtector)
         {
@@ -305,10 +305,10 @@ public sealed class FacebookPageConnectWebSocketIntegrationTests : IAsyncLifetim
         return await session.RequestAsync<TReply>(lease.Value).ConfigureAwait(false);
     }
 
-    private static async Task SignInAsync(SocketSession session, string orgSlug, string email)
+    private static async Task SignInAsync(SocketSession session, string organizationSlug, string email)
     {
         Assert.True((await session.ConnectAndNegotiateAsync().ConfigureAwait(false)).IsOk);
-        SignInWithPasswordOutcome complete = await session.SignInWithPasswordAsync(orgSlug, email, Password, Guid.NewGuid(), "FbTestDevice").ConfigureAwait(false);
+        SignInWithPasswordOutcome complete = await session.SignInWithPasswordAsync(organizationSlug, email, Password, Guid.NewGuid(), "FbTestDevice").ConfigureAwait(false);
         Assert.Equal(OpStatus.Ok, complete.Status);
     }
 
@@ -321,29 +321,29 @@ public sealed class FacebookPageConnectWebSocketIntegrationTests : IAsyncLifetim
             Build = "fb-e2e",
         });
 
-    private async Task SeedOrganizationAsync(OrganizationId org, string slug, DateTimeOffset now)
+    private async Task SeedOrganizationAsync(OrganizationId organization, string slug, DateTimeOffset now)
     {
         await _identityStore.UpsertOrganizationAsync(new OrganizationRecord
         {
-            Id = org,
+            Id = organization,
             Slug = slug,
-            Name = "Org " + slug,
+            Name = "Organization " + slug,
             Status = OrganizationStatus.Active,
             CreatedAt = now,
         }).ConfigureAwait(false);
-        await _identityStore.EnsureSystemRolesSeededAsync(org, SystemRoleCatalog.CreateSystemRoles(org, now)).ConfigureAwait(false);
+        await _identityStore.EnsureSystemRolesSeededAsync(organization, SystemRoleCatalog.CreateSystemRoles(organization, now)).ConfigureAwait(false);
     }
 
-    private async Task SeedMemberAsync(OrganizationId orgId, string email, OrganizationRole role, string roleSlug, DateTimeOffset now)
+    private async Task SeedMemberAsync(OrganizationId organizationId, string email, OrganizationRole role, string roleSlug, DateTimeOffset now)
     {
-        IReadOnlyList<OrganizationRoleDefinition> roles = await _identityStore.ListOrganizationRolesAsync(orgId).ConfigureAwait(false);
+        IReadOnlyList<OrganizationRoleDefinition> roles = await _identityStore.ListOrganizationRolesAsync(organizationId).ConfigureAwait(false);
         RoleId roleId = roles.First(r => string.Equals(r.Slug, roleSlug, StringComparison.Ordinal)).Id;
         MemberId memberId = MemberId.NewVersion7();
         await _identityStore.CreateProvisionedMemberAsync(
-            orgId,
+            organizationId,
             new MemberRecord
             {
-                OrganizationId = orgId,
+                OrganizationId = organizationId,
                 Id = memberId,
                 DisplayName = "Member",
                 EmailNormalized = email,
@@ -355,7 +355,7 @@ public sealed class FacebookPageConnectWebSocketIntegrationTests : IAsyncLifetim
             [new MemberRoleAssignment(roleId, null)],
             new AuditLogEntry
             {
-                OrganizationId = orgId,
+                OrganizationId = organizationId,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = memberId,
                 TargetMemberId = memberId,

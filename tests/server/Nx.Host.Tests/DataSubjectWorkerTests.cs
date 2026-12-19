@@ -42,40 +42,40 @@ public sealed class DataSubjectWorkerTests
     [Fact]
     public async Task Tick_ClaimsOneRequestPerOrganization()
     {
-        OrganizationId orgA = OrganizationId.NewVersion7();
-        OrganizationId orgB = OrganizationId.NewVersion7();
-        this.SetOrganizations(orgA, orgB);
-        _ = await this.QueueExportAsync(orgA).ConfigureAwait(true);
-        _ = await this.QueueExportAsync(orgA).ConfigureAwait(true);
-        _ = await this.QueueExportAsync(orgB).ConfigureAwait(true);
+        OrganizationId organizationA = OrganizationId.NewVersion7();
+        OrganizationId organizationB = OrganizationId.NewVersion7();
+        this.SetOrganizations(organizationA, organizationB);
+        _ = await this.QueueExportAsync(organizationA).ConfigureAwait(true);
+        _ = await this.QueueExportAsync(organizationA).ConfigureAwait(true);
+        _ = await this.QueueExportAsync(organizationB).ConfigureAwait(true);
 
         await this.Worker(this.Runner(_writer)).TickAsync(CancellationToken.None).ConfigureAwait(true);
 
-        Assert.Equal(1, this.Count(orgA, DataSubjectRequestStatus.Completed));
-        Assert.Equal(1, this.Count(orgA, DataSubjectRequestStatus.Queued));
-        Assert.Equal(1, this.Count(orgB, DataSubjectRequestStatus.Completed));
+        Assert.Equal(1, this.Count(organizationA, DataSubjectRequestStatus.Completed));
+        Assert.Equal(1, this.Count(organizationA, DataSubjectRequestStatus.Queued));
+        Assert.Equal(1, this.Count(organizationB, DataSubjectRequestStatus.Completed));
     }
 
     [Fact]
     public async Task ExpiredLease_IsReclaimed()
     {
-        OrganizationId org = OrganizationId.NewVersion7();
-        this.SetOrganizations(org);
-        DataSubjectRequest request = await this.QueueExportAsync(org).ConfigureAwait(true);
+        OrganizationId organization = OrganizationId.NewVersion7();
+        this.SetOrganizations(organization);
+        DataSubjectRequest request = await this.QueueExportAsync(organization).ConfigureAwait(true);
         _ = await _store.SaveAsync(request with { Status = DataSubjectRequestStatus.Running, LockedUntil = s_now.AddMinutes(-1), Attempts = 1 }, null).ConfigureAwait(true);
 
         await this.Worker(this.Runner(_writer)).TickAsync(CancellationToken.None).ConfigureAwait(true);
 
-        Assert.Equal(DataSubjectRequestStatus.Completed, (await _store.GetAsync(org, request.Id).ConfigureAwait(true))!.Status);
+        Assert.Equal(DataSubjectRequestStatus.Completed, (await _store.GetAsync(organization, request.Id).ConfigureAwait(true))!.Status);
     }
 
     [Fact]
     public async Task FiveFailures_MarksFailed()
     {
-        OrganizationId org = OrganizationId.NewVersion7();
-        this.SetOrganizations(org);
+        OrganizationId organization = OrganizationId.NewVersion7();
+        this.SetOrganizations(organization);
         _writer.PutSucceeds = false;
-        DataSubjectRequest request = await this.QueueExportAsync(org).ConfigureAwait(true);
+        DataSubjectRequest request = await this.QueueExportAsync(organization).ConfigureAwait(true);
         DataSubjectWorker worker = this.Worker(this.Runner(_writer));
 
         for (int i = 0; i < DataSubjectPolicy.MaxAttempts; i++)
@@ -84,19 +84,19 @@ public sealed class DataSubjectWorkerTests
             await worker.TickAsync(CancellationToken.None).ConfigureAwait(true);
         }
 
-        Assert.Equal(DataSubjectRequestStatus.Failed, (await _store.GetAsync(org, request.Id).ConfigureAwait(true))!.Status);
+        Assert.Equal(DataSubjectRequestStatus.Failed, (await _store.GetAsync(organization, request.Id).ConfigureAwait(true))!.Status);
     }
 
     [Fact]
     public async Task NoSidecarWriter_LeavesRequestQueuedWithBackoff()
     {
-        OrganizationId org = OrganizationId.NewVersion7();
-        this.SetOrganizations(org);
-        DataSubjectRequest request = await this.QueueExportAsync(org).ConfigureAwait(true);
+        OrganizationId organization = OrganizationId.NewVersion7();
+        this.SetOrganizations(organization);
+        DataSubjectRequest request = await this.QueueExportAsync(organization).ConfigureAwait(true);
 
         await this.Worker(this.Runner(new UnavailableStoredObjectWriter())).TickAsync(CancellationToken.None).ConfigureAwait(true);
 
-        DataSubjectRequest after = (await _store.GetAsync(org, request.Id).ConfigureAwait(true))!;
+        DataSubjectRequest after = (await _store.GetAsync(organization, request.Id).ConfigureAwait(true))!;
         Assert.Equal(DataSubjectRequestStatus.Queued, after.Status);
         Assert.True(after.NextAttemptAt > s_now);
     }
@@ -120,23 +120,23 @@ public sealed class DataSubjectWorkerTests
     [Fact]
     public async Task Run_TicksAtPollInterval_ViaFakeTimeProvider()
     {
-        OrganizationId org = OrganizationId.NewVersion7();
-        this.SetOrganizations(org);
-        _ = await this.QueueExportAsync(org).ConfigureAwait(true);
+        OrganizationId organization = OrganizationId.NewVersion7();
+        this.SetOrganizations(organization);
+        _ = await this.QueueExportAsync(organization).ConfigureAwait(true);
         using CancellationTokenSource cts = new();
         Task run = this.Worker(this.Runner(_writer)).RunAsync(cts.Token);
 
         _time.Advance(TimeSpan.FromSeconds(9));
         await Task.Delay(50, CancellationToken.None).ConfigureAwait(true);
-        Assert.Equal(0, this.Count(org, DataSubjectRequestStatus.Completed));
+        Assert.Equal(0, this.Count(organization, DataSubjectRequestStatus.Completed));
 
-        for (int i = 0; i < 100 && this.Count(org, DataSubjectRequestStatus.Completed) == 0; i++)
+        for (int i = 0; i < 100 && this.Count(organization, DataSubjectRequestStatus.Completed) == 0; i++)
         {
             _time.Advance(TimeSpan.FromSeconds(1));
             await Task.Delay(20, CancellationToken.None).ConfigureAwait(true);
         }
 
-        Assert.Equal(1, this.Count(org, DataSubjectRequestStatus.Completed));
+        Assert.Equal(1, this.Count(organization, DataSubjectRequestStatus.Completed));
         await cts.CancelAsync().ConfigureAwait(true);
         await run.ConfigureAwait(true);
     }
@@ -144,10 +144,10 @@ public sealed class DataSubjectWorkerTests
     [Fact]
     public async Task LogMessages_ContainNoPii()
     {
-        OrganizationId org = OrganizationId.NewVersion7();
-        this.SetOrganizations(org);
+        OrganizationId organization = OrganizationId.NewVersion7();
+        this.SetOrganizations(organization);
         _writer.PutSucceeds = false;
-        _ = await this.QueueExportAsync(org).ConfigureAwait(true);
+        _ = await this.QueueExportAsync(organization).ConfigureAwait(true);
         DataSubjectWorker worker = this.Worker(this.Runner(_writer));
 
         // A failed export (writer refuses), then a thrown store error whose message echoes PII.
@@ -171,18 +171,18 @@ public sealed class DataSubjectWorkerTests
     private void SetOrganizations(params OrganizationId[] ids)
         => _ = _organizations.ListOrganizationIdsAsync(Arg.Any<CancellationToken>()).Returns(ids);
 
-    private int Count(OrganizationId org, DataSubjectRequestStatus status)
-        => _store.Requests.Count(r => r.OrganizationId == org && r.Status == status);
+    private int Count(OrganizationId organization, DataSubjectRequestStatus status)
+        => _store.Requests.Count(r => r.OrganizationId == organization && r.Status == status);
 
-    private async Task<DataSubjectRequest> QueueExportAsync(OrganizationId org)
+    private async Task<DataSubjectRequest> QueueExportAsync(OrganizationId organization)
     {
         MemberId subject = MemberId.NewVersion7();
         _store.SeedProfile(
-            org,
+            organization,
             new DataSubjectExportProfile(subject.Value, CanaryName, CanaryEmail, string.Empty, string.Empty, 0, 0, 0, 0, 2, [], s_now, null, null, null, null));
         DataSubjectRequest request = new()
         {
-            OrganizationId = org,
+            OrganizationId = organization,
             Id = Guid.CreateVersion7(),
             Kind = DataSubjectRequestKind.Export,
             SubjectMemberId = subject,

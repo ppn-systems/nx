@@ -343,9 +343,6 @@ public sealed partial class LocalizationService
     /// <summary>Localized show-online label.</summary>
     public string SettingsShowOnlineLabel => this.Get(nameof(this.SettingsShowOnlineLabel));
 
-    /// <summary>Localized read-receipts label.</summary>
-    public string SettingsReadReceiptsLabel => this.Get(nameof(this.SettingsReadReceiptsLabel));
-
     /// <summary>Localized typing-indicator label.</summary>
     public string SettingsTypingIndicatorLabel => this.Get(nameof(this.SettingsTypingIndicatorLabel));
 
@@ -1178,13 +1175,13 @@ public sealed partial class LocalizationService
     public string QuickActionSearchMessagesLabel => this.Get(nameof(this.QuickActionSearchMessagesLabel));
 
     /// <summary>Localized organization-shared labels modal title.</summary>
-    public string ManageOrgLabelsModalTitle => this.Get(nameof(this.ManageOrgLabelsModalTitle));
+    public string ManageOrganizationLabelsModalTitle => this.Get(nameof(this.ManageOrganizationLabelsModalTitle));
 
     /// <summary>Localized organization-shared labels subtitle.</summary>
-    public string OrgLabelsSubtitle => this.Get(nameof(this.OrgLabelsSubtitle));
+    public string OrganizationLabelsSubtitle => this.Get(nameof(this.OrganizationLabelsSubtitle));
 
     /// <summary>Localized manage organization labels button label.</summary>
-    public string ManageOrgLabelsButton => this.Get(nameof(this.ManageOrgLabelsButton));
+    public string ManageOrganizationLabelsButton => this.Get(nameof(this.ManageOrganizationLabelsButton));
 
     /// <summary>Localized assign colleague button label.</summary>
     public string OmnichannelAssignButton => this.Get(nameof(this.OmnichannelAssignButton));

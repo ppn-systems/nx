@@ -9,7 +9,7 @@ using Nx.Domain.Identifiers;
 namespace Nx.Domain.Identity;
 
 /// <summary>
-/// Persisted organization-scoped RBAC role definition (built-in system role or org-admin custom role).
+/// Persisted organization-scoped RBAC role definition (built-in system role or organization-admin custom role).
 /// </summary>
 public sealed record OrganizationRoleDefinition
 {

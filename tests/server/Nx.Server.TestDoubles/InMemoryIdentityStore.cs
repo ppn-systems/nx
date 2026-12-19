@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Nalix.Codec.Security.Primitives;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Identity;
+using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
@@ -19,13 +20,13 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
 {
     private readonly Lock _gate = new();
     private readonly Dictionary<OrganizationId, OrganizationRecord> _organizations = new();
-    private readonly Dictionary<(OrganizationId Org, MemberId Member), MemberRecord> _members = new();
-    private readonly Dictionary<(OrganizationId Org, DeviceSessionId Session), DeviceSessionRecord> _sessions = new();
-    private readonly Dictionary<(OrganizationId Org, RoleId Role), OrganizationRoleDefinition> _roles = new();
-    private readonly Dictionary<(OrganizationId Org, MemberId Member), List<MemberRoleAssignment>> _memberRoles = new();
-    private readonly List<(string HashKey, OrganizationId Org, DeviceSessionId Session)> _tokenLookup = [];
+    private readonly Dictionary<(OrganizationId Organization, MemberId Member), MemberRecord> _members = new();
+    private readonly Dictionary<(OrganizationId Organization, DeviceSessionId Session), DeviceSessionRecord> _sessions = new();
+    private readonly Dictionary<(OrganizationId Organization, RoleId Role), OrganizationRoleDefinition> _roles = new();
+    private readonly Dictionary<(OrganizationId Organization, MemberId Member), List<MemberRoleAssignment>> _memberRoles = new();
+    private readonly List<(string HashKey, OrganizationId Organization, DeviceSessionId Session)> _tokenLookup = [];
     private readonly List<AuditLogEntry> _audits = [];
-    private readonly Dictionary<(OrganizationId Org, MemberId Member, int Version), DateTimeOffset> _privacyAcks = new();
+    private readonly Dictionary<(OrganizationId Organization, MemberId Member, int Version), DateTimeOffset> _privacyAcks = new();
 
     public Task<OrganizationRecord?> GetOrganizationAsync(OrganizationId organizationId, CancellationToken ct = default)
     {
@@ -73,7 +74,7 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
                 if (string.Equals(_tokenLookup[i].HashKey, key, StringComparison.Ordinal))
                 {
                     return Task.FromResult<DeviceSessionTokenMatch?>(
-                        new DeviceSessionTokenMatch(_tokenLookup[i].Org, _tokenLookup[i].Session));
+                        new DeviceSessionTokenMatch(_tokenLookup[i].Organization, _tokenLookup[i].Session));
                 }
             }
 
@@ -336,9 +337,9 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
         DateTimeOffset nowUtc)
     {
         List<DeviceSessionId> revoked = [];
-        foreach (KeyValuePair<(OrganizationId Org, DeviceSessionId Session), DeviceSessionRecord> kv in _sessions.ToArray())
+        foreach (KeyValuePair<(OrganizationId Organization, DeviceSessionId Session), DeviceSessionRecord> kv in _sessions.ToArray())
         {
-            if (kv.Key.Org == organizationId && kv.Value.MemberId == memberId && kv.Value.RevokedAt is null)
+            if (kv.Key.Organization == organizationId && kv.Value.MemberId == memberId && kv.Value.RevokedAt is null)
             {
                 _sessions[kv.Key] = kv.Value with
                 {
@@ -346,7 +347,7 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
                     RevokeReason = reason,
                     RevocationEpoch = kv.Value.RevocationEpoch + 1,
                 };
-                _ = _tokenLookup.RemoveAll(t => t.Org == organizationId && t.Session == kv.Key.Session);
+                _ = _tokenLookup.RemoveAll(t => t.Organization == organizationId && t.Session == kv.Key.Session);
                 revoked.Add(kv.Key.Session);
             }
         }
@@ -406,7 +407,7 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
             if (existing.RetiredHash3 is not null)
             {
                 string evictedHex = Convert.ToHexString(existing.RetiredHash3);
-                _ = _tokenLookup.RemoveAll(t => t.Org == organizationId && t.Session == sessionId && string.Equals(t.HashKey, evictedHex, StringComparison.Ordinal));
+                _ = _tokenLookup.RemoveAll(t => t.Organization == organizationId && t.Session == sessionId && string.Equals(t.HashKey, evictedHex, StringComparison.Ordinal));
             }
 
             DeviceSessionRecord rotated = existing with
@@ -478,7 +479,7 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
                 RevokeReason = reason,
                 RevocationEpoch = existing.RevocationEpoch + 1,
             };
-            _ = _tokenLookup.RemoveAll(t => t.Org == organizationId && t.Session == sessionId);
+            _ = _tokenLookup.RemoveAll(t => t.Organization == organizationId && t.Session == sessionId);
             _audits.Add(auditEntry);
             return Task.FromResult(true);
         }
@@ -495,9 +496,9 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
         lock (_gate)
         {
             List<DeviceSessionId> revoked = [];
-            foreach (KeyValuePair<(OrganizationId Org, DeviceSessionId Session), DeviceSessionRecord> kv in _sessions.ToArray())
+            foreach (KeyValuePair<(OrganizationId Organization, DeviceSessionId Session), DeviceSessionRecord> kv in _sessions.ToArray())
             {
-                if (kv.Key.Org == organizationId && kv.Value.MemberId == memberId && kv.Value.RevokedAt is null)
+                if (kv.Key.Organization == organizationId && kv.Value.MemberId == memberId && kv.Value.RevokedAt is null)
                 {
                     _sessions[kv.Key] = kv.Value with
                     {
@@ -505,7 +506,7 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
                         RevokeReason = reason,
                         RevocationEpoch = kv.Value.RevocationEpoch + 1,
                     };
-                    _ = _tokenLookup.RemoveAll(t => t.Org == organizationId && t.Session == kv.Key.Session);
+                    _ = _tokenLookup.RemoveAll(t => t.Organization == organizationId && t.Session == kv.Key.Session);
                     revoked.Add(kv.Key.Session);
                 }
             }
@@ -527,9 +528,9 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
         lock (_gate)
         {
             List<DeviceSessionId> revoked = [];
-            foreach (KeyValuePair<(OrganizationId Org, DeviceSessionId Session), DeviceSessionRecord> kv in _sessions.ToArray())
+            foreach (KeyValuePair<(OrganizationId Organization, DeviceSessionId Session), DeviceSessionRecord> kv in _sessions.ToArray())
             {
-                if (kv.Key.Org == organizationId
+                if (kv.Key.Organization == organizationId
                     && kv.Value.MemberId == memberId
                     && kv.Key.Session != keepSessionId
                     && kv.Value.RevokedAt is null)
@@ -540,7 +541,7 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
                         RevokeReason = reason,
                         RevocationEpoch = kv.Value.RevocationEpoch + 1,
                     };
-                    _ = _tokenLookup.RemoveAll(t => t.Org == organizationId && t.Session == kv.Key.Session);
+                    _ = _tokenLookup.RemoveAll(t => t.Organization == organizationId && t.Session == kv.Key.Session);
                     revoked.Add(kv.Key.Session);
                 }
             }
@@ -557,6 +558,34 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
         {
             _organizations[organization.Id] = organization;
             return Task.CompletedTask;
+        }
+    }
+
+    public Task<OpStatus> SetChatReceiptsEnabledAsync(
+        OrganizationId organizationId,
+        MemberId actorId,
+        bool enabled,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            if (!_organizations.TryGetValue(organizationId, out OrganizationRecord? organization))
+            {
+                return Task.FromResult(OpStatus.NotFound);
+            }
+
+            if (organization.ChatReceiptsEnabled != enabled)
+            {
+                _organizations[organizationId] = organization with { ChatReceiptsEnabled = enabled };
+                _audits.Add(AuditLogEntry.Create(
+                    organizationId,
+                    actorId,
+                    enabled ? AuditAction.ChatReceiptsEnabled : AuditAction.ChatReceiptsDisabled,
+                    nowUtc));
+            }
+
+            return Task.FromResult(OpStatus.Ok);
         }
     }
 
@@ -586,9 +615,9 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
         lock (_gate)
         {
             PrivacyAckRecord? latest = null;
-            foreach (KeyValuePair<(OrganizationId Org, MemberId Member, int Version), DateTimeOffset> pair in _privacyAcks)
+            foreach (KeyValuePair<(OrganizationId Organization, MemberId Member, int Version), DateTimeOffset> pair in _privacyAcks)
             {
-                if (pair.Key.Org == organizationId && pair.Key.Member == memberId
+                if (pair.Key.Organization == organizationId && pair.Key.Member == memberId
                     && (latest is null || pair.Key.Version > latest.Version))
                 {
                     latest = new PrivacyAckRecord(pair.Key.Version, pair.Value);
@@ -881,9 +910,9 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
         lock (_gate)
         {
             List<MemberId> matches = [];
-            foreach (KeyValuePair<(OrganizationId Org, MemberId Member), List<MemberRoleAssignment>> kv in _memberRoles)
+            foreach (KeyValuePair<(OrganizationId Organization, MemberId Member), List<MemberRoleAssignment>> kv in _memberRoles)
             {
-                if (kv.Key.Org != organizationId)
+                if (kv.Key.Organization != organizationId)
                 {
                     continue;
                 }
@@ -1108,9 +1137,9 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
 
     private void InsertSessionLocked(OrganizationId organizationId, DeviceSessionRecord newSession)
     {
-        foreach (KeyValuePair<(OrganizationId Org, DeviceSessionId Session), DeviceSessionRecord> kv in _sessions.ToArray())
+        foreach (KeyValuePair<(OrganizationId Organization, DeviceSessionId Session), DeviceSessionRecord> kv in _sessions.ToArray())
         {
-            if (kv.Key.Org == organizationId
+            if (kv.Key.Organization == organizationId
                 && kv.Value.MemberId == newSession.MemberId
                 && kv.Value.DeviceId == newSession.DeviceId
                 && kv.Value.RevokedAt is null)
@@ -1121,7 +1150,7 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
                     RevokeReason = SessionRevokeReason.UserSignOut,
                     RevocationEpoch = kv.Value.RevocationEpoch + 1,
                 };
-                _ = _tokenLookup.RemoveAll(t => t.Org == organizationId && t.Session == kv.Key.Session);
+                _ = _tokenLookup.RemoveAll(t => t.Organization == organizationId && t.Session == kv.Key.Session);
             }
         }
 

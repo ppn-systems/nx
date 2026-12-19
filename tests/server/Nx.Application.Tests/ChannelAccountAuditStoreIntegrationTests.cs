@@ -83,12 +83,12 @@ public sealed class ChannelAccountAuditStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task Record_WritesRowWithActorTargetAndOnlyChannelAccountIdDetail()
     {
-        (OrganizationId org, MemberId owner) = await this.SeedOrgAsync("audit-row").ConfigureAwait(true);
+        (OrganizationId organization, MemberId owner) = await this.SeedOrganizationAsync("audit-row").ConfigureAwait(true);
         Guid id = Guid.CreateVersion7();
 
-        await _audit!.RecordChannelAccountEventAsync(org, owner, AuditAction.ChannelAccountRelogin, id, s_now).ConfigureAwait(true);
+        await _audit!.RecordChannelAccountEventAsync(organization, owner, AuditAction.ChannelAccountRelogin, id, s_now).ConfigureAwait(true);
 
-        AuditRow row = Assert.Single(await this.RowsAsync(org).ConfigureAwait(true));
+        AuditRow row = Assert.Single(await this.RowsAsync(organization).ConfigureAwait(true));
         Assert.Equal((short)AuditAction.ChannelAccountRelogin, row.Action);
         Assert.Equal((short)AuditTargetKind.ChannelAccount, row.TargetKind);
         Assert.Equal(id, row.TargetId);
@@ -101,48 +101,48 @@ public sealed class ChannelAccountAuditStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task Record_RowIsInvisibleToAnotherOrganization()
     {
-        (OrganizationId orgA, MemberId ownerA) = await this.SeedOrgAsync("audit-iso-a").ConfigureAwait(true);
-        (OrganizationId orgB, _) = await this.SeedOrgAsync("audit-iso-b").ConfigureAwait(true);
+        (OrganizationId organizationA, MemberId ownerA) = await this.SeedOrganizationAsync("audit-iso-a").ConfigureAwait(true);
+        (OrganizationId organizationB, _) = await this.SeedOrganizationAsync("audit-iso-b").ConfigureAwait(true);
 
-        await _audit!.RecordChannelAccountEventAsync(orgA, ownerA, AuditAction.ChannelAccountDisconnected, Guid.CreateVersion7(), s_now).ConfigureAwait(true);
+        await _audit!.RecordChannelAccountEventAsync(organizationA, ownerA, AuditAction.ChannelAccountDisconnected, Guid.CreateVersion7(), s_now).ConfigureAwait(true);
 
-        _ = Assert.Single(await this.RowsAsync(orgA).ConfigureAwait(true));
-        Assert.Empty(await this.RowsAsync(orgB).ConfigureAwait(true));
-        Assert.Equal(0L, await this.RuntimeCountAsync(orgB).ConfigureAwait(true));
+        _ = Assert.Single(await this.RowsAsync(organizationA).ConfigureAwait(true));
+        Assert.Empty(await this.RowsAsync(organizationB).ConfigureAwait(true));
+        Assert.Equal(0L, await this.RuntimeCountAsync(organizationB).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task Record_UnsupportedAction_Throws()
     {
-        (OrganizationId org, MemberId owner) = await this.SeedOrgAsync("audit-bad").ConfigureAwait(true);
+        (OrganizationId organization, MemberId owner) = await this.SeedOrganizationAsync("audit-bad").ConfigureAwait(true);
 
         _ = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
-            () => _audit!.RecordChannelAccountEventAsync(org, owner, AuditAction.PasswordChanged, Guid.CreateVersion7(), s_now)).ConfigureAwait(true);
+            () => _audit!.RecordChannelAccountEventAsync(organization, owner, AuditAction.PasswordChanged, Guid.CreateVersion7(), s_now)).ConfigureAwait(true);
 
-        Assert.Empty(await this.RowsAsync(org).ConfigureAwait(true));
+        Assert.Empty(await this.RowsAsync(organization).ConfigureAwait(true));
     }
 
-    private async Task<(OrganizationId Org, MemberId Owner)> SeedOrgAsync(string slug)
+    private async Task<(OrganizationId Organization, MemberId Owner)> SeedOrganizationAsync(string slug)
     {
-        OrganizationId org = OrganizationId.NewVersion7();
+        OrganizationId organization = OrganizationId.NewVersion7();
         MemberId owner = MemberId.NewVersion7();
         await _identity!.Organizations.UpsertOrganizationAsync(new OrganizationRecord
         {
-            Id = org,
+            Id = organization,
             Slug = slug,
             Name = slug,
             Status = OrganizationStatus.Active,
             CreatedAt = s_now,
         }).ConfigureAwait(false);
 
-        IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(org, s_now);
-        await _identity.Roles.EnsureSystemRolesSeededAsync(org, roles).ConfigureAwait(false);
+        IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(organization, s_now);
+        await _identity.Roles.EnsureSystemRolesSeededAsync(organization, roles).ConfigureAwait(false);
         Guid ownerRole = roles.Single(r => r.Slug == SystemRoleCatalog.OwnerSlug).Id.Value;
         await _identity.Credentials.CreateProvisionedMemberAsync(
-            org,
+            organization,
             new MemberRecord
             {
-                OrganizationId = org,
+                OrganizationId = organization,
                 Id = owner,
                 DisplayName = "Owner",
                 EmailNormalized = $"{slug}-owner@x.vn",
@@ -152,11 +152,11 @@ public sealed class ChannelAccountAuditStoreIntegrationTests : IAsyncLifetime
                 CreatedAt = s_now,
             },
             [new MemberRoleAssignment(new RoleId(ownerRole), null)],
-            AuditLogEntry.Create(org, null, AuditAction.MemberProvisioned, s_now, targetMemberId: owner)).ConfigureAwait(false);
-        return (org, owner);
+            AuditLogEntry.Create(organization, null, AuditAction.MemberProvisioned, s_now, targetMemberId: owner)).ConfigureAwait(false);
+        return (organization, owner);
     }
 
-    private async Task<IReadOnlyList<AuditRow>> RowsAsync(OrganizationId org)
+    private async Task<IReadOnlyList<AuditRow>> RowsAsync(OrganizationId organization)
     {
         List<AuditRow> rows = [];
         NpgsqlConnection conn = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(false);
@@ -165,7 +165,7 @@ public sealed class ChannelAccountAuditStoreIntegrationTests : IAsyncLifetime
             using NpgsqlCommand cmd = new(
                 "SELECT action, target_kind, target_id, actor_member_id, detail_json::text FROM audit_log WHERE organization_id = $1 AND action IN (19, 20, 21, 22) ORDER BY id;",
                 conn);
-            _ = cmd.Parameters.AddWithValue(org.Value);
+            _ = cmd.Parameters.AddWithValue(organization.Value);
             NpgsqlDataReader reader = await cmd.ExecuteReaderAsync().ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
@@ -179,10 +179,10 @@ public sealed class ChannelAccountAuditStoreIntegrationTests : IAsyncLifetime
         return rows;
     }
 
-    /// <summary>Counts audit rows visible to the runtime role with the tenant set to <paramref name="org"/> (forced RLS).</summary>
-    private async Task<long> RuntimeCountAsync(OrganizationId org)
+    /// <summary>Counts audit rows visible to the runtime role with the tenant set to <paramref name="organization"/> (forced RLS).</summary>
+    private async Task<long> RuntimeCountAsync(OrganizationId organization)
     {
-        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_runtimeDataSource!, org).ConfigureAwait(false);
+        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_runtimeDataSource!, organization).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
             using NpgsqlCommand cmd = new("SELECT count(*) FROM audit_log WHERE action IN (19, 20, 21, 22)", session.Connection, session.Transaction);

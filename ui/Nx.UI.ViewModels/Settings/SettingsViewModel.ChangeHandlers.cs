@@ -43,7 +43,6 @@ public sealed partial class SettingsViewModel
 
     partial void OnLockOnIdleChanged(bool value) { _ = value; this.NotifyAndSave(); }
     partial void OnShowOnlineStatusChanged(bool value) { _ = value; this.NotifyAndSave(); }
-    partial void OnSendReadReceiptsChanged(bool value) { _ = value; this.NotifyAndSave(); }
     partial void OnSendTypingIndicatorChanged(bool value) { _ = value; this.NotifyAndSave(); }
     partial void OnAllowStrangerMessagesChanged(bool value) { _ = value; this.NotifyAndSave(); }
     partial void OnAutoPreloadMediaOnSyncChanged(bool value) { _ = value; this.NotifyAndSave(); }

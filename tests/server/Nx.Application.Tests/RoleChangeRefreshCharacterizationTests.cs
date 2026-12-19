@@ -41,10 +41,10 @@ public sealed class RoleChangeRefreshCharacterizationTests
         Assert.Equal(6, expected.Count);
         Assert.Equal(expected, [.. h.Realtime.Pushes.Select(static p => p.Member)]);
 
-        IReadOnlyList<OrganizationRoleDefinition> catalog = await h.Store.ListOrganizationRolesAsync(h.OrgId).ConfigureAwait(true);
+        IReadOnlyList<OrganizationRoleDefinition> catalog = await h.Store.ListOrganizationRolesAsync(h.OrganizationId).ConfigureAwait(true);
         foreach (RoleChangeHarness.Push push in h.Realtime.Pushes)
         {
-            IReadOnlyList<MemberAssignedRole> assignments = await h.Store.ListMemberRoleAssignmentsAsync(h.OrgId, push.Member).ConfigureAwait(true);
+            IReadOnlyList<MemberAssignedRole> assignments = await h.Store.ListMemberRoleAssignmentsAsync(h.OrganizationId, push.Member).ConfigureAwait(true);
             RoleChangeHarness.AssertSameSet(EffectivePermissionSet.FromAssignedRoles(assignments, catalog, s_now), push.Set);
             Assert.Equal(before[push.Member] + 1, push.Epoch);
             Assert.Equal(before[push.Member] + 1, await h.EpochAsync(push.Member).ConfigureAwait(true));
@@ -53,21 +53,21 @@ public sealed class RoleChangeRefreshCharacterizationTests
     }
 
     [Fact]
-    public async Task Upsert_ExistingRole_RefreshesInheritorsAndSkipsExpiredHolderEmptyMemberAndOtherOrg()
+    public async Task Upsert_ExistingRole_RefreshesInheritorsAndSkipsExpiredHolderEmptyMemberAndOtherOrganization()
     {
         RoleChangeHarness h = await RoleChangeHarness.CreateAsync(liveHolders: 5, withInheritor: true).ConfigureAwait(true);
         Dictionary<MemberId, int> before = await h.EpochsAsync(h.AllMembers).ConfigureAwait(true);
-        int otherBefore = await h.EpochAsync(h.OtherOrgId, h.OtherOrgHolder).ConfigureAwait(true);
+        int otherBefore = await h.EpochAsync(h.OtherOrganizationId, h.OtherOrganizationHolder).ConfigureAwait(true);
 
         await h.EditSupportRoleAsync().ConfigureAwait(true);
 
         Assert.Contains(h.Realtime.Pushes, p => p.Member == h.Inheritor);
         Assert.DoesNotContain(h.Realtime.Pushes, p => p.Member == h.ExpiredHolder);
         Assert.DoesNotContain(h.Realtime.Pushes, p => p.Member == h.EmptyMember);
-        Assert.DoesNotContain(h.Realtime.Pushes, p => p.Member == h.OtherOrgHolder);
+        Assert.DoesNotContain(h.Realtime.Pushes, p => p.Member == h.OtherOrganizationHolder);
         Assert.Equal(before[h.ExpiredHolder], await h.EpochAsync(h.ExpiredHolder).ConfigureAwait(true));
         Assert.Equal(before[h.EmptyMember], await h.EpochAsync(h.EmptyMember).ConfigureAwait(true));
-        Assert.Equal(otherBefore, await h.EpochAsync(h.OtherOrgId, h.OtherOrgHolder).ConfigureAwait(true));
+        Assert.Equal(otherBefore, await h.EpochAsync(h.OtherOrganizationId, h.OtherOrganizationHolder).ConfigureAwait(true));
     }
 
     [Fact]
@@ -122,13 +122,13 @@ public sealed class RoleChangeRefreshCharacterizationTests
         RoleChangeHarness h = await RoleChangeHarness.CreateAsync(liveHolders: 1, withInheritor: false).ConfigureAwait(true);
 
         EffectivePermissionSet forced = await h.Resolver
-            .RefreshMemberPermissionsAsync(h.OrgId, h.EmptyMember, forceEmptyWhenNoAssignments: true).ConfigureAwait(true);
+            .RefreshMemberPermissionsAsync(h.OrganizationId, h.EmptyMember, forceEmptyWhenNoAssignments: true).ConfigureAwait(true);
         Assert.Same(EffectivePermissionSet.Empty, forced);
 
-        MemberRecord member = (await h.Store.GetMemberAsync(h.OrgId, h.EmptyMember).ConfigureAwait(true))!;
+        MemberRecord member = (await h.Store.GetMemberAsync(h.OrganizationId, h.EmptyMember).ConfigureAwait(true))!;
         EffectivePermissionSet fallback = await h.Resolver
-            .RefreshMemberPermissionsAsync(h.OrgId, h.EmptyMember, forceEmptyWhenNoAssignments: false).ConfigureAwait(true);
-        RoleChangeHarness.AssertSameSet(SystemRoleCatalog.CompileFallback(h.OrgId, member.Role, member.Capabilities), fallback);
+            .RefreshMemberPermissionsAsync(h.OrganizationId, h.EmptyMember, forceEmptyWhenNoAssignments: false).ConfigureAwait(true);
+        RoleChangeHarness.AssertSameSet(SystemRoleCatalog.CompileFallback(h.OrganizationId, member.Role, member.Capabilities), fallback);
         Assert.Equal(2, h.Realtime.Pushes.Count);
     }
 
@@ -139,7 +139,7 @@ public sealed class RoleChangeRefreshCharacterizationTests
         h.Counting.Reset();
 
         EffectivePermissionSet? result = await h.Resolver
-            .RefreshPermissionsIfExpiredAsync(h.OrgId, h.EmptyMember, EffectivePermissionSet.Empty).ConfigureAwait(true);
+            .RefreshPermissionsIfExpiredAsync(h.OrganizationId, h.EmptyMember, EffectivePermissionSet.Empty).ConfigureAwait(true);
 
         Assert.Null(result);
         Assert.Equal(0, h.Counting.TotalCalls);
@@ -150,7 +150,7 @@ public sealed class RoleChangeRefreshCharacterizationTests
     public async Task RefreshPermissionsIfExpired_Expired_Refreshes_AndPropagatesStoreFailure()
     {
         RoleChangeHarness h = await RoleChangeHarness.CreateAsync(liveHolders: 1, withInheritor: false).ConfigureAwait(true);
-        IReadOnlyList<OrganizationRoleDefinition> catalog = await h.Store.ListOrganizationRolesAsync(h.OrgId).ConfigureAwait(true);
+        IReadOnlyList<OrganizationRoleDefinition> catalog = await h.Store.ListOrganizationRolesAsync(h.OrganizationId).ConfigureAwait(true);
         OrganizationRoleDefinition support = catalog.Single(static r => r.Slug == "support");
         EffectivePermissionSet timeBoxed = EffectivePermissionSet.FromAssignedRoles(
             [new MemberAssignedRole(support, s_now.AddHours(1))],
@@ -160,14 +160,14 @@ public sealed class RoleChangeRefreshCharacterizationTests
 
         h.Time.Advance(TimeSpan.FromHours(2));
         EffectivePermissionSet? refreshed = await h.Resolver
-            .RefreshPermissionsIfExpiredAsync(h.OrgId, h.EmptyMember, timeBoxed).ConfigureAwait(true);
+            .RefreshPermissionsIfExpiredAsync(h.OrganizationId, h.EmptyMember, timeBoxed).ConfigureAwait(true);
         Assert.NotNull(refreshed);
         _ = Assert.Single(h.Realtime.Pushes);
 
         h.Counting.FailUpdateSummaryOnCall = h.Counting.UpdateSummaryCalls + 1;
         _ = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
         {
-            _ = await h.Resolver.RefreshPermissionsIfExpiredAsync(h.OrgId, h.EmptyMember, timeBoxed).ConfigureAwait(true);
+            _ = await h.Resolver.RefreshPermissionsIfExpiredAsync(h.OrganizationId, h.EmptyMember, timeBoxed).ConfigureAwait(true);
         }).ConfigureAwait(true);
         _ = Assert.Single(h.Realtime.Pushes);
     }
@@ -356,11 +356,11 @@ internal sealed class RoleChangeHarness
 
     public RequestContext Owner { get; private set; }
 
-    public OrganizationId OrgId { get; private set; }
+    public OrganizationId OrganizationId { get; private set; }
 
-    public OrganizationId OtherOrgId { get; private set; }
+    public OrganizationId OtherOrganizationId { get; private set; }
 
-    public MemberId OtherOrgHolder { get; private set; }
+    public MemberId OtherOrganizationHolder { get; private set; }
 
     public List<MemberId> LiveHolders { get; } = [];
 
@@ -399,8 +399,8 @@ internal sealed class RoleChangeHarness
         OrganizationRbacService rbac = new(counting, store, resolver, realtime, time);
         ServerBootstrapService bootstrap = new(store, store, store, store, time);
 
-        (OrganizationId orgId, MemberId ownerId) = await bootstrap.BootstrapAsync(
-            Bootstrap("rc-org", "owner@rc.vn")).ConfigureAwait(false);
+        (OrganizationId organizationId, MemberId ownerId) = await bootstrap.BootstrapAsync(
+            Bootstrap("rc-organization", "owner@rc.vn")).ConfigureAwait(false);
         (OrganizationId otherId, MemberId otherOwner) = await bootstrap.BootstrapAsync(
             Bootstrap("rc-other", "owner@other.vn")).ConfigureAwait(false);
 
@@ -412,14 +412,14 @@ internal sealed class RoleChangeHarness
             Time = time,
             Resolver = resolver,
             Rbac = rbac,
-            OrgId = orgId,
-            OtherOrgId = otherId,
+            OrganizationId = organizationId,
+            OtherOrganizationId = otherId,
         };
 
-        IReadOnlyList<OrganizationRoleDefinition> roles = await store.ListOrganizationRolesAsync(orgId).ConfigureAwait(false);
+        IReadOnlyList<OrganizationRoleDefinition> roles = await store.ListOrganizationRolesAsync(organizationId).ConfigureAwait(false);
         OrganizationRoleDefinition ownerRole = roles.Single(static r => r.Slug == SystemRoleCatalog.OwnerSlug);
         h.Owner = new RequestContext(
-            orgId,
+            organizationId,
             ownerId,
             DeviceSessionId.NewVersion7(),
             Guid.NewGuid(),
@@ -474,12 +474,12 @@ internal sealed class RoleChangeHarness
             CreatedAt = s_now,
         };
         _ = await store.UpsertOrganizationRoleAsync(otherId, otherSupport, AuditLogEntry.Create(otherId, otherOwner, AuditAction.CustomRoleUpserted, s_now)).ConfigureAwait(false);
-        h.OtherOrgHolder = MemberId.NewVersion7();
+        h.OtherOrganizationHolder = MemberId.NewVersion7();
         await store.CreateProvisionedMemberAsync(
             otherId,
-            NewMember(otherId, h.OtherOrgHolder, "holder@other.vn"),
+            NewMember(otherId, h.OtherOrganizationHolder, "holder@other.vn"),
             [new MemberRoleAssignment(otherSupport.Id, null)],
-            AuditLogEntry.Create(otherId, otherOwner, AuditAction.MemberProvisioned, s_now, targetMemberId: h.OtherOrgHolder)).ConfigureAwait(false);
+            AuditLogEntry.Create(otherId, otherOwner, AuditAction.MemberProvisioned, s_now, targetMemberId: h.OtherOrganizationHolder)).ConfigureAwait(false);
 
         realtime.Pushes.Clear();
         counting.Reset();
@@ -502,7 +502,7 @@ internal sealed class RoleChangeHarness
 
     public async Task<RoleId> RoleIdAsync(string slug)
     {
-        IReadOnlyList<OrganizationRoleDefinition> roles = await this.Store.ListOrganizationRolesAsync(this.OrgId).ConfigureAwait(false);
+        IReadOnlyList<OrganizationRoleDefinition> roles = await this.Store.ListOrganizationRolesAsync(this.OrganizationId).ConfigureAwait(false);
         return roles.Single(r => r.Slug == slug).Id;
     }
 
@@ -510,10 +510,10 @@ internal sealed class RoleChangeHarness
     {
         MemberId id = MemberId.NewVersion7();
         await this.Store.CreateProvisionedMemberAsync(
-            this.OrgId,
-            NewMember(this.OrgId, id, email),
+            this.OrganizationId,
+            NewMember(this.OrganizationId, id, email),
             assignments,
-            AuditLogEntry.Create(this.OrgId, this.Owner.MemberId, AuditAction.MemberProvisioned, s_now, targetMemberId: id)).ConfigureAwait(false);
+            AuditLogEntry.Create(this.OrganizationId, this.Owner.MemberId, AuditAction.MemberProvisioned, s_now, targetMemberId: id)).ConfigureAwait(false);
         return id;
     }
 
@@ -531,15 +531,15 @@ internal sealed class RoleChangeHarness
 
     public async Task<IReadOnlyList<MemberId>> AffectedBySupportAsync()
     {
-        IReadOnlyList<OrganizationRoleDefinition> catalog = await this.Store.ListOrganizationRolesAsync(this.OrgId).ConfigureAwait(false);
+        IReadOnlyList<OrganizationRoleDefinition> catalog = await this.Store.ListOrganizationRolesAsync(this.OrganizationId).ConfigureAwait(false);
         IReadOnlyList<RoleId> ids = RoleHierarchyCompiler.CollectTransitivelyAffectedRoleIds(catalog, "support");
-        return await this.Store.ListMembersByRolesAsync(this.OrgId, ids, s_now).ConfigureAwait(false);
+        return await this.Store.ListMembersByRolesAsync(this.OrganizationId, ids, s_now).ConfigureAwait(false);
     }
 
-    public Task<int> EpochAsync(MemberId id) => this.EpochAsync(this.OrgId, id);
+    public Task<int> EpochAsync(MemberId id) => this.EpochAsync(this.OrganizationId, id);
 
-    public async Task<int> EpochAsync(OrganizationId org, MemberId id)
-        => (await this.Store.GetMemberAsync(org, id).ConfigureAwait(false))!.PermissionEpoch;
+    public async Task<int> EpochAsync(OrganizationId organization, MemberId id)
+        => (await this.Store.GetMemberAsync(organization, id).ConfigureAwait(false))!.PermissionEpoch;
 
     public async Task<Dictionary<MemberId, int>> EpochsAsync(IEnumerable<MemberId> ids)
     {
@@ -561,9 +561,9 @@ internal sealed class RoleChangeHarness
         OwnerPassword = "Owner-Password-123!",
     };
 
-    private static MemberRecord NewMember(OrganizationId org, MemberId id, string email) => new()
+    private static MemberRecord NewMember(OrganizationId organization, MemberId id, string email) => new()
     {
-        OrganizationId = org,
+        OrganizationId = organization,
         Id = id,
         DisplayName = email,
         EmailNormalized = email,
@@ -590,5 +590,5 @@ internal sealed class RoleChangeHarness
         }
     }
 
-    internal readonly record struct Push(OrganizationId Org, MemberId Member, EffectivePermissionSet Set, int Epoch);
+    internal readonly record struct Push(OrganizationId Organization, MemberId Member, EffectivePermissionSet Set, int Epoch);
 }

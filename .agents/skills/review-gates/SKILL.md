@@ -44,8 +44,8 @@ Tests are deterministic: no fixed ports, no sleeps, injected time and ids.
 
 - Every new or changed SQL statement is tenant-scoped (`organization_id`) or has an allowlist entry with a reason. The guard test passes.
 - Every new handler declares its permission (e.g. Nalix `[PacketPermission]`; verify the attribute semantics in Nalix source) **and** the service re-checks membership/role on the specific resource (defense in depth).
-- No API accepts an `OrgId` from the client as authority. Org comes from the authenticated session only.
-- Cross-org and permission tests exist (`testing` Layer 2/3).
+- No API accepts an `OrganizationId` from the client as authority. Organization comes from the authenticated session only.
+- Cross-organization and permission tests exist (`testing` Layer 2/3).
 - An oversee/audited read writes its audit row.
 
 ## Gate 5 — Privacy & data protection

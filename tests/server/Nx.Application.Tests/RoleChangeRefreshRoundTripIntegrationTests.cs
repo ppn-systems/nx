@@ -102,7 +102,7 @@ public sealed class RoleChangeRefreshRoundTripIntegrationTests : IAsyncLifetime
         Assert.Equal(smallTurns, largeTurns);
 
         List<(int Epoch, short Role, int Caps)> afterLarge = await this.RowsAsync(large.Holders).ConfigureAwait(true);
-        List<RoleChangeHarness.Push> largePushes = [.. _realtime.Pushes.Where(p => p.Org == large.Org)];
+        List<RoleChangeHarness.Push> largePushes = [.. _realtime.Pushes.Where(p => p.Organization == large.Organization)];
         Assert.Equal(25, largePushes.Count);
         for (int i = 0; i < large.Holders.Count; i++)
         {
@@ -161,16 +161,16 @@ public sealed class RoleChangeRefreshRoundTripIntegrationTests : IAsyncLifetime
         Scenario b = await this.SeedAsync("rt-rls-b", 1).ConfigureAwait(true);
 
         IReadOnlyList<(MemberId MemberId, MemberAssignedRole Assignment)> own = await _identity.RoleBatch
-            .ListMemberRoleAssignmentsForMembersAsync(a.Org, a.Holders).ConfigureAwait(true);
+            .ListMemberRoleAssignmentsForMembersAsync(a.Organization, a.Holders).ConfigureAwait(true);
         IReadOnlyList<(MemberId MemberId, MemberAssignedRole Assignment)> foreign = await _identity.RoleBatch
-            .ListMemberRoleAssignmentsForMembersAsync(b.Org, a.Holders).ConfigureAwait(true);
+            .ListMemberRoleAssignmentsForMembersAsync(b.Organization, a.Holders).ConfigureAwait(true);
 
         Assert.Equal(3, own.Count);
         Assert.Empty(foreign);
 
         IReadOnlyList<(MemberId MemberId, int PermissionEpoch)> updated = await _identity.RoleBatch
             .UpdateMemberRoleSummariesAndBumpEpochAsync(
-                b.Org,
+                b.Organization,
                 [new MemberRoleSummaryUpdate(a.Holders[0], OrganizationRole.Member, OrganizationCapabilities.None)]).ConfigureAwait(true);
         Assert.Empty(updated);
     }
@@ -190,21 +190,21 @@ public sealed class RoleChangeRefreshRoundTripIntegrationTests : IAsyncLifetime
         // Warm both shapes past the auto-prepare threshold so every statement is already prepared before any measurement.
         for (int i = 0; i < PostgresDataSourceOptions.Default.AutoPrepareMinUsages + 1; i++)
         {
-            _ = await _identity.RoleBatch.UpdateMemberRoleSummariesAndBumpEpochAsync(s.Org, [real]).ConfigureAwait(true);
-            _ = await _identity.RoleBatch.UpdateMemberRoleSummariesAndBumpEpochAsync(s.Org, many).ConfigureAwait(true);
+            _ = await _identity.RoleBatch.UpdateMemberRoleSummariesAndBumpEpochAsync(s.Organization, [real]).ConfigureAwait(true);
+            _ = await _identity.RoleBatch.UpdateMemberRoleSummariesAndBumpEpochAsync(s.Organization, many).ConfigureAwait(true);
         }
 
         int connectionsBefore = _relay.ConnectionsAccepted;
 
         _relay.Reset();
-        _ = await _identity.RoleBatch.UpdateMemberRoleSummariesAndBumpEpochAsync(s.Org, [real]).ConfigureAwait(true);
+        _ = await _identity.RoleBatch.UpdateMemberRoleSummariesAndBumpEpochAsync(s.Organization, [real]).ConfigureAwait(true);
         int oneChunk = _relay.Exchanges;
         int oneChunkTurns = _relay.Turns;
         string oneTrace = _relay.Trace;
 
         _relay.Reset();
         IReadOnlyList<(MemberId MemberId, int PermissionEpoch)> result = await _identity.RoleBatch
-            .UpdateMemberRoleSummariesAndBumpEpochAsync(s.Org, many).ConfigureAwait(true);
+            .UpdateMemberRoleSummariesAndBumpEpochAsync(s.Organization, many).ConfigureAwait(true);
         int twoChunks = _relay.Exchanges;
         int twoChunksTurns = _relay.Turns;
         string twoTrace = _relay.Trace;
@@ -221,11 +221,11 @@ public sealed class RoleChangeRefreshRoundTripIntegrationTests : IAsyncLifetime
 
     private async Task<Scenario> SeedAsync(string prefix, int holders)
     {
-        (OrganizationId org, List<MemberId> members) = await _harness.SeedOrganizationAsync(prefix, holders).ConfigureAwait(false);
-        IReadOnlyList<OrganizationRoleDefinition> roles = await _harness.Identity.Roles.ListOrganizationRolesAsync(org).ConfigureAwait(false);
+        (OrganizationId organization, List<MemberId> members) = await _harness.SeedOrganizationAsync(prefix, holders).ConfigureAwait(false);
+        IReadOnlyList<OrganizationRoleDefinition> roles = await _harness.Identity.Roles.ListOrganizationRolesAsync(organization).ConfigureAwait(false);
         OrganizationRoleDefinition ownerRole = roles.Single(static r => r.Slug == SystemRoleCatalog.OwnerSlug);
         RequestContext owner = new(
-            org,
+            organization,
             members[0],
             DeviceSessionId.NewVersion7(),
             Guid.NewGuid(),
@@ -235,7 +235,7 @@ public sealed class RoleChangeRefreshRoundTripIntegrationTests : IAsyncLifetime
             1,
             1UL,
             System.Threading.CancellationToken.None);
-        Scenario s = new(org, members, owner);
+        Scenario s = new(organization, members, owner);
 
         await this.UpsertAsync(s, "support", [Permissions.ChatMessagePost]).ConfigureAwait(false);
         await this.AssignAsync(s, "support", members).ConfigureAwait(false);
@@ -254,19 +254,19 @@ public sealed class RoleChangeRefreshRoundTripIntegrationTests : IAsyncLifetime
 
     private async Task AssignAsync(Scenario s, string slug, IReadOnlyList<MemberId> members)
     {
-        IReadOnlyList<OrganizationRoleDefinition> roles = await _harness.Identity.Roles.ListOrganizationRolesAsync(s.Org).ConfigureAwait(false);
+        IReadOnlyList<OrganizationRoleDefinition> roles = await _harness.Identity.Roles.ListOrganizationRolesAsync(s.Organization).ConfigureAwait(false);
         RoleId roleId = roles.Single(r => r.Slug == slug).Id;
         for (int i = 0; i < members.Count; i++)
         {
             _ = await _harness.Identity.Roles.SetMemberRolesAsync(
-                s.Org,
+                s.Organization,
                 members[i],
                 [new MemberRoleAssignment(roleId, null)],
                 OrganizationRole.Member,
                 OrganizationCapabilities.None,
                 keepsOwnerRole: true,
                 _harness.Now,
-                AuditLogEntry.Create(s.Org, s.Owner.MemberId, AuditAction.MemberRolesUpdated, _harness.Now, targetMemberId: members[i])).ConfigureAwait(false);
+                AuditLogEntry.Create(s.Organization, s.Owner.MemberId, AuditAction.MemberRolesUpdated, _harness.Now, targetMemberId: members[i])).ConfigureAwait(false);
         }
     }
 
@@ -285,5 +285,5 @@ public sealed class RoleChangeRefreshRoundTripIntegrationTests : IAsyncLifetime
         return rows;
     }
 
-    private sealed record Scenario(OrganizationId Org, List<MemberId> Holders, RequestContext Owner);
+    private sealed record Scenario(OrganizationId Organization, List<MemberId> Holders, RequestContext Owner);
 }

@@ -100,9 +100,9 @@ public sealed class PostgresFixture : IAsyncLifetime
 
     internal async Task<OrganizationId> SeedOrganizationAsync()
     {
-        OrganizationId org = OrganizationId.NewVersion7();
-        await this.ExecAsync($"INSERT INTO organization (id, slug, name, status) VALUES ('{org.Value}', 'zalo-{org.Value:N}', 'Zalo test', 1);").ConfigureAwait(false);
-        return org;
+        OrganizationId organization = OrganizationId.NewVersion7();
+        await this.ExecAsync($"INSERT INTO organization (id, slug, name, status) VALUES ('{organization.Value}', 'zalo-{organization.Value:N}', 'Zalo test', 1);").ConfigureAwait(false);
+        return organization;
     }
 
     internal async Task ExecAsync(string sql)

@@ -8,9 +8,9 @@ launch. Re-check for implementing circulars/amendments.
 
 | Deployment | Controller | Processor | Implication |
 |---|---|---|---|
-| SaaS | Customer org (school/company) | Nx operator | Data Processing Agreement per org; Nx processes only on org instructions |
-| Self-host | Customer org | — | Ship features that let the org comply |
-| Omnichannel contacts (Zalo/FB customers) | Customer org | Nx operator (SaaS) | Org must give notice/legal basis; Nx provides tooling |
+| SaaS | Customer organization (school/company) | Nx operator | Data Processing Agreement per organization; Nx processes only on organization instructions |
+| Self-host | Customer organization | — | Ship features that let the organization comply |
+| Omnichannel contacts (Zalo/FB customers) | Customer organization | Nx operator (SaaS) | Organization must give notice/legal basis; Nx provides tooling |
 
 - Verify: an operator whose core business is personal-data processing services is reported to be
   excluded from the small-enterprise grace (Art. 38) → assume Nx SaaS gets **no** DPIA/DPO exemption.
@@ -19,7 +19,7 @@ launch. Re-check for implementing circulars/amendments.
 
 - Consent must be specific, informed, demonstrable; silence/pre-ticked boxes invalid. Store consent
   records: `(organization_id, subject, purpose, version, granted_at, withdrawn_at, channel)`.
-- Employee/student chat use is typically under the org's legal basis (employment/education); the org
+- Employee/student chat use is typically under the organization's legal basis (employment/education); the organization
   supplies its privacy notice URL (shown on the first sign-in screen, versioned,
   acknowledgement recorded).
 - **Children:** Vietnamese law treats under-16 as children; processing requires parent/guardian
@@ -27,12 +27,12 @@ launch. Re-check for implementing circulars/amendments.
   Decree 13 did; confirm under 356). Schools are a core market → provisioning must support an
   `is_minor` flag + guardian-consent status, and features may be restricted until consent is recorded
   (TBD: which features).
-- Omnichannel: show org-configurable notice to Zalo/FB contacts on first contact (TBD: auto-reply
+- Omnichannel: show organization-configurable notice to Zalo/FB contacts on first contact (TBD: auto-reply
   template) and record it.
 
 ## 3. Data subject rights (tooling Nx must ship)
 
-- Access/export (shipped, prompt 165): an org admin holding `compliance.export` creates an export request for one
+- Access/export (shipped, prompt 165): an organization admin holding `compliance.export` creates an export request for one
   member; a worker builds `member-export-<requestId>.zip` (JSON: manifest, profile without password hash, memberships,
   every authored message including recalled rows in files of at most 5,000, attachment metadata only, audit events about
   the member, privacy acknowledgements, device sessions without token hashes) and stores it as a `DataExport` object.
@@ -69,17 +69,17 @@ launch. Re-check for implementing circulars/amendments.
   (bounded 90-3650 days); ordinary messages and files indefinite; tombstoning history cleared by every member is off unless
   `NX_RETENTION_PURGE_CLEARED_HISTORY=true` (irreversible). Per-organization configuration and the legal-hold setter are not
   shipped yet (`organization.legal_hold` and `room.legal_hold` are honoured by the purge).
-- Retention jobs are org-scoped, batched, idempotent; purge object storage keys too.
-- Legal hold flag per org/room overrides deletion (audited).
+- Retention jobs are organization-scoped, batched, idempotent; purge object storage keys too.
+- Legal hold flag per organization/room overrides deletion (audited).
 
 ## 5. Security incident & breach notification
 
 - Notify the competent authority (MPS / A05) **within 72 h** of discovering an incident likely to
   harm security/order or data subjects' rights (verify form/channel). Processors (Nx SaaS) must
-  notify the controller **promptly** (contract: target ≤ 24 h) so the org can meet 72 h.
+  notify the controller **promptly** (contract: target ≤ 24 h) so the organization can meet 72 h.
 - Engineering prerequisites: centralized security logging (auth failures, token reuse, admin
-  actions, oversee reads, export, mass download), anomaly alerts, ability to scope impact per org
-  (`organization_id` on every log line), contact list of each org's DPO/admin, incident runbook + template.
+  actions, oversee reads, export, mass download), anomaly alerts, ability to scope impact per organization
+  (`organization_id` on every log line), contact list of each organization's DPO/admin, incident runbook + template.
 - Token reuse detection and key-compromise rotation (server identity, push/Facebook/Zalo secrets)
   must be executable within hours.
 
@@ -116,6 +116,6 @@ trading personal data; fixed caps (reported up to VND 3 billion) for other viola
 - [ ] DPA template for SaaS customers; sub-processor list (cloud, R2, FCM, APNs, email).
 - [ ] DPIA dossier + CB-TIA dossier filed (SaaS).
 - [ ] Privacy notice + consent capture + minor/guardian flow.
-- [ ] Export / erasure / retention tooling tested per org.
+- [ ] Export / erasure / retention tooling tested per organization.
 - [ ] Breach runbook with 72 h clock, processor→controller notification path.
 - [ ] Data-location decision recorded (compute, DB, objects, backups).

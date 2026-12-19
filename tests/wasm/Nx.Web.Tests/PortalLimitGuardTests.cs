@@ -18,25 +18,25 @@ namespace Nx.Web.Tests;
 public sealed class PortalLimitGuardTests
 {
     [Fact]
-    public async Task OrgUnitMembers_Over5000_SaveBlocked()
+    public async Task OrganizationUnitMembers_Over5000_SaveBlocked()
     {
-        IOrgUnitSocketClient units = Substitute.For<IOrgUnitSocketClient>();
-        _ = units.SetOrgUnitMembersAsync(Arg.Any<Guid>(), Arg.Any<Guid[]>(), Arg.Any<CancellationToken>())
+        IOrganizationUnitSocketClient units = Substitute.For<IOrganizationUnitSocketClient>();
+        _ = units.SetOrganizationUnitMembersAsync(Arg.Any<Guid>(), Arg.Any<Guid[]>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Ok, 0, 0)));
-        OrgUnitMembersScreen screen = new(Guid.NewGuid(), () => units, () => null, static _ => true);
+        OrganizationUnitMembersScreen screen = new(Guid.NewGuid(), () => units, () => null, static _ => true);
 
-        for (int i = 0; i < SetOrgUnitMembers.MaxMemberIds + 1; i++)
+        for (int i = 0; i < SetOrganizationUnitMembers.MaxMemberIds + 1; i++)
         {
             screen.Add(Guid.NewGuid());
         }
 
-        Assert.Equal(SetOrgUnitMembers.MaxMemberIds, screen.SelectedCount);
+        Assert.Equal(SetOrganizationUnitMembers.MaxMemberIds, screen.SelectedCount);
         Assert.False(screen.CanAddMore);
         Assert.Equal("Units_Error_TooManyMembers", screen.SaveErrorKey);
         Assert.True(screen.CanSave);
 
         Assert.True(await screen.SaveAsync().ConfigureAwait(true));
-        _ = await units.Received(1).SetOrgUnitMembersAsync(Arg.Any<Guid>(), Arg.Is<Guid[]>(ids => ids.Length == SetOrgUnitMembers.MaxMemberIds), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await units.Received(1).SetOrganizationUnitMembersAsync(Arg.Any<Guid>(), Arg.Is<Guid[]>(ids => ids.Length == SetOrganizationUnitMembers.MaxMemberIds), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
@@ -116,9 +116,9 @@ public sealed class PortalLimitGuardTests
     [Fact]
     public void UnitName_MaxLength_EqualsServiceLimit()
     {
-        Assert.Equal(120, OrgUnitMembersScreen.UnitNameMaxLength);
-        Assert.Equal(UpsertOrgUnit.MaxName - WireBounds.TextSlack, OrgUnitMembersScreen.UnitNameMaxLength);
-        Assert.Contains("maxlength=\"@OrgUnitMembersScreen.UnitNameMaxLength\"", File.ReadAllText(PagePath("Pages/Units.razor")), StringComparison.Ordinal);
+        Assert.Equal(120, OrganizationUnitMembersScreen.UnitNameMaxLength);
+        Assert.Equal(UpsertOrganizationUnit.MaxName - WireBounds.TextSlack, OrganizationUnitMembersScreen.UnitNameMaxLength);
+        Assert.Contains("maxlength=\"@OrganizationUnitMembersScreen.UnitNameMaxLength\"", File.ReadAllText(PagePath("Pages/Units.razor")), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -153,7 +153,7 @@ public sealed class PortalLimitGuardTests
         Assert.Equal(256, SignInWithPassword.MaxPassword);
 
         string login = File.ReadAllText(PagePath("Layout/LoginForm.razor"));
-        Assert.Contains("id=\"login-org\" name=\"organization\" type=\"text\" maxlength=\"@Nx.Contracts.Identity.C2S.SignInWithPassword.MaxOrganizationSlug\"", login, StringComparison.Ordinal);
+        Assert.Contains("id=\"login-organization\" name=\"organization\" type=\"text\" maxlength=\"@Nx.Contracts.Identity.C2S.SignInWithPassword.MaxOrganizationSlug\"", login, StringComparison.Ordinal);
         Assert.Contains("id=\"login-email\" name=\"email\" type=\"email\" maxlength=\"@Nx.Contracts.Identity.C2S.SignInWithPassword.MaxEmail\"", login, StringComparison.Ordinal);
         Assert.Contains("id=\"login-password\" name=\"password\" type=\"password\" maxlength=\"@Nx.Contracts.Identity.C2S.SignInWithPassword.MaxPassword\"", login, StringComparison.Ordinal);
     }

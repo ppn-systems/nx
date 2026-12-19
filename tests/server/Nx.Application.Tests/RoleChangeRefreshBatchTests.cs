@@ -24,7 +24,7 @@ public sealed class RoleChangeRefreshBatchTests
     {
         RoleChangeHarness h = await RoleChangeHarness.CreateAsync(holders, withInheritor: false).ConfigureAwait(true);
         Dictionary<MemberId, int> before = await h.EpochsAsync(h.AllMembers).ConfigureAwait(true);
-        int otherBefore = await h.EpochAsync(h.OtherOrgId, h.OtherOrgHolder).ConfigureAwait(true);
+        int otherBefore = await h.EpochAsync(h.OtherOrganizationId, h.OtherOrganizationHolder).ConfigureAwait(true);
         IReadOnlyList<MemberId> expectedOrder = await h.AffectedBySupportAsync().ConfigureAwait(true);
         h.Counting.Reset();
 
@@ -45,7 +45,7 @@ public sealed class RoleChangeRefreshBatchTests
         }
 
         Assert.Equal(before[h.ExpiredHolder], await h.EpochAsync(h.ExpiredHolder).ConfigureAwait(true));
-        Assert.Equal(otherBefore, await h.EpochAsync(h.OtherOrgId, h.OtherOrgHolder).ConfigureAwait(true));
+        Assert.Equal(otherBefore, await h.EpochAsync(h.OtherOrganizationId, h.OtherOrganizationHolder).ConfigureAwait(true));
     }
 
     [Fact]
@@ -96,7 +96,7 @@ public sealed class RoleChangeRefreshBatchTests
         }
 
         Dictionary<MemberId, int> before = await h.EpochsAsync([.. onlyTemp, .. both]).ConfigureAwait(true);
-        IReadOnlyList<MemberId> order = await h.Store.ListMembersByRolesAsync(h.OrgId, [temp], new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero)).ConfigureAwait(true);
+        IReadOnlyList<MemberId> order = await h.Store.ListMembersByRolesAsync(h.OrganizationId, [temp], new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero)).ConfigureAwait(true);
         h.Realtime.Pushes.Clear();
         h.Counting.Reset();
 
@@ -129,7 +129,7 @@ public sealed class RoleChangeRefreshBatchTests
         RoleChangeHarness h = await RoleChangeHarness.CreateAsync(liveHolders: 1, withInheritor: false).ConfigureAwait(true);
         h.Counting.Reset();
 
-        IReadOnlyList<EffectivePermissionSet> result = await h.Resolver.RefreshMembersPermissionsAsync(h.OrgId, []).ConfigureAwait(true);
+        IReadOnlyList<EffectivePermissionSet> result = await h.Resolver.RefreshMembersPermissionsAsync(h.OrganizationId, []).ConfigureAwait(true);
 
         Assert.Empty(result);
         Assert.Equal(0, h.Counting.TotalCalls);
@@ -140,10 +140,10 @@ public sealed class RoleChangeRefreshBatchTests
     public async Task RefreshMembersPermissions_IsIndexAlignedAndScopedToOrganization()
     {
         RoleChangeHarness h = await RoleChangeHarness.CreateAsync(liveHolders: 2, withInheritor: false).ConfigureAwait(true);
-        int otherBefore = await h.EpochAsync(h.OtherOrgId, h.OtherOrgHolder).ConfigureAwait(true);
-        List<MemberId> ids = [h.EmptyMember, h.LiveHolders[0], h.OtherOrgHolder, h.LiveHolders[1]];
+        int otherBefore = await h.EpochAsync(h.OtherOrganizationId, h.OtherOrganizationHolder).ConfigureAwait(true);
+        List<MemberId> ids = [h.EmptyMember, h.LiveHolders[0], h.OtherOrganizationHolder, h.LiveHolders[1]];
 
-        IReadOnlyList<EffectivePermissionSet> sets = await h.Resolver.RefreshMembersPermissionsAsync(h.OrgId, ids).ConfigureAwait(true);
+        IReadOnlyList<EffectivePermissionSet> sets = await h.Resolver.RefreshMembersPermissionsAsync(h.OrganizationId, ids).ConfigureAwait(true);
 
         Assert.Equal(4, sets.Count);
         Assert.Same(EffectivePermissionSet.Empty, sets[0]);
@@ -152,7 +152,7 @@ public sealed class RoleChangeRefreshBatchTests
         Assert.Equal(["support"], [.. sets[3].RoleSlugs]);
 
         // The foreign-organization id matches no row: its epoch is untouched and it is pushed with the default epoch.
-        Assert.Equal(otherBefore, await h.EpochAsync(h.OtherOrgId, h.OtherOrgHolder).ConfigureAwait(true));
-        Assert.Equal(1, h.Realtime.Pushes.Single(p => p.Member == h.OtherOrgHolder).Epoch);
+        Assert.Equal(otherBefore, await h.EpochAsync(h.OtherOrganizationId, h.OtherOrganizationHolder).ConfigureAwait(true));
+        Assert.Equal(1, h.Realtime.Pushes.Single(p => p.Member == h.OtherOrganizationHolder).Epoch);
     }
 }

@@ -58,7 +58,7 @@ internal sealed class MessengerInboundHandler : InboundChannelHandler
             _logger?.MessengerMediaHoldExpired(inbound.Id);
         }
 
-        // The object must exist in this organization as committed OmniMedia; the tenant-scoped lookup also rejects another org's id.
+        // The object must exist in this organization as committed OmniMedia; the tenant-scoped lookup also rejects another organization's id.
         StorageObjectRecord? media = null;
         Guid mediaId = MessengerInboundTranslator.MediaObjectId(payload);
         if (mediaId != Guid.Empty)

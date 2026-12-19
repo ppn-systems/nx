@@ -23,7 +23,7 @@ namespace Nx.UI.Tests;
 public sealed class QuickReplyLibraryViewModelTests
 {
     private static readonly QuickReplyTemplate s_personal = new(Guid.Parse("01930000-0000-7000-8000-00000000a001"), QuickReplyScope.Personal, "/chao", "Chào", "Xin chào", true);
-    private static readonly QuickReplyTemplate s_org = new(Guid.Parse("01930000-0000-7000-8000-00000000a002"), QuickReplyScope.Organization, "/gia", "Giá", "Bảng giá", false);
+    private static readonly QuickReplyTemplate s_organization = new(Guid.Parse("01930000-0000-7000-8000-00000000a002"), QuickReplyScope.Organization, "/gia", "Giá", "Bảng giá", false);
 
     private sealed class Harness
     {
@@ -80,7 +80,7 @@ public sealed class QuickReplyLibraryViewModelTests
     public void Rebuild_FoldsDiacriticsWhenFiltering()
     {
         Harness h = new();
-        h.Seed(s_personal, s_org);
+        h.Seed(s_personal, s_organization);
         h.Vm.QuickReplySearchQuery = "gia";
 
         Assert.Equal(2, h.Vm.QuickReplyEntries.Count);
@@ -93,14 +93,14 @@ public sealed class QuickReplyLibraryViewModelTests
     public void Rebuild_SetsCanModifyFromPermissionsAndScope()
     {
         Harness h = new() { CanManageShared = false };
-        h.Seed(s_personal, s_org);
+        h.Seed(s_personal, s_organization);
 
         Assert.True(h.Vm.QuickReplyEntries.Single(e => e.Template.Id == s_personal.Id).CanModify);
-        Assert.False(h.Vm.QuickReplyEntries.Single(e => e.Template.Id == s_org.Id).CanModify);
+        Assert.False(h.Vm.QuickReplyEntries.Single(e => e.Template.Id == s_organization.Id).CanModify);
 
         h.CanManageShared = true;
         h.Vm.Rebuild(h.Cache);
-        Assert.True(h.Vm.QuickReplyEntries.Single(e => e.Template.Id == s_org.Id).CanModify);
+        Assert.True(h.Vm.QuickReplyEntries.Single(e => e.Template.Id == s_organization.Id).CanModify);
     }
 
     [Fact]
@@ -144,7 +144,7 @@ public sealed class QuickReplyLibraryViewModelTests
         Assert.True(h.Vm.CanSaveQuickReply);
 
         h.CanManageShared = true;
-        h.Seed(s_org);
+        h.Seed(s_organization);
         h.Vm.QuickReplyEntries[0].EditCommand.Execute(null);
         Assert.True(h.Vm.IsEditingExistingQuickReply);
         Assert.True(h.Vm.CanSaveQuickReply);
@@ -167,7 +167,7 @@ public sealed class QuickReplyLibraryViewModelTests
         h.Applied.Clear();
         h.Vm.OpenNewQuickReplyEditorCommand.Execute(null);
         h.Fill(" Gia ", "  Giá  ", " Bảng giá ");
-        IReadOnlyList<QuickReplyTemplate> server = [s_personal, s_org];
+        IReadOnlyList<QuickReplyTemplate> server = [s_personal, s_organization];
         _ = h.Session
             .UpsertQuickReplyAsync(Guid.Empty, QuickReplyScope.Personal, " Gia ", "  Giá  ", " Bảng giá ", Arg.Any<System.Threading.CancellationToken>())
             .Returns((OpStatus.Ok, server));
@@ -210,7 +210,7 @@ public sealed class QuickReplyLibraryViewModelTests
     public void Edit_OrganizationReplyWithoutSharedPermission_IsIgnored()
     {
         Harness h = new() { CanManageShared = false };
-        h.Seed(s_org);
+        h.Seed(s_organization);
 
         h.Vm.QuickReplyEntries[0].EditCommand.Execute(null);
 
@@ -222,15 +222,15 @@ public sealed class QuickReplyLibraryViewModelTests
     public async Task Delete_Success_ApplyOptimisticThenServerList()
     {
         Harness h = new();
-        h.Seed(s_personal, s_org);
+        h.Seed(s_personal, s_organization);
         h.Applied.Clear();
-        IReadOnlyList<QuickReplyTemplate> server = [s_org];
+        IReadOnlyList<QuickReplyTemplate> server = [s_organization];
         _ = h.Session.DeleteQuickReplyAsync(s_personal.Id, Arg.Any<System.Threading.CancellationToken>()).Returns((OpStatus.Ok, server));
 
         await h.Vm.QuickReplyEntries.Single(e => e.Template.Id == s_personal.Id).DeleteCommand.ExecuteAsync(null);
 
         Assert.Equal(2, h.Applied.Count);
-        Assert.Equal([s_org], [.. h.Applied[0]]);
+        Assert.Equal([s_organization], [.. h.Applied[0]]);
         Assert.Same(server, h.Applied[1]);
         Assert.Empty(h.Failures);
     }
@@ -239,7 +239,7 @@ public sealed class QuickReplyLibraryViewModelTests
     public async Task Delete_Failure_RestoresPreviousList()
     {
         Harness h = new();
-        h.Seed(s_personal, s_org);
+        h.Seed(s_personal, s_organization);
         h.Applied.Clear();
         List<QuickReplyTemplate> snapshot = [.. h.Cache];
         _ = h.Session.DeleteQuickReplyAsync(s_personal.Id, Arg.Any<System.Threading.CancellationToken>())

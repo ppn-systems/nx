@@ -25,9 +25,6 @@ public sealed record UserPreferences
     /// <summary>Whether to broadcast online presence status to teammates.</summary>
     public bool ShowOnlineStatus { get; init; } = true;
 
-    /// <summary>Whether to send read receipts when viewing rooms.</summary>
-    public bool SendReadReceipts { get; init; } = true;
-
     /// <summary>Whether to send typing indicators while composing.</summary>
     public bool SendTypingIndicator { get; init; } = true;
 

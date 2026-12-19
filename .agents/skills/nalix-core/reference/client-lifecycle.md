@@ -64,7 +64,7 @@ TransportSession session = new WebSocketSession(t, ws);
 | Authenticating → Ready | Auth succeeded; fire `Sync(since)` |
 | Ready → Reconnecting | `OnDisconnected` without intentional disconnect |
 | Reconnecting → Ready | supervisor resumed/re-handshook, hook re-sent `WireHello` + re-validated auth, `OnReady` raised |
-| any → Rejected | `WireHelloStatus.VersionMismatch`, org/server rejection, or pin failure — stop supervisor (`DisconnectGracefullyAsync`) |
+| any → Rejected | `WireHelloStatus.VersionMismatch`, organization/server rejection, or pin failure — stop supervisor (`DisconnectGracefullyAsync`) |
 | any → SignedOut | Token expired/revoked / refresh failed |
 
 ## Ordered lifecycle

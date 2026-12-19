@@ -9,13 +9,13 @@ Rules for everything that happens to a message after send, plus per-member state
 | Kind | Who can see/join | Membership | Notes |
 | :--- | :--- | :--- | :--- |
 | `dm` | the two members | fixed at creation, immutable | Created lazily on first open; no leave (only hide). Deactivated peer → read-only. |
-| `channel_public` | every active org member can browse and join | self-join/leave | Discoverable in org directory. |
+| `channel_public` | every active organization member can browse and join | self-join/leave | Discoverable in organization directory. |
 | `channel_private` | members only (invisible to others, except overseers) | invite by owner/moderator | |
 | managed channel | any of the above with `managed_source` | synced from directory (class/campus/team) | Users cannot leave; sync job adds/removes; manual adds TBD. |
 
 - Room roles: `owner` (settings, delete/archive, role grants), `moderator` (remove
   others' messages, pin, `@all` in large rooms, invite/kick), `member`.
-- Org roles: `org_admin` (manage members/rooms, never implicitly reads private rooms),
+- Organization roles: `organization_admin` (manage members/rooms, never implicitly reads private rooms),
   `overseer` (read-only audited access; see search-retention-oversee). Reading a private
   room you are not in requires overseer, not admin.
 - Archived room: read-only for everyone; no sends, edits, reactions.
@@ -38,7 +38,7 @@ Rules for everything that happens to a message after send, plus per-member state
 ## Recall (unsend, "thu hồi") and moderator removal
 
 - Author recall within `ChatDomainPolicy.AuthorRecallWindow` (24 h, a constant in v1).
-  Room moderators/owners and org admins holding `chat.message.delete_any` may remove any
+  Room moderators/owners and organization admins holding `chat.message.delete_any` may remove any
   message of a non-Direct room at any time; that path writes an audit row
   (`ChatMessageRemovedByModerator`, ids and `moderator_remove` only, never message text).
   `chat.message.delete_any` is held by the Owner, Administrator and Supervisor system roles only (Owner via the wildcard, the
@@ -95,14 +95,14 @@ Rules for everything that happens to a message after send, plus per-member state
 - Validation on send, all scoped by `organization_id` (fail closed):
   - an unknown or other-organization id fails the whole send with `Invalid` and writes nothing;
   - a disabled member is dropped and the send succeeds;
-  - an org member who is not a member of this room is skipped by the store: no `message_mention`
+  - an organization member who is not a member of this room is skipped by the store: no `message_mention`
     row, no outbox row, no badge, and the id is absent from the echoed `MessageWire.MentionIds`
     (D4, silent drop; a leave race must not fail a send);
   - the sender is never mentioned or notified (a self id is dropped);
   - duplicate ids apply once.
 - `@all` (D2): only in channels (DM => `Invalid`). `RoomAuthorizer.CanMentionAll` needs the
   `chat.mention.all` permission; at `ChatDomainPolicy.LargeChannelMemberThreshold` (500) members
-  or more, only a room Moderator/Owner, or an org Admin/Owner who is a room member, may use it
+  or more, only a room Moderator/Owner, or an organization Admin/Owner who is a room member, may use it
   (else `Forbidden`). The client does not duplicate the threshold or the permission list.
 - `@all` is stored once on the message (`mention_all`), never fanned into per-member
   `message_mention` rows and never bumps `room_member.mention_count`; the per-member `@all`
@@ -130,7 +130,7 @@ Rules for everything that happens to a message after send, plus per-member state
   (client merges only pin, mute, hide and level); timed mutes are evaluated against the clock on the client.
 - Push only when the member has no foreground-active connection (presence ≠ active) or
   per device policy; desktop shows OS notification from the live connection instead.
-- Payload (D6): `{v, kind, org, room, seq, reason}` only, ids and a numeric reason with fixed
+- Payload (D6): `{v, kind, organization, room, seq, reason}` only, ids and a numeric reason with fixed
   localized title/body per reason. Never message text, sender or member names, room names, file
   names. Client fetches and renders locally.
 - Known follow-ups, not built: client-visible `NotifyLevel` (D9), mention re-parse on edit,
@@ -151,7 +151,7 @@ Rules for everything that happens to a message after send, plus per-member state
   others with `seq > last_read_seq`. "Mark unread" from a message = set
   `last_read_seq = seq - 1` (the only allowed regression; explicit packet, TBD v1).
 
-## Typing and presence (ephemeral, in memory on the org's node)
+## Typing and presence (ephemeral, in memory on the organization's node)
 
 - Typing: client sends `Typing{on}` at most every 3 s while composing, `off` on send/clear/
   blur. Server keeps `(room, member) → expires_at` (TTL 6 s), relays to the `r:`
@@ -175,7 +175,7 @@ Rules for everything that happens to a message after send, plus per-member state
 - Upload: client obtains an upload ticket (Nalix request) → uploads bytes directly to
   object storage via presigned PUT → confirms → server verifies object (size, mime sniff,
   hash if provided), generates thumbnails/poster frames asynchronously, sets `ready`.
-- Send binds ready attachments owned by the sender in the same org to the message
+- Send binds ready attachments owned by the sender in the same organization to the message
   (exactly once). Unbound `pending` attachments older than 24 h (TBD) are purged.
 - Download: request per attachment → server checks membership (or audited oversee) for
   `attachment.room_id` → returns presigned GET with short TTL (TBD 5 min) and

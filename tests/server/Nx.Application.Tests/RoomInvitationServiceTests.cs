@@ -23,7 +23,7 @@ namespace Nx.Application.Tests;
 
 public sealed class RoomInvitationServiceTests
 {
-    private static readonly OrganizationId s_org = new(Guid.Parse("01930000-0000-7000-8000-00000000b001"));
+    private static readonly OrganizationId s_organization = new(Guid.Parse("01930000-0000-7000-8000-00000000b001"));
     private static readonly MemberId s_alice = new(Guid.Parse("01930000-0000-7000-8000-00000000b101"));
     private static readonly MemberId s_bob = new(Guid.Parse("01930000-0000-7000-8000-00000000b102"));
     private static readonly MemberId s_carol = new(Guid.Parse("01930000-0000-7000-8000-00000000b103"));
@@ -135,7 +135,7 @@ public sealed class RoomInvitationServiceTests
         Assert.Equal(OpStatus.Ok, await f.Service.SendRoomInvitationAsync(f.Alice, s_roomA, s_bob).ConfigureAwait(true));
 
         RoomInvitationRecord pending = Assert.Single((await f.Service.SyncContactsAsync(f.Bob).ConfigureAwait(true)).RoomInvitations);
-        (OrganizationId OrgId, MemberId MemberId, ContactsChangeKind Kind, Guid SubjectId) evt = Assert.Single(f.Realtime.ContactEvents);
+        (OrganizationId OrganizationId, MemberId MemberId, ContactsChangeKind Kind, Guid SubjectId) evt = Assert.Single(f.Realtime.ContactEvents);
         Assert.Equal(s_bob, evt.MemberId);
         Assert.Equal(ContactsChangeKind.RoomInvitationReceived, evt.Kind);
         Assert.Equal(pending.Id.Value, evt.SubjectId);
@@ -147,13 +147,13 @@ public sealed class RoomInvitationServiceTests
         Fixture f = await Fixture.CreateAsync();
         Assert.Equal(OpStatus.Ok, await f.Service.SendRoomInvitationAsync(f.Alice, s_roomA, s_bob).ConfigureAwait(true));
         RoomInvitationRecord invite = Assert.Single((await f.Service.SyncContactsAsync(f.Bob).ConfigureAwait(true)).RoomInvitations);
-        RoomRecord? room = await f.Chat.GetRoomAsync(s_org, s_roomA).ConfigureAwait(true);
+        RoomRecord? room = await f.Chat.GetRoomAsync(s_organization, s_roomA).ConfigureAwait(true);
         Assert.NotNull(room);
         f.Realtime.ContactEvents.Clear();
 
         Assert.Equal(OpStatus.Ok, await f.Service.RespondRoomInvitationAsync(f.Bob, invite.Id, true).ConfigureAwait(true));
 
-        Assert.NotNull(await f.Chat.GetRoomMemberAsync(s_org, s_roomA, s_bob).ConfigureAwait(true));
+        Assert.NotNull(await f.Chat.GetRoomMemberAsync(s_organization, s_roomA, s_bob).ConfigureAwait(true));
         (MemberId MemberId, RoomId RoomId) join = Assert.Single(f.Realtime.GroupJoins);
         Assert.Equal((s_bob, s_roomA), join);
         (MemberId MemberId, RoomId RoomId, RoomListChangeKind Kind, int MetadataVersion) joined = Assert.Single(f.Realtime.RoomListEvents);
@@ -174,7 +174,7 @@ public sealed class RoomInvitationServiceTests
 
         Assert.Equal(OpStatus.Ok, await f.Service.RespondRoomInvitationAsync(f.Bob, invite.Id, false).ConfigureAwait(true));
 
-        Assert.Null(await f.Chat.GetRoomMemberAsync(s_org, s_roomA, s_bob).ConfigureAwait(true));
+        Assert.Null(await f.Chat.GetRoomMemberAsync(s_organization, s_roomA, s_bob).ConfigureAwait(true));
         Assert.Empty(f.Realtime.GroupJoins);
         Assert.Empty(f.Realtime.RoomListEvents);
         Assert.Equal(2, f.Realtime.ContactEvents.Count);
@@ -220,7 +220,7 @@ public sealed class RoomInvitationServiceTests
 
         Assert.Equal(OpStatus.Ok, await f.Service.RespondRoomInvitationAsync(f.Bob, invite.Id, true).ConfigureAwait(true));
 
-        RoomMemberRecord? membership = await f.Chat.GetRoomMemberAsync(s_org, s_roomNoHistory, s_bob).ConfigureAwait(true);
+        RoomMemberRecord? membership = await f.Chat.GetRoomMemberAsync(s_organization, s_roomNoHistory, s_bob).ConfigureAwait(true);
         Assert.NotNull(membership);
         Assert.Equal(5, membership.ClearedBeforeSeq);
     }
@@ -250,11 +250,11 @@ public sealed class RoomInvitationServiceTests
             InMemoryChatStore chat = new(time);
             RecordingRealtimePublisher realtime = new();
 
-            await SeedAsync(identity, s_org, s_alice, "alice@a.vn", MemberStatus.Active, time).ConfigureAwait(true);
-            await SeedAsync(identity, s_org, s_bob, "bob@a.vn", MemberStatus.Active, time).ConfigureAwait(true);
-            await SeedAsync(identity, s_org, s_carol, "carol@a.vn", MemberStatus.Active, time).ConfigureAwait(true);
-            await SeedAsync(identity, s_org, s_dave, "dave@a.vn", MemberStatus.Active, time).ConfigureAwait(true);
-            await SeedAsync(identity, s_org, s_eve, "eve@a.vn", MemberStatus.Disabled, time).ConfigureAwait(true);
+            await SeedAsync(identity, s_organization, s_alice, "alice@a.vn", MemberStatus.Active, time).ConfigureAwait(true);
+            await SeedAsync(identity, s_organization, s_bob, "bob@a.vn", MemberStatus.Active, time).ConfigureAwait(true);
+            await SeedAsync(identity, s_organization, s_carol, "carol@a.vn", MemberStatus.Active, time).ConfigureAwait(true);
+            await SeedAsync(identity, s_organization, s_dave, "dave@a.vn", MemberStatus.Active, time).ConfigureAwait(true);
+            await SeedAsync(identity, s_organization, s_eve, "eve@a.vn", MemberStatus.Disabled, time).ConfigureAwait(true);
 
             DateTimeOffset now = time.GetUtcNow();
             chat.SeedRoom(Room(s_roomA, RoomKind.PrivateChannel, now), Member(s_roomA, s_alice, RoomMemberRole.Owner, now), Member(s_roomA, s_dave, RoomMemberRole.Member, now));
@@ -263,16 +263,16 @@ public sealed class RoomInvitationServiceTests
             chat.SeedRoom(Room(s_roomArchived, RoomKind.PrivateChannel, now) with { ArchivedAt = now }, Member(s_roomArchived, s_alice, RoomMemberRole.Owner, now));
             chat.SeedRoom(Room(s_roomNoHistory, RoomKind.PrivateChannel, now) with { AllowNewMemberHistory = false, LastSeq = 5 }, Member(s_roomNoHistory, s_alice, RoomMemberRole.Owner, now));
 
-            EffectivePermissionSet perms = Perms(s_org, time.GetUtcNow());
+            EffectivePermissionSet perms = Perms(s_organization, time.GetUtcNow());
             return new Fixture
             {
                 Service = ChatRoomServiceComposer.Create(chat, identity, realtime, time),
                 Realtime = realtime,
-                Alice = Ctx(s_org, s_alice, perms, 1),
-                Bob = Ctx(s_org, s_bob, perms, 2),
-                Carol = Ctx(s_org, s_carol, perms, 3),
-                Eve = Ctx(s_org, s_eve, perms, 4),
-                Dave = Ctx(s_org, s_dave, perms, 5),
+                Alice = Ctx(s_organization, s_alice, perms, 1),
+                Bob = Ctx(s_organization, s_bob, perms, 2),
+                Carol = Ctx(s_organization, s_carol, perms, 3),
+                Eve = Ctx(s_organization, s_eve, perms, 4),
+                Dave = Ctx(s_organization, s_dave, perms, 5),
                 Chat = chat,
             };
         }
@@ -280,7 +280,7 @@ public sealed class RoomInvitationServiceTests
         private static RoomRecord Room(RoomId id, RoomKind kind, DateTimeOffset now)
             => new()
             {
-                OrganizationId = s_org,
+                OrganizationId = s_organization,
                 Id = id,
                 Kind = kind,
                 Name = "room",
@@ -292,22 +292,22 @@ public sealed class RoomInvitationServiceTests
         private static RoomMemberRecord Member(RoomId roomId, MemberId memberId, RoomMemberRole role, DateTimeOffset now)
             => new()
             {
-                OrganizationId = s_org,
+                OrganizationId = s_organization,
                 RoomId = roomId,
                 MemberId = memberId,
                 Role = role,
                 JoinedAt = now,
             };
 
-        private static RequestContext Ctx(OrganizationId org, MemberId member, EffectivePermissionSet perms, ulong key)
-            => new() { OrganizationId = org, MemberId = member, Permissions = perms, ConnectionKey = key };
+        private static RequestContext Ctx(OrganizationId organization, MemberId member, EffectivePermissionSet perms, ulong key)
+            => new() { OrganizationId = organization, MemberId = member, Permissions = perms, ConnectionKey = key };
 
-        private static EffectivePermissionSet Perms(OrganizationId orgId, DateTimeOffset now)
+        private static EffectivePermissionSet Perms(OrganizationId organizationId, DateTimeOffset now)
             => EffectivePermissionSet.FromDefinitions(
             [
                 new OrganizationRoleDefinition
                 {
-                    OrganizationId = orgId,
+                    OrganizationId = organizationId,
                     Id = RoleId.NewVersion7(),
                     Slug = "member",
                     DisplayName = "Member",
@@ -320,12 +320,12 @@ public sealed class RoomInvitationServiceTests
                 },
             ]);
 
-        private static Task SeedAsync(InMemoryIdentityStore store, OrganizationId orgId, MemberId memberId, string email, MemberStatus status, TimeProvider time)
+        private static Task SeedAsync(InMemoryIdentityStore store, OrganizationId organizationId, MemberId memberId, string email, MemberStatus status, TimeProvider time)
             => store.CreateProvisionedMemberAsync(
-                orgId,
+                organizationId,
                 new MemberRecord
                 {
-                    OrganizationId = orgId,
+                    OrganizationId = organizationId,
                     Id = memberId,
                     DisplayName = email,
                     EmailNormalized = email,
@@ -337,7 +337,7 @@ public sealed class RoomInvitationServiceTests
                 [],
                 new AuditLogEntry
                 {
-                    OrganizationId = orgId,
+                    OrganizationId = organizationId,
                     Id = Guid.CreateVersion7(),
                     ActorMemberId = memberId,
                     TargetMemberId = memberId,
@@ -348,7 +348,7 @@ public sealed class RoomInvitationServiceTests
 
     private sealed class RecordingRealtimePublisher : IRealtimePublisher
     {
-        public List<(OrganizationId OrgId, MemberId MemberId, ContactsChangeKind Kind, Guid SubjectId)> ContactEvents { get; } = [];
+        public List<(OrganizationId OrganizationId, MemberId MemberId, ContactsChangeKind Kind, Guid SubjectId)> ContactEvents { get; } = [];
 
         public List<(MemberId MemberId, RoomId RoomId)> GroupJoins { get; } = [];
 

@@ -14,7 +14,7 @@ namespace Nx.Connector.Zalo.Tests;
 
 public sealed class SessionMaterialProtectorTests
 {
-    private static readonly OrganizationId s_org = OrganizationId.NewVersion7();
+    private static readonly OrganizationId s_organization = OrganizationId.NewVersion7();
     private static readonly Guid s_account = Guid.CreateVersion7();
 
     [Fact]
@@ -23,8 +23,8 @@ public sealed class SessionMaterialProtectorTests
         using SessionMaterialProtector protector = new(TestData.NewKey());
         ZaloSessionMaterial material = TestData.Material();
 
-        byte[] blob = protector.Protect(s_org, s_account, material);
-        ZaloSessionMaterial restored = protector.Unprotect(s_org, s_account, blob);
+        byte[] blob = protector.Protect(s_organization, s_account, material);
+        ZaloSessionMaterial restored = protector.Unprotect(s_organization, s_account, blob);
 
         Assert.Equal(material, restored);
         Assert.Equal(1, blob[0]);
@@ -37,7 +37,7 @@ public sealed class SessionMaterialProtectorTests
     {
         using SessionMaterialProtector protector = new(TestData.NewKey());
         ZaloSessionMaterial material = TestData.Material();
-        byte[] blob = protector.Protect(s_org, s_account, material);
+        byte[] blob = protector.Protect(s_organization, s_account, material);
         int bad = 0;
 
         _ = Parallel.For(0, 8, new ParallelOptions { MaxDegreeOfParallelism = 8 }, _ =>
@@ -46,7 +46,7 @@ public sealed class SessionMaterialProtectorTests
             {
                 try
                 {
-                    if (!material.Equals(protector.Unprotect(s_org, s_account, blob)))
+                    if (!material.Equals(protector.Unprotect(s_organization, s_account, blob)))
                     {
                         _ = Interlocked.Increment(ref bad);
                     }
@@ -65,11 +65,11 @@ public sealed class SessionMaterialProtectorTests
     public void ProtectAndUnprotect_AfterDispose_ThrowObjectDisposed()
     {
         SessionMaterialProtector protector = new(TestData.NewKey());
-        byte[] blob = protector.Protect(s_org, s_account, TestData.Material());
+        byte[] blob = protector.Protect(s_organization, s_account, TestData.Material());
         protector.Dispose();
 
-        _ = Assert.Throws<ObjectDisposedException>(() => protector.Protect(s_org, s_account, TestData.Material()));
-        _ = Assert.Throws<ObjectDisposedException>(() => protector.Unprotect(s_org, s_account, blob));
+        _ = Assert.Throws<ObjectDisposedException>(() => protector.Protect(s_organization, s_account, TestData.Material()));
+        _ = Assert.Throws<ObjectDisposedException>(() => protector.Unprotect(s_organization, s_account, blob));
     }
 
     [Fact]
@@ -77,7 +77,7 @@ public sealed class SessionMaterialProtectorTests
     {
         using SessionMaterialProtector protector = new(TestData.NewKey());
 
-        byte[] blob = protector.Protect(s_org, s_account, TestData.Material());
+        byte[] blob = protector.Protect(s_organization, s_account, TestData.Material());
         string haystack = Encoding.Latin1.GetString(blob);
 
         Assert.DoesNotContain(TestData.CookieSentinel, haystack, StringComparison.Ordinal);
@@ -88,13 +88,13 @@ public sealed class SessionMaterialProtectorTests
     public void TamperingWithAnyByte_Fails()
     {
         using SessionMaterialProtector protector = new(TestData.NewKey());
-        byte[] blob = protector.Protect(s_org, s_account, TestData.Material());
+        byte[] blob = protector.Protect(s_organization, s_account, TestData.Material());
 
         for (int i = 0; i < blob.Length; i++)
         {
             byte[] tampered = (byte[])blob.Clone();
             tampered[i] ^= 0x01;
-            _ = Assert.Throws<SessionMaterialUnreadableException>(() => protector.Unprotect(s_org, s_account, tampered));
+            _ = Assert.Throws<SessionMaterialUnreadableException>(() => protector.Unprotect(s_organization, s_account, tampered));
         }
     }
 
@@ -102,10 +102,10 @@ public sealed class SessionMaterialProtectorTests
     public void WrongOrganizationOrAccount_Fails()
     {
         using SessionMaterialProtector protector = new(TestData.NewKey());
-        byte[] blob = protector.Protect(s_org, s_account, TestData.Material());
+        byte[] blob = protector.Protect(s_organization, s_account, TestData.Material());
 
         _ = Assert.Throws<SessionMaterialUnreadableException>(() => protector.Unprotect(OrganizationId.NewVersion7(), s_account, blob));
-        _ = Assert.Throws<SessionMaterialUnreadableException>(() => protector.Unprotect(s_org, Guid.CreateVersion7(), blob));
+        _ = Assert.Throws<SessionMaterialUnreadableException>(() => protector.Unprotect(s_organization, Guid.CreateVersion7(), blob));
     }
 
     [Fact]
@@ -113,9 +113,9 @@ public sealed class SessionMaterialProtectorTests
     {
         using SessionMaterialProtector writer = new(TestData.NewKey());
         using SessionMaterialProtector reader = new(TestData.NewKey());
-        byte[] blob = writer.Protect(s_org, s_account, TestData.Material());
+        byte[] blob = writer.Protect(s_organization, s_account, TestData.Material());
 
-        _ = Assert.Throws<SessionMaterialUnreadableException>(() => reader.Unprotect(s_org, s_account, blob));
+        _ = Assert.Throws<SessionMaterialUnreadableException>(() => reader.Unprotect(s_organization, s_account, blob));
     }
 
     [Fact]
@@ -123,6 +123,6 @@ public sealed class SessionMaterialProtectorTests
     {
         using SessionMaterialProtector protector = new(TestData.NewKey());
 
-        _ = Assert.Throws<SessionMaterialUnreadableException>(() => protector.Unprotect(s_org, s_account, new byte[10]));
+        _ = Assert.Throws<SessionMaterialUnreadableException>(() => protector.Unprotect(s_organization, s_account, new byte[10]));
     }
 }

@@ -34,21 +34,24 @@
 0x103C Nx.Contracts.Identity.C2S.GetPrivacyNoticeStatus | 
 0x103D Nx.Contracts.Identity.S2C.GetPrivacyNoticeStatusReply | 0:Status:OpStatus | 1:CurrentVersion:Int32 | 2:AcknowledgedVersion:Int32 | 3:AcknowledgedAtUnixMs:Int64
 0x103E Nx.Contracts.Identity.C2S.AcknowledgePrivacyNotice | 0:Version:Int32
-0x1040 Nx.Contracts.Identity.C2S.ListOrgUnits | 
-0x1041 Nx.Contracts.Identity.S2C.ListOrgUnitsReply | 0:Status:OpStatus | 1:Units:OrgUnitWire[]
-0x1042 Nx.Contracts.Identity.C2S.UpsertOrgUnit | 0:UnitId:Guid | 1:Kind:OrgUnitKind | 2:Name:String
-0x1043 Nx.Contracts.Identity.S2C.UpsertOrgUnitReply | 0:Status:OpStatus | 1:UnitId:Guid | 2:RoomId:Guid
-0x1044 Nx.Contracts.Identity.C2S.DeleteOrgUnit | 0:UnitId:Guid
-0x1046 Nx.Contracts.Identity.C2S.ListOrgUnitMembers | 0:UnitId:Guid
-0x1047 Nx.Contracts.Identity.S2C.ListOrgUnitMembersReply | 0:Status:OpStatus | 1:MemberIds:Guid[]
-0x1048 Nx.Contracts.Identity.C2S.SetOrgUnitMembers | 0:UnitId:Guid | 1:MemberIds:Guid[]
-0x1049 Nx.Contracts.Identity.S2C.SetOrgUnitMembersReply | 0:Status:OpStatus | 1:Added:Int32 | 2:Removed:Int32
+0x1040 Nx.Contracts.Identity.C2S.ListOrganizationUnits | 
+0x1041 Nx.Contracts.Identity.S2C.ListOrganizationUnitsReply | 0:Status:OpStatus | 1:Units:OrganizationUnitWire[]
+0x1042 Nx.Contracts.Identity.C2S.UpsertOrganizationUnit | 0:UnitId:Guid | 1:Kind:OrganizationUnitKind | 2:Name:String
+0x1043 Nx.Contracts.Identity.S2C.UpsertOrganizationUnitReply | 0:Status:OpStatus | 1:UnitId:Guid | 2:RoomId:Guid
+0x1044 Nx.Contracts.Identity.C2S.DeleteOrganizationUnit | 0:UnitId:Guid
+0x1046 Nx.Contracts.Identity.C2S.ListOrganizationUnitMembers | 0:UnitId:Guid
+0x1047 Nx.Contracts.Identity.S2C.ListOrganizationUnitMembersReply | 0:Status:OpStatus | 1:MemberIds:Guid[]
+0x1048 Nx.Contracts.Identity.C2S.SetOrganizationUnitMembers | 0:UnitId:Guid | 1:MemberIds:Guid[]
+0x1049 Nx.Contracts.Identity.S2C.SetOrganizationUnitMembersReply | 0:Status:OpStatus | 1:Added:Int32 | 2:Removed:Int32
 0x104A Nx.Contracts.Identity.C2S.CreateDataSubjectRequest | 0:Kind:DataSubjectRequestKind | 1:TargetMemberId:Guid | 2:TargetContactId:Guid | 3:Confirmation:String
 0x104B Nx.Contracts.Identity.S2C.CreateDataSubjectRequestReply | 0:Status:OpStatus | 1:RequestId:Guid
 0x104C Nx.Contracts.Identity.C2S.ListDataSubjectRequests | 0:Limit:Int32 | 1:BeforeRequestId:Guid
 0x104D Nx.Contracts.Identity.S2C.ListDataSubjectRequestsReply | 0:Status:OpStatus | 1:Items:DataSubjectRequestWire[]
 0x104E Nx.Contracts.Identity.C2S.GetDataSubjectExportDownload | 0:RequestId:Guid
 0x104F Nx.Contracts.Identity.S2C.GetDataSubjectExportDownloadReply | 0:Status:OpStatus | 1:Url:String | 2:ExpiresAtUnixMs:Int64 | 3:FileName:String
+0x1050 Nx.Contracts.Identity.C2S.GetOrganizationChatSettings | 
+0x1051 Nx.Contracts.Identity.S2C.GetOrganizationChatSettingsReply | 0:Status:OpStatus | 1:ChatReceiptsEnabled:Boolean
+0x1052 Nx.Contracts.Identity.C2S.SetChatReceiptsEnabled | 0:Enabled:Boolean
 0x1200 Nx.Contracts.Identity.S2C.SessionRevokedEvent | 0:DeviceSessionId:Guid | 1:Reason:SessionRevokeReason
 0x1202 Nx.Contracts.Identity.S2C.MemberPermissionsChangedEvent | 0:RoleSlugs:String[] | 1:EffectivePermissions:String[] | 2:PermissionEpoch:Int32
 0x2000 Nx.Contracts.Chat.C2S.OpenDirectRoom | 0:PeerMemberId:Guid

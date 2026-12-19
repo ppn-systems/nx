@@ -74,10 +74,10 @@ public sealed class ServerBootstrapService
         }
 
         DateTimeOffset now = _timeProvider.GetUtcNow();
-        OrganizationRecord? existingOrg = await _organizationStore.GetOrganizationBySlugAsync(slug, ct).ConfigureAwait(false);
+        OrganizationRecord? existingOrganization = await _organizationStore.GetOrganizationBySlugAsync(slug, ct).ConfigureAwait(false);
 
         OrganizationRecord organization;
-        if (existingOrg is null)
+        if (existingOrganization is null)
         {
             organization = new OrganizationRecord
             {
@@ -93,7 +93,7 @@ public sealed class ServerBootstrapService
         }
         else
         {
-            organization = existingOrg;
+            organization = existingOrganization;
         }
 
         IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(organization.Id, now);

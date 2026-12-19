@@ -15,7 +15,6 @@ public sealed class WorkspacePreferencesTests
         WorkspacePreferences prefs = new();
 
         Assert.True(prefs.AutoRestoreDrafts);
-        Assert.True(prefs.SendReadReceipts);
         Assert.True(prefs.SendTypingIndicator);
         Assert.True(prefs.AutoPreloadMediaOnSync);
         Assert.False(prefs.SuggestClipboardLinks);
@@ -25,12 +24,11 @@ public sealed class WorkspacePreferencesTests
     }
 
     [Fact]
-    public void From_CopiesTheEightFlags()
+    public void From_CopiesTheSevenFlags()
     {
         UserPreferences source = new()
         {
             AutoRestoreDrafts = false,
-            SendReadReceipts = false,
             SendTypingIndicator = false,
             AutoPreloadMediaOnSync = false,
             SuggestClipboardLinks = true,
@@ -42,7 +40,6 @@ public sealed class WorkspacePreferencesTests
         WorkspacePreferences prefs = WorkspacePreferences.From(source);
 
         Assert.False(prefs.AutoRestoreDrafts);
-        Assert.False(prefs.SendReadReceipts);
         Assert.False(prefs.SendTypingIndicator);
         Assert.False(prefs.AutoPreloadMediaOnSync);
         Assert.True(prefs.SuggestClipboardLinks);

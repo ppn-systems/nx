@@ -34,5 +34,5 @@ public sealed record ChatRoomSummarySnapshot(
     int DisappearingSeconds = 0,
     Guid PinnedMessageId = default,
     string PinnedMessagePreview = "",
-    OrgUnitKind ManagedUnitKind = OrgUnitKind.None,
+    OrganizationUnitKind ManagedUnitKind = OrganizationUnitKind.None,
     NotifyLevel NotifyLevel = NotifyLevel.Default);

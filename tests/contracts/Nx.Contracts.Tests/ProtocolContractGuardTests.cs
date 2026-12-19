@@ -160,7 +160,7 @@ public sealed class ProtocolContractGuardTests
     [Fact]
     public void SignInWithPasswordReply_RoundTrip_PreservesPrincipalAndHomeNode()
     {
-        Guid orgId = Guid.Parse("01930000-0000-7000-8000-000000000001");
+        Guid organizationId = Guid.Parse("01930000-0000-7000-8000-000000000001");
         Guid memberId = Guid.Parse("01930000-0000-7000-8000-000000000002");
         Guid sessionId = Guid.Parse("01930000-0000-7000-8000-000000000003");
 
@@ -171,7 +171,7 @@ public sealed class ProtocolContractGuardTests
             SessionToken = "nxs_x",
             Principal = new SessionPrincipalWire
             {
-                OrganizationId = orgId,
+                OrganizationId = organizationId,
                 MemberId = memberId,
                 DeviceSessionId = sessionId,
                 DisplayName = "Nguyen Van Dat",
@@ -185,7 +185,7 @@ public sealed class ProtocolContractGuardTests
         Assert.Equal(OpStatus.Ok, copy.Status);
         Assert.Equal(IdentityAuthFailure.None, copy.Failure);
         Assert.Equal("nxs_x", copy.SessionToken);
-        Assert.Equal(orgId, copy.Principal.OrganizationId);
+        Assert.Equal(organizationId, copy.Principal.OrganizationId);
         Assert.Equal(memberId, copy.Principal.MemberId);
         Assert.Equal(sessionId, copy.Principal.DeviceSessionId);
         Assert.Equal("Nguyen Van Dat", copy.Principal.DisplayName);
@@ -228,7 +228,7 @@ public sealed class ProtocolContractGuardTests
     [Fact]
     public void IdentityPackets_RoundTrip_PreservesPayloads()
     {
-        Guid orgId = Guid.Parse("01930000-0000-7000-8000-000000000001");
+        Guid organizationId = Guid.Parse("01930000-0000-7000-8000-000000000001");
         Guid memberId = Guid.Parse("01930000-0000-7000-8000-000000000002");
         Guid sessionId = Guid.Parse("01930000-0000-7000-8000-000000000003");
         Guid deviceId = Guid.Parse("01930000-0000-7000-8000-000000000004");
@@ -245,7 +245,7 @@ public sealed class ProtocolContractGuardTests
             RotatedSessionToken = "nxs_new",
             Principal = new SessionPrincipalWire
             {
-                OrganizationId = orgId,
+                OrganizationId = organizationId,
                 MemberId = memberId,
                 DeviceSessionId = sessionId,
                 DisplayName = "Nguyen Van Dat",
@@ -255,7 +255,7 @@ public sealed class ProtocolContractGuardTests
         };
         using AuthenticateSessionReply authReplyCopy = AuthenticateSessionReply.Deserialize(authReply.Serialize());
         Assert.Equal("nxs_new", authReplyCopy.RotatedSessionToken);
-        Assert.Equal(orgId, authReplyCopy.Principal.OrganizationId);
+        Assert.Equal(organizationId, authReplyCopy.Principal.OrganizationId);
         Assert.Equal(memberId, authReplyCopy.Principal.MemberId);
         Assert.Equal(sessionId, authReplyCopy.Principal.DeviceSessionId);
         Assert.Equal("Nguyen Van Dat", authReplyCopy.Principal.DisplayName);

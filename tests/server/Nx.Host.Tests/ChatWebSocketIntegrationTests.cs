@@ -41,8 +41,8 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
     private Uri _wsUri = new("ws://127.0.0.1:57330/ws/");
     private string _serverPublicKeyHex = string.Empty;
 
-    private OrganizationId _orgA;
-    private OrganizationId _orgB;
+    private OrganizationId _organizationA;
+    private OrganizationId _organizationB;
     private MemberId _aliceId;
     private MemberId _bobId;
     private MemberId _guestAId;
@@ -58,8 +58,8 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
         ushort port = AllocateFreeTcpPort();
         _wsUri = new Uri($"ws://127.0.0.1:{port}/ws/");
 
-        _orgA = OrganizationId.NewVersion7();
-        _orgB = OrganizationId.NewVersion7();
+        _organizationA = OrganizationId.NewVersion7();
+        _organizationB = OrganizationId.NewVersion7();
         _aliceId = MemberId.NewVersion7();
         _bobId = MemberId.NewVersion7();
         _guestAId = MemberId.NewVersion7();
@@ -68,29 +68,29 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
 
         await _identityStore.UpsertOrganizationAsync(new OrganizationRecord
         {
-            Id = _orgA,
+            Id = _organizationA,
             Slug = "chat-a",
-            Name = "Chat Org A",
+            Name = "Chat Organization A",
             Status = OrganizationStatus.Active,
             CreatedAt = now,
         }).ConfigureAwait(false);
 
         await _identityStore.UpsertOrganizationAsync(new OrganizationRecord
         {
-            Id = _orgB,
+            Id = _organizationB,
             Slug = "chat-b",
-            Name = "Chat Org B",
+            Name = "Chat Organization B",
             Status = OrganizationStatus.Active,
             CreatedAt = now,
         }).ConfigureAwait(false);
 
-        await _identityStore.EnsureSystemRolesSeededAsync(_orgA, SystemRoleCatalog.CreateSystemRoles(_orgA, now)).ConfigureAwait(false);
-        await _identityStore.EnsureSystemRolesSeededAsync(_orgB, SystemRoleCatalog.CreateSystemRoles(_orgB, now)).ConfigureAwait(false);
+        await _identityStore.EnsureSystemRolesSeededAsync(_organizationA, SystemRoleCatalog.CreateSystemRoles(_organizationA, now)).ConfigureAwait(false);
+        await _identityStore.EnsureSystemRolesSeededAsync(_organizationB, SystemRoleCatalog.CreateSystemRoles(_organizationB, now)).ConfigureAwait(false);
 
-        await this.SeedMemberAsync(_orgA, _aliceId, "alice@chata.vn", "Alice", OrganizationRole.Member, now).ConfigureAwait(false);
-        await this.SeedMemberAsync(_orgA, _bobId, "bob@chata.vn", "Bob", OrganizationRole.Member, now).ConfigureAwait(false);
-        await this.SeedMemberAsync(_orgA, _guestAId, "guest@chata.vn", "Guest A", OrganizationRole.Guest, now).ConfigureAwait(false);
-        await this.SeedMemberAsync(_orgB, _malloryBId, "mallory@chatb.vn", "Mallory", OrganizationRole.Owner, now).ConfigureAwait(false);
+        await this.SeedMemberAsync(_organizationA, _aliceId, "alice@chata.vn", "Alice", OrganizationRole.Member, now).ConfigureAwait(false);
+        await this.SeedMemberAsync(_organizationA, _bobId, "bob@chata.vn", "Bob", OrganizationRole.Member, now).ConfigureAwait(false);
+        await this.SeedMemberAsync(_organizationA, _guestAId, "guest@chata.vn", "Guest A", OrganizationRole.Guest, now).ConfigureAwait(false);
+        await this.SeedMemberAsync(_organizationB, _malloryBId, "mallory@chatb.vn", "Mallory", OrganizationRole.Owner, now).ConfigureAwait(false);
 
         ConnectionAuthThrottle authThrottle = new();
 
@@ -642,13 +642,13 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
                 .ConfigureAwait(true);
             Assert.True(privateChannel.IsOk);
 
-            // Non-member Bob in same org gets NotFound for private channel.
+            // Non-member Bob in same organization gets NotFound for private channel.
             SendMessageOutcome bobPrivateSend = await bob
                 .SendMessageAsync(privateChannel.RoomId, Guid.CreateVersion7(), "sneak")
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.NotFound, bobPrivateSend.Status);
 
-            // Cross-org Mallory in Org B gets NotFound for Org A rooms and members.
+            // Cross-organization Mallory in Organization B gets NotFound for Organization A rooms and members.
             Assert.Equal(OpStatus.NotFound, (await mallory.OpenDirectRoomAsync(_aliceId.Value).ConfigureAwait(true)).Status);
             Assert.Equal(OpStatus.NotFound, await mallory.JoinPublicChannelAsync(publicChannel.RoomId).ConfigureAwait(true));
             Assert.Equal(OpStatus.NotFound, (await mallory.SyncRoomAsync(publicChannel.RoomId, 0).ConfigureAwait(true)).Status);
@@ -897,7 +897,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
         string subject,
         string email,
         string displayName,
-        string orgSlug,
+        string organizationSlug,
         Guid? deviceId = null)
     {
         _ = subject;
@@ -906,7 +906,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
         Assert.True(hello.IsOk);
 
         SignInWithPasswordOutcome complete = await session.SignInWithPasswordAsync(
-            orgSlug,
+            organizationSlug,
             email,
             "Test-Password-123!",
             deviceId ?? Guid.NewGuid(),
@@ -925,7 +925,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
         });
 
     private async Task SeedMemberAsync(
-        OrganizationId orgId,
+        OrganizationId organizationId,
         MemberId memberId,
         string email,
         string displayName,
@@ -940,7 +940,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             OrganizationRole.Guest => SystemRoleCatalog.GuestSlug,
             _ => SystemRoleCatalog.GuestSlug,
         };
-        IReadOnlyList<OrganizationRoleDefinition> roles = await _identityStore.ListOrganizationRolesAsync(orgId).ConfigureAwait(false);
+        IReadOnlyList<OrganizationRoleDefinition> roles = await _identityStore.ListOrganizationRolesAsync(organizationId).ConfigureAwait(false);
         RoleId roleId = default;
         for (int i = 0; i < roles.Count; i++)
         {
@@ -953,10 +953,10 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
 
         string passwordHash = Pbkdf2.Encoded.Hash("Test-Password-123!");
         await _identityStore.CreateProvisionedMemberAsync(
-            orgId,
+            organizationId,
             new MemberRecord
             {
-                OrganizationId = orgId,
+                OrganizationId = organizationId,
                 Id = memberId,
                 DisplayName = displayName,
                 EmailNormalized = email,
@@ -968,7 +968,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             [new MemberRoleAssignment(roleId, null)],
             new AuditLogEntry
             {
-                OrganizationId = orgId,
+                OrganizationId = organizationId,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = memberId,
                 TargetMemberId = memberId,

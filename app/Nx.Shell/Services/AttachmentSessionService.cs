@@ -1,0 +1,182 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Storage;
+using Nx.Shell.Services.Abstractions;
+using Nx.Socket.Abstractions;
+using Nx.Socket.Chat;
+using Nx.Socket.Omnichannel;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Models;
+using Nx.UI.Core.Text;
+
+namespace Nx.Shell.Services;
+
+/// <summary>Uploads one file and sends it as a chat message, or as an omnichannel reply when the room is a customer conversation.</summary>
+internal sealed class AttachmentSessionService
+{
+    private readonly ISocketSession _socket;
+    private readonly WorkspaceObjectTransferService _objectTransfer;
+    private readonly ChannelRoomStore _channelRooms;
+    private readonly ILocalWorkspaceStore _store;
+    private readonly IWorkspaceSessionState _state;
+    private readonly TimeProvider _time;
+
+    public AttachmentSessionService(
+        ISocketSession socket,
+        WorkspaceObjectTransferService objectTransfer,
+        ChannelRoomStore channelRooms,
+        ILocalWorkspaceStore store,
+        IWorkspaceSessionState state,
+        TimeProvider time)
+    {
+        ArgumentNullException.ThrowIfNull(socket);
+        ArgumentNullException.ThrowIfNull(objectTransfer);
+        ArgumentNullException.ThrowIfNull(channelRooms);
+        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(time);
+        _socket = socket;
+        _objectTransfer = objectTransfer;
+        _channelRooms = channelRooms;
+        _store = store;
+        _state = state;
+        _time = time;
+    }
+
+    public async Task<ChatMessageItem> SendAsync(
+        Guid roomId,
+        Guid clientMessageId,
+        PickedMediaFile file,
+        string captionBody,
+        QuoteReplyPreview? quoteReply,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        if (_channelRooms.TryGet(roomId, out ConversationRoomItem? room))
+        {
+            return await this.SendToCustomerAsync(room, clientMessageId, file, captionBody?.Trim() ?? string.Empty, quoteReply, ct).ConfigureAwait(false);
+        }
+
+        (OpStatus uploadStatus, Guid objectId) = await _objectTransfer
+            .UploadAndCommitAsync(StorageObjectPurpose.ChatAttachment, roomId, file, ct)
+            .ConfigureAwait(false);
+        if (uploadStatus != OpStatus.Ok || objectId == Guid.Empty)
+        {
+            throw new InvalidOperationException("Failed to upload attachment.");
+        }
+
+        string effectiveBody = string.IsNullOrWhiteSpace(captionBody) ? file.FileName : captionBody.Trim();
+        SendMessageOutcome ack = await _socket.SendMessageAsync(
+            roomId,
+            clientMessageId,
+            effectiveBody,
+            quoteReply?.TargetMessageId,
+            mentionIds: null,
+            mentionAll: false,
+            attachmentObjectId: objectId,
+            ct: ct).ConfigureAwait(false);
+        return this.Build(roomId, clientMessageId, effectiveBody, quoteReply, objectId, file, ack.IsOk, ack.MessageId, ack.RoomSeq, ack.CreatedAtUnixMs, isChannel: false);
+    }
+
+    private async Task<ChatMessageItem> SendToCustomerAsync(
+        ConversationRoomItem room,
+        Guid clientMessageId,
+        PickedMediaFile file,
+        string caption,
+        QuoteReplyPreview? quoteReply,
+        CancellationToken ct)
+    {
+        ChannelKind? kind = room.ExternalChannel switch
+        {
+            ExternalChannelKind.ZaloPersonal => ChannelKind.ZaloPersonal,
+            ExternalChannelKind.FacebookMessenger => ChannelKind.FacebookPage,
+            ExternalChannelKind.None => null,
+            _ => null,
+        };
+        ChannelAttachmentRule? rule = kind is null ? null : ChannelAttachmentCapabilities.Find(kind.Value, file.ContentType);
+
+        // Note mode never reaches here: the composer refuses staging in note mode and blocks sending a file staged earlier.
+        // Refused before any upload: the server would return Invalid for each of these, and a rejected upload leaves an orphan object.
+        if (quoteReply is not null || rule is null || file.Data.LongLength > rule.MaxBytes || (caption.Length > 0 && !rule.AllowsCaption) || room.IsExternalSendUnavailable)
+        {
+            return this.Build(room.RoomId, clientMessageId, caption, quoteReply, Guid.Empty, null, false, Guid.Empty, 0, 0, isChannel: true);
+        }
+
+        (OpStatus uploadStatus, Guid objectId) = await _objectTransfer
+            .UploadAndCommitAsync(StorageObjectPurpose.ChatAttachment, Guid.Empty, file, ct)
+            .ConfigureAwait(false);
+        if (uploadStatus != OpStatus.Ok || objectId == Guid.Empty)
+        {
+            throw new InvalidOperationException("Failed to upload attachment.");
+        }
+
+        SendChannelMessageOutcome outcome = await _socket.SendChannelMessageAsync(room.RoomId, clientMessageId, caption, objectId, ct).ConfigureAwait(false);
+        ChatMessageItem sent = this.Build(room.RoomId, clientMessageId, caption, quoteReply, objectId, file, outcome.IsOk, outcome.MessageId, outcome.Seq, outcome.CreatedAtUnixMs, isChannel: true);
+        if (outcome.Status == OpStatus.Unavailable)
+        {
+            await _channelRooms.UpdateAsync(room.RoomId, r => r with { IsExternalSendUnavailable = true }, ct).ConfigureAwait(false);
+            if (_channelRooms.TryGet(room.RoomId, out ConversationRoomItem? updated))
+            {
+                _channelRooms.RaiseRoomChanged(updated);
+            }
+        }
+
+        if (outcome.IsOk)
+        {
+            try
+            {
+                await _store.UpsertMessagesAsync(room.RoomId, [new StoredMessage(sent, 0, 0)], ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // The cache is best-effort; a failed write never fails the send.
+            }
+        }
+
+        return sent;
+    }
+
+    private ChatMessageItem Build(
+        Guid roomId,
+        Guid clientMessageId,
+        string body,
+        QuoteReplyPreview? quoteReply,
+        Guid objectId,
+        PickedMediaFile? file,
+        bool ok,
+        Guid messageId,
+        long seq,
+        long createdAtUnixMs,
+        bool isChannel)
+        => new()
+        {
+            MessageId = messageId == Guid.Empty ? clientMessageId : messageId,
+            RoomId = roomId,
+            RoomSeq = seq,
+            ClientMessageId = clientMessageId,
+            SenderId = _state.Account.MemberId,
+            SenderName = _state.Account.DisplayName,
+            SenderColorIndex = isChannel ? 0 : AvatarPalette.FromId(_state.Account.MemberId),
+            IsMine = true,
+            Body = body,
+            QuoteReply = quoteReply,
+            Attachment = file is null
+                ? null
+                : ChatAttachmentPreview.Create(
+                    objectId,
+                    file.FileName,
+                    file.ContentType,
+                    file.Data.LongLength,
+                    file.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase) ? file.Data : null,
+                    file.ImageWidth,
+                    file.ImageHeight),
+            DeliveryState = ok ? MessageDeliveryState.Sent : MessageDeliveryState.Failed,
+            CreatedAtUtc = createdAtUnixMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(createdAtUnixMs) : _time.GetUtcNow(),
+        };
+}

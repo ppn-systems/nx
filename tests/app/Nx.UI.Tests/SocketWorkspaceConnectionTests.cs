@@ -32,7 +32,7 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
     private const string ServerKey = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90";
     private const string ScopeKey = "0123456789abcdef";
     private static readonly Guid s_member = Guid.Parse("01930000-0000-7000-8000-0000000000b1");
-    private static readonly Guid s_org = Guid.Parse("01930000-0000-7000-8000-000000000001");
+    private static readonly Guid s_organization = Guid.Parse("01930000-0000-7000-8000-000000000001");
     private readonly string? _previousDataHome = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
     private readonly string _dataHome = Path.Combine(Path.GetTempPath(), "nx-restore-" + Guid.NewGuid().ToString("N"));
     private static readonly SessionServer s_server = new(ServerKey, "chat.example.test:443", "wss://chat.example.test/ws/");
@@ -81,7 +81,7 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
                 OpStatus.Ok,
                 IdentityAuthFailure.None,
                 "rotated-token",
-                s_org,
+                s_organization,
                 s_member,
                 Guid.CreateVersion7(),
                 "Tên mới",
@@ -117,7 +117,7 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
         Environment.SetEnvironmentVariable("XDG_DATA_HOME", _dataHome);
         SessionVaultKey key = SessionVaultKey.Create(ServerKey, "acme", s_member);
         InMemorySessionTokenVault vault = new();
-        await vault.WriteAsync(new SessionVaultEntry(key, "127.0.0.1:1", "ws://127.0.0.1:1/ws/", s_org, "Tôi", "me@example.test", "stored-token", 1)).ConfigureAwait(true);
+        await vault.WriteAsync(new SessionVaultEntry(key, "127.0.0.1:1", "ws://127.0.0.1:1/ws/", s_organization, "Tôi", "me@example.test", "stored-token", 1)).ConfigureAwait(true);
         IKnownHostStore hosts = Substitute.For<IKnownHostStore>();
         _ = hosts.GetAsync("127.0.0.1:1", Arg.Any<CancellationToken>())
             .Returns(new KnownHostRecord("127.0.0.1:1", "ws://127.0.0.1:1/ws/", ServerKey.ToUpperInvariant(), DateTimeOffset.UnixEpoch));
@@ -144,8 +144,8 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
         SessionVaultKey key = SessionVaultKey.Create(ServerKey, "acme", s_member);
         SessionVaultKey other = SessionVaultKey.Create(new string('b', 64), "acme", s_member);
         InMemorySessionTokenVault vault = new();
-        await vault.WriteAsync(new SessionVaultEntry(key, "chat.example.test:443", s_server.WebSocketUrl, s_org, "Tôi", "me@example.test", "stored-token", 9)).ConfigureAwait(true);
-        await vault.WriteAsync(new SessionVaultEntry(other, "other.example.test:443", "wss://other.example.test/ws/", s_org, "Tôi", "me@example.test", "other-token", 1)).ConfigureAwait(true);
+        await vault.WriteAsync(new SessionVaultEntry(key, "chat.example.test:443", s_server.WebSocketUrl, s_organization, "Tôi", "me@example.test", "stored-token", 9)).ConfigureAwait(true);
+        await vault.WriteAsync(new SessionVaultEntry(other, "other.example.test:443", "wss://other.example.test/ws/", s_organization, "Tôi", "me@example.test", "other-token", 1)).ConfigureAwait(true);
         IKnownHostStore hosts = Substitute.For<IKnownHostStore>();
         _ = hosts.GetAsync("chat.example.test:443", Arg.Any<CancellationToken>())
             .Returns(pinnedWithOtherKey
@@ -199,7 +199,7 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
                 WebSocketUrl = s_server.WebSocketUrl,
                 ServerPublicKeyHex = ServerKey,
             },
-            OrganizationId = s_org,
+            OrganizationId = s_organization,
             OrganizationName = "acme",
             OrganizationSlug = "acme",
             MemberId = s_member,
@@ -225,7 +225,7 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
                     OpStatus.Ok,
                     IdentityAuthFailure.None,
                     "issued-token",
-                    s_org,
+                    s_organization,
                     s_member,
                     Guid.CreateVersion7(),
                     "Tôi",
@@ -266,7 +266,7 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
         }
 
         public SessionVaultEntry Entry(string token)
-            => new(this.Key, s_server.HostKey, s_server.WebSocketUrl, s_org, "Tôi", "me@example.test", token, 1);
+            => new(this.Key, s_server.HostKey, s_server.WebSocketUrl, s_organization, "Tôi", "me@example.test", token, 1);
 
         public void RaiseRevoked(SessionRevokeReason reason) => _revoked!(reason);
     }

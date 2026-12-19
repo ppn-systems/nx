@@ -11,5 +11,5 @@ namespace Nx.FCM.Payload;
 /// </summary>
 /// <param name="Title">Fixed localized title.</param>
 /// <param name="Body">Fixed localized body chosen by reason.</param>
-/// <param name="Data">Data map with exactly the keys <c>v, kind, org, room, seq, reason</c>.</param>
+/// <param name="Data">Data map with exactly the keys <c>v, kind, organization, room, seq, reason</c>.</param>
 internal sealed record PushMessage(string Title, string Body, IReadOnlyList<KeyValuePair<string, string>> Data);

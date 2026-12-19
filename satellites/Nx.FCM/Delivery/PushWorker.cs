@@ -70,11 +70,11 @@ internal sealed class PushWorker
             [ChannelName],
             (_, payload, _) =>
             {
-                // Payload is "<org-guid>:<id-guid>" (ids only).
+                // Payload is "<organization-guid>:<id-guid>" (ids only).
                 int separator = payload.IndexOf(':', StringComparison.Ordinal);
-                if (separator > 0 && Guid.TryParse(payload.AsSpan(0, separator), out Guid org))
+                if (separator > 0 && Guid.TryParse(payload.AsSpan(0, separator), out Guid organization))
                 {
-                    this.Enqueue(new OrganizationId(org));
+                    this.Enqueue(new OrganizationId(organization));
                 }
 
                 return Task.CompletedTask;
@@ -108,30 +108,30 @@ internal sealed class PushWorker
         }
     }
 
-    internal void Enqueue(OrganizationId org)
+    internal void Enqueue(OrganizationId organization)
     {
         lock (_queuedGate)
         {
-            if (!_queued.Add(org.Value))
+            if (!_queued.Add(organization.Value))
             {
                 return;
             }
         }
 
-        _ = _queue.Writer.TryWrite(org);
+        _ = _queue.Writer.TryWrite(organization);
     }
 
     /// <summary>Processes one batch for the organization; returns <see langword="true"/> when the batch was full (more may be pending).</summary>
-    internal async Task<bool> ProcessOrganizationAsync(OrganizationId org, CancellationToken ct)
+    internal async Task<bool> ProcessOrganizationAsync(OrganizationId organization, CancellationToken ct)
     {
-        _ = await _store.ReleaseStaleClaimsAsync(org, StaleClaimAge, ct).ConfigureAwait(false);
-        int expired = await _store.ExpireStalePushJobsAsync(org, MaxJobAge, ct).ConfigureAwait(false);
+        _ = await _store.ReleaseStaleClaimsAsync(organization, StaleClaimAge, ct).ConfigureAwait(false);
+        int expired = await _store.ExpireStalePushJobsAsync(organization, MaxJobAge, ct).ConfigureAwait(false);
         if (expired > 0)
         {
-            _logger.PushJobsExpired(org.Value, expired);
+            _logger.PushJobsExpired(organization.Value, expired);
         }
 
-        IReadOnlyList<PushJob> jobs = await _store.ClaimPushJobsAsync(org, ClaimBatchSize, ct).ConfigureAwait(false);
+        IReadOnlyList<PushJob> jobs = await _store.ClaimPushJobsAsync(organization, ClaimBatchSize, ct).ConfigureAwait(false);
         if (jobs.Count == 0)
         {
             return false;
@@ -171,25 +171,25 @@ internal sealed class PushWorker
     {
         try
         {
-            await foreach (OrganizationId org in _queue.Reader.ReadAllAsync(ct).ConfigureAwait(false))
+            await foreach (OrganizationId organization in _queue.Reader.ReadAllAsync(ct).ConfigureAwait(false))
             {
                 lock (_queuedGate)
                 {
-                    _ = _queued.Remove(org.Value);
+                    _ = _queued.Remove(organization.Value);
                 }
 
                 try
                 {
-                    bool more = await this.ProcessOrganizationAsync(org, ct).ConfigureAwait(false);
+                    bool more = await this.ProcessOrganizationAsync(organization, ct).ConfigureAwait(false);
                     if (more)
                     {
                         // Tail of the queue: every organization queued meanwhile gets a turn first.
-                        this.Enqueue(org);
+                        this.Enqueue(organization);
                     }
                 }
                 catch (Exception ex) when (ex is not OutOfMemoryException && !(ex is OperationCanceledException && ct.IsCancellationRequested))
                 {
-                    _logger.PushOrganizationFailed(org.Value, ex.GetType().Name);
+                    _logger.PushOrganizationFailed(organization.Value, ex.GetType().Name);
                 }
             }
         }
@@ -219,9 +219,9 @@ internal sealed class PushWorker
     {
         try
         {
-            foreach (OrganizationId org in await _store.ListOrganizationIdsAsync(ct).ConfigureAwait(false))
+            foreach (OrganizationId organization in await _store.ListOrganizationIdsAsync(ct).ConfigureAwait(false))
             {
-                this.Enqueue(org);
+                this.Enqueue(organization);
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)

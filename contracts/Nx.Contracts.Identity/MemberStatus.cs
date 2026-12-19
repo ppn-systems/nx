@@ -8,7 +8,7 @@ namespace Nx.Contracts.Identity;
 /// </summary>
 public enum MemberStatus : byte
 {
-    /// <summary>Account created by an org admin and awaiting first sign-in.</summary>
+    /// <summary>Account created by an organization admin and awaiting first sign-in.</summary>
     Invited = 1,
 
     /// <summary>Member has signed in at least once and may sign in again.</summary>

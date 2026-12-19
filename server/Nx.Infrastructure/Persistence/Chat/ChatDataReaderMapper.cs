@@ -152,7 +152,7 @@ internal static class ChatDataReaderMapper
             DisappearingSeconds = reader.GetInt32(20),
             PinnedMessageId = pinnedMsgGuid is { } pm ? new MessageId(pm) : null,
             PinnedMessagePreview = reader.GetString(22),
-            ManagedUnitKind = OrgUnitRules.KindFromManagedSource(reader.GetString(23)),
+            ManagedUnitKind = OrganizationUnitRules.KindFromManagedSource(reader.GetString(23)),
             NotifyLevel = (NotifyLevel)reader.GetInt16(24),
         };
     }

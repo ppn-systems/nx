@@ -35,7 +35,7 @@ const BUILD_ID = 'smoke-1';
 const OWNER_EMAIL = 'owner@acme.test';
 const OWNER_NAME = 'Chủ Sở Hữu';
 const OWNER_PASSWORD = 'Smoke-Owner-Pass-1!';
-const ORG = 'acme';
+const ORGANIZATION = 'acme';
 const ROLE_SLUG = 'smoke-role';
 
 const cleanups = [];
@@ -270,8 +270,8 @@ async function startHost(pg) {
         DOTNET_CLI_TELEMETRY_OPTOUT: '1',
     };
     const owner = {
-        NX_BOOTSTRAP_ORG_SLUG: ORG,
-        NX_BOOTSTRAP_ORG_NAME: 'Acme',
+        NX_BOOTSTRAP_ORGANIZATION_SLUG: ORGANIZATION,
+        NX_BOOTSTRAP_ORGANIZATION_NAME: 'Acme',
         NX_BOOTSTRAP_OWNER_EMAIL: OWNER_EMAIL,
         NX_BOOTSTRAP_OWNER_NAME: OWNER_NAME,
         NX_BOOTSTRAP_OWNER_PASSWORD: OWNER_PASSWORD,
@@ -415,13 +415,19 @@ async function serve(root) {
 async function signIn(page, base, { remember = true } = {}) {
     await page.goto(`${base}/login`);
     await page.waitForSelector('#login-submit', { timeout: 60000 });
-    if (await page.locator('#login-org').count()) { await page.fill('#login-org', ORG); }
+    if (await page.locator('#login-organization').count()) { await page.fill('#login-organization', ORGANIZATION); }
     await page.fill('#login-email', OWNER_EMAIL);
     await page.fill('#login-password', OWNER_PASSWORD);
     const box = page.locator('#login-remember');
     check(`remember-me is ticked by default (${remember ? 'keep' : 'untick'})`, await box.isChecked());
     if (!remember) { await box.uncheck(); }
     await page.click('#login-submit');
+    // The privacy-notice gate (first sign-in of a member) must be acknowledged before any page loads.
+    const gate = await page.waitForSelector('#pn-accept, td.member-name', { timeout: 60000 }).catch(() => null);
+    if (gate && (await page.locator('#pn-accept').count())) {
+        await page.check('#pn-accept');
+        await page.click('#pn-continue');
+    }
 }
 
 async function main() {
@@ -563,7 +569,7 @@ async function main() {
             psql(pg, 'nx_admin_smoke',
                 "INSERT INTO omni_channel_account (organization_id, id, channel_kind, display_name, external_account_uid, state, state_reason, created_by_member_id) " +
                 "SELECT o.id, gen_random_uuid(), 1, 'Zalo Smoke', 'smoke-uid', 4, 'session_expired', m.id " +
-                `FROM organization o JOIN member m ON m.organization_id = o.id WHERE o.slug = '${ORG}' AND m.email_normalized = '${OWNER_EMAIL}'`);
+                `FROM organization o JOIN member m ON m.organization_id = o.id WHERE o.slug = '${ORGANIZATION}' AND m.email_normalized = '${OWNER_EMAIL}'`);
             await page.reload();
             await page.waitForSelector('tr:has(td.channel-name:has-text("Zalo Smoke"))', { timeout: 60000 });
             const channelRow = page.locator('tr:has(td.channel-name:has-text("Zalo Smoke"))');
@@ -657,6 +663,23 @@ async function main() {
             await page.waitForSelector('#members-table');
             await page.click('tr:has(td.member-name:text-is("Smoke Member")) .act-devices');
             await page.waitForSelector('#sessions-table');
+        }
+
+        // ---- Organization settings (prompt 175): flip the chat privacy switch, reload, flip it back.
+        {
+            await page.click('nav a[href="settings"]');
+            await page.waitForSelector('#settings-chat-receipts');
+            const before = await page.locator('#settings-chat-receipts').isChecked();
+            await page.locator('#settings-chat-receipts').setChecked(!before);
+            await page.waitForSelector('.toast--success', { timeout: 15000 });
+            check('toggling the chat privacy switch shows the success toast', true);
+            await page.reload();
+            await page.waitForSelector('#settings-chat-receipts', { timeout: 60000 });
+            check('the chat privacy switch keeps its new value after reload', (await page.locator('#settings-chat-receipts').isChecked()) === !before);
+            await page.locator('#settings-chat-receipts').setChecked(before);
+            await page.waitForFunction((v) => document.getElementById('settings-chat-receipts').checked === v, before);
+            await page.click('nav a[href="members"]');
+            await page.waitForSelector('#members-table');
         }
 
         // ---- (a) restore on a new page without the sign-in form.
@@ -851,7 +874,7 @@ async function main() {
             const insertAccount = (name, uid, state, reason) => psql(pg, 'nx_admin_smoke',
                 "INSERT INTO omni_channel_account (organization_id, id, channel_kind, display_name, external_account_uid, state, state_reason, created_by_member_id) " +
                 `SELECT o.id, gen_random_uuid(), 1, '${name}', '${uid}', ${state}, '${reason ?? ''}', m.id ` +
-                `FROM organization o JOIN member m ON m.organization_id = o.id WHERE o.slug = '${ORG}' AND m.email_normalized = '${OWNER_EMAIL}'`);
+                `FROM organization o JOIN member m ON m.organization_id = o.id WHERE o.slug = '${ORGANIZATION}' AND m.email_normalized = '${OWNER_EMAIL}'`);
             for (const scheme of ['light', 'dark']) {
                 for (const width of [360, 768, 1280]) {
                     const name = `states-${scheme}-${width}`;

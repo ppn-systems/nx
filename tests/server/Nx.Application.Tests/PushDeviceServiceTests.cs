@@ -26,7 +26,7 @@ namespace Nx.Application.Tests;
 
 public sealed class PushDeviceServiceTests
 {
-    private static readonly OrganizationId s_org = OrganizationId.NewVersion7();
+    private static readonly OrganizationId s_organization = OrganizationId.NewVersion7();
 
     private readonly InMemoryPushDeviceRegistry _registry = new();
     private readonly PushDeviceService _service;
@@ -89,7 +89,7 @@ public sealed class PushDeviceServiceTests
         PushDeviceRecord row = Assert.Single(_registry.Rows);
         Assert.Equal(outcome.DeviceId, row.Id);
         Assert.Equal(member, row.MemberId);
-        Assert.Equal(s_org, row.OrganizationId);
+        Assert.Equal(s_organization, row.OrganizationId);
         Assert.Equal(ctx.DeviceSessionId.Value, row.DeviceSessionId);
         Assert.Null(row.InvalidatedAt);
     }
@@ -104,8 +104,8 @@ public sealed class PushDeviceServiceTests
         RegisterPushDeviceOutcome b = await _service.RegisterAsync(Context(second), Command(PushProvider.Fcm, PushPlatform.Android, "shared-phone"));
 
         Assert.Equal(a.DeviceId, b.DeviceId);
-        Assert.Empty(_registry.Active(s_org, first));
-        _ = Assert.Single(_registry.Active(s_org, second));
+        Assert.Empty(_registry.Active(s_organization, first));
+        _ = Assert.Single(_registry.Active(s_organization, second));
         _ = Assert.Single(_registry.Rows);
     }
 
@@ -121,13 +121,13 @@ public sealed class PushDeviceServiceTests
             oldest = i == 0 ? o.DeviceId : oldest;
         }
 
-        Assert.Equal(20, _registry.Active(s_org, member).Count);
+        Assert.Equal(20, _registry.Active(s_organization, member).Count);
 
         RegisterPushDeviceOutcome newest = await _service.RegisterAsync(ctx, Command(PushProvider.Fcm, PushPlatform.Android, "tok-20"));
 
-        Assert.Equal(20, _registry.Active(s_org, member).Count);
-        Assert.DoesNotContain(_registry.Active(s_org, member), r => r.Id == oldest);
-        Assert.Contains(_registry.Active(s_org, member), r => r.Id == newest.DeviceId);
+        Assert.Equal(20, _registry.Active(s_organization, member).Count);
+        Assert.DoesNotContain(_registry.Active(s_organization, member), r => r.Id == oldest);
+        Assert.Contains(_registry.Active(s_organization, member), r => r.Id == newest.DeviceId);
         _ = Assert.NotNull(Assert.Single(_registry.Rows, r => r.Id == oldest).InvalidatedAt);
     }
 
@@ -141,10 +141,10 @@ public sealed class PushDeviceServiceTests
         Assert.Equal(OpStatus.Ok, await _service.UnregisterAsync(Context(stranger), reg.DeviceId));
         Assert.Equal(OpStatus.Ok, await _service.UnregisterAsync(Context(owner), Guid.NewGuid()));
         Assert.Equal(OpStatus.Ok, await _service.UnregisterAsync(Context(owner), Guid.Empty));
-        _ = Assert.Single(_registry.Active(s_org, owner));
+        _ = Assert.Single(_registry.Active(s_organization, owner));
 
         Assert.Equal(OpStatus.Ok, await _service.UnregisterAsync(Context(owner), reg.DeviceId));
-        Assert.Empty(_registry.Active(s_org, owner));
+        Assert.Empty(_registry.Active(s_organization, owner));
         _ = Assert.NotNull(Assert.Single(_registry.Rows).InvalidatedAt);
     }
 
@@ -169,8 +169,8 @@ public sealed class PushDeviceServiceTests
 
         _ = await new ServerBootstrapService(store, store, store, store, time).BootstrapAsync(new BootstrapOrganizationCommand
         {
-            OrganizationSlug = "push-org",
-            OrganizationName = "Push Org",
+            OrganizationSlug = "push-organization",
+            OrganizationName = "Push Organization",
             OwnerEmail = "owner@push.vn",
             OwnerDisplayName = "Owner",
             OwnerPassword = "Test-Password-123!",
@@ -224,8 +224,8 @@ public sealed class PushDeviceServiceTests
             pushDevices: _registry);
         _ = await new ServerBootstrapService(store, store, store, store, time).BootstrapAsync(new BootstrapOrganizationCommand
         {
-            OrganizationSlug = "push-org",
-            OrganizationName = "Push Org",
+            OrganizationSlug = "push-organization",
+            OrganizationName = "Push Organization",
             OwnerEmail = "owner@push.vn",
             OwnerDisplayName = "Owner",
             OwnerPassword = "Test-Password-123!",
@@ -264,7 +264,7 @@ public sealed class PushDeviceServiceTests
         => identity.SignInWithPasswordAsync(new SignInWithPasswordCommand
         {
             ConnectionKey = connection,
-            OrganizationSlug = "push-org",
+            OrganizationSlug = "push-organization",
             Email = "owner@push.vn",
             Password = "Test-Password-123!",
             DeviceId = Guid.NewGuid(),
@@ -280,7 +280,7 @@ public sealed class PushDeviceServiceTests
     };
 
     private static RequestContext Context(MemberId member) => new(
-        s_org,
+        s_organization,
         member,
         DeviceSessionId.NewVersion7(),
         Guid.NewGuid(),

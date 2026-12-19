@@ -48,7 +48,7 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
     private Uri _wsUri = new("ws://127.0.0.1:57310/ws/");
     private string _serverPublicKeyHex = string.Empty;
 
-    private OrganizationId _orgId;
+    private OrganizationId _organizationId;
     private MemberId _memberId;
     private MemberId _guestId;
     private MemberId _adminId;
@@ -61,7 +61,7 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
         ushort port = AllocateFreeTcpPort();
         _wsUri = new Uri($"ws://127.0.0.1:{port}/ws/");
 
-        _orgId = OrganizationId.NewVersion7();
+        _organizationId = OrganizationId.NewVersion7();
         _memberId = MemberId.NewVersion7();
         _guestId = MemberId.NewVersion7();
         _adminId = MemberId.NewVersion7();
@@ -69,16 +69,16 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
 
         await _store.UpsertOrganizationAsync(new OrganizationRecord
         {
-            Id = _orgId,
-            Slug = "ws-org",
-            Name = "WS Org",
+            Id = _organizationId,
+            Slug = "ws-organization",
+            Name = "WS Organization",
             Status = OrganizationStatus.Active,
             CreatedAt = now,
         }).ConfigureAwait(false);
 
         await _store.EnsureSystemRolesSeededAsync(
-            _orgId,
-            SystemRoleCatalog.CreateSystemRoles(_orgId, now)).ConfigureAwait(false);
+            _organizationId,
+            SystemRoleCatalog.CreateSystemRoles(_organizationId, now)).ConfigureAwait(false);
 
         await this.SeedMemberAsync(_memberId, "member@ws.vn", "Member", OrganizationRole.Member, now).ConfigureAwait(false);
         await this.SeedMemberAsync(_guestId, "guest@ws.vn", "Guest", OrganizationRole.Guest, now).ConfigureAwait(false);
@@ -166,7 +166,7 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
             }).ConfigureAwait(true);
 
             SignInWithPasswordOutcome complete = await session1.SignInWithPasswordAsync(
-                "ws-org",
+                "ws-organization",
                 "member@ws.vn",
                 "Test-Password-123!",
                 deviceId,
@@ -174,7 +174,7 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
 
             Assert.Equal(OpStatus.Ok, complete.Status);
             Assert.True(session1.IsAuthenticated);
-            Assert.Equal(_orgId.Value, complete.OrganizationId);
+            Assert.Equal(_organizationId.Value, complete.OrganizationId);
             Assert.Equal(_memberId.Value, complete.MemberId);
             sessionToken = complete.SessionToken;
         }
@@ -234,7 +234,7 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
         {
             Assert.True((await target.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
             SignInWithPasswordOutcome targetComplete = await target.SignInWithPasswordAsync(
-                "ws-org",
+                "ws-organization",
                 "member@ws.vn",
                 "Test-Password-123!",
                 Guid.NewGuid(),
@@ -246,7 +246,7 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
 
             Assert.True((await admin.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
             SignInWithPasswordOutcome adminComplete = await admin.SignInWithPasswordAsync(
-                "ws-org",
+                "ws-organization",
                 "admin@ws.vn",
                 "Test-Password-123!",
                 Guid.NewGuid(),
@@ -281,7 +281,7 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
             Guid deviceId = Guid.CreateVersion7();
             Assert.True((await target.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
             SignInWithPasswordOutcome targetComplete = await target.SignInWithPasswordAsync(
-                "ws-org",
+                "ws-organization",
                 "member@ws.vn",
                 "Test-Password-123!",
                 deviceId,
@@ -305,7 +305,7 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
 
             Assert.True((await admin.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
             SignInWithPasswordOutcome adminComplete = await admin.SignInWithPasswordAsync(
-                "ws-org",
+                "ws-organization",
                 "admin@ws.vn",
                 "Test-Password-123!",
                 Guid.CreateVersion7(),
@@ -351,7 +351,7 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
             OrganizationRole.Guest => SystemRoleCatalog.GuestSlug,
             _ => SystemRoleCatalog.GuestSlug,
         };
-        IReadOnlyList<OrganizationRoleDefinition> roles = await _store.ListOrganizationRolesAsync(_orgId).ConfigureAwait(false);
+        IReadOnlyList<OrganizationRoleDefinition> roles = await _store.ListOrganizationRolesAsync(_organizationId).ConfigureAwait(false);
         RoleId roleId = default;
         for (int i = 0; i < roles.Count; i++)
         {
@@ -364,10 +364,10 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
 
         string passwordHash = Pbkdf2.Encoded.Hash("Test-Password-123!");
         await _store.CreateProvisionedMemberAsync(
-            _orgId,
+            _organizationId,
             new MemberRecord
             {
-                OrganizationId = _orgId,
+                OrganizationId = _organizationId,
                 Id = memberId,
                 DisplayName = displayName,
                 EmailNormalized = email,
@@ -379,7 +379,7 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
             [new MemberRoleAssignment(roleId, null)],
             new AuditLogEntry
             {
-                OrganizationId = _orgId,
+                OrganizationId = _organizationId,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = memberId,
                 TargetMemberId = memberId,

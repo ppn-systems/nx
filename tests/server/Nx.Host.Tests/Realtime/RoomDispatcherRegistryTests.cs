@@ -16,7 +16,7 @@ public sealed class RoomDispatcherRegistryTests
 {
     private static readonly TimeSpan s_bound = TimeSpan.FromSeconds(10);
 
-    private static readonly OrganizationId s_org = RealtimeIds.NewOrg();
+    private static readonly OrganizationId s_organization = RealtimeIds.NewOrganization();
     private static readonly RoomId s_room = RoomId.NewVersion7();
 
     [Fact]
@@ -25,11 +25,11 @@ public sealed class RoomDispatcherRegistryTests
         using Fixture f = new();
         RoomDispatcherRegistry registry = f.NewRegistry();
 
-        Task first = registry.EnqueueAsync(s_org, RealtimeHelpers.Message(s_org, s_room, 1), RoomTimelineEventKind.MessageCreated, null, CancellationToken.None);
+        Task first = registry.EnqueueAsync(s_organization, RealtimeHelpers.Message(s_organization, s_room, 1), RoomTimelineEventKind.MessageCreated, null, CancellationToken.None);
         await f.Entered.Task.WaitAsync(s_bound);
         Assert.Equal(1, registry.ActiveCount);
 
-        Task second = registry.EnqueueAsync(s_org, RealtimeHelpers.Message(s_org, s_room, 2), RoomTimelineEventKind.MessageCreated, null, CancellationToken.None);
+        Task second = registry.EnqueueAsync(s_organization, RealtimeHelpers.Message(s_organization, s_room, 2), RoomTimelineEventKind.MessageCreated, null, CancellationToken.None);
 
         Assert.False(second.IsCanceled);
         Assert.False(first.IsCompleted);
@@ -48,9 +48,9 @@ public sealed class RoomDispatcherRegistryTests
         using Fixture f = new();
         RoomDispatcherRegistry registry = f.NewRegistry();
 
-        Task first = registry.EnqueueAsync(s_org, RealtimeHelpers.Message(s_org, s_room, 1), RoomTimelineEventKind.MessageCreated, null, CancellationToken.None);
+        Task first = registry.EnqueueAsync(s_organization, RealtimeHelpers.Message(s_organization, s_room, 1), RoomTimelineEventKind.MessageCreated, null, CancellationToken.None);
         await f.Entered.Task.WaitAsync(s_bound);
-        Task second = registry.EnqueueAsync(s_org, RealtimeHelpers.Message(s_org, s_room, 2), RoomTimelineEventKind.MessageCreated, null, CancellationToken.None);
+        Task second = registry.EnqueueAsync(s_organization, RealtimeHelpers.Message(s_organization, s_room, 2), RoomTimelineEventKind.MessageCreated, null, CancellationToken.None);
 
         f.Hold.Set();
         await first.WaitAsync(s_bound);

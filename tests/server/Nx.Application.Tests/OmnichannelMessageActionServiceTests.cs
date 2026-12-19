@@ -23,7 +23,7 @@ namespace Nx.Application.Tests;
 /// <summary>Quote, recall, reaction, typing and seen rules of <see cref="OmnichannelService"/>.</summary>
 public sealed class OmnichannelMessageActionServiceTests
 {
-    private static readonly OrganizationId s_org = new(Guid.Parse("01930000-0000-7000-8000-00000000e001"));
+    private static readonly OrganizationId s_organization = new(Guid.Parse("01930000-0000-7000-8000-00000000e001"));
     private static readonly MemberId s_agent = new(Guid.Parse("01930000-0000-7000-8000-00000000e101"));
     private static readonly MemberId s_otherAgent = new(Guid.Parse("01930000-0000-7000-8000-00000000e102"));
     private static readonly MemberId s_supervisor = new(Guid.Parse("01930000-0000-7000-8000-00000000e103"));
@@ -200,7 +200,7 @@ public sealed class OmnichannelMessageActionServiceTests
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, result.Status);
-        ChannelMessageRecord stored = (await _store.GetMessageAsync(s_org, result.MessageId).ConfigureAwait(true))!;
+        ChannelMessageRecord stored = (await _store.GetMessageAsync(s_organization, result.MessageId).ConfigureAwait(true))!;
         Assert.Equal(inbound.Id, stored.QuotedMessageId);
         _ = Assert.Single(_store.OutboundJobs);
     }
@@ -289,14 +289,14 @@ public sealed class OmnichannelMessageActionServiceTests
     private static RequestContext Ctx(MemberId member, params string[] permissions)
         => new()
         {
-            OrganizationId = s_org,
+            OrganizationId = s_organization,
             MemberId = member,
             ConnectionKey = 1,
             Permissions = EffectivePermissionSet.FromDefinitions(
             [
                 new OrganizationRoleDefinition
                 {
-                    OrganizationId = s_org,
+                    OrganizationId = s_organization,
                     Id = RoleId.NewVersion7(),
                     Slug = "test",
                     DisplayName = "Test",
@@ -321,7 +321,7 @@ public sealed class OmnichannelMessageActionServiceTests
         string id = Guid.NewGuid().ToString("N");
         return new ChannelMessageRecord
         {
-            OrganizationId = s_org,
+            OrganizationId = s_organization,
             ConversationId = s_conversationId,
             Id = Guid.CreateVersion7(),
             Direction = direction,
@@ -338,7 +338,7 @@ public sealed class OmnichannelMessageActionServiceTests
     private ChannelAccountRecord Account()
         => new()
         {
-            OrganizationId = s_org,
+            OrganizationId = s_organization,
             Id = s_accountId,
             Kind = ChannelKind.ZaloPersonal,
             DisplayName = "Shop",
@@ -370,7 +370,7 @@ public sealed class OmnichannelMessageActionServiceTests
     private ConversationRecord Conversation(Guid id, System.Collections.Generic.IReadOnlyList<Guid> assignees)
         => new()
         {
-            OrganizationId = s_org,
+            OrganizationId = s_organization,
             Id = id,
             ChannelAccountId = s_accountId,
             ContactId = Guid.CreateVersion7(),
@@ -383,10 +383,10 @@ public sealed class OmnichannelMessageActionServiceTests
 
     private Task SeedMemberAsync(MemberId member)
         => _identity.CreateProvisionedMemberAsync(
-            s_org,
+            s_organization,
             new MemberRecord
             {
-                OrganizationId = s_org,
+                OrganizationId = s_organization,
                 Id = member,
                 DisplayName = "Member",
                 EmailNormalized = $"{member.Value:N}@example.test",
@@ -398,7 +398,7 @@ public sealed class OmnichannelMessageActionServiceTests
             [],
             new AuditLogEntry
             {
-                OrganizationId = s_org,
+                OrganizationId = s_organization,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = member,
                 TargetMemberId = member,

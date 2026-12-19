@@ -25,7 +25,7 @@ public sealed class MessengerMediaRehosterTests
 {
     private const string Url = "https://scontent.xx.fbcdn.net/v/secret-path/a.jpg?sig=SECRET-SIG";
 
-    private readonly OrganizationId _org = OrganizationId.NewVersion7();
+    private readonly OrganizationId _organization = OrganizationId.NewVersion7();
     private readonly IMediaObjectStore _media = Substitute.For<IMediaObjectStore>();
     private readonly FakeBlobStore _blobs = new();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
@@ -39,13 +39,13 @@ public sealed class MessengerMediaRehosterTests
             logger ?? NullLogger.Instance);
 
     [Fact]
-    public async Task Rehost_Image_WritesOrgScopedKey_AndCommittedOmniMediaObject()
+    public async Task Rehost_Image_WritesOrganizationScopedKey_AndCommittedOmniMediaObject()
     {
         StorageObjectRecord? stored = null;
-        await _media.InsertOmniMediaObjectAsync(_org, Arg.Do<StorageObjectRecord>(r => stored = r), Arg.Any<System.Threading.CancellationToken>()).ConfigureAwait(true);
+        await _media.InsertOmniMediaObjectAsync(_organization, Arg.Do<StorageObjectRecord>(r => stored = r), Arg.Any<System.Threading.CancellationToken>()).ConfigureAwait(true);
         ScriptedHandler handler = new ScriptedHandler().Route(Url, () => MediaBytes.Ok(MediaBytes.Jpeg));
 
-        MessengerRehostResult result = await this.Rehoster(handler).RehostAsync(_org, "image", Url, default).ConfigureAwait(true);
+        MessengerRehostResult result = await this.Rehoster(handler).RehostAsync(_organization, "image", Url, default).ConfigureAwait(true);
 
         Assert.True(result.IsSuccess);
         Assert.NotNull(stored);
@@ -53,8 +53,8 @@ public sealed class MessengerMediaRehosterTests
         Assert.Equal(StorageObjectStatus.Committed, stored.Status);
         Assert.Equal(default, stored.UploaderId);
         Assert.Equal("image/jpeg", stored.ContentType);
-        Assert.Equal(StorageDomainPolicy.BuildObjectKey(_org, StorageObjectPurpose.OmniMedia, stored.Id), stored.ObjectKey);
-        Assert.StartsWith($"{_org.Value:N}/", stored.ObjectKey, StringComparison.Ordinal);
+        Assert.Equal(StorageDomainPolicy.BuildObjectKey(_organization, StorageObjectPurpose.OmniMedia, stored.Id), stored.ObjectKey);
+        Assert.StartsWith($"{_organization.Value:N}/", stored.ObjectKey, StringComparison.Ordinal);
         Assert.Equal(_time.GetUtcNow(), stored.CommittedAt);
         Assert.Equal(stored.ObjectKey, Assert.Single(_blobs.Objects).Key);
         Assert.Equal(stored.Id.Value, result.Attachment!.ObjectId);
@@ -67,7 +67,7 @@ public sealed class MessengerMediaRehosterTests
     {
         ScriptedHandler handler = new ScriptedHandler().Route(Url, () => MediaBytes.Ok(MediaBytes.Html));
 
-        MessengerRehostResult result = await this.Rehoster(handler).RehostAsync(_org, "image", Url, default).ConfigureAwait(true);
+        MessengerRehostResult result = await this.Rehoster(handler).RehostAsync(_organization, "image", Url, default).ConfigureAwait(true);
 
         Assert.False(result.IsSuccess);
         Assert.Equal(MediaDownloadFailure.TypeMismatch, result.Failure);
@@ -80,10 +80,10 @@ public sealed class MessengerMediaRehosterTests
     public async Task Rehost_FileType_StoresOctetStream_NotInline()
     {
         StorageObjectRecord? stored = null;
-        await _media.InsertOmniMediaObjectAsync(_org, Arg.Do<StorageObjectRecord>(r => stored = r), Arg.Any<System.Threading.CancellationToken>()).ConfigureAwait(true);
+        await _media.InsertOmniMediaObjectAsync(_organization, Arg.Do<StorageObjectRecord>(r => stored = r), Arg.Any<System.Threading.CancellationToken>()).ConfigureAwait(true);
         ScriptedHandler handler = new ScriptedHandler().Route(Url, () => MediaBytes.Ok([1, 2, 3, 4, 5]));
 
-        MessengerRehostResult result = await this.Rehoster(handler).RehostAsync(_org, "file", Url, default).ConfigureAwait(true);
+        MessengerRehostResult result = await this.Rehoster(handler).RehostAsync(_organization, "file", Url, default).ConfigureAwait(true);
 
         Assert.True(result.IsSuccess);
         Assert.Equal("application/octet-stream", stored!.ContentType);
@@ -96,7 +96,7 @@ public sealed class MessengerMediaRehosterTests
     {
         ScriptedHandler handler = new ScriptedHandler().Route(Url, () => MediaBytes.Ok(MediaBytes.Mp4));
 
-        MessengerRehostResult result = await this.Rehoster(handler).RehostAsync(_org, "audio", Url, default).ConfigureAwait(true);
+        MessengerRehostResult result = await this.Rehoster(handler).RehostAsync(_organization, "audio", Url, default).ConfigureAwait(true);
 
         Assert.True(result.IsSuccess);
         Assert.Equal("video/mp4", result.Attachment!.ContentType);
@@ -109,7 +109,7 @@ public sealed class MessengerMediaRehosterTests
         new byte[] { 0xFF, 0xF1, 0x50, 0x80, 0x00, 0x1F, 0xFC }.CopyTo(aac, 0);
         ScriptedHandler handler = new ScriptedHandler().Route(Url, () => MediaBytes.Ok(aac));
 
-        MessengerRehostResult result = await this.Rehoster(handler).RehostAsync(_org, "audio", Url, default).ConfigureAwait(true);
+        MessengerRehostResult result = await this.Rehoster(handler).RehostAsync(_organization, "audio", Url, default).ConfigureAwait(true);
 
         Assert.True(result.IsSuccess);
         Assert.Equal("audio/aac", result.Attachment!.ContentType);
@@ -125,7 +125,7 @@ public sealed class MessengerMediaRehosterTests
     {
         ScriptedHandler handler = new ScriptedHandler().Route(Url, () => MediaBytes.Ok(MediaBytes.Jpeg));
 
-        MessengerRehostResult result = await this.Rehoster(handler).RehostAsync(_org, type, Url, default).ConfigureAwait(true);
+        MessengerRehostResult result = await this.Rehoster(handler).RehostAsync(_organization, type, Url, default).ConfigureAwait(true);
 
         Assert.False(result.IsSuccess);
         Assert.Empty(handler.Requested);
@@ -138,7 +138,7 @@ public sealed class MessengerMediaRehosterTests
         _blobs.Fail = true;
         ScriptedHandler handler = new ScriptedHandler().Route(Url, () => MediaBytes.Ok(MediaBytes.Jpeg));
 
-        MessengerRehostResult result = await this.Rehoster(handler).RehostAsync(_org, "image", Url, default).ConfigureAwait(true);
+        MessengerRehostResult result = await this.Rehoster(handler).RehostAsync(_organization, "image", Url, default).ConfigureAwait(true);
 
         Assert.False(result.IsSuccess);
         Assert.True(result.IsTransient);
@@ -151,7 +151,7 @@ public sealed class MessengerMediaRehosterTests
             .ThrowsAsync(new Npgsql.NpgsqlException("db down"));
         ScriptedHandler handler = new ScriptedHandler().Route(Url, () => MediaBytes.Ok(MediaBytes.Jpeg));
 
-        MessengerRehostResult result = await this.Rehoster(handler).RehostAsync(_org, "image", Url, default).ConfigureAwait(true);
+        MessengerRehostResult result = await this.Rehoster(handler).RehostAsync(_organization, "image", Url, default).ConfigureAwait(true);
 
         Assert.False(result.IsSuccess);
         Assert.True(result.IsTransient);
@@ -162,13 +162,13 @@ public sealed class MessengerMediaRehosterTests
     {
         ListLogger logger = new();
         ScriptedHandler ok = new ScriptedHandler().Route(Url, () => MediaBytes.Ok(MediaBytes.Jpeg));
-        _ = await this.Rehoster(ok, logger).RehostAsync(_org, "image", Url, default).ConfigureAwait(true);
+        _ = await this.Rehoster(ok, logger).RehostAsync(_organization, "image", Url, default).ConfigureAwait(true);
         ScriptedHandler mismatch = new ScriptedHandler().Route(Url, () => MediaBytes.Ok(MediaBytes.Html));
-        _ = await this.Rehoster(mismatch, logger).RehostAsync(_org, "image", Url, default).ConfigureAwait(true);
+        _ = await this.Rehoster(mismatch, logger).RehostAsync(_organization, "image", Url, default).ConfigureAwait(true);
         _blobs.Fail = true;
-        _ = await this.Rehoster(ok, logger).RehostAsync(_org, "image", Url, default).ConfigureAwait(true);
+        _ = await this.Rehoster(ok, logger).RehostAsync(_organization, "image", Url, default).ConfigureAwait(true);
         ScriptedHandler denied = new();
-        _ = await this.Rehoster(denied, logger).RehostAsync(_org, "image", "https://evil.example/x?sig=SECRET-SIG", default).ConfigureAwait(true);
+        _ = await this.Rehoster(denied, logger).RehostAsync(_organization, "image", "https://evil.example/x?sig=SECRET-SIG", default).ConfigureAwait(true);
 
         Assert.NotEmpty(logger.Lines);
         foreach (string line in logger.Lines)

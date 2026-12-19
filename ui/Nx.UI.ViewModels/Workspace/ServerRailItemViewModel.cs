@@ -26,7 +26,7 @@ public sealed partial class ServerRailItemViewModel : ObservableObject
         this.SelectCommand = new RelayCommand(() => onSelect(this.ScopeKey));
     }
 
-    /// <summary>Isolated per-(server, org, account) scope key.</summary>
+    /// <summary>Isolated per-(server, organization, account) scope key.</summary>
     public string ScopeKey { get; }
 
     /// <summary>Short 2-letter initials for the rail pill.</summary>

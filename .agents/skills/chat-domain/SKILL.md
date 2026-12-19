@@ -27,9 +27,9 @@ rooms. All entities use `Guid` (`Guid.CreateVersion7()`) primary keys and carry 
 
 ## Non-negotiables
 
-- **Org isolation is absolute.** Every table has `organization_id`; every query filters by
+- **Organization isolation is absolute.** Every table has `organization_id`; every query filters by
   `organization_id` *and* the specific key. No query, cache key, group name or search may span
-  orgs. A member can only ever be resolved inside their own org.
+  organizations. A member can only ever be resolved inside their own organization.
 - **Server-assigned order.** Order is the per-room `room_seq` (bigint), allocated in the
   same transaction as the write: `UPDATE room SET last_seq = last_seq + 1 ... RETURNING
   last_seq`. Never order by timestamps, never let a client pick a seq, never use a
@@ -67,8 +67,10 @@ rooms. All entities use `Guid` (`Guid.CreateVersion7()`) primary keys and carry 
   or cursor). Rooms with `MemberCount <= 20` push `RoomReadReceiptEvent` (`0x2805`) on
   every advance and `GetRoomReadStates` (`0x2082`) returns member ids ("Seen by A, B +N");
   larger rooms never push and return an aggregate (positions only, no ids; "Seen by N" in
-  message details). One org switch `organization.chat_receipts_enabled` governs typing and
+  message details). One organization switch `organization.chat_receipts_enabled` governs typing and
   receipts together (no per-member opt-out; the member's own cursor always advances).
+  Administrators change the switch from the portal `/settings` page (`SetChatReceiptsEnabled`
+  `0x1052`, audited).
 - **Push payloads never contain message text** (or file names, or sender-written room
   names). Only ids + a generic reason; the client fetches content after wake.
 - **Privileged reads are audited before data is returned.** Oversee mode is read-only,
@@ -96,7 +98,7 @@ rooms. All entities use `Guid` (`Guid.CreateVersion7()`) primary keys and carry 
 | Edit and recall create `message_revision` rows (restricted) | Members see current state; admins/overseers + retention see history. |
 | Sync is state-based (`mod_seq > since`) not event-replay | Converges after any gap in one query; intermediate edits need not be replayed. |
 | Large gap → `hasMore=true` (a "limited" sync) + newest page, backfill lazily | Matrix `/sync` lesson: never block reconnect on huge history. |
-| Fan-out via Nalix in-memory groups on the org's node | Single node per org; no backplane. Keep `IChatFanout` / `IPresenceStore` seams for a future Valkey backplane. |
+| Fan-out via Nalix in-memory groups on the organization's node | Single node per organization; no backplane. Keep `IChatFanout` / `IPresenceStore` seams for a future Valkey backplane. |
 | FTS with custom config `nx_vi` (simple + unaccent) | No Vietnamese stemmer exists; syllables are space-separated; diacritic-insensitive match is the requirement. |
 
 ## Anti-patterns (reject in review)
@@ -124,7 +126,7 @@ rooms. All entities use `Guid` (`Guid.CreateVersion7()`) primary keys and carry 
   Fan-out via `IConnectionHub`/`IConnectionBroadcaster.MulticastAsync<TState,TSender>` and
   `MulticastExceptAsync` (exclude the sending connection; it already got the ack). The
   pre-serialized `ReadOnlyMemory<byte>` overloads are obsolete (`NALIX_NET001`) — don't use.
-- Group names: `r:{orgId}:{roomId}` (room timeline/typing) and `m:{orgId}:{memberId}`
+- Group names: `r:{organizationId}:{roomId}` (room timeline/typing) and `m:{organizationId}:{memberId}`
   (all devices of a member: room-list changes, own read-state sync, mention badges).
 - On authenticated connect: join `m:` group and `r:` groups for the member's rooms;
   on membership change: add/remove that member's live connections. Never join oversee
@@ -134,7 +136,7 @@ rooms. All entities use `Guid` (`Guid.CreateVersion7()`) primary keys and carry 
 - Requests use `ReplyAsync`; unsolicited events use `SendAsync`/multicast (see Nalix
   dispatch rules). Never capture `IPacketContext` in the fan-out queue.
 
-## Large channels (threshold TBD: default 500 members, org-configurable)
+## Large channels (threshold TBD: default 500 members, organization-configurable)
 
 Above threshold: no typing broadcast; read receipts only for own state (no "seen by");
 `@all` requires room-moderator role + client confirmation; member list lazy/paginated;
@@ -157,8 +159,8 @@ unread capped; fan-out batched through the room queue; announcement mode (post p
   moderators/admins with `DeleteAny` have none and are audited. Owner confirmation of the 24 h value pending.
 - Decided (v1): no edit history (`message_revision` is not created); recall erases the body in the same
   transaction. Legal review under Law 91/2025 pending if retention is ever required.
-- TBD: partitioning strategy for `message` (none / range by UUIDv7 id / hash by org).
+- TBD: partitioning strategy for `message` (none / range by UUIDv7 id / hash by organization).
 - PostgreSQL row-level security (`ENABLE ROW LEVEL SECURITY; FORCE ROW LEVEL SECURITY` on `organization_id = current_setting('nx.organization_id')::uuid`) is active in addition to app-level `organization_id` filtering.
 - TBD: "delete for me" (per-member hide) in v1 or later; self-DM ("notes to self").
-- TBD: whether oversee is disclosed to members (room banner / org policy notice).
+- TBD: whether oversee is disclosed to members (room banner / organization policy notice).
 - TBD: max message length (proposed 8 KB UTF-8), max attachments per message (proposed 10).

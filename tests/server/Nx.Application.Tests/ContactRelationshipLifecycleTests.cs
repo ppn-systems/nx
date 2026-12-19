@@ -25,8 +25,8 @@ namespace Nx.Application.Tests;
 
 public sealed class ContactRelationshipLifecycleTests
 {
-    private static readonly OrganizationId s_orgA = new(Guid.Parse("01930000-0000-7000-8000-00000000a001"));
-    private static readonly OrganizationId s_orgB = new(Guid.Parse("01930000-0000-7000-8000-00000000a002"));
+    private static readonly OrganizationId s_organizationA = new(Guid.Parse("01930000-0000-7000-8000-00000000a001"));
+    private static readonly OrganizationId s_organizationB = new(Guid.Parse("01930000-0000-7000-8000-00000000a002"));
     private static readonly MemberId s_alice = new(Guid.Parse("01930000-0000-7000-8000-00000000a101"));
     private static readonly MemberId s_bob = new(Guid.Parse("01930000-0000-7000-8000-00000000a102"));
     private static readonly MemberId s_carol = new(Guid.Parse("01930000-0000-7000-8000-00000000a103"));
@@ -105,7 +105,7 @@ public sealed class ContactRelationshipLifecycleTests
         Assert.Equal(OpStatus.Ok, second.Status);
         Assert.True(second.AutoAccepted);
         Assert.Equal(first.RequestId, second.RequestId);
-        List<(OrganizationId OrgId, MemberId MemberId, ContactsChangeKind Kind, Guid SubjectId)> accepted =
+        List<(OrganizationId OrganizationId, MemberId MemberId, ContactsChangeKind Kind, Guid SubjectId)> accepted =
             [.. f.Realtime.ContactEvents.Where(e => e.Kind == ContactsChangeKind.FriendRequestAccepted)];
         Assert.Equal(2, accepted.Count);
         Assert.Contains(accepted, e => e.MemberId == s_bob && e.SubjectId == s_alice.Value);
@@ -170,7 +170,7 @@ public sealed class ContactRelationshipLifecycleTests
 
         Assert.Equal(OpStatus.Ok, await f.Service.SetStrangerMessagingPrivacyAsync(f.Alice, false).ConfigureAwait(true));
 
-        (OrganizationId OrgId, MemberId MemberId, ContactsChangeKind Kind, Guid SubjectId) evt = Assert.Single(f.Realtime.ContactEvents);
+        (OrganizationId OrganizationId, MemberId MemberId, ContactsChangeKind Kind, Guid SubjectId) evt = Assert.Single(f.Realtime.ContactEvents);
         Assert.Equal(s_alice, evt.MemberId);
         Assert.Equal(ContactsChangeKind.PrivacyUpdated, evt.Kind);
         Assert.False((await f.Service.SyncContactsAsync(f.Alice).ConfigureAwait(true)).AllowStrangerMessages);
@@ -230,33 +230,33 @@ public sealed class ContactRelationshipLifecycleTests
             InMemoryChatStore chat = new(time);
             RecordingRealtimePublisher realtime = new();
 
-            await SeedAsync(identity, s_orgA, s_alice, "alice@a.vn", MemberStatus.Active, time).ConfigureAwait(true);
-            await SeedAsync(identity, s_orgA, s_bob, "bob@a.vn", MemberStatus.Active, time).ConfigureAwait(true);
-            await SeedAsync(identity, s_orgA, s_carol, "carol@a.vn", MemberStatus.Active, time).ConfigureAwait(true);
-            await SeedAsync(identity, s_orgA, s_eve, "eve@a.vn", MemberStatus.Disabled, time).ConfigureAwait(true);
-            await SeedAsync(identity, s_orgB, s_mallory, "mallory@b.vn", MemberStatus.Active, time).ConfigureAwait(true);
+            await SeedAsync(identity, s_organizationA, s_alice, "alice@a.vn", MemberStatus.Active, time).ConfigureAwait(true);
+            await SeedAsync(identity, s_organizationA, s_bob, "bob@a.vn", MemberStatus.Active, time).ConfigureAwait(true);
+            await SeedAsync(identity, s_organizationA, s_carol, "carol@a.vn", MemberStatus.Active, time).ConfigureAwait(true);
+            await SeedAsync(identity, s_organizationA, s_eve, "eve@a.vn", MemberStatus.Disabled, time).ConfigureAwait(true);
+            await SeedAsync(identity, s_organizationB, s_mallory, "mallory@b.vn", MemberStatus.Active, time).ConfigureAwait(true);
 
-            EffectivePermissionSet perms = Perms(s_orgA, time.GetUtcNow());
+            EffectivePermissionSet perms = Perms(s_organizationA, time.GetUtcNow());
             return new Fixture
             {
                 Service = ChatRoomServiceComposer.Create(chat, identity, realtime, time),
                 Realtime = realtime,
-                Alice = Ctx(s_orgA, s_alice, perms, 1),
-                Bob = Ctx(s_orgA, s_bob, perms, 2),
-                Carol = Ctx(s_orgA, s_carol, perms, 3),
-                Eve = Ctx(s_orgA, s_eve, perms, 4),
+                Alice = Ctx(s_organizationA, s_alice, perms, 1),
+                Bob = Ctx(s_organizationA, s_bob, perms, 2),
+                Carol = Ctx(s_organizationA, s_carol, perms, 3),
+                Eve = Ctx(s_organizationA, s_eve, perms, 4),
             };
         }
 
-        private static RequestContext Ctx(OrganizationId org, MemberId member, EffectivePermissionSet perms, ulong key)
-            => new() { OrganizationId = org, MemberId = member, Permissions = perms, ConnectionKey = key };
+        private static RequestContext Ctx(OrganizationId organization, MemberId member, EffectivePermissionSet perms, ulong key)
+            => new() { OrganizationId = organization, MemberId = member, Permissions = perms, ConnectionKey = key };
 
-        private static EffectivePermissionSet Perms(OrganizationId orgId, DateTimeOffset now)
+        private static EffectivePermissionSet Perms(OrganizationId organizationId, DateTimeOffset now)
             => EffectivePermissionSet.FromDefinitions(
             [
                 new OrganizationRoleDefinition
                 {
-                    OrganizationId = orgId,
+                    OrganizationId = organizationId,
                     Id = RoleId.NewVersion7(),
                     Slug = "member",
                     DisplayName = "Member",
@@ -269,12 +269,12 @@ public sealed class ContactRelationshipLifecycleTests
                 },
             ]);
 
-        private static Task SeedAsync(InMemoryIdentityStore store, OrganizationId orgId, MemberId memberId, string email, MemberStatus status, TimeProvider time)
+        private static Task SeedAsync(InMemoryIdentityStore store, OrganizationId organizationId, MemberId memberId, string email, MemberStatus status, TimeProvider time)
             => store.CreateProvisionedMemberAsync(
-                orgId,
+                organizationId,
                 new MemberRecord
                 {
-                    OrganizationId = orgId,
+                    OrganizationId = organizationId,
                     Id = memberId,
                     DisplayName = email,
                     EmailNormalized = email,
@@ -286,7 +286,7 @@ public sealed class ContactRelationshipLifecycleTests
                 [],
                 new AuditLogEntry
                 {
-                    OrganizationId = orgId,
+                    OrganizationId = organizationId,
                     Id = Guid.CreateVersion7(),
                     ActorMemberId = memberId,
                     TargetMemberId = memberId,
@@ -297,7 +297,7 @@ public sealed class ContactRelationshipLifecycleTests
 
     private sealed class RecordingRealtimePublisher : IRealtimePublisher
     {
-        public List<(OrganizationId OrgId, MemberId MemberId, ContactsChangeKind Kind, Guid SubjectId)> ContactEvents { get; } = [];
+        public List<(OrganizationId OrganizationId, MemberId MemberId, ContactsChangeKind Kind, Guid SubjectId)> ContactEvents { get; } = [];
 
         public Task JoinAuthenticatedGroupsAsync(ulong connectionKey, OrganizationId organizationId, MemberId memberId, CancellationToken ct = default) => Task.CompletedTask;
         public Task JoinRoomGroupsAsync(ulong connectionKey, OrganizationId organizationId, IReadOnlyList<RoomId> roomIds, CancellationToken ct = default) => Task.CompletedTask;

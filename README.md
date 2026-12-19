@@ -4,10 +4,10 @@ Internal-team chat and omnichannel inbox platform built on **Nalix** and **Avalo
 
 ## Overview
 
-- **Internal chat:** 1-1 DMs, org-wide public and private channels, threads, emoji reactions, edit/recall, read receipts, typing indicators, `@user`/`@all` mentions, media attachments, Vietnamese-aware search, pins, drafts, auto-groups, and audited read-only oversee mode.
+- **Internal chat:** 1-1 DMs, organization-wide public and private channels, threads, emoji reactions, edit/recall, read receipts, typing indicators, `@user`/`@all` mentions, media attachments, Vietnamese-aware search, pins, drafts, auto-groups, and audited read-only oversee mode.
 - **Omnichannel inbox:** Personal Zalo (`Zalo.Net`) and Facebook Page Messenger in a unified agent inbox with assignment, auto-distribution, tags, internal notes, quick replies, and merged contacts.
 - **Multi-server client:** Avalonia 12 apps for Windows, macOS, Android, and iOS with a "choose server" flow that probes the server over Nalix WebSocket, confirms its key fingerprint (TOFU), and pins its public key.
-- **Strict tenancy:** Per-organization isolation (`organization_id` in every table and query, fail-closed). One organization lives on one node; no cross-org messaging.
+- **Strict tenancy:** Per-organization isolation (`organization_id` in every table and query, fail-closed). One organization lives on one node; no cross-organization messaging.
 
 ## Repository Layout
 

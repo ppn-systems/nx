@@ -48,14 +48,14 @@ internal static class InboxQuerySql
           ON rs.organization_id = c.organization_id AND rs.channel_account_id = c.channel_account_id
         """;
 
-    // $1 org, $2 member (Empty for group events), $3 conversation ids.
+    // $1 organization, $2 member (Empty for group events), $3 conversation ids.
     internal const string GetRows = $"""
         {RowSelect}
         WHERE c.organization_id = $1 AND c.id = ANY($3::uuid[])
         ORDER BY c.id;
         """;
 
-    // $1 org, $2 member, $3 apply visibility, $4 conversation ids.
+    // $1 organization, $2 member, $3 apply visibility, $4 conversation ids.
     internal const string ListVisibleConversationIds = $"""
         SELECT c.id
         FROM omni_conversation AS c

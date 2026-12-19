@@ -6,7 +6,7 @@ and `src/Nalix.Runtime/Security/FileCertificateStore.cs`.
 ## Locked server & contract layout
 
 - `server/Nx.Host` (host executable, Native AOT): composition root only — config, logging, DB, `NetworkApplication` builder.
-- `server/Nx.Handlers`: Nalix handlers, Nx middleware (`ProtocolGateMiddleware`, `OrgScopeMiddleware`,
+- `server/Nx.Handlers`: Nalix handlers, Nx middleware (`ProtocolGateMiddleware`, `OrganizationScopeMiddleware`,
   `HandlerFaultMiddleware`), `IRealtimePublisher` implementation, connection registry.
 - `contracts/Nx.Contracts.{Common,Identity,Chat,Omnichannel,Storage}`: shared packets, `*OpCode`, `OpStatus`,
   `MutationResult`, `WireProtocol.Version`.
@@ -53,7 +53,7 @@ await using NetworkApplication app = NetworkApplication.CreateBuilder()
         .WithMiddleware(protocolGate)            // ProtocolGateMiddleware     (10)
         .WithMiddleware(new RateLimitMiddleware(policy, bucket))  //                        (50)
         .WithMiddleware(new TimeoutMiddleware())      //                        (75)
-        .WithMiddleware(orgScope)                // OrgScopeMiddleware         (100)
+        .WithMiddleware(organizationScope)                // OrganizationScopeMiddleware         (100)
         .WithMiddleware(handlerFault))           // HandlerFaultMiddleware     (110)
     .MapHandlers(typeof(WireHelloHandlers))      // explicit list, one per controller
     .MapHandlers(typeof(ChatMessageHandlers))
@@ -118,7 +118,7 @@ proxies, firewalls, and mobile NATs.
 | `TokenBucketOptions.Partition` | `Endpoint` (Nx sets `Connection`) | Per-connection buckets; one abusive connection locks out only itself. |
 | `TokenBucketOptions.EndpointAggregateMultiplier` | 0 (Nx sets 100 via `NX_RATE_LIMIT_ENDPOINT_AGGREGATE_MULTIPLIER`) | Soft-only per-IP aggregate = multiplier x each limit. |
 | `TokenBucketOptions.MaxTrackedEndpoints` | 100 000 (Nx derives `MaxConnections` x 256, clamped 100000..4000000) | Must cover connections x limited opcodes; past the cap new keys are denied. Different from `ConnectionQuotaOptions.MaxTrackedEndpoints`. |
-| `ConnectionQuotaOptions.MaxConnectionsPerIpAddress` | 10 (Nx sets 600 via `NX_MAX_CONNECTIONS_PER_IP`) | Raise for org NAT ranges. |
+| `ConnectionQuotaOptions.MaxConnectionsPerIpAddress` | 10 (Nx sets 600 via `NX_MAX_CONNECTIONS_PER_IP`) | Raise for organization NAT ranges. |
 | `TimingWheelOptions.IdleTimeoutMs` | 60 000 | Keep; clients ping every 20 s. |
 | `TimingWheelOptions.HandshakeTimeoutMs` | 15 000 | Keep; mobile cold-start networks are slow. |
 | `SessionStoreOptions.SessionTtl` | 5 min | Keep; longer only adds stale secrets in memory. |
@@ -130,6 +130,6 @@ proxies, firewalls, and mobile NATs.
   secret, cipher, `UserId`, `Level`, attributes. `ConsumeAsync` is atomic and single-use; proof is HMAC-Keccak256
   over a 30 s window.
 - Resume restores `Level`, `UserId` and copies attributes, and re-maps Nalix's per-user group. It does **not** restore
-  Nx org/channel groups and does **not** run any Nx code → `WireHello` must follow (see `protocol-version.md`).
-- Store is in-memory: node restart or org move = every client does a full handshake + `WireHello` + auth. Acceptable.
-- `UseSessionStore(ISessionStore)` is the seam for a durable store; not needed while org-per-node holds.
+  Nx organization/channel groups and does **not** run any Nx code → `WireHello` must follow (see `protocol-version.md`).
+- Store is in-memory: node restart or organization move = every client does a full handshake + `WireHello` + auth. Acceptable.
+- `UseSessionStore(ISessionStore)` is the seam for a durable store; not needed while organization-per-node holds.

@@ -72,11 +72,11 @@ public sealed class RoomMemberBatchRoundTripIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task CreateChannel_TurnsDoNotDependOnMemberCount()
     {
-        (OrganizationId org, List<MemberId> m) = await _harness.SeedOrganizationAsync("rmr1", 60).ConfigureAwait(true);
-        await this.WarmUpAsync(org, m[0]).ConfigureAwait(true);
+        (OrganizationId organization, List<MemberId> m) = await _harness.SeedOrganizationAsync("rmr1", 60).ConfigureAwait(true);
+        await this.WarmUpAsync(organization, m[0]).ConfigureAwait(true);
 
-        int small = await this.MeasureCreateAsync(org, m.GetRange(0, 2)).ConfigureAwait(true);
-        int large = await this.MeasureCreateAsync(org, m.GetRange(0, 50)).ConfigureAwait(true);
+        int small = await this.MeasureCreateAsync(organization, m.GetRange(0, 2)).ConfigureAwait(true);
+        int large = await this.MeasureCreateAsync(organization, m.GetRange(0, 50)).ConfigureAwait(true);
 
         _output.WriteLine($"MEASURED CreateChannel exchanges: 2 members = {small}, 50 members = {large}");
         Assert.True(small == large, $"MEASURED CreateChannel exchanges: 2 members = {small}, 50 members = {large}");
@@ -86,16 +86,16 @@ public sealed class RoomMemberBatchRoundTripIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task AddRoomMembers_TurnsDoNotDependOnMemberCount()
     {
-        (OrganizationId org, List<MemberId> m) = await _harness.SeedOrganizationAsync("rmr2", 60).ConfigureAwait(true);
-        await this.WarmUpAsync(org, m[0]).ConfigureAwait(true);
-        RoomId smallRoom = await _harness.CreateChannelAsync(org, RoomKind.PrivateChannel, m[0], [m[0]]).ConfigureAwait(true);
-        RoomId largeRoom = await _harness.CreateChannelAsync(org, RoomKind.PrivateChannel, m[0], [m[0]]).ConfigureAwait(true);
+        (OrganizationId organization, List<MemberId> m) = await _harness.SeedOrganizationAsync("rmr2", 60).ConfigureAwait(true);
+        await this.WarmUpAsync(organization, m[0]).ConfigureAwait(true);
+        RoomId smallRoom = await _harness.CreateChannelAsync(organization, RoomKind.PrivateChannel, m[0], [m[0]]).ConfigureAwait(true);
+        RoomId largeRoom = await _harness.CreateChannelAsync(organization, RoomKind.PrivateChannel, m[0], [m[0]]).ConfigureAwait(true);
 
         _relay.Reset();
-        _ = await _rooms.AddRoomMembersAsync(org, smallRoom, m.GetRange(1, 2), _harness.Now).ConfigureAwait(true);
+        _ = await _rooms.AddRoomMembersAsync(organization, smallRoom, m.GetRange(1, 2), _harness.Now).ConfigureAwait(true);
         int small = _relay.Exchanges;
         _relay.Reset();
-        _ = await _rooms.AddRoomMembersAsync(org, largeRoom, m.GetRange(1, 50), _harness.Now).ConfigureAwait(true);
+        _ = await _rooms.AddRoomMembersAsync(organization, largeRoom, m.GetRange(1, 50), _harness.Now).ConfigureAwait(true);
         int large = _relay.Exchanges;
 
         _output.WriteLine($"MEASURED AddRoomMembers exchanges: 2 members = {small}, 50 members = {large}");
@@ -106,15 +106,15 @@ public sealed class RoomMemberBatchRoundTripIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task ClearRoomHistoryForMembers_TurnsDoNotDependOnMemberCount()
     {
-        (OrganizationId org, List<MemberId> m) = await _harness.SeedOrganizationAsync("rmr3", 60).ConfigureAwait(true);
-        RoomId room = await _harness.CreateChannelAsync(org, RoomKind.PrivateChannel, m[0], m.GetRange(0, 52)).ConfigureAwait(true);
-        _ = await _prefs.ClearRoomHistoryForMembersAsync(org, room, [m[1]], 1).ConfigureAwait(true);
+        (OrganizationId organization, List<MemberId> m) = await _harness.SeedOrganizationAsync("rmr3", 60).ConfigureAwait(true);
+        RoomId room = await _harness.CreateChannelAsync(organization, RoomKind.PrivateChannel, m[0], m.GetRange(0, 52)).ConfigureAwait(true);
+        _ = await _prefs.ClearRoomHistoryForMembersAsync(organization, room, [m[1]], 1).ConfigureAwait(true);
 
         _relay.Reset();
-        _ = await _prefs.ClearRoomHistoryForMembersAsync(org, room, m.GetRange(1, 2), 3).ConfigureAwait(true);
+        _ = await _prefs.ClearRoomHistoryForMembersAsync(organization, room, m.GetRange(1, 2), 3).ConfigureAwait(true);
         int small = _relay.Exchanges;
         _relay.Reset();
-        _ = await _prefs.ClearRoomHistoryForMembersAsync(org, room, m.GetRange(1, 50), 4).ConfigureAwait(true);
+        _ = await _prefs.ClearRoomHistoryForMembersAsync(organization, room, m.GetRange(1, 50), 4).ConfigureAwait(true);
         int large = _relay.Exchanges;
 
         _output.WriteLine($"MEASURED ClearRoomHistoryForMembers exchanges: 2 members = {small}, 50 members = {large}");
@@ -122,15 +122,15 @@ public sealed class RoomMemberBatchRoundTripIntegrationTests : IAsyncLifetime
         Assert.Equal(4, small);
     }
 
-    private async Task WarmUpAsync(OrganizationId org, MemberId owner)
-        => _ = await _rooms.GetRoomMemberAsync(org, RoomId.NewVersion7(), owner).ConfigureAwait(false);
+    private async Task WarmUpAsync(OrganizationId organization, MemberId owner)
+        => _ = await _rooms.GetRoomMemberAsync(organization, RoomId.NewVersion7(), owner).ConfigureAwait(false);
 
-    private async Task<int> MeasureCreateAsync(OrganizationId org, List<MemberId> members)
+    private async Task<int> MeasureCreateAsync(OrganizationId organization, List<MemberId> members)
     {
         RoomId id = RoomId.NewVersion7();
         RoomRecord room = new()
         {
-            OrganizationId = org,
+            OrganizationId = organization,
             Id = id,
             Kind = RoomKind.PrivateChannel,
             Name = "rt-" + id.Value.ToString("N"),
@@ -144,7 +144,7 @@ public sealed class RoomMemberBatchRoundTripIntegrationTests : IAsyncLifetime
         {
             initial.Add(new RoomMemberRecord
             {
-                OrganizationId = org,
+                OrganizationId = organization,
                 RoomId = id,
                 MemberId = member,
                 Role = member == members[0] ? RoomMemberRole.Owner : RoomMemberRole.Member,
@@ -153,7 +153,7 @@ public sealed class RoomMemberBatchRoundTripIntegrationTests : IAsyncLifetime
         }
 
         _relay.Reset();
-        _ = await _rooms.CreateChannelAsync(org, room, initial).ConfigureAwait(false);
+        _ = await _rooms.CreateChannelAsync(organization, room, initial).ConfigureAwait(false);
         return _relay.Exchanges;
     }
 }

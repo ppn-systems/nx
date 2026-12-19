@@ -42,8 +42,8 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
     private PostgresTagStore _tags = null!;
     private PostgresStorageObjectStore _storage = null!;
 
-    private OrganizationId _orgA;
-    private OrganizationId _orgB;
+    private OrganizationId _organizationA;
+    private OrganizationId _organizationB;
     private MemberId _memberA;
     private Guid _account;
     private Guid _conversation;
@@ -84,10 +84,10 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
         _tags = new PostgresTagStore(_relayed);
         _storage = new PostgresStorageObjectStore(_relayed);
 
-        (OrganizationId orgA, List<MemberId> membersA) = await _harness.SeedOrganizationAsync("omni-def-a", 2).ConfigureAwait(false);
-        (OrganizationId orgB, _) = await _harness.SeedOrganizationAsync("omni-def-b", 1).ConfigureAwait(false);
-        _orgA = orgA;
-        _orgB = orgB;
+        (OrganizationId organizationA, List<MemberId> membersA) = await _harness.SeedOrganizationAsync("omni-def-a", 2).ConfigureAwait(false);
+        (OrganizationId organizationB, _) = await _harness.SeedOrganizationAsync("omni-def-b", 1).ConfigureAwait(false);
+        _organizationA = organizationA;
+        _organizationB = organizationB;
         _memberA = membersA[0];
 
         await this.SeedAsync(membersA).ConfigureAwait(false);
@@ -116,9 +116,9 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
     [Fact]
     public async Task ListAutoRoutedAccounts_DeferredStore_SavesOneRoundTripVersusOpenAsync()
     {
-        void Bind(NpgsqlParameterCollection p) => _ = p.AddWithValue(_orgA.Value);
+        void Bind(NpgsqlParameterCollection p) => _ = p.AddWithValue(_organizationA.Value);
 
-        await this.AssertSavesOneTurnAsync(RoutingSql.ListAutoRoutedAccounts, Bind, commit: false, () => _queue.ListAutoRoutedAccountsAsync(_orgA)).ConfigureAwait(true);
+        await this.AssertSavesOneTurnAsync(RoutingSql.ListAutoRoutedAccounts, Bind, commit: false, () => _queue.ListAutoRoutedAccountsAsync(_organizationA)).ConfigureAwait(true);
     }
 
     [Fact]
@@ -126,11 +126,11 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
     {
         void Bind(NpgsqlParameterCollection p)
         {
-            _ = p.AddWithValue(_orgA.Value);
+            _ = p.AddWithValue(_organizationA.Value);
             _ = p.AddWithValue(_memberA.Value);
         }
 
-        await this.AssertSavesOneTurnAsync(RoutingSql.GetAvailability, Bind, commit: false, () => _availability.GetAvailabilityAsync(_orgA, _memberA)).ConfigureAwait(true);
+        await this.AssertSavesOneTurnAsync(RoutingSql.GetAvailability, Bind, commit: false, () => _availability.GetAvailabilityAsync(_organizationA, _memberA)).ConfigureAwait(true);
     }
 
     [Fact]
@@ -138,11 +138,11 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
     {
         void Bind(NpgsqlParameterCollection p)
         {
-            _ = p.AddWithValue(_orgA.Value);
+            _ = p.AddWithValue(_organizationA.Value);
             _ = p.AddWithValue(_conversation);
         }
 
-        await this.AssertSavesOneTurnAsync(OmnichannelSql.GetConversation, Bind, commit: false, () => _stores.Conversations.GetConversationAsync(_orgA, _conversation)).ConfigureAwait(true);
+        await this.AssertSavesOneTurnAsync(OmnichannelSql.GetConversation, Bind, commit: false, () => _stores.Conversations.GetConversationAsync(_organizationA, _conversation)).ConfigureAwait(true);
     }
 
     [Fact]
@@ -150,11 +150,11 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
     {
         void Bind(NpgsqlParameterCollection p)
         {
-            _ = p.AddWithValue(_orgA.Value);
+            _ = p.AddWithValue(_organizationA.Value);
             _ = p.AddWithValue(_account);
         }
 
-        await this.AssertSavesOneTurnAsync(OmnichannelSql.GetChannelAccount, Bind, commit: false, () => _stores.Accounts.GetChannelAccountAsync(_orgA, _account)).ConfigureAwait(true);
+        await this.AssertSavesOneTurnAsync(OmnichannelSql.GetChannelAccount, Bind, commit: false, () => _stores.Accounts.GetChannelAccountAsync(_organizationA, _account)).ConfigureAwait(true);
     }
 
     [Fact]
@@ -163,12 +163,12 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
         Guid[] ids = [_conversation];
         void Bind(NpgsqlParameterCollection p)
         {
-            _ = p.AddWithValue(_orgA.Value);
+            _ = p.AddWithValue(_organizationA.Value);
             _ = p.AddWithValue(_memberA.Value);
             _ = p.AddWithValue(ids);
         }
 
-        await this.AssertSavesOneTurnAsync(InboxQuerySql.GetRows, Bind, commit: false, () => _inbox.GetRowsAsync(_orgA, _memberA, ids)).ConfigureAwait(true);
+        await this.AssertSavesOneTurnAsync(InboxQuerySql.GetRows, Bind, commit: false, () => _inbox.GetRowsAsync(_organizationA, _memberA, ids)).ConfigureAwait(true);
     }
 
     [Fact]
@@ -176,11 +176,11 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
     {
         void Bind(NpgsqlParameterCollection p)
         {
-            _ = p.AddWithValue(_orgA.Value);
+            _ = p.AddWithValue(_organizationA.Value);
             _ = p.AddWithValue(_topic);
         }
 
-        await this.AssertSavesOneTurnAsync(QuickReplySql.GetTopic, Bind, commit: false, () => _quickReplies.GetTopicAsync(_orgA, _topic)).ConfigureAwait(true);
+        await this.AssertSavesOneTurnAsync(QuickReplySql.GetTopic, Bind, commit: false, () => _quickReplies.GetTopicAsync(_organizationA, _topic)).ConfigureAwait(true);
     }
 
     [Fact]
@@ -189,13 +189,13 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
         DateTimeOffset at = DateTimeOffset.UtcNow;
         void Bind(NpgsqlParameterCollection p)
         {
-            _ = p.AddWithValue(_orgA.Value);
+            _ = p.AddWithValue(_organizationA.Value);
             _ = p.AddWithValue(_message);
             _ = p.AddWithValue(at);
         }
 
         // The seeded message is inbound, so the recall marks it on the first call only; the SQL is the same either way.
-        await this.AssertSavesOneTurnAsync(OmnichannelSql.MarkRecalled, Bind, commit: true, () => _stores.MessageStates.MarkRecalledAsync(_orgA, _message, at)).ConfigureAwait(true);
+        await this.AssertSavesOneTurnAsync(OmnichannelSql.MarkRecalled, Bind, commit: true, () => _stores.MessageStates.MarkRecalledAsync(_organizationA, _message, at)).ConfigureAwait(true);
     }
 
     [Fact]
@@ -203,11 +203,11 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
     {
         void Bind(NpgsqlParameterCollection p)
         {
-            _ = p.AddWithValue(_orgA.Value);
+            _ = p.AddWithValue(_organizationA.Value);
             _ = p.AddWithValue(_pendingObject.Value);
         }
 
-        await this.AssertSavesOneTurnAsync(StorageSql.GetObjectById, Bind, commit: false, () => _storage.GetObjectAsync(_orgA, _pendingObject)).ConfigureAwait(true);
+        await this.AssertSavesOneTurnAsync(StorageSql.GetObjectById, Bind, commit: false, () => _storage.GetObjectAsync(_organizationA, _pendingObject)).ConfigureAwait(true);
     }
 
     // ---- RLS fail-closed: organization B against organization A's ids. ----
@@ -216,23 +216,23 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
     public async Task SaveSettings_OtherOrganizationAccount_ReturnsNullAndWritesNothing()
     {
         RoutingSettings foreign = new() { ChannelAccountId = _account, Mode = RoutingMode.RoundRobin };
-        long before = await _harness.AdminScalarAsync<long>("SELECT count(*) FROM omni_routing_settings WHERE channel_account_id = $1 AND organization_id = $2;", _account, _orgA.Value).ConfigureAwait(true);
+        long before = await _harness.AdminScalarAsync<long>("SELECT count(*) FROM omni_routing_settings WHERE channel_account_id = $1 AND organization_id = $2;", _account, _organizationA.Value).ConfigureAwait(true);
 
-        RoutingSettings? saved = await _settings.SaveSettingsAsync(_orgB, foreign, [], false, MemberId.NewVersion7()).ConfigureAwait(true);
+        RoutingSettings? saved = await _settings.SaveSettingsAsync(_organizationB, foreign, [], false, MemberId.NewVersion7()).ConfigureAwait(true);
 
         Assert.Null(saved);
-        long after = await _harness.AdminScalarAsync<long>("SELECT count(*) FROM omni_routing_settings WHERE channel_account_id = $1 AND organization_id = $2;", _account, _orgA.Value).ConfigureAwait(true);
+        long after = await _harness.AdminScalarAsync<long>("SELECT count(*) FROM omni_routing_settings WHERE channel_account_id = $1 AND organization_id = $2;", _account, _organizationA.Value).ConfigureAwait(true);
         Assert.Equal(before, after);
-        Assert.Equal(0, await _harness.AdminScalarAsync<long>("SELECT count(*) FROM omni_routing_settings WHERE organization_id = $1;", _orgB.Value).ConfigureAwait(true));
+        Assert.Equal(0, await _harness.AdminScalarAsync<long>("SELECT count(*) FROM omni_routing_settings WHERE organization_id = $1;", _organizationB.Value).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task ListAvailability_OtherOrganization_ReturnsEmpty()
     {
-        await _availability.SetAvailabilityAsync(_orgA, _memberA, AgentAvailability.Away, _memberA).ConfigureAwait(true);
+        await _availability.SetAvailabilityAsync(_organizationA, _memberA, AgentAvailability.Away, _memberA).ConfigureAwait(true);
 
-        Assert.Empty(await _availability.ListAvailabilityAsync(_orgB).ConfigureAwait(true));
-        Assert.NotEmpty(await _availability.ListAvailabilityAsync(_orgA).ConfigureAwait(true));
+        Assert.Empty(await _availability.ListAvailabilityAsync(_organizationB).ConfigureAwait(true));
+        Assert.NotEmpty(await _availability.ListAvailabilityAsync(_organizationA).ConfigureAwait(true));
     }
 
     [Fact]
@@ -241,7 +241,7 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
         string before = await _harness.AdminScalarAsync<string>("SELECT assignee_member_ids::text FROM omni_conversation WHERE id = $1;", _conversation).ConfigureAwait(true);
         AutoAssignRequest request = new() { Mode = RoutingMode.RoundRobin, Candidates = [Guid.CreateVersion7()] };
 
-        AutoAssignResult result = await _autoAssign.TryAutoAssignAsync(_orgB, _conversation, request).ConfigureAwait(true);
+        AutoAssignResult result = await _autoAssign.TryAutoAssignAsync(_organizationB, _conversation, request).ConfigureAwait(true);
 
         Assert.Null(result.AssignedMemberId);
         Assert.Equal(before, await _harness.AdminScalarAsync<string>("SELECT assignee_member_ids::text FROM omni_conversation WHERE id = $1;", _conversation).ConfigureAwait(true));
@@ -249,50 +249,50 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
 
     [Fact]
     public async Task ListQueuedConversations_OtherOrganization_ReturnsEmpty()
-        => Assert.Empty(await _queue.ListQueuedConversationsAsync(_orgB, _account, 10).ConfigureAwait(true));
+        => Assert.Empty(await _queue.ListQueuedConversationsAsync(_organizationB, _account, 10).ConfigureAwait(true));
 
     [Fact]
     public async Task GetChannelAccount_OtherOrganization_ReturnsNull()
-        => Assert.Null(await _stores.Accounts.GetChannelAccountAsync(_orgB, _account).ConfigureAwait(true));
+        => Assert.Null(await _stores.Accounts.GetChannelAccountAsync(_organizationB, _account).ConfigureAwait(true));
 
     [Fact]
     public async Task SetChannelAccountState_OtherOrganization_ChangesNothing()
     {
         short before = await _harness.AdminScalarAsync<short>("SELECT state FROM omni_channel_account WHERE id = $1;", _account).ConfigureAwait(true);
 
-        await _stores.Accounts.SetChannelAccountStateAsync(_orgB, _account, ChannelAccountState.Disabled, "other org").ConfigureAwait(true);
+        await _stores.Accounts.SetChannelAccountStateAsync(_organizationB, _account, ChannelAccountState.Disabled, "other organization").ConfigureAwait(true);
 
         Assert.Equal(before, await _harness.AdminScalarAsync<short>("SELECT state FROM omni_channel_account WHERE id = $1;", _account).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task GetConnectorCommand_OtherOrganization_ReturnsNull()
-        => Assert.Null(await _stores.Commands.GetConnectorCommandAsync(_orgB, _command).ConfigureAwait(true));
+        => Assert.Null(await _stores.Commands.GetConnectorCommandAsync(_organizationB, _command).ConfigureAwait(true));
 
     [Fact]
     public async Task UpdateConnectorCommand_OtherOrganization_ChangesNothing()
     {
         short before = await _harness.AdminScalarAsync<short>("SELECT state FROM omni_connector_command WHERE id = $1;", _command).ConfigureAwait(true);
 
-        await _stores.Commands.UpdateConnectorCommandAsync(_orgB, _command, ConnectorCommandState.Failed, "{}").ConfigureAwait(true);
+        await _stores.Commands.UpdateConnectorCommandAsync(_organizationB, _command, ConnectorCommandState.Failed, "{}").ConfigureAwait(true);
 
         Assert.Equal(before, await _harness.AdminScalarAsync<short>("SELECT state FROM omni_connector_command WHERE id = $1;", _command).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task GetContactAvatarState_OtherOrganization_ReturnsNull()
-        => Assert.Null(await _stores.ContactAvatars.GetContactAvatarStateAsync(_orgB, _account, "u").ConfigureAwait(true));
+        => Assert.Null(await _stores.ContactAvatars.GetContactAvatarStateAsync(_organizationB, _account, "u").ConfigureAwait(true));
 
     [Fact]
     public async Task GetConversation_OtherOrganization_ReturnsNull()
-        => Assert.Null(await _stores.Conversations.GetConversationAsync(_orgB, _conversation).ConfigureAwait(true));
+        => Assert.Null(await _stores.Conversations.GetConversationAsync(_organizationB, _conversation).ConfigureAwait(true));
 
     [Fact]
     public async Task MarkInboundEventProcessed_OtherOrganization_ChangesNothing()
     {
         bool before = await _harness.AdminScalarAsync<bool>("SELECT processed_at IS NULL FROM omni_inbound_event WHERE id = $1;", _inboundEventId).ConfigureAwait(true);
 
-        await _stores.InboundEvents.MarkInboundEventProcessedAsync(_orgB, _inboundEventId).ConfigureAwait(true);
+        await _stores.InboundEvents.MarkInboundEventProcessedAsync(_organizationB, _inboundEventId).ConfigureAwait(true);
 
         Assert.True(before);
         Assert.True(await _harness.AdminScalarAsync<bool>("SELECT processed_at IS NULL FROM omni_inbound_event WHERE id = $1;", _inboundEventId).ConfigureAwait(true));
@@ -300,26 +300,26 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
 
     [Fact]
     public async Task GetRows_OtherOrganization_ReturnsEmpty()
-        => Assert.Empty(await _inbox.GetRowsAsync(_orgB, MemberId.NewVersion7(), [_conversation]).ConfigureAwait(true));
+        => Assert.Empty(await _inbox.GetRowsAsync(_organizationB, MemberId.NewVersion7(), [_conversation]).ConfigureAwait(true));
 
     [Fact]
     public async Task BulkMarkRead_OtherOrganization_ReturnsEmpty()
-        => Assert.Empty(await _inbox.BulkMarkReadAsync(_orgB, MemberId.NewVersion7(), [_conversation]).ConfigureAwait(true));
+        => Assert.Empty(await _inbox.BulkMarkReadAsync(_organizationB, MemberId.NewVersion7(), [_conversation]).ConfigureAwait(true));
 
     [Fact]
     public async Task GetMediaObject_OtherOrganization_ReturnsNull()
-        => Assert.Null(await _stores.Media.GetMediaObjectAsync(_orgB, _mediaObject).ConfigureAwait(true));
+        => Assert.Null(await _stores.Media.GetMediaObjectAsync(_organizationB, _mediaObject).ConfigureAwait(true));
 
     [Fact]
     public async Task GetActionDispatch_OtherOrganization_ReturnsNull()
-        => Assert.Null(await _stores.MessageActions.GetActionDispatchAsync(_orgB, _job).ConfigureAwait(true));
+        => Assert.Null(await _stores.MessageActions.GetActionDispatchAsync(_organizationB, _job).ConfigureAwait(true));
 
     [Fact]
     public async Task EnqueueReaction_OtherOrganizationMessage_ReturnsNullAndEnqueuesNothing()
     {
         long before = await _harness.AdminScalarAsync<long>("SELECT count(*) FROM omni_outbound_job;").ConfigureAwait(true);
 
-        EnqueueActionResult? result = await _stores.MessageActions.EnqueueReactionAsync(_orgB, _conversation, _message, MemberId.NewVersion7(), Reaction.Like, DateTimeOffset.UtcNow).ConfigureAwait(true);
+        EnqueueActionResult? result = await _stores.MessageActions.EnqueueReactionAsync(_organizationB, _conversation, _message, MemberId.NewVersion7(), Reaction.Like, DateTimeOffset.UtcNow).ConfigureAwait(true);
 
         Assert.Null(result);
         Assert.Equal(before, await _harness.AdminScalarAsync<long>("SELECT count(*) FROM omni_outbound_job;").ConfigureAwait(true));
@@ -327,28 +327,28 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
 
     [Fact]
     public async Task MarkRecalled_OtherOrganization_ReturnsFalse()
-        => Assert.False(await _stores.MessageStates.MarkRecalledAsync(_orgB, _message, DateTimeOffset.UtcNow).ConfigureAwait(true));
+        => Assert.False(await _stores.MessageStates.MarkRecalledAsync(_organizationB, _message, DateTimeOffset.UtcNow).ConfigureAwait(true));
 
     [Fact]
     public async Task GetMessage_OtherOrganization_ReturnsNull()
-        => Assert.Null(await _stores.Messages.GetMessageAsync(_orgB, _message).ConfigureAwait(true));
+        => Assert.Null(await _stores.Messages.GetMessageAsync(_organizationB, _message).ConfigureAwait(true));
 
     [Fact]
     public async Task GetOutboundDispatch_OtherOrganization_ReturnsNull()
-        => Assert.Null(await _stores.OutboundJobs.GetOutboundDispatchAsync(_orgB, _job).ConfigureAwait(true));
+        => Assert.Null(await _stores.OutboundJobs.GetOutboundDispatchAsync(_organizationB, _job).ConfigureAwait(true));
 
     [Fact]
     public async Task MarkOutboundSendStarted_OtherOrganization_ReturnsFalse()
-        => Assert.False(await _stores.OutboundJobs.MarkOutboundSendStartedAsync(_orgB, _job).ConfigureAwait(true));
+        => Assert.False(await _stores.OutboundJobs.MarkOutboundSendStartedAsync(_organizationB, _job).ConfigureAwait(true));
 
     [Fact]
     public async Task GetTopic_OtherOrganization_ReturnsNull()
-        => Assert.Null(await _quickReplies.GetTopicAsync(_orgB, _topic).ConfigureAwait(true));
+        => Assert.Null(await _quickReplies.GetTopicAsync(_organizationB, _topic).ConfigureAwait(true));
 
     [Fact]
     public async Task Delete_OtherOrganizationQuickReply_ReturnsFalseAndKeepsRow()
     {
-        Assert.False(await _quickReplies.DeleteAsync(_orgB, _quickReply).ConfigureAwait(true));
+        Assert.False(await _quickReplies.DeleteAsync(_organizationB, _quickReply).ConfigureAwait(true));
 
         Assert.Equal(1, await _harness.AdminScalarAsync<long>("SELECT count(*) FROM omni_quick_reply WHERE id = $1;", _quickReply).ConfigureAwait(true));
     }
@@ -358,43 +358,43 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
     {
         int before = await _harness.AdminScalarAsync<int>("SELECT sort_order FROM omni_tag WHERE id = $1;", _tag).ConfigureAwait(true);
 
-        Assert.False(await _tags.ReorderAsync(_orgB, [_tag], DateTimeOffset.UtcNow).ConfigureAwait(true));
+        Assert.False(await _tags.ReorderAsync(_organizationB, [_tag], DateTimeOffset.UtcNow).ConfigureAwait(true));
 
         Assert.Equal(before, await _harness.AdminScalarAsync<int>("SELECT sort_order FROM omni_tag WHERE id = $1;", _tag).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task GetConversationTagIds_OtherOrganization_ReturnsEmpty()
-        => Assert.Empty(await _tags.GetConversationTagIdsAsync(_orgB, [_conversation]).ConfigureAwait(true));
+        => Assert.Empty(await _tags.GetConversationTagIdsAsync(_organizationB, [_conversation]).ConfigureAwait(true));
 
     [Fact]
     public async Task GetObject_OtherOrganization_ReturnsNull()
-        => Assert.Null(await _storage.GetObjectAsync(_orgB, _pendingObject).ConfigureAwait(true));
+        => Assert.Null(await _storage.GetObjectAsync(_organizationB, _pendingObject).ConfigureAwait(true));
 
     [Fact]
     public async Task CommitObject_OtherOrganization_ReturnsFalse()
-        => Assert.False(await _storage.CommitObjectAsync(_orgB, _pendingObject, _memberA, DateTimeOffset.UtcNow).ConfigureAwait(true));
+        => Assert.False(await _storage.CommitObjectAsync(_organizationB, _pendingObject, _memberA, DateTimeOffset.UtcNow).ConfigureAwait(true));
 
     // ---- Empty-result meanings survive. ----
 
     [Fact]
     public async Task GetConversation_UnknownId_ReturnsNull()
-        => Assert.Null(await _stores.Conversations.GetConversationAsync(_orgA, Guid.CreateVersion7()).ConfigureAwait(true));
+        => Assert.Null(await _stores.Conversations.GetConversationAsync(_organizationA, Guid.CreateVersion7()).ConfigureAwait(true));
 
     [Fact]
     public async Task MarkOutboundSendStarted_UnknownJob_ReturnsFalse()
-        => Assert.False(await _stores.OutboundJobs.MarkOutboundSendStartedAsync(_orgA, Guid.CreateVersion7()).ConfigureAwait(true));
+        => Assert.False(await _stores.OutboundJobs.MarkOutboundSendStartedAsync(_organizationA, Guid.CreateVersion7()).ConfigureAwait(true));
 
     [Fact]
     public async Task GetAvailability_UnknownMember_ReturnsAvailable()
-        => Assert.Equal(AgentAvailability.Available, await _availability.GetAvailabilityAsync(_orgA, MemberId.NewVersion7()).ConfigureAwait(true));
+        => Assert.Equal(AgentAvailability.Available, await _availability.GetAvailabilityAsync(_organizationA, MemberId.NewVersion7()).ConfigureAwait(true));
 
     // ---- The pin is not left behind. ----
 
     [Fact]
     public async Task GetConversation_AfterDeferredStoreCall_PooledConnectionCarriesNoContext()
     {
-        _ = await _stores.Conversations.GetConversationAsync(_orgA, _conversation).ConfigureAwait(true);
+        _ = await _stores.Conversations.GetConversationAsync(_organizationA, _conversation).ConfigureAwait(true);
 
         NpgsqlConnection conn = await _relayed.OpenConnectionAsync().ConfigureAwait(true);
         await using (conn.ConfigureAwait(true))
@@ -413,7 +413,7 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
         _account = Guid.CreateVersion7();
         _ = await seed.Accounts.UpsertChannelAccountAsync(new ChannelAccountRecord
         {
-            OrganizationId = _orgA,
+            OrganizationId = _organizationA,
             Id = _account,
             Kind = ChannelKind.ZaloPersonal,
             DisplayName = "Zalo CSKH",
@@ -421,7 +421,7 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
             CreatedByMemberId = _memberA,
         }).ConfigureAwait(false);
 
-        ApplyInboundResult inbound = await seed.InboundMessages.ApplyInboundMessageAsync(_orgA, new InboundMessageInput
+        ApplyInboundResult inbound = await seed.InboundMessages.ApplyInboundMessageAsync(_organizationA, new InboundMessageInput
         {
             ChannelAccountId = _account,
             ProviderThreadId = "def-thread",
@@ -434,13 +434,13 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
         _conversation = inbound.ConversationId;
         _message = inbound.MessageId;
 
-        AppendOutboundResult? outbound = await seed.OutboundMessages.AppendOutboundMessageAsync(_orgA, _conversation, Guid.CreateVersion7(), _memberA, "trả lời", null).ConfigureAwait(false);
+        AppendOutboundResult? outbound = await seed.OutboundMessages.AppendOutboundMessageAsync(_organizationA, _conversation, Guid.CreateVersion7(), _memberA, "trả lời", null).ConfigureAwait(false);
         _job = outbound!.Value.JobId!.Value;
 
         _command = Guid.CreateVersion7();
         _ = await seed.Commands.CreateConnectorCommandAsync(new ConnectorCommandRecord
         {
-            OrganizationId = _orgA,
+            OrganizationId = _organizationA,
             Id = _command,
             ChannelKind = ChannelKind.ZaloPersonal,
             Kind = ConnectorCommandKind.StartQrLogin,
@@ -449,14 +449,14 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
             ExpiresAt = now.AddMinutes(5),
         }).ConfigureAwait(false);
 
-        _ = await seed.InboundEvents.TryEnqueueInboundEventAsync(_orgA, _account, "def-evt-1", "{}").ConfigureAwait(false);
-        _inboundEventId = await _harness.AdminScalarAsync<Guid>("SELECT id FROM omni_inbound_event WHERE organization_id = $1 LIMIT 1;", _orgA.Value).ConfigureAwait(false);
+        _ = await seed.InboundEvents.TryEnqueueInboundEventAsync(_organizationA, _account, "def-evt-1", "{}").ConfigureAwait(false);
+        _inboundEventId = await _harness.AdminScalarAsync<Guid>("SELECT id FROM omni_inbound_event WHERE organization_id = $1 LIMIT 1;", _organizationA.Value).ConfigureAwait(false);
 
         PostgresStorageObjectStore seedStorage = new(runtime);
         _pendingObject = StorageObjectId.NewVersion7();
-        await seedStorage.CreatePendingObjectAsync(_orgA, new StorageObjectRecord
+        await seedStorage.CreatePendingObjectAsync(_organizationA, new StorageObjectRecord
         {
-            OrganizationId = _orgA,
+            OrganizationId = _organizationA,
             Id = _pendingObject,
             UploaderId = _memberA,
             Purpose = StorageObjectPurpose.ChatAttachment,
@@ -468,9 +468,9 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
         }).ConfigureAwait(false);
 
         _mediaObject = Guid.CreateVersion7();
-        await seed.Media.InsertOmniMediaObjectAsync(_orgA, new StorageObjectRecord
+        await seed.Media.InsertOmniMediaObjectAsync(_organizationA, new StorageObjectRecord
         {
-            OrganizationId = _orgA,
+            OrganizationId = _organizationA,
             Id = new StorageObjectId(_mediaObject),
             UploaderId = _memberA,
             Purpose = StorageObjectPurpose.OmniMedia,
@@ -483,15 +483,15 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
         }).ConfigureAwait(false);
 
         PostgresTagStore seedTags = new(runtime);
-        TagUpsertResult tag = await seedTags.UpsertAsync(_orgA, Guid.Empty, "vip", 0xFF00AA00u, _memberA, 100, now).ConfigureAwait(false);
+        TagUpsertResult tag = await seedTags.UpsertAsync(_organizationA, Guid.Empty, "vip", 0xFF00AA00u, _memberA, 100, now).ConfigureAwait(false);
         Assert.Equal(TagWriteStatus.Ok, tag.Status);
         _tag = tag.Tag!.Id;
 
         PostgresQuickReplyStore seedReplies = new(runtime);
         _topic = Guid.CreateVersion7();
-        _ = await seedReplies.UpsertTopicAsync(_orgA, new QuickReplyTopicRecord { Id = _topic, Name = "Chào", ColorArgb = 0xFF0000FFu, SortOrder = 0 }, now).ConfigureAwait(false);
+        _ = await seedReplies.UpsertTopicAsync(_organizationA, new QuickReplyTopicRecord { Id = _topic, Name = "Chào", ColorArgb = 0xFF0000FFu, SortOrder = 0 }, now).ConfigureAwait(false);
         QuickReplyUpsertResult reply = await seedReplies.UpsertAsync(
-            _orgA,
+            _organizationA,
             new QuickReplyRecord
             {
                 Id = Guid.Empty,
@@ -508,13 +508,13 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
         _quickReply = reply.QuickReply!.Id;
 
         PostgresRoutingSettingsStore seedSettings = new(runtime);
-        _ = await seedSettings.SaveSettingsAsync(_orgA, new RoutingSettings { ChannelAccountId = _account, Mode = RoutingMode.RoundRobin }, [new RoutingAgent(membersA[1].Value, 1, 0)], true, _memberA).ConfigureAwait(false);
+        _ = await seedSettings.SaveSettingsAsync(_organizationA, new RoutingSettings { ChannelAccountId = _account, Mode = RoutingMode.RoundRobin }, [new RoutingAgent(membersA[1].Value, 1, 0)], true, _memberA).ConfigureAwait(false);
     }
 
     private async Task AssertSavesOneTurnAsync<T>(string sql, Action<NpgsqlParameterCollection> bind, bool commit, Func<Task<T>> store)
     {
-        int openTurns = await this.MeasureTurnsAsync(() => this.ReferenceOpenAsync(_orgA, sql, bind, commit)).ConfigureAwait(false);
-        int deferredTurns = await this.MeasureTurnsAsync(() => this.ReferenceDeferredAsync(_orgA, sql, bind, commit)).ConfigureAwait(false);
+        int openTurns = await this.MeasureTurnsAsync(() => this.ReferenceOpenAsync(_organizationA, sql, bind, commit)).ConfigureAwait(false);
+        int deferredTurns = await this.MeasureTurnsAsync(() => this.ReferenceDeferredAsync(_organizationA, sql, bind, commit)).ConfigureAwait(false);
         int storeTurns = await this.MeasureTurnsAsync(async () => _ = await store().ConfigureAwait(false)).ConfigureAwait(false);
 
         Assert.Equal(openTurns - 1, deferredTurns);
@@ -537,9 +537,9 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
         return counts[0];
     }
 
-    private async Task ReferenceOpenAsync(OrganizationId org, string sql, Action<NpgsqlParameterCollection> bind, bool commit)
+    private async Task ReferenceOpenAsync(OrganizationId organization, string sql, Action<NpgsqlParameterCollection> bind, bool commit)
     {
-        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_relayed, org).ConfigureAwait(false);
+        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_relayed, organization).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
             using NpgsqlCommand cmd = new(sql, session.Connection, session.Transaction);
@@ -559,9 +559,9 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
         }
     }
 
-    private async Task ReferenceDeferredAsync(OrganizationId org, string sql, Action<NpgsqlParameterCollection> bind, bool commit)
+    private async Task ReferenceDeferredAsync(OrganizationId organization, string sql, Action<NpgsqlParameterCollection> bind, bool commit)
     {
-        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_relayed, org).ConfigureAwait(false);
+        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_relayed, organization).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(sql);

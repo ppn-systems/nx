@@ -76,8 +76,8 @@ public sealed class AuditLogServiceTests
 
     private static RequestContext BuildContext(string roleSlug)
     {
-        OrganizationId orgId = OrganizationId.NewVersion7();
-        IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(orgId, s_now);
+        OrganizationId organizationId = OrganizationId.NewVersion7();
+        IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(organizationId, s_now);
         OrganizationRoleDefinition? role = null;
         for (int i = 0; i < roles.Count; i++)
         {
@@ -89,7 +89,7 @@ public sealed class AuditLogServiceTests
 
         Assert.NotNull(role);
         return new RequestContext(
-            orgId,
+            organizationId,
             MemberId.NewVersion7(),
             DeviceSessionId.NewVersion7(),
             Guid.NewGuid(),

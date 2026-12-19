@@ -68,85 +68,85 @@ public sealed class PostgresStoragePendingSweepIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ListExpired_ReturnsOnlyOwnOrgPendingOlderThanCutoff()
+    public async Task ListExpired_ReturnsOnlyOwnOrganizationPendingOlderThanCutoff()
     {
-        (OrganizationId orgA, MemberId memberA) = await this.SeedOrganizationAsync("list-a").ConfigureAwait(true);
-        (OrganizationId orgB, MemberId memberB) = await this.SeedOrganizationAsync("list-b").ConfigureAwait(true);
-        Guid oldPending = await this.InsertAsync(orgA, memberA, status: 1, ageHours: 3).ConfigureAwait(true);
-        _ = await this.InsertAsync(orgA, memberA, status: 1, ageHours: 0).ConfigureAwait(true);
-        _ = await this.InsertAsync(orgA, memberA, status: 2, ageHours: 5).ConfigureAwait(true);
-        _ = await this.InsertAsync(orgB, memberB, status: 1, ageHours: 4).ConfigureAwait(true);
+        (OrganizationId organizationA, MemberId memberA) = await this.SeedOrganizationAsync("list-a").ConfigureAwait(true);
+        (OrganizationId organizationB, MemberId memberB) = await this.SeedOrganizationAsync("list-b").ConfigureAwait(true);
+        Guid oldPending = await this.InsertAsync(organizationA, memberA, status: 1, ageHours: 3).ConfigureAwait(true);
+        _ = await this.InsertAsync(organizationA, memberA, status: 1, ageHours: 0).ConfigureAwait(true);
+        _ = await this.InsertAsync(organizationA, memberA, status: 2, ageHours: 5).ConfigureAwait(true);
+        _ = await this.InsertAsync(organizationB, memberB, status: 1, ageHours: 4).ConfigureAwait(true);
 
         IReadOnlyList<PendingObjectRef> listed = await _store!
-            .ListExpiredPendingObjectsAsync(orgA, DateTimeOffset.UtcNow.AddHours(-1), 100).ConfigureAwait(true);
+            .ListExpiredPendingObjectsAsync(organizationA, DateTimeOffset.UtcNow.AddHours(-1), 100).ConfigureAwait(true);
 
         PendingObjectRef only = Assert.Single(listed);
         Assert.Equal(oldPending, only.Id.Value);
-        Assert.Equal($"{orgA.Value:N}/attachments/{oldPending:N}", only.ObjectKey);
+        Assert.Equal($"{organizationA.Value:N}/attachments/{oldPending:N}", only.ObjectKey);
     }
 
     [Fact]
-    public async Task DeletePending_DoesNotDeleteCommittedOrOtherOrg()
+    public async Task DeletePending_DoesNotDeleteCommittedOrOtherOrganization()
     {
-        (OrganizationId orgA, MemberId memberA) = await this.SeedOrganizationAsync("del-a").ConfigureAwait(true);
-        (OrganizationId orgB, MemberId memberB) = await this.SeedOrganizationAsync("del-b").ConfigureAwait(true);
-        Guid pendingA = await this.InsertAsync(orgA, memberA, status: 1, ageHours: 3).ConfigureAwait(true);
-        Guid committedA = await this.InsertAsync(orgA, memberA, status: 2, ageHours: 3).ConfigureAwait(true);
-        Guid pendingB = await this.InsertAsync(orgB, memberB, status: 1, ageHours: 3).ConfigureAwait(true);
-        Guid youngA = await this.InsertAsync(orgA, memberA, status: 1, ageHours: 0).ConfigureAwait(true);
+        (OrganizationId organizationA, MemberId memberA) = await this.SeedOrganizationAsync("del-a").ConfigureAwait(true);
+        (OrganizationId organizationB, MemberId memberB) = await this.SeedOrganizationAsync("del-b").ConfigureAwait(true);
+        Guid pendingA = await this.InsertAsync(organizationA, memberA, status: 1, ageHours: 3).ConfigureAwait(true);
+        Guid committedA = await this.InsertAsync(organizationA, memberA, status: 2, ageHours: 3).ConfigureAwait(true);
+        Guid pendingB = await this.InsertAsync(organizationB, memberB, status: 1, ageHours: 3).ConfigureAwait(true);
+        Guid youngA = await this.InsertAsync(organizationA, memberA, status: 1, ageHours: 0).ConfigureAwait(true);
         DateTimeOffset cutoff = DateTimeOffset.UtcNow.AddHours(-1);
 
-        Assert.False(await _store!.DeleteExpiredPendingObjectAsync(orgA, new StorageObjectId(committedA), cutoff).ConfigureAwait(true));
-        Assert.False(await _store.DeleteExpiredPendingObjectAsync(orgA, new StorageObjectId(pendingB), cutoff).ConfigureAwait(true));
-        Assert.False(await _store.DeleteExpiredPendingObjectAsync(orgA, new StorageObjectId(youngA), cutoff).ConfigureAwait(true));
-        Assert.True(await _store.DeleteExpiredPendingObjectAsync(orgA, new StorageObjectId(pendingA), cutoff).ConfigureAwait(true));
+        Assert.False(await _store!.DeleteExpiredPendingObjectAsync(organizationA, new StorageObjectId(committedA), cutoff).ConfigureAwait(true));
+        Assert.False(await _store.DeleteExpiredPendingObjectAsync(organizationA, new StorageObjectId(pendingB), cutoff).ConfigureAwait(true));
+        Assert.False(await _store.DeleteExpiredPendingObjectAsync(organizationA, new StorageObjectId(youngA), cutoff).ConfigureAwait(true));
+        Assert.True(await _store.DeleteExpiredPendingObjectAsync(organizationA, new StorageObjectId(pendingA), cutoff).ConfigureAwait(true));
 
-        Assert.Equal(1, await this.CountAsync(orgA, committedA).ConfigureAwait(true));
-        Assert.Equal(1, await this.CountAsync(orgB, pendingB).ConfigureAwait(true));
-        Assert.Equal(0, await this.CountAsync(orgA, pendingA).ConfigureAwait(true));
+        Assert.Equal(1, await this.CountAsync(organizationA, committedA).ConfigureAwait(true));
+        Assert.Equal(1, await this.CountAsync(organizationB, pendingB).ConfigureAwait(true));
+        Assert.Equal(0, await this.CountAsync(organizationA, pendingA).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task ListOrganizationIds_ReturnsAllOrganizations()
     {
-        (OrganizationId orgA, _) = await this.SeedOrganizationAsync("ids-a").ConfigureAwait(true);
-        (OrganizationId orgB, _) = await this.SeedOrganizationAsync("ids-b").ConfigureAwait(true);
+        (OrganizationId organizationA, _) = await this.SeedOrganizationAsync("ids-a").ConfigureAwait(true);
+        (OrganizationId organizationB, _) = await this.SeedOrganizationAsync("ids-b").ConfigureAwait(true);
 
         IReadOnlyList<OrganizationId> ids = await _store!.ListOrganizationIdsAsync().ConfigureAwait(true);
 
-        Assert.Contains(orgA, ids);
-        Assert.Contains(orgB, ids);
+        Assert.Contains(organizationA, ids);
+        Assert.Contains(organizationB, ids);
     }
 
-    private async Task<(OrganizationId Org, MemberId Member)> SeedOrganizationAsync(string slug)
+    private async Task<(OrganizationId Organization, MemberId Member)> SeedOrganizationAsync(string slug)
     {
-        OrganizationId org = OrganizationId.NewVersion7();
+        OrganizationId organization = OrganizationId.NewVersion7();
         MemberId member = MemberId.NewVersion7();
         await this.ExecAsync(
             $"""
-            INSERT INTO organization (id, slug, name, status) VALUES ('{org.Value}', '{slug}-{org.Value:N}', 'Org {slug}', 1);
-            INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{org.Value}', '{member.Value}', 'Member', 1, 1);
+            INSERT INTO organization (id, slug, name, status) VALUES ('{organization.Value}', '{slug}-{organization.Value:N}', 'Organization {slug}', 1);
+            INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{organization.Value}', '{member.Value}', 'Member', 1, 1);
             """).ConfigureAwait(false);
-        return (org, member);
+        return (organization, member);
     }
 
-    private async Task<Guid> InsertAsync(OrganizationId org, MemberId member, short status, int ageHours)
+    private async Task<Guid> InsertAsync(OrganizationId organization, MemberId member, short status, int ageHours)
     {
         Guid id = Guid.CreateVersion7();
         await this.ExecAsync(
             $"""
             INSERT INTO storage_object (organization_id, id, uploader_id, purpose, object_key, original_file_name, content_type, size_bytes, status, created_at)
-            VALUES ('{org.Value}', '{id}', '{member.Value}', 4, '{org.Value:N}/attachments/{id:N}', 'f.bin', 'application/octet-stream', 5, {status}, now() - interval '{ageHours} hours');
+            VALUES ('{organization.Value}', '{id}', '{member.Value}', 4, '{organization.Value:N}/attachments/{id:N}', 'f.bin', 'application/octet-stream', 5, {status}, now() - interval '{ageHours} hours');
             """).ConfigureAwait(false);
         return id;
     }
 
-    private async Task<long> CountAsync(OrganizationId org, Guid id)
+    private async Task<long> CountAsync(OrganizationId organization, Guid id)
     {
         NpgsqlConnection conn = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(false);
         await using (conn.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new($"SELECT count(*) FROM storage_object WHERE organization_id = '{org.Value}' AND id = '{id}';", conn);
+            using NpgsqlCommand cmd = new($"SELECT count(*) FROM storage_object WHERE organization_id = '{organization.Value}' AND id = '{id}';", conn);
             return (long)(await cmd.ExecuteScalarAsync().ConfigureAwait(false))!;
         }
     }

@@ -14,7 +14,7 @@ internal static partial class Logging
     [LoggerMessage(EventId = 5101, Level = LogLevel.Warning, Message = "Rejected storage presign request due to invalid or expired ticket.")]
     public static partial void InvalidStorageTicket(this ILogger logger);
 
-    [LoggerMessage(EventId = 5102, Level = LogLevel.Information, Message = "Issued storage presign URL for OrgId={OrganizationId} ObjectId={ObjectId} Method={Method}.")]
+    [LoggerMessage(EventId = 5102, Level = LogLevel.Information, Message = "Issued storage presign URL for OrganizationId={OrganizationId} ObjectId={ObjectId} Method={Method}.")]
     public static partial void PresignUrlIssued(this ILogger logger, Guid organizationId, Guid objectId, string method);
 
     [LoggerMessage(EventId = 5103, Level = LogLevel.Error, Message = "Storage presign failed because S3 is not configured in Production.")]

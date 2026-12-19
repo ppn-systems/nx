@@ -135,14 +135,14 @@ public sealed class DataSubjectExportBuilderTests
 
         // A crash after the PUT but before the completion write: the request is retried and reuses the same object id and key.
         f.Store.FailNext("complete-export", new IOException("crash"));
-        _ = await runner.RunOnceAsync(f.Org, CancellationToken.None).ConfigureAwait(true);
+        _ = await runner.RunOnceAsync(f.Organization, CancellationToken.None).ConfigureAwait(true);
         Assert.Equal(1, writer.PutCount);
-        DataSubjectRequest afterCrash = (await f.Store.GetAsync(f.Org, f.Request.Id).ConfigureAwait(true))!;
+        DataSubjectRequest afterCrash = (await f.Store.GetAsync(f.Organization, f.Request.Id).ConfigureAwait(true))!;
         Assert.Equal(DataSubjectRequestStatus.Queued, afterCrash.Status);
 
         time0.Advance(TimeSpan.FromHours(1));
-        _ = await runner.RunOnceAsync(f.Org, CancellationToken.None).ConfigureAwait(true);
-        DataSubjectRequest done = (await f.Store.GetAsync(f.Org, f.Request.Id).ConfigureAwait(true))!;
+        _ = await runner.RunOnceAsync(f.Organization, CancellationToken.None).ConfigureAwait(true);
+        DataSubjectRequest done = (await f.Store.GetAsync(f.Organization, f.Request.Id).ConfigureAwait(true))!;
 
         Assert.Equal(DataSubjectRequestStatus.Completed, done.Status);
         Assert.Equal(new StorageObjectId(f.Request.Id), done.ResultObjectId);
@@ -167,13 +167,13 @@ public sealed class DataSubjectExportBuilderTests
     {
         public Fixture()
         {
-            this.Org = OrganizationId.NewVersion7();
+            this.Organization = OrganizationId.NewVersion7();
             this.Member = MemberId.NewVersion7();
             this.Store = new InMemoryDataSubjectStore();
             this.Builder = new DataSubjectExportBuilder(this.Store, new FakeTimeProvider(s_now));
             this.Request = new DataSubjectRequest
             {
-                OrganizationId = this.Org,
+                OrganizationId = this.Organization,
                 Id = Guid.CreateVersion7(),
                 Kind = DataSubjectRequestKind.Export,
                 SubjectMemberId = this.Member,
@@ -185,10 +185,10 @@ public sealed class DataSubjectExportBuilderTests
             };
             Guid room = Guid.CreateVersion7();
             this.Store.SeedProfile(
-                this.Org,
+                this.Organization,
                 new DataSubjectExportProfile(this.Member.Value, "Canary Person", "canary@example.test", "0900000000", "bio", 1, 1, 2, 1990, 2, ["member"], s_now.AddDays(-30), s_now.AddDays(-1), null, null, null));
             this.Store.SeedSections(
-                this.Org,
+                this.Organization,
                 this.Member,
                 memberships: [new DataSubjectExportMembership(room, 2, 1, s_now.AddDays(-20), 5, 0)],
                 attachments: [new DataSubjectExportAttachment(Guid.CreateVersion7(), 4, "a.png", "image/png", 10, s_now.AddDays(-2), s_now.AddDays(-2))],
@@ -197,7 +197,7 @@ public sealed class DataSubjectExportBuilderTests
                 sessions: [new DataSubjectExportSession(Guid.CreateVersion7(), "Laptop", s_now.AddDays(-3), s_now.AddDays(-1), null, null)]);
         }
 
-        public OrganizationId Org { get; }
+        public OrganizationId Organization { get; }
 
         public MemberId Member { get; }
 
@@ -211,7 +211,7 @@ public sealed class DataSubjectExportBuilderTests
         {
             Guid room = Guid.CreateVersion7();
             this.Store.SeedMessages(
-                this.Org,
+                this.Organization,
                 this.Member,
                 Enumerable.Range(1, count).Select(i => new DataSubjectExportMessage(
                     Guid.CreateVersion7(),

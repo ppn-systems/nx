@@ -31,8 +31,8 @@ public sealed class RoomPresenceServiceTests
     private readonly InMemoryChatStore _chat;
     private readonly RecordingPresenceNotifier _presence = new();
     private readonly ChatRoomService _service;
-    private readonly OrganizationId _org = OrganizationId.NewVersion7();
-    private bool _orgSeeded;
+    private readonly OrganizationId _organization = OrganizationId.NewVersion7();
+    private bool _organizationSeeded;
 
     public RoomPresenceServiceTests()
     {
@@ -49,7 +49,7 @@ public sealed class RoomPresenceServiceTests
 
         Assert.Equal(OpStatus.Ok, status);
         Typing typing = Assert.Single(_presence.Typings);
-        Assert.Equal((_org, room, members[0], true, 77UL), (typing.Org, typing.Room, typing.Member, typing.IsTyping, typing.Exclude));
+        Assert.Equal((_organization, room, members[0], true, 77UL), (typing.Organization, typing.Room, typing.Member, typing.IsTyping, typing.Exclude));
     }
 
     [Fact]
@@ -76,7 +76,7 @@ public sealed class RoomPresenceServiceTests
     }
 
     [Fact]
-    public async Task SetTyping_OrgReceiptsDisabled_IsOkNoopAndPublishesNothing()
+    public async Task SetTyping_OrganizationReceiptsDisabled_IsOkNoopAndPublishesNothing()
     {
         (RoomId room, List<MemberId> members) = await this.SeedRoomAsync(RoomKind.PublicChannel, 3).ConfigureAwait(true);
         await this.SetReceiptsEnabledAsync(false).ConfigureAwait(true);
@@ -148,7 +148,7 @@ public sealed class RoomPresenceServiceTests
     }
 
     [Fact]
-    public async Task GetRoomReadStates_OrgReceiptsDisabled_ReturnsEnabledFalseAndEmptyArrays()
+    public async Task GetRoomReadStates_OrganizationReceiptsDisabled_ReturnsEnabledFalseAndEmptyArrays()
     {
         (RoomId room, List<MemberId> members) = await this.SeedRoomAsync(RoomKind.PublicChannel, 4).ConfigureAwait(true);
         await this.SetReceiptsEnabledAsync(false).ConfigureAwait(true);
@@ -181,7 +181,7 @@ public sealed class RoomPresenceServiceTests
         Assert.Equal(OpStatus.Ok, await _service.MarkRoomReadAsync(this.Context(members[1]), room, 3).ConfigureAwait(true));
 
         Receipt receipt = Assert.Single(_presence.Receipts);
-        Assert.Equal((_org, room, members[1], 3L), (receipt.Org, receipt.Room, receipt.Member, receipt.LastReadSeq));
+        Assert.Equal((_organization, room, members[1], 3L), (receipt.Organization, receipt.Room, receipt.Member, receipt.LastReadSeq));
     }
 
     [Fact]
@@ -206,7 +206,7 @@ public sealed class RoomPresenceServiceTests
     }
 
     [Fact]
-    public async Task MarkRoomRead_OrgReceiptsDisabled_StillAdvancesCursorButPublishesNoReceipt()
+    public async Task MarkRoomRead_OrganizationReceiptsDisabled_StillAdvancesCursorButPublishesNoReceipt()
     {
         (RoomId room, List<MemberId> members) = await this.SeedRoomAsync(RoomKind.PublicChannel, 5, messages: 3).ConfigureAwait(true);
         await this.SetReceiptsEnabledAsync(false).ConfigureAwait(true);
@@ -214,7 +214,7 @@ public sealed class RoomPresenceServiceTests
         Assert.Equal(OpStatus.Ok, await _service.MarkRoomReadAsync(this.Context(members[1]), room, 3).ConfigureAwait(true));
 
         Assert.Empty(_presence.Receipts);
-        RoomMemberRecord? stored = await _chat.GetRoomMemberAsync(_org, room, members[1]).ConfigureAwait(true);
+        RoomMemberRecord? stored = await _chat.GetRoomMemberAsync(_organization, room, members[1]).ConfigureAwait(true);
         Assert.Equal(3L, stored!.LastReadSeq);
     }
 
@@ -234,7 +234,7 @@ public sealed class RoomPresenceServiceTests
             members.Add(id);
             records.Add(new RoomMemberRecord
             {
-                OrganizationId = _org,
+                OrganizationId = _organization,
                 RoomId = room,
                 MemberId = id,
                 Role = i == 0 ? RoomMemberRole.Owner : RoomMemberRole.Member,
@@ -246,7 +246,7 @@ public sealed class RoomPresenceServiceTests
         _chat.SeedRoom(
             new RoomRecord
             {
-                OrganizationId = _org,
+                OrganizationId = _organization,
                 Id = room,
                 Kind = kind,
                 Name = "room",
@@ -259,7 +259,7 @@ public sealed class RoomPresenceServiceTests
         for (int i = 1; i <= messages; i++)
         {
             ChatStoreAppendResult result = await _chat.AppendMessageAsync(
-                _org,
+                _organization,
                 new ChatStoreAppendRequest
                 {
                     RoomId = room,
@@ -281,20 +281,20 @@ public sealed class RoomPresenceServiceTests
     {
         MemberId memberId = MemberId.NewVersion7();
         DateTimeOffset now = _time.GetUtcNow();
-        if (!_orgSeeded)
+        if (!_organizationSeeded)
         {
             this.UpsertOrganization(true);
-            _identity.EnsureSystemRolesSeededAsync(_org, SystemRoleCatalog.CreateSystemRoles(_org, now)).GetAwaiter().GetResult();
-            _orgSeeded = true;
+            _identity.EnsureSystemRolesSeededAsync(_organization, SystemRoleCatalog.CreateSystemRoles(_organization, now)).GetAwaiter().GetResult();
+            _organizationSeeded = true;
         }
 
-        IReadOnlyList<OrganizationRoleDefinition> roles = _identity.ListOrganizationRolesAsync(_org).GetAwaiter().GetResult();
+        IReadOnlyList<OrganizationRoleDefinition> roles = _identity.ListOrganizationRolesAsync(_organization).GetAwaiter().GetResult();
         RoleId roleId = roles.First(r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal)).Id;
         _identity.CreateProvisionedMemberAsync(
-            _org,
+            _organization,
             new MemberRecord
             {
-                OrganizationId = _org,
+                OrganizationId = _organization,
                 Id = memberId,
                 DisplayName = displayName,
                 EmailNormalized = $"{memberId.Value:N}@nx.vn",
@@ -306,7 +306,7 @@ public sealed class RoomPresenceServiceTests
             [new MemberRoleAssignment(roleId, null)],
             new AuditLogEntry
             {
-                OrganizationId = _org,
+                OrganizationId = _organization,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = memberId,
                 TargetMemberId = memberId,
@@ -325,9 +325,9 @@ public sealed class RoomPresenceServiceTests
     private void UpsertOrganization(bool receiptsEnabled)
         => _identity.UpsertOrganizationAsync(new OrganizationRecord
         {
-            Id = _org,
-            Slug = $"slug-{_org.Value:N}",
-            Name = "Test Org",
+            Id = _organization,
+            Slug = $"slug-{_organization.Value:N}",
+            Name = "Test Organization",
             Status = OrganizationStatus.Active,
             CreatedAt = _time.GetUtcNow(),
             ChatReceiptsEnabled = receiptsEnabled,
@@ -335,10 +335,10 @@ public sealed class RoomPresenceServiceTests
 
     private RequestContext Context(MemberId memberId, ulong connectionKey = 1UL)
     {
-        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(_org, _time.GetUtcNow());
+        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(_organization, _time.GetUtcNow());
         OrganizationRoleDefinition[] assigned = [.. systemRoles.Where(r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal))];
         return new RequestContext(
-            _org,
+            _organization,
             memberId,
             DeviceSessionId.NewVersion7(),
             Guid.NewGuid(),
@@ -350,9 +350,9 @@ public sealed class RoomPresenceServiceTests
             CancellationToken.None);
     }
 
-    private sealed record Typing(OrganizationId Org, RoomId Room, MemberId Member, bool IsTyping, ulong? Exclude);
+    private sealed record Typing(OrganizationId Organization, RoomId Room, MemberId Member, bool IsTyping, ulong? Exclude);
 
-    private sealed record Receipt(OrganizationId Org, RoomId Room, MemberId Member, long LastReadSeq);
+    private sealed record Receipt(OrganizationId Organization, RoomId Room, MemberId Member, long LastReadSeq);
 
     private sealed class RecordingPresenceNotifier : IRoomPresenceNotifier
     {

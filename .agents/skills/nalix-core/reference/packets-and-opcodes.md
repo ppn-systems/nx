@@ -35,7 +35,7 @@ public sealed partial class SendMessageRequest : PacketBase<SendMessageRequest>,
   validation attributes exist in `Nalix.Abstractions.Validation` (verify enforcement path before relying on them).
 - Nalix has no per-field array bound. Cap list sizes with `IPacketValidatable.Validate` on the packet (the dispatcher runs it
   before middleware and the handler; it answers `MALFORMED_PACKET` and increments the connection error count); keep the
-  service-level check as defense in depth. Example: `SetOrgUnitMembers.MaxMemberIds`.
+  service-level check as defense in depth. Example: `SetOrganizationUnitMembers.MaxMemberIds`.
 - Every C2S `string` / `T[]` property needs a `public const int Max<Property>` and a `Validate` using
   `Nx.Contracts.Common.WireBounds`; `C2SBoundsTests` and `c2s-bounds.v1.txt` fail a new packet without them. Clients use the
   same constants (service limit = wire bound minus `WireBounds.TextSlack` for trimmed text) so a legitimate user never triggers `MALFORMED_PACKET`.

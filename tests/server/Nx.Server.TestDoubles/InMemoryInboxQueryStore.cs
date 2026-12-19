@@ -24,8 +24,8 @@ public sealed class InMemoryInboxQueryStore : IInboxQueryStore
 {
     private readonly System.Threading.Lock _gate = new();
     private readonly InMemoryOmnichannelStore _conversations;
-    private readonly Dictionary<(OrganizationId OrgId, Guid Id), ContactProfile> _contacts = [];
-    private readonly Dictionary<(OrganizationId OrgId, Guid Id), Guid> _merged = [];
+    private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), ContactProfile> _contacts = [];
+    private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), Guid> _merged = [];
 
     /// <summary>Initializes a new <see cref="InMemoryInboxQueryStore"/>.</summary>
     public InMemoryInboxQueryStore(InMemoryOmnichannelStore conversations)

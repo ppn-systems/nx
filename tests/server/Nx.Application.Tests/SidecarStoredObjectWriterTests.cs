@@ -19,7 +19,7 @@ namespace Nx.Application.Tests;
 
 public sealed class SidecarStoredObjectWriterTests : IDisposable
 {
-    private static readonly OrganizationId s_org = OrganizationId.NewVersion7();
+    private static readonly OrganizationId s_organization = OrganizationId.NewVersion7();
     private static readonly StorageObjectId s_object = StorageObjectId.NewVersion7();
     private readonly HmacKeccakStorageTicketSigner _signer = new("unit-test-storage-secret-key-2026");
     private Recorder? _recorder;
@@ -44,7 +44,7 @@ public sealed class SidecarStoredObjectWriterTests : IDisposable
         SidecarStoredObjectWriter writer = this.Create(r => r.Method == HttpMethod.Post ? PresignOk() : new HttpResponseMessage(HttpStatusCode.OK));
         using MemoryStream content = new([1, 2, 3, 4, 5]);
 
-        bool ok = await writer.PutAsync(s_org, s_object, "org/data-exports/obj", "application/zip", content, 5, CancellationToken.None).ConfigureAwait(true);
+        bool ok = await writer.PutAsync(s_organization, s_object, "organization/data-exports/obj", "application/zip", content, 5, CancellationToken.None).ConfigureAwait(true);
 
         Assert.True(ok);
         string ticketJson = _recorder!.PostBodies.Single();
@@ -53,7 +53,7 @@ public sealed class SidecarStoredObjectWriterTests : IDisposable
         Assert.Equal("PUT", ticket!.Method);
         Assert.Equal(5, ticket.SizeBytes);
         Assert.Equal("application/zip", ticket.ContentType);
-        Assert.Equal("org/data-exports/obj", ticket.ObjectKey);
+        Assert.Equal("organization/data-exports/obj", ticket.ObjectKey);
         Assert.Equal(HttpMethod.Put, _recorder!.Requests.Last().Method);
     }
 
@@ -63,7 +63,7 @@ public sealed class SidecarStoredObjectWriterTests : IDisposable
         SidecarStoredObjectWriter writer = this.Create(r => r.Method == HttpMethod.Post ? PresignOk() : new HttpResponseMessage(HttpStatusCode.InternalServerError));
         using MemoryStream content = new([1]);
 
-        Assert.False(await writer.PutAsync(s_org, s_object, "k", "application/zip", content, 1, CancellationToken.None).ConfigureAwait(true));
+        Assert.False(await writer.PutAsync(s_organization, s_object, "k", "application/zip", content, 1, CancellationToken.None).ConfigureAwait(true));
     }
 
     [Fact]
@@ -72,7 +72,7 @@ public sealed class SidecarStoredObjectWriterTests : IDisposable
         SidecarStoredObjectWriter writer = this.Create(_ => new HttpResponseMessage(HttpStatusCode.Unauthorized));
         using MemoryStream content = new([1]);
 
-        Assert.False(await writer.PutAsync(s_org, s_object, "k", "application/zip", content, 1, CancellationToken.None).ConfigureAwait(true));
+        Assert.False(await writer.PutAsync(s_organization, s_object, "k", "application/zip", content, 1, CancellationToken.None).ConfigureAwait(true));
     }
 
     [Fact]
@@ -80,7 +80,7 @@ public sealed class SidecarStoredObjectWriterTests : IDisposable
     {
         SidecarStoredObjectWriter writer = this.Create(_ => PresignOk());
 
-        string? url = await writer.PresignDownloadAsync(s_org, s_object, "k", "application/zip", 9, CancellationToken.None).ConfigureAwait(true);
+        string? url = await writer.PresignDownloadAsync(s_organization, s_object, "k", "application/zip", 9, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal("http://object-storage:8333/obj", url);
         string encoded = System.Text.Json.JsonElement.Parse(_recorder!.PostBodies.Single()).GetProperty("ticket").GetString()!;
@@ -94,8 +94,8 @@ public sealed class SidecarStoredObjectWriterTests : IDisposable
         UnavailableStoredObjectWriter writer = new();
         using MemoryStream content = new([1]);
 
-        Assert.False(await writer.PutAsync(s_org, s_object, "k", "application/zip", content, 1, CancellationToken.None).ConfigureAwait(true));
-        Assert.Null(await writer.PresignDownloadAsync(s_org, s_object, "k", "application/zip", 1, CancellationToken.None).ConfigureAwait(true));
+        Assert.False(await writer.PutAsync(s_organization, s_object, "k", "application/zip", content, 1, CancellationToken.None).ConfigureAwait(true));
+        Assert.Null(await writer.PresignDownloadAsync(s_organization, s_object, "k", "application/zip", 1, CancellationToken.None).ConfigureAwait(true));
     }
 
     public void Dispose() => _recorder?.Dispose();

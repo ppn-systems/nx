@@ -64,11 +64,11 @@ public sealed class PostgresNotificationListenerIntegrationTests : IAsyncLifetim
             cts.Token);
 
         await connected.Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
-        await this.NotifyAsync("org:id").ConfigureAwait(true);
+        await this.NotifyAsync("organization:id").ConfigureAwait(true);
 
         (string Channel, string Payload) message = await received.Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
         Assert.Equal(Channel, message.Channel);
-        Assert.Equal("org:id", message.Payload);
+        Assert.Equal("organization:id", message.Payload);
 
         await cts.CancelAsync().ConfigureAwait(true);
         await run.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);

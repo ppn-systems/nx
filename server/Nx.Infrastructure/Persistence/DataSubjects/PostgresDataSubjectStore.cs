@@ -13,7 +13,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Storage;
 using Nx.Infrastructure.Persistence.Identity;
-using Nx.Infrastructure.Persistence.OrgUnits;
+using Nx.Infrastructure.Persistence.OrganizationUnits;
 
 namespace Nx.Infrastructure.Persistence.DataSubjects;
 
@@ -562,7 +562,7 @@ public sealed class PostgresDataSubjectStore : IDataSubjectStore
         OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            int removed = await ExecAsync(db, OrgUnitSql.DeleteMemberOrganizationUnitAssignmentsBatch, ct, organizationId.Value, memberId.Value, limit).ConfigureAwait(false);
+            int removed = await ExecAsync(db, OrganizationUnitSql.DeleteMemberOrganizationUnitAssignmentsBatch, ct, organizationId.Value, memberId.Value, limit).ConfigureAwait(false);
             await db.CommitAsync(ct).ConfigureAwait(false);
             return removed;
         }

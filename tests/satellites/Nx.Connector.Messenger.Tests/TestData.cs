@@ -51,21 +51,21 @@ internal static class TestData
             : throw new InvalidOperationException("Test Page token key was rejected.");
     }
 
-    internal static void SeedToken(IChannelAccountStore accounts, ChaChaPageTokenProtector protector, OrganizationId org, Guid account, string token = Token)
-        => _ = accounts.GetSessionMaterialAsync(org, account, Arg.Any<System.Threading.CancellationToken>()).Returns(protector.Protect(org, account, token));
+    internal static void SeedToken(IChannelAccountStore accounts, ChaChaPageTokenProtector protector, OrganizationId organization, Guid account, string token = Token)
+        => _ = accounts.GetSessionMaterialAsync(organization, account, Arg.Any<System.Threading.CancellationToken>()).Returns(protector.Protect(organization, account, token));
 
     public static HttpClient Http(FakeGraphHandler handler)
         => new(handler) { BaseAddress = new Uri("https://graph.facebook.com/"), Timeout = System.Threading.Timeout.InfiniteTimeSpan };
 
     public static ChannelAccountRecord Account(
-        OrganizationId org,
+        OrganizationId organization,
         Guid id,
         ChannelAccountState state = ChannelAccountState.Active,
         ChannelKind kind = ChannelKind.FacebookPage,
         string? uid = PageId)
         => new()
         {
-            OrganizationId = org,
+            OrganizationId = organization,
             Id = id,
             Kind = kind,
             DisplayName = "Page",
@@ -74,10 +74,10 @@ internal static class TestData
             CreatedByMemberId = MemberId.NewVersion7(),
         };
 
-    public static OutboundJobRecord Job(OrganizationId org, Guid account, int attempts = 1, OutboundJobKind kind = OutboundJobKind.Send)
+    public static OutboundJobRecord Job(OrganizationId organization, Guid account, int attempts = 1, OutboundJobKind kind = OutboundJobKind.Send)
         => new()
         {
-            OrganizationId = org,
+            OrganizationId = organization,
             Id = Guid.CreateVersion7(),
             ChannelAccountId = account,
             ConversationId = Guid.CreateVersion7(),

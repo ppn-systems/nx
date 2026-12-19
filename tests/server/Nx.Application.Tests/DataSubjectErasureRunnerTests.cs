@@ -31,7 +31,7 @@ public sealed class DataSubjectErasureRunnerTests
         DataSubjectRequest request = await f.InsertMemberRequestAsync().ConfigureAwait(true);
 
         _ = await f.Runner.RunAsync(request, CancellationToken.None).ConfigureAwait(true);
-        DataSubjectRequest persisted = (await f.Store.GetAsync(f.Org, request.Id).ConfigureAwait(true))!;
+        DataSubjectRequest persisted = (await f.Store.GetAsync(f.Organization, request.Id).ConfigureAwait(true))!;
         int scrubs = f.Store.ScrubMemberCalls;
         int batches = f.Store.RelationBatchCalls;
         int audits = f.Store.Audits.Count;
@@ -42,7 +42,7 @@ public sealed class DataSubjectErasureRunnerTests
         Assert.Equal(scrubs, f.Store.ScrubMemberCalls);
         Assert.Equal(batches, f.Store.RelationBatchCalls);
         Assert.Equal(audits, f.Store.Audits.Count);
-        Assert.Equal(DataSubjectRequestStatus.Completed, (await f.Store.GetAsync(f.Org, request.Id).ConfigureAwait(true))!.Status);
+        Assert.Equal(DataSubjectRequestStatus.Completed, (await f.Store.GetAsync(f.Organization, request.Id).ConfigureAwait(true))!.Status);
     }
 
     [Fact]
@@ -53,7 +53,7 @@ public sealed class DataSubjectErasureRunnerTests
         f.Store.FailNext("relations", new IOException("crash"));
 
         _ = await Assert.ThrowsAsync<IOException>(() => f.Runner.RunAsync(request, CancellationToken.None)).ConfigureAwait(true);
-        DataSubjectRequest persisted = (await f.Store.GetAsync(f.Org, request.Id).ConfigureAwait(true))!;
+        DataSubjectRequest persisted = (await f.Store.GetAsync(f.Organization, request.Id).ConfigureAwait(true))!;
         Assert.Equal((short)1, persisted.Phase);
         Assert.Equal(1, f.Store.ScrubMemberCalls);
 
@@ -69,7 +69,7 @@ public sealed class DataSubjectErasureRunnerTests
     {
         Fixture f = new();
         DataSubjectRequest request = await f.InsertMemberRequestAsync().ConfigureAwait(true);
-        f.Store.SetLegalHold(f.Org, true);
+        f.Store.SetLegalHold(f.Organization, true);
 
         DataSubjectRequest result = await f.Runner.RunAsync(request, CancellationToken.None).ConfigureAwait(true);
 
@@ -88,7 +88,7 @@ public sealed class DataSubjectErasureRunnerTests
         f.Store.FailNext("objects", new IOException("queue unavailable"));
 
         _ = await Assert.ThrowsAsync<IOException>(() => f.Runner.RunAsync(request, CancellationToken.None)).ConfigureAwait(true);
-        DataSubjectRequest persisted = (await f.Store.GetAsync(f.Org, request.Id).ConfigureAwait(true))!;
+        DataSubjectRequest persisted = (await f.Store.GetAsync(f.Organization, request.Id).ConfigureAwait(true))!;
         Assert.Equal((short)2, persisted.Phase);
         Assert.Equal(DataSubjectRequestStatus.Running, persisted.Status);
 
@@ -124,9 +124,9 @@ public sealed class DataSubjectErasureRunnerTests
         StorageObjectId chat = StorageObjectId.NewVersion7();
         StorageObjectId avatar = StorageObjectId.NewVersion7();
         StorageObjectId cover = StorageObjectId.NewVersion7();
-        f.Store.SeedObject(f.Org, chat, StorageObjectPurpose.ChatAttachment, f.Member);
-        f.Store.SeedObject(f.Org, avatar, StorageObjectPurpose.UserAvatar, f.Member);
-        f.Store.SeedObject(f.Org, cover, StorageObjectPurpose.UserCover, f.Member);
+        f.Store.SeedObject(f.Organization, chat, StorageObjectPurpose.ChatAttachment, f.Member);
+        f.Store.SeedObject(f.Organization, avatar, StorageObjectPurpose.UserAvatar, f.Member);
+        f.Store.SeedObject(f.Organization, cover, StorageObjectPurpose.UserCover, f.Member);
         DataSubjectRequest request = await f.InsertMemberRequestAsync().ConfigureAwait(true);
 
         _ = await f.Runner.RunAsync(request, CancellationToken.None).ConfigureAwait(true);
@@ -142,11 +142,11 @@ public sealed class DataSubjectErasureRunnerTests
         Fixture f = new();
         DeviceSessionId s1 = DeviceSessionId.NewVersion7();
         DeviceSessionId s2 = DeviceSessionId.NewVersion7();
-        f.Store.SeedActiveSessions(f.Org, f.Member, s1, s2);
+        f.Store.SeedActiveSessions(f.Organization, f.Member, s1, s2);
         DataSubjectRequest request = await f.InsertMemberRequestAsync().ConfigureAwait(true);
 
         _ = await f.Runner.RunAsync(request, CancellationToken.None).ConfigureAwait(true);
-        DataSubjectRequest persisted = (await f.Store.GetAsync(f.Org, request.Id).ConfigureAwait(true))!;
+        DataSubjectRequest persisted = (await f.Store.GetAsync(f.Organization, request.Id).ConfigureAwait(true))!;
         _ = await f.Runner.RunAsync(persisted, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(2, f.Realtime.Disconnected.Count);
@@ -157,7 +157,7 @@ public sealed class DataSubjectErasureRunnerTests
     public async Task RelationBatches_RepeatUntilShortBatch()
     {
         Fixture f = new();
-        f.Store.SeedRelations(f.Org, f.Member, (DataSubjectErasureRunner.BatchSize * 2) + 5);
+        f.Store.SeedRelations(f.Organization, f.Member, (DataSubjectErasureRunner.BatchSize * 2) + 5);
         DataSubjectRequest request = await f.InsertMemberRequestAsync().ConfigureAwait(true);
 
         _ = await f.Runner.RunAsync(request, CancellationToken.None).ConfigureAwait(true);
@@ -169,30 +169,30 @@ public sealed class DataSubjectErasureRunnerTests
     public async Task OrganizationUnitRemoval_RunsInBatches_AndLeavesNothingBehind()
     {
         Fixture f = new();
-        f.Store.SeedOrganizationUnitAssignments(f.Org, f.Member, (DataSubjectErasureRunner.BatchSize * 2) + 3);
+        f.Store.SeedOrganizationUnitAssignments(f.Organization, f.Member, (DataSubjectErasureRunner.BatchSize * 2) + 3);
         DataSubjectRequest request = await f.InsertMemberRequestAsync().ConfigureAwait(true);
 
         _ = await f.Runner.RunAsync(request, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(3, f.Store.OrganizationUnitBatchCalls);
-        Assert.Equal(0, f.Store.OrganizationUnitAssignmentsRemaining(f.Org, f.Member));
+        Assert.Equal(0, f.Store.OrganizationUnitAssignmentsRemaining(f.Organization, f.Member));
     }
 
     [Fact]
     public async Task OrganizationUnitRemoval_FailureAfterScrub_ResumesAtPhase2_AndDoesNotRepeatPhase1()
     {
         Fixture f = new();
-        f.Store.SeedOrganizationUnitAssignments(f.Org, f.Member, 4);
+        f.Store.SeedOrganizationUnitAssignments(f.Organization, f.Member, 4);
         f.Store.FailNext("organizationUnits", new IOException("crash"));
         DataSubjectRequest request = await f.InsertMemberRequestAsync().ConfigureAwait(true);
 
         _ = await Assert.ThrowsAsync<IOException>(() => f.Runner.RunAsync(request, CancellationToken.None)).ConfigureAwait(true);
-        DataSubjectRequest persisted = (await f.Store.GetAsync(f.Org, request.Id).ConfigureAwait(true))!;
+        DataSubjectRequest persisted = (await f.Store.GetAsync(f.Organization, request.Id).ConfigureAwait(true))!;
         DataSubjectRequest done = await f.Runner.RunAsync(persisted, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(DataSubjectRequestStatus.Completed, done.Status);
         Assert.Equal(1, f.Store.ScrubMemberCalls);
-        Assert.Equal(0, f.Store.OrganizationUnitAssignmentsRemaining(f.Org, f.Member));
+        Assert.Equal(0, f.Store.OrganizationUnitAssignmentsRemaining(f.Organization, f.Member));
     }
 
     [Fact]
@@ -200,12 +200,12 @@ public sealed class DataSubjectErasureRunnerTests
     {
         Fixture f = new();
         Guid contact = Guid.CreateVersion7();
-        f.Store.AddContact(f.Org, contact);
-        f.Store.SeedInboundMessages(f.Org, contact, (DataSubjectErasureRunner.BatchSize * 2) + 1);
+        f.Store.AddContact(f.Organization, contact);
+        f.Store.SeedInboundMessages(f.Organization, contact, (DataSubjectErasureRunner.BatchSize * 2) + 1);
         DataSubjectRequest request = await f.InsertContactRequestAsync(contact).ConfigureAwait(true);
 
         _ = await f.Runner.RunAsync(request, CancellationToken.None).ConfigureAwait(true);
-        DataSubjectRequest persisted = (await f.Store.GetAsync(f.Org, request.Id).ConfigureAwait(true))!;
+        DataSubjectRequest persisted = (await f.Store.GetAsync(f.Organization, request.Id).ConfigureAwait(true))!;
         _ = await f.Runner.RunAsync(persisted, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal((DataSubjectErasureRunner.BatchSize * 2) + 1, f.Store.BlankedInboundMessages);
@@ -221,8 +221,8 @@ public sealed class DataSubjectErasureRunnerTests
     {
         Fixture f = new();
         Guid contact = Guid.CreateVersion7();
-        f.Store.AddContact(f.Org, contact);
-        f.Store.SetLegalHold(f.Org, true);
+        f.Store.AddContact(f.Organization, contact);
+        f.Store.SetLegalHold(f.Organization, true);
         DataSubjectRequest request = await f.InsertContactRequestAsync(contact).ConfigureAwait(true);
 
         DataSubjectRequest result = await f.Runner.RunAsync(request, CancellationToken.None).ConfigureAwait(true);
@@ -237,12 +237,12 @@ public sealed class DataSubjectErasureRunnerTests
     {
         Fixture f = new();
         Guid contact = Guid.CreateVersion7();
-        f.Store.AddContact(f.Org, contact);
-        f.Store.SeedInboundMessages(f.Org, contact, 3);
+        f.Store.AddContact(f.Organization, contact);
+        f.Store.SeedInboundMessages(f.Organization, contact, 3);
         DataSubjectRequest request = await f.InsertContactRequestAsync(contact).ConfigureAwait(true);
 
         _ = await f.Runner.RunAsync(request, CancellationToken.None).ConfigureAwait(true);
-        DataSubjectRequest persisted = (await f.Store.GetAsync(f.Org, request.Id).ConfigureAwait(true))!;
+        DataSubjectRequest persisted = (await f.Store.GetAsync(f.Organization, request.Id).ConfigureAwait(true))!;
         _ = await f.Runner.RunAsync(persisted, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(1, f.Store.ScrubContactCalls);
@@ -254,12 +254,12 @@ public sealed class DataSubjectErasureRunnerTests
     public async Task DisconnectFailureAfterScrub_ResumesAtPhase2_AndDropsLiveSocketsBeforeCompleting()
     {
         Fixture f = new();
-        f.Store.SeedActiveSessions(f.Org, f.Member, DeviceSessionId.NewVersion7());
+        f.Store.SeedActiveSessions(f.Organization, f.Member, DeviceSessionId.NewVersion7());
         DataSubjectRequest request = await f.InsertMemberRequestAsync().ConfigureAwait(true);
         f.Realtime.FailMemberDisconnectOnce = true;
 
         _ = await Assert.ThrowsAsync<IOException>(() => f.Runner.RunAsync(request, CancellationToken.None)).ConfigureAwait(true);
-        DataSubjectRequest persisted = (await f.Store.GetAsync(f.Org, request.Id).ConfigureAwait(true))!;
+        DataSubjectRequest persisted = (await f.Store.GetAsync(f.Organization, request.Id).ConfigureAwait(true))!;
         Assert.Equal((short)1, persisted.Phase);
         Assert.Empty(f.Realtime.MemberDisconnects);
 
@@ -274,7 +274,7 @@ public sealed class DataSubjectErasureRunnerTests
     public async Task Rerun_AfterLostPhaseWrite_DropsLiveSocketsEvenThoughNoSessionIsActiveAnymore()
     {
         Fixture f = new();
-        f.Store.SeedActiveSessions(f.Org, f.Member, DeviceSessionId.NewVersion7());
+        f.Store.SeedActiveSessions(f.Organization, f.Member, DeviceSessionId.NewVersion7());
         DataSubjectRequest request = await f.InsertMemberRequestAsync().ConfigureAwait(true);
         f.Store.FailNext("relations", new IOException("crash"));
         _ = await Assert.ThrowsAsync<IOException>(() => f.Runner.RunAsync(request, CancellationToken.None)).ConfigureAwait(true);
@@ -295,7 +295,7 @@ public sealed class DataSubjectErasureRunnerTests
 
         _ = await f.Store.SaveAsync(request with { Phase = 1, Status = DataSubjectRequestStatus.Queued }, null).ConfigureAwait(true);
 
-        Assert.Equal((short)3, (await f.Store.GetAsync(f.Org, request.Id).ConfigureAwait(true))!.Phase);
+        Assert.Equal((short)3, (await f.Store.GetAsync(f.Organization, request.Id).ConfigureAwait(true))!.Phase);
     }
 
     [Fact]
@@ -304,7 +304,7 @@ public sealed class DataSubjectErasureRunnerTests
         Fixture f = new();
         DataSubjectRequest erasure = await f.InsertMemberRequestAsync().ConfigureAwait(true);
         StorageObjectId finishedObject = StorageObjectId.NewVersion7();
-        f.Store.SeedObject(f.Org, finishedObject, StorageObjectPurpose.DataExport, f.Admin);
+        f.Store.SeedObject(f.Organization, finishedObject, StorageObjectPurpose.DataExport, f.Admin);
         DataSubjectRequest finished = f.ExportRequest(DataSubjectRequestStatus.Completed) with { ResultObjectId = finishedObject, ExpiresAt = s_now.AddDays(3) };
         DataSubjectRequest queued = f.ExportRequest(DataSubjectRequestStatus.Queued);
         _ = await f.Store.InsertAsync(finished, null).ConfigureAwait(true);
@@ -312,8 +312,8 @@ public sealed class DataSubjectErasureRunnerTests
 
         _ = await f.Runner.RunAsync(erasure, CancellationToken.None).ConfigureAwait(true);
 
-        Assert.Equal(DataSubjectRequestStatus.Expired, (await f.Store.GetAsync(f.Org, finished.Id).ConfigureAwait(true))!.Status);
-        DataSubjectRequest cancelled = (await f.Store.GetAsync(f.Org, queued.Id).ConfigureAwait(true))!;
+        Assert.Equal(DataSubjectRequestStatus.Expired, (await f.Store.GetAsync(f.Organization, finished.Id).ConfigureAwait(true))!.Status);
+        DataSubjectRequest cancelled = (await f.Store.GetAsync(f.Organization, queued.Id).ConfigureAwait(true))!;
         Assert.Equal(DataSubjectRequestStatus.Failed, cancelled.Status);
         Assert.Equal((byte)DataSubjectFailureCode.Cancelled, cancelled.FailureCode);
         Assert.Equal(StorageObjectStatus.PendingDelete, f.Store.Objects.Single(o => o.Id == finishedObject).Status);
@@ -323,7 +323,7 @@ public sealed class DataSubjectErasureRunnerTests
     {
         public Fixture()
         {
-            this.Org = OrganizationId.NewVersion7();
+            this.Organization = OrganizationId.NewVersion7();
             this.Member = MemberId.NewVersion7();
             this.Admin = MemberId.NewVersion7();
             this.Store = new InMemoryDataSubjectStore();
@@ -331,7 +331,7 @@ public sealed class DataSubjectErasureRunnerTests
             this.Runner = new DataSubjectErasureRunner(this.Store, this.Realtime, new FakeTimeProvider(s_now));
         }
 
-        public OrganizationId Org { get; }
+        public OrganizationId Organization { get; }
 
         public MemberId Member { get; }
 
@@ -346,7 +346,7 @@ public sealed class DataSubjectErasureRunnerTests
         public DataSubjectRequest ExportRequest(DataSubjectRequestStatus status)
             => new()
             {
-                OrganizationId = this.Org,
+                OrganizationId = this.Organization,
                 Id = Guid.CreateVersion7(),
                 Kind = DataSubjectRequestKind.Export,
                 SubjectMemberId = this.Member,
@@ -361,7 +361,7 @@ public sealed class DataSubjectErasureRunnerTests
         {
             DataSubjectRequest request = new()
             {
-                OrganizationId = this.Org,
+                OrganizationId = this.Organization,
                 Id = Guid.CreateVersion7(),
                 Kind = DataSubjectRequestKind.MemberErasure,
                 SubjectMemberId = this.Member,
@@ -381,7 +381,7 @@ public sealed class DataSubjectErasureRunnerTests
         {
             DataSubjectRequest request = new()
             {
-                OrganizationId = this.Org,
+                OrganizationId = this.Organization,
                 Id = Guid.CreateVersion7(),
                 Kind = DataSubjectRequestKind.ContactErasure,
                 SubjectContactId = contactId,
@@ -400,7 +400,7 @@ public sealed class DataSubjectErasureRunnerTests
 
     private sealed class RecordingRealtime : ISessionRealtimeControl
     {
-        public List<(OrganizationId Org, MemberId Member, DeviceSessionId Session, SessionRevokeReason Reason)> Disconnected { get; } = [];
+        public List<(OrganizationId Organization, MemberId Member, DeviceSessionId Session, SessionRevokeReason Reason)> Disconnected { get; } = [];
 
         public Task DisconnectDeviceSessionAsync(OrganizationId organizationId, MemberId memberId, DeviceSessionId sessionId, SessionRevokeReason reason, CancellationToken ct = default)
         {

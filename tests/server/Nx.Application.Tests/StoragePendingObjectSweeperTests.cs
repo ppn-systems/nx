@@ -26,88 +26,88 @@ public sealed class StoragePendingObjectSweeperTests
     private StoragePendingObjectSweeper Create()
         => new(_store, _inspector, _time, TimeSpan.FromMinutes(10), s_retention, 100, NullLogger.Instance);
 
-    private async Task<StorageObjectRecord> SeedAsync(OrganizationId org, TimeSpan age, StorageObjectStatus status = StorageObjectStatus.Pending)
+    private async Task<StorageObjectRecord> SeedAsync(OrganizationId organization, TimeSpan age, StorageObjectStatus status = StorageObjectStatus.Pending)
     {
         StorageObjectId id = StorageObjectId.NewVersion7();
         StorageObjectRecord record = new()
         {
-            OrganizationId = org,
+            OrganizationId = organization,
             Id = id,
             UploaderId = MemberId.NewVersion7(),
             Purpose = Nx.Contracts.Storage.StorageObjectPurpose.ChatAttachment,
-            ObjectKey = $"{org.Value:N}/attachments/{id.Value:N}",
+            ObjectKey = $"{organization.Value:N}/attachments/{id.Value:N}",
             OriginalFileName = "f.bin",
             ContentType = "application/octet-stream",
             SizeBytes = 5,
             Status = status,
             CreatedAt = _time.GetUtcNow() - age,
         };
-        await _store.CreatePendingObjectAsync(org, record).ConfigureAwait(false);
+        await _store.CreatePendingObjectAsync(organization, record).ConfigureAwait(false);
         return record;
     }
 
     [Fact]
     public async Task Sweep_DeletesRowThenObject_ForExpiredPending()
     {
-        OrganizationId org = OrganizationId.NewVersion7();
-        StorageObjectRecord old = await this.SeedAsync(org, TimeSpan.FromHours(2)).ConfigureAwait(true);
+        OrganizationId organization = OrganizationId.NewVersion7();
+        StorageObjectRecord old = await this.SeedAsync(organization, TimeSpan.FromHours(2)).ConfigureAwait(true);
 
         await this.Create().SweepAsync(CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal([old.ObjectKey], _inspector.DeletedKeys);
-        Assert.Null(await _store.GetObjectAsync(org, old.Id).ConfigureAwait(true));
+        Assert.Null(await _store.GetObjectAsync(organization, old.Id).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task Sweep_KeepsPendingYoungerThanRetention()
     {
-        OrganizationId org = OrganizationId.NewVersion7();
-        StorageObjectRecord young = await this.SeedAsync(org, TimeSpan.FromMinutes(30)).ConfigureAwait(true);
+        OrganizationId organization = OrganizationId.NewVersion7();
+        StorageObjectRecord young = await this.SeedAsync(organization, TimeSpan.FromMinutes(30)).ConfigureAwait(true);
 
         await this.Create().SweepAsync(CancellationToken.None).ConfigureAwait(true);
 
         Assert.Empty(_inspector.DeletedKeys);
-        Assert.NotNull(await _store.GetObjectAsync(org, young.Id).ConfigureAwait(true));
+        Assert.NotNull(await _store.GetObjectAsync(organization, young.Id).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task Sweep_KeepsCommitted()
     {
-        OrganizationId org = OrganizationId.NewVersion7();
-        StorageObjectRecord committed = await this.SeedAsync(org, TimeSpan.FromDays(3), StorageObjectStatus.Committed).ConfigureAwait(true);
+        OrganizationId organization = OrganizationId.NewVersion7();
+        StorageObjectRecord committed = await this.SeedAsync(organization, TimeSpan.FromDays(3), StorageObjectStatus.Committed).ConfigureAwait(true);
 
         await this.Create().SweepAsync(CancellationToken.None).ConfigureAwait(true);
 
         Assert.Empty(_inspector.DeletedKeys);
-        Assert.NotNull(await _store.GetObjectAsync(org, committed.Id).ConfigureAwait(true));
+        Assert.NotNull(await _store.GetObjectAsync(organization, committed.Id).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task Sweep_ObjectDeleteFails_RowAlreadyRemoved_NoCommittedRowWithoutObject()
     {
-        OrganizationId org = OrganizationId.NewVersion7();
-        StorageObjectRecord stuck = await this.SeedAsync(org, TimeSpan.FromHours(2)).ConfigureAwait(true);
+        OrganizationId organization = OrganizationId.NewVersion7();
+        StorageObjectRecord stuck = await this.SeedAsync(organization, TimeSpan.FromHours(2)).ConfigureAwait(true);
         _ = _inspector.FailingDeleteKeys.Add(stuck.ObjectKey);
 
         await this.Create().SweepAsync(CancellationToken.None).ConfigureAwait(true);
 
         // The row is claimed first; a failed object delete leaves only a harmless orphaned object, never a row pointing at nothing.
-        Assert.Null(await _store.GetObjectAsync(org, stuck.Id).ConfigureAwait(true));
+        Assert.Null(await _store.GetObjectAsync(organization, stuck.Id).ConfigureAwait(true));
         Assert.Equal([stuck.ObjectKey], _inspector.DeletedKeys);
     }
 
     [Fact]
     public async Task Sweep_ConcurrentCommit_NeverLeavesCommittedRowWithoutObject()
     {
-        OrganizationId org = OrganizationId.NewVersion7();
-        StorageObjectRecord item = await this.SeedAsync(org, TimeSpan.FromHours(2)).ConfigureAwait(true);
+        OrganizationId organization = OrganizationId.NewVersion7();
+        StorageObjectRecord item = await this.SeedAsync(organization, TimeSpan.FromHours(2)).ConfigureAwait(true);
         CommitBeforeDeleteStore racing = new(_store, item);
         StoragePendingObjectSweeper sweeper = new(racing, _inspector, _time, TimeSpan.FromMinutes(10), s_retention, 100, NullLogger.Instance);
 
         await sweeper.SweepAsync(CancellationToken.None).ConfigureAwait(true);
 
         // The commit won the race: the row is committed and the object must not have been deleted.
-        StorageObjectRecord? row = await _store.GetObjectAsync(org, item.Id).ConfigureAwait(true);
+        StorageObjectRecord? row = await _store.GetObjectAsync(organization, item.Id).ConfigureAwait(true);
         Assert.Equal(StorageObjectStatus.Committed, row!.Status);
         Assert.Empty(_inspector.DeletedKeys);
     }
@@ -128,21 +128,21 @@ public sealed class StoragePendingObjectSweeperTests
     }
 
     [Fact]
-    public async Task Sweep_IsOrganizationScoped_OrgBRowNeverDeletedByOrgAList()
+    public async Task Sweep_IsOrganizationScoped_OrganizationBRowNeverDeletedByOrganizationAList()
     {
-        OrganizationId orgA = OrganizationId.NewVersion7();
-        OrganizationId orgB = OrganizationId.NewVersion7();
-        StorageObjectRecord a = await this.SeedAsync(orgA, TimeSpan.FromHours(2)).ConfigureAwait(true);
-        StorageObjectRecord b = await this.SeedAsync(orgB, TimeSpan.FromMinutes(5)).ConfigureAwait(true);
+        OrganizationId organizationA = OrganizationId.NewVersion7();
+        OrganizationId organizationB = OrganizationId.NewVersion7();
+        StorageObjectRecord a = await this.SeedAsync(organizationA, TimeSpan.FromHours(2)).ConfigureAwait(true);
+        StorageObjectRecord b = await this.SeedAsync(organizationB, TimeSpan.FromMinutes(5)).ConfigureAwait(true);
 
-        IReadOnlyList<PendingObjectRef> listedForA = await _store.ListExpiredPendingObjectsAsync(orgA, _time.GetUtcNow() - s_retention, 100).ConfigureAwait(true);
+        IReadOnlyList<PendingObjectRef> listedForA = await _store.ListExpiredPendingObjectsAsync(organizationA, _time.GetUtcNow() - s_retention, 100).ConfigureAwait(true);
         Assert.Equal(a.Id, Assert.Single(listedForA).Id);
-        Assert.False(await _store.DeleteExpiredPendingObjectAsync(orgA, b.Id, _time.GetUtcNow()).ConfigureAwait(true));
+        Assert.False(await _store.DeleteExpiredPendingObjectAsync(organizationA, b.Id, _time.GetUtcNow()).ConfigureAwait(true));
 
         await this.Create().SweepAsync(CancellationToken.None).ConfigureAwait(true);
 
-        Assert.Null(await _store.GetObjectAsync(orgA, a.Id).ConfigureAwait(true));
-        Assert.NotNull(await _store.GetObjectAsync(orgB, b.Id).ConfigureAwait(true));
+        Assert.Null(await _store.GetObjectAsync(organizationA, a.Id).ConfigureAwait(true));
+        Assert.NotNull(await _store.GetObjectAsync(organizationB, b.Id).ConfigureAwait(true));
     }
 
     private sealed class ThrowingStore(Nx.Abstractions.Storage.IStorageObjectStore inner, OrganizationId failing)

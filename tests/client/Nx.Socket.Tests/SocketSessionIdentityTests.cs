@@ -38,12 +38,12 @@ public sealed class SocketSessionIdentityTests
     [Fact]
     public void ReadPrincipal_CopiesAllSixFields_AndNullYieldsEmpty()
     {
-        Guid org = Guid.NewGuid();
+        Guid organization = Guid.NewGuid();
         Guid member = Guid.NewGuid();
         Guid device = Guid.NewGuid();
         SessionPrincipalWire wire = new()
         {
-            OrganizationId = org,
+            OrganizationId = organization,
             MemberId = member,
             DeviceSessionId = device,
             DisplayName = "An",
@@ -52,7 +52,7 @@ public sealed class SocketSessionIdentityTests
         };
 
         (Guid o, Guid m, Guid d, string name, string[] roles, string[] perms) = SocketSession.ReadPrincipal(wire);
-        Assert.Equal(org, o);
+        Assert.Equal(organization, o);
         Assert.Equal(member, m);
         Assert.Equal(device, d);
         Assert.Equal("An", name);

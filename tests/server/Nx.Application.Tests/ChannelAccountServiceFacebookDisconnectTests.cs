@@ -25,11 +25,11 @@ public sealed class ChannelAccountServiceFacebookDisconnectTests
 
         Assert.Equal(OpStatus.Ok, await service.DisconnectChannelAccountAsync(FacebookPageHarness.Manager(), id).ConfigureAwait(true));
 
-        ChannelAccountRecord account = (await this._h.Store.GetChannelAccountAsync(FacebookPageHarness.OrgA, id).ConfigureAwait(true))!;
+        ChannelAccountRecord account = (await this._h.Store.GetChannelAccountAsync(FacebookPageHarness.OrganizationA, id).ConfigureAwait(true))!;
         Assert.Equal(ChannelAccountState.Disabled, account.State);
         Assert.Equal("disconnected", account.StateReason);
         Assert.Equal(FacebookPageHarness.PageId, account.ExternalAccountUid);
-        Assert.Null(await this._h.Store.GetSessionMaterialAsync(FacebookPageHarness.OrgA, id).ConfigureAwait(true));
+        Assert.Null(await this._h.Store.GetSessionMaterialAsync(FacebookPageHarness.OrganizationA, id).ConfigureAwait(true));
         Assert.Empty(this._h.Store.Commands);
         Assert.Equal(AuditAction.ChannelAccountDisconnected, this._h.Store.Audits[^1].Action);
     }
@@ -52,7 +52,7 @@ public sealed class ChannelAccountServiceFacebookDisconnectTests
 
         Assert.Equal(OpStatus.NotFound, await service.DisconnectChannelAccountAsync(FacebookPageHarness.ManagerOfB(), id).ConfigureAwait(true));
 
-        Assert.Equal(ChannelAccountState.Active, (await this._h.Store.GetChannelAccountAsync(FacebookPageHarness.OrgA, id).ConfigureAwait(true))!.State);
+        Assert.Equal(ChannelAccountState.Active, (await this._h.Store.GetChannelAccountAsync(FacebookPageHarness.OrganizationA, id).ConfigureAwait(true))!.State);
     }
 
     [Fact]
@@ -61,11 +61,11 @@ public sealed class ChannelAccountServiceFacebookDisconnectTests
         (OmnichannelService service, Guid id) = await this.ConnectedAsync().ConfigureAwait(true);
 
         OpStatus status = await service
-            .DisconnectChannelAccountAsync(FacebookPageHarness.Ctx(FacebookPageHarness.OrgA, FacebookPageHarness.AgentA, Permissions.OmnichannelConversationRead), id)
+            .DisconnectChannelAccountAsync(FacebookPageHarness.Ctx(FacebookPageHarness.OrganizationA, FacebookPageHarness.AgentA, Permissions.OmnichannelConversationRead), id)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Forbidden, status);
-        Assert.NotNull(await this._h.Store.GetSessionMaterialAsync(FacebookPageHarness.OrgA, id).ConfigureAwait(true));
+        Assert.NotNull(await this._h.Store.GetSessionMaterialAsync(FacebookPageHarness.OrganizationA, id).ConfigureAwait(true));
     }
 
     [Fact]
@@ -85,7 +85,7 @@ public sealed class ChannelAccountServiceFacebookDisconnectTests
         Guid zaloId = Guid.Parse("01930000-0000-7000-8000-00000000a202");
         this._h.Store.SeedAccount(new ChannelAccountRecord
         {
-            OrganizationId = FacebookPageHarness.OrgA,
+            OrganizationId = FacebookPageHarness.OrganizationA,
             Id = zaloId,
             Kind = ChannelKind.ZaloPersonal,
             DisplayName = "Zalo",
@@ -108,11 +108,11 @@ public sealed class ChannelAccountServiceFacebookDisconnectTests
 
         Assert.Equal(OpStatus.Ok, await service.ConnectFacebookPageAsync(FacebookPageHarness.Manager(), Guid.Empty, FacebookPageHarness.PageId, FacebookPageHarness.PageName, "EAAFAKE.again").ConfigureAwait(true));
 
-        ChannelAccountRecord account = Assert.Single(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrgA).ConfigureAwait(true));
+        ChannelAccountRecord account = Assert.Single(await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrganizationA).ConfigureAwait(true));
         Assert.Equal(id, account.Id);
         Assert.Equal(ChannelAccountState.Active, account.State);
         Assert.Equal(string.Empty, account.StateReason);
-        Assert.NotNull(await this._h.Store.GetSessionMaterialAsync(FacebookPageHarness.OrgA, id).ConfigureAwait(true));
+        Assert.NotNull(await this._h.Store.GetSessionMaterialAsync(FacebookPageHarness.OrganizationA, id).ConfigureAwait(true));
     }
 
     private async Task<(OmnichannelService Service, Guid Id)> ConnectedAsync()
@@ -122,6 +122,6 @@ public sealed class ChannelAccountServiceFacebookDisconnectTests
             .ConnectFacebookPageAsync(FacebookPageHarness.Manager(), Guid.Empty, FacebookPageHarness.PageId, FacebookPageHarness.PageName, FacebookPageHarness.Token)
             .ConfigureAwait(false);
         Assert.Equal(OpStatus.Ok, status);
-        return (service, (await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrgA).ConfigureAwait(false)).Single().Id);
+        return (service, (await this._h.Store.ListChannelAccountsAsync(FacebookPageHarness.OrganizationA).ConfigureAwait(false)).Single().Id);
     }
 }

@@ -97,8 +97,8 @@ public sealed class RoomPostRuleTests
     [Fact]
     public void CanPostMessage_MatchesPolicyRuleForAllDefinedInputs()
     {
-        OrganizationId org = OrganizationId.NewVersion7();
-        EffectivePermissionSet perms = EffectivePermissionSet.FromDefinitions([FindRole(org, SystemRoleCatalog.MemberSlug)]);
+        OrganizationId organization = OrganizationId.NewVersion7();
+        EffectivePermissionSet perms = EffectivePermissionSet.FromDefinitions([FindRole(organization, SystemRoleCatalog.MemberSlug)]);
         Assert.True(perms.HasPermission(Permissions.ChatMessagePost));
 
         foreach (RoomKind kind in s_kinds)
@@ -109,7 +109,7 @@ public sealed class RoomPostRuleTests
                 {
                     foreach (RoomMemberPermissions memberPerms in new[] { RoomMemberPermissions.All, RoomMemberPermissions.None })
                     {
-                        RoomRecord room = NewRoom(org, kind, policy, memberPerms);
+                        RoomRecord room = NewRoom(organization, kind, policy, memberPerms);
                         RoomMemberRecord membership = NewMembership(room, role);
                         Assert.Equal(
                             RoomAuthorizer.CanPostUnderRoomPolicy(kind, policy, memberPerms, role),
@@ -123,21 +123,21 @@ public sealed class RoomPostRuleTests
     [Fact]
     public void CanPostMessage_MissingMembershipOrChatMessagePostPermission_ReturnsFalse()
     {
-        OrganizationId org = OrganizationId.NewVersion7();
-        EffectivePermissionSet memberPerms = EffectivePermissionSet.FromDefinitions([FindRole(org, SystemRoleCatalog.MemberSlug)]);
-        EffectivePermissionSet readOnlyPerms = EffectivePermissionSet.FromDefinitions([FindRole(org, SystemRoleCatalog.ReadOnlySlug)]);
+        OrganizationId organization = OrganizationId.NewVersion7();
+        EffectivePermissionSet memberPerms = EffectivePermissionSet.FromDefinitions([FindRole(organization, SystemRoleCatalog.MemberSlug)]);
+        EffectivePermissionSet readOnlyPerms = EffectivePermissionSet.FromDefinitions([FindRole(organization, SystemRoleCatalog.ReadOnlySlug)]);
         Assert.False(readOnlyPerms.HasPermission(Permissions.ChatMessagePost));
 
-        RoomRecord room = NewRoom(org, RoomKind.PublicChannel, RoomPostPolicy.AllMembers, RoomMemberPermissions.All);
+        RoomRecord room = NewRoom(organization, RoomKind.PublicChannel, RoomPostPolicy.AllMembers, RoomMemberPermissions.All);
 
         Assert.False(RoomAuthorizer.CanPostMessage(memberPerms, room, null));
         Assert.False(RoomAuthorizer.CanPostMessage(readOnlyPerms, room, NewMembership(room, RoomMemberRole.Owner)));
         Assert.True(RoomAuthorizer.CanPostMessage(memberPerms, room, NewMembership(room, RoomMemberRole.Owner)));
     }
 
-    private static OrganizationRoleDefinition FindRole(OrganizationId org, string slug)
+    private static OrganizationRoleDefinition FindRole(OrganizationId organization, string slug)
     {
-        IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(org, s_now);
+        IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(organization, s_now);
         for (int i = 0; i < roles.Count; i++)
         {
             if (string.Equals(roles[i].Slug, slug, StringComparison.Ordinal))
@@ -149,9 +149,9 @@ public sealed class RoomPostRuleTests
         throw new InvalidOperationException($"Missing role '{slug}'.");
     }
 
-    private static RoomRecord NewRoom(OrganizationId org, RoomKind kind, RoomPostPolicy policy, RoomMemberPermissions memberPermissions) => new()
+    private static RoomRecord NewRoom(OrganizationId organization, RoomKind kind, RoomPostPolicy policy, RoomMemberPermissions memberPermissions) => new()
     {
-        OrganizationId = org,
+        OrganizationId = organization,
         Id = RoomId.NewVersion7(),
         Kind = kind,
         Name = "post-rule",

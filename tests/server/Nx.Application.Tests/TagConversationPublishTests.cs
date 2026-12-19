@@ -29,7 +29,7 @@ namespace Nx.Application.Tests;
 /// <summary>What a tag commit publishes (summaries, tag ids, order, failure handling) and how many store reads it takes to do so.</summary>
 public sealed class TagConversationPublishTests
 {
-    private static readonly OrganizationId s_org = new(Guid.Parse("01930000-0000-7000-8000-00000000f001"));
+    private static readonly OrganizationId s_organization = new(Guid.Parse("01930000-0000-7000-8000-00000000f001"));
     private static readonly MemberId s_admin = new(Guid.Parse("01930000-0000-7000-8000-00000000f100"));
     private static readonly MemberId s_a1 = new(Guid.Parse("01930000-0000-7000-8000-00000000f101"));
     private static readonly MemberId s_a2 = new(Guid.Parse("01930000-0000-7000-8000-00000000f102"));
@@ -116,24 +116,24 @@ public sealed class TagConversationPublishTests
         Guid first = await this.CreateTagAsync(service, "First").ConfigureAwait(true);
         Guid second = await this.CreateTagAsync(service, "Second").ConfigureAwait(true);
         Guid[] ids = [this.SeedConversation([s_a1.Value]), this.SeedConversation([s_a1.Value, s_a2.Value]), this.SeedConversation([])];
-        _ = _store.SeedInboundMessage(s_org, ids[0], "xin chào", _time.GetUtcNow());
-        _ = _store.SeedInboundMessage(s_org, ids[1], "hai", _time.GetUtcNow());
-        _ = _store.SeedInboundMessage(s_org, ids[1], "ba", _time.GetUtcNow().AddMinutes(1));
-        _ = await _store.MarkConversationReadAsync(s_org, ids[1], s_a1, 1).ConfigureAwait(true);
-        ConversationSummary phoneSource = (await _store.GetConversationSummaryAsync(s_org, MemberId.Empty, ids[2]).ConfigureAwait(true))!;
-        _store.SetAgentPhone(s_org, phoneSource.Conversation.ContactId, "0900000000");
+        _ = _store.SeedInboundMessage(s_organization, ids[0], "xin chào", _time.GetUtcNow());
+        _ = _store.SeedInboundMessage(s_organization, ids[1], "hai", _time.GetUtcNow());
+        _ = _store.SeedInboundMessage(s_organization, ids[1], "ba", _time.GetUtcNow().AddMinutes(1));
+        _ = await _store.MarkConversationReadAsync(s_organization, ids[1], s_a1, 1).ConfigureAwait(true);
+        ConversationSummary phoneSource = (await _store.GetConversationSummaryAsync(s_organization, MemberId.Empty, ids[2]).ConfigureAwait(true))!;
+        _store.SetAgentPhone(s_organization, phoneSource.Conversation.ContactId, "0900000000");
 
         BulkTagOutcome outcome = await service.BulkTagAsync(AdminCtx, ids, [second, first], []).ConfigureAwait(true);
 
         Assert.Equal(3, outcome.Updated);
         IReadOnlyList<(OrganizationId OrganizationId, ConversationSummary Summary, IReadOnlyList<Guid> TagIds)> published = _realtime.TaggedSummaries;
         Assert.Equal(3, published.Count);
-        foreach ((OrganizationId org, ConversationSummary summary, IReadOnlyList<Guid> tagIds) in published)
+        foreach ((OrganizationId organization, ConversationSummary summary, IReadOnlyList<Guid> tagIds) in published)
         {
-            Assert.Equal(s_org, org);
-            ConversationSummary expected = (await _store.GetConversationSummaryAsync(s_org, MemberId.Empty, summary.Conversation.Id).ConfigureAwait(true))!;
+            Assert.Equal(s_organization, organization);
+            ConversationSummary expected = (await _store.GetConversationSummaryAsync(s_organization, MemberId.Empty, summary.Conversation.Id).ConfigureAwait(true))!;
             AssertSummaryEqual(expected, summary);
-            IReadOnlyDictionary<Guid, IReadOnlyList<Guid>> stored = await _inMemoryTags.GetConversationTagIdsAsync(s_org, [summary.Conversation.Id]).ConfigureAwait(true);
+            IReadOnlyDictionary<Guid, IReadOnlyList<Guid>> stored = await _inMemoryTags.GetConversationTagIdsAsync(s_organization, [summary.Conversation.Id]).ConfigureAwait(true);
             Assert.Equal(stored[summary.Conversation.Id], tagIds);
             Assert.Equal([second, first], tagIds);
         }
@@ -191,7 +191,7 @@ public sealed class TagConversationPublishTests
         Assert.Empty(_realtime.TaggedConversations);
         LogRecord entry = Assert.Single(_logger.Entries);
         Assert.Same(boom, entry.Exception);
-        Assert.Contains(s_org.Value.ToString(), entry.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(s_organization.Value.ToString(), entry.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Contains(ids[0].ToString(), entry.Message, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain(ids[1].ToString(), entry.Message, StringComparison.OrdinalIgnoreCase);
     }
@@ -244,14 +244,14 @@ public sealed class TagConversationPublishTests
     private static RequestContext Ctx(MemberId member, params string[] permissions)
         => new()
         {
-            OrganizationId = s_org,
+            OrganizationId = s_organization,
             MemberId = member,
             ConnectionKey = 1,
             Permissions = EffectivePermissionSet.FromDefinitions(
             [
                 new OrganizationRoleDefinition
                 {
-                    OrganizationId = s_org,
+                    OrganizationId = s_organization,
                     Id = RoleId.NewVersion7(),
                     Slug = "test",
                     DisplayName = "Test",
@@ -289,7 +289,7 @@ public sealed class TagConversationPublishTests
         _store.SeedConversation(
             new ConversationRecord
             {
-                OrganizationId = s_org,
+                OrganizationId = s_organization,
                 Id = id,
                 ChannelAccountId = s_account,
                 ContactId = Guid.CreateVersion7(),
@@ -315,7 +315,7 @@ public sealed class TagConversationPublishTests
         await this.SeedMemberAsync(s_a2).ConfigureAwait(false);
         _store.SeedAccount(new ChannelAccountRecord
         {
-            OrganizationId = s_org,
+            OrganizationId = s_organization,
             Id = s_account,
             Kind = ChannelKind.ZaloPersonal,
             DisplayName = "Shop",
@@ -331,10 +331,10 @@ public sealed class TagConversationPublishTests
 
     private Task SeedMemberAsync(MemberId member)
         => _identity.CreateProvisionedMemberAsync(
-            s_org,
+            s_organization,
             new MemberRecord
             {
-                OrganizationId = s_org,
+                OrganizationId = s_organization,
                 Id = member,
                 DisplayName = "Member",
                 EmailNormalized = $"{member.Value:N}@example.test",
@@ -346,7 +346,7 @@ public sealed class TagConversationPublishTests
             [],
             new AuditLogEntry
             {
-                OrganizationId = s_org,
+                OrganizationId = s_organization,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = member,
                 TargetMemberId = member,

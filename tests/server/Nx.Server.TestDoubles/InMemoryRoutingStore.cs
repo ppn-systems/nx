@@ -22,10 +22,10 @@ public sealed class InMemoryRoutingStore : IRoutingSettingsStore, IAgentAvailabi
 {
     private readonly System.Threading.Lock _gate = new();
     private readonly InMemoryOmnichannelStore _conversations;
-    private readonly Dictionary<(OrganizationId OrgId, Guid AccountId), RoutingSettings> _settings = [];
-    private readonly Dictionary<(OrganizationId OrgId, Guid AccountId), List<RoutingAgent>> _agents = [];
-    private readonly Dictionary<(OrganizationId OrgId, Guid AccountId), List<CycleSlot>> _cycles = [];
-    private readonly Dictionary<(OrganizationId OrgId, Guid MemberId), AgentAvailability> _availability = [];
+    private readonly Dictionary<(OrganizationId OrganizationId, Guid AccountId), RoutingSettings> _settings = [];
+    private readonly Dictionary<(OrganizationId OrganizationId, Guid AccountId), List<RoutingAgent>> _agents = [];
+    private readonly Dictionary<(OrganizationId OrganizationId, Guid AccountId), List<CycleSlot>> _cycles = [];
+    private readonly Dictionary<(OrganizationId OrganizationId, Guid MemberId), AgentAvailability> _availability = [];
     private readonly TimeProvider _time;
 
     /// <summary>
@@ -180,7 +180,7 @@ public sealed class InMemoryRoutingStore : IRoutingSettingsStore, IAgentAvailabi
         {
             IReadOnlyList<AgentStatus> rows =
             [
-                .. _availability.Where(p => p.Key.OrgId == organizationId).Select(static p => new AgentStatus(p.Key.MemberId, p.Value)),
+                .. _availability.Where(p => p.Key.OrganizationId == organizationId).Select(static p => new AgentStatus(p.Key.MemberId, p.Value)),
             ];
             return Task.FromResult(rows);
         }
@@ -228,7 +228,7 @@ public sealed class InMemoryRoutingStore : IRoutingSettingsStore, IAgentAvailabi
         {
             IReadOnlyList<Guid> rows =
             [
-                .. _settings.Where(p => p.Key.OrgId == organizationId && p.Value.Mode is RoutingMode.RoundRobin or RoutingMode.LoadBalanced)
+                .. _settings.Where(p => p.Key.OrganizationId == organizationId && p.Value.Mode is RoutingMode.RoundRobin or RoutingMode.LoadBalanced)
                     .Select(static p => p.Key.AccountId),
             ];
             return Task.FromResult(rows);
@@ -237,7 +237,7 @@ public sealed class InMemoryRoutingStore : IRoutingSettingsStore, IAgentAvailabi
 
     public Task<IReadOnlyList<EscalationCandidate>> ListEscalationCandidatesAsync(OrganizationId organizationId, DateTimeOffset now, int limit, CancellationToken ct = default)
     {
-        IReadOnlyDictionary<(OrganizationId OrgId, Guid ConversationId, MemberId MemberId), long> reads = _conversations.ReadsSnapshot();
+        IReadOnlyDictionary<(OrganizationId OrganizationId, Guid ConversationId, MemberId MemberId), long> reads = _conversations.ReadsSnapshot();
         List<EscalationCandidate> rows = [];
         foreach (ConversationRecord c in _conversations.SnapshotConversations(organizationId).OrderBy(static c => c.WaitingSince))
         {

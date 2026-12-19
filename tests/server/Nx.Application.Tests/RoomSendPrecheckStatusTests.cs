@@ -30,8 +30,8 @@ public sealed class RoomSendPrecheckStatusTests
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 17, 12, 0, 0, TimeSpan.Zero));
     private readonly ChatRoomService _service;
 
-    private readonly OrganizationId _org = OrganizationId.NewVersion7();
-    private readonly OrganizationId _otherOrg = OrganizationId.NewVersion7();
+    private readonly OrganizationId _organization = OrganizationId.NewVersion7();
+    private readonly OrganizationId _otherOrganization = OrganizationId.NewVersion7();
     private readonly MemberId _alice = MemberId.NewVersion7();
     private readonly MemberId _bob = MemberId.NewVersion7();
     private readonly MemberId _carol = MemberId.NewVersion7();
@@ -42,11 +42,11 @@ public sealed class RoomSendPrecheckStatusTests
     {
         _chatStore = new InMemoryChatStore(_time);
         _service = ChatRoomServiceComposer.Create(_chatStore, _identityStore, new NullRealtimePublisher(), _time);
-        this.Seed(_org, _alice, OrganizationRole.Member, MemberStatus.Active);
-        this.Seed(_org, _bob, OrganizationRole.Member, MemberStatus.Active);
-        this.Seed(_org, _carol, OrganizationRole.Member, MemberStatus.Active);
-        this.Seed(_org, _disabled, OrganizationRole.Member, MemberStatus.Disabled);
-        this.Seed(_otherOrg, _outsider, OrganizationRole.Member, MemberStatus.Active);
+        this.Seed(_organization, _alice, OrganizationRole.Member, MemberStatus.Active);
+        this.Seed(_organization, _bob, OrganizationRole.Member, MemberStatus.Active);
+        this.Seed(_organization, _carol, OrganizationRole.Member, MemberStatus.Active);
+        this.Seed(_organization, _disabled, OrganizationRole.Member, MemberStatus.Disabled);
+        this.Seed(_otherOrganization, _outsider, OrganizationRole.Member, MemberStatus.Active);
     }
 
     [Fact]
@@ -113,7 +113,7 @@ public sealed class RoomSendPrecheckStatusTests
     public async Task SendMessage_DirectRoomStrangerNotAllowed_ReturnsForbidden()
     {
         RoomId room = await this.OpenDirectAsync(_alice, _bob).ConfigureAwait(true);
-        await _chatStore.SetAllowStrangerMessagesAsync(_org, _bob, false).ConfigureAwait(true);
+        await _chatStore.SetAllowStrangerMessagesAsync(_organization, _bob, false).ConfigureAwait(true);
         SendMessageResult result = await this.SendAsync(_alice, room).ConfigureAwait(true);
         Assert.Equal(OpStatus.Forbidden, result.Status);
     }
@@ -122,9 +122,9 @@ public sealed class RoomSendPrecheckStatusTests
     public async Task SendMessage_DirectRoomWithFriend_ReturnsOk()
     {
         RoomId room = await this.OpenDirectAsync(_alice, _bob).ConfigureAwait(true);
-        await _chatStore.SetAllowStrangerMessagesAsync(_org, _bob, false).ConfigureAwait(true);
-        _ = await _chatStore.CreateOrAutoAcceptFriendRequestAsync(_org, FriendRequestId.NewVersion7(), _alice, _bob, "hi", "test", _time.GetUtcNow()).ConfigureAwait(true);
-        _ = await _chatStore.CreateOrAutoAcceptFriendRequestAsync(_org, FriendRequestId.NewVersion7(), _bob, _alice, "hi", "test", _time.GetUtcNow()).ConfigureAwait(true);
+        await _chatStore.SetAllowStrangerMessagesAsync(_organization, _bob, false).ConfigureAwait(true);
+        _ = await _chatStore.CreateOrAutoAcceptFriendRequestAsync(_organization, FriendRequestId.NewVersion7(), _alice, _bob, "hi", "test", _time.GetUtcNow()).ConfigureAwait(true);
+        _ = await _chatStore.CreateOrAutoAcceptFriendRequestAsync(_organization, FriendRequestId.NewVersion7(), _bob, _alice, "hi", "test", _time.GetUtcNow()).ConfigureAwait(true);
         SendMessageResult result = await this.SendAsync(_alice, room).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, result.Status);
     }
@@ -230,31 +230,31 @@ public sealed class RoomSendPrecheckStatusTests
     private RequestContext Context(MemberId member, OrganizationRole role = OrganizationRole.Member)
     {
         string slug = role == OrganizationRole.Guest ? SystemRoleCatalog.GuestSlug : SystemRoleCatalog.MemberSlug;
-        IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(_org, DateTimeOffset.UtcNow);
+        IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(_organization, DateTimeOffset.UtcNow);
         EffectivePermissionSet permissions = EffectivePermissionSet.FromDefinitions(
             [.. roles.Where(r => string.Equals(r.Slug, slug, StringComparison.Ordinal))]);
-        return new RequestContext(_org, member, DeviceSessionId.NewVersion7(), Guid.NewGuid(), role, OrganizationCapabilities.None, permissions, 1, 1, default);
+        return new RequestContext(_organization, member, DeviceSessionId.NewVersion7(), Guid.NewGuid(), role, OrganizationCapabilities.None, permissions, 1, 1, default);
     }
 
-    private void Seed(OrganizationId orgId, MemberId memberId, OrganizationRole role, MemberStatus status)
+    private void Seed(OrganizationId organizationId, MemberId memberId, OrganizationRole role, MemberStatus status)
     {
         DateTimeOffset now = _time.GetUtcNow();
         _identityStore.UpsertOrganizationAsync(new OrganizationRecord
         {
-            Id = orgId,
-            Slug = $"slug-{orgId.Value:N}",
-            Name = "Test Org",
+            Id = organizationId,
+            Slug = $"slug-{organizationId.Value:N}",
+            Name = "Test Organization",
             Status = OrganizationStatus.Active,
             CreatedAt = now,
         }).GetAwaiter().GetResult();
-        _identityStore.EnsureSystemRolesSeededAsync(orgId, SystemRoleCatalog.CreateSystemRoles(orgId, now)).GetAwaiter().GetResult();
-        IReadOnlyList<OrganizationRoleDefinition> roles = _identityStore.ListOrganizationRolesAsync(orgId).GetAwaiter().GetResult();
+        _identityStore.EnsureSystemRolesSeededAsync(organizationId, SystemRoleCatalog.CreateSystemRoles(organizationId, now)).GetAwaiter().GetResult();
+        IReadOnlyList<OrganizationRoleDefinition> roles = _identityStore.ListOrganizationRolesAsync(organizationId).GetAwaiter().GetResult();
         RoleId roleId = roles.First(r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal)).Id;
         _identityStore.CreateProvisionedMemberAsync(
-            orgId,
+            organizationId,
             new MemberRecord
             {
-                OrganizationId = orgId,
+                OrganizationId = organizationId,
                 Id = memberId,
                 DisplayName = "M",
                 EmailNormalized = $"{memberId.Value:N}@nx.vn",
@@ -266,7 +266,7 @@ public sealed class RoomSendPrecheckStatusTests
             [new MemberRoleAssignment(roleId, null)],
             new AuditLogEntry
             {
-                OrganizationId = orgId,
+                OrganizationId = organizationId,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = memberId,
                 TargetMemberId = memberId,
@@ -277,9 +277,9 @@ public sealed class RoomSendPrecheckStatusTests
 
     private sealed class NullRealtimePublisher : IRealtimePublisher
     {
-        public List<(OrganizationId OrgId, MessageRecord Message, ulong? ExcludeConnectionKey)> PublishedMessages { get; } = [];
+        public List<(OrganizationId OrganizationId, MessageRecord Message, ulong? ExcludeConnectionKey)> PublishedMessages { get; } = [];
 
-        public List<(OrganizationId OrgId, MemberId MemberId, RoomId RoomId, RoomListChangeKind Kind, long LastReadSeq, int MentionCount)> ListEvents { get; } = [];
+        public List<(OrganizationId OrganizationId, MemberId MemberId, RoomId RoomId, RoomListChangeKind Kind, long LastReadSeq, int MentionCount)> ListEvents { get; } = [];
 
         public Task JoinAuthenticatedGroupsAsync(ulong connectionKey, OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
             => Task.CompletedTask;

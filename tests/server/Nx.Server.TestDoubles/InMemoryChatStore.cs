@@ -34,10 +34,10 @@ public sealed partial class InMemoryChatStore :
     IRoomOverseeStore
 {
     private readonly System.Threading.Lock _gate = new();
-    private readonly Dictionary<(OrganizationId OrgId, RoomId RoomId), RoomRecord> _rooms = [];
-    private readonly Dictionary<(OrganizationId OrgId, RoomId RoomId, MemberId MemberId), RoomMemberRecord> _members = [];
-    private readonly Dictionary<(OrganizationId OrgId, RoomId RoomId), List<MessageRecord>> _messages = [];
-    private readonly Dictionary<(OrganizationId OrgId, MemberId MemberId, LabelId LabelId), ConversationLabelRecord> _labels = [];
+    private readonly Dictionary<(OrganizationId OrganizationId, RoomId RoomId), RoomRecord> _rooms = [];
+    private readonly Dictionary<(OrganizationId OrganizationId, RoomId RoomId, MemberId MemberId), RoomMemberRecord> _members = [];
+    private readonly Dictionary<(OrganizationId OrganizationId, RoomId RoomId), List<MessageRecord>> _messages = [];
+    private readonly Dictionary<(OrganizationId OrganizationId, MemberId MemberId, LabelId LabelId), ConversationLabelRecord> _labels = [];
     private readonly List<NotificationOutboxEntry> _outbox = [];
 
     // The double needs a clock because PostgreSQL evaluates expiry with now(); tests pass the same FakeTimeProvider they give the services.
@@ -334,9 +334,9 @@ public sealed partial class InMemoryChatStore :
         {
             if (request.ClientMessageId is { } clientMsgId)
             {
-                foreach (KeyValuePair<(OrganizationId OrgId, RoomId RoomId), List<MessageRecord>> kv in _messages)
+                foreach (KeyValuePair<(OrganizationId OrganizationId, RoomId RoomId), List<MessageRecord>> kv in _messages)
                 {
-                    if (kv.Key.OrgId != organizationId)
+                    if (kv.Key.OrganizationId != organizationId)
                     {
                         continue;
                     }
@@ -617,7 +617,7 @@ public sealed partial class InMemoryChatStore :
                     DisappearingSeconds = room.DisappearingSeconds,
                     PinnedMessageId = latestPinned?.Id,
                     PinnedMessagePreview = latestPinned?.Body ?? string.Empty,
-                    ManagedUnitKind = OrgUnitRules.KindFromManagedSource(room.ManagedSource),
+                    ManagedUnitKind = OrganizationUnitRules.KindFromManagedSource(room.ManagedSource),
                     NotifyLevel = membership.NotifyLevel,
                 });
             }

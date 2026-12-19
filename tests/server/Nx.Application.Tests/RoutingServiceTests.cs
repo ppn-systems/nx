@@ -25,8 +25,8 @@ namespace Nx.Application.Tests;
 
 public sealed class RoutingServiceTests
 {
-    private static readonly OrganizationId s_org = new(Guid.Parse("01930000-0000-7000-8000-00000000e001"));
-    private static readonly OrganizationId s_otherOrg = new(Guid.Parse("01930000-0000-7000-8000-00000000f001"));
+    private static readonly OrganizationId s_organization = new(Guid.Parse("01930000-0000-7000-8000-00000000e001"));
+    private static readonly OrganizationId s_otherOrganization = new(Guid.Parse("01930000-0000-7000-8000-00000000f001"));
     private static readonly MemberId s_admin = new(Guid.Parse("01930000-0000-7000-8000-00000000e100"));
     private static readonly MemberId s_a1 = new(Guid.Parse("01930000-0000-7000-8000-00000000e101"));
     private static readonly MemberId s_a2 = new(Guid.Parse("01930000-0000-7000-8000-00000000e102"));
@@ -127,7 +127,7 @@ public sealed class RoutingServiceTests
         for (int i = 0; i < 3; i++)
         {
             Guid conversation = this.SeedQueued();
-            Assert.Equal(s_a3, await service.RouteConversationAsync(s_org, conversation).ConfigureAwait(true));
+            Assert.Equal(s_a3, await service.RouteConversationAsync(s_organization, conversation).ConfigureAwait(true));
         }
     }
 
@@ -138,12 +138,12 @@ public sealed class RoutingServiceTests
         await this.ConfigureAsync(service, RoutingMode.RoundRobin, [(s_a1, 1), (s_a2, 1)], settings => settings with { OnlinePolicy = OnlinePolicy.OnlineOnly }).ConfigureAwait(true);
         Guid conversation = this.SeedQueued();
 
-        Assert.Null(await service.RouteConversationAsync(s_org, conversation).ConfigureAwait(true));
+        Assert.Null(await service.RouteConversationAsync(s_organization, conversation).ConfigureAwait(true));
         Assert.Empty((await this.GetAsync(conversation).ConfigureAwait(true)).AssigneeMemberIds);
-        Assert.Equal(0, await service.DrainQueueAsync(s_org).ConfigureAwait(true));
+        Assert.Equal(0, await service.DrainQueueAsync(s_organization).ConfigureAwait(true));
 
         _presence.SetOnline(s_a2);
-        Assert.Equal(1, await service.DrainQueueAsync(s_org).ConfigureAwait(true));
+        Assert.Equal(1, await service.DrainQueueAsync(s_organization).ConfigureAwait(true));
         Assert.Equal([s_a2.Value], (await this.GetAsync(conversation).ConfigureAwait(true)).AssigneeMemberIds);
     }
 
@@ -154,11 +154,11 @@ public sealed class RoutingServiceTests
         await this.ConfigureAsync(service, RoutingMode.RoundRobin, [(s_a1, 1), (s_a2, 1)], settings => settings with { OnlinePolicy = OnlinePolicy.PreferOnline }).ConfigureAwait(true);
         _presence.SetOnline(s_a2);
 
-        Assert.Equal(s_a2, await service.RouteConversationAsync(s_org, this.SeedQueued()).ConfigureAwait(true));
-        Assert.Equal(s_a2, await service.RouteConversationAsync(s_org, this.SeedQueued()).ConfigureAwait(true));
+        Assert.Equal(s_a2, await service.RouteConversationAsync(s_organization, this.SeedQueued()).ConfigureAwait(true));
+        Assert.Equal(s_a2, await service.RouteConversationAsync(s_organization, this.SeedQueued()).ConfigureAwait(true));
 
         _presence.Clear();
-        MemberId? fallback = await service.RouteConversationAsync(s_org, this.SeedQueued()).ConfigureAwait(true);
+        MemberId? fallback = await service.RouteConversationAsync(s_organization, this.SeedQueued()).ConfigureAwait(true);
         Assert.True(fallback.HasValue);
     }
 
@@ -171,7 +171,7 @@ public sealed class RoutingServiceTests
         List<Guid> picks = [];
         for (int i = 0; i < 6; i++)
         {
-            MemberId? member = await service.RouteConversationAsync(s_org, this.SeedQueued()).ConfigureAwait(true);
+            MemberId? member = await service.RouteConversationAsync(s_organization, this.SeedQueued()).ConfigureAwait(true);
             picks.Add(member!.Value.Value);
         }
 
@@ -185,18 +185,18 @@ public sealed class RoutingServiceTests
     {
         RoutingService service = await this.CreateAsync().ConfigureAwait(true);
         await this.ConfigureAsync(service, RoutingMode.RoundRobin, [(s_a1, 1), (s_a2, 1)]).ConfigureAwait(true);
-        Assert.Equal(s_a1, await service.RouteConversationAsync(s_org, this.SeedQueued()).ConfigureAwait(true));
+        Assert.Equal(s_a1, await service.RouteConversationAsync(s_organization, this.SeedQueued()).ConfigureAwait(true));
 
         // Without a reset the old cycle (a2 still has one unit) finishes before the new weights apply.
         Assert.Equal(OpStatus.Ok, await service.SetSettingsAsync(AdminCtx, this.Command(RoutingMode.RoundRobin, [new RoutingAgent(s_a1.Value, 1, 0), new RoutingAgent(s_a2.Value, 3, 1)])).ConfigureAwait(true));
-        Assert.Equal(s_a2, await service.RouteConversationAsync(s_org, this.SeedQueued()).ConfigureAwait(true));
+        Assert.Equal(s_a2, await service.RouteConversationAsync(s_organization, this.SeedQueued()).ConfigureAwait(true));
 
         // With a reset the new weights apply at once: a fresh cycle starts at the first agent.
         Assert.Equal(OpStatus.Ok, await service.SetSettingsAsync(AdminCtx, this.Command(RoutingMode.RoundRobin, [new RoutingAgent(s_a1.Value, 1, 0), new RoutingAgent(s_a2.Value, 3, 1)], applyNow: true)).ConfigureAwait(true));
-        Assert.Equal(s_a1, await service.RouteConversationAsync(s_org, this.SeedQueued()).ConfigureAwait(true));
+        Assert.Equal(s_a1, await service.RouteConversationAsync(s_organization, this.SeedQueued()).ConfigureAwait(true));
         Assert.Equal(OpStatus.Ok, await service.ResetCycleAsync(AdminCtx, s_account).ConfigureAwait(true));
-        Assert.Empty(await _routing.GetCycleAsync(s_org, s_account).ConfigureAwait(true));
-        Assert.Equal(s_a1, await service.RouteConversationAsync(s_org, this.SeedQueued()).ConfigureAwait(true));
+        Assert.Empty(await _routing.GetCycleAsync(s_organization, s_account).ConfigureAwait(true));
+        Assert.Equal(s_a1, await service.RouteConversationAsync(s_organization, this.SeedQueued()).ConfigureAwait(true));
     }
 
     [Fact]
@@ -208,8 +208,8 @@ public sealed class RoutingServiceTests
         _ = this.SeedAssigned(s_a1);
         _ = this.SeedAssigned(s_a2);
 
-        Assert.Equal(s_a3, await service.RouteConversationAsync(s_org, this.SeedQueued()).ConfigureAwait(true));
-        Assert.Equal(s_a2, await service.RouteConversationAsync(s_org, this.SeedQueued()).ConfigureAwait(true));
+        Assert.Equal(s_a3, await service.RouteConversationAsync(s_organization, this.SeedQueued()).ConfigureAwait(true));
+        Assert.Equal(s_a2, await service.RouteConversationAsync(s_organization, this.SeedQueued()).ConfigureAwait(true));
     }
 
     [Fact]
@@ -223,8 +223,8 @@ public sealed class RoutingServiceTests
         _ = this.SeedAssigned(s_a2);
 
         // a1 (answered only) and a3 tie at zero unreplied; pool order picks a1, then a3 is the one never assigned. a2 is never picked.
-        Assert.Equal(s_a1, await service.RouteConversationAsync(s_org, this.SeedQueued()).ConfigureAwait(true));
-        Assert.Equal(s_a3, await service.RouteConversationAsync(s_org, this.SeedQueued()).ConfigureAwait(true));
+        Assert.Equal(s_a1, await service.RouteConversationAsync(s_organization, this.SeedQueued()).ConfigureAwait(true));
+        Assert.Equal(s_a3, await service.RouteConversationAsync(s_organization, this.SeedQueued()).ConfigureAwait(true));
     }
 
     [Fact]
@@ -234,11 +234,11 @@ public sealed class RoutingServiceTests
         await this.ConfigureAsync(service, RoutingMode.LoadBalanced, [(s_a1, 1), (s_a2, 1)]).ConfigureAwait(true);
         Guid unanswered = this.SeedAssigned(s_a1);
 
-        Assert.Equal(s_a2, await service.RouteConversationAsync(s_org, this.SeedQueued()).ConfigureAwait(true));
+        Assert.Equal(s_a2, await service.RouteConversationAsync(s_organization, this.SeedQueued()).ConfigureAwait(true));
 
-        _ = await _store.AppendOutboundMessageAsync(s_org, unanswered, Guid.CreateVersion7(), s_a1, "reply", null).ConfigureAwait(true);
+        _ = await _store.AppendOutboundMessageAsync(s_organization, unanswered, Guid.CreateVersion7(), s_a1, "reply", null).ConfigureAwait(true);
 
-        Assert.Equal(s_a1, await service.RouteConversationAsync(s_org, this.SeedQueued()).ConfigureAwait(true));
+        Assert.Equal(s_a1, await service.RouteConversationAsync(s_organization, this.SeedQueued()).ConfigureAwait(true));
     }
 
     [Fact]
@@ -264,9 +264,9 @@ public sealed class RoutingServiceTests
         _ = this.SeedAssigned(s_a1);
         _ = this.SeedAssigned(s_a2);
 
-        Assert.Equal(s_a1, await service.RouteConversationAsync(s_org, this.SeedQueued()).ConfigureAwait(true));
-        Assert.Equal(s_a2, await service.RouteConversationAsync(s_org, this.SeedQueued()).ConfigureAwait(true));
-        Assert.Equal(s_a3, await service.RouteConversationAsync(s_org, this.SeedQueued()).ConfigureAwait(true));
+        Assert.Equal(s_a1, await service.RouteConversationAsync(s_organization, this.SeedQueued()).ConfigureAwait(true));
+        Assert.Equal(s_a2, await service.RouteConversationAsync(s_organization, this.SeedQueued()).ConfigureAwait(true));
+        Assert.Equal(s_a3, await service.RouteConversationAsync(s_organization, this.SeedQueued()).ConfigureAwait(true));
     }
 
     [Fact]
@@ -277,11 +277,11 @@ public sealed class RoutingServiceTests
         _ = this.SeedAssigned(s_a1);
 
         // a1 already has one unanswered conversation: the cap skips them.
-        Assert.Equal(s_a2, await service.RouteConversationAsync(s_org, this.SeedQueued()).ConfigureAwait(true));
+        Assert.Equal(s_a2, await service.RouteConversationAsync(s_organization, this.SeedQueued()).ConfigureAwait(true));
 
         // A returning customer goes back to a1 even though the cap is reached.
         Guid returning = this.SeedQueued(previous: [s_a1.Value]);
-        Assert.Equal(s_a1, await service.RouteConversationAsync(s_org, returning).ConfigureAwait(true));
+        Assert.Equal(s_a1, await service.RouteConversationAsync(s_organization, returning).ConfigureAwait(true));
     }
 
     [Fact]
@@ -291,7 +291,7 @@ public sealed class RoutingServiceTests
         await this.ConfigureAsync(service, RoutingMode.RoundRobin, [(s_a1, 1), (s_a2, 1)]).ConfigureAwait(true);
         _ = await service.SetAvailabilityAsync(AdminCtx, s_a1.Value, AgentAvailability.Locked).ConfigureAwait(true);
 
-        Assert.Equal(s_a2, await service.RouteConversationAsync(s_org, this.SeedQueued(previous: [s_a1.Value])).ConfigureAwait(true));
+        Assert.Equal(s_a2, await service.RouteConversationAsync(s_organization, this.SeedQueued(previous: [s_a1.Value])).ConfigureAwait(true));
     }
 
     [Fact]
@@ -303,10 +303,10 @@ public sealed class RoutingServiceTests
         WorkingDay[] monday = [new WorkingDay(1, 9 * 60, 17 * 60)];
         await this.ConfigureAsync(service, RoutingMode.RoundRobin, [(s_a1, 1)], settings => settings with { UseWorkingHours = true, WorkingDays = monday, OffHoursPolicy = OffHoursPolicy.Queue }).ConfigureAwait(true);
         Guid queued = this.SeedQueued();
-        Assert.Null(await service.RouteConversationAsync(s_org, queued).ConfigureAwait(true));
+        Assert.Null(await service.RouteConversationAsync(s_organization, queued).ConfigureAwait(true));
 
         await this.ConfigureAsync(service, RoutingMode.RoundRobin, [(s_a1, 1)], settings => settings with { UseWorkingHours = true, WorkingDays = monday, OffHoursPolicy = OffHoursPolicy.AssignAnyway }).ConfigureAwait(true);
-        Assert.Equal(s_a1, await service.RouteConversationAsync(s_org, queued).ConfigureAwait(true));
+        Assert.Equal(s_a1, await service.RouteConversationAsync(s_organization, queued).ConfigureAwait(true));
     }
 
     [Fact]
@@ -317,9 +317,9 @@ public sealed class RoutingServiceTests
         await this.ConfigureAsync(service, RoutingMode.RoundRobin, [(s_a1, 1), (s_a2, 1)], settings => settings with { OnlinePolicy = OnlinePolicy.IgnoreOnline, UseWorkingHours = true, WorkingDays = monday, OffHoursPolicy = OffHoursPolicy.OnlineOnly }).ConfigureAwait(true);
         Guid queued = this.SeedQueued();
 
-        Assert.Null(await service.RouteConversationAsync(s_org, queued).ConfigureAwait(true));
+        Assert.Null(await service.RouteConversationAsync(s_organization, queued).ConfigureAwait(true));
         _presence.SetOnline(s_a2);
-        Assert.Equal(s_a2, await service.RouteConversationAsync(s_org, queued).ConfigureAwait(true));
+        Assert.Equal(s_a2, await service.RouteConversationAsync(s_organization, queued).ConfigureAwait(true));
     }
 
     [Fact]
@@ -327,11 +327,11 @@ public sealed class RoutingServiceTests
     {
         RoutingService service = await this.CreateAsync().ConfigureAwait(true);
         await this.ConfigureAsync(service, RoutingMode.Manual, [(s_a1, 1)]).ConfigureAwait(true);
-        Assert.Null(await service.RouteConversationAsync(s_org, this.SeedQueued()).ConfigureAwait(true));
+        Assert.Null(await service.RouteConversationAsync(s_organization, this.SeedQueued()).ConfigureAwait(true));
 
         await this.ConfigureAsync(service, RoutingMode.RoundRobin, [(s_a1, 1), (s_a2, 1)]).ConfigureAwait(true);
         Guid assigned = this.SeedAssigned(s_a2);
-        Assert.Null(await service.RouteConversationAsync(s_org, assigned).ConfigureAwait(true));
+        Assert.Null(await service.RouteConversationAsync(s_organization, assigned).ConfigureAwait(true));
         Assert.Equal([s_a2.Value], (await this.GetAsync(assigned).ConfigureAwait(true)).AssigneeMemberIds);
     }
 
@@ -398,7 +398,7 @@ public sealed class RoutingServiceTests
         RoutingService service = await this.CreateAsync().ConfigureAwait(true);
         await this.ConfigureAsync(service, RoutingMode.SelfClaim, [(s_a1, 1), (s_a2, 1)]).ConfigureAwait(true);
         Guid conversation = this.SeedQueued();
-        await _store.SetChannelAccountStateAsync(s_org, s_account, state, "session_expired").ConfigureAwait(true);
+        await _store.SetChannelAccountStateAsync(s_organization, s_account, state, "session_expired").ConfigureAwait(true);
         DateTimeOffset? waitingBefore = (await this.GetAsync(conversation).ConfigureAwait(true)).WaitingSince;
         int messagesBefore = _realtime.Messages.Count;
         int conversationsBefore = _realtime.Conversations.Count;
@@ -426,7 +426,7 @@ public sealed class RoutingServiceTests
         Guid conversation = Guid.CreateVersion7();
         Guid missingAccount = Guid.CreateVersion7();
         _ = await _routing.SaveSettingsAsync(
-            s_org,
+            s_organization,
             RoutingSettings.CreateDefault(missingAccount) with { Mode = RoutingMode.SelfClaim },
             [],
             resetCycle: false,
@@ -434,7 +434,7 @@ public sealed class RoutingServiceTests
         _store.SeedConversation(
             new ConversationRecord
             {
-                OrganizationId = s_org,
+                OrganizationId = s_organization,
                 Id = conversation,
                 ChannelAccountId = missingAccount,
                 ContactId = Guid.CreateVersion7(),
@@ -486,7 +486,7 @@ public sealed class RoutingServiceTests
     {
         _ = await this.CreateAsync().ConfigureAwait(true);
         Guid conversation = this.SeedQueued();
-        await _store.SetChannelAccountStateAsync(s_org, s_account, ChannelAccountState.NeedsRelogin, "session_expired").ConfigureAwait(true);
+        await _store.SetChannelAccountStateAsync(s_organization, s_account, ChannelAccountState.NeedsRelogin, "session_expired").ConfigureAwait(true);
 
         AppendMessageResult reply = await _inbox!
             .SendChannelMessageAsync(AgentCtx(s_a1), new SendChannelMessageCommand(conversation, Guid.CreateVersion7(), "hello", Guid.Empty))
@@ -558,7 +558,7 @@ public sealed class RoutingServiceTests
         Guid conversation = this.SeedAssigned(s_a1, waitingSince: _time.GetUtcNow().AddMinutes(-30));
         Guid fresh = this.SeedAssigned(s_a1, waitingSince: _time.GetUtcNow().AddMinutes(-2));
 
-        Assert.Equal(1, await service.EscalateAsync(s_org).ConfigureAwait(true));
+        Assert.Equal(1, await service.EscalateAsync(s_organization).ConfigureAwait(true));
 
         ConversationRecord escalated = await this.GetAsync(conversation).ConfigureAwait(true);
         Assert.Equal([s_a1.Value, s_a2.Value], escalated.AssigneeMemberIds);
@@ -566,7 +566,7 @@ public sealed class RoutingServiceTests
         _ = Assert.Single((await this.GetAsync(fresh).ConfigureAwait(true)).AssigneeMemberIds);
 
         // The maximum of extra agents is respected on the next pass.
-        Assert.Equal(0, await service.EscalateAsync(s_org).ConfigureAwait(true));
+        Assert.Equal(0, await service.EscalateAsync(s_organization).ConfigureAwait(true));
     }
 
     [Fact]
@@ -575,9 +575,9 @@ public sealed class RoutingServiceTests
         RoutingService service = await this.CreateAsync().ConfigureAwait(true);
         await this.ConfigureAsync(service, RoutingMode.RoundRobin, [(s_a1, 1), (s_a2, 1)], settings => settings with { EscalateUnreadAfterMinutes = 10 }).ConfigureAwait(true);
         Guid conversation = this.SeedAssigned(s_a1, waitingSince: _time.GetUtcNow().AddMinutes(-30));
-        _ = await _store.MarkConversationReadAsync(s_org, conversation, s_a1, long.MaxValue).ConfigureAwait(true);
+        _ = await _store.MarkConversationReadAsync(s_organization, conversation, s_a1, long.MaxValue).ConfigureAwait(true);
 
-        Assert.Equal(0, await service.EscalateAsync(s_org).ConfigureAwait(true));
+        Assert.Equal(0, await service.EscalateAsync(s_organization).ConfigureAwait(true));
     }
 
     [Fact]
@@ -588,22 +588,22 @@ public sealed class RoutingServiceTests
 
         Assert.Equal(OpStatus.NotFound, (await service.GetSettingsAsync(foreignAdmin, s_account).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.NotFound, await service.ResetCycleAsync(foreignAdmin, s_account).ConfigureAwait(true));
-        Assert.Null(await service.RouteConversationAsync(s_otherOrg, this.SeedQueued()).ConfigureAwait(true));
+        Assert.Null(await service.RouteConversationAsync(s_otherOrganization, this.SeedQueued()).ConfigureAwait(true));
     }
 
     private static RequestContext Ctx(MemberId member, params string[] permissions)
     {
-        OrganizationId org = member == s_foreign ? s_otherOrg : s_org;
+        OrganizationId organization = member == s_foreign ? s_otherOrganization : s_organization;
         return new RequestContext
         {
-            OrganizationId = org,
+            OrganizationId = organization,
             MemberId = member,
             ConnectionKey = 1,
             Permissions = EffectivePermissionSet.FromDefinitions(
             [
                 new OrganizationRoleDefinition
                 {
-                    OrganizationId = org,
+                    OrganizationId = organization,
                     Id = RoleId.NewVersion7(),
                     Slug = "test",
                     DisplayName = "Test",
@@ -659,7 +659,7 @@ public sealed class RoutingServiceTests
         _store.SeedConversation(
             new ConversationRecord
             {
-                OrganizationId = s_org,
+                OrganizationId = s_organization,
                 Id = id,
                 ChannelAccountId = s_account,
                 ContactId = Guid.CreateVersion7(),
@@ -672,12 +672,12 @@ public sealed class RoutingServiceTests
                 UpdatedAt = _time.GetUtcNow(),
             },
             "Khách");
-        _ = _store.SeedInboundMessage(s_org, id, "hello", waitingSince ?? _time.GetUtcNow());
+        _ = _store.SeedInboundMessage(s_organization, id, "hello", waitingSince ?? _time.GetUtcNow());
         return id;
     }
 
     private async Task<ConversationRecord> GetAsync(Guid id)
-        => (await _store.GetConversationAsync(s_org, id).ConfigureAwait(false))!;
+        => (await _store.GetConversationAsync(s_organization, id).ConfigureAwait(false))!;
 
     private async Task AssertVisibleAsync(RequestContext caller, IReadOnlyList<Guid> visible, IReadOnlyList<Guid> hidden)
     {
@@ -709,16 +709,16 @@ public sealed class RoutingServiceTests
             return _service;
         }
 
-        await this.SeedMemberAsync(s_org, s_admin, MemberStatus.Active).ConfigureAwait(false);
-        await this.SeedMemberAsync(s_org, s_a1, MemberStatus.Active).ConfigureAwait(false);
-        await this.SeedMemberAsync(s_org, s_a2, MemberStatus.Active).ConfigureAwait(false);
-        await this.SeedMemberAsync(s_org, s_a3, MemberStatus.Active).ConfigureAwait(false);
-        await this.SeedMemberAsync(s_org, s_disabled, MemberStatus.Disabled).ConfigureAwait(false);
-        await this.SeedMemberAsync(s_otherOrg, s_foreign, MemberStatus.Active).ConfigureAwait(false);
+        await this.SeedMemberAsync(s_organization, s_admin, MemberStatus.Active).ConfigureAwait(false);
+        await this.SeedMemberAsync(s_organization, s_a1, MemberStatus.Active).ConfigureAwait(false);
+        await this.SeedMemberAsync(s_organization, s_a2, MemberStatus.Active).ConfigureAwait(false);
+        await this.SeedMemberAsync(s_organization, s_a3, MemberStatus.Active).ConfigureAwait(false);
+        await this.SeedMemberAsync(s_organization, s_disabled, MemberStatus.Disabled).ConfigureAwait(false);
+        await this.SeedMemberAsync(s_otherOrganization, s_foreign, MemberStatus.Active).ConfigureAwait(false);
 
         _store.SeedAccount(new ChannelAccountRecord
         {
-            OrganizationId = s_org,
+            OrganizationId = s_organization,
             Id = s_account,
             Kind = ChannelKind.ZaloPersonal,
             DisplayName = "Shop",
@@ -733,12 +733,12 @@ public sealed class RoutingServiceTests
         return _service;
     }
 
-    private Task SeedMemberAsync(OrganizationId org, MemberId member, MemberStatus status)
+    private Task SeedMemberAsync(OrganizationId organization, MemberId member, MemberStatus status)
         => _identity.CreateProvisionedMemberAsync(
-            org,
+            organization,
             new MemberRecord
             {
-                OrganizationId = org,
+                OrganizationId = organization,
                 Id = member,
                 DisplayName = "Member",
                 EmailNormalized = $"{member.Value:N}@example.test",
@@ -750,7 +750,7 @@ public sealed class RoutingServiceTests
             [],
             new AuditLogEntry
             {
-                OrganizationId = org,
+                OrganizationId = organization,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = member,
                 TargetMemberId = member,

@@ -24,7 +24,7 @@ Execution prompts are often run unattended by a smaller model (`prompt-orchestra
 3. **Pick number `N`:** Run `git fetch origin master`. Compute `N` = highest `<N>` in `git ls-tree --name-only origin/master docs/execution/` (or `0` if `docs/execution/` does not exist yet on `origin/master`) + 1, and ensure `N` is strictly greater than any number on open remote prompt branches (`git ls-remote origin "refs/heads/*/[0-9]*-*"`). Re-check immediately before committing.
 4. **Write** `docs/execution/<N>-<slug>.md` using [`reference/prompt-template.md`](reference/prompt-template.md). Fill every section; delete none.
 5. **Self-check:**
-   - Every Definition of Done item names the exact observable value it checks (e.g., "`SendMessage` (`0x2010`) targeting a room in org A returns `MutationResult` with `OpStatus.NotFound` when sent by an authenticated session bound to org B"), never vague claims like "X works" or "no regressions".
+   - Every Definition of Done item names the exact observable value it checks (e.g., "`SendMessage` (`0x2010`) targeting a room in organization A returns `MutationResult` with `OpStatus.NotFound` when sent by an authenticated session bound to organization B"), never vague claims like "X works" or "no regressions".
    - `Declared paths` covers every file the tasks and tests will create or edit, and nothing more.
    - `Constraints` names the relevant Nx skills (`do-not-do`, `csharp-aot`, `nalix-core`, `chat-domain`, `omnichannel`, `avalonia-client`, `identity-and-deployment`, `testing`, `review-gates`) and calls out the most plausible wrong fix.
    - `Verification` commands target specific `.csproj` files sequentially (never `Nx.sln`, never parallel `dotnet` builds) and can fail on warnings (`-c Release`).

@@ -42,11 +42,11 @@ internal sealed class PushDispatcher
     public async Task DispatchAsync(PushJob job, CancellationToken ct)
     {
         NotificationOutboxEntry entry = job.Entry;
-        OrganizationId org = entry.OrganizationId;
+        OrganizationId organization = entry.OrganizationId;
 
         if (job.Devices.Count == 0)
         {
-            await _store.MarkPushJobNoDeviceAsync(org, entry.Id, "no_device", ct).ConfigureAwait(false);
+            await _store.MarkPushJobNoDeviceAsync(organization, entry.Id, "no_device", ct).ConfigureAwait(false);
             return;
         }
 
@@ -61,7 +61,7 @@ internal sealed class PushDispatcher
 
         if (targets.Count == 0)
         {
-            await _store.MarkPushJobNoDeviceAsync(org, entry.Id, "provider_disabled", ct).ConfigureAwait(false);
+            await _store.MarkPushJobNoDeviceAsync(organization, entry.Id, "provider_disabled", ct).ConfigureAwait(false);
             return;
         }
 
@@ -84,10 +84,10 @@ internal sealed class PushDispatcher
             {
                 case PushOutcome.Accepted:
                     accepted = true;
-                    await _store.MarkDeviceSuccessAsync(org, targets[i].Id, ct).ConfigureAwait(false);
+                    await _store.MarkDeviceSuccessAsync(organization, targets[i].Id, ct).ConfigureAwait(false);
                     break;
                 case PushOutcome.InvalidToken:
-                    await _store.InvalidateDeviceAsync(org, targets[i].Id, ct).ConfigureAwait(false);
+                    await _store.InvalidateDeviceAsync(organization, targets[i].Id, ct).ConfigureAwait(false);
                     break;
                 case PushOutcome.Rejected:
                     rejected = true;
@@ -107,26 +107,26 @@ internal sealed class PushDispatcher
 
         if (accepted)
         {
-            await _store.MarkPushJobSentAsync(org, entry.Id, ct).ConfigureAwait(false);
+            await _store.MarkPushJobSentAsync(organization, entry.Id, ct).ConfigureAwait(false);
         }
         else if (retry)
         {
             if (PushRetryPolicy.NextDelay(entry.Attempts, retryAfter) is { } delay)
             {
-                await _store.RetryPushJobAsync(org, entry.Id, "retry", _timeProvider.GetUtcNow() + delay, ct).ConfigureAwait(false);
+                await _store.RetryPushJobAsync(organization, entry.Id, "retry", _timeProvider.GetUtcNow() + delay, ct).ConfigureAwait(false);
             }
             else
             {
-                await _store.FailPushJobAsync(org, entry.Id, "retries_exhausted", ct).ConfigureAwait(false);
+                await _store.FailPushJobAsync(organization, entry.Id, "retries_exhausted", ct).ConfigureAwait(false);
             }
         }
         else if (rejected)
         {
-            await _store.FailPushJobAsync(org, entry.Id, "rejected", ct).ConfigureAwait(false);
+            await _store.FailPushJobAsync(organization, entry.Id, "rejected", ct).ConfigureAwait(false);
         }
         else
         {
-            await _store.MarkPushJobNoDeviceAsync(org, entry.Id, "all_tokens_invalid", ct).ConfigureAwait(false);
+            await _store.MarkPushJobNoDeviceAsync(organization, entry.Id, "all_tokens_invalid", ct).ConfigureAwait(false);
         }
     }
 

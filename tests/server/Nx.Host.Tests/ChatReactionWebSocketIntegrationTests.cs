@@ -44,7 +44,7 @@ public sealed class ChatReactionWebSocketIntegrationTests : IAsyncLifetime
     private Uri _wsUri = new("ws://127.0.0.1:57330/ws/");
     private string _serverPublicKeyHex = string.Empty;
 
-    private OrganizationId _orgA;
+    private OrganizationId _organizationA;
     private MemberId _aliceId;
     private MemberId _bobId;
 
@@ -58,24 +58,24 @@ public sealed class ChatReactionWebSocketIntegrationTests : IAsyncLifetime
         ushort port = AllocateFreeTcpPort();
         _wsUri = new Uri($"ws://127.0.0.1:{port}/ws/");
 
-        _orgA = OrganizationId.NewVersion7();
+        _organizationA = OrganizationId.NewVersion7();
         _aliceId = MemberId.NewVersion7();
         _bobId = MemberId.NewVersion7();
         DateTimeOffset now = _time.GetUtcNow();
 
         await _identityStore.UpsertOrganizationAsync(new OrganizationRecord
         {
-            Id = _orgA,
+            Id = _organizationA,
             Slug = "react-a",
-            Name = "Reaction Org A",
+            Name = "Reaction Organization A",
             Status = OrganizationStatus.Active,
             CreatedAt = now,
         }).ConfigureAwait(false);
 
-        await _identityStore.EnsureSystemRolesSeededAsync(_orgA, SystemRoleCatalog.CreateSystemRoles(_orgA, now)).ConfigureAwait(false);
+        await _identityStore.EnsureSystemRolesSeededAsync(_organizationA, SystemRoleCatalog.CreateSystemRoles(_organizationA, now)).ConfigureAwait(false);
 
-        await this.SeedMemberAsync(_orgA, _aliceId, "alice@reacta.vn", "Alice", OrganizationRole.Member, now).ConfigureAwait(false);
-        await this.SeedMemberAsync(_orgA, _bobId, "bob@reacta.vn", "Bob", OrganizationRole.Member, now).ConfigureAwait(false);
+        await this.SeedMemberAsync(_organizationA, _aliceId, "alice@reacta.vn", "Alice", OrganizationRole.Member, now).ConfigureAwait(false);
+        await this.SeedMemberAsync(_organizationA, _bobId, "bob@reacta.vn", "Bob", OrganizationRole.Member, now).ConfigureAwait(false);
 
         ConnectionAuthThrottle authThrottle = new();
 
@@ -186,7 +186,7 @@ public sealed class ChatReactionWebSocketIntegrationTests : IAsyncLifetime
             Assert.Equal(RoomTimelineEventKind.MessageReactionsChanged, push.Kind);
             Assert.Equal((byte)4, (byte)push.Kind);
             Assert.Equal(sent.MessageId, push.Message.MessageId);
-            Assert.Equal(_chatStore.GetStoredMessage(_orgA, new RoomId(dm.RoomId), new MessageId(sent.MessageId))!.ModSeq, push.Message.ModSeq);
+            Assert.Equal(_chatStore.GetStoredMessage(_organizationA, new RoomId(dm.RoomId), new MessageId(sent.MessageId))!.ModSeq, push.Message.ModSeq);
             Assert.Equal(2L, push.Message.ModSeq);
             Assert.Equal(1L, push.RoomSeq);
             ChatReactionSnapshot chip = Assert.Single(push.Message.Reactions!);
@@ -334,7 +334,7 @@ public sealed class ChatReactionWebSocketIntegrationTests : IAsyncLifetime
         });
 
     private async Task SeedMemberAsync(
-        OrganizationId orgId,
+        OrganizationId organizationId,
         MemberId memberId,
         string email,
         string displayName,
@@ -349,7 +349,7 @@ public sealed class ChatReactionWebSocketIntegrationTests : IAsyncLifetime
             OrganizationRole.Guest => SystemRoleCatalog.GuestSlug,
             _ => SystemRoleCatalog.GuestSlug,
         };
-        IReadOnlyList<OrganizationRoleDefinition> roles = await _identityStore.ListOrganizationRolesAsync(orgId).ConfigureAwait(false);
+        IReadOnlyList<OrganizationRoleDefinition> roles = await _identityStore.ListOrganizationRolesAsync(organizationId).ConfigureAwait(false);
         RoleId roleId = default;
         for (int i = 0; i < roles.Count; i++)
         {
@@ -362,10 +362,10 @@ public sealed class ChatReactionWebSocketIntegrationTests : IAsyncLifetime
 
         string passwordHash = Pbkdf2.Encoded.Hash("Test-Password-123!");
         await _identityStore.CreateProvisionedMemberAsync(
-            orgId,
+            organizationId,
             new MemberRecord
             {
-                OrganizationId = orgId,
+                OrganizationId = organizationId,
                 Id = memberId,
                 DisplayName = displayName,
                 EmailNormalized = email,
@@ -377,7 +377,7 @@ public sealed class ChatReactionWebSocketIntegrationTests : IAsyncLifetime
             [new MemberRoleAssignment(roleId, null)],
             new AuditLogEntry
             {
-                OrganizationId = orgId,
+                OrganizationId = organizationId,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = memberId,
                 TargetMemberId = memberId,

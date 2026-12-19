@@ -43,7 +43,7 @@ public sealed class ChatMessageActionWebSocketIntegrationTests : IAsyncLifetime
     private Uri _wsUri = new("ws://127.0.0.1:57330/ws/");
     private string _serverPublicKeyHex = string.Empty;
 
-    private OrganizationId _orgA;
+    private OrganizationId _organizationA;
     private MemberId _aliceId;
     private MemberId _bobId;
 
@@ -57,24 +57,24 @@ public sealed class ChatMessageActionWebSocketIntegrationTests : IAsyncLifetime
         ushort port = AllocateFreeTcpPort();
         _wsUri = new Uri($"ws://127.0.0.1:{port}/ws/");
 
-        _orgA = OrganizationId.NewVersion7();
+        _organizationA = OrganizationId.NewVersion7();
         _aliceId = MemberId.NewVersion7();
         _bobId = MemberId.NewVersion7();
         DateTimeOffset now = _time.GetUtcNow();
 
         await _identityStore.UpsertOrganizationAsync(new OrganizationRecord
         {
-            Id = _orgA,
+            Id = _organizationA,
             Slug = "action-a",
-            Name = "Action Org A",
+            Name = "Action Organization A",
             Status = OrganizationStatus.Active,
             CreatedAt = now,
         }).ConfigureAwait(false);
 
-        await _identityStore.EnsureSystemRolesSeededAsync(_orgA, SystemRoleCatalog.CreateSystemRoles(_orgA, now)).ConfigureAwait(false);
+        await _identityStore.EnsureSystemRolesSeededAsync(_organizationA, SystemRoleCatalog.CreateSystemRoles(_organizationA, now)).ConfigureAwait(false);
 
-        await this.SeedMemberAsync(_orgA, _aliceId, "alice@actiona.vn", "Alice", OrganizationRole.Member, now).ConfigureAwait(false);
-        await this.SeedMemberAsync(_orgA, _bobId, "bob@actiona.vn", "Bob", OrganizationRole.Member, now).ConfigureAwait(false);
+        await this.SeedMemberAsync(_organizationA, _aliceId, "alice@actiona.vn", "Alice", OrganizationRole.Member, now).ConfigureAwait(false);
+        await this.SeedMemberAsync(_organizationA, _bobId, "bob@actiona.vn", "Bob", OrganizationRole.Member, now).ConfigureAwait(false);
 
         ConnectionAuthThrottle authThrottle = new();
 
@@ -271,7 +271,7 @@ public sealed class ChatMessageActionWebSocketIntegrationTests : IAsyncLifetime
         });
 
     private async Task SeedMemberAsync(
-        OrganizationId orgId,
+        OrganizationId organizationId,
         MemberId memberId,
         string email,
         string displayName,
@@ -286,7 +286,7 @@ public sealed class ChatMessageActionWebSocketIntegrationTests : IAsyncLifetime
             OrganizationRole.Guest => SystemRoleCatalog.GuestSlug,
             _ => SystemRoleCatalog.GuestSlug,
         };
-        IReadOnlyList<OrganizationRoleDefinition> roles = await _identityStore.ListOrganizationRolesAsync(orgId).ConfigureAwait(false);
+        IReadOnlyList<OrganizationRoleDefinition> roles = await _identityStore.ListOrganizationRolesAsync(organizationId).ConfigureAwait(false);
         RoleId roleId = default;
         for (int i = 0; i < roles.Count; i++)
         {
@@ -299,10 +299,10 @@ public sealed class ChatMessageActionWebSocketIntegrationTests : IAsyncLifetime
 
         string passwordHash = Pbkdf2.Encoded.Hash("Test-Password-123!");
         await _identityStore.CreateProvisionedMemberAsync(
-            orgId,
+            organizationId,
             new MemberRecord
             {
-                OrganizationId = orgId,
+                OrganizationId = organizationId,
                 Id = memberId,
                 DisplayName = displayName,
                 EmailNormalized = email,
@@ -314,7 +314,7 @@ public sealed class ChatMessageActionWebSocketIntegrationTests : IAsyncLifetime
             [new MemberRoleAssignment(roleId, null)],
             new AuditLogEntry
             {
-                OrganizationId = orgId,
+                OrganizationId = organizationId,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = memberId,
                 TargetMemberId = memberId,

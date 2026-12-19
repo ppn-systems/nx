@@ -2,8 +2,8 @@
 
 ## Why
 
-Nx's top risk is that one organization sees another's data. Each org lives on one node, but a SaaS node hosts many orgs in one PostgreSQL database.
-TBD: database-per-org vs a shared schema with `organization_id`. These rules assume the shared schema. If it becomes database-per-org, keep the tests anyway, because they also catch connection-routing bugs.
+Nx's top risk is that one organization sees another's data. Each organization lives on one node, but a SaaS node hosts many organizations in one PostgreSQL database.
+TBD: database-per-organization vs a shared schema with `organization_id`. These rules assume the shared schema. If it becomes database-per-organization, keep the tests anyway, because they also catch connection-routing bugs.
 
 ## Layer 1 — static guard: SQL catalog scan
 
@@ -15,25 +15,25 @@ TBD: database-per-org vs a shared schema with `organization_id`. These rules ass
 - Strip SQL comments (`--` and `/* */`) before matching, so that a comment cannot satisfy the guard.
 - The allowlist can only shrink without review. Adding an entry triggers a security review (`review-gates`).
 
-## Layer 2 — behavioral cross-org test per repository method
+## Layer 2 — behavioral cross-organization test per repository method
 
 Template (integration, real PG):
 
 ```csharp
 [Fact]
-public async Task GetMessage_IdFromOtherOrg_ReturnsNull()
+public async Task GetMessage_IdFromOtherOrganization_ReturnsNull()
 {
-    await using TestOrgPair orgs = await this.Fixture.SeedTwoOrgsAsync();
-    MessageId foreign = await orgs.B.PostMessageAsync("hello");
+    await using TestOrganizationPair organizations = await this.Fixture.SeedTwoOrganizationsAsync();
+    MessageId foreign = await organizations.B.PostMessageAsync("hello");
 
-    MessageRow? row = await this.Repository.GetMessageAsync(orgs.A.OrgId, foreign, CancellationToken.None);
+    MessageRow? row = await this.Repository.GetMessageAsync(organizations.A.OrganizationId, foreign, CancellationToken.None);
 
     Assert.Null(row);
 }
 ```
 
 Required variants per aggregate: get-by-id, list/page, search, count/unread, update, delete/recall, and any join that crosses tables
-(e.g. a reaction on a message whose channel belongs to org B). For mutations, assert **both** the refusal and that B's row is unchanged.
+(e.g. a reaction on a message whose channel belongs to organization B). For mutations, assert **both** the refusal and that B's row is unchanged.
 
 ## Layer 3 — handler/permission tests (in-process Nalix)
 
@@ -41,7 +41,7 @@ The minimum set for every handler:
 
 1. A member with the required role succeeds.
 2. A member without the role is denied, with a typed error code and no data.
-3. A user from another org is denied for every id parameter swapped to org B's ids.
+3. A user from another organization is denied for every id parameter swapped to organization B's ids.
 4. A deactivated or removed member is denied, including on an already-open connection after deactivation (session revocation).
 
 Where relevant, add these cases:
@@ -52,6 +52,6 @@ Where relevant, add these cases:
 
 ## Fan-out isolation
 
-Connect two clients in org A and one client in org B to the same in-process server. Send in A.
+Connect two clients in organization A and one client in organization B to the same in-process server. Send in A.
 Assert that B receives **nothing** within a bounded wait, using a short timeout plus a positive control: a later message that B *should* get arrives first-in-order.
 Do not use a bare sleep.

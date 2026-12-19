@@ -32,14 +32,14 @@ public sealed class ContactRelationshipServiceTests
         InMemoryChatStore chatStore = new(time);
         RecordingRealtimePublisher realtime = new();
 
-        OrganizationId orgA = new(Guid.Parse("01930000-0000-7000-8000-00000000c001"));
+        OrganizationId organizationA = new(Guid.Parse("01930000-0000-7000-8000-00000000c001"));
         MemberId aliceA = new(Guid.Parse("01930000-0000-7000-8000-00000000c101"));
         MemberId bobA = new(Guid.Parse("01930000-0000-7000-8000-00000000c102"));
         MemberId daveA = new(Guid.Parse("01930000-0000-7000-8000-00000000c103"));
 
-        await SeedActiveMemberAsync(identityStore, orgA, aliceA, "Alice A", "alice@orga.vn", time).ConfigureAwait(true);
-        await SeedActiveMemberAsync(identityStore, orgA, bobA, "Bob A", "bob@orga.vn", time).ConfigureAwait(true);
-        await SeedActiveMemberAsync(identityStore, orgA, daveA, "Dave A", "dave@orga.vn", time).ConfigureAwait(true);
+        await SeedActiveMemberAsync(identityStore, organizationA, aliceA, "Alice A", "alice@organizationA.vn", time).ConfigureAwait(true);
+        await SeedActiveMemberAsync(identityStore, organizationA, bobA, "Bob A", "bob@organizationA.vn", time).ConfigureAwait(true);
+        await SeedActiveMemberAsync(identityStore, organizationA, daveA, "Dave A", "dave@organizationA.vn", time).ConfigureAwait(true);
 
         ChatRoomService service = ChatRoomServiceComposer.Create(
             chatStore,
@@ -47,10 +47,10 @@ public sealed class ContactRelationshipServiceTests
             realtime,
             time);
 
-        EffectivePermissionSet memberPerms = CreateMemberPermissions(orgA, time.GetUtcNow());
-        RequestContext ctxAlice = new() { OrganizationId = orgA, MemberId = aliceA, Permissions = memberPerms, ConnectionKey = 1 };
-        RequestContext ctxBob = new() { OrganizationId = orgA, MemberId = bobA, Permissions = memberPerms, ConnectionKey = 2 };
-        RequestContext ctxDave = new() { OrganizationId = orgA, MemberId = daveA, Permissions = memberPerms, ConnectionKey = 3 };
+        EffectivePermissionSet memberPerms = CreateMemberPermissions(organizationA, time.GetUtcNow());
+        RequestContext ctxAlice = new() { OrganizationId = organizationA, MemberId = aliceA, Permissions = memberPerms, ConnectionKey = 1 };
+        RequestContext ctxBob = new() { OrganizationId = organizationA, MemberId = bobA, Permissions = memberPerms, ConnectionKey = 2 };
+        RequestContext ctxDave = new() { OrganizationId = organizationA, MemberId = daveA, Permissions = memberPerms, ConnectionKey = 3 };
 
         // 1. Alice sends friend request to Bob -> Bob receives notification & sees incoming request.
         SendFriendRequestResult sentReq = await service
@@ -128,31 +128,31 @@ public sealed class ContactRelationshipServiceTests
         InMemoryChatStore chatStore = new(time);
         RecordingRealtimePublisher realtime = new();
 
-        OrganizationId orgA = new(Guid.Parse("01930000-0000-7000-8000-00000000d001"));
-        OrganizationId orgB = new(Guid.Parse("01930000-0000-7000-8000-00000000e001"));
+        OrganizationId organizationA = new(Guid.Parse("01930000-0000-7000-8000-00000000d001"));
+        OrganizationId organizationB = new(Guid.Parse("01930000-0000-7000-8000-00000000e001"));
         MemberId aliceA = new(Guid.Parse("01930000-0000-7000-8000-00000000d101"));
         MemberId bobA = new(Guid.Parse("01930000-0000-7000-8000-00000000d102"));
         MemberId carolB = new(Guid.Parse("01930000-0000-7000-8000-00000000e101"));
 
-        await SeedActiveMemberAsync(identityStore, orgA, aliceA, "Alice A", "alice@orga.vn", time).ConfigureAwait(true);
-        await SeedActiveMemberAsync(identityStore, orgA, bobA, "Bob A", "bob@orga.vn", time).ConfigureAwait(true);
-        await SeedActiveMemberAsync(identityStore, orgB, carolB, "Carol B", "carol@orgb.vn", time).ConfigureAwait(true);
+        await SeedActiveMemberAsync(identityStore, organizationA, aliceA, "Alice A", "alice@organizationA.vn", time).ConfigureAwait(true);
+        await SeedActiveMemberAsync(identityStore, organizationA, bobA, "Bob A", "bob@organizationA.vn", time).ConfigureAwait(true);
+        await SeedActiveMemberAsync(identityStore, organizationB, carolB, "Carol B", "carol@organizationB.vn", time).ConfigureAwait(true);
 
         RoomId roomA = new(Guid.Parse("01930000-0000-7000-8000-00000000d201"));
         chatStore.SeedRoom(
             new RoomRecord
             {
-                OrganizationId = orgA,
+                OrganizationId = organizationA,
                 Id = roomA,
                 Kind = RoomKind.PrivateChannel,
-                Name = "Nhóm Org A",
+                Name = "Nhóm Organization A",
                 MemberCount = 1,
                 CreatedBy = aliceA,
                 CreatedAt = time.GetUtcNow(),
             },
             new RoomMemberRecord
             {
-                OrganizationId = orgA,
+                OrganizationId = organizationA,
                 RoomId = roomA,
                 MemberId = aliceA,
                 Role = RoomMemberRole.Owner,
@@ -167,27 +167,27 @@ public sealed class ContactRelationshipServiceTests
 
         RequestContext ctxAlice = new()
         {
-            OrganizationId = orgA,
+            OrganizationId = organizationA,
             MemberId = aliceA,
-            Permissions = CreateMemberPermissions(orgA, time.GetUtcNow()),
+            Permissions = CreateMemberPermissions(organizationA, time.GetUtcNow()),
             ConnectionKey = 10,
         };
         RequestContext ctxBob = new()
         {
-            OrganizationId = orgA,
+            OrganizationId = organizationA,
             MemberId = bobA,
-            Permissions = CreateMemberPermissions(orgA, time.GetUtcNow()),
+            Permissions = CreateMemberPermissions(organizationA, time.GetUtcNow()),
             ConnectionKey = 11,
         };
         RequestContext ctxCarol = new()
         {
-            OrganizationId = orgB,
+            OrganizationId = organizationB,
             MemberId = carolB,
-            Permissions = CreateMemberPermissions(orgB, time.GetUtcNow()),
+            Permissions = CreateMemberPermissions(organizationB, time.GetUtcNow()),
             ConnectionKey = 20,
         };
 
-        // Cross-org friending and room invitations are strictly rejected with NotFound.
+        // Cross-organization friending and room invitations are strictly rejected with NotFound.
         SendFriendRequestResult crossFriend = await service
             .SendFriendRequestAsync(ctxAlice, carolB, "Chào", "directory")
             .ConfigureAwait(true);
@@ -198,7 +198,7 @@ public sealed class ContactRelationshipServiceTests
             .ConfigureAwait(true);
         Assert.Equal(OpStatus.NotFound, crossInvite);
 
-        // Intra-org friend request and room invitation cannot be touched by Org B.
+        // Intra-organization friend request and room invitation cannot be touched by Organization B.
         SendFriendRequestResult reqA = await service
             .SendFriendRequestAsync(ctxAlice, bobA, "Chào Bob", "directory")
             .ConfigureAwait(true);
@@ -206,17 +206,17 @@ public sealed class ContactRelationshipServiceTests
         Assert.Equal(OpStatus.NotFound, await service.RespondFriendRequestAsync(ctxCarol, reqA.RequestId, true).ConfigureAwait(true));
         Assert.Equal(OpStatus.NotFound, await service.CancelFriendRequestAsync(ctxCarol, reqA.RequestId).ConfigureAwait(true));
 
-        // Intra-org group invitation: Alice invites Bob -> Bob accepts -> Bob joins roomA.
+        // Intra-organization group invitation: Alice invites Bob -> Bob accepts -> Bob joins roomA.
         Assert.Equal(OpStatus.Ok, await service.SendRoomInvitationAsync(ctxAlice, roomA, bobA).ConfigureAwait(true));
         SyncContactsResult bobSync = await service.SyncContactsAsync(ctxBob).ConfigureAwait(true);
         RoomInvitationRecord invite = Assert.Single(bobSync.RoomInvitations);
         Assert.Equal(roomA, invite.RoomId);
 
-        // Carol (Org B) cannot accept or reject Org A's invitation.
+        // Carol (Organization B) cannot accept or reject Organization A's invitation.
         Assert.Equal(OpStatus.NotFound, await service.RespondRoomInvitationAsync(ctxCarol, invite.Id, true).ConfigureAwait(true));
 
         Assert.Equal(OpStatus.Ok, await service.RespondRoomInvitationAsync(ctxBob, invite.Id, true).ConfigureAwait(true));
-        RoomMemberRecord? bobMembership = await chatStore.GetRoomMemberAsync(orgA, roomA, bobA).ConfigureAwait(true);
+        RoomMemberRecord? bobMembership = await chatStore.GetRoomMemberAsync(organizationA, roomA, bobA).ConfigureAwait(true);
         Assert.NotNull(bobMembership);
 
         SyncContactsResult carolSync = await service.SyncContactsAsync(ctxCarol).ConfigureAwait(true);
@@ -225,12 +225,12 @@ public sealed class ContactRelationshipServiceTests
         Assert.Empty(carolSync.RoomInvitations);
     }
 
-    private static EffectivePermissionSet CreateMemberPermissions(OrganizationId orgId, DateTimeOffset now)
+    private static EffectivePermissionSet CreateMemberPermissions(OrganizationId organizationId, DateTimeOffset now)
         => EffectivePermissionSet.FromDefinitions(
         [
             new OrganizationRoleDefinition
             {
-                OrganizationId = orgId,
+                OrganizationId = organizationId,
                 Id = RoleId.NewVersion7(),
                 Slug = "member",
                 DisplayName = "Member",
@@ -251,16 +251,16 @@ public sealed class ContactRelationshipServiceTests
 
     private static Task SeedActiveMemberAsync(
         InMemoryIdentityStore store,
-        OrganizationId orgId,
+        OrganizationId organizationId,
         MemberId memberId,
         string displayName,
         string email,
         TimeProvider time)
         => store.CreateProvisionedMemberAsync(
-            orgId,
+            organizationId,
             new MemberRecord
             {
-                OrganizationId = orgId,
+                OrganizationId = organizationId,
                 Id = memberId,
                 DisplayName = displayName,
                 EmailNormalized = email,
@@ -272,7 +272,7 @@ public sealed class ContactRelationshipServiceTests
             [],
             new AuditLogEntry
             {
-                OrganizationId = orgId,
+                OrganizationId = organizationId,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = memberId,
                 TargetMemberId = memberId,
@@ -282,7 +282,7 @@ public sealed class ContactRelationshipServiceTests
 
     private sealed class RecordingRealtimePublisher : IRealtimePublisher
     {
-        public List<(OrganizationId OrgId, MemberId MemberId, ContactsChangeKind Kind, Guid SubjectId)> ContactEvents { get; } = [];
+        public List<(OrganizationId OrganizationId, MemberId MemberId, ContactsChangeKind Kind, Guid SubjectId)> ContactEvents { get; } = [];
 
         public Task JoinAuthenticatedGroupsAsync(ulong connectionKey, OrganizationId organizationId, MemberId memberId, CancellationToken ct = default) => Task.CompletedTask;
         public Task JoinRoomGroupsAsync(ulong connectionKey, OrganizationId organizationId, IReadOnlyList<RoomId> roomIds, CancellationToken ct = default) => Task.CompletedTask;

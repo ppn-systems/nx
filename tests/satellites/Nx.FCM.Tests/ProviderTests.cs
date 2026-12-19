@@ -23,9 +23,9 @@ namespace Nx.FCM.Tests;
 
 public sealed class ProviderTests
 {
-    private static readonly string[] s_dataKeys = ["v", "kind", "org", "room", "seq", "reason"];
+    private static readonly string[] s_dataKeys = ["v", "kind", "organization", "room", "seq", "reason"];
     private static readonly string[] s_messageKeys = ["token", "notification", "data", "android"];
-    private static readonly string[] s_apnsKeys = ["aps", "v", "kind", "org", "room", "seq", "reason"];
+    private static readonly string[] s_apnsKeys = ["aps", "v", "kind", "organization", "room", "seq", "reason"];
     private static readonly string[] s_locales = ["vi-VN", "en-US", "fr-FR", string.Empty];
 
     private static PushMessage Message(PushDeviceRecord device)
@@ -269,7 +269,7 @@ public sealed class ProviderTests
         Assert.Equal("wns/toast", request.Headers["X-WNS-Type"]);
         Assert.Equal("Bearer test-bearer", request.Headers["Authorization"]);
         Assert.Contains("<text>Nx</text><text>Bạn có tin nhắn mới</text>", request.Body, StringComparison.Ordinal);
-        Assert.Contains("launch=\"v=1&amp;kind=chat&amp;org=", request.Body, StringComparison.Ordinal);
+        Assert.Contains("launch=\"v=1&amp;kind=chat&amp;organization=", request.Body, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -312,7 +312,7 @@ public sealed class ProviderTests
                 Dictionary<string, string> data = message.Data.ToDictionary(static p => p.Key, static p => p.Value);
                 Assert.Equal("1", data["v"]);
                 Assert.Equal("chat", data["kind"]);
-                Assert.Equal(entry.OrganizationId.Value.ToString("D"), data["org"]);
+                Assert.Equal(entry.OrganizationId.Value.ToString("D"), data["organization"]);
                 Assert.Equal(entry.RoomId.Value.ToString("D"), data["room"]);
                 Assert.Equal("42", data["seq"]);
                 Assert.Equal(((int)reason).ToString(System.Globalization.CultureInfo.InvariantCulture), data["reason"]);

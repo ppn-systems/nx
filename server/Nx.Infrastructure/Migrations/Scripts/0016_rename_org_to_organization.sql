@@ -1,0 +1,78 @@
+-- Copyright (c) 2026 PPN Systems. All rights reserved.
+-- Licensed under the Apache License, Version 2.0.
+-- Prompt 180: spell out Organization in every schema object name (forward-only rename; scripts 0001-0007 stay frozen). Rename-only: data, grants, RLS enablement and dependencies are preserved.
+
+ALTER TABLE org_unit RENAME TO organization_unit;
+ALTER TABLE org_unit_member RENAME TO organization_unit_member;
+
+ALTER TABLE organization_unit RENAME CONSTRAINT org_unit_kind_check TO organization_unit_kind_check;
+ALTER TABLE organization_unit RENAME CONSTRAINT org_unit_name_check TO organization_unit_name_check;
+ALTER TABLE organization_unit RENAME CONSTRAINT org_unit_organization_id_created_by_fkey TO organization_unit_organization_id_created_by_fkey;
+ALTER TABLE organization_unit RENAME CONSTRAINT org_unit_organization_id_fkey TO organization_unit_organization_id_fkey;
+ALTER TABLE organization_unit RENAME CONSTRAINT org_unit_organization_id_room_id_fkey TO organization_unit_organization_id_room_id_fkey;
+ALTER TABLE organization_unit RENAME CONSTRAINT org_unit_organization_id_room_id_key TO organization_unit_organization_id_room_id_key;
+ALTER TABLE organization_unit RENAME CONSTRAINT org_unit_pkey TO organization_unit_pkey;
+ALTER TABLE organization_unit_member RENAME CONSTRAINT org_unit_member_organization_id_assigned_by_fkey TO organization_unit_member_organization_id_assigned_by_fkey;
+ALTER TABLE organization_unit_member RENAME CONSTRAINT org_unit_member_organization_id_member_id_fkey TO organization_unit_member_organization_id_member_id_fkey;
+ALTER TABLE organization_unit_member RENAME CONSTRAINT org_unit_member_organization_id_unit_id_fkey TO organization_unit_member_organization_id_unit_id_fkey;
+ALTER TABLE organization_unit_member RENAME CONSTRAINT org_unit_member_pkey TO organization_unit_member_pkey;
+
+ALTER INDEX ux_org_unit_name RENAME TO ux_organization_unit_name;
+ALTER INDEX ix_org_unit_member_by_member RENAME TO ix_organization_unit_member_by_member;
+ALTER INDEX ix_audit_log_org_at RENAME TO ix_audit_log_organization_at;
+ALTER INDEX ix_friendship_org_high RENAME TO ix_friendship_organization_high;
+ALTER INDEX ix_member_org RENAME TO ix_member_organization;
+ALTER INDEX ix_room_org_kind RENAME TO ix_room_organization_kind;
+ALTER INDEX ix_storage_object_org_uploader RENAME TO ix_storage_object_organization_uploader;
+ALTER INDEX ux_member_org_email RENAME TO ux_member_organization_email;
+ALTER INDEX ux_omni_quick_reply_org_shortcut RENAME TO ux_omni_quick_reply_organization_shortcut;
+
+ALTER POLICY nx_audit_log_org_isolation ON audit_log RENAME TO nx_audit_log_organization_isolation;
+ALTER POLICY nx_conversation_label_org_isolation ON conversation_label RENAME TO nx_conversation_label_organization_isolation;
+ALTER POLICY nx_conversation_room_label_org_isolation ON conversation_room_label RENAME TO nx_conversation_room_label_organization_isolation;
+ALTER POLICY nx_data_subject_request_org_isolation ON data_subject_request RENAME TO nx_data_subject_request_organization_isolation;
+ALTER POLICY nx_device_session_org_isolation ON device_session RENAME TO nx_device_session_organization_isolation;
+ALTER POLICY nx_friend_request_org_isolation ON friend_request RENAME TO nx_friend_request_organization_isolation;
+ALTER POLICY nx_friendship_org_isolation ON friendship RENAME TO nx_friendship_organization_isolation;
+ALTER POLICY nx_member_org_isolation ON member RENAME TO nx_member_organization_isolation;
+ALTER POLICY nx_member_privacy_ack_org_isolation ON member_privacy_ack RENAME TO nx_member_privacy_ack_organization_isolation;
+ALTER POLICY nx_member_role_org_isolation ON member_role RENAME TO nx_member_role_organization_isolation;
+ALTER POLICY nx_message_org_isolation ON message RENAME TO nx_message_organization_isolation;
+ALTER POLICY nx_message_mention_org_isolation ON message_mention RENAME TO nx_message_mention_organization_isolation;
+ALTER POLICY nx_message_reaction_org_isolation ON message_reaction RENAME TO nx_message_reaction_organization_isolation;
+ALTER POLICY nx_notification_outbox_org_isolation ON notification_outbox RENAME TO nx_notification_outbox_organization_isolation;
+ALTER POLICY nx_omni_agent_status_org_isolation ON omni_agent_status RENAME TO nx_omni_agent_status_organization_isolation;
+ALTER POLICY nx_omni_channel_account_org_isolation ON omni_channel_account RENAME TO nx_omni_channel_account_organization_isolation;
+ALTER POLICY nx_omni_channel_identity_org_isolation ON omni_channel_identity RENAME TO nx_omni_channel_identity_organization_isolation;
+ALTER POLICY nx_omni_connector_command_org_isolation ON omni_connector_command RENAME TO nx_omni_connector_command_organization_isolation;
+ALTER POLICY nx_omni_contact_org_isolation ON omni_contact RENAME TO nx_omni_contact_organization_isolation;
+ALTER POLICY nx_omni_contact_merge_log_org_isolation ON omni_contact_merge_log RENAME TO nx_omni_contact_merge_log_organization_isolation;
+ALTER POLICY nx_omni_conversation_org_isolation ON omni_conversation RENAME TO nx_omni_conversation_organization_isolation;
+ALTER POLICY nx_omni_conversation_read_org_isolation ON omni_conversation_read RENAME TO nx_omni_conversation_read_organization_isolation;
+ALTER POLICY nx_omni_conversation_tag_org_isolation ON omni_conversation_tag RENAME TO nx_omni_conversation_tag_organization_isolation;
+ALTER POLICY nx_omni_inbound_event_org_isolation ON omni_inbound_event RENAME TO nx_omni_inbound_event_organization_isolation;
+ALTER POLICY nx_omni_message_org_isolation ON omni_message RENAME TO nx_omni_message_organization_isolation;
+ALTER POLICY nx_omni_outbound_job_org_isolation ON omni_outbound_job RENAME TO nx_omni_outbound_job_organization_isolation;
+ALTER POLICY nx_omni_quick_reply_org_isolation ON omni_quick_reply RENAME TO nx_omni_quick_reply_organization_isolation;
+ALTER POLICY nx_omni_quick_reply_topic_org_isolation ON omni_quick_reply_topic RENAME TO nx_omni_quick_reply_topic_organization_isolation;
+ALTER POLICY nx_omni_routing_agent_org_isolation ON omni_routing_agent RENAME TO nx_omni_routing_agent_organization_isolation;
+ALTER POLICY nx_omni_routing_cycle_org_isolation ON omni_routing_cycle RENAME TO nx_omni_routing_cycle_organization_isolation;
+ALTER POLICY nx_omni_routing_settings_org_isolation ON omni_routing_settings RENAME TO nx_omni_routing_settings_organization_isolation;
+ALTER POLICY nx_omni_tag_org_isolation ON omni_tag RENAME TO nx_omni_tag_organization_isolation;
+ALTER POLICY nx_organization_role_org_isolation ON organization_role RENAME TO nx_organization_role_organization_isolation;
+ALTER POLICY nx_org_unit_org_isolation ON organization_unit RENAME TO nx_organization_unit_organization_isolation;
+ALTER POLICY nx_org_unit_member_org_isolation ON organization_unit_member RENAME TO nx_organization_unit_member_organization_isolation;
+ALTER POLICY nx_push_device_org_isolation ON push_device RENAME TO nx_push_device_organization_isolation;
+ALTER POLICY nx_room_org_isolation ON room RENAME TO nx_room_organization_isolation;
+ALTER POLICY nx_room_board_item_org_isolation ON room_board_item RENAME TO nx_room_board_item_organization_isolation;
+ALTER POLICY nx_room_invitation_org_isolation ON room_invitation RENAME TO nx_room_invitation_organization_isolation;
+ALTER POLICY nx_room_member_org_isolation ON room_member RENAME TO nx_room_member_organization_isolation;
+ALTER POLICY nx_storage_object_org_isolation ON storage_object RENAME TO nx_storage_object_organization_isolation;
+
+-- room is FORCE ROW LEVEL SECURITY and its policy needs the nx.organization_id GUC, which a migration does not set:
+-- lift FORCE for this single cross-organization data fix and restore it immediately (same transaction).
+ALTER TABLE room NO FORCE ROW LEVEL SECURITY;
+UPDATE room
+   SET managed_source = 'organization_unit:' || substr(managed_source, length('org_unit:') + 1)
+ WHERE managed_source LIKE 'org_unit:%';
+ALTER TABLE room FORCE ROW LEVEL SECURITY;

@@ -67,17 +67,17 @@ public sealed partial class ConversationLabelManagerViewModel : ObservableObject
 
     /// <summary>Localized Manage Labels modal title for the active scope.</summary>
     public string ModalTitle => this.IsOrganizationScoped
-        ? _loc.ManageOrgLabelsModalTitle
+        ? _loc.ManageOrganizationLabelsModalTitle
         : _loc.ManageLabelsModalTitle;
 
     /// <summary>Localized Manage Labels modal subtitle for the active scope.</summary>
     public string ModalSubtitle => this.IsOrganizationScoped
-        ? _loc.OrgLabelsSubtitle
+        ? _loc.OrganizationLabelsSubtitle
         : _loc.YourLabelsSubtitle;
 
     /// <summary>Localized Manage Labels button text shown in filter and quick-assign flyouts.</summary>
     public string ManageButtonLabel => this.IsOrganizationScoped
-        ? _loc.ManageOrgLabelsButton
+        ? _loc.ManageOrganizationLabelsButton
         : _loc.ManageLabelsButton;
 
     /// <summary>Ordered personal conversation labels for this workspace scope.</summary>

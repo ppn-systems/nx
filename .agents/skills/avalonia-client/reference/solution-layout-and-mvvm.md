@@ -52,7 +52,7 @@ tests/
 - **Two scopes:**
   - **App scope:** server registry, global settings, theme, localization, push registrar,
     badge aggregator.
-  - **Server scope (`ServerScope`):** created per (serverId, orgId, accountId). It holds the
+  - **Server scope (`ServerScope`):** created per (serverId, organizationId, accountId). It holds the
     `Nx.Socket` session (wrapping Nalix `WebSocketSession`), `LocalStore`,
     `MediaCache`, `SyncEngine`, a `StrongReferenceMessenger` instance, and every room/inbox
     ViewModel.

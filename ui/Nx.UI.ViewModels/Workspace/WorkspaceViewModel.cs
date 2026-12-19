@@ -722,7 +722,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     /// <summary>True when the Send button can submit a message.</summary>
     public bool CanSendMessage
-        => this.IsComposerVisible && !this.IsSendBlocked && ComposerLimits.BodyFits(this.ComposerText, this.IsOmnichannelRoom, this.IsInternalNoteMode) && (!string.IsNullOrWhiteSpace(this.ComposerText) || this.PendingAttachments.Count > 0);
+        => this.IsComposerVisible && !this.IsSendBlocked && !(this.IsInternalNoteMode && this.PendingAttachments.Count > 0) && ComposerLimits.BodyFits(this.ComposerText, this.IsOmnichannelRoom, this.IsInternalNoteMode) && (!string.IsNullOrWhiteSpace(this.ComposerText) || this.PendingAttachments.Count > 0);
 
     /// <summary>True when a clipboard link suggestion bar should be displayed above the composer.</summary>
     public bool HasSuggestedClipboardLink => !string.IsNullOrEmpty(this.SuggestedClipboardLink);
@@ -1081,10 +1081,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             return;
         }
 
-        if (_prefs.SendReadReceipts)
-        {
-            await _session.MarkReadAsync(room.RoomId, room.LastSeq, ct).ConfigureAwait(true);
-        }
+        await _session.MarkReadAsync(room.RoomId, room.LastSeq, ct).ConfigureAwait(true);
 
         this.UpdateRoomReadStateLocal(room.RoomId, room.LastSeq, 0);
     }

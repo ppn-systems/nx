@@ -83,14 +83,14 @@
                 <div class="field">
                     <label class="field__label" for="unit-kind">@L["Units_Kind"]</label>
                     <select id="unit-kind" disabled="@draft.IsEdit" @onchange="e => OnDraftKind(draft, e)">
-                        <option value="1" selected="@(draft.Kind == OrgUnitKind.Class)">@L["UnitKind_Class"]</option>
-                        <option value="2" selected="@(draft.Kind == OrgUnitKind.Campus)">@L["UnitKind_Campus"]</option>
-                        <option value="3" selected="@(draft.Kind == OrgUnitKind.Team)">@L["UnitKind_Team"]</option>
+                        <option value="1" selected="@(draft.Kind == OrganizationUnitKind.Class)">@L["UnitKind_Class"]</option>
+                        <option value="2" selected="@(draft.Kind == OrganizationUnitKind.Campus)">@L["UnitKind_Campus"]</option>
+                        <option value="3" selected="@(draft.Kind == OrganizationUnitKind.Team)">@L["UnitKind_Team"]</option>
                     </select>
                 </div>
                 <div class="field">
                     <label class="field__label" for="unit-name">@L["Units_Name"]</label>
-                    <input id="unit-name" type="text" maxlength="@OrgUnitMembersScreen.UnitNameMaxLength" @bind="draft.Name" @bind:event="oninput" />
+                    <input id="unit-name" type="text" maxlength="@OrganizationUnitMembersScreen.UnitNameMaxLength" @bind="draft.Name" @bind:event="oninput" />
                 </div>
                 @if (_screen.EditorErrorKey is not null)
                 {
@@ -125,12 +125,12 @@
 }
 
 @code {
-    private OrgUnitsScreen _screen = default!;
+    private OrganizationUnitsScreen _screen = default!;
     private bool _wasOffline;
 
     protected override async Task OnInitializedAsync()
     {
-        _screen = new OrgUnitsScreen(() => Session.Client as IOrgUnitSocketClient, Session.Can);
+        _screen = new OrganizationUnitsScreen(() => Session.Client as IOrganizationUnitSocketClient, Session.Can);
         Session.Changed += OnSessionChanged;
         await _screen.LoadAsync();
     }
@@ -139,13 +139,13 @@
         => await Updates.SetBusyAsync("units", _screen.HasOpenDialog || _screen.IsBusy || _screen.PendingDelete is not null);
 
     private void OnKindFilter(ChangeEventArgs e)
-        => _screen.KindFilter = int.TryParse(e.Value?.ToString(), out int v) && v is >= 1 and <= 3 ? (OrgUnitKind)v : OrgUnitKind.None;
+        => _screen.KindFilter = int.TryParse(e.Value?.ToString(), out int v) && v is >= 1 and <= 3 ? (OrganizationUnitKind)v : OrganizationUnitKind.None;
 
-    private static void OnDraftKind(OrgUnitDraft draft, ChangeEventArgs e)
+    private static void OnDraftKind(OrganizationUnitDraft draft, ChangeEventArgs e)
     {
         if (int.TryParse(e.Value?.ToString(), out int v) && v is >= 1 and <= 3)
         {
-            draft.Kind = (OrgUnitKind)v;
+            draft.Kind = (OrganizationUnitKind)v;
         }
     }
 

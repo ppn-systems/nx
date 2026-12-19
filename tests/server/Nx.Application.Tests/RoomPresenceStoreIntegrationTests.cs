@@ -25,10 +25,10 @@ public sealed class RoomPresenceStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task Migration0011_AddsChatReceiptsEnabled_DefaultTrue()
     {
-        (OrganizationId org, List<MemberId> _) = await _db.SeedOrganizationAsync("rcpt", 1).ConfigureAwait(true);
+        (OrganizationId organization, List<MemberId> _) = await _db.SeedOrganizationAsync("rcpt", 1).ConfigureAwait(true);
 
-        bool enabled = await _db.AdminScalarAsync<bool>("SELECT chat_receipts_enabled FROM organization WHERE id = $1", org.Value).ConfigureAwait(true);
-        OrganizationRecord? loaded = await _db.Identity.Organizations.GetOrganizationAsync(org).ConfigureAwait(true);
+        bool enabled = await _db.AdminScalarAsync<bool>("SELECT chat_receipts_enabled FROM organization WHERE id = $1", organization.Value).ConfigureAwait(true);
+        OrganizationRecord? loaded = await _db.Identity.Organizations.GetOrganizationAsync(organization).ConfigureAwait(true);
 
         Assert.True(enabled);
         Assert.True(loaded!.ChatReceiptsEnabled);
@@ -37,24 +37,24 @@ public sealed class RoomPresenceStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task OrganizationUpsert_RoundTripsChatReceiptsEnabledFalse()
     {
-        (OrganizationId org, List<MemberId> _) = await _db.SeedOrganizationAsync("rcpt", 1).ConfigureAwait(true);
-        OrganizationRecord current = (await _db.Identity.Organizations.GetOrganizationAsync(org).ConfigureAwait(true))!;
+        (OrganizationId organization, List<MemberId> _) = await _db.SeedOrganizationAsync("rcpt", 1).ConfigureAwait(true);
+        OrganizationRecord current = (await _db.Identity.Organizations.GetOrganizationAsync(organization).ConfigureAwait(true))!;
 
         await _db.Identity.Organizations.UpsertOrganizationAsync(current with { ChatReceiptsEnabled = false }).ConfigureAwait(true);
 
-        OrganizationRecord reloaded = (await _db.Identity.Organizations.GetOrganizationAsync(org).ConfigureAwait(true))!;
+        OrganizationRecord reloaded = (await _db.Identity.Organizations.GetOrganizationAsync(organization).ConfigureAwait(true))!;
         Assert.False(reloaded.ChatReceiptsEnabled);
     }
 
     [Fact]
     public async Task ListRoomMembers_ReturnsPerMemberLastReadSeqOnlyForOwnOrganization()
     {
-        (OrganizationId orgA, List<MemberId> membersA) = await _db.SeedOrganizationAsync("rcpa", 3).ConfigureAwait(true);
-        (OrganizationId orgB, List<MemberId> _) = await _db.SeedOrganizationAsync("rcpb", 1).ConfigureAwait(true);
-        RoomId room = await _db.CreateChannelAsync(orgA, RoomKind.PrivateChannel, membersA[0], membersA).ConfigureAwait(true);
+        (OrganizationId organizationA, List<MemberId> membersA) = await _db.SeedOrganizationAsync("rcpa", 3).ConfigureAwait(true);
+        (OrganizationId organizationB, List<MemberId> _) = await _db.SeedOrganizationAsync("rcpb", 1).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(organizationA, RoomKind.PrivateChannel, membersA[0], membersA).ConfigureAwait(true);
 
-        IReadOnlyList<RoomMemberRecord> own = await _db.Rooms.ListRoomMembersAsync(orgA, room).ConfigureAwait(true);
-        IReadOnlyList<RoomMemberRecord> foreign = await _db.Rooms.ListRoomMembersAsync(orgB, room).ConfigureAwait(true);
+        IReadOnlyList<RoomMemberRecord> own = await _db.Rooms.ListRoomMembersAsync(organizationA, room).ConfigureAwait(true);
+        IReadOnlyList<RoomMemberRecord> foreign = await _db.Rooms.ListRoomMembersAsync(organizationB, room).ConfigureAwait(true);
 
         Assert.Equal(3, own.Count);
         Assert.All(own, static m => Assert.Equal(0L, m.LastReadSeq));

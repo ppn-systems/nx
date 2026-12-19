@@ -90,21 +90,21 @@ public sealed class MemberDirectoryBatchIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task GetMemberStatuses_ReturnsActiveAndDisabled_OmitsUnknownAndOtherOrganizationIds()
     {
-        (OrganizationId orgA, MemberId ownerA) = await this.SeedOrganizationAsync("batch-a").ConfigureAwait(true);
-        (OrganizationId orgB, MemberId ownerB) = await this.SeedOrganizationAsync("batch-b").ConfigureAwait(true);
-        MemberId active = await this.AddMemberAsync(orgA, "active-a@x.vn").ConfigureAwait(true);
-        MemberId disabled = await this.AddMemberAsync(orgA, "disabled-a@x.vn").ConfigureAwait(true);
+        (OrganizationId organizationA, MemberId ownerA) = await this.SeedOrganizationAsync("batch-a").ConfigureAwait(true);
+        (OrganizationId organizationB, MemberId ownerB) = await this.SeedOrganizationAsync("batch-b").ConfigureAwait(true);
+        MemberId active = await this.AddMemberAsync(organizationA, "active-a@x.vn").ConfigureAwait(true);
+        MemberId disabled = await this.AddMemberAsync(organizationA, "disabled-a@x.vn").ConfigureAwait(true);
         MemberMutationOutcome outcome = await _identity!.Administration.DisableMemberAsync(
-            orgA,
+            organizationA,
             disabled,
             SessionRevokeReason.AccountDisabled,
             s_now,
-            AuditLogEntry.Create(orgA, ownerA, AuditAction.MemberDisabled, s_now, targetMemberId: disabled)).ConfigureAwait(true);
+            AuditLogEntry.Create(organizationA, ownerA, AuditAction.MemberDisabled, s_now, targetMemberId: disabled)).ConfigureAwait(true);
         Assert.Equal(MemberMutationStatus.Applied, outcome.Status);
         MemberId unknown = MemberId.NewVersion7();
 
         IReadOnlyDictionary<MemberId, MemberStatus> statuses = await _directory!
-            .GetMemberStatusesAsync(orgA, [active, disabled, unknown, ownerB], default)
+            .GetMemberStatusesAsync(organizationA, [active, disabled, unknown, ownerB], default)
             .ConfigureAwait(true);
 
         Assert.Equal(2, statuses.Count);
@@ -112,15 +112,15 @@ public sealed class MemberDirectoryBatchIntegrationTests : IAsyncLifetime
         Assert.Equal(MemberStatus.Disabled, statuses[disabled]);
         Assert.False(statuses.ContainsKey(unknown));
         Assert.False(statuses.ContainsKey(ownerB));
-        Assert.NotEqual(orgA, orgB);
+        Assert.NotEqual(organizationA, organizationB);
     }
 
     [Fact]
     public async Task GetMemberStatuses_EmptyList_ReturnsEmpty()
     {
-        (OrganizationId org, _) = await this.SeedOrganizationAsync("batch-empty").ConfigureAwait(true);
+        (OrganizationId organization, _) = await this.SeedOrganizationAsync("batch-empty").ConfigureAwait(true);
 
-        IReadOnlyDictionary<MemberId, MemberStatus> statuses = await _directory!.GetMemberStatusesAsync(org, [], default).ConfigureAwait(true);
+        IReadOnlyDictionary<MemberId, MemberStatus> statuses = await _directory!.GetMemberStatusesAsync(organization, [], default).ConfigureAwait(true);
 
         Assert.Empty(statuses);
     }
@@ -128,20 +128,20 @@ public sealed class MemberDirectoryBatchIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task ListPoolMemberIds_UnionAcrossAccounts_Distinct_Ascending_OtherOrganizationExcluded()
     {
-        (OrganizationId orgA, MemberId ownerA) = await this.SeedOrganizationAsync("pool-a").ConfigureAwait(true);
-        (OrganizationId orgB, MemberId ownerB) = await this.SeedOrganizationAsync("pool-b").ConfigureAwait(true);
-        MemberId m1 = await this.AddMemberAsync(orgA, "m1@x.vn").ConfigureAwait(true);
-        MemberId m2 = await this.AddMemberAsync(orgA, "m2@x.vn").ConfigureAwait(true);
-        Guid accountA1 = await this.AddAccountAsync(orgA, ownerA).ConfigureAwait(true);
-        Guid accountA2 = await this.AddAccountAsync(orgA, ownerA).ConfigureAwait(true);
-        Guid accountA3 = await this.AddAccountAsync(orgA, ownerA).ConfigureAwait(true);
-        Guid accountB = await this.AddAccountAsync(orgB, ownerB).ConfigureAwait(true);
-        await this.SavePoolAsync(orgA, accountA1, ownerA, m1, m2).ConfigureAwait(true);
-        await this.SavePoolAsync(orgA, accountA2, m2).ConfigureAwait(true);
-        await this.SavePoolAsync(orgB, accountB, ownerB).ConfigureAwait(true);
+        (OrganizationId organizationA, MemberId ownerA) = await this.SeedOrganizationAsync("pool-a").ConfigureAwait(true);
+        (OrganizationId organizationB, MemberId ownerB) = await this.SeedOrganizationAsync("pool-b").ConfigureAwait(true);
+        MemberId m1 = await this.AddMemberAsync(organizationA, "m1@x.vn").ConfigureAwait(true);
+        MemberId m2 = await this.AddMemberAsync(organizationA, "m2@x.vn").ConfigureAwait(true);
+        Guid accountA1 = await this.AddAccountAsync(organizationA, ownerA).ConfigureAwait(true);
+        Guid accountA2 = await this.AddAccountAsync(organizationA, ownerA).ConfigureAwait(true);
+        Guid accountA3 = await this.AddAccountAsync(organizationA, ownerA).ConfigureAwait(true);
+        Guid accountB = await this.AddAccountAsync(organizationB, ownerB).ConfigureAwait(true);
+        await this.SavePoolAsync(organizationA, accountA1, ownerA, m1, m2).ConfigureAwait(true);
+        await this.SavePoolAsync(organizationA, accountA2, m2).ConfigureAwait(true);
+        await this.SavePoolAsync(organizationB, accountB, ownerB).ConfigureAwait(true);
 
-        IReadOnlyList<Guid> union = await _routing!.ListPoolMemberIdsAsync(orgA, [accountA1, accountA2, accountA3], default).ConfigureAwait(true);
-        IReadOnlyList<Guid> foreign = await _routing.ListPoolMemberIdsAsync(orgA, [accountB], default).ConfigureAwait(true);
+        IReadOnlyList<Guid> union = await _routing!.ListPoolMemberIdsAsync(organizationA, [accountA1, accountA2, accountA3], default).ConfigureAwait(true);
+        IReadOnlyList<Guid> foreign = await _routing.ListPoolMemberIdsAsync(organizationA, [accountB], default).ConfigureAwait(true);
 
         Guid[] expected = [.. new[] { ownerA.Value, m1.Value, m2.Value }.Distinct().OrderBy(static g => g)];
         Assert.Equal(expected, union);
@@ -151,44 +151,44 @@ public sealed class MemberDirectoryBatchIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task ListPoolMemberIds_EmptyAccountList_ReturnsEmpty()
     {
-        (OrganizationId org, _) = await this.SeedOrganizationAsync("pool-empty").ConfigureAwait(true);
+        (OrganizationId organization, _) = await this.SeedOrganizationAsync("pool-empty").ConfigureAwait(true);
 
-        IReadOnlyList<Guid> ids = await _routing!.ListPoolMemberIdsAsync(org, [], default).ConfigureAwait(true);
+        IReadOnlyList<Guid> ids = await _routing!.ListPoolMemberIdsAsync(organization, [], default).ConfigureAwait(true);
 
         Assert.Empty(ids);
     }
 
-    private async Task<(OrganizationId Org, MemberId Owner)> SeedOrganizationAsync(string slug)
+    private async Task<(OrganizationId Organization, MemberId Owner)> SeedOrganizationAsync(string slug)
     {
-        OrganizationId org = OrganizationId.NewVersion7();
+        OrganizationId organization = OrganizationId.NewVersion7();
         await _identity!.Organizations.UpsertOrganizationAsync(new OrganizationRecord
         {
-            Id = org,
-            Slug = slug + "-" + org.Value.ToString("N"),
+            Id = organization,
+            Slug = slug + "-" + organization.Value.ToString("N"),
             Name = slug,
             Status = OrganizationStatus.Active,
             CreatedAt = s_now,
         }).ConfigureAwait(false);
-        await _identity.Roles.EnsureSystemRolesSeededAsync(org, SystemRoleCatalog.CreateSystemRoles(org, s_now)).ConfigureAwait(false);
-        MemberId owner = await this.AddMemberAsync(org, slug + "-owner@x.vn", SystemRoleCatalog.OwnerSlug).ConfigureAwait(false);
-        return (org, owner);
+        await _identity.Roles.EnsureSystemRolesSeededAsync(organization, SystemRoleCatalog.CreateSystemRoles(organization, s_now)).ConfigureAwait(false);
+        MemberId owner = await this.AddMemberAsync(organization, slug + "-owner@x.vn", SystemRoleCatalog.OwnerSlug).ConfigureAwait(false);
+        return (organization, owner);
     }
 
-    private async Task<MemberId> AddMemberAsync(OrganizationId org, string email, string? roleSlug = null)
+    private async Task<MemberId> AddMemberAsync(OrganizationId organization, string email, string? roleSlug = null)
     {
         MemberId id = MemberId.NewVersion7();
         List<MemberRoleAssignment> assignments = [];
         if (roleSlug is not null)
         {
-            IReadOnlyList<OrganizationRoleDefinition> roles = await _identity!.Roles.ListOrganizationRolesAsync(org).ConfigureAwait(false);
+            IReadOnlyList<OrganizationRoleDefinition> roles = await _identity!.Roles.ListOrganizationRolesAsync(organization).ConfigureAwait(false);
             assignments.Add(new MemberRoleAssignment(roles.Single(r => r.Slug == roleSlug).Id, null));
         }
 
         await _identity!.Credentials.CreateProvisionedMemberAsync(
-            org,
+            organization,
             new MemberRecord
             {
-                OrganizationId = org,
+                OrganizationId = organization,
                 Id = id,
                 DisplayName = "Member",
                 EmailNormalized = email,
@@ -198,16 +198,16 @@ public sealed class MemberDirectoryBatchIntegrationTests : IAsyncLifetime
                 CreatedAt = s_now,
             },
             assignments,
-            AuditLogEntry.Create(org, null, AuditAction.MemberProvisioned, s_now, targetMemberId: id)).ConfigureAwait(false);
+            AuditLogEntry.Create(organization, null, AuditAction.MemberProvisioned, s_now, targetMemberId: id)).ConfigureAwait(false);
         return id;
     }
 
-    private async Task<Guid> AddAccountAsync(OrganizationId org, MemberId createdBy)
+    private async Task<Guid> AddAccountAsync(OrganizationId organization, MemberId createdBy)
     {
         Guid accountId = Guid.CreateVersion7();
         _ = await _omni!.Accounts.UpsertChannelAccountAsync(new ChannelAccountRecord
         {
-            OrganizationId = org,
+            OrganizationId = organization,
             Id = accountId,
             Kind = ChannelKind.ZaloPersonal,
             DisplayName = "Zalo CSKH",
@@ -217,7 +217,7 @@ public sealed class MemberDirectoryBatchIntegrationTests : IAsyncLifetime
         return accountId;
     }
 
-    private async Task SavePoolAsync(OrganizationId org, Guid account, params MemberId[] members)
+    private async Task SavePoolAsync(OrganizationId organization, Guid account, params MemberId[] members)
     {
         List<RoutingAgent> pool = [];
         for (int i = 0; i < members.Length; i++)
@@ -226,7 +226,7 @@ public sealed class MemberDirectoryBatchIntegrationTests : IAsyncLifetime
         }
 
         RoutingSettings? saved = await _routing!.SaveSettingsAsync(
-            org,
+            organization,
             new RoutingSettings { ChannelAccountId = account, Mode = RoutingMode.RoundRobin },
             pool,
             resetCycle: true,

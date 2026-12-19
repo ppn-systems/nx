@@ -9,7 +9,7 @@ using Nalix.Codec.DataFrames;
 namespace Nx.Contracts.Chat.S2C;
 
 /// <summary>
-/// Unsolicited server push notifying a member's devices (<c>m:{org}:{member}</c>) of room membership or read-state changes.
+/// Unsolicited server push notifying a member's devices (<c>m:{organization}:{member}</c>) of room membership or read-state changes.
 /// </summary>
 [Packet]
 [GenerateFormatter]

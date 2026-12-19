@@ -23,7 +23,7 @@ namespace Nx.Host.Tests;
 /// <summary>Timing and wiring of <see cref="RetentionPurgeWorker"/> (no database).</summary>
 public sealed class RetentionPurgeWorkerTests
 {
-    private readonly OrganizationId _org = OrganizationId.NewVersion7();
+    private readonly OrganizationId _organization = OrganizationId.NewVersion7();
     private readonly IRetentionStore _retention = Substitute.For<IRetentionStore>();
     private readonly InMemoryStorageObjectStore _objects = new();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero));
@@ -31,7 +31,7 @@ public sealed class RetentionPurgeWorkerTests
     public RetentionPurgeWorkerTests()
     {
         _ = _retention.ListOrganizationRetentionStateAsync(Arg.Any<CancellationToken>())
-            .Returns([new OrganizationRetentionState(_org, false)]);
+            .Returns([new OrganizationRetentionState(_organization, false)]);
     }
 
     [Fact]
@@ -68,9 +68,9 @@ public sealed class RetentionPurgeWorkerTests
     public async Task Worker_UnavailableInspector_StillTombstonesButDoesNotDeleteObjects()
     {
         StorageObjectId id = StorageObjectId.NewVersion7();
-        await _objects.CreatePendingObjectAsync(_org, new StorageObjectRecord
+        await _objects.CreatePendingObjectAsync(_organization, new StorageObjectRecord
         {
-            OrganizationId = _org,
+            OrganizationId = _organization,
             Id = id,
             UploaderId = MemberId.NewVersion7(),
             ObjectKey = "k",
@@ -80,7 +80,7 @@ public sealed class RetentionPurgeWorkerTests
             Status = StorageObjectStatus.Committed,
             CreatedAt = _time.GetUtcNow(),
         }).ConfigureAwait(true);
-        _objects.QueueForDeletion(_org, id, _time.GetUtcNow());
+        _objects.QueueForDeletion(_organization, id, _time.GetUtcNow());
         using CancellationTokenSource cts = new();
         Task run = this.Worker(RetentionOptions.Parse(null, "5", null, null, null, null, null), inspector: null).RunAsync(cts.Token);
 
@@ -89,8 +89,8 @@ public sealed class RetentionPurgeWorkerTests
         await run.ConfigureAwait(true);
 
         _ = await _retention.Received().TombstoneExpiredMessagesAsync(
-            _org, Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        StorageObjectRecord? row = await _objects.GetObjectAsync(_org, id).ConfigureAwait(true);
+            _organization, Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        StorageObjectRecord? row = await _objects.GetObjectAsync(_organization, id).ConfigureAwait(true);
         Assert.Equal(StorageObjectStatus.PendingDelete, row!.Status);
     }
 

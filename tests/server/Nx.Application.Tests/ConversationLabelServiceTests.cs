@@ -33,55 +33,55 @@ public sealed class ConversationLabelServiceTests
         InMemoryChatStore chatStore = new(time);
         StubRealtimePublisher realtime = new();
 
-        OrganizationId orgA = new(Guid.Parse("01930000-0000-7000-8000-00000000a001"));
-        OrganizationId orgB = new(Guid.Parse("01930000-0000-7000-8000-00000000b001"));
+        OrganizationId organizationA = new(Guid.Parse("01930000-0000-7000-8000-00000000a001"));
+        OrganizationId organizationB = new(Guid.Parse("01930000-0000-7000-8000-00000000b001"));
         MemberId aliceA = new(Guid.Parse("01930000-0000-7000-8000-00000000a101"));
         MemberId bobA = new(Guid.Parse("01930000-0000-7000-8000-00000000a102"));
         MemberId carolB = new(Guid.Parse("01930000-0000-7000-8000-00000000b101"));
 
-        await SeedActiveMemberAsync(identityStore, orgA, aliceA, "Alice A", "alice@orga.vn", time).ConfigureAwait(true);
-        await SeedActiveMemberAsync(identityStore, orgA, bobA, "Bob A", "bob@orga.vn", time).ConfigureAwait(true);
-        await SeedActiveMemberAsync(identityStore, orgB, carolB, "Carol B", "carol@orgb.vn", time).ConfigureAwait(true);
+        await SeedActiveMemberAsync(identityStore, organizationA, aliceA, "Alice A", "alice@organizationA.vn", time).ConfigureAwait(true);
+        await SeedActiveMemberAsync(identityStore, organizationA, bobA, "Bob A", "bob@organizationA.vn", time).ConfigureAwait(true);
+        await SeedActiveMemberAsync(identityStore, organizationB, carolB, "Carol B", "carol@organizationB.vn", time).ConfigureAwait(true);
 
         RoomId roomA = new(Guid.Parse("01930000-0000-7000-8000-00000000a201"));
         RoomId roomB = new(Guid.Parse("01930000-0000-7000-8000-00000000b201"));
         chatStore.SeedRoom(
             new RoomRecord
             {
-                OrganizationId = orgA,
+                OrganizationId = organizationA,
                 Id = roomA,
                 Kind = RoomKind.PublicChannel,
                 Name = "general",
                 CreatedBy = aliceA,
                 CreatedAt = time.GetUtcNow(),
             },
-            new RoomMemberRecord { OrganizationId = orgA, RoomId = roomA, MemberId = aliceA, JoinedAt = time.GetUtcNow() });
+            new RoomMemberRecord { OrganizationId = organizationA, RoomId = roomA, MemberId = aliceA, JoinedAt = time.GetUtcNow() });
         chatStore.SeedRoom(
             new RoomRecord
             {
-                OrganizationId = orgB,
+                OrganizationId = organizationB,
                 Id = roomB,
                 Kind = RoomKind.PublicChannel,
-                Name = "orgb-room",
+                Name = "organizationB-room",
                 CreatedBy = carolB,
                 CreatedAt = time.GetUtcNow(),
             },
-            new RoomMemberRecord { OrganizationId = orgB, RoomId = roomB, MemberId = carolB, JoinedAt = time.GetUtcNow() });
+            new RoomMemberRecord { OrganizationId = organizationB, RoomId = roomB, MemberId = carolB, JoinedAt = time.GetUtcNow() });
 
         ConversationLabelService service = new(chatStore, identityStore, realtime, time);
-        EffectivePermissionSet memberPermsA = CreateMemberReadPermissions(orgA, time.GetUtcNow());
-        EffectivePermissionSet memberPermsB = CreateMemberReadPermissions(orgB, time.GetUtcNow());
+        EffectivePermissionSet memberPermsA = CreateMemberReadPermissions(organizationA, time.GetUtcNow());
+        EffectivePermissionSet memberPermsB = CreateMemberReadPermissions(organizationB, time.GetUtcNow());
 
         RequestContext ctxA = new()
         {
-            OrganizationId = orgA,
+            OrganizationId = organizationA,
             MemberId = aliceA,
             Permissions = memberPermsA,
             ConnectionKey = 10,
         };
         RequestContext ctxB = new()
         {
-            OrganizationId = orgB,
+            OrganizationId = organizationB,
             MemberId = carolB,
             Permissions = memberPermsB,
             ConnectionKey = 20,
@@ -107,7 +107,7 @@ public sealed class ConversationLabelServiceTests
         Assert.Equal([roomA], created.Label.RoomIds);
         _ = Assert.Single(realtime.LabelPushes);
 
-        // Duplicate name (case-insensitive) in the same member/org returns Conflict.
+        // Duplicate name (case-insensitive) in the same member/organization returns Conflict.
         UpsertConversationLabelResult duplicate = await service
             .UpsertLabelAsync(
                 ctxA,
@@ -122,7 +122,7 @@ public sealed class ConversationLabelServiceTests
             .ConfigureAwait(true);
         Assert.Equal(OpStatus.Conflict, duplicate.Status);
 
-        // Org B cannot see or delete Org A's label.
+        // Organization B cannot see or delete Organization A's label.
         SyncConversationLabelsResult syncB = await service.SyncLabelsAsync(ctxB).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, syncB.Status);
         Assert.Empty(syncB.Labels);
@@ -130,7 +130,7 @@ public sealed class ConversationLabelServiceTests
         OpStatus crossDelete = await service.DeleteLabelAsync(ctxB, created.Label.Id).ConfigureAwait(true);
         Assert.Equal(OpStatus.NotFound, crossDelete);
 
-        // Org A directory listing returns only Org A active members (excludes Carol B).
+        // Organization A directory listing returns only Organization A active members (excludes Carol B).
         MemberAccountService accountService = new(
             identityStore,
             identityStore,
@@ -143,15 +143,15 @@ public sealed class ConversationLabelServiceTests
             .ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, dirStatus);
         Assert.Equal(2, dirMembers.Count);
-        Assert.DoesNotContain(dirMembers, m => m.OrganizationId == orgB);
+        Assert.DoesNotContain(dirMembers, m => m.OrganizationId == organizationB);
     }
 
-    private static EffectivePermissionSet CreateMemberReadPermissions(OrganizationId orgId, DateTimeOffset now)
+    private static EffectivePermissionSet CreateMemberReadPermissions(OrganizationId organizationId, DateTimeOffset now)
         => EffectivePermissionSet.FromDefinitions(
         [
             new OrganizationRoleDefinition
             {
-                OrganizationId = orgId,
+                OrganizationId = organizationId,
                 Id = RoleId.NewVersion7(),
                 Slug = "member",
                 DisplayName = "Member",
@@ -166,16 +166,16 @@ public sealed class ConversationLabelServiceTests
 
     private static Task SeedActiveMemberAsync(
         InMemoryIdentityStore store,
-        OrganizationId orgId,
+        OrganizationId organizationId,
         MemberId memberId,
         string displayName,
         string email,
         TimeProvider time)
         => store.CreateProvisionedMemberAsync(
-            orgId,
+            organizationId,
             new MemberRecord
             {
-                OrganizationId = orgId,
+                OrganizationId = organizationId,
                 Id = memberId,
                 DisplayName = displayName,
                 EmailNormalized = email,
@@ -187,7 +187,7 @@ public sealed class ConversationLabelServiceTests
             [],
             new AuditLogEntry
             {
-                OrganizationId = orgId,
+                OrganizationId = organizationId,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = memberId,
                 TargetMemberId = memberId,
@@ -197,7 +197,7 @@ public sealed class ConversationLabelServiceTests
 
     private sealed class StubRealtimePublisher : IRealtimePublisher
     {
-        public List<(OrganizationId OrgId, MemberId MemberId, IReadOnlyList<ConversationLabelRecord> Labels)> LabelPushes { get; } = [];
+        public List<(OrganizationId OrganizationId, MemberId MemberId, IReadOnlyList<ConversationLabelRecord> Labels)> LabelPushes { get; } = [];
 
         public Task JoinAuthenticatedGroupsAsync(ulong connectionKey, OrganizationId organizationId, MemberId memberId, CancellationToken ct = default) => Task.CompletedTask;
         public Task JoinRoomGroupsAsync(ulong connectionKey, OrganizationId organizationId, IReadOnlyList<RoomId> roomIds, CancellationToken ct = default) => Task.CompletedTask;

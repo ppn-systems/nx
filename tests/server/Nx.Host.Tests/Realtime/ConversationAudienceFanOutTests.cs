@@ -30,7 +30,7 @@ public sealed class ConversationAudienceFanOutTests
     public async Task ResolveAudience_ManagersOnlyResolver_ReturnsAssignedOnlyWithNoAssignees()
     {
         Audience audience = await this.Create(new ManagersOnlyAudienceResolver(RealtimeFailureLog.Disabled))
-            .ResolveAudienceAsync(RealtimeIds.NewOrg(), Guid.NewGuid(), CancellationToken.None);
+            .ResolveAudienceAsync(RealtimeIds.NewOrganization(), Guid.NewGuid(), CancellationToken.None);
 
         Assert.Equal(VisibilityMode.AssignedOnly, audience.Visibility);
         Assert.Empty(audience.AssigneeMemberIds);
@@ -40,7 +40,7 @@ public sealed class ConversationAudienceFanOutTests
     public async Task ResolveAudience_EveryoneResolver_ReturnsEveryone()
     {
         Audience audience = await this.Create(new EveryoneAudienceResolver())
-            .ResolveAudienceAsync(RealtimeIds.NewOrg(), Guid.NewGuid(), CancellationToken.None);
+            .ResolveAudienceAsync(RealtimeIds.NewOrganization(), Guid.NewGuid(), CancellationToken.None);
 
         Assert.Same(Audience.Everyone, audience);
     }
@@ -51,7 +51,7 @@ public sealed class ConversationAudienceFanOutTests
         IAudienceResolver resolver = Substitute.For<IAudienceResolver>();
         _ = resolver.ResolveAsync(default, default, default).ThrowsAsyncForAnyArgs(new InvalidOperationException("boom"));
 
-        Audience audience = await this.Create(resolver).ResolveAudienceAsync(RealtimeIds.NewOrg(), Guid.NewGuid(), CancellationToken.None);
+        Audience audience = await this.Create(resolver).ResolveAudienceAsync(RealtimeIds.NewOrganization(), Guid.NewGuid(), CancellationToken.None);
 
         Assert.Equal(VisibilityMode.AssignedOnly, audience.Visibility);
         Assert.Empty(audience.AssigneeMemberIds);
@@ -64,42 +64,42 @@ public sealed class ConversationAudienceFanOutTests
         _ = resolver.ResolveAsync(default, default, default).ThrowsAsyncForAnyArgs(new OperationCanceledException());
 
         _ = await Assert.ThrowsAsync<OperationCanceledException>(
-            () => this.Create(resolver).ResolveAudienceAsync(RealtimeIds.NewOrg(), Guid.NewGuid(), CancellationToken.None));
+            () => this.Create(resolver).ResolveAudienceAsync(RealtimeIds.NewOrganization(), Guid.NewGuid(), CancellationToken.None));
     }
 
     [Fact]
     public async Task FanOut_AllVisibility_MulticastsToOmniGroup()
     {
-        OrganizationId org = RealtimeIds.NewOrg();
-        TestConnection reader = _kit.Connect(org, RealtimeIds.NewMember(), Permissions.OmnichannelConversationRead);
-        await _kit.Groups.AddToGroupAsync(RealtimeIds.Omnichannel(org), reader.Connection, CancellationToken.None);
+        OrganizationId organization = RealtimeIds.NewOrganization();
+        TestConnection reader = _kit.Connect(organization, RealtimeIds.NewMember(), Permissions.OmnichannelConversationRead);
+        await _kit.Groups.AddToGroupAsync(RealtimeIds.Omnichannel(organization), reader.Connection, CancellationToken.None);
         using PacketScope<RoutingSettingsChangedEvent> lease = PacketFactory<RoutingSettingsChangedEvent>.Acquire();
 
-        await this.Create(new EveryoneAudienceResolver()).FanOutAsync(org, Audience.Everyone, lease.Value, CancellationToken.None);
+        await this.Create(new EveryoneAudienceResolver()).FanOutAsync(organization, Audience.Everyone, lease.Value, CancellationToken.None);
 
-        Assert.Equal(RealtimeIds.Omnichannel(org), Assert.Single(_kit.Broadcaster.Multicasts).Group);
+        Assert.Equal(RealtimeIds.Omnichannel(organization), Assert.Single(_kit.Broadcaster.Multicasts).Group);
         Assert.Equal([RoutingSettingsChangedEvent.StaticOpCode], reader.OpCodes);
     }
 
     [Fact]
     public async Task FanOut_AssignedOnly_MulticastsToManagersThenSendsToAssigneeReadersOnly()
     {
-        OrganizationId org = RealtimeIds.NewOrg();
-        OrganizationId otherOrg = RealtimeIds.NewOrg();
+        OrganizationId organization = RealtimeIds.NewOrganization();
+        OrganizationId otherOrganization = RealtimeIds.NewOrganization();
         MemberId manager = RealtimeIds.NewMember();
         MemberId agent = RealtimeIds.NewMember();
         MemberId noRead = RealtimeIds.NewMember();
-        TestConnection managerConnection = _kit.Connect(org, manager, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign);
-        TestConnection agentConnection = _kit.Connect(org, agent, Permissions.OmnichannelConversationRead);
-        TestConnection noReadConnection = _kit.Connect(org, noRead);
-        TestConnection foreignAgent = _kit.Connect(otherOrg, agent, Permissions.OmnichannelConversationRead);
-        await _kit.Groups.AddToGroupAsync(RealtimeIds.OmnichannelManager(org), managerConnection.Connection, CancellationToken.None);
+        TestConnection managerConnection = _kit.Connect(organization, manager, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign);
+        TestConnection agentConnection = _kit.Connect(organization, agent, Permissions.OmnichannelConversationRead);
+        TestConnection noReadConnection = _kit.Connect(organization, noRead);
+        TestConnection foreignAgent = _kit.Connect(otherOrganization, agent, Permissions.OmnichannelConversationRead);
+        await _kit.Groups.AddToGroupAsync(RealtimeIds.OmnichannelManager(organization), managerConnection.Connection, CancellationToken.None);
         Audience audience = new(VisibilityMode.AssignedOnly, new List<Guid> { manager.Value, agent.Value, noRead.Value });
         using PacketScope<RoutingSettingsChangedEvent> lease = PacketFactory<RoutingSettingsChangedEvent>.Acquire();
 
-        await this.Create(new EveryoneAudienceResolver()).FanOutAsync(org, audience, lease.Value, CancellationToken.None);
+        await this.Create(new EveryoneAudienceResolver()).FanOutAsync(organization, audience, lease.Value, CancellationToken.None);
 
-        Assert.Equal(RealtimeIds.OmnichannelManager(org), Assert.Single(_kit.Broadcaster.Multicasts).Group);
+        Assert.Equal(RealtimeIds.OmnichannelManager(organization), Assert.Single(_kit.Broadcaster.Multicasts).Group);
         _ = Assert.Single(managerConnection.Received);
         _ = Assert.Single(agentConnection.Received);
         Assert.Empty(noReadConnection.Received);

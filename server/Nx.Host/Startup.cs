@@ -57,7 +57,8 @@ internal static class Startup
         IPrivacyNoticeService? privacyNoticeService = null,
         Func<IRealtimePublisher, IRoomPresenceNotifier, IChatRoomService>? chatPresenceFactory = null,
         Func<IRealtimePublisher, IDataSubjectService>? dataSubjectFactory = null,
-        Func<IRealtimePublisher, IOrgUnitService>? orgUnitFactory = null)
+        Func<IRealtimePublisher, IOrganizationUnitService>? organizationUnitFactory = null,
+        Func<IOrganizationSettingsService>? organizationSettingsFactory = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(logger);
@@ -93,7 +94,8 @@ internal static class Startup
             : chatFactory?.Invoke(realtimePublisher);
         IOmnichannelService? omnichannelService = omnichannelFactory is not null ? omnichannelFactory(realtimePublisher) : null;
         IMemberAdminService? memberAdminService = memberAdminFactory is not null ? memberAdminFactory(realtimePublisher) : null;
-        IOrgUnitService? orgUnitService = orgUnitFactory is not null ? orgUnitFactory(realtimePublisher) : null;
+        IOrganizationUnitService? organizationUnitService = organizationUnitFactory is not null ? organizationUnitFactory(realtimePublisher) : null;
+        IOrganizationSettingsService? organizationSettingsService = organizationSettingsFactory?.Invoke();
         IRoutingService? omniRoutingService = omniRoutingFactory is not null
             ? omniRoutingFactory(realtimePublisher, new ConnectionRegistryAgentPresence(registry))
             : null;
@@ -123,7 +125,8 @@ internal static class Startup
             memberAdminService,
             privacyNoticeService,
             dataSubjectService,
-            orgUnitService);
+            organizationUnitService,
+            organizationSettingsService);
 
         return new HostRuntime
         {
@@ -156,7 +159,8 @@ internal static class Startup
         IMemberAdminService? memberAdminService,
         IPrivacyNoticeService? privacyNoticeService,
         IDataSubjectService? dataSubjectService,
-        IOrgUnitService? orgUnitService)
+        IOrganizationUnitService? organizationUnitService,
+        IOrganizationSettingsService? organizationSettingsService)
     {
         string normalizedPath = HostOptions.NormalizeWebSocketPath(options.WebSocketPath);
 
@@ -222,9 +226,14 @@ internal static class Startup
             _ = builder.MapHandlers(() => new DataSubjectHandlers(dataSubjectService, registry));
         }
 
-        if (orgUnitService is not null)
+        if (organizationUnitService is not null)
         {
-            _ = builder.MapHandlers(() => new OrgUnitHandlers(orgUnitService, registry));
+            _ = builder.MapHandlers(() => new OrganizationUnitHandlers(organizationUnitService, registry));
+        }
+
+        if (organizationSettingsService is not null)
+        {
+            _ = builder.MapHandlers(() => new OrganizationSettingsHandlers(organizationSettingsService, registry));
         }
 
         if (memberAdminService is not null)

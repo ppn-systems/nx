@@ -35,16 +35,16 @@ public sealed class RealtimePublisherFacadeTests
     [Fact]
     public async Task DisposeAsync_DisposesTheRoomDispatchers()
     {
-        OrganizationId org = RealtimeIds.NewOrg();
+        OrganizationId organization = RealtimeIds.NewOrganization();
         RoomId room = RoomId.NewVersion7();
-        TestConnection reader = _kit.Connect(org, RealtimeIds.NewMember());
-        await _kit.Groups.AddToGroupAsync(RealtimeIds.Room(org, room), reader.Connection, CancellationToken.None);
+        TestConnection reader = _kit.Connect(organization, RealtimeIds.NewMember());
+        await _kit.Groups.AddToGroupAsync(RealtimeIds.Room(organization, room), reader.Connection, CancellationToken.None);
         RealtimePublisher publisher = this.Create();
 
         List<Task> pending = [];
         for (int seq = 1; seq <= 3; seq++)
         {
-            pending.Add(publisher.PublishRoomMessageCreatedAsync(org, RealtimeHelpers.Message(org, room, seq), null, CancellationToken.None));
+            pending.Add(publisher.PublishRoomMessageCreatedAsync(organization, RealtimeHelpers.Message(organization, room, seq), null, CancellationToken.None));
         }
 
         await publisher.DisposeAsync();

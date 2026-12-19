@@ -61,18 +61,18 @@ public sealed class DataSubjectExportBuilder
             throw new ArgumentException("An export request needs a subject member.", nameof(request));
         }
 
-        Nx.Domain.Identifiers.OrganizationId org = request.OrganizationId;
+        Nx.Domain.Identifiers.OrganizationId organization = request.OrganizationId;
         long messageCount = 0;
         int messageFiles = 0;
 
         ZipArchive zip = new(destination, ZipArchiveMode.Create, leaveOpen: true);
         await using (zip.ConfigureAwait(false))
         {
-            DataSubjectExportProfile? profile = await _store.GetExportProfileAsync(org, member, ct).ConfigureAwait(false);
+            DataSubjectExportProfile? profile = await _store.GetExportProfileAsync(organization, member, ct).ConfigureAwait(false);
             await WriteEntryAsync(zip, "profile.json", w => WriteProfile(w, profile), ct).ConfigureAwait(false);
             this.CheckSize(destination, maxBytes);
 
-            IReadOnlyList<DataSubjectExportMembership> memberships = await _store.ListExportMembershipsAsync(org, member, ct).ConfigureAwait(false);
+            IReadOnlyList<DataSubjectExportMembership> memberships = await _store.ListExportMembershipsAsync(organization, member, ct).ConfigureAwait(false);
             await WriteEntryAsync(zip, "memberships.json", w => WriteMemberships(w, memberships), ct).ConfigureAwait(false);
 
             // Messages: keyset paging, files of at most MessagesPerFile objects.
@@ -87,7 +87,7 @@ public sealed class DataSubjectExportBuilder
                 while (true)
                 {
                     IReadOnlyList<DataSubjectExportMessage> batch = await _store
-                        .ListExportMessagesAsync(org, member, afterCreatedAt, afterId, ReadBatch, ct)
+                        .ListExportMessagesAsync(organization, member, afterCreatedAt, afterId, ReadBatch, ct)
                         .ConfigureAwait(false);
                     for (int i = 0; i < batch.Count; i++)
                     {
@@ -152,16 +152,16 @@ public sealed class DataSubjectExportBuilder
                 await WriteEntryAsync(zip, "messages-0001.json", static w => { w.WriteStartArray(); w.WriteEndArray(); }, ct).ConfigureAwait(false);
             }
 
-            IReadOnlyList<DataSubjectExportAttachment> attachments = await _store.ListExportAttachmentsAsync(org, member, ct).ConfigureAwait(false);
+            IReadOnlyList<DataSubjectExportAttachment> attachments = await _store.ListExportAttachmentsAsync(organization, member, ct).ConfigureAwait(false);
             await WriteEntryAsync(zip, "attachments.json", w => WriteAttachments(w, attachments), ct).ConfigureAwait(false);
 
-            IReadOnlyList<DataSubjectExportAuditEvent> audit = await _store.ListExportAuditEventsAsync(org, member, ct).ConfigureAwait(false);
+            IReadOnlyList<DataSubjectExportAuditEvent> audit = await _store.ListExportAuditEventsAsync(organization, member, ct).ConfigureAwait(false);
             await WriteEntryAsync(zip, "audit-events.json", w => WriteAudit(w, audit), ct).ConfigureAwait(false);
 
-            IReadOnlyList<DataSubjectExportAck> acks = await _store.ListExportAcknowledgementsAsync(org, member, ct).ConfigureAwait(false);
+            IReadOnlyList<DataSubjectExportAck> acks = await _store.ListExportAcknowledgementsAsync(organization, member, ct).ConfigureAwait(false);
             await WriteEntryAsync(zip, "privacy-acknowledgements.json", w => WriteAcks(w, acks), ct).ConfigureAwait(false);
 
-            IReadOnlyList<DataSubjectExportSession> sessions = await _store.ListExportSessionsAsync(org, member, ct).ConfigureAwait(false);
+            IReadOnlyList<DataSubjectExportSession> sessions = await _store.ListExportSessionsAsync(organization, member, ct).ConfigureAwait(false);
             await WriteEntryAsync(zip, "sessions.json", w => WriteSessions(w, sessions), ct).ConfigureAwait(false);
 
             DateTimeOffset generatedAt = _timeProvider.GetUtcNow();

@@ -35,10 +35,10 @@ public static class AuditText
         AuditAction.PasswordSignInFailed,
         AuditAction.SignInLockedOut,
         AuditAction.ContactsMerged,
-        AuditAction.OrgUnitCreated,
-        AuditAction.OrgUnitUpdated,
-        AuditAction.OrgUnitDeleted,
-        AuditAction.OrgUnitMembersChanged,
+        AuditAction.OrganizationUnitCreated,
+        AuditAction.OrganizationUnitUpdated,
+        AuditAction.OrganizationUnitDeleted,
+        AuditAction.OrganizationUnitMembersChanged,
         AuditAction.DataSubjectExportRequested,
         AuditAction.DataSubjectExportGenerated,
         AuditAction.DataSubjectExportDownloaded,
@@ -46,6 +46,8 @@ public static class AuditText
         AuditAction.ContactErased,
         AuditAction.DataSubjectRequestBlocked,
         AuditAction.DataSubjectErasureRequested,
+        AuditAction.ChatReceiptsEnabled,
+        AuditAction.ChatReceiptsDisabled,
     ];
 
     /// <summary>Resource key of the sentence template; <c>{0}</c> is the target name, <c>{1}</c> the action number.</summary>
