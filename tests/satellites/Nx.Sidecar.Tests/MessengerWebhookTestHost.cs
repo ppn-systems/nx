@@ -39,7 +39,7 @@ internal sealed class MessengerWebhookTestHost : IAsyncDisposable
 
     public CapturingLoggerProvider Logs { get; }
 
-    public static async Task<MessengerWebhookTestHost> StartAsync(IMessengerWebhookProcessor processor, bool mapWebhook = true, SidecarOptions? options = null)
+    public static async Task<MessengerWebhookTestHost> StartAsync(IMessengerWebhookProcessor processor, bool mapWebhook = true, SidecarOptions? options = null, IMessengerRoleGate? gate = null, bool mapPresign = false)
     {
         WebApplicationBuilder builder = WebApplication.CreateSlimBuilder();
         _ = builder.WebHost.UseUrls("http://127.0.0.1:0");
@@ -54,11 +54,22 @@ internal sealed class MessengerWebhookTestHost : IAsyncDisposable
             FacebookVerifyToken = VerifyToken,
         });
         _ = builder.Services.AddSingleton(processor);
+        _ = builder.Services.AddSingleton(gate ?? new AllowedGate());
+        if (mapPresign)
+        {
+            _ = builder.Services.AddSingleton(TimeProvider.System);
+            _ = builder.Services.AddSingleton<Nx.Abstractions.Storage.IStorageTicketSigner>(new Nx.Infrastructure.Storage.HmacKeccakStorageTicketSigner("t"));
+        }
 
         WebApplication app = builder.Build();
         if (mapWebhook)
         {
             app.MapMessengerWebhookEndpoints();
+        }
+
+        if (mapPresign)
+        {
+            app.MapPresignEndpoints();
         }
 
         _ = app.MapGet("/healthz", static () => Results.Ok("ok"));
@@ -83,6 +94,11 @@ internal sealed class MessengerWebhookTestHost : IAsyncDisposable
         this.Client.Dispose();
         await _app.DisposeAsync().ConfigureAwait(false);
     }
+}
+
+internal sealed class AllowedGate : IMessengerRoleGate
+{
+    public Task<MessengerRoleCheck> CheckAsync(CancellationToken ct) => Task.FromResult(MessengerRoleCheck.Allowed);
 }
 
 internal sealed class RecordingProcessor : IMessengerWebhookProcessor

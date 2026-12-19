@@ -3,13 +3,17 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Net.Sockets;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
+using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Omnichannel;
 using Nx.Sidecar.Internal;
 using Nx.Sidecar.Serialization;
@@ -23,6 +27,85 @@ internal readonly record struct MessengerWebhookResult(int Staged, int Duplicate
 internal interface IMessengerWebhookProcessor
 {
     Task<MessengerWebhookResult> ProcessAsync(ReadOnlyMemory<byte> verifiedBody, CancellationToken ct);
+}
+
+/// <summary>Outcome of the lazy privileged-database-role check.</summary>
+internal enum MessengerRoleCheck
+{
+    /// <summary>The runtime role is acceptable; staging may proceed.</summary>
+    Allowed,
+
+    /// <summary>The role bypasses row-level security outside development; the webhook stays off (503) permanently.</summary>
+    Privileged,
+
+    /// <summary>The database could not be reached; retry on the next request.</summary>
+    Unavailable,
+}
+
+/// <summary>Seam the webhook endpoint uses to learn whether the database role may be used for staging.</summary>
+internal interface IMessengerRoleGate
+{
+    Task<MessengerRoleCheck> CheckAsync(CancellationToken ct);
+}
+
+/// <summary>
+/// Inspects the runtime database role lazily on the first signed request: success is cached forever, concurrent callers
+/// share one in-flight inspection, and a failure is not cached so the next request retries. Nothing here runs at startup,
+/// so a database outage can never crash the Sidecar or permanently disable the webhook.
+/// </summary>
+internal sealed class MessengerRoleGate : IMessengerRoleGate
+{
+    private readonly Func<CancellationToken, Task<PostgresRuntimeRoleGuard.RuntimeRoleStatus>> _inspect;
+    private readonly bool _isDevelopment;
+    private readonly ILogger _logger;
+    private readonly Lock _gate = new();
+    private Task<MessengerRoleCheck>? _pending;
+
+    public MessengerRoleGate(
+        Func<CancellationToken, Task<PostgresRuntimeRoleGuard.RuntimeRoleStatus>> inspect,
+        bool isDevelopment,
+        ILogger logger)
+    {
+        ArgumentNullException.ThrowIfNull(inspect);
+        ArgumentNullException.ThrowIfNull(logger);
+        _inspect = inspect;
+        _isDevelopment = isDevelopment;
+        _logger = logger;
+    }
+
+    public Task<MessengerRoleCheck> CheckAsync(CancellationToken ct)
+    {
+        lock (_gate)
+        {
+            // Task.Run guarantees the failure reset below cannot run before this assignment completes.
+            return _pending ??= Task.Run(this.RunAsync, CancellationToken.None);
+        }
+    }
+
+    private async Task<MessengerRoleCheck> RunAsync()
+    {
+        try
+        {
+            // The shared inspection is deliberately not tied to one caller's cancellation token.
+            PostgresRuntimeRoleGuard.RuntimeRoleStatus status = await _inspect(CancellationToken.None).ConfigureAwait(false);
+            if (status.IsPrivileged && !_isDevelopment)
+            {
+                _logger.MessengerWebhookDisabled("privileged_database_role");
+                return MessengerRoleCheck.Privileged;
+            }
+
+            return MessengerRoleCheck.Allowed;
+        }
+        catch (Exception ex) when (ex is NpgsqlException or TimeoutException or InvalidOperationException or IOException or SocketException)
+        {
+            lock (_gate)
+            {
+                _pending = null;
+            }
+
+            return MessengerRoleCheck.Unavailable;
+        }
+    }
 }
 
 /// <summary>
@@ -85,7 +168,6 @@ internal sealed class MessengerWebhookProcessor : IMessengerWebhookProcessor
             if (account is null)
             {
                 unknownPage += items.Count;
-                _logger.MessengerWebhookUnknownPage(entry.Id);
                 continue;
             }
 
@@ -135,6 +217,11 @@ internal sealed class MessengerWebhookProcessor : IMessengerWebhookProcessor
                     duplicate++;
                 }
             }
+        }
+
+        if (unknownPage > 0)
+        {
+            _logger.MessengerWebhookUnknownPage(unknownPage);
         }
 
         return new MessengerWebhookResult(staged, duplicate, skipped, unknownPage, false);

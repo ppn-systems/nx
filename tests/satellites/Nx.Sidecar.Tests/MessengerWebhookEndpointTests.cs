@@ -10,6 +10,7 @@ using System.Text;
 using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Nx.Infrastructure.Persistence;
 using Nx.Sidecar.Configuration;
 using Nx.Sidecar.Endpoints;
 using Nx.Sidecar.Messenger;
@@ -217,7 +218,7 @@ public sealed class MessengerWebhookEndpointTests
     {
         SidecarOptions options = new() { FacebookAppSecret = null, FacebookVerifyToken = "t", PostgresConnectionString = "Host=x" };
         ServiceCollection services = new();
-        bool map = await Program.ConfigureMessengerWebhookAsync(services, options, NullLogger.Instance).ConfigureAwait(true);
+        bool map = Program.ConfigureMessengerWebhook(services, options, NullLogger.Instance);
         Assert.False(map);
 
         MessengerWebhookTestHost host = await MessengerWebhookTestHost.StartAsync(new RecordingProcessor(), mapWebhook: map, options: options).ConfigureAwait(true);
@@ -225,6 +226,97 @@ public sealed class MessengerWebhookEndpointTests
         Assert.Equal(HttpStatusCode.NotFound, await GetStatusAsync(host, "?hub.mode=subscribe&hub.verify_token=t&hub.challenge=1").ConfigureAwait(true));
         using HttpResponseMessage health = await host.Client.GetAsync("/healthz").ConfigureAwait(true);
         Assert.Equal(HttpStatusCode.OK, health.StatusCode);
+    }
+
+    [Fact]
+    public async Task ConfiguredButDatabaseUnreachable_StaysUpReturns503_ThenStagesOnceDatabaseRecovers()
+    {
+        RecordingProcessor processor = new();
+        bool reachable = false;
+        MessengerRoleGate gate = new(
+            _ => reachable
+                ? Task.FromResult(new PostgresRuntimeRoleGuard.RuntimeRoleStatus("nx_runtime", false, false))
+                : throw new InvalidOperationException("connection refused SENTINEL-CONN"),
+            isDevelopment: false,
+            NullLogger.Instance);
+        MessengerWebhookTestHost host = await MessengerWebhookTestHost.StartAsync(processor, gate: gate, mapPresign: true).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable disposeHost = host.ConfigureAwait(true);
+
+        using (HttpResponseMessage health = await host.Client.GetAsync("/healthz").ConfigureAwait(true))
+        {
+            Assert.Equal(HttpStatusCode.OK, health.StatusCode);
+        }
+
+        using (StringContent ticket = new("{\"ticket\":\"bogus\"}", Encoding.UTF8, "application/json"))
+        using (HttpResponseMessage presign = await host.Client.PostAsync("/storage/presign", ticket).ConfigureAwait(true))
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, presign.StatusCode);
+        }
+
+        Assert.Equal(HttpStatusCode.OK, await GetStatusAsync(host, "?hub.mode=subscribe&hub.verify_token=verify-token-1&hub.challenge=1").ConfigureAwait(true));
+
+        using (HttpResponseMessage down = await host.PostSignedAsync(Utf8(Json)).ConfigureAwait(true))
+        {
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, down.StatusCode);
+        }
+
+        Assert.Equal(0, processor.Calls);
+        Assert.DoesNotContain(host.Logs.Lines, l => l.Contains("SENTINEL-CONN", StringComparison.Ordinal));
+
+        reachable = true;
+        using (HttpResponseMessage up = await host.PostSignedAsync(Utf8(Json)).ConfigureAwait(true))
+        {
+            Assert.Equal(HttpStatusCode.OK, up.StatusCode);
+        }
+
+        Assert.Equal(1, processor.Calls);
+    }
+
+    [Fact]
+    public async Task PrivilegedRole_Returns503Permanently_ButHandshakeAndHealthzWork()
+    {
+        RecordingProcessor processor = new();
+        MessengerRoleGate gate = new(
+            _ => Task.FromResult(new PostgresRuntimeRoleGuard.RuntimeRoleStatus("postgres", true, true)),
+            isDevelopment: false,
+            NullLogger.Instance);
+        MessengerWebhookTestHost host = await MessengerWebhookTestHost.StartAsync(processor, gate: gate).ConfigureAwait(true);
+        await using ConfiguredAsyncDisposable disposeHost = host.ConfigureAwait(true);
+
+        for (int i = 0; i < 2; i++)
+        {
+            using HttpResponseMessage response = await host.PostSignedAsync(Utf8(Json)).ConfigureAwait(true);
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        }
+
+        Assert.Equal(0, processor.Calls);
+        Assert.Equal(HttpStatusCode.OK, await GetStatusAsync(host, "?hub.mode=subscribe&hub.verify_token=verify-token-1&hub.challenge=1").ConfigureAwait(true));
+        using HttpResponseMessage health = await host.Client.GetAsync("/healthz").ConfigureAwait(true);
+        Assert.Equal(HttpStatusCode.OK, health.StatusCode);
+    }
+
+    [Fact]
+    public async Task RoleGate_ConcurrentCallersShareOneInspection_AndSuccessIsCached()
+    {
+        int calls = 0;
+        TaskCompletionSource<PostgresRuntimeRoleGuard.RuntimeRoleStatus> release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        MessengerRoleGate gate = new(
+            ct =>
+            {
+                _ = System.Threading.Interlocked.Increment(ref calls);
+                return release.Task;
+            },
+            isDevelopment: false,
+            NullLogger.Instance);
+
+        Task<MessengerRoleCheck> a = gate.CheckAsync(default);
+        Task<MessengerRoleCheck> b = gate.CheckAsync(default);
+        release.SetResult(new PostgresRuntimeRoleGuard.RuntimeRoleStatus("nx_runtime", false, false));
+
+        Assert.Equal(MessengerRoleCheck.Allowed, await a.ConfigureAwait(true));
+        Assert.Equal(MessengerRoleCheck.Allowed, await b.ConfigureAwait(true));
+        Assert.Equal(MessengerRoleCheck.Allowed, await gate.CheckAsync(default).ConfigureAwait(true));
+        Assert.Equal(1, calls);
     }
 
     private sealed class NoLengthStream(long length) : Stream

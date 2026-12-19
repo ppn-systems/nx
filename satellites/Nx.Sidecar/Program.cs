@@ -59,10 +59,10 @@ public sealed class Program
         bool mapMessengerWebhook;
         using (ILoggerFactory startupLogFactory = LoggerFactory.Create(static b => b.AddSimpleConsole()))
         {
-            mapMessengerWebhook = await ConfigureMessengerWebhookAsync(
+            mapMessengerWebhook = ConfigureMessengerWebhook(
                 builder.Services,
                 options,
-                startupLogFactory.CreateLogger("Nx.Sidecar")).ConfigureAwait(false);
+                startupLogFactory.CreateLogger("Nx.Sidecar"));
         }
 
         WebApplication app = builder.Build();
@@ -98,10 +98,12 @@ public sealed class Program
         => _ = logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
 
     /// <summary>
-    /// Registers the Messenger webhook services when it is fully configured and the database role is acceptable.
+    /// Registers the Messenger webhook services when all three variables are set. No database access happens here: the
+    /// connection pool is created lazily and the privileged-role check runs on the first signed request
+    /// (<see cref="MessengerRoleGate"/>), so a database outage never crashes the Sidecar or disables the webhook for good.
     /// Returns <see langword="true"/> when the routes must be mapped; presign and <c>/healthz</c> never depend on it.
     /// </summary>
-    internal static async Task<bool> ConfigureMessengerWebhookAsync(IServiceCollection services, SidecarOptions options, ILogger logger)
+    internal static bool ConfigureMessengerWebhook(IServiceCollection services, SidecarOptions options, ILogger logger)
     {
         if (!options.HasMessengerWebhookConfigured)
         {
@@ -109,35 +111,18 @@ public sealed class Program
             return false;
         }
 
-#pragma warning disable CA2000 // Ownership moves to the DI container below (or is disposed in the finally block).
-        NpgsqlDataSource? dataSource = PostgresDataSourceFactory.Create(options.PostgresConnectionString!);
+#pragma warning disable CA2000 // Ownership moves to the DI container, which disposes it on shutdown.
+        NpgsqlDataSource dataSource = PostgresDataSourceFactory.Create(options.PostgresConnectionString!);
 #pragma warning restore CA2000
-        try
-        {
-            PostgresRuntimeRoleGuard.RuntimeRoleStatus roleStatus =
-                await PostgresRuntimeRoleGuard.InspectAsync(dataSource).ConfigureAwait(false);
-            if (roleStatus.IsPrivileged && !PostgresRuntimeRoleGuard.IsDevelopment(options.EnvironmentName))
-            {
-                logger.MessengerWebhookDisabled("privileged_database_role");
-                return false;
-            }
-
-            // Factory registration: the container owns the data source and disposes it on shutdown.
-            NpgsqlDataSource owned = dataSource;
-            dataSource = null;
-            _ = services.AddSingleton<NpgsqlDataSource>(_ => owned);
-        }
-        finally
-        {
-            if (dataSource is not null)
-            {
-                await dataSource.DisposeAsync().ConfigureAwait(false);
-            }
-        }
-
+        bool isDevelopment = PostgresRuntimeRoleGuard.IsDevelopment(options.EnvironmentName);
+        _ = services.AddSingleton<NpgsqlDataSource>(_ => dataSource);
         _ = services.AddSingleton<IInboundEventStore>(static sp => new PostgresInboundEventStore(sp.GetRequiredService<NpgsqlDataSource>()));
         _ = services.AddSingleton<IExternalChannelAccountResolver>(static sp => new PostgresExternalChannelAccountResolver(sp.GetRequiredService<NpgsqlDataSource>()));
         _ = services.AddSingleton<IMessengerWebhookProcessor, MessengerWebhookProcessor>();
+        _ = services.AddSingleton<IMessengerRoleGate>(sp => new MessengerRoleGate(
+            ct => PostgresRuntimeRoleGuard.InspectAsync(sp.GetRequiredService<NpgsqlDataSource>(), ct),
+            isDevelopment,
+            sp.GetRequiredService<ILogger<Program>>()));
         return true;
     }
 }

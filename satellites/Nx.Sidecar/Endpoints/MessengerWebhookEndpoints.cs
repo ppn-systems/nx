@@ -48,6 +48,7 @@ internal static class MessengerWebhookEndpoints
         HttpContext context,
         SidecarOptions options,
         IMessengerWebhookProcessor processor,
+        IMessengerRoleGate roleGate,
         ILogger<Program> logger)
     {
         HttpRequest request = context.Request;
@@ -99,6 +100,18 @@ internal static class MessengerWebhookEndpoints
             {
                 logger.MessengerWebhookSignatureRejected();
                 return Results.Unauthorized();
+            }
+
+            // Role check runs only after the signature, lazily and cached, never at startup.
+            MessengerRoleCheck role = await roleGate.CheckAsync(ct).ConfigureAwait(false);
+            if (role != MessengerRoleCheck.Allowed)
+            {
+                if (role == MessengerRoleCheck.Unavailable)
+                {
+                    logger.MessengerWebhookStagingFailed("role_check_unavailable");
+                }
+
+                return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
             }
 
             try

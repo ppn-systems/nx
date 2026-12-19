@@ -29,8 +29,8 @@ internal static partial class Logging
     [LoggerMessage(EventId = 5106, Level = LogLevel.Information, Message = "Processed Messenger webhook (Staged={Staged} Duplicate={Duplicate} Skipped={Skipped} UnknownPage={UnknownPage}).")]
     public static partial void MessengerWebhookProcessed(this ILogger logger, int staged, int duplicate, int skipped, int unknownPage);
 
-    [LoggerMessage(EventId = 5107, Level = LogLevel.Warning, Message = "Messenger webhook event for an unknown Page (PageId={PageId}); nothing staged.")]
-    public static partial void MessengerWebhookUnknownPage(this ILogger logger, string pageId);
+    [LoggerMessage(EventId = 5107, Level = LogLevel.Warning, Message = "Messenger webhook events for unknown Pages (Count={Count}); nothing staged.")]
+    public static partial void MessengerWebhookUnknownPage(this ILogger logger, int count);
 
     [LoggerMessage(EventId = 5108, Level = LogLevel.Error, Message = "Messenger webhook staging failed (ExceptionType={ExceptionType}).")]
     public static partial void MessengerWebhookStagingFailed(this ILogger logger, string exceptionType);
