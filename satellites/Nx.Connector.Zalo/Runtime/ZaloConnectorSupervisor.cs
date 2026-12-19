@@ -15,6 +15,7 @@ using Nx.Connector.Zalo.Outbound;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
+using Nx.Satellites.Runtime;
 
 namespace Nx.Connector.Zalo.Runtime;
 
@@ -40,7 +41,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
     private readonly SemaphoreSlim _sweepGate = new(1, 1);
-    private readonly ZaloOutboundDispatcher _dispatcher;
+    private readonly AccountPassPump<OrganizationId> _dispatcher;
 
     public ZaloConnectorSupervisor(
         IChannelAccountStore accounts,
@@ -64,7 +65,9 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
         _sweepInterval = sweepInterval;
         _time = time;
         _logger = logger;
-        _dispatcher = new ZaloOutboundDispatcher(sender, logger);
+        _dispatcher = new AccountPassPump<OrganizationId>(
+            sender.ProcessAccountAsync,
+            (accountId, ex) => logger.OutboundPumpFailed(accountId, ex.GetType().Name));
     }
 
     /// <summary>Observer for the notification listener's failures: logs the exception type name only.</summary>
@@ -74,7 +77,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
         return ex => logger.ListenerFailed(ex.GetType().Name);
     }
 
-    internal ZaloOutboundDispatcher Dispatcher => _dispatcher;
+    internal AccountPassPump<OrganizationId> Dispatcher => _dispatcher;
 
     public void Dispose() => _sweepGate.Dispose();
 
@@ -82,7 +85,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
     public async Task RunAsync(CancellationToken ct)
     {
         Task listen = _listener.RunAsync([CommandChannel, OutboundChannel], this.OnNotificationAsync, this.SweepAsync, ct);
-        Task periodic = this.PeriodicSweepAsync(ct);
+        Task periodic = PeriodicSweep.RunAsync(_sweepInterval, _time, this.SweepAsync, _logger.SweepFailed, ct);
         try
         {
             await Task.WhenAll(listen, periodic).ConfigureAwait(false);
@@ -136,22 +139,6 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
         finally
         {
             _ = _sweepGate.Release();
-        }
-    }
-
-    private async Task PeriodicSweepAsync(CancellationToken ct)
-    {
-        using PeriodicTimer timer = new(_sweepInterval, _time);
-        while (await timer.WaitForNextTickAsync(ct).ConfigureAwait(false))
-        {
-            try
-            {
-                await this.SweepAsync(ct).ConfigureAwait(false);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                _logger.SweepFailed(ex);
-            }
         }
     }
 

@@ -13,6 +13,7 @@ COPY contracts/Nx.Contracts.Storage/Nx.Contracts.Storage.csproj contracts/Nx.Con
 COPY satellites/Nx.Connector.Messenger/Nx.Connector.Messenger.csproj satellites/Nx.Connector.Messenger/
 COPY satellites/Nx.Satellites.Http/Nx.Satellites.Http.csproj satellites/Nx.Satellites.Http/
 COPY satellites/Nx.Satellites.Media/Nx.Satellites.Media.csproj satellites/Nx.Satellites.Media/
+COPY satellites/Nx.Satellites.Runtime/Nx.Satellites.Runtime.csproj satellites/Nx.Satellites.Runtime/
 COPY server/Nx.Abstractions/Nx.Abstractions.csproj server/Nx.Abstractions/
 COPY server/Nx.Domain/Nx.Domain.csproj server/Nx.Domain/
 COPY server/Nx.Infrastructure/Nx.Infrastructure.csproj server/Nx.Infrastructure/

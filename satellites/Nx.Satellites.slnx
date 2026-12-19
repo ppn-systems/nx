@@ -14,5 +14,6 @@
   <Project Path="Nx.FCM/Nx.FCM.csproj" />
   <Project Path="Nx.Satellites.Media/Nx.Satellites.Media.csproj" />
   <Project Path="Nx.Satellites.Http/Nx.Satellites.Http.csproj" />
+  <Project Path="Nx.Satellites.Runtime/Nx.Satellites.Runtime.csproj" />
   <Project Path="Nx.Sidecar/Nx.Sidecar.csproj" />
 </Solution>
