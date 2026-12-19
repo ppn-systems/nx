@@ -1396,6 +1396,15 @@ public sealed partial class LocalizationService
     /// <summary>Localized string <c>AttachmentVideoFailed</c>.</summary>
     public string AttachmentVideoFailed => this.Get(nameof(this.AttachmentVideoFailed));
 
+    /// <summary>Localized string <c>OverseeEntryLabel</c>.</summary>
+    public string OverseeEntryLabel => this.Get(nameof(this.OverseeEntryLabel));
+
+    /// <summary>Localized string <c>OverseeRoomListEmpty</c>.</summary>
+    public string OverseeRoomListEmpty => this.Get(nameof(this.OverseeRoomListEmpty));
+
+    /// <summary>Localized string <c>OverseeAccessDenied</c>.</summary>
+    public string OverseeAccessDenied => this.Get(nameof(this.OverseeAccessDenied));
+
     /// <summary>Localized string <c>RateLimitedNotice</c>.</summary>
     public string RateLimitedNotice => this.Get(nameof(this.RateLimitedNotice));
 

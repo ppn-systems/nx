@@ -189,6 +189,32 @@ internal static class ChatWireMapper
         return wires;
     }
 
+    public static OverseeRoomWire[] ToWireOverseeRooms(IReadOnlyList<OverseeRoomRecord> rooms)
+    {
+        if (rooms.Count == 0)
+        {
+            return [];
+        }
+
+        OverseeRoomWire[] wires = new OverseeRoomWire[rooms.Count];
+        for (int i = 0; i < rooms.Count; i++)
+        {
+            OverseeRoomRecord room = rooms[i];
+            wires[i] = new OverseeRoomWire
+            {
+                RoomId = room.RoomId.Value,
+                Kind = room.Kind,
+                Name = room.Name,
+                Topic = room.Topic,
+                LastSeq = room.LastSeq,
+                MemberCount = room.MemberCount,
+                IsArchived = room.ArchivedAt is not null,
+            };
+        }
+
+        return wires;
+    }
+
     public static ConversationLabelWire ToWireLabel(ConversationLabelRecord record)
     {
         Guid[] roomIds = record.RoomIds.Count == 0 ? [] : new Guid[record.RoomIds.Count];

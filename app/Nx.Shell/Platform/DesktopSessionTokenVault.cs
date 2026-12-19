@@ -1,38 +1,27 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
-using System;
-using System.Security.Cryptography;
+using Nx.Client.Sessions.Protection;
+using Nx.Shell.Platform.Protection;
 
 namespace Nx.Shell.Platform;
 
 /// <summary>
-/// Creates the desktop session token vault. Windows: DPAPI (current user). macOS, Linux, Android and iOS: an owner-only file
-/// under the per-user application data directory, weaker than an OS keychain and with the same protection as the database key
-/// (<c>db.key</c>).
+/// Creates the desktop session token vault. The vault file stays the container (atomic write, backup, quarantine); the OS secure store
+/// protects it through <see cref="SecretProtectorFactory"/>: Windows DPAPI, macOS/iOS Keychain, Linux Secret Service (an owner-only
+/// wrap-key file when none is reachable), or the protector a platform head supplies (Android Keystore). Files written by earlier
+/// builds (plaintext or raw DPAPI) are read as before and upgraded in place, so nobody is signed out.
 /// </summary>
 public static class DesktopSessionTokenVault
 {
-    private static readonly byte[] s_entropy = "Nx.session.vault.v1"u8.ToArray();
-
     /// <summary>Creates the vault for the current platform.</summary>
+    /// <returns>The vault.</returns>
     public static FileSessionTokenVault Create()
     {
-        if (OperatingSystem.IsWindows())
-        {
-            return new FileSessionTokenVault(
-                protect: static plain => OperatingSystem.IsWindows() ? ProtectWindows(plain) : plain,
-                unprotect: static blob => OperatingSystem.IsWindows() ? UnprotectWindows(blob) : blob);
-        }
-
-        return new FileSessionTokenVault();
+        SecretProtectorSelection selection = SecretProtectorFactory.Create();
+        return new FileSessionTokenVault(
+            protect: plain => selection.Protector.Protect(plain, SecretPurpose.SessionVault),
+            unprotect: stored => selection.Protector.Unprotect(stored, SecretPurpose.SessionVault, out _),
+            isCurrentFormat: stored => selection.IsCurrent(stored, SecretPurpose.SessionVault));
     }
-
-    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-    private static byte[] ProtectWindows(byte[] plain)
-        => ProtectedData.Protect(plain, s_entropy, DataProtectionScope.CurrentUser);
-
-    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-    private static byte[] UnprotectWindows(byte[] blob)
-        => ProtectedData.Unprotect(blob, s_entropy, DataProtectionScope.CurrentUser);
 }

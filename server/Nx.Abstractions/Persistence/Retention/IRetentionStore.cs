@@ -1,0 +1,75 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Retention;
+
+namespace Nx.Abstractions.Persistence.Retention;
+
+/// <summary>An organization and whether it is under legal hold.</summary>
+public readonly record struct OrganizationRetentionState(OrganizationId OrganizationId, bool LegalHold);
+
+/// <summary>A room whose members have all cleared history beyond the purge watermark.</summary>
+public readonly record struct ClearedHistoryRoom(RoomId RoomId, long MinClearedBeforeSeq, long PurgedBelowSeq);
+
+/// <summary>Counts returned by one tombstone batch.</summary>
+public readonly record struct TombstoneBatchResult(int MessagesTombstoned, int ObjectsQueued);
+
+/// <summary>
+/// Organization-isolated persistence port for the retention purge job. Every method runs in one organization session
+/// (forced RLS); only <see cref="ListOrganizationRetentionStateAsync"/> reads the global organization registry.
+/// </summary>
+public interface IRetentionStore
+{
+    /// <summary>Lists every organization with its legal-hold flag (global registry read: ids and the flag only).</summary>
+    Task<IReadOnlyList<OrganizationRetentionState>> ListOrganizationRetentionStateAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Tombstones up to <paramref name="limit"/> messages whose <c>expires_at</c> is at or before <paramref name="expiredBefore"/>,
+    /// deletes their mention rows and queues their now-unreferenced chat attachment objects for deletion at <paramref name="now"/>.
+    /// </summary>
+    Task<TombstoneBatchResult> TombstoneExpiredMessagesAsync(
+        OrganizationId organizationId,
+        DateTimeOffset expiredBefore,
+        DateTimeOffset now,
+        int limit,
+        CancellationToken ct = default);
+
+    /// <summary>Lists up to <paramref name="limit"/> rooms whose minimum member watermark is above the purge watermark.</summary>
+    Task<IReadOnlyList<ClearedHistoryRoom>> ListClearedHistoryRoomsAsync(OrganizationId organizationId, int limit, CancellationToken ct = default);
+
+    /// <summary>Tombstones up to <paramref name="limit"/> messages of a room with <c>seq</c> in (<paramref name="fromExclusive"/>, <paramref name="toInclusive"/>].</summary>
+    Task<TombstoneBatchResult> TombstoneClearedMessagesAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        long fromExclusive,
+        long toInclusive,
+        DateTimeOffset now,
+        int limit,
+        CancellationToken ct = default);
+
+    /// <summary>Raises the room purge watermark (never lowers it).</summary>
+    Task AdvanceRoomPurgeWatermarkAsync(OrganizationId organizationId, RoomId roomId, long newValue, CancellationToken ct = default);
+
+    /// <summary>Deletes up to <paramref name="limit"/> audit rows through the audited SECURITY DEFINER function; returns the number deleted.</summary>
+    Task<int> PurgeAuditLogAsync(
+        OrganizationId organizationId,
+        DateTimeOffset signInCutoff,
+        DateTimeOffset auditCutoff,
+        int limit,
+        CancellationToken ct = default);
+
+    /// <summary>Deletes up to <paramref name="limit"/> revoked or absolutely expired device sessions older than <paramref name="cutoff"/>.</summary>
+    Task<int> PurgeDeviceSessionsAsync(OrganizationId organizationId, DateTimeOffset cutoff, int limit, CancellationToken ct = default);
+}
+
+/// <summary>Resolves the retention policy that applies to one organization.</summary>
+public interface IRetentionPolicyProvider
+{
+    /// <summary>Gets the policy for <paramref name="organizationId"/>.</summary>
+    ValueTask<RetentionPolicy> GetAsync(OrganizationId organizationId, CancellationToken ct = default);
+}

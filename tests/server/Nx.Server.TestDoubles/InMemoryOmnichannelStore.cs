@@ -28,6 +28,7 @@ public sealed class InMemoryOmnichannelStore :
     IFacebookPageAccountStore,
     IConnectorCommandStore,
     IInboundEventStore,
+    IMessengerMediaEventStore,
     IInboundMessageStore,
     IConversationStore,
     IMessageStore,
@@ -402,6 +403,7 @@ public sealed class InMemoryOmnichannelStore :
                     ChannelAccountId = channelAccountId,
                     ProviderEventKey = providerEventKey,
                     PayloadJson = payloadJson,
+                    ReceivedAt = _time.GetUtcNow(),
                 },
                 null));
             return Task.FromResult(true);
@@ -416,13 +418,69 @@ public sealed class InMemoryOmnichannelStore :
             IReadOnlyList<InboundEventRecord> claimed =
             [
                 .. _inboundEvents
-                    .Where(e => e.ProcessedAt is null && e.Event.OrganizationId == organizationId)
+                    .Where(e => e.ProcessedAt is null && e.Event.OrganizationId == organizationId
+                        && !(AwaitsMessengerMedia(e.Event.PayloadJson) && e.Event.ReceivedAt > _time.GetUtcNow() - IMessengerMediaEventStore.MessengerMediaHold))
                     .Select(e => _accounts.TryGetValue((organizationId, e.Event.ChannelAccountId), out ChannelAccountRecord? account)
                         ? e.Event with { ChannelKind = account.Kind, AccountState = account.State }
                         : e.Event)
                     .Take(limit),
             ];
             return Task.FromResult(claimed);
+        }
+    }
+
+    // Mirrors the SQL "awaiting media" predicate: a Messenger v1 payload that still carries an attachment URL.
+    private static bool AwaitsMessengerMedia(string payloadJson)
+        => payloadJson.Contains("\"psid\"", StringComparison.Ordinal)
+            && payloadJson.Contains("\"v\":1", StringComparison.Ordinal)
+            && payloadJson.Contains("\"url\"", StringComparison.Ordinal);
+
+    public Task<IReadOnlyList<InboundEventRecord>> ClaimMessengerMediaEventsAsync(OrganizationId organizationId, Guid channelAccountId, int limit, CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            IReadOnlyList<InboundEventRecord> claimed =
+            [
+                .. _inboundEvents
+                    .Where(e => e.ProcessedAt is null
+                        && e.Event.OrganizationId == organizationId
+                        && e.Event.ChannelAccountId == channelAccountId
+                        && AwaitsMessengerMedia(e.Event.PayloadJson)
+                        && e.Event.ReceivedAt > _time.GetUtcNow() - IMessengerMediaEventStore.MessengerMediaHold)
+                    .Select(e => e.Event)
+                    .Take(limit),
+            ];
+            return Task.FromResult(claimed);
+        }
+    }
+
+    public Task<bool> CompleteMessengerMediaAsync(OrganizationId organizationId, Guid eventId, string rewrittenPayloadJson, string? errorCode, CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            for (int i = 0; i < _inboundEvents.Count; i++)
+            {
+                (InboundEventRecord record, DateTimeOffset? processedAt) = _inboundEvents[i];
+                if (record.OrganizationId == organizationId && record.Id == eventId && processedAt is null && AwaitsMessengerMedia(record.PayloadJson))
+                {
+                    _inboundEvents[i] = (record with { PayloadJson = rewrittenPayloadJson, Attempts = 0 }, null);
+                    return Task.FromResult(true);
+                }
+            }
+
+            return Task.FromResult(false);
+        }
+    }
+
+    public Task<bool> ReleaseMessengerMediaAsync(OrganizationId organizationId, Guid eventId, string errorCode, TimeSpan retryDelay, CancellationToken ct = default)
+    {
+        _ = ct;
+        ArgumentOutOfRangeException.ThrowIfLessThan(retryDelay, TimeSpan.Zero);
+        lock (_gate)
+        {
+            return Task.FromResult(_inboundEvents.Any(e => e.Event.OrganizationId == organizationId && e.Event.Id == eventId && e.ProcessedAt is null && AwaitsMessengerMedia(e.Event.PayloadJson)));
         }
     }
 

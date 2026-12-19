@@ -204,9 +204,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     /// <inheritdoc />
     public async Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, CancellationToken ct = default)
     {
-        if (_channelRoomStore.Contains(roomId))
+        if (_channelRoomStore.Contains(roomId) || this.Oversee.Contains(roomId))
         {
-            return await this.LoadOmnichannelMessagesAsync(roomId, ct).ConfigureAwait(false);
+            return await this.LoadRoutedMessagesAsync(roomId, ct).ConfigureAwait(false);
         }
 
         try
@@ -263,6 +263,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     /// <inheritdoc />
     public async Task<IReadOnlyList<ConversationMemberItem>> LoadMembersAsync(Guid roomId, CancellationToken ct = default)
     {
+        if (this.Oversee.Contains(roomId)) { return []; }
         try
         {
             (OpStatus status, IReadOnlyList<RoomMemberSnapshot> members) = await _socket

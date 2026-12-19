@@ -83,14 +83,16 @@ org offboarding ──▶ export (if contracted) ──▶ full purge of org row
 - Retention policy per org (TBD defaults: keep indefinitely unless the org sets N days;
   separate, shorter retention for `message_revision` and for attachments possible).
   Per-room override TBD. `room.legal_hold = true` suspends purge for that room.
-- Purge job: per org, batched (`DELETE ... WHERE ctid IN (SELECT ... LIMIT 5000)` or by
-  `(room_id, seq)` ranges), off-peak, separate DB role, bounded `statement_timeout`.
-  Purging messages: delete reactions, mentions, revisions, attachments (DB row + object),
-  then either delete the message row or keep a body-less stub — keep stubs for rooms
-  still active so seq/thread structure stays consistent (TBD: drop stubs older than
-  every member's cursor).
-- Clients drop purged ranges: `SyncRooms` returns `purged_below_seq` per room (TBD) and
-  the client deletes local data below it.
+- Purge job (shipped, `RetentionPurgeService` on a Host timer): per org, batched, bounded `statement_timeout`, skipped for
+  organizations under `organization.legal_hold` and rooms under `room.legal_hold`. Messages are **tombstoned, never deleted**:
+  `body` and `attachment_*` columns are cleared, `message_mention` rows are deleted, `id`, `seq`, `mod_seq` and reply links stay so
+  the stream keeps its sequence (`mod_seq` is not bumped). Disappearing messages are tombstoned 1 h after `expires_at`; history that
+  every member has cleared (`MIN(room_member.cleared_before_seq)`, rooms with `allow_new_member_history = false`) is tombstoned only
+  when `NX_RETENTION_PURGE_CLEARED_HISTORY=true`, tracked by the server-side watermark `room.purged_below_seq`. The watermark is
+  not returned by `SyncRooms` yet, so clients do not drop purged ranges from it. `mention_count` is not corrected.
+- Attachment objects of tombstoned messages go through a durable queue: `storage_object.status = 3 (PendingDelete)` with attempt
+  counters and exponential backoff (2^n minutes, capped at 6 h). The row is deleted only after `IStoredObjectInspector.DeleteAsync`
+  confirms the object is gone; objects still referenced by another message are not queued.
 - Member erasure request (Law 91/2025 data-subject rights): deactivate + anonymize
   profile (name → "Former member", email cleared); message content handling TBD with
   legal (org is controller of work communications). Log the request and outcome.

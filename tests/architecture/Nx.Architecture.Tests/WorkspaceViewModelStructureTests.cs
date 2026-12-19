@@ -40,6 +40,7 @@ public sealed partial class WorkspaceViewModelStructureTests
     [
         "MessageJumpCoordinator.cs",
         "QuickReplyLibraryViewModel.cs",
+        "OverseeViewModel.cs",
         "AddRoomMembersModalViewModel.cs",
         "WorkspacePreferences.cs",
         "MuteConversationModalViewModel.cs",

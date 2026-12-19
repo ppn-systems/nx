@@ -1,0 +1,52 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Contracts.Common;
+using Nx.UI.Core.Models;
+
+namespace Nx.UI.Showcase;
+
+public sealed partial class ShowcaseWorkspaceSession
+{
+    /// <inheritdoc />
+    public Task<(OpStatus Status, bool HasMore, IReadOnlyList<ConversationRoomItem> Rooms)> ListOverseeRoomsAsync(
+        Guid afterRoomId,
+        int limit = 50,
+        CancellationToken ct = default)
+    {
+        _ = ct;
+        IReadOnlyList<ConversationRoomItem> rooms = [.. _rooms.Values.Where(static r => r.IsOverseeReadOnly).Take(limit <= 0 ? 50 : limit)];
+        return Task.FromResult((OpStatus.Ok, false, rooms));
+    }
+
+    /// <inheritdoc />
+    public Task<(OpStatus Status, bool HasMore, IReadOnlyList<ChatMessageItem> Messages)> ReadOverseeRoomHistoryAsync(
+        Guid roomId,
+        long beforeRoomSeq,
+        int limit = 50,
+        CancellationToken ct = default)
+    {
+        _ = ct;
+        if (!_rooms.TryGetValue(roomId, out ConversationRoomItem? room) || !room.IsOverseeReadOnly)
+        {
+            return Task.FromResult((OpStatus.NotFound, false, (IReadOnlyList<ChatMessageItem>)[]));
+        }
+
+        IReadOnlyList<ChatMessageItem> messages = _messages.TryGetValue(roomId, out List<ChatMessageItem>? list)
+            ? [.. list.Where(m => beforeRoomSeq <= 0 || m.RoomSeq < beforeRoomSeq).OrderBy(static m => m.RoomSeq).TakeLast(limit <= 0 ? 50 : limit)]
+            : [];
+        return Task.FromResult((OpStatus.Ok, false, messages));
+    }
+
+    /// <summary>Grants or revokes the oversee permission on the showcase account.</summary>
+    public void SetOverseePermission(bool granted)
+        => this.Account = this.Account with
+        {
+            EffectivePermissions = granted ? new HashSet<string> { "compliance.oversee.read" } : new HashSet<string>(),
+        };
+}

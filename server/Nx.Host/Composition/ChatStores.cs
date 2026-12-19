@@ -43,4 +43,7 @@ internal sealed record ChatStores
 
     /// <summary>Gets the room invitation store.</summary>
     public required IRoomInvitationStore Invitations { get; init; }
+
+    /// <summary>Gets the audited read-only oversee store.</summary>
+    public required IRoomOverseeStore Oversee { get; init; }
 }
