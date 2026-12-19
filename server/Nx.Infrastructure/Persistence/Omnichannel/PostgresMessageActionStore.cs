@@ -18,9 +18,6 @@ namespace Nx.Infrastructure.Persistence.Omnichannel;
 /// </summary>
 public sealed class PostgresMessageActionStore : IMessageActionStore
 {
-    // Still named by tests/server/Nx.Application.Tests/SqlSmokeCatalog.cs (undeclared path); removal is tracked in https://github.com/ppn-systems/nx/issues/274.
-    internal const string MessageInConversationSql = "SELECT 1 FROM omni_message WHERE organization_id = $1 AND conversation_id = $2 AND id = $3";
-
     private readonly NpgsqlDataSource _dataSource;
 
     /// <summary>Initializes a new <see cref="PostgresMessageActionStore"/>.</summary>
