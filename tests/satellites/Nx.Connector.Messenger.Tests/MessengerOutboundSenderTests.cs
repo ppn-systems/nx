@@ -262,7 +262,6 @@ public sealed class MessengerOutboundSenderTests : IDisposable
     }
 
     [Theory]
-    [InlineData(OutboundJobKind.Recall)]
     [InlineData(OutboundJobKind.React)]
     public async Task NonSendKind_FailsKindNotSupported(OutboundJobKind kind)
     {

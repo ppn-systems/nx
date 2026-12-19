@@ -864,7 +864,7 @@ public sealed class InMemoryOmnichannelStore :
             bool allSent = _jobs.All(j => j.MessageId != job.MessageId || j.Kind != OutboundJobKind.Send || j.State == OutboundJobState.Sent);
             this.UpdateMessage(organizationId, job.MessageId, m => m with
             {
-                // The text part never overwrites the provider ids of the file that recall and reaction jobs target.
+                // The text part never overwrites the provider ids of the file that reaction jobs target.
                 ProviderMessageId = part == OutboundPart.Text ? m.ProviderMessageId : providerMessageId,
                 ProviderCliMessageId = part == OutboundPart.Text || providerCliMessageId.Length == 0 ? m.ProviderCliMessageId : providerCliMessageId,
                 DeliveryState = part == OutboundPart.Attachment || !allSent ? m.DeliveryState : DeliveryState.Sent,

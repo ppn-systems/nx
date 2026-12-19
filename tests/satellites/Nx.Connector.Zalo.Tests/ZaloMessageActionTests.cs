@@ -88,21 +88,6 @@ public sealed class ZaloMessageActionTests : IDisposable
         _ = _api.DidNotReceiveWithAnyArgs().SendQuoteAsync(default!, default!, default!, default!, default);
     }
 
-    [Fact]
-    public async Task RecallJob_IsFailedPermanently_WithoutCallingZalo()
-    {
-        // Agent recall was retired in prompt 186; a leftover recall job is failed, never sent to the provider.
-        OutboundJobRecord job = this.Queue(OutboundJobKind.Recall, Reaction.None);
-        _ = _actions.GetActionDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
-            .Returns(new ActionDispatch(job.Id, OutboundJobKind.Recall, job.MessageId, "thread-9", "msg-1", "cli-1", Reaction.None));
-
-        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
-
-        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "action_not_supported", null, Arg.Any<CancellationToken>());
-        _ = _api.DidNotReceiveWithAnyArgs().AddReactionAsync(default!, default!, default!, default!, default, default);
-        _ = _states.DidNotReceiveWithAnyArgs().SetReactionAsync(default, default, default, default, default);
-    }
-
     [Theory]
     [InlineData(Reaction.Like, ZaloReactionType.Like)]
     [InlineData(Reaction.Heart, ZaloReactionType.Heart)]

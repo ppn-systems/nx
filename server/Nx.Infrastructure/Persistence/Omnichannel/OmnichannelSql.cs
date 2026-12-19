@@ -559,7 +559,7 @@ internal static class OmnichannelSql
         SET state = {OutboundJobStatePending}, claimed_at = NULL, send_started_at = NULL, due_at = now(), last_error = 'lease_expired', updated_at = now()
         WHERE organization_id = $1 AND channel_account_id = $2 AND state = {OutboundJobStateSending} AND attempts < $5
           AND ((send_started_at IS NULL AND COALESCE(claimed_at, updated_at) <= now() - make_interval(secs => $3))
-            OR (send_started_at IS NOT NULL AND kind IN ({OutboundJobKindRecall}, {OutboundJobKindReact}) AND send_started_at <= now() - make_interval(secs => $4)))
+            OR (send_started_at IS NOT NULL AND kind = {OutboundJobKindReact} AND send_started_at <= now() - make_interval(secs => $4)))
         RETURNING id;
         """;
 
@@ -662,7 +662,7 @@ internal static class OmnichannelSql
           ON m.organization_id = j.organization_id AND m.id = j.message_id
         JOIN omni_conversation AS c
           ON c.organization_id = j.organization_id AND c.id = j.conversation_id
-        WHERE j.organization_id = $1 AND j.id = $2 AND j.kind IN ({OutboundJobKindRecall}, {OutboundJobKindReact})
+        WHERE j.organization_id = $1 AND j.id = $2 AND j.kind = {OutboundJobKindReact}
           AND m.direction <> {MessageDirectionInternalNote}
           AND m.provider_message_id IS NOT NULL AND m.provider_cli_message_id IS NOT NULL;
         """;
@@ -670,7 +670,7 @@ internal static class OmnichannelSql
     internal const string CompleteActionJob = $"""
         UPDATE omni_outbound_job
         SET state = {OutboundJobStateSent}, last_error = '', updated_at = now()
-        WHERE organization_id = $1 AND id = $2 AND kind IN ({OutboundJobKindRecall}, {OutboundJobKindReact})
+        WHERE organization_id = $1 AND id = $2 AND kind = {OutboundJobKindReact}
         RETURNING id;
         """;
 

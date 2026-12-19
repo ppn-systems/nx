@@ -51,7 +51,7 @@ public interface IOutboundJobStore
     Task ReleaseUnstartedOutboundJobsAsync(OrganizationId organizationId, IReadOnlyCollection<Guid> jobIds, CancellationToken ct = default);
 
     /// <summary>
-    /// Recovers stale sending jobs of one account. Never-started claims and idempotent recall/reaction jobs are requeued up to
+    /// Recovers stale sending jobs of one account. Never-started claims and idempotent reaction jobs are requeued up to
     /// <paramref name="maxAttempts"/>; a user-visible send that had started is failed as <c>send_outcome_unknown</c>
     /// (at-most-once across a crash) and its message is marked failed.
     /// </summary>

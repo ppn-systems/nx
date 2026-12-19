@@ -34,7 +34,7 @@ create index on omni_inbound_event (status, next_attempt_at) where status in (0,
 
 ## Outbound outbox (`Nx.Host` → satellites)
 
-- `Nx.Host` persists outbound send/recall/typing/connect-command jobs into the PostgreSQL outbox table + `NOTIFY omni_outbound, '<organization_id>'` in one transaction.
+- `Nx.Host` persists outbound send and reaction jobs and connect/seen commands into the PostgreSQL outbox table + `NOTIFY omni_outbound, '<organization_id>'` in one transaction.
 - `satellites/Nx.Connector.Zalo` and `satellites/Nx.Connector.Messenger` listen on `omni_outbound` + periodic sweep, claim rows (`FOR UPDATE SKIP LOCKED`), execute against the provider, and write status/provider ids back.
 
 ## The idempotent pipeline (single transaction per event)

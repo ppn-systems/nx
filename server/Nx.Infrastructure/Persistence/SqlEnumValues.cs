@@ -60,7 +60,6 @@ internal static class SqlEnumValues
     public const string RoutingModeLoadBalanced = "4";
 
     public const string OutboundJobKindSend = "1";
-    public const string OutboundJobKindRecall = "2";
     public const string OutboundJobKindReact = "3";
 
     public const string OutboundJobStatePending = "1";
