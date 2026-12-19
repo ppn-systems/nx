@@ -12,6 +12,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Chat;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Storage;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Chat;
 using Nx.Infrastructure.Storage;
@@ -115,7 +116,7 @@ public sealed class MessageMutationStoreIntegrationTests : IAsyncLifetime
         Assert.True(mentionAfter >= 0);
 
         // The recalled attachment object is retired so download authorization (Committed only) denies it; the purge is left to a later sweep.
-        Assert.Equal(3, await _db.AdminScalarAsync<int>("SELECT status FROM storage_object WHERE id = $1", objectId).ConfigureAwait(true));
+        Assert.Equal((int)StorageObjectStatus.Recalled, await _db.AdminScalarAsync<int>("SELECT status FROM storage_object WHERE id = $1", objectId).ConfigureAwait(true));
     }
 
     [Fact]

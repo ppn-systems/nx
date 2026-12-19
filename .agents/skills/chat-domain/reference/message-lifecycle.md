@@ -42,7 +42,7 @@ Rules for everything that happens to a message after send, plus per-member state
   message of a non-Direct room at any time; that path writes an audit row
   (`ChatMessageRemovedByModerator`, ids and `moderator_remove` only, never message text).
 - Effect, in one transaction: `body = NULL`, `recalled_at/by`, clear pin, unbind the
-  attachment and retire its `storage_object` (`status = Recalled`, so downloads are denied;
+  attachment and retire its `storage_object` (`status = Recalled` = 4, so downloads are denied;
   the physical purge is a separate sweep), delete mention rows and pending notifications,
   decrement mention counters. No `message_revision` in v1: the body is erased, not retained.
   The row stays as a tombstone so the seq stream and quote-reply references stay intact.

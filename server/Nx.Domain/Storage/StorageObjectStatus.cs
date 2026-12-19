@@ -15,5 +15,5 @@ public enum StorageObjectStatus : short
     Committed = 2,
 
     /// <summary>The attachment's message was recalled: the object is never downloadable again and awaits purge by a later sweep.</summary>
-    Recalled = 3,
+    Recalled = 4,
 }
