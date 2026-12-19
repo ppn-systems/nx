@@ -30,39 +30,76 @@ public sealed class InMemoryFilePickerService : IFilePickerService
     /// <summary>Recorded file names revealed via <see cref="SaveToDownloadsAndRevealAsync"/>.</summary>
     public List<string> RevealedFiles { get; } = [];
 
-    /// <inheritdoc />
-    public Task<PickedMediaFile?> PickImageAsync(CancellationToken ct = default)
+    /// <summary>Number of <see cref="PickImageAsync"/> calls.</summary>
+    public int PickImageCalls { get; private set; }
+
+    /// <summary>Number of <see cref="PickImagesAsync"/> calls.</summary>
+    public int PickImagesCalls { get; private set; }
+
+    /// <summary>Number of <see cref="PickAttachmentFileAsync"/> calls.</summary>
+    public int PickAttachmentFileCalls { get; private set; }
+
+    /// <summary>Number of <see cref="PickAttachmentFilesAsync"/> calls.</summary>
+    public int PickAttachmentFilesCalls { get; private set; }
+
+    /// <summary>Number of <see cref="PickFolderAsZipAsync"/> calls.</summary>
+    public int PickFolderCalls { get; private set; }
+
+    /// <summary>When set, every pick awaits this source before returning.</summary>
+    public TaskCompletionSource? Gate { get; set; }
+
+    private async Task AwaitGateAsync()
     {
-        _ = ct;
-        return Task.FromResult(this.NextImages.Count > 0 ? this.NextImages[0] : null);
+        TaskCompletionSource? gate = this.Gate;
+        if (gate is not null)
+        {
+            await gate.Task.ConfigureAwait(true);
+        }
     }
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<PickedMediaFile>> PickImagesAsync(CancellationToken ct = default)
+    public async Task<PickedMediaFile?> PickImageAsync(CancellationToken ct = default)
     {
         _ = ct;
-        return Task.FromResult<IReadOnlyList<PickedMediaFile>>([.. this.NextImages]);
+        this.PickImageCalls++;
+        await this.AwaitGateAsync().ConfigureAwait(true);
+        return this.NextImages.Count > 0 ? this.NextImages[0] : null;
     }
 
     /// <inheritdoc />
-    public Task<PickedMediaFile?> PickAttachmentFileAsync(CancellationToken ct = default)
+    public async Task<IReadOnlyList<PickedMediaFile>> PickImagesAsync(CancellationToken ct = default)
     {
         _ = ct;
-        return Task.FromResult(this.NextFiles.Count > 0 ? this.NextFiles[0] : null);
+        this.PickImagesCalls++;
+        await this.AwaitGateAsync().ConfigureAwait(true);
+        return [.. this.NextImages];
     }
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<PickedMediaFile>> PickAttachmentFilesAsync(CancellationToken ct = default)
+    public async Task<PickedMediaFile?> PickAttachmentFileAsync(CancellationToken ct = default)
     {
         _ = ct;
-        return Task.FromResult<IReadOnlyList<PickedMediaFile>>([.. this.NextFiles]);
+        this.PickAttachmentFileCalls++;
+        await this.AwaitGateAsync().ConfigureAwait(true);
+        return this.NextFiles.Count > 0 ? this.NextFiles[0] : null;
     }
 
     /// <inheritdoc />
-    public Task<PickedMediaFile?> PickFolderAsZipAsync(CancellationToken ct = default)
+    public async Task<IReadOnlyList<PickedMediaFile>> PickAttachmentFilesAsync(CancellationToken ct = default)
     {
         _ = ct;
-        return Task.FromResult(this.NextFolderZip);
+        this.PickAttachmentFilesCalls++;
+        await this.AwaitGateAsync().ConfigureAwait(true);
+        return [.. this.NextFiles];
+    }
+
+    /// <inheritdoc />
+    public async Task<PickedMediaFile?> PickFolderAsZipAsync(CancellationToken ct = default)
+    {
+        _ = ct;
+        this.PickFolderCalls++;
+        await this.AwaitGateAsync().ConfigureAwait(true);
+        return this.NextFolderZip;
     }
 
     /// <inheritdoc />
