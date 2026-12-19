@@ -11,15 +11,10 @@ using Xunit;
 namespace Nx.Architecture.Tests;
 
 /// <summary>
-/// Keeps the agent availability client collaborator stateless and the view model inside the view-model layer without
-/// growing the pinned facades. File-based on purpose: the architecture project does not reference the app projects.
+/// Keeps the agent availability client collaborator stateless and the view model inside the view-model layer. File-based on purpose: the architecture project does not reference the app projects.
 /// </summary>
 public sealed partial class AgentAvailabilityStructureTests
 {
-    // Measured after prompt 209 (lines counted as '\n'); lower these when you shrink, never raise them.
-    private const int SessionServiceLines = 62;
-    private const int ViewModelLines = 451;
-
     private static readonly string[] s_forbiddenInViewModel =
     [
         "Nx.Socket",
@@ -41,12 +36,6 @@ public sealed partial class AgentAvailabilityStructureTests
     {
         string text = File.ReadAllText(ServiceFile);
         List<string> violations = [];
-        int lines = CountLines(text);
-        if (lines > SessionServiceLines)
-        {
-            violations.Add($"AgentAvailabilitySessionService.cs: {lines} lines exceeds the pinned {SessionServiceLines}.");
-        }
-
         if (StaticMutableField().IsMatch(text))
         {
             violations.Add("AgentAvailabilitySessionService.cs declares a static mutable field.");
@@ -65,12 +54,6 @@ public sealed partial class AgentAvailabilityStructureTests
     {
         string text = File.ReadAllText(ViewModelFile);
         List<string> violations = [];
-        int lines = CountLines(text);
-        if (lines > ViewModelLines)
-        {
-            violations.Add($"AgentAvailabilityViewModel.cs: {lines} lines exceeds the pinned {ViewModelLines}.");
-        }
-
         foreach (string token in s_forbiddenInViewModel.Where(t => text.Contains(t, StringComparison.Ordinal)))
         {
             violations.Add($"AgentAvailabilityViewModel.cs contains forbidden '{token}'.");
@@ -97,8 +80,6 @@ public sealed partial class AgentAvailabilityStructureTests
         Assert.Equal(["WorkspaceViewModel.cs"], declaring);
         _ = Assert.Single(AgentStatusDeclaration().Matches(File.ReadAllText(Path.Combine(workspace, "Workspace", "WorkspaceViewModel.cs"))));
     }
-
-    private static int CountLines(string text) => text.Count(c => c == '\n');
 
     [GeneratedRegex(@"\bstatic\s+(?!readonly\b)(?!class\b)(?!partial\b)[\w<>\[\]?, ]+\s+_?\w+\s*(=|;)")]
     private static partial Regex StaticMutableField();

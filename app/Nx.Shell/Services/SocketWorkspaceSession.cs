@@ -126,7 +126,11 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     /// <inheritdoc />
     public IAgentAvailabilityClient AgentAvailabilityClient { get; }
 
-    ServerAccountDescriptor IWorkspaceSessionState.Account { get => this.Account; set => this.Account = value; }
+    ServerAccountDescriptor IWorkspaceSessionState.Account
+    {
+        get => this.Account;
+        set => this.Account = value;
+    }
 
     OmnichannelPermissionSet IWorkspaceSessionState.OmnichannelPermissions => this.OmnichannelPermissions;
 
