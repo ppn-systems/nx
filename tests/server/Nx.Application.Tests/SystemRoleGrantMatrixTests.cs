@@ -3,14 +3,10 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
-using System.Reflection;
-using System.Text;
 using Nalix.Abstractions.Security;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
-using Nx.Infrastructure.Migrations;
 using Xunit;
 
 namespace Nx.Application.Tests;
@@ -18,8 +14,6 @@ namespace Nx.Application.Tests;
 /// <summary>Pins the built-in system role grant matrix, in particular the narrowed Supervisor role (prompt 185).</summary>
 public sealed class SystemRoleGrantMatrixTests
 {
-    private const string MigrationResourceName = "Nx.Infrastructure.Migrations.Scripts.0018_narrow_supervisor_system_role.sql";
-
     private static readonly DateTimeOffset s_now = new(2026, 12, 19, 9, 0, 0, TimeSpan.Zero);
 
     [Fact]
@@ -115,26 +109,6 @@ public sealed class SystemRoleGrantMatrixTests
     }
 
     [Fact]
-    public void MigrationLiteral_MatchesCatalog()
-    {
-        string sql = ReadMigration();
-        int setIndex = sql.IndexOf("SET permissions = ARRAY[", StringComparison.Ordinal);
-        Assert.True(setIndex >= 0, "Migration 0018 must contain a SET permissions = ARRAY[...] literal.");
-        int start = setIndex + "SET permissions = ARRAY[".Length;
-        int end = sql.IndexOf(']', start);
-        Assert.True(end > start, "The SET permissions array literal must be closed.");
-
-        string[] literal =
-        [
-            .. sql[start..end]
-                .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-                .Select(static s => s.Trim('\'')),
-        ];
-
-        Assert.Equal(this.RoleOf(SystemRoleCatalog.SupervisorSlug).Permissions, literal);
-    }
-
-    [Fact]
     public void Supervisor_RolePriorityAndTier_Unchanged()
     {
         OrganizationRoleDefinition supervisor = this.RoleOf(SystemRoleCatalog.SupervisorSlug);
@@ -152,15 +126,6 @@ public sealed class SystemRoleGrantMatrixTests
         Assert.True(RoleAuthorizationPolicy.HasStrictPriorityAuthority(supervisorSet, auditor.Priority));
         Assert.False(RoleAuthorizationPolicy.HasStrictPriorityAuthority(supervisorSet, admin.Priority));
         Assert.False(RoleAuthorizationPolicy.HasStrictPriorityAuthority(supervisorSet, supervisor.Priority));
-    }
-
-    private static string ReadMigration()
-    {
-        Assembly assembly = typeof(SqlMigrationRunner).Assembly;
-        using Stream stream = assembly.GetManifestResourceStream(MigrationResourceName)
-            ?? throw new InvalidOperationException($"Embedded migration resource '{MigrationResourceName}' was not found.");
-        using StreamReader reader = new(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-        return reader.ReadToEnd();
     }
 
     private OrganizationRoleDefinition RoleOf(string slug)

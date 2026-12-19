@@ -53,7 +53,15 @@ public sealed class PostgresOrganizationRoleStore : IOrganizationRoleStore
                 _ = cmd.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Text, IdentityDataReaderMapper.ToStringArray(role.Permissions));
                 _ = cmd.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Text, IdentityDataReaderMapper.ToStringArray(role.Inherits));
                 _ = cmd.Parameters.AddWithValue(role.CreatedAt);
-                _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                object? grantsChanged = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
+                if (grantsChanged is true)
+                {
+                    // Stored system-role grants were stale and have just been synced to the catalog: invalidate holders' permission epoch.
+                    using NpgsqlCommand bump = new(IdentitySql.BumpEpochForRoleHolders, db.Connection, db.Transaction);
+                    _ = bump.Parameters.AddWithValue(organizationId.Value);
+                    _ = bump.Parameters.AddWithValue(role.Id.Value);
+                    _ = await bump.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                }
             }
 
             await db.CommitAsync(ct).ConfigureAwait(false);
