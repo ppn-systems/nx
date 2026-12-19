@@ -61,7 +61,7 @@ public sealed class OmnichannelSendGuardViewModelTests
 
             await vm.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            _ = await session.Received(1).SendMessageAsync(ChannelVmFixture.Room, Arg.Any<Guid>(), "ghi chú", Arg.Any<QuoteReplyPreview?>(), true, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await session.Received(1).SendMessageAsync(ChannelVmFixture.Room, Arg.Any<Guid>(), "ghi chú", Arg.Any<QuoteReplyPreview?>(), true, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -194,7 +194,7 @@ public sealed class OmnichannelSendGuardViewModelTests
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));
         _ = session.LoadChannelAccountNoticesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChannelAccountNoticeItem>>([]));
-        _ = session.SendMessageAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+        _ = session.SendMessageAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(call => Task.FromResult(new ChatMessageItem
             {
                 MessageId = Guid.NewGuid(),

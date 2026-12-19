@@ -179,9 +179,9 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
         QuoteReplyPreview? quoteReply,
         bool isInternalNote,
         IReadOnlyList<Guid> mentionIds,
+        bool mentionAll = false,
         CancellationToken ct = default)
     {
-        _ = mentionIds;
         _ = ct;
 
         if (!_rooms.TryGetValue(roomId, out ConversationRoomItem? room))
@@ -220,7 +220,7 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
             attachment: null,
             previewText: body);
 
-        return Task.FromResult(msg);
+        return Task.FromResult(msg with { MentionedMemberIds = [.. mentionIds], MentionAll = mentionAll });
     }
 
     private ChatMessageItem AppendOutgoingMessage(

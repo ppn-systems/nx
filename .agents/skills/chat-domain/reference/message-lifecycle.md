@@ -88,29 +88,52 @@ Rules for everything that happens to a message after send, plus per-member state
 
 ## Mentions and notifications
 
-- Mentions arrive structured (`mentions[]` member ids, `mention_all` flag) with tokens in
-  the body; server validates: ids are active members of the org; in private channels and
-  DMs only room members are notified (non-members are not added — client may offer
-  "invite?"). `@all` only in channels, only if room policy allows it for the sender's role.
+- Mentions travel structured: `SendMessage.MentionIds[]` (member ids) plus a `MentionAll` flag.
+  The server never parses the body for `@Name` text and does not check that a token exists in it
+  (D3); the client sends only ids whose `@DisplayName` token is still in the final text, at most
+  50 (`ChatDomainPolicy.MaxMentionsPerMessage`, above that the server answers `Invalid`).
+- Validation on send, all scoped by `organization_id` (fail closed):
+  - an unknown or other-organization id fails the whole send with `Invalid` and writes nothing;
+  - a disabled member is dropped and the send succeeds;
+  - an org member who is not a member of this room is skipped by the store: no `message_mention`
+    row, no outbox row, no badge, and the id is absent from the echoed `MessageWire.MentionIds`
+    (D4, silent drop; a leave race must not fail a send);
+  - the sender is never mentioned or notified (a self id is dropped);
+  - duplicate ids apply once.
+- `@all` (D2): only in channels (DM => `Invalid`). `RoomAuthorizer.CanMentionAll` needs the
+  `chat.mention.all` permission; at `ChatDomainPolicy.LargeChannelMemberThreshold` (500) members
+  or more, only a room Moderator/Owner, or an org Admin/Owner who is a room member, may use it
+  (else `Forbidden`). The client does not duplicate the threshold or the permission list.
 - `@all` is stored once on the message (`mention_all`), never fanned into per-member
-  rows; per-member "all mentions" badge is computed (capped) from `seq > last_read_seq`.
-- Effective notification per recipient (sender never notified):
+  `message_mention` rows and never bumps `room_member.mention_count`; the per-member `@all`
+  badge is computed (capped at 100) in `SyncRooms` from `seq > last_read_seq`.
+- Client badge (D5): `ConversationRoomItem.MentionCount` = direct `mention_count` +
+  capped `@all` count, one merged badge (`99+` cap). A live message that mentions the caller
+  (`MentionsMe`, `RoomSeq > LastSeq`, room not active at the bottom) increments it locally, also
+  in a muted room; `RoomListChangedEvent`/`SyncRooms` remain the only source of the server value.
+  A delta replay of history (`RoomSeq <= LastSeq`) never double counts.
+- Edits do not re-parse mentions in v1: an edited message keeps its original structured mentions
+  and the timeline highlights only tokens that still appear in the edited text.
+- Effective notification per recipient (sender never notified), `NotificationPolicy.EvaluateReason`:
 
 | Event | `notify_level=all` | `mentions` | `none` | muted room |
 | :--- | :--- | :--- | :--- | :--- |
 | DM message | push | push | — | badge only |
 | Channel message | push | badge only | — | badge only |
-| `@user` | push | push | push (TBD) | badge + mention count, no push |
+| `@user` | push | push | push | badge + mention count, no push |
 | `@all` | push | push | — | badge only |
-| Quote-reply to your message | push | push | badge only (TBD) | badge only |
+| Quote-reply to your message | push | push | badge only | badge only |
 
 - Defaults: `Default` (stored as `0`) resolves to `all` for DM and private channels and to `mentions` for public
   channels; a member changes it per room with `SetRoomNotifyLevel` (`0x2090`).
 - Push only when the member has no foreground-active connection (presence ≠ active) or
   per device policy; desktop shows OS notification from the live connection instead.
-- Payload: `{organization_id, room_id, seq, reason}` + badge count. Never text, sender-authored
-  names, file names. Client fetches and renders locally (notification service extension
-  on iOS / data message on Android) — details in the push skill.
+- Payload (D6): `{v, kind, org, room, seq, reason}` only, ids and a numeric reason with fixed
+  localized title/body per reason. Never message text, sender or member names, room names, file
+  names. Client fetches and renders locally.
+- Known follow-ups, not built: client-visible `NotifyLevel` (D9), mention re-parse on edit,
+  per-room `@all` policy, `mention_count` correction on recall or retention purge, a
+  "mentioned me" filter/inbox.
 
 ## Read receipts and unread
 

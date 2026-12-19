@@ -296,7 +296,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         string body,
         QuoteReplyPreview? quoteReply,
         bool isInternalNote,
-        IReadOnlyList<Guid> mentionIds,
+        IReadOnlyList<Guid> mentionIds, bool mentionAll = false,
         CancellationToken ct = default)
     {
         if (_channelRoomStore.Contains(roomId))
@@ -318,7 +318,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
             body,
             quoteReply?.TargetMessageId,
             mentions,
-            mentionAll: false,
+            mentionAll: mentionAll,
             ct: ct).ConfigureAwait(false);
 
         ChatMessageItem sent = new()
@@ -329,9 +329,10 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
             ClientMessageId = clientMessageId,
             SenderId = this.Account.MemberId,
             SenderName = this.Account.DisplayName,
-            SenderColorIndex = 0,
             IsMine = true,
             Body = body,
+            MentionedMemberIds = mentions,
+            MentionAll = mentionAll,
             QuoteReply = quoteReply,
             DeliveryState = outcome.IsOk ? MessageDeliveryState.Sent : MessageDeliveryState.Failed,
             CreatedAtUtc = outcome.CreatedAtUnixMs > 0
