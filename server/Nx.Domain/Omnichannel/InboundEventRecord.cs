@@ -36,4 +36,10 @@ public sealed record InboundEventRecord
     /// only for hand-built records.
     /// </summary>
     public ChannelKind ChannelKind { get; init; } = ChannelKind.ZaloPersonal;
+
+    /// <summary>
+    /// State of the channel account the event belongs to. The claim sets it from the channel account row; the default exists
+    /// only for hand-built records.
+    /// </summary>
+    public ChannelAccountState AccountState { get; init; } = ChannelAccountState.Active;
 }

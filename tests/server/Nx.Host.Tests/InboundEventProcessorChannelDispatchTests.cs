@@ -173,6 +173,58 @@ public sealed class InboundEventProcessorChannelDispatchTests
         await this._events.Received(1).DeadLetterInboundEventAsync(this._org, inbound.Id, "retry_exhausted:InvalidOperationException", Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
+    [Fact]
+    public async Task Process_MessengerDisabledAccount_DropsWithoutApplyDeadLetterOrRetry()
+    {
+        InboundEventRecord inbound = Record(MessengerPayload(), ChannelKind.FacebookPage) with { AccountState = ChannelAccountState.Disabled };
+
+        InboundEventOutcome outcome = await this.Processor().ProcessAsync(this._org, inbound, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(InboundEventOutcome.Dropped, outcome);
+        await this._events.Received(1).MarkInboundEventProcessedAsync(this._org, inbound.Id, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        Assert.Empty(this._inboundMessages.ReceivedCalls());
+        Assert.Empty(this._fanOut.ReceivedCalls());
+        await this._events.DidNotReceive().DeadLetterInboundEventAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        await this._events.DidNotReceive().ReleaseInboundEventAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Process_MessengerDisabledAccountMalformedPayload_DropsInsteadOfDeadLettering()
+    {
+        InboundEventRecord inbound = Record("{not json", ChannelKind.FacebookPage) with { AccountState = ChannelAccountState.Disabled };
+
+        InboundEventOutcome outcome = await this.Processor().ProcessAsync(this._org, inbound, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(InboundEventOutcome.Dropped, outcome);
+        await this._events.DidNotReceive().DeadLetterInboundEventAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Process_MessengerDisabledAccount_LogsOnlyEventIdAndChannelAccountId()
+    {
+        InboundEventRecord inbound = Record(MessengerPayload(), ChannelKind.FacebookPage) with { AccountState = ChannelAccountState.Disabled };
+
+        _ = await this.Processor().ProcessAsync(this._org, inbound, CancellationToken.None).ConfigureAwait(true);
+
+        LogEntry entry = Assert.Single(this._logger.Entries);
+        Assert.Contains(inbound.Id.ToString(), entry.Message, StringComparison.Ordinal);
+        Assert.Contains(inbound.ChannelAccountId.ToString(), entry.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(Psid, entry.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(Mid, entry.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(Text, entry.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Process_MessengerNeedsReloginAccount_StillApplies()
+    {
+        _ = this._inboundMessages.ApplyInboundMessageAsync(this._org, Arg.Any<InboundMessageInput>(), Arg.Any<CancellationToken>()).Returns(Applied(true));
+        InboundEventRecord inbound = Record(MessengerPayload(), ChannelKind.FacebookPage) with { AccountState = ChannelAccountState.NeedsRelogin };
+
+        InboundEventOutcome outcome = await this.Processor().ProcessAsync(this._org, inbound, CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(InboundEventOutcome.Created, outcome);
+    }
+
     private static ApplyInboundResult Applied(bool created) => new(created, Guid.CreateVersion7(), 3, Guid.CreateVersion7());
 
     private static MessengerInboundPayload Payload()

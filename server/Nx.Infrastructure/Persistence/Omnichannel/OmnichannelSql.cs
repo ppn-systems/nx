@@ -150,7 +150,8 @@ internal static class OmnichannelSql
               LIMIT $2
               FOR UPDATE SKIP LOCKED)
         RETURNING e.organization_id, e.id, e.channel_account_id, e.provider_event_key, e.payload::text, e.received_at, e.attempts,
-            (SELECT a.channel_kind FROM omni_channel_account AS a WHERE a.organization_id = e.organization_id AND a.id = e.channel_account_id) AS channel_kind;
+            (SELECT a.channel_kind FROM omni_channel_account AS a WHERE a.organization_id = e.organization_id AND a.id = e.channel_account_id) AS channel_kind,
+            (SELECT a.state FROM omni_channel_account AS a WHERE a.organization_id = e.organization_id AND a.id = e.channel_account_id) AS channel_account_state;
         """;
 
     internal const string MarkInboundEventProcessed = """

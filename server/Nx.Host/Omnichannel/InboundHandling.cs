@@ -23,11 +23,17 @@ internal readonly record struct InboundHandling
     /// <summary>Gets a value indicating whether the event was an action rather than a message.</summary>
     public bool IsAction { get; private init; }
 
+    /// <summary>Gets a value indicating whether the event is intentionally discarded.</summary>
+    public bool IsDropped { get; private init; }
+
     /// <summary>A message was applied to the inbox.</summary>
     public static InboundHandling Applied(ApplyInboundResult result) => new() { Result = result };
 
     /// <summary>A recall or reaction was applied.</summary>
     public static InboundHandling ActionApplied(bool changed) => new() { ActionChanged = changed, IsAction = true };
+
+    /// <summary>The event is intentionally discarded and must be marked processed without dead-letter, retry or fan-out.</summary>
+    public static InboundHandling Dropped() => new() { IsDropped = true };
 
     /// <summary>The event can never succeed and must be dead-lettered with <paramref name="code"/>.</summary>
     public static InboundHandling DeadLetter(string code) => new() { DeadLetterCode = code };
