@@ -95,6 +95,7 @@ public sealed class PostgresMessageMutationStore : IMessageMutationStore
                 return new MessageMutationResult(MessageMutationStatus.NotFound, null);
             }
 
+            updated = await ReactionAggregateReader.AttachNeutralAsync(session, organizationId, updated, ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
             return new MessageMutationResult(MessageMutationStatus.Updated, updated);
         }
@@ -194,6 +195,14 @@ public sealed class PostgresMessageMutationStore : IMessageMutationStore
                 _ = retire.Parameters.AddWithValue(attachmentObjectId);
                 _ = retire.Parameters.AddWithValue(nowUtc);
                 _ = await retire.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            using (NpgsqlCommand delReactions = new(ChatSql.DeleteReactionsForRecalledMessage, session.Connection, session.Transaction))
+            {
+                _ = delReactions.Parameters.AddWithValue(organizationId.Value);
+                _ = delReactions.Parameters.AddWithValue(roomId.Value);
+                _ = delReactions.Parameters.AddWithValue(messageId.Value);
+                _ = await delReactions.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
             List<Guid> mentioned = [];

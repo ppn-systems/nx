@@ -116,6 +116,12 @@ column | message_mention.member_id uuid notnull=true gen= ident= default= collat
 column | message_mention.organization_id uuid notnull=true gen= ident= default= collation=-
 column | message_mention.room_id uuid notnull=true gen= ident= default= collation=-
 column | message_mention.seq bigint notnull=true gen= ident= default= collation=-
+column | message_reaction.created_at timestamp with time zone notnull=true gen= ident= default= collation=-
+column | message_reaction.emoji text notnull=true gen= ident= default= collation="default"
+column | message_reaction.member_id uuid notnull=true gen= ident= default= collation=-
+column | message_reaction.message_id uuid notnull=true gen= ident= default= collation=-
+column | message_reaction.organization_id uuid notnull=true gen= ident= default= collation=-
+column | message_reaction.room_id uuid notnull=true gen= ident= default= collation=-
 column | notification_outbox.attempts smallint notnull=true gen= ident= default=0 collation=-
 column | notification_outbox.claimed_at timestamp with time zone notnull=false gen= ident= default= collation=-
 column | notification_outbox.due_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
@@ -491,6 +497,10 @@ constraint | message message_pkey PRIMARY KEY (organization_id, id) deferrable=f
 constraint | message_mention message_mention_organization_id_member_id_fkey FOREIGN KEY (organization_id, member_id) REFERENCES member(organization_id, id) deferrable=false validated=true
 constraint | message_mention message_mention_organization_id_room_id_seq_fkey FOREIGN KEY (organization_id, room_id, seq) REFERENCES message(organization_id, room_id, seq) ON DELETE CASCADE deferrable=false validated=true
 constraint | message_mention message_mention_pkey PRIMARY KEY (organization_id, room_id, seq, member_id) deferrable=false validated=true
+constraint | message_reaction message_reaction_emoji_check CHECK (((char_length(emoji) >= 1) AND (char_length(emoji) <= 16))) deferrable=false validated=true
+constraint | message_reaction message_reaction_organization_id_member_id_fkey FOREIGN KEY (organization_id, member_id) REFERENCES member(organization_id, id) deferrable=false validated=true
+constraint | message_reaction message_reaction_organization_id_room_id_message_id_fkey FOREIGN KEY (organization_id, room_id, message_id) REFERENCES message(organization_id, room_id, id) ON DELETE CASCADE deferrable=false validated=true
+constraint | message_reaction message_reaction_pkey PRIMARY KEY (organization_id, message_id, member_id) deferrable=false validated=true
 constraint | notification_outbox notification_outbox_organization_id_member_id_fkey FOREIGN KEY (organization_id, member_id) REFERENCES member(organization_id, id) deferrable=false validated=true
 constraint | notification_outbox notification_outbox_organization_id_room_id_fkey FOREIGN KEY (organization_id, room_id) REFERENCES room(organization_id, id) deferrable=false validated=true
 constraint | notification_outbox notification_outbox_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true
@@ -787,6 +797,18 @@ grant-table | message_mention nx_app DELETE grantable=false
 grant-table | message_mention nx_app INSERT grantable=false
 grant-table | message_mention nx_app SELECT grantable=false
 grant-table | message_mention nx_app UPDATE grantable=false
+grant-table | message_reaction <owner> DELETE grantable=false
+grant-table | message_reaction <owner> INSERT grantable=false
+grant-table | message_reaction <owner> MAINTAIN grantable=false
+grant-table | message_reaction <owner> REFERENCES grantable=false
+grant-table | message_reaction <owner> SELECT grantable=false
+grant-table | message_reaction <owner> TRIGGER grantable=false
+grant-table | message_reaction <owner> TRUNCATE grantable=false
+grant-table | message_reaction <owner> UPDATE grantable=false
+grant-table | message_reaction nx_app DELETE grantable=false
+grant-table | message_reaction nx_app INSERT grantable=false
+grant-table | message_reaction nx_app SELECT grantable=false
+grant-table | message_reaction nx_app UPDATE grantable=false
 grant-table | notification_outbox <owner> DELETE grantable=false
 grant-table | notification_outbox <owner> INSERT grantable=false
 grant-table | notification_outbox <owner> MAINTAIN grantable=false
@@ -1163,6 +1185,8 @@ index | CREATE INDEX ix_message_created ON public.message USING btree (organizat
 index | CREATE INDEX ix_message_expires ON public.message USING btree (organization_id, room_id, expires_at) WHERE (expires_at IS NOT NULL)
 index | CREATE INDEX ix_message_fts ON public.message USING gin (search_tsv)
 index | CREATE INDEX ix_message_pinned ON public.message USING btree (organization_id, room_id, seq) WHERE (pinned_at IS NOT NULL)
+index | CREATE INDEX ix_message_reaction_member ON public.message_reaction USING btree (organization_id, member_id)
+index | CREATE INDEX ix_message_reaction_room ON public.message_reaction USING btree (organization_id, room_id, message_id)
 index | CREATE INDEX ix_message_reply_to ON public.message USING btree (organization_id, room_id, reply_to_message_id) WHERE (reply_to_message_id IS NOT NULL)
 index | CREATE INDEX ix_message_sync ON public.message USING btree (organization_id, room_id, mod_seq)
 index | CREATE INDEX ix_message_unpurged_expired ON public.message USING btree (organization_id, expires_at) WHERE ((expires_at IS NOT NULL) AND ((body IS NOT NULL) OR (attachment_object_id IS NOT NULL)))
@@ -1217,6 +1241,7 @@ index | CREATE UNIQUE INDEX message_mention_pkey ON public.message_mention USING
 index | CREATE UNIQUE INDEX message_organization_id_room_id_id_key ON public.message USING btree (organization_id, room_id, id)
 index | CREATE UNIQUE INDEX message_organization_id_room_id_seq_key ON public.message USING btree (organization_id, room_id, seq)
 index | CREATE UNIQUE INDEX message_pkey ON public.message USING btree (organization_id, id)
+index | CREATE UNIQUE INDEX message_reaction_pkey ON public.message_reaction USING btree (organization_id, message_id, member_id)
 index | CREATE UNIQUE INDEX notification_outbox_pkey ON public.notification_outbox USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX omni_agent_status_pkey ON public.omni_agent_status USING btree (organization_id, member_id)
 index | CREATE UNIQUE INDEX omni_channel_account_pkey ON public.omni_channel_account USING btree (organization_id, id)
@@ -1283,6 +1308,7 @@ policy | member_privacy_ack nx_member_privacy_ack_org_isolation permissive=PERMI
 policy | member_role nx_member_role_org_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | message nx_message_org_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | message_mention nx_message_mention_org_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
+policy | message_reaction nx_message_reaction_org_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (NULLIF(current_setting('nx.organization_id'::text, true), ''::text))::uuid) check=(organization_id = (NULLIF(current_setting('nx.organization_id'::text, true), ''::text))::uuid)
 policy | notification_outbox nx_notification_outbox_org_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | omni_agent_status nx_omni_agent_status_org_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | omni_channel_account nx_omni_channel_account_org_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
@@ -1324,6 +1350,7 @@ table | member_privacy_ack kind=r rls=true force=true opts= owner=<owner>
 table | member_role kind=r rls=true force=true opts= owner=<owner>
 table | message kind=r rls=true force=true opts= owner=<owner>
 table | message_mention kind=r rls=true force=true opts= owner=<owner>
+table | message_reaction kind=r rls=true force=true opts= owner=<owner>
 table | notification_outbox kind=r rls=true force=true opts= owner=<owner>
 table | omni_agent_status kind=r rls=true force=true opts= owner=<owner>
 table | omni_channel_account kind=r rls=true force=true opts= owner=<owner>

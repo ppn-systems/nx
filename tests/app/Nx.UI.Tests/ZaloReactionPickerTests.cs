@@ -119,19 +119,16 @@ public sealed class ZaloReactionPickerTests
     }
 
     [Fact]
-    public async Task MessengerRoom_And_InternalRoom_KeepSingleQuickLikeAndNoPicker()
+    public async Task MessengerRoom_KeepsSingleQuickLikeAndNoPicker()
     {
-        foreach (ExternalChannelKind kind in new[] { ExternalChannelKind.FacebookMessenger, ExternalChannelKind.None })
+        await WithEntryAsync(ExternalChannelKind.FacebookMessenger, false, Message(), entry =>
         {
-            await WithEntryAsync(kind, false, Message(), entry =>
-            {
-                Assert.False(entry.HasReactionPicker);
-                Assert.Empty(entry.ReactionChoices);
-                Assert.True(entry.ShowQuickReact);
-                Assert.NotNull(entry.QuickReactCommand);
-                return Task.CompletedTask;
-            }).ConfigureAwait(true);
-        }
+            Assert.False(entry.HasReactionPicker);
+            Assert.Empty(entry.ReactionChoices);
+            Assert.True(entry.ShowQuickReact);
+            Assert.NotNull(entry.QuickReactCommand);
+            return Task.CompletedTask;
+        }).ConfigureAwait(true);
     }
 
     [Fact]

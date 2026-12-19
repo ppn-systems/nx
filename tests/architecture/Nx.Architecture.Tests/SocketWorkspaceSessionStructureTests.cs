@@ -53,6 +53,8 @@ public sealed partial class SocketWorkspaceSessionStructureTests
         ["MemberDirectoryService.cs"] = 118,
         ["OmnichannelColorMapper.cs"] = 52,
         ["MessageActionSessionService.cs"] = 29,
+        ["ChatReactionSessionService.cs"] = 124,
+        ["ReactionSessionService.cs"] = 34,
     };
 
     private static readonly string[] s_forbiddenInCollaborators =
