@@ -138,11 +138,11 @@ public sealed class ChatReadVisibilityStoreIntegrationTests : IAsyncLifetime
         (OrganizationId organization, List<MemberId> members, RoomId room) = await this.SeedRoomAsync("rvd1", 2, 60).ConfigureAwait(true);
         await this.ClearAsync(room, members[1], 58).ConfigureAwait(true);
 
-        (_, bool clearedLimited, long[] clearedSeqs) = await this.DeltaAsync(organization, room, members[1], 0L, 10).ConfigureAwait(true);
+        (bool clearedLimited, long[] clearedSeqs) = await this.DeltaAsync(organization, room, members[1], 0L, 10).ConfigureAwait(true);
         Assert.False(clearedLimited);
         Assert.Equal([59L, 60L], clearedSeqs);
 
-        (_, bool fullLimited, long[] fullSeqs) = await this.DeltaAsync(organization, room, members[0], 0L, 10).ConfigureAwait(true);
+        (bool fullLimited, long[] fullSeqs) = await this.DeltaAsync(organization, room, members[0], 0L, 10).ConfigureAwait(true);
         Assert.True(fullLimited);
         Assert.Equal([51L, 52L, 53L, 54L, 55L, 56L, 57L, 58L, 59L, 60L], fullSeqs);
     }
@@ -155,31 +155,29 @@ public sealed class ChatReadVisibilityStoreIntegrationTests : IAsyncLifetime
         await _db.ExecAdminAsync($"UPDATE message SET mod_seq = 100 WHERE room_id = '{room.Value}' AND seq = 3").ConfigureAwait(true);
         await _db.ExecAdminAsync($"UPDATE room SET last_seq = 100 WHERE id = '{room.Value}'").ConfigureAwait(true);
 
-        (_, bool clearedLimited, long[] clearedSeqs) = await this.DeltaAsync(organization, room, members[1], 60L, 10).ConfigureAwait(true);
+        (bool clearedLimited, long[] clearedSeqs) = await this.DeltaAsync(organization, room, members[1], 60L, 10).ConfigureAwait(true);
         Assert.Empty(clearedSeqs);
         Assert.False(clearedLimited);
 
-        (_, _, long[] fullSeqs) = await this.DeltaAsync(organization, room, members[0], 60L, 10).ConfigureAwait(true);
+        (_, long[] fullSeqs) = await this.DeltaAsync(organization, room, members[0], 60L, 10).ConfigureAwait(true);
         Assert.Equal([3L], fullSeqs);
     }
 
     [Fact]
-    public async Task SyncRoomDelta_NonMember_ReturnsNoRowsButHeadSeq()
+    public async Task SyncRoomDelta_NonMember_ReturnsNoRowsAndNotLimited()
     {
         (OrganizationId organization, List<MemberId> members, RoomId room) = await this.SeedRoomAsync("rvd3", 2, 60).ConfigureAwait(true);
 
-        (long strangerHead, bool strangerLimited, long[] strangerSeqs) = await this.DeltaAsync(organization, room, MemberId.NewVersion7(), 0L, 10).ConfigureAwait(true);
+        (bool strangerLimited, long[] strangerSeqs) = await this.DeltaAsync(organization, room, MemberId.NewVersion7(), 0L, 10).ConfigureAwait(true);
         Assert.Empty(strangerSeqs);
         Assert.False(strangerLimited);
-        Assert.Equal(60L, strangerHead);
 
         (OrganizationId organizationB, List<MemberId> membersB) = await _db.SeedOrganizationAsync("rvd3b", 2).ConfigureAwait(true);
 
-        (long crossHead, _, long[] crossSeqs) = await this.DeltaAsync(organizationB, room, membersB[0], 0L, 10).ConfigureAwait(true);
-        Assert.Equal(0L, crossHead);
+        (_, long[] crossSeqs) = await this.DeltaAsync(organizationB, room, membersB[0], 0L, 10).ConfigureAwait(true);
         Assert.Empty(crossSeqs);
 
-        (_, _, long[] foreignSeqs) = await this.DeltaAsync(organizationB, room, members[0], 0L, 10).ConfigureAwait(true);
+        (_, long[] foreignSeqs) = await this.DeltaAsync(organizationB, room, members[0], 0L, 10).ConfigureAwait(true);
         Assert.Empty(foreignSeqs);
 
         (bool hasMore, long[] historySeqs) = await this.HistoryAsync(organizationB, room, members[0], long.MaxValue, 10).ConfigureAwait(true);
@@ -224,7 +222,7 @@ public sealed class ChatReadVisibilityStoreIntegrationTests : IAsyncLifetime
         (OrganizationId organization, List<MemberId> members, RoomId room) = await this.SeedRoomAsync("rvn1", 2, 60).ConfigureAwait(true);
         await this.ClearAsync(room, members[1], 20).ConfigureAwait(true);
 
-        (_, bool limited, long[] seqs) = await this.DeltaAsync(organization, room, members[1], 0L, 5).ConfigureAwait(true);
+        (bool limited, long[] seqs) = await this.DeltaAsync(organization, room, members[1], 0L, 5).ConfigureAwait(true);
 
         Assert.True(limited);
         Assert.Equal([56L, 57L, 58L, 59L, 60L], seqs);
@@ -274,7 +272,7 @@ public sealed class ChatReadVisibilityStoreIntegrationTests : IAsyncLifetime
         await _db.ExecAdminAsync($"UPDATE message SET recalled_at = now(), mod_seq = 61 WHERE room_id = '{room.Value}' AND seq = 2").ConfigureAwait(true);
         await _db.ExecAdminAsync($"UPDATE room SET last_seq = 61 WHERE id = '{room.Value}'").ConfigureAwait(true);
 
-        (_, _, IReadOnlyList<MessageRecord> messages) = await _db.Timeline.SyncRoomDeltaAsync(organization, room, members[1], 60L, 10).ConfigureAwait(true);
+        (_, IReadOnlyList<MessageRecord> messages) = await _db.Timeline.SyncRoomDeltaAsync(organization, room, members[1], 60L, 10).ConfigureAwait(true);
 
         MessageRecord row = Assert.Single(messages);
         Assert.Equal(2L, row.RoomSeq);
@@ -299,7 +297,7 @@ public sealed class ChatReadVisibilityStoreIntegrationTests : IAsyncLifetime
                 _ = await _db.Timeline.AppendMessageAsync(organization, _db.Request(room, members[0], body: $"m{next++}")).ConfigureAwait(true);
             }
 
-            (_, bool limited, IReadOnlyList<MessageRecord> messages) = await _db.Timeline.SyncRoomDeltaAsync(organization, room, members[1], cursor, 20).ConfigureAwait(true);
+            (bool limited, IReadOnlyList<MessageRecord> messages) = await _db.Timeline.SyncRoomDeltaAsync(organization, room, members[1], cursor, 20).ConfigureAwait(true);
             Assert.False(limited);
             seen.AddRange(messages.Select(static m => m.RoomSeq));
             long max = messages.Max(static m => m.ModSeq);
@@ -334,10 +332,10 @@ public sealed class ChatReadVisibilityStoreIntegrationTests : IAsyncLifetime
         return rooms.Single(r => r.RoomId == room);
     }
 
-    private async Task<(long Head, bool Limited, long[] Seqs)> DeltaAsync(OrganizationId organization, RoomId room, MemberId member, long since, int limit)
+    private async Task<(bool Limited, long[] Seqs)> DeltaAsync(OrganizationId organization, RoomId room, MemberId member, long since, int limit)
     {
-        (long head, bool limited, IReadOnlyList<MessageRecord> messages) = await _db.Timeline.SyncRoomDeltaAsync(organization, room, member, since, limit).ConfigureAwait(true);
-        return (head, limited, [.. messages.Select(static m => m.RoomSeq)]);
+        (bool limited, IReadOnlyList<MessageRecord> messages) = await _db.Timeline.SyncRoomDeltaAsync(organization, room, member, since, limit).ConfigureAwait(true);
+        return (limited, [.. messages.Select(static m => m.RoomSeq)]);
     }
 
     private async Task<(bool HasMore, long[] Seqs)> HistoryAsync(OrganizationId organization, RoomId room, MemberId member, long before, int limit)

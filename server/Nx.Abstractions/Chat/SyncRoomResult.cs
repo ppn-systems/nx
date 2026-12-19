@@ -19,9 +19,6 @@ public sealed record SyncRoomResult
     /// <summary>Target room identifier.</summary>
     public RoomId RoomId { get; init; }
 
-    /// <summary>Current room head sequence at read time.</summary>
-    public long HeadSeq { get; init; }
-
     /// <summary>Whether more changes than the requested limit existed: <see cref="Messages"/> is the newest page and the client replaces its local copy.</summary>
     public bool HasMore { get; init; }
 
