@@ -18,6 +18,10 @@ public sealed partial class DeploymentConfigParityTests
 {
     private const string ImageTag = "NX_IMAGE_TAG";
     private const string SelfHostStorage = "NX_SELF_HOST_STORAGE";
+    private const string OmnichannelConnectors = "NX_OMNICHANNEL_CONNECTORS";
+
+    // Keys read by deploy/remote-deploy.sh (compose profiles), never referenced in compose itself.
+    private static readonly string[] s_scriptOnlyKeys = [SelfHostStorage, OmnichannelConnectors];
 
     private static readonly string[] s_deployOnlyKeys =
     [
@@ -62,16 +66,20 @@ public sealed partial class DeploymentConfigParityTests
     }
 
     [Fact]
-    public void EnvExample_EveryKeyExceptSelfHostStorage_IsReferencedByCompose()
+    public void EnvExample_EveryKeyExceptScriptOnlyKeys_IsReferencedByCompose()
     {
         HashSet<string> compose = Keys(ComposeRef(), Read("deploy/docker-compose.yml"));
-        AssertNone(EnvExampleKeys().Where(k => k != SelfHostStorage && !compose.Contains(k)),
+        AssertNone(EnvExampleKeys().Where(k => !s_scriptOnlyKeys.Contains(k) && !compose.Contains(k)),
             "deploy/.env.example keys never referenced by deploy/docker-compose.yml");
     }
 
     [Fact]
     public void SelfHostStorageSwitch_IsReadByRemoteDeployScript()
         => Assert.Contains(SelfHostStorage, Read("deploy/remote-deploy.sh"), StringComparison.Ordinal);
+
+    [Fact]
+    public void OmnichannelConnectorsSwitch_IsReadByRemoteDeployScript()
+        => Assert.Contains(OmnichannelConnectors, Read("deploy/remote-deploy.sh"), StringComparison.Ordinal);
 
     [Fact]
     public void EnvExample_EveryKey_IsDocumentedInSecretsAndVariables()

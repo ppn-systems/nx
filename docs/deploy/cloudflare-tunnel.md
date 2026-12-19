@@ -54,3 +54,11 @@ Toàn bộ lưu lượng công khai đi vào qua container `cloudflared`, nên n
 - Self-host sau proxy khác: đặt `NX_TRUSTED_PROXIES` là địa chỉ/CIDR của proxy đó và `NX_CLIENT_IP_HEADER` là `XForwardedFor` hoặc `XRealIp` (mặc định `CfConnectingIp`; `Auto` cũng được).
 - Danh sách được ghi vào `nx_trusted_proxies.txt` trong thư mục cấu hình Nalix (`NALIX_CONFIG_PATH=/tmp/nx-nalix-config` trong compose) mỗi lần host khởi động; khi `NX_TRUSTED_PROXIES` rỗng file được ghi rỗng.
 - **Lần deploy đầu tiên** sau thay đổi này: Docker tạo lại mạng `nx_default` vì subnet được ghim, các container khởi động lại ngắn.
+
+## 8. Webhook Messenger
+
+- URL callback Meta: `https://files.<domain>/webhooks/facebook`, đi qua entry sẵn có `files.<domain>` → `http://sidecar:8080`. Không thêm hostname hay ingress mới.
+- **Không** áp Cloudflare Access cho `files.<domain>` tại đường dẫn `/webhooks/facebook`: Meta không qua được Access; `X-Hub-Signature-256` (và verify token ở `GET`) là cơ chế xác thực.
+- Sidecar chỉ phơi ra presign, `/healthz` và `/webhooks/facebook` (theo AGENTS.md); thay đổi này không thêm route nào khác.
+- Tùy chọn: thêm quy tắc Cloudflare WAF chỉ cho `GET`/`POST` trên `/webhooks/facebook` (không bắt buộc, không thể ép buộc từ repository).
+- Kiểm tra (không dùng verify token thật trong lịch sử shell): `curl -fsS "https://files.<domain>/webhooks/facebook?hub.mode=subscribe&hub.verify_token=wrong&hub.challenge=1"` phải trả `403`.
