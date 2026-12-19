@@ -1,0 +1,145 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging.Abstractions;
+using Npgsql;
+using Nx.Abstractions.Persistence.Chat;
+using Nx.Abstractions.Realtime;
+using Nx.Application.Chat;
+using Nx.Contracts.Chat;
+using Nx.Contracts.Common;
+using Nx.Domain.Chat;
+using Nx.Domain.Identifiers;
+using Nx.Infrastructure.Persistence;
+using Nx.Infrastructure.Persistence.Chat;
+using Xunit;
+
+namespace Nx.Application.Tests;
+
+/// <summary>Cross-organization fail-closed evidence for reactions: org A ids are invisible to org B, and forced RLS hides org A rows.</summary>
+[Trait("Category", "Integration")]
+public sealed class MessageReactionOrgIsolationIntegrationTests : IAsyncLifetime
+{
+    private const string Like = "\U0001F44D";
+
+    private SendPathHarness _db = null!;
+    private PostgresMessageReactionStore _store = null!;
+    private RoomReactionService _service = null!;
+
+    public async Task InitializeAsync()
+    {
+        _db = await SendPathHarness.StartAsync().ConfigureAwait(false);
+        _store = new PostgresMessageReactionStore(_db.Runtime);
+        _service = new RoomReactionService(_db.Rooms, _store, _db.Identity.Members, new NoNotifier(), _db.Time, NullLogger.Instance);
+    }
+
+    public async Task DisposeAsync() => await _db.DisposeAsync().ConfigureAwait(false);
+
+    [Fact]
+    public async Task SetReaction_MessageIdFromOtherOrganization_ReturnsNotFoundAndWritesNothing()
+    {
+        (_, RoomId roomA, MessageId messageA, MemberId memberA, OrganizationId orgB, MemberId memberB) = await this.SeedAsync().ConfigureAwait(true);
+        long headBefore = await _db.AdminScalarAsync<long>("SELECT last_seq FROM room WHERE id = $1", roomA.Value).ConfigureAwait(true);
+
+        MessageReactionResult store = await _store.SetReactionAsync(orgB, roomA, messageA, memberA, Like, _db.Now).ConfigureAwait(true);
+        OpStatus service = await _service.SetReactionAsync(_db.Context(orgB, memberB), roomA, messageA, Like).ConfigureAwait(true);
+
+        Assert.Equal(MessageReactionStatus.NotFound, store.Status);
+        Assert.Equal(OpStatus.NotFound, service);
+        await this.AssertUntouchedAsync(roomA, messageA, headBefore).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task RemoveReaction_MessageIdFromOtherOrganization_ReturnsNotFoundAndDeletesNothing()
+    {
+        (OrganizationId orgA, RoomId roomA, MessageId messageA, MemberId memberA, OrganizationId orgB, MemberId memberB) = await this.SeedAsync().ConfigureAwait(true);
+        _ = await _store.SetReactionAsync(orgA, roomA, messageA, memberA, Like, _db.Now).ConfigureAwait(true);
+        long headBefore = await _db.AdminScalarAsync<long>("SELECT last_seq FROM room WHERE id = $1", roomA.Value).ConfigureAwait(true);
+
+        MessageReactionResult store = await _store.RemoveReactionAsync(orgB, roomA, messageA, memberA, _db.Now).ConfigureAwait(true);
+        OpStatus service = await _service.RemoveReactionAsync(_db.Context(orgB, memberB), roomA, messageA).ConfigureAwait(true);
+
+        Assert.Equal(MessageReactionStatus.NotFound, store.Status);
+        Assert.Equal(OpStatus.NotFound, service);
+        Assert.Equal(1L, await _db.AdminScalarAsync<long>("SELECT count(*) FROM message_reaction WHERE message_id = $1", messageA.Value).ConfigureAwait(true));
+        Assert.Equal(headBefore, await _db.AdminScalarAsync<long>("SELECT last_seq FROM room WHERE id = $1", roomA.Value).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task SetReaction_MemberFromOtherOrganizationSameRoomId_ReturnsNotFound()
+    {
+        (OrganizationId orgA, RoomId roomA, MessageId messageA, _, _, MemberId memberB) = await this.SeedAsync().ConfigureAwait(true);
+        long headBefore = await _db.AdminScalarAsync<long>("SELECT last_seq FROM room WHERE id = $1", roomA.Value).ConfigureAwait(true);
+
+        // Bound to org A but acting as a member that only exists in org B: the room_member join finds no row.
+        MessageReactionResult store = await _store.SetReactionAsync(orgA, roomA, messageA, memberB, Like, _db.Now).ConfigureAwait(true);
+
+        Assert.Equal(MessageReactionStatus.NotFound, store.Status);
+        await this.AssertUntouchedAsync(roomA, messageA, headBefore).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task ReactionTable_ForcedRls_OrgBSessionSeesZeroOfOrgAReactions()
+    {
+        (OrganizationId orgA, RoomId roomA, MessageId messageA, MemberId memberA, OrganizationId orgB, _) = await this.SeedAsync().ConfigureAwait(true);
+        _ = await _store.SetReactionAsync(orgA, roomA, messageA, memberA, Like, _db.Now).ConfigureAwait(true);
+
+        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_db.Runtime, orgB).ConfigureAwait(true);
+        await using (session.ConfigureAwait(true))
+        {
+            using NpgsqlCommand cmd = new("SELECT count(*) FROM message_reaction", session.Connection, session.Transaction);
+            Assert.Equal(0L, (long)(await cmd.ExecuteScalarAsync().ConfigureAwait(true))!);
+        }
+
+        NpgsqlConnection bare = await _db.Runtime.OpenConnectionAsync().ConfigureAwait(true);
+        await using (bare.ConfigureAwait(true))
+        {
+            using NpgsqlCommand cmd = new("SELECT count(*) FROM message_reaction", bare);
+            try
+            {
+                Assert.Equal(0L, (long)(await cmd.ExecuteScalarAsync().ConfigureAwait(true))!);
+            }
+            catch (PostgresException)
+            {
+                // Failing closed is equally acceptable.
+            }
+        }
+
+        Assert.Equal(1L, await _db.AdminScalarAsync<long>("SELECT count(*) FROM message_reaction").ConfigureAwait(true));
+    }
+
+    private async Task AssertUntouchedAsync(RoomId roomA, MessageId messageA, long headBefore)
+    {
+        Assert.Equal(0L, await _db.AdminScalarAsync<long>("SELECT count(*) FROM message_reaction").ConfigureAwait(true));
+        Assert.Equal(1L, await _db.AdminScalarAsync<long>("SELECT mod_seq FROM message WHERE id = $1", messageA.Value).ConfigureAwait(true));
+        Assert.Equal(headBefore, await _db.AdminScalarAsync<long>("SELECT last_seq FROM room WHERE id = $1", roomA.Value).ConfigureAwait(true));
+        Assert.Equal(0L, await _db.AdminScalarAsync<long>("SELECT coalesce(max(last_seq), 0) FROM room WHERE id <> $1", roomA.Value).ConfigureAwait(true));
+    }
+
+    private async Task<(OrganizationId OrgA, RoomId RoomA, MessageId MessageA, MemberId MemberA, OrganizationId OrgB, MemberId MemberB)> SeedAsync()
+    {
+        (OrganizationId orgA, List<MemberId> membersA) = await _db.SeedOrganizationAsync("rxisoa", 2).ConfigureAwait(false);
+        (OrganizationId orgB, List<MemberId> membersB) = await _db.SeedOrganizationAsync("rxisob", 2).ConfigureAwait(false);
+        RoomId roomA = await _db.CreateChannelAsync(orgA, RoomKind.PublicChannel, membersA[0], membersA).ConfigureAwait(false);
+        _ = await _db.CreateChannelAsync(orgB, RoomKind.PublicChannel, membersB[0], membersB).ConfigureAwait(false);
+        ChatStoreAppendResult sent = await _db.Timeline.AppendMessageAsync(orgA, _db.Request(roomA, membersA[0], "org-a-private-text")).ConfigureAwait(false);
+        return (orgA, roomA, sent.Message!.Id, membersA[1], orgB, membersB[0]);
+    }
+
+    private sealed class NoNotifier : IChatRealtimeNotifier
+    {
+        public Task PublishRoomMessageCreatedAsync(OrganizationId organizationId, MessageRecord message, ulong? excludeConnectionKey = null, CancellationToken ct = default) => Task.CompletedTask;
+
+        public Task PublishRoomMessageChangedAsync(OrganizationId organizationId, MessageRecord message, RoomTimelineEventKind kind, ulong? excludeConnectionKey = null, CancellationToken ct = default) => Task.CompletedTask;
+
+        public Task PublishRoomListChangedAsync(OrganizationId organizationId, MemberId memberId, RoomId roomId, RoomListChangeKind changeKind, long lastReadSeq = 0, int mentionCount = 0, int metadataVersion = 0, CancellationToken ct = default) => Task.CompletedTask;
+
+        public Task PublishConversationLabelsChangedAsync(OrganizationId organizationId, MemberId memberId, IReadOnlyList<ConversationLabelRecord> labels, ulong? excludeConnectionKey = null, CancellationToken ct = default) => Task.CompletedTask;
+
+        public Task PublishContactsChangedAsync(OrganizationId organizationId, MemberId memberId, ContactsChangeKind changeKind, Guid subjectId, CancellationToken ct = default) => Task.CompletedTask;
+    }
+}

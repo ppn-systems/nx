@@ -32,4 +32,5 @@ public sealed record ChatMessageSnapshot(
     long AttachmentSizeBytes = 0,
     int AttachmentWidth = 0,
     int AttachmentHeight = 0,
-    long ExpiresAtUnixMs = 0);
+    long ExpiresAtUnixMs = 0,
+    IReadOnlyList<ChatReactionSnapshot>? Reactions = null);

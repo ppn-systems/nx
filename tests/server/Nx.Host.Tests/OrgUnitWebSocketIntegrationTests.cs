@@ -94,6 +94,7 @@ public sealed class OrgUnitWebSocketIntegrationTests : IAsyncLifetime
                     Moderation = _chat,
                     Preferences = _chat,
                     Pins = _chat,
+                    Reactions = _chat,
                     Search = _chat,
                     Board = _chat,
                     DirectMessagePolicy = _chat,

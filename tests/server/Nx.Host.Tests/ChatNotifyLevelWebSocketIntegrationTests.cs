@@ -134,6 +134,7 @@ public sealed class ChatNotifyLevelWebSocketIntegrationTests : IAsyncLifetime
                     Moderation = _chatStore,
                     Preferences = _chatStore,
                     Pins = _chatStore,
+                    Reactions = _chatStore,
                     Search = _chatStore,
                     Board = _chatStore,
                     DirectMessagePolicy = _chatStore,

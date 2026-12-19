@@ -27,6 +27,7 @@ internal static class ChatComposition
             Preferences = new PostgresRoomPreferenceStore(dataSource),
             Pins = new PostgresMessagePinStore(dataSource),
             Mutations = new PostgresMessageMutationStore(dataSource),
+            Reactions = new PostgresMessageReactionStore(dataSource),
             Search = new PostgresMessageSearchStore(dataSource),
             Board = new PostgresRoomBoardStore(dataSource),
             DirectMessagePolicy = new PostgresDirectMessagePolicyStore(dataSource),
@@ -59,6 +60,7 @@ internal static class ChatComposition
         ContactRelationshipService contacts = new(stores.Friendships, stores.DirectMessagePolicy, stores.Invitations, memberDirectory, realtime, invitations, time);
         RoomOverseeService oversee = new(stores.Oversee, memberDirectory, time);
         RoomMessageActionService messageActions = new(stores.Rooms, stores.Mutations, memberDirectory, realtime, time, logger);
-        return new ChatRoomService(lifecycle, lifecycle, messaging, sync, labels, moderation, preferences, board, contacts, oversee, messageActions);
+        RoomReactionService reactions = new(stores.Rooms, stores.Reactions, memberDirectory, realtime, time, logger);
+        return new ChatRoomService(lifecycle, lifecycle, messaging, sync, labels, moderation, preferences, board, contacts, oversee, messageActions, reactions);
     }
 }
