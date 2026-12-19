@@ -38,6 +38,7 @@ public sealed partial class WorkspaceViewModelStructureTests
 
     private static readonly string[] s_collaboratorFiles =
     [
+        "MessageJumpCoordinator.cs",
         "QuickReplyLibraryViewModel.cs",
         "OverseeViewModel.cs",
         "AddRoomMembersModalViewModel.cs",
@@ -48,6 +49,7 @@ public sealed partial class WorkspaceViewModelStructureTests
         "NewDirectChatModalViewModel.cs",
         "IActiveRoomContext.cs",
         "OmnichannelAssignmentViewModel.cs",
+        "OmnichannelMergeViewModel.cs",
         "RoomSharedMediaViewModel.cs",
         "RoomBoardViewModel.cs",
         "QuickBoardModalViewModel.cs",

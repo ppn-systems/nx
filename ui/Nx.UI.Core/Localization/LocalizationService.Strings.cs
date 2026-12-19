@@ -1366,6 +1366,66 @@ public sealed partial class LocalizationService
     /// <summary>Localized string <c>ReactionPickerAccessibleName</c>.</summary>
     public string ReactionPickerAccessibleName => this.Get(nameof(this.ReactionPickerAccessibleName));
 
+    /// <summary>Localized string <c>SearchScopeThisChat</c>.</summary>
+    public string SearchScopeThisChat => this.Get(nameof(this.SearchScopeThisChat));
+
+    /// <summary>Localized string <c>SearchScopeAllChats</c>.</summary>
+    public string SearchScopeAllChats => this.Get(nameof(this.SearchScopeAllChats));
+
+    /// <summary>Localized string <c>SearchNoResults</c>.</summary>
+    public string SearchNoResults => this.Get(nameof(this.SearchNoResults));
+
+    /// <summary>Localized string <c>SearchLoadMore</c>.</summary>
+    public string SearchLoadMore => this.Get(nameof(this.SearchLoadMore));
+
+    /// <summary>Localized string <c>SearchMinLengthHint</c>.</summary>
+    public string SearchMinLengthHint => this.Get(nameof(this.SearchMinLengthHint));
+
+    /// <summary>Localized string <c>SearchMessageUnavailable</c>.</summary>
+    public string SearchMessageUnavailable => this.Get(nameof(this.SearchMessageUnavailable));
+
+    /// <summary>Localized string <c>SearchSearching</c>.</summary>
+    public string SearchSearching => this.Get(nameof(this.SearchSearching));
+
+    /// <summary>Localized string <c>AttachmentTooLarge</c>.</summary>
+    public string AttachmentTooLarge => this.Get(nameof(this.AttachmentTooLarge));
+
+    /// <summary>Localized string <c>AttachmentVideoOpening</c>.</summary>
+    public string AttachmentVideoOpening => this.Get(nameof(this.AttachmentVideoOpening));
+
+    /// <summary>Localized string <c>AttachmentVideoFailed</c>.</summary>
+    public string AttachmentVideoFailed => this.Get(nameof(this.AttachmentVideoFailed));
+
+
+    /// <summary>Localized omnichannel string <c>OmnichannelMergeCustomerButton</c>.</summary>
+    public string OmnichannelMergeCustomerButton => this.Get(nameof(this.OmnichannelMergeCustomerButton));
+
+    /// <summary>Localized omnichannel string <c>OmnichannelMergePickerTitle</c>.</summary>
+    public string OmnichannelMergePickerTitle => this.Get(nameof(this.OmnichannelMergePickerTitle));
+
+    /// <summary>Localized omnichannel string <c>OmnichannelMergeSearchPlaceholder</c>.</summary>
+    public string OmnichannelMergeSearchPlaceholder => this.Get(nameof(this.OmnichannelMergeSearchPlaceholder));
+
+    /// <summary>Localized omnichannel string <c>OmnichannelMergeConversationCount</c>.</summary>
+    public string OmnichannelMergeConversationCount => this.Get(nameof(this.OmnichannelMergeConversationCount));
+
+    /// <summary>Localized omnichannel string <c>OmnichannelMergeSameAccountWarning</c>.</summary>
+    public string OmnichannelMergeSameAccountWarning => this.Get(nameof(this.OmnichannelMergeSameAccountWarning));
+
+    /// <summary>Localized omnichannel string <c>OmnichannelMergeConfirmText</c>.</summary>
+    public string OmnichannelMergeConfirmText => this.Get(nameof(this.OmnichannelMergeConfirmText));
+
+    /// <summary>Localized omnichannel string <c>OmnichannelMergeConfirmButton</c>.</summary>
+    public string OmnichannelMergeConfirmButton => this.Get(nameof(this.OmnichannelMergeConfirmButton));
+
+    /// <summary>Localized omnichannel string <c>OmnichannelMergeErrorForbidden</c>.</summary>
+    public string OmnichannelMergeErrorForbidden => this.Get(nameof(this.OmnichannelMergeErrorForbidden));
+
+    /// <summary>Localized omnichannel string <c>OmnichannelMergeErrorNotFound</c>.</summary>
+    public string OmnichannelMergeErrorNotFound => this.Get(nameof(this.OmnichannelMergeErrorNotFound));
+
+    /// <summary>Localized omnichannel string <c>OmnichannelMergeErrorInvalid</c>.</summary>
+    public string OmnichannelMergeErrorInvalid => this.Get(nameof(this.OmnichannelMergeErrorInvalid));
     /// <summary>Localized string <c>OverseeEntryLabel</c>.</summary>
     public string OverseeEntryLabel => this.Get(nameof(this.OverseeEntryLabel));
 
@@ -1377,6 +1437,9 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized string <c>RateLimitedNotice</c>.</summary>
     public string RateLimitedNotice => this.Get(nameof(this.RateLimitedNotice));
+
+    /// <summary>Localized string <c>AttachmentRejectedTitle</c>.</summary>
+    public string AttachmentRejectedTitle => this.Get(nameof(this.AttachmentRejectedTitle));
 
     /// <summary>Localized privacy notice title.</summary>
     public string PrivacyNoticeTitle => this.Get(nameof(this.PrivacyNoticeTitle));
@@ -1410,4 +1473,27 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized privacy notice sign out button label.</summary>
     public string PrivacyNoticeSignOut => this.Get(nameof(this.PrivacyNoticeSignOut));
+    /// <summary>Localized string <c>MessageActionEdit</c>.</summary>
+    public string MessageActionEdit => this.Get(nameof(this.MessageActionEdit));
+
+    /// <summary>Localized string <c>MessageActionRecall</c>.</summary>
+    public string MessageActionRecall => this.Get(nameof(this.MessageActionRecall));
+
+    /// <summary>Localized string <c>MessageEditDialogTitle</c>.</summary>
+    public string MessageEditDialogTitle => this.Get(nameof(this.MessageEditDialogTitle));
+
+    /// <summary>Localized string <c>MessageEditSave</c>.</summary>
+    public string MessageEditSave => this.Get(nameof(this.MessageEditSave));
+
+    /// <summary>Localized string <c>MessageEditCancel</c>.</summary>
+    public string MessageEditCancel => this.Get(nameof(this.MessageEditCancel));
+
+    /// <summary>Localized string <c>MessageRecallConfirmTitle</c>.</summary>
+    public string MessageRecallConfirmTitle => this.Get(nameof(this.MessageRecallConfirmTitle));
+
+    /// <summary>Localized string <c>MessageRecallConfirmBody</c>.</summary>
+    public string MessageRecallConfirmBody => this.Get(nameof(this.MessageRecallConfirmBody));
+
+    /// <summary>Localized string <c>MessageActionFailed</c>.</summary>
+    public string MessageActionFailed => this.Get(nameof(this.MessageActionFailed));
 }

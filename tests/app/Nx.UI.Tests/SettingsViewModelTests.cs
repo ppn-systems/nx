@@ -697,14 +697,25 @@ public sealed class SettingsViewModelTests
         public Task<OpStatus> SetMessagePinnedAsync(Guid roomId, Guid messageId, bool isPinned, CancellationToken ct = default)
             => _inner.SetMessagePinnedAsync(roomId, messageId, isPinned, ct);
 
+        public Task<OpStatus> EditMessageAsync(Guid roomId, Guid messageId, string body, CancellationToken ct = default)
+            => _inner.EditMessageAsync(roomId, messageId, body, ct);
+
+        public Task<OpStatus> RecallMessageAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
+            => _inner.RecallMessageAsync(roomId, messageId, ct);
+
         public Task<System.Collections.Generic.IReadOnlyList<ChatMessageItem>> SearchRoomMessagesAsync(
             Guid roomId,
             string query,
             Guid? senderMemberId = null,
             DateTimeOffset? fromUtc = null,
             DateTimeOffset? toUtc = null,
+            int limit = 30,
+            MessageSearchCursor? before = null,
             CancellationToken ct = default)
-            => _inner.SearchRoomMessagesAsync(roomId, query, senderMemberId, fromUtc, toUtc, ct);
+            => _inner.SearchRoomMessagesAsync(roomId, query, senderMemberId, fromUtc, toUtc, limit, before, ct);
+
+        public Task<System.Collections.Generic.IReadOnlyList<ChatMessageItem>> LoadMessageWindowAsync(Guid roomId, long aroundRoomSeq, CancellationToken ct = default)
+            => _inner.LoadMessageWindowAsync(roomId, aroundRoomSeq, ct);
 
         public Task<System.Collections.Generic.IReadOnlyList<ConversationRoomItem>> LoadMutualGroupsAsync(Guid peerMemberId, CancellationToken ct = default)
             => _inner.LoadMutualGroupsAsync(peerMemberId, ct);
@@ -766,6 +777,9 @@ public sealed class SettingsViewModelTests
 
         public Task<OpStatus> UpdateOmnichannelCustomerInfoAsync(Guid roomId, string customerName, string customerHandle, CancellationToken ct = default)
             => _inner.UpdateOmnichannelCustomerInfoAsync(roomId, customerName, customerHandle, ct);
+
+        public Task<OpStatus> MergeOmnichannelCustomersAsync(Guid roomId, System.Collections.Generic.IReadOnlyList<Guid> sourceContactIds, CancellationToken ct = default)
+            => _inner.MergeOmnichannelCustomersAsync(roomId, sourceContactIds, ct);
 
         public event Action<System.Collections.Generic.IReadOnlyList<QuickReplyTemplate>>? QuickRepliesChanged
         {

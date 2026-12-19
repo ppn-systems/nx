@@ -38,9 +38,10 @@ internal sealed class RoomTimelineDispatch : IAsyncDisposable
     public Task EnqueueAsync(
         OrganizationId organizationId,
         MessageRecord message,
+        RoomTimelineEventKind kind,
         ulong? excludeConnectionKey,
         CancellationToken ct)
-        => _rooms.EnqueueAsync(organizationId, message, excludeConnectionKey, ct);
+        => _rooms.EnqueueAsync(organizationId, message, kind, excludeConnectionKey, ct);
 
     public ValueTask DisposeAsync() => _rooms.DisposeAsync();
 
@@ -58,7 +59,7 @@ internal sealed class RoomTimelineDispatch : IAsyncDisposable
 
             packet.RoomId = message.RoomId.Value;
             packet.RoomSeq = message.RoomSeq;
-            packet.Kind = RoomTimelineEventKind.MessageCreated;
+            packet.Kind = item.Kind;
             packet.Message = ChatWireMapper.ToWireMessage(message);
 
             string groupName = RealtimeGroupNames.Room(item.OrganizationId, message.RoomId);

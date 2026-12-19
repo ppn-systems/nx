@@ -15,6 +15,10 @@ namespace Nx.UI.ViewModels.Workspace;
 
 public sealed partial class WorkspaceViewModel
 {
+    /// <summary>"Merge customers" flow of the omnichannel details pane.</summary>
+    public OmnichannelMergeViewModel OmnichannelMerge => field ??= new(_session, _loc, this, () => _channelPermissions.CanHandle, () => _cache.Rooms);
+    /// <summary>Edit and recall dialogs of the message menu.</summary>
+    public MessageActionsViewModel MessageActions => field ??= new MessageActionsViewModel(_session, _loc, () => this.ActiveRoomId);
     [RelayCommand]
     private async Task HeaderEditOrProfileAsync()
     {
@@ -36,12 +40,10 @@ public sealed partial class WorkspaceViewModel
             return;
         }
 
-        if (!this.CanEditActiveRoomInfo)
+        if (this.CanEditActiveRoomInfo)
         {
-            return;
+            this.EditRoomProfileModal.Open(room, this.ActiveRoomAvatarBytes, this.ActiveRoomInitials, this.ActiveRoomColorIndex);
         }
-
-        this.EditRoomProfileModal.Open(room, this.ActiveRoomAvatarBytes, this.ActiveRoomInitials, this.ActiveRoomColorIndex);
     }
 
     private void ApplyRoomMuteChanged(ConversationRoomItem updated)
@@ -63,13 +65,11 @@ public sealed partial class WorkspaceViewModel
     [RelayCommand]
     private Task CreateGroupWithPeerAsync()
     {
-        ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
-        Guid? peer = room is not null && room.PeerMemberId != Guid.Empty ? room.PeerMemberId : null;
+        Guid? peer = _cache.FindRoom(this.ActiveRoomId) is { PeerMemberId: Guid peerId } && peerId != Guid.Empty ? peerId : null;
         return this.CreateGroupModal.OpenWithPreselectedAsync(peer, CancellationToken.None);
     }
 
     private int _pickerOpen;
-
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task PickAndSendImageAsync(CancellationToken ct)
     {
