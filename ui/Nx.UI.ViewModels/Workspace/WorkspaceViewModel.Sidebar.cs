@@ -234,6 +234,7 @@ public sealed partial class WorkspaceViewModel
                     HasPrimaryLabel = hasLabel,
                     PrimaryLabelColorIndex = labelColor,
                     AvatarObjectId = r.AvatarObjectId,
+                    UnitBadgeText = UnitBadgeFormatter.Format(r.ManagedUnitKind, _loc),
                 };
                 if (r.AvatarObjectId != Guid.Empty)
                 {
@@ -243,7 +244,6 @@ public sealed partial class WorkspaceViewModel
                         this.RequestAvatar(r.AvatarObjectId, bytes => item.AvatarBytes = bytes);
                     }
                 }
-
                 items.Add(item);
             }
 

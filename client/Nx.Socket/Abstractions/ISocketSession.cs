@@ -18,6 +18,7 @@ public interface ISocketSession :
     IChatMessageActionSocketClient,
     IChatReactionSocketClient,
     IStorageSocketClient,
-    IOverseeSocketClient
+    IOverseeSocketClient,
+    IOrgUnitSocketClient
 {
 }

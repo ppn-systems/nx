@@ -231,6 +231,12 @@ public sealed class RoomModerationService : IRoomModerationService
             return OpStatus.Forbidden;
         }
 
+        // A managed (organization unit) room takes its name from the unit; topic and avatar stay editable.
+        if (room.ManagedSource is not null && !string.Equals(normalizedName, room.Name, StringComparison.Ordinal))
+        {
+            return OpStatus.Forbidden;
+        }
+
         if (_storageStore is not null && avatarObjectId is { IsEmpty: false } avId)
         {
             StorageObjectRecord? avObj = await _storageStore.GetObjectAsync(context.OrganizationId, avId, ct).ConfigureAwait(false);

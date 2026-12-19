@@ -486,5 +486,6 @@ public sealed partial class SocketSession
             w.AllowNewMemberHistory,
             w.DisappearingSeconds,
             w.PinnedMessageId,
-            w.PinnedMessagePreview ?? string.Empty);
+            w.PinnedMessagePreview ?? string.Empty,
+            w.ManagedUnitKind);
 }

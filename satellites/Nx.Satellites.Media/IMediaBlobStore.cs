@@ -5,10 +5,10 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Nx.Connector.Zalo.Media;
+namespace Nx.Satellites.Media;
 
 /// <summary>Private-bucket object access used by the connector; faked in unit tests, S3-backed in production.</summary>
-internal interface IMediaBlobStore
+public interface IMediaBlobStore
 {
     /// <summary>Writes an object under <paramref name="key"/>.</summary>
     Task PutAsync(string key, byte[] bytes, string contentType, CancellationToken ct);
@@ -18,8 +18,9 @@ internal interface IMediaBlobStore
 }
 
 /// <summary>Raised when the bucket cannot be reached or the object cannot be read; the message never contains keys or file names.</summary>
-internal sealed class MediaStorageException : System.IO.IOException
+public sealed class MediaStorageException : System.IO.IOException
 {
+    /// <summary>Creates the exception with a key-free <paramref name="message"/> and an optional <paramref name="inner"/> cause.</summary>
     public MediaStorageException(string message, Exception? inner = null)
         : base(message, inner)
     {

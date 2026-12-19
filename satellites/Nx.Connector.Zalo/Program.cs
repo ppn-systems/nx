@@ -18,6 +18,7 @@ using Nx.Connector.Zalo.Security;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Satellites.Http;
+using Nx.Satellites.Media;
 
 namespace Nx.Connector.Zalo;
 
@@ -91,9 +92,9 @@ public static class Program
             {
                 ZaloSessionApi sessionApi = new();
                 using GuardedMediaDownloader? downloader = options.Media is { } media
-                    ? new GuardedMediaDownloader(media.HostSuffixes, media.MaxBytes, media.DownloadTimeout, MediaSniffer.SniffContentType)
+                    ? new GuardedMediaDownloader(media.HostSuffixes, media.MaxBytes, media.DownloadTimeout, MediaSniffer.SniffImageContentType) // image-only sniffing keeps Zalo stored content types unchanged
                     : null;
-                using S3MediaBlobStore? blobs = options.Media is { } s3 ? new S3MediaBlobStore(s3) : null;
+                using S3MediaBlobStore? blobs = options.Media is { } s3 ? new S3MediaBlobStore(s3.ToS3Settings()) : null;
                 ZaloMediaRehoster? rehoster = downloader is not null && blobs is not null
                     ? new ZaloMediaRehoster(downloader, blobs, mediaObjects, TimeProvider.System, logger)
                     : null;

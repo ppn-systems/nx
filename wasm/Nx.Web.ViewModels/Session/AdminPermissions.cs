@@ -37,6 +37,9 @@ public static class AdminPermissions
     /// <summary>Connect, disconnect and configure omnichannel channel accounts.</summary>
     public const string ChannelAccountManage = "omnichannel.channel_account.manage";
 
+    /// <summary>Create, rename and delete organization units and assign their members.</summary>
+    public const string UnitManage = "organization.unit.manage";
+
     /// <summary>Nodes of which at least one is required to enter the portal.</summary>
     public static readonly string[] AccessNodes = [MemberRead, MemberCreate, RoleRead, RoleManage, AuditRead, ChannelAccountManage];
 }

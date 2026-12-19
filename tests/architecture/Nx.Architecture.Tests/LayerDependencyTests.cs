@@ -43,10 +43,11 @@ public sealed partial class LayerDependencyTests
     private static readonly Dictionary<string, string[]> s_allowedSatelliteReferences = new(StringComparer.Ordinal)
     {
         ["Nx.Sidecar"] = ["Nx.Domain", "Nx.Abstractions", "Nx.Infrastructure"],
-        ["Nx.Connector.Zalo"] = ["Nx.Domain", "Nx.Abstractions", "Nx.Infrastructure", "Nx.Satellites.Http"],
-        ["Nx.Connector.Messenger"] = ["Nx.Domain", "Nx.Abstractions", "Nx.Infrastructure", "Nx.Satellites.Http"],
+        ["Nx.Connector.Zalo"] = ["Nx.Domain", "Nx.Abstractions", "Nx.Infrastructure", "Nx.Satellites.Http", "Nx.Satellites.Media"],
+        ["Nx.Connector.Messenger"] = ["Nx.Domain", "Nx.Abstractions", "Nx.Infrastructure", "Nx.Satellites.Http", "Nx.Satellites.Media"],
         ["Nx.FCM"] = ["Nx.Domain", "Nx.Abstractions", "Nx.Infrastructure"],
         ["Nx.Satellites.Http"] = [],
+        ["Nx.Satellites.Media"] = [],
     };
 
     private static readonly Dictionary<string, string[]> s_allowedClientReferences = new(StringComparer.Ordinal)
@@ -239,6 +240,15 @@ public sealed partial class LayerDependencyTests
 
         Assert.Empty(project.ProjectReferences);
         Assert.Empty(project.PackageReferences);
+    }
+
+    [Fact]
+    public void SatelliteMediaLibrary_ReferencesOnlyTheS3Package()
+    {
+        ProductionProject project = Assert.Single(RepositoryLayout.Projects, static p => p.AssemblyName == "Nx.Satellites.Media");
+
+        Assert.Empty(project.ProjectReferences);
+        Assert.Equal(["AWSSDK.S3"], project.PackageReferences);
     }
 
     [Fact]
