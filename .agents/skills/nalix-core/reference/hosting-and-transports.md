@@ -39,7 +39,14 @@ await using NetworkApplication app = NetworkApplication.CreateBuilder()
     .UseSecureConnections(cfg.IdentityKeyPath)   // explicit path; maps Handshake + PoW + SystemControl
     .UseSessions()                               // SessionHandlers + session store/observer
     .UseGroups()                                 // InMemoryGroupStore + GroupMembershipObserver
-    .Configure<TokenBucketOptions>(o => { o.CapacityTokens = cfg.RateCapacity; o.RefillTokensPerSecond = cfg.RateRefill; }) // global bucket only
+    .Configure<TokenBucketOptions>(o =>
+    {
+        o.CapacityTokens = cfg.RateCapacity;                    // per-connection global bucket (default 64)
+        o.RefillTokensPerSecond = cfg.RateRefill;               // default 32
+        o.Partition = RateLimitPartition.Connection;            // never Endpoint: one NAT address must not share buckets
+        o.EndpointAggregateMultiplier = cfg.AggregateMultiplier; // soft per-IP aggregate, default 100 (0 = off)
+        o.MaxTrackedEndpoints = cfg.TrackedEndpoints;           // MaxConnections x 256, clamped 100000..4000000
+    })
     .UseTimeSync()
     .ConfigureDispatchOptions(o => o
         .WithMiddleware(new PermissionMiddleware())   //                        (-50)
@@ -108,6 +115,9 @@ proxies, firewalls, and mobile NATs.
 | :--- | :--- | :--- |
 | `ConnectionGuardOptions.MaxConnections` | 2 000 | Size per node: users × devices × 1.2. |
 | `ConnectionGuardOptions.MaxPacketPerSecond` | 128 | Fine per connection; typing must be client-throttled. |
+| `TokenBucketOptions.Partition` | `Endpoint` (Nx sets `Connection`) | Per-connection buckets; one abusive connection locks out only itself. |
+| `TokenBucketOptions.EndpointAggregateMultiplier` | 0 (Nx sets 100 via `NX_RATE_LIMIT_ENDPOINT_AGGREGATE_MULTIPLIER`) | Soft-only per-IP aggregate = multiplier x each limit. |
+| `TokenBucketOptions.MaxTrackedEndpoints` | 100 000 (Nx derives `MaxConnections` x 256, clamped 100000..4000000) | Must cover connections x limited opcodes; past the cap new keys are denied. Different from `ConnectionQuotaOptions.MaxTrackedEndpoints`. |
 | `ConnectionQuotaOptions.MaxConnectionsPerIpAddress` | 10 (Nx sets 600 via `NX_MAX_CONNECTIONS_PER_IP`) | Raise for org NAT ranges. |
 | `TimingWheelOptions.IdleTimeoutMs` | 60 000 | Keep; clients ping every 20 s. |
 | `TimingWheelOptions.HandshakeTimeoutMs` | 15 000 | Keep; mobile cold-start networks are slow. |

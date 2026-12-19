@@ -84,7 +84,7 @@ server→client events in the band's upper half. Full rules: `reference/packets-
 | :--- | :--- | :--- | :--- |
 | -50 | `PermissionMiddleware` | Nalix (fixed) | Coarse `PermissionLevel` check, fail-closed. |
 | 10 | `ProtocolGateMiddleware` | `Nx.Handlers` | Allows Nalix `< 0x0100`, `WireHello` (`0x7F01`), and negotiated connections; disconnects otherwise. |
-| 50 | `RateLimitMiddleware` | Nalix (fixed) | Standard Nalix per-address token bucket: `[PacketRateLimit(rps, burst)]` buckets per (address, opcode/`PolicyId`), plus one global bucket for packets without the attribute, sized by `NX_RATE_LIMIT_CAPACITY` / `NX_RATE_LIMIT_REFILL_PER_SECOND`. |
+| 50 | `RateLimitMiddleware` | Nalix (fixed) | Standard Nalix per-connection token buckets (`TokenBucketOptions.Partition = RateLimitPartition.Connection`) from `[PacketRateLimit]` plus a per-connection global bucket for packets without the attribute (`NX_RATE_LIMIT_CAPACITY` 64 / `NX_RATE_LIMIT_REFILL_PER_SECOND` 32), and a soft-only per-IP aggregate bucket sized `NX_RATE_LIMIT_ENDPOINT_AGGREGATE_MULTIPLIER` (100) x each limit. |
 | 75 | `TimeoutMiddleware` | Nalix (fixed) | Bounds handler time via `[PacketTimeout]`. |
 | 100 | `OrgScopeMiddleware` | `Nx.Handlers` | Bind/verify principal + org; reject cross-org targets; fine-grained permission checks. |
 | 110 | `HandlerFaultMiddleware` | `Nx.Handlers` | Catches unhandled handler exceptions, logs with correlation ID, replies with fault `OpStatus`. |
@@ -112,6 +112,8 @@ the built-ins to re-order. Detail: `reference/handlers-and-middleware.md`.
 
 ## Anti-patterns
 
+- Switching `TokenBucketOptions.Partition` back to `Endpoint` or raising per-connection capacity to office-sized numbers (the pre-14.4.4 NAT workaround).
+
 - `ListenTcp`/`ListenWebSocket` (obsolete), or relying on `UseSecureConnections()` without a path (auto-generates
   a new identity in an empty container: every pinned client breaks).
 - `AllowTofu = true` or pinning a key typed by the user. The key comes only from the TOFU probe the user confirmed (`IKnownHostStore`), never typed or pasted.
@@ -135,7 +137,7 @@ the built-ins to re-order. Detail: `reference/handlers-and-middleware.md`.
 - Resume restores Nalix's user group only; Nx org/channel groups must be rejoined after `WireHello` + auth.
 - SDK `RequestAsync` does not surface a server `Directive` FAIL; the caller sees a timeout (verify in
   `Nalix.SDK/Transport/Extensions/RequestExtensions.cs`). `Nx.Socket` correlates Directives itself; upstream fix TBD.
-- Rate limiting and connection quotas are per client address only: an office behind one NAT shares every bucket. `[PacketRateLimit]` values are per address and are NOT raised for office size. Interim: a restart with 100+ clients behind one address can self-throttle at login/sync. Planned fix: upstream Nalix `RateLimitPartition.Connection` + `EndpointAggregateMultiplier` via standard `TokenBucketOptions`. Nx adds per-account limits.
+- The connection quota (`NX_MAX_CONNECTIONS_PER_IP`) is still per client address; rate limits are per connection (`RateLimitPartition.Connection`, Nalix 14.4.4) with a soft-only per-IP aggregate (`EndpointAggregateMultiplier`), so an office behind one NAT does not share buckets. `TokenBucketOptions.MaxTrackedEndpoints` must cover live connections x limited opcodes (Nx derives it from `NX_MAX_CONNECTIONS` x 256, clamped 100000..4000000) or new keys are denied. Nx adds per-account limits.
 
 ## Detail reference — load when needed
 

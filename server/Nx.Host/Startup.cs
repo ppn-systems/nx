@@ -163,7 +163,7 @@ internal static class Startup
             .Configure<ConnectionGuardOptions>(o => o.MaxConnections = options.MaxConnections)
             .MapHandlers(() => new WireHelloHandlers(registry));
         builder = options.ClientAddress.Apply(builder);
-        builder = options.Throttling.Apply(builder);
+        builder = options.Throttling.Apply(builder, options.MaxConnections);
 
         if (identityService is not null && realtimePublisher is not null)
         {
