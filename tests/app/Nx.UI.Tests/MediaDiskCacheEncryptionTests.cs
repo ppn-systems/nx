@@ -180,15 +180,11 @@ public sealed class MediaDiskCacheEncryptionTests : IDisposable
     {
         public Task<byte[]> GetOrCreateDatabaseKeyAsync(string scopeKey, CancellationToken ct = default)
             => Task.FromResult(Enumerable.Repeat(seed, 32).ToArray());
-
-        public Task DeleteDatabaseKeyAsync(string scopeKey, CancellationToken ct = default) => Task.CompletedTask;
     }
 
     private sealed class ThrowingKeyStore : IScopeKeyStore
     {
         public Task<byte[]> GetOrCreateDatabaseKeyAsync(string scopeKey, CancellationToken ct = default)
             => throw new InvalidOperationException("no key");
-
-        public Task DeleteDatabaseKeyAsync(string scopeKey, CancellationToken ct = default) => Task.CompletedTask;
     }
 }

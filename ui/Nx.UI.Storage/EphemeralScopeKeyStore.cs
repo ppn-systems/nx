@@ -19,14 +19,4 @@ internal sealed class EphemeralScopeKeyStore : IScopeKeyStore
         byte[] key = this._keys.GetOrAdd(scopeKey, static _ => RandomNumberGenerator.GetBytes(32));
         return Task.FromResult((byte[])key.Clone());
     }
-
-    public Task DeleteDatabaseKeyAsync(string scopeKey, CancellationToken ct = default)
-    {
-        if (this._keys.TryRemove(scopeKey, out byte[]? key))
-        {
-            CryptographicOperations.ZeroMemory(key);
-        }
-
-        return Task.CompletedTask;
-    }
 }
