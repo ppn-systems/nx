@@ -571,4 +571,15 @@ public sealed partial class WorkspaceViewModel
         this.Suggestions.Clear();
         _pendingMentionIds.Clear();
     }
+
+    private OverseeViewModel? _oversee;
+
+    /// <summary>Audited read-only oversee entry (lazy; inert unless the account holds the permission).</summary>
+    public OverseeViewModel Oversee => _oversee ??= new OverseeViewModel(_session, _loc, this.ApplyOverseeRooms, id => this.SelectRoomAsync(id));
+
+    private void ApplyOverseeRooms(IReadOnlyList<ConversationRoomItem> rooms)
+    {
+        foreach (ConversationRoomItem room in rooms) { _cache.UpsertRoom(room); }
+        this.RefreshConversationList();
+    }
 }

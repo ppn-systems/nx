@@ -55,6 +55,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     private readonly ChannelReactionSessionService _channelReactions;
     private readonly ChannelAccountRegistry _channelAccounts;
     private readonly MemberDirectoryService _memberDirectory;
+    private readonly OverseeSessionService _oversee;
     private readonly PushRegistrationCoordinator? _push;
     private bool _disposed;
 
@@ -89,6 +90,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _channelReactions = new ChannelReactionSessionService(socket, _channelRoomStore, _store, CachedMessageLimit);
         _channelAccounts = new ChannelAccountRegistry(socket, this, _channelRoomStore);
         _memberDirectory = new MemberDirectoryService(socket, this);
+        _oversee = new OverseeSessionService(socket, this, _loc, _time);
 
         _timelineSub = _socket.SubscribeRoomTimeline(this.OnTimelinePush);
         _listSub = _socket.SubscribeRoomListChanges(this.OnListPush);
@@ -197,9 +199,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     /// <inheritdoc />
     public async Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, CancellationToken ct = default)
     {
-        if (_channelRoomStore.Contains(roomId))
+        if (_channelRoomStore.Contains(roomId) || _oversee.Contains(roomId))
         {
-            return await this.LoadOmnichannelMessagesAsync(roomId, ct).ConfigureAwait(false);
+            return await this.LoadRoutedMessagesAsync(roomId, ct).ConfigureAwait(false);
         }
 
         try
@@ -256,6 +258,11 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     /// <inheritdoc />
     public async Task<IReadOnlyList<ConversationMemberItem>> LoadMembersAsync(Guid roomId, CancellationToken ct = default)
     {
+        if (_oversee.Contains(roomId))
+        {
+            return [];
+        }
+
         try
         {
             (OpStatus status, IReadOnlyList<RoomMemberSnapshot> members) = await _socket
