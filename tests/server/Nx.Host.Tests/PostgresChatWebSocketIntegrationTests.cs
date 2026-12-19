@@ -11,7 +11,6 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Nalix.Codec.Security.Hashing;
 using Npgsql;
-using Nx.Application.Chat;
 using Nx.Application.Identity;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
@@ -133,12 +132,12 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
                     NullLogger<IdentitySessionService>.Instance);
                 return (service, rbac, authThrottle.ClearConnection);
             },
-            chatFactory: realtime => ChatComposition.CreateChatRoomService(
+            chatFactory: realtime => ChatComposition.CreateChatServices(
                 chatStores,
                 identityStore.Members,
                 realtime,
                 TimeProvider.System,
-                NullLogger<ChatRoomService>.Instance));
+                NullLogger.Instance));
 
         await _runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
         _serverPublicKeyHex = Startup.GetServerPublicKeyHex();

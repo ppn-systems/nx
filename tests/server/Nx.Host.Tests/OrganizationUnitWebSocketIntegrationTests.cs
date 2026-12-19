@@ -13,7 +13,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Persistence.OrganizationUnits;
-using Nx.Application.Chat;
 using Nx.Application.Identity;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
@@ -94,7 +93,7 @@ public sealed class OrganizationUnitWebSocketIntegrationTests : IAsyncLifetime
                 _units = new CountingOrganizationUnitStore(new InMemoryOrganizationUnitStore(_chat, _store));
                 return new OrganizationUnitService(_units, realtime, realtime, _time, NullLogger.Instance);
             },
-            chatFactory: realtime => ChatComposition.CreateChatRoomService(
+            chatFactory: realtime => ChatComposition.CreateChatServices(
                 new ChatStores
                 {
                     Rooms = _chat,
@@ -116,7 +115,7 @@ public sealed class OrganizationUnitWebSocketIntegrationTests : IAsyncLifetime
                 _store,
                 realtime,
                 _time,
-                NullLogger<ChatRoomService>.Instance));
+                NullLogger.Instance));
 
         await _runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
         _serverPublicKeyHex = Startup.GetServerPublicKeyHex();

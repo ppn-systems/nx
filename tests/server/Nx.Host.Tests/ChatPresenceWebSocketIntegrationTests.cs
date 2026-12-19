@@ -13,7 +13,6 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Nalix.Codec.Security.Hashing;
-using Nx.Application.Chat;
 using Nx.Application.Identity;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
@@ -127,7 +126,7 @@ public sealed class ChatPresenceWebSocketIntegrationTests : IAsyncLifetime
                     NullLogger<IdentitySessionService>.Instance);
                 return (service, rbac, authThrottle.ClearConnection);
             },
-            chatPresenceFactory: (realtime, presence) => ChatComposition.CreateChatRoomService(
+            chatPresenceFactory: (realtime, presence) => ChatComposition.CreateChatServices(
                 new ChatStores
                 {
                     Rooms = _chatStore,
@@ -149,7 +148,7 @@ public sealed class ChatPresenceWebSocketIntegrationTests : IAsyncLifetime
                 _identityStore,
                 realtime,
                 _time,
-                NullLogger<ChatRoomService>.Instance,
+                NullLogger.Instance,
                 null,
                 _identityStore,
                 presence),

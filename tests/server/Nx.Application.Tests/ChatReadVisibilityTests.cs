@@ -33,7 +33,7 @@ public sealed class ChatReadVisibilityTests
     private readonly InMemoryIdentityStore _identity = new();
     private readonly InMemoryChatStore _chat;
     private readonly NullPublisher _realtime = new();
-    private readonly ChatRoomService _service;
+    private readonly ChatTestServices _service;
     private readonly OrganizationId _organization = OrganizationId.NewVersion7();
 
     public ChatReadVisibilityTests()

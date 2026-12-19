@@ -296,7 +296,7 @@ internal sealed class SendPathHarness : IAsyncDisposable
             this.Identity.Members,
             new NoopNotifier(),
             _time,
-            NullLogger<ChatRoomService>.Instance,
+            NullLogger.Instance,
             null,
             this.Precheck);
     }

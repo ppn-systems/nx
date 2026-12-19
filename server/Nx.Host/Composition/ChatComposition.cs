@@ -13,7 +13,7 @@ using Nx.Infrastructure.Persistence.Chat;
 
 namespace Nx.Host.Composition;
 
-/// <summary>Composes the chat persistence stores and the <see cref="ChatRoomService"/> collaborator graph.</summary>
+/// <summary>Composes the chat persistence stores and the chat collaborator graph.</summary>
 internal static class ChatComposition
 {
     /// <summary>Creates one PostgreSQL-backed store per chat persistence port.</summary>
@@ -39,13 +39,13 @@ internal static class ChatComposition
         };
     }
 
-    /// <summary>Creates a <see cref="ChatRoomService"/> with every collaborator constructed from <paramref name="stores"/>.</summary>
-    internal static ChatRoomService CreateChatRoomService(
+    /// <summary>Creates the <see cref="ChatServices"/> with every collaborator constructed from <paramref name="stores"/>.</summary>
+    internal static ChatServices CreateChatServices(
         ChatStores stores,
         IMemberDirectoryReader memberDirectory,
         IRealtimePublisher realtime,
         TimeProvider time,
-        ILogger<ChatRoomService> logger,
+        ILogger logger,
         IStorageObjectStore? storageStore = null,
         IOrganizationStore? organizations = null,
         IRoomPresenceNotifier? presence = null)
@@ -67,6 +67,21 @@ internal static class ChatComposition
         RoomPresenceService roomPresence = new(stores.Rooms, memberDirectory, organizationStore, presenceNotifier);
         RoomMessageActionService messageActions = new(stores.Rooms, stores.Mutations, memberDirectory, realtime, time, logger);
         RoomReactionService reactions = new(stores.Rooms, stores.Reactions, memberDirectory, realtime, time, logger);
-        return new ChatRoomService(lifecycle, lifecycle, messaging, sync, labels, moderation, preferences, board, contacts, oversee, roomPresence, messageActions, reactions);
+        return new ChatServices
+        {
+            RoomBinder = lifecycle,
+            Lifecycle = lifecycle,
+            Messaging = messaging,
+            Sync = sync,
+            Labels = labels,
+            Moderation = moderation,
+            Preferences = preferences,
+            Board = board,
+            Contacts = contacts,
+            Oversee = oversee,
+            Presence = roomPresence,
+            MessageActions = messageActions,
+            Reactions = reactions,
+        };
     }
 }

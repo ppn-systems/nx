@@ -13,7 +13,6 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Storage;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Realtime;
-using Nx.Application.Chat;
 using Nx.Application.Identity;
 using Nx.Application.Storage;
 using Nx.Contracts.Chat;
@@ -40,7 +39,7 @@ public sealed class WireInputValidationTests
     private readonly InMemoryChatStore _chat;
     private readonly InMemoryStorageObjectStore _storage = new();
     private readonly IRealtimePublisher _realtime = Substitute.For<IRealtimePublisher>();
-    private readonly ChatRoomService _service;
+    private readonly ChatTestServices _service;
     private readonly OrganizationId _organization = OrganizationId.NewVersion7();
     private readonly MemberId _alice = MemberId.NewVersion7();
 

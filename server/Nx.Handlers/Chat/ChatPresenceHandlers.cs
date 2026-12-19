@@ -17,11 +17,25 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Handlers.Internal;
 using Nx.Handlers.Security;
+using Nx.Handlers.Session;
 
 namespace Nx.Handlers.Chat;
 
-public sealed partial class ChatHandlers
+/// <summary>Handles typing and read-state packets.</summary>
+[PacketHandler("Nx.Chat.Presence")]
+public sealed class ChatPresenceHandlers
 {
+    private readonly IRoomPresenceService _presence;
+    private readonly ConnectionRegistry _registry;
+
+    internal ChatPresenceHandlers(IRoomPresenceService presence, ConnectionRegistry registry)
+    {
+        ArgumentNullException.ThrowIfNull(presence);
+        ArgumentNullException.ThrowIfNull(registry);
+        _presence = presence;
+        _registry = registry;
+    }
+
     /// <summary>Opcode <c>0x2080</c>. Announces that the caller started or stopped typing in a room (ephemeral).</summary>
     [PacketOpcode(ChatOpCode.SetTyping)]
     [PacketPermission(PermissionLevel.GUEST)]
@@ -38,8 +52,8 @@ public sealed partial class ChatHandlers
         return PacketReplies.ExecuteAuthenticatedMutationAsync(
             context,
             _registry,
-            (_chatService, roomId, isTyping),
-            static (rc, state, ct) => state._chatService.SetTypingAsync(
+            (_presence, roomId, isTyping),
+            static (rc, state, ct) => state._presence.SetTypingAsync(
                 rc,
                 state.roomId,
                 state.isTyping,
@@ -68,7 +82,7 @@ public sealed partial class ChatHandlers
             return;
         }
 
-        (OpStatus status, RoomReadStates states) = await _chatService
+        (OpStatus status, RoomReadStates states) = await _presence
             .GetRoomReadStatesAsync(rc, new RoomId(roomGuid), ct)
             .ConfigureAwait(false);
         await SendGetRoomReadStatesReplyAsync(sender, status, roomGuid, states, ct).ConfigureAwait(false);

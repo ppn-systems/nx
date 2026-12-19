@@ -9,7 +9,6 @@ using Microsoft.Extensions.Time.Testing;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Realtime;
-using Nx.Application.Chat;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
@@ -227,7 +226,7 @@ public sealed class RoomInvitationServiceTests
 
     private sealed class Fixture
     {
-        public required ChatRoomService Service { get; init; }
+        public required ChatTestServices Service { get; init; }
 
         public required RecordingRealtimePublisher Realtime { get; init; }
 

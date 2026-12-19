@@ -292,7 +292,7 @@ public sealed class RoomLifecycleCharacterizationTests
                 f.Realtime,
                 f.Realtime,
                 f._time,
-                NullLogger<ChatRoomService>.Instance,
+                NullLogger.Instance,
                 withPreferenceStore ? f.Store : null);
             return f;
         }

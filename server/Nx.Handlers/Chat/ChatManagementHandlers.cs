@@ -2,13 +2,13 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
-using Nx.Domain.Common;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Networking;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Security;
+using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence.Chat;
 using Nx.Contracts.Chat;
@@ -16,15 +16,36 @@ using Nx.Contracts.Chat.C2S;
 using Nx.Contracts.Chat.S2C;
 using Nx.Contracts.Common;
 using Nx.Domain.Chat;
+using Nx.Domain.Common;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Handlers.Internal;
 using Nx.Handlers.Security;
+using Nx.Handlers.Session;
 
 namespace Nx.Handlers.Chat;
 
-public sealed partial class ChatHandlers
+/// <summary>Handles room moderation, preference, search, and board packets.</summary>
+[PacketHandler("Nx.Chat.Management")]
+public sealed class ChatManagementHandlers
 {
+    private readonly IRoomModerationService _moderation;
+    private readonly IRoomPreferenceService _preferences;
+    private readonly IRoomBoardService _board;
+    private readonly ConnectionRegistry _registry;
+
+    internal ChatManagementHandlers(IRoomModerationService moderation, IRoomPreferenceService preferences, IRoomBoardService board, ConnectionRegistry registry)
+    {
+        ArgumentNullException.ThrowIfNull(moderation);
+        ArgumentNullException.ThrowIfNull(preferences);
+        ArgumentNullException.ThrowIfNull(board);
+        ArgumentNullException.ThrowIfNull(registry);
+        _moderation = moderation;
+        _preferences = preferences;
+        _board = board;
+        _registry = registry;
+    }
+
     /// <summary>Opcode <c>0x2040</c>. Lists members of a room.</summary>
     [PacketOpcode(ChatOpCode.ListRoomMembers)]
     [PacketPermission(PermissionLevel.GUEST)]
@@ -48,7 +69,7 @@ public sealed partial class ChatHandlers
             return;
         }
 
-        (OpStatus status, IReadOnlyList<RoomMemberSummaryRecord> members) = await _chatService
+        (OpStatus status, IReadOnlyList<RoomMemberSummaryRecord> members) = await _moderation
             .ListRoomMembersAsync(rc, roomId, ct)
             .ConfigureAwait(false);
 
@@ -72,8 +93,8 @@ public sealed partial class ChatHandlers
         return PacketReplies.ExecuteAuthenticatedMutationAsync(
             context,
             _registry,
-            (_chatService, roomId, targetMemberId),
-            static (rc, state, ct) => state._chatService.RemoveRoomMemberAsync(rc, state.roomId, state.targetMemberId, ct));
+            (_moderation, roomId, targetMemberId),
+            static (rc, state, ct) => state._moderation.RemoveRoomMemberAsync(rc, state.roomId, state.targetMemberId, ct));
     }
 
     /// <summary>Opcode <c>0x2044</c>. Sets a room member's role.</summary>
@@ -93,8 +114,8 @@ public sealed partial class ChatHandlers
         return PacketReplies.ExecuteAuthenticatedMutationAsync(
             context,
             _registry,
-            (_chatService, roomId, targetMemberId, role),
-            static (rc, state, ct) => state._chatService.SetRoomMemberRoleAsync(rc, state.roomId, state.targetMemberId, state.role, ct));
+            (_moderation, roomId, targetMemberId, role),
+            static (rc, state, ct) => state._moderation.SetRoomMemberRoleAsync(rc, state.roomId, state.targetMemberId, state.role, ct));
     }
 
     /// <summary>Opcode <c>0x2046</c>. Updates room name, topic, and avatar.</summary>
@@ -115,8 +136,8 @@ public sealed partial class ChatHandlers
         return PacketReplies.ExecuteAuthenticatedMutationAsync(
             context,
             _registry,
-            (_chatService, roomId, name, topic, avatarId),
-            static (rc, state, ct) => state._chatService.UpdateRoomProfileAsync(rc, state.roomId, state.name, state.topic, state.avatarId, ct));
+            (_moderation, roomId, name, topic, avatarId),
+            static (rc, state, ct) => state._moderation.UpdateRoomProfileAsync(rc, state.roomId, state.name, state.topic, state.avatarId, ct));
     }
 
     /// <summary>Opcode <c>0x2048</c>. Updates group management policies and disappearing message lifetime.</summary>
@@ -138,8 +159,8 @@ public sealed partial class ChatHandlers
         return PacketReplies.ExecuteAuthenticatedMutationAsync(
             context,
             _registry,
-            (_chatService, roomId, perms, highlight, allowHistory, disappearingSeconds),
-            static (rc, state, ct) => state._chatService.UpdateRoomManagementAsync(
+            (_moderation, roomId, perms, highlight, allowHistory, disappearingSeconds),
+            static (rc, state, ct) => state._moderation.UpdateRoomManagementAsync(
                 rc,
                 state.roomId,
                 state.perms,
@@ -164,8 +185,8 @@ public sealed partial class ChatHandlers
         return PacketReplies.ExecuteAuthenticatedMutationAsync(
             context,
             _registry,
-            (_chatService, roomId),
-            static (rc, state, ct) => state._chatService.DeleteRoomAsync(rc, state.roomId, ct));
+            (_moderation, roomId),
+            static (rc, state, ct) => state._moderation.DeleteRoomAsync(rc, state.roomId, ct));
     }
 
     /// <summary>Opcode <c>0x204C</c>. Updates personal pin, mute, and hide state for a room.</summary>
@@ -186,8 +207,8 @@ public sealed partial class ChatHandlers
         return PacketReplies.ExecuteAuthenticatedMutationAsync(
             context,
             _registry,
-            (_chatService, roomId, isPinned, mutedUntil, isHidden),
-            static (rc, state, ct) => state._chatService.SetRoomPreferenceAsync(rc, state.roomId, state.isPinned, state.mutedUntil, state.isHidden, ct));
+            (_preferences, roomId, isPinned, mutedUntil, isHidden),
+            static (rc, state, ct) => state._preferences.SetRoomPreferenceAsync(rc, state.roomId, state.isPinned, state.mutedUntil, state.isHidden, ct));
     }
 
     /// <summary>Opcode <c>0x2090</c>. Updates the caller's personal notification level for a room.</summary>
@@ -206,8 +227,8 @@ public sealed partial class ChatHandlers
         return PacketReplies.ExecuteAuthenticatedMutationAsync(
             context,
             _registry,
-            (_chatService, roomId, level),
-            static (rc, state, ct) => state._chatService.SetRoomNotifyLevelAsync(rc, state.roomId, state.level, ct));
+            (_preferences, roomId, level),
+            static (rc, state, ct) => state._preferences.SetRoomNotifyLevelAsync(rc, state.roomId, state.level, ct));
     }
 
     /// <summary>Opcode <c>0x204E</c>. Clears the caller's own visible history up to a sequence.</summary>
@@ -226,8 +247,8 @@ public sealed partial class ChatHandlers
         return PacketReplies.ExecuteAuthenticatedMutationAsync(
             context,
             _registry,
-            (_chatService, roomId, upToSeq),
-            static (rc, state, ct) => state._chatService.ClearRoomHistoryAsync(rc, state.roomId, state.upToSeq, ct));
+            (_preferences, roomId, upToSeq),
+            static (rc, state, ct) => state._preferences.ClearRoomHistoryAsync(rc, state.roomId, state.upToSeq, ct));
     }
 
     /// <summary>Opcode <c>0x2050</c>. Pins or unpins a message in a room.</summary>
@@ -247,8 +268,8 @@ public sealed partial class ChatHandlers
         return PacketReplies.ExecuteAuthenticatedMutationAsync(
             context,
             _registry,
-            (_chatService, roomId, messageId, isPinned),
-            static (rc, state, ct) => state._chatService.SetMessagePinnedAsync(rc, state.roomId, state.messageId, state.isPinned, ct));
+            (_preferences, roomId, messageId, isPinned),
+            static (rc, state, ct) => state._preferences.SetMessagePinnedAsync(rc, state.roomId, state.messageId, state.isPinned, ct));
     }
 
     /// <summary>Opcode <c>0x2052</c>. Searches messages inside a room.</summary>
@@ -286,7 +307,7 @@ public sealed partial class ChatHandlers
         }
 
         SearchCursor? before = beforeUtc is { } beforeAt ? new SearchCursor(beforeAt, new MessageId(context.Packet.BeforeMessageId)) : null;
-        (OpStatus status, IReadOnlyList<MessageRecord> messages) = await _chatService
+        (OpStatus status, IReadOnlyList<MessageRecord> messages) = await _preferences
             .SearchRoomMessagesAsync(rc, roomId, query, senderFilter, fromUtc, toUtc, limit, before, ct)
             .ConfigureAwait(false);
 
@@ -317,7 +338,7 @@ public sealed partial class ChatHandlers
             return;
         }
 
-        (OpStatus status, IReadOnlyList<RoomSummaryRecord> rooms) = await _chatService
+        (OpStatus status, IReadOnlyList<RoomSummaryRecord> rooms) = await _preferences
             .ListMutualGroupsAsync(rc, peerId, ct)
             .ConfigureAwait(false);
 
@@ -348,7 +369,7 @@ public sealed partial class ChatHandlers
             return;
         }
 
-        (OpStatus status, IReadOnlyList<RoomBoardItemRecord> items) = await _chatService
+        (OpStatus status, IReadOnlyList<RoomBoardItemRecord> items) = await _board
             .ListRoomBoardItemsAsync(rc, roomId, ct)
             .ConfigureAwait(false);
 
@@ -389,7 +410,7 @@ public sealed partial class ChatHandlers
             return;
         }
 
-        (OpStatus status, RoomBoardItemRecord? item) = await _chatService
+        (OpStatus status, RoomBoardItemRecord? item) = await _board
             .UpsertRoomBoardItemAsync(rc, itemId, roomId, kind, title, content, dueAt, isPinned, ct)
             .ConfigureAwait(false);
 
@@ -415,8 +436,8 @@ public sealed partial class ChatHandlers
         return PacketReplies.ExecuteAuthenticatedMutationAsync(
             context,
             _registry,
-            (_chatService, roomId, itemId),
-            static (rc, state, ct) => state._chatService.DeleteRoomBoardItemAsync(rc, state.roomId, state.itemId, ct));
+            (_board, roomId, itemId),
+            static (rc, state, ct) => state._board.DeleteRoomBoardItemAsync(rc, state.roomId, state.itemId, ct));
     }
 
     private static ValueTask SendListRoomMembersReplyAsync(
