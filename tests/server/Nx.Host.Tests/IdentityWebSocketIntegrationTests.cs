@@ -242,7 +242,7 @@ public sealed partial class IdentityWebSocketIntegrationTests : IAsyncLifetime
             Assert.Equal(OpStatus.Ok, targetComplete.Status);
 
             TaskCompletionSource<(Guid SessionId, SessionRevokeReason Reason)> revokedTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            using IDisposable sub = target.Subscribe<SessionRevoked>(pkt => _ = revokedTcs.TrySetResult((pkt.DeviceSessionId, pkt.Reason)));
+            using IDisposable sub = target.Subscribe<SessionRevokedEvent>(pkt => _ = revokedTcs.TrySetResult((pkt.DeviceSessionId, pkt.Reason)));
 
             Assert.True((await admin.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
             SignInWithPasswordOutcome adminComplete = await admin.SignInWithPasswordAsync(

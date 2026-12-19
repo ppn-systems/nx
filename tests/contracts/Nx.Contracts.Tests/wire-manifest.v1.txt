@@ -31,8 +31,8 @@
 0x1038 Nx.Contracts.Identity.C2S.ResetMemberPassword | 0:TargetMemberId:Guid | 1:NewPassword:String
 0x103A Nx.Contracts.Identity.C2S.ListMemberDeviceSessions | 0:TargetMemberId:Guid
 0x103B Nx.Contracts.Identity.S2C.ListMemberDeviceSessionsReply | 0:Status:OpStatus | 1:Sessions:DeviceSessionWire[]
-0x1200 Nx.Contracts.Identity.S2C.SessionRevoked | 0:DeviceSessionId:Guid | 1:Reason:SessionRevokeReason
-0x1202 Nx.Contracts.Identity.S2C.MemberPermissionsChanged | 0:RoleSlugs:String[] | 1:EffectivePermissions:String[] | 2:PermissionEpoch:Int32
+0x1200 Nx.Contracts.Identity.S2C.SessionRevokedEvent | 0:DeviceSessionId:Guid | 1:Reason:SessionRevokeReason
+0x1202 Nx.Contracts.Identity.S2C.MemberPermissionsChangedEvent | 0:RoleSlugs:String[] | 1:EffectivePermissions:String[] | 2:PermissionEpoch:Int32
 0x2000 Nx.Contracts.Chat.C2S.OpenDirectRoom | 0:PeerMemberId:Guid
 0x2001 Nx.Contracts.Chat.S2C.OpenRoomReply | 0:Status:OpStatus | 1:RoomId:Guid | 2:Kind:RoomKind | 3:Created:Boolean | 4:LastSeq:Int64 | 5:MetadataVersion:Int32
 0x2002 Nx.Contracts.Chat.C2S.CreateChannel | 0:Kind:RoomKind | 1:Name:String | 2:Topic:String | 3:PostPolicy:RoomPostPolicy | 4:InitialMemberIds:Guid[]

@@ -234,17 +234,17 @@ public sealed class ProtocolContractGuardTests
         Assert.Equal(memberId, revokeCopy.TargetMemberId);
         Assert.Equal(sessionId, revokeCopy.TargetDeviceSessionId);
 
-        using SessionRevoked revoked = new() { DeviceSessionId = sessionId, Reason = SessionRevokeReason.TokenReuseDetected };
-        using SessionRevoked revokedCopy = SessionRevoked.Deserialize(revoked.Serialize());
+        using SessionRevokedEvent revoked = new() { DeviceSessionId = sessionId, Reason = SessionRevokeReason.TokenReuseDetected };
+        using SessionRevokedEvent revokedCopy = SessionRevokedEvent.Deserialize(revoked.Serialize());
         Assert.Equal(sessionId, revokedCopy.DeviceSessionId);
         Assert.Equal(SessionRevokeReason.TokenReuseDetected, revokedCopy.Reason);
-        using MemberPermissionsChanged permChanged = new()
+        using MemberPermissionsChangedEvent permChanged = new()
         {
             RoleSlugs = ["admin", "auditor"],
             EffectivePermissions = ["chat.*", "compliance.oversee.read"],
             PermissionEpoch = 3,
         };
-        using MemberPermissionsChanged permCopy = MemberPermissionsChanged.Deserialize(permChanged.Serialize());
+        using MemberPermissionsChangedEvent permCopy = MemberPermissionsChangedEvent.Deserialize(permChanged.Serialize());
         Assert.Equal(["admin", "auditor"], permCopy.RoleSlugs);
         Assert.Equal(["chat.*", "compliance.oversee.read"], permCopy.EffectivePermissions);
         Assert.Equal(3, permCopy.PermissionEpoch);
