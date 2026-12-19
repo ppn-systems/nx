@@ -503,7 +503,7 @@ async function main() {
         await rowTwo.locator('button.act-delete').click();
         await page.locator('.dialog button.btn--danger').click();
         await rowTwo.waitFor({ state: 'detached', timeout: 30000 });
-        check('custom role deleted after the confirm dialog (DeleteCustomRole against the real server)',
+        check('custom role deleted after the confirm dialog (DeleteOrganizationRole against the real server)',
             (await page.locator(`td.role-slug:text-is("${ROLE_SLUG}")`).count()) === 1);
 
         // ---- Member administration (prompt 29): provision, lock, status cell, audit log, devices.

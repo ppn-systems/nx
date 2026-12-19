@@ -1,0 +1,30 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using Nalix.Abstractions.Serialization;
+
+namespace Nx.Contracts.Identity;
+
+/// <summary>
+/// Packable RBAC role grant: a role slug with an optional expiry.
+/// </summary>
+[GenerateFormatter]
+[SerializePackable(SerializeLayout.Explicit)]
+public sealed partial class RoleGrantWire
+{
+    /// <summary>Factory method required by Nalix <c>LiteSerializer.Fill</c>.</summary>
+    public static RoleGrantWire Create() => new();
+
+    /// <summary>Creates a grant for <paramref name="slug"/> that never expires.</summary>
+    /// <param name="slug">Canonical lowercase role slug.</param>
+    /// <returns>A permanent grant.</returns>
+    public static RoleGrantWire Permanent(string slug) => new() { Slug = slug };
+
+    /// <summary>Canonical lowercase role slug.</summary>
+    [SerializeOrder(0)]
+    public string Slug { get; set; } = string.Empty;
+
+    /// <summary>UTC Unix-millisecond expiry; <c>0</c> = permanent; must be <c>0</c> or within <c>0..WireTimestamp.MaxUnixMs</c>.</summary>
+    [SerializeOrder(1)]
+    public long ExpiresAtUnixMs { get; set; }
+}

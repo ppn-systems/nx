@@ -123,7 +123,7 @@ public sealed class IdentityConnectionRulesWebSocketIntegrationTests : IAsyncLif
         {
             await this.SignInOwnerAsync(owner).ConfigureAwait(true);
             (OpStatus provStatus, Guid aliceId) = await owner
-                .ProvisionMemberAsync("alice@rules.vn", "Alice", "Temp-Password-123!", mustChangePassword: false, roleSlugs: [SystemRoleCatalog.MemberSlug])
+                .ProvisionMemberAsync("alice@rules.vn", "Alice", "Temp-Password-123!", mustChangePassword: false, roleGrants: [RoleGrantWire.Permanent(SystemRoleCatalog.MemberSlug)])
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, provStatus);
 
@@ -157,7 +157,7 @@ public sealed class IdentityConnectionRulesWebSocketIntegrationTests : IAsyncLif
         {
             await this.SignInOwnerAsync(owner).ConfigureAwait(true);
             _ = await owner
-                .ProvisionMemberAsync("alice@rules.vn", "Alice", "Temp-Password-123!", mustChangePassword: false, roleSlugs: [SystemRoleCatalog.MemberSlug])
+                .ProvisionMemberAsync("alice@rules.vn", "Alice", "Temp-Password-123!", mustChangePassword: false, roleGrants: [RoleGrantWire.Permanent(SystemRoleCatalog.MemberSlug)])
                 .ConfigureAwait(true);
 
             Guid aliceDevice = Guid.NewGuid();
@@ -196,7 +196,7 @@ public sealed class IdentityConnectionRulesWebSocketIntegrationTests : IAsyncLif
         {
             await this.SignInOwnerAsync(owner).ConfigureAwait(true);
             (OpStatus provStatus, Guid aliceId) = await owner
-                .ProvisionMemberAsync("alice@rules.vn", "Alice", "Temp-Password-123!", mustChangePassword: false, roleSlugs: [SystemRoleCatalog.MemberSlug])
+                .ProvisionMemberAsync("alice@rules.vn", "Alice", "Temp-Password-123!", mustChangePassword: false, roleGrants: [RoleGrantWire.Permanent(SystemRoleCatalog.MemberSlug)])
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, provStatus);
 

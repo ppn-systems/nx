@@ -235,8 +235,7 @@ public sealed class MembersScreen
                 this.Draft.DisplayName.Trim(),
                 password,
                 this.Draft.MustChangePassword,
-                [.. this.Draft.RoleSlugs],
-                null,
+                [.. this.Draft.RoleSlugs.Select(RoleGrantWire.Permanent)],
                 ct).ConfigureAwait(false);
 
             if (status != OpStatus.Ok)
@@ -292,7 +291,7 @@ public sealed class MembersScreen
         try
         {
             OpStatus status = await client
-                .SetMemberRolesAsync(target.MemberId, [.. this.SelectedRoles], null, ct)
+                .SetMemberRolesAsync(target.MemberId, [.. this.SelectedRoles.Select(RoleGrantWire.Permanent)], ct)
                 .ConfigureAwait(false);
             if (status != OpStatus.Ok)
             {

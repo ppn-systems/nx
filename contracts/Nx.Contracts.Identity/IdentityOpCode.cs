@@ -36,20 +36,20 @@ public static class IdentityOpCode
     /// <summary>Authenticated member request changing their own password.</summary>
     public const ushort ChangeOwnPassword = 0x100E;
 
-    /// <summary>Client request listing all system and custom RBAC roles in the caller's organization.</summary>
+    /// <summary>Client request listing all system and organization RBAC roles in the caller's organization.</summary>
     public const ushort ListOrganizationRoles = 0x1010;
 
     /// <summary>Server reply carrying all role definitions in the caller's organization.</summary>
     public const ushort ListOrganizationRolesReply = 0x1011;
 
-    /// <summary>Organization-admin request creating or updating a custom RBAC role.</summary>
-    public const ushort UpsertCustomRole = 0x1012;
+    /// <summary>Organization-admin request creating or updating a organization RBAC role.</summary>
+    public const ushort UpsertOrganizationRole = 0x1012;
 
-    /// <summary>Server reply confirming custom role creation or update.</summary>
-    public const ushort UpsertCustomRoleReply = 0x1013;
+    /// <summary>Server reply confirming organization role creation or update.</summary>
+    public const ushort UpsertOrganizationRoleReply = 0x1013;
 
-    /// <summary>Organization-admin request deleting a custom RBAC role.</summary>
-    public const ushort DeleteCustomRole = 0x1014;
+    /// <summary>Organization-admin request deleting a organization RBAC role.</summary>
+    public const ushort DeleteOrganizationRole = 0x1014;
 
     /// <summary>Organization-admin request replacing the RBAC roles assigned to a member.</summary>
     public const ushort SetMemberRoles = 0x1016;
