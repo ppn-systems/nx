@@ -175,18 +175,31 @@ public sealed class FacebookPageConnectFlow : IDisposable
             return this.Fail(ScreenErrors.Network);
         }
 
+        if (status == OpStatus.Ok)
+        {
+            // The list must reload whatever happened to the dialog while the request ran.
+            if (this.Phase == FacebookPagePhase.Sending)
+            {
+                this.Phase = FacebookPagePhase.Done;
+                this.Raise();
+            }
+
+            try
+            {
+                await _reload().ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ScreenErrors.IsTransport(ex) || ex is OperationCanceledException)
+            {
+                // The list keeps its previous rows; the next poll retries.
+            }
+
+            return true;
+        }
+
         if (this.Phase != FacebookPagePhase.Sending)
         {
             // The dialog was closed or the connection replaced while the request ran.
-            return status == OpStatus.Ok;
-        }
-
-        if (status == OpStatus.Ok)
-        {
-            this.Phase = FacebookPagePhase.Done;
-            this.Raise();
-            await _reload().ConfigureAwait(false);
-            return true;
+            return false;
         }
 
         return this.Fail(KeyFor(status));

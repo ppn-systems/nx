@@ -70,7 +70,8 @@ public interface IFacebookPageAccountStore
 {
     /// <summary>
     /// Creates or updates a Facebook Page account as <c>Active</c> with its encrypted token, registry row and connect audit in one
-    /// transaction. <see cref="FacebookPageChange.NotFound"/> when the id exists but is not a Facebook account of the organization;
+    /// transaction; the audit action is <c>ChannelAccountTokenUpdated</c> when <paramref name="replacesExistingToken"/> is
+    /// <see langword="true"/> and <c>ChannelAccountConnected</c> otherwise. <see cref="FacebookPageChange.NotFound"/> when the id exists but is not a Facebook account of the organization;
     /// <see cref="FacebookPageChange.Conflict"/> when the Page id is already connected.
     /// </summary>
     Task<FacebookPageChange> ConnectFacebookPageAsync(
@@ -78,6 +79,7 @@ public interface IFacebookPageAccountStore
         byte[] encryptedToken,
         MemberId actorMemberId,
         DateTimeOffset nowUtc,
+        bool replacesExistingToken = false,
         CancellationToken ct = default);
 
     /// <summary>

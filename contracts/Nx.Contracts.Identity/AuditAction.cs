@@ -61,4 +61,10 @@ public enum AuditAction : byte
 
     /// <summary>An administrator disconnected a Facebook Page channel account.</summary>
     ChannelAccountDisconnected = 20,
+
+    /// <summary>An administrator re-logged a Zalo account in, replacing its session.</summary>
+    ChannelAccountRelogin = 21,
+
+    /// <summary>An administrator replaced the access token of a connected Facebook Page account.</summary>
+    ChannelAccountTokenUpdated = 22,
 }

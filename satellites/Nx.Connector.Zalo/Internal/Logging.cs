@@ -109,4 +109,7 @@ internal static partial class Logging
 
     [LoggerMessage(EventId = 5235, Level = LogLevel.Warning, Message = "Sweep step {Stage} failed ({ErrorType}); the rest of the sweep continues.")]
     public static partial void SweepItemFailed(this ILogger logger, string stage, string errorType);
+
+    [LoggerMessage(EventId = 5236, Level = LogLevel.Warning, Message = "Audit write for channel account {ChannelAccountId} of organization {OrganizationId} (action {Action}) failed; the command result is unchanged.")]
+    public static partial void ChannelAccountAuditFailed(this ILogger logger, Guid organizationId, Guid channelAccountId, byte action);
 }

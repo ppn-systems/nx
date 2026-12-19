@@ -395,6 +395,50 @@ public sealed class ZaloLoginFlowTests
     }
 
     [Fact]
+    public async Task CloseAsync_WhileScanned_CancelsThenReloadsOnce()
+    {
+        Harness h = new();
+        await h.DriveToAsync(ZaloLoginPhase.Scanned);
+
+        await h.Flow.CloseAsync();
+
+        _ = await h.Client.Received(1).CancelZaloQrLoginAsync(h.LoginId, Arg.Any<CancellationToken>());
+        Assert.Equal(1, h.Reloads);
+        Assert.Equal(ZaloLoginPhase.Closed, h.Flow.Phase);
+    }
+
+    [Fact]
+    public async Task CloseAsync_BeforeAnyLogin_DoesNotReload()
+    {
+        Harness h = new();
+        h.Flow.Open(Guid.Empty, string.Empty);
+
+        await h.Flow.CloseAsync();
+
+        _ = await h.Client.DidNotReceive().CancelZaloQrLoginAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        Assert.Equal(0, h.Reloads);
+    }
+
+    [Fact]
+    public async Task StartReplyAfterClose_Ok_CancelsThenReloadsOnce()
+    {
+        Harness h = new();
+        TaskCompletionSource<StartZaloQrLoginOutcome> reply = new();
+        _ = h.Client.StartZaloQrLoginAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(reply.Task);
+        h.Flow.Open(Guid.Empty, string.Empty);
+        h.Flow.Acknowledged = true;
+        Task start = h.Flow.StartAsync();
+
+        await h.Flow.CloseAsync();
+        Assert.Equal(0, h.Reloads);
+        reply.SetResult(new StartZaloQrLoginOutcome(OpStatus.Ok, h.LoginId));
+        await start.ConfigureAwait(true);
+
+        _ = await h.Client.Received(1).CancelZaloQrLoginAsync(h.LoginId, Arg.Any<CancellationToken>());
+        Assert.Equal(1, h.Reloads);
+    }
+
+    [Fact]
     public async Task Close_BeforeReply_CancelsTheLoginWhenTheReplyArrives()
     {
         Harness h = new();

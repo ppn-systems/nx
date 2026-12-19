@@ -328,6 +328,7 @@ public sealed class PostgresFacebookPageAccountStore : IFacebookPageAccountStore
         byte[] encryptedToken,
         MemberId actorMemberId,
         DateTimeOffset nowUtc,
+        bool replacesExistingToken = false,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(account);
@@ -372,7 +373,8 @@ public sealed class PostgresFacebookPageAccountStore : IFacebookPageAccountStore
                 return FacebookPageChange.Conflict;
             }
 
-            await WriteAccountAuditAsync(session, account.OrganizationId, actorMemberId, AuditAction.ChannelAccountConnected, account.Id, nowUtc, ct)
+            AuditAction action = replacesExistingToken ? AuditAction.ChannelAccountTokenUpdated : AuditAction.ChannelAccountConnected;
+            await WriteAccountAuditAsync(session, account.OrganizationId, actorMemberId, action, account.Id, nowUtc, ct)
                 .ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
             return FacebookPageChange.Applied;

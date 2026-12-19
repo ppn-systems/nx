@@ -42,6 +42,13 @@ public sealed class FacebookPageContractTests
     }
 
     [Fact]
+    public void AuditAction_ReloginAndTokenUpdated_AreTwentyOneAndTwentyTwo()
+    {
+        Assert.Equal((byte)21, (byte)AuditAction.ChannelAccountRelogin);
+        Assert.Equal((byte)22, (byte)AuditAction.ChannelAccountTokenUpdated);
+    }
+
+    [Fact]
     public void PageAccessToken_IsNeverDeclaredOnAnyS2CPacketOrWireDto()
     {
         string[] offenders =
