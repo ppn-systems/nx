@@ -28,6 +28,9 @@ internal sealed class HostOptions
 
     public int MaxConnections { get; init; } = 4096;
 
+    /// <summary>Optional override of the session-resume admission slots (<c>NX_RESUME_MAX_CONCURRENT</c>); <see langword="null"/> derives them from the node.</summary>
+    public int? ResumeMaxConcurrent { get; init; }
+
     public string? PostgresConnectionString { get; init; }
 
     public PostgresDataSourceOptions PostgresDataSource { get; init; } = PostgresDataSourceOptions.Default;
@@ -126,6 +129,7 @@ internal sealed class HostOptions
             PageTokenKey = ReadOptional("NX_PAGE_TOKEN_KEY"),
             WebSocketAllowedOrigins = ParseAllowedOrigins(Environment.GetEnvironmentVariable(AllowedOriginsVariable)),
             ClientAddress = ClientAddressOptions.Parse(ReadOptional(ClientAddressOptions.TrustedProxiesVariable), ReadOptional(ClientAddressOptions.HeaderVariable)),
+            ResumeMaxConcurrent = ResumeAdmissionSizing.ParseOverride(ReadOptional(ResumeAdmissionSizing.OverrideVariable)),
             Throttling = ThrottlingOptions.Parse(ReadOptional(ThrottlingOptions.MaxConnectionsPerIpVariable), ReadOptional(ThrottlingOptions.ConnectAttemptsVariable), ReadOptional(ThrottlingOptions.RateLimitCapacityVariable), ReadOptional(ThrottlingOptions.RateLimitRefillVariable), ReadOptional(ThrottlingOptions.RateLimitAggregateMultiplierVariable)),
         };
     }

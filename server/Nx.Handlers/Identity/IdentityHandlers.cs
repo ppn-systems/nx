@@ -45,7 +45,7 @@ public sealed class IdentityHandlers
 
     private static readonly AuthenticateSessionOutcome s_authenticateBusy = new() { Succeeded = false, Failure = IdentityAuthFailure.RateLimited };
 
-    // Static because the handler factory may build one instance per dispatch; the setter exists only so tests/server/Nx.Host.Tests can shrink the gate.
+    // Static because the handler factory may build one instance per dispatch. Production assigns it from Startup using ResumeAdmissionSizing (derived from the node); this initializer is the fallback, and tests can shrink the gate.
     internal static ResumeAdmissionGate ResumeGate { get; set; } = new(ResumeAdmissionGate.DefaultMaxConcurrent, ResumeAdmissionGate.DefaultQueueWait, TimeProvider.System);
 
     internal IdentityHandlers(
