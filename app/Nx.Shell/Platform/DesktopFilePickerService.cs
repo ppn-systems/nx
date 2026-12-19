@@ -28,12 +28,19 @@ public sealed class DesktopFilePickerService : IFilePickerService
     };
 
     private readonly Func<TopLevel?> _topLevelProvider;
+    private readonly Action<string>? _onFileRejected;
+    private readonly Func<string> _tooLargeMessage;
 
     /// <summary>Initializes a new <see cref="DesktopFilePickerService"/>.</summary>
-    public DesktopFilePickerService(Func<TopLevel?> topLevelProvider)
+    /// <param name="topLevelProvider">Resolves the window that hosts the storage provider.</param>
+    /// <param name="onFileRejected">Receives the localized "file too large" message when a pick is rejected before it is read.</param>
+    /// <param name="tooLargeMessage">Supplies the localized <c>AttachmentTooLarge</c> text.</param>
+    public DesktopFilePickerService(Func<TopLevel?> topLevelProvider, Action<string>? onFileRejected = null, Func<string>? tooLargeMessage = null)
     {
         ArgumentNullException.ThrowIfNull(topLevelProvider);
         _topLevelProvider = topLevelProvider;
+        _onFileRejected = onFileRejected;
+        _tooLargeMessage = tooLargeMessage ?? (() => string.Empty);
     }
 
     /// <inheritdoc />
@@ -110,7 +117,7 @@ public sealed class DesktopFilePickerService : IFilePickerService
             FileTypeFilter = [s_imageFileType],
         }).ConfigureAwait(true);
 
-        return await ReadMultipleStorageFilesAsync(files, isImage: true, ct).ConfigureAwait(true);
+        return await ReadMultipleStorageFilesAsync(files, isImage: true, _onFileRejected, _tooLargeMessage(), ct).ConfigureAwait(true);
     }
 
     private async Task<IReadOnlyList<PickedMediaFile>> PickAttachmentFilesCoreAsync(bool allowMultiple, CancellationToken ct)
@@ -126,12 +133,18 @@ public sealed class DesktopFilePickerService : IFilePickerService
             AllowMultiple = allowMultiple,
         }).ConfigureAwait(true);
 
-        return await ReadMultipleStorageFilesAsync(files, isImage: false, ct).ConfigureAwait(true);
+        return await ReadMultipleStorageFilesAsync(files, isImage: false, _onFileRejected, _tooLargeMessage(), ct).ConfigureAwait(true);
     }
 
-    private static async Task<IReadOnlyList<PickedMediaFile>> ReadMultipleStorageFilesAsync(
+    /// <summary>
+    /// Reads the picked files, skipping (and reporting through <paramref name="onRejected"/>) any file whose size property exceeds
+    /// <see cref="ChatAttachmentPreview.MaxChatAttachmentBytes"/> BEFORE the file is opened or read into memory. The server stays the authority on the cap.
+    /// </summary>
+    internal static async Task<IReadOnlyList<PickedMediaFile>> ReadMultipleStorageFilesAsync(
         IReadOnlyList<IStorageFile> files,
         bool isImage,
+        Action<string>? onRejected,
+        string tooLargeMessage,
         CancellationToken ct)
     {
         if (files.Count == 0)
@@ -142,6 +155,13 @@ public sealed class DesktopFilePickerService : IFilePickerService
         List<PickedMediaFile> result = new(files.Count);
         for (int i = 0; i < files.Count; i++)
         {
+            StorageItemProperties? properties = await files[i].GetBasicPropertiesAsync().ConfigureAwait(false);
+            if (properties?.Size is { } size && size > ChatAttachmentPreview.MaxChatAttachmentBytes)
+            {
+                onRejected?.Invoke(tooLargeMessage);
+                continue;
+            }
+
             PickedMediaFile? read = await ReadStorageFileAsync(files[i], isImage, ct).ConfigureAwait(false);
             if (read is not null)
             {
@@ -403,6 +423,10 @@ public sealed class DesktopFilePickerService : IFilePickerService
             ".docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             ".xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             ".zip" => "application/zip",
+            ".mp4" => "video/mp4",
+            ".webm" => "video/webm",
+            ".mov" => "video/quicktime",
+            ".mkv" => "video/x-matroska",
             _ => preferImage ? "image/png" : "application/octet-stream",
         };
     }

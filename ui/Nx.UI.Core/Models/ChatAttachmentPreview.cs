@@ -35,6 +35,14 @@ public sealed record ChatAttachmentPreview
     /// <summary>True when the attachment represents an image preview.</summary>
     public bool IsImage { get; init; } = true;
 
+    /// <summary>True when the attachment is a video (<c>video/*</c> or a known video file extension).</summary>
+    public bool IsVideo { get; init; }
+
+    /// <summary>
+    /// Client-side pre-check for the chat attachment size cap. It mirrors the server cap (50 MB); the server stays the authority.
+    /// </summary>
+    public const long MaxChatAttachmentBytes = 50L * 1024L * 1024L;
+
     /// <summary>Decoded image bytes when loaded from cache or S3.</summary>
     public byte[]? ImageBytes { get; init; }
 
@@ -57,6 +65,7 @@ public sealed record ChatAttachmentPreview
         string safeContentType = contentType ?? string.Empty;
         bool isImage = safeContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
         string safeFileName = string.IsNullOrWhiteSpace(fileName) ? "attachment" : fileName;
+        bool isVideo = !isImage && IsVideoAttachment(safeContentType, safeFileName);
         string sizeLabel = StorageSizeFormatter.FormatBytes(sizeBytes);
 
         return new ChatAttachmentPreview
@@ -71,9 +80,25 @@ public sealed record ChatAttachmentPreview
                 ? sizeLabel
                 : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{safeContentType} · {sizeLabel}"),
             IsImage = isImage,
+            IsVideo = isVideo,
             ImageBytes = imageBytes,
             ImageWidth = imageWidth,
             ImageHeight = imageHeight,
         };
+    }
+
+    /// <summary>True for <c>video/*</c> content types and for <c>.mp4</c>, <c>.mov</c>, <c>.webm</c> and <c>.mkv</c> file names.</summary>
+    public static bool IsVideoAttachment(string? contentType, string? fileName)
+    {
+        if (contentType?.StartsWith("video/", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            return true;
+        }
+
+        string extension = System.IO.Path.GetExtension(fileName ?? string.Empty);
+        return extension.Equals(".mp4", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".mov", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".webm", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".mkv", StringComparison.OrdinalIgnoreCase);
     }
 }
