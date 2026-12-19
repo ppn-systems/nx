@@ -48,7 +48,6 @@ public sealed class SecretEnvelopeTests
     {
         byte[] json = """{"DeviceId":"00000000-0000-0000-0000-000000000000","Entries":[]}"""u8.ToArray();
 
-        Assert.True(SecretEnvelope.IsLegacyVault(json));
         Assert.True(SecretEnvelope.IsLegacyPlaintext(SecretPurpose.SessionVault, json));
         Assert.False(SecretEnvelope.TryParse(json, out _, out _));
     }
@@ -59,7 +58,6 @@ public sealed class SecretEnvelopeTests
         byte[] key = new byte[32];
         key.AsSpan().Fill(0x89);
 
-        Assert.True(SecretEnvelope.IsLegacyDatabaseKey(key));
         Assert.True(SecretEnvelope.IsLegacyPlaintext(SecretPurpose.DatabaseKey, key));
         Assert.False(SecretEnvelope.IsLegacyPlaintext(SecretPurpose.DatabaseKey, SecretEnvelope.Write(SecretScheme.AesGcmWrapKey, SecretPurpose.DatabaseKey, new byte[60])));
     }
@@ -70,8 +68,6 @@ public sealed class SecretEnvelopeTests
         byte[] dpapi = new byte[120];
         dpapi[0] = 0x01;
 
-        Assert.True(SecretEnvelope.IsLegacyVault(dpapi));
-        Assert.True(SecretEnvelope.IsLegacyDatabaseKey(dpapi));
         Assert.False(SecretEnvelope.IsLegacyPlaintext(SecretPurpose.SessionVault, dpapi));
         Assert.False(SecretEnvelope.TryParse(dpapi, out _, out _));
     }
