@@ -62,11 +62,9 @@ public sealed class OmnichannelTagsWebSocketIntegrationTests : IAsyncLifetime
             Conversations = x,
             Messages = x,
             OutboundMessages = x,
-            OutboundJobs = x,
             MessageActions = x,
             MessageStates = x,
             Media = x,
-            ContactAvatars = x,
         };
     private string _tempDir = string.Empty;
     private HostRuntime? _runtime;
