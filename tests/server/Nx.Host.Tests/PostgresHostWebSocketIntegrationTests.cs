@@ -16,6 +16,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
+using Nx.Host.Composition;
 using Nx.Host.Configuration;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence.Identity;
@@ -143,18 +144,26 @@ public sealed class PostgresHostWebSocketIntegrationTests : IAsyncLifetime
             NullLogger.Instance,
             realtime =>
             {
-                OrganizationRbacService rbac = new(store.Roles, store.Members, new MemberPermissionResolver(store.Roles, store.RoleBatch, store.Members, realtime, TimeProvider.System), realtime, TimeProvider.System);
+                MemberPermissionResolver permissionResolver = new(store.Roles, store.RoleBatch, store.Members, realtime, TimeProvider.System);
+                MemberAccountService members = new(store.Members, store.Credentials, store.Roles, store.Sessions, realtime, TimeProvider.System);
+                OrganizationRbacService rbac = new(store.Roles, store.Members, permissionResolver, realtime, TimeProvider.System);
                 IdentitySessionService service = new(
                     store.Organizations,
                     store.Members,
                     store.Sessions,
-                    new MemberAccountService(store.Members, store.Credentials, store.Roles, store.Sessions, realtime, TimeProvider.System),
                     authThrottle,
-                    rbac,
+                    permissionResolver,
                     realtime,
                     TimeProvider.System,
                     NullLogger<IdentitySessionService>.Instance);
-                return (service, rbac, authThrottle.ClearConnection);
+                return new IdentityServices
+                {
+                    Sessions = service,
+                    Members = members,
+                    Rbac = rbac,
+                    PermissionResolver = permissionResolver,
+                    OnConnectionRemoved = authThrottle.ClearConnection,
+                };
             });
 
         await _runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);

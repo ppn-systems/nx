@@ -12,9 +12,9 @@ namespace Nx.Abstractions.Identity;
 
 /// <summary>
 /// Application service orchestrating standalone password sign-in, device session issuance/rotation,
-/// pre-provisioned member creation, and password self-service.
+/// sign-out, and device session revocation.
 /// </summary>
-public interface IIdentitySessionService : IMemberAccountService
+public interface IIdentitySessionService
 {
     /// <summary>Signs in a pre-provisioned member using organization slug, email, and password.</summary>
     Task<SignInWithPasswordOutcome> SignInWithPasswordAsync(

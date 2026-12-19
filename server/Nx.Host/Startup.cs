@@ -41,7 +41,7 @@ internal static class Startup
     internal static HostRuntime BuildHost(
         HostOptions options,
         ILogger logger,
-        Func<IRealtimePublisher, (IIdentitySessionService Service, IOrganizationRbacService RbacService, Action<ulong>? OnConnectionRemoved)>? identityFactory = null,
+        Func<IRealtimePublisher, IdentityServices>? identityFactory = null,
         Action<INetworkApplicationBuilder>? configureExtraHandlers = null,
         Func<IRealtimePublisher, ChatServices>? chatFactory = null,
         IStorageService? storageService = null,
@@ -82,11 +82,11 @@ internal static class Startup
         RealtimeCollaborators collaborators = RealtimeCollaborators.Create(connectionHub, connectionHub, groupStore, registry, omniAudienceResolver, logger);
         RealtimePublisher realtimePublisher = new(collaborators);
 
-        IIdentitySessionService? identityService = null;
-        IOrganizationRbacService? rbacService = null;
+        IdentityServices? identityServices = null;
         if (identityFactory is not null)
         {
-            (identityService, rbacService, onConnectionRemoved) = identityFactory(realtimePublisher);
+            identityServices = identityFactory(realtimePublisher);
+            onConnectionRemoved = identityServices.OnConnectionRemoved;
         }
 
         ChatServices? chatServices = chatPresenceFactory is not null
@@ -109,8 +109,7 @@ internal static class Startup
             logger,
             connectionHub,
             registry,
-            identityService,
-            rbacService,
+            identityServices,
             chatServices,
             storageService,
             omnichannelService,
@@ -143,8 +142,7 @@ internal static class Startup
         ILogger logger,
         ConnectionHub connectionHub,
         ConnectionRegistry registry,
-        IIdentitySessionService? identityService,
-        IOrganizationRbacService? rbacService,
+        IdentityServices? identityServices,
         ChatServices? chatServices,
         IStorageService? storageService,
         IOmnichannelService? omnichannelService,
@@ -185,7 +183,7 @@ internal static class Startup
         builder = options.ClientAddress.Apply(builder);
         builder = options.Throttling.Apply(builder, options.MaxConnections);
 
-        if (identityService is not null && realtimePublisher is not null)
+        if (identityServices is not null && realtimePublisher is not null)
         {
             // Size the resume gate from the node. Only the untouched fallback gate is replaced, so a gate a test installed stays.
             ResumeAdmissionGate current = IdentityHandlers.ResumeGate;
@@ -198,7 +196,8 @@ internal static class Startup
                 logger.ResumeGateSized(slots, (int)ResumeAdmissionGate.DefaultQueueWait.TotalMilliseconds, options.ResumeMaxConcurrent.HasValue ? "override" : "derived", poolMax, options.MaxConnections, cpuCount);
             }
 
-            _ = builder.MapHandlers(() => new IdentityHandlers(identityService, registry, realtimePublisher, chatServices?.RoomBinder));
+            _ = builder.MapHandlers(() => new IdentityHandlers(identityServices.Sessions, registry, realtimePublisher, chatServices?.RoomBinder));
+            _ = builder.MapHandlers(() => new MemberAccountHandlers(identityServices.Members, registry));
         }
 
         if (pushDeviceService is not null)
@@ -206,9 +205,9 @@ internal static class Startup
             _ = builder.MapHandlers(() => new PushDeviceHandlers(pushDeviceService, registry));
         }
 
-        if (rbacService is not null)
+        if (identityServices is not null)
         {
-            _ = builder.MapHandlers(() => new OrganizationRbacHandlers(rbacService, registry));
+            _ = builder.MapHandlers(() => new OrganizationRbacHandlers(identityServices.Rbac, registry));
         }
 
         if (auditLogService is not null)
@@ -298,7 +297,7 @@ internal static class Startup
                  .WithMiddleware(new ProtocolGateMiddleware(registry, logger))
                  .WithMiddleware(new RateLimitMiddleware(policy, bucket))
                  .WithMiddleware(new TimeoutMiddleware())
-                 .WithMiddleware(new OrganizationScopeMiddleware(registry, logger, rbacService))
+                 .WithMiddleware(new OrganizationScopeMiddleware(registry, logger, identityServices?.PermissionResolver))
                  .WithMiddleware(new HandlerFaultMiddleware(logger))
                  .WithErrorHandling((ex, opcode) =>
                      logger.DispatchFault(ex, Guid.CreateVersion7(), opcode));

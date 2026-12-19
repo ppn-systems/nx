@@ -19,6 +19,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Handlers.Identity;
 using Nx.Handlers.Session;
+using Nx.Host.Composition;
 using Nx.Host.Configuration;
 using Nx.Server.TestDoubles;
 using Nx.Socket.Identity;
@@ -86,19 +87,27 @@ public sealed class ResumeStormWebSocketIntegrationTests : IAsyncLifetime
                 NullLogger.Instance,
                 realtime =>
                 {
-                    OrganizationRbacService rbac = new(_store, _store, new MemberPermissionResolver(_store, _store, _store, realtime, _time), realtime, _time);
+                    MemberPermissionResolver permissionResolver = new(_store, _store, _store, realtime, _time);
+                    MemberAccountService members = new(_store, _store, _store, _store, realtime, _time);
+                    OrganizationRbacService rbac = new(_store, _store, permissionResolver, realtime, _time);
                     IdentitySessionService service = new(
                         _store,
                         _store,
                         _store,
-                        new MemberAccountService(_store, _store, _store, _store, realtime, _time),
                         authThrottle,
-                        rbac,
+                        permissionResolver,
                         realtime,
                         _time,
                         NullLogger<IdentitySessionService>.Instance);
                     _gated.Inner = service;
-                    return (_gated, rbac, authThrottle.ClearConnection);
+                    return new IdentityServices
+                    {
+                        Sessions = _gated,
+                        Members = members,
+                        Rbac = rbac,
+                        PermissionResolver = permissionResolver,
+                        OnConnectionRemoved = authThrottle.ClearConnection,
+                    };
                 },
                 memberAdminFactory: realtime => new MemberAdminService(
                     _store,
@@ -434,20 +443,5 @@ public sealed class ResumeStormWebSocketIntegrationTests : IAsyncLifetime
 
         public Task<OpStatus> RevokeDeviceSessionAsync(RequestContext context, MemberId targetMemberId, DeviceSessionId targetSessionId, CancellationToken ct = default)
             => this.Inner.RevokeDeviceSessionAsync(context, targetMemberId, targetSessionId, ct);
-
-        public Task<ProvisionMemberOutcome> ProvisionMemberAsync(RequestContext context, ProvisionMemberCommand command, CancellationToken ct = default)
-            => this.Inner.ProvisionMemberAsync(context, command, ct);
-
-        public Task<OpStatus> ChangeOwnPasswordAsync(RequestContext context, ChangeOwnPasswordCommand command, CancellationToken ct = default)
-            => this.Inner.ChangeOwnPasswordAsync(context, command, ct);
-
-        public Task<(OpStatus Status, IReadOnlyList<MemberRecord> Members)> ListOrganizationMembersAsync(RequestContext context, CancellationToken ct = default)
-            => this.Inner.ListOrganizationMembersAsync(context, ct);
-
-        public Task<MemberProfileOutcome> GetMemberProfileAsync(RequestContext context, MemberId? targetMemberId, CancellationToken ct = default)
-            => this.Inner.GetMemberProfileAsync(context, targetMemberId, ct);
-
-        public Task<MemberProfileOutcome> UpdateOwnProfileAsync(RequestContext context, UpdateOwnProfileCommand command, CancellationToken ct = default)
-            => this.Inner.UpdateOwnProfileAsync(context, command, ct);
     }
 }

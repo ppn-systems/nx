@@ -51,35 +51,6 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
     }
 
     /// <inheritdoc />
-    public Task<EffectivePermissionSet> ResolveEffectivePermissionsAsync(
-        MemberRecord member,
-        CancellationToken ct = default)
-        => _resolver.ResolveEffectivePermissionsAsync(member, ct);
-
-    /// <inheritdoc />
-    public Task<EffectivePermissionSet> RefreshMemberPermissionsAsync(
-        OrganizationId organizationId,
-        MemberId memberId,
-        bool forceEmptyWhenNoAssignments,
-        CancellationToken ct = default)
-        => _resolver.RefreshMemberPermissionsAsync(organizationId, memberId, forceEmptyWhenNoAssignments, ct);
-
-    /// <inheritdoc />
-    public Task<IReadOnlyList<EffectivePermissionSet>> RefreshMembersPermissionsAsync(
-        OrganizationId organizationId,
-        IReadOnlyList<MemberId> memberIds,
-        CancellationToken ct = default)
-        => _resolver.RefreshMembersPermissionsAsync(organizationId, memberIds, ct);
-
-    /// <inheritdoc />
-    public ValueTask<EffectivePermissionSet?> RefreshPermissionsIfExpiredAsync(
-        OrganizationId organizationId,
-        MemberId memberId,
-        EffectivePermissionSet currentPermissions,
-        CancellationToken ct = default)
-        => _resolver.RefreshPermissionsIfExpiredAsync(organizationId, memberId, currentPermissions, ct);
-
-    /// <inheritdoc />
     public async Task<IReadOnlyList<OrganizationRoleDefinition>> ListRolesAsync(
         RequestContext context,
         CancellationToken ct = default)
@@ -340,7 +311,7 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             return OpStatus.NotFound;
         }
 
-        EffectivePermissionSet targetCurrent = await this
+        EffectivePermissionSet targetCurrent = await _resolver
             .ResolveEffectivePermissionsAsync(targetMember, ct)
             .ConfigureAwait(false);
 

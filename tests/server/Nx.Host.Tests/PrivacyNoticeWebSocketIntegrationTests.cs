@@ -20,6 +20,7 @@ using Nx.Contracts.Identity.C2S;
 using Nx.Contracts.Identity.S2C;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
+using Nx.Host.Composition;
 using Nx.Host.Configuration;
 using Nx.Server.TestDoubles;
 using Nx.Socket.Identity;
@@ -83,19 +84,27 @@ public sealed class PrivacyNoticeWebSocketIntegrationTests : IAsyncLifetime
             realtime =>
             {
                 TestPbkdf2Config.EnsureFastIterations();
-                OrganizationRbacService rbac = new(_store, _store, new MemberPermissionResolver(_store, _store, _store, realtime, _time), realtime, _time);
+                MemberPermissionResolver permissionResolver = new(_store, _store, _store, realtime, _time);
+                MemberAccountService members = new(_store, _store, _store, _store, realtime, _time);
+                OrganizationRbacService rbac = new(_store, _store, permissionResolver, realtime, _time);
                 IdentitySessionService service = new(
                     _store,
                     _store,
                     _store,
-                    new MemberAccountService(_store, _store, _store, _store, realtime, _time),
                     authThrottle,
-                    rbac,
+                    permissionResolver,
                     realtime,
                     _time,
                     NullLogger<IdentitySessionService>.Instance,
                     auditWriter: _store);
-                return (service, rbac, authThrottle.ClearConnection);
+                return new IdentityServices
+                {
+                    Sessions = service,
+                    Members = members,
+                    Rbac = rbac,
+                    PermissionResolver = permissionResolver,
+                    OnConnectionRemoved = authThrottle.ClearConnection,
+                };
             },
             auditLogService: new AuditLogService(_store),
             privacyNoticeService: new PrivacyNoticeService(_store, _time));

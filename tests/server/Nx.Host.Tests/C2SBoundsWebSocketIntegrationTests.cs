@@ -82,18 +82,26 @@ public sealed class C2SBoundsWebSocketIntegrationTests : IAsyncLifetime
             NullLogger.Instance,
             realtime =>
             {
-                OrganizationRbacService rbac = new(_store, _store, new MemberPermissionResolver(_store, _store, _store, realtime, _time), realtime, _time);
+                MemberPermissionResolver permissionResolver = new(_store, _store, _store, realtime, _time);
+                MemberAccountService members = new(_store, _store, _store, _store, realtime, _time);
+                OrganizationRbacService rbac = new(_store, _store, permissionResolver, realtime, _time);
                 IdentitySessionService service = new(
                     _store,
                     _store,
                     _store,
-                    new MemberAccountService(_store, _store, _store, _store, realtime, _time),
                     _authThrottle,
-                    rbac,
+                    permissionResolver,
                     realtime,
                     _time,
                     NullLogger<IdentitySessionService>.Instance);
-                return (service, rbac, _authThrottle.ClearConnection);
+                return new IdentityServices
+                {
+                    Sessions = service,
+                    Members = members,
+                    Rbac = rbac,
+                    PermissionResolver = permissionResolver,
+                    OnConnectionRemoved = _authThrottle.ClearConnection,
+                };
             },
             chatFactory: _ => new ChatServices
             {

@@ -119,18 +119,26 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
             realtime =>
             {
                 TestPbkdf2Config.EnsureFastIterations();
-                OrganizationRbacService rbac = new(identityStore.Roles, identityStore.Members, new MemberPermissionResolver(identityStore.Roles, identityStore.RoleBatch, identityStore.Members, realtime, TimeProvider.System), realtime, TimeProvider.System);
+                MemberPermissionResolver permissionResolver = new(identityStore.Roles, identityStore.RoleBatch, identityStore.Members, realtime, TimeProvider.System);
+                MemberAccountService members = new(identityStore.Members, identityStore.Credentials, identityStore.Roles, identityStore.Sessions, realtime, TimeProvider.System);
+                OrganizationRbacService rbac = new(identityStore.Roles, identityStore.Members, permissionResolver, realtime, TimeProvider.System);
                 IdentitySessionService service = new(
                     identityStore.Organizations,
                     identityStore.Members,
                     identityStore.Sessions,
-                    new MemberAccountService(identityStore.Members, identityStore.Credentials, identityStore.Roles, identityStore.Sessions, realtime, TimeProvider.System),
                     authThrottle,
-                    rbac,
+                    permissionResolver,
                     realtime,
                     TimeProvider.System,
                     NullLogger<IdentitySessionService>.Instance);
-                return (service, rbac, authThrottle.ClearConnection);
+                return new IdentityServices
+                {
+                    Sessions = service,
+                    Members = members,
+                    Rbac = rbac,
+                    PermissionResolver = permissionResolver,
+                    OnConnectionRemoved = authThrottle.ClearConnection,
+                };
             },
             chatFactory: realtime => ChatComposition.CreateChatServices(
                 chatStores,
