@@ -89,4 +89,10 @@ internal static partial class Logging
         Level = LogLevel.Warning,
         Message = "Retention purge failed OrganizationId={OrganizationId}, ExceptionType={ExceptionType}.")]
     public static partial void RetentionOrganizationFailed(this ILogger logger, Guid organizationId, string exceptionType);
+
+    [LoggerMessage(
+        EventId = 2301,
+        Level = LogLevel.Warning,
+        Message = "Organization unit realtime fan-out failed OrganizationId={OrganizationId}, UnitId={UnitId}, MemberId={MemberId}.")]
+    public static partial void OrgUnitRealtimeFanOutFailed(this ILogger logger, Exception exception, Guid organizationId, Guid unitId, Guid memberId);
 }
