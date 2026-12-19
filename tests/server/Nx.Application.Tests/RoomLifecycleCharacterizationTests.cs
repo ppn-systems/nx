@@ -276,7 +276,9 @@ public sealed class RoomLifecycleCharacterizationTests
 
         public RecordingRealtime Realtime { get; } = new();
 
-        public RoomLifecycleService Service { get; private set; } = null!;
+        public RoomCreationService Creation { get; private set; } = null!;
+
+        public RoomMembershipService Membership { get; private set; } = null!;
 
         public static async Task<Fixture> CreateAsync(bool withPreferenceStore = true)
         {
@@ -286,24 +288,30 @@ public sealed class RoomLifecycleCharacterizationTests
             await f.SeedMemberAsync(s_b, MemberStatus.Active).ConfigureAwait(false);
             await f.SeedMemberAsync(s_c, MemberStatus.Active).ConfigureAwait(false);
             await f.SeedMemberAsync(s_inactive, MemberStatus.Disabled).ConfigureAwait(false);
-            f.Service = new RoomLifecycleService(
+            f.Creation = new RoomCreationService(
                 f.Store,
                 f._identity,
                 f.Realtime,
                 f.Realtime,
                 f._time,
-                NullLogger.Instance,
+                NullLogger.Instance);
+            f.Membership = new RoomMembershipService(
+                f.Store,
+                f._identity,
+                f.Realtime,
+                f.Realtime,
+                f._time,
                 withPreferenceStore ? f.Store : null);
             return f;
         }
 
         public Task<OpenRoomResult> CreateChannelAsync(IReadOnlyList<MemberId> ids)
-            => this.Service.CreateChannelAsync(
+            => this.Creation.CreateChannelAsync(
                 Ctx(),
                 new CreateChannelCommand { Kind = RoomKind.PrivateChannel, Name = "room-" + Guid.NewGuid().ToString("N"), InitialMemberIds = ids });
 
         public Task<OpStatus> AddAsync(RoomId room, IReadOnlyList<MemberId> ids)
-            => this.Service.AddRoomMembersAsync(Ctx(), room, ids);
+            => this.Membership.AddRoomMembersAsync(Ctx(), room, ids);
 
         public RoomId SeedRoom(long lastSeq, bool allowHistory, IReadOnlyList<MemberId> members, long clearedBefore = 0, bool archived = false, bool callerIsMember = true)
         {

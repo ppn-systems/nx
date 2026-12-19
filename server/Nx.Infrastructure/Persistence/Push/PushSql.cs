@@ -40,7 +40,7 @@ internal static class PushSql
         SET state = {PushDeliveryStateSending}, claimed_at = $2, attempts = o.attempts + 1
         FROM due
         WHERE o.organization_id = due.organization_id AND o.id = due.id
-        RETURNING o.organization_id, o.id, o.member_id, o.room_id, o.seq, o.reason, o.attempts, o.due_at;
+        RETURNING o.organization_id, o.id, o.member_id, o.room_id, o.seq, o.reason, o.attempts;
         """;
 
     internal const string ListActiveDevicesForMembers = $"""

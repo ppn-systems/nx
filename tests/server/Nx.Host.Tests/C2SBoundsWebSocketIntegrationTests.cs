@@ -38,7 +38,7 @@ public sealed class C2SBoundsWebSocketIntegrationTests : IAsyncLifetime
 
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero));
     private readonly InMemoryIdentityStore _store = new();
-    private readonly IRoomLifecycleService _lifecycle = Substitute.For<IRoomLifecycleService>();
+    private readonly IRoomMembershipService _membership = Substitute.For<IRoomMembershipService>();
     private readonly IRoomMessagingService _messaging = Substitute.For<IRoomMessagingService>();
     private readonly IOmnichannelService _omnichannel = Substitute.For<IOmnichannelService>();
     private readonly ConnectionAuthThrottle _authThrottle = new();
@@ -54,7 +54,7 @@ public sealed class C2SBoundsWebSocketIntegrationTests : IAsyncLifetime
         ushort port = AllocateFreeTcpPort();
         _wsUri = new Uri($"ws://127.0.0.1:{port}/ws/");
 
-        _ = this._lifecycle.AddRoomMembersAsync(default!, default, default!, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
+        _ = this._membership.AddRoomMembersAsync(default!, default, default!, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
         _ = this._omnichannel.SetAssigneesAsync(default!, default, default!, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
 
         TestPbkdf2Config.EnsureFastIterations();
@@ -82,23 +82,32 @@ public sealed class C2SBoundsWebSocketIntegrationTests : IAsyncLifetime
             NullLogger.Instance,
             realtime =>
             {
-                OrganizationRbacService rbac = new(_store, _store, new MemberPermissionResolver(_store, _store, _store, realtime, _time), realtime, _time);
+                MemberPermissionResolver permissionResolver = new(_store, _store, _store, realtime, _time);
+                MemberAccountService members = new(_store, _store, _store, _store, realtime, _time);
+                OrganizationRbacService rbac = new(_store, _store, permissionResolver, realtime, _time);
                 IdentitySessionService service = new(
                     _store,
                     _store,
                     _store,
-                    new MemberAccountService(_store, _store, _store, _store, realtime, _time),
                     _authThrottle,
-                    rbac,
+                    permissionResolver,
                     realtime,
                     _time,
                     NullLogger<IdentitySessionService>.Instance);
-                return (service, rbac, _authThrottle.ClearConnection);
+                return new IdentityServices
+                {
+                    Sessions = service,
+                    Members = members,
+                    Rbac = rbac,
+                    PermissionResolver = permissionResolver,
+                    OnConnectionRemoved = _authThrottle.ClearConnection,
+                };
             },
             chatFactory: _ => new ChatServices
             {
                 RoomBinder = Substitute.For<IConnectionRoomBinder>(),
-                Lifecycle = this._lifecycle,
+                RoomCreation = Substitute.For<IRoomCreationService>(),
+                RoomMembership = this._membership,
                 Messaging = this._messaging,
                 Sync = Substitute.For<IRoomSyncService>(),
                 Labels = Substitute.For<IConversationLabelService>(),
@@ -149,16 +158,16 @@ public sealed class C2SBoundsWebSocketIntegrationTests : IAsyncLifetime
 
             Guid[] atMax = NewIds(AddRoomMembers.MaxMemberIds);
             Assert.Equal(OpStatus.Ok, await owner.AddRoomMembersAsync(roomId, atMax).ConfigureAwait(true));
-            _ = await this._lifecycle.ReceivedWithAnyArgs(1).AddRoomMembersAsync(default!, default, default!, default).ConfigureAwait(true);
+            _ = await this._membership.ReceivedWithAnyArgs(1).AddRoomMembersAsync(default!, default, default!, default).ConfigureAwait(true);
 
             using CancellationTokenSource cts = new(TimeSpan.FromSeconds(3));
             Exception? failure = await Record.ExceptionAsync(() => owner.AddRoomMembersAsync(roomId, NewIds(AddRoomMembers.MaxMemberIds + 1), cts.Token)).ConfigureAwait(true);
 
             Assert.NotNull(failure);
-            _ = await this._lifecycle.ReceivedWithAnyArgs(1).AddRoomMembersAsync(default!, default, default!, default).ConfigureAwait(true);
+            _ = await this._membership.ReceivedWithAnyArgs(1).AddRoomMembersAsync(default!, default, default!, default).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, await owner.AddRoomMembersAsync(roomId, NewIds(3)).ConfigureAwait(true));
-            _ = await this._lifecycle.ReceivedWithAnyArgs(2).AddRoomMembersAsync(default!, default, default!, default).ConfigureAwait(true);
+            _ = await this._membership.ReceivedWithAnyArgs(2).AddRoomMembersAsync(default!, default, default!, default).ConfigureAwait(true);
         }
         finally
         {

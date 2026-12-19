@@ -293,7 +293,6 @@ public sealed class IdentityGuardsServiceTests
                 store,
                 store,
                 store,
-                new MemberAccountService(store, store, store, store, realtime, time),
                 new ConnectionAuthThrottle(),
                 resolver,
                 realtime,

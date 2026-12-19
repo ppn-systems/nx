@@ -453,7 +453,6 @@ public sealed class DataSubjectServiceTests
             f.Store,
             f.Store,
             f.Store,
-            new MemberAccountService(f.Store, f.Store, f.Store, f.Store, f.Realtime, f.Time),
             new ConnectionAuthThrottle(),
             resolver,
             f.Realtime,

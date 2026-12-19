@@ -214,14 +214,13 @@ public sealed class SignInSecurityEventsTests
             TestPbkdf2Config.EnsureFastIterations();
             this.Time = new FakeTimeProvider(s_now);
             NoopRealtimePublisher realtime = new();
-            OrganizationRbacService rbac = new(this.Store, this.Store, new MemberPermissionResolver(this.Store, this.Store, this.Store, realtime, this.Time), realtime, this.Time);
+            MemberPermissionResolver permissionResolver = new(this.Store, this.Store, this.Store, realtime, this.Time);
             this.Service = new IdentitySessionService(
                 this.Store,
                 this.Store,
                 this.Store,
-                new MemberAccountService(this.Store, this.Store, this.Store, this.Store, realtime, this.Time),
                 new ConnectionAuthThrottle(),
-                rbac,
+                permissionResolver,
                 realtime,
                 this.Time,
                 NullLogger<IdentitySessionService>.Instance,

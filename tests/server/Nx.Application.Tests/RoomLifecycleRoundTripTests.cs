@@ -5,7 +5,6 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence.Chat;
@@ -102,7 +101,7 @@ public sealed class RoomLifecycleRoundTripTests
 
         private Fixture() => _store = new InMemoryChatStore(_time);
 
-        public RoomLifecycleService Service { get; private set; } = null!;
+        public RoomMembershipService Service { get; private set; } = null!;
 
         public CountingPreferenceStore Preferences { get; private set; } = null!;
 
@@ -112,7 +111,7 @@ public sealed class RoomLifecycleRoundTripTests
             await f.SeedMemberAsync(s_creator).ConfigureAwait(false);
             f.Preferences = new CountingPreferenceStore(f._store);
             MemberTargetValidationCharacterizationTests.RecordingRealtimePublisher realtime = new();
-            f.Service = new RoomLifecycleService(f._store, f._identity, realtime, realtime, f._time, NullLogger.Instance, f.Preferences);
+            f.Service = new RoomMembershipService(f._store, f._identity, realtime, realtime, f._time, f.Preferences);
             return f;
         }
 

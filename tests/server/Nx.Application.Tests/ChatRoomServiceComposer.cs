@@ -24,7 +24,9 @@ internal static class ChatRoomServiceComposer
         IOrganizationStore? organizations = null,
         IRoomPresenceNotifier? presence = null)
     {
-        RoomLifecycleService lifecycle = new(chatStore, memberDirectory, realtime, realtime, time, NullLogger.Instance, chatStore);
+        RoomCreationService creation = new(chatStore, memberDirectory, realtime, realtime, time, NullLogger.Instance);
+        RoomMembershipService membership = new(chatStore, memberDirectory, realtime, realtime, time, chatStore);
+        ConnectionRoomBinder binder = new(chatStore, memberDirectory, realtime);
         RoomMessagingService messaging = new(chatStore, chatStore, memberDirectory, realtime, time, NullLogger.Instance, storageStore, new InMemorySendPrecheckStore(chatStore, chatStore, memberDirectory), organizations, presence);
         RoomSyncService sync = new(chatStore, chatStore, memberDirectory, realtime, time);
         ConversationLabelService labels = new(chatStore, memberDirectory, realtime, time);
@@ -37,6 +39,6 @@ internal static class ChatRoomServiceComposer
         RoomPresenceService roomPresence = new(chatStore, memberDirectory, organizations, presence);
         RoomMessageActionService messageActions = new(chatStore, chatStore, memberDirectory, realtime, time, NullLogger.Instance);
         RoomReactionService reactions = new(chatStore, chatStore, memberDirectory, realtime, time, NullLogger.Instance);
-        return new ChatTestServices(lifecycle, lifecycle, messaging, sync, labels, moderation, preferences, board, contacts, oversee, roomPresence, messageActions, reactions);
+        return new ChatTestServices(binder, creation, membership, messaging, sync, labels, moderation, preferences, board, contacts, oversee, roomPresence, messageActions, reactions);
     }
 }
