@@ -57,7 +57,6 @@ public sealed partial class SocketWorkspaceSessionStructureTests
         ["ChatReactionSessionService.cs"] = 124,
         ["ReactionSessionService.cs"] = 34,
         ["RoomListPushService.cs"] = 161,
-        ["RoomCacheEviction.cs"] = 54,
         ["RoomSyncSessionService.cs"] = 210,
         ["ChatMessageSendService.cs"] = 144,
         ["ConversationLabelSessionService.cs"] = 69,
