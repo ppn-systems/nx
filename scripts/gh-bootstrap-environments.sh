@@ -8,11 +8,12 @@ set -euo pipefail
 
 # kind|name|tier   (tier: required | reserved | optional | computed)
 CATALOG=(
-  "secret|DEPLOY_SSH_PRIVATE_KEY|required"
-  "secret|CF_ACCESS_CLIENT_ID|required"
-  "secret|CF_ACCESS_CLIENT_SECRET|required"
+  "secret|DEPLOY_HOST|required"
+  "secret|DEPLOY_PORT|optional"
+  "secret|DEPLOY_USER|required"
+  "secret|DEPLOY_SSH_KEY|required"
   "secret|CLOUDFLARE_TUNNEL_TOKEN|required"
-  "secret|GHCR_PULL_TOKEN|required"
+  "secret|GHCR_PULL_TOKEN|optional"
   "secret|POSTGRES_PASSWORD|required"
   "secret|NX_DB_RUNTIME_PASSWORD|required"
   "secret|NX_STORAGE_TICKET_SECRET|required"
@@ -29,9 +30,8 @@ CATALOG=(
   "secret|WNS_CLIENT_SECRET|reserved"
   "secret|CLOUDFLARE_API_TOKEN|reserved"
   "secret|CLOUDFLARE_ACCOUNT_ID|reserved"
-  "variable|DEPLOY_SSH_HOST|required"
-  "variable|DEPLOY_SSH_USER|required"
   "variable|DEPLOY_PATH|required"
+  "variable|DEPLOY_SSH_KNOWN_HOSTS|required"
   "variable|NX_SIDECAR_PUBLIC_URL|required"
   "variable|NX_S3_ENDPOINT|required"
   "variable|NX_S3_PUBLIC_ENDPOINT|required"

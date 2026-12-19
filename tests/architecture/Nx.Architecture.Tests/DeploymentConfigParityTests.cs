@@ -25,8 +25,7 @@ public sealed partial class DeploymentConfigParityTests
 
     private static readonly string[] s_deployOnlyKeys =
     [
-        "DEPLOY_SSH_PRIVATE_KEY", "CF_ACCESS_CLIENT_ID", "CF_ACCESS_CLIENT_SECRET", "GHCR_PULL_TOKEN",
-        "DEPLOY_SSH_HOST", "DEPLOY_SSH_USER", "DEPLOY_PATH",
+        "DEPLOY_SSH_KEY", "DEPLOY_HOST", "DEPLOY_PORT", "DEPLOY_USER", "DEPLOY_PATH", "DEPLOY_SSH_KNOWN_HOSTS", "GHCR_PULL_TOKEN",
     ];
 
     [GeneratedRegex(@"^([A-Z][A-Z0-9_]*)=", RegexOptions.Multiline | RegexOptions.CultureInvariant)]
