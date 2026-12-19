@@ -204,11 +204,15 @@ public sealed class IdentitySessionService : IIdentitySessionService
         OrganizationId organizationId = match.Value.OrganizationId;
         DeviceSessionId sessionId = match.Value.SessionId;
 
-        DeviceSessionRecord? session = await _sessionStore.GetDeviceSessionAsync(organizationId, sessionId, ct).ConfigureAwait(false);
-        if (session is null)
+        // One tenant-scoped read-only transaction for the session row and everything resume checks after it.
+        // The snapshot is null when the session row is not inside the organization of the token lookup (fail-closed).
+        SessionResumeSnapshot? snapshot = await _organizationStore.LoadSessionResumeSnapshotAsync(organizationId, sessionId, ct).ConfigureAwait(false);
+        if (snapshot is null)
         {
             return new AuthenticateSessionOutcome { Succeeded = false, Failure = IdentityAuthFailure.SessionExpired };
         }
+
+        DeviceSessionRecord session = snapshot.Session;
 
         if (session.RevokedAt is not null)
         {
@@ -270,8 +274,8 @@ public sealed class IdentitySessionService : IIdentitySessionService
             return new AuthenticateSessionOutcome { Succeeded = false, Failure = IdentityAuthFailure.SessionRevoked };
         }
 
-        OrganizationRecord? organization = await _organizationStore.GetOrganizationAsync(organizationId, ct).ConfigureAwait(false);
-        MemberRecord? member = await _memberDirectory.GetMemberAsync(organizationId, session.MemberId, ct).ConfigureAwait(false);
+        OrganizationRecord? organization = snapshot.Organization;
+        MemberRecord? member = snapshot.Member;
         if (organization is null || member is null)
         {
             return new AuthenticateSessionOutcome { Succeeded = false, Failure = IdentityAuthFailure.NotProvisioned };
@@ -287,9 +291,7 @@ public sealed class IdentitySessionService : IIdentitySessionService
             return new AuthenticateSessionOutcome { Succeeded = false, Failure = IdentityAuthFailure.AccountDisabled };
         }
 
-        EffectivePermissionSet permissions = await _permissionResolver
-            .ResolveEffectivePermissionsAsync(member, ct)
-            .ConfigureAwait(false);
+        EffectivePermissionSet permissions = MemberPermissionResolver.ComposeEffectivePermissions(member, snapshot.Permissions, _timeProvider.GetUtcNow());
 
         DateTimeOffset newIdleExpiresAt = session.ComputeClampedIdleExpiry(now);
 

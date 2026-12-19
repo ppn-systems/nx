@@ -750,6 +750,42 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
         }
     }
 
+    public Task<MemberPermissionInputs> LoadMemberPermissionInputsAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            return Task.FromResult(this.ReadPermissionInputsLocked(organizationId, memberId));
+        }
+    }
+
+    public Task<SessionResumeSnapshot?> LoadSessionResumeSnapshotAsync(
+        OrganizationId organizationId,
+        DeviceSessionId sessionId,
+        CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            if (!_sessions.TryGetValue((organizationId, sessionId), out DeviceSessionRecord? session))
+            {
+                return Task.FromResult<SessionResumeSnapshot?>(null);
+            }
+
+            MemberRecord? member = _members.GetValueOrDefault((organizationId, session.MemberId));
+            return Task.FromResult<SessionResumeSnapshot?>(new SessionResumeSnapshot
+            {
+                Session = session,
+                Organization = _organizations.GetValueOrDefault(organizationId),
+                Member = member,
+                Permissions = member is null
+                    ? new MemberPermissionInputs { Assignments = [], Catalog = [] }
+                    : this.ReadPermissionInputsLocked(organizationId, memberId: session.MemberId),
+            });
+        }
+    }
+
     public Task<IReadOnlyList<(MemberId MemberId, MemberAssignedRole Assignment)>> ListMemberRoleAssignmentsForMembersAsync(
         OrganizationId organizationId,
         IReadOnlyList<MemberId> memberIds,
@@ -984,6 +1020,43 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
             _audits.Add(auditEntry);
             return Task.FromResult(new SetMemberRolesOutcome(MemberMutationStatus.Applied, nextEpoch));
         }
+    }
+
+    private MemberPermissionInputs ReadPermissionInputsLocked(OrganizationId organizationId, MemberId memberId)
+    {
+        List<MemberAssignedRole> assignments = [];
+        if (_memberRoles.TryGetValue((organizationId, memberId), out List<MemberRoleAssignment>? stored))
+        {
+            for (int i = 0; i < stored.Count; i++)
+            {
+                if (_roles.TryGetValue((organizationId, stored[i].RoleId), out OrganizationRoleDefinition? def))
+                {
+                    assignments.Add(new MemberAssignedRole(def, stored[i].ExpiresAtUtc));
+                }
+            }
+        }
+
+        if (assignments.Count == 0)
+        {
+            return new MemberPermissionInputs { Assignments = [], Catalog = [] };
+        }
+
+        return new MemberPermissionInputs
+        {
+            Assignments =
+            [
+                .. assignments
+                    .OrderByDescending(static r => r.Role.Priority)
+                    .ThenBy(static r => r.Role.Slug, StringComparer.Ordinal),
+            ],
+            Catalog =
+            [
+                .. _roles.Values
+                    .Where(r => r.OrganizationId == organizationId)
+                    .OrderByDescending(static r => r.Priority)
+                    .ThenBy(static r => r.Slug, StringComparer.Ordinal),
+            ],
+        };
     }
 
     private void InsertSessionLocked(OrganizationId organizationId, DeviceSessionRecord newSession)
