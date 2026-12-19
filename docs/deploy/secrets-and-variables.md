@@ -63,7 +63,7 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `NX_ZALO_MEDIA_MAX_BYTES` | Variable | Optional | connector-zalo | Giới hạn kích thước một file media tải về/gửi đi (mặc định 25 MB = 26214400) | `26214400` |
 | `NX_ZALO_MEDIA_HOST_SUFFIXES` | Variable | Optional | connector-zalo | Danh sách hậu tố host CDN Zalo được phép tải media, phân tách bằng dấu phẩy (mặc định `zadn.vn,zdn.vn,zalo.me,zaloapp.com`) | `zadn.vn,zdn.vn,zalo.me,zaloapp.com` |
 | `NX_SELF_HOST_STORAGE` | Variable | Optional | deploy/remote-deploy.sh | `true` để bật compose profile `self-host-storage` (SeaweedFS); bỏ trống với R2 | `true` |
-| `NX_OMNICHANNEL_CONNECTORS` | Variable | Optional | deploy/remote-deploy.sh | Connector cần chạy, phân tách bằng dấu phẩy: `zalo`, `messenger`; bỏ trống = không chạy connector nào | `messenger` |
+| `NX_OMNICHANNEL_CONNECTORS` | Variable | Optional | deploy/remote-deploy.sh | Connector cần chạy, phân tách bằng dấu phẩy: `zalo`, `messenger`; bỏ trống = không chạy connector nào; bỏ một connector khỏi danh sách (hoặc để trống) thì container của nó bị dừng và xóa ở lần deploy kế tiếp (dòng inbox/outbox trong PostgreSQL được giữ) | `messenger` |
 | `NX_BOOTSTRAP_ORG_SLUG` | Variable | Required now | host | Slug tổ chức đầu tiên | `acme` |
 | `NX_BOOTSTRAP_ORG_NAME` | Variable | Required now | host | Tên hiển thị tổ chức | `Acme Corp` |
 | `NX_BOOTSTRAP_OWNER_EMAIL` | Variable | Required now | host | Email chủ sở hữu tổ chức | `owner@example.com` |
@@ -136,7 +136,7 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `NX_ZALO_MEDIA_MAX_BYTES` | Variable | Optional | connector-zalo | Giới hạn kích thước một file media tải về/gửi đi (mặc định 25 MB = 26214400) | `26214400` |
 | `NX_ZALO_MEDIA_HOST_SUFFIXES` | Variable | Optional | connector-zalo | Danh sách hậu tố host CDN Zalo được phép tải media, phân tách bằng dấu phẩy (mặc định `zadn.vn,zdn.vn,zalo.me,zaloapp.com`) | `zadn.vn,zdn.vn,zalo.me,zaloapp.com` |
 | `NX_SELF_HOST_STORAGE` | Variable | Optional | deploy/remote-deploy.sh | `true` để bật compose profile `self-host-storage` (SeaweedFS); bỏ trống với R2 | `true` |
-| `NX_OMNICHANNEL_CONNECTORS` | Variable | Optional | deploy/remote-deploy.sh | Connector cần chạy, phân tách bằng dấu phẩy: `zalo`, `messenger`; bỏ trống = không chạy connector nào | `messenger` |
+| `NX_OMNICHANNEL_CONNECTORS` | Variable | Optional | deploy/remote-deploy.sh | Connector cần chạy, phân tách bằng dấu phẩy: `zalo`, `messenger`; bỏ trống = không chạy connector nào; bỏ một connector khỏi danh sách (hoặc để trống) thì container của nó bị dừng và xóa ở lần deploy kế tiếp (dòng inbox/outbox trong PostgreSQL được giữ) | `messenger` |
 | `NX_BOOTSTRAP_ORG_SLUG` | Variable | Required now | host | Slug tổ chức đầu tiên | `acme` |
 | `NX_BOOTSTRAP_ORG_NAME` | Variable | Required now | host | Tên hiển thị tổ chức | `Acme Corp` |
 | `NX_BOOTSTRAP_OWNER_EMAIL` | Variable | Required now | host | Email chủ sở hữu tổ chức | `owner@example.com` |
