@@ -20,7 +20,7 @@ public sealed partial class WorkspaceViewModel
             this.IsMobileToolsOpen = false;
             this.IsMobileQuickRepliesOpen = false;
             this.IsMobileStickerOpen = false;
-            this.ActiveDetailsSubPane = DetailsSubPane.Overview;
+            this.DetailsDrawer.SubPane = DetailsSubPane.Overview;
             this.IsMobileDetailsOpen = !this.IsMobileDetailsOpen;
             return;
         }

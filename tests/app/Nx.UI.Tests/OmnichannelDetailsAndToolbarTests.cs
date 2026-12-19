@@ -45,12 +45,12 @@ public sealed class OmnichannelDetailsAndToolbarTests
 
                 Assert.True(vm.IsOmnichannelRoom);
                 Assert.DoesNotContain(vm.TimelineEntries, e => e is Nx.UI.ViewModels.Timeline.GroupWelcomeEntryViewModel);
-                Assert.True(vm.IsAssigneeSectionExpanded);
-                Assert.True(vm.IsMergedProfileSectionExpanded);
-                vm.ToggleAssigneeSectionCommand.Execute(null);
-                Assert.False(vm.IsAssigneeSectionExpanded);
-                vm.ToggleAssigneeSectionCommand.Execute(null);
-                Assert.True(vm.IsAssigneeSectionExpanded);
+                Assert.True(vm.DetailsDrawer.IsAssigneeExpanded);
+                Assert.True(vm.DetailsDrawer.IsMergedProfileExpanded);
+                vm.DetailsDrawer.ToggleAssigneeCommand.Execute(null);
+                Assert.False(vm.DetailsDrawer.IsAssigneeExpanded);
+                vm.DetailsDrawer.ToggleAssigneeCommand.Execute(null);
+                Assert.True(vm.DetailsDrawer.IsAssigneeExpanded);
                 Assert.True(vm.OmnichannelAssignment.Candidates.Count >= 4);
 
                 // First conversation (Zalo) starts with 2 co-assignees.

@@ -17,8 +17,8 @@
             <Grid ColumnDefinitions="Auto,*,Auto">
                 <Button x:Name="DetailsHeaderBackButton"
                         Grid.Column="0"
-                        Command="{Binding DetailsBackCommand}"
-                        IsVisible="{Binding HasDetailsBackButton}"
+                        Command="{Binding DetailsDrawer.BackCommand}"
+                        IsVisible="{Binding DetailsDrawer.HasBackButton}"
                         Width="34"
                         Height="34"
                         Padding="0"
@@ -30,7 +30,7 @@
                               Foreground="{DynamicResource Nx.TextPrimary}" />
                 </Button>
                 <TextBlock Grid.Column="1"
-                           Text="{Binding DetailsHeaderTitle}"
+                           Text="{Binding DetailsDrawer.HeaderTitle}"
                            FontSize="16"
                            FontWeight="Bold"
                            HorizontalAlignment="Center"
@@ -55,7 +55,7 @@
         <ScrollViewer Grid.Row="1">
             <Grid>
                 <!-- 1. Overview Sub-Pane -->
-                <Border IsVisible="{Binding IsDetailsOverview}" Background="{DynamicResource Nx.Surface}">
+                <Border IsVisible="{Binding DetailsDrawer.IsOverview}" Background="{DynamicResource Nx.Surface}">
                     <StackPanel Spacing="5">
                         <!-- Card 1: Identity Header + Quick Actions (+ Omnichannel section) -->
                         <Border Background="{DynamicResource Nx.SidebarBg}" Padding="14,14,14,12">
@@ -177,7 +177,7 @@
                             </StackPanel>
                         </Button>
 
-                        <Button Command="{Binding OpenSearchInChatCommand}"
+                        <Button Command="{Binding DetailsDrawer.OpenSearchInChatCommand}"
                                 Width="68"
                                 Padding="4,4"
                                 Background="Transparent">
@@ -217,7 +217,7 @@
                                HorizontalAlignment="Center"
                                Orientation="Horizontal">
                         <!-- Search in Chat -->
-                        <Button Command="{Binding OpenSearchInChatCommand}"
+                        <Button Command="{Binding DetailsDrawer.OpenSearchInChatCommand}"
                                 Width="64"
                                 Padding="4,6"
                                 Background="Transparent">
@@ -293,7 +293,7 @@
                         </Button>
 
                         <!-- Manage group (Group Owner/Admin only) -->
-                        <Button Command="{Binding OpenManageGroupPaneCommand}"
+                        <Button Command="{Binding DetailsDrawer.OpenManageGroupCommand}"
                                 IsVisible="{Binding CanManageActiveRoom}"
                                 Width="64"
                                 Padding="4,6"
@@ -359,7 +359,7 @@
                             <!-- Card 2: Merged Customer Profile & Copyable Handle (Collapsible) -->
                             <Border Background="{DynamicResource Nx.SidebarBg}">
                                 <StackPanel>
-                                    <Button Command="{Binding ToggleMergedProfileSectionCommand}"
+                                    <Button Command="{Binding DetailsDrawer.ToggleMergedProfileCommand}"
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Stretch"
                                             Padding="14,11"
@@ -374,12 +374,12 @@
                                                        Foreground="{DynamicResource Nx.TextPrimary}" />
                                             <Grid Grid.Column="1" VerticalAlignment="Center">
                                                 <PathIcon Data="{DynamicResource Nx.Icon.CaretDown}"
-                                                          IsVisible="{Binding IsMergedProfileSectionExpanded}"
+                                                          IsVisible="{Binding DetailsDrawer.IsMergedProfileExpanded}"
                                                           Width="11"
                                                           Height="11"
                                                           Foreground="{DynamicResource Nx.TextMuted}" />
                                                 <PathIcon Data="{DynamicResource Nx.Icon.CaretRight}"
-                                                          IsVisible="{Binding !IsMergedProfileSectionExpanded}"
+                                                          IsVisible="{Binding !DetailsDrawer.IsMergedProfileExpanded}"
                                                           Width="11"
                                                           Height="11"
                                                           Foreground="{DynamicResource Nx.TextMuted}" />
@@ -387,7 +387,7 @@
                                         </Grid>
                                     </Button>
 
-                                    <StackPanel IsVisible="{Binding IsMergedProfileSectionExpanded}" Margin="14,0,14,12">
+                                    <StackPanel IsVisible="{Binding DetailsDrawer.IsMergedProfileExpanded}" Margin="14,0,14,12">
                                         <Border Background="{DynamicResource Nx.Surface}"
                                                 BorderBrush="{DynamicResource Nx.Border}"
                                                 BorderThickness="1"
@@ -450,7 +450,7 @@
                             <!-- Card 3: Multi-Agent Assignment (Collapsible) -->
                             <Border Background="{DynamicResource Nx.SidebarBg}">
                                 <StackPanel>
-                                    <Button Command="{Binding ToggleAssigneeSectionCommand}"
+                                    <Button Command="{Binding DetailsDrawer.ToggleAssigneeCommand}"
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Stretch"
                                             Padding="14,11"
@@ -465,12 +465,12 @@
                                                        Foreground="{DynamicResource Nx.TextPrimary}" />
                                             <Grid Grid.Column="1" VerticalAlignment="Center">
                                                 <PathIcon Data="{DynamicResource Nx.Icon.CaretDown}"
-                                                          IsVisible="{Binding IsAssigneeSectionExpanded}"
+                                                          IsVisible="{Binding DetailsDrawer.IsAssigneeExpanded}"
                                                           Width="11"
                                                           Height="11"
                                                           Foreground="{DynamicResource Nx.TextMuted}" />
                                                 <PathIcon Data="{DynamicResource Nx.Icon.CaretRight}"
-                                                          IsVisible="{Binding !IsAssigneeSectionExpanded}"
+                                                          IsVisible="{Binding !DetailsDrawer.IsAssigneeExpanded}"
                                                           Width="11"
                                                           Height="11"
                                                           Foreground="{DynamicResource Nx.TextMuted}" />
@@ -478,7 +478,7 @@
                                         </Grid>
                                     </Button>
 
-                                    <StackPanel IsVisible="{Binding IsAssigneeSectionExpanded}" Margin="14,0,14,12" Spacing="8">
+                                    <StackPanel IsVisible="{Binding DetailsDrawer.IsAssigneeExpanded}" Margin="14,0,14,12" Spacing="8">
                                         <Grid ColumnDefinitions="*,Auto,Auto" VerticalAlignment="Center">
                                             <TextBlock Grid.Column="0"
                                                        Text="{Binding L.OmnichannelUnassignedLabel}"
@@ -663,7 +663,7 @@
                                     Background="{DynamicResource Nx.SidebarBg}"
                                     Padding="10,6">
                                 <StackPanel Spacing="2">
-                                    <Button Command="{Binding OpenBoardPaneCommand}"
+                                    <Button Command="{Binding DetailsDrawer.OpenBoardCommand}"
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Left"
                                             Padding="8,7"
@@ -674,7 +674,7 @@
                                             <TextBlock Text="{Binding L.SectionReminderBoardLabel}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
                                         </StackPanel>
                                     </Button>
-                                    <Button Command="{Binding OpenMutualGroupsPaneCommand}"
+                                    <Button Command="{Binding DetailsDrawer.OpenMutualGroupsCommand}"
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Left"
                                             Padding="8,7"
@@ -693,7 +693,7 @@
                                     Background="{DynamicResource Nx.SidebarBg}">
                                 <StackPanel>
                                     <Button x:Name="ToggleMembersSectionButton"
-                                            Command="{Binding ToggleMembersSectionCommand}"
+                                            Command="{Binding DetailsDrawer.ToggleMembersCommand}"
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Stretch"
                                             Padding="14,11"
@@ -708,20 +708,20 @@
                                                        Foreground="{DynamicResource Nx.TextPrimary}" />
                                             <Grid Grid.Column="1" VerticalAlignment="Center">
                                                 <PathIcon Data="{DynamicResource Nx.Icon.CaretDown}"
-                                                          IsVisible="{Binding IsMembersSectionExpanded}"
+                                                          IsVisible="{Binding DetailsDrawer.IsMembersExpanded}"
                                                           Width="11"
                                                           Height="11"
                                                           Foreground="{DynamicResource Nx.TextMuted}" />
                                                 <PathIcon Data="{DynamicResource Nx.Icon.CaretRight}"
-                                                          IsVisible="{Binding !IsMembersSectionExpanded}"
+                                                          IsVisible="{Binding !DetailsDrawer.IsMembersExpanded}"
                                                           Width="11"
                                                           Height="11"
                                                           Foreground="{DynamicResource Nx.TextMuted}" />
                                             </Grid>
                                         </Grid>
                                     </Button>
-                                    <Border IsVisible="{Binding IsMembersSectionExpanded}" Padding="10,0,10,10">
-                                        <Button Command="{Binding OpenMembersPaneCommand}"
+                                    <Border IsVisible="{Binding DetailsDrawer.IsMembersExpanded}" Padding="10,0,10,10">
+                                        <Button Command="{Binding DetailsDrawer.OpenMembersCommand}"
                                                 HorizontalAlignment="Stretch"
                                                 HorizontalContentAlignment="Left"
                                                 Padding="8,8"
@@ -741,7 +741,7 @@
                                     Background="{DynamicResource Nx.SidebarBg}">
                                 <StackPanel>
                                     <Button x:Name="ToggleBoardSectionButton"
-                                            Command="{Binding ToggleBoardSectionCommand}"
+                                            Command="{Binding DetailsDrawer.ToggleBoardCommand}"
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Stretch"
                                             Padding="14,11"
@@ -756,20 +756,20 @@
                                                        Foreground="{DynamicResource Nx.TextPrimary}" />
                                             <Grid Grid.Column="1" VerticalAlignment="Center">
                                                 <PathIcon Data="{DynamicResource Nx.Icon.CaretDown}"
-                                                          IsVisible="{Binding IsBoardSectionExpanded}"
+                                                          IsVisible="{Binding DetailsDrawer.IsBoardExpanded}"
                                                           Width="11"
                                                           Height="11"
                                                           Foreground="{DynamicResource Nx.TextMuted}" />
                                                 <PathIcon Data="{DynamicResource Nx.Icon.CaretRight}"
-                                                          IsVisible="{Binding !IsBoardSectionExpanded}"
+                                                          IsVisible="{Binding !DetailsDrawer.IsBoardExpanded}"
                                                           Width="11"
                                                           Height="11"
                                                           Foreground="{DynamicResource Nx.TextMuted}" />
                                             </Grid>
                                         </Grid>
                                     </Button>
-                                    <StackPanel IsVisible="{Binding IsBoardSectionExpanded}" Margin="10,0,10,10" Spacing="2">
-                                        <Button Command="{Binding OpenBoardPaneCommand}"
+                                    <StackPanel IsVisible="{Binding DetailsDrawer.IsBoardExpanded}" Margin="10,0,10,10" Spacing="2">
+                                        <Button Command="{Binding DetailsDrawer.OpenBoardCommand}"
                                                 HorizontalAlignment="Stretch"
                                                 HorizontalContentAlignment="Left"
                                                 Padding="8,7"
@@ -780,7 +780,7 @@
                                                 <TextBlock Text="{Binding L.SectionReminderBoardLabel}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
                                             </StackPanel>
                                         </Button>
-                                        <Button Command="{Binding OpenBoardPaneCommand}"
+                                        <Button Command="{Binding DetailsDrawer.OpenBoardCommand}"
                                                 HorizontalAlignment="Stretch"
                                                 HorizontalContentAlignment="Left"
                                                 Padding="8,7"
@@ -801,7 +801,7 @@
                             <Border Background="{DynamicResource Nx.SidebarBg}">
                                 <StackPanel>
                                     <Button x:Name="TogglePhotosVideosSectionButton"
-                                            Command="{Binding TogglePhotosVideosSectionCommand}"
+                                            Command="{Binding DetailsDrawer.TogglePhotosVideosCommand}"
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Stretch"
                                             Padding="14,11"
@@ -816,19 +816,19 @@
                                                        Foreground="{DynamicResource Nx.TextPrimary}" />
                                             <Grid Grid.Column="1" VerticalAlignment="Center">
                                                 <PathIcon Data="{DynamicResource Nx.Icon.CaretDown}"
-                                                          IsVisible="{Binding IsPhotosVideosSectionExpanded}"
+                                                          IsVisible="{Binding DetailsDrawer.IsPhotosVideosExpanded}"
                                                           Width="11"
                                                           Height="11"
                                                           Foreground="{DynamicResource Nx.TextMuted}" />
                                                 <PathIcon Data="{DynamicResource Nx.Icon.CaretRight}"
-                                                          IsVisible="{Binding !IsPhotosVideosSectionExpanded}"
+                                                          IsVisible="{Binding !DetailsDrawer.IsPhotosVideosExpanded}"
                                                           Width="11"
                                                           Height="11"
                                                           Foreground="{DynamicResource Nx.TextMuted}" />
                                             </Grid>
                                         </Grid>
                                     </Button>
-                                    <StackPanel IsVisible="{Binding IsPhotosVideosSectionExpanded}" Margin="14,0,14,12" Spacing="10">
+                                    <StackPanel IsVisible="{Binding DetailsDrawer.IsPhotosVideosExpanded}" Margin="14,0,14,12" Spacing="10">
                                         <TextBlock Text="{Binding L.NoPhotosSharedText}"
                                                    IsVisible="{Binding !SharedMedia.HasPhotosVideos}"
                                                    FontSize="12"
@@ -854,7 +854,7 @@
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>
                                             </ItemsControl>
-                                            <Button Command="{Binding OpenPhotosVideosPaneCommand}"
+                                            <Button Command="{Binding DetailsDrawer.OpenPhotosVideosCommand}"
                                                     HorizontalAlignment="Stretch"
                                                     HorizontalContentAlignment="Center"
                                                     Padding="0,7"
@@ -871,7 +871,7 @@
                             <Border Background="{DynamicResource Nx.SidebarBg}">
                                 <StackPanel>
                                     <Button x:Name="ToggleFilesSectionButton"
-                                            Command="{Binding ToggleFilesSectionCommand}"
+                                            Command="{Binding DetailsDrawer.ToggleFilesCommand}"
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Stretch"
                                             Padding="14,11"
@@ -886,19 +886,19 @@
                                                        Foreground="{DynamicResource Nx.TextPrimary}" />
                                             <Grid Grid.Column="1" VerticalAlignment="Center">
                                                 <PathIcon Data="{DynamicResource Nx.Icon.CaretDown}"
-                                                          IsVisible="{Binding IsFilesSectionExpanded}"
+                                                          IsVisible="{Binding DetailsDrawer.IsFilesExpanded}"
                                                           Width="11"
                                                           Height="11"
                                                           Foreground="{DynamicResource Nx.TextMuted}" />
                                                 <PathIcon Data="{DynamicResource Nx.Icon.CaretRight}"
-                                                          IsVisible="{Binding !IsFilesSectionExpanded}"
+                                                          IsVisible="{Binding !DetailsDrawer.IsFilesExpanded}"
                                                           Width="11"
                                                           Height="11"
                                                           Foreground="{DynamicResource Nx.TextMuted}" />
                                             </Grid>
                                         </Grid>
                                     </Button>
-                                    <StackPanel IsVisible="{Binding IsFilesSectionExpanded}" Margin="14,0,14,12" Spacing="8">
+                                    <StackPanel IsVisible="{Binding DetailsDrawer.IsFilesExpanded}" Margin="14,0,14,12" Spacing="8">
                                         <TextBlock Text="{Binding L.NoFilesSharedText}"
                                                    IsVisible="{Binding !SharedMedia.HasFiles}"
                                                    FontSize="12"
@@ -935,7 +935,7 @@
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>
                                             </ItemsControl>
-                                            <Button Command="{Binding OpenFilesPaneCommand}"
+                                            <Button Command="{Binding DetailsDrawer.OpenFilesCommand}"
                                                     HorizontalAlignment="Stretch"
                                                     HorizontalContentAlignment="Center"
                                                     Padding="0,7"
@@ -952,7 +952,7 @@
                             <Border Background="{DynamicResource Nx.SidebarBg}">
                                 <StackPanel>
                                     <Button x:Name="ToggleLinksSectionButton"
-                                            Command="{Binding ToggleLinksSectionCommand}"
+                                            Command="{Binding DetailsDrawer.ToggleLinksCommand}"
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Stretch"
                                             Padding="14,11"
@@ -967,19 +967,19 @@
                                                        Foreground="{DynamicResource Nx.TextPrimary}" />
                                             <Grid Grid.Column="1" VerticalAlignment="Center">
                                                 <PathIcon Data="{DynamicResource Nx.Icon.CaretDown}"
-                                                          IsVisible="{Binding IsLinksSectionExpanded}"
+                                                          IsVisible="{Binding DetailsDrawer.IsLinksExpanded}"
                                                           Width="11"
                                                           Height="11"
                                                           Foreground="{DynamicResource Nx.TextMuted}" />
                                                 <PathIcon Data="{DynamicResource Nx.Icon.CaretRight}"
-                                                          IsVisible="{Binding !IsLinksSectionExpanded}"
+                                                          IsVisible="{Binding !DetailsDrawer.IsLinksExpanded}"
                                                           Width="11"
                                                           Height="11"
                                                           Foreground="{DynamicResource Nx.TextMuted}" />
                                             </Grid>
                                         </Grid>
                                     </Button>
-                                    <StackPanel IsVisible="{Binding IsLinksSectionExpanded}" Margin="14,0,14,12" Spacing="8">
+                                    <StackPanel IsVisible="{Binding DetailsDrawer.IsLinksExpanded}" Margin="14,0,14,12" Spacing="8">
                                         <TextBlock Text="{Binding L.NoLinksSharedText}"
                                                    IsVisible="{Binding !SharedMedia.HasLinks}"
                                                    FontSize="12"
@@ -1047,7 +1047,7 @@
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>
                                             </ItemsControl>
-                                            <Button Command="{Binding OpenLinksPaneCommand}"
+                                            <Button Command="{Binding DetailsDrawer.OpenLinksCommand}"
                                                     HorizontalAlignment="Stretch"
                                                     HorizontalContentAlignment="Center"
                                                     Padding="0,7"
@@ -1066,7 +1066,7 @@
                             <Border Background="{DynamicResource Nx.SidebarBg}">
                                 <StackPanel>
                                     <Button x:Name="TogglePrivacySectionButton"
-                                            Command="{Binding TogglePrivacySectionCommand}"
+                                            Command="{Binding DetailsDrawer.TogglePrivacyCommand}"
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Stretch"
                                             Padding="14,11"
@@ -1081,19 +1081,19 @@
                                                        Foreground="{DynamicResource Nx.TextPrimary}" />
                                             <Grid Grid.Column="1" VerticalAlignment="Center">
                                                 <PathIcon Data="{DynamicResource Nx.Icon.CaretDown}"
-                                                          IsVisible="{Binding IsPrivacySectionExpanded}"
+                                                          IsVisible="{Binding DetailsDrawer.IsPrivacyExpanded}"
                                                           Width="11"
                                                           Height="11"
                                                           Foreground="{DynamicResource Nx.TextMuted}" />
                                                 <PathIcon Data="{DynamicResource Nx.Icon.CaretRight}"
-                                                          IsVisible="{Binding !IsPrivacySectionExpanded}"
+                                                          IsVisible="{Binding !DetailsDrawer.IsPrivacyExpanded}"
                                                           Width="11"
                                                           Height="11"
                                                           Foreground="{DynamicResource Nx.TextMuted}" />
                                             </Grid>
                                         </Grid>
                                     </Button>
-                                    <StackPanel IsVisible="{Binding IsPrivacySectionExpanded}" Margin="14,0,14,12" Spacing="10">
+                                    <StackPanel IsVisible="{Binding DetailsDrawer.IsPrivacyExpanded}" Margin="14,0,14,12" Spacing="10">
                                         <!-- Disappearing Messages -->
                                         <StackPanel Spacing="4">
                                             <Grid ColumnDefinitions="*,Auto">
@@ -1164,7 +1164,7 @@
                 </Border>
 
                 <!-- 2. < Members Sub-Pane -->
-                <StackPanel IsVisible="{Binding IsDetailsMembers}" Spacing="10" Margin="14,12">
+                <StackPanel IsVisible="{Binding DetailsDrawer.IsMembers}" Spacing="10" Margin="14,12">
                     <Button Command="{Binding AddMembersModal.OpenCommand}"
                             HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Center"
@@ -1227,7 +1227,7 @@
                 </StackPanel>
 
                 <!-- 3. < Manage Group Sub-Pane -->
-                <StackPanel IsVisible="{Binding IsDetailsManageGroup}" Spacing="12" Margin="14,12">
+                <StackPanel IsVisible="{Binding DetailsDrawer.IsManageGroup}" Spacing="12" Margin="14,12">
                     <TextBlock Text="{Binding L.ManageGroupPermissionsHeader}" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource Nx.TextMuted}" />
                     <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{Binding L.ManageGroupPermNameAvatar}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" /><ToggleSwitch Grid.Column="1" IsChecked="{Binding Management.AllowChangeGroupInfo, Mode=TwoWay}" /></Grid>
                     <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{Binding L.ManageGroupPermPin}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" /><ToggleSwitch Grid.Column="1" IsChecked="{Binding Management.AllowPinMessages, Mode=TwoWay}" /></Grid>
@@ -1248,7 +1248,7 @@
                 </StackPanel>
 
                 <!-- 4. < Board Sub-Pane -->
-                <StackPanel IsVisible="{Binding IsDetailsBoard}" Spacing="10" Margin="14,12">
+                <StackPanel IsVisible="{Binding DetailsDrawer.IsBoard}" Spacing="10" Margin="14,12">
                     <TextBox Text="{Binding Board.NewItemTitle, Mode=TwoWay}" PlaceholderText="{Binding L.BoardTitlePlaceholder}" />
                     <TextBox Text="{Binding Board.NewItemContent, Mode=TwoWay}" PlaceholderText="{Binding L.BoardContentPlaceholder}" AcceptsReturn="True" MinHeight="56" TextWrapping="Wrap" />
                     <Grid ColumnDefinitions="*,Auto">
@@ -1282,7 +1282,7 @@
                 </StackPanel>
 
                 <!-- 5. < Photos / Videos Sub-Pane -->
-                <ItemsControl IsVisible="{Binding IsDetailsPhotosVideos}" ItemsSource="{Binding SharedMedia.PhotosVideos}" Margin="14,12">
+                <ItemsControl IsVisible="{Binding DetailsDrawer.IsPhotosVideos}" ItemsSource="{Binding SharedMedia.PhotosVideos}" Margin="14,12">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <WrapPanel Orientation="Horizontal" />
@@ -1303,7 +1303,7 @@
                 </ItemsControl>
 
                 <!-- 6. < Files Sub-Pane -->
-                <ItemsControl IsVisible="{Binding IsDetailsFiles}" ItemsSource="{Binding SharedMedia.Files}" Margin="14,12">
+                <ItemsControl IsVisible="{Binding DetailsDrawer.IsFiles}" ItemsSource="{Binding SharedMedia.Files}" Margin="14,12">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:SharedMediaEntryViewModel">
                             <Button Command="{Binding DownloadCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="8,7" Margin="0,3" CornerRadius="8" Background="{DynamicResource Nx.Surface}">
@@ -1326,7 +1326,7 @@
                 </ItemsControl>
 
                 <!-- 7. < Links Sub-Pane -->
-                <ItemsControl IsVisible="{Binding IsDetailsLinks}" ItemsSource="{Binding SharedMedia.Links}" Margin="14,12">
+                <ItemsControl IsVisible="{Binding DetailsDrawer.IsLinks}" ItemsSource="{Binding SharedMedia.Links}" Margin="14,12">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:SharedMediaEntryViewModel">
                             <Border Margin="0,3" CornerRadius="8" Background="{DynamicResource Nx.Surface}" Padding="4,3">
@@ -1368,7 +1368,7 @@
                 </ItemsControl>
 
                 <!-- 8. < Mutual Groups Sub-Pane -->
-                <ItemsControl IsVisible="{Binding IsDetailsMutualGroups}" ItemsSource="{Binding MutualGroups}" Margin="14,12">
+                <ItemsControl IsVisible="{Binding DetailsDrawer.IsMutualGroups}" ItemsSource="{Binding MutualGroups}" Margin="14,12">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="core:ConversationRoomItem">
                             <Button Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).OpenMutualGroupCommand}"
@@ -1386,7 +1386,7 @@
                 </ItemsControl>
 
                 <!-- 9. Search in Chat Sub-Pane -->
-                <StackPanel IsVisible="{Binding IsDetailsSearchInChat}" Spacing="10" Margin="14,12">
+                <StackPanel IsVisible="{Binding DetailsDrawer.IsSearchInChat}" Spacing="10" Margin="14,12">
                     <Grid ColumnDefinitions="*,6,Auto">
                         <TextBox Grid.Column="0"
                                  Text="{Binding InChatSearch.Query, Mode=TwoWay}"

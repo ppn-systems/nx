@@ -5,21 +5,73 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Threading.Tasks;
+using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
+using Nx.UI.ViewModels.Abstractions;
 
 namespace Nx.UI.ViewModels.Workspace;
 
-public sealed partial class WorkspaceViewModel
+/// <summary>Builds the photo-viewer filmstrip of the active room and serves the viewer's download, like, share, copy and save callbacks.</summary>
+public sealed class RoomPhotoViewerAdapter
 {
+    private readonly IWorkspaceSession _session;
+    private readonly LocalizationService _loc;
+    private readonly TimeProvider _time;
+    private readonly IActiveRoomContext _room;
+    private readonly IFilePickerService _filePicker;
+    private readonly Func<byte[], Task>? _clipboardImageWriter;
+    private readonly Func<Guid, List<ChatMessageItem>?> _messagesOf;
+    private readonly Action<Guid, IReadOnlyList<ReactionSummaryItem>> _reactionsToggled;
+    private readonly Action<ChatMessageItem> _share;
+
+    /// <summary>Creates the adapter and the <see cref="PhotoViewerViewModel"/> wired to its callbacks.</summary>
+    public RoomPhotoViewerAdapter(
+        IWorkspaceSession session,
+        LocalizationService localization,
+        TimeProvider time,
+        IActiveRoomContext room,
+        IFilePickerService filePicker,
+        Func<byte[], Task>? clipboardImageWriter,
+        Func<Guid, List<ChatMessageItem>?> messagesOf,
+        Action<Guid, IReadOnlyList<ReactionSummaryItem>> reactionsToggled,
+        Action<ChatMessageItem> share)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(localization);
+        ArgumentNullException.ThrowIfNull(time);
+        ArgumentNullException.ThrowIfNull(room);
+        ArgumentNullException.ThrowIfNull(filePicker);
+        ArgumentNullException.ThrowIfNull(messagesOf);
+        ArgumentNullException.ThrowIfNull(reactionsToggled);
+        ArgumentNullException.ThrowIfNull(share);
+        _session = session;
+        _loc = localization;
+        _time = time;
+        _room = room;
+        _filePicker = filePicker;
+        _clipboardImageWriter = clipboardImageWriter;
+        _messagesOf = messagesOf;
+        _reactionsToggled = reactionsToggled;
+        _share = share;
+        this.Viewer = new PhotoViewerViewModel(
+            localization,
+            this.DownloadBytesAsync,
+            this.ToggleLikeAsync,
+            this.SharePhoto,
+            this.CopyToClipboardAsync,
+            this.SaveAsync);
+    }
+
     /// <summary>Dark Zalo-style Photo Viewer controller for inspecting conversation images.</summary>
-    public PhotoViewerViewModel PhotoViewer { get; }
+    public PhotoViewerViewModel Viewer { get; }
 
     /// <summary>Opens the Photo Viewer focused on the image attached to <paramref name="targetMessageId"/>.</summary>
-    public void OpenPhotoViewer(Guid targetMessageId)
+    public void Open(Guid targetMessageId)
     {
-        ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
-        if (room is null || !_cache.TryGetRoomMessages(room.RoomId, out List<ChatMessageItem>? messages) || messages is null)
+        ConversationRoomItem? room = _room.ActiveRoom;
+        if (room is null || _messagesOf(room.RoomId) is not { } messages)
         {
             return;
         }
@@ -71,20 +123,18 @@ public sealed partial class WorkspaceViewModel
                 att.ImageBytes,
                 likeCount,
                 likedByMe,
-                this.SelectPhotoInViewer));
+                this.Viewer.SelectPhotoById));
         }
 
         if (photos.Count > 0)
         {
-            this.PhotoViewer.Open(room.Title, photos, targetMessageId);
+            this.Viewer.Open(room.Title, photos, targetMessageId);
         }
     }
 
-    private void SelectPhotoInViewer(Guid messageId) => this.PhotoViewer.SelectPhotoById(messageId);
-
-    private async Task<byte[]?> DownloadPhotoBytesForViewerAsync(Guid messageId)
+    private async Task<byte[]?> DownloadBytesAsync(Guid messageId)
     {
-        if (!_cache.TryGetRoomMessages(this.ActiveRoomId, out List<ChatMessageItem>? messages) || messages is null)
+        if (_messagesOf(_room.ActiveRoomId) is not { } messages)
         {
             return null;
         }
@@ -120,23 +170,18 @@ public sealed partial class WorkspaceViewModel
         return null;
     }
 
-    private async Task<(int Count, bool LikedByMe)> TogglePhotoLikeAsync(Guid messageId)
+    private async Task<(int Count, bool LikedByMe)> ToggleLikeAsync(Guid messageId)
     {
-        if (this.ActiveRoomId == Guid.Empty)
+        if (_room.ActiveRoomId == Guid.Empty)
         {
             return (0, false);
         }
 
         IReadOnlyList<ReactionSummaryItem> updated = await _session
-            .ToggleReactionAsync(this.ActiveRoomId, messageId, "👍")
+            .ToggleReactionAsync(_room.ActiveRoomId, messageId, "👍")
             .ConfigureAwait(true);
 
-        _cache.UpdateMessageReactions(this.ActiveRoomId, messageId, updated);
-        ConversationRoomItem? room = _cache.FindRoom(this.ActiveRoomId);
-        if (room is not null)
-        {
-            this.RebuildTimeline(room);
-        }
+        _reactionsToggled(messageId, updated);
 
         for (int i = 0; i < updated.Count; i++)
         {
@@ -149,9 +194,9 @@ public sealed partial class WorkspaceViewModel
         return (0, false);
     }
 
-    private void SharePhotoFromViewer(Guid messageId)
+    private void SharePhoto(Guid messageId)
     {
-        if (!_cache.TryGetRoomMessages(this.ActiveRoomId, out List<ChatMessageItem>? messages) || messages is null)
+        if (_messagesOf(_room.ActiveRoomId) is not { } messages)
         {
             return;
         }
@@ -160,18 +205,18 @@ public sealed partial class WorkspaceViewModel
         {
             if (messages[i].MessageId == messageId)
             {
-                this.OpenShareMessageModalCore(messages[i]);
+                _share(messages[i]);
                 break;
             }
         }
     }
 
-    private Task CopyPhotoToClipboardAsync(byte[] bytes)
+    private Task CopyToClipboardAsync(byte[] bytes)
         => _clipboardImageWriter is null || bytes.Length == 0
             ? Task.CompletedTask
             : _clipboardImageWriter(bytes);
 
-    private async Task SavePhotoFromViewerAsync(Guid objectId, string fileName, byte[]? cachedBytes)
+    private async Task SaveAsync(Guid objectId, string fileName, byte[]? cachedBytes)
     {
         byte[]? data = cachedBytes;
         if ((data is null || data.Length == 0) && objectId != Guid.Empty)
@@ -182,7 +227,7 @@ public sealed partial class WorkspaceViewModel
 
         if (data is { Length: > 0 })
         {
-            _ = await _filePickerService.SaveFileAsync(fileName, data).ConfigureAwait(true);
+            _ = await _filePicker.SaveFileAsync(fileName, data).ConfigureAwait(true);
         }
     }
 }
