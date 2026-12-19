@@ -67,4 +67,10 @@ public enum AuditAction : byte
 
     /// <summary>An administrator replaced the access token of a connected Facebook Page account.</summary>
     ChannelAccountTokenUpdated = 22,
+
+    /// <summary>An auditor listed non-member channels in read-only oversee mode.</summary>
+    ChatOverseeRoomsListed = 24,
+
+    /// <summary>An auditor read a page of a non-member channel's history in read-only oversee mode.</summary>
+    ChatOverseeRoomRead = 25,
 }
