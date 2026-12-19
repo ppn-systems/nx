@@ -55,9 +55,12 @@ public sealed class ShellApplication : Application
         LocalStorageUsageService storageService = new();
         DesktopStartupRegistrationService startupService = new();
         DesktopNotificationService notificationService = new();
-        DesktopFilePickerService filePickerService = new(() => (TopLevel?)_mainWindow ?? TopLevel.GetTopLevel(_rootView), tooLargeMessage: () => localization.AttachmentTooLarge);
+        DesktopFilePickerService filePickerService = new(
+            () => (TopLevel?)_mainWindow ?? TopLevel.GetTopLevel(_rootView),
+            onFileRejected: message => Avalonia.Threading.Dispatcher.UIThread.Post(() => _shellViewModel?.NotifyFileRejected(message)),
+            tooLargeMessage: () => localization.AttachmentTooLarge);
         Nx.Shell.Services.VideoPlaybackService videoPlayback = Nx.Shell.Services.VideoPlaybackService.CreateForShell(() => (TopLevel?)_mainWindow ?? TopLevel.GetTopLevel(_rootView));
-        videoPlayback.SweepTemporaryCopies();
+        videoPlayback.SweepAllScopes();
         DesktopScreenCaptureService screenCaptureService = new(() => _mainWindow, localization);
         ClipboardService clipboardService = new(() => (Visual?)_rootView ?? _mainWindow);
         _shellViewModel = new AppShellViewModel(

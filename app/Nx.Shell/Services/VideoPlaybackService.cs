@@ -8,36 +8,38 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Storage;
 
 namespace Nx.Shell.Services;
 
 /// <summary>
 /// Opens a downloaded video in the OS default player through Avalonia's launcher. The plaintext copy is written to
-/// <c>&lt;root&gt;/video-open/&lt;guid&gt;/&lt;file name&gt;</c> and the whole <c>video-open</c> folder is swept on app start and
-/// on sign-out. No other local data (cache, SQLite store, keys) is ever touched by this service.
+/// <c>scopes/&lt;scopeKey&gt;/video-open/&lt;guid&gt;/&lt;file name&gt;</c> under the client storage folder (owner-only: <c>0700</c> folders and
+/// <c>0600</c> files on Unix). A scope's folder is swept when that scope signs out; every scope's folder is swept on app start.
+/// No other local data (cache, SQLite store, keys) is ever touched by this service.
 /// </summary>
-internal sealed class VideoPlaybackService : IVideoPlaybackService
+internal sealed class VideoPlaybackService : IVideoPlaybackFactory
 {
-    private const string FolderName = "video-open";
+    private const UnixFileMode OwnerOnlyFolder = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
 
-    private readonly string _openRoot;
+    private readonly string _scopesDirectory;
     private readonly Func<string, CancellationToken, Task<bool>> _launch;
 
-    /// <summary>Creates the service over an injected temp root and launcher (a fake in tests).</summary>
-    public VideoPlaybackService(string rootDirectory, Func<string, CancellationToken, Task<bool>> launch)
+    /// <summary>Creates the factory over an injected scopes folder and launcher (a fake in tests).</summary>
+    public VideoPlaybackService(string scopesDirectory, Func<string, CancellationToken, Task<bool>> launch)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(rootDirectory);
+        ArgumentException.ThrowIfNullOrWhiteSpace(scopesDirectory);
         ArgumentNullException.ThrowIfNull(launch);
-        _openRoot = Path.Combine(rootDirectory, FolderName);
+        _scopesDirectory = scopesDirectory;
         _launch = launch;
     }
 
-    /// <summary>Creates the service for the desktop shell: system temp folder and the top level's <c>Launcher</c>.</summary>
+    /// <summary>Creates the factory for the shell: the client storage scopes folder and the top level's <c>Launcher</c>.</summary>
     public static VideoPlaybackService CreateForShell(Func<TopLevel?> topLevelProvider)
     {
         ArgumentNullException.ThrowIfNull(topLevelProvider);
         return new VideoPlaybackService(
-            Path.Combine(Path.GetTempPath(), "nx-chat"),
+            ClientStoragePaths.ScopesDirectory,
             async (path, ct) =>
             {
                 ct.ThrowIfCancellationRequested();
@@ -52,41 +54,44 @@ internal sealed class VideoPlaybackService : IVideoPlaybackService
             });
     }
 
-    /// <summary>Gets the folder that holds the temporary plaintext copies.</summary>
-    public string OpenRoot => _openRoot;
-
-    /// <inheritdoc />
-    public async Task<bool> OpenAsync(Guid objectId, string fileName, byte[] bytes, CancellationToken ct = default)
+    /// <summary>Gets the folder that holds the plaintext temporary copies of one scope.</summary>
+    public string OpenRootFor(string scopeKey)
     {
-        ArgumentNullException.ThrowIfNull(bytes);
-        _ = objectId;
-
-        string directory = Path.Combine(_openRoot, Guid.CreateVersion7().ToString("N"));
-        string path = Path.Combine(directory, SanitizeFileName(fileName));
-        _ = Directory.CreateDirectory(directory);
-        await File.WriteAllBytesAsync(path, bytes, ct).ConfigureAwait(false);
-
-        bool launched;
-        try
+        if (!ClientStoragePaths.IsValidScopeKey(scopeKey))
         {
-            launched = await _launch(path, ct).ConfigureAwait(true);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            launched = false;
+            throw new ArgumentException("Scope key must be 16 lowercase hex characters.", nameof(scopeKey));
         }
 
-        if (!launched)
-        {
-            // Nothing opened it, so nothing will ever need the copy: remove it right away.
-            TryDelete(directory);
-        }
-
-        return launched;
+        return Path.Combine(_scopesDirectory, scopeKey, ClientStoragePaths.VideoOpenFolderName);
     }
 
     /// <inheritdoc />
-    public void SweepTemporaryCopies() => TryDelete(_openRoot);
+    public IVideoPlaybackService ForScope(string scopeKey) => new ScopeVideoPlayback(this.OpenRootFor(scopeKey), _launch);
+
+    /// <inheritdoc />
+    public void SweepAllScopes()
+    {
+        try
+        {
+            if (!Directory.Exists(_scopesDirectory))
+            {
+                return;
+            }
+
+            foreach (string scope in Directory.EnumerateDirectories(_scopesDirectory))
+            {
+                TryDelete(Path.Combine(scope, ClientStoragePaths.VideoOpenFolderName));
+            }
+        }
+        catch (IOException)
+        {
+            // Best effort: the next start sweeps again.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Same as above.
+        }
+    }
 
     /// <summary>Keeps only the last path segment and replaces characters that are invalid in file names.</summary>
     internal static string SanitizeFileName(string? fileName)
@@ -119,5 +124,69 @@ internal sealed class VideoPlaybackService : IVideoPlaybackService
         {
             // Same as above: best effort only.
         }
+    }
+
+    private static void CreateOwnerOnlyDirectory(string path)
+    {
+        _ = Directory.CreateDirectory(path);
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(path, OwnerOnlyFolder);
+        }
+    }
+
+    private sealed class ScopeVideoPlayback : IVideoPlaybackService
+    {
+        private readonly string _openRoot;
+        private readonly Func<string, CancellationToken, Task<bool>> _launch;
+
+        public ScopeVideoPlayback(string openRoot, Func<string, CancellationToken, Task<bool>> launch)
+        {
+            _openRoot = openRoot;
+            _launch = launch;
+        }
+
+        public async Task<bool> OpenAsync(Guid objectId, string fileName, byte[] bytes, CancellationToken ct = default)
+        {
+            ArgumentNullException.ThrowIfNull(bytes);
+            _ = objectId;
+
+            string directory = Path.Combine(_openRoot, Guid.CreateVersion7().ToString("N"));
+            string path = Path.Combine(directory, SanitizeFileName(fileName));
+            CreateOwnerOnlyDirectory(_openRoot);
+            CreateOwnerOnlyDirectory(directory);
+
+            FileStreamOptions options = new() { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
+            if (!OperatingSystem.IsWindows())
+            {
+                options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+            }
+
+            FileStream stream = new(path, options);
+            await using (stream.ConfigureAwait(false))
+            {
+                await stream.WriteAsync(bytes, ct).ConfigureAwait(false);
+            }
+
+            bool launched;
+            try
+            {
+                launched = await _launch(path, ct).ConfigureAwait(true);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                launched = false;
+            }
+
+            if (!launched)
+            {
+                // Nothing opened it, so nothing will ever need the copy: remove it right away.
+                TryDelete(directory);
+            }
+
+            return launched;
+        }
+
+        public void SweepTemporaryCopies() => TryDelete(_openRoot);
     }
 }

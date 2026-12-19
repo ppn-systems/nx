@@ -275,6 +275,52 @@ public sealed class ChatSearchStoreIntegrationTests : IAsyncLifetime
         Assert.Equal([2L], [.. all.Select(static m => m.RoomSeq)]);
     }
 
+    [Fact]
+    public async Task Search_FileNameQuery_TreatsLikeWildcardsLiterally()
+    {
+        (OrganizationId org, List<MemberId> members, RoomId room) = await this.SeedAsync("like", 2).ConfigureAwait(true);
+        MessageRecord a = await this.AppendAsync(org, room, members[0], "tai lieu a").ConfigureAwait(true);
+        MessageRecord b = await this.AppendAsync(org, room, members[0], "tai lieu b").ConfigureAwait(true);
+        _ = await _db.AdminScalarAsync<long>("UPDATE message SET attachment_file_name = $1 WHERE id = $2 RETURNING 1::bigint", "bao_cao 100%.pdf", a.Id.Value).ConfigureAwait(true);
+        _ = await _db.AdminScalarAsync<long>("UPDATE message SET attachment_file_name = $1 WHERE id = $2 RETURNING 1::bigint", "baoXcao 1000.pdf", b.Id.Value).ConfigureAwait(true);
+
+        MessageRecord only = Assert.Single(await this.InRoomAsync(org, room, members[1], "bao_cao").ConfigureAwait(true));
+        Assert.Equal(a.Id, only.Id);
+        only = Assert.Single(await this.InRoomAsync(org, room, members[1], "100%").ConfigureAwait(true));
+        Assert.Equal(a.Id, only.Id);
+        only = Assert.Single(await this.InRoomAsync(org, room, members[1], "%").ConfigureAwait(true));
+        Assert.Equal(a.Id, only.Id);
+        Assert.Empty(await this.InRoomAsync(org, room, members[1], "z%").ConfigureAwait(true));
+        Assert.Empty(await this.InRoomAsync(org, room, members[1], "\\").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task SearchAllRooms_AttachesMentionsAcrossRooms_InOneBatch()
+    {
+        (OrganizationId org, List<MemberId> members) = await _db.SeedOrganizationAsync("mnt", 3).ConfigureAwait(true);
+        RoomId room1 = await _db.CreateChannelAsync(org, RoomKind.PublicChannel, members[0], members).ConfigureAwait(true);
+        RoomId room2 = await _db.CreateChannelAsync(org, RoomKind.PublicChannel, members[0], members).ConfigureAwait(true);
+        MessageRecord m1 = await this.AppendAsync(org, room1, members[0], "hop khan").ConfigureAwait(true);
+        MessageRecord m2 = await this.AppendAsync(org, room2, members[0], "hop gap").ConfigureAwait(true);
+        MessageRecord m3 = await this.AppendAsync(org, room2, members[0], "hop xong").ConfigureAwait(true);
+        foreach ((RoomId r, long seq, MemberId who) in new[] { (room1, m1.RoomSeq, members[1]), (room2, m2.RoomSeq, members[1]), (room2, m2.RoomSeq, members[2]) })
+        {
+            _ = await _db.AdminScalarAsync<long>(
+                "INSERT INTO message_mention (organization_id, room_id, seq, member_id, created_at) VALUES ($1, $2, $3, $4, now()) RETURNING 1::bigint",
+                org.Value,
+                r.Value,
+                seq,
+                who.Value).ConfigureAwait(true);
+        }
+
+        IReadOnlyList<MessageRecord> hits = await _search.SearchMessagesAllRoomsAsync(org, members[1], "hop", null, null, null, 50).ConfigureAwait(true);
+
+        Assert.Equal(3, hits.Count);
+        _ = Assert.Single(hits.Single(h => h.Id == m1.Id).MentionIds!);
+        Assert.Equal(2, hits.Single(h => h.Id == m2.Id).MentionIds!.Count);
+        Assert.True(hits.Single(h => h.Id == m3.Id).MentionIds is null or { Count: 0 });
+    }
+
     private async Task<(OrganizationId Org, List<MemberId> Members, RoomId Room)> SeedAsync(string slug, int members)
     {
         (OrganizationId org, List<MemberId> ids) = await _db.SeedOrganizationAsync(slug, members).ConfigureAwait(true);

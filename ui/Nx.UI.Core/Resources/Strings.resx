@@ -1779,4 +1779,7 @@
   <data name="RateLimitedNotice" xml:space="preserve">
     <value>Quá nhiều yêu cầu, vui lòng thử lại sau giây lát</value>
   </data>
+  <data name="AttachmentRejectedTitle" xml:space="preserve">
+    <value>Không thể đính kèm tệp</value>
+  </data>
 </root>

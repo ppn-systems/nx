@@ -73,54 +73,197 @@ public sealed class VideoAttachmentTests
         Assert.False(entry.IsVideoOpening);
     }
 
+    private const string ScopeA = "0123456789abcdef";
+    private const string ScopeB = "fedcba9876543210";
+
     [Fact]
-    public async Task VideoPlaybackService_WritesUnderScopeTempDir_AndSweepDeletesIt()
+    public async Task VideoPlaybackService_WritesUnderScopeDir_SweepScopeKeepsOtherScopesAndWorkspaceData()
     {
-        string root = Path.Combine(Path.GetTempPath(), "nx-video-test-" + Guid.NewGuid().ToString("N"));
-        string? launched = null;
+        string scopes = NewScopesRoot();
         try
         {
-            VideoPlaybackService service = new(root, (path, _) =>
+            List<string> launched = [];
+            VideoPlaybackService factory = new(scopes, (path, _) =>
+            {
+                launched.Add(path);
+                return Task.FromResult(true);
+            });
+            string keep = Path.Combine(scopes, ScopeA, "workspace.db");
+            _ = Directory.CreateDirectory(Path.Combine(scopes, ScopeA));
+            await File.WriteAllBytesAsync(keep, [7]).ConfigureAwait(true);
+
+            Assert.True(await factory.ForScope(ScopeA).OpenAsync(Guid.NewGuid(), "a.mp4", [1]).ConfigureAwait(true));
+            Assert.True(await factory.ForScope(ScopeB).OpenAsync(Guid.NewGuid(), "b.mp4", [2]).ConfigureAwait(true));
+            Assert.StartsWith(Path.Combine(scopes, ScopeA, "video-open") + Path.DirectorySeparatorChar, launched[0], StringComparison.Ordinal);
+            Assert.StartsWith(Path.Combine(scopes, ScopeB, "video-open") + Path.DirectorySeparatorChar, launched[1], StringComparison.Ordinal);
+
+            factory.ForScope(ScopeA).SweepTemporaryCopies();
+
+            Assert.False(Directory.Exists(Path.Combine(scopes, ScopeA, "video-open")));
+            Assert.True(File.Exists(launched[1]));
+            Assert.True(File.Exists(keep));
+        }
+        finally
+        {
+            DeleteIfExists(scopes);
+        }
+    }
+
+    [Fact]
+    public async Task VideoPlaybackService_SweepAllScopes_RemovesEveryScopeVideoDir_ButNothingElse()
+    {
+        string scopes = NewScopesRoot();
+        try
+        {
+            VideoPlaybackService factory = new(scopes, (_, _) => Task.FromResult(true));
+            _ = await factory.ForScope(ScopeA).OpenAsync(Guid.NewGuid(), "a.mp4", [1]).ConfigureAwait(true);
+            _ = await factory.ForScope(ScopeB).OpenAsync(Guid.NewGuid(), "b.mp4", [2]).ConfigureAwait(true);
+            string keep = Path.Combine(scopes, ScopeB, "workspace.db");
+            await File.WriteAllBytesAsync(keep, [7]).ConfigureAwait(true);
+
+            factory.SweepAllScopes();
+
+            Assert.False(Directory.Exists(Path.Combine(scopes, ScopeA, "video-open")));
+            Assert.False(Directory.Exists(Path.Combine(scopes, ScopeB, "video-open")));
+            Assert.True(File.Exists(keep));
+        }
+        finally
+        {
+            DeleteIfExists(scopes);
+        }
+    }
+
+    [Theory]
+    [InlineData("../evil")]
+    [InlineData("")]
+    [InlineData("ABCDEF0123456789")]
+    public void VideoPlaybackService_ForScope_RejectsInvalidScopeKey(string key)
+    {
+        VideoPlaybackService factory = new(NewScopesRoot(), (_, _) => Task.FromResult(true));
+        _ = Assert.Throws<ArgumentException>(() => factory.ForScope(key));
+    }
+
+    [Fact]
+    public async Task VideoPlaybackService_OnUnix_CreatesOwnerOnlyFoldersAndFiles()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        string scopes = NewScopesRoot();
+        try
+        {
+            string? launched = null;
+            VideoPlaybackService factory = new(scopes, (path, _) =>
             {
                 launched = path;
                 return Task.FromResult(true);
             });
 
-            Assert.True(await service.OpenAsync(Guid.NewGuid(), "clip.mp4", [9, 9]).ConfigureAwait(true));
+            _ = await factory.ForScope(ScopeA).OpenAsync(Guid.NewGuid(), "clip.mp4", [1, 2]).ConfigureAwait(true);
+
             Assert.NotNull(launched);
-            Assert.StartsWith(service.OpenRoot, launched, StringComparison.Ordinal);
-            Assert.True(File.Exists(launched));
-
-            service.SweepTemporaryCopies();
-
-            Assert.False(Directory.Exists(service.OpenRoot));
-            Assert.True(Directory.Exists(root));
+            UnixFileMode ownerOnlyFolder = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+            string copyFolder = Path.GetDirectoryName(launched)!;
+            Assert.Equal(ownerOnlyFolder, File.GetUnixFileMode(Path.Combine(scopes, ScopeA, "video-open")));
+            Assert.Equal(ownerOnlyFolder, File.GetUnixFileMode(copyFolder));
+            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(launched));
         }
         finally
         {
-            if (Directory.Exists(root))
-            {
-                Directory.Delete(root, recursive: true);
-            }
+            DeleteIfExists(scopes);
         }
     }
 
     [Fact]
     public async Task VideoPlaybackService_LaunchFails_RemovesCopy_AndReturnsFalse()
     {
-        string root = Path.Combine(Path.GetTempPath(), "nx-video-test-" + Guid.NewGuid().ToString("N"));
+        string scopes = NewScopesRoot();
         try
         {
-            VideoPlaybackService service = new(root, (_, _) => Task.FromResult(false));
-            Assert.False(await service.OpenAsync(Guid.NewGuid(), "clip.mp4", [1]).ConfigureAwait(true));
-            Assert.Empty(Directory.EnumerateFiles(service.OpenRoot, "*", SearchOption.AllDirectories));
+            VideoPlaybackService factory = new(scopes, (_, _) => Task.FromResult(false));
+            Assert.False(await factory.ForScope(ScopeA).OpenAsync(Guid.NewGuid(), "clip.mp4", [1]).ConfigureAwait(true));
+            Assert.Empty(Directory.EnumerateFiles(Path.Combine(scopes, ScopeA, "video-open"), "*", SearchOption.AllDirectories));
         }
         finally
         {
-            if (Directory.Exists(root))
+            DeleteIfExists(scopes);
+        }
+    }
+
+    [Fact]
+    public async Task Shell_SignOutOfScope_SweepsOnlyThatScopesCopies()
+    {
+        HeadlessUnitTestSession session = SharedHeadlessSession.Instance;
+        _ = await session.Dispatch(
+            async () =>
             {
-                Directory.Delete(root, recursive: true);
-            }
+                IVideoPlaybackFactory factory = Substitute.For<IVideoPlaybackFactory>();
+                Dictionary<string, IVideoPlaybackService> services = [];
+                _ = factory.ForScope(Arg.Any<string>()).Returns(call =>
+                {
+                    string key = call.Arg<string>();
+                    if (!services.TryGetValue(key, out IVideoPlaybackService? service))
+                    {
+                        service = Substitute.For<IVideoPlaybackService>();
+                        services[key] = service;
+                    }
+
+                    return service;
+                });
+                Nx.UI.ViewModels.Shell.AppShellViewModel shell = ShowcaseShellFactory.Create(new Nx.UI.Showcase.Fakes.SynchronousUIDispatcher(), videoPlayback: factory);
+                await using (shell.ConfigureAwait(true))
+                {
+                    for (int i = 0; i < 50 && shell.ActiveWorkspace is null; i++)
+                    {
+                        await Task.Delay(20).ConfigureAwait(true);
+                    }
+
+                    string scopeKey = shell.ActiveWorkspace!.Account.ScopeKey;
+                    string other = scopeKey == ScopeA ? ScopeB : ScopeA;
+                    IVideoPlaybackService otherService = factory.ForScope(other);
+
+                    await shell.SignOutActiveScopeCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+                    factory.ForScope(scopeKey).Received(1).SweepTemporaryCopies();
+                    otherService.DidNotReceive().SweepTemporaryCopies();
+                }
+
+                return true;
+            },
+            CancellationToken.None).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Shell_NotifyFileRejected_ShowsLocalizedToast_InViAndEn()
+    {
+        HeadlessUnitTestSession session = SharedHeadlessSession.Instance;
+        _ = await session.Dispatch(
+            () =>
+            {
+                Nx.UI.Core.Localization.LocalizationService loc = new();
+                Nx.UI.ViewModels.Shell.AppShellViewModel shell = ShowcaseShellFactory.Create(new Nx.UI.Showcase.Fakes.SynchronousUIDispatcher(), localization: loc, startInWorkspace: false);
+
+                shell.NotifyFileRejected(loc.AttachmentTooLarge);
+
+                Assert.True(shell.IsNotificationToastVisible);
+                Assert.Equal(loc.AttachmentRejectedTitle, shell.NotificationToastTitle);
+                Assert.Equal(loc.AttachmentTooLarge, shell.NotificationToastSubtitle);
+                Assert.Contains("50 MB", shell.NotificationToastSubtitle, StringComparison.Ordinal);
+                Assert.False(string.IsNullOrWhiteSpace(shell.NotificationToastTitle));
+                return Task.FromResult(true);
+            },
+            CancellationToken.None).ConfigureAwait(true);
+    }
+
+    private static string NewScopesRoot() => Path.Combine(Path.GetTempPath(), "nx-video-test-" + Guid.NewGuid().ToString("N"));
+
+    private static void DeleteIfExists(string path)
+    {
+        if (Directory.Exists(path))
+        {
+            Directory.Delete(path, recursive: true);
         }
     }
 

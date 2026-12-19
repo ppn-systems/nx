@@ -1779,4 +1779,7 @@
   <data name="RateLimitedNotice" xml:space="preserve">
     <value>Too many requests, please try again shortly</value>
   </data>
+  <data name="AttachmentRejectedTitle" xml:space="preserve">
+    <value>Can't attach file</value>
+  </data>
 </root>

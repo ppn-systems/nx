@@ -9,7 +9,7 @@ namespace Nx.UI.Core.Abstractions;
 
 /// <summary>
 /// Opens a downloaded video attachment in the operating system's default player. The plaintext copy lives in a temporary
-/// folder that is swept on app start and on sign-out; it is the only plaintext media this service ever leaves on disk.
+/// folder of one account scope that is swept on app start and when that scope signs out; it is the only plaintext media this service ever leaves on disk.
 /// </summary>
 public interface IVideoPlaybackService
 {
@@ -19,6 +19,16 @@ public interface IVideoPlaybackService
     /// </summary>
     Task<bool> OpenAsync(Guid objectId, string fileName, byte[] bytes, CancellationToken ct = default);
 
-    /// <summary>Deletes every temporary plaintext copy created by <see cref="OpenAsync"/>; never touches any other local data.</summary>
+    /// <summary>Deletes every temporary plaintext copy this scope created through <see cref="OpenAsync"/>; never touches any other local data or any other scope.</summary>
     void SweepTemporaryCopies();
+}
+
+/// <summary>Creates one <see cref="IVideoPlaybackService"/> per account scope and sweeps every scope's temporary copies.</summary>
+public interface IVideoPlaybackFactory
+{
+    /// <summary>Gets the playback service that keeps its temporary copies under the given scope's own storage folder.</summary>
+    IVideoPlaybackService ForScope(string scopeKey);
+
+    /// <summary>Deletes the temporary video copies of every scope; run once at app start.</summary>
+    void SweepAllScopes();
 }

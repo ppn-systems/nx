@@ -140,6 +140,16 @@ internal static partial class ChatSql
         ORDER BY seq, member_id;
         """;
 
+    // One round trip for the mentions of many (room, seq) pairs (all-chats search).
+    internal const string ListMessageMentionsForRoomSeqs = """
+        SELECT mm.room_id, mm.seq, mm.member_id
+        FROM message_mention mm
+        INNER JOIN unnest($2::uuid[], $3::bigint[]) AS k(room_id, seq)
+            ON k.room_id = mm.room_id AND k.seq = mm.seq
+        WHERE mm.organization_id = $1
+        ORDER BY mm.room_id, mm.seq, mm.member_id;
+        """;
+
     internal const string MarkRoomRead = """
         UPDATE room_member rm
         SET last_read_seq = GREATEST(rm.last_read_seq, LEAST($4, r.last_seq)),
@@ -467,10 +477,10 @@ internal static partial class ChatSql
           AND (m.expires_at IS NULL OR m.expires_at > now())
           AND ($4 = ''
                OR m.search_tsv @@ (SELECT to_tsquery('nx_vi', string_agg(t.tok || ':*', ' & '))
-                                   FROM (SELECT regexp_replace(raw.part, '[^[:alnum:]]', '', 'g') AS tok
+                                   FROM (SELECT regexp_replace(raw.part, '[^0-9A-Za-z\u0300-\u036F\u00C0-\u024F\u1E00-\u1EFF]', '', 'g') AS tok
                                          FROM regexp_split_to_table($4, '\s+') AS raw(part)) t
                                    WHERE t.tok <> '')
-               OR lower(nx_unaccent(coalesce(m.attachment_file_name, ''))) LIKE '%' || lower(nx_unaccent($4)) || '%')
+               OR lower(nx_unaccent(coalesce(m.attachment_file_name, ''))) LIKE '%' || replace(replace(replace(lower(nx_unaccent($4)), '\', '\\'), '%', '\%'), '_', '\_') || '%' ESCAPE '\')
           AND ($5::uuid IS NULL OR m.sender_id = $5)
           AND ($6::timestamptz IS NULL OR m.created_at >= $6)
           AND ($7::timestamptz IS NULL OR m.created_at <= $7)
@@ -494,7 +504,7 @@ internal static partial class ChatSql
           AND (m.expires_at IS NULL OR m.expires_at > now())
           AND $3 <> ''
           AND m.search_tsv @@ (SELECT to_tsquery('nx_vi', string_agg(t.tok || ':*', ' & '))
-                               FROM (SELECT regexp_replace(raw.part, '[^[:alnum:]]', '', 'g') AS tok
+                               FROM (SELECT regexp_replace(raw.part, '[^0-9A-Za-z\u0300-\u036F\u00C0-\u024F\u1E00-\u1EFF]', '', 'g') AS tok
                                      FROM regexp_split_to_table($3, '\s+') AS raw(part)) t
                                WHERE t.tok <> '')
           AND ($4::uuid IS NULL OR m.sender_id = $4)

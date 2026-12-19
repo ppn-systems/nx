@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
@@ -123,25 +122,51 @@ public sealed class PostgresMessageSearchStore : IMessageSearchStore
         List<MessageRecord> rows,
         CancellationToken ct)
     {
-        // Mentions are loaded per room; the result keeps the newest-first order of the SQL.
-        Dictionary<Guid, MessageRecord> byId = [];
-        foreach (IGrouping<Guid, MessageRecord> group in rows.GroupBy(static r => r.RoomId.Value))
+        if (rows.Count == 0)
         {
-            IReadOnlyList<MessageRecord> withMentions = await ChatSessionQueries
-                .AttachMentionsAsync(session, organizationId, new RoomId(group.Key), [.. group], ct)
-                .ConfigureAwait(false);
-            foreach (MessageRecord record in withMentions)
+            return rows;
+        }
+
+        Guid[] roomIds = new Guid[rows.Count];
+        long[] seqs = new long[rows.Count];
+        for (int i = 0; i < rows.Count; i++)
+        {
+            roomIds[i] = rows[i].RoomId.Value;
+            seqs[i] = rows[i].RoomSeq;
+        }
+
+        Dictionary<(Guid RoomId, long Seq), List<MemberId>> mentions = [];
+        using (NpgsqlCommand cmd = new(ChatSql.ListMessageMentionsForRoomSeqs, session.Connection, session.Transaction))
+        {
+            _ = cmd.Parameters.AddWithValue(organizationId.Value);
+            _ = cmd.Parameters.Add(new NpgsqlParameter { Value = roomIds, NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Uuid });
+            _ = cmd.Parameters.Add(new NpgsqlParameter { Value = seqs, NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint });
+            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
             {
-                byId[record.Id.Value] = record;
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    (Guid RoomId, long Seq) key = (reader.GetGuid(0), reader.GetInt64(1));
+                    if (!mentions.TryGetValue(key, out List<MemberId>? list))
+                    {
+                        list = [];
+                        mentions[key] = list;
+                    }
+
+                    list.Add(new MemberId(reader.GetGuid(2)));
+                }
             }
         }
 
-        List<MessageRecord> ordered = new(rows.Count);
-        foreach (MessageRecord row in rows)
+        for (int i = 0; i < rows.Count; i++)
         {
-            ordered.Add(byId[row.Id.Value]);
+            MessageRecord m = rows[i];
+            if (m.RecalledAt is null && mentions.TryGetValue((m.RoomId.Value, m.RoomSeq), out List<MemberId>? list))
+            {
+                rows[i] = m with { MentionIds = list };
+            }
         }
 
-        return ordered;
+        return rows;
     }
 }
