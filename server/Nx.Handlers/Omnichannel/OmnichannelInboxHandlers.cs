@@ -96,6 +96,25 @@ public sealed class OmnichannelInboxHandlers
             static (rc, state, ct) => state._service.UpdateContactAsync(rc, state.contactId, state.displayName, state.phone, ct));
     }
 
+    /// <summary>Opcode <c>0x4058</c>. Folds other contacts into a surviving contact.</summary>
+    [PacketOpcode(OmnichannelOpCode.MergeContacts)]
+    [PacketPermission(PermissionLevel.GUEST)]
+    [PacketEncryption(true)]
+    [PacketRateLimit(10, 10)]
+    [PacketTimeout(10_000)]
+    [RequirePermission(Permissions.OmnichannelConversationHandle)]
+    public ValueTask HandleMergeContactsAsync(IPacketContext<MergeContacts> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        Guid targetContactId = context.Packet.TargetContactId;
+        Guid[] sourceContactIds = [.. context.Packet.SourceContactIds ?? []];
+        return PacketReplies.ExecuteAuthenticatedMutationAsync(
+            context,
+            _registry,
+            (_service, targetContactId, sourceContactIds),
+            static (rc, state, ct) => state._service.MergeContactsAsync(rc, state.targetContactId, state.sourceContactIds, ct));
+    }
+
     /// <summary>Opcode <c>0x4056</c>. Marks many conversations read; invisible ids are skipped.</summary>
     [PacketOpcode(OmnichannelOpCode.BulkMarkConversationsRead)]
     [PacketPermission(PermissionLevel.GUEST)]

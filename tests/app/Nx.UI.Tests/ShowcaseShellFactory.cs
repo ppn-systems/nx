@@ -31,7 +31,8 @@ internal static class ShowcaseShellFactory
         IScreenCaptureService? screenCaptureService = null,
         IClipboardService? clipboardService = null,
         TimeSpan? idleLockTimeout = null,
-        IFilePickerService? filePickerService = null)
+        IFilePickerService? filePickerService = null,
+        IVideoPlaybackFactory? videoPlayback = null)
     {
         AppShellViewModel shell = new(
             dispatcher,
@@ -46,7 +47,8 @@ internal static class ShowcaseShellFactory
             filePickerService ?? new InMemoryFilePickerService(),
             time,
             idleLockTimeout,
-            () => new ShowcaseWorkspaceSession(time));
+            () => new ShowcaseWorkspaceSession(time),
+            videoPlayback: videoPlayback);
 
         if (startInWorkspace)
         {

@@ -1,0 +1,26 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Contracts.Common;
+
+namespace Nx.UI.Showcase;
+
+public sealed partial class ShowcaseWorkspaceSession
+{
+    /// <inheritdoc />
+    public Task<OpStatus> EditMessageAsync(Guid roomId, Guid messageId, string body, CancellationToken ct = default)
+    {
+        _ = (roomId, messageId, body, ct);
+        return Task.FromResult(OpStatus.Ok);
+    }
+
+    /// <inheritdoc />
+    public Task<OpStatus> RecallMessageAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
+    {
+        _ = (roomId, messageId, ct);
+        return Task.FromResult(OpStatus.Ok);
+    }
+}

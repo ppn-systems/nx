@@ -140,6 +140,16 @@ internal static partial class ChatSql
         ORDER BY seq, member_id;
         """;
 
+    // One round trip for the mentions of many (room, seq) pairs (all-chats search).
+    internal const string ListMessageMentionsForRoomSeqs = """
+        SELECT mm.room_id, mm.seq, mm.member_id
+        FROM message_mention mm
+        INNER JOIN unnest($2::uuid[], $3::bigint[]) AS k(room_id, seq)
+            ON k.room_id = mm.room_id AND k.seq = mm.seq
+        WHERE mm.organization_id = $1
+        ORDER BY mm.room_id, mm.seq, mm.member_id;
+        """;
+
     internal const string MarkRoomRead = """
         UPDATE room_member rm
         SET last_read_seq = GREATEST(rm.last_read_seq, LEAST($4, r.last_seq)),
@@ -449,6 +459,10 @@ internal static partial class ChatSql
         RETURNING {MessageColumns};
         """;
 
+    // Prefix-aware search. The caller query is always a bound parameter: it is split on whitespace, every non-alphanumeric
+    // character is dropped from each token, empty tokens are discarded and each remaining token gets ":*" before the
+    // tokens are AND-ed into to_tsquery('nx_vi', ...). A query without a usable token yields a NULL tsquery and so no rows.
+    // Keyset paging is newest first on (created_at truncated to milliseconds, id); the wire cursor is millisecond precision.
     internal const string SearchRoomMessages = $"""
         SELECT m.organization_id, m.id, m.room_id, m.seq, m.mod_seq, m.sender_id, m.client_msg_id, m.kind, m.reply_to_message_id, m.body, m.mention_all, m.created_at, m.edited_at, m.recalled_at,
                m.pinned_at, m.expires_at, m.attachment_object_id, m.attachment_file_name, m.attachment_content_type, m.attachment_size_bytes, m.attachment_width, m.attachment_height
@@ -461,12 +475,44 @@ internal static partial class ChatSql
           AND m.kind = {MessageKindUser}
           AND m.seq > rm.cleared_before_seq
           AND (m.expires_at IS NULL OR m.expires_at > now())
-          AND ($4 = '' OR m.search_tsv @@ plainto_tsquery('nx_vi', $4) OR lower(nx_unaccent(coalesce(m.attachment_file_name, ''))) LIKE '%' || lower(nx_unaccent($4)) || '%')
+          AND ($4 = ''
+               OR m.search_tsv @@ (SELECT to_tsquery('nx_vi', string_agg(t.tok || ':*', ' & '))
+                                   FROM (SELECT regexp_replace(raw.part, '[^0-9A-Za-z\u0300-\u036F\u00C0-\u024F\u1E00-\u1EFF]', '', 'g') AS tok
+                                         FROM regexp_split_to_table($4, '\s+') AS raw(part)) t
+                                   WHERE t.tok <> '')
+               OR lower(nx_unaccent(coalesce(m.attachment_file_name, ''))) LIKE '%' || replace(replace(replace(lower(nx_unaccent($4)), '\', '\\'), '%', '\%'), '_', '\_') || '%' ESCAPE '\')
           AND ($5::uuid IS NULL OR m.sender_id = $5)
           AND ($6::timestamptz IS NULL OR m.created_at >= $6)
           AND ($7::timestamptz IS NULL OR m.created_at <= $7)
-        ORDER BY m.seq DESC
+          AND ($9::timestamptz IS NULL OR (date_trunc('milliseconds', m.created_at), m.id) < ($9::timestamptz, $10::uuid))
+        ORDER BY date_trunc('milliseconds', m.created_at) DESC, m.id DESC
         LIMIT $8;
+        """;
+
+    // All-rooms scope: no room_id filter, membership comes from the room_member join on the caller ($2). Body FTS only;
+    // the unindexed file-name LIKE stays room-scoped so a cross-room scan cannot degrade. An empty query matches nothing.
+    internal const string SearchMessagesAllRooms = $"""
+        SELECT m.organization_id, m.id, m.room_id, m.seq, m.mod_seq, m.sender_id, m.client_msg_id, m.kind, m.reply_to_message_id, m.body, m.mention_all, m.created_at, m.edited_at, m.recalled_at,
+               m.pinned_at, m.expires_at, m.attachment_object_id, m.attachment_file_name, m.attachment_content_type, m.attachment_size_bytes, m.attachment_width, m.attachment_height
+        FROM message m
+        INNER JOIN room_member rm
+            ON rm.organization_id = m.organization_id AND rm.room_id = m.room_id AND rm.member_id = $2
+        WHERE m.organization_id = $1
+          AND m.recalled_at IS NULL
+          AND m.kind = {MessageKindUser}
+          AND m.seq > rm.cleared_before_seq
+          AND (m.expires_at IS NULL OR m.expires_at > now())
+          AND $3 <> ''
+          AND m.search_tsv @@ (SELECT to_tsquery('nx_vi', string_agg(t.tok || ':*', ' & '))
+                               FROM (SELECT regexp_replace(raw.part, '[^0-9A-Za-z\u0300-\u036F\u00C0-\u024F\u1E00-\u1EFF]', '', 'g') AS tok
+                                     FROM regexp_split_to_table($3, '\s+') AS raw(part)) t
+                               WHERE t.tok <> '')
+          AND ($4::uuid IS NULL OR m.sender_id = $4)
+          AND ($5::timestamptz IS NULL OR m.created_at >= $5)
+          AND ($6::timestamptz IS NULL OR m.created_at <= $6)
+          AND ($8::timestamptz IS NULL OR (date_trunc('milliseconds', m.created_at), m.id) < ($8::timestamptz, $9::uuid))
+        ORDER BY date_trunc('milliseconds', m.created_at) DESC, m.id DESC
+        LIMIT $7;
         """;
 
     internal const string ListMutualGroups = $"""

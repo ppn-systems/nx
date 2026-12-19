@@ -1,0 +1,340 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Npgsql;
+using Nx.Abstractions.Persistence.Chat;
+using Nx.Contracts.Chat;
+using Nx.Domain.Chat;
+using Nx.Domain.Identifiers;
+using Nx.Infrastructure.Persistence;
+using Nx.Infrastructure.Persistence.Chat;
+using Xunit;
+
+namespace Nx.Application.Tests;
+
+/// <summary>
+/// Real-PostgreSQL evidence for chat search: Vietnamese-aware prefix matching, keyset paging, tenant and membership isolation.
+/// </summary>
+[Trait("Category", "Integration")]
+public sealed class ChatSearchStoreIntegrationTests : IAsyncLifetime
+{
+    private SendPathHarness _db = null!;
+    private PostgresMessageSearchStore _search = null!;
+
+    public async Task InitializeAsync()
+    {
+        _db = await SendPathHarness.StartAsync().ConfigureAwait(false);
+        _search = new PostgresMessageSearchStore(_db.Runtime);
+    }
+
+    public async Task DisposeAsync() => await _db.DisposeAsync().ConfigureAwait(false);
+
+    [Fact]
+    public async Task Search_OrgBMember_CannotFindOrgAMessages_InRoomAndAllRooms()
+    {
+        (OrganizationId orgA, List<MemberId> membersA, RoomId roomA) = await this.SeedAsync("isoa", 2).ConfigureAwait(true);
+        (OrganizationId orgB, List<MemberId> membersB, RoomId roomB) = await this.SeedAsync("isob", 2).ConfigureAwait(true);
+        _ = await this.AppendAsync(orgA, roomA, membersA[0], "Báo cáo quý").ConfigureAwait(true);
+        _ = await this.AppendAsync(orgB, roomB, membersB[0], "Báo cáo quý").ConfigureAwait(true);
+
+        // Sanity: each org sees only its own row.
+        _ = Assert.Single(await _search.SearchMessagesAllRoomsAsync(orgA, membersA[1], "bao cao", null, null, null, 50).ConfigureAwait(true));
+        _ = Assert.Single(await _search.SearchMessagesAllRoomsAsync(orgB, membersB[1], "bao cao", null, null, null, 50).ConfigureAwait(true));
+
+        // Org B caller pointing at org A's room, and at org A's identifiers in the all-rooms scope.
+        Assert.Empty(await _search.SearchRoomMessagesAsync(orgB, roomA, membersB[1], "bao cao", null, null, null, 50).ConfigureAwait(true));
+        Assert.Empty(await _search.SearchRoomMessagesAsync(orgB, roomA, membersA[1], "bao cao", null, null, null, 50).ConfigureAwait(true));
+        Assert.Empty(await _search.SearchMessagesAllRoomsAsync(orgB, membersA[1], "bao cao", null, null, null, 50).ConfigureAwait(true));
+
+        IReadOnlyList<MessageRecord> orgBRows = await _search.SearchMessagesAllRoomsAsync(orgB, membersB[1], "bao cao", null, null, null, 50).ConfigureAwait(true);
+        Assert.DoesNotContain(orgBRows, m => m.OrganizationId == orgA);
+
+        // Forced RLS: a raw org B session cannot read org A's rows at all.
+        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_db.Runtime, orgB).ConfigureAwait(true);
+        await using (session.ConfigureAwait(true))
+        {
+            using NpgsqlCommand cmd = new("SELECT count(*) FROM message WHERE room_id = $1", session.Connection, session.Transaction);
+            _ = cmd.Parameters.AddWithValue(roomA.Value);
+            long leaked = (long)(await cmd.ExecuteScalarAsync().ConfigureAwait(true))!;
+            Assert.Equal(0L, leaked);
+        }
+    }
+
+    [Fact]
+    public async Task SearchAllRooms_ReturnsOnlyRoomsWhereCallerIsMember()
+    {
+        (OrganizationId org, List<MemberId> members) = await _db.SeedOrganizationAsync("allm", 3).ConfigureAwait(true);
+        RoomId shared = await _db.CreateChannelAsync(org, RoomKind.PrivateChannel, members[0], [members[0], members[1]]).ConfigureAwait(true);
+        RoomId secret = await _db.CreateChannelAsync(org, RoomKind.PrivateChannel, members[0], [members[0], members[2]]).ConfigureAwait(true);
+        _ = await this.AppendAsync(org, shared, members[0], "kế hoạch chung").ConfigureAwait(true);
+        _ = await this.AppendAsync(org, secret, members[0], "kế hoạch bí mật").ConfigureAwait(true);
+
+        IReadOnlyList<MessageRecord> forOne = await _search.SearchMessagesAllRoomsAsync(org, members[1], "ke hoach", null, null, null, 50).ConfigureAwait(true);
+        IReadOnlyList<MessageRecord> forTwo = await _search.SearchMessagesAllRoomsAsync(org, members[2], "ke hoach", null, null, null, 50).ConfigureAwait(true);
+
+        Assert.Equal([shared], [.. forOne.Select(static m => m.RoomId)]);
+        Assert.Equal([secret], [.. forTwo.Select(static m => m.RoomId)]);
+    }
+
+    [Fact]
+    public async Task Search_AfterLeavingRoom_AllRoomsExcludesThatRoom()
+    {
+        (OrganizationId org, List<MemberId> members, RoomId room) = await this.SeedAsync("leave", 2).ConfigureAwait(true);
+        _ = await this.AppendAsync(org, room, members[0], "tạm biệt mọi người").ConfigureAwait(true);
+        _ = Assert.Single(await _search.SearchMessagesAllRoomsAsync(org, members[1], "tam biet", null, null, null, 50).ConfigureAwait(true));
+
+        await _db.ExecAdminAsync($"DELETE FROM room_member WHERE room_id = '{room.Value}' AND member_id = '{members[1].Value}'").ConfigureAwait(true);
+
+        Assert.Empty(await _search.SearchMessagesAllRoomsAsync(org, members[1], "tam biet", null, null, null, 50).ConfigureAwait(true));
+        Assert.Empty(await _search.SearchRoomMessagesAsync(org, room, members[1], "tam biet", null, null, null, 50).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Search_UnaccentedQuery_MatchesAccentedBody()
+    {
+        (OrganizationId org, List<MemberId> members, RoomId room) = await this.SeedAsync("una", 2).ConfigureAwait(true);
+        _ = await this.AppendAsync(org, room, members[0], "Nguyễn Văn Đạt").ConfigureAwait(true);
+
+        _ = Assert.Single(await this.InRoomAsync(org, room, members[1], "nguyen van dat").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Search_AccentedQuery_MatchesUnaccentedBody()
+    {
+        (OrganizationId org, List<MemberId> members, RoomId room) = await this.SeedAsync("acc", 2).ConfigureAwait(true);
+        _ = await this.AppendAsync(org, room, members[0], "nguyen van dat").ConfigureAwait(true);
+
+        _ = Assert.Single(await this.InRoomAsync(org, room, members[1], "Nguyễn Văn Đạt").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Search_DStroke_MatchesD()
+    {
+        (OrganizationId org, List<MemberId> members, RoomId room) = await this.SeedAsync("dstr", 2).ConfigureAwait(true);
+        _ = await this.AppendAsync(org, room, members[0], "Đạt").ConfigureAwait(true);
+        _ = await this.AppendAsync(org, room, members[0], "Dat").ConfigureAwait(true);
+
+        Assert.Equal(2, (await this.InRoomAsync(org, room, members[1], "dat").ConfigureAwait(true)).Count);
+        Assert.Equal(2, (await this.InRoomAsync(org, room, members[1], "đạt").ConfigureAwait(true)).Count);
+        Assert.Equal(2, (await this.InRoomAsync(org, room, members[1], "ĐẠT").ConfigureAwait(true)).Count);
+    }
+
+    [Fact]
+    public async Task Search_MixedCase_Matches()
+    {
+        (OrganizationId org, List<MemberId> members, RoomId room) = await this.SeedAsync("mix", 2).ConfigureAwait(true);
+        _ = await this.AppendAsync(org, room, members[0], "Chào BUỔI Sáng").ConfigureAwait(true);
+
+        _ = Assert.Single(await this.InRoomAsync(org, room, members[1], "cHaO buoi SANG").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Search_NfdInput_MatchesNfcBody()
+    {
+        (OrganizationId org, List<MemberId> members, RoomId room) = await this.SeedAsync("nfd", 2).ConfigureAwait(true);
+        _ = await this.AppendAsync(org, room, members[0], "Nguyễn Văn Đạt".Normalize(System.Text.NormalizationForm.FormC)).ConfigureAwait(true);
+
+        _ = Assert.Single(await this.InRoomAsync(org, room, members[1], "Nguye\u0302\u0303n").ConfigureAwait(true));
+        _ = Assert.Single(await this.InRoomAsync(org, room, members[1], "Nguyễn".Normalize(System.Text.NormalizationForm.FormD)).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Search_ToneMarkVariants_MatchSameSyllable()
+    {
+        (OrganizationId org, List<MemberId> members, RoomId room) = await this.SeedAsync("tone", 2).ConfigureAwait(true);
+        _ = await this.AppendAsync(org, room, members[0], "hòa bình").ConfigureAwait(true);
+        _ = await this.AppendAsync(org, room, members[0], "hoà thuận").ConfigureAwait(true);
+        _ = await this.AppendAsync(org, room, members[0], "hoa hồng").ConfigureAwait(true);
+
+        foreach (string query in new[] { "hòa", "hoà", "hoa" })
+        {
+            Assert.Equal(3, (await this.InRoomAsync(org, room, members[1], query).ConfigureAwait(true)).Count);
+        }
+    }
+
+    [Fact]
+    public async Task Search_Prefix_FindsPartialWord()
+    {
+        (OrganizationId org, List<MemberId> members, RoomId room) = await this.SeedAsync("pref", 2).ConfigureAwait(true);
+        _ = await this.AppendAsync(org, room, members[0], "Nguyễn Văn Đạt").ConfigureAwait(true);
+        _ = await this.AppendAsync(org, room, members[0], "Xin chào cả nhà").ConfigureAwait(true);
+
+        _ = Assert.Single(await this.InRoomAsync(org, room, members[1], "nguy").ConfigureAwait(true));
+        _ = Assert.Single(await this.InRoomAsync(org, room, members[1], "chao").ConfigureAwait(true));
+        _ = Assert.Single(await this.InRoomAsync(org, room, members[1], "nguy van").ConfigureAwait(true));
+        Assert.Empty(await this.InRoomAsync(org, room, members[1], "nguy xyz").ConfigureAwait(true));
+        _ = Assert.Single(await _search.SearchMessagesAllRoomsAsync(org, members[1], "nguy", null, null, null, 50).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Search_PunctuationOnlyQuery_ReturnsEmpty()
+    {
+        (OrganizationId org, List<MemberId> members, RoomId room) = await this.SeedAsync("punc", 2).ConfigureAwait(true);
+        _ = await this.AppendAsync(org, room, members[0], "hello world").ConfigureAwait(true);
+
+        Assert.Empty(await this.InRoomAsync(org, room, members[1], "!!! ... ???").ConfigureAwait(true));
+        Assert.Empty(await _search.SearchMessagesAllRoomsAsync(org, members[1], "&&", null, null, null, 50).ConfigureAwait(true));
+        Assert.Empty(await _search.SearchMessagesAllRoomsAsync(org, members[1], string.Empty, null, null, null, 50).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Search_TsqueryMetaCharacters_DoNotThrow()
+    {
+        (OrganizationId org, List<MemberId> members, RoomId room) = await this.SeedAsync("meta", 2).ConfigureAwait(true);
+        _ = await this.AppendAsync(org, room, members[0], "a and b").ConfigureAwait(true);
+
+        foreach (string query in new[] { "a & b", "'", ":*", "!", "(", ")", "\\", "a | b", "a <-> b", "a:*b", "\"quoted\"", "x'; DROP TABLE message; --" })
+        {
+            _ = await this.InRoomAsync(org, room, members[1], query).ConfigureAwait(true);
+            _ = await _search.SearchMessagesAllRoomsAsync(org, members[1], query, null, null, null, 50).ConfigureAwait(true);
+        }
+
+        _ = Assert.Single(await this.InRoomAsync(org, room, members[1], "a & b").ConfigureAwait(true));
+        Assert.Equal(1L, await _db.AdminScalarAsync<long>("SELECT count(*) FROM message WHERE room_id = $1", room.Value).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task Search_KeysetPaging_ReturnsEveryRowOnce_NoDuplicatesOrGaps()
+    {
+        (OrganizationId org, List<MemberId> members, RoomId room) = await this.SeedAsync("page", 2).ConfigureAwait(true);
+        for (int i = 0; i < 120; i++)
+        {
+            _ = await this.AppendAsync(org, room, members[0], $"nguyen report {i}").ConfigureAwait(true);
+        }
+
+        // Collide timestamps: 120 rows share only 12 distinct millisecond values (10 rows per millisecond).
+        await _db.ExecAdminAsync(
+            $"""
+            UPDATE message m SET created_at = timestamptz '2026-01-01 00:00:00+00' + (((m.seq - 1) / 10) * interval '1 millisecond') + ((m.seq % 10) * interval '1 microsecond')
+            WHERE m.room_id = '{room.Value}'
+            """).ConfigureAwait(true);
+
+        foreach (bool allRooms in new[] { false, true })
+        {
+            List<MessageRecord> collected = [];
+            SearchCursor? cursor = null;
+            for (int guard = 0; guard < 10; guard++)
+            {
+                IReadOnlyList<MessageRecord> page = allRooms
+                    ? await _search.SearchMessagesAllRoomsAsync(org, members[1], "nguyen", null, null, null, 50, cursor).ConfigureAwait(true)
+                    : await _search.SearchRoomMessagesAsync(org, room, members[1], "nguyen", null, null, null, 50, cursor).ConfigureAwait(true);
+                if (page.Count == 0)
+                {
+                    break;
+                }
+
+                collected.AddRange(page);
+                MessageRecord last = page[^1];
+                cursor = new SearchCursor(
+                    DateTimeOffset.FromUnixTimeMilliseconds(last.CreatedAt.ToUnixTimeMilliseconds()),
+                    last.Id);
+            }
+
+            Assert.Equal(120, collected.Count);
+            Assert.Equal(120, collected.Select(static m => m.Id).Distinct().Count());
+            List<(long Ms, Guid Id)> keys = [.. collected.Select(static m => (m.CreatedAt.ToUnixTimeMilliseconds(), m.Id.Value))];
+            Assert.Equal([.. keys.OrderByDescending(static k => k.Ms).ThenByDescending(static k => k.Id)], keys);
+        }
+    }
+
+    [Fact]
+    public async Task Search_ClearedAndExpired_StillHiddenInAllRooms()
+    {
+        (OrganizationId org, List<MemberId> members, RoomId room) = await this.SeedAsync("hid", 2).ConfigureAwait(true);
+        for (int i = 1; i <= 6; i++)
+        {
+            _ = await this.AppendAsync(org, room, members[0], $"quarterly report {i}").ConfigureAwait(true);
+        }
+
+        await _db.ExecAdminAsync($"UPDATE room_member SET cleared_before_seq = 3 WHERE room_id = '{room.Value}' AND member_id = '{members[1].Value}'").ConfigureAwait(true);
+        await _db.ExecAdminAsync($"UPDATE message SET expires_at = now() - interval '1 minute' WHERE room_id = '{room.Value}' AND seq = 5").ConfigureAwait(true);
+
+        IReadOnlyList<MessageRecord> cleared = await _search.SearchMessagesAllRoomsAsync(org, members[1], "report", null, null, null, 50).ConfigureAwait(true);
+        IReadOnlyList<MessageRecord> full = await _search.SearchMessagesAllRoomsAsync(org, members[0], "report", null, null, null, 50).ConfigureAwait(true);
+
+        Assert.Equal([4L, 6L], [.. cleared.Select(static m => m.RoomSeq).Order()]);
+        Assert.Equal([1L, 2L, 3L, 4L, 6L], [.. full.Select(static m => m.RoomSeq).Order()]);
+    }
+
+    [Fact]
+    public async Task Search_RecalledMessage_NeverReturned()
+    {
+        (OrganizationId org, List<MemberId> members, RoomId room) = await this.SeedAsync("rec", 2).ConfigureAwait(true);
+        _ = await this.AppendAsync(org, room, members[0], "secret plan").ConfigureAwait(true);
+        _ = await this.AppendAsync(org, room, members[0], "secret garden").ConfigureAwait(true);
+        await _db.ExecAdminAsync($"UPDATE message SET recalled_at = now() WHERE room_id = '{room.Value}' AND seq = 1").ConfigureAwait(true);
+
+        IReadOnlyList<MessageRecord> inRoom = await this.InRoomAsync(org, room, members[1], "secret").ConfigureAwait(true);
+        IReadOnlyList<MessageRecord> all = await _search.SearchMessagesAllRoomsAsync(org, members[1], "secret", null, null, null, 50).ConfigureAwait(true);
+
+        Assert.Equal([2L], [.. inRoom.Select(static m => m.RoomSeq)]);
+        Assert.Equal([2L], [.. all.Select(static m => m.RoomSeq)]);
+    }
+
+    [Fact]
+    public async Task Search_FileNameQuery_TreatsLikeWildcardsLiterally()
+    {
+        (OrganizationId org, List<MemberId> members, RoomId room) = await this.SeedAsync("like", 2).ConfigureAwait(true);
+        MessageRecord a = await this.AppendAsync(org, room, members[0], "tai lieu a").ConfigureAwait(true);
+        MessageRecord b = await this.AppendAsync(org, room, members[0], "tai lieu b").ConfigureAwait(true);
+        _ = await _db.AdminScalarAsync<long>("UPDATE message SET attachment_file_name = $1 WHERE id = $2 RETURNING 1::bigint", "bao_cao 100%.pdf", a.Id.Value).ConfigureAwait(true);
+        _ = await _db.AdminScalarAsync<long>("UPDATE message SET attachment_file_name = $1 WHERE id = $2 RETURNING 1::bigint", "baoXcao 1000.pdf", b.Id.Value).ConfigureAwait(true);
+
+        MessageRecord only = Assert.Single(await this.InRoomAsync(org, room, members[1], "bao_cao").ConfigureAwait(true));
+        Assert.Equal(a.Id, only.Id);
+        only = Assert.Single(await this.InRoomAsync(org, room, members[1], "100%").ConfigureAwait(true));
+        Assert.Equal(a.Id, only.Id);
+        only = Assert.Single(await this.InRoomAsync(org, room, members[1], "%").ConfigureAwait(true));
+        Assert.Equal(a.Id, only.Id);
+        Assert.Empty(await this.InRoomAsync(org, room, members[1], "z%").ConfigureAwait(true));
+        Assert.Empty(await this.InRoomAsync(org, room, members[1], "\\").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task SearchAllRooms_AttachesMentionsAcrossRooms_InOneBatch()
+    {
+        (OrganizationId org, List<MemberId> members) = await _db.SeedOrganizationAsync("mnt", 3).ConfigureAwait(true);
+        RoomId room1 = await _db.CreateChannelAsync(org, RoomKind.PublicChannel, members[0], members).ConfigureAwait(true);
+        RoomId room2 = await _db.CreateChannelAsync(org, RoomKind.PublicChannel, members[0], members).ConfigureAwait(true);
+        MessageRecord m1 = await this.AppendAsync(org, room1, members[0], "hop khan").ConfigureAwait(true);
+        MessageRecord m2 = await this.AppendAsync(org, room2, members[0], "hop gap").ConfigureAwait(true);
+        MessageRecord m3 = await this.AppendAsync(org, room2, members[0], "hop xong").ConfigureAwait(true);
+        foreach ((RoomId r, long seq, MemberId who) in new[] { (room1, m1.RoomSeq, members[1]), (room2, m2.RoomSeq, members[1]), (room2, m2.RoomSeq, members[2]) })
+        {
+            _ = await _db.AdminScalarAsync<long>(
+                "INSERT INTO message_mention (organization_id, room_id, seq, member_id, created_at) VALUES ($1, $2, $3, $4, now()) RETURNING 1::bigint",
+                org.Value,
+                r.Value,
+                seq,
+                who.Value).ConfigureAwait(true);
+        }
+
+        IReadOnlyList<MessageRecord> hits = await _search.SearchMessagesAllRoomsAsync(org, members[1], "hop", null, null, null, 50).ConfigureAwait(true);
+
+        Assert.Equal(3, hits.Count);
+        _ = Assert.Single(hits.Single(h => h.Id == m1.Id).MentionIds!);
+        Assert.Equal(2, hits.Single(h => h.Id == m2.Id).MentionIds!.Count);
+        Assert.True(hits.Single(h => h.Id == m3.Id).MentionIds is null or { Count: 0 });
+    }
+
+    private async Task<(OrganizationId Org, List<MemberId> Members, RoomId Room)> SeedAsync(string slug, int members)
+    {
+        (OrganizationId org, List<MemberId> ids) = await _db.SeedOrganizationAsync(slug, members).ConfigureAwait(true);
+        RoomId room = await _db.CreateChannelAsync(org, RoomKind.PublicChannel, ids[0], ids).ConfigureAwait(true);
+        return (org, ids, room);
+    }
+
+    private async Task<MessageRecord> AppendAsync(OrganizationId org, RoomId room, MemberId sender, string body)
+    {
+        ChatStoreAppendResult result = await _db.Timeline.AppendMessageAsync(org, _db.Request(room, sender, body: body)).ConfigureAwait(true);
+        Assert.Equal(ChatStoreAppendStatus.Appended, result.Status);
+        return result.Message!;
+    }
+
+    private Task<IReadOnlyList<MessageRecord>> InRoomAsync(OrganizationId org, RoomId room, MemberId member, string query)
+        => _search.SearchRoomMessagesAsync(org, room, member, query, null, null, null, 50);
+}

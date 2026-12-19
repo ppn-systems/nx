@@ -475,6 +475,8 @@ public sealed class MemberTargetValidationCharacterizationTests
         public System.Threading.Tasks.Task RemoveMemberFromRoomGroupAsync(OrganizationId organizationId, MemberId memberId, RoomId roomId, System.Threading.CancellationToken ct = default)
             => System.Threading.Tasks.Task.CompletedTask;
 
+        public System.Threading.Tasks.Task PublishRoomMessageChangedAsync(OrganizationId organizationId, MessageRecord message, Nx.Contracts.Chat.RoomTimelineEventKind kind, ulong? excludeConnectionKey = null, System.Threading.CancellationToken ct = default) => System.Threading.Tasks.Task.CompletedTask;
+
         public System.Threading.Tasks.Task PublishRoomMessageCreatedAsync(OrganizationId organizationId, MessageRecord message, ulong? excludeConnectionKey = null, System.Threading.CancellationToken ct = default)
         {
             this.PublishedMessages.Add((organizationId, message, excludeConnectionKey));

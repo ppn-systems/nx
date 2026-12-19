@@ -51,6 +51,42 @@ public static partial class ClientStoragePaths
         return Path.Combine(ScopesDirectory, scopeKey, "workspace.db");
     }
 
+    /// <summary>
+    /// Gets the path to the per-scope privacy notice acknowledgement record (<c>scopes/&lt;scopeKey&gt;/privacy_ack.json</c>).
+    /// </summary>
+    /// <param name="scopeKey">A 16-character lowercase hex scope key.</param>
+    /// <exception cref="ArgumentException">Thrown when the key is not 16 lowercase hex characters (blocks path traversal).</exception>
+    public static string GetPrivacyAckPath(string scopeKey)
+    {
+        if (scopeKey is null || !ScopeKeyPattern().IsMatch(scopeKey))
+        {
+            throw new ArgumentException("Scope key must be 16 lowercase hex characters.", nameof(scopeKey));
+        }
+
+        return Path.Combine(ScopesDirectory, scopeKey, "privacy_ack.json");
+    }
+
+    /// <summary>
+    /// Gets the folder that holds the plaintext temporary video copies of one scope (<c>scopes/&lt;scopeKey&gt;/video-open</c>).
+    /// </summary>
+    /// <param name="scopeKey">A 16-character lowercase hex scope key.</param>
+    /// <exception cref="ArgumentException">Thrown when the key is not 16 lowercase hex characters (blocks path traversal).</exception>
+    public static string GetVideoOpenDirectory(string scopeKey)
+    {
+        if (scopeKey is null || !ScopeKeyPattern().IsMatch(scopeKey))
+        {
+            throw new ArgumentException("Scope key must be 16 lowercase hex characters.", nameof(scopeKey));
+        }
+
+        return Path.Combine(ScopesDirectory, scopeKey, VideoOpenFolderName);
+    }
+
+    /// <summary>Returns whether <paramref name="scopeKey"/> is a valid scope key (16 lowercase hex characters).</summary>
+    public static bool IsValidScopeKey(string? scopeKey) => scopeKey is not null && ScopeKeyPattern().IsMatch(scopeKey);
+
+    /// <summary>Name of the per-scope folder that holds plaintext temporary video copies.</summary>
+    public const string VideoOpenFolderName = "video-open";
+
     [GeneratedRegex("^[0-9a-f]{16}\\z", RegexOptions.CultureInvariant)]
     private static partial Regex ScopeKeyPattern();
 }

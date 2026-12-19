@@ -31,6 +31,29 @@
                                              Stretch="Uniform" />
                 </Button>
 
+                <!-- Video card: play glyph (the file name and size render in the info row below) -->
+                <Button x:Name="VideoCard"
+                        Command="{Binding PrimaryAttachmentCardActionCommand}"
+                        IsVisible="{Binding ShowVideoCard}"
+                        Cursor="Hand"
+                        Height="172"
+                        Padding="0"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Center"
+                        VerticalContentAlignment="Center"
+                        Background="Transparent"
+                        BorderThickness="0">
+                    <Border Width="64" Height="64" CornerRadius="32" Background="#66000000" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <PathIcon x:Name="VideoPlayGlyph"
+                                  Data="{DynamicResource Nx.Icon.Play}"
+                                  Width="28"
+                                  Height="28"
+                                  Foreground="#FFFFFF"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center" />
+                    </Border>
+                </Button>
+
                 <!-- Document / Cloud Placeholder Canvas (Zalo Desktop Style) -->
                 <Button Command="{Binding PrimaryAttachmentCardActionCommand}"
                         IsVisible="{Binding ShowDocumentPlaceholderCard}"

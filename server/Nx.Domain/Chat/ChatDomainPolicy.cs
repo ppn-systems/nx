@@ -66,6 +66,13 @@ public static class ChatDomainPolicy
     /// <summary>Maximum <c>SearchRoomMessages</c> page size.</summary>
     public const int MaxSearchLimit = 100;
 
+    /// <summary>Time after creation during which a message author may recall their own message (constant; not yet organization-configurable).</summary>
+    public static readonly TimeSpan AuthorRecallWindow = TimeSpan.FromHours(24);
+
+    /// <summary>Returns <see langword="true"/> if an author recall at <paramref name="now"/> is still inside <see cref="AuthorRecallWindow"/>; a future <paramref name="createdAt"/> counts as inside.</summary>
+    public static bool IsWithinAuthorRecallWindow(DateTimeOffset createdAt, DateTimeOffset now)
+        => now - createdAt <= AuthorRecallWindow;
+
     /// <summary>Returns canonical UUID byte ordering for a 1-1 direct-room member pair.</summary>
     public static (MemberId Low, MemberId High) OrderDirectPairCanonical(MemberId first, MemberId second)
     {
