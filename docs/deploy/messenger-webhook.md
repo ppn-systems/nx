@@ -20,6 +20,13 @@ Mặc định mọi giá trị dưới đây để trống: route webhook không
 4. Xoay vòng app secret: đặt giá trị cũ vào `FACEBOOK_APP_SECRET_PREVIOUS`, giá trị mới vào `FACEBOOK_APP_SECRET`, deploy; sau khi Meta đã chuyển sang secret mới thì xóa `FACEBOOK_APP_SECRET_PREVIOUS`.
 5. Tắt connector: bỏ `messenger` khỏi `NX_OMNICHANNEL_CONNECTORS` rồi chạy lại deploy; container `connector-messenger` bị dừng và xóa (dữ liệu inbox/outbox trong PostgreSQL được giữ).
 
+## Attachments
+
+- `connector-messenger` tải ảnh/video/audio/file khách gửi (URL CDN của Meta hết hạn nhanh) về bucket private `NX_S3_*` (cùng bucket và credential với `sidecar`), rồi ghi lại payload dòng inbox ở phiên bản 2 chỉ còn id đối tượng, không còn URL. `host` không bao giờ tải media của nhà cung cấp.
+- Chỉ attachment đầu tiên của mỗi tin được tải (tối đa 25 MB). Loại được kiểm tra bằng nội dung thực của file, không tin khai báo của Meta; `file` luôn tải về dạng download, không hiển thị inline.
+- `host` giữ dòng inbox chưa xử lý tối đa 10 phút để connector kịp tải. Nếu connector tắt, lỗi vĩnh viễn hoặc hết 5 lần thử (15, 30, 60, 120 giây), tin nhắn vẫn được giao với nội dung thay thế (`[image]`...) và không URL nào được giữ lại.
+- Chỉ tải từ host có hậu tố `fbcdn.net` và `fbsbx.com` (đổi bằng `NX_MESSENGER_MEDIA_HOST_SUFFIXES`); giới hạn tuỳ chọn: `NX_MESSENGER_MEDIA_MAX_BYTES`, `NX_MESSENGER_MEDIA_TIMEOUT_SECONDS`, `NX_MESSENGER_MEDIA_CONCURRENCY`. Không đặt `NX_S3_BUCKET` thì attachment chỉ hiện nội dung thay thế (connector ghi cảnh báo `NX_S3_BUCKET is not set` khi khởi động).
+
 ## Bảo mật
 
 - `sidecar` và `connector-messenger` dùng role `nx_runtime` (không superuser, không `BYPASSRLS`); role đặc quyền khiến webhook tắt / connector từ chối chạy.
