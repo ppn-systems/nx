@@ -1,0 +1,58 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Linq;
+using Nx.Contracts.Identity;
+using Nx.Contracts.Omnichannel.C2S;
+using Xunit;
+
+namespace Nx.Contracts.Tests;
+
+/// <summary>Wire guards for the Facebook Page connect packet and its audit values.</summary>
+public sealed class FacebookPageContractTests
+{
+    [Fact]
+    public void ConnectFacebookPage_RoundTripsAllFields()
+    {
+        Guid account = Guid.Parse("01930000-0000-7000-8000-0000000000c1");
+        using ConnectFacebookPage packet = new()
+        {
+            ChannelAccountId = account,
+            PageId = "123456789",
+            DisplayName = "Shop",
+            PageAccessToken = "EAAFAKE.token_1~x-y",
+        };
+        using ConnectFacebookPage copy = ConnectFacebookPage.Deserialize(packet.Serialize());
+        Assert.Equal(account, copy.ChannelAccountId);
+        Assert.Equal("123456789", copy.PageId);
+        Assert.Equal("Shop", copy.DisplayName);
+        Assert.Equal("EAAFAKE.token_1~x-y", copy.PageAccessToken);
+    }
+
+    [Fact]
+    public void ConnectFacebookPage_StaticOpCode_Is0x400C()
+        => Assert.Equal((ushort)0x400C, ConnectFacebookPage.StaticOpCode);
+
+    [Fact]
+    public void AuditAction_ChannelAccountConnectedAndDisconnected_AreNineteenAndTwenty()
+    {
+        Assert.Equal((byte)19, (byte)AuditAction.ChannelAccountConnected);
+        Assert.Equal((byte)20, (byte)AuditAction.ChannelAccountDisconnected);
+    }
+
+    [Fact]
+    public void PageAccessToken_IsNeverDeclaredOnAnyS2CPacketOrWireDto()
+    {
+        string[] offenders =
+        [
+            .. ContractReflection.GetPackets()
+                .Where(static t => (t.Namespace ?? string.Empty).EndsWith(".S2C", StringComparison.Ordinal))
+                .Concat(ContractReflection.GetWireDtos())
+                .Where(static t => t.GetProperty("PageAccessToken") is not null)
+                .Select(static t => t.FullName!),
+        ];
+
+        Assert.True(offenders.Length == 0, "PageAccessToken must stay write-only: " + string.Join(", ", offenders));
+    }
+}

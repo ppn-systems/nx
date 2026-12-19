@@ -18,6 +18,7 @@ using Nx.Application.Omnichannel.Routing;
 using Nx.Application.Omnichannel.Tags;
 using Nx.Application.Storage;
 using Nx.Infrastructure.Persistence.Omnichannel;
+using Nx.Infrastructure.Security;
 
 namespace Nx.Host.Composition;
 
@@ -57,6 +58,35 @@ internal static class OmnichannelComposition
         };
     }
 
+    private static readonly Action<ILogger, Exception?> s_pageTokenKeyMalformed = LoggerMessage.Define(
+        LogLevel.Warning,
+        new EventId(2211, "PageTokenKeyMalformed"),
+        "NX_PAGE_TOKEN_KEY is set but is not the base64 of exactly 32 bytes: connecting Facebook Pages is unavailable.");
+
+    /// <summary>
+    /// Builds the Page token protector from the base64 master key. Returns <see langword="null"/> when the key is absent or
+    /// malformed (connect then answers <c>Unavailable</c>); a malformed value logs one warning without the value.
+    /// </summary>
+    internal static IPageTokenProtector? CreatePageTokenProtector(string? base64Key, ILogger? logger = null)
+    {
+        if (string.IsNullOrWhiteSpace(base64Key))
+        {
+            return null;
+        }
+
+        if (ChaChaPageTokenProtector.TryCreate(base64Key, out ChaChaPageTokenProtector? protector))
+        {
+            return protector;
+        }
+
+        if (logger is not null)
+        {
+            s_pageTokenKeyMalformed(logger, null);
+        }
+
+        return null;
+    }
+
     /// <summary>Creates the omnichannel service facade and its injected collaborator graph from the store ports they use.</summary>
     internal static OmnichannelService CreateOmnichannelService(
         OmnichannelStores stores,
@@ -64,7 +94,9 @@ internal static class OmnichannelComposition
         IOmnichannelRealtimeNotifier realtime,
         TimeProvider time,
         ILogger<OmnichannelService> logger,
-        RoutingStores routing)
+        RoutingStores routing,
+        IPageTokenProtector? pageTokens = null,
+        IFacebookPageAccountStore? facebookPageStore = null)
     {
         ArgumentNullException.ThrowIfNull(stores);
         ArgumentNullException.ThrowIfNull(routing);
@@ -72,7 +104,8 @@ internal static class OmnichannelComposition
         CallerAccessGuard guard = new(memberDirectory, stores.Conversations, routing.Settings);
         ConversationEventPublisher publisher = new(stores.Conversations, realtime, logger);
 
-        ChannelAccountService accounts = new(stores.Accounts, stores.Commands, guard, time, logger);
+        ChannelAccountService accounts = new(stores.Accounts, stores.Commands, guard, time, logger, facebookPageStore);
+        FacebookPageAccountService facebookPages = new(stores.Accounts, facebookPageStore, pageTokens, guard, time, logger);
         ConversationSyncService sync = new(stores.Conversations, stores.Messages, guard);
         ChannelAccountManagerService accountManager = new(stores.Accounts, memberDirectory, guard, time, logger);
         ConversationWorkflowService workflow = new(stores.Conversations, stores.Accounts, memberDirectory, guard, publisher);
@@ -97,7 +130,7 @@ internal static class OmnichannelComposition
             guard,
             time);
 
-        return new OmnichannelService(accounts, accountManager, sync, workflow, outbound, actions);
+        return new OmnichannelService(accounts, accountManager, sync, workflow, outbound, actions, facebookPages);
     }
 
     /// <summary>Creates the routing service.</summary>

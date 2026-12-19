@@ -184,4 +184,31 @@ public sealed class MessengerConnectorOptionsTests
         MessengerConfigurationException ex = Assert.Throws<MessengerConfigurationException>(() => Load(values));
         Assert.DoesNotContain("SECRET-TOKEN-VALUE", ex.Message, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void PageTokenKey_Absent_IsNull()
+        => Assert.Null(Load(Valid()).PageTokenKey);
+
+    [Fact]
+    public void PageTokenKey_Valid_Loads()
+    {
+        Dictionary<string, string> values = Valid();
+        values["NX_PAGE_TOKEN_KEY"] = Convert.ToBase64String(new byte[32]);
+
+        Assert.Equal(values["NX_PAGE_TOKEN_KEY"], Load(values).PageTokenKey);
+    }
+
+    [Theory]
+    [InlineData("not-base64-SECRETVALUE!")]
+    [InlineData("AAAA")]
+    public void PageTokenKey_Malformed_ThrowsNamingTheVariableButNotTheValue(string bad)
+    {
+        Dictionary<string, string> values = Valid();
+        values["NX_PAGE_TOKEN_KEY"] = bad;
+
+        MessengerConfigurationException ex = Assert.Throws<MessengerConfigurationException>(() => Load(values));
+
+        Assert.Contains("NX_PAGE_TOKEN_KEY", ex.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(bad, ex.Message, StringComparison.Ordinal);
+    }
 }

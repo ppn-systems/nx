@@ -1,0 +1,17 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using Nx.Domain.Identifiers;
+
+namespace Nx.Abstractions.Omnichannel;
+
+/// <summary>Encrypts and decrypts a Facebook Page access token, binding the blob to its organization and channel account.</summary>
+public interface IPageTokenProtector
+{
+    /// <summary>Encrypts the token into an authenticated blob.</summary>
+    byte[] Protect(OrganizationId organizationId, Guid channelAccountId, string pageAccessToken);
+
+    /// <summary>Decrypts a blob; returns <see langword="false"/> (never throws) for any invalid, tampered or foreign blob.</summary>
+    bool TryUnprotect(OrganizationId organizationId, Guid channelAccountId, ReadOnlySpan<byte> blob, out string? pageAccessToken);
+}

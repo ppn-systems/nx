@@ -56,6 +56,9 @@ internal sealed class HostOptions
 
     public string? StorageTicketSecret { get; init; }
 
+    /// <summary>Base64 of the 32-byte master key protecting stored Facebook Page tokens (<c>NX_PAGE_TOKEN_KEY</c>); never logged.</summary>
+    public string? PageTokenKey { get; init; }
+
     /// <summary>
     /// Exact browser origins (<c>scheme://host[:port]</c>) allowed to open a WebSocket upgrade, read from
     /// <c>NX_WS_ALLOWED_ORIGINS</c>. Empty means the origin check is disabled.
@@ -65,7 +68,7 @@ internal sealed class HostOptions
     /// <summary>Trusted-proxy real client address settings (<c>NX_TRUSTED_PROXIES</c>, <c>NX_CLIENT_IP_HEADER</c>).</summary>
     public ClientAddressOptions ClientAddress { get; init; } = new();
 
-    /// <summary>Per-address connection quotas and packet-limit multiple (<c>NX_MAX_CONNECTIONS_PER_IP</c>, <c>NX_CONNECT_ATTEMPTS_PER_IP_WINDOW</c>, <c>NX_RATE_LIMIT_IP_FACTOR</c>).</summary>
+    /// <summary>Per-address connection quotas and global token bucket (<c>NX_MAX_CONNECTIONS_PER_IP</c>, <c>NX_CONNECT_ATTEMPTS_PER_IP_WINDOW</c>, <c>NX_RATE_LIMIT_CAPACITY</c>, <c>NX_RATE_LIMIT_REFILL_PER_SECOND</c>).</summary>
     public ThrottlingOptions Throttling { get; init; } = new();
 
     public static HostOptions FromEnvironment()
@@ -120,9 +123,10 @@ internal sealed class HostOptions
             SidecarPublicUrl = ReadOptional("NX_SIDECAR_PUBLIC_URL") ?? "http://localhost:57301",
             SidecarInternalUrl = ReadOptional("NX_SIDECAR_INTERNAL_URL"),
             StorageTicketSecret = ReadOptional("NX_STORAGE_TICKET_SECRET"),
+            PageTokenKey = ReadOptional("NX_PAGE_TOKEN_KEY"),
             WebSocketAllowedOrigins = ParseAllowedOrigins(Environment.GetEnvironmentVariable(AllowedOriginsVariable)),
             ClientAddress = ClientAddressOptions.Parse(ReadOptional(ClientAddressOptions.TrustedProxiesVariable), ReadOptional(ClientAddressOptions.HeaderVariable)),
-            Throttling = ThrottlingOptions.Parse(ReadOptional(ThrottlingOptions.MaxConnectionsPerIpVariable), ReadOptional(ThrottlingOptions.ConnectAttemptsVariable), ReadOptional(ThrottlingOptions.AddressFactorVariable)),
+            Throttling = ThrottlingOptions.Parse(ReadOptional(ThrottlingOptions.MaxConnectionsPerIpVariable), ReadOptional(ThrottlingOptions.ConnectAttemptsVariable), ReadOptional(ThrottlingOptions.RateLimitCapacityVariable), ReadOptional(ThrottlingOptions.RateLimitRefillVariable)),
         };
     }
 

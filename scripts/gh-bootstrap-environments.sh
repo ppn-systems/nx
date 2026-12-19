@@ -62,7 +62,8 @@ CATALOG=(
   "variable|NX_CLIENT_IP_HEADER|optional"
   "variable|NX_MAX_CONNECTIONS_PER_IP|optional"
   "variable|NX_CONNECT_ATTEMPTS_PER_IP_WINDOW|optional"
-  "variable|NX_RATE_LIMIT_IP_FACTOR|optional"
+  "variable|NX_RATE_LIMIT_CAPACITY|optional"
+  "variable|NX_RATE_LIMIT_REFILL_PER_SECOND|optional"
   # Backup (db-backup): required on production, enforced by deploy/backup/check-config.sh; all-or-nothing on staging.
   "secret|NX_BACKUP_AGE_RECIPIENT|optional"
   "secret|NX_BACKUP_S3_ACCESS_KEY|optional"

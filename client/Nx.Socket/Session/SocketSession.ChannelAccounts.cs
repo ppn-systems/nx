@@ -37,6 +37,10 @@ public sealed partial class SocketSession
         => this.SendMutationAsync<SetChannelAccountManager>(req => PopulateSetChannelAccountManager(req, channelAccountId, managerMemberId), ct);
 
     /// <inheritdoc />
+    public Task<OpStatus> ConnectFacebookPageAsync(Guid channelAccountId, string pageId, string displayName, string pageAccessToken, CancellationToken ct = default)
+        => this.SendMutationAsync<ConnectFacebookPage>(req => PopulateConnectFacebookPage(req, channelAccountId, pageId, displayName, pageAccessToken), ct);
+
+    /// <inheritdoc />
     public IDisposable SubscribeZaloQrLoginUpdated(Action<ZaloQrLoginSnapshot> callback)
     {
         ArgumentNullException.ThrowIfNull(callback);
@@ -59,6 +63,14 @@ public sealed partial class SocketSession
     {
         req.ChannelAccountId = channelAccountId;
         req.ManagerMemberId = managerMemberId;
+    }
+
+    internal static void PopulateConnectFacebookPage(ConnectFacebookPage req, Guid channelAccountId, string pageId, string displayName, string pageAccessToken)
+    {
+        req.ChannelAccountId = channelAccountId;
+        req.PageId = pageId;
+        req.DisplayName = displayName;
+        req.PageAccessToken = pageAccessToken;
     }
 
     internal static ZaloQrLoginSnapshot CopyZaloQrLogin(ZaloQrLoginUpdatedEvent evt)

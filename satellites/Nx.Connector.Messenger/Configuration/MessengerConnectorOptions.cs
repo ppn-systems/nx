@@ -22,6 +22,7 @@ internal sealed partial class MessengerConnectorOptions
     public const string PostgresVariable = "NX_POSTGRES_CONNECTION_STRING";
     public const string PageTokenVariablePrefix = "NX_MESSENGER_PAGE_TOKEN_";
     public const string PageTokensVariable = "NX_MESSENGER_PAGE_TOKENS";
+    public const string PageTokenKeyVariable = "NX_PAGE_TOKEN_KEY";
 
     private const int MaxCallTimeoutSeconds = 40;
     private const int MaxPageIdLength = 32;
@@ -38,6 +39,9 @@ internal sealed partial class MessengerConnectorOptions
     public string ConnectionString { get; }
 
     public string Environment { get; private init; } = "production";
+
+    /// <summary>Base64 master key of the Page token store; <see langword="null"/> means environment-token-only mode. Never printed.</summary>
+    public string? PageTokenKey { get; private init; }
 
     public TimeSpan SweepInterval { get; private init; } = TimeSpan.FromSeconds(30);
 
@@ -60,6 +64,18 @@ internal sealed partial class MessengerConnectorOptions
         if (lookup(PageTokensVariable) is { Length: > 0 } tokenList && !IsValidPageTokenList(tokenList))
         {
             throw new MessengerConfigurationException($"Environment variable {PageTokensVariable} must be a comma-separated list of <pageId>=<token>.");
+        }
+
+        string? pageTokenKey = null;
+        if (lookup(PageTokenKeyVariable) is { Length: > 0 } keyText)
+        {
+            Span<byte> probe = stackalloc byte[33];
+            if (!Convert.TryFromBase64String(keyText.Trim(), probe, out int keyBytes) || keyBytes != 32)
+            {
+                throw new MessengerConfigurationException($"{PageTokenKeyVariable} must be the base64 encoding of exactly 32 bytes.");
+            }
+
+            pageTokenKey = keyText;
         }
 
         string environment = lookup("NX_ENVIRONMENT") is { Length: > 0 } env ? env : "production";
@@ -95,6 +111,7 @@ internal sealed partial class MessengerConnectorOptions
             SweepInterval = TimeSpan.FromSeconds(ReadInt(lookup, "NX_MESSENGER_SWEEP_SECONDS", 30, 1)),
             CallTimeout = TimeSpan.FromSeconds(callTimeoutSeconds),
             GraphVersion = version,
+            PageTokenKey = pageTokenKey,
             GraphBaseUrl = baseUrl,
         };
     }

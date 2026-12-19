@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
@@ -23,19 +24,24 @@ internal static class OmnichannelServiceComposer
         IMemberDirectoryReader memberDirectory,
         IOmnichannelRealtimeNotifier realtime,
         TimeProvider time,
-        InMemoryRoutingStore routing)
+        InMemoryRoutingStore routing,
+        IPageTokenProtector? pageTokens = null,
+        ILogger? logger = null)
     {
+        ILogger log = logger ?? NullLogger<OmnichannelService>.Instance;
         CallerAccessGuard guard = new(memberDirectory, store, routing);
-        ConversationEventPublisher publisher = new(store, realtime, NullLogger<OmnichannelService>.Instance);
+        ConversationEventPublisher publisher = new(store, realtime, log);
 
-        ChannelAccountService accounts = new(store, store, guard, time, NullLogger<OmnichannelService>.Instance);
+        ChannelAccountService accounts = new(store, store, guard, time, log, store);
         ConversationSyncService sync = new(store, store, guard);
-        ChannelAccountManagerService accountManager = new(store, memberDirectory, guard, time, NullLogger<OmnichannelService>.Instance);
+        ChannelAccountManagerService accountManager = new(store, memberDirectory, guard, time, log);
         ConversationWorkflowService workflow = new(store, store, memberDirectory, guard, publisher);
         MediaAccess mediaAccess = new(store, routing);
-        OutboundMessageService outbound = new(store, store, store, store, store, routing, mediaAccess, guard, publisher, NullLogger<OmnichannelService>.Instance);
+        OutboundMessageService outbound = new(store, store, store, store, store, routing, mediaAccess, guard, publisher, log);
         MessageActionService actions = new(store, store, store, store, store, guard, time);
 
-        return new OmnichannelService(accounts, accountManager, sync, workflow, outbound, actions);
+        FacebookPageAccountService facebookPages = new(store, store, pageTokens, guard, time, log);
+
+        return new OmnichannelService(accounts, accountManager, sync, workflow, outbound, actions, facebookPages);
     }
 }

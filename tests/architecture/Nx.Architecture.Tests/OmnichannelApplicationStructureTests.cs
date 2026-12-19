@@ -27,6 +27,7 @@ public sealed partial class OmnichannelApplicationStructureTests
         "IConversationWorkflowService",
         "IOutboundMessageService",
         "IMessageActionService",
+        "IFacebookPageAccountService",
     ];
 
     private static readonly string[] s_serviceFiles =
@@ -37,6 +38,7 @@ public sealed partial class OmnichannelApplicationStructureTests
         "Conversations/ConversationWorkflowService.cs",
         "Messaging/OutboundMessageService.cs",
         "Messaging/MessageActionService.cs",
+        "Accounts/FacebookPageAccountService.cs",
         "CallerAccessGuard.cs",
         "ConversationEventPublisher.cs",
         "Routing/RoutingSettingsService.cs",
