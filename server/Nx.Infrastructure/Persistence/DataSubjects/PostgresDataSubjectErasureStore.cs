@@ -1,0 +1,220 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Npgsql;
+using Nx.Abstractions.Persistence.DataSubjects;
+using Nx.Domain.Identifiers;
+using Nx.Infrastructure.Persistence.OrganizationUnits;
+
+namespace Nx.Infrastructure.Persistence.DataSubjects;
+
+/// <summary>PostgreSQL <see cref="IDataSubjectErasureStore"/> running the member and contact erasure phases (one transaction each, idempotent) under forced RLS.</summary>
+public sealed class PostgresDataSubjectErasureStore : IDataSubjectErasureStore
+{
+    private readonly NpgsqlDataSource _dataSource;
+
+    /// <summary>Initializes a new <see cref="PostgresDataSubjectErasureStore"/>.</summary>
+    public PostgresDataSubjectErasureStore(NpgsqlDataSource dataSource)
+    {
+        ArgumentNullException.ThrowIfNull(dataSource);
+        _dataSource = dataSource;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<DeviceSessionId>> ScrubMemberAsync(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc, byte revokeReason, CancellationToken ct = default)
+    {
+        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            List<DeviceSessionId> revoked = [];
+            using (NpgsqlCommand ids = new(DataSubjectSql.LockActiveSessionIds, db.Connection, db.Transaction))
+            {
+                _ = ids.Parameters.AddWithValue(organizationId.Value);
+                _ = ids.Parameters.AddWithValue(memberId.Value);
+                NpgsqlDataReader r = await ids.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                await using (r.ConfigureAwait(false))
+                {
+                    while (await r.ReadAsync(ct).ConfigureAwait(false))
+                    {
+                        revoked.Add(new DeviceSessionId(r.GetGuid(0)));
+                    }
+                }
+            }
+
+            _ = await ExecAsync(db, DataSubjectSql.QueueMemberExportObjects, ct, organizationId.Value, memberId.Value, nowUtc).ConfigureAwait(false);
+            _ = await ExecAsync(db, DataSubjectSql.CancelMemberExports, ct, organizationId.Value, memberId.Value).ConfigureAwait(false);
+            _ = await ExecAsync(db, DataSubjectSql.ScrubMember, ct, organizationId.Value, memberId.Value, nowUtc).ConfigureAwait(false);
+            _ = await ExecAsync(db, DataSubjectSql.DeleteMemberRoles, ct, organizationId.Value, memberId.Value).ConfigureAwait(false);
+            _ = await ExecAsync(db, DataSubjectSql.RevokeMemberSessions, ct, organizationId.Value, memberId.Value, nowUtc, (short)revokeReason).ConfigureAwait(false);
+            _ = await ExecAsync(db, DataSubjectSql.DeleteMemberSessionTokenLookups, ct, organizationId.Value, memberId.Value).ConfigureAwait(false);
+            _ = await ExecAsync(db, DataSubjectSql.DeleteMemberPushDevices, ct, organizationId.Value, memberId.Value).ConfigureAwait(false);
+            await db.CommitAsync(ct).ConfigureAwait(false);
+            return revoked;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<int> DeleteMemberRelationsBatchAsync(OrganizationId organizationId, MemberId memberId, int limit, CancellationToken ct = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+
+        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            string[] statements =
+            [
+                DataSubjectSql.DeleteMemberFriendships,
+                DataSubjectSql.DeleteMemberFriendRequests,
+                DataSubjectSql.DeleteMemberRoomInvitations,
+                DataSubjectSql.DeleteMemberConversationLabels,
+                DataSubjectSql.DeleteMemberNotificationOutbox,
+                DataSubjectSql.DeleteMemberReactions,
+            ];
+
+            int total = 0;
+            for (int i = 0; i < statements.Length && total < limit; i++)
+            {
+                total += await ExecAsync(db, statements[i], ct, organizationId.Value, memberId.Value, limit - total).ConfigureAwait(false);
+            }
+
+            await db.CommitAsync(ct).ConfigureAwait(false);
+            return total;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<int> RemoveMemberOrganizationUnitAssignmentsBatchAsync(OrganizationId organizationId, MemberId memberId, int limit, CancellationToken ct = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+
+        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            int removed = await ExecAsync(db, OrganizationUnitSql.DeleteMemberOrganizationUnitAssignmentsBatch, ct, organizationId.Value, memberId.Value, limit).ConfigureAwait(false);
+            await db.CommitAsync(ct).ConfigureAwait(false);
+            return removed;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<int> QueueMemberProfileObjectsAsync(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc, CancellationToken ct = default)
+    {
+        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            int queued = await ExecAsync(db, DataSubjectSql.QueueMemberProfileObjects, ct, organizationId.Value, memberId.Value, nowUtc).ConfigureAwait(false);
+            await db.CommitAsync(ct).ConfigureAwait(false);
+            return queued;
+        }
+    }
+
+    // ---- Contact erasure ----
+
+    /// <inheritdoc />
+    public async Task ScrubContactAsync(OrganizationId organizationId, Guid contactId, DateTimeOffset nowUtc, CancellationToken ct = default)
+    {
+        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            List<Guid> avatars = [];
+            using (NpgsqlCommand cmd = new(DataSubjectSql.ListContactAvatarObjects, db.Connection, db.Transaction))
+            {
+                _ = cmd.Parameters.AddWithValue(organizationId.Value);
+                _ = cmd.Parameters.AddWithValue(contactId);
+                NpgsqlDataReader r = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                await using (r.ConfigureAwait(false))
+                {
+                    while (await r.ReadAsync(ct).ConfigureAwait(false))
+                    {
+                        avatars.Add(r.GetGuid(0));
+                    }
+                }
+            }
+
+            // Provider ids are read before they are replaced so the matching inbound-event payloads can still be found.
+            List<string> providerIds = [];
+            using (NpgsqlCommand cmd = new(DataSubjectSql.ListContactProviderIds, db.Connection, db.Transaction))
+            {
+                _ = cmd.Parameters.AddWithValue(organizationId.Value);
+                _ = cmd.Parameters.AddWithValue(contactId);
+                NpgsqlDataReader r = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                await using (r.ConfigureAwait(false))
+                {
+                    while (await r.ReadAsync(ct).ConfigureAwait(false))
+                    {
+                        providerIds.Add(r.GetString(0));
+                    }
+                }
+            }
+
+            if (providerIds.Count > 0)
+            {
+                _ = await ExecAsync(db, DataSubjectSql.RedactContactInboundEvents, ct, organizationId.Value, providerIds.ToArray()).ConfigureAwait(false);
+            }
+
+            _ = await ExecAsync(db, DataSubjectSql.ScrubContactConversationThreads, ct, organizationId.Value, contactId).ConfigureAwait(false);
+            _ = await ExecAsync(db, DataSubjectSql.ScrubContact, ct, organizationId.Value, contactId, nowUtc).ConfigureAwait(false);
+            _ = await ExecAsync(db, DataSubjectSql.ScrubContactIdentities, ct, organizationId.Value, contactId).ConfigureAwait(false);
+            if (avatars.Count > 0)
+            {
+                _ = await ExecAsync(db, DataSubjectSql.QueueUnreferencedOmniMedia, ct, organizationId.Value, avatars.ToArray(), nowUtc).ConfigureAwait(false);
+            }
+
+            await db.CommitAsync(ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<int> BlankInboundMessagesBatchAsync(OrganizationId organizationId, Guid contactId, DateTimeOffset nowUtc, int limit, CancellationToken ct = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+
+        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            int blanked = 0;
+            List<Guid> media = [];
+            using (NpgsqlCommand cmd = new(DataSubjectSql.BlankInboundMessages, db.Connection, db.Transaction))
+            {
+                _ = cmd.Parameters.AddWithValue(organizationId.Value);
+                _ = cmd.Parameters.AddWithValue(contactId);
+                _ = cmd.Parameters.AddWithValue(limit);
+                NpgsqlDataReader r = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                await using (r.ConfigureAwait(false))
+                {
+                    while (await r.ReadAsync(ct).ConfigureAwait(false))
+                    {
+                        blanked++;
+                        if (!await r.IsDBNullAsync(0, ct).ConfigureAwait(false))
+                        {
+                            media.Add(r.GetGuid(0));
+                        }
+                    }
+                }
+            }
+
+            if (media.Count > 0)
+            {
+                _ = await ExecAsync(db, DataSubjectSql.QueueUnreferencedOmniMedia, ct, organizationId.Value, media.ToArray(), nowUtc).ConfigureAwait(false);
+            }
+
+            await db.CommitAsync(ct).ConfigureAwait(false);
+            return blanked;
+        }
+    }
+
+    private static async Task<int> ExecAsync(OrganizationDbSession db, string sql, CancellationToken ct, params object[] parameters)
+    {
+        using NpgsqlCommand cmd = new(sql, db.Connection, db.Transaction);
+        for (int i = 0; i < parameters.Length; i++)
+        {
+            _ = cmd.Parameters.AddWithValue(parameters[i]);
+        }
+
+        return await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+    }
+}

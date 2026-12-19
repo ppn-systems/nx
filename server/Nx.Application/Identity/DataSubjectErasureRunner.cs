@@ -23,17 +23,28 @@ public sealed class DataSubjectErasureRunner
     /// <summary>Rows deleted or blanked per batch statement.</summary>
     public const int BatchSize = 1000;
 
-    private readonly IDataSubjectStore _store;
+    private readonly IDataSubjectRequestStore _requests;
+    private readonly IDataSubjectStateReader _state;
+    private readonly IDataSubjectErasureStore _erasure;
     private readonly ISessionRealtimeControl _realtimeControl;
     private readonly TimeProvider _timeProvider;
 
     /// <summary>Initializes a new <see cref="DataSubjectErasureRunner"/>.</summary>
-    public DataSubjectErasureRunner(IDataSubjectStore store, ISessionRealtimeControl realtimeControl, TimeProvider timeProvider)
+    public DataSubjectErasureRunner(
+        IDataSubjectRequestStore requests,
+        IDataSubjectStateReader state,
+        IDataSubjectErasureStore erasure,
+        ISessionRealtimeControl realtimeControl,
+        TimeProvider timeProvider)
     {
-        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(requests);
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(erasure);
         ArgumentNullException.ThrowIfNull(realtimeControl);
         ArgumentNullException.ThrowIfNull(timeProvider);
-        _store = store;
+        _requests = requests;
+        _state = state;
+        _erasure = erasure;
         _realtimeControl = realtimeControl;
         _timeProvider = timeProvider;
     }
@@ -63,12 +74,12 @@ public sealed class DataSubjectErasureRunner
 
         if (current.Phase < 1)
         {
-            if (await _store.IsOrganizationOnLegalHoldAsync(organization, ct).ConfigureAwait(false))
+            if (await _state.IsOrganizationOnLegalHoldAsync(organization, ct).ConfigureAwait(false))
             {
                 return await this.BlockAsync(current, ct).ConfigureAwait(false);
             }
 
-            IReadOnlyList<DeviceSessionId> revoked = await _store
+            IReadOnlyList<DeviceSessionId> revoked = await _erasure
                 .ScrubMemberAsync(organization, member, _timeProvider.GetUtcNow(), (byte)SessionRevokeReason.MemberErased, ct)
                 .ConfigureAwait(false);
             current = await this.AdvanceAsync(current, 1, ct).ConfigureAwait(false);
@@ -93,14 +104,14 @@ public sealed class DataSubjectErasureRunner
             int deleted;
             do
             {
-                deleted = await _store.DeleteMemberRelationsBatchAsync(organization, member, BatchSize, ct).ConfigureAwait(false);
+                deleted = await _erasure.DeleteMemberRelationsBatchAsync(organization, member, BatchSize, ct).ConfigureAwait(false);
             }
             while (deleted >= BatchSize);
 
             int removedAssignments;
             do
             {
-                removedAssignments = await _store.RemoveMemberOrganizationUnitAssignmentsBatchAsync(organization, member, BatchSize, ct).ConfigureAwait(false);
+                removedAssignments = await _erasure.RemoveMemberOrganizationUnitAssignmentsBatchAsync(organization, member, BatchSize, ct).ConfigureAwait(false);
             }
             while (removedAssignments >= BatchSize);
 
@@ -109,7 +120,7 @@ public sealed class DataSubjectErasureRunner
 
         if (current.Phase < 3)
         {
-            _ = await _store.QueueMemberProfileObjectsAsync(organization, member, _timeProvider.GetUtcNow(), ct).ConfigureAwait(false);
+            _ = await _erasure.QueueMemberProfileObjectsAsync(organization, member, _timeProvider.GetUtcNow(), ct).ConfigureAwait(false);
             current = await this.AdvanceAsync(current, 3, ct).ConfigureAwait(false);
         }
 
@@ -138,12 +149,12 @@ public sealed class DataSubjectErasureRunner
 
         if (current.Phase < 1)
         {
-            if (await _store.IsOrganizationOnLegalHoldAsync(organization, ct).ConfigureAwait(false))
+            if (await _state.IsOrganizationOnLegalHoldAsync(organization, ct).ConfigureAwait(false))
             {
                 return await this.BlockAsync(current, ct).ConfigureAwait(false);
             }
 
-            await _store.ScrubContactAsync(organization, contactId, _timeProvider.GetUtcNow(), ct).ConfigureAwait(false);
+            await _erasure.ScrubContactAsync(organization, contactId, _timeProvider.GetUtcNow(), ct).ConfigureAwait(false);
             current = await this.AdvanceAsync(current, 1, ct).ConfigureAwait(false);
         }
 
@@ -152,7 +163,7 @@ public sealed class DataSubjectErasureRunner
             int blanked;
             do
             {
-                blanked = await _store.BlankInboundMessagesBatchAsync(organization, contactId, _timeProvider.GetUtcNow(), BatchSize, ct).ConfigureAwait(false);
+                blanked = await _erasure.BlankInboundMessagesBatchAsync(organization, contactId, _timeProvider.GetUtcNow(), BatchSize, ct).ConfigureAwait(false);
             }
             while (blanked >= BatchSize);
 
@@ -180,7 +191,7 @@ public sealed class DataSubjectErasureRunner
     private async Task<DataSubjectRequest> AdvanceAsync(DataSubjectRequest request, short phase, CancellationToken ct)
     {
         DataSubjectRequest next = request with { Phase = phase };
-        _ = await _store.SaveAsync(next, null, ct).ConfigureAwait(false);
+        _ = await _requests.SaveAsync(next, null, ct).ConfigureAwait(false);
         return next;
     }
 
@@ -196,7 +207,7 @@ public sealed class DataSubjectErasureRunner
         };
 
         // The audit row is written only when the status actually changes to Completed, so a re-run never duplicates it.
-        _ = await _store.SaveAsync(completed, audit, ct).ConfigureAwait(false);
+        _ = await _requests.SaveAsync(completed, audit, ct).ConfigureAwait(false);
         return completed;
     }
 
@@ -213,7 +224,7 @@ public sealed class DataSubjectErasureRunner
             detailJson: AuditDetail.DataSubjectKind((int)request.Kind),
             targetKind: request.Kind == DataSubjectRequestKind.ContactErasure ? AuditTargetKind.OmniContact : AuditTargetKind.DataSubjectRequest,
             targetId: request.Kind == DataSubjectRequestKind.ContactErasure ? request.SubjectContactId : request.Id);
-        _ = await _store.SaveAsync(blocked, audit, ct).ConfigureAwait(false);
+        _ = await _requests.SaveAsync(blocked, audit, ct).ConfigureAwait(false);
         return blocked;
     }
 }

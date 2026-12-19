@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Client.Sessions;
-using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
 using Nx.Shell.Push;
 using Nx.Shell.Services.Abstractions;
@@ -17,7 +16,6 @@ using Nx.Socket.Session;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Core.Text;
 using Nx.UI.Storage.LocalStore;
 
 namespace Nx.Shell.Services;
@@ -27,8 +25,6 @@ namespace Nx.Shell.Services;
 /// </summary>
 public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushRegistrationWorkspaceSession, IWorkspaceSessionState, IRateLimitWorkspaceSession
 {
-    private const int CachedMessageLimit = 200;
-
     private readonly ISocketSession _socket;
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
@@ -38,18 +34,13 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     private readonly ProfileSessionService _profile;
     private readonly RoomManagementSessionService _roomManagement;
     private readonly ILocalWorkspaceStore _store;
-    private readonly IDisposable _timelineSub;
-    private readonly IDisposable _listSub;
+    private readonly List<IDisposable> _subscriptions = [];
     private readonly RoomListPushService _roomList;
-    private readonly IDisposable _labelsSub;
-    private readonly IDisposable _contactsSub;
-    private readonly IDisposable _channelMessagesSub;
-    private readonly IDisposable _channelConversationsSub;
-    private readonly IDisposable _channelTagsSub;
-    private readonly IDisposable _channelQuickRepliesSub;
-    private readonly IDisposable _channelContactSub;
-    private readonly IDisposable _permissionsSub;
-    private readonly IDisposable _channelAccountsSub;
+    private readonly RoomSyncSessionService _roomSync;
+    private readonly ChatMessageSendService _messageSend;
+    private readonly ConversationLabelSessionService _labels;
+    private readonly OmnichannelRoomSessionService _omnichannelRooms;
+    private readonly OmnichannelPushMapper _channelPush;
     private readonly ChannelRoomStore _channelRoomStore;
     private readonly TagSessionService _tags;
     private readonly ChannelContactSessionService _channelContacts;
@@ -85,23 +76,28 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _roomManagement = new RoomManagementSessionService(socket, _objectTransfer, _loc, _time, this, _channelRoomStore, _store);
         _tags = new TagSessionService(socket, this, _channelRoomStore);
         _channelContacts = new ChannelContactSessionService(socket, this, _channelRoomStore);
-        _reactions = new ReactionSessionService(new ChannelReactionSessionService(socket, _channelRoomStore, _store, CachedMessageLimit), new ChatReactionSessionService(socket, _store, CachedMessageLimit), _channelRoomStore);
+        _reactions = new ReactionSessionService(new ChannelReactionSessionService(socket, _channelRoomStore, _store, RoomSyncSessionService.CachedMessageLimit), new ChatReactionSessionService(socket, _store, RoomSyncSessionService.CachedMessageLimit), _channelRoomStore);
         _channelAccounts = new ChannelAccountRegistry(socket, this, _channelRoomStore);
         _memberDirectory = new MemberDirectoryService(socket, this);
         _messageActions = new MessageActionSessionService(socket);
+        _omnichannelRooms = new OmnichannelRoomSessionService(socket, _store, _channelRoomStore, _channelAccounts, _memberDirectory, _loc, this);
+        _channelPush = new OmnichannelPushMapper(_channelRoomStore, _channelAccounts, _memberDirectory, _loc, this);
+        _roomSync = new RoomSyncSessionService(socket, _store, _loc, _time, this, _channelRoomStore, _omnichannelRooms.AppendRoomsAsync);
+        _messageSend = new ChatMessageSendService(socket, _store, _time, this, _channelRoomStore);
+        _labels = new ConversationLabelSessionService(socket, _store);
 
-        _timelineSub = _socket.SubscribeRoomTimeline(this.OnTimelinePush);
+        _subscriptions.Add(_socket.SubscribeRoomTimeline(this.OnTimelinePush));
         _roomList = new RoomListPushService(socket, _loc, _time, (id, seq, mentions) => this.RoomReadStateUpdated?.Invoke(id, seq, mentions));
-        _listSub = _socket.SubscribeRoomListChanges(_roomList.OnPush);
-        _labelsSub = _socket.SubscribeConversationLabelsChanged(this.OnLabelsPush);
-        _contactsSub = _socket.SubscribeContactsChanged(_contacts.OnPush);
-        _channelMessagesSub = _socket.SubscribeChannelMessages(this.OnChannelMessagePush);
-        _channelConversationsSub = _socket.SubscribeConversationChanges(this.OnConversationPush);
-        _channelAccountsSub = _socket.SubscribeChannelAccountStatusChanges(_channelAccounts.OnPush);
-        _channelTagsSub = _socket.SubscribeTagsChanged(_tags.OnPush);
-        _channelQuickRepliesSub = _socket.SubscribeQuickRepliesChanged(_quickReplies.OnChangedHint);
-        _channelContactSub = _socket.SubscribeChannelContactChanged(_channelContacts.OnPush);
-        _permissionsSub = _socket.SubscribeMemberPermissionsChanged(this.OnMemberPermissionsPush);
+        _subscriptions.Add(_socket.SubscribeRoomListChanges(_roomList.OnPush));
+        _subscriptions.Add(_socket.SubscribeConversationLabelsChanged(this.OnLabelsPush));
+        _subscriptions.Add(_socket.SubscribeContactsChanged(_contacts.OnPush));
+        _subscriptions.Add(_socket.SubscribeChannelMessages(this.OnChannelMessagePush));
+        _subscriptions.Add(_socket.SubscribeConversationChanges(this.OnConversationPush));
+        _subscriptions.Add(_socket.SubscribeChannelAccountStatusChanges(_channelAccounts.OnPush));
+        _subscriptions.Add(_socket.SubscribeTagsChanged(_tags.OnPush));
+        _subscriptions.Add(_socket.SubscribeQuickRepliesChanged(_quickReplies.OnChangedHint));
+        _subscriptions.Add(_socket.SubscribeChannelContactChanged(_channelContacts.OnPush));
+        _subscriptions.Add(_socket.SubscribeMemberPermissionsChanged(this.OnMemberPermissionsPush));
         this.Presence = new RoomPresenceBridge(socket, account.MemberId);
         _channelPermissions = OmnichannelPermissionSet.Create(account.EffectivePermissions);
 
@@ -160,48 +156,8 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<ConversationRoomItem>> LoadRoomsAsync(CancellationToken ct = default)
-    {
-        try
-        {
-            SyncRoomsOutcome outcome = await _socket.SyncRoomsAsync(ct).ConfigureAwait(false);
-            if (!outcome.IsOk)
-            {
-                return await this.LoadRoomsFallbackAsync(ct).ConfigureAwait(false);
-            }
-
-            DateTimeOffset nowUtc = _time.GetUtcNow();
-            List<ConversationRoomItem> rooms = new(outcome.Rooms.Count);
-            for (int i = 0; i < outcome.Rooms.Count; i++)
-            {
-                rooms.Add(WorkspaceModelMapper.MapRoomSummary(outcome.Rooms[i], _loc, nowUtc));
-            }
-
-            await this.AppendOmnichannelRoomsAsync(rooms, ct).ConfigureAwait(false);
-
-            // One merged replace: ReplaceRoomsAsync deletes every cached room missing from the list.
-            await _store.ReplaceRoomsAsync(rooms, ct).ConfigureAwait(false);
-            return rooms;
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            return await this.LoadRoomsFallbackAsync(ct).ConfigureAwait(false);
-        }
-    }
-
-    private async Task<IReadOnlyList<ConversationRoomItem>> LoadRoomsFallbackAsync(CancellationToken ct)
-    {
-        IReadOnlyList<ConversationRoomItem> cached = await this.LoadCachedRoomsAsync(ct).ConfigureAwait(false);
-        for (int i = 0; i < cached.Count; i++)
-        {
-            if (cached[i].Section == WorkspaceSection.Omnichannel)
-            {
-                _channelRoomStore[cached[i].RoomId] = cached[i];
-            }
-        }
-
-        return cached;
-    }
+    public Task<IReadOnlyList<ConversationRoomItem>> LoadRoomsAsync(CancellationToken ct = default)
+        => _roomSync.LoadRoomsAsync(ct);
 
     /// <inheritdoc />
     public Task<OpStatus> ChangeOwnPasswordAsync(
@@ -212,96 +168,17 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         => _socket.ChangeOwnPasswordAsync(currentPassword, newPassword, revokeOtherSessions, ct);
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, CancellationToken ct = default)
-    {
-        if (_channelRoomStore.Contains(roomId) || this.Oversee.Contains(roomId))
-        {
-            return await this.LoadRoutedMessagesAsync(roomId, ct).ConfigureAwait(false);
-        }
-
-        try
-        {
-            long since = await _store.GetHighestModSeqAsync(roomId, ct).ConfigureAwait(false);
-            SyncRoomOutcome outcome = await _socket
-                .SyncRoomAsync(roomId, sinceModSeq: since, limit: CachedMessageLimit, ct: ct)
-                .ConfigureAwait(false);
-            if (!outcome.IsOk)
-            {
-                return await this.LoadCachedMessagesAsync(roomId, ct).ConfigureAwait(false);
-            }
-
-            List<StoredMessage> stored = new(outcome.Messages.Count);
-            long maxModSeq = 0;
-            for (int i = 0; i < outcome.Messages.Count; i++)
-            {
-                ChatMessageSnapshot snapshot = outcome.Messages[i];
-                stored.Add(WorkspaceModelMapper.MapStoredMessage(
-                    snapshot,
-                    this.Account.MemberId,
-                    this.Account.DisplayName,
-                    _loc));
-                if (snapshot.ModSeq > maxModSeq)
-                {
-                    maxModSeq = snapshot.ModSeq;
-                }
-            }
-
-            if (outcome.HasMore)
-            {
-                // More changes than one page: the server returned the newest page, so the local copy is replaced.
-                await _store.ReplaceRoomMessagesAsync(roomId, stored, ct).ConfigureAwait(false);
-            }
-            else if (stored.Count > 0)
-            {
-                await _store.UpsertMessagesAsync(roomId, stored, ct).ConfigureAwait(false);
-            }
-
-            if (stored.Count > 0)
-            {
-                // Cursor = max mod_seq actually received, never HeadSeq (hidden/expired rows would skip a gap).
-                await _store.SetHighestModSeqAsync(roomId, maxModSeq, ct).ConfigureAwait(false);
-            }
-
-            return await _store.LoadMessagesAsync(roomId, CachedMessageLimit, ct).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            return await this.LoadCachedMessagesAsync(roomId, ct).ConfigureAwait(false);
-        }
-    }
+    public Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, CancellationToken ct = default)
+        => _channelRoomStore.Contains(roomId) || this.Oversee.Contains(roomId)
+            ? this.LoadRoutedMessagesAsync(roomId, ct)
+            : _roomSync.LoadMessagesAsync(roomId, ct);
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<ConversationMemberItem>> LoadMembersAsync(Guid roomId, CancellationToken ct = default)
-    {
-        if (this.Oversee.Contains(roomId)) { return []; }
-        try
-        {
-            (OpStatus status, IReadOnlyList<RoomMemberSnapshot> members) = await _socket
-                .ListRoomMembersAsync(roomId, ct)
-                .ConfigureAwait(false);
-
-            if (status != OpStatus.Ok)
-            {
-                return await this.LoadCachedMembersAsync(roomId, ct).ConfigureAwait(false);
-            }
-
-            List<ConversationMemberItem> result = new(members.Count);
-            for (int i = 0; i < members.Count; i++)
-            {
-                result.Add(WorkspaceModelMapper.MapRoomMember(members[i], _loc));
-            }
-
-            await _store.ReplaceMembersAsync(roomId, result, ct).ConfigureAwait(false);
-            return result;
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            return await this.LoadCachedMembersAsync(roomId, ct).ConfigureAwait(false);
-        }
-    }
+    public Task<IReadOnlyList<ConversationMemberItem>> LoadMembersAsync(Guid roomId, CancellationToken ct = default)
+        => this.Oversee.Contains(roomId) ? Task.FromResult<IReadOnlyList<ConversationMemberItem>>([]) : _roomSync.LoadMembersAsync(roomId, ct);
 
     /// <inheritdoc />
-    public async Task<ChatMessageItem> SendMessageAsync(
+    public Task<ChatMessageItem> SendMessageAsync(
         Guid roomId,
         Guid clientMessageId,
         string body,
@@ -309,63 +186,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         bool isInternalNote,
         IReadOnlyList<Guid> mentionIds, bool mentionAll = false,
         CancellationToken ct = default)
-    {
-        if (_channelRoomStore.Contains(roomId))
-        {
-            return await this.SendOmnichannelMessageAsync(roomId, clientMessageId, body, quoteReply, isInternalNote, ct)
-                .ConfigureAwait(false);
-        }
-
-        if (isInternalNote)
-        {
-            throw new NotSupportedException("Omnichannel internal notes are not supported over the internal chat socket session.");
-        }
-        ArgumentNullException.ThrowIfNull(mentionIds);
-        Guid[] mentions = mentionIds.Count == 0 ? [] : [.. mentionIds];
-
-        SendMessageOutcome outcome = await _socket.SendMessageAsync(
-            roomId,
-            clientMessageId,
-            body,
-            quoteReply?.TargetMessageId,
-            mentions,
-            mentionAll: mentionAll,
-            ct: ct).ConfigureAwait(false);
-
-        ChatMessageItem sent = new()
-        {
-            MessageId = outcome.IsOk ? outcome.MessageId : clientMessageId,
-            RoomId = roomId,
-            RoomSeq = outcome.RoomSeq,
-            ClientMessageId = clientMessageId,
-            SenderId = this.Account.MemberId,
-            SenderName = this.Account.DisplayName,
-            IsMine = true,
-            Body = body,
-            MentionedMemberIds = mentions,
-            MentionAll = mentionAll,
-            QuoteReply = quoteReply,
-            DeliveryState = outcome.IsOk ? MessageDeliveryState.Sent : MessageDeliveryState.Failed,
-            CreatedAtUtc = outcome.CreatedAtUnixMs > 0
-                ? DateTimeOffset.FromUnixTimeMilliseconds(outcome.CreatedAtUnixMs)
-                : _time.GetUtcNow(),
-        };
-
-        if (outcome.IsOk)
-        {
-            try
-            {
-                // ModSeq 0: the next delta sync replaces this row; highest_mod_seq is untouched.
-                await _store.UpsertMessagesAsync(roomId, [new StoredMessage(sent, 0, 0)], ct).ConfigureAwait(false);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                // The cache is best-effort; a failed write never fails the send.
-            }
-        }
-
-        return sent;
-    }
+        => _channelRoomStore.Contains(roomId)
+            ? _messageSend.SendChannelAsync(roomId, clientMessageId, body, quoteReply, isInternalNote, ct)
+            : _messageSend.SendInternalAsync(roomId, clientMessageId, body, quoteReply, isInternalNote, mentionIds, mentionAll, ct);
 
     /// <inheritdoc />
     public Task<IReadOnlyList<ReactionSummaryItem>> ToggleReactionAsync(Guid roomId, Guid messageId, string emoji, CancellationToken ct = default)
@@ -376,7 +199,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     {
         if (_channelRoomStore.Contains(roomId))
         {
-            await this.MarkOmnichannelReadAsync(roomId, upToRoomSeq, ct).ConfigureAwait(false);
+            await _omnichannelRooms.MarkReadAsync(roomId, upToRoomSeq, ct).ConfigureAwait(false);
             return;
         }
 
@@ -388,113 +211,46 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         => this.Presence.SendTypingAsync(roomId, isTyping, ct);
 
     /// <inheritdoc />
-    public async Task<ConversationRoomItem> CreateChannelAsync(
+    public Task<ConversationRoomItem> CreateChannelAsync(
         string name,
         string topic,
         bool isPrivate = true,
         IReadOnlyList<Guid>? initialMemberIds = null,
         CancellationToken ct = default)
-    {
-        RoomKind kind = isPrivate ? RoomKind.PrivateChannel : RoomKind.PublicChannel;
-        Guid[]? initialIds = initialMemberIds is { Count: > 0 } ? [.. initialMemberIds] : null;
-        OpenRoomOutcome outcome = await _socket.CreateChannelAsync(kind, name, topic, initialMemberIds: initialIds, ct: ct).ConfigureAwait(false);
-
-        return new ConversationRoomItem
-        {
-            RoomId = outcome.RoomId,
-            Section = WorkspaceSection.InternalChat,
-            Kind = isPrivate ? ConversationKind.PrivateChannel : ConversationKind.PublicChannel,
-            Title = name,
-            Topic = topic,
-            AvatarColorIndex = AvatarPalette.FromId(outcome.RoomId),
-            MemberCount = 1 + (initialIds?.Length ?? 0),
-            MyRole = RoomMemberRole.Owner,
-            LastSeq = outcome.LastSeq,
-            LastActivityAtUtc = _time.GetUtcNow(),
-        };
-    }
+        => _roomSync.CreateChannelAsync(name, topic, isPrivate, initialMemberIds, ct);
 
     /// <inheritdoc />
     public Task<IReadOnlyList<ConversationMemberItem>> LoadOrganizationDirectoryAsync(CancellationToken ct = default)
         => _memberDirectory.LoadOrganizationDirectoryAsync(ct);
 
     /// <inheritdoc />
-    public async Task<ConversationRoomItem?> OpenDirectConversationAsync(Guid peerMemberId, CancellationToken ct = default)
-    {
-        OpenRoomOutcome outcome = await _socket.OpenDirectRoomAsync(peerMemberId, ct).ConfigureAwait(false);
-        if (!outcome.IsOk || outcome.RoomId == Guid.Empty)
-        {
-            return null;
-        }
-
-        return new ConversationRoomItem
-        {
-            RoomId = outcome.RoomId,
-            Section = WorkspaceSection.InternalChat,
-            Kind = ConversationKind.Direct,
-            ExternalChannel = ExternalChannelKind.None,
-            PeerMemberId = peerMemberId,
-            Title = _loc.Format("FallbackMemberNameFormat", peerMemberId.ToString("N")[..6]),
-            AvatarColorIndex = AvatarPalette.FromId(outcome.RoomId),
-            LastSeq = outcome.LastSeq,
-            MemberCount = 2,
-            LastActivityAtUtc = _time.GetUtcNow(),
-        };
-    }
+    public Task<ConversationRoomItem?> OpenDirectConversationAsync(Guid peerMemberId, CancellationToken ct = default)
+        => _roomSync.OpenDirectAsync(peerMemberId, ct);
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<ConversationLabelItem>> LoadLabelsAsync(CancellationToken ct = default)
-    {
-        try
-        {
-            SyncConversationLabelsOutcome outcome = await _socket.SyncConversationLabelsAsync(ct).ConfigureAwait(false);
-            if (!outcome.IsOk)
-            {
-                return await this.LoadCachedLabelsAsync(ct).ConfigureAwait(false);
-            }
-
-            IReadOnlyList<ConversationLabelItem> labels = WorkspaceModelMapper.MapLabels(outcome.Labels);
-            await _store.ReplaceLabelsAsync(labels, ct).ConfigureAwait(false);
-            return labels;
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            return await this.LoadCachedLabelsAsync(ct).ConfigureAwait(false);
-        }
-    }
+    public Task<IReadOnlyList<ConversationLabelItem>> LoadLabelsAsync(CancellationToken ct = default)
+        => _labels.LoadAsync(ct);
 
     /// <inheritdoc />
-    public async Task<(OpStatus Status, ConversationLabelItem? Label)> UpsertLabelAsync(
+    public Task<(OpStatus Status, ConversationLabelItem? Label)> UpsertLabelAsync(
         Guid labelId,
         string name,
         byte colorIndex,
         int sortOrder,
         IReadOnlyList<Guid> roomIds,
         CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(roomIds);
-        Guid[] rawRoomIds = roomIds.Count == 0 ? [] : [.. roomIds];
-        UpsertConversationLabelOutcome outcome = await _socket
-            .UpsertConversationLabelAsync(labelId, name, colorIndex, sortOrder, rawRoomIds, ct)
-            .ConfigureAwait(false);
-
-        return (outcome.Status, outcome.Label is null ? null : WorkspaceModelMapper.MapLabel(outcome.Label));
-    }
+        => _labels.UpsertAsync(labelId, name, colorIndex, sortOrder, roomIds, ct);
 
     /// <inheritdoc />
     public Task<OpStatus> DeleteLabelAsync(Guid labelId, CancellationToken ct = default)
-        => _socket.DeleteConversationLabelAsync(labelId, ct);
+        => _labels.DeleteAsync(labelId, ct);
 
     /// <inheritdoc />
     public Task<OpStatus> SetRoomLabelsAsync(
         Guid roomId,
         IReadOnlyList<Guid> labelIds,
         CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(labelIds);
-        Guid[] rawLabelIds = labelIds.Count == 0 ? [] : [.. labelIds];
-        return _socket.SetRoomConversationLabelsAsync(roomId, rawLabelIds, ct);
-    }
+        => _labels.SetRoomLabelsAsync(roomId, labelIds, ct);
 
     /// <inheritdoc />
     public Task UnregisterPushAsync(CancellationToken ct = default)
@@ -509,18 +265,12 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         }
 
         _disposed = true;
-        _timelineSub.Dispose();
-        _listSub.Dispose();
+        for (int i = 0; i < _subscriptions.Count; i++)
+        {
+            _subscriptions[i].Dispose();
+        }
+
         _roomList.Dispose();
-        _labelsSub.Dispose();
-        _contactsSub.Dispose();
-        _channelMessagesSub.Dispose();
-        _channelConversationsSub.Dispose();
-        _channelAccountsSub.Dispose();
-        _channelTagsSub.Dispose();
-        _channelQuickRepliesSub.Dispose();
-        _channelContactSub.Dispose();
-        _permissionsSub.Dispose();
         this.Presence.Dispose();
         _objectTransfer.Dispose();
         if (_push is not null)
