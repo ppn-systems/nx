@@ -13,10 +13,10 @@ namespace Nx.Contracts.Identity.S2C;
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class MemberPermissionsChanged : PacketBase<MemberPermissionsChanged>, IPacketStaticOpcode
+public sealed partial class MemberPermissionsChangedEvent : PacketBase<MemberPermissionsChangedEvent>, IPacketStaticOpcode
 {
     /// <inheritdoc />
-    public static ushort StaticOpCode => IdentityOpCode.MemberPermissionsChanged;
+    public static ushort StaticOpCode => IdentityOpCode.MemberPermissionsChangedEvent;
 
     /// <summary>Updated assigned role slugs.</summary>
     [SerializeOrder(0)]

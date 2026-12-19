@@ -67,9 +67,9 @@ Tests are deterministic: no fixed ports, no sleeps, injected time and ids.
 
 | Change | Classification | Required |
 |:--|:--|:--|
-| New packet + new opcode in its module `*OpCode` band | Additive | Golden updated (appends only); no `WireProtocol.Version` bump |
-| New field appended with a higher `SerializeOrder` | Additive | Golden appends only; both sides tolerate the field being absent (default value) |
-| Reorder, remove, retype a field; change or reuse an opcode; change handshake/crypto | **Breaking** | Avoid. If unavoidable: ADR, bump `WireProtocol.Version`, verify `WireHelloReply(VersionMismatch, RequiredVersion)` + disconnect test, `!` commit |
+| New packet + new opcode in its module `*OpCode` band | Development phase | Golden updated with its handlers/clients/tests; no `WireProtocol.Version` bump |
+| Add, remove, rename, retype or renumber a field or packet | Development phase | Golden diff reviewed and updated with its handlers/clients/tests/docs in the same PR; no `WireProtocol.Version` bump (see `nalix-core/reference/packets-and-opcodes.md`) |
+| Change handshake/crypto, edit `WireHello`/`WireHelloReply`/`MutationResult`; after the first public release, any shipped-shape change | **Breaking** | Avoid. If unavoidable: ADR, bump `WireProtocol.Version`, verify `WireHelloReply(VersionMismatch, RequiredVersion)` + disconnect test, `!` commit |
 | Semantics change with the same bytes (e.g. meaning of a flag) | **Breaking** | Treat as breaking. Prefer adding a new field or opcode |
 
 ## Gate 7 — Docs & decisions
@@ -85,7 +85,7 @@ Tests are deterministic: no fixed ports, no sleeps, injected time and ids.
 - A query lacks tenant scope, or a handler lacks a permission check.
 - A push payload or log line can contain message text.
 - A bucket or object is publicly readable, or a URL has no expiry.
-- The golden wire diff shows a non-append without the breaking-change process.
+- The golden wire diff was not reviewed and updated together with its handlers, clients and tests.
 - A secret, token, cookie, or customer data is in the diff (including test fixtures and screenshots).
 - The diff mentions or depends on any unrelated sibling product of the owner (see `do-not-do`).
 

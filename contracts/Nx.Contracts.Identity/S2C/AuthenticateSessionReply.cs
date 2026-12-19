@@ -48,19 +48,11 @@ public sealed partial class AuthenticateSessionReply : PacketBase<AuthenticateSe
     [SerializeOrder(6)]
     public string DisplayName { get; set; } = string.Empty;
 
-    /// <summary>Member organization role.</summary>
-    [SerializeOrder(7)]
-    public OrganizationRole Role { get; set; }
-
-    /// <summary>Member organization capability flags.</summary>
-    [SerializeOrder(8)]
-    public OrganizationCapabilities Capabilities { get; set; }
-
     /// <summary>Assigned RBAC role slugs for this member (empty on failure).</summary>
-    [SerializeOrder(9)]
+    [SerializeOrder(7)]
     public string[] RoleSlugs { get; set; } = [];
 
     /// <summary>Flattened effective RBAC permission nodes for UI gating (empty on failure).</summary>
-    [SerializeOrder(10)]
+    [SerializeOrder(8)]
     public string[] EffectivePermissions { get; set; } = [];
 }

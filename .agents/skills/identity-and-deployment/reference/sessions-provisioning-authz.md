@@ -22,7 +22,7 @@ Rules:
 - Revocation triggers: user sign-out, admin "sign out device/all", account disable/delete,
   org suspension, token reuse, role downgrade from admin (re-auth to
   drop elevated level). On revoke: bump `revocation_epoch`, find live connections for the session
-  via `ConnectionHub` (verify lookup API in Nalix source), send `SessionRevoked{reason}`, disconnect;
+  via `ConnectionHub` (verify lookup API in Nalix source), send `SessionRevokedEvent{reason}`, disconnect;
   also disconnect datagram connections tied to that stream connection.
 - "Devices" screen: user lists own sessions and revokes any; admin can list/revoke any member's.
 - Push registration is owned by the device session; revoking the session deletes the push token.

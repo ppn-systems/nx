@@ -20,7 +20,7 @@ Tests are the only proof that org isolation, the wire contract, and the push-pri
   This applies to reads, writes, search, counts, and "by id" lookups. A guard test enforces it (see the isolation reference).
 - **Every packet handler has permission tests**: allowed role succeeds, wrong role is denied, a user from another org is denied,
   and a deactivated user is denied. Test the refusal, not just the happy path, and make the refusal distinguishable from an empty result.
-- **Wire contract is golden-tested.** Changing a field order, type, or opcode fails a golden test on purpose (see wire reference).
+- **Wire contract is golden-tested.** Changing a field order, type, or opcode fails a golden test until the manifest is edited by hand in the same PR (see wire reference and the development-phase rule in `nalix-core/reference/packets-and-opcodes.md`).
 - **Push and log privacy are tested.** Every push payload builder has a test asserting it carries no message text, no attachment name, and no contact PII.
 - **Deterministic.** Use no wall clock, no random ids, no fixed ports, no `Thread.Sleep`, no fixed `Task.Delay` waits, no order dependence, and no shared mutable state between tests.
 - **No production data, no real external services.** Zalo, Facebook, and FCM/APNs are faked at their interface.

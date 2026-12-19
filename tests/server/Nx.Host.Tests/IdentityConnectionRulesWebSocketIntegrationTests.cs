@@ -212,7 +212,7 @@ public sealed class IdentityConnectionRulesWebSocketIntegrationTests : IAsyncLif
             Assert.Equal(OpStatus.Conflict, rebind.Status);
 
             TaskCompletionSource<SessionRevokeReason> revokedTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            using IDisposable sub = alice.Subscribe<SessionRevoked>(pkt => _ = revokedTcs.TrySetResult(pkt.Reason));
+            using IDisposable sub = alice.Subscribe<SessionRevokedEvent>(pkt => _ = revokedTcs.TrySetResult(pkt.Reason));
 
             using PacketScope<SetMemberDisabled> request = PacketFactory<SetMemberDisabled>.Acquire();
             request.Value.TargetMemberId = aliceId;

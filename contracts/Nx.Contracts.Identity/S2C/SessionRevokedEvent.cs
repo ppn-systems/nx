@@ -14,10 +14,10 @@ namespace Nx.Contracts.Identity.S2C;
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class SessionRevoked : PacketBase<SessionRevoked>, IPacketStaticOpcode
+public sealed partial class SessionRevokedEvent : PacketBase<SessionRevokedEvent>, IPacketStaticOpcode
 {
     /// <inheritdoc />
-    public static ushort StaticOpCode => IdentityOpCode.SessionRevoked;
+    public static ushort StaticOpCode => IdentityOpCode.SessionRevokedEvent;
 
     /// <summary>Revoked device session identifier.</summary>
     [SerializeOrder(0)]

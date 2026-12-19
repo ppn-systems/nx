@@ -137,7 +137,7 @@ public sealed class MemberAdminWebSocketIntegrationTests : IAsyncLifetime
             Assert.Equal(OpStatus.Ok, aliceSignIn.Status);
 
             TaskCompletionSource<(Guid SessionId, SessionRevokeReason Reason)> revokedTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            using IDisposable sub = alice.Subscribe<SessionRevoked>(pkt => _ = revokedTcs.TrySetResult((pkt.DeviceSessionId, pkt.Reason)));
+            using IDisposable sub = alice.Subscribe<SessionRevokedEvent>(pkt => _ = revokedTcs.TrySetResult((pkt.DeviceSessionId, pkt.Reason)));
 
             using PacketScope<SetMemberDisabled> request = PacketFactory<SetMemberDisabled>.Acquire();
             request.Value.TargetMemberId = aliceId;

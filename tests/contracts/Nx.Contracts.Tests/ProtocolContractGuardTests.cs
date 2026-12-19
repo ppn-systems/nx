@@ -158,6 +158,41 @@ public sealed class ProtocolContractGuardTests
     }
 
     [Fact]
+    public void SignInWithPasswordReply_RoundTrip_PreservesPrincipalAndHomeNode()
+    {
+        Guid orgId = Guid.Parse("01930000-0000-7000-8000-000000000001");
+        Guid memberId = Guid.Parse("01930000-0000-7000-8000-000000000002");
+        Guid sessionId = Guid.Parse("01930000-0000-7000-8000-000000000003");
+
+        using SignInWithPasswordReply reply = new()
+        {
+            Status = OpStatus.Ok,
+            Failure = IdentityAuthFailure.None,
+            SessionToken = "nxs_x",
+            OrganizationId = orgId,
+            MemberId = memberId,
+            DeviceSessionId = sessionId,
+            DisplayName = "Nguyen Van Dat",
+            RoleSlugs = ["owner"],
+            EffectivePermissions = ["a.b", "c.d"],
+            MustChangePassword = true,
+            HomeNodeWebSocketUrl = "wss://h/ws/",
+        };
+        using SignInWithPasswordReply copy = SignInWithPasswordReply.Deserialize(reply.Serialize());
+        Assert.Equal(OpStatus.Ok, copy.Status);
+        Assert.Equal(IdentityAuthFailure.None, copy.Failure);
+        Assert.Equal("nxs_x", copy.SessionToken);
+        Assert.Equal(orgId, copy.OrganizationId);
+        Assert.Equal(memberId, copy.MemberId);
+        Assert.Equal(sessionId, copy.DeviceSessionId);
+        Assert.Equal("Nguyen Van Dat", copy.DisplayName);
+        Assert.Equal(["owner"], copy.RoleSlugs);
+        Assert.Equal(["a.b", "c.d"], copy.EffectivePermissions);
+        Assert.True(copy.MustChangePassword);
+        Assert.Equal("wss://h/ws/", copy.HomeNodeWebSocketUrl);
+    }
+
+    [Fact]
     public void IdentityPackets_RoundTrip_PreservesPayloads()
     {
         Guid orgId = Guid.Parse("01930000-0000-7000-8000-000000000001");
@@ -179,12 +214,13 @@ public sealed class ProtocolContractGuardTests
             MemberId = memberId,
             DeviceSessionId = sessionId,
             DisplayName = "Nguyen Van Dat",
-            Role = OrganizationRole.Member,
-            Capabilities = OrganizationCapabilities.OmniAgent,
+            RoleSlugs = ["owner"],
+            EffectivePermissions = ["a.b", "c.d"],
         };
         using AuthenticateSessionReply authReplyCopy = AuthenticateSessionReply.Deserialize(authReply.Serialize());
         Assert.Equal("nxs_new", authReplyCopy.RotatedSessionToken);
-        Assert.Equal(OrganizationRole.Member, authReplyCopy.Role);
+        Assert.Equal(["owner"], authReplyCopy.RoleSlugs);
+        Assert.Equal(["a.b", "c.d"], authReplyCopy.EffectivePermissions);
 
         using SignOutSession signOut = new() { AllDevices = true };
         using SignOutSession signOutCopy = SignOutSession.Deserialize(signOut.Serialize());
@@ -195,17 +231,17 @@ public sealed class ProtocolContractGuardTests
         Assert.Equal(memberId, revokeCopy.TargetMemberId);
         Assert.Equal(sessionId, revokeCopy.TargetDeviceSessionId);
 
-        using SessionRevoked revoked = new() { DeviceSessionId = sessionId, Reason = SessionRevokeReason.TokenReuseDetected };
-        using SessionRevoked revokedCopy = SessionRevoked.Deserialize(revoked.Serialize());
+        using SessionRevokedEvent revoked = new() { DeviceSessionId = sessionId, Reason = SessionRevokeReason.TokenReuseDetected };
+        using SessionRevokedEvent revokedCopy = SessionRevokedEvent.Deserialize(revoked.Serialize());
         Assert.Equal(sessionId, revokedCopy.DeviceSessionId);
         Assert.Equal(SessionRevokeReason.TokenReuseDetected, revokedCopy.Reason);
-        using MemberPermissionsChanged permChanged = new()
+        using MemberPermissionsChangedEvent permChanged = new()
         {
             RoleSlugs = ["admin", "auditor"],
             EffectivePermissions = ["chat.*", "compliance.oversee.read"],
             PermissionEpoch = 3,
         };
-        using MemberPermissionsChanged permCopy = MemberPermissionsChanged.Deserialize(permChanged.Serialize());
+        using MemberPermissionsChangedEvent permCopy = MemberPermissionsChangedEvent.Deserialize(permChanged.Serialize());
         Assert.Equal(["admin", "auditor"], permCopy.RoleSlugs);
         Assert.Equal(["chat.*", "compliance.oversee.read"], permCopy.EffectivePermissions);
         Assert.Equal(3, permCopy.PermissionEpoch);

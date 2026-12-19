@@ -5,7 +5,7 @@ namespace Nx.Contracts.Chat;
 
 /// <summary>
 /// Wire opcodes for the Nx internal chat module (<c>0x2000–0x2FFF</c>).
-/// Values are frozen once shipped; append only and never reuse retired opcodes.
+/// Development phase: values may change with their handlers, clients, tests and manifest in one PR; retired values are not reused in the same cycle.
 /// </summary>
 public static class ChatOpCode
 {

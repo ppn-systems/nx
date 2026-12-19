@@ -18,8 +18,6 @@ public readonly record struct SessionAuthOutcome(
     Guid MemberId,
     Guid DeviceSessionId,
     string DisplayName,
-    OrganizationRole Role,
-    OrganizationCapabilities Capabilities,
     string[]? RoleSlugs = null,
     string[]? EffectivePermissions = null)
 {

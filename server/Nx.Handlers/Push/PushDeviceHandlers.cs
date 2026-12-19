@@ -69,7 +69,7 @@ public sealed class PushDeviceHandlers
             static (reply, state) =>
             {
                 reply.Status = state.Status;
-                reply.DeviceId = state.DeviceId;
+                reply.PushDeviceId = state.DeviceId;
             },
             ct).ConfigureAwait(false);
     }
@@ -85,7 +85,7 @@ public sealed class PushDeviceHandlers
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        Guid deviceId = context.Packet.DeviceId;
+        Guid deviceId = context.Packet.PushDeviceId;
         return PacketReplies.ExecuteAuthenticatedMutationAsync(
             context,
             _registry,

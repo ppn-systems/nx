@@ -51,14 +51,14 @@ public sealed class PushDeviceSocketClient : IPushDeviceSocketClient
             .RequestAsync<RegisterPushDeviceReply>(lease.Value, _requestTimeoutMs, ct)
             .ConfigureAwait(false);
 
-        return (reply.Status, reply.DeviceId);
+        return (reply.Status, reply.PushDeviceId);
     }
 
     /// <inheritdoc />
     public async Task<OpStatus> UnregisterPushDeviceAsync(Guid deviceId, CancellationToken ct = default)
     {
         using PacketScope<UnregisterPushDevice> lease = PacketFactory<UnregisterPushDevice>.Acquire();
-        lease.Value.DeviceId = deviceId;
+        lease.Value.PushDeviceId = deviceId;
 
         using MutationResult reply = await _session
             .RequestAsync<MutationResult>(lease.Value, _requestTimeoutMs, ct)
