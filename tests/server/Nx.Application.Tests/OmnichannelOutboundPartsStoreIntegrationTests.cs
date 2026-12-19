@@ -237,7 +237,7 @@ public sealed class OmnichannelOutboundPartsStoreIntegrationTests : IAsyncLifeti
             Id = accountId,
             Kind = ChannelKind.FacebookPage,
             DisplayName = "Fanpage",
-            ExternalAccountUid = "page-1",
+            ExternalAccountUid = "page-" + Guid.CreateVersion7().ToString("N"),
             State = ChannelAccountState.Active,
             CreatedByMemberId = MemberId.NewVersion7(),
         }).ConfigureAwait(false);
