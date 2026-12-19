@@ -53,6 +53,8 @@ services:
   migrate-init:
     image: ghcr.io/ppn-systems/nx-host:${NX_IMAGE_TAG:?}
     restart: "no"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     depends_on:
       postgres-roles-init:
         condition: service_completed_successfully
@@ -106,6 +108,8 @@ services:
   host:
     image: ghcr.io/ppn-systems/nx-host:${NX_IMAGE_TAG:?}
     restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     depends_on:
       postgres:
         condition: service_healthy
@@ -205,6 +209,8 @@ services:
   cloudflared:
     image: cloudflare/cloudflared:${CLOUDFLARED_VERSION:-2025.11.1}
     restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     command: tunnel --no-autoupdate run
     environment:
       TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN?}

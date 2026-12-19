@@ -82,6 +82,8 @@ jobs:
       WNS_CLIENT_ID: ${{ vars.WNS_CLIENT_ID }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Validate inputs and required configuration
         run: |
