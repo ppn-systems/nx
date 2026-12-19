@@ -247,11 +247,11 @@ public sealed class VideoAttachmentTests
 
                 shell.NotifyFileRejected(loc.AttachmentTooLarge);
 
-                Assert.True(shell.IsNotificationToastVisible);
-                Assert.Equal(loc.AttachmentRejectedTitle, shell.NotificationToastTitle);
-                Assert.Equal(loc.AttachmentTooLarge, shell.NotificationToastSubtitle);
-                Assert.Contains("50 MB", shell.NotificationToastSubtitle, StringComparison.Ordinal);
-                Assert.False(string.IsNullOrWhiteSpace(shell.NotificationToastTitle));
+                Assert.True(shell.Toast.IsVisible);
+                Assert.Equal(loc.AttachmentRejectedTitle, shell.Toast.Title);
+                Assert.Equal(loc.AttachmentTooLarge, shell.Toast.Subtitle);
+                Assert.Contains("50 MB", shell.Toast.Subtitle, StringComparison.Ordinal);
+                Assert.False(string.IsNullOrWhiteSpace(shell.Toast.Title));
                 return Task.FromResult(true);
             },
             CancellationToken.None).ConfigureAwait(true);
