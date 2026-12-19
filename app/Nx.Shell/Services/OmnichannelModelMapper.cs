@@ -119,9 +119,13 @@ internal static class OmnichannelModelMapper
                     imageBytes: null,
                     0,
                     0),
-            DeliveryState = m.DeliveryState == DeliveryState.Failed
-                ? MessageDeliveryState.Failed
-                : MessageDeliveryState.Sent,
+            DeliveryState = m.DeliveryState switch
+            {
+                DeliveryState.Failed => MessageDeliveryState.Failed,
+                DeliveryState.PartiallySent => MessageDeliveryState.PartiallySent,
+                DeliveryState.None or DeliveryState.Pending or DeliveryState.Sent => MessageDeliveryState.Sent,
+                _ => MessageDeliveryState.Sent,
+            },
             CreatedAtUtc = DateTimeOffset.FromUnixTimeMilliseconds(m.CreatedAtUnixMs),
             Reactions = MapReactions(m),
         };

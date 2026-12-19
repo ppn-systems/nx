@@ -19,4 +19,7 @@ public enum DeliveryState : byte
 
     /// <summary>Delivery failed.</summary>
     Failed = 3,
+
+    /// <summary>At least one part of the message reached the provider and another part failed permanently.</summary>
+    PartiallySent = 4,
 }
