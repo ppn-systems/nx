@@ -41,7 +41,7 @@ public sealed partial class SocketWorkspaceSessionStructureTests
         ["ContactSessionService.cs"] = 107,
         ["ProfileSessionService.cs"] = 105,
         ["RoomManagementSessionService.cs"] = 217,
-        ["AttachmentSessionService.cs"] = 181,
+        ["AttachmentSessionService.cs"] = 182,
         ["MessageSearchSessionService.cs"] = 98,
         ["SocketCallGuard.cs"] = 38,
         ["Abstractions/IWorkspaceSessionState.cs"] = 22,

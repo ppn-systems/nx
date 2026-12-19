@@ -121,6 +121,18 @@ public sealed class AttachmentSessionServiceTests
     }
 
     [Fact]
+    public async Task ChannelRoom_AlreadyUnavailable_FailsWithoutNetworkCall()
+    {
+        using Fixture f = new();
+        f.Channel(ExternalChannelKind.ZaloPersonal);
+        f.Rooms[s_conversation] = f.Rooms[s_conversation] with { IsExternalSendUnavailable = true };
+
+        ChatMessageItem sent = await f.Service.SendAsync(s_conversation, Guid.CreateVersion7(), Png(10), string.Empty, null, default).ConfigureAwait(true);
+
+        f.AssertRefused(sent);
+    }
+
+    [Fact]
     public async Task ChannelRoom_SendUnavailable_MarksRoomUnavailable()
     {
         Guid objectId = Guid.CreateVersion7();
