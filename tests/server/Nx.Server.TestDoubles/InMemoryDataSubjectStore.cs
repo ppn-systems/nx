@@ -15,8 +15,8 @@ using Nx.Domain.Storage;
 
 namespace Nx.Server.TestDoubles;
 
-/// <summary>In-memory <see cref="IDataSubjectStore"/> mirroring the SQL semantics (active-request idempotency, lease claim, audit-on-status-change, export reads and erasure phases with one-shot fault injection).</summary>
-public sealed class InMemoryDataSubjectStore : IDataSubjectStore
+/// <summary>In-memory implementation of all four data-subject ports (request store, state reader, export reader, erasure store) mirroring the SQL semantics (active-request idempotency, lease claim, audit-on-status-change, export reads and erasure phases with one-shot fault injection).</summary>
+public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSubjectStateReader, IDataSubjectExportReader, IDataSubjectErasureStore
 {
     private readonly Lock _gate = new();
     private readonly InMemoryIdentityStore? _identity;

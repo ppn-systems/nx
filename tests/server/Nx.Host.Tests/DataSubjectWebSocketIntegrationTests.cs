@@ -106,6 +106,7 @@ public sealed class DataSubjectWebSocketIntegrationTests : IAsyncLifetime
             },
             dataSubjectFactory: realtime => new DataSubjectService(
                 _ds,
+                _ds,
                 _store,
                 new MemberPermissionResolver(_store, _store, _store, realtime, _time),
                 _objects,
@@ -236,7 +237,7 @@ public sealed class DataSubjectWebSocketIntegrationTests : IAsyncLifetime
 
         Assert.Contains("dataSubjectFactory:", program, StringComparison.Ordinal);
         Assert.Contains("new DataSubjectWorker(", program, StringComparison.Ordinal);
-        Assert.Contains("identity.DataSubjects),", program, StringComparison.Ordinal);
+        Assert.Contains("identity.DataSubjects.State),", program, StringComparison.Ordinal);
     }
 
     private async Task<Guid> AddCompletedExportAsync()

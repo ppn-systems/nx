@@ -1,0 +1,26 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Identity;
+
+namespace Nx.Abstractions.Persistence.DataSubjects;
+
+/// <summary>Organization-scoped read port for the erased flag, last-active-owner state and legal hold of data subjects (every call runs in an organization session under forced RLS).</summary>
+public interface IDataSubjectStateReader
+{
+    /// <summary>Reads existence, erased flag and last-active-owner state of a member.</summary>
+    Task<DataSubjectSubjectState> GetMemberStateAsync(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc, CancellationToken ct = default);
+
+    /// <summary>Reads existence and erased flag of a customer contact.</summary>
+    Task<DataSubjectSubjectState> GetContactStateAsync(OrganizationId organizationId, Guid contactId, CancellationToken ct = default);
+
+    /// <summary>Returns true when the member row carries <c>erased_at</c>.</summary>
+    Task<bool> IsMemberErasedAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default);
+
+    /// <summary>Returns the organization-level legal hold flag.</summary>
+    Task<bool> IsOrganizationOnLegalHoldAsync(OrganizationId organizationId, CancellationToken ct = default);
+}
