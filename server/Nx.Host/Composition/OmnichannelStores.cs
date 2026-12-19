@@ -32,9 +32,6 @@ internal sealed record OmnichannelStores
     /// <summary>Gets the outbound message and internal note store.</summary>
     public required IOutboundMessageStore OutboundMessages { get; init; }
 
-    /// <summary>Gets the outbound delivery job store.</summary>
-    public required IOutboundJobStore OutboundJobs { get; init; }
-
     /// <summary>Gets the recall and reaction action store.</summary>
     public required IMessageActionStore MessageActions { get; init; }
 
@@ -43,7 +40,4 @@ internal sealed record OmnichannelStores
 
     /// <summary>Gets the media storage object store.</summary>
     public required IMediaObjectStore Media { get; init; }
-
-    /// <summary>Gets the contact avatar store.</summary>
-    public required IContactAvatarStore ContactAvatars { get; init; }
 }
