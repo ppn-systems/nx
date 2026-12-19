@@ -462,9 +462,6 @@
   <data name="PresenceOffline" xml:space="preserve">
     <value>Ngoại tuyến</value>
   </data>
-  <data name="ReplyActionLabel" xml:space="preserve">
-    <value>Trả lời</value>
-  </data>
   <data name="QuoteReplyTooltip" xml:space="preserve">
     <value>Trả lời trích dẫn</value>
   </data>
@@ -806,12 +803,6 @@
   </data>
   <data name="LockScreenUnlockButton" xml:space="preserve">
     <value>Mở khóa tiếp tục làm việc</value>
-  </data>
-  <data name="AttachmentLoadPreviewButton" xml:space="preserve">
-    <value>Tải ảnh xem trước</value>
-  </data>
-  <data name="AttachmentImageBadge" xml:space="preserve">
-    <value>ẢNH XEM TRƯỚC</value>
   </data>
   <data name="CapturedImagePreviewTitle" xml:space="preserve">
     <value>Ảnh chụp màn hình từ ứng dụng</value>
