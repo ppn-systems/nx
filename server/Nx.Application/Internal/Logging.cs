@@ -92,12 +92,18 @@ internal static partial class Logging
 
     [LoggerMessage(
         EventId = 2301,
+        Level = LogLevel.Warning,
+        Message = "Organization unit realtime fan-out failed OrganizationId={OrganizationId}, UnitId={UnitId}, MemberId={MemberId}.")]
+    public static partial void OrgUnitRealtimeFanOutFailed(this ILogger logger, Exception exception, Guid organizationId, Guid unitId, Guid memberId);
+
+    [LoggerMessage(
+        EventId = 2311,
         Level = LogLevel.Information,
         Message = "Data-subject request finished OrganizationId={OrganizationId}, RequestId={RequestId}, Kind={Kind}, Status={Status}, Phase={Phase}.")]
     public static partial void DataSubjectRequestFinished(this ILogger logger, Guid organizationId, Guid requestId, byte kind, byte status, short phase);
 
     [LoggerMessage(
-        EventId = 2302,
+        EventId = 2312,
         Level = LogLevel.Warning,
         Message = "Data-subject request attempt failed OrganizationId={OrganizationId}, RequestId={RequestId}, Kind={Kind}, Phase={Phase}, Attempts={Attempts}, FailureCode={FailureCode}, ExceptionType={ExceptionType}.")]
     public static partial void DataSubjectRequestAttemptFailed(
@@ -111,7 +117,7 @@ internal static partial class Logging
         string exceptionType);
 
     [LoggerMessage(
-        EventId = 2303,
+        EventId = 2313,
         Level = LogLevel.Warning,
         Message = "Data-subject export expiry deferred OrganizationId={OrganizationId}, RequestId={RequestId}, ExceptionType={ExceptionType}.")]
     public static partial void DataSubjectExpiryDeferred(this ILogger logger, Guid organizationId, Guid requestId, string exceptionType);

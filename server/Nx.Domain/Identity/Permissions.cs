@@ -41,6 +41,9 @@ public static class Permissions
     /// <summary>Create, update, and delete custom organization RBAC roles.</summary>
     public const string OrganizationRoleManage = "organization.role.manage";
 
+    /// <summary>Manage organization units (class, campus, team) and their assigned members; never implied by <c>organization.member.update</c>.</summary>
+    public const string OrganizationUnitManage = "organization.unit.manage";
+
     /// <summary>Assign or remove RBAC roles on members.</summary>
     public const string OrganizationRoleAssign = "organization.role.assign";
 
@@ -127,6 +130,7 @@ public static class Permissions
             OrganizationMemberDisable,
             OrganizationRoleRead,
             OrganizationRoleManage,
+            OrganizationUnitManage,
             OrganizationRoleAssign,
             OrganizationSessionRevokeAny,
             OrganizationSettingsManage,

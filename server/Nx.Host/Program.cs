@@ -282,6 +282,11 @@ public static class Program
                     identity.AuditWriter,
                     TimeProvider.System,
                     dataSubjectSettings),
+                orgUnitFactory: realtime => IdentityComposition.CreateOrgUnitService(
+                    IdentityComposition.CreateOrgUnitStore(dataSource),
+                    realtime,
+                    TimeProvider.System,
+                    logger),
                 omniInboxFactory: notifier => OmnichannelComposition.CreateInboxService(
                     omniInboxQueryStore,
                     store,

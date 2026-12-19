@@ -30,10 +30,10 @@ public sealed class ChannelsNavigationTests
     }
 
     [Fact]
-    public void ChannelsItem_SitsBetweenRolesAndAudit()
+    public void ChannelsItem_SitsBetweenUnitsAndAudit()
     {
         PermissionSet set = new(["*"]);
 
-        Assert.Equal(["members", "roles", "channels", "audit", "data-requests", "sessions"], NavItem.For(set.Has).Select(i => i.Href));
+        Assert.Equal(["members", "roles", "units", "channels", "audit", "data-requests", "sessions"], NavItem.For(set.Has).Select(i => i.Href));
     }
 }

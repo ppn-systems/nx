@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json.Serialization;
 using Nx.Contracts.Chat;
+using Nx.Contracts.Common;
 
 namespace Nx.UI.Core.Models;
 
@@ -57,6 +58,9 @@ public sealed record ConversationRoomItem
 
     /// <summary>Direct mention count.</summary>
     public int MentionCount { get; init; }
+
+    /// <summary>Organization unit kind when this room is the managed room of a class, campus or team; otherwise <see cref="OrgUnitKind.None"/>.</summary>
+    public OrgUnitKind ManagedUnitKind { get; init; }
 
     /// <summary>Member count for channels.</summary>
     public int MemberCount { get; init; }

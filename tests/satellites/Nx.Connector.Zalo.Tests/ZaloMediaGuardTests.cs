@@ -13,6 +13,7 @@ using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Zalo.Media;
 using Nx.Domain.Identifiers;
 using Nx.Satellites.Http;
+using Nx.Satellites.Media;
 using Xunit;
 
 namespace Nx.Connector.Zalo.Tests;
@@ -31,7 +32,7 @@ public sealed class ZaloMediaGuardTests
             ["zadn.vn"],
             1024 * 1024,
             TimeSpan.FromSeconds(5),
-            MediaSniffer.SniffContentType,
+            MediaSniffer.SniffImageContentType,
             handler,
             (_, _) => Task.FromResult(new[] { IPAddress.Parse(address) }));
         return new ZaloMediaRehoster(downloader, this._blobs, Substitute.For<IMediaObjectStore>(), this._time, NullLogger.Instance);

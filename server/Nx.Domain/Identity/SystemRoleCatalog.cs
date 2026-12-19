@@ -72,6 +72,7 @@ public static class SystemRoleCatalog
                     Permissions.SessionManageOwn,
                     Permissions.PasswordChangeOwn,
                     "organization.*",
+                    Permissions.OrganizationUnitManage,
                     "chat.*",
                     "omnichannel.*",
                     Permissions.ComplianceAuditRead,

@@ -27,6 +27,9 @@ public enum AuditTargetKind : byte
     /// <summary>Chat room.</summary>
     Room = 6,
 
+    /// <summary>Organization unit.</summary>
+    OrgUnit = 7,
+
     /// <summary>Data-subject request (export or erasure).</summary>
     DataSubjectRequest = 8,
 
