@@ -624,7 +624,7 @@
                                             <TextBlock Text="{Binding L.SettingsCurrentPasswordLabel}"
                                                        FontSize="12.5"
                                                        Foreground="{DynamicResource Nx.TextSecondary}" />
-                                            <TextBox Text="{Binding CurrentPasswordInput, Mode=TwoWay}"
+                                            <TextBox Text="{Binding Password.CurrentPasswordInput, Mode=TwoWay}"
                                                      PasswordChar="●"
                                                      Padding="11,8"
                                                      CornerRadius="8"
@@ -637,7 +637,7 @@
                                             <TextBlock Text="{Binding L.SettingsNewPasswordLabel}"
                                                        FontSize="12.5"
                                                        Foreground="{DynamicResource Nx.TextSecondary}" />
-                                            <TextBox Text="{Binding NewPasswordInput, Mode=TwoWay}"
+                                            <TextBox Text="{Binding Password.NewPasswordInput, Mode=TwoWay}"
                                                      PasswordChar="●"
                                                      PlaceholderText="{Binding L.SettingsNewPasswordPlaceholder}"
                                                      Padding="11,8"
@@ -651,7 +651,7 @@
                                             <TextBlock Text="{Binding L.SettingsConfirmPasswordLabel}"
                                                        FontSize="12.5"
                                                        Foreground="{DynamicResource Nx.TextSecondary}" />
-                                            <TextBox Text="{Binding ConfirmNewPasswordInput, Mode=TwoWay}"
+                                            <TextBox Text="{Binding Password.ConfirmNewPasswordInput, Mode=TwoWay}"
                                                      PasswordChar="●"
                                                      Padding="11,8"
                                                      CornerRadius="8"
@@ -667,19 +667,19 @@
                                                        VerticalAlignment="Center"
                                                        Foreground="{DynamicResource Nx.TextPrimary}" />
                                             <ToggleSwitch Grid.Column="1"
-                                                          IsChecked="{Binding RevokeOtherSessionsOnPasswordChange, Mode=TwoWay}"
+                                                          IsChecked="{Binding Password.RevokeOtherSessionsOnPasswordChange, Mode=TwoWay}"
                                                           OnContent=""
                                                           OffContent="" />
                                         </Grid>
 
                                         <Grid ColumnDefinitions="*,12,Auto">
                                             <TextBlock Grid.Column="0"
-                                                       Text="{Binding PasswordChangeFeedback}"
-                                                       IsVisible="{Binding HasPasswordChangeFeedback}"
+                                                       Text="{Binding Password.PasswordChangeFeedback}"
+                                                       IsVisible="{Binding Password.HasPasswordChangeFeedback}"
                                                        FontSize="12.5"
                                                        TextWrapping="Wrap"
                                                        VerticalAlignment="Center"
-                                                       Classes.ok="{Binding IsPasswordChangeSucceeded}">
+                                                       Classes.ok="{Binding Password.IsPasswordChangeSucceeded}">
                                                 <TextBlock.Styles>
                                                     <Style Selector="TextBlock">
                                                         <Setter Property="Foreground" Value="{DynamicResource Nx.Danger}" />
@@ -690,7 +690,7 @@
                                                 </TextBlock.Styles>
                                             </TextBlock>
                                             <Button Grid.Column="2"
-                                                    Command="{Binding ChangePasswordCommand}"
+                                                    Command="{Binding Password.ChangePasswordCommand}"
                                                     Content="{Binding L.SettingsChangePasswordButton}"
                                                     Padding="16,8"
                                                     CornerRadius="8"
@@ -825,7 +825,7 @@
                                            FontWeight="Bold"
                                            Foreground="{DynamicResource Nx.TextPrimary}" />
 
-                                <TextBlock Text="{Binding AppTotalFormatted}"
+                                <TextBlock Text="{Binding Storage.AppTotalFormatted}"
                                            FontSize="28"
                                            FontWeight="Bold"
                                            Foreground="{DynamicResource Nx.Accent}" />
@@ -834,7 +834,7 @@
                                     <TextBlock Text="{Binding L.SettingsStorageLocationLabel}"
                                                FontSize="12"
                                                Foreground="{DynamicResource Nx.TextMuted}" />
-                                    <TextBlock Text="{Binding DriveLabel}"
+                                    <TextBlock Text="{Binding Storage.DriveLabel}"
                                                FontSize="13.5"
                                                FontWeight="SemiBold"
                                                Foreground="{DynamicResource Nx.TextPrimary}" />
@@ -847,9 +847,9 @@
                                             ClipToBounds="True"
                                             Background="{DynamicResource Nx.SurfacePill}">
                                         <StackPanel Orientation="Horizontal">
-                                            <Border Width="{Binding AppBarWidth}" Background="#0068FF" />
-                                            <Border Width="{Binding OtherAppsBarWidth}" Background="#00A8FF" />
-                                            <Border Width="{Binding FreeBarWidth}" Background="Transparent" />
+                                            <Border Width="{Binding Storage.AppBarWidth}" Background="#0068FF" />
+                                            <Border Width="{Binding Storage.OtherAppsBarWidth}" Background="#00A8FF" />
+                                            <Border Width="{Binding Storage.FreeBarWidth}" Background="Transparent" />
                                         </StackPanel>
                                     </Border>
 
@@ -862,7 +862,7 @@
                                             <Border Width="9" Height="9" CornerRadius="2" Background="#00A8FF" VerticalAlignment="Center" />
                                             <TextBlock Text="{Binding L.SettingsStorageLegendOther}" FontSize="12" Foreground="{DynamicResource Nx.TextSecondary}" />
                                         </StackPanel>
-                                        <TextBlock Grid.Column="4" Text="{Binding DriveFreeFormatted}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" />
+                                        <TextBlock Grid.Column="4" Text="{Binding Storage.DriveFreeFormatted}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" />
                                     </Grid>
                                 </StackPanel>
 
@@ -878,7 +878,7 @@
                                             <TextBlock Text="{Binding L.SettingsStorageMediaTitle}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
                                             <TextBlock Text="{Binding L.SettingsStorageMediaDesc}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextMuted}" />
                                         </StackPanel>
-                                        <TextBlock Grid.Column="3" Text="{Binding MediaSizeFormatted}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                        <TextBlock Grid.Column="3" Text="{Binding Storage.MediaSizeFormatted}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
                                     </Grid>
                                 </Border>
 
@@ -894,10 +894,10 @@
                                             <TextBlock Text="{Binding L.SettingsStorageCacheTitle}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
                                             <TextBlock Text="{Binding L.SettingsStorageCacheDesc}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextMuted}" />
                                         </StackPanel>
-                                        <TextBlock Grid.Column="3" Text="{Binding CacheSizeFormatted}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                        <TextBlock Grid.Column="3" Text="{Binding Storage.CacheSizeFormatted}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
                                         <Button Grid.Column="5"
-                                                Command="{Binding ClearCacheCommand}"
-                                                IsEnabled="{Binding HasClearableCache}"
+                                                Command="{Binding Storage.ClearCacheCommand}"
+                                                IsEnabled="{Binding Storage.HasClearableCache}"
                                                 ToolTip.Tip="{Binding L.SettingsStorageClearCacheTooltip}"
                                                 AutomationProperties.Name="{Binding L.SettingsStorageClearCacheTooltip}"
                                                 Width="32"
@@ -923,7 +923,7 @@
                                             <TextBlock Text="{Binding L.SettingsStorageSystemTitle}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
                                             <TextBlock Text="{Binding L.SettingsStorageSystemDesc}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextMuted}" />
                                         </StackPanel>
-                                        <TextBlock Grid.Column="3" Text="{Binding SystemDataSizeFormatted}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                        <TextBlock Grid.Column="3" Text="{Binding Storage.SystemDataSizeFormatted}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
                                     </Grid>
                                 </Border>
 
@@ -944,13 +944,13 @@
                                             <TextBlock Text="{Binding L.SettingsStorageOtherAccountsTitle}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
                                             <TextBlock Text="{Binding L.SettingsStorageOtherAccountsDesc}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextMuted}" />
                                         </StackPanel>
-                                        <TextBlock Grid.Column="3" Text="{Binding OtherAccountsSizeFormatted}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                        <TextBlock Grid.Column="3" Text="{Binding Storage.OtherAccountsSizeFormatted}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
                                     </Grid>
                                 </Border>
 
                                 <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2,0,0">
-                                    <TextBlock Text="{Binding LastUpdatedText}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" VerticalAlignment="Center" />
-                                    <Button Command="{Binding RefreshStorageCommand}"
+                                    <TextBlock Text="{Binding Storage.LastUpdatedText}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" VerticalAlignment="Center" />
+                                    <Button Command="{Binding Storage.RefreshStorageCommand}"
                                             Content="{Binding L.SettingsStorageRefreshLink}"
                                             Padding="4,2"
                                             Background="Transparent"

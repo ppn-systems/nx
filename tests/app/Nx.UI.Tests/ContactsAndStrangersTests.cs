@@ -40,23 +40,23 @@ public sealed class ContactsAndStrangersTests
                 // 2. Contacts section: 6 friends grouped alphabetically, 2 incoming requests, 1 group invitation.
                 await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Contacts).ConfigureAwait(true);
                 Assert.True(vm.IsContactsSection);
-                Assert.Equal(6, vm.Contacts.TotalFriendsCount);
-                Assert.Equal(2, vm.Contacts.IncomingRequestsCount);
-                Assert.Equal(1, vm.Contacts.OutgoingRequestsCount);
-                Assert.Equal(1, vm.Contacts.GroupInvitationsCount);
+                Assert.Equal(6, vm.Contacts.Friends.TotalFriendsCount);
+                Assert.Equal(2, vm.Contacts.Requests.IncomingRequestsCount);
+                Assert.Equal(1, vm.Contacts.Requests.OutgoingRequestsCount);
+                Assert.Equal(1, vm.Contacts.Requests.GroupInvitationsCount);
                 Assert.Equal(3, vm.PendingContactsBadgeCount);
-                Assert.Equal("A", vm.Contacts.FriendGroups[0].Letter);
+                Assert.Equal("A", vm.Contacts.Friends.FriendGroups[0].Letter);
 
-                vm.Contacts.ToggleFriendsSortCommand.Execute(null);
-                Assert.Equal("T", vm.Contacts.FriendGroups[0].Letter);
+                vm.Contacts.Friends.ToggleFriendsSortCommand.Execute(null);
+                Assert.Equal("T", vm.Contacts.Friends.FriendGroups[0].Letter);
 
-                vm.Contacts.FriendsSearchQuery = "quoc bao";
-                _time.Advance(ContactsViewModel.FriendsSearchDebounce);
-                await vm.Contacts.FriendsSearchSettled.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
-                ContactAlphaGroupViewModel singleGroup = Assert.Single(vm.Contacts.FriendGroups);
+                vm.Contacts.Friends.FriendsSearchQuery = "quoc bao";
+                _time.Advance(FriendsListViewModel.FriendsSearchDebounce);
+                await vm.Contacts.Friends.FriendsSearchSettled.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+                ContactAlphaGroupViewModel singleGroup = Assert.Single(vm.Contacts.Friends.FriendGroups);
                 FriendContactItemViewModel foundFriend = Assert.Single(singleGroup.Items);
                 Assert.Equal("Trần Quốc Bảo", foundFriend.DisplayName);
-                vm.Contacts.FriendsSearchQuery = string.Empty;
+                vm.Contacts.Friends.FriendsSearchQuery = string.Empty;
 
                 // 3. Strangers filter pill shows Vương Bảo & Thảo Hiền; accepting Vương Bảo's request promotes him out of Strangers.
                 await vm.OpenStrangersFilterCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -68,7 +68,7 @@ public sealed class ContactsAndStrangersTests
 
                 await vm.AcceptStrangerRequestCommand.ExecuteAsync(null).ConfigureAwait(true);
                 Assert.False(vm.ShowStrangerBanner);
-                Assert.Equal(7, vm.Contacts.TotalFriendsCount);
+                Assert.Equal(7, vm.Contacts.Friends.TotalFriendsCount);
                 Assert.Equal(2, vm.PendingContactsBadgeCount);
 
                 await vm.ClearStrangersFilterCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -89,8 +89,8 @@ public sealed class ContactsAndStrangersTests
                 // 5. Accept pending group invitation adds room to workspace.
                 await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Contacts).ConfigureAwait(true);
                 vm.Contacts.SelectSubTabCommand.Execute(ContactsSubTab.GroupInvitations);
-                await vm.Contacts.GroupInvitations[0].AcceptCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.Equal(0, vm.Contacts.GroupInvitationsCount);
+                await vm.Contacts.Requests.GroupInvitations[0].AcceptCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.Equal(0, vm.Contacts.Requests.GroupInvitationsCount);
                 await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.InternalChat).ConfigureAwait(true);
                 Assert.Contains(vm.Conversations, c => c.Title == "Kế hoạch Quý mới");
 

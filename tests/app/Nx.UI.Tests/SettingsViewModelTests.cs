@@ -13,12 +13,14 @@ using Microsoft.Extensions.Time.Testing;
 using Nx.Contracts.Common;
 using Nx.UI.Components.Behaviors;
 using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
 using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.Storage.Preferences;
 using Nx.UI.Storage.Trust;
+using Nx.UI.ViewModels.Settings;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Timeline;
 using Xunit;
@@ -28,6 +30,63 @@ namespace Nx.UI.Tests;
 [Collection("Headless")]
 public sealed class SettingsViewModelTests
 {
+    [Fact]
+    public void EveryPreferenceToggle_RaisesPreferencesChanged()
+    {
+        (string Name, Action<SettingsViewModel> Toggle)[] toggles =
+        [
+            (nameof(SettingsViewModel.SelectedLanguageIndex), s => s.SelectedLanguageIndex = 1),
+            (nameof(SettingsViewModel.StartOnSystemStartup), s => s.StartOnSystemStartup = true),
+            (nameof(SettingsViewModel.RememberLastSignIn), s => s.RememberLastSignIn = false),
+            (nameof(SettingsViewModel.LockOnIdle), s => s.LockOnIdle = true),
+            (nameof(SettingsViewModel.ShowOnlineStatus), s => s.ShowOnlineStatus = false),
+            (nameof(SettingsViewModel.SendTypingIndicator), s => s.SendTypingIndicator = false),
+            (nameof(SettingsViewModel.AllowStrangerMessages), s => s.AllowStrangerMessages = false),
+            (nameof(SettingsViewModel.AutoPreloadMediaOnSync), s => s.AutoPreloadMediaOnSync = false),
+            (nameof(SettingsViewModel.Theme), s => s.Theme = ThemePreference.Light),
+            (nameof(SettingsViewModel.UseConversationTintBackground), s => s.UseConversationTintBackground = true),
+            (nameof(SettingsViewModel.EnableNotifications), s => s.EnableNotifications = false),
+            (nameof(SettingsViewModel.EnableNotificationSound), s => s.EnableNotificationSound = false),
+            (nameof(SettingsViewModel.SendOnEnter), s => s.SendOnEnter = false),
+            (nameof(SettingsViewModel.AutoRestoreDrafts), s => s.AutoRestoreDrafts = false),
+            (nameof(SettingsViewModel.QuickSearchCtrl), s => s.QuickSearchCtrl = false),
+            (nameof(SettingsViewModel.QuickSearchAlt), s => s.QuickSearchAlt = true),
+            (nameof(SettingsViewModel.QuickSearchShift), s => s.QuickSearchShift = true),
+            (nameof(SettingsViewModel.QuickSearchKey), s => s.QuickSearchKey = "J"),
+            (nameof(SettingsViewModel.CaptureWindowCtrl), s => s.CaptureWindowCtrl = false),
+            (nameof(SettingsViewModel.CaptureWindowAlt), s => s.CaptureWindowAlt = false),
+            (nameof(SettingsViewModel.CaptureWindowShift), s => s.CaptureWindowShift = true),
+            (nameof(SettingsViewModel.CaptureWindowKey), s => s.CaptureWindowKey = "J"),
+            (nameof(SettingsViewModel.CaptureCleanCtrl), s => s.CaptureCleanCtrl = false),
+            (nameof(SettingsViewModel.CaptureCleanAlt), s => s.CaptureCleanAlt = false),
+            (nameof(SettingsViewModel.CaptureCleanShift), s => s.CaptureCleanShift = true),
+            (nameof(SettingsViewModel.CaptureCleanKey), s => s.CaptureCleanKey = "J"),
+            (nameof(SettingsViewModel.SuggestClipboardLinks), s => s.SuggestClipboardLinks = true),
+            (nameof(SettingsViewModel.EnableMentionSuggestions), s => s.EnableMentionSuggestions = false),
+            (nameof(SettingsViewModel.EnableQuickReplySuggestions), s => s.EnableQuickReplySuggestions = false),
+            (nameof(SettingsViewModel.EnableEmojiShortcuts), s => s.EnableEmojiShortcuts = false),
+        ];
+
+        FakeTimeProvider time = new();
+        foreach ((string name, Action<SettingsViewModel> toggle) in toggles)
+        {
+            SettingsViewModel settings = new(
+                new LocalizationService(),
+                new InMemoryUserPreferencesStore(),
+                new SimulatedStorageUsageService(time),
+                time,
+                static () => 0,
+                static () => Task.CompletedTask,
+                new InMemoryStartupRegistrationService());
+            int raised = 0;
+            settings.PreferencesChanged += _ => raised++;
+
+            toggle(settings);
+
+            Assert.True(raised > 0, $"Toggling {name} did not raise PreferencesChanged.");
+        }
+    }
+
     [Fact]
     public async Task Settings_ThemeLanguageStorageClearCacheAndShortcuts_WorkLive()
     {
@@ -49,11 +108,11 @@ public sealed class SettingsViewModelTests
             shell.OpenSettingsSectionCommand.Execute(SettingsSection.Storage);
             Assert.True(shell.Settings.IsOpen);
             Assert.True(shell.Settings.IsStorageSection);
-            Assert.True(shell.Settings.HasClearableCache);
+            Assert.True(shell.Settings.Storage.HasClearableCache);
 
-            await shell.Settings.ClearCacheCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Assert.False(shell.Settings.HasClearableCache);
-            Assert.Equal("0 B", shell.Settings.CacheSizeFormatted);
+            await shell.Settings.Storage.ClearCacheCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Assert.False(shell.Settings.Storage.HasClearableCache);
+            Assert.Equal("0 B", shell.Settings.Storage.CacheSizeFormatted);
 
             // 2. Switch Theme via Settings cards -> propagates to AppShellViewModel.ThemePreference.
             shell.Settings.SelectLightThemeCommand.Execute(null);
@@ -296,33 +355,33 @@ public sealed class SettingsViewModelTests
                 Assert.False(shell.IsWorkspaceLocked);
 
                 // 2b. Account & Security: Password validation & ChangeOwnPasswordAsync wiring.
-                shell.Settings.CurrentPasswordInput = "initial-secret";
-                shell.Settings.NewPasswordInput = "short";
-                shell.Settings.ConfirmNewPasswordInput = "short";
-                await shell.Settings.ChangePasswordCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.False(shell.Settings.IsPasswordChangeSucceeded);
-                Assert.True(shell.Settings.HasPasswordChangeFeedback);
+                shell.Settings.Password.CurrentPasswordInput = "initial-secret";
+                shell.Settings.Password.NewPasswordInput = "short";
+                shell.Settings.Password.ConfirmNewPasswordInput = "short";
+                await shell.Settings.Password.ChangePasswordCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.False(shell.Settings.Password.IsPasswordChangeSucceeded);
+                Assert.True(shell.Settings.Password.HasPasswordChangeFeedback);
 
-                shell.Settings.NewPasswordInput = "NewStrongPass123!";
-                shell.Settings.ConfirmNewPasswordInput = "Mismatch123!";
-                await shell.Settings.ChangePasswordCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.False(shell.Settings.IsPasswordChangeSucceeded);
+                shell.Settings.Password.NewPasswordInput = "NewStrongPass123!";
+                shell.Settings.Password.ConfirmNewPasswordInput = "Mismatch123!";
+                await shell.Settings.Password.ChangePasswordCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.False(shell.Settings.Password.IsPasswordChangeSucceeded);
 
-                shell.Settings.ConfirmNewPasswordInput = "NewStrongPass123!";
-                shell.Settings.RevokeOtherSessionsOnPasswordChange = true;
-                await shell.Settings.ChangePasswordCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.True(shell.Settings.IsPasswordChangeSucceeded);
-                Assert.Equal(string.Empty, shell.Settings.CurrentPasswordInput);
-                Assert.Equal(string.Empty, shell.Settings.NewPasswordInput);
-                Assert.Equal(string.Empty, shell.Settings.ConfirmNewPasswordInput);
+                shell.Settings.Password.ConfirmNewPasswordInput = "NewStrongPass123!";
+                shell.Settings.Password.RevokeOtherSessionsOnPasswordChange = true;
+                await shell.Settings.Password.ChangePasswordCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.True(shell.Settings.Password.IsPasswordChangeSucceeded);
+                Assert.Equal(string.Empty, shell.Settings.Password.CurrentPasswordInput);
+                Assert.Equal(string.Empty, shell.Settings.Password.NewPasswordInput);
+                Assert.Equal(string.Empty, shell.Settings.Password.ConfirmNewPasswordInput);
                 Assert.True(activeSession.LastPasswordChangeRevokedOthers);
 
                 // Old password is now rejected.
-                shell.Settings.CurrentPasswordInput = "initial-secret";
-                shell.Settings.NewPasswordInput = "AnotherStrongPass123!";
-                shell.Settings.ConfirmNewPasswordInput = "AnotherStrongPass123!";
-                await shell.Settings.ChangePasswordCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.False(shell.Settings.IsPasswordChangeSucceeded);
+                shell.Settings.Password.CurrentPasswordInput = "initial-secret";
+                shell.Settings.Password.NewPasswordInput = "AnotherStrongPass123!";
+                shell.Settings.Password.ConfirmNewPasswordInput = "AnotherStrongPass123!";
+                await shell.Settings.Password.ChangePasswordCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.False(shell.Settings.Password.IsPasswordChangeSucceeded);
 
                 // 3. Privacy: ShowOnlineStatus, SendTypingIndicator.
                 Assert.True(shell.ShowSelfOnlineStatus);
