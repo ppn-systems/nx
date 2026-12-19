@@ -529,13 +529,10 @@ public sealed class ProtocolContractGuardTests
             Status = OpStatus.Ok,
             RoomId = roomId,
             Kind = RoomKind.PublicChannel,
-            Created = true,
             LastSeq = 42,
-            MetadataVersion = 3,
         };
         using OpenRoomReply openReplyCopy = OpenRoomReply.Deserialize(openReply.Serialize());
         Assert.Equal(roomId, openReplyCopy.RoomId);
-        Assert.True(openReplyCopy.Created);
         Assert.Equal(42, openReplyCopy.LastSeq);
 
         using JoinPublicChannel join = new() { RoomId = roomId };
@@ -600,7 +597,6 @@ public sealed class ProtocolContractGuardTests
                     Topic = "Chung",
                     PeerMemberId = Guid.Empty,
                     LastSeq = 7,
-                    MetadataVersion = 1,
                     MemberCount = 5,
                     MyRole = RoomMemberRole.Owner,
                     LastReadSeq = 5,
@@ -642,12 +638,10 @@ public sealed class ProtocolContractGuardTests
         {
             Status = OpStatus.Ok,
             RoomId = roomId,
-            HeadSeq = 7,
             HasMore = false,
             Messages = [wireMessage],
         };
         using SyncRoomReply syncRoomReplyCopy = SyncRoomReply.Deserialize(syncRoomReply.Serialize());
-        Assert.Equal(7, syncRoomReplyCopy.HeadSeq);
         _ = Assert.Single(syncRoomReplyCopy.Messages);
         Assert.Equal("Nội dung tiếng Việt", syncRoomReplyCopy.Messages[0].Body);
 

@@ -145,7 +145,7 @@ public sealed class SocketWorkspacePushCursorTests
     }
 
     private static SyncRoomOutcome Ok(bool limited, params ChatMessageSnapshot[] messages)
-        => new(OpStatus.Ok, s_room, messages.Length == 0 ? 0 : messages[^1].RoomSeq, limited, messages);
+        => new(OpStatus.Ok, s_room, limited, messages);
 
     private static ChatTimelinePush Push(ChatMessageSnapshot message)
         => new(s_room, message.RoomSeq, RoomTimelineEventKind.MessageCreated, message);

@@ -631,7 +631,7 @@ public sealed class SocketWorkspaceOmnichannelTests
             .Returns(new SyncConversationsOutcome(OpStatus.Ok, conversations));
 
     private static ChatRoomSummarySnapshot ChatRoom(Guid id)
-        => new(id, RoomKind.PublicChannel, "Chat", string.Empty, Guid.Empty, 5, 1, 1, RoomMemberRole.Member, 5, 0, 0, 0);
+        => new(id, RoomKind.PublicChannel, "Chat", string.Empty, Guid.Empty, 5, 1, RoomMemberRole.Member, 5, 0, 0, 0);
 
     private static ConversationSnapshot Conv(Guid id, long lastSeq, long lastReadSeq = 0, int unread = 0, Guid? account = null)
         => new(

@@ -85,7 +85,7 @@ public sealed class SocketWorkspaceMessageActionTests
     }
 
     private static SyncRoomOutcome Ok(params ChatMessageSnapshot[] messages)
-        => new(OpStatus.Ok, s_room, messages[^1].RoomSeq, false, messages);
+        => new(OpStatus.Ok, s_room, false, messages);
 
     private static ChatMessageSnapshot Snap(long modSeq, long roomSeq, string body)
         => new(

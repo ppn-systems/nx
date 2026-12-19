@@ -31,8 +31,4 @@ public sealed partial class RoomMemberWire
     /// <summary>S3-backed avatar object identifier, or <see cref="Guid.Empty"/>.</summary>
     [SerializeOrder(3)]
     public Guid AvatarObjectId { get; set; }
-
-    /// <summary>UTC Unix milliseconds when the member joined the room.</summary>
-    [SerializeOrder(4)]
-    public long JoinedAtUnixMs { get; set; }
 }

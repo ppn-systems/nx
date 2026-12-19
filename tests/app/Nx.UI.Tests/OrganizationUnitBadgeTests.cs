@@ -51,7 +51,7 @@ public sealed class OrganizationUnitBadgeTests
     {
         Guid roomId = Guid.NewGuid();
         ChatRoomSummarySnapshot snapshot = new(
-            roomId, RoomKind.PrivateChannel, "Lớp 10A", string.Empty, Guid.Empty, 0, 1, 3,
+            roomId, RoomKind.PrivateChannel, "Lớp 10A", string.Empty, Guid.Empty, 0, 3,
             RoomMemberRole.Member, 0, 0, 0, 0, ManagedUnitKind: OrganizationUnitKind.Class);
 
         ConversationRoomItem item = WorkspaceModelMapper.MapRoomSummary(snapshot, new LocalizationService(), DateTimeOffset.UnixEpoch);

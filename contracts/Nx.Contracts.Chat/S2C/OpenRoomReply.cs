@@ -32,15 +32,7 @@ public sealed partial class OpenRoomReply : PacketBase<OpenRoomReply>, IPacketSt
     [SerializeOrder(2)]
     public RoomKind Kind { get; set; } = RoomKind.Direct;
 
-    /// <summary>Whether the room was newly created by this request.</summary>
-    [SerializeOrder(3)]
-    public bool Created { get; set; }
-
     /// <summary>Current room timeline head sequence.</summary>
-    [SerializeOrder(4)]
+    [SerializeOrder(3)]
     public long LastSeq { get; set; }
-
-    /// <summary>Current room metadata version.</summary>
-    [SerializeOrder(5)]
-    public int MetadataVersion { get; set; }
 }
