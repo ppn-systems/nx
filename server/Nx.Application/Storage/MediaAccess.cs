@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
@@ -48,18 +49,31 @@ public sealed class MediaAccess
         IReadOnlyList<MediaReference> references = await _media
             .ListMediaReferencesAsync(context.OrganizationId, objectId.Value, ct)
             .ConfigureAwait(false);
-        bool canSeeAll = context.Permissions.HasPermission(Permissions.OmnichannelConversationAssign);
+        if (references.Count == 0)
+        {
+            return false;
+        }
+
+        if (context.Permissions.HasPermission(Permissions.OmnichannelConversationAssign))
+        {
+            return true;
+        }
+
+        // One settings read per channel account for this call only (local cache; never outlives the call).
+        Dictionary<Guid, VisibilityMode> modes = [];
         for (int i = 0; i < references.Count; i++)
         {
-            if (canSeeAll)
+            MediaReference reference = references[i];
+            if (!modes.TryGetValue(reference.ChannelAccountId, out VisibilityMode mode))
             {
-                return true;
+                RoutingSettings settings = await _routing
+                    .GetSettingsAsync(context.OrganizationId, reference.ChannelAccountId, ct)
+                    .ConfigureAwait(false);
+                mode = settings.Visibility;
+                modes[reference.ChannelAccountId] = mode;
             }
 
-            RoutingSettings settings = await _routing
-                .GetSettingsAsync(context.OrganizationId, references[i].ChannelAccountId, ct)
-                .ConfigureAwait(false);
-            if (VisibilityPolicy.CanSee(settings.Visibility, false, references[i].AssigneeMemberIds, context.MemberId.Value))
+            if (VisibilityPolicy.CanSee(mode, false, reference.AssigneeMemberIds, context.MemberId.Value))
             {
                 return true;
             }

@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
@@ -24,21 +25,26 @@ public sealed class CallerAccessGuard
 {
     private readonly IMemberDirectoryReader _memberDirectory;
     private readonly IConversationStore _conversations;
-    private readonly IRoutingSettingsStore? _routing;
+    private readonly IRoutingSettingsStore _routing;
 
     /// <summary>Initializes a new <see cref="CallerAccessGuard"/>.</summary>
-    public CallerAccessGuard(IMemberDirectoryReader memberDirectory, IConversationStore conversations, IRoutingSettingsStore? routing)
+    public CallerAccessGuard(IMemberDirectoryReader memberDirectory, IConversationStore conversations, IRoutingSettingsStore routing)
     {
         ArgumentNullException.ThrowIfNull(memberDirectory);
         ArgumentNullException.ThrowIfNull(conversations);
+        ArgumentNullException.ThrowIfNull(routing);
 
         _memberDirectory = memberDirectory;
         _conversations = conversations;
         _routing = routing;
     }
 
-    /// <summary>Whether the caller must be restricted by the routing visibility policy (routing configured and no assign permission).</summary>
-    public bool AppliesVisibility(RequestContext context) => _routing is not null && !HasAssign(context);
+    /// <summary>Whether the caller must be restricted by the routing visibility policy: every caller without the assign permission.</summary>
+    [SuppressMessage(
+        "Performance",
+        "CA1822:Mark members as static",
+        Justification = "Instance member kept so the visibility decision stays on the guard that owns the routing policy; the call site is outside this change.")]
+    public bool AppliesVisibility(RequestContext context) => !HasAssign(context);
 
     /// <summary>Whether the caller holds the assign permission.</summary>
     public static bool HasAssign(RequestContext context)
@@ -79,7 +85,7 @@ public sealed class CallerAccessGuard
     {
         ArgumentNullException.ThrowIfNull(conversation);
 
-        if (_routing is null || HasAssign(context))
+        if (HasAssign(context))
         {
             return true;
         }
@@ -93,7 +99,7 @@ public sealed class CallerAccessGuard
     /// <summary>Whether the caller may see the conversation with the given id; a missing conversation is reported by the store call itself.</summary>
     public async Task<bool> CanSeeConversationAsync(RequestContext context, Guid conversationId, CancellationToken ct)
     {
-        if (_routing is null || HasAssign(context))
+        if (HasAssign(context))
         {
             return true;
         }
@@ -109,11 +115,6 @@ public sealed class CallerAccessGuard
     public async Task<bool> IsFirstReplierClaimEnabledAsync(RequestContext context, ConversationRecord conversation, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(conversation);
-
-        if (_routing is null)
-        {
-            return false;
-        }
 
         RoutingSettings settings = await _routing
             .GetSettingsAsync(context.OrganizationId, conversation.ChannelAccountId, ct)

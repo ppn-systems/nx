@@ -27,6 +27,7 @@ namespace Nx.Application.Omnichannel.QuickReplies;
 /// <summary>
 /// Quick replies and topics. Organization scope needs <c>omnichannel.quick_reply.manage</c>; personal scope needs
 /// <c>omnichannel.conversation.handle</c> and is always owned by the caller (the wire owner is ignored).
+/// Attachments of a new quick reply must be the caller's own committed roomless image uploads; ids already stored on the reply may be resubmitted.
 /// <c>SendImmediately</c> is only a client hint: the server never auto-sends a quick reply. Logs carry ids only.
 /// </summary>
 public sealed class QuickReplyService : IQuickReplyService
@@ -109,16 +110,25 @@ public sealed class QuickReplyService : IQuickReplyService
             return new QuickReplyUpsertOutcome(gate, Guid.Empty);
         }
 
-        OpStatus validation = await this.ValidateAsync(context, command, ct).ConfigureAwait(false);
+        Guid id = command.QuickReplyId;
+        QuickReplyRecord? existing = null;
+        if (id != Guid.Empty)
+        {
+            existing = await _quickReplies.GetAsync(context.OrganizationId, id, ct).ConfigureAwait(false);
+        }
+
+        // Attachment ids already stored on an accessible quick reply are exempt from the own-upload rule (editing a shared template).
+        IReadOnlyCollection<Guid> alreadyAttached = existing is not null && IsAccessible(context, existing)
+            ? existing.AttachmentObjectIds
+            : [];
+        OpStatus validation = await this.ValidateAsync(context, command, alreadyAttached, ct).ConfigureAwait(false);
         if (validation != OpStatus.Ok)
         {
             return new QuickReplyUpsertOutcome(validation, Guid.Empty);
         }
 
-        Guid id = command.QuickReplyId;
         if (id != Guid.Empty)
         {
-            QuickReplyRecord? existing = await _quickReplies.GetAsync(context.OrganizationId, id, ct).ConfigureAwait(false);
             if (existing is null || !IsAccessible(context, existing))
             {
                 return new QuickReplyUpsertOutcome(OpStatus.NotFound, Guid.Empty);
@@ -265,7 +275,11 @@ public sealed class QuickReplyService : IQuickReplyService
     private static bool IsAccessible(RequestContext context, QuickReplyRecord reply)
         => reply.Scope == QuickReplyScope.Organization || reply.OwnerMemberId == context.MemberId.Value;
 
-    private async Task<OpStatus> ValidateAsync(RequestContext context, UpsertQuickReplyCommand command, CancellationToken ct)
+    private async Task<OpStatus> ValidateAsync(
+        RequestContext context,
+        UpsertQuickReplyCommand command,
+        IReadOnlyCollection<Guid> alreadyAttached,
+        CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(command.Shortcut);
         ArgumentNullException.ThrowIfNull(command.Title);
@@ -293,6 +307,15 @@ public sealed class QuickReplyService : IQuickReplyService
                 || stored.Purpose == StorageObjectPurpose.OmniMedia
                 || stored.Status != StorageObjectStatus.Committed
                 || !stored.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+            {
+                return OpStatus.Invalid;
+            }
+
+            // New attachments must be the caller's own roomless chat uploads; ids already on the stored reply are exempt.
+            if (!alreadyAttached.Contains(command.AttachmentObjectIds[i])
+                && (stored.Purpose != StorageObjectPurpose.ChatAttachment
+                    || stored.RoomId is not null
+                    || stored.UploaderId != context.MemberId))
             {
                 return OpStatus.Invalid;
             }
