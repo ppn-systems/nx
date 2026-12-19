@@ -1749,4 +1749,13 @@
   <data name="RateLimitedNotice" xml:space="preserve">
     <value>Quá nhiều yêu cầu, vui lòng thử lại sau giây lát</value>
   </data>
+  <data name="Room_UnitBadge_Class" xml:space="preserve">
+    <value>Lớp</value>
+  </data>
+  <data name="Room_UnitBadge_Campus" xml:space="preserve">
+    <value>Cơ sở</value>
+  </data>
+  <data name="Room_UnitBadge_Team" xml:space="preserve">
+    <value>Đội nhóm</value>
+  </data>
 </root>

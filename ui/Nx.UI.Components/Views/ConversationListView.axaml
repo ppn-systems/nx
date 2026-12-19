@@ -543,6 +543,16 @@
                                                 Spacing="4"
                                                 Margin="6,0,0,0"
                                                 VerticalAlignment="Center">
+                                        <Border Background="{DynamicResource Nx.SurfaceHover}"
+                                                CornerRadius="999"
+                                                Padding="6,1"
+                                                IsVisible="{Binding HasUnitBadge}">
+                                            <TextBlock Text="{Binding UnitBadgeText}"
+                                                       FontSize="10"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource Nx.TextMuted}" />
+                                        </Border>
+
                                         <PathIcon Data="{DynamicResource Nx.Icon.Pin}"
                                                   Width="12"
                                                   Height="12"

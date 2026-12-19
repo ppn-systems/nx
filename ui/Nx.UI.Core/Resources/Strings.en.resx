@@ -1749,4 +1749,13 @@
   <data name="RateLimitedNotice" xml:space="preserve">
     <value>Too many requests, please try again shortly</value>
   </data>
+  <data name="Room_UnitBadge_Class" xml:space="preserve">
+    <value>Class</value>
+  </data>
+  <data name="Room_UnitBadge_Campus" xml:space="preserve">
+    <value>Campus</value>
+  </data>
+  <data name="Room_UnitBadge_Team" xml:space="preserve">
+    <value>Team</value>
+  </data>
 </root>
