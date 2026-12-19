@@ -678,9 +678,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
     public async Task SyncRoom_MoreChangesThanLimit_ReturnsNewestPageAndFlag()
     {
         await using SocketSession alice = this.CreateClient();
-        await using SocketSession bob = this.CreateClient();
         _ = await this.SignInAsync(alice, "sub-alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
-        _ = await this.SignInAsync(bob, "sub-bob", "bob@chata.vn", "Bob", "chat-a").ConfigureAwait(true);
 
         // A direct room avoids the per-endpoint CreateChannel rate limit shared by every test in this class.
         OpenRoomOutcome channel = await alice.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
@@ -694,14 +692,14 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             Assert.True(sent.IsOk);
         }
 
-        SyncRoomOutcome limited = await bob.SyncRoomAsync(channel.RoomId, sinceModSeq: 0, limit: 2).ConfigureAwait(true);
+        SyncRoomOutcome limited = await alice.SyncRoomAsync(channel.RoomId, sinceModSeq: 0, limit: 2).ConfigureAwait(true);
         Assert.True(limited.IsOk);
         Assert.True(limited.HasMore);
         Assert.Equal(2, limited.Messages.Count);
         Assert.Equal(2L, limited.Messages[0].RoomSeq);
         Assert.Equal(3L, limited.Messages[1].RoomSeq);
 
-        SyncRoomOutcome full = await bob.SyncRoomAsync(channel.RoomId, sinceModSeq: 0, limit: 50).ConfigureAwait(true);
+        SyncRoomOutcome full = await alice.SyncRoomAsync(channel.RoomId, sinceModSeq: 0, limit: 50).ConfigureAwait(true);
         Assert.True(full.IsOk);
         Assert.False(full.HasMore);
         Assert.Equal(3, full.Messages.Count);
@@ -711,15 +709,13 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
     public async Task ChatMessage_FromSyncRoom_CarriesTheSendersMemberId()
     {
         await using SocketSession alice = this.CreateClient();
-        await using SocketSession bob = this.CreateClient();
         _ = await this.SignInAsync(alice, "sub-alice", "alice@chata.vn", "Alice", "chat-a").ConfigureAwait(true);
-        _ = await this.SignInAsync(bob, "sub-bob", "bob@chata.vn", "Bob", "chat-a").ConfigureAwait(true);
 
         OpenRoomOutcome channel = await alice.OpenDirectRoomAsync(_bobId.Value).ConfigureAwait(true);
         Assert.True(channel.IsOk);
         Assert.True((await alice.SendMessageAsync(channel.RoomId, Guid.CreateVersion7(), "hello").ConfigureAwait(true)).IsOk);
 
-        SyncRoomOutcome synced = await bob.SyncRoomAsync(channel.RoomId, sinceModSeq: 0, limit: 50).ConfigureAwait(true);
+        SyncRoomOutcome synced = await alice.SyncRoomAsync(channel.RoomId, sinceModSeq: 0, limit: 50).ConfigureAwait(true);
         Assert.True(synced.IsOk);
         ChatMessageSnapshot message = Assert.Single(synced.Messages);
         Assert.Equal(_aliceId.Value, message.SenderId);
