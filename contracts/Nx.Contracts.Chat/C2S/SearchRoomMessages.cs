@@ -2,9 +2,11 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
+using Nx.Contracts.Common;
 
 namespace Nx.Contracts.Chat.C2S;
 
@@ -14,8 +16,11 @@ namespace Nx.Contracts.Chat.C2S;
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class SearchRoomMessages : PacketBase<SearchRoomMessages>, IPacketStaticOpcode
+public sealed partial class SearchRoomMessages : PacketBase<SearchRoomMessages>, IPacketStaticOpcode, IPacketValidatable
 {
+    /// <summary>Wire-level bound for <see cref="Query"/>; must equal ChatDomainPolicy.MaxSearchQueryLength plus <c>WireBounds.TextSlack</c> (the service trims before checking).</summary>
+    public const int MaxQuery = 200 + WireBounds.TextSlack;
+
     /// <inheritdoc />
     public static ushort StaticOpCode => ChatOpCode.SearchRoomMessages;
 
@@ -55,4 +60,17 @@ public sealed partial class SearchRoomMessages : PacketBase<SearchRoomMessages>,
     /// <summary>Keyset cursor message identifier paired with <see cref="BeforeUnixMs"/>, or <see cref="Guid.Empty"/> for none.</summary>
     [SerializeOrder(7)]
     public Guid BeforeMessageId { get; set; }
+
+    /// <inheritdoc />
+    public bool Validate([NotNullWhen(false)] out string? failureReason)
+    {
+        if (!WireBounds.Within(this.Query, MaxQuery))
+        {
+            failureReason = "Query exceeds the wire bound.";
+            return false;
+        }
+
+        failureReason = null;
+        return true;
+    }
 }

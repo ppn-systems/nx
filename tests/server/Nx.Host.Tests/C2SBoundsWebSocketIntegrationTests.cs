@@ -1,0 +1,255 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
+using Nx.Abstractions.Chat;
+using Nx.Abstractions.Identity;
+using Nx.Abstractions.Omnichannel;
+using Nx.Application.Identity;
+using Nx.Contracts.Chat.C2S;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity.C2S;
+using Nx.Contracts.Omnichannel.C2S;
+using Nx.Host.Configuration;
+using Nx.Server.TestDoubles;
+using Nx.Socket.Session;
+using Xunit;
+
+namespace Nx.Host.Tests;
+
+/// <summary>
+/// Proves the dispatcher runs <c>IPacketValidatable.Validate</c> for client-to-server bounds before the handler and the service layer.
+/// </summary>
+[Collection("NxHostWebSocket")]
+public sealed class C2SBoundsWebSocketIntegrationTests : IAsyncLifetime
+{
+    private const string OrganizationSlug = "bounds-org";
+    private const string OwnerEmail = "owner@bounds.vn";
+    private const string OwnerPassword = "Owner-Password-123!";
+
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero));
+    private readonly InMemoryIdentityStore _store = new();
+    private readonly IChatRoomService _chat = Substitute.For<IChatRoomService>();
+    private readonly IOmnichannelService _omnichannel = Substitute.For<IOmnichannelService>();
+    private readonly ConnectionAuthThrottle _authThrottle = new();
+    private string _tempDir = string.Empty;
+    private HostRuntime? _runtime;
+    private Uri _wsUri = new("ws://127.0.0.1:57371/ws/");
+    private string _serverPublicKeyHex = string.Empty;
+
+    public async Task InitializeAsync()
+    {
+        _tempDir = Path.Combine(Path.GetTempPath(), "nx-host-c2sbounds-" + Guid.NewGuid().ToString("N"));
+        _ = Directory.CreateDirectory(_tempDir);
+        ushort port = AllocateFreeTcpPort();
+        _wsUri = new Uri($"ws://127.0.0.1:{port}/ws/");
+
+        _ = this._chat.AddRoomMembersAsync(default!, default, default!, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
+        _ = this._omnichannel.SetAssigneesAsync(default!, default, default!, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
+
+        TestPbkdf2Config.EnsureFastIterations();
+        _ = await new ServerBootstrapService(_store, _store, _store, _store, _time).BootstrapAsync(new BootstrapOrganizationCommand
+        {
+            OrganizationSlug = OrganizationSlug,
+            OrganizationName = "Bounds Org",
+            OwnerEmail = OwnerEmail,
+            OwnerDisplayName = "Bounds Owner",
+            OwnerPassword = OwnerPassword,
+        }).ConfigureAwait(false);
+
+        HostOptions options = new()
+        {
+            EnvironmentName = "Development",
+            WebSocketHost = "127.0.0.1",
+            WebSocketPort = port,
+            WebSocketPath = "/ws/",
+            CertificatePath = Path.Combine(_tempDir, "host.cert"),
+            MaxConnections = 128,
+        };
+
+        _runtime = Startup.BuildHost(
+            options,
+            NullLogger.Instance,
+            realtime =>
+            {
+                OrganizationRbacService rbac = new(_store, _store, new MemberPermissionResolver(_store, _store, _store, realtime, _time), realtime, _time);
+                IdentitySessionService service = new(
+                    _store,
+                    _store,
+                    _store,
+                    new MemberAccountService(_store, _store, _store, _store, realtime, _time),
+                    _authThrottle,
+                    rbac,
+                    realtime,
+                    _time,
+                    NullLogger<IdentitySessionService>.Instance);
+                return (service, rbac, _authThrottle.ClearConnection);
+            },
+            chatFactory: _ => this._chat,
+            omnichannelFactory: _ => this._omnichannel);
+
+        await _runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
+        _serverPublicKeyHex = Startup.GetServerPublicKeyHex();
+    }
+
+    public async Task DisposeAsync()
+    {
+        if (_runtime is not null)
+        {
+            await _runtime.Application.DeactivateAsync(CancellationToken.None).ConfigureAwait(false);
+            await _runtime.DisposeAsync().ConfigureAwait(false);
+        }
+
+        if (!string.IsNullOrEmpty(_tempDir) && Directory.Exists(_tempDir))
+        {
+            try
+            {
+                Directory.Delete(_tempDir, recursive: true);
+            }
+            catch (IOException)
+            {
+                // Ignore temp cleanup races on Windows.
+            }
+        }
+    }
+
+    [Fact]
+    public async Task AddRoomMembers_201Ids_IsRejectedBeforeHandler_ServiceNeverCalled_ConnectionStillUsable()
+    {
+        SocketSession owner = this.CreateClient();
+        try
+        {
+            await SignInAsync(owner).ConfigureAwait(true);
+            Guid roomId = Guid.NewGuid();
+
+            Guid[] atMax = NewIds(AddRoomMembers.MaxMemberIds);
+            Assert.Equal(OpStatus.Ok, await owner.AddRoomMembersAsync(roomId, atMax).ConfigureAwait(true));
+            _ = await this._chat.ReceivedWithAnyArgs(1).AddRoomMembersAsync(default!, default, default!, default).ConfigureAwait(true);
+
+            using CancellationTokenSource cts = new(TimeSpan.FromSeconds(3));
+            Exception? failure = await Record.ExceptionAsync(() => owner.AddRoomMembersAsync(roomId, NewIds(AddRoomMembers.MaxMemberIds + 1), cts.Token)).ConfigureAwait(true);
+
+            Assert.NotNull(failure);
+            _ = await this._chat.ReceivedWithAnyArgs(1).AddRoomMembersAsync(default!, default, default!, default).ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Ok, await owner.AddRoomMembersAsync(roomId, NewIds(3)).ConfigureAwait(true));
+            _ = await this._chat.ReceivedWithAnyArgs(2).AddRoomMembersAsync(default!, default, default!, default).ConfigureAwait(true);
+        }
+        finally
+        {
+            await owner.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task SendMessage_BodyOver8192Utf8Bytes_IsRejectedBeforeHandler()
+    {
+        SocketSession owner = this.CreateClient();
+        try
+        {
+            await SignInAsync(owner).ConfigureAwait(true);
+
+            using CancellationTokenSource cts = new(TimeSpan.FromSeconds(3));
+            Exception? failure = await Record.ExceptionAsync(
+                () => owner.SendMessageAsync(Guid.NewGuid(), Guid.CreateVersion7(), new string('a', SendMessage.MaxBodyUtf8Bytes + 1), ct: cts.Token)).ConfigureAwait(true);
+
+            Assert.NotNull(failure);
+            _ = await this._chat.DidNotReceiveWithAnyArgs().SendMessageAsync(default!, default!, default).ConfigureAwait(true);
+        }
+        finally
+        {
+            await owner.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task SignInWithPassword_PasswordOver256_IsRejected_WithoutReply_AndAuthThrottleUntouched()
+    {
+        SocketSession client = this.CreateClient();
+        try
+        {
+            Assert.True((await client.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
+
+            using CancellationTokenSource cts = new(TimeSpan.FromSeconds(3));
+            Exception? failure = await Record.ExceptionAsync(
+                () => client.SignInWithPasswordAsync(OrganizationSlug, OwnerEmail, new string('p', SignInWithPassword.MaxPassword + 1), Guid.NewGuid(), "Desktop", cts.Token)).ConfigureAwait(true);
+
+            Assert.NotNull(failure);
+            Assert.Equal(0, _authThrottle.TrackedAccountCount);
+
+            Nx.Socket.Identity.SignInWithPasswordOutcome signIn = await client
+                .SignInWithPasswordAsync(OrganizationSlug, OwnerEmail, OwnerPassword, Guid.NewGuid(), "Desktop")
+                .ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, signIn.Status);
+        }
+        finally
+        {
+            await client.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
+    public async Task SetConversationAssignees_20Ids_PassesValidator()
+    {
+        SocketSession owner = this.CreateClient();
+        try
+        {
+            await SignInAsync(owner).ConfigureAwait(true);
+
+            OpStatus status = await owner.SetConversationAssigneesAsync(Guid.NewGuid(), NewIds(SetConversationAssignees.MaxAssigneeMemberIds)).ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Ok, status);
+            _ = await this._omnichannel.ReceivedWithAnyArgs(1).SetAssigneesAsync(default!, default, default!, default).ConfigureAwait(true);
+        }
+        finally
+        {
+            await owner.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
+    private static Guid[] NewIds(int count)
+    {
+        Guid[] ids = new Guid[count];
+        for (int i = 0; i < ids.Length; i++)
+        {
+            ids[i] = Guid.NewGuid();
+        }
+
+        return ids;
+    }
+
+    private static async Task SignInAsync(SocketSession session)
+    {
+        Assert.True((await session.ConnectAndNegotiateAsync().ConfigureAwait(false)).IsOk);
+        Nx.Socket.Identity.SignInWithPasswordOutcome signIn = await session
+            .SignInWithPasswordAsync(OrganizationSlug, OwnerEmail, OwnerPassword, Guid.NewGuid(), "Desktop")
+            .ConfigureAwait(false);
+        Assert.Equal(OpStatus.Ok, signIn.Status);
+    }
+
+    private SocketSession CreateClient()
+        => new(new SocketSessionOptions
+        {
+            WebSocketUri = _wsUri,
+            ServerPublicKeyHex = _serverPublicKeyHex,
+            Platform = ClientPlatform.Windows,
+            Build = "test-c2sbounds",
+        });
+
+    private static ushort AllocateFreeTcpPort()
+    {
+        using TcpListener listener = new(IPAddress.Loopback, 0);
+        listener.Start();
+        ushort port = (ushort)((IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+        return port;
+    }
+}

@@ -3,6 +3,7 @@
 
 using System;
 using Nalix.Abstractions.Serialization;
+using Nx.Contracts.Common;
 
 namespace Nx.Contracts.Omnichannel;
 
@@ -13,6 +14,9 @@ namespace Nx.Contracts.Omnichannel;
 [SerializePackable(SerializeLayout.Explicit)]
 public sealed partial class QuickReplyTopicWire
 {
+    /// <summary>Wire-level bound for <see cref="Name"/>; must equal <c>QuickReplyService.TopicNameMaxLength</c> plus <c>WireBounds.TextSlack</c> (the service trims before checking).</summary>
+    public const int MaxName = 40 + WireBounds.TextSlack;
+
     /// <summary>Factory method required by Nalix <c>LiteSerializer.Fill</c>.</summary>
     public static QuickReplyTopicWire Create() => new();
 
@@ -31,4 +35,16 @@ public sealed partial class QuickReplyTopicWire
     /// <summary>Display order.</summary>
     [SerializeOrder(3)]
     public int SortOrder { get; set; }
+
+    /// <summary>Returns <see langword="true"/> when every bounded member is within its wire bound.</summary>
+    /// <returns>Whether this instance is within bounds.</returns>
+    public bool IsWithinBounds()
+    {
+        if (!WireBounds.Within(this.Name, MaxName))
+        {
+            return false;
+        }
+
+        return true;
+    }
 }

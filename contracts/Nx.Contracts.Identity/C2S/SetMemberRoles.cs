@@ -2,9 +2,11 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
+using Nx.Contracts.Common;
 
 namespace Nx.Contracts.Identity.C2S;
 
@@ -14,8 +16,11 @@ namespace Nx.Contracts.Identity.C2S;
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class SetMemberRoles : PacketBase<SetMemberRoles>, IPacketStaticOpcode
+public sealed partial class SetMemberRoles : PacketBase<SetMemberRoles>, IPacketStaticOpcode, IPacketValidatable
 {
+    /// <summary>Wire-level bound for <see cref="RoleGrants"/>; must equal <c>RoleAuthorizationPolicy.MaxRolesPerMember</c>.</summary>
+    public const int MaxRoleGrants = 16;
+
     /// <inheritdoc />
     public static ushort StaticOpCode => IdentityOpCode.SetMemberRoles;
 
@@ -26,4 +31,27 @@ public sealed partial class SetMemberRoles : PacketBase<SetMemberRoles>, IPacket
     /// <summary>Role grants that replace the member's current roles.</summary>
     [SerializeOrder(1)]
     public RoleGrantWire[] RoleGrants { get; set; } = [];
+
+    /// <inheritdoc />
+    public bool Validate([NotNullWhen(false)] out string? failureReason)
+    {
+        if (!WireBounds.Within(this.RoleGrants, MaxRoleGrants))
+        {
+            failureReason = "RoleGrants exceeds the wire bound.";
+            return false;
+        }
+
+        for (int i = 0; i < this.RoleGrants.Length; i++)
+        {
+            RoleGrantWire? item = this.RoleGrants[i];
+            if (item is null || !item.IsWithinBounds())
+            {
+                failureReason = "RoleGrants contains an entry that exceeds the wire bound.";
+                return false;
+            }
+        }
+
+        failureReason = null;
+        return true;
+    }
 }

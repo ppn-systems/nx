@@ -2,9 +2,11 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
+using Nx.Contracts.Common;
 
 namespace Nx.Contracts.Identity.C2S;
 
@@ -14,8 +16,11 @@ namespace Nx.Contracts.Identity.C2S;
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class CreateDataSubjectRequest : PacketBase<CreateDataSubjectRequest>, IPacketStaticOpcode
+public sealed partial class CreateDataSubjectRequest : PacketBase<CreateDataSubjectRequest>, IPacketStaticOpcode, IPacketValidatable
 {
+    /// <summary>Wire-level bound for <see cref="Confirmation"/>; must equal <c>IdentityValidationPolicy.MaxEmailLength</c> (the typed confirmation equals the subject email or display name) plus <c>WireBounds.TextSlack</c> (the service trims before checking).</summary>
+    public const int MaxConfirmation = 254 + WireBounds.TextSlack;
+
     /// <inheritdoc />
     public static ushort StaticOpCode => IdentityOpCode.CreateDataSubjectRequest;
 
@@ -34,4 +39,17 @@ public sealed partial class CreateDataSubjectRequest : PacketBase<CreateDataSubj
     /// <summary>Typed confirmation for erasure kinds (empty for export); never stored or logged.</summary>
     [SerializeOrder(3)]
     public string Confirmation { get; set; } = string.Empty;
+
+    /// <inheritdoc />
+    public bool Validate([NotNullWhen(false)] out string? failureReason)
+    {
+        if (!WireBounds.Within(this.Confirmation, MaxConfirmation))
+        {
+            failureReason = "Confirmation exceeds the wire bound.";
+            return false;
+        }
+
+        failureReason = null;
+        return true;
+    }
 }

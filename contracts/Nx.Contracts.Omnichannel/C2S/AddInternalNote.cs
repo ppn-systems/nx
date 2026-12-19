@@ -2,9 +2,11 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
+using Nx.Contracts.Common;
 
 namespace Nx.Contracts.Omnichannel.C2S;
 
@@ -14,8 +16,11 @@ namespace Nx.Contracts.Omnichannel.C2S;
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class AddInternalNote : PacketBase<AddInternalNote>, IPacketStaticOpcode
+public sealed partial class AddInternalNote : PacketBase<AddInternalNote>, IPacketStaticOpcode, IPacketValidatable
 {
+    /// <summary>Wire-level bound for <see cref="Body"/>; must equal <c>OutboundMessageService.MaxBodyLength</c> plus <c>WireBounds.TextSlack</c> (the service trims before checking).</summary>
+    public const int MaxBody = 4000 + WireBounds.TextSlack;
+
     /// <inheritdoc />
     public static ushort StaticOpCode => OmnichannelOpCode.AddInternalNote;
 
@@ -30,4 +35,17 @@ public sealed partial class AddInternalNote : PacketBase<AddInternalNote>, IPack
     /// <summary>Note text.</summary>
     [SerializeOrder(2)]
     public string Body { get; set; } = string.Empty;
+
+    /// <inheritdoc />
+    public bool Validate([NotNullWhen(false)] out string? failureReason)
+    {
+        if (!WireBounds.Within(this.Body, MaxBody))
+        {
+            failureReason = "Body exceeds the wire bound.";
+            return false;
+        }
+
+        failureReason = null;
+        return true;
+    }
 }

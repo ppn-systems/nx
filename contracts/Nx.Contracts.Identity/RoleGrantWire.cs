@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using Nalix.Abstractions.Serialization;
+using Nx.Contracts.Common;
 
 namespace Nx.Contracts.Identity;
 
@@ -12,6 +13,9 @@ namespace Nx.Contracts.Identity;
 [SerializePackable(SerializeLayout.Explicit)]
 public sealed partial class RoleGrantWire
 {
+    /// <summary>Wire-level bound for <see cref="Slug"/>; must equal <c>IdentityValidationPolicy.MaxSlugLength</c> plus <c>WireBounds.TextSlack</c> (the service trims before checking).</summary>
+    public const int MaxSlug = 48 + WireBounds.TextSlack;
+
     /// <summary>Factory method required by Nalix <c>LiteSerializer.Fill</c>.</summary>
     public static RoleGrantWire Create() => new();
 
@@ -27,4 +31,16 @@ public sealed partial class RoleGrantWire
     /// <summary>UTC Unix-millisecond expiry; <c>0</c> = permanent; must be <c>0</c> or within <c>0..WireTimestamp.MaxUnixMs</c>.</summary>
     [SerializeOrder(1)]
     public long ExpiresAtUnixMs { get; set; }
+
+    /// <summary>Returns <see langword="true"/> when every bounded member is within its wire bound.</summary>
+    /// <returns>Whether this instance is within bounds.</returns>
+    public bool IsWithinBounds()
+    {
+        if (!WireBounds.Within(this.Slug, MaxSlug))
+        {
+            return false;
+        }
+
+        return true;
+    }
 }

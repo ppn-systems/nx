@@ -2,9 +2,11 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
+using Nx.Contracts.Common;
 
 namespace Nx.Contracts.Omnichannel.C2S;
 
@@ -14,8 +16,11 @@ namespace Nx.Contracts.Omnichannel.C2S;
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class UpsertTag : PacketBase<UpsertTag>, IPacketStaticOpcode
+public sealed partial class UpsertTag : PacketBase<UpsertTag>, IPacketStaticOpcode, IPacketValidatable
 {
+    /// <summary>Wire-level bound for <see cref="Name"/>; must equal <c>QuickReplyTemplateRenderer.TagNameMaxLength</c> plus <c>WireBounds.TextSlack</c> (the service trims before checking).</summary>
+    public const int MaxName = 40 + WireBounds.TextSlack;
+
     /// <inheritdoc />
     public static ushort StaticOpCode => OmnichannelOpCode.UpsertTag;
 
@@ -30,4 +35,17 @@ public sealed partial class UpsertTag : PacketBase<UpsertTag>, IPacketStaticOpco
     /// <summary>ARGB color.</summary>
     [SerializeOrder(2)]
     public uint ColorArgb { get; set; }
+
+    /// <inheritdoc />
+    public bool Validate([NotNullWhen(false)] out string? failureReason)
+    {
+        if (!WireBounds.Within(this.Name, MaxName))
+        {
+            failureReason = "Name exceeds the wire bound.";
+            return false;
+        }
+
+        failureReason = null;
+        return true;
+    }
 }
