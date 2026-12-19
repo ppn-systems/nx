@@ -192,7 +192,7 @@ public sealed class MemberTargetValidationCharacterizationTests
     {
         private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 3, 0, 0, TimeSpan.Zero));
         private readonly InMemoryIdentityStore _identity = new();
-        private readonly InMemoryChatStore _chatStore = new();
+        private readonly InMemoryChatStore _chatStore;
         private readonly InMemoryOmnichannelStore _omniStore = new();
         private readonly CountingProxy _counting;
         private RoomId _room;
@@ -202,6 +202,7 @@ public sealed class MemberTargetValidationCharacterizationTests
 
         private Env()
         {
+            _chatStore = new InMemoryChatStore(_time);
             this.Routing = new InMemoryRoutingStore(_omniStore, _time);
             this.Chat = new RecordingRealtimePublisher();
             this.Omni = new RecordingOmnichannelRealtimeNotifier();

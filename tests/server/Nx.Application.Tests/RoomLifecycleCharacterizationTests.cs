@@ -268,11 +268,9 @@ public sealed class RoomLifecycleCharacterizationTests
         private readonly InMemoryIdentityStore _identity = new();
         private int _rooms;
 
-        private Fixture()
-        {
-        }
+        private Fixture() => this.Store = new InMemoryChatStore(_time);
 
-        public InMemoryChatStore Store { get; } = new();
+        public InMemoryChatStore Store { get; }
 
         public RecordingRealtime Realtime { get; } = new();
 

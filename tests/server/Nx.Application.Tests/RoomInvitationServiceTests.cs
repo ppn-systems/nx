@@ -247,7 +247,7 @@ public sealed class RoomInvitationServiceTests
         {
             FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 3, 0, 0, TimeSpan.Zero));
             InMemoryIdentityStore identity = new();
-            InMemoryChatStore chat = new();
+            InMemoryChatStore chat = new(time);
             RecordingRealtimePublisher realtime = new();
 
             await SeedAsync(identity, s_org, s_alice, "alice@a.vn", MemberStatus.Active, time).ConfigureAwait(true);

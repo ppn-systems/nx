@@ -293,7 +293,7 @@ public sealed class MemberStatusBatchTests
 
         private async Task InitializeAsync()
         {
-            InMemoryChatStore chatStore = new();
+            InMemoryChatStore chatStore = new(_time);
             InMemoryOmnichannelStore omniStore = new();
             InMemoryRoutingStore routing = new(omniStore, _time);
             RecordingOmnichannelRealtimeNotifier notifier = new();

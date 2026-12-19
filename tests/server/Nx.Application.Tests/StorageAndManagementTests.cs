@@ -36,7 +36,7 @@ namespace Nx.Application.Tests;
 public sealed class StorageAndManagementTests
 {
     private readonly InMemoryIdentityStore _identityStore = new();
-    private readonly InMemoryChatStore _chatStore = new();
+    private readonly InMemoryChatStore _chatStore;
     private readonly InMemoryStorageObjectStore _storageStore = new();
     private readonly NoOpRealtimePublisher _realtime = new();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 8, 0, 0, TimeSpan.Zero));
@@ -50,6 +50,7 @@ public sealed class StorageAndManagementTests
 
     public StorageAndManagementTests()
     {
+        _chatStore = new InMemoryChatStore(_time);
         this.SeedMember(_orgA, _alice, "Alice", OrganizationRole.Owner);
         this.SeedMember(_orgA, _bob, "Bob", OrganizationRole.Member);
         this.SeedMember(_orgB, _malloryB, "Mallory", OrganizationRole.Owner);
@@ -595,6 +596,46 @@ public sealed class StorageAndManagementTests
                 },
             ]),
         };
+
+    [Fact]
+    public async Task DisappearingMessage_SearchVisibility_FollowsInjectedClockAtExpiryBoundary()
+    {
+        ChatRoomService chat = ChatRoomServiceComposer.Create(_chatStore, _identityStore, _realtime, _time, _storageStore);
+        RequestContext aliceCtx = CreateContext(_orgA, _alice, OrganizationRole.Owner, 101);
+
+        OpenRoomResult created = await chat.CreateChannelAsync(
+            aliceCtx,
+            new CreateChannelCommand { Name = "Ephemeral", Topic = "Expiry", Kind = RoomKind.PublicChannel }).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, created.Status);
+        Assert.Equal(
+            OpStatus.Ok,
+            await chat.UpdateRoomManagementAsync(
+                aliceCtx,
+                created.RoomId,
+                RoomMemberPermissions.SendMessages,
+                highlightAdminMessages: false,
+                allowNewMemberHistory: false,
+                disappearingSeconds: 86400).ConfigureAwait(true));
+        _ = await chat.SendMessageAsync(
+            aliceCtx,
+            new SendMessageCommand { RoomId = created.RoomId, ClientMessageId = Guid.CreateVersion7(), Body = "ephemeral boundary probe" }).ConfigureAwait(true);
+
+        _ = Assert.Single(await SearchAsync().ConfigureAwait(true));
+
+        _time.Advance(TimeSpan.FromSeconds(86400) - TimeSpan.FromMilliseconds(1));
+        _ = Assert.Single(await SearchAsync().ConfigureAwait(true));
+
+        _time.Advance(TimeSpan.FromMilliseconds(2));
+        Assert.Empty(await SearchAsync().ConfigureAwait(true));
+
+        async Task<IReadOnlyList<MessageRecord>> SearchAsync()
+        {
+            (OpStatus status, IReadOnlyList<MessageRecord> hits) = await chat.SearchRoomMessagesAsync(
+                aliceCtx, created.RoomId, "probe", senderMemberId: null, fromUtc: null, toUtc: null, limit: 20).ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, status);
+            return hits;
+        }
+    }
 
     private void SeedMember(OrganizationId orgId, MemberId memberId, string displayName, OrganizationRole role)
     {

@@ -40,8 +40,12 @@ public sealed partial class InMemoryChatStore :
     private readonly TimeProvider _time;
 
     /// <summary>Initializes a new <see cref="InMemoryChatStore"/>.</summary>
-    /// <param name="time">Clock used for message-expiry visibility; defaults to <see cref="TimeProvider.System"/>.</param>
-    public InMemoryChatStore(TimeProvider? time = null) => _time = time ?? TimeProvider.System;
+    /// <param name="time">Pass the same clock the services under test use; expiry visibility is evaluated with it.</param>
+    public InMemoryChatStore(TimeProvider time)
+    {
+        ArgumentNullException.ThrowIfNull(time);
+        _time = time;
+    }
 
     /// <summary>Mirrors the SQL visibility rule: <c>seq &gt; cleared_before_seq</c> and not expired.</summary>
     private static bool IsVisible(MessageRecord m, long clearedBeforeSeq, DateTimeOffset nowUtc) =>

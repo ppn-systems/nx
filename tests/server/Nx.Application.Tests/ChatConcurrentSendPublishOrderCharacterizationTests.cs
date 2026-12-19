@@ -32,11 +32,13 @@ namespace Nx.Application.Tests;
 public sealed class ChatConcurrentSendPublishOrderCharacterizationTests
 {
     private readonly InMemoryIdentityStore _identityStore = new();
-    private readonly InMemoryChatStore _chatStore = new();
+    private readonly InMemoryChatStore _chatStore;
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 17, 12, 0, 0, TimeSpan.Zero));
     private readonly OrganizationId _org = OrganizationId.NewVersion7();
     private readonly MemberId _alice = MemberId.NewVersion7();
     private readonly MemberId _bob = MemberId.NewVersion7();
+
+    public ChatConcurrentSendPublishOrderCharacterizationTests() => _chatStore = new InMemoryChatStore(_time);
 
     [Fact]
     public async Task TwoSenders_SecondCommitContinuationRunsFirst_PublishesSeq6BeforeSeq5()
