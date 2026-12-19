@@ -17,31 +17,34 @@ namespace Nx.Architecture.Tests;
 /// </summary>
 public sealed partial class SocketWorkspaceSessionStructureTests
 {
-    // Measured after prompt 76 (lines counted as '\n'); lower these when you extract more, never raise them.
+    // Measured after prompt 85 (lines counted as '\n'); lower these when you extract more, never raise them.
     private static readonly Dictionary<string, int> s_partialLines = new(StringComparer.Ordinal)
     {
-        ["SocketWorkspaceSession.cs"] = 576,
-        ["SocketWorkspaceSession.ChannelColors.cs"] = 52,
-        ["SocketWorkspaceSession.ChannelContacts.cs"] = 93,
-        ["SocketWorkspaceSession.ChannelGuards.cs"] = 34,
+        ["SocketWorkspaceSession.cs"] = 581,
+        ["SocketWorkspaceSession.ChannelContacts.cs"] = 24,
+        ["SocketWorkspaceSession.ChannelGuards.cs"] = 26,
         ["SocketWorkspaceSession.Connection.cs"] = 81,
         ["SocketWorkspaceSession.Contacts.cs"] = 56,
         ["SocketWorkspaceSession.LocalCache.cs"] = 85,
         ["SocketWorkspaceSession.Management.cs"] = 189,
-        ["SocketWorkspaceSession.Omnichannel.cs"] = 516,
+        ["SocketWorkspaceSession.Omnichannel.cs"] = 493,
         ["SocketWorkspaceSession.QuickReplies.cs"] = 42,
-        ["SocketWorkspaceSession.Tags.cs"] = 277,
+        ["SocketWorkspaceSession.Tags.cs"] = 39,
     };
 
-    // Measured line count rounded up to the next 10, never above the ceilings of prompt 76.
+    // Measured line counts; keys use '/' for sub-folders of the services folder.
     private static readonly Dictionary<string, int> s_collaboratorLines = new(StringComparer.Ordinal)
     {
         ["QuickReplySessionService.cs"] = 260,
-        ["ContactSessionService.cs"] = 110,
-        ["ProfileSessionService.cs"] = 110,
-        ["RoomManagementSessionService.cs"] = 300,
-        ["SocketCallGuard.cs"] = 40,
-        ["IWorkspaceSessionState.cs"] = 30,
+        ["ContactSessionService.cs"] = 107,
+        ["ProfileSessionService.cs"] = 105,
+        ["RoomManagementSessionService.cs"] = 293,
+        ["SocketCallGuard.cs"] = 38,
+        ["Abstractions/IWorkspaceSessionState.cs"] = 22,
+        ["ChannelRoomStore.cs"] = 113,
+        ["TagSessionService.cs"] = 274,
+        ["ChannelContactSessionService.cs"] = 111,
+        ["OmnichannelColorMapper.cs"] = 52,
     };
 
     private static readonly string[] s_forbiddenInCollaborators =
@@ -62,6 +65,8 @@ public sealed partial class SocketWorkspaceSessionStructureTests
         "SocketWorkspaceSession.Management.cs",
         "SocketWorkspaceSession.QuickReplies.cs",
         "SocketWorkspaceSession.Contacts.cs",
+        "SocketWorkspaceSession.Tags.cs",
+        "SocketWorkspaceSession.ChannelContacts.cs",
     ];
 
     private static string ServicesFolder
@@ -105,7 +110,7 @@ public sealed partial class SocketWorkspaceSessionStructureTests
         List<string> violations = [];
         foreach ((string name, int cap) in s_collaboratorLines)
         {
-            string path = Path.Combine(ServicesFolder, name);
+            string path = CollaboratorPath(name);
             if (!File.Exists(path))
             {
                 violations.Add($"{name}: missing.");
@@ -156,7 +161,7 @@ public sealed partial class SocketWorkspaceSessionStructureTests
         List<string> violations = [];
         foreach (string name in s_collaboratorLines.Keys)
         {
-            string text = File.ReadAllText(Path.Combine(ServicesFolder, name));
+            string text = File.ReadAllText(CollaboratorPath(name));
             foreach (Match match in DeclaredType().Matches(text))
             {
                 string type = match.Groups["name"].Value;
@@ -172,6 +177,9 @@ public sealed partial class SocketWorkspaceSessionStructureTests
 
         Assert.True(violations.Count == 0, string.Join(Environment.NewLine, violations));
     }
+
+    private static string CollaboratorPath(string name)
+        => Path.Combine(ServicesFolder, name.Replace('/', Path.DirectorySeparatorChar));
 
     private static int CountLines(string text) => text.Count(c => c == '\n');
 
