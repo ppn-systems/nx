@@ -12,27 +12,11 @@ using Nx.Domain.Omnichannel.Inbox;
 namespace Nx.Abstractions.Persistence.Omnichannel;
 
 /// <summary>
-/// Read and write port for the filtered inbox, the contact profile, and bulk read marking.
-/// Every operation is scoped by <see cref="OrganizationId"/> (fail-closed) and never logs search text or phones.
+/// Read and write port for inbox rows, the contact profile, and bulk read marking.
+/// Every operation is scoped by <see cref="OrganizationId"/> (fail-closed) and never logs phones.
 /// </summary>
 public interface IInboxQueryStore
 {
-    /// <summary>
-    /// Runs a filtered, optionally text-searched inbox query with keyset paging. <paramref name="cursorSortKeyUnixMs"/> of
-    /// <c>0</c> starts at the first page; the key is the latest message time (<c>LastMessageDesc</c>) or the waiting-since
-    /// time (<c>WaitingLongest</c>) truncated to milliseconds. With <paramref name="applyVisibility"/> the inbox
-    /// visibility mode of each channel account is enforced for <paramref name="memberId"/>.
-    /// </summary>
-    Task<InboxPage> QueryAsync(
-        OrganizationId organizationId,
-        MemberId memberId,
-        bool applyVisibility,
-        InboxQuery query,
-        long cursorSortKeyUnixMs,
-        Guid cursorConversationId,
-        int limit,
-        CancellationToken ct = default);
-
     /// <summary>Gets inbox rows  for specific conversations; unknown ids are omitted.</summary>
     Task<IReadOnlyList<ConversationSummary>> GetRowsAsync(
         OrganizationId organizationId,

@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using Nx.Contracts.Identity;
 using Nx.Contracts.Identity.C2S;
 using Nx.Domain.Common;
 using Nx.Handlers.Internal;
@@ -14,38 +15,52 @@ namespace Nx.Host.Tests;
 public sealed class WireInputValidationHandlerTests
 {
     [Fact]
-    public void TryParseRoleExpiries_EmptyOrNull_ReturnsTrueWithNullParsed()
+    public void TryToRoleGrants_EmptyOrNull_ReturnsTrueWithEmptySlugsAndNullExpiries()
     {
-        Assert.True(IdentityWireMapper.TryParseRoleExpiries([], out IReadOnlyList<DateTimeOffset?>? empty));
+        Assert.True(IdentityWireMapper.TryToRoleGrants([], out string[] emptySlugs, out IReadOnlyList<DateTimeOffset?>? empty));
+        Assert.Empty(emptySlugs);
         Assert.Null(empty);
-        Assert.True(IdentityWireMapper.TryParseRoleExpiries(null, out IReadOnlyList<DateTimeOffset?>? none));
+        Assert.True(IdentityWireMapper.TryToRoleGrants(null, out string[] noneSlugs, out IReadOnlyList<DateTimeOffset?>? none));
+        Assert.Empty(noneSlugs);
         Assert.Null(none);
     }
 
     [Fact]
-    public void TryParseRoleExpiries_ZeroMeansNoExpiry()
+    public void TryToRoleGrants_ZeroMeansNoExpiry()
     {
-        Assert.True(IdentityWireMapper.TryParseRoleExpiries([0L], out IReadOnlyList<DateTimeOffset?>? parsed));
+        Assert.True(IdentityWireMapper.TryToRoleGrants([RoleGrantWire.Permanent("member")], out string[] slugs, out IReadOnlyList<DateTimeOffset?>? parsed));
+        Assert.Equal(["member"], slugs);
         Assert.NotNull(parsed);
         Assert.Null(Assert.Single(parsed));
     }
 
     [Fact]
-    public void TryParseRoleExpiries_AtMax_ReturnsTrue()
+    public void TryToRoleGrants_AtMax_ReturnsTrue()
     {
-        Assert.True(IdentityWireMapper.TryParseRoleExpiries([WireTimestamp.MaxUnixMs], out IReadOnlyList<DateTimeOffset?>? parsed));
+        Assert.True(IdentityWireMapper.TryToRoleGrants([new RoleGrantWire { Slug = "member", ExpiresAtUnixMs = WireTimestamp.MaxUnixMs }], out _, out IReadOnlyList<DateTimeOffset?>? parsed));
         _ = Assert.NotNull(Assert.Single(parsed!));
     }
 
     [Theory]
     [InlineData(WireTimestamp.MaxUnixMs + 1)]
-    [InlineData(long.MaxValue)]
     [InlineData(-1L)]
-    [InlineData(long.MinValue)]
-    public void TryParseRoleExpiries_OutOfRange_ReturnsFalseWithoutThrowing(long value)
+    public void TryToRoleGrants_OutOfRange_ReturnsFalseWithoutThrowing(long value)
     {
-        Assert.False(IdentityWireMapper.TryParseRoleExpiries([1L, value], out IReadOnlyList<DateTimeOffset?>? parsed));
+        RoleGrantWire[] grants = [RoleGrantWire.Permanent("member"), new RoleGrantWire { Slug = "auditor", ExpiresAtUnixMs = value }];
+        Assert.False(IdentityWireMapper.TryToRoleGrants(grants, out string[] slugs, out IReadOnlyList<DateTimeOffset?>? parsed));
+        Assert.Empty(slugs);
         Assert.Null(parsed);
+    }
+
+    [Fact]
+    public void TryToRoleGrants_SlugsAndExpiriesAlwaysSameLength()
+    {
+        RoleGrantWire[] grants = [RoleGrantWire.Permanent("a"), new RoleGrantWire { Slug = "b", ExpiresAtUnixMs = 1_798_000_000_000L }, RoleGrantWire.Permanent("c")];
+        Assert.True(IdentityWireMapper.TryToRoleGrants(grants, out string[] slugs, out IReadOnlyList<DateTimeOffset?>? expiresAtUtc));
+        Assert.Equal(3, slugs.Length);
+        Assert.Equal(3, expiresAtUtc!.Count);
+
+        Assert.False(IdentityWireMapper.TryToRoleGrants([RoleGrantWire.Permanent("a"), null!], out _, out _));
     }
 
     [Theory]

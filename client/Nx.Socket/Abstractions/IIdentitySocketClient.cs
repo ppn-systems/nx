@@ -43,14 +43,13 @@ public interface IIdentitySocketClient
         Guid targetDeviceSessionId,
         CancellationToken ct = default);
 
-    /// <summary>Pre-provisions a member inside the caller's organization.</summary>
+    /// <summary>Pre-provisions a member inside the caller's organization (<c>ExpiresAtUnixMs</c> 0 = permanent).</summary>
     Task<(OpStatus Status, Guid MemberId)> ProvisionMemberAsync(
         string email,
         string displayName,
         string initialPassword,
         bool mustChangePassword,
-        string[] roleSlugs,
-        long[]? roleExpiresAtUnixMs = null,
+        RoleGrantWire[] roleGrants,
         CancellationToken ct = default);
 
     /// <summary>Changes the caller's own password.</summary>
@@ -68,8 +67,8 @@ public interface IIdentitySocketClient
     Task<(OpStatus Status, IReadOnlyList<OrganizationMemberSnapshot> Members)> ListOrganizationMembersAsync(
         CancellationToken ct = default);
 
-    /// <summary>Creates or updates a custom RBAC role inside the caller's organization.</summary>
-    Task<(OpStatus Status, Guid RoleId)> UpsertCustomRoleAsync(
+    /// <summary>Creates or updates an organization RBAC role inside the caller's organization.</summary>
+    Task<(OpStatus Status, Guid RoleId)> UpsertOrganizationRoleAsync(
         string slug,
         string displayName,
         short rolePriority,
@@ -78,13 +77,12 @@ public interface IIdentitySocketClient
         CancellationToken ct = default);
 
     /// <summary>Deletes a custom (non-system) RBAC role inside the caller's organization.</summary>
-    Task<OpStatus> DeleteCustomRoleAsync(string slug, CancellationToken ct = default);
+    Task<OpStatus> DeleteOrganizationRoleAsync(string slug, CancellationToken ct = default);
 
-    /// <summary>Replaces the RBAC roles assigned to a member in the caller's organization.</summary>
+    /// <summary>Replaces the RBAC roles assigned to a member in the caller's organization (<c>ExpiresAtUnixMs</c> 0 = permanent).</summary>
     Task<OpStatus> SetMemberRolesAsync(
         Guid targetMemberId,
-        string[] roleSlugs,
-        long[]? roleExpiresAtUnixMs = null,
+        RoleGrantWire[] roleGrants,
         CancellationToken ct = default);
 
     /// <summary>Gets a member's profile inside the caller's organization.</summary>

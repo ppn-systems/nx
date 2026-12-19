@@ -16,9 +16,8 @@ using Nx.Domain.Omnichannel.Routing;
 namespace Nx.Server.TestDoubles;
 
 /// <summary>
-/// In-memory <see cref="IInboxQueryStore"/> over an <see cref="InMemoryOmnichannelStore"/> for service tests. It records the
-/// arguments of the last query and implements the contact and bulk-read behaviour faithfully; SQL filter semantics are covered
-/// by the PostgreSQL integration tests, so <see cref="QueryAsync"/> only orders by the latest message.
+/// In-memory <see cref="IInboxQueryStore"/> over an <see cref="InMemoryOmnichannelStore"/> for service tests. It implements the
+/// contact and bulk-read behaviour faithfully; SQL semantics are covered by the PostgreSQL integration tests.
 /// </summary>
 public sealed class InMemoryInboxQueryStore : IInboxQueryStore
 {
@@ -33,12 +32,6 @@ public sealed class InMemoryInboxQueryStore : IInboxQueryStore
         ArgumentNullException.ThrowIfNull(conversations);
         _conversations = conversations;
     }
-
-    /// <summary>Gets the visibility flag of the last query.</summary>
-    public bool? LastApplyVisibility { get; private set; }
-
-    /// <summary>Gets the domain query of the last query.</summary>
-    public InboxQuery? LastQuery { get; private set; }
 
     /// <summary>Gets how many visibility queries reached evaluation.</summary>
     public int VisibleConversationQueries { get; private set; }
@@ -78,32 +71,6 @@ public sealed class InMemoryInboxQueryStore : IInboxQueryStore
         {
             return _contacts.TryGetValue((organizationId, contactId), out ContactProfile? found) ? found : null;
         }
-    }
-
-    /// <inheritdoc />
-    public async Task<InboxPage> QueryAsync(
-        OrganizationId organizationId,
-        MemberId memberId,
-        bool applyVisibility,
-        InboxQuery query,
-        long cursorSortKeyUnixMs,
-        Guid cursorConversationId,
-        int limit,
-        CancellationToken ct = default)
-    {
-        this.LastQuery = query;
-        this.LastApplyVisibility = applyVisibility;
-        IReadOnlyList<ConversationSummary> summaries = await _conversations
-            .ListConversationsForMemberAsync(organizationId, memberId, limit + 1, applyVisibility, ct)
-            .ConfigureAwait(false);
-        List<ConversationSummary> rows = [.. summaries];
-        bool hasMore = rows.Count > limit;
-        if (hasMore)
-        {
-            rows.RemoveAt(rows.Count - 1);
-        }
-
-        return new InboxPage(rows, hasMore);
     }
 
     /// <inheritdoc />

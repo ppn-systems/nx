@@ -10,15 +10,15 @@ using Nx.Contracts.Common;
 namespace Nx.Contracts.Identity.S2C;
 
 /// <summary>
-/// Reply to <see cref="C2S.UpsertCustomRole"/>.
+/// Reply to <see cref="C2S.UpsertOrganizationRole"/>.
 /// </summary>
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class UpsertCustomRoleReply : PacketBase<UpsertCustomRoleReply>, IPacketStaticOpcode
+public sealed partial class UpsertOrganizationRoleReply : PacketBase<UpsertOrganizationRoleReply>, IPacketStaticOpcode
 {
     /// <inheritdoc />
-    public static ushort StaticOpCode => IdentityOpCode.UpsertCustomRoleReply;
+    public static ushort StaticOpCode => IdentityOpCode.UpsertOrganizationRoleReply;
 
     /// <summary>Operation outcome status.</summary>
     [SerializeOrder(0)]

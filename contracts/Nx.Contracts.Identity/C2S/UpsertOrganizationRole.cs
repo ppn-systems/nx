@@ -8,21 +8,21 @@ using Nalix.Codec.DataFrames;
 namespace Nx.Contracts.Identity.C2S;
 
 /// <summary>
-/// Organization-admin request creating or updating a custom RBAC role inside the caller's organization.
+/// Organization-admin request creating or updating a organization RBAC role inside the caller's organization.
 /// </summary>
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class UpsertCustomRole : PacketBase<UpsertCustomRole>, IPacketStaticOpcode
+public sealed partial class UpsertOrganizationRole : PacketBase<UpsertOrganizationRole>, IPacketStaticOpcode
 {
     /// <inheritdoc />
-    public static ushort StaticOpCode => IdentityOpCode.UpsertCustomRole;
+    public static ushort StaticOpCode => IdentityOpCode.UpsertOrganizationRole;
 
     /// <summary>Canonical lowercase role slug.</summary>
     [SerializeOrder(0)]
     public string Slug { get; set; } = string.Empty;
 
-    /// <summary>Display name of the custom role.</summary>
+    /// <summary>Display name of the organization role.</summary>
     [SerializeOrder(1)]
     public string DisplayName { get; set; } = string.Empty;
 

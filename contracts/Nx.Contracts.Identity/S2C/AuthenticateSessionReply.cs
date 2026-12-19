@@ -1,7 +1,6 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
-using System;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
@@ -32,27 +31,7 @@ public sealed partial class AuthenticateSessionReply : PacketBase<AuthenticateSe
     [SerializeOrder(2)]
     public string RotatedSessionToken { get; set; } = string.Empty;
 
-    /// <summary>Authenticated organization identifier.</summary>
+    /// <summary>Authenticated principal; all fields empty on failure.</summary>
     [SerializeOrder(3)]
-    public Guid OrganizationId { get; set; }
-
-    /// <summary>Authenticated member identifier inside <see cref="OrganizationId"/>.</summary>
-    [SerializeOrder(4)]
-    public Guid MemberId { get; set; }
-
-    /// <summary>Authenticated device session identifier.</summary>
-    [SerializeOrder(5)]
-    public Guid DeviceSessionId { get; set; }
-
-    /// <summary>Member display name.</summary>
-    [SerializeOrder(6)]
-    public string DisplayName { get; set; } = string.Empty;
-
-    /// <summary>Assigned RBAC role slugs for this member (empty on failure).</summary>
-    [SerializeOrder(7)]
-    public string[] RoleSlugs { get; set; } = [];
-
-    /// <summary>Flattened effective RBAC permission nodes for UI gating (empty on failure).</summary>
-    [SerializeOrder(8)]
-    public string[] EffectivePermissions { get; set; } = [];
+    public SessionPrincipalWire Principal { get; set; } = SessionPrincipalWire.Create();
 }

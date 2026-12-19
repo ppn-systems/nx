@@ -73,9 +73,9 @@ public sealed class OutboundMessageService : IOutboundMessageService
     }
 
     /// <inheritdoc />
-    public async Task<AppendMessageResult> SendReplyAsync(
+    public async Task<AppendMessageResult> SendChannelMessageAsync(
         RequestContext context,
-        SendReplyCommand command,
+        SendChannelMessageCommand command,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(command);

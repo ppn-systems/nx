@@ -20,7 +20,7 @@ using Nx.Handlers.Session;
 namespace Nx.Handlers.Omnichannel;
 
 /// <summary>
-/// Handles the filtered inbox, contact profile and bulk mark-read packets (<c>0x4050–0x4056</c>). Handlers with a typed
+/// Handles the contact profile and bulk mark-read packets (<c>0x4052–0x4056</c>). Handlers with a typed
 /// reply carry no <c>[RequirePermission]</c>: a denied attribute would be answered with the common mutation result, so the
 /// service enforces <c>omnichannel.conversation.read</c> and replies with the typed packet carrying <c>Forbidden</c>.
 /// Search text and phone numbers are never logged.
@@ -37,46 +37,6 @@ public sealed class OmnichannelInboxHandlers
         ArgumentNullException.ThrowIfNull(registry);
         _service = service;
         _registry = registry;
-    }
-
-    /// <summary>Opcode <c>0x4050</c>. Filtered, searchable, keyset-paged inbox query.</summary>
-    [PacketOpcode(OmnichannelOpCode.QueryConversations)]
-    [PacketPermission(PermissionLevel.GUEST)]
-    [PacketEncryption(true)]
-    [PacketRateLimit(30, 10)]
-    [PacketTimeout(10_000)]
-    public async ValueTask HandleQueryConversationsAsync(IPacketContext<QueryConversations> context)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-
-        IPacketSender sender = context.Sender;
-        CancellationToken ct = context.CancellationToken;
-        if (!_registry.TryBuildRequestContext(context.Connection, ct, out RequestContext rc))
-        {
-            await PacketReplies.ReplyAsync<QueryConversationsReply, OpStatus>(
-                sender,
-                OpStatus.Unauthorized,
-                static (reply, status) => reply.Status = status,
-                ct).ConfigureAwait(false);
-            return;
-        }
-
-        QueryConversations packet = context.Packet;
-        InboxQueryResult result = await _service
-            .QueryAsync(rc, OmnichannelWireMapper.ToDomain(packet.Query), packet.CursorSortKeyUnixMs, packet.CursorConversationId, packet.Limit, ct)
-            .ConfigureAwait(false);
-        await PacketReplies.ReplyAsync<QueryConversationsReply, InboxQueryResult>(
-            sender,
-            result,
-            static (reply, state) =>
-            {
-                reply.Status = state.Status;
-                reply.Conversations = state.Status == OpStatus.Ok ? OmnichannelWireMapper.ToWire(state.Rows) : [];
-                reply.NextCursorSortKeyUnixMs = state.NextCursorSortKeyUnixMs;
-                reply.NextCursorConversationId = state.NextCursorConversationId;
-                reply.HasMore = state.HasMore;
-            },
-            ct).ConfigureAwait(false);
     }
 
     /// <summary>Opcode <c>0x4052</c>. Reads a contact profile (follows merges).</summary>

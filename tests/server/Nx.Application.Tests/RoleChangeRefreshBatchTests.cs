@@ -82,8 +82,8 @@ public sealed class RoleChangeRefreshBatchTests
     public async Task Delete_Role_ConstantStoreCalls_EmptyForOnlyHolder()
     {
         RoleChangeHarness h = await RoleChangeHarness.CreateAsync(liveHolders: 0, withInheritor: false).ConfigureAwait(true);
-        _ = await h.Rbac.UpsertCustomRoleAsync(h.Owner, new UpsertCustomRoleCommand { Slug = "temp", DisplayName = "Temp", Priority = 30, Permissions = [Permissions.ChatMessagePost] }).ConfigureAwait(true);
-        _ = await h.Rbac.UpsertCustomRoleAsync(h.Owner, new UpsertCustomRoleCommand { Slug = "other", DisplayName = "Other", Priority = 20, Permissions = [Permissions.ChatMentionAll] }).ConfigureAwait(true);
+        _ = await h.Rbac.UpsertOrganizationRoleAsync(h.Owner, new UpsertOrganizationRoleCommand { Slug = "temp", DisplayName = "Temp", Priority = 30, Permissions = [Permissions.ChatMessagePost] }).ConfigureAwait(true);
+        _ = await h.Rbac.UpsertOrganizationRoleAsync(h.Owner, new UpsertOrganizationRoleCommand { Slug = "other", DisplayName = "Other", Priority = 20, Permissions = [Permissions.ChatMentionAll] }).ConfigureAwait(true);
         RoleId temp = await h.RoleIdAsync("temp").ConfigureAwait(true);
         RoleId other = await h.RoleIdAsync("other").ConfigureAwait(true);
 
@@ -100,7 +100,7 @@ public sealed class RoleChangeRefreshBatchTests
         h.Realtime.Pushes.Clear();
         h.Counting.Reset();
 
-        OpStatus status = await h.Rbac.DeleteCustomRoleAsync(h.Owner, "temp").ConfigureAwait(true);
+        OpStatus status = await h.Rbac.DeleteOrganizationRoleAsync(h.Owner, "temp").ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, status);
         Assert.Equal(1, h.Counting.ListAssignmentsBatchCalls);

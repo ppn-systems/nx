@@ -1,7 +1,6 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
-using System;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
@@ -32,35 +31,15 @@ public sealed partial class SignInWithPasswordReply : PacketBase<SignInWithPassw
     [SerializeOrder(2)]
     public string SessionToken { get; set; } = string.Empty;
 
-    /// <summary>Authenticated organization identifier.</summary>
+    /// <summary>Authenticated principal; all fields empty on failure.</summary>
     [SerializeOrder(3)]
-    public Guid OrganizationId { get; set; }
-
-    /// <summary>Authenticated member identifier.</summary>
-    [SerializeOrder(4)]
-    public Guid MemberId { get; set; }
-
-    /// <summary>Created or replaced device session identifier.</summary>
-    [SerializeOrder(5)]
-    public Guid DeviceSessionId { get; set; }
-
-    /// <summary>Member display name.</summary>
-    [SerializeOrder(6)]
-    public string DisplayName { get; set; } = string.Empty;
-
-    /// <summary>Assigned RBAC role slugs for this member.</summary>
-    [SerializeOrder(7)]
-    public string[] RoleSlugs { get; set; } = [];
-
-    /// <summary>Flattened effective RBAC permission nodes for UI gating.</summary>
-    [SerializeOrder(8)]
-    public string[] EffectivePermissions { get; set; } = [];
+    public SessionPrincipalWire Principal { get; set; } = SessionPrincipalWire.Create();
 
     /// <summary>True when the member must change their temporary password.</summary>
-    [SerializeOrder(9)]
+    [SerializeOrder(4)]
     public bool MustChangePassword { get; set; }
 
-    /// <summary>Optional home node WebSocket URL.</summary>
-    [SerializeOrder(10)]
+    /// <summary>Optional home node WebSocket URL (sign-in only; the resume reply never carries it).</summary>
+    [SerializeOrder(5)]
     public string HomeNodeWebSocketUrl { get; set; } = string.Empty;
 }

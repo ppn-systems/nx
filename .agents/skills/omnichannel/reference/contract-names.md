@@ -1,7 +1,7 @@
 # Omnichannel contract names (prompt 24)
 
 One-time pre-release cleanup: the redundant `Omni` prefix was dropped from every contract type, file and
-`OmnichannelOpCode` constant. Opcode numbers are unchanged except the retired `0x4017`, `0x4060` and `0x4061`.
+`OmnichannelOpCode` constant. Opcode numbers are unchanged except the retired `0x4017`, `0x401A`, `0x4050`, `0x4051`, `0x4060` and `0x4061`.
 Namespaces are unchanged (`Nx.Contracts.Omnichannel`, `.C2S`, `.S2C`); folders (`Accounts/`, `Inbox/`,
 `Routing/`, `Tags/`, `QuickReplies/`, `Contacts/`) only group files. Prompt 52 later dropped the `Omni` prefix from the server-internal types as well; `Omnichannel*` names and `omni:` strings were kept, and the persisted `OmniMedia`/`OmniAgent` values were kept.
 
@@ -89,6 +89,15 @@ Namespaces are unchanged (`Nx.Contracts.Omnichannel`, `.C2S`, `.S2C`); folders (
 | `UpsertOmniQuickReplyTopicReply` | `UpsertQuickReplyTopicReply` |  |
 | `UpsertOmniTag` | `UpsertTag` |  |
 | `UpsertOmniTagReply` | `UpsertTagReply` |  |
+| `SendReply` | `SendChannelMessage` | prompt 126; opcode 0x4014 unchanged |
+| `QueryConversations` | — (removed) | prompt 126; opcodes 0x4050/0x4051 retired |
+| `QueryConversationsReply` | — (removed) | prompt 126; opcodes 0x4050/0x4051 retired |
+| `ConversationQueryWire` | — (removed) | prompt 126; opcodes 0x4050/0x4051 retired |
+| `AssigneeFilter` | — (removed) | prompt 126; opcodes 0x4050/0x4051 retired |
+| `PhoneFilter` | — (removed) | prompt 126; opcodes 0x4050/0x4051 retired |
+| `ReplyFilter` | — (removed) | prompt 126; opcodes 0x4050/0x4051 retired |
+| `ConversationSort` | — (removed) | prompt 126; opcodes 0x4050/0x4051 retired |
+| `AgentAvailabilityWire.OpenAssigned` | — (removed) | prompt 126; `Unreplied` is now order 3 |
 
 Domain mirror enums (`ChannelAccountState`, `ChannelKind`, `ConversationState`, `DeliveryState`, `MessageDirection`,
 `ZaloQrLoginProgress`, `RoutingMode`, `OnlinePolicy`, `VisibilityMode`, `OffHoursPolicy`, `AgentAvailability`) were deleted;

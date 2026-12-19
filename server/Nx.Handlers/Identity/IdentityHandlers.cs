@@ -43,6 +43,11 @@ public sealed class IdentityHandlers
     private static readonly SignInWithPasswordOutcome s_signInRejected = new() { Succeeded = false, Failure = IdentityAuthFailure.InvalidRequest };
     private static readonly AuthenticateSessionOutcome s_authenticateRejected = new() { Succeeded = false, Failure = IdentityAuthFailure.InvalidRequest };
 
+    private static readonly AuthenticateSessionOutcome s_authenticateBusy = new() { Succeeded = false, Failure = IdentityAuthFailure.RateLimited };
+
+    // Static because the handler factory may build one instance per dispatch; the setter exists only so tests/server/Nx.Host.Tests can shrink the gate.
+    internal static ResumeAdmissionGate ResumeGate { get; set; } = new(ResumeAdmissionGate.DefaultMaxConcurrent, ResumeAdmissionGate.DefaultQueueWait, TimeProvider.System);
+
     internal IdentityHandlers(
         IIdentitySessionService identityService,
         ConnectionRegistry registry,
@@ -128,12 +133,7 @@ public sealed class IdentityHandlers
             reply.Status = outcome.Succeeded ? OpStatus.Ok : rejectedStatus != OpStatus.Ok ? rejectedStatus : MapFailureToOpStatus(outcome.Failure);
             reply.Failure = outcome.Failure;
             reply.SessionToken = outcome.SessionToken;
-            reply.OrganizationId = outcome.OrganizationId.Value;
-            reply.MemberId = outcome.MemberId.Value;
-            reply.DeviceSessionId = outcome.DeviceSessionId.Value;
-            reply.DisplayName = outcome.DisplayName;
-            reply.RoleSlugs = [.. outcome.Permissions.RoleSlugs];
-            reply.EffectivePermissions = [.. outcome.Permissions.FlattenedPermissions];
+            reply.Principal = IdentityWireMapper.ToPrincipalWire(outcome.OrganizationId.Value, outcome.MemberId.Value, outcome.DeviceSessionId.Value, outcome.DisplayName, outcome.Succeeded ? outcome.Permissions : EffectivePermissionSet.Empty);
             reply.MustChangePassword = outcome.MustChangePassword;
             reply.HomeNodeWebSocketUrl = outcome.HomeWebSocketUrl;
             await sender.ReplyAsync(reply, ct).DisposeOnCompletionAsync(lease).ConfigureAwait(false);
@@ -186,23 +186,39 @@ public sealed class IdentityHandlers
                 }
                 else
                 {
-                    outcome = await _identityService
-                        .AuthenticateSessionAsync(sessionToken, deviceId, ct)
-                        .ConfigureAwait(false);
-
-                    if (outcome.Succeeded)
+                    // Read the static once so a test swap cannot split enter and release.
+                    ResumeAdmissionGate gateOfNode = ResumeGate;
+                    if (!await gateOfNode.TryEnterAsync(ct).ConfigureAwait(false))
                     {
-                        await this.BindAuthenticatedConnectionAsync(
-                            connection,
-                            outcome.OrganizationId,
-                            outcome.MemberId,
-                            outcome.DeviceSessionId,
-                            outcome.DeviceId,
-                            outcome.Role,
-                            outcome.Capabilities,
-                            outcome.Permissions,
-                            outcome.RevocationEpoch,
-                            ct).ConfigureAwait(false);
+                        outcome = s_authenticateBusy;
+                    }
+                    else
+                    {
+                        try
+                        {
+                            outcome = await _identityService
+                                .AuthenticateSessionAsync(sessionToken, deviceId, ct)
+                                .ConfigureAwait(false);
+
+                            if (outcome.Succeeded)
+                            {
+                                await this.BindAuthenticatedConnectionAsync(
+                                    connection,
+                                    outcome.OrganizationId,
+                                    outcome.MemberId,
+                                    outcome.DeviceSessionId,
+                                    outcome.DeviceId,
+                                    outcome.Role,
+                                    outcome.Capabilities,
+                                    outcome.Permissions,
+                                    outcome.RevocationEpoch,
+                                    ct).ConfigureAwait(false);
+                            }
+                        }
+                        finally
+                        {
+                            gateOfNode.Release();
+                        }
                     }
                 }
             }
@@ -219,12 +235,7 @@ public sealed class IdentityHandlers
             reply.Status = outcome.Succeeded ? OpStatus.Ok : rejectedStatus != OpStatus.Ok ? rejectedStatus : MapFailureToOpStatus(outcome.Failure);
             reply.Failure = outcome.Failure;
             reply.RotatedSessionToken = outcome.RotatedSessionToken;
-            reply.OrganizationId = outcome.OrganizationId.Value;
-            reply.MemberId = outcome.MemberId.Value;
-            reply.DeviceSessionId = outcome.DeviceSessionId.Value;
-            reply.DisplayName = outcome.DisplayName;
-            reply.RoleSlugs = outcome.Succeeded ? [.. outcome.Permissions.RoleSlugs] : [];
-            reply.EffectivePermissions = outcome.Succeeded ? [.. outcome.Permissions.FlattenedPermissions] : [];
+            reply.Principal = IdentityWireMapper.ToPrincipalWire(outcome.OrganizationId.Value, outcome.MemberId.Value, outcome.DeviceSessionId.Value, outcome.DisplayName, outcome.Succeeded ? outcome.Permissions : EffectivePermissionSet.Empty);
             await sender.ReplyAsync(reply, ct).DisposeOnCompletionAsync(lease).ConfigureAwait(false);
         }
         catch
@@ -396,7 +407,7 @@ public sealed class IdentityHandlers
 
     private static bool TryBuildProvisionMemberCommand(ProvisionMember packet, out ProvisionMemberCommand command)
     {
-        if (!IdentityWireMapper.TryParseRoleExpiries(packet.RoleExpiresAtUnixMs, out IReadOnlyList<DateTimeOffset?>? expiresAtUtc))
+        if (!IdentityWireMapper.TryToRoleGrants(packet.RoleGrants, out string[] slugs, out IReadOnlyList<DateTimeOffset?>? expiresAtUtc))
         {
             command = null!;
             return false;
@@ -408,7 +419,7 @@ public sealed class IdentityHandlers
             DisplayName = packet.DisplayName,
             InitialPassword = packet.InitialPassword,
             MustChangePassword = packet.MustChangePassword,
-            RoleSlugs = packet.RoleSlugs,
+            RoleSlugs = slugs,
             RoleExpiresAtUtc = expiresAtUtc ?? [],
         };
         return true;

@@ -7,8 +7,8 @@ using Nx.Domain.Identifiers;
 namespace Nx.Abstractions.Identity;
 
 /// <summary>
-/// Result of upserting a custom RBAC role.
+/// Result of upserting an organization RBAC role.
 /// </summary>
-public sealed record UpsertCustomRoleOutcome(
+public sealed record UpsertOrganizationRoleOutcome(
     OpStatus Status,
     RoleId RoleId);

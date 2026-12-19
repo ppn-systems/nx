@@ -34,14 +34,7 @@ public sealed partial class ProvisionMember : PacketBase<ProvisionMember>, IPack
     [SerializeOrder(3)]
     public bool MustChangePassword { get; set; }
 
-    /// <summary>Assigned RBAC role slugs (defaults to <c>member</c> if empty).</summary>
+    /// <summary>Assigned RBAC role grants; empty = the server assigns <c>member</c>.</summary>
     [SerializeOrder(4)]
-    public string[] RoleSlugs { get; set; } = [];
-
-    /// <summary>
-    /// Optional parallel UTC Unix-millisecond expirations for <see cref="RoleSlugs"/>
-    /// (empty = all permanent; otherwise length matches <see cref="RoleSlugs"/> with <c>0</c> = permanent).
-    /// </summary>
-    [SerializeOrder(5)]
-    public long[] RoleExpiresAtUnixMs { get; set; } = [];
+    public RoleGrantWire[] RoleGrants { get; set; } = [];
 }

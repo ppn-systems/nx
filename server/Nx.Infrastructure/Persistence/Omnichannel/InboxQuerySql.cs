@@ -6,9 +6,9 @@ using static Nx.Infrastructure.Persistence.SqlEnumValues;
 namespace Nx.Infrastructure.Persistence.Omnichannel;
 
 /// <summary>
-/// Hand-written PostgreSQL statements for the filtered inbox query and the contact profile. Every statement is a
-/// compile-time constant: user input only ever travels as a parameter (search text is folded and LIKE-escaped by the
-/// database), and every statement is scoped by <c>organization_id</c>.
+/// Hand-written PostgreSQL statements for inbox rows, visibility, the contact profile and bulk read marking. Every
+/// statement is a compile-time constant: user input only ever travels as a parameter, and every statement is scoped by
+/// <c>organization_id</c>.
 /// </summary>
 internal static class InboxQuerySql
 {
@@ -48,87 +48,6 @@ internal static class InboxQuerySql
           ON rs.organization_id = c.organization_id AND rs.channel_account_id = c.channel_account_id
         """;
 
-    // $1 org, $2 caller, $3 apply visibility, $4 accounts, $5 states, $6 assignee mode (0 any, 1 me, 2 unassigned, 3 member),
-    // $7 assignee member, $8 tags, $9 match all tags, $10 unread only, $11 reply (0 any, 1 unreplied, 2 read-not-replied),
-    // $12 phone (0 any, 1 has, 2 none), $13 from, $14 to, $15 raw text. Each criterion is neutral when its parameter is empty.
-    private const string Filters = $"""
-        WHERE c.organization_id = $1
-          AND (NOT $3::boolean
-               OR COALESCE(rs.visibility, {VisibilityModeAll}) = {VisibilityModeAll}
-               OR c.assignee_member_ids @> ARRAY[$2::uuid]
-               OR (COALESCE(rs.visibility, {VisibilityModeAll}) = {VisibilityModeAssignedAndUnassigned} AND cardinality(c.assignee_member_ids) = 0))
-          AND (cardinality($4::uuid[]) = 0 OR c.channel_account_id = ANY($4::uuid[]))
-          AND (cardinality($5::smallint[]) = 0 OR c.state = ANY($5::smallint[]))
-          AND ($6::smallint = {AssigneeFilterAny}
-               OR ($6::smallint = {AssigneeFilterMe} AND c.assignee_member_ids @> ARRAY[$2::uuid])
-               OR ($6::smallint = {AssigneeFilterUnassigned} AND cardinality(c.assignee_member_ids) = 0)
-               OR ($6::smallint = {AssigneeFilterMember} AND c.assignee_member_ids @> ARRAY[$7::uuid]))
-          AND (cardinality($8::uuid[]) = 0
-               OR (NOT $9::boolean AND EXISTS (
-                       SELECT 1 FROM omni_conversation_tag AS qt
-                       WHERE qt.organization_id = c.organization_id AND qt.conversation_id = c.id
-                         AND qt.tag_id = ANY($8::uuid[])))
-               OR ($9::boolean AND (
-                       SELECT count(*) FROM omni_conversation_tag AS qt
-                       WHERE qt.organization_id = c.organization_id AND qt.conversation_id = c.id
-                         AND qt.tag_id = ANY($8::uuid[])) = cardinality($8::uuid[])))
-          AND (NOT $10::boolean OR c.last_seq > COALESCE(r.last_read_seq, 0))
-          AND ($11::smallint = {ReplyFilterAny}
-               OR ($11::smallint = {ReplyFilterUnreplied} AND c.waiting_since IS NOT NULL)
-               OR ($11::smallint = {ReplyFilterReadNotReplied} AND c.waiting_since IS NOT NULL AND COALESCE(r.last_read_seq, 0) >= c.last_seq))
-          AND ($12::smallint = {PhoneFilterAny}
-               OR ($12::smallint = {PhoneFilterHasPhone} AND ct.phone_digits <> '')
-               OR ($12::smallint = {PhoneFilterNoPhone} AND ct.phone_digits = ''))
-          AND ($13::timestamptz IS NULL OR c.last_message_at >= $13::timestamptz)
-          AND ($14::timestamptz IS NULL OR c.last_message_at <= $14::timestamptz)
-          AND (q.folded = ''
-               OR ct.display_name_folded % q.folded
-               OR ct.display_name_folded LIKE '%' || q.pattern || '%'
-               OR (q.digits <> '' AND ct.phone_digits LIKE '%' || q.digits || '%')
-               OR EXISTS (SELECT 1 FROM omni_message AS qm
-                          WHERE qm.organization_id = c.organization_id AND qm.conversation_id = c.id
-                            AND qm.body_folded LIKE '%' || q.pattern || '%'))
-        """;
-
-    // $16 = cursor sort key (Unix ms, 0 = first page), $17 = cursor conversation id, $18 = limit + 1.
-    // The sort key is truncated to milliseconds so the wire cursor is exact; ties break on the conversation id.
-    internal const string QueryByLastMessage = $"""
-        WITH q AS (
-            SELECT nx_unaccent(lower($15::text)) AS folded,
-                   replace(replace(replace(nx_unaccent(lower($15::text)), '\', '\\'), '%', '\%'), '_', '\_') AS pattern,
-                   CASE WHEN length(regexp_replace($15::text, '\D', '', 'g')) >= 4
-                        THEN regexp_replace($15::text, '\D', '', 'g') ELSE '' END AS digits)
-        {RowSelect}
-        CROSS JOIN q
-        {Filters}
-          AND c.last_message_at IS NOT NULL
-          AND ($16::bigint = 0
-               OR c.last_message_at < 'epoch'::timestamptz + $16::bigint::double precision * interval '1 millisecond'
-               OR (c.last_message_at < 'epoch'::timestamptz + ($16::bigint + 1)::double precision * interval '1 millisecond'
-                   AND c.id < $17::uuid))
-        ORDER BY date_trunc('milliseconds', c.last_message_at) DESC, c.id DESC
-        LIMIT $18::int;
-        """;
-
-    internal const string QueryByWaiting = $"""
-        WITH q AS (
-            SELECT nx_unaccent(lower($15::text)) AS folded,
-                   replace(replace(replace(nx_unaccent(lower($15::text)), '\', '\\'), '%', '\%'), '_', '\_') AS pattern,
-                   CASE WHEN length(regexp_replace($15::text, '\D', '', 'g')) >= 4
-                        THEN regexp_replace($15::text, '\D', '', 'g') ELSE '' END AS digits)
-        {RowSelect}
-        CROSS JOIN q
-        {Filters}
-          AND c.waiting_since IS NOT NULL
-          AND ($16::bigint = 0
-               OR c.waiting_since >= 'epoch'::timestamptz + ($16::bigint + 1)::double precision * interval '1 millisecond'
-               OR (c.waiting_since >= 'epoch'::timestamptz + $16::bigint::double precision * interval '1 millisecond'
-                   AND c.waiting_since < 'epoch'::timestamptz + ($16::bigint + 1)::double precision * interval '1 millisecond'
-                   AND c.id > $17::uuid))
-        ORDER BY date_trunc('milliseconds', c.waiting_since), c.id
-        LIMIT $18::int;
-        """;
-
     // $1 org, $2 member (Empty for group events), $3 conversation ids.
     internal const string GetRows = $"""
         {RowSelect}
@@ -136,8 +55,7 @@ internal static class InboxQuerySql
         ORDER BY c.id;
         """;
 
-    // $1 org, $2 member, $3 apply visibility, $4 conversation ids. The visibility predicate is the twin of `Filters`:
-    // a change to one must change the other (the integration parity test enforces it).
+    // $1 org, $2 member, $3 apply visibility, $4 conversation ids.
     internal const string ListVisibleConversationIds = $"""
         SELECT c.id
         FROM omni_conversation AS c
