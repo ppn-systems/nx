@@ -19,9 +19,6 @@ public sealed class InMemoryStoredObjectWriter : IStoredObjectWriter
     /// <summary>Gets or sets whether <see cref="PutAsync"/> succeeds.</summary>
     public bool PutSucceeds { get; set; } = true;
 
-    /// <summary>Gets or sets whether <see cref="PresignDownloadAsync"/> returns a URL.</summary>
-    public bool PresignSucceeds { get; set; } = true;
-
     /// <summary>Gets or sets a hook awaited just before a PUT stores its bytes (used to inject a concurrent event).</summary>
     public Func<Task>? BeforeStore { get; set; }
 
@@ -57,5 +54,5 @@ public sealed class InMemoryStoredObjectWriter : IStoredObjectWriter
 
     /// <inheritdoc />
     public Task<string?> PresignDownloadAsync(OrganizationId organizationId, StorageObjectId objectId, string objectKey, string contentType, long sizeBytes, CancellationToken ct)
-        => Task.FromResult<string?>(this.PresignSucceeds ? "https://objects.test/" + objectKey + "?sig=test" : null);
+        => Task.FromResult<string?>("https://objects.test/" + objectKey + "?sig=test");
 }
