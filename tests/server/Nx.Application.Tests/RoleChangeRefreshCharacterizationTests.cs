@@ -264,6 +264,12 @@ internal sealed class CountingRoleStore(IOrganizationRoleStore inner) : IOrganiz
 
     public int UpdateSummaryCalls { get; private set; }
 
+    public int ListAssignmentsBatchCalls { get; private set; }
+
+    public int UpdateSummariesBatchCalls { get; private set; }
+
+    public bool FailBatchUpdate { get; set; }
+
     public int TotalCalls { get; private set; }
 
     /// <summary>1-based call number of <c>UpdateMemberRoleSummaryAndBumpEpochAsync</c> that throws; <c>0</c> never throws.</summary>
@@ -276,6 +282,9 @@ internal sealed class CountingRoleStore(IOrganizationRoleStore inner) : IOrganiz
         this.ListMembersByRolesCalls = 0;
         this.UpdateSummaryCalls = 0;
         this.TotalCalls = 0;
+        this.ListAssignmentsBatchCalls = 0;
+        this.UpdateSummariesBatchCalls = 0;
+        this.FailBatchUpdate = false;
         this.FailUpdateSummaryOnCall = 0;
     }
 
@@ -297,6 +306,25 @@ internal sealed class CountingRoleStore(IOrganizationRoleStore inner) : IOrganiz
         this.TotalCalls++;
         this.ListMemberRoleAssignmentsCalls++;
         return inner.ListMemberRoleAssignmentsAsync(organizationId, memberId, ct);
+    }
+
+    public Task<IReadOnlyList<(MemberId MemberId, MemberAssignedRole Assignment)>> ListMemberRoleAssignmentsForMembersAsync(OrganizationId organizationId, IReadOnlyList<MemberId> memberIds, CancellationToken ct = default)
+    {
+        this.TotalCalls++;
+        this.ListAssignmentsBatchCalls++;
+        return inner.ListMemberRoleAssignmentsForMembersAsync(organizationId, memberIds, ct);
+    }
+
+    public Task<IReadOnlyList<(MemberId MemberId, int PermissionEpoch)>> UpdateMemberRoleSummariesAndBumpEpochAsync(OrganizationId organizationId, IReadOnlyList<MemberRoleSummaryUpdate> updates, CancellationToken ct = default)
+    {
+        this.TotalCalls++;
+        this.UpdateSummariesBatchCalls++;
+        if (this.FailBatchUpdate)
+        {
+            throw new InvalidOperationException("simulated batch summary update failure");
+        }
+
+        return inner.UpdateMemberRoleSummariesAndBumpEpochAsync(organizationId, updates, ct);
     }
 
     public Task<IReadOnlyList<MemberId>> ListMembersByRolesAsync(OrganizationId organizationId, IReadOnlyList<RoleId> roleIds, DateTimeOffset nowUtc, CancellationToken ct = default)
