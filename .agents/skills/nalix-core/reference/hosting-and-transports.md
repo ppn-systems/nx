@@ -24,7 +24,7 @@ await using NetworkApplication app = NetworkApplication.CreateBuilder()
     .Configure<ConnectionGuardOptions>(o => o.MaxConnections = cfg.MaxConnections)
     .Configure<ConnectionQuotaOptions>(o =>
     {
-        o.MaxConnectionsPerIpAddress = cfg.MaxPerIp;         // default 10 — far too low behind a school NAT
+        o.MaxConnectionsPerIpAddress = cfg.MaxPerIp;         // Nx: NX_MAX_CONNECTIONS_PER_IP, default 600 (Nalix default 10 is far too low behind a school NAT)
         o.MaxConnectionsPerSubnet = cfg.MaxPerSubnet;        // default 50
         o.MaxConnectionsPerWindow = cfg.MaxConnectPerWindow; // default 10 per 5 s; morning login storms
     })
@@ -43,7 +43,7 @@ await using NetworkApplication app = NetworkApplication.CreateBuilder()
     .ConfigureDispatchOptions(o => o
         .WithMiddleware(new PermissionMiddleware())   //                        (-50)
         .WithMiddleware(protocolGate)            // ProtocolGateMiddleware     (10)
-        .WithMiddleware(new RateLimitMiddleware())    //                        (50)
+        .WithMiddleware(new ScopedRateLimitMiddleware(limiter, logger))  //                        (50)
         .WithMiddleware(new TimeoutMiddleware())      //                        (75)
         .WithMiddleware(orgScope)                // OrgScopeMiddleware         (100)
         .WithMiddleware(handlerFault))           // HandlerFaultMiddleware     (110)
@@ -106,7 +106,7 @@ proxies, firewalls, and mobile NATs.
 | :--- | :--- | :--- |
 | `ConnectionGuardOptions.MaxConnections` | 2 000 | Size per node: users × devices × 1.2. |
 | `ConnectionGuardOptions.MaxPacketPerSecond` | 128 | Fine per connection; typing must be client-throttled. |
-| `ConnectionQuotaOptions.MaxConnectionsPerIpAddress` | 10 | Raise for org NAT ranges. |
+| `ConnectionQuotaOptions.MaxConnectionsPerIpAddress` | 10 (Nx sets 600 via `NX_MAX_CONNECTIONS_PER_IP`) | Raise for org NAT ranges. |
 | `TimingWheelOptions.IdleTimeoutMs` | 60 000 | Keep; clients ping every 20 s. |
 | `TimingWheelOptions.HandshakeTimeoutMs` | 15 000 | Keep; mobile cold-start networks are slow. |
 | `SessionStoreOptions.SessionTtl` | 5 min | Keep; longer only adds stale secrets in memory. |
