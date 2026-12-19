@@ -71,7 +71,7 @@ public sealed partial class PrivacyNoticeGateViewModel : ObservableObject
     }
 
     /// <summary>Raised after the member accepted the notice and the server recorded it.</summary>
-    public event Action? Cleared;
+    public event Action<string>? Cleared;
 
     /// <summary>Supplied by the shell; invoked by <see cref="SignOutCommand"/>.</summary>
     public Action? SignOutRequested { get; set; }
@@ -130,13 +130,17 @@ public sealed partial class PrivacyNoticeGateViewModel : ObservableObject
     /// <summary>Localized "Version N" line.</summary>
     public string VersionText => _loc.Format("PrivacyNoticeVersion", this.Version);
 
+    /// <summary>True when <paramref name="scopeKey"/> has a live privacy notice client (otherwise the gate does not apply).</summary>
+    public bool HasClient(string scopeKey) => _clients.Find(scopeKey) is not null;
+
     /// <summary>True when the local record covers the notice version this app build carries.</summary>
     public async Task<bool> IsLocallyAcknowledgedAsync(string scopeKey, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(scopeKey);
         if (_clients.Find(scopeKey) is null)
         {
-            return true;
+            // Fail closed: without a client nothing can confirm an acknowledgement.
+            return false;
         }
 
         PrivacyAckRecord? record = await _store.GetAsync(scopeKey, ct).ConfigureAwait(true);
@@ -154,14 +158,18 @@ public sealed partial class PrivacyNoticeGateViewModel : ObservableObject
             return true;
         }
 
-        _scopeKey = scopeKey;
+        if (!await this.WaitForOwnGateAsync(scopeKey, mayBlockOnTransportFailure, ct).ConfigureAwait(true))
+        {
+            return true;
+        }
+
         PrivacyAckRecord? record = await _store.GetAsync(scopeKey, ct).ConfigureAwait(true);
         bool locallyAcknowledged = record is not null && record.Version >= _noticeVersion;
 
         if (mayBlockOnTransportFailure && !locallyAcknowledged)
         {
             this.ErrorMessage = string.Empty;
-            this.State = PrivacyNoticeGateState.Checking;
+            this.Show(scopeKey, PrivacyNoticeGateState.Checking);
         }
 
         PrivacyNoticeStatus? status;
@@ -178,17 +186,22 @@ public sealed partial class PrivacyNoticeGateViewModel : ObservableObject
             }
         }
 
+        if (!await this.WaitForOwnGateAsync(scopeKey, mayBlockOnTransportFailure, ct).ConfigureAwait(true))
+        {
+            return true;
+        }
+
         if (status is null)
         {
             if (locallyAcknowledged)
             {
-                this.State = PrivacyNoticeGateState.Hidden;
+                this.Hide(scopeKey);
                 return true;
             }
 
             if (mayBlockOnTransportFailure)
             {
-                this.State = PrivacyNoticeGateState.Failed;
+                this.Show(scopeKey, PrivacyNoticeGateState.Failed);
                 return false;
             }
 
@@ -202,22 +215,73 @@ public sealed partial class PrivacyNoticeGateViewModel : ObservableObject
                 await _store.SaveAsync(scopeKey, new PrivacyAckRecord(status.CurrentVersion, _time.GetUtcNow().ToUnixTimeMilliseconds()), ct).ConfigureAwait(true);
             }
 
-            this.State = PrivacyNoticeGateState.Hidden;
+            this.Hide(scopeKey);
             return true;
         }
 
         if (status.CurrentVersion != _noticeVersion)
         {
             // Never show text that does not match the version being acknowledged.
-            this.State = PrivacyNoticeGateState.UpdateRequired;
+            this.Show(scopeKey, PrivacyNoticeGateState.UpdateRequired);
             return false;
         }
 
         this.Version = status.CurrentVersion;
         this.IsAcceptChecked = false;
         this.ErrorMessage = string.Empty;
-        this.State = PrivacyNoticeGateState.Required;
+        this.Show(scopeKey, PrivacyNoticeGateState.Required);
         return false;
+    }
+
+    // The gate shows one scope at a time. A blocking evaluation for another scope waits until the gate is hidden;
+    // a background re-check for another scope is ignored (it runs again on that scope's next Connected event).
+    private async Task<bool> WaitForOwnGateAsync(string scopeKey, bool mayBlockOnTransportFailure, CancellationToken ct)
+    {
+        while (this.State != PrivacyNoticeGateState.Hidden && !string.Equals(_scopeKey, scopeKey, StringComparison.Ordinal))
+        {
+            if (!mayBlockOnTransportFailure)
+            {
+                return false;
+            }
+
+            TaskCompletionSource hidden = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            void OnChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+            {
+                if (e.PropertyName == nameof(this.State) && this.State == PrivacyNoticeGateState.Hidden)
+                {
+                    _ = hidden.TrySetResult();
+                }
+            }
+
+            this.PropertyChanged += OnChanged;
+            try
+            {
+                if (this.State != PrivacyNoticeGateState.Hidden)
+                {
+                    await hidden.Task.WaitAsync(ct).ConfigureAwait(true);
+                }
+            }
+            finally
+            {
+                this.PropertyChanged -= OnChanged;
+            }
+        }
+
+        return true;
+    }
+
+    private void Show(string scopeKey, PrivacyNoticeGateState state)
+    {
+        _scopeKey = scopeKey;
+        this.State = state;
+    }
+
+    private void Hide(string scopeKey)
+    {
+        if (this.State != PrivacyNoticeGateState.Hidden && string.Equals(_scopeKey, scopeKey, StringComparison.Ordinal))
+        {
+            this.State = PrivacyNoticeGateState.Hidden;
+        }
     }
 
     /// <summary>Background re-check for an already attached workspace; never blocks on a transport failure.</summary>
@@ -243,7 +307,8 @@ public sealed partial class PrivacyNoticeGateViewModel : ObservableObject
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "An acknowledgement failure only shows the localized error.")]
     private async Task AcceptAsync()
     {
-        IPrivacyNoticeClient? client = _clients.Find(_scopeKey);
+        string scopeKey = _scopeKey;
+        IPrivacyNoticeClient? client = _clients.Find(scopeKey);
         if (client is null || !this.CanAccept())
         {
             return;
@@ -269,9 +334,9 @@ public sealed partial class PrivacyNoticeGateViewModel : ObservableObject
                 return;
             }
 
-            await _store.SaveAsync(_scopeKey, new PrivacyAckRecord(this.Version, _time.GetUtcNow().ToUnixTimeMilliseconds())).ConfigureAwait(true);
+            await _store.SaveAsync(scopeKey, new PrivacyAckRecord(this.Version, _time.GetUtcNow().ToUnixTimeMilliseconds())).ConfigureAwait(true);
             this.State = PrivacyNoticeGateState.Hidden;
-            this.Cleared?.Invoke();
+            this.Cleared?.Invoke(scopeKey);
         }
         finally
         {
@@ -290,12 +355,13 @@ public sealed partial class PrivacyNoticeGateViewModel : ObservableObject
             return;
         }
 
+        string scopeKey = _scopeKey;
         this.IsBusy = true;
         try
         {
-            if (await this.EvaluateAsync(_scopeKey, mayBlockOnTransportFailure: true).ConfigureAwait(true))
+            if (await this.EvaluateAsync(scopeKey, mayBlockOnTransportFailure: true).ConfigureAwait(true))
             {
-                this.Cleared?.Invoke();
+                this.Cleared?.Invoke(scopeKey);
             }
         }
         finally

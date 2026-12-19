@@ -70,7 +70,7 @@ public sealed class PrivacyNoticeGateViewModelTests
         _client.Status = new PrivacyNoticeStatus(1, 0);
         PrivacyNoticeGateViewModel vm = this.Create();
         int cleared = 0;
-        vm.Cleared += () => cleared++;
+        vm.Cleared += _ => cleared++;
         _ = await vm.EvaluateAsync(Scope, true).ConfigureAwait(true);
         vm.IsAcceptChecked = true;
 
@@ -191,6 +191,39 @@ public sealed class PrivacyNoticeGateViewModelTests
         }
     }
 
+    [Fact]
+    public async Task TwoScopes_RecheckOfB_DoesNotHideOrAnswerPendingGateOfA_AndAcceptWritesOnlyA()
+    {
+        const string scopeB = "fedcba9876543210";
+        FakeClient clientB = new() { Status = new PrivacyNoticeStatus(1, 1) };
+        _client.Status = new PrivacyNoticeStatus(1, 0);
+        PrivacyNoticeGateViewModel vm = new(new LocalizationService(), _store, new MultiSource((Scope, _client), (scopeB, clientB)), _time);
+        _ = await vm.EvaluateAsync(Scope, true).ConfigureAwait(true);
+        Assert.Equal(PrivacyNoticeGateState.Required, vm.State);
+
+        Assert.True(await vm.RecheckAsync(scopeB).ConfigureAwait(true));
+
+        Assert.Equal(PrivacyNoticeGateState.Required, vm.State);
+        Assert.Null(await _store.GetAsync(scopeB).ConfigureAwait(true));
+
+        vm.IsAcceptChecked = true;
+        await vm.AcceptCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        Assert.Equal([1], _client.Acknowledged);
+        Assert.Empty(clientB.Acknowledged);
+        Assert.NotNull(await _store.GetAsync(Scope).ConfigureAwait(true));
+        Assert.Null(await _store.GetAsync(scopeB).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task IsLocallyAcknowledged_NoClient_FailsClosed()
+    {
+        await _store.SaveAsync(Scope, new PrivacyAckRecord(1, 5)).ConfigureAwait(true);
+        PrivacyNoticeGateViewModel vm = new(new LocalizationService(), _store, new Source(null), _time);
+
+        Assert.False(await vm.IsLocallyAcknowledgedAsync(Scope).ConfigureAwait(true));
+    }
+
     private PrivacyNoticeGateViewModel Create(int appVersion = PrivacyNoticeContent.CurrentVersion)
         => new(new LocalizationService(), _store, new Source(_client), _time, appVersion);
 
@@ -230,5 +263,29 @@ public sealed class PrivacyNoticeGateViewModelTests
     internal sealed class Source(IPrivacyNoticeClient? client) : IPrivacyNoticeClientSource
     {
         public IPrivacyNoticeClient? Find(string scopeKey) => client;
+
+        public void Release(IWorkspaceSession session)
+        {
+        }
+    }
+
+    internal sealed class MultiSource(params (string Scope, IPrivacyNoticeClient Client)[] entries) : IPrivacyNoticeClientSource
+    {
+        public IPrivacyNoticeClient? Find(string scopeKey)
+        {
+            foreach ((string scope, IPrivacyNoticeClient client) in entries)
+            {
+                if (scope == scopeKey)
+                {
+                    return client;
+                }
+            }
+
+            return null;
+        }
+
+        public void Release(IWorkspaceSession session)
+        {
+        }
     }
 }

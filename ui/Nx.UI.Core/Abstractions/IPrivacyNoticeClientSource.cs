@@ -8,4 +8,7 @@ public interface IPrivacyNoticeClientSource
 {
     /// <summary>Gets the client for <paramref name="scopeKey"/>, or <see langword="null"/> when the scope has no live session.</summary>
     IPrivacyNoticeClient? Find(string scopeKey);
+
+    /// <summary>Forgets the client registered for <paramref name="session"/>; a newer client of the same scope is kept.</summary>
+    void Release(IWorkspaceSession session);
 }

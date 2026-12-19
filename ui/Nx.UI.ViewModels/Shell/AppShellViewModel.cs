@@ -40,6 +40,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     private readonly Dictionary<string, WorkspaceViewModel> _scopes = new(StringComparer.Ordinal);
     private string _toastTargetScopeKey = string.Empty;
     private Guid _toastTargetRoomId;
+    private readonly IPrivacyNoticeClientSource? _privacyClients;
     private IWorkspaceSession? _pendingGateSession;
     private bool _disposed;
 
@@ -85,6 +86,8 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         _idleLockMonitor = new IdleLockMonitor(_time, idleLockTimeout);
 
         _loc.LocaleChanged += this.OnLocaleChanged;
+
+        _privacyClients = privacyNoticeClients;
 
         // Without a store and a client source the gate is disabled: it always lets the workspace through.
         this.PrivacyNotice = new PrivacyNoticeGateViewModel(
@@ -341,7 +344,9 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
                 return;
             }
 
-            if (await this.PrivacyNotice.IsLocallyAcknowledgedAsync(session.Account.ScopeKey, ct).ConfigureAwait(true))
+            string restoredScope = session.Account.ScopeKey;
+            if (!this.PrivacyNotice.HasClient(restoredScope)
+                || await this.PrivacyNotice.IsLocallyAcknowledgedAsync(restoredScope, ct).ConfigureAwait(true))
             {
                 await this.AttachSessionAsync(session).ConfigureAwait(true);
             }
@@ -363,6 +368,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             if (!attached && session is not null && !_scopes.ContainsKey(session.Account.ScopeKey))
             {
                 await session.DisposeAsync().ConfigureAwait(true);
+                _privacyClients?.Release(session);
             }
         }
     }
@@ -428,7 +434,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
             if (await this.PrivacyNotice.EvaluateAsync(session.Account.ScopeKey, mayBlockOnTransportFailure: true).ConfigureAwait(true))
             {
-                this.OnPrivacyNoticeCleared();
+                this.OnPrivacyNoticeCleared(session.Account.ScopeKey);
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -437,10 +443,10 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         }
     }
 
-    private void OnPrivacyNoticeCleared()
+    private void OnPrivacyNoticeCleared(string scopeKey)
     {
         IWorkspaceSession? pending = _pendingGateSession;
-        if (pending is null)
+        if (pending is null || !string.Equals(pending.Account.ScopeKey, scopeKey, StringComparison.Ordinal))
         {
             return;
         }
@@ -458,6 +464,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             await session.DisposeAsync().ConfigureAwait(true);
+            _privacyClients?.Release(session);
         }
     }
 
@@ -518,6 +525,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         }
 
         await pending.DisposeAsync().ConfigureAwait(true);
+        _privacyClients?.Release(pending);
     }
 
     private sealed class NullPrivacyAckStore : IPrivacyAckStore
@@ -534,6 +542,10 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         public static NullPrivacyNoticeClientSource Instance { get; } = new();
 
         public IPrivacyNoticeClient? Find(string scopeKey) => null;
+
+        public void Release(IWorkspaceSession session)
+        {
+        }
     }
 
     private void OnSessionEnded(string scopeKey, IWorkspaceSession session)
@@ -686,6 +698,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         }
 
         await workspace.DisposeAsync().ConfigureAwait(true);
+        _privacyClients?.Release(session);
 
         if (!wasActive)
         {
@@ -849,6 +862,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         {
             _pendingGateSession = null;
             await held.DisposeAsync().ConfigureAwait(true);
+            _privacyClients?.Release(held);
         }
     }
 

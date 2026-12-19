@@ -26,7 +26,7 @@ namespace Nx.Shell.Services;
 /// </summary>
 public sealed class ServerConnectionGateway : IServerConnectionGateway, ISessionRestoreGateway, IPrivacyNoticeClientSource
 {
-    private readonly ConcurrentDictionary<string, SocketPrivacyNoticeClient> _privacyClients = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, (IWorkspaceSession Session, SocketPrivacyNoticeClient Client)> _privacyClients = new(StringComparer.Ordinal);
     private readonly IKnownHostStore _knownHosts;
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
@@ -202,7 +202,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
                 _time,
                 localStore: localStore,
                 lifecycle: lifecycle);
-            _privacyClients[descriptor.ScopeKey] = new SocketPrivacyNoticeClient(session);
+            _privacyClients[descriptor.ScopeKey] = (workspaceSession, new SocketPrivacyNoticeClient(session));
             session = null;
             localStore = null;
             lifecycle = null;
@@ -282,7 +282,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
                 _time,
                 localStore: localStore,
                 lifecycle: lifecycle);
-            _privacyClients[descriptor.ScopeKey] = new SocketPrivacyNoticeClient(session);
+            _privacyClients[descriptor.ScopeKey] = (workspaceSession, new SocketPrivacyNoticeClient(session));
             SessionLifecycle started = lifecycle;
             session = null;
             localStore = null;
@@ -305,7 +305,19 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
 
     /// <inheritdoc />
     public IPrivacyNoticeClient? Find(string scopeKey)
-        => scopeKey is not null && _privacyClients.TryGetValue(scopeKey, out SocketPrivacyNoticeClient? client) ? client : null;
+        => scopeKey is not null && _privacyClients.TryGetValue(scopeKey, out (IWorkspaceSession Session, SocketPrivacyNoticeClient Client) entry) ? entry.Client : null;
+
+    /// <inheritdoc />
+    public void Release(IWorkspaceSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        string scopeKey = session.Account.ScopeKey;
+        if (_privacyClients.TryGetValue(scopeKey, out (IWorkspaceSession Session, SocketPrivacyNoticeClient Client) entry)
+            && ReferenceEquals(entry.Session, session))
+        {
+            _ = _privacyClients.TryRemove(new KeyValuePair<string, (IWorkspaceSession Session, SocketPrivacyNoticeClient Client)>(scopeKey, entry));
+        }
+    }
 
     private static SocketSession CreateSocket(string webSocketUrl, string serverPublicKeyHex)
         => new(new SocketSessionOptions
