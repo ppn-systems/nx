@@ -21,14 +21,18 @@ namespace Nx.Shell.Platform;
 /// The whole file passes through the optional <c>protect</c> transform (DPAPI on Windows); elsewhere it is an owner-only file.
 /// A missing file reads as an empty vault. A file that exists but cannot be read throws <see cref="SessionVaultUnavailableException"/>
 /// and is never overwritten; a corrupt file is restored from the previous-generation <c>.bak</c> or renamed to <c>.corrupt-&lt;ms&gt;</c>.
+/// A decrypt failure of the primary file is retried a bounded number of times before the file is treated as corrupt.
 /// Nothing is logged and no message contains file contents.
 /// </summary>
 public sealed class FileSessionTokenVault : ISessionTokenVault
 {
     private const int ReadAttempts = 3;
     private const int MaxQuarantined = 3;
+    private const int DecryptAttempts = 3;
     private static readonly TimeSpan s_firstRetryDelay = TimeSpan.FromMilliseconds(25);
     private static readonly TimeSpan s_secondRetryDelay = TimeSpan.FromMilliseconds(100);
+    private static readonly TimeSpan s_firstDecryptRetryDelay = TimeSpan.FromMilliseconds(50);
+    private static readonly TimeSpan s_secondDecryptRetryDelay = TimeSpan.FromMilliseconds(250);
 
     private readonly string _path;
     private readonly Action<TimeSpan> _retryDelay;
@@ -133,7 +137,7 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
     /// </summary>
     private LoadedVault Load()
     {
-        ReadKind kind = this.TryLoadFile(_path, out SessionVaultFile? file);
+        ReadKind kind = this.TryLoadFile(_path, retryDecrypt: true, out SessionVaultFile? file);
         if (kind == ReadKind.Loaded)
         {
             return new LoadedVault(file!, PrimaryIsGood: true);
@@ -145,7 +149,7 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
         }
 
         // Permanent corruption of the primary: the previous generation is the only recovery path.
-        if (this.TryLoadFile(this.BackupPath, out SessionVaultFile? backup) == ReadKind.Loaded)
+        if (this.TryLoadFile(this.BackupPath, retryDecrypt: false, out SessionVaultFile? backup) == ReadKind.Loaded)
         {
             return new LoadedVault(backup!, PrimaryIsGood: false);
         }
@@ -154,13 +158,14 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
         return new LoadedVault(Empty(), PrimaryIsGood: true);
     }
 
-    private ReadKind TryLoadFile(string path, out SessionVaultFile? file)
+    private ReadKind TryLoadFile(string path, bool retryDecrypt, out SessionVaultFile? file)
     {
         file = null;
         byte[]? stored = null;
         byte[]? plain = null;
         try
         {
+            int decryptAttempt = 1;
             for (int attempt = 1; ; attempt++)
             {
                 try
@@ -172,6 +177,14 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
                 catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
                 {
                     return ReadKind.Absent;
+                }
+                catch (CryptographicException) when (retryDecrypt && decryptAttempt < DecryptAttempts)
+                {
+                    // Possibly a momentary DPAPI failure: re-read the file (it may have been replaced) before treating it as corrupt.
+                    Discard(ref stored, ref plain);
+                    _retryDelay(decryptAttempt == 1 ? s_firstDecryptRetryDelay : s_secondDecryptRetryDelay);
+                    decryptAttempt++;
+                    attempt--;
                 }
                 catch (Exception ex) when (ex is CryptographicException or ArgumentException or NotSupportedException)
                 {
@@ -187,6 +200,7 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
                             isPermanent: false);
                     }
 
+                    Discard(ref stored, ref plain);
                     _retryDelay(attempt == 1 ? s_firstRetryDelay : s_secondRetryDelay);
                 }
             }
@@ -221,6 +235,22 @@ public sealed class FileSessionTokenVault : ISessionTokenVault
                 CryptographicOperations.ZeroMemory(stored);
             }
         }
+    }
+
+    private static void Discard(ref byte[]? stored, ref byte[]? plain)
+    {
+        if (plain is not null)
+        {
+            CryptographicOperations.ZeroMemory(plain);
+        }
+
+        if (stored is not null && !ReferenceEquals(stored, plain))
+        {
+            CryptographicOperations.ZeroMemory(stored);
+        }
+
+        stored = null;
+        plain = null;
     }
 
     private void Quarantine()
