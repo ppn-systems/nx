@@ -412,16 +412,16 @@ public sealed class RoomLifecycleService : IConnectionRoomBinder, IRoomLifecycle
             .AddRoomMembersAsync(context.OrganizationId, roomId, validatedIds, nowUtc, ct)
             .ConfigureAwait(false);
 
+        if (!room.AllowNewMemberHistory && _roomPreferenceStore is not null && room.LastSeq > 0 && added.Count > 0)
+        {
+            _ = await _roomPreferenceStore
+                .ClearRoomHistoryForMembersAsync(context.OrganizationId, roomId, added, room.LastSeq, ct)
+                .ConfigureAwait(false);
+        }
+
         for (int i = 0; i < added.Count; i++)
         {
             MemberId addedId = added[i];
-            if (!room.AllowNewMemberHistory && _roomPreferenceStore is not null && room.LastSeq > 0)
-            {
-                _ = await _roomPreferenceStore
-                    .ClearRoomHistoryAsync(context.OrganizationId, roomId, addedId, room.LastSeq, ct)
-                    .ConfigureAwait(false);
-            }
-
             await _realtimeGroups.AddMemberToRoomGroupAsync(context.OrganizationId, addedId, roomId, ct).ConfigureAwait(false);
             await _chatNotifier.PublishRoomListChangedAsync(
                 context.OrganizationId,

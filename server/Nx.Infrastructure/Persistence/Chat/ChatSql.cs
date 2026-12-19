@@ -79,6 +79,16 @@ internal static partial class ChatSql
         RETURNING member_id;
         """;
 
+    internal const string InsertRoomMembersOnConflictDoNothing = """
+        INSERT INTO room_member (organization_id, room_id, member_id, role, joined_at, joined_seq, last_read_seq, mention_count, notify_level)
+        SELECT $1::uuid, $2::uuid, u.member_id, u.role, u.joined_at, u.joined_seq, u.last_read_seq, 0, u.notify_level
+        FROM unnest($3::uuid[], $4::smallint[], $5::timestamptz[], $6::bigint[], $7::bigint[], $8::smallint[])
+             WITH ORDINALITY AS u(member_id, role, joined_at, joined_seq, last_read_seq, notify_level, ord)
+        ORDER BY u.ord
+        ON CONFLICT (organization_id, room_id, member_id) DO NOTHING
+        RETURNING member_id;
+        """;
+
     internal const string LockRoomForMembershipChange = """
         SELECT last_seq, meta_ver
         FROM room
@@ -421,6 +431,12 @@ internal static partial class ChatSql
         SET cleared_before_seq = GREATEST(cleared_before_seq, $4)
         WHERE organization_id = $1 AND room_id = $2 AND member_id = $3
         RETURNING member_id;
+        """;
+
+    internal const string ClearRoomHistoryForMembers = """
+        UPDATE room_member
+        SET cleared_before_seq = GREATEST(cleared_before_seq, $4::bigint)
+        WHERE organization_id = $1::uuid AND room_id = $2::uuid AND member_id = ANY($3::uuid[]);
         """;
 
     internal const string SetMessagePinned = $"""
