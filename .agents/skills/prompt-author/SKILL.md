@@ -18,8 +18,8 @@ Execution prompts are often run unattended by a smaller model (`prompt-orchestra
 2. **Scope one concern, one slice.** Cross-cutting shared files get their own dedicated prompt (or explicit `Depends on` sequencing):
    - Wire contracts & golden manifest: `contracts/Nx.Contracts.*`, `tests/contracts/Nx.Contracts.Tests/wire-manifest.v1.txt`
    - PostgreSQL migrations: `server/Nx.Infrastructure/Migrations/Scripts/*.sql`; the baseline is `0001_baseline.sql`, the next free script is `0002_*.sql`
-   - Host composition roots: `server/Nx.Host/Startup.cs`, `server/Nx.Host/Program.cs`, `app/Nx.Shell/ShellApplication.cs`
-   - Shared localization resources: `ui/Nx.UI.Core/Resources/Strings*.resx`, `ui/Nx.UI.Core/Localization/LocalizationService.Strings.cs`
+   - Host composition roots: `server/Nx.Host/Startup.cs`, `server/Nx.Host/Program.cs`, `app/Nx.Shell/ShellApplication.cs`, `wasm/Nx.Web/Program.cs`
+   - Shared localization resources: `ui/Nx.UI.Core/Resources/Strings*.resx`, `ui/Nx.UI.Core/Localization/LocalizationService.Strings.cs`, `wasm/Nx.Web/Resources/Strings*.resx`
    - Build/package configuration: `Directory.Build.props`, `Directory.Packages.props`, `.editorconfig`, `Nx.sln`, `**/*.slnx`
 3. **Pick number `N`:** Run `git fetch origin master`. Compute `N` = highest `<N>` in `git ls-tree --name-only origin/master docs/execution/` (or `0` if `docs/execution/` does not exist yet on `origin/master`) + 1, and ensure `N` is strictly greater than any number on open remote prompt branches (`git ls-remote origin "refs/heads/*/[0-9]*-*"`). Re-check immediately before committing.
 4. **Write** `docs/execution/<N>-<slug>.md` using [`reference/prompt-template.md`](reference/prompt-template.md). Fill every section; delete none.

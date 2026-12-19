@@ -54,16 +54,16 @@ Sidecar and server share the DB; sidecar never implements chat logic. Sidecar â†
 
 Dev dependencies are `deploy/docker-compose.dev.yml` and are never used for self-host.
 
-Services: `proxy`, `nx-host`, `nx-sidecar`, `nx-connector-zalo`, `nx-connector-messenger`, `nx-fcm` (profile `push`, `deploy/docker-compose.yml:182`), `postgres`, `object-storage` (SeaweedFS, profile `self-host-storage`, optional; or `NX_STORAGE=local`).
+Services (`deploy/docker-compose.yml`): `postgres` (:14), one-shot `postgres-roles-init` (:30) and `migrate-init` (:53), `host` (:106), `sidecar` (:132), `connector-zalo` (:148) and `connector-messenger` (:172) (profile `omnichannel`), `fcm` (:182, profile `push`), `cloudflared` (:204), and optionally `object-storage` (:68) + `object-storage-init` (:86) (SeaweedFS, profile `self-host-storage`; or `NX_STORAGE=local`).
 Rules:
 - Images: Native AOT on minimal base (chiseled/distroless), non-root, read-only root FS,
   `HEALTHCHECK`. Pin versions by digest in the shipped compose file.
 - Volumes: `nx_postgres_data`, `nx_seaweedfs_data`, `nx_host_identity` (server X25519 key, mounted at `/var/lib/nx/identity`,
-  `NX_CERT_PATH=/var/lib/nx/identity/host.cert`), `nx-config`.
+  `NX_CERT_PATH=/var/lib/nx/identity/host.cert`).
 - Secrets via files (`/run/secrets/*`): DB password, S3 keys, Facebook app
   secret, Zalo session material, backup encryption key. Never env vars in plain compose for secrets
   meant to survive `docker inspect` review (TBD: accept env for small installs).
-- Only `proxy` (443) and the Nalix TCP port are published; postgres/object-storage stay on the internal network.
+- No service publishes a host port (`deploy/docker-compose.yml:2`); ingress is the Cloudflare Tunnel (`cloudflared`, `docs/deploy/cloudflare-tunnel.md`); postgres/object-storage stay on the internal network.
   SeaweedFS presigned URLs must use the public hostname (`files-<env>` route, Host header not overridden), not the internal one.
 - First-run wizard (admin client, over Nalix packets): create first org owner binding.
 - Sizing guide TBD (benchmark per 1k concurrent users).

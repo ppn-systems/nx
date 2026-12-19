@@ -89,6 +89,7 @@ app/Nx.Shell               shared Avalonia Application, composition root, Fluent
 app/Nx.Desktop             Windows + macOS head (Native AOT)
 app/Nx.Android / app/Nx.iOS   thin mobile heads: lifetime, push, secure store, deep links
 tests/client/Nx.Socket.Tests  Nx.Socket unit and protocol tests
+tests/client/Nx.Client.Sessions.Tests  Nx.Client.Sessions unit tests
 tests/app/Nx.UI.Tests      xunit 2.9.x + Avalonia.Headless + Avalonia.Skia view and ViewModel tests
 ```
 
