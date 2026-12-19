@@ -51,6 +51,8 @@ public sealed class ContactsAndStrangersTests
                 Assert.Equal("T", vm.Contacts.FriendGroups[0].Letter);
 
                 vm.Contacts.FriendsSearchQuery = "quoc bao";
+                _time.Advance(ContactsViewModel.FriendsSearchDebounce);
+                await vm.Contacts.FriendsSearchSettled.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
                 ContactAlphaGroupViewModel singleGroup = Assert.Single(vm.Contacts.FriendGroups);
                 FriendContactItemViewModel foundFriend = Assert.Single(singleGroup.Items);
                 Assert.Equal("Trần Quốc Bảo", foundFriend.DisplayName);

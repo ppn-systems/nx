@@ -13,7 +13,7 @@ namespace Nx.UI.ViewModels.Workspace;
 /// <summary>
 /// Accepted intra-organization friend row inside the alphabetical Friends list.
 /// </summary>
-public sealed partial class FriendContactItemViewModel : ObservableObject
+public sealed partial class FriendContactItemViewModel : ContactListRowViewModel
 {
     private readonly Func<Guid, Task> _onOpenChat;
     private readonly Func<Guid, Task> _onViewProfile;
