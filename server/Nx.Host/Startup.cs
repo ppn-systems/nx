@@ -4,12 +4,14 @@
 using System;
 using Microsoft.Extensions.Logging;
 using Nalix.Hosting;
+using Nalix.Framework.Injection;
 using Nalix.Hosting.Protocols;
 using Nalix.Network.Connections;
 using Nalix.Network.Options;
 using Nalix.Runtime.Groups;
 using Nalix.Runtime.Handlers;
 using Nalix.Runtime.Middleware.Standard;
+using Nalix.Runtime.Throttling;
 using Nx.Abstractions.Chat;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Omnichannel;
@@ -227,9 +229,14 @@ internal static class Startup
 
         _ = builder.ConfigureDispatchOptions(o =>
         {
+            // Limiters are per host: Nalix would otherwise share one 127.0.0.1 bucket and its 30 s hard lockout across hosts in one process.
+            TokenBucketLimiter bucket = new();
+            InstanceManager.Instance.Register(bucket);
+            PolicyRateLimiter policy = new();
+            InstanceManager.Instance.Register(policy);
             _ = o.WithMiddleware(new PermissionMiddleware())
                  .WithMiddleware(new ProtocolGateMiddleware(registry, logger))
-                 .WithMiddleware(new RateLimitMiddleware())
+                 .WithMiddleware(new RateLimitMiddleware(policy, bucket))
                  .WithMiddleware(new TimeoutMiddleware())
                  .WithMiddleware(new OrganizationScopeMiddleware(registry, logger, rbacService))
                  .WithMiddleware(new HandlerFaultMiddleware(logger))
