@@ -2,6 +2,8 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using Nx.Abstractions.Identity;
@@ -9,11 +11,14 @@ using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.OrganizationUnits;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Identity;
+using Nx.Domain.Identity;
+using Nx.Host.Configuration;
+using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence.OrganizationUnits;
 
 namespace Nx.Host.Composition;
 
-/// <summary>Composes the organization-unit (class, campus, team) store, service and packet handlers.</summary>
+/// <summary>Composes the identity services, organization-unit (class, campus, team) store and service, and the first-organization bootstrap.</summary>
 internal static class IdentityComposition
 {
     /// <summary>Creates the PostgreSQL-backed organization-unit store.</summary>
@@ -33,4 +38,114 @@ internal static class IdentityComposition
     /// <summary>Creates the organization chat privacy settings service.</summary>
     internal static IOrganizationSettingsService CreateOrganizationSettingsService(IOrganizationStore store, TimeProvider time)
         => new OrganizationSettingsService(store, time);
+
+    /// <summary>Creates the sign-in, member account and RBAC services over the identity stores.</summary>
+    /// <param name="stores">The composed stores.</param>
+    /// <param name="authThrottle">The connection authentication throttle.</param>
+    /// <param name="realtime">The realtime publisher.</param>
+    /// <param name="loggerFactory">The logger factory.</param>
+    /// <returns>The identity services.</returns>
+    internal static IdentityServices CreateIdentityServices(
+        PostgresStores stores,
+        ConnectionAuthThrottle authThrottle,
+        IRealtimePublisher realtime,
+        ILoggerFactory loggerFactory)
+    {
+        PostgresIdentityStores identity = stores.Identity;
+        PostgresMemberDirectory store = stores.Members;
+        MemberPermissionResolver permissionResolver = new(identity.Roles, identity.RoleBatch, store, realtime, TimeProvider.System);
+        OrganizationRbacService rbacService = new(
+            identity.Roles,
+            store,
+            permissionResolver,
+            realtime,
+            TimeProvider.System);
+        MemberAccountService memberAccountService = new(
+            store,
+            identity.Credentials,
+            identity.Roles,
+            identity.Sessions,
+            realtime,
+            TimeProvider.System,
+            stores.StorageObjects,
+            stores.Push);
+        IdentitySessionService service = new(
+            identity.Organizations,
+            store,
+            identity.Sessions,
+            authThrottle,
+            permissionResolver,
+            realtime,
+            TimeProvider.System,
+            loggerFactory.CreateLogger<IdentitySessionService>(),
+            stores.Push,
+            identity.AuditWriter);
+        return new IdentityServices
+        {
+            Sessions = service,
+            Members = memberAccountService,
+            Rbac = rbacService,
+            PermissionResolver = permissionResolver,
+            OnConnectionRemoved = authThrottle.ClearConnection,
+        };
+    }
+
+    /// <summary>Creates the member administration service.</summary>
+    internal static MemberAdminService CreateMemberAdminService(PostgresStores stores, IRealtimePublisher realtime)
+    {
+        PostgresIdentityStores identity = stores.Identity;
+        PostgresMemberDirectory store = stores.Members;
+        return new MemberAdminService(
+            store,
+            identity.Administration,
+            identity.Sessions,
+            new MemberPermissionResolver(identity.Roles, identity.RoleBatch, store, realtime, TimeProvider.System),
+            realtime,
+            TimeProvider.System,
+            stores.Push,
+            identity.DataSubjects.State);
+    }
+
+    /// <summary>Creates the data-subject request service.</summary>
+    internal static DataSubjectService CreateDataSubjectService(
+        PostgresStores stores,
+        StorageServices storage,
+        IRealtimePublisher realtime,
+        DataSubjectSettings settings)
+    {
+        PostgresIdentityStores identity = stores.Identity;
+        PostgresMemberDirectory store = stores.Members;
+        return new DataSubjectService(
+            identity.DataSubjects.Requests,
+            identity.DataSubjects.State,
+            store,
+            new MemberPermissionResolver(identity.Roles, identity.RoleBatch, store, realtime, TimeProvider.System),
+            stores.StorageObjects,
+            storage.Writer,
+            identity.AuditWriter,
+            TimeProvider.System,
+            settings);
+    }
+
+    /// <summary>Bootstraps the first organization when all three bootstrap options are set; otherwise does nothing.</summary>
+    internal static async Task BootstrapAsync(HostOptions options, PostgresStores stores, CancellationToken ct)
+    {
+        if (!string.IsNullOrWhiteSpace(options.BootstrapOrganizationSlug)
+            && !string.IsNullOrWhiteSpace(options.BootstrapOwnerEmail)
+            && !string.IsNullOrWhiteSpace(options.BootstrapOwnerPassword))
+        {
+            PostgresIdentityStores identity = stores.Identity;
+            ServerBootstrapService bootstrapper = new(identity.Organizations, stores.Members, identity.Credentials, identity.Roles, TimeProvider.System);
+            _ = await bootstrapper.BootstrapAsync(
+                new BootstrapOrganizationCommand
+                {
+                    OrganizationSlug = options.BootstrapOrganizationSlug,
+                    OrganizationName = options.BootstrapOrganizationName ?? options.BootstrapOrganizationSlug,
+                    OwnerEmail = options.BootstrapOwnerEmail,
+                    OwnerDisplayName = options.BootstrapOwnerDisplayName ?? "Owner",
+                    OwnerPassword = options.BootstrapOwnerPassword,
+                },
+                ct).ConfigureAwait(false);
+        }
+    }
 }
