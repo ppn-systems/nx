@@ -25,24 +25,32 @@ Rules for everything that happens to a message after send, plus per-member state
 
 ## Edit
 
-- Author only; within `edit_window` (org setting; TBD default unlimited). Not allowed on
-  recalled, system, or archived-room messages.
-- Write previous body to `message_revision(reason=edit)`, update body/mentions,
-  `edited_at = now()`. Clients show "edited".
-- New mentions added by an edit notify only the newly added members (never re-notify).
-- Optional optimistic concurrency: `expected_mod_seq`; mismatch → conflict error.
+- Author only, plain-text messages only (no attachment, not system/internal-note, not
+  recalled, room not archived). No edit window in v1.
+- No `message_revision` in v1: the previous body is not kept. The update sets `body`,
+  `edited_at` and `mod_seq` in one transaction, consuming one `room_seq` (lock order: room
+  row, then message row `FOR UPDATE`). A same-body edit is a no-op (no seq, no push).
+- After commit the room timeline push carries `RoomTimelineEventKind.MessageEdited` with a
+  full message snapshot including `ModSeq`; clients ignore a snapshot whose `ModSeq` is lower
+  than the one they hold, and offline clients converge via `SyncRoom(sinceModSeq)`.
+- Mentions are not re-evaluated by an edit in v1. Clients show "(edited)".
 
 ## Recall (unsend, "thu hồi") and moderator removal
 
-- Author recall within `recall_window` (TBD default 24 h). Moderators/owners/org admins
-  may remove any message at any time (`reason=moderator_remove`, audited).
-- Effect: copy body to `message_revision`, set `body = NULL`, `recalled_at/by`, unbind
-  attachments (schedule object deletion per retention TBD), delete reactions and
-  mentions rows, clear pin, decrement nothing historical. Row stays as tombstone so the
-  seq stream and quote-reply references stay intact; clients render "message recalled".
+- Author recall within `ChatDomainPolicy.AuthorRecallWindow` (24 h, a constant in v1).
+  Room moderators/owners and org admins holding `chat.message.delete_any` may remove any
+  message of a non-Direct room at any time; that path writes an audit row
+  (`ChatMessageRemovedByModerator`, ids and `moderator_remove` only, never message text).
+- Effect, in one transaction: `body = NULL`, `recalled_at/by`, clear pin, unbind the
+  attachment and retire its `storage_object` (`status = Recalled`, so downloads are denied;
+  the physical purge is a separate sweep), delete mention rows and pending notifications,
+  decrement mention counters. No `message_revision` in v1: the body is erased, not retained.
+  The row stays as a tombstone so the seq stream and quote-reply references stay intact.
+- The push is `RoomTimelineEventKind.MessageRecalled` with a snapshot whose body and
+  attachment are blank; clients drop local copies and render "message recalled".
 - Recalling a quoted message keeps replies; the quote snippet shows "message recalled".
 - Push notifications already delivered cannot be unsent; since pushes carry no text
-  this leaks nothing. Clients must drop local copies of body/attachments on tombstone.
+  this leaks nothing.
 - "Delete for me" (per-member hide) — TBD v1.
 
 ## Reactions

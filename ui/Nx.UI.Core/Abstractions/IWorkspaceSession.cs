@@ -14,6 +14,7 @@ public interface IWorkspaceSession
       IProfileWorkspaceSession,
       IRoomManagementWorkspaceSession,
       IContactWorkspaceSession,
-      ILocalCacheWorkspaceSession
+      ILocalCacheWorkspaceSession,
+      IChatMessageActionWorkspaceSession
 {
 }

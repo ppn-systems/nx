@@ -282,6 +282,24 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
     /// <summary>Message text body.</summary>
     public string Body { get; }
 
+    /// <summary>True when the signed-in member may edit this message.</summary>
+    public bool CanEditMessage { get; init; }
+
+    /// <summary>True when the signed-in member may recall this message.</summary>
+    public bool CanRecallMessage { get; init; }
+
+    /// <summary>Localized edit menu label.</summary>
+    public string EditActionLabel { get; init; } = string.Empty;
+
+    /// <summary>Localized recall menu label.</summary>
+    public string RecallActionLabel { get; init; } = string.Empty;
+
+    /// <summary>Opens the edit dialog for this message; null when not editable.</summary>
+    public IRelayCommand? EditMessageCommand { get; init; }
+
+    /// <summary>Opens the recall confirmation for this message; null when not recallable.</summary>
+    public IRelayCommand? RecallMessageCommand { get; init; }
+
     /// <summary>Whether the message has been recalled.</summary>
     public bool IsRecalled { get; }
 
