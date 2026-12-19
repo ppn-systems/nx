@@ -1,0 +1,23 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace Nx.Connector.Messenger.Graph;
+
+/// <summary>Result of one Graph Send API call.</summary>
+/// <param name="Delivered">Meta accepted the message and returned a message id.</param>
+/// <param name="MessageId">Graph <c>message_id</c> when delivered, otherwise empty.</param>
+/// <param name="HttpStatus">HTTP status code of the response.</param>
+/// <param name="ErrorCode">Graph error code, or 0 when the body carried none.</param>
+/// <param name="ErrorSubcode">Graph error subcode, or 0.</param>
+internal readonly record struct GraphSendResult(bool Delivered, string MessageId, int HttpStatus, int ErrorCode, int ErrorSubcode);
+
+/// <summary>Sends a text message to a Facebook Page conversation through the Graph Send API.</summary>
+internal interface IMessengerGraphClient
+{
+    /// <summary>Sends <paramref name="text"/> from <paramref name="pageId"/> to the user <paramref name="psid"/>.</summary>
+    Task<GraphSendResult> SendTextAsync(string pageId, string pageAccessToken, string psid, string text, Guid jobId, CancellationToken ct);
+}

@@ -1,0 +1,165 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
+using NSubstitute.ExceptionExtensions;
+using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Connector.Messenger.Graph;
+using Nx.Connector.Messenger.Outbound;
+using Nx.Connector.Messenger.Runtime;
+using Nx.Contracts.Omnichannel;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Omnichannel;
+using Xunit;
+
+namespace Nx.Connector.Messenger.Tests;
+
+public sealed class MessengerConnectorSupervisorTests
+{
+    private static readonly IReadOnlyList<OutboundJobRecord> s_none = [];
+
+    private readonly List<(OrganizationId, Guid)> _registered = [];
+    private readonly OrganizationId _org = OrganizationId.NewVersion7();
+    private readonly IChannelRegistryStore _registry = Substitute.For<IChannelRegistryStore>();
+    private readonly IChannelAccountStore _accounts = Substitute.For<IChannelAccountStore>();
+    private readonly IOutboundJobStore _jobs = Substitute.For<IOutboundJobStore>();
+    private readonly MessengerOutboundDispatcher _dispatcher;
+    private readonly MessengerConnectorSupervisor _supervisor;
+
+    public MessengerConnectorSupervisorTests()
+    {
+        FakeTimeProvider time = new();
+        MessengerOutboundSender sender = new(_jobs, _accounts, Substitute.For<IMessengerGraphClient>(), TestData.Options(), time, NullLogger.Instance);
+        _dispatcher = new MessengerOutboundDispatcher(sender, NullLogger.Instance);
+        _supervisor = new MessengerConnectorSupervisor(
+            _registry,
+            _accounts,
+            Substitute.For<IPostgresNotificationListener>(),
+            sender,
+            _dispatcher,
+            TimeSpan.FromSeconds(30),
+            time,
+            NullLogger.Instance);
+        _ = _jobs.ClaimOutboundJobsAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(s_none);
+    }
+
+    [Fact]
+    public async Task Sweep_SignalsOnlyActiveFacebookAccounts()
+    {
+        Guid active = this.Register(ChannelAccountState.Active);
+        Guid relogin = this.Register(ChannelAccountState.NeedsRelogin);
+        Guid degraded = this.Register(ChannelAccountState.Degraded);
+
+        await _supervisor.SweepAsync(default).ConfigureAwait(true);
+        await _dispatcher.WhenIdleAsync().ConfigureAwait(true);
+
+        _ = _registry.Received(1).ListRegisteredChannelAccountsAsync(ChannelKind.FacebookPage, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).ReclaimStaleOutboundJobsAsync(_org, active, Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+        _ = _jobs.DidNotReceive().ReclaimStaleOutboundJobsAsync(_org, relogin, Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+        _ = _jobs.DidNotReceive().ReclaimStaleOutboundJobsAsync(_org, degraded, Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Sweep_FailsPendingJobsOfNeedsReloginAccounts()
+    {
+        Guid relogin = this.Register(ChannelAccountState.NeedsRelogin);
+        OutboundJobRecord job = TestData.Job(_org, relogin);
+        _ = _jobs.ClaimOutboundJobsAsync(_org, relogin, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([job]);
+
+        await _supervisor.SweepAsync(default).ConfigureAwait(true);
+
+        _ = _jobs.Received(1).FailOutboundJobAsync(_org, job.Id, "account_not_active", null, Arg.Any<CancellationToken>());
+        _ = _jobs.DidNotReceiveWithAnyArgs().ReclaimStaleOutboundJobsAsync(default, default, default, default, default, default);
+    }
+
+    [Fact]
+    public async Task Notification_ForUnmanagedAccount_IsIgnored()
+    {
+        _ = this.Register(ChannelAccountState.Active);
+        await _supervisor.SweepAsync(default).ConfigureAwait(true);
+        await _dispatcher.WhenIdleAsync().ConfigureAwait(true);
+        _jobs.ClearReceivedCalls();
+        Guid stranger = Guid.CreateVersion7();
+
+        await _supervisor.OnNotificationAsync("nx_omni_outbound", $"{_org.Value}:{Guid.CreateVersion7()}:{stranger}", default).ConfigureAwait(true);
+        await _dispatcher.WhenIdleAsync().ConfigureAwait(true);
+
+        _ = _jobs.DidNotReceiveWithAnyArgs().ReclaimStaleOutboundJobsAsync(default, default, default, default, default, default);
+    }
+
+    [Theory]
+    [InlineData("garbage")]
+    [InlineData("a:b")]
+    [InlineData("a:b:c")]
+    public async Task Notification_MalformedPayload_IsIgnored(string payload)
+    {
+        _ = this.Register(ChannelAccountState.Active);
+        await _supervisor.SweepAsync(default).ConfigureAwait(true);
+        await _dispatcher.WhenIdleAsync().ConfigureAwait(true);
+        _jobs.ClearReceivedCalls();
+
+        await _supervisor.OnNotificationAsync("nx_omni_outbound", payload, default).ConfigureAwait(true);
+        await _dispatcher.WhenIdleAsync().ConfigureAwait(true);
+
+        _ = _jobs.DidNotReceiveWithAnyArgs().ReclaimStaleOutboundJobsAsync(default, default, default, default, default, default);
+    }
+
+    [Fact]
+    public async Task Notification_ForManagedAccount_SignalsWithoutAwaitingTheSend()
+    {
+        Guid active = this.Register(ChannelAccountState.Active);
+        TaskCompletionSource entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        int claims = 0;
+        _ = _jobs.ClaimOutboundJobsAsync(_org, active, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            if (Interlocked.Increment(ref claims) == 1)
+            {
+                entered.SetResult();
+                return release.Task.ContinueWith(static _ => s_none, TaskScheduler.Default);
+            }
+
+            return Task.FromResult(s_none);
+        });
+        await _supervisor.SweepAsync(default).ConfigureAwait(true);
+        await entered.Task.ConfigureAwait(true);
+
+        Task handled = _supervisor.OnNotificationAsync("nx_omni_outbound", $"{_org.Value}:{Guid.CreateVersion7()}:{active}", default);
+
+        Assert.True(handled.IsCompletedSuccessfully);
+        release.SetResult();
+        await _dispatcher.WhenIdleAsync().ConfigureAwait(true);
+        Assert.Equal(2, Volatile.Read(ref claims));
+    }
+
+    [Fact]
+    public async Task SweepItemFailure_DoesNotStopTheRestOfTheSweep()
+    {
+        Guid broken = Guid.CreateVersion7();
+        Guid healthy = this.Register(ChannelAccountState.Active);
+        _ = _registry.ListRegisteredChannelAccountsAsync(ChannelKind.FacebookPage, Arg.Any<CancellationToken>())
+            .Returns([(_org, broken), (_org, healthy)]);
+        _ = _accounts.GetChannelAccountAsync(_org, broken, Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("boom"));
+
+        await _supervisor.SweepAsync(default).ConfigureAwait(true);
+        await _dispatcher.WhenIdleAsync().ConfigureAwait(true);
+
+        _ = _jobs.Received(1).ReclaimStaleOutboundJobsAsync(_org, healthy, Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+    }
+
+    private Guid Register(ChannelAccountState state)
+    {
+        Guid id = Guid.CreateVersion7();
+        _registered.Add((_org, id));
+        _ = _registry.ListRegisteredChannelAccountsAsync(ChannelKind.FacebookPage, Arg.Any<CancellationToken>()).Returns([.. _registered]);
+        _ = _accounts.GetChannelAccountAsync(_org, id, Arg.Any<CancellationToken>()).Returns(TestData.Account(_org, id, state));
+        return id;
+    }
+}

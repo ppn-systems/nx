@@ -1,0 +1,111 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
+using NSubstitute.ExceptionExtensions;
+using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Connector.Messenger.Graph;
+using Nx.Connector.Messenger.Outbound;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Omnichannel;
+using Xunit;
+
+namespace Nx.Connector.Messenger.Tests;
+
+public sealed class MessengerOutboundDispatcherTests
+{
+    private static readonly IReadOnlyList<OutboundJobRecord> s_none = [];
+
+    private readonly OrganizationId _org = OrganizationId.NewVersion7();
+    private readonly Guid _account = Guid.CreateVersion7();
+    private readonly IOutboundJobStore _jobs = Substitute.For<IOutboundJobStore>();
+    private readonly MessengerOutboundDispatcher _dispatcher;
+
+    public MessengerOutboundDispatcherTests()
+    {
+        MessengerOutboundSender sender = new(
+            _jobs,
+            Substitute.For<IChannelAccountStore>(),
+            Substitute.For<IMessengerGraphClient>(),
+            TestData.Options(),
+            new FakeTimeProvider(),
+            NullLogger.Instance);
+        _dispatcher = new MessengerOutboundDispatcher(sender, NullLogger.Instance);
+    }
+
+    [Fact]
+    public async Task SignalBurst_CoalescesIntoOneFollowUpPass()
+    {
+        TaskCompletionSource entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        int claims = 0;
+        _ = _jobs.ClaimOutboundJobsAsync(_org, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            if (Interlocked.Increment(ref claims) == 1)
+            {
+                entered.SetResult();
+                return release.Task.ContinueWith(static _ => s_none, TaskScheduler.Default);
+            }
+
+            return Task.FromResult(s_none);
+        });
+
+        _dispatcher.Signal(_org, _account, default);
+        await entered.Task.ConfigureAwait(true);
+        for (int i = 0; i < 5; i++)
+        {
+            _dispatcher.Signal(_org, _account, default);
+        }
+
+        release.SetResult();
+        await _dispatcher.WhenIdleAsync().ConfigureAwait(true);
+
+        Assert.Equal(2, Volatile.Read(ref claims));
+    }
+
+    [Fact]
+    public async Task PassFault_IsSwallowedAndNextSignalStillRuns()
+    {
+        _ = _jobs.ReclaimStaleOutboundJobsAsync(_org, _account, Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new InvalidOperationException("boom"));
+        _ = _jobs.ClaimOutboundJobsAsync(_org, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(s_none);
+
+        _dispatcher.Signal(_org, _account, default);
+        await _dispatcher.WhenIdleAsync().ConfigureAwait(true);
+        _ = _jobs.DidNotReceiveWithAnyArgs().ClaimOutboundJobsAsync(default, default, default, default);
+
+        _ = _jobs.ReclaimStaleOutboundJobsAsync(_org, _account, Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new OutboundReclaimResult(0, 0));
+        _dispatcher.Signal(_org, _account, default);
+        await _dispatcher.WhenIdleAsync().ConfigureAwait(true);
+
+        _ = _jobs.Received(1).ClaimOutboundJobsAsync(_org, _account, Arg.Any<int>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Signal_DoesNotAwaitTheSend()
+    {
+        TaskCompletionSource entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = _jobs.ClaimOutboundJobsAsync(_org, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(callInfo =>
+        {
+            _ = entered.TrySetResult();
+            return release.Task.ContinueWith(static _ => s_none, TaskScheduler.Default);
+        });
+
+        _dispatcher.Signal(_org, _account, default);
+        await entered.Task.ConfigureAwait(true);
+        _dispatcher.Signal(_org, _account, default);
+
+        Task idle = _dispatcher.WhenIdleAsync();
+        Assert.False(idle.IsCompleted);
+        release.SetResult();
+        await idle.ConfigureAwait(true);
+    }
+}
