@@ -13,8 +13,14 @@ internal sealed class ZaloMediaOptions
 {
     public const string BucketVariable = "NX_S3_BUCKET";
 
-    /// <summary>Default and maximum size of one downloaded or sent media object (25 MB).</summary>
+    /// <summary>Default size cap of one downloaded or sent image, voice note, file or avatar (25 MiB).</summary>
     public const long DefaultMaxBytes = 25L * 1024 * 1024;
+
+    /// <summary>Size cap of one downloaded video (50 MiB, equal to <c>StorageDomainPolicy.MaxChatAttachmentBytes</c>).</summary>
+    public const long VideoMaxBytes = 50L * 1024 * 1024;
+
+    /// <summary>Size cap of one outbound PDF (25 MiB; Zalo's own file limit is unknown, so this stays conservative).</summary>
+    public const long OutboundDocumentMaxBytes = 25L * 1024 * 1024;
 
     /// <summary>Default Zalo CDN host suffixes media may be downloaded from.</summary>
     public static readonly string[] DefaultHostSuffixes = ["zadn.vn", "zdn.vn", "zalo.me", "zaloapp.com"];
@@ -35,7 +41,11 @@ internal sealed class ZaloMediaOptions
     /// <summary>Server-side encryption method sent on upload (<c>NX_S3_SSE</c>, for example <c>AES256</c>); <see langword="null"/> for none.</summary>
     public string? ServerSideEncryption { get; init; }
 
+    /// <summary>Cap for image, audio, document and avatar bytes (<c>NX_ZALO_MEDIA_MAX_BYTES</c>); videos use <see cref="VideoMaxBytes"/>.</summary>
     public long MaxBytes { get; init; } = DefaultMaxBytes;
+
+    /// <summary>The single limit handed to the downloader: the largest per-kind cap, which the rehoster then narrows per kind.</summary>
+    public long DownloadCeilingBytes => Math.Max(this.MaxBytes, VideoMaxBytes);
 
     public IReadOnlyList<string> HostSuffixes { get; init; } = DefaultHostSuffixes;
 
@@ -62,6 +72,12 @@ internal sealed class ZaloMediaOptions
             throw new ZaloConfigurationException("NX_ZALO_MEDIA_HOST_SUFFIXES must list at least one host suffix.");
         }
 
+        int maxBytes = ZaloConnectorOptions.ReadInt(lookup, "NX_ZALO_MEDIA_MAX_BYTES", (int)DefaultMaxBytes, 1);
+        if (maxBytes > VideoMaxBytes)
+        {
+            throw new ZaloConfigurationException("NX_ZALO_MEDIA_MAX_BYTES must be at most 52428800.");
+        }
+
         return new ZaloMediaOptions
         {
             Bucket = bucket,
@@ -71,7 +87,7 @@ internal sealed class ZaloMediaOptions
             SecretKey = ZaloConnectorOptions.Require(lookup, "NX_S3_SECRET_KEY"),
             ForcePathStyle = !bool.TryParse(lookup("NX_S3_FORCE_PATH_STYLE"), out bool forcePathStyle) || forcePathStyle,
             ServerSideEncryption = lookup("NX_S3_SSE") is { Length: > 0 } sse ? sse : null,
-            MaxBytes = ZaloConnectorOptions.ReadInt(lookup, "NX_ZALO_MEDIA_MAX_BYTES", (int)DefaultMaxBytes, 1),
+            MaxBytes = maxBytes,
             HostSuffixes = suffixes,
         };
     }

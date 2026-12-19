@@ -5,7 +5,6 @@
 
 using System;
 using System.Net;
-using System.Text;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
@@ -13,47 +12,47 @@ using NSubstitute;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Zalo.Media;
 using Nx.Domain.Identifiers;
+using Nx.Infrastructure.Omnichannel;
 using Nx.Satellites.Http;
 using Nx.Satellites.Media;
 using Xunit;
+using Zalo.Net.Contracts;
 
 namespace Nx.Connector.Zalo.Tests;
 
-/// <summary>Pins that Zalo keeps image-only sniffing (the same wiring as <c>Program.cs</c>), so stored content types do not change.</summary>
+/// <summary>Pins that Zalo wires the full sniffer (the same wiring as <c>Program.cs</c>): the kind rules, not the sniffer, keep avatars image-only.</summary>
 public sealed class ZaloMediaSnifferSelectionTests
 {
     private const string AvatarUrl = "https://photo.zadn.vn/a/avatar";
+    private const string VideoUrl = "https://video.zadn.vn/v/clip";
 
     private readonly OrganizationId _org = OrganizationId.NewVersion7();
     private readonly FakeBlobStore _blobs = new();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
 
-    // Built exactly as Program.cs builds it: MediaSniffer.SniffImageContentType (the helper's handler/resolver replace only the network).
-    private ZaloMediaRehoster Rehoster(byte[] body)
+    // Built exactly as Program.cs builds it: MediaSniffer.SniffContentType (the helper's handler/resolver replace only the network).
+    private ZaloMediaRehoster Rehoster(string url, byte[] body)
     {
-        ScriptedHandler handler = new ScriptedHandler().Route(AvatarUrl, () => MediaBytes.Ok(body));
-        GuardedMediaDownloader downloader = new(["zadn.vn"], 1024 * 1024, TimeSpan.FromSeconds(5), MediaSniffer.SniffImageContentType, handler, (_, _) => Task.FromResult(new[] { IPAddress.Parse("8.8.8.8") }));
+        ScriptedHandler handler = new ScriptedHandler().Route(url, () => MediaBytes.Ok(body));
+        GuardedMediaDownloader downloader = new(["zadn.vn"], ZaloMediaOptions.VideoMaxBytes, TimeSpan.FromSeconds(5), MediaSniffer.SniffContentType, handler, (_, _) => Task.FromResult(new[] { IPAddress.Parse("8.8.8.8") }));
         return new ZaloMediaRehoster(downloader, _blobs, Substitute.For<IMediaObjectStore>(), _time, NullLogger.Instance);
     }
 
     [Fact]
-    public async Task Rehost_Mp4Bytes_AreStoredAsOctetStream()
+    public async Task Rehost_Mp4Body_ForAVideoAttachment_StoresVideoMp4()
     {
-        byte[] mp4 = new byte[32];
-        mp4[3] = 0x18;
-        Encoding.ASCII.GetBytes("ftypisom").CopyTo(mp4, 4);
+        ZaloAttachment attachment = new(VideoUrl, "clip.mp4", "chat.video.msg");
 
-        RehostedMedia? result = await this.Rehoster(mp4).RehostAvatarAsync(_org, AvatarUrl, default).ConfigureAwait(true);
+        ZaloInboundAttachment result = await this.Rehoster(VideoUrl, MediaBytes.Mp4).RehostAttachmentAsync(_org, attachment, default).ConfigureAwait(true);
 
-        Assert.NotNull(result);
-        Assert.Equal("application/octet-stream", result.ContentType);
-        Assert.Equal("application/octet-stream", Assert.Single(_blobs.Objects.Values).ContentType);
+        Assert.Equal("video/mp4", result.ContentType);
+        Assert.Equal("video/mp4", Assert.Single(_blobs.Objects.Values).ContentType);
     }
 
     [Fact]
     public async Task Rehost_PngBytes_AreStoredAsImagePng()
     {
-        RehostedMedia? result = await this.Rehoster(MediaBytes.Png).RehostAvatarAsync(_org, AvatarUrl, default).ConfigureAwait(true);
+        RehostedMedia? result = await this.Rehoster(AvatarUrl, MediaBytes.Png).RehostAvatarAsync(_org, AvatarUrl, default).ConfigureAwait(true);
 
         Assert.NotNull(result);
         Assert.Equal("image/png", result.ContentType);

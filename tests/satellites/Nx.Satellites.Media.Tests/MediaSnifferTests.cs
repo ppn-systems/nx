@@ -65,41 +65,25 @@ public sealed class MediaSnifferTests
     public void Sniff_EmptyBody_IsOctetStream()
         => Assert.Equal("application/octet-stream", MediaSniffer.SniffContentType([]));
 
-    public static TheoryData<byte[], string> ImageSamples => new()
+    public static TheoryData<byte[], string> AdtsAacSamples => new()
     {
-        { Pad(0xFF, 0xD8, 0xFF, 0xE0), "image/jpeg" },
-        { Pad(0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A), "image/png" },
-        { Encoding.ASCII.GetBytes("GIF89a......"), "image/gif" },
-        { Encoding.ASCII.GetBytes("RIFF\0\0\0\0WEBPVP8 "), "image/webp" },
+        { Pad(0xFF, 0xF1, 0x50, 0x80), "audio/aac" },
+        { Pad(0xFF, 0xF9, 0x50, 0x80), "audio/aac" },
     };
 
-    public static TheoryData<byte[]> NonImageSamples => new()
+    public static TheoryData<byte[], string> Mp3FrameSyncSamples => new()
     {
-        { Ftyp("isom") },
-        { Ftyp("qt  ") },
-        { Pad(0x1A, 0x45, 0xDF, 0xA3) },
-        { Encoding.ASCII.GetBytes("ID3\u0004\0\0\0\0\0\0\0\0\0") },
-        { Encoding.ASCII.GetBytes("OggS\0\u0002\0\0\0\0\0\0") },
-        { Encoding.ASCII.GetBytes("RIFF\0\0\0\0WAVEfmt ") },
-        { Encoding.ASCII.GetBytes("%PDF-1.7\n%....") },
-        { Encoding.ASCII.GetBytes("<html><body>hi</body></html>") },
+        { Pad(0xFF, 0xFB, 0x90, 0x00), "audio/mpeg" },
+        { Pad(0xFF, 0xFA, 0x90, 0x00), "audio/mpeg" },
     };
 
     [Theory]
-    [MemberData(nameof(ImageSamples))]
-    public void SniffImage_RecognisesTheFourImageTypes(byte[] bytes, string expected)
-        => Assert.Equal(expected, MediaSniffer.SniffImageContentType(bytes));
+    [MemberData(nameof(AdtsAacSamples))]
+    public void Sniff_AdtsAac(byte[] bytes, string expected)
+        => Assert.Equal(expected, MediaSniffer.SniffContentType(bytes));
 
     [Theory]
-    [MemberData(nameof(NonImageSamples))]
-    public void SniffImage_RecognisesOnlyTheFourImageTypes(byte[] bytes)
-        => Assert.Equal("application/octet-stream", MediaSniffer.SniffImageContentType(bytes));
-
-    [Theory]
-    [MemberData(nameof(ImageSamples))]
-    public void SniffImage_AgreesWithSniffOnImageBytes(byte[] bytes, string expected)
-    {
-        Assert.Equal(MediaSniffer.SniffContentType(bytes), MediaSniffer.SniffImageContentType(bytes));
-        Assert.Equal(expected, MediaSniffer.SniffImageContentType(bytes));
-    }
+    [MemberData(nameof(Mp3FrameSyncSamples))]
+    public void Sniff_Mp3FrameSync_StaysMpeg(byte[] bytes, string expected)
+        => Assert.Equal(expected, MediaSniffer.SniffContentType(bytes));
 }
