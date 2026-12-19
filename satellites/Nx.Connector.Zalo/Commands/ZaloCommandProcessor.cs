@@ -13,6 +13,7 @@ using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Zalo.Internal;
 using Nx.Connector.Zalo.Runtime;
 using Nx.Connector.Zalo.Security;
+using Nx.Contracts.Identity;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
@@ -39,6 +40,7 @@ internal sealed class ZaloCommandProcessor
     private readonly SessionMaterialProtector _protector;
     private readonly IZaloRuntimeController _runtimes;
     private readonly IZaloSessionProvider? _sessions;
+    private readonly IChannelAccountAuditStore? _audit;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
     private readonly ConcurrentDictionary<(OrganizationId Organization, MemberId Member), CancellationTokenSource> _inFlight = new();
@@ -53,7 +55,8 @@ internal sealed class ZaloCommandProcessor
         IZaloRuntimeController runtimes,
         TimeProvider time,
         ILogger logger,
-        IZaloSessionProvider? sessions = null)
+        IZaloSessionProvider? sessions = null,
+        IChannelAccountAuditStore? audit = null)
     {
         ArgumentNullException.ThrowIfNull(accounts);
         ArgumentNullException.ThrowIfNull(commands);
@@ -70,6 +73,7 @@ internal sealed class ZaloCommandProcessor
         _protector = protector;
         _runtimes = runtimes;
         _sessions = sessions;
+        _audit = audit;
         _time = time;
         _logger = logger;
     }
@@ -346,6 +350,7 @@ internal sealed class ZaloCommandProcessor
         byte[] blob = _protector.Protect(command.OrganizationId, accountId, confirmed);
         await _accounts.SaveSessionMaterialAsync(command.OrganizationId, accountId, blob, confirmed.Uid, accountName, ct).ConfigureAwait(false);
         await _accounts.SetChannelAccountStateAsync(command.OrganizationId, accountId, ChannelAccountState.Connecting, relogin ? "relogin" : string.Empty, ct).ConfigureAwait(false);
+        await this.AuditAsync(command, relogin ? AuditAction.ChannelAccountRelogin : AuditAction.ChannelAccountConnected, accountId, ct).ConfigureAwait(false);
         bool started = await _runtimes.StartAsync(command.OrganizationId, accountId, relogin, ct).ConfigureAwait(false);
         if (!started)
         {
@@ -361,6 +366,27 @@ internal sealed class ZaloCommandProcessor
             command,
             ConnectorCommandState.Succeeded,
             new ConnectorCommandResultPayload("connected", null, 0, accountId, accountName, null)).ConfigureAwait(false);
+    }
+
+    // Audits the real outcome of a connect, relogin or disconnect. The row carries ids only (see IChannelAccountAuditStore).
+    // A failed write is logged and never fails or retries the command: the account change has already been applied.
+    private async Task AuditAsync(ConnectorCommandRecord command, AuditAction action, Guid accountId, CancellationToken ct)
+    {
+        if (_audit is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _audit
+                .RecordChannelAccountEventAsync(command.OrganizationId, command.RequestedByMemberId, action, accountId, _time.GetUtcNow(), ct)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.ChannelAccountAuditFailed(command.OrganizationId.Value, accountId, (byte)action);
+        }
     }
 
     // A cancel matches the in-flight QR login of the same requester in the same organization.
@@ -395,6 +421,7 @@ internal sealed class ZaloCommandProcessor
 
         await _runtimes.StopAsync(accountId, ct).ConfigureAwait(false);
         await _accounts.SetChannelAccountStateAsync(command.OrganizationId, accountId, ChannelAccountState.Disabled, "disconnected", ct).ConfigureAwait(false);
+        await this.AuditAsync(command, AuditAction.ChannelAccountDisconnected, accountId, ct).ConfigureAwait(false);
         await this.FinishAsync(command, ConnectorCommandState.Succeeded, new ConnectorCommandResultPayload("disconnected", null, 0, accountId, null, null)).ConfigureAwait(false);
     }
 

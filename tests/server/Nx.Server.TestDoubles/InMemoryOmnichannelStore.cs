@@ -289,6 +289,7 @@ public sealed class InMemoryOmnichannelStore :
         byte[] encryptedToken,
         MemberId actorMemberId,
         DateTimeOffset nowUtc,
+        bool replacesExistingToken = false,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(account);
@@ -332,7 +333,7 @@ public sealed class InMemoryOmnichannelStore :
                 };
             _accounts[(account.OrganizationId, account.Id)] = saved;
             _material[(account.OrganizationId, account.Id)] = (byte[])encryptedToken.Clone();
-            _audits.Add(new RecordedAudit(account.OrganizationId, actorMemberId, AuditAction.ChannelAccountConnected, account.Id, DetailFor(account.Id)));
+            _audits.Add(new RecordedAudit(account.OrganizationId, actorMemberId, replacesExistingToken ? AuditAction.ChannelAccountTokenUpdated : AuditAction.ChannelAccountConnected, account.Id, DetailFor(account.Id)));
             return Task.FromResult(FacebookPageChange.Applied);
         }
     }

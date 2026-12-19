@@ -182,6 +182,7 @@ public sealed class ZaloLoginFlow : IDisposable
         if (toCancel != Guid.Empty)
         {
             await this.CancelQuietlyAsync(toCancel).ConfigureAwait(false);
+            await this.ReloadAsync().ConfigureAwait(false);
         }
     }
 
@@ -260,6 +261,7 @@ public sealed class ZaloLoginFlow : IDisposable
             if (outcome.IsOk)
             {
                 await this.CancelQuietlyAsync(outcome.LoginId).ConfigureAwait(false);
+                await this.ReloadAsync().ConfigureAwait(false);
             }
 
             return;

@@ -275,6 +275,25 @@ public sealed class FacebookPageStoreIntegrationTests : IAsyncLifetime
         });
     }
 
+    [Fact]
+    public async Task ConnectWithReplacesExistingToken_WritesTokenUpdatedAudit()
+    {
+        (OrganizationId org, MemberId owner) = await this.SeedOrgAsync("fb-token-update").ConfigureAwait(true);
+        Guid id = Guid.CreateVersion7();
+        _ = await _pages!.ConnectFacebookPageAsync(Account(org, id, owner, PageId), [1, 2, 3], owner, s_now).ConfigureAwait(true);
+
+        FacebookPageChange change = await _pages!.ConnectFacebookPageAsync(Account(org, id, owner, PageId), [4, 5, 6], owner, s_now.AddMinutes(1), replacesExistingToken: true)
+            .ConfigureAwait(true);
+
+        Assert.Equal(FacebookPageChange.Applied, change);
+        IReadOnlyList<AuditRow> rows = await this.AuditRowsAsync(org).ConfigureAwait(true);
+        Assert.Equal(2, rows.Count);
+        Assert.Equal((short)AuditAction.ChannelAccountConnected, rows[0].Action);
+        Assert.Equal((short)AuditAction.ChannelAccountTokenUpdated, rows[1].Action);
+        Assert.Equal(id, rows[1].TargetId);
+        Assert.Equal($"{{\"channelAccountId\": \"{id:D}\"}}", rows[1].DetailJson);
+    }
+
     private static ChannelAccountRecord Account(OrganizationId org, Guid id, MemberId creator, string pageId)
         => new()
         {
@@ -353,7 +372,7 @@ public sealed class FacebookPageStoreIntegrationTests : IAsyncLifetime
         await using (conn.ConfigureAwait(false))
         {
             using NpgsqlCommand cmd = new(
-                "SELECT action, target_kind, target_id, actor_member_id, detail_json::text FROM audit_log WHERE organization_id = $1 AND action IN (19, 20) ORDER BY id;",
+                "SELECT action, target_kind, target_id, actor_member_id, detail_json::text FROM audit_log WHERE organization_id = $1 AND action IN (19, 20, 22) ORDER BY id;",
                 conn);
             _ = cmd.Parameters.AddWithValue(org.Value);
             NpgsqlDataReader reader = await cmd.ExecuteReaderAsync().ConfigureAwait(false);

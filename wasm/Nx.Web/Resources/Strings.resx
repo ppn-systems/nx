@@ -303,6 +303,14 @@
   <data name="Audit_Name_18" xml:space="preserve"><value>Đã gỡ người quản lý tài khoản kênh</value></data>
   <data name="Audit_Sentence_17" xml:space="preserve"><value>đã chỉ định {0} làm người quản lý một tài khoản kênh</value></data>
   <data name="Audit_Sentence_18" xml:space="preserve"><value>đã gỡ {0} khỏi vai trò quản lý một tài khoản kênh</value></data>
+  <data name="Audit_Name_19" xml:space="preserve"><value>Đã kết nối tài khoản kênh</value></data>
+  <data name="Audit_Name_20" xml:space="preserve"><value>Đã ngắt kết nối tài khoản kênh</value></data>
+  <data name="Audit_Name_21" xml:space="preserve"><value>Đã đăng nhập lại tài khoản Zalo</value></data>
+  <data name="Audit_Name_22" xml:space="preserve"><value>Đã thay token của trang Facebook</value></data>
+  <data name="Audit_Sentence_19" xml:space="preserve"><value>đã kết nối một tài khoản kênh</value></data>
+  <data name="Audit_Sentence_20" xml:space="preserve"><value>đã ngắt kết nối một tài khoản kênh</value></data>
+  <data name="Audit_Sentence_21" xml:space="preserve"><value>đã đăng nhập lại một tài khoản Zalo</value></data>
+  <data name="Audit_Sentence_22" xml:space="preserve"><value>đã thay token của một trang Facebook</value></data>
   <data name="Channels_Manager_Assigned" xml:space="preserve"><value>Đã chỉ định người quản lý</value></data>
   <data name="Channels_AddFacebook" xml:space="preserve"><value>Thêm Trang Facebook</value></data>
   <data name="Channels_Fb_TitleAdd" xml:space="preserve"><value>Thêm Trang Facebook</value></data>

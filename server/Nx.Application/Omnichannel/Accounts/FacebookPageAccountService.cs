@@ -142,7 +142,7 @@ public sealed class FacebookPageAccountService : IFacebookPageAccountService
         };
 
         FacebookPageChange change = await _pages
-            .ConnectFacebookPageAsync(record, blob, context.MemberId, now, ct)
+            .ConnectFacebookPageAsync(record, blob, context.MemberId, now, existing is not null, ct)
             .ConfigureAwait(false);
         if (change == FacebookPageChange.Conflict)
         {
