@@ -205,8 +205,8 @@ public sealed class SessionLifecycle : IAsyncDisposable
             _key = entry.Key;
             _state = SessionState.Reconnecting;
             _ = Interlocked.Exchange(ref _ended, 0);
-            this.StartLoop(entry.Key);
             this.PublishState();
+            this.StartLoop(entry.Key);
         }
         catch (Exception ex) when (IsTransportFailure(ex))
         {

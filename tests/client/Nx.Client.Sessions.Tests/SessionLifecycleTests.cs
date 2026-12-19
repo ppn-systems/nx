@@ -3,6 +3,7 @@
 
 using System;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
@@ -112,9 +113,14 @@ public sealed class SessionLifecycleTests
         using Harness h = new();
         await h.SeedAsync("old").ConfigureAwait(true);
         h.Transport.EnqueueAuth(TestData.Reply("new"));
+        Action release = h.Transport.HoldAuth();
 
         h.Lifecycle.Resume(TestData.Entry("old"));
+        await Spin.UntilAsync(() => h.Transport.AuthCalls == 1, "auth held").ConfigureAwait(true);
         Assert.Equal(SessionState.Reconnecting, h.Lifecycle.State);
+        Assert.Equal([SessionState.Reconnecting], [.. h.States]);
+
+        release();
         await Spin.UntilAsync(() => h.AuthenticatedCount == 1, "authenticated").ConfigureAwait(true);
 
         Assert.Equal("old", Assert.Single(h.Transport.AuthTokens));
@@ -122,6 +128,22 @@ public sealed class SessionLifecycleTests
         Assert.Equal(1, h.Vault.Writes);
         Assert.Equal(SessionState.Connected, h.Lifecycle.State);
         Assert.Equal([SessionState.Reconnecting, SessionState.Connected], [.. h.States]);
+    }
+
+    [Fact]
+    public async Task Resume_PublishesReconnectingBeforeAnyAttemptCanComplete()
+    {
+        using Harness h = new();
+        await h.SeedAsync("old").ConfigureAwait(true);
+        h.Transport.EnqueueAuth(TestData.Reply("new"));
+        SessionState[]? snapshot = null;
+        h.Lifecycle.Authenticated += _ => Volatile.Write(ref snapshot, [.. h.States]);
+
+        // The race cannot be forced without a scheduler seam; Resume publishing before StartLoop (D4) is the fix.
+        h.Lifecycle.Resume(TestData.Entry("old"));
+        await Spin.UntilAsync(() => Volatile.Read(ref snapshot) is not null, "authenticated snapshot").ConfigureAwait(true);
+
+        Assert.Equal([SessionState.Reconnecting, SessionState.Connected], snapshot);
     }
 
     [Fact]

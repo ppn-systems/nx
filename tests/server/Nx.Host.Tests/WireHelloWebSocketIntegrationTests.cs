@@ -7,8 +7,6 @@ using System.Net;
 using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Security;
 using Nalix.Abstractions.Serialization;
@@ -39,6 +37,7 @@ public sealed partial class WireHelloWebSocketIntegrationTests : IAsyncLifetime
     private Uri _wsUri = new("ws://127.0.0.1:57300/ws/");
     private string _serverPublicKeyHex = string.Empty;
     private int _pingCount;
+    private readonly CapturingLogger _logger = new();
 
     public async Task InitializeAsync()
     {
@@ -57,10 +56,9 @@ public sealed partial class WireHelloWebSocketIntegrationTests : IAsyncLifetime
             MaxConnections = 128,
         };
 
-        ILogger logger = NullLogger.Instance;
         _runtime = Startup.BuildHost(
             options,
-            logger,
+            _logger,
             configureExtraHandlers: b => _ = b.MapHandlers(() => new TestPingHandlers(() => Interlocked.Increment(ref _pingCount))));
 
         await _runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
@@ -165,9 +163,21 @@ public sealed partial class WireHelloWebSocketIntegrationTests : IAsyncLifetime
             secondLease.Value.Platform = ClientPlatform.Windows;
             secondLease.Value.Build = "test-repeat";
 
-            using WireHelloReply secondReply = await session.RequestAsync<WireHelloReply>(secondLease.Value, timeoutMs: 5_000).ConfigureAwait(true);
-            Assert.Equal(WireHelloStatus.AlreadyNegotiated, secondReply.Status);
-            Assert.Equal(WireProtocol.Version, secondReply.RequiredVersion);
+            WireHelloReply secondReply;
+            try
+            {
+                secondReply = await session.RequestAsync<WireHelloReply>(secondLease.Value, timeoutMs: 5_000).ConfigureAwait(true);
+            }
+            catch (TimeoutException ex)
+            {
+                throw new Xunit.Sdk.XunitException("Second WireHello timed out. Server log:\n" + _logger.Dump(), ex);
+            }
+
+            using (secondReply)
+            {
+                Assert.Equal(WireHelloStatus.AlreadyNegotiated, secondReply.Status);
+                Assert.Equal(WireProtocol.Version, secondReply.RequiredVersion);
+            }
         }
         finally
         {
