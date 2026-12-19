@@ -128,6 +128,9 @@ services:
       # Only the pinned cloudflared address (networks.default below) may assert a client address via CF-Connecting-IP.
       NX_TRUSTED_PROXIES: ${NX_TRUSTED_PROXIES:-172.30.77.2/32}
       NX_CLIENT_IP_HEADER: ${NX_CLIENT_IP_HEADER:-}
+      NX_MAX_CONNECTIONS_PER_IP: ${NX_MAX_CONNECTIONS_PER_IP:-}
+      NX_CONNECT_ATTEMPTS_PER_IP_WINDOW: ${NX_CONNECT_ATTEMPTS_PER_IP_WINDOW:-}
+      NX_RATE_LIMIT_IP_FACTOR: ${NX_RATE_LIMIT_IP_FACTOR:-}
       NALIX_CONFIG_PATH: /tmp/nx-nalix-config
       NX_POSTGRES_CONNECTION_STRING: Host=postgres;Port=5432;Database=nx;Username=nx_runtime;Password=${NX_DB_RUNTIME_PASSWORD?}
       NX_SIDECAR_PUBLIC_URL: ${NX_SIDECAR_PUBLIC_URL?}

@@ -75,6 +75,9 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `NX_MAX_CONNECTIONS` | Variable | Optional (mặc định `4096`) | host | Số kết nối WebSocket đồng thời tối đa của `Nx.Host`; bỏ trống = mặc định | `4096` |
 | `NX_TRUSTED_PROXIES` | Variable | Optional (mặc định compose `172.30.77.2/32`) | host | Danh sách IP/CIDR của reverse proxy được phép khai báo IP client (`CF-Connecting-IP`), phân tách bằng dấu phẩy; mặc định compose = địa chỉ cố định của `cloudflared`; giá trị rỗng giữ mặc định này; đặt khi dùng topology proxy khác; prefix tối thiểu `/8` (IPv4) và `/16` (IPv6) | `172.30.77.2/32` |
 | `NX_CLIENT_IP_HEADER` | Variable | Optional (mặc định `CfConnectingIp`) | host | Header chứa IP client: `CfConnectingIp`, `XRealIp`, `XForwardedFor` hoặc `Auto` | `CfConnectingIp` |
+| `NX_MAX_CONNECTIONS_PER_IP` | Variable | Optional (mặc định `600`) | host | Số kết nối đồng thời tối đa từ một địa chỉ client (văn phòng sau một NAT được tính là một địa chỉ); trần subnet /24 gấp đôi; khoảng 1-10000 | `600` |
+| `NX_CONNECT_ATTEMPTS_PER_IP_WINDOW` | Variable | Optional (mặc định `1500`) | host | Số lần thử kết nối tối đa từ một địa chỉ client trong mỗi cửa sổ 5 giây (văn phòng sau một NAT được tính là một địa chỉ); khoảng 1-1000000 | `1500` |
+| `NX_RATE_LIMIT_IP_FACTOR` | Variable | Optional (mặc định `50`) | host | Giới hạn gói tin gộp cho một địa chỉ client bằng bội số này của giới hạn mỗi kết nối (văn phòng sau một NAT được tính là một địa chỉ); khoảng 1-1000 | `50` |
 | `FCM_PROJECT_ID` | Variable | Required for push | Nx.FCM | Firebase console → Project settings | `nx-push-prod` |
 | `APNS_KEY_ID` | Variable | Required for push | Nx.FCM | Apple Developer → Keys | `ABC123DEFG` |
 | `APNS_TEAM_ID` | Variable | Required for push | Nx.FCM | Apple Developer → Membership | `TEAM123456` |
@@ -145,6 +148,9 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `NX_MAX_CONNECTIONS` | Variable | Optional (mặc định `4096`) | host | Số kết nối WebSocket đồng thời tối đa của `Nx.Host`; bỏ trống = mặc định | `4096` |
 | `NX_TRUSTED_PROXIES` | Variable | Optional (mặc định compose `172.30.77.2/32`) | host | Danh sách IP/CIDR của reverse proxy được phép khai báo IP client (`CF-Connecting-IP`), phân tách bằng dấu phẩy; mặc định compose = địa chỉ cố định của `cloudflared`; giá trị rỗng giữ mặc định này; đặt khi dùng topology proxy khác; prefix tối thiểu `/8` (IPv4) và `/16` (IPv6) | `172.30.77.2/32` |
 | `NX_CLIENT_IP_HEADER` | Variable | Optional (mặc định `CfConnectingIp`) | host | Header chứa IP client: `CfConnectingIp`, `XRealIp`, `XForwardedFor` hoặc `Auto` | `CfConnectingIp` |
+| `NX_MAX_CONNECTIONS_PER_IP` | Variable | Optional (mặc định `600`) | host | Số kết nối đồng thời tối đa từ một địa chỉ client (văn phòng sau một NAT được tính là một địa chỉ); trần subnet /24 gấp đôi; khoảng 1-10000 | `600` |
+| `NX_CONNECT_ATTEMPTS_PER_IP_WINDOW` | Variable | Optional (mặc định `1500`) | host | Số lần thử kết nối tối đa từ một địa chỉ client trong mỗi cửa sổ 5 giây (văn phòng sau một NAT được tính là một địa chỉ); khoảng 1-1000000 | `1500` |
+| `NX_RATE_LIMIT_IP_FACTOR` | Variable | Optional (mặc định `50`) | host | Giới hạn gói tin gộp cho một địa chỉ client bằng bội số này của giới hạn mỗi kết nối (văn phòng sau một NAT được tính là một địa chỉ); khoảng 1-1000 | `50` |
 | `FCM_PROJECT_ID` | Variable | Required for push | Nx.FCM | Firebase console → Project settings | `nx-push-prod` |
 | `APNS_KEY_ID` | Variable | Required for push | Nx.FCM | Apple Developer → Keys | `ABC123DEFG` |
 | `APNS_TEAM_ID` | Variable | Required for push | Nx.FCM | Apple Developer → Membership | `TEAM123456` |

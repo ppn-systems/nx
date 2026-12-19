@@ -12,8 +12,8 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Nalix.Abstractions.Networking;
 using Nalix.Framework.Injection;
 using Nalix.Framework.Injection.DI;
-using Nalix.Runtime.Throttling;
 using Nx.Contracts.Common;
+using Nx.Handlers.Throttling;
 using Nx.Host.Configuration;
 using Nx.Socket.Session;
 using Xunit;
@@ -93,17 +93,19 @@ public sealed class HostThrottlingIsolationWebSocketIntegrationTests
 
             Assert.NotNull(endpoint);
 
-            TokenBucketLimiter limiter = SingletonBase<InstanceManager>.Instance.GetExistingInstance<TokenBucketLimiter>()
-                ?? throw new InvalidOperationException("TokenBucketLimiter is not registered.");
+            ScopedRateLimiter limiter = SingletonBase<InstanceManager>.Instance.GetExistingInstance<ScopedRateLimiter>()
+                ?? throw new InvalidOperationException("ScopedRateLimiter is not registered.");
 
+            // A fresh connection id per call so only the per-address tier drains.
             const int MaxIterations = 10_000;
             bool lockedOut = false;
             for (int i = 0; i < MaxIterations && !lockedOut; i++)
             {
-                lockedOut = limiter.Evaluate(endpoint).Reason == TokenBucketLimiter.RateLimitReason.HardLockout;
+                RateLimitVerdict verdict = limiter.EvaluateUnattributed(ulong.MaxValue - (ulong)i, endpoint);
+                lockedOut = !verdict.Allowed && verdict.DeniedBy == RateLimitScope.Address;
             }
 
-            Assert.True(lockedOut, "Loopback lockout was not reached within the iteration bound.");
+            Assert.True(lockedOut, "Address-tier throttle was not reached within the iteration bound.");
 
             await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, null, timeout.Token).ConfigureAwait(false);
         }

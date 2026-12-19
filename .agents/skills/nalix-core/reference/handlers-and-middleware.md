@@ -102,13 +102,13 @@ short-circuits. Register with `ConfigureDispatchOptions(o => o.WithMiddleware(in
 | :--- | :--- | :--- | :--- | :--- |
 | -50 | `PermissionMiddleware` | Nalix (fixed) | Coarse `PermissionLevel` gate, fail-closed. | — |
 | 10 | `ProtocolGateMiddleware` | `Nx.Handlers` | Allow Nalix `< 0x0100`, `WireHello` (`0x7F01`), and connections with `WireHello` accepted on **this** `ConnectionId`; disconnect otherwise. | Read the DB; trust connection attributes (copied on resume). |
-| 50 | `RateLimitMiddleware` | Nalix (fixed) | Per-IP buckets. Configure generously for NAT. | — |
+| 50 | `ScopedRateLimitMiddleware` | `Nx.Handlers` | Per-connection buckets plus a per-address aggregate (`NX_RATE_LIMIT_IP_FACTOR`, default 50x). | — |
 | 75 | `TimeoutMiddleware` | Nalix (fixed) | Enforce `[PacketTimeout]`. | — |
 | 100 | `OrganizationScopeMiddleware` | `Nx.Handlers` | Resolve principal/organization from registry; evaluate `[NxRequire]` against role/capabilities; reject unauthenticated/forbidden targets with `MutationResult`. | DB round-trips per packet. |
 | 110 | `HandlerFaultMiddleware` | `Nx.Handlers` | Catch unhandled middleware exceptions, log with correlation ID, and reply with `OpStatus.Fault`. Note: in Nalix 14.4.3, terminal `AwaitHandlerAndRespondAsync` catches handler exceptions internally, invokes `WithErrorHandling`, and emits a `Control` `FAIL` directive. | Swallow `OperationCanceledException` silently without tracking; log secrets or message bodies. |
 
 - Order rationale: `PermissionMiddleware` (`-50`) gates coarse level first; `ProtocolGateMiddleware` (`10`) blocks
-  pre-`WireHello` app traffic; `RateLimitMiddleware` (`50`) and `TimeoutMiddleware` (`75`) apply Nalix's fixed
+  pre-`WireHello` app traffic; `ScopedRateLimitMiddleware` (`50`) and `TimeoutMiddleware` (`75`) apply Nalix's fixed
   transport policies; `OrgScopeMiddleware` (`100`) enforces tenant isolation and fine-grained permissions right before
   dispatch; `HandlerFaultMiddleware` (`110`) wraps handler execution directly.
 - Read handler metadata via `context.Attributes.Permission/RateLimit/Timeout` and Nx custom attributes via
