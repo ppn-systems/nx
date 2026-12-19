@@ -69,8 +69,7 @@ CATALOG=(
   "variable|ADMIN_SERVER_PUBLIC_KEY|reserved"
   "variable|ADMIN_ORGANIZATION_SLUG|optional"
 )
-# Not prompted here: set per repository (optional) / computed by the workflow.
-REPO_LEVEL=("secret|GH_PACKAGES_TOKEN|optional")
+# Not prompted here: computed by the workflow.
 COMPUTED=("computed|NX_IMAGE_TAG|computed")
 
 target="both"
@@ -87,7 +86,7 @@ while [ $# -gt 0 ]; do
 done
 
 if $list; then
-  for entry in "${CATALOG[@]}" "${REPO_LEVEL[@]}" "${COMPUTED[@]}"; do
+  for entry in "${CATALOG[@]}" "${COMPUTED[@]}"; do
     IFS='|' read -r _ name _ <<<"$entry"
     echo "$name"
   done | sort -u

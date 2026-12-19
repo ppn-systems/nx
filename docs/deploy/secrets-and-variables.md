@@ -4,17 +4,15 @@
 
 Nhập tự động bằng `scripts/gh-bootstrap-environments.sh` (xem `README.md`). `scripts/gh-bootstrap-environments.sh --list` in đúng danh sách tên dưới đây.
 
-## Repository
+CI và deploy-admin restore NuGet chỉ từ nuget.org (kể cả Nalix.*), không cần token GitHub Packages.
+
+## Do deploy.yml tự tính (không bao giờ đặt tay)
+
+`NX_IMAGE_TAG` được `deploy.yml` tính tự động từ phiên bản release (input `version`) và ghi vào `.env` trên host; không tạo nó thành secret/variable và không đặt tay.
 
 | Name | Secret or Variable | Required now / Reserved (feature) | Used by (workflow/service) | How to obtain/generate | Example format |
 |:--|:--|:--|:--|:--|:--|
-| `GH_PACKAGES_TOKEN` | Secret | Optional (CI hiện có) | ci.yml | PAT `read:packages` để restore feed GitHub Packages | `ghp_…` |
-
-## Do workflow tự đặt (không cấu hình)
-
-| Name | Secret or Variable | Required now / Reserved (feature) | Used by (workflow/service) | How to obtain/generate | Example format |
-|:--|:--|:--|:--|:--|:--|
-| `NX_IMAGE_TAG` | Computed | Required now | deploy.yml → compose | Lấy từ input `version` của deploy | `1.2.3` |
+| `NX_IMAGE_TAG` | Computed (không đặt) | Required now | deploy.yml → compose | Lấy từ input `version` của deploy | `1.2.3` |
 
 ## Environment `staging`
 
