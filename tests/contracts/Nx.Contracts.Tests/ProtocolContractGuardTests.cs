@@ -214,14 +214,11 @@ public sealed class ProtocolContractGuardTests
             MemberId = memberId,
             DeviceSessionId = sessionId,
             DisplayName = "Nguyen Van Dat",
-            Role = OrganizationRole.Member,
-            Capabilities = OrganizationCapabilities.OmniAgent,
             RoleSlugs = ["owner"],
             EffectivePermissions = ["a.b", "c.d"],
         };
         using AuthenticateSessionReply authReplyCopy = AuthenticateSessionReply.Deserialize(authReply.Serialize());
         Assert.Equal("nxs_new", authReplyCopy.RotatedSessionToken);
-        Assert.Equal(OrganizationRole.Member, authReplyCopy.Role);
         Assert.Equal(["owner"], authReplyCopy.RoleSlugs);
         Assert.Equal(["a.b", "c.d"], authReplyCopy.EffectivePermissions);
 

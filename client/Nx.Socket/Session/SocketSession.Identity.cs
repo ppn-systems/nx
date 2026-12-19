@@ -52,8 +52,6 @@ public sealed partial class SocketSession
             reply.MemberId,
             reply.DeviceSessionId,
             reply.DisplayName,
-            reply.Role,
-            reply.Capabilities,
             reply.RoleSlugs is null ? [] : [.. reply.RoleSlugs],
             reply.EffectivePermissions is null ? [] : [.. reply.EffectivePermissions],
             reply.MustChangePassword,
@@ -89,8 +87,6 @@ public sealed partial class SocketSession
             reply.MemberId,
             reply.DeviceSessionId,
             reply.DisplayName,
-            reply.Role,
-            reply.Capabilities,
             reply.RoleSlugs is null ? [] : [.. reply.RoleSlugs],
             reply.EffectivePermissions is null ? [] : [.. reply.EffectivePermissions]);
     }
