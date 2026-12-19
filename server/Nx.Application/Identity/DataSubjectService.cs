@@ -28,7 +28,8 @@ namespace Nx.Application.Identity;
 /// </summary>
 public sealed class DataSubjectService : IDataSubjectService
 {
-    private readonly IDataSubjectStore _store;
+    private readonly IDataSubjectRequestStore _requests;
+    private readonly IDataSubjectStateReader _state;
     private readonly IMemberDirectoryReader _memberDirectory;
     private readonly IMemberPermissionResolver _permissionResolver;
     private readonly IStorageObjectStore _objectStore;
@@ -39,7 +40,8 @@ public sealed class DataSubjectService : IDataSubjectService
 
     /// <summary>Initializes a new <see cref="DataSubjectService"/>.</summary>
     public DataSubjectService(
-        IDataSubjectStore store,
+        IDataSubjectRequestStore requests,
+        IDataSubjectStateReader state,
         IMemberDirectoryReader memberDirectory,
         IMemberPermissionResolver permissionResolver,
         IStorageObjectStore objectStore,
@@ -48,7 +50,8 @@ public sealed class DataSubjectService : IDataSubjectService
         TimeProvider timeProvider,
         DataSubjectSettings? settings = null)
     {
-        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(requests);
+        ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(memberDirectory);
         ArgumentNullException.ThrowIfNull(permissionResolver);
         ArgumentNullException.ThrowIfNull(objectStore);
@@ -56,7 +59,8 @@ public sealed class DataSubjectService : IDataSubjectService
         ArgumentNullException.ThrowIfNull(auditWriter);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
-        _store = store;
+        _requests = requests;
+        _state = state;
         _memberDirectory = memberDirectory;
         _permissionResolver = permissionResolver;
         _objectStore = objectStore;
@@ -111,8 +115,8 @@ public sealed class DataSubjectService : IDataSubjectService
         }
 
         DataSubjectSubjectState state = isContact
-            ? await _store.GetContactStateAsync(context.OrganizationId, targetContactId, ct).ConfigureAwait(false)
-            : await _store.GetMemberStateAsync(context.OrganizationId, member!.Id, now, ct).ConfigureAwait(false);
+            ? await _state.GetContactStateAsync(context.OrganizationId, targetContactId, ct).ConfigureAwait(false)
+            : await _state.GetMemberStateAsync(context.OrganizationId, member!.Id, now, ct).ConfigureAwait(false);
         if (!state.Exists)
         {
             return (OpStatus.NotFound, Guid.Empty);
@@ -133,7 +137,7 @@ public sealed class DataSubjectService : IDataSubjectService
         }
 
         bool blocked = kind != DataSubjectRequestKind.Export
-            && await _store.IsOrganizationOnLegalHoldAsync(context.OrganizationId, ct).ConfigureAwait(false);
+            && await _state.IsOrganizationOnLegalHoldAsync(context.OrganizationId, ct).ConfigureAwait(false);
 
         Guid requestId = Guid.CreateVersion7();
         AuditAction auditAction = blocked
@@ -167,7 +171,7 @@ public sealed class DataSubjectService : IDataSubjectService
             NextAttemptAt = now,
         };
 
-        (Guid id, _) = await _store.InsertAsync(row, audit, ct).ConfigureAwait(false);
+        (Guid id, _) = await _requests.InsertAsync(row, audit, ct).ConfigureAwait(false);
         if (blocked)
         {
             return (OpStatus.Conflict, id);
@@ -195,7 +199,7 @@ public sealed class DataSubjectService : IDataSubjectService
         }
 
         int clamped = Math.Clamp(limit, 1, DataSubjectPolicy.MaxListLimit);
-        IReadOnlyList<DataSubjectRequest> rows = await _store
+        IReadOnlyList<DataSubjectRequest> rows = await _requests
             .ListAsync(context.OrganizationId, clamped, beforeRequestId, ct)
             .ConfigureAwait(false);
 
@@ -233,7 +237,7 @@ public sealed class DataSubjectService : IDataSubjectService
 
         DataSubjectRequest? request = requestId == Guid.Empty
             ? null
-            : await _store.GetAsync(context.OrganizationId, requestId, ct).ConfigureAwait(false);
+            : await _requests.GetAsync(context.OrganizationId, requestId, ct).ConfigureAwait(false);
         DateTimeOffset now = _timeProvider.GetUtcNow();
         if (request is null
             || request.Kind != DataSubjectRequestKind.Export

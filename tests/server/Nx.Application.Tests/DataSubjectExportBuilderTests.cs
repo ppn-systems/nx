@@ -125,8 +125,9 @@ public sealed class DataSubjectExportBuilderTests
         FakeTimeProvider time0 = new(s_now);
         DataSubjectJobRunner runner = new(
             f.Store,
+            f.Store,
             f.Builder,
-            new DataSubjectErasureRunner(f.Store, new NoopRealtime(), time0),
+            new DataSubjectErasureRunner(f.Store, f.Store, f.Store, new NoopRealtime(), time0),
             writer,
             time0,
             new DataSubjectSettings(),
