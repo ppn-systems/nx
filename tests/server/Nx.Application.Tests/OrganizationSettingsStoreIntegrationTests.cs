@@ -68,16 +68,16 @@ public sealed class OrganizationSettingsStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task SetChatReceiptsEnabled_UpdatesColumn_AndInsertsAuditRowInOneTransaction()
     {
-        OrganizationId org = await this.SeedOrgAsync("settings-a").ConfigureAwait(true);
+        OrganizationId organization = await this.SeedOrganizationAsync("settings-a").ConfigureAwait(true);
         MemberId actor = MemberId.NewVersion7();
 
-        OpStatus status = await this._store!.SetChatReceiptsEnabledAsync(org, actor, false, s_now).ConfigureAwait(true);
+        OpStatus status = await this._store!.SetChatReceiptsEnabledAsync(organization, actor, false, s_now).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, status);
-        Assert.False(await this.ReceiptsAsync(org).ConfigureAwait(true));
+        Assert.False(await this.ReceiptsAsync(organization).ConfigureAwait(true));
         Assert.Equal(1L, await this.ScalarAsync(
             "SELECT count(*) FROM audit_log WHERE organization_id = $1 AND action = $2 AND actor_member_id = $3 AND target_kind = 0 AND detail_json IS NULL",
-            org.Value,
+            organization.Value,
             (short)AuditAction.ChatReceiptsDisabled,
             actor.Value).ConfigureAwait(true));
     }
@@ -85,20 +85,20 @@ public sealed class OrganizationSettingsStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task SetChatReceiptsEnabled_SameValue_ChangesNothingAndInsertsNoAuditRow()
     {
-        OrganizationId org = await this.SeedOrgAsync("settings-same").ConfigureAwait(true);
+        OrganizationId organization = await this.SeedOrganizationAsync("settings-same").ConfigureAwait(true);
 
-        OpStatus status = await this._store!.SetChatReceiptsEnabledAsync(org, MemberId.NewVersion7(), true, s_now).ConfigureAwait(true);
+        OpStatus status = await this._store!.SetChatReceiptsEnabledAsync(organization, MemberId.NewVersion7(), true, s_now).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, status);
-        Assert.True(await this.ReceiptsAsync(org).ConfigureAwait(true));
-        Assert.Equal(0L, await this.ScalarAsync("SELECT count(*) FROM audit_log WHERE organization_id = $1", org.Value).ConfigureAwait(true));
+        Assert.True(await this.ReceiptsAsync(organization).ConfigureAwait(true));
+        Assert.Equal(0L, await this.ScalarAsync("SELECT count(*) FROM audit_log WHERE organization_id = $1", organization.Value).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task SetChatReceiptsEnabled_OtherOrganizationSession_LeavesFirstOrganizationUntouched()
     {
-        OrganizationId a = await this.SeedOrgAsync("settings-iso-a").ConfigureAwait(true);
-        OrganizationId b = await this.SeedOrgAsync("settings-iso-b").ConfigureAwait(true);
+        OrganizationId a = await this.SeedOrganizationAsync("settings-iso-a").ConfigureAwait(true);
+        OrganizationId b = await this.SeedOrganizationAsync("settings-iso-b").ConfigureAwait(true);
 
         OpStatus status = await this._store!.SetChatReceiptsEnabledAsync(b, MemberId.NewVersion7(), false, s_now).ConfigureAwait(true);
 
@@ -122,7 +122,7 @@ public sealed class OrganizationSettingsStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task SetChatReceiptsEnabled_AuditInsertFails_RollsBackTheUpdate()
     {
-        OrganizationId org = await this.SeedOrgAsync("settings-rollback").ConfigureAwait(true);
+        OrganizationId organization = await this.SeedOrganizationAsync("settings-rollback").ConfigureAwait(true);
         await this.ExecAsync(
             """
             CREATE FUNCTION nx_it_fail_audit() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -132,28 +132,28 @@ public sealed class OrganizationSettingsStoreIntegrationTests : IAsyncLifetime
             "CREATE TRIGGER nx_it_fail_audit BEFORE INSERT ON audit_log FOR EACH ROW EXECUTE FUNCTION nx_it_fail_audit();").ConfigureAwait(true);
 
         _ = await Assert.ThrowsAsync<PostgresException>(
-            () => this._store!.SetChatReceiptsEnabledAsync(org, MemberId.NewVersion7(), false, s_now)).ConfigureAwait(true);
+            () => this._store!.SetChatReceiptsEnabledAsync(organization, MemberId.NewVersion7(), false, s_now)).ConfigureAwait(true);
 
-        Assert.True(await this.ReceiptsAsync(org).ConfigureAwait(true));
-        Assert.Equal(0L, await this.ScalarAsync("SELECT count(*) FROM audit_log WHERE organization_id = $1", org.Value).ConfigureAwait(true));
+        Assert.True(await this.ReceiptsAsync(organization).ConfigureAwait(true));
+        Assert.Equal(0L, await this.ScalarAsync("SELECT count(*) FROM audit_log WHERE organization_id = $1", organization.Value).ConfigureAwait(true));
     }
 
-    private async Task<OrganizationId> SeedOrgAsync(string slug)
+    private async Task<OrganizationId> SeedOrganizationAsync(string slug)
     {
-        OrganizationId org = OrganizationId.NewVersion7();
+        OrganizationId organization = OrganizationId.NewVersion7();
         await new PostgresOrganizationStore(this._runtime!).UpsertOrganizationAsync(new OrganizationRecord
         {
-            Id = org,
+            Id = organization,
             Slug = slug,
             Name = slug,
             Status = OrganizationStatus.Active,
             CreatedAt = s_now,
         }).ConfigureAwait(false);
-        return org;
+        return organization;
     }
 
-    private async Task<bool> ReceiptsAsync(OrganizationId org)
-        => (await this._store!.GetOrganizationAsync(org).ConfigureAwait(false))!.ChatReceiptsEnabled;
+    private async Task<bool> ReceiptsAsync(OrganizationId organization)
+        => (await this._store!.GetOrganizationAsync(organization).ConfigureAwait(false))!.ChatReceiptsEnabled;
 
     private async Task ExecAsync(string sql)
     {

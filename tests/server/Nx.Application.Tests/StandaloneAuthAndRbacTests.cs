@@ -41,7 +41,7 @@ public sealed class StandaloneAuthAndRbacTests
     }
 
     [Fact]
-    public async Task ServerBootstrapService_CreatesOrgRolesAndOwnerIdempotently()
+    public async Task ServerBootstrapService_CreatesOrganizationRolesAndOwnerIdempotently()
     {
         TestPbkdf2Config.EnsureFastIterations();
         FakeTimeProvider time = new(s_now);
@@ -57,16 +57,16 @@ public sealed class StandaloneAuthAndRbacTests
             OwnerPassword = "Owner-Password-123!",
         };
 
-        (OrganizationId orgId1, MemberId ownerId1) = await bootstrap.BootstrapAsync(cmd).ConfigureAwait(true);
-        (OrganizationId orgId2, MemberId ownerId2) = await bootstrap.BootstrapAsync(cmd).ConfigureAwait(true);
+        (OrganizationId organizationId1, MemberId ownerId1) = await bootstrap.BootstrapAsync(cmd).ConfigureAwait(true);
+        (OrganizationId organizationId2, MemberId ownerId2) = await bootstrap.BootstrapAsync(cmd).ConfigureAwait(true);
 
-        Assert.Equal(orgId1, orgId2);
+        Assert.Equal(organizationId1, organizationId2);
         Assert.Equal(ownerId1, ownerId2);
 
-        IReadOnlyList<OrganizationRoleDefinition> roles = await store.ListOrganizationRolesAsync(orgId1).ConfigureAwait(true);
+        IReadOnlyList<OrganizationRoleDefinition> roles = await store.ListOrganizationRolesAsync(organizationId1).ConfigureAwait(true);
         Assert.Equal(8, roles.Count);
 
-        IReadOnlyList<MemberAssignedRole> ownerRoles = await store.ListMemberRoleAssignmentsAsync(orgId1, ownerId1).ConfigureAwait(true);
+        IReadOnlyList<MemberAssignedRole> ownerRoles = await store.ListMemberRoleAssignmentsAsync(organizationId1, ownerId1).ConfigureAwait(true);
         _ = Assert.Single(ownerRoles);
         Assert.Equal(SystemRoleCatalog.OwnerSlug, ownerRoles[0].Role.Slug);
     }
@@ -91,7 +91,7 @@ public sealed class StandaloneAuthAndRbacTests
             NullLogger<IdentitySessionService>.Instance);
 
         ServerBootstrapService bootstrap = new(store, store, store, store, time);
-        (OrganizationId orgId, MemberId ownerId) = await bootstrap.BootstrapAsync(new BootstrapOrganizationCommand
+        (OrganizationId organizationId, MemberId ownerId) = await bootstrap.BootstrapAsync(new BootstrapOrganizationCommand
         {
             OrganizationSlug = "acme",
             OrganizationName = "Acme",
@@ -100,8 +100,8 @@ public sealed class StandaloneAuthAndRbacTests
             OwnerPassword = "Owner-Password-123!",
         }).ConfigureAwait(true);
 
-        // Unknown org or email fails with the same InvalidCredentials as a wrong password.
-        SignInWithPasswordOutcome unknownOrg = await identity.SignInWithPasswordAsync(new SignInWithPasswordCommand
+        // Unknown organization or email fails with the same InvalidCredentials as a wrong password.
+        SignInWithPasswordOutcome unknownOrganization = await identity.SignInWithPasswordAsync(new SignInWithPasswordCommand
         {
             ConnectionKey = 1UL,
             OrganizationSlug = "missing",
@@ -109,8 +109,8 @@ public sealed class StandaloneAuthAndRbacTests
             Password = "Owner-Password-123!",
             DeviceId = Guid.NewGuid(),
         }).ConfigureAwait(true);
-        Assert.False(unknownOrg.Succeeded);
-        Assert.Equal(IdentityAuthFailure.InvalidCredentials, unknownOrg.Failure);
+        Assert.False(unknownOrganization.Succeeded);
+        Assert.Equal(IdentityAuthFailure.InvalidCredentials, unknownOrganization.Failure);
 
         SignInWithPasswordOutcome unknownEmail = await identity.SignInWithPasswordAsync(new SignInWithPasswordCommand
         {
@@ -137,7 +137,7 @@ public sealed class StandaloneAuthAndRbacTests
 
         // Owner provisions a member with temporary password.
         RequestContext ownerCtx = new(
-            orgId,
+            organizationId,
             ownerId,
             ownerSignIn.DeviceSessionId,
             Guid.NewGuid(),
@@ -182,13 +182,13 @@ public sealed class StandaloneAuthAndRbacTests
         Assert.True(staffSignIn.Succeeded);
         Assert.True(staffSignIn.MustChangePassword);
 
-        MemberRecord? staffRecord = await store.GetMemberAsync(orgId, provisioned.MemberId).ConfigureAwait(true);
+        MemberRecord? staffRecord = await store.GetMemberAsync(organizationId, provisioned.MemberId).ConfigureAwait(true);
         Assert.NotNull(staffRecord);
         Assert.Equal(MemberStatus.Active, staffRecord.Status);
 
         // Staff changes own password.
         RequestContext staffCtx = new(
-            orgId,
+            organizationId,
             provisioned.MemberId,
             staffSignIn.DeviceSessionId,
             Guid.NewGuid(),
@@ -229,8 +229,8 @@ public sealed class StandaloneAuthAndRbacTests
     [Fact]
     public void EffectivePermissionSet_WildcardNeverGrantsOversee_ExplicitAuditorDoes()
     {
-        OrganizationId orgId = OrganizationId.NewVersion7();
-        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(orgId, s_now);
+        OrganizationId organizationId = OrganizationId.NewVersion7();
+        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(organizationId, s_now);
         OrganizationRoleDefinition ownerRole = FindRole(systemRoles, SystemRoleCatalog.OwnerSlug);
         OrganizationRoleDefinition auditorRole = FindRole(systemRoles, SystemRoleCatalog.AuditorSlug);
 
@@ -263,19 +263,19 @@ public sealed class StandaloneAuthAndRbacTests
             time,
             NullLogger<IdentitySessionService>.Instance);
 
-        (OrganizationId orgId, MemberId ownerId) = await bootstrap.BootstrapAsync(new BootstrapOrganizationCommand
+        (OrganizationId organizationId, MemberId ownerId) = await bootstrap.BootstrapAsync(new BootstrapOrganizationCommand
         {
-            OrganizationSlug = "rbac-org",
-            OrganizationName = "RBAC Org",
+            OrganizationSlug = "rbac-organization",
+            OrganizationName = "RBAC Organization",
             OwnerEmail = "owner@rbac.vn",
             OwnerDisplayName = "Owner",
             OwnerPassword = "Owner-Password-123!",
         }).ConfigureAwait(true);
 
-        IReadOnlyList<OrganizationRoleDefinition> roles = await store.ListOrganizationRolesAsync(orgId).ConfigureAwait(true);
+        IReadOnlyList<OrganizationRoleDefinition> roles = await store.ListOrganizationRolesAsync(organizationId).ConfigureAwait(true);
         EffectivePermissionSet ownerPerms = EffectivePermissionSet.FromDefinitions([FindRole(roles, SystemRoleCatalog.OwnerSlug)]);
         RequestContext ownerCtx = new(
-            orgId,
+            organizationId,
             ownerId,
             DeviceSessionId.NewVersion7(),
             Guid.NewGuid(),
@@ -307,7 +307,7 @@ public sealed class StandaloneAuthAndRbacTests
 
         EffectivePermissionSet adminPerms = EffectivePermissionSet.FromDefinitions([FindRole(roles, SystemRoleCatalog.AdminSlug)]);
         RequestContext adminCtx = new(
-            orgId,
+            organizationId,
             adminProvision.MemberId,
             DeviceSessionId.NewVersion7(),
             Guid.NewGuid(),
@@ -369,15 +369,15 @@ public sealed class StandaloneAuthAndRbacTests
     [Fact]
     public void RoomAuthorizer_EnforcesModeratorsOnlyAndLargeChannelThreshold()
     {
-        OrganizationId orgId = OrganizationId.NewVersion7();
-        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(orgId, s_now);
+        OrganizationId organizationId = OrganizationId.NewVersion7();
+        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(organizationId, s_now);
         EffectivePermissionSet memberPerms = EffectivePermissionSet.FromDefinitions([FindRole(systemRoles, SystemRoleCatalog.MemberSlug)]);
         EffectivePermissionSet readOnlyPerms = EffectivePermissionSet.FromDefinitions([FindRole(systemRoles, SystemRoleCatalog.ReadOnlySlug)]);
 
         RoomId roomId = RoomId.NewVersion7();
         RoomRecord modOnlyRoom = new()
         {
-            OrganizationId = orgId,
+            OrganizationId = organizationId,
             Id = roomId,
             Kind = RoomKind.PublicChannel,
             Name = "announcements",
@@ -388,7 +388,7 @@ public sealed class StandaloneAuthAndRbacTests
 
         RoomMemberRecord regularMembership = new()
         {
-            OrganizationId = orgId,
+            OrganizationId = organizationId,
             RoomId = roomId,
             MemberId = MemberId.NewVersion7(),
             Role = RoomMemberRole.Member,
@@ -424,7 +424,7 @@ public sealed class StandaloneAuthAndRbacTests
             time,
             NullLogger<IdentitySessionService>.Instance);
 
-        (OrganizationId orgId, MemberId ownerId) = await bootstrap.BootstrapAsync(new BootstrapOrganizationCommand
+        (OrganizationId organizationId, MemberId ownerId) = await bootstrap.BootstrapAsync(new BootstrapOrganizationCommand
         {
             OrganizationSlug = "nx-rbac-pro",
             OrganizationName = "Nx RBAC Pro",
@@ -433,9 +433,9 @@ public sealed class StandaloneAuthAndRbacTests
             OwnerPassword = "Owner-Password-123!",
         }).ConfigureAwait(true);
 
-        IReadOnlyList<OrganizationRoleDefinition> roles = await store.ListOrganizationRolesAsync(orgId).ConfigureAwait(true);
+        IReadOnlyList<OrganizationRoleDefinition> roles = await store.ListOrganizationRolesAsync(organizationId).ConfigureAwait(true);
         RequestContext ownerCtx = new(
-            orgId,
+            organizationId,
             ownerId,
             DeviceSessionId.NewVersion7(),
             Guid.NewGuid(),
@@ -465,7 +465,7 @@ public sealed class StandaloneAuthAndRbacTests
         Assert.Equal(OpStatus.Ok, staffProv.Status);
 
         RequestContext adminCtx = new(
-            orgId,
+            organizationId,
             adminProv.MemberId,
             DeviceSessionId.NewVersion7(),
             Guid.NewGuid(),
@@ -568,7 +568,7 @@ public sealed class StandaloneAuthAndRbacTests
         // Assign child role "lead-agent" to staff -> staff holds both omni-base & lead-agent permissions.
         realtime.PermissionUpdates.Clear();
         Assert.Equal(OpStatus.Ok, await rbac.SetMemberRolesAsync(adminCtx, staffProv.MemberId, ["lead-agent"]).ConfigureAwait(true));
-        MemberRecord staffAfterAssign = (await store.GetMemberAsync(orgId, staffProv.MemberId).ConfigureAwait(true))!;
+        MemberRecord staffAfterAssign = (await store.GetMemberAsync(organizationId, staffProv.MemberId).ConfigureAwait(true))!;
         EffectivePermissionSet staffEffective = await rbac.ResolveEffectivePermissionsAsync(staffAfterAssign).ConfigureAwait(true);
         Assert.True(staffEffective.HasPermission(Permissions.OmnichannelConversationHandle));
         Assert.True(staffEffective.HasPermission(Permissions.OmnichannelConversationAssign));
@@ -601,7 +601,7 @@ public sealed class StandaloneAuthAndRbacTests
 
         EffectivePermissionSet beforeExpiry = await rbac.ResolveEffectivePermissionsAsync(staffAfterAssign).ConfigureAwait(true);
         Assert.True(beforeExpiry.HasPermission(Permissions.ComplianceOverseeRead));
-        Assert.Null(await rbac.RefreshPermissionsIfExpiredAsync(orgId, staffProv.MemberId, beforeExpiry).ConfigureAwait(true));
+        Assert.Null(await rbac.RefreshPermissionsIfExpiredAsync(organizationId, staffProv.MemberId, beforeExpiry).ConfigureAwait(true));
 
         time.Advance(TimeSpan.FromMinutes(30));
         EffectivePermissionSet atExpiry = await rbac.ResolveEffectivePermissionsAsync(staffAfterAssign).ConfigureAwait(true);
@@ -610,7 +610,7 @@ public sealed class StandaloneAuthAndRbacTests
 
         realtime.PermissionUpdates.Clear();
         EffectivePermissionSet? refreshedOnExpire = await rbac
-            .RefreshPermissionsIfExpiredAsync(orgId, staffProv.MemberId, beforeExpiry)
+            .RefreshPermissionsIfExpiredAsync(organizationId, staffProv.MemberId, beforeExpiry)
             .ConfigureAwait(true);
         Assert.NotNull(refreshedOnExpire);
         Assert.Empty(refreshedOnExpire.RoleSlugs);
@@ -640,7 +640,7 @@ public sealed class StandaloneAuthAndRbacTests
 
     private sealed class RecordingRealtimePublisher : IRealtimePublisher
     {
-        public List<(OrganizationId OrgId, MemberId MemberId, EffectivePermissionSet Permissions, int Epoch)> PermissionUpdates { get; } = [];
+        public List<(OrganizationId OrganizationId, MemberId MemberId, EffectivePermissionSet Permissions, int Epoch)> PermissionUpdates { get; } = [];
 
         public Task JoinAuthenticatedGroupsAsync(ulong connectionKey, OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
             => Task.CompletedTask;

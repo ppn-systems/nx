@@ -2,7 +2,7 @@
 
 ## 1. Device sessions
 
-Table `device_sessions` (all columns org-scoped):
+Table `device_sessions` (all columns organization-scoped):
 `organization_id, id, account_id, device_id, platform, device_name, token_hash (sha256), prev_token_hash,
 prev_valid_until, created_at, last_seen_at, idle_expires_at, absolute_expires_at, revoked_at,
 revoke_reason, revocation_epoch, last_ip, client_version, push_registration_id`.
@@ -18,9 +18,9 @@ Rules:
 - Rotation overlap: `prev_token_hash` valid until `prev_valid_until` (60 s). Presenting a token that
   matches neither current nor valid previous, but matches an older retired hash (keep last 3) →
   revoke session, reason `TOKEN_REUSE`, audit, alert the user's other devices.
-- Lifetimes: idle 30 d, absolute 90 d; TBD per-org policy (schools may want shorter for shared PCs).
+- Lifetimes: idle 30 d, absolute 90 d; TBD per-organization policy (schools may want shorter for shared PCs).
 - Revocation triggers: user sign-out, admin "sign out device/all", account disable/delete,
-  org suspension, token reuse, role downgrade from admin (re-auth to
+  organization suspension, token reuse, role downgrade from admin (re-auth to
   drop elevated level). On revoke: bump `revocation_epoch`, find live connections for the session
   via `ConnectionHub` (verify lookup API in Nalix source), send `SessionRevokedEvent{reason}`, disconnect;
   also disconnect datagram connections tied to that stream connection.
@@ -29,7 +29,7 @@ Rules:
 
 ## 2. Provisioning & invites (no self sign-up)
 
-- Paths: admin creates one account; bulk import (CSV/XLSX: email, display name, org role, groups,
+- Paths: admin creates one account; bulk import (CSV/XLSX: email, display name, organization role, groups,
   class/campus/team tags); TBD v2: Google Workspace / Microsoft Graph directory sync; TBD later: SCIM
   (would need HTTP → conflicts with sidecar scope; must be re-decided explicitly).
 - Account states: `invited → active → disabled → deleted (tombstone)`. Only `active` can sign in.
@@ -37,15 +37,15 @@ Rules:
   created_by`. Delivery: email (TBD provider) or link/QR shown to admin. The link only opens the app
   at the right server; it is not a credential by itself — sign-in with the matching email and password is still
   required.
-- Auto-groups: org admins define rules (class/campus/team attribute
+- Auto-groups: organization admins define rules (class/campus/team attribute
   → channel membership); membership recomputed on attribute change. TBD: attribute source (import vs directory sync).
 - Deprovision: disable → revoke all sessions immediately; messages remain (shown as "former member")
   per retention; personal data erasure on request per PDP (see compliance reference).
 
 ## 3. Roles & permissions
 
-Org roles (one per account): `owner`, `admin`, `member`, `guest` (TBD v1: restricted member with
-explicit room invites only). Org-level capability add-ons (assignable to any role):
+Organization roles (one per account): `owner`, `admin`, `member`, `guest` (TBD v1: restricted member with
+explicit room invites only). Organization-level capability add-ons (assignable to any role):
 `omni.agent`, `omni.supervisor`, `oversee` (read-only access to rooms in scope, every read audited), `compliance.export`.
 
 Room roles: `owner`, `moderator`, `member`, `readonly` (announcement channels).
@@ -58,39 +58,39 @@ Mapping to Nalix `PermissionLevel` (coarse gate on `[PacketPermission]`):
 | Guest | `GUEST` |
 | Member / agent | `USER` |
 | Supervisor / oversee | `SUPERVISOR` |
-| Org admin / owner | `TENANT_ADMINISTRATOR` |
+| Organization admin / owner | `TENANT_ADMINISTRATOR` |
 | SaaS operator tooling | `SYSTEM_ADMINISTRATOR` — never reachable via end-user sign-in; separate operator path (TBD) |
 
 - Fine-grained checks: `Permission` enum (source-generated table, no reflection) evaluated by an
   `IAuthorizer.Check(ctx, Permission, roomId?)` in every handler that touches a room or admin
-  object. Effective = org role grants ∪ add-ons ∪ room role grants; guests capped.
+  object. Effective = organization role grants ∪ add-ons ∪ room role grants; guests capped.
 - Admins do not implicitly read private channels/DMs. Reading content outside membership requires
   `oversee` and writes an audit row `(organization_id, actor, room_id, range, at)`.
 - Every privileged mutation (role change, invite, disable, oversee read, export, retention change)
-  writes `audit_log` (append-only, org-scoped, retained per policy).
+  writes `audit_log` (append-only, organization-scoped, retained per policy).
 - Role changes take effect on the next packet: cache effective permissions per connection keyed by
   `(organization_id, account_id, perm_version)`; bump `perm_version` on change.
 
-## 4. Org isolation enforcement
+## 4. Organization isolation enforcement
 
 - Schema: every table has `organization_id uuid NOT NULL`; PK `(organization_id, id)`; FKs include `organization_id`
-  (prevents a row in org A referencing org B). Global tables are an explicit, reviewed allow-list
+  (prevents a row in organization A referencing organization B). Global tables are an explicit, reviewed allow-list
   (e.g. `organization`, `schema_migrations`; the SQL allowlist lives in `SqlTenantIsolationGuardTests`).
 - SQL: every statement written with `WHERE organization_id = @organization_id` (or joins on `organization_id`). Repository
-  methods take an `OrgId` strongly-typed struct as first parameter; there is no overload without it.
+  methods take an `OrganizationId` strongly-typed struct as first parameter; there is no overload without it.
 - RLS backstop: `ALTER TABLE ... ENABLE ROW LEVEL SECURITY; FORCE ROW LEVEL SECURITY;` policy
   `organization_id = current_setting('nx.organization_id')::uuid`. Each unit of work pins the setting with `SELECT set_config('nx.organization_id', $1, true);` (transaction-local).
   App DB role ≠ owner, no `BYPASSRLS`. Unset setting → `current_setting` error → fail closed.
-  Migrations and cross-org maintenance jobs use a separate role, never the request path.
-- `OrgId` source: the authenticated connection context only. Packet payloads never carry `organization_id`.
-- Identifiers: org-scoped ids must not be guessable across orgs (Snowflake/UUIDv7 fine because
+  Migrations and cross-organization maintenance jobs use a separate role, never the request path.
+- `OrganizationId` source: the authenticated connection context only. Packet payloads never carry `organization_id`.
+- Identifiers: organization-scoped ids must not be guessable across organizations (Snowflake/UUIDv7 fine because
   isolation is enforced by `organization_id`, not by id secrecy).
-- Object storage keys `{organizationId:N}/<folder>/{objectId:N}`; presign service re-checks room membership + org before
+- Object storage keys `{organizationId:N}/<folder>/{objectId:N}`; presign service re-checks room membership + organization before
   signing. Search index documents carry `organization_id`; queries always filter by it.
-- Broadcasting: fan-out target sets are computed from org-scoped membership; never broadcast to
+- Broadcasting: fan-out target sets are computed from organization-scoped membership; never broadcast to
   "all connections" except server-wide maintenance notices.
-- Tests (required): for each repository, a two-org fixture proving org B cannot read/write org A
-  rows even when passing org A ids; an RLS test that runs a query without `SET LOCAL` and expects
+- Tests (required): for each repository, a two-organization fixture proving organization B cannot read/write organization A
+  rows even when passing organization A ids; an RLS test that runs a query without `SET LOCAL` and expects
   failure.
 
 ## Audit log

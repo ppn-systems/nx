@@ -37,7 +37,7 @@ internal sealed class ZaloOutboundDispatcher
     {
         while (true)
         {
-            Pump pump = _pumps.GetOrAdd(channelAccountId, static (_, org) => new Pump(org), organizationId);
+            Pump pump = _pumps.GetOrAdd(channelAccountId, static (_, organization) => new Pump(organization), organizationId);
             lock (pump.Gate)
             {
                 if (pump.Retired)

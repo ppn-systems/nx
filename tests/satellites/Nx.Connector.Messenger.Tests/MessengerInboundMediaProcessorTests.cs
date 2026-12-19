@@ -32,7 +32,7 @@ public sealed class MessengerInboundMediaProcessorTests
     private const string Url = "https://scontent.xx.fbcdn.net/v/secret-path/a.jpg?sig=SECRET-SIG";
     private const string Url2 = "https://cdn.fbsbx.com/second.mp4?sig=SECRET-2";
 
-    private readonly OrganizationId _org = OrganizationId.NewVersion7();
+    private readonly OrganizationId _organization = OrganizationId.NewVersion7();
     private readonly Guid _account = Guid.CreateVersion7();
     private readonly IInboundEventStore _events = Substitute.For<IInboundEventStore>();
     private readonly IMessengerMediaEventStore _mediaEvents = Substitute.For<IMessengerMediaEventStore>();
@@ -44,8 +44,8 @@ public sealed class MessengerInboundMediaProcessorTests
 
     public MessengerInboundMediaProcessorTests()
     {
-        _ = _accounts.GetChannelAccountAsync(_org, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_org, _account));
-        _ = _mediaEvents.CompleteMessengerMediaAsync(_org, Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+        _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, _account));
+        _ = _mediaEvents.CompleteMessengerMediaAsync(_organization, Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(call =>
             {
                 _completed.Add((call.ArgAt<Guid>(1), call.ArgAt<string>(2), call.ArgAt<string?>(3)));
@@ -61,7 +61,7 @@ public sealed class MessengerInboundMediaProcessorTests
     private InboundEventRecord Event(string json, int attempts = 1)
         => new()
         {
-            OrganizationId = _org,
+            OrganizationId = _organization,
             Id = Guid.CreateVersion7(),
             ChannelAccountId = _account,
             ProviderEventKey = "msg:mid-1",
@@ -71,7 +71,7 @@ public sealed class MessengerInboundMediaProcessorTests
         };
 
     private void Stage(params InboundEventRecord[] events)
-        => _ = _mediaEvents.ClaimMessengerMediaEventsAsync(_org, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([.. events], (IReadOnlyList<InboundEventRecord>)[]);
+        => _ = _mediaEvents.ClaimMessengerMediaEventsAsync(_organization, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([.. events], (IReadOnlyList<InboundEventRecord>)[]);
 
     private MessengerInboundMediaProcessor Processor(ScriptedHandler handler, bool configured = true, int concurrency = 2)
     {
@@ -96,7 +96,7 @@ public sealed class MessengerInboundMediaProcessorTests
         this.Stage(inbound);
         ScriptedHandler handler = new ScriptedHandler().Route(Url, () => MediaBytes.Ok(MediaBytes.Jpeg));
 
-        await this.Processor(handler).ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+        await this.Processor(handler).ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         (Guid id, string json, string? error) = Assert.Single(_completed);
         Assert.Equal(inbound.Id, id);
@@ -113,7 +113,7 @@ public sealed class MessengerInboundMediaProcessorTests
         Assert.Equal("video", payload.Attachments[1].Type);
         Assert.Equal(Guid.Empty, payload.Attachments[1].ObjectId);
         Assert.Equal(new[] { Url }, handler.Requested);
-        await _media.Received(1).InsertOmniMediaObjectAsync(_org, Arg.Any<StorageObjectRecord>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        await _media.Received(1).InsertOmniMediaObjectAsync(_organization, Arg.Any<StorageObjectRecord>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
@@ -126,10 +126,10 @@ public sealed class MessengerInboundMediaProcessorTests
         for (int attempt = 1; attempt <= 4; attempt++)
         {
             this.Stage(this.Event(Payload(new MessengerInboundAttachment("image", Url)), attempts: attempt));
-            await processor.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+            await processor.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
             _ = await _mediaEvents.Received(1).ReleaseMessengerMediaAsync(
-                _org,
+                _organization,
                 Arg.Any<Guid>(),
                 "media_transient:HttpStatus",
                 TimeSpan.FromSeconds(seconds[attempt - 1]),
@@ -140,7 +140,7 @@ public sealed class MessengerInboundMediaProcessorTests
         Assert.Empty(_completed);
 
         this.Stage(this.Event(Payload(new MessengerInboundAttachment("image", Url)), attempts: 5));
-        await processor.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+        await processor.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         (_, string json, string? error) = Assert.Single(_completed);
         Assert.Equal("media_dead_letter:HttpStatus", error);
@@ -165,7 +165,7 @@ public sealed class MessengerInboundMediaProcessorTests
         MessengerInboundMediaProcessor processor = new(_events, _mediaEvents, _accounts, rehoster, new SemaphoreSlim(1), NullLogger.Instance);
         this.Stage(this.Event(Payload(new MessengerInboundAttachment("image", Url)), attempts: 5));
 
-        await processor.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+        await processor.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         Assert.Equal("media_dead_letter:Timeout", Assert.Single(_completed).Error);
         Assert.Empty(handler.Requested);
@@ -177,7 +177,7 @@ public sealed class MessengerInboundMediaProcessorTests
         this.Stage(this.Event(Payload(new MessengerInboundAttachment("image", Url))));
         ScriptedHandler handler = new ScriptedHandler().Route(Url, () => MediaBytes.Status(HttpStatusCode.NotFound));
 
-        await this.Processor(handler).ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+        await this.Processor(handler).ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         (_, string json, string? error) = Assert.Single(_completed);
         Assert.Equal("media_dead_letter:HttpStatus", error);
@@ -192,7 +192,7 @@ public sealed class MessengerInboundMediaProcessorTests
         this.Stage(this.Event(Payload(new MessengerInboundAttachment("image", Url))));
         ScriptedHandler handler = new();
 
-        await this.Processor(handler, configured: false).ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+        await this.Processor(handler, configured: false).ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         (_, string json, string? error) = Assert.Single(_completed);
         Assert.Equal("media_not_configured", error);
@@ -206,19 +206,19 @@ public sealed class MessengerInboundMediaProcessorTests
         InboundEventRecord inbound = this.Event("{not json");
         this.Stage(inbound);
 
-        await this.Processor(new ScriptedHandler()).ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+        await this.Processor(new ScriptedHandler()).ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
-        await _events.Received(1).DeadLetterInboundEventAsync(_org, inbound.Id, "invalid_payload", Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        await _events.Received(1).DeadLetterInboundEventAsync(_organization, inbound.Id, "invalid_payload", Arg.Any<CancellationToken>()).ConfigureAwait(true);
         Assert.Empty(_completed);
     }
 
     [Fact]
     public async Task DisabledAccount_IsSkipped()
     {
-        _ = _accounts.GetChannelAccountAsync(_org, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_org, _account, ChannelAccountState.Disabled));
+        _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, _account, ChannelAccountState.Disabled));
         this.Stage(this.Event(Payload(new MessengerInboundAttachment("image", Url))));
 
-        await this.Processor(new ScriptedHandler()).ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+        await this.Processor(new ScriptedHandler()).ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         _ = await _mediaEvents.DidNotReceiveWithAnyArgs().ClaimMessengerMediaEventsAsync(default, default, default, default).ConfigureAwait(true);
         Assert.Empty(_completed);
@@ -230,36 +230,36 @@ public sealed class MessengerInboundMediaProcessorTests
     [InlineData(ChannelAccountState.Connecting)]
     public async Task PausedAccounts_AreStillProcessed(ChannelAccountState state)
     {
-        _ = _accounts.GetChannelAccountAsync(_org, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_org, _account, state));
+        _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, _account, state));
         this.Stage(this.Event(Payload(new MessengerInboundAttachment("image", Url))));
         ScriptedHandler handler = new ScriptedHandler().Route(Url, () => MediaBytes.Ok(MediaBytes.Jpeg));
 
-        await this.Processor(handler).ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+        await this.Processor(handler).ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         _ = Assert.Single(_completed);
     }
 
     [Fact]
-    public async Task OrgScope_UsesTheEventsOrganizationForEveryStoreCall()
+    public async Task OrganizationScope_UsesTheEventsOrganizationForEveryStoreCall()
     {
         this.Stage(
             this.Event(Payload(new MessengerInboundAttachment("image", Url))),
             this.Event("{not json"));
         ScriptedHandler handler = new ScriptedHandler().Route(Url, () => MediaBytes.Ok(MediaBytes.Jpeg));
 
-        await this.Processor(handler).ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+        await this.Processor(handler).ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         foreach (NSubstitute.Core.ICall call in _events.ReceivedCalls().Concat(_mediaEvents.ReceivedCalls()))
         {
-            if (call.GetArguments() is [OrganizationId org, ..])
+            if (call.GetArguments() is [OrganizationId organization, ..])
             {
-                Assert.Equal(_org, org);
+                Assert.Equal(_organization, organization);
             }
         }
 
         foreach (NSubstitute.Core.ICall call in _media.ReceivedCalls())
         {
-            Assert.Equal(_org, Assert.IsType<OrganizationId>(call.GetArguments()[0]));
+            Assert.Equal(_organization, Assert.IsType<OrganizationId>(call.GetArguments()[0]));
         }
     }
 }

@@ -25,8 +25,8 @@ namespace Nx.Application.Tests;
 
 public sealed class QuickReplyServiceTests
 {
-    private static readonly OrganizationId s_org = new(Guid.Parse("01930000-0000-7000-8000-00000000c001"));
-    private static readonly OrganizationId s_otherOrg = new(Guid.Parse("01930000-0000-7000-8000-00000000c901"));
+    private static readonly OrganizationId s_organization = new(Guid.Parse("01930000-0000-7000-8000-00000000c001"));
+    private static readonly OrganizationId s_otherOrganization = new(Guid.Parse("01930000-0000-7000-8000-00000000c901"));
     private static readonly MemberId s_admin = new(Guid.Parse("01930000-0000-7000-8000-00000000c100"));
     private static readonly MemberId s_a1 = new(Guid.Parse("01930000-0000-7000-8000-00000000c101"));
     private static readonly MemberId s_a2 = new(Guid.Parse("01930000-0000-7000-8000-00000000c102"));
@@ -65,9 +65,9 @@ public sealed class QuickReplyServiceTests
         Assert.Equal(OpStatus.Forbidden, await service.DeleteAsync(none, Guid.CreateVersion7()).ConfigureAwait(true));
 
         // An agent cannot delete an organization reply.
-        Guid orgReply = (await service.ListAsync(handler).ConfigureAwait(true)).QuickReplies.Single(static r => r.Scope == QuickReplyScope.Organization).Id;
-        Assert.Equal(OpStatus.Forbidden, await service.DeleteAsync(handler, orgReply).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Ok, await service.DeleteAsync(AdminCtx, orgReply).ConfigureAwait(true));
+        Guid organizationReply = (await service.ListAsync(handler).ConfigureAwait(true)).QuickReplies.Single(static r => r.Scope == QuickReplyScope.Organization).Id;
+        Assert.Equal(OpStatus.Forbidden, await service.DeleteAsync(handler, organizationReply).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.DeleteAsync(AdminCtx, organizationReply).ConfigureAwait(true));
     }
 
     [Fact]
@@ -139,10 +139,10 @@ public sealed class QuickReplyServiceTests
         QuickReplyService service = await this.CreateAsync().ConfigureAwait(true);
         StorageObjectId id = StorageObjectId.NewVersion7();
         await _storage.CreatePendingObjectAsync(
-            s_org,
+            s_organization,
             new StorageObjectRecord
             {
-                OrganizationId = s_org,
+                OrganizationId = s_organization,
                 Id = id,
                 UploaderId = s_admin,
                 Purpose = StorageObjectPurpose.OmniMedia,
@@ -152,7 +152,7 @@ public sealed class QuickReplyServiceTests
                 SizeBytes = 10,
                 CreatedAt = _time.GetUtcNow(),
             }).ConfigureAwait(true);
-        Assert.True(await _storage.CommitObjectAsync(s_org, id, s_admin, _time.GetUtcNow()).ConfigureAwait(true));
+        Assert.True(await _storage.CommitObjectAsync(s_organization, id, s_admin, _time.GetUtcNow()).ConfigureAwait(true));
 
         QuickReplyUpsertOutcome outcome = await service
             .UpsertAsync(AdminCtx, Command("pic", QuickReplyScope.Organization) with { AttachmentObjectIds = [id.Value] })
@@ -165,10 +165,10 @@ public sealed class QuickReplyServiceTests
     public async Task Attachments_MustBeCommittedImagesOfTheSameOrganization_AtMostFive()
     {
         QuickReplyService service = await this.CreateAsync().ConfigureAwait(true);
-        Guid image = await this.SeedObjectAsync(s_org, "image/png", commit: true).ConfigureAwait(true);
-        Guid pdf = await this.SeedObjectAsync(s_org, "application/pdf", commit: true).ConfigureAwait(true);
-        Guid pending = await this.SeedObjectAsync(s_org, "image/png", commit: false).ConfigureAwait(true);
-        Guid foreign = await this.SeedObjectAsync(s_otherOrg, "image/png", commit: true).ConfigureAwait(true);
+        Guid image = await this.SeedObjectAsync(s_organization, "image/png", commit: true).ConfigureAwait(true);
+        Guid pdf = await this.SeedObjectAsync(s_organization, "application/pdf", commit: true).ConfigureAwait(true);
+        Guid pending = await this.SeedObjectAsync(s_organization, "image/png", commit: false).ConfigureAwait(true);
+        Guid foreign = await this.SeedObjectAsync(s_otherOrganization, "image/png", commit: true).ConfigureAwait(true);
 
         UpsertQuickReplyTemplateCommand template = Command("pic", QuickReplyScope.Organization);
         Assert.Equal(OpStatus.Invalid, (await service.UpsertAsync(AdminCtx, template with { AttachmentObjectIds = [pdf] }).ConfigureAwait(true)).Status);
@@ -180,7 +180,7 @@ public sealed class QuickReplyServiceTests
         Guid[] six = new Guid[6];
         for (int i = 0; i < six.Length; i++)
         {
-            six[i] = await this.SeedObjectAsync(s_org, "image/jpeg", commit: true).ConfigureAwait(true);
+            six[i] = await this.SeedObjectAsync(s_organization, "image/jpeg", commit: true).ConfigureAwait(true);
         }
 
         Assert.Equal(OpStatus.Invalid, (await service.UpsertAsync(AdminCtx, template with { AttachmentObjectIds = six }).ConfigureAwait(true)).Status);
@@ -248,17 +248,17 @@ public sealed class QuickReplyServiceTests
 
     private static RequestContext Ctx(MemberId member, params string[] permissions)
     {
-        OrganizationId org = member == s_foreign ? s_otherOrg : s_org;
+        OrganizationId organization = member == s_foreign ? s_otherOrganization : s_organization;
         return new RequestContext
         {
-            OrganizationId = org,
+            OrganizationId = organization,
             MemberId = member,
             ConnectionKey = 1,
             Permissions = EffectivePermissionSet.FromDefinitions(
             [
                 new OrganizationRoleDefinition
                 {
-                    OrganizationId = org,
+                    OrganizationId = organization,
                     Id = RoleId.NewVersion7(),
                     Slug = "test",
                     DisplayName = "Test",
@@ -319,7 +319,7 @@ public sealed class QuickReplyServiceTests
     {
         QuickReplyService service = await this.CreateAsync().ConfigureAwait(true);
         Guid colleague = await this.SeedUploadAsync(s_a2, StorageObjectPurpose.ChatAttachment, null).ConfigureAwait(true);
-        Guid foreign = await this.SeedObjectAsync(s_otherOrg, "image/png", commit: true).ConfigureAwait(true);
+        Guid foreign = await this.SeedObjectAsync(s_otherOrganization, "image/png", commit: true).ConfigureAwait(true);
         UpsertQuickReplyTemplateCommand template = Command("p1", QuickReplyScope.Personal);
 
         OpStatus colleagueStatus = (await service.UpsertAsync(AgentCtx(s_a1), template with { AttachmentObjectIds = [colleague] }).ConfigureAwait(true)).Status;
@@ -355,10 +355,10 @@ public sealed class QuickReplyServiceTests
     {
         StorageObjectId id = StorageObjectId.NewVersion7();
         await _storage.CreatePendingObjectAsync(
-            s_org,
+            s_organization,
             new StorageObjectRecord
             {
-                OrganizationId = s_org,
+                OrganizationId = s_organization,
                 Id = id,
                 UploaderId = uploader,
                 RoomId = room,
@@ -369,19 +369,19 @@ public sealed class QuickReplyServiceTests
                 SizeBytes = 10,
                 CreatedAt = _time.GetUtcNow(),
             }).ConfigureAwait(false);
-        Assert.True(await _storage.CommitObjectAsync(s_org, id, uploader, _time.GetUtcNow()).ConfigureAwait(false));
+        Assert.True(await _storage.CommitObjectAsync(s_organization, id, uploader, _time.GetUtcNow()).ConfigureAwait(false));
         return id.Value;
     }
 
-    private async Task<Guid> SeedObjectAsync(OrganizationId org, string contentType, bool commit)
+    private async Task<Guid> SeedObjectAsync(OrganizationId organization, string contentType, bool commit)
     {
         StorageObjectId id = StorageObjectId.NewVersion7();
-        MemberId uploader = org == s_org ? s_admin : s_foreign;
+        MemberId uploader = organization == s_organization ? s_admin : s_foreign;
         await _storage.CreatePendingObjectAsync(
-            org,
+            organization,
             new StorageObjectRecord
             {
-                OrganizationId = org,
+                OrganizationId = organization,
                 Id = id,
                 UploaderId = uploader,
                 Purpose = StorageObjectPurpose.ChatAttachment,
@@ -393,7 +393,7 @@ public sealed class QuickReplyServiceTests
             }).ConfigureAwait(false);
         if (commit)
         {
-            Assert.True(await _storage.CommitObjectAsync(org, id, uploader, _time.GetUtcNow()).ConfigureAwait(false));
+            Assert.True(await _storage.CommitObjectAsync(organization, id, uploader, _time.GetUtcNow()).ConfigureAwait(false));
         }
 
         return id.Value;
@@ -406,21 +406,21 @@ public sealed class QuickReplyServiceTests
             return _service;
         }
 
-        await this.SeedMemberAsync(s_org, s_admin).ConfigureAwait(false);
-        await this.SeedMemberAsync(s_org, s_a1).ConfigureAwait(false);
-        await this.SeedMemberAsync(s_org, s_a2).ConfigureAwait(false);
-        await this.SeedMemberAsync(s_otherOrg, s_foreign).ConfigureAwait(false);
+        await this.SeedMemberAsync(s_organization, s_admin).ConfigureAwait(false);
+        await this.SeedMemberAsync(s_organization, s_a1).ConfigureAwait(false);
+        await this.SeedMemberAsync(s_organization, s_a2).ConfigureAwait(false);
+        await this.SeedMemberAsync(s_otherOrganization, s_foreign).ConfigureAwait(false);
 
         _service = new QuickReplyService(_store, _storage, _identity, _realtime, _time, NullLogger<QuickReplyService>.Instance);
         return _service;
     }
 
-    private Task SeedMemberAsync(OrganizationId org, MemberId member)
+    private Task SeedMemberAsync(OrganizationId organization, MemberId member)
         => _identity.CreateProvisionedMemberAsync(
-            org,
+            organization,
             new MemberRecord
             {
-                OrganizationId = org,
+                OrganizationId = organization,
                 Id = member,
                 DisplayName = "Member",
                 EmailNormalized = $"{member.Value:N}@example.test",
@@ -432,7 +432,7 @@ public sealed class QuickReplyServiceTests
             [],
             new AuditLogEntry
             {
-                OrganizationId = org,
+                OrganizationId = organization,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = member,
                 TargetMemberId = member,

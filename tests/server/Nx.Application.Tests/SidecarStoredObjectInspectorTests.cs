@@ -21,7 +21,7 @@ namespace Nx.Application.Tests;
 
 public sealed class SidecarStoredObjectInspectorTests
 {
-    private static readonly OrganizationId s_org = OrganizationId.NewVersion7();
+    private static readonly OrganizationId s_organization = OrganizationId.NewVersion7();
     private static readonly StorageObjectId s_object = StorageObjectId.NewVersion7();
     private readonly HmacKeccakStorageTicketSigner _signer = new("unit-test-storage-secret-key-2026");
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 8, 0, 0, TimeSpan.Zero));
@@ -70,7 +70,7 @@ public sealed class SidecarStoredObjectInspectorTests
                 : HeadResponse(HttpStatusCode.OK, 42, "text/plain"),
             out _);
 
-        StoredObjectProbe probe = await inspector.HeadAsync(s_org, s_object, "org/key", CancellationToken.None).ConfigureAwait(true);
+        StoredObjectProbe probe = await inspector.HeadAsync(s_organization, s_object, "organization/key", CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(StoredObjectProbeStatus.Found, probe.Status);
         Assert.Equal(42, probe.SizeBytes);
@@ -84,7 +84,7 @@ public sealed class SidecarStoredObjectInspectorTests
             r => r.Method == HttpMethod.Post ? PresignOk("HEAD") : new HttpResponseMessage(HttpStatusCode.NotFound),
             out _);
 
-        StoredObjectProbe probe = await inspector.HeadAsync(s_org, s_object, "org/key", CancellationToken.None).ConfigureAwait(true);
+        StoredObjectProbe probe = await inspector.HeadAsync(s_organization, s_object, "organization/key", CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(StoredObjectProbeStatus.Missing, probe.Status);
     }
@@ -94,7 +94,7 @@ public sealed class SidecarStoredObjectInspectorTests
     {
         SidecarStoredObjectInspector inspector = this.Create(_ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable), out _);
 
-        StoredObjectProbe probe = await inspector.HeadAsync(s_org, s_object, "org/key", CancellationToken.None).ConfigureAwait(true);
+        StoredObjectProbe probe = await inspector.HeadAsync(s_organization, s_object, "organization/key", CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(StoredObjectProbeStatus.Unavailable, probe.Status);
     }
@@ -108,13 +108,13 @@ public sealed class SidecarStoredObjectInspectorTests
                 r => r.Method == HttpMethod.Post ? PresignOk("DELETE") : new HttpResponseMessage(code),
                 out _);
 
-            Assert.True(await inspector.DeleteAsync(s_org, s_object, "org/key", CancellationToken.None).ConfigureAwait(true));
+            Assert.True(await inspector.DeleteAsync(s_organization, s_object, "organization/key", CancellationToken.None).ConfigureAwait(true));
         }
 
         SidecarStoredObjectInspector failing = this.Create(
             r => r.Method == HttpMethod.Post ? PresignOk("DELETE") : new HttpResponseMessage(HttpStatusCode.InternalServerError),
             out _);
-        Assert.False(await failing.DeleteAsync(s_org, s_object, "org/key", CancellationToken.None).ConfigureAwait(true));
+        Assert.False(await failing.DeleteAsync(s_organization, s_object, "organization/key", CancellationToken.None).ConfigureAwait(true));
     }
 
     [Fact]
@@ -125,15 +125,15 @@ public sealed class SidecarStoredObjectInspectorTests
             r => r.Method == HttpMethod.Post ? PresignOk("HEAD") : new HttpResponseMessage(HttpStatusCode.NotFound),
             out RecordingHandler recorder);
 
-        _ = await inspector.HeadAsync(s_org, s_object, "org/the-key", CancellationToken.None).ConfigureAwait(true);
+        _ = await inspector.HeadAsync(s_organization, s_object, "organization/the-key", CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal("http://sidecar:8080/storage/presign", recorder.Bodies.Keys.First().ToString());
         string body = recorder.Bodies.Values.First();
         using JsonDocument doc = JsonDocument.Parse(body);
         Assert.True(this._signer.TryVerify(doc.RootElement.GetProperty("ticket").GetString(), this._time.GetUtcNow(), out StoragePresignTicket? ticket));
         Assert.Equal("HEAD", ticket!.Method);
-        Assert.Equal("org/the-key", ticket.ObjectKey);
-        Assert.Equal(s_org, ticket.OrganizationId);
+        Assert.Equal("organization/the-key", ticket.ObjectKey);
+        Assert.Equal(s_organization, ticket.OrganizationId);
         Assert.Equal(s_object, ticket.ObjectId);
     }
 
@@ -148,9 +148,9 @@ public sealed class SidecarStoredObjectInspectorTests
     private StoragePresignTicket NewTicket(string method) => new()
     {
         Method = method,
-        OrganizationId = s_org,
+        OrganizationId = s_organization,
         ObjectId = s_object,
-        ObjectKey = "org/key",
+        ObjectKey = "organization/key",
         ContentType = "application/octet-stream",
         SizeBytes = 0,
         ExpiresAtUnixMs = this._time.GetUtcNow().AddMinutes(1).ToUnixTimeMilliseconds(),

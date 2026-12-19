@@ -25,14 +25,14 @@ public sealed class RoomTimelinePushOrderCharacterizationTests
     [Fact]
     public async Task Enqueue_Seq6BeforeSeq5_IsDeliveredInEnqueueOrder_NotSeqOrder()
     {
-        OrganizationId org = RealtimeIds.NewOrg();
+        OrganizationId organization = RealtimeIds.NewOrganization();
         RoomId room = RoomId.NewVersion7();
-        TestConnection reader = _kit.Connect(org, RealtimeIds.NewMember());
-        await _kit.Groups.AddToGroupAsync(RealtimeIds.Room(org, room), reader.Connection, CancellationToken.None);
+        TestConnection reader = _kit.Connect(organization, RealtimeIds.NewMember());
+        await _kit.Groups.AddToGroupAsync(RealtimeIds.Room(organization, room), reader.Connection, CancellationToken.None);
         await using ChatRealtimeNotifier notifier = this.Create();
 
-        Task first = notifier.PublishRoomMessageCreatedAsync(org, RealtimeHelpers.Message(org, room, 6), null, CancellationToken.None);
-        Task second = notifier.PublishRoomMessageCreatedAsync(org, RealtimeHelpers.Message(org, room, 5), null, CancellationToken.None);
+        Task first = notifier.PublishRoomMessageCreatedAsync(organization, RealtimeHelpers.Message(organization, room, 6), null, CancellationToken.None);
+        Task second = notifier.PublishRoomMessageCreatedAsync(organization, RealtimeHelpers.Message(organization, room, 5), null, CancellationToken.None);
         await Task.WhenAll(first, second).ConfigureAwait(true);
 
         List<long> delivered = [.. reader.Received.Select(p => RoomTimelineEvent.Deserialize(p.Bytes).RoomSeq)];

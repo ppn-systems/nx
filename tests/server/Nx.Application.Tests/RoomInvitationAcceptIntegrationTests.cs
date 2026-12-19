@@ -33,7 +33,7 @@ public sealed class RoomInvitationAcceptIntegrationTests : IAsyncLifetime
         int countBefore = await this.MemberCountAsync(s.Room).ConfigureAwait(true);
         bool allowHistory = await _db.AdminScalarAsync<bool>("SELECT allow_new_member_history FROM room WHERE id = $1", s.Room.Value).ConfigureAwait(true);
 
-        RoomInvitationAcceptResult result = await s.Store.AcceptRoomInvitationAsync(s.Org, s.InvitationId, s.Invitee, _db.Now).ConfigureAwait(true);
+        RoomInvitationAcceptResult result = await s.Store.AcceptRoomInvitationAsync(s.Organization, s.InvitationId, s.Invitee, _db.Now).ConfigureAwait(true);
 
         Assert.Equal(RoomInvitationAcceptStatus.Accepted, result.Status);
         Assert.True(result.MemberAdded);
@@ -61,7 +61,7 @@ public sealed class RoomInvitationAcceptIntegrationTests : IAsyncLifetime
             {
                 await ExecAsync(holder, tx, $"UPDATE room SET archived_at = now(), meta_ver = meta_ver + 1 WHERE id = '{s.Room.Value}'").ConfigureAwait(true);
 
-                Task<RoomInvitationAcceptResult> accept = s.Store.AcceptRoomInvitationAsync(s.Org, s.InvitationId, s.Invitee, _db.Now);
+                Task<RoomInvitationAcceptResult> accept = s.Store.AcceptRoomInvitationAsync(s.Organization, s.InvitationId, s.Invitee, _db.Now);
                 await this.WaitForLockWaitersAsync(1).ConfigureAwait(true);
                 await tx.CommitAsync().ConfigureAwait(true);
 
@@ -81,7 +81,7 @@ public sealed class RoomInvitationAcceptIntegrationTests : IAsyncLifetime
         Scenario s = await this.SeedAsync().ConfigureAwait(true);
         await _db.ExecAdminAsync($"UPDATE room SET archived_at = now() WHERE id = '{s.Room.Value}'").ConfigureAwait(true);
 
-        RoomInvitationAcceptResult result = await s.Store.AcceptRoomInvitationAsync(s.Org, s.InvitationId, s.Invitee, _db.Now).ConfigureAwait(true);
+        RoomInvitationAcceptResult result = await s.Store.AcceptRoomInvitationAsync(s.Organization, s.InvitationId, s.Invitee, _db.Now).ConfigureAwait(true);
 
         Assert.Equal(RoomInvitationAcceptStatus.RoomUnavailable, result.Status);
         Assert.Equal((short)1, await this.InvitationStatusAsync(s.InvitationId).ConfigureAwait(true));
@@ -102,8 +102,8 @@ public sealed class RoomInvitationAcceptIntegrationTests : IAsyncLifetime
             {
                 await ExecAsync(holder, tx, $"SELECT 1 FROM room WHERE id = '{s.Room.Value}' FOR UPDATE").ConfigureAwait(true);
 
-                Task<RoomInvitationAcceptResult> first = s.Store.AcceptRoomInvitationAsync(s.Org, s.InvitationId, s.Invitee, _db.Now);
-                Task<RoomInvitationAcceptResult> second = s.Store.AcceptRoomInvitationAsync(s.Org, s.InvitationId, s.Invitee, _db.Now);
+                Task<RoomInvitationAcceptResult> first = s.Store.AcceptRoomInvitationAsync(s.Organization, s.InvitationId, s.Invitee, _db.Now);
+                Task<RoomInvitationAcceptResult> second = s.Store.AcceptRoomInvitationAsync(s.Organization, s.InvitationId, s.Invitee, _db.Now);
                 await this.WaitForLockWaitersAsync(2).ConfigureAwait(true);
                 await tx.CommitAsync().ConfigureAwait(true);
 
@@ -123,11 +123,11 @@ public sealed class RoomInvitationAcceptIntegrationTests : IAsyncLifetime
         Scenario s = await this.SeedAsync().ConfigureAwait(true);
         await _db.ExecAdminAsync(
             $"INSERT INTO room_member (organization_id, room_id, member_id, role, joined_at, joined_seq, last_read_seq, mention_count, notify_level) " +
-            $"VALUES ('{s.Org.Value}', '{s.Room.Value}', '{s.Invitee.Value}', {(short)RoomMemberRole.Member}, now(), 0, 0, 0, 0)").ConfigureAwait(true);
+            $"VALUES ('{s.Organization.Value}', '{s.Room.Value}', '{s.Invitee.Value}', {(short)RoomMemberRole.Member}, now(), 0, 0, 0, 0)").ConfigureAwait(true);
         await _db.ExecAdminAsync($"UPDATE room SET member_count = member_count + 1 WHERE id = '{s.Room.Value}'").ConfigureAwait(true);
         int countBefore = await this.MemberCountAsync(s.Room).ConfigureAwait(true);
 
-        RoomInvitationAcceptResult result = await s.Store.AcceptRoomInvitationAsync(s.Org, s.InvitationId, s.Invitee, _db.Now).ConfigureAwait(true);
+        RoomInvitationAcceptResult result = await s.Store.AcceptRoomInvitationAsync(s.Organization, s.InvitationId, s.Invitee, _db.Now).ConfigureAwait(true);
 
         Assert.Equal(RoomInvitationAcceptStatus.Accepted, result.Status);
         Assert.False(result.MemberAdded);
@@ -139,11 +139,11 @@ public sealed class RoomInvitationAcceptIntegrationTests : IAsyncLifetime
     public async Task Accept_AlreadyAcceptedOrRejectedInvitation_ReturnsNotFound()
     {
         Scenario s = await this.SeedAsync().ConfigureAwait(true);
-        _ = await s.Store.AcceptRoomInvitationAsync(s.Org, s.InvitationId, s.Invitee, _db.Now).ConfigureAwait(true);
-        Assert.Equal(RoomInvitationAcceptStatus.NotFound, (await s.Store.AcceptRoomInvitationAsync(s.Org, s.InvitationId, s.Invitee, _db.Now).ConfigureAwait(true)).Status);
+        _ = await s.Store.AcceptRoomInvitationAsync(s.Organization, s.InvitationId, s.Invitee, _db.Now).ConfigureAwait(true);
+        Assert.Equal(RoomInvitationAcceptStatus.NotFound, (await s.Store.AcceptRoomInvitationAsync(s.Organization, s.InvitationId, s.Invitee, _db.Now).ConfigureAwait(true)).Status);
 
         await _db.ExecAdminAsync($"UPDATE room_invitation SET status = 3 WHERE id = '{s.InvitationId.Value}'").ConfigureAwait(true);
-        Assert.Equal(RoomInvitationAcceptStatus.NotFound, (await s.Store.AcceptRoomInvitationAsync(s.Org, s.InvitationId, s.Invitee, _db.Now).ConfigureAwait(true)).Status);
+        Assert.Equal(RoomInvitationAcceptStatus.NotFound, (await s.Store.AcceptRoomInvitationAsync(s.Organization, s.InvitationId, s.Invitee, _db.Now).ConfigureAwait(true)).Status);
     }
 
     [Fact]
@@ -151,7 +151,7 @@ public sealed class RoomInvitationAcceptIntegrationTests : IAsyncLifetime
     {
         Scenario s = await this.SeedAsync().ConfigureAwait(true);
 
-        RoomInvitationAcceptResult result = await s.Store.AcceptRoomInvitationAsync(s.Org, s.InvitationId, s.Other, _db.Now).ConfigureAwait(true);
+        RoomInvitationAcceptResult result = await s.Store.AcceptRoomInvitationAsync(s.Organization, s.InvitationId, s.Other, _db.Now).ConfigureAwait(true);
 
         Assert.Equal(RoomInvitationAcceptStatus.NotFound, result.Status);
         Assert.Equal((short)1, await this.InvitationStatusAsync(s.InvitationId).ConfigureAwait(true));
@@ -161,14 +161,14 @@ public sealed class RoomInvitationAcceptIntegrationTests : IAsyncLifetime
     public async Task Accept_FromAnotherOrganization_ReturnsNotFound_AndTouchesNothing()
     {
         Scenario s = await this.SeedAsync().ConfigureAwait(true);
-        (OrganizationId orgB, List<MemberId> membersB) = await _db.SeedOrganizationAsync("accb", 2).ConfigureAwait(true);
+        (OrganizationId organizationB, List<MemberId> membersB) = await _db.SeedOrganizationAsync("accb", 2).ConfigureAwait(true);
         int countBefore = await this.MemberCountAsync(s.Room).ConfigureAwait(true);
 
-        RoomInvitationAcceptResult withOrgBInvitee = await s.Store.AcceptRoomInvitationAsync(orgB, s.InvitationId, membersB[0], _db.Now).ConfigureAwait(true);
-        RoomInvitationAcceptResult withOrgAInvitee = await s.Store.AcceptRoomInvitationAsync(orgB, s.InvitationId, s.Invitee, _db.Now).ConfigureAwait(true);
+        RoomInvitationAcceptResult withOrganizationBInvitee = await s.Store.AcceptRoomInvitationAsync(organizationB, s.InvitationId, membersB[0], _db.Now).ConfigureAwait(true);
+        RoomInvitationAcceptResult withOrganizationAInvitee = await s.Store.AcceptRoomInvitationAsync(organizationB, s.InvitationId, s.Invitee, _db.Now).ConfigureAwait(true);
 
-        Assert.Equal(RoomInvitationAcceptStatus.NotFound, withOrgBInvitee.Status);
-        Assert.Equal(RoomInvitationAcceptStatus.NotFound, withOrgAInvitee.Status);
+        Assert.Equal(RoomInvitationAcceptStatus.NotFound, withOrganizationBInvitee.Status);
+        Assert.Equal(RoomInvitationAcceptStatus.NotFound, withOrganizationAInvitee.Status);
         Assert.Equal((short)1, await this.InvitationStatusAsync(s.InvitationId).ConfigureAwait(true));
         Assert.Equal(0L, await _db.AdminScalarAsync<long>("SELECT count(*) FROM room_member WHERE room_id = $1 AND member_id = $2", s.Room.Value, s.Invitee.Value).ConfigureAwait(true));
         Assert.Equal(countBefore, await this.MemberCountAsync(s.Room).ConfigureAwait(true));
@@ -187,9 +187,9 @@ public sealed class RoomInvitationAcceptIntegrationTests : IAsyncLifetime
             {
                 await ExecAsync(holder, tx, $"SELECT 1 FROM room WHERE id = '{s.Room.Value}' FOR UPDATE").ConfigureAwait(true);
 
-                Task<RoomInvitationAcceptResult> accept = s.Store.AcceptRoomInvitationAsync(s.Org, s.InvitationId, s.Invitee, _db.Now);
-                Task<IReadOnlyList<MemberId>> add = _db.Rooms.AddRoomMembersAsync(s.Org, s.Room, [s.Other], _db.Now);
-                Task<bool> leave = _db.Rooms.LeaveRoomAsync(s.Org, s.Room, s.Inviter);
+                Task<RoomInvitationAcceptResult> accept = s.Store.AcceptRoomInvitationAsync(s.Organization, s.InvitationId, s.Invitee, _db.Now);
+                Task<IReadOnlyList<MemberId>> add = _db.Rooms.AddRoomMembersAsync(s.Organization, s.Room, [s.Other], _db.Now);
+                Task<bool> leave = _db.Rooms.LeaveRoomAsync(s.Organization, s.Room, s.Inviter);
                 await this.WaitForLockWaitersAsync(3).ConfigureAwait(true);
                 await tx.CommitAsync().ConfigureAwait(true);
 
@@ -215,7 +215,7 @@ public sealed class RoomInvitationAcceptIntegrationTests : IAsyncLifetime
                 await ExecAsync(holder, tx, $"SELECT 1 FROM room WHERE id = '{s.Room.Value}' FOR UPDATE").ConfigureAwait(true);
 
                 (bool updated, RoomId _, MemberId _) = await s.Store
-                    .RespondRoomInvitationAsync(s.Org, s.InvitationId, s.Invitee, accept: false, _db.Now)
+                    .RespondRoomInvitationAsync(s.Organization, s.InvitationId, s.Invitee, accept: false, _db.Now)
                     .WaitAsync(s_bound).ConfigureAwait(true);
 
                 Assert.True(updated);
@@ -249,20 +249,20 @@ public sealed class RoomInvitationAcceptIntegrationTests : IAsyncLifetime
 
     private async Task<Scenario> SeedAsync()
     {
-        (OrganizationId org, List<MemberId> members) = await _db.SeedOrganizationAsync("acc", 4).ConfigureAwait(false);
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("acc", 4).ConfigureAwait(false);
         MemberId owner = members[0];
         MemberId inviter = members[1];
         MemberId invitee = members[2];
         MemberId other = members[3];
-        RoomId room = await _db.CreateChannelAsync(org, RoomKind.PrivateChannel, owner, [owner, inviter]).ConfigureAwait(false);
+        RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PrivateChannel, owner, [owner, inviter]).ConfigureAwait(false);
 
         PostgresRoomInvitationStore store = new(_db.Runtime);
         RoomInvitationId invitationId = RoomInvitationId.NewVersion7();
         (bool created, RoomInvitationId _) = await store
-            .CreateRoomInvitationAsync(org, invitationId, room, inviter, invitee, _db.Now)
+            .CreateRoomInvitationAsync(organization, invitationId, room, inviter, invitee, _db.Now)
             .ConfigureAwait(false);
         Assert.True(created);
-        return new Scenario(store, org, room, inviter, invitee, other, invitationId);
+        return new Scenario(store, organization, room, inviter, invitee, other, invitationId);
     }
 
     private async Task<int> MemberCountAsync(RoomId room)
@@ -283,7 +283,7 @@ public sealed class RoomInvitationAcceptIntegrationTests : IAsyncLifetime
 
     private sealed record Scenario(
         PostgresRoomInvitationStore Store,
-        OrganizationId Org,
+        OrganizationId Organization,
         RoomId Room,
         MemberId Inviter,
         MemberId Invitee,

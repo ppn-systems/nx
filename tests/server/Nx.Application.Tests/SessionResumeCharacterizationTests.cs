@@ -49,18 +49,18 @@ public sealed class SessionResumeCharacterizationTests
         Assert.NotEqual(string.Empty, outcome.RotatedSessionToken);
         Assert.NotEqual(s.Token, outcome.RotatedSessionToken);
 
-        IReadOnlyList<MemberAssignedRole> assignments = await h.Store.ListMemberRoleAssignmentsAsync(s.OrgId, s.MemberId).ConfigureAwait(true);
-        IReadOnlyList<OrganizationRoleDefinition> catalog = await h.Store.ListOrganizationRolesAsync(s.OrgId).ConfigureAwait(true);
+        IReadOnlyList<MemberAssignedRole> assignments = await h.Store.ListMemberRoleAssignmentsAsync(s.OrganizationId, s.MemberId).ConfigureAwait(true);
+        IReadOnlyList<OrganizationRoleDefinition> catalog = await h.Store.ListOrganizationRolesAsync(s.OrganizationId).ConfigureAwait(true);
         Assert.Equal(3, assignments.Count);
         RoleChangeHarness.AssertSameSet(EffectivePermissionSet.FromAssignedRoles(assignments, catalog, s_now), outcome.Permissions);
 
-        MemberRecord member = (await h.Store.GetMemberAsync(s.OrgId, s.MemberId).ConfigureAwait(true))!;
-        DeviceSessionRecord session = (await h.Store.GetDeviceSessionAsync(s.OrgId, s.SessionId).ConfigureAwait(true))!;
+        MemberRecord member = (await h.Store.GetMemberAsync(s.OrganizationId, s.MemberId).ConfigureAwait(true))!;
+        DeviceSessionRecord session = (await h.Store.GetDeviceSessionAsync(s.OrganizationId, s.SessionId).ConfigureAwait(true))!;
         Assert.Equal(session.RevocationEpoch, outcome.RevocationEpoch);
         Assert.Equal(member.DisplayName, outcome.DisplayName);
         Assert.Equal(outcome.Permissions.ToSummaryRole(), outcome.Role);
         Assert.Equal(outcome.Permissions.ToSummaryCapabilities(), outcome.Capabilities);
-        Assert.Equal(s.OrgId, outcome.OrganizationId);
+        Assert.Equal(s.OrganizationId, outcome.OrganizationId);
         Assert.Equal(s.MemberId, outcome.MemberId);
         Assert.Equal(s.SessionId, outcome.DeviceSessionId);
         Assert.Equal(s.DeviceId, outcome.DeviceId);
@@ -75,9 +75,9 @@ public sealed class SessionResumeCharacterizationTests
         AuthenticateSessionOutcome outcome = await h.Service.AuthenticateSessionAsync(s.Token, s.DeviceId).ConfigureAwait(true);
 
         Assert.True(outcome.Succeeded);
-        MemberRecord member = (await h.Store.GetMemberAsync(s.OrgId, s.MemberId).ConfigureAwait(true))!;
+        MemberRecord member = (await h.Store.GetMemberAsync(s.OrganizationId, s.MemberId).ConfigureAwait(true))!;
         RoleChangeHarness.AssertSameSet(
-            SystemRoleCatalog.CompileFallback(s.OrgId, member.Role, member.Capabilities),
+            SystemRoleCatalog.CompileFallback(s.OrganizationId, member.Role, member.Capabilities),
             outcome.Permissions);
     }
 
@@ -89,7 +89,7 @@ public sealed class SessionResumeCharacterizationTests
 
         AuthenticateSessionOutcome rotated = await h.Service.AuthenticateSessionAsync(s.Token, s.DeviceId).ConfigureAwait(true);
         Assert.True(rotated.Succeeded);
-        DeviceSessionRecord before = (await h.Store.GetDeviceSessionAsync(s.OrgId, s.SessionId).ConfigureAwait(true))!;
+        DeviceSessionRecord before = (await h.Store.GetDeviceSessionAsync(s.OrganizationId, s.SessionId).ConfigureAwait(true))!;
 
         h.Time.Advance(TimeSpan.FromSeconds(30));
         DateTimeOffset now = h.Time.GetUtcNow();
@@ -97,7 +97,7 @@ public sealed class SessionResumeCharacterizationTests
 
         Assert.True(overlap.Succeeded);
         Assert.Equal(string.Empty, overlap.RotatedSessionToken);
-        DeviceSessionRecord after = (await h.Store.GetDeviceSessionAsync(s.OrgId, s.SessionId).ConfigureAwait(true))!;
+        DeviceSessionRecord after = (await h.Store.GetDeviceSessionAsync(s.OrganizationId, s.SessionId).ConfigureAwait(true))!;
         Assert.Equal(now, after.LastSeenAt);
         Assert.Equal(before.ComputeClampedIdleExpiry(now), after.IdleExpiresAt);
         Assert.True(BitwiseOperations.FixedTimeEquals(before.TokenHash, after.TokenHash));
@@ -181,8 +181,8 @@ public sealed class SessionResumeCharacterizationTests
     {
         ResumeHarness h = new();
         Scenario s = await h.SeedAsync().ConfigureAwait(true);
-        OrganizationRecord org = (await h.Store.GetOrganizationAsync(s.OrgId).ConfigureAwait(true))!;
-        await h.Store.UpsertOrganizationAsync(org with { Status = OrganizationStatus.Suspended }).ConfigureAwait(true);
+        OrganizationRecord organization = (await h.Store.GetOrganizationAsync(s.OrganizationId).ConfigureAwait(true))!;
+        await h.Store.UpsertOrganizationAsync(organization with { Status = OrganizationStatus.Suspended }).ConfigureAwait(true);
 
         AuthenticateSessionOutcome outcome = await h.Service.AuthenticateSessionAsync(s.Token, s.DeviceId).ConfigureAwait(true);
 
@@ -197,15 +197,15 @@ public sealed class SessionResumeCharacterizationTests
         ResumeHarness h = new();
         Scenario s = await h.SeedAsync(extraOwner: true).ConfigureAwait(true);
         MemberMutationOutcome disabled = await h.Store.DisableMemberAsync(
-            s.OrgId,
+            s.OrganizationId,
             s.MemberId,
             SessionRevokeReason.AccountDisabled,
             s_now,
-            AuditLogEntry.Create(s.OrgId, s.MemberId, AuditAction.MemberDisabled, s_now, targetMemberId: s.MemberId)).ConfigureAwait(true);
+            AuditLogEntry.Create(s.OrganizationId, s.MemberId, AuditAction.MemberDisabled, s_now, targetMemberId: s.MemberId)).ConfigureAwait(true);
         Assert.Equal(MemberMutationStatus.Applied, disabled.Status);
 
         // DisableMember revokes the member's sessions; seed a fresh live session row so the member check is what rejects.
-        Scenario live = await h.MintSessionAsync(s.OrgId, s.MemberId, Guid.NewGuid()).ConfigureAwait(true);
+        Scenario live = await h.MintSessionAsync(s.OrganizationId, s.MemberId, Guid.NewGuid()).ConfigureAwait(true);
 
         AuthenticateSessionOutcome outcome = await h.Service.AuthenticateSessionAsync(live.Token, live.DeviceId).ConfigureAwait(true);
 
@@ -271,22 +271,22 @@ public sealed class SessionResumeCharacterizationTests
         Assert.Equal(IdentityAuthFailure.SessionRevoked, theft.Failure);
 
         IReadOnlyList<AuditLogListItem> audits = await h.Store.ListAuditLogAsync(
-            s.OrgId,
+            s.OrganizationId,
             new AuditLogQuery { Action = AuditAction.TokenReuseDetected, Limit = 100 }).ConfigureAwait(true);
         AuditLogEntry audit = Assert.Single(audits).Entry;
         Assert.Equal(s.MemberId, audit.ActorMemberId);
         Assert.Equal(s.MemberId, audit.TargetMemberId);
         Assert.Equal(s.SessionId, audit.TargetSessionId);
 
-        (OrganizationId pushOrg, Guid pushSession) = Assert.Single(h.Push.InvalidatedSessions);
-        Assert.Equal(s.OrgId, pushOrg);
+        (OrganizationId pushOrganization, Guid pushSession) = Assert.Single(h.Push.InvalidatedSessions);
+        Assert.Equal(s.OrganizationId, pushOrganization);
         Assert.Equal(s.SessionId.Value, pushSession);
 
         Assert.Contains(
             h.Realtime.Disconnected,
-            d => d.OrgId == s.OrgId && d.MemberId == s.MemberId && d.SessionId == s.SessionId && d.Reason == SessionRevokeReason.TokenReuseDetected);
+            d => d.OrganizationId == s.OrganizationId && d.MemberId == s.MemberId && d.SessionId == s.SessionId && d.Reason == SessionRevokeReason.TokenReuseDetected);
 
-        DeviceSessionRecord stored = (await h.Store.GetDeviceSessionAsync(s.OrgId, s.SessionId).ConfigureAwait(true))!;
+        DeviceSessionRecord stored = (await h.Store.GetDeviceSessionAsync(s.OrganizationId, s.SessionId).ConfigureAwait(true))!;
         _ = Assert.NotNull(stored.RevokedAt);
 
         AuthenticateSessionOutcome oldToken = await h.Service.AuthenticateSessionAsync(s.Token, s.DeviceId).ConfigureAwait(true);
@@ -348,7 +348,7 @@ public sealed class SessionResumeCharacterizationTests
             h.Log.Take(3));
 
         IReadOnlyList<AuditLogListItem> audits = await h.Store.ListAuditLogAsync(
-            s.OrgId,
+            s.OrganizationId,
             new AuditLogQuery { Action = AuditAction.PasswordSignInSucceeded, Limit = 100 }).ConfigureAwait(true);
         AuditLogEntry audit = Assert.Single(audits).Entry;
         Assert.Equal(s.MemberId, audit.ActorMemberId);
@@ -365,10 +365,10 @@ public sealed class SessionResumeCharacterizationTests
         h.Log.Clear();
 
         SignInWithPasswordOutcome wrong = await h.SignInAsync(1UL, "school-a", "user@school.vn", "wrong-password").ConfigureAwait(true);
-        SignInWithPasswordOutcome unknownOrg = await h.SignInAsync(2UL, "no-such-org", "user@school.vn", "Test-Password-123!").ConfigureAwait(true);
+        SignInWithPasswordOutcome unknownOrganization = await h.SignInAsync(2UL, "no-such-organization", "user@school.vn", "Test-Password-123!").ConfigureAwait(true);
 
         Assert.Equal(IdentityAuthFailure.InvalidCredentials, wrong.Failure);
-        Assert.Equal(IdentityAuthFailure.InvalidCredentials, unknownOrg.Failure);
+        Assert.Equal(IdentityAuthFailure.InvalidCredentials, unknownOrganization.Failure);
         Assert.DoesNotContain("CompletePasswordSignInAsync", h.Log);
         Assert.DoesNotContain("ListMemberRoleAssignmentsAsync", h.Log);
         Assert.DoesNotContain("ListOrganizationRolesAsync", h.Log);
@@ -381,7 +381,7 @@ public sealed class SessionResumeCharacterizationTests
         Scenario with = await h.SeedMemberWithCustomAndExpiredRolesAsync(createSession: false).ConfigureAwait(true);
         SignInWithPasswordOutcome signedWith = await h.SignInAsync(1UL, "school-a", "user@school.vn", "Test-Password-123!").ConfigureAwait(true);
         Assert.True(signedWith.Succeeded);
-        MemberRecord memberWith = (await h.Store.GetMemberAsync(with.OrgId, with.MemberId).ConfigureAwait(true))!;
+        MemberRecord memberWith = (await h.Store.GetMemberAsync(with.OrganizationId, with.MemberId).ConfigureAwait(true))!;
         RoleChangeHarness.AssertSameSet(
             await h.Resolver.ResolveEffectivePermissionsAsync(memberWith).ConfigureAwait(true),
             signedWith.Permissions);
@@ -390,13 +390,13 @@ public sealed class SessionResumeCharacterizationTests
         Scenario without = await g.SeedAsync(assignments: [], createSession: false).ConfigureAwait(true);
         SignInWithPasswordOutcome signedWithout = await g.SignInAsync(2UL, "school-a", "user@school.vn", "Test-Password-123!").ConfigureAwait(true);
         Assert.True(signedWithout.Succeeded);
-        MemberRecord memberWithout = (await g.Store.GetMemberAsync(without.OrgId, without.MemberId).ConfigureAwait(true))!;
+        MemberRecord memberWithout = (await g.Store.GetMemberAsync(without.OrganizationId, without.MemberId).ConfigureAwait(true))!;
         RoleChangeHarness.AssertSameSet(
-            SystemRoleCatalog.CompileFallback(without.OrgId, memberWithout.Role, memberWithout.Capabilities),
+            SystemRoleCatalog.CompileFallback(without.OrganizationId, memberWithout.Role, memberWithout.Capabilities),
             signedWithout.Permissions);
     }
 
-    internal sealed record Scenario(OrganizationId OrgId, MemberId MemberId, DeviceSessionId SessionId, Guid DeviceId, string Token);
+    internal sealed record Scenario(OrganizationId OrganizationId, MemberId MemberId, DeviceSessionId SessionId, Guid DeviceId, string Token);
 
     /// <summary>Arrangement: in-memory store behind ordered call-recording decorators.</summary>
     internal sealed class ResumeHarness
@@ -405,14 +405,14 @@ public sealed class SessionResumeCharacterizationTests
         {
             TestPbkdf2Config.EnsureFastIterations();
             this.Time = new FakeTimeProvider(s_now);
-            this.Orgs = new CountingOrganizationStore(this.Store, this.Log, this);
+            this.Organizations = new CountingOrganizationStore(this.Store, this.Log, this);
             this.Sessions = new CountingDeviceSessionStore(this.Store, this.Log);
             this.Members = new CountingMemberDirectory(this.Store, this.Log, this);
             this.Roles = new LoggedRoleStore(this.Store, this.Log);
             this.Resolver = new MemberPermissionResolver(this.Roles, this.Roles, this.Members, this.Realtime, this.Time);
             OrganizationRbacService rbac = new(this.Roles, this.Members, this.Resolver, this.Realtime, this.Time);
             this.Service = new IdentitySessionService(
-                this.Orgs,
+                this.Organizations,
                 this.Members,
                 this.Sessions,
                 new MemberAccountService(this.Members, this.Store, this.Roles, this.Sessions, this.Realtime, this.Time),
@@ -430,7 +430,7 @@ public sealed class SessionResumeCharacterizationTests
 
         public List<string> Log { get; } = [];
 
-        public CountingOrganizationStore Orgs { get; }
+        public CountingOrganizationStore Organizations { get; }
 
         public CountingDeviceSessionStore Sessions { get; }
 
@@ -480,29 +480,29 @@ public sealed class SessionResumeCharacterizationTests
             bool withCustomRoles = false,
             bool extraOwner = false)
         {
-            OrganizationId orgId = OrganizationId.NewVersion7();
+            OrganizationId organizationId = OrganizationId.NewVersion7();
             await this.Store.UpsertOrganizationAsync(new OrganizationRecord
             {
-                Id = orgId,
+                Id = organizationId,
                 Slug = "school-a",
                 Name = "School A",
                 Status = OrganizationStatus.Active,
                 CreatedAt = s_now,
             }).ConfigureAwait(false);
-            await this.Store.EnsureSystemRolesSeededAsync(orgId, SystemRoleCatalog.CreateSystemRoles(orgId, s_now)).ConfigureAwait(false);
-            IReadOnlyList<OrganizationRoleDefinition> roles = await this.Store.ListOrganizationRolesAsync(orgId).ConfigureAwait(false);
+            await this.Store.EnsureSystemRolesSeededAsync(organizationId, SystemRoleCatalog.CreateSystemRoles(organizationId, s_now)).ConfigureAwait(false);
+            IReadOnlyList<OrganizationRoleDefinition> roles = await this.Store.ListOrganizationRolesAsync(organizationId).ConfigureAwait(false);
 
             if (extraOwner)
             {
                 RoleId ownerRole = roles.Single(static r => r.Slug == SystemRoleCatalog.OwnerSlug).Id;
-                _ = await this.ProvisionAsync(orgId, "owner@school.vn", [new MemberRoleAssignment(ownerRole, null)], MemberStatus.Active).ConfigureAwait(false);
+                _ = await this.ProvisionAsync(organizationId, "owner@school.vn", [new MemberRoleAssignment(ownerRole, null)], MemberStatus.Active).ConfigureAwait(false);
             }
 
             IReadOnlyList<MemberRoleAssignment> effective;
             if (withCustomRoles)
             {
-                OrganizationRoleDefinition support = await this.UpsertCustomRoleAsync(orgId, "support", 50).ConfigureAwait(false);
-                OrganizationRoleDefinition temp = await this.UpsertCustomRoleAsync(orgId, "temp", 40).ConfigureAwait(false);
+                OrganizationRoleDefinition support = await this.UpsertCustomRoleAsync(organizationId, "support", 50).ConfigureAwait(false);
+                OrganizationRoleDefinition temp = await this.UpsertCustomRoleAsync(organizationId, "temp", 40).ConfigureAwait(false);
                 effective =
                 [
                     new MemberRoleAssignment(roles.Single(static r => r.Slug == SystemRoleCatalog.MemberSlug).Id, null),
@@ -515,17 +515,17 @@ public sealed class SessionResumeCharacterizationTests
                 effective = assignments ?? [new MemberRoleAssignment(roles.Single(static r => r.Slug == SystemRoleCatalog.MemberSlug).Id, null)];
             }
 
-            MemberId memberId = await this.ProvisionAsync(orgId, "user@school.vn", effective, status).ConfigureAwait(false);
+            MemberId memberId = await this.ProvisionAsync(organizationId, "user@school.vn", effective, status).ConfigureAwait(false);
             if (!createSession)
             {
-                return new Scenario(orgId, memberId, default, Guid.Empty, string.Empty);
+                return new Scenario(organizationId, memberId, default, Guid.Empty, string.Empty);
             }
 
-            return await this.MintSessionAsync(orgId, memberId, Guid.NewGuid(), revokedAt, idleExpiresAt, absoluteExpiresAt).ConfigureAwait(false);
+            return await this.MintSessionAsync(organizationId, memberId, Guid.NewGuid(), revokedAt, idleExpiresAt, absoluteExpiresAt).ConfigureAwait(false);
         }
 
         public async Task<Scenario> MintSessionAsync(
-            OrganizationId orgId,
+            OrganizationId organizationId,
             MemberId memberId,
             Guid deviceId,
             DateTimeOffset? revokedAt = null,
@@ -533,7 +533,7 @@ public sealed class SessionResumeCharacterizationTests
             DateTimeOffset? absoluteExpiresAt = null)
         {
             (string token, byte[] hash) = SessionToken.Mint();
-            DeviceSessionRecord session = DeviceSessionRecord.CreateNew(orgId, memberId, deviceId, "TestDevice", hash, this.Time.GetUtcNow()) with
+            DeviceSessionRecord session = DeviceSessionRecord.CreateNew(organizationId, memberId, deviceId, "TestDevice", hash, this.Time.GetUtcNow()) with
             {
                 RevokedAt = revokedAt,
                 RevokeReason = revokedAt is null ? null : SessionRevokeReason.AdminRevoked,
@@ -541,18 +541,18 @@ public sealed class SessionResumeCharacterizationTests
                 AbsoluteExpiresAt = absoluteExpiresAt ?? (this.Time.GetUtcNow() + DeviceSessionRecord.AbsoluteLifetime),
             };
             _ = await this.Store.CompletePasswordSignInAsync(
-                orgId,
+                organizationId,
                 memberId,
                 activateMember: false,
                 session,
-                AuditLogEntry.Create(orgId, memberId, AuditAction.PasswordSignInSucceeded, this.Time.GetUtcNow(), targetMemberId: memberId, targetSessionId: session.Id)).ConfigureAwait(false);
-            return new Scenario(orgId, memberId, session.Id, deviceId, token);
+                AuditLogEntry.Create(organizationId, memberId, AuditAction.PasswordSignInSucceeded, this.Time.GetUtcNow(), targetMemberId: memberId, targetSessionId: session.Id)).ConfigureAwait(false);
+            return new Scenario(organizationId, memberId, session.Id, deviceId, token);
         }
 
         /// <summary>Asserts a rejected resume neither rotated nor touched the session row.</summary>
         public async Task AssertUntouchedAsync(Scenario scenario)
         {
-            DeviceSessionRecord? stored = await this.Store.GetDeviceSessionAsync(scenario.OrgId, scenario.SessionId).ConfigureAwait(false);
+            DeviceSessionRecord? stored = await this.Store.GetDeviceSessionAsync(scenario.OrganizationId, scenario.SessionId).ConfigureAwait(false);
             Assert.NotNull(stored);
             Assert.True(SessionToken.TryHash(scenario.Token, out byte[] hash));
             Assert.True(BitwiseOperations.FixedTimeEquals(hash, stored.TokenHash));
@@ -561,17 +561,17 @@ public sealed class SessionResumeCharacterizationTests
         }
 
         private async Task<MemberId> ProvisionAsync(
-            OrganizationId orgId,
+            OrganizationId organizationId,
             string email,
             IReadOnlyList<MemberRoleAssignment> assignments,
             MemberStatus status)
         {
             MemberId memberId = MemberId.NewVersion7();
             await this.Store.CreateProvisionedMemberAsync(
-                orgId,
+                organizationId,
                 new MemberRecord
                 {
-                    OrganizationId = orgId,
+                    OrganizationId = organizationId,
                     Id = memberId,
                     DisplayName = email,
                     EmailNormalized = email,
@@ -581,16 +581,16 @@ public sealed class SessionResumeCharacterizationTests
                     CreatedAt = s_now,
                 },
                 assignments,
-                AuditLogEntry.Create(orgId, memberId, AuditAction.MemberProvisioned, s_now, targetMemberId: memberId)).ConfigureAwait(false);
+                AuditLogEntry.Create(organizationId, memberId, AuditAction.MemberProvisioned, s_now, targetMemberId: memberId)).ConfigureAwait(false);
             return memberId;
         }
 
-        private async Task<OrganizationRoleDefinition> UpsertCustomRoleAsync(OrganizationId orgId, string slug, short priority)
+        private async Task<OrganizationRoleDefinition> UpsertCustomRoleAsync(OrganizationId organizationId, string slug, short priority)
         {
             OrganizationRoleDefinition role = new()
             {
                 Id = RoleId.NewVersion7(),
-                OrganizationId = orgId,
+                OrganizationId = organizationId,
                 Slug = slug,
                 DisplayName = slug,
                 Priority = priority,
@@ -599,9 +599,9 @@ public sealed class SessionResumeCharacterizationTests
                 CreatedAt = s_now,
             };
             return await this.Store.UpsertOrganizationRoleAsync(
-                orgId,
+                organizationId,
                 role,
-                AuditLogEntry.Create(orgId, null, AuditAction.CustomRoleUpserted, s_now)).ConfigureAwait(false);
+                AuditLogEntry.Create(organizationId, null, AuditAction.CustomRoleUpserted, s_now)).ConfigureAwait(false);
         }
     }
 
@@ -819,7 +819,7 @@ public sealed class SessionResumeCharacterizationTests
 
     internal sealed class RecordingSessionControl : ISessionRealtimeControl
     {
-        public List<(OrganizationId OrgId, MemberId MemberId, DeviceSessionId SessionId, SessionRevokeReason Reason)> Disconnected { get; } = [];
+        public List<(OrganizationId OrganizationId, MemberId MemberId, DeviceSessionId SessionId, SessionRevokeReason Reason)> Disconnected { get; } = [];
 
         public Task DisconnectDeviceSessionAsync(OrganizationId organizationId, MemberId memberId, DeviceSessionId sessionId, SessionRevokeReason reason, CancellationToken ct = default)
         {
@@ -836,7 +836,7 @@ public sealed class SessionResumeCharacterizationTests
 
     internal sealed class RecordingPushRegistry : IPushDeviceRegistry
     {
-        public List<(OrganizationId OrgId, Guid SessionId)> InvalidatedSessions { get; } = [];
+        public List<(OrganizationId OrganizationId, Guid SessionId)> InvalidatedSessions { get; } = [];
 
         public Task<PushDeviceRecord> UpsertDeviceAsync(PushDeviceRecord device, CancellationToken ct = default)
             => Task.FromResult(device);

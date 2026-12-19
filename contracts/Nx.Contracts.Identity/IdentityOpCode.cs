@@ -18,7 +18,7 @@ public static class IdentityOpCode
     /// <summary>Client request signing out the current device session or all devices of the member.</summary>
     public const ushort SignOutSession = 0x1006;
 
-    /// <summary>Client request revoking a specific device session (own or org-admin authorized).</summary>
+    /// <summary>Client request revoking a specific device session (own or organization-admin authorized).</summary>
     public const ushort RevokeDeviceSession = 0x1008;
 
     /// <summary>Client request signing in with pre-provisioned organization slug, email, and password.</summary>
@@ -118,31 +118,31 @@ public static class IdentityOpCode
     public const ushort AcknowledgePrivacyNotice = 0x103E;
 
     /// <summary>Organization-admin request listing organization units.</summary>
-    public const ushort ListOrgUnits = 0x1040;
+    public const ushort ListOrganizationUnits = 0x1040;
 
     /// <summary>Server reply carrying organization units.</summary>
-    public const ushort ListOrgUnitsReply = 0x1041;
+    public const ushort ListOrganizationUnitsReply = 0x1041;
 
     /// <summary>Organization-admin request creating or renaming an organization unit.</summary>
-    public const ushort UpsertOrgUnit = 0x1042;
+    public const ushort UpsertOrganizationUnit = 0x1042;
 
-    /// <summary>Server reply to <see cref="UpsertOrgUnit"/>.</summary>
-    public const ushort UpsertOrgUnitReply = 0x1043;
+    /// <summary>Server reply to <see cref="UpsertOrganizationUnit"/>.</summary>
+    public const ushort UpsertOrganizationUnitReply = 0x1043;
 
     /// <summary>Organization-admin request deleting an organization unit (replies with <c>MutationResult</c>).</summary>
-    public const ushort DeleteOrgUnit = 0x1044;
+    public const ushort DeleteOrganizationUnit = 0x1044;
 
     /// <summary>Organization-admin request listing the members assigned to a unit.</summary>
-    public const ushort ListOrgUnitMembers = 0x1046;
+    public const ushort ListOrganizationUnitMembers = 0x1046;
 
     /// <summary>Server reply carrying the members assigned to a unit.</summary>
-    public const ushort ListOrgUnitMembersReply = 0x1047;
+    public const ushort ListOrganizationUnitMembersReply = 0x1047;
 
     /// <summary>Organization-admin request replacing the assigned member set of a unit.</summary>
-    public const ushort SetOrgUnitMembers = 0x1048;
+    public const ushort SetOrganizationUnitMembers = 0x1048;
 
-    /// <summary>Server reply to <see cref="SetOrgUnitMembers"/>.</summary>
-    public const ushort SetOrgUnitMembersReply = 0x1049;
+    /// <summary>Server reply to <see cref="SetOrganizationUnitMembers"/>.</summary>
+    public const ushort SetOrganizationUnitMembersReply = 0x1049;
 
     /// <summary>Unsolicited server push notifying a live connection that its device session was revoked.</summary>
     public const ushort SessionRevokedEvent = 0x1200;

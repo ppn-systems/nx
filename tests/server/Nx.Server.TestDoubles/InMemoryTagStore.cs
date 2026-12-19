@@ -22,8 +22,8 @@ public sealed class InMemoryTagStore : ITagStore
 {
     private readonly System.Threading.Lock _gate = new();
     private readonly InMemoryOmnichannelStore _conversations;
-    private readonly Dictionary<(OrganizationId OrgId, Guid TagId), TagRecord> _tags = [];
-    private readonly Dictionary<(OrganizationId OrgId, Guid ConversationId), List<Guid>> _attached = [];
+    private readonly Dictionary<(OrganizationId OrganizationId, Guid TagId), TagRecord> _tags = [];
+    private readonly Dictionary<(OrganizationId OrganizationId, Guid ConversationId), List<Guid>> _attached = [];
 
     /// <summary>Initializes a new <see cref="InMemoryTagStore"/>.</summary>
     public InMemoryTagStore(InMemoryOmnichannelStore conversations)
@@ -54,7 +54,7 @@ public sealed class InMemoryTagStore : ITagStore
         lock (_gate)
         {
             IReadOnlyList<TagRecord> result = [.. _tags
-                .Where(p => p.Key.OrgId == organizationId && (includeArchived || !p.Value.Archived))
+                .Where(p => p.Key.OrganizationId == organizationId && (includeArchived || !p.Value.Archived))
                 .Select(static p => p.Value)
                 .OrderBy(static t => t.Archived)
                 .ThenBy(static t => t.SortOrder)
@@ -88,7 +88,7 @@ public sealed class InMemoryTagStore : ITagStore
                     return Task.FromResult(new TagUpsertResult(TagWriteStatus.Conflict, null));
                 }
 
-                int next = this.Org(organizationId).Select(static t => t.SortOrder + 1).DefaultIfEmpty(0).Max();
+                int next = this.Organization(organizationId).Select(static t => t.SortOrder + 1).DefaultIfEmpty(0).Max();
                 TagRecord created = new()
                 {
                     Id = Guid.CreateVersion7(),
@@ -274,9 +274,9 @@ public sealed class InMemoryTagStore : ITagStore
         }
     }
 
-    private IEnumerable<TagRecord> Org(OrganizationId organizationId)
-        => _tags.Where(p => p.Key.OrgId == organizationId).Select(static p => p.Value);
+    private IEnumerable<TagRecord> Organization(OrganizationId organizationId)
+        => _tags.Where(p => p.Key.OrganizationId == organizationId).Select(static p => p.Value);
 
     private IEnumerable<TagRecord> Active(OrganizationId organizationId)
-        => this.Org(organizationId).Where(static t => !t.Archived);
+        => this.Organization(organizationId).Where(static t => !t.Archived);
 }

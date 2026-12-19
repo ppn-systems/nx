@@ -57,9 +57,9 @@ public sealed class S3MediaBlobStoreIntegrationTests : IClassFixture<SeaweedS3Fi
     public async Task Upload_StoresTheObjectUnderTheExpectedKey_AndReadsItBack()
     {
         using S3MediaBlobStore store = new(new S3BlobStoreSettings(_bucket, AccessKey, SecretKey, this.Endpoint, ForcePathStyle: true));
-        Guid org = Guid.NewGuid();
+        Guid organization = Guid.NewGuid();
         Guid id = Guid.NewGuid();
-        string key = $"{org:N}/omni-media/{id:N}";
+        string key = $"{organization:N}/omni-media/{id:N}";
 
         await store.PutAsync(key, MediaTestBytes.Png, "image/png", default).ConfigureAwait(true);
 
@@ -68,7 +68,7 @@ public sealed class S3MediaBlobStoreIntegrationTests : IClassFixture<SeaweedS3Fi
         Assert.Equal("image/png", metadata.Headers.ContentType);
         Assert.Equal(MediaTestBytes.Png.Length, metadata.ContentLength);
         Assert.Equal(MediaTestBytes.Png, await store.GetAsync(key, 1024, default).ConfigureAwait(true));
-        Assert.Matches($"^{org:N}/omni-media/{id:N}$", key);
+        Assert.Matches($"^{organization:N}/omni-media/{id:N}$", key);
     }
 
     [Fact]

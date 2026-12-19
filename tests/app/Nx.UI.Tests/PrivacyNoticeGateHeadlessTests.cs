@@ -194,7 +194,7 @@ public sealed class PrivacyNoticeGateHeadlessTests
     {
         shell.ChooseServer.ServerUrlInput = "chat.example.test";
         await shell.ChooseServer.ProbeServerCommand.ExecuteAsync(null).ConfigureAwait(true);
-        shell.ChooseServer.OrganizationSlugInput = "org";
+        shell.ChooseServer.OrganizationSlugInput = "organization";
         shell.ChooseServer.EmailInput = "member@example.test";
         shell.ChooseServer.PasswordInput = "pw";
         await shell.ChooseServer.SignInPasswordCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -230,7 +230,7 @@ public sealed class PrivacyNoticeGateHeadlessTests
                 ServerPublicKeyHex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
             },
             OrganizationId = Guid.Parse("01930000-0000-7000-8000-000000000001"),
-            OrganizationName = "Org",
+            OrganizationName = "Organization",
             MemberId = Guid.Parse("01930000-0000-7000-8000-000000000002"),
             DisplayName = "Tôi",
         });

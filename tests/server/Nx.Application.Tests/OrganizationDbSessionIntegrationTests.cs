@@ -26,8 +26,8 @@ public sealed class OrganizationDbSessionIntegrationTests : IAsyncLifetime
 
     private NpgsqlDataSource? _adminDataSource;
     private NpgsqlDataSource? _runtimeDataSource;
-    private OrganizationId _orgA;
-    private OrganizationId _orgB;
+    private OrganizationId _organizationA;
+    private OrganizationId _organizationB;
 
     public async Task InitializeAsync()
     {
@@ -67,10 +67,10 @@ public sealed class OrganizationDbSessionIntegrationTests : IAsyncLifetime
 
         PostgresIdentityStores identityStore = new(_runtimeDataSource);
         DateTimeOffset now = new(2026, 12, 17, 12, 0, 0, TimeSpan.Zero);
-        _orgA = OrganizationId.NewVersion7();
-        _orgB = OrganizationId.NewVersion7();
-        await SeedActiveMemberAsync(identityStore, _orgA, "sess-a", MemberId.NewVersion7(), "Alice A", now).ConfigureAwait(false);
-        await SeedActiveMemberAsync(identityStore, _orgB, "sess-b", MemberId.NewVersion7(), "Bob B", now).ConfigureAwait(false);
+        _organizationA = OrganizationId.NewVersion7();
+        _organizationB = OrganizationId.NewVersion7();
+        await SeedActiveMemberAsync(identityStore, _organizationA, "sess-a", MemberId.NewVersion7(), "Alice A", now).ConfigureAwait(false);
+        await SeedActiveMemberAsync(identityStore, _organizationB, "sess-b", MemberId.NewVersion7(), "Bob B", now).ConfigureAwait(false);
     }
 
     public async Task DisposeAsync()
@@ -94,13 +94,13 @@ public sealed class OrganizationDbSessionIntegrationTests : IAsyncLifetime
         HashSet<int> pids = [];
         for (int i = 0; i < 8; i++)
         {
-            OrganizationId org = i % 2 == 0 ? _orgA : _orgB;
-            OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_runtimeDataSource!, org).ConfigureAwait(true);
+            OrganizationId organization = i % 2 == 0 ? _organizationA : _organizationB;
+            OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_runtimeDataSource!, organization).ConfigureAwait(true);
             await using (db.ConfigureAwait(true))
             {
                 using NpgsqlCommand cmd = new(MemberProbe, db.Connection, db.Transaction);
                 List<Guid> ids = await ReadIdsAsync(cmd).ConfigureAwait(true);
-                Assert.Equal([org.Value], ids);
+                Assert.Equal([organization.Value], ids);
                 _ = pids.Add(await BackendPidAsync(db).ConfigureAwait(true));
             }
         }
@@ -114,13 +114,13 @@ public sealed class OrganizationDbSessionIntegrationTests : IAsyncLifetime
         HashSet<int> pids = [];
         for (int i = 0; i < 8; i++)
         {
-            OrganizationId org = i % 2 == 0 ? _orgA : _orgB;
-            OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_runtimeDataSource!, org).ConfigureAwait(true);
+            OrganizationId organization = i % 2 == 0 ? _organizationA : _organizationB;
+            OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_runtimeDataSource!, organization).ConfigureAwait(true);
             await using (db.ConfigureAwait(true))
             {
                 _ = db.CreateFirstCommand(MemberProbe);
                 List<Guid> ids = await ReadFirstIdsAsync(db).ConfigureAwait(true);
-                Assert.Equal([org.Value], ids);
+                Assert.Equal([organization.Value], ids);
                 _ = pids.Add(await BackendPidAsync(db).ConfigureAwait(true));
             }
         }
@@ -134,15 +134,15 @@ public sealed class OrganizationDbSessionIntegrationTests : IAsyncLifetime
         Task<bool>[] tasks = new Task<bool>[40];
         for (int i = 0; i < tasks.Length; i++)
         {
-            OrganizationId org = i % 2 == 0 ? _orgA : _orgB;
+            OrganizationId organization = i % 2 == 0 ? _organizationA : _organizationB;
             tasks[i] = Task.Run(async () =>
             {
-                OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_runtimeDataSource!, org).ConfigureAwait(false);
+                OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_runtimeDataSource!, organization).ConfigureAwait(false);
                 await using (db.ConfigureAwait(false))
                 {
                     _ = db.CreateFirstCommand(MemberProbe);
                     List<Guid> ids = await ReadFirstIdsAsync(db).ConfigureAwait(false);
-                    return ids.Count == 1 && ids[0] == org.Value;
+                    return ids.Count == 1 && ids[0] == organization.Value;
                 }
             });
         }
@@ -156,7 +156,7 @@ public sealed class OrganizationDbSessionIntegrationTests : IAsyncLifetime
     public async Task DisposeAsync_AfterDeferredSession_LeavesPooledConnectionWithoutContext()
     {
         int sessionPid;
-        OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_runtimeDataSource!, _orgA).ConfigureAwait(true);
+        OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_runtimeDataSource!, _organizationA).ConfigureAwait(true);
         await using (db.ConfigureAwait(true))
         {
             _ = db.CreateFirstCommand(MemberProbe);
@@ -176,7 +176,7 @@ public sealed class OrganizationDbSessionIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task Connection_BeforeFirstCommandOnDeferredSession_ThrowsInvalidOperation()
     {
-        OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_runtimeDataSource!, _orgA).ConfigureAwait(true);
+        OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_runtimeDataSource!, _organizationA).ConfigureAwait(true);
         await using (db.ConfigureAwait(true))
         {
             _ = Assert.Throws<InvalidOperationException>(() => db.Connection);
@@ -187,7 +187,7 @@ public sealed class OrganizationDbSessionIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task ExecuteFirstReaderAsync_CallerCommandFails_LeavesSessionUnpinned()
     {
-        OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_runtimeDataSource!, _orgA).ConfigureAwait(true);
+        OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_runtimeDataSource!, _organizationA).ConfigureAwait(true);
         await using (db.ConfigureAwait(true))
         {
             _ = db.CreateFirstCommand("SELECT 1/0;");
@@ -196,11 +196,11 @@ public sealed class OrganizationDbSessionIntegrationTests : IAsyncLifetime
             _ = Assert.Throws<InvalidOperationException>(() => db.Connection);
         }
 
-        OrganizationDbSession next = await OrganizationDbSession.OpenDeferredAsync(_runtimeDataSource!, _orgB).ConfigureAwait(true);
+        OrganizationDbSession next = await OrganizationDbSession.OpenDeferredAsync(_runtimeDataSource!, _organizationB).ConfigureAwait(true);
         await using (next.ConfigureAwait(true))
         {
             _ = next.CreateFirstCommand(MemberProbe);
-            Assert.Equal([_orgB.Value], await ReadFirstIdsAsync(next).ConfigureAwait(true));
+            Assert.Equal([_organizationB.Value], await ReadFirstIdsAsync(next).ConfigureAwait(true));
         }
     }
 
@@ -245,19 +245,19 @@ public sealed class OrganizationDbSessionIntegrationTests : IAsyncLifetime
     {
         const string update = "UPDATE member SET display_name = display_name WHERE organization_id = $1;";
 
-        OrganizationDbSession own = await OrganizationDbSession.OpenDeferredAsync(_runtimeDataSource!, _orgA).ConfigureAwait(true);
+        OrganizationDbSession own = await OrganizationDbSession.OpenDeferredAsync(_runtimeDataSource!, _organizationA).ConfigureAwait(true);
         await using (own.ConfigureAwait(true))
         {
             NpgsqlBatchCommand c = own.CreateFirstCommand(update);
-            _ = c.Parameters.AddWithValue(_orgA.Value);
+            _ = c.Parameters.AddWithValue(_organizationA.Value);
             Assert.Equal(1, await own.ExecuteFirstNonQueryAsync().ConfigureAwait(true));
         }
 
-        OrganizationDbSession foreign = await OrganizationDbSession.OpenDeferredAsync(_runtimeDataSource!, _orgA).ConfigureAwait(true);
+        OrganizationDbSession foreign = await OrganizationDbSession.OpenDeferredAsync(_runtimeDataSource!, _organizationA).ConfigureAwait(true);
         await using (foreign.ConfigureAwait(true))
         {
             NpgsqlBatchCommand c = foreign.CreateFirstCommand(update);
-            _ = c.Parameters.AddWithValue(_orgB.Value);
+            _ = c.Parameters.AddWithValue(_organizationB.Value);
             Assert.Equal(0, await foreign.ExecuteFirstNonQueryAsync().ConfigureAwait(true));
         }
     }
@@ -329,7 +329,7 @@ public sealed class OrganizationDbSessionIntegrationTests : IAsyncLifetime
 
     private static async Task SeedActiveMemberAsync(
         PostgresIdentityStores identityStore,
-        OrganizationId orgId,
+        OrganizationId organizationId,
         string slug,
         MemberId memberId,
         string displayName,
@@ -337,22 +337,22 @@ public sealed class OrganizationDbSessionIntegrationTests : IAsyncLifetime
     {
         await identityStore.Organizations.UpsertOrganizationAsync(new OrganizationRecord
         {
-            Id = orgId,
+            Id = organizationId,
             Slug = slug,
             Name = slug,
             Status = OrganizationStatus.Active,
             CreatedAt = now,
         }).ConfigureAwait(false);
 
-        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(orgId, now);
-        await identityStore.Roles.EnsureSystemRolesSeededAsync(orgId, systemRoles).ConfigureAwait(false);
+        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(organizationId, now);
+        await identityStore.Roles.EnsureSystemRolesSeededAsync(organizationId, systemRoles).ConfigureAwait(false);
         RoleId memberRoleId = systemRoles.First(static r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal)).Id;
 
         await identityStore.Credentials.CreateProvisionedMemberAsync(
-            orgId,
+            organizationId,
             new MemberRecord
             {
-                OrganizationId = orgId,
+                OrganizationId = organizationId,
                 Id = memberId,
                 DisplayName = displayName,
                 EmailNormalized = $"{memberId.Value:N}@nx.vn",
@@ -364,7 +364,7 @@ public sealed class OrganizationDbSessionIntegrationTests : IAsyncLifetime
             [new MemberRoleAssignment(memberRoleId, null)],
             new AuditLogEntry
             {
-                OrganizationId = orgId,
+                OrganizationId = organizationId,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = memberId,
                 TargetMemberId = memberId,

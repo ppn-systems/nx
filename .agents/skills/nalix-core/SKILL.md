@@ -58,8 +58,8 @@ inbox/outbox tables + `LISTEN/NOTIFY` (+ periodic sweep).
   values out before any background work. Rent responses with `PacketFactory<T>.Acquire()` and dispose after
   send (`DisposeOnCompletionAsync`). On the client, `On<T>` disposes the packet after the callback by default —
   copy into an immutable Nx model inside the callback.
-- **Org isolation is structural.** Group names always embed the org (`o:{org}`, `o:{org}/c:{channel}`);
-  `OrgScopeMiddleware` (`100`) rejects any packet whose target org ≠ the connection's bound org. No cross-org fan-out.
+- **Organization isolation is structural.** Group names always embed the organization (`o:{organization}`, `o:{organization}/c:{channel}`);
+  `OrganizationScopeMiddleware` (`100`) rejects any packet whose target organization ≠ the connection's bound organization. No cross-organization fan-out.
 - **Native AOT and trimming hold.** Handlers are registered explicitly (`MapHandlers<T>()` /
   `MapHandlers(typeof(T))`), never by assembly scan. Nx metadata attributes on handler methods are read through
   `context.Attributes.GetCustomAttribute<T>()` (emitted by the source generator, no runtime reflection).
@@ -86,7 +86,7 @@ server→client events in the band's upper half. Full rules: `reference/packets-
 | 10 | `ProtocolGateMiddleware` | `Nx.Handlers` | Allows Nalix `< 0x0100`, `WireHello` (`0x7F01`), and negotiated connections; disconnects otherwise. |
 | 50 | `RateLimitMiddleware` | Nalix (fixed) | Standard Nalix per-connection token buckets (`TokenBucketOptions.Partition = RateLimitPartition.Connection`) from `[PacketRateLimit]` plus a per-connection global bucket for packets without the attribute (`NX_RATE_LIMIT_CAPACITY` 64 / `NX_RATE_LIMIT_REFILL_PER_SECOND` 32), and a soft-only per-IP aggregate bucket sized `NX_RATE_LIMIT_ENDPOINT_AGGREGATE_MULTIPLIER` (100) x each limit. |
 | 75 | `TimeoutMiddleware` | Nalix (fixed) | Bounds handler time via `[PacketTimeout]`. |
-| 100 | `OrgScopeMiddleware` | `Nx.Handlers` | Bind/verify principal + org; reject cross-org targets; fine-grained permission checks. |
+| 100 | `OrganizationScopeMiddleware` | `Nx.Handlers` | Bind/verify principal + organization; reject cross-organization targets; fine-grained permission checks. |
 | 110 | `HandlerFaultMiddleware` | `Nx.Handlers` | Catches unhandled handler exceptions, logs with correlation ID, replies with fault `OpStatus`. |
 
 Nalix's built-in orders are fixed by their attributes. Nx middleware slots in around them; do not subclass
@@ -106,7 +106,7 @@ the built-ins to re-order. Detail: `reference/handlers-and-middleware.md`.
   in-memory store, lost on restart). Auth runs explicitly after `WireHello` succeeds.
 - **Errors:** domain/write failures → `OpStatus` in `MutationResult` or typed response. Transport/policy
   failures → Nalix `Directive` (FAIL + `ProtocolReason`). `Nx.Socket` maps both into one `NxResult`.
-- **One `NetworkApplication` (`Nx.Host`) per process, one org per node.** Groups/sessions are in-memory,
+- **One `NetworkApplication` (`Nx.Host`) per process, one organization per node.** Groups/sessions are in-memory,
   single-process. Backplane seam = `IRealtimePublisher` + `IConnectionGroupRegistry`; do not build a backplane in v1.
 - **No UDP/datagram in v1** (`MapDatagram` unused). Calls/media are out of scope.
 
@@ -124,7 +124,7 @@ the built-ins to re-order. Detail: `reference/handlers-and-middleware.md`.
   client-generated IDs (see the `chat-domain` skill).
 - Long DB work in a handler without `[PacketTimeout]`: packets on one connection run strictly FIFO, so one
   slow handler stalls that client's typing, receipts and sends.
-- Broadcasting with `BroadcastAsync` (all connections on the node). Use org/channel/user groups.
+- Broadcasting with `BroadcastAsync` (all connections on the node). Use organization/channel/user groups.
 - Raw-buffer broadcast overloads (`NALIX_NET001`): they bypass compression and encryption.
 
 ## Known Nalix gaps relevant to chat (Nx fills them in the `chat-domain` skill)
@@ -133,8 +133,8 @@ the built-ins to re-order. Detail: `reference/handlers-and-middleware.md`.
   and is **not** replayed. Nx: per-conversation sequence numbers + `Sync(since)` after `WireHello` + auth.
 - `[PacketIdempotent]` only gates client retry (analyzer `NALIX115`); the server does not dedupe. Nx: client
   message ID + server unique constraint.
-- Groups (`InMemoryGroupStore`) and sessions (`InMemorySessionStore`) are single-process. Nx: org-per-node.
-- Resume restores Nalix's user group only; Nx org/channel groups must be rejoined after `WireHello` + auth.
+- Groups (`InMemoryGroupStore`) and sessions (`InMemorySessionStore`) are single-process. Nx: organization-per-node.
+- Resume restores Nalix's user group only; Nx organization/channel groups must be rejoined after `WireHello` + auth.
 - SDK `RequestAsync` does not surface a server `Directive` FAIL; the caller sees a timeout (verify in
   `Nalix.SDK/Transport/Extensions/RequestExtensions.cs`). `Nx.Socket` correlates Directives itself; upstream fix TBD.
 - The connection quota (`NX_MAX_CONNECTIONS_PER_IP`) is still per client address; rate limits are per connection (`RateLimitPartition.Connection`, Nalix 14.4.4) with a soft-only per-IP aggregate (`EndpointAggregateMultiplier`), so an office behind one NAT does not share buckets. `TokenBucketOptions.MaxTrackedEndpoints` must cover live connections x limited opcodes (Nx derives it from `NX_MAX_CONNECTIONS` x 256, clamped 100000..4000000) or new keys are denied. Nx adds per-account limits.

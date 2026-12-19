@@ -34,8 +34,8 @@ public sealed class ChatSearchServiceTests
     private readonly InMemoryIdentityStore _identity = new();
     private readonly InMemoryChatStore _chat;
     private readonly ChatRoomService _service;
-    private readonly OrganizationId _orgA = OrganizationId.NewVersion7();
-    private readonly OrganizationId _orgB = OrganizationId.NewVersion7();
+    private readonly OrganizationId _organizationA = OrganizationId.NewVersion7();
+    private readonly OrganizationId _organizationB = OrganizationId.NewVersion7();
 
     public ChatSearchServiceTests()
     {
@@ -44,20 +44,20 @@ public sealed class ChatSearchServiceTests
     }
 
     [Fact]
-    public async Task Search_OrgBMember_CannotFindOrgAMessages_InRoomAndAllRooms()
+    public async Task Search_OrganizationBMember_CannotFindOrganizationAMessages_InRoomAndAllRooms()
     {
-        (RoomId roomA, List<MemberId> membersA) = await this.SeedRoomAsync(_orgA, RoomKind.PublicChannel, 2, ["Báo cáo quý"]).ConfigureAwait(true);
-        (RoomId _, List<MemberId> membersB) = await this.SeedRoomAsync(_orgB, RoomKind.PublicChannel, 2, []).ConfigureAwait(true);
-        RequestContext orgB = this.Context(_orgB, membersB[1]);
+        (RoomId roomA, List<MemberId> membersA) = await this.SeedRoomAsync(_organizationA, RoomKind.PublicChannel, 2, ["Báo cáo quý"]).ConfigureAwait(true);
+        (RoomId _, List<MemberId> membersB) = await this.SeedRoomAsync(_organizationB, RoomKind.PublicChannel, 2, []).ConfigureAwait(true);
+        RequestContext organizationB = this.Context(_organizationB, membersB[1]);
 
-        (OpStatus inRoomStatus, IReadOnlyList<MessageRecord> inRoom) = await _service.SearchRoomMessagesAsync(orgB, roomA, "bao cao", null, null, null, 50).ConfigureAwait(true);
-        (OpStatus allStatus, IReadOnlyList<MessageRecord> all) = await _service.SearchRoomMessagesAsync(orgB, RoomId.Empty, "bao cao", null, null, null, 50).ConfigureAwait(true);
+        (OpStatus inRoomStatus, IReadOnlyList<MessageRecord> inRoom) = await _service.SearchRoomMessagesAsync(organizationB, roomA, "bao cao", null, null, null, 50).ConfigureAwait(true);
+        (OpStatus allStatus, IReadOnlyList<MessageRecord> all) = await _service.SearchRoomMessagesAsync(organizationB, RoomId.Empty, "bao cao", null, null, null, 50).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, inRoomStatus);
         Assert.Empty(inRoom);
         Assert.Equal(OpStatus.Ok, allStatus);
         Assert.Empty(all);
-        (OpStatus ownStatus, IReadOnlyList<MessageRecord> own) = await _service.SearchRoomMessagesAsync(this.Context(_orgA, membersA[1]), RoomId.Empty, "bao cao", null, null, null, 50).ConfigureAwait(true);
+        (OpStatus ownStatus, IReadOnlyList<MessageRecord> own) = await _service.SearchRoomMessagesAsync(this.Context(_organizationA, membersA[1]), RoomId.Empty, "bao cao", null, null, null, 50).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, ownStatus);
         _ = Assert.Single(own);
     }
@@ -65,10 +65,10 @@ public sealed class ChatSearchServiceTests
     [Fact]
     public async Task Search_NonMember_OfPrivateRoom_GetsNoRowsAndNotFoundStatus()
     {
-        (RoomId room, List<MemberId> members) = await this.SeedRoomAsync(_orgA, RoomKind.PrivateChannel, 2, ["kế hoạch bí mật"]).ConfigureAwait(true);
-        MemberId outsider = this.SeedMember(_orgA);
+        (RoomId room, List<MemberId> members) = await this.SeedRoomAsync(_organizationA, RoomKind.PrivateChannel, 2, ["kế hoạch bí mật"]).ConfigureAwait(true);
+        MemberId outsider = this.SeedMember(_organizationA);
 
-        (OpStatus status, IReadOnlyList<MessageRecord> rows) = await _service.SearchRoomMessagesAsync(this.Context(_orgA, outsider), room, "ke hoach", null, null, null, 50).ConfigureAwait(true);
+        (OpStatus status, IReadOnlyList<MessageRecord> rows) = await _service.SearchRoomMessagesAsync(this.Context(_organizationA, outsider), room, "ke hoach", null, null, null, 50).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, status);
         Assert.Empty(rows);
@@ -78,10 +78,10 @@ public sealed class ChatSearchServiceTests
     [Fact]
     public async Task SearchAllRooms_ReturnsOnlyRoomsWhereCallerIsMember()
     {
-        (RoomId shared, List<MemberId> sharedMembers) = await this.SeedRoomAsync(_orgA, RoomKind.PrivateChannel, 2, ["kế hoạch chung"]).ConfigureAwait(true);
-        (RoomId secret, List<MemberId> _) = await this.SeedRoomAsync(_orgA, RoomKind.PrivateChannel, 2, ["kế hoạch bí mật"]).ConfigureAwait(true);
+        (RoomId shared, List<MemberId> sharedMembers) = await this.SeedRoomAsync(_organizationA, RoomKind.PrivateChannel, 2, ["kế hoạch chung"]).ConfigureAwait(true);
+        (RoomId secret, List<MemberId> _) = await this.SeedRoomAsync(_organizationA, RoomKind.PrivateChannel, 2, ["kế hoạch bí mật"]).ConfigureAwait(true);
 
-        (OpStatus status, IReadOnlyList<MessageRecord> rows) = await _service.SearchRoomMessagesAsync(this.Context(_orgA, sharedMembers[1]), RoomId.Empty, "ke hoach", null, null, null, 50).ConfigureAwait(true);
+        (OpStatus status, IReadOnlyList<MessageRecord> rows) = await _service.SearchRoomMessagesAsync(this.Context(_organizationA, sharedMembers[1]), RoomId.Empty, "ke hoach", null, null, null, 50).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, status);
         Assert.Equal([shared], [.. rows.Select(static m => m.RoomId)]);
@@ -91,10 +91,10 @@ public sealed class ChatSearchServiceTests
     [Fact]
     public async Task Search_NfdInput_MatchesNfcBody()
     {
-        (RoomId room, List<MemberId> members) = await this.SeedRoomAsync(_orgA, RoomKind.PublicChannel, 2, ["Nguyễn Văn Đạt".Normalize(NormalizationForm.FormC)]).ConfigureAwait(true);
+        (RoomId room, List<MemberId> members) = await this.SeedRoomAsync(_organizationA, RoomKind.PublicChannel, 2, ["Nguyễn Văn Đạt".Normalize(NormalizationForm.FormC)]).ConfigureAwait(true);
 
         (OpStatus status, IReadOnlyList<MessageRecord> rows) = await _service
-            .SearchRoomMessagesAsync(this.Context(_orgA, members[1]), room, "Nguye\u0302\u0303n", null, null, null, 50)
+            .SearchRoomMessagesAsync(this.Context(_organizationA, members[1]), room, "Nguye\u0302\u0303n", null, null, null, 50)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, status);
@@ -104,8 +104,8 @@ public sealed class ChatSearchServiceTests
     [Fact]
     public async Task Search_Prefix_FindsPartialWord_AndFoldsAccents()
     {
-        (RoomId room, List<MemberId> members) = await this.SeedRoomAsync(_orgA, RoomKind.PublicChannel, 2, ["Nguyễn Văn Đạt", "Xin chào"]).ConfigureAwait(true);
-        RequestContext context = this.Context(_orgA, members[1]);
+        (RoomId room, List<MemberId> members) = await this.SeedRoomAsync(_organizationA, RoomKind.PublicChannel, 2, ["Nguyễn Văn Đạt", "Xin chào"]).ConfigureAwait(true);
+        RequestContext context = this.Context(_organizationA, members[1]);
 
         _ = Assert.Single((await _service.SearchRoomMessagesAsync(context, room, "nguy", null, null, null, 50).ConfigureAwait(true)).Messages);
         _ = Assert.Single((await _service.SearchRoomMessagesAsync(context, room, "đạt", null, null, null, 50).ConfigureAwait(true)).Messages);
@@ -116,17 +116,17 @@ public sealed class ChatSearchServiceTests
     [Fact]
     public async Task Search_KeysetCursor_PagesNewestFirstWithoutDuplicates()
     {
-        (RoomId room, List<MemberId> members) = await this.SeedRoomAsync(_orgA, RoomKind.PublicChannel, 2, []).ConfigureAwait(true);
+        (RoomId room, List<MemberId> members) = await this.SeedRoomAsync(_organizationA, RoomKind.PublicChannel, 2, []).ConfigureAwait(true);
         for (int i = 0; i < 7; i++)
         {
-            _ = await this.AppendAsync(_orgA, room, members[0], $"report {i}").ConfigureAwait(true);
+            _ = await this.AppendAsync(_organizationA, room, members[0], $"report {i}").ConfigureAwait(true);
             if (i % 3 != 0)
             {
                 _time.Advance(TimeSpan.FromMilliseconds(5));
             }
         }
 
-        RequestContext context = this.Context(_orgA, members[1]);
+        RequestContext context = this.Context(_organizationA, members[1]);
         foreach (RoomId scope in new[] { room, RoomId.Empty })
         {
             List<MessageRecord> collected = [];
@@ -152,17 +152,17 @@ public sealed class ChatSearchServiceTests
     [Fact]
     public async Task Search_QueryOver200Chars_IsInvalid_ForAllRoomsToo()
     {
-        (RoomId _, List<MemberId> members) = await this.SeedRoomAsync(_orgA, RoomKind.PublicChannel, 2, ["x"]).ConfigureAwait(true);
+        (RoomId _, List<MemberId> members) = await this.SeedRoomAsync(_organizationA, RoomKind.PublicChannel, 2, ["x"]).ConfigureAwait(true);
 
         (OpStatus status, IReadOnlyList<MessageRecord> rows) = await _service
-            .SearchRoomMessagesAsync(this.Context(_orgA, members[1]), RoomId.Empty, new string('a', 201), null, null, null, 50)
+            .SearchRoomMessagesAsync(this.Context(_organizationA, members[1]), RoomId.Empty, new string('a', 201), null, null, null, 50)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Invalid, status);
         Assert.Empty(rows);
     }
 
-    private async Task<(RoomId Room, List<MemberId> Members)> SeedRoomAsync(OrganizationId org, RoomKind kind, int memberCount, string[] bodies)
+    private async Task<(RoomId Room, List<MemberId> Members)> SeedRoomAsync(OrganizationId organization, RoomKind kind, int memberCount, string[] bodies)
     {
         DateTimeOffset now = _time.GetUtcNow();
         RoomId room = RoomId.NewVersion7();
@@ -170,11 +170,11 @@ public sealed class ChatSearchServiceTests
         List<RoomMemberRecord> records = [];
         for (int i = 0; i < memberCount; i++)
         {
-            MemberId id = this.SeedMember(org);
+            MemberId id = this.SeedMember(organization);
             members.Add(id);
             records.Add(new RoomMemberRecord
             {
-                OrganizationId = org,
+                OrganizationId = organization,
                 RoomId = room,
                 MemberId = id,
                 Role = i == 0 ? RoomMemberRole.Owner : RoomMemberRole.Member,
@@ -185,7 +185,7 @@ public sealed class ChatSearchServiceTests
         _chat.SeedRoom(
             new RoomRecord
             {
-                OrganizationId = org,
+                OrganizationId = organization,
                 Id = room,
                 Kind = kind,
                 Name = "room",
@@ -197,16 +197,16 @@ public sealed class ChatSearchServiceTests
 
         foreach (string body in bodies)
         {
-            _ = await this.AppendAsync(org, room, members[0], body).ConfigureAwait(true);
+            _ = await this.AppendAsync(organization, room, members[0], body).ConfigureAwait(true);
         }
 
         return (room, members);
     }
 
-    private async Task<MessageRecord> AppendAsync(OrganizationId org, RoomId room, MemberId sender, string body)
+    private async Task<MessageRecord> AppendAsync(OrganizationId organization, RoomId room, MemberId sender, string body)
     {
         ChatStoreAppendResult result = await _chat.AppendMessageAsync(
-            org,
+            organization,
             new ChatStoreAppendRequest
             {
                 RoomId = room,
@@ -221,26 +221,26 @@ public sealed class ChatSearchServiceTests
         return result.Message!;
     }
 
-    private MemberId SeedMember(OrganizationId org)
+    private MemberId SeedMember(OrganizationId organization)
     {
         DateTimeOffset now = _time.GetUtcNow();
         MemberId memberId = MemberId.NewVersion7();
         _identity.UpsertOrganizationAsync(new OrganizationRecord
         {
-            Id = org,
-            Slug = $"slug-{org.Value:N}",
-            Name = "Test Org",
+            Id = organization,
+            Slug = $"slug-{organization.Value:N}",
+            Name = "Test Organization",
             Status = OrganizationStatus.Active,
             CreatedAt = now,
         }).GetAwaiter().GetResult();
-        _identity.EnsureSystemRolesSeededAsync(org, SystemRoleCatalog.CreateSystemRoles(org, now)).GetAwaiter().GetResult();
-        IReadOnlyList<OrganizationRoleDefinition> roles = _identity.ListOrganizationRolesAsync(org).GetAwaiter().GetResult();
+        _identity.EnsureSystemRolesSeededAsync(organization, SystemRoleCatalog.CreateSystemRoles(organization, now)).GetAwaiter().GetResult();
+        IReadOnlyList<OrganizationRoleDefinition> roles = _identity.ListOrganizationRolesAsync(organization).GetAwaiter().GetResult();
         RoleId roleId = roles.First(r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal)).Id;
         _identity.CreateProvisionedMemberAsync(
-            org,
+            organization,
             new MemberRecord
             {
-                OrganizationId = org,
+                OrganizationId = organization,
                 Id = memberId,
                 DisplayName = "Member",
                 EmailNormalized = $"{memberId.Value:N}@nx.vn",
@@ -252,7 +252,7 @@ public sealed class ChatSearchServiceTests
             [new MemberRoleAssignment(roleId, null)],
             new AuditLogEntry
             {
-                OrganizationId = org,
+                OrganizationId = organization,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = memberId,
                 TargetMemberId = memberId,
@@ -262,12 +262,12 @@ public sealed class ChatSearchServiceTests
         return memberId;
     }
 
-    private RequestContext Context(OrganizationId org, MemberId memberId)
+    private RequestContext Context(OrganizationId organization, MemberId memberId)
     {
-        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(org, _time.GetUtcNow());
+        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(organization, _time.GetUtcNow());
         OrganizationRoleDefinition[] assigned = [.. systemRoles.Where(r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal))];
         return new RequestContext(
-            org,
+            organization,
             memberId,
             DeviceSessionId.NewVersion7(),
             Guid.NewGuid(),

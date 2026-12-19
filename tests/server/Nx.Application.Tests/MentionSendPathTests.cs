@@ -30,7 +30,7 @@ public sealed class MentionSendPathTests
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 19, 12, 0, 0, TimeSpan.Zero));
     private readonly ChatRoomService _service;
 
-    private readonly OrganizationId _org = OrganizationId.NewVersion7();
+    private readonly OrganizationId _organization = OrganizationId.NewVersion7();
     private readonly MemberId _alice = MemberId.NewVersion7();
     private readonly MemberId _bob = MemberId.NewVersion7();
     private readonly MemberId _carol = MemberId.NewVersion7();
@@ -43,14 +43,14 @@ public sealed class MentionSendPathTests
         _service = ChatRoomServiceComposer.Create(_chatStore, _identityStore, new NullRealtimePublisher(), _time);
         foreach (MemberId member in new[] { _alice, _bob, _carol, _dave })
         {
-            this.Seed(_org, member, OrganizationRole.Member, MemberStatus.Active);
+            this.Seed(_organization, member, OrganizationRole.Member, MemberStatus.Active);
         }
 
-        this.Seed(_org, _admin, OrganizationRole.Admin, MemberStatus.Active);
+        this.Seed(_organization, _admin, OrganizationRole.Admin, MemberStatus.Active);
     }
 
     [Fact]
-    public async Task SendMessage_MentionOfOrgMemberNotInRoom_IsDroppedFromRowsOutboxAndEchoedMentionIds()
+    public async Task SendMessage_MentionOfOrganizationMemberNotInRoom_IsDroppedFromRowsOutboxAndEchoedMentionIds()
     {
         RoomId room = await this.CreateChannelAsync(RoomKind.PrivateChannel, [_bob]).ConfigureAwait(true);
 
@@ -58,7 +58,7 @@ public sealed class MentionSendPathTests
 
         Assert.Equal(OpStatus.Ok, result.Status);
         Assert.Equal([_bob], await this.PersistedMentionsAsync(room).ConfigureAwait(true));
-        IReadOnlyList<NotificationOutboxEntry> outbox = await _chatStore.ListNotificationOutboxAsync(_org, 100).ConfigureAwait(true);
+        IReadOnlyList<NotificationOutboxEntry> outbox = await _chatStore.ListNotificationOutboxAsync(_organization, 100).ConfigureAwait(true);
         Assert.DoesNotContain(outbox, e => e.MemberId == _dave);
         Assert.Contains(outbox, e => e.MemberId == _bob && e.Reason == NotificationReason.DirectMention);
     }
@@ -84,7 +84,7 @@ public sealed class MentionSendPathTests
     }
 
     [Fact]
-    public async Task SendMessage_MentionAllInLargeChannel_ByOrgAdminWhoIsRoomMember_ReturnsOk()
+    public async Task SendMessage_MentionAllInLargeChannel_ByOrganizationAdminWhoIsRoomMember_ReturnsOk()
     {
         RoomId room = await this.CreateLargeChannelAsync().ConfigureAwait(true);
         OpStatus joined = await _service.JoinPublicChannelAsync(this.Context(_admin, OrganizationRole.Admin), room).ConfigureAwait(true);
@@ -114,7 +114,7 @@ public sealed class MentionSendPathTests
         SendMessageResult result = await this.SendAsync(_alice, room, mentionAll: true, mentions: [_bob]).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, result.Status);
-        IReadOnlyList<NotificationOutboxEntry> outbox = await _chatStore.ListNotificationOutboxAsync(_org, 100).ConfigureAwait(true);
+        IReadOnlyList<NotificationOutboxEntry> outbox = await _chatStore.ListNotificationOutboxAsync(_organization, 100).ConfigureAwait(true);
         NotificationOutboxEntry bobRow = Assert.Single(outbox, e => e.MemberId == _bob);
         Assert.Equal(NotificationReason.DirectMention, bobRow.Reason);
         NotificationOutboxEntry carolRow = Assert.Single(outbox, e => e.MemberId == _carol);
@@ -134,7 +134,7 @@ public sealed class MentionSendPathTests
         Assert.Equal(OpStatus.Ok, result.Status);
         Assert.Equal([_bob], await this.PersistedMentionsAsync(room).ConfigureAwait(true));
         Assert.Equal(1, await this.MentionCountAsync(_bob, room).ConfigureAwait(true));
-        IReadOnlyList<NotificationOutboxEntry> outbox = await _chatStore.ListNotificationOutboxAsync(_org, 100).ConfigureAwait(true);
+        IReadOnlyList<NotificationOutboxEntry> outbox = await _chatStore.ListNotificationOutboxAsync(_organization, 100).ConfigureAwait(true);
         Assert.DoesNotContain(outbox, e => e.MemberId == _bob);
     }
 
@@ -161,7 +161,7 @@ public sealed class MentionSendPathTests
         Assert.Equal(OpStatus.Ok, result.Status);
         Assert.Equal([_bob], await this.PersistedMentionsAsync(room).ConfigureAwait(true));
         Assert.Equal(0, await this.MentionCountAsync(_alice, room).ConfigureAwait(true));
-        IReadOnlyList<NotificationOutboxEntry> outbox = await _chatStore.ListNotificationOutboxAsync(_org, 100).ConfigureAwait(true);
+        IReadOnlyList<NotificationOutboxEntry> outbox = await _chatStore.ListNotificationOutboxAsync(_organization, 100).ConfigureAwait(true);
         Assert.DoesNotContain(outbox, e => e.MemberId == _alice);
     }
 
@@ -186,7 +186,7 @@ public sealed class MentionSendPathTests
         for (int i = 0; i < ChatDomainPolicy.LargeChannelMemberThreshold - 2; i++)
         {
             MemberId filler = MemberId.NewVersion7();
-            this.Seed(_org, filler, OrganizationRole.Member, MemberStatus.Active);
+            this.Seed(_organization, filler, OrganizationRole.Member, MemberStatus.Active);
             fillers.Add(filler);
         }
 
@@ -231,31 +231,31 @@ public sealed class MentionSendPathTests
     private RequestContext Context(MemberId member, OrganizationRole role = OrganizationRole.Member)
     {
         string slug = role == OrganizationRole.Guest ? SystemRoleCatalog.GuestSlug : SystemRoleCatalog.MemberSlug;
-        IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(_org, DateTimeOffset.UtcNow);
+        IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(_organization, DateTimeOffset.UtcNow);
         EffectivePermissionSet permissions = EffectivePermissionSet.FromDefinitions(
             [.. roles.Where(r => string.Equals(r.Slug, slug, StringComparison.Ordinal))]);
-        return new RequestContext(_org, member, DeviceSessionId.NewVersion7(), Guid.NewGuid(), role, OrganizationCapabilities.None, permissions, 1, 1, default);
+        return new RequestContext(_organization, member, DeviceSessionId.NewVersion7(), Guid.NewGuid(), role, OrganizationCapabilities.None, permissions, 1, 1, default);
     }
 
-    private void Seed(OrganizationId orgId, MemberId memberId, OrganizationRole role, MemberStatus status)
+    private void Seed(OrganizationId organizationId, MemberId memberId, OrganizationRole role, MemberStatus status)
     {
         DateTimeOffset now = _time.GetUtcNow();
         _identityStore.UpsertOrganizationAsync(new OrganizationRecord
         {
-            Id = orgId,
-            Slug = $"slug-{orgId.Value:N}",
-            Name = "Test Org",
+            Id = organizationId,
+            Slug = $"slug-{organizationId.Value:N}",
+            Name = "Test Organization",
             Status = OrganizationStatus.Active,
             CreatedAt = now,
         }).GetAwaiter().GetResult();
-        _identityStore.EnsureSystemRolesSeededAsync(orgId, SystemRoleCatalog.CreateSystemRoles(orgId, now)).GetAwaiter().GetResult();
-        IReadOnlyList<OrganizationRoleDefinition> roles = _identityStore.ListOrganizationRolesAsync(orgId).GetAwaiter().GetResult();
+        _identityStore.EnsureSystemRolesSeededAsync(organizationId, SystemRoleCatalog.CreateSystemRoles(organizationId, now)).GetAwaiter().GetResult();
+        IReadOnlyList<OrganizationRoleDefinition> roles = _identityStore.ListOrganizationRolesAsync(organizationId).GetAwaiter().GetResult();
         RoleId roleId = roles.First(r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal)).Id;
         _identityStore.CreateProvisionedMemberAsync(
-            orgId,
+            organizationId,
             new MemberRecord
             {
-                OrganizationId = orgId,
+                OrganizationId = organizationId,
                 Id = memberId,
                 DisplayName = "M",
                 EmailNormalized = $"{memberId.Value:N}@nx.vn",
@@ -267,7 +267,7 @@ public sealed class MentionSendPathTests
             [new MemberRoleAssignment(roleId, null)],
             new AuditLogEntry
             {
-                OrganizationId = orgId,
+                OrganizationId = organizationId,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = memberId,
                 TargetMemberId = memberId,
@@ -278,9 +278,9 @@ public sealed class MentionSendPathTests
 
     private sealed class NullRealtimePublisher : IRealtimePublisher
     {
-        public List<(OrganizationId OrgId, MessageRecord Message, ulong? ExcludeConnectionKey)> PublishedMessages { get; } = [];
+        public List<(OrganizationId OrganizationId, MessageRecord Message, ulong? ExcludeConnectionKey)> PublishedMessages { get; } = [];
 
-        public List<(OrganizationId OrgId, MemberId MemberId, RoomId RoomId, RoomListChangeKind Kind, long LastReadSeq, int MentionCount)> ListEvents { get; } = [];
+        public List<(OrganizationId OrganizationId, MemberId MemberId, RoomId RoomId, RoomListChangeKind Kind, long LastReadSeq, int MentionCount)> ListEvents { get; } = [];
 
         public Task JoinAuthenticatedGroupsAsync(ulong connectionKey, OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
             => Task.CompletedTask;

@@ -9,19 +9,19 @@ namespace Nx.Host.Tests.Realtime;
 /// <summary>Group-name literals duplicated on purpose: the tests lock the persisted formats independently of production code.</summary>
 internal static class RealtimeIds
 {
-    public static string Organization(OrganizationId org) => "o:" + N(org.Value);
+    public static string Organization(OrganizationId organization) => "o:" + N(organization.Value);
 
-    public static string Omnichannel(OrganizationId org) => "omni:" + N(org.Value);
+    public static string Omnichannel(OrganizationId organization) => "omni:" + N(organization.Value);
 
-    public static string OmnichannelManager(OrganizationId org) => "omni-mgr:" + N(org.Value);
+    public static string OmnichannelManager(OrganizationId organization) => "omni-mgr:" + N(organization.Value);
 
-    public static string OmnichannelAccountManager(OrganizationId org) => "omni-acct-mgr:" + N(org.Value);
+    public static string OmnichannelAccountManager(OrganizationId organization) => "omni-acct-mgr:" + N(organization.Value);
 
-    public static string Member(OrganizationId org, MemberId member) => "m:" + N(org.Value) + ":" + N(member.Value);
+    public static string Member(OrganizationId organization, MemberId member) => "m:" + N(organization.Value) + ":" + N(member.Value);
 
-    public static string Room(OrganizationId org, RoomId room) => "r:" + N(org.Value) + ":" + N(room.Value);
+    public static string Room(OrganizationId organization, RoomId room) => "r:" + N(organization.Value) + ":" + N(room.Value);
 
-    public static OrganizationId NewOrg() => new(Guid.NewGuid());
+    public static OrganizationId NewOrganization() => new(Guid.NewGuid());
 
     public static MemberId NewMember() => new(Guid.NewGuid());
 

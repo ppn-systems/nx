@@ -31,8 +31,8 @@ public sealed class ChatRoomServiceTests
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 17, 12, 0, 0, TimeSpan.Zero));
     private readonly ChatRoomService _service;
 
-    private readonly OrganizationId _orgA = OrganizationId.NewVersion7();
-    private readonly OrganizationId _orgB = OrganizationId.NewVersion7();
+    private readonly OrganizationId _organizationA = OrganizationId.NewVersion7();
+    private readonly OrganizationId _organizationB = OrganizationId.NewVersion7();
     private readonly MemberId _alice = MemberId.NewVersion7();
     private readonly MemberId _bob = MemberId.NewVersion7();
     private readonly MemberId _guest = MemberId.NewVersion7();
@@ -48,18 +48,18 @@ public sealed class ChatRoomServiceTests
             _realtime,
             _time);
 
-        this.SeedMember(_orgA, _alice, "Alice", OrganizationRole.Member);
-        this.SeedMember(_orgA, _bob, "Bob", OrganizationRole.Member);
-        this.SeedMember(_orgA, _guest, "Guest", OrganizationRole.Guest);
-        this.SeedMember(_orgA, _adminA, "Admin A", OrganizationRole.Admin);
-        this.SeedMember(_orgB, _malloryB, "Mallory B", OrganizationRole.Owner);
+        this.SeedMember(_organizationA, _alice, "Alice", OrganizationRole.Member);
+        this.SeedMember(_organizationA, _bob, "Bob", OrganizationRole.Member);
+        this.SeedMember(_organizationA, _guest, "Guest", OrganizationRole.Guest);
+        this.SeedMember(_organizationA, _adminA, "Admin A", OrganizationRole.Admin);
+        this.SeedMember(_organizationB, _malloryB, "Mallory B", OrganizationRole.Owner);
     }
 
     [Fact]
-    public async Task OpenDirectRoom_IsCanonicalAcrossBothDirections_AndRejectsSelfOrCrossOrg()
+    public async Task OpenDirectRoom_IsCanonicalAcrossBothDirections_AndRejectsSelfOrCrossOrganization()
     {
         OpenRoomResult aliceToBob = await _service
-            .OpenDirectRoomAsync(CreateContext(_orgA, _alice, OrganizationRole.Member, 101), _bob)
+            .OpenDirectRoomAsync(CreateContext(_organizationA, _alice, OrganizationRole.Member, 101), _bob)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, aliceToBob.Status);
@@ -67,7 +67,7 @@ public sealed class ChatRoomServiceTests
         Assert.True(aliceToBob.Created);
 
         OpenRoomResult bobToAlice = await _service
-            .OpenDirectRoomAsync(CreateContext(_orgA, _bob, OrganizationRole.Member, 102), _alice)
+            .OpenDirectRoomAsync(CreateContext(_organizationA, _bob, OrganizationRole.Member, 102), _alice)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, bobToAlice.Status);
@@ -75,14 +75,14 @@ public sealed class ChatRoomServiceTests
         Assert.Equal(aliceToBob.RoomId, bobToAlice.RoomId);
 
         OpenRoomResult selfDm = await _service
-            .OpenDirectRoomAsync(CreateContext(_orgA, _alice, OrganizationRole.Member, 101), _alice)
+            .OpenDirectRoomAsync(CreateContext(_organizationA, _alice, OrganizationRole.Member, 101), _alice)
             .ConfigureAwait(true);
         Assert.Equal(OpStatus.Invalid, selfDm.Status);
 
-        OpenRoomResult crossOrg = await _service
-            .OpenDirectRoomAsync(CreateContext(_orgA, _alice, OrganizationRole.Member, 101), _malloryB)
+        OpenRoomResult crossOrganization = await _service
+            .OpenDirectRoomAsync(CreateContext(_organizationA, _alice, OrganizationRole.Member, 101), _malloryB)
             .ConfigureAwait(true);
-        Assert.Equal(OpStatus.NotFound, crossOrg.Status);
+        Assert.Equal(OpStatus.NotFound, crossOrganization.Status);
     }
 
     [Fact]
@@ -90,32 +90,32 @@ public sealed class ChatRoomServiceTests
     {
         OpenRoomResult guestCreate = await _service
             .CreateChannelAsync(
-                CreateContext(_orgA, _guest, OrganizationRole.Guest, 10),
+                CreateContext(_organizationA, _guest, OrganizationRole.Guest, 10),
                 new CreateChannelCommand { Kind = RoomKind.PublicChannel, Name = "guest-denied" })
             .ConfigureAwait(true);
         Assert.Equal(OpStatus.Forbidden, guestCreate.Status);
 
         OpenRoomResult privRoom = await _service
             .CreateChannelAsync(
-                CreateContext(_orgA, _alice, OrganizationRole.Member, 11),
+                CreateContext(_organizationA, _alice, OrganizationRole.Member, 11),
                 new CreateChannelCommand { Kind = RoomKind.PrivateChannel, Name = "secret-team" })
             .ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, privRoom.Status);
 
-        // Private channel is invisible (NotFound) to non-members, including Org Admins who are not in the room.
+        // Private channel is invisible (NotFound) to non-members, including Organization Admins who are not in the room.
         OpStatus adminJoinAttempt = await _service
-            .JoinPublicChannelAsync(CreateContext(_orgA, _adminA, OrganizationRole.Admin, 12), privRoom.RoomId)
+            .JoinPublicChannelAsync(CreateContext(_organizationA, _adminA, OrganizationRole.Admin, 12), privRoom.RoomId)
             .ConfigureAwait(true);
         Assert.Equal(OpStatus.NotFound, adminJoinAttempt);
 
         SyncRoomResult nonMemberSync = await _service
-            .SyncRoomAsync(CreateContext(_orgA, _bob, OrganizationRole.Member, 13), privRoom.RoomId, 0, 50)
+            .SyncRoomAsync(CreateContext(_organizationA, _bob, OrganizationRole.Member, 13), privRoom.RoomId, 0, 50)
             .ConfigureAwait(true);
         Assert.Equal(OpStatus.NotFound, nonMemberSync.Status);
 
         // Owner adds Bob to private channel -> Bob receives Joined event and can sync.
         OpStatus addBob = await _service
-            .AddRoomMembersAsync(CreateContext(_orgA, _alice, OrganizationRole.Member, 11), privRoom.RoomId, [_bob])
+            .AddRoomMembersAsync(CreateContext(_organizationA, _alice, OrganizationRole.Member, 11), privRoom.RoomId, [_bob])
             .ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, addBob);
         Assert.Contains(_realtime.ListEvents, e => e.MemberId == _bob && e.RoomId == privRoom.RoomId && e.Kind == RoomListChangeKind.Joined);
@@ -125,7 +125,7 @@ public sealed class ChatRoomServiceTests
         _chatStore.SeedRoom(
             new RoomRecord
             {
-                OrganizationId = _orgA,
+                OrganizationId = _organizationA,
                 Id = managedId,
                 Kind = RoomKind.PrivateChannel,
                 Name = "class-10a",
@@ -136,7 +136,7 @@ public sealed class ChatRoomServiceTests
             },
             new RoomMemberRecord
             {
-                OrganizationId = _orgA,
+                OrganizationId = _organizationA,
                 RoomId = managedId,
                 MemberId = _alice,
                 Role = RoomMemberRole.Member,
@@ -144,7 +144,7 @@ public sealed class ChatRoomServiceTests
             });
 
         OpStatus leaveManaged = await _service
-            .LeaveRoomAsync(CreateContext(_orgA, _alice, OrganizationRole.Member, 11), managedId)
+            .LeaveRoomAsync(CreateContext(_organizationA, _alice, OrganizationRole.Member, 11), managedId)
             .ConfigureAwait(true);
         Assert.Equal(OpStatus.Forbidden, leaveManaged);
     }
@@ -153,19 +153,19 @@ public sealed class ChatRoomServiceTests
     public async Task SendMessage_AssignsGaplessSeq_IsIdempotent_AndValidatesInlineQuoteReply()
     {
         OpenRoomResult dm = await _service
-            .OpenDirectRoomAsync(CreateContext(_orgA, _alice, OrganizationRole.Member, 101), _bob)
+            .OpenDirectRoomAsync(CreateContext(_organizationA, _alice, OrganizationRole.Member, 101), _bob)
             .ConfigureAwait(true);
 
         OpenRoomResult otherChannel = await _service
             .CreateChannelAsync(
-                CreateContext(_orgA, _alice, OrganizationRole.Member, 101),
+                CreateContext(_organizationA, _alice, OrganizationRole.Member, 101),
                 new CreateChannelCommand { Kind = RoomKind.PublicChannel, Name = "other" })
             .ConfigureAwait(true);
 
         Guid clientMsg1 = Guid.CreateVersion7();
         SendMessageResult first = await _service
             .SendMessageAsync(
-                CreateContext(_orgA, _alice, OrganizationRole.Member, 101),
+                CreateContext(_organizationA, _alice, OrganizationRole.Member, 101),
                 new SendMessageCommand
                 {
                     RoomId = dm.RoomId,
@@ -182,7 +182,7 @@ public sealed class ChatRoomServiceTests
         // Idempotent retry returns the exact same ack and emits NO second realtime push.
         SendMessageResult retry = await _service
             .SendMessageAsync(
-                CreateContext(_orgA, _alice, OrganizationRole.Member, 101),
+                CreateContext(_organizationA, _alice, OrganizationRole.Member, 101),
                 new SendMessageCommand
                 {
                     RoomId = dm.RoomId,
@@ -199,7 +199,7 @@ public sealed class ChatRoomServiceTests
         // Cross-room inline quote-reply is rejected without burning a RoomSeq.
         SendMessageResult crossRoomReply = await _service
             .SendMessageAsync(
-                CreateContext(_orgA, _alice, OrganizationRole.Member, 101),
+                CreateContext(_organizationA, _alice, OrganizationRole.Member, 101),
                 new SendMessageCommand
                 {
                     RoomId = otherChannel.RoomId,
@@ -213,7 +213,7 @@ public sealed class ChatRoomServiceTests
         // Same-room inline quote-reply succeeds and becomes RoomSeq 2.
         SendMessageResult validReply = await _service
             .SendMessageAsync(
-                CreateContext(_orgA, _bob, OrganizationRole.Member, 102),
+                CreateContext(_organizationA, _bob, OrganizationRole.Member, 102),
                 new SendMessageCommand
                 {
                     RoomId = dm.RoomId,
@@ -230,7 +230,7 @@ public sealed class ChatRoomServiceTests
         Assert.True(Encoding.UTF8.GetByteCount(oversized) > ChatDomainPolicy.MaxMessageBodyUtf8Bytes);
         SendMessageResult tooLarge = await _service
             .SendMessageAsync(
-                CreateContext(_orgA, _alice, OrganizationRole.Member, 101),
+                CreateContext(_organizationA, _alice, OrganizationRole.Member, 101),
                 new SendMessageCommand
                 {
                     RoomId = dm.RoomId,
@@ -246,7 +246,7 @@ public sealed class ChatRoomServiceTests
     {
         OpenRoomResult channel = await _service
             .CreateChannelAsync(
-                CreateContext(_orgA, _alice, OrganizationRole.Member, 101),
+                CreateContext(_organizationA, _alice, OrganizationRole.Member, 101),
                 new CreateChannelCommand
                 {
                     Kind = RoomKind.PublicChannel,
@@ -257,7 +257,7 @@ public sealed class ChatRoomServiceTests
 
         SendMessageResult msg = await _service
             .SendMessageAsync(
-                CreateContext(_orgA, _alice, OrganizationRole.Member, 101),
+                CreateContext(_organizationA, _alice, OrganizationRole.Member, 101),
                 new SendMessageCommand
                 {
                     RoomId = channel.RoomId,
@@ -269,7 +269,7 @@ public sealed class ChatRoomServiceTests
         Assert.Equal(OpStatus.Ok, msg.Status);
 
         IReadOnlyList<NotificationOutboxEntry> outbox = await _chatStore
-            .ListNotificationOutboxAsync(_orgA, 20)
+            .ListNotificationOutboxAsync(_organizationA, 20)
             .ConfigureAwait(true);
         NotificationOutboxEntry entry = Assert.Single(outbox);
         Assert.Equal(_bob, entry.MemberId);
@@ -278,7 +278,7 @@ public sealed class ChatRoomServiceTests
         Assert.Equal(NotificationReason.DirectMention, entry.Reason);
 
         SyncRoomsResult bobRoomsBefore = await _service
-            .SyncRoomsAsync(CreateContext(_orgA, _bob, OrganizationRole.Member, 102))
+            .SyncRoomsAsync(CreateContext(_organizationA, _bob, OrganizationRole.Member, 102))
             .ConfigureAwait(true);
         RoomSummaryRecord bobSummaryBefore = Assert.Single(bobRoomsBefore.Rooms);
         Assert.Equal(1, bobSummaryBefore.MentionCount);
@@ -286,12 +286,12 @@ public sealed class ChatRoomServiceTests
 
         // MarkRoomRead clamps above head and clears mention_count.
         OpStatus markRead = await _service
-            .MarkRoomReadAsync(CreateContext(_orgA, _bob, OrganizationRole.Member, 102), channel.RoomId, 999L)
+            .MarkRoomReadAsync(CreateContext(_organizationA, _bob, OrganizationRole.Member, 102), channel.RoomId, 999L)
             .ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, markRead);
 
         SyncRoomsResult bobRoomsAfter = await _service
-            .SyncRoomsAsync(CreateContext(_orgA, _bob, OrganizationRole.Member, 102))
+            .SyncRoomsAsync(CreateContext(_organizationA, _bob, OrganizationRole.Member, 102))
             .ConfigureAwait(true);
         RoomSummaryRecord bobSummaryAfter = Assert.Single(bobRoomsAfter.Rooms);
         Assert.Equal(1L, bobSummaryAfter.LastReadSeq);
@@ -303,7 +303,7 @@ public sealed class ChatRoomServiceTests
         _chatStore.SeedRoom(
             new RoomRecord
             {
-                OrganizationId = _orgA,
+                OrganizationId = _organizationA,
                 Id = largeRoomId,
                 Kind = RoomKind.PublicChannel,
                 Name = "all-school",
@@ -313,7 +313,7 @@ public sealed class ChatRoomServiceTests
             },
             new RoomMemberRecord
             {
-                OrganizationId = _orgA,
+                OrganizationId = _organizationA,
                 RoomId = largeRoomId,
                 MemberId = _bob,
                 Role = RoomMemberRole.Member,
@@ -322,7 +322,7 @@ public sealed class ChatRoomServiceTests
 
         SendMessageResult memberMentionAll = await _service
             .SendMessageAsync(
-                CreateContext(_orgA, _bob, OrganizationRole.Member, 102),
+                CreateContext(_organizationA, _bob, OrganizationRole.Member, 102),
                 new SendMessageCommand
                 {
                     RoomId = largeRoomId,
@@ -335,11 +335,11 @@ public sealed class ChatRoomServiceTests
     }
 
     [Fact]
-    public async Task SyncRoom_LimitedAndHistoryPagination_AndCrossOrgIsolation_WorkAsExpected()
+    public async Task SyncRoom_LimitedAndHistoryPagination_AndCrossOrganizationIsolation_WorkAsExpected()
     {
         OpenRoomResult channel = await _service
             .CreateChannelAsync(
-                CreateContext(_orgA, _alice, OrganizationRole.Member, 101),
+                CreateContext(_organizationA, _alice, OrganizationRole.Member, 101),
                 new CreateChannelCommand { Kind = RoomKind.PublicChannel, Name = "sync-test" })
             .ConfigureAwait(true);
 
@@ -347,7 +347,7 @@ public sealed class ChatRoomServiceTests
         {
             SendMessageResult sent = await _service
                 .SendMessageAsync(
-                    CreateContext(_orgA, _alice, OrganizationRole.Member, 101),
+                    CreateContext(_organizationA, _alice, OrganizationRole.Member, 101),
                     new SendMessageCommand
                     {
                         RoomId = channel.RoomId,
@@ -360,7 +360,7 @@ public sealed class ChatRoomServiceTests
 
         // Delta limit = 2 when 5 changes exist -> HasMore = true, returns newest 2 (seq 4, 5) in ascending order.
         SyncRoomResult limitedSync = await _service
-            .SyncRoomAsync(CreateContext(_orgA, _alice, OrganizationRole.Member, 101), channel.RoomId, sinceModSeq: 0, limit: 2)
+            .SyncRoomAsync(CreateContext(_organizationA, _alice, OrganizationRole.Member, 101), channel.RoomId, sinceModSeq: 0, limit: 2)
             .ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, limitedSync.Status);
         Assert.True(limitedSync.HasMore);
@@ -369,21 +369,21 @@ public sealed class ChatRoomServiceTests
 
         // Backfill older page before seq 4 with limit 2 -> HasMore = true (seq 1 exists), returns [2, 3].
         GetRoomHistoryResult history = await _service
-            .GetRoomHistoryAsync(CreateContext(_orgA, _alice, OrganizationRole.Member, 101), channel.RoomId, beforeRoomSeq: 4, limit: 2)
+            .GetRoomHistoryAsync(CreateContext(_organizationA, _alice, OrganizationRole.Member, 101), channel.RoomId, beforeRoomSeq: 4, limit: 2)
             .ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, history.Status);
         Assert.True(history.HasMore);
         Assert.Equal([2L, 3L], [.. history.Messages.Select(static m => m.RoomSeq)]);
 
-        // Cross-org member Mallory in Org B cannot read or write Org A's room.
-        SyncRoomResult crossOrgSync = await _service
-            .SyncRoomAsync(CreateContext(_orgB, _malloryB, OrganizationRole.Owner, 201), channel.RoomId, 0, 50)
+        // Cross-organization member Mallory in Organization B cannot read or write Organization A's room.
+        SyncRoomResult crossOrganizationSync = await _service
+            .SyncRoomAsync(CreateContext(_organizationB, _malloryB, OrganizationRole.Owner, 201), channel.RoomId, 0, 50)
             .ConfigureAwait(true);
-        Assert.Equal(OpStatus.NotFound, crossOrgSync.Status);
+        Assert.Equal(OpStatus.NotFound, crossOrganizationSync.Status);
     }
 
     private void SeedMember(
-        OrganizationId orgId,
+        OrganizationId organizationId,
         MemberId memberId,
         string displayName,
         OrganizationRole role)
@@ -391,16 +391,16 @@ public sealed class ChatRoomServiceTests
         DateTimeOffset now = _time.GetUtcNow();
         _identityStore.UpsertOrganizationAsync(new OrganizationRecord
         {
-            Id = orgId,
-            Slug = $"slug-{orgId.Value:N}",
-            Name = "Test Org",
+            Id = organizationId,
+            Slug = $"slug-{organizationId.Value:N}",
+            Name = "Test Organization",
             Status = OrganizationStatus.Active,
             CreatedAt = now,
         }).GetAwaiter().GetResult();
 
         _identityStore.EnsureSystemRolesSeededAsync(
-            orgId,
-            SystemRoleCatalog.CreateSystemRoles(orgId, now)).GetAwaiter().GetResult();
+            organizationId,
+            SystemRoleCatalog.CreateSystemRoles(organizationId, now)).GetAwaiter().GetResult();
 
         string email = $"{memberId.Value:N}@nx.vn";
         string roleSlug = role switch
@@ -411,14 +411,14 @@ public sealed class ChatRoomServiceTests
             OrganizationRole.Guest => SystemRoleCatalog.GuestSlug,
             _ => SystemRoleCatalog.GuestSlug,
         };
-        IReadOnlyList<OrganizationRoleDefinition> roles = _identityStore.ListOrganizationRolesAsync(orgId).GetAwaiter().GetResult();
+        IReadOnlyList<OrganizationRoleDefinition> roles = _identityStore.ListOrganizationRolesAsync(organizationId).GetAwaiter().GetResult();
         RoleId roleId = roles.First(r => string.Equals(r.Slug, roleSlug, StringComparison.Ordinal)).Id;
 
         _identityStore.CreateProvisionedMemberAsync(
-            orgId,
+            organizationId,
             new MemberRecord
             {
-                OrganizationId = orgId,
+                OrganizationId = organizationId,
                 Id = memberId,
                 DisplayName = displayName,
                 EmailNormalized = email,
@@ -430,7 +430,7 @@ public sealed class ChatRoomServiceTests
             [new MemberRoleAssignment(roleId, null)],
             new AuditLogEntry
             {
-                OrganizationId = orgId,
+                OrganizationId = organizationId,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = memberId,
                 TargetMemberId = memberId,
@@ -472,9 +472,9 @@ public sealed class ChatRoomServiceTests
 
     private sealed class RecordingRealtimePublisher : IRealtimePublisher
     {
-        public List<(OrganizationId OrgId, MessageRecord Message, ulong? ExcludeConnectionKey)> PublishedMessages { get; } = [];
+        public List<(OrganizationId OrganizationId, MessageRecord Message, ulong? ExcludeConnectionKey)> PublishedMessages { get; } = [];
 
-        public List<(OrganizationId OrgId, MemberId MemberId, RoomId RoomId, RoomListChangeKind Kind, long LastReadSeq, int MentionCount)> ListEvents { get; } = [];
+        public List<(OrganizationId OrganizationId, MemberId MemberId, RoomId RoomId, RoomListChangeKind Kind, long LastReadSeq, int MentionCount)> ListEvents { get; } = [];
 
         public Task JoinAuthenticatedGroupsAsync(ulong connectionKey, OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
             => Task.CompletedTask;

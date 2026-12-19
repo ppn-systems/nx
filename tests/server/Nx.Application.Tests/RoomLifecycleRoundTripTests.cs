@@ -24,7 +24,7 @@ namespace Nx.Application.Tests;
 /// <summary>Counts the history-clear calls of add-members: one batched call per request, never one per added member.</summary>
 public sealed class RoomLifecycleRoundTripTests
 {
-    private static readonly OrganizationId s_org = new(Guid.Parse("01930000-0000-7000-8000-00000000d801"));
+    private static readonly OrganizationId s_organization = new(Guid.Parse("01930000-0000-7000-8000-00000000d801"));
     private static readonly MemberId s_creator = new(Guid.Parse("01930000-0000-7000-8000-00000000d810"));
 
     [Fact]
@@ -118,10 +118,10 @@ public sealed class RoomLifecycleRoundTripTests
 
         public static RequestContext Ctx()
         {
-            IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(s_org, DateTimeOffset.UtcNow);
+            IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(s_organization, DateTimeOffset.UtcNow);
             OrganizationRoleDefinition[] member = [.. System.Linq.Enumerable.Where(roles, static r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal))];
             return new RequestContext(
-                s_org,
+                s_organization,
                 s_creator,
                 DeviceSessionId.NewVersion7(),
                 Guid.NewGuid(),
@@ -138,20 +138,20 @@ public sealed class RoomLifecycleRoundTripTests
             RoomId id = new(Guid.CreateVersion7());
             List<RoomMemberRecord> rows =
             [
-                new RoomMemberRecord { OrganizationId = s_org, RoomId = id, MemberId = s_creator, Role = RoomMemberRole.Owner, JoinedAt = DateTimeOffset.UnixEpoch },
+                new RoomMemberRecord { OrganizationId = s_organization, RoomId = id, MemberId = s_creator, Role = RoomMemberRole.Owner, JoinedAt = DateTimeOffset.UnixEpoch },
             ];
             if (existing is not null)
             {
                 foreach (MemberId m in existing)
                 {
-                    rows.Add(new RoomMemberRecord { OrganizationId = s_org, RoomId = id, MemberId = m, JoinedAt = DateTimeOffset.UnixEpoch });
+                    rows.Add(new RoomMemberRecord { OrganizationId = s_organization, RoomId = id, MemberId = m, JoinedAt = DateTimeOffset.UnixEpoch });
                 }
             }
 
             _store.SeedRoom(
                 new RoomRecord
                 {
-                    OrganizationId = s_org,
+                    OrganizationId = s_organization,
                     Id = id,
                     Kind = RoomKind.PrivateChannel,
                     Name = "rt-" + id.Value.ToString("N"),
@@ -181,10 +181,10 @@ public sealed class RoomLifecycleRoundTripTests
 
         private Task SeedMemberAsync(MemberId member)
             => _identity.CreateProvisionedMemberAsync(
-                s_org,
+                s_organization,
                 new MemberRecord
                 {
-                    OrganizationId = s_org,
+                    OrganizationId = s_organization,
                     Id = member,
                     DisplayName = "Member",
                     EmailNormalized = $"{member.Value:N}@example.test",
@@ -196,7 +196,7 @@ public sealed class RoomLifecycleRoundTripTests
                 [],
                 new AuditLogEntry
                 {
-                    OrganizationId = s_org,
+                    OrganizationId = s_organization,
                     Id = Guid.CreateVersion7(),
                     ActorMemberId = member,
                     TargetMemberId = member,

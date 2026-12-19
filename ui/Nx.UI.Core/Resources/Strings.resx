@@ -1566,13 +1566,13 @@
   <data name="QuickActionSearchMessagesLabel" xml:space="preserve">
     <value>Tìm tin nhắn</value>
   </data>
-  <data name="ManageOrgLabelsModalTitle" xml:space="preserve">
+  <data name="ManageOrganizationLabelsModalTitle" xml:space="preserve">
     <value>Quản lý nhãn tổ chức</value>
   </data>
-  <data name="OrgLabelsSubtitle" xml:space="preserve">
+  <data name="OrganizationLabelsSubtitle" xml:space="preserve">
     <value>Nhãn phân loại dùng chung toàn tổ chức</value>
   </data>
-  <data name="ManageOrgLabelsButton" xml:space="preserve">
+  <data name="ManageOrganizationLabelsButton" xml:space="preserve">
     <value>Quản lý nhãn tổ chức</value>
   </data>
   <data name="OmnichannelAssignButton" xml:space="preserve">

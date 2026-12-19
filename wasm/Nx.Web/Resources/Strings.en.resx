@@ -19,7 +19,7 @@
   <data name="Config_InsecureTransport" xml:space="preserve"><value>A ws:// address is only allowed when the page is served from localhost; use wss://.</value></data>
   <data name="Config_Hint" xml:space="preserve"><value>The app does not connect until the configuration is correct.</value></data>
   <data name="Login_Title" xml:space="preserve"><value>Administration sign-in</value></data>
-  <data name="Login_Org" xml:space="preserve"><value>Organization code</value></data>
+  <data name="Login_Organization" xml:space="preserve"><value>Organization code</value></data>
   <data name="Login_Email" xml:space="preserve"><value>Email</value></data>
   <data name="Login_Password" xml:space="preserve"><value>Password</value></data>
   <data name="Login_Remember" xml:space="preserve"><value>Remember me on this browser</value></data>

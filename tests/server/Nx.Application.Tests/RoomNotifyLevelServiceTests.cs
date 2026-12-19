@@ -24,7 +24,7 @@ namespace Nx.Application.Tests;
 /// <summary>Service-level tests for the per-member room notification level write.</summary>
 public sealed class RoomNotifyLevelServiceTests
 {
-    private readonly OrganizationId _org = OrganizationId.NewVersion7();
+    private readonly OrganizationId _organization = OrganizationId.NewVersion7();
     private readonly MemberId _alice = MemberId.NewVersion7();
     private readonly MemberId _bob = MemberId.NewVersion7();
     private readonly MemberId _carol = MemberId.NewVersion7();
@@ -82,7 +82,7 @@ public sealed class RoomNotifyLevelServiceTests
         Assert.Equal(OpStatus.Ok, status);
         Assert.Equal(NotifyLevel.Mentions, await this.LevelOfAsync(_bob, room).ConfigureAwait(true));
         Assert.Equal(NotifyLevel.Default, await this.LevelOfAsync(_alice, room).ConfigureAwait(true));
-        (OrganizationId OrgId, MemberId MemberId, RoomId RoomId, RoomListChangeKind Kind, long LastReadSeq, int MentionCount) published =
+        (OrganizationId OrganizationId, MemberId MemberId, RoomId RoomId, RoomListChangeKind Kind, long LastReadSeq, int MentionCount) published =
             Assert.Single(_realtime.ListEvents);
         Assert.Equal(_bob, published.MemberId);
         Assert.Equal(room, published.RoomId);
@@ -127,7 +127,7 @@ public sealed class RoomNotifyLevelServiceTests
 
     private async Task<RoomSummaryRecord> SummaryOfAsync(MemberId member, RoomId room)
     {
-        IReadOnlyList<RoomSummaryRecord> rooms = await _store.SyncRoomsAsync(_org, member, CancellationToken.None).ConfigureAwait(true);
+        IReadOnlyList<RoomSummaryRecord> rooms = await _store.SyncRoomsAsync(_organization, member, CancellationToken.None).ConfigureAwait(true);
         return rooms.Single(r => r.RoomId == room);
     }
 
@@ -139,21 +139,21 @@ public sealed class RoomNotifyLevelServiceTests
         DateTimeOffset now = _time.GetUtcNow();
         _identity.UpsertOrganizationAsync(new OrganizationRecord
         {
-            Id = _org,
-            Slug = _org.Value.ToString("N")[..8],
-            Name = "Org",
+            Id = _organization,
+            Slug = _organization.Value.ToString("N")[..8],
+            Name = "Organization",
             Status = OrganizationStatus.Active,
             CreatedAt = now,
         }).GetAwaiter().GetResult();
-        IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(_org, now);
-        _identity.EnsureSystemRolesSeededAsync(_org, roles).GetAwaiter().GetResult();
+        IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(_organization, now);
+        _identity.EnsureSystemRolesSeededAsync(_organization, roles).GetAwaiter().GetResult();
         string slug = role == OrganizationRole.Owner ? SystemRoleCatalog.OwnerSlug : SystemRoleCatalog.MemberSlug;
         RoleId roleId = roles.First(r => string.Equals(r.Slug, slug, StringComparison.Ordinal)).Id;
         _identity.CreateProvisionedMemberAsync(
-            _org,
+            _organization,
             new MemberRecord
             {
-                OrganizationId = _org,
+                OrganizationId = _organization,
                 Id = memberId,
                 DisplayName = name,
                 EmailNormalized = $"{name.ToLowerInvariant()}@example.com",
@@ -165,7 +165,7 @@ public sealed class RoomNotifyLevelServiceTests
             [new MemberRoleAssignment(roleId, null)],
             new AuditLogEntry
             {
-                OrganizationId = _org,
+                OrganizationId = _organization,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = memberId,
                 TargetMemberId = memberId,
@@ -176,10 +176,10 @@ public sealed class RoomNotifyLevelServiceTests
 
     private RequestContext Ctx(MemberId memberId)
     {
-        IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(_org, DateTimeOffset.UtcNow);
+        IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(_organization, DateTimeOffset.UtcNow);
         OrganizationRoleDefinition[] assigned = [.. roles.Where(r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal))];
         return new RequestContext(
-            _org,
+            _organization,
             memberId,
             DeviceSessionId.NewVersion7(),
             Guid.NewGuid(),

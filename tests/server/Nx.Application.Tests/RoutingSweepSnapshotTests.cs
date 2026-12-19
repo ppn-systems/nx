@@ -30,7 +30,7 @@ namespace Nx.Application.Tests;
 /// <summary>Exact round-trip counts of the routing sweep: settings, pool, availability and member statuses are read once per pass.</summary>
 public sealed class RoutingSweepSnapshotTests
 {
-    private static readonly OrganizationId s_org = new(Guid.Parse("01930000-0000-7000-8000-00000000e901"));
+    private static readonly OrganizationId s_organization = new(Guid.Parse("01930000-0000-7000-8000-00000000e901"));
     private static readonly MemberId s_admin = new(Guid.Parse("01930000-0000-7000-8000-00000000e900"));
     private static readonly Guid s_account = Guid.Parse("01930000-0000-7000-8000-00000000e921");
     private static readonly WorkingDay[] s_mondayOnly = [new WorkingDay(1, 9 * 60, 17 * 60)];
@@ -41,7 +41,7 @@ public sealed class RoutingSweepSnapshotTests
         Env env = await Env.CreateAsync(10).ConfigureAwait(true);
         env.SeedQueued(100);
 
-        Assert.Equal(100, await env.Engine.DrainQueueAsync(s_org).ConfigureAwait(true));
+        Assert.Equal(100, await env.Engine.DrainQueueAsync(s_organization).ConfigureAwait(true));
 
         Assert.Equal(1, env.Settings.GetSettingsCalls);
         Assert.Equal(1, env.Settings.GetAgentsCalls);
@@ -57,7 +57,7 @@ public sealed class RoutingSweepSnapshotTests
         Env env = await Env.CreateAsync(3, settings => settings with { MaxUnrepliedPerAgent = 2 }).ConfigureAwait(true);
         env.SeedQueued(20);
 
-        Assert.Equal(6, await env.Engine.DrainQueueAsync(s_org).ConfigureAwait(true));
+        Assert.Equal(6, await env.Engine.DrainQueueAsync(s_organization).ConfigureAwait(true));
 
         Assert.Equal(20, env.Availability.GetLoadsCalls);
         Assert.Equal(1, env.Members.StatusBatchCalls);
@@ -71,7 +71,7 @@ public sealed class RoutingSweepSnapshotTests
         Env env = await Env.CreateAsync(3, settings => settings with { OnlinePolicy = OnlinePolicy.OnlineOnly }).ConfigureAwait(true);
         env.SeedQueued(50);
 
-        Assert.Equal(0, await env.Engine.DrainQueueAsync(s_org).ConfigureAwait(true));
+        Assert.Equal(0, await env.Engine.DrainQueueAsync(s_organization).ConfigureAwait(true));
 
         Assert.Equal(1, env.Settings.GetSettingsCalls);
         Assert.Equal(1, env.Settings.GetAgentsCalls);
@@ -81,7 +81,7 @@ public sealed class RoutingSweepSnapshotTests
         Assert.Equal(0, env.Members.GetMemberCalls);
 
         env.Presence.SetOnline(env.Agents[1]);
-        Assert.Equal(50, await env.Engine.DrainQueueAsync(s_org).ConfigureAwait(true));
+        Assert.Equal(50, await env.Engine.DrainQueueAsync(s_organization).ConfigureAwait(true));
     }
 
     [Fact]
@@ -90,12 +90,12 @@ public sealed class RoutingSweepSnapshotTests
         Env env = await Env.CreateAsync(3, settings => settings with { KeepReturningCustomerAgent = false }).ConfigureAwait(true);
         foreach (MemberId agent in env.Agents)
         {
-            await env.Routing.SetAvailabilityAsync(s_org, agent, AgentAvailability.Away, s_admin).ConfigureAwait(true);
+            await env.Routing.SetAvailabilityAsync(s_organization, agent, AgentAvailability.Away, s_admin).ConfigureAwait(true);
         }
 
         env.SeedQueued(10);
 
-        Assert.Equal(0, await env.Engine.DrainQueueAsync(s_org).ConfigureAwait(true));
+        Assert.Equal(0, await env.Engine.DrainQueueAsync(s_organization).ConfigureAwait(true));
 
         Assert.Equal(0, env.Members.StatusBatchCalls);
         Assert.Equal(0, env.Members.GetMemberCalls);
@@ -107,15 +107,15 @@ public sealed class RoutingSweepSnapshotTests
         Env env = await Env.CreateAsync(2).ConfigureAwait(true);
         foreach (MemberId agent in env.Agents)
         {
-            await env.Routing.SetAvailabilityAsync(s_org, agent, AgentAvailability.Away, s_admin).ConfigureAwait(true);
+            await env.Routing.SetAvailabilityAsync(s_organization, agent, AgentAvailability.Away, s_admin).ConfigureAwait(true);
         }
 
         Guid returning = env.SeedConversation([env.Agents[0].Value]);
         env.SeedQueued(5);
 
-        Assert.Equal(1, await env.Engine.DrainQueueAsync(s_org).ConfigureAwait(true));
+        Assert.Equal(1, await env.Engine.DrainQueueAsync(s_organization).ConfigureAwait(true));
 
-        Assert.Equal([env.Agents[0].Value], (await env.Store.GetConversationAsync(s_org, returning).ConfigureAwait(true))!.AssigneeMemberIds);
+        Assert.Equal([env.Agents[0].Value], (await env.Store.GetConversationAsync(s_organization, returning).ConfigureAwait(true))!.AssigneeMemberIds);
         Assert.Equal(1, env.Members.StatusBatchCalls);
     }
 
@@ -127,7 +127,7 @@ public sealed class RoutingSweepSnapshotTests
             settings => settings with { UseWorkingHours = true, WorkingDays = s_mondayOnly, OffHoursPolicy = OffHoursPolicy.Queue }).ConfigureAwait(true);
         env.SeedQueued(10);
 
-        Assert.Equal(0, await env.Engine.DrainQueueAsync(s_org).ConfigureAwait(true));
+        Assert.Equal(0, await env.Engine.DrainQueueAsync(s_organization).ConfigureAwait(true));
 
         Assert.Equal(0, env.Members.StatusBatchCalls);
         Assert.Equal(0, env.Availability.ListAvailabilityCalls);
@@ -146,7 +146,7 @@ public sealed class RoutingSweepSnapshotTests
             _ = env.SeedConversation([], assignee: env.Agents[0], waitingSince: env.Time.GetUtcNow().AddMinutes(-30 - i));
         }
 
-        Assert.Equal(10, await env.Engine.EscalateAsync(s_org).ConfigureAwait(true));
+        Assert.Equal(10, await env.Engine.EscalateAsync(s_organization).ConfigureAwait(true));
 
         Assert.Equal(1, env.Settings.GetSettingsCalls);
         Assert.Equal(1, env.Settings.GetAgentsCalls);
@@ -160,7 +160,7 @@ public sealed class RoutingSweepSnapshotTests
         Env env = await Env.CreateAsync(5).ConfigureAwait(true);
         Guid conversation = env.SeedConversation([]);
 
-        _ = Assert.NotNull(await env.Engine.RouteConversationAsync(s_org, conversation).ConfigureAwait(true));
+        _ = Assert.NotNull(await env.Engine.RouteConversationAsync(s_organization, conversation).ConfigureAwait(true));
 
         Assert.Equal(1, env.Settings.GetSettingsCalls);
         Assert.Equal(1, env.Settings.GetAgentsCalls);
@@ -185,7 +185,7 @@ public sealed class RoutingSweepSnapshotTests
         await env.SavePoolAsync(more[1], [env.Agents[1], env.Agents[2]]).ConfigureAwait(true);
         await env.SavePoolAsync(more[2], [env.Agents[3]]).ConfigureAwait(true);
         await env.SavePoolAsync(more[3], []).ConfigureAwait(true);
-        await env.Routing.SetAvailabilityAsync(s_org, env.Agents[0], AgentAvailability.Away, s_admin).ConfigureAwait(true);
+        await env.Routing.SetAvailabilityAsync(s_organization, env.Agents[0], AgentAvailability.Away, s_admin).ConfigureAwait(true);
 
         AgentAvailabilityResult result = await env.Service.ListAvailabilityAsync(Env.AdminCtx).ConfigureAwait(true);
 
@@ -227,14 +227,14 @@ public sealed class RoutingSweepSnapshotTests
         public static RequestContext AdminCtx
             => new()
             {
-                OrganizationId = s_org,
+                OrganizationId = s_organization,
                 MemberId = s_admin,
                 ConnectionKey = 1,
                 Permissions = EffectivePermissionSet.FromDefinitions(
                 [
                     new OrganizationRoleDefinition
                     {
-                        OrganizationId = s_org,
+                        OrganizationId = s_organization,
                         Id = RoleId.NewVersion7(),
                         Slug = "test",
                         DisplayName = "Test",
@@ -284,7 +284,7 @@ public sealed class RoutingSweepSnapshotTests
                 env.SeedAccount(s_account);
                 RoutingSettings settings = new() { ChannelAccountId = s_account, Mode = RoutingMode.RoundRobin, OnlinePolicy = OnlinePolicy.IgnoreOnline };
                 _ = await env.Routing.SaveSettingsAsync(
-                    s_org,
+                    s_organization,
                     customize is null ? settings : customize(settings),
                     [.. env.Agents.Select(static (m, i) => new RoutingAgent(m.Value, 1, i))],
                     resetCycle: true,
@@ -296,7 +296,7 @@ public sealed class RoutingSweepSnapshotTests
 
         public async Task SavePoolAsync(Guid account, IReadOnlyList<MemberId> members)
             => _ = await this.Routing.SaveSettingsAsync(
-                s_org,
+                s_organization,
                 new RoutingSettings { ChannelAccountId = account, Mode = RoutingMode.Manual },
                 [.. members.Select(static (m, i) => new RoutingAgent(m.Value, 1, i))],
                 resetCycle: true,
@@ -318,7 +318,7 @@ public sealed class RoutingSweepSnapshotTests
             this.Store.SeedConversation(
                 new ConversationRecord
                 {
-                    OrganizationId = s_org,
+                    OrganizationId = s_organization,
                     Id = id,
                     ChannelAccountId = s_account,
                     ContactId = Guid.CreateVersion7(),
@@ -331,14 +331,14 @@ public sealed class RoutingSweepSnapshotTests
                     UpdatedAt = this.Time.GetUtcNow(),
                 },
                 "Khách");
-            _ = this.Store.SeedInboundMessage(s_org, id, "hello", waiting);
+            _ = this.Store.SeedInboundMessage(s_organization, id, "hello", waiting);
             return id;
         }
 
         public void SeedAccount(Guid account)
             => this.Store.SeedAccount(new ChannelAccountRecord
             {
-                OrganizationId = s_org,
+                OrganizationId = s_organization,
                 Id = account,
                 Kind = ChannelKind.ZaloPersonal,
                 DisplayName = "Shop",
@@ -350,10 +350,10 @@ public sealed class RoutingSweepSnapshotTests
 
         private Task SeedMemberAsync(MemberId member)
             => _identity.CreateProvisionedMemberAsync(
-                s_org,
+                s_organization,
                 new MemberRecord
                 {
-                    OrganizationId = s_org,
+                    OrganizationId = s_organization,
                     Id = member,
                     DisplayName = "Member",
                     EmailNormalized = $"{member.Value:N}@example.test",
@@ -365,7 +365,7 @@ public sealed class RoutingSweepSnapshotTests
                 [],
                 new AuditLogEntry
                 {
-                    OrganizationId = s_org,
+                    OrganizationId = s_organization,
                     Id = Guid.CreateVersion7(),
                     ActorMemberId = member,
                     TargetMemberId = member,

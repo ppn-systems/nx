@@ -15,7 +15,7 @@ namespace Nx.Server.TestDoubles;
 
 public sealed partial class InMemoryChatStore
 {
-    private readonly Dictionary<(OrganizationId OrgId, RoomId RoomId, MessageId MessageId), List<StoredReaction>> _reactions = [];
+    private readonly Dictionary<(OrganizationId OrganizationId, RoomId RoomId, MessageId MessageId), List<StoredReaction>> _reactions = [];
 
     /// <summary>Returns the number of stored reaction rows of a message, so tests can assert the one-row-per-member rule.</summary>
     public int CountReactionRows(OrganizationId organizationId, RoomId roomId, MessageId messageId)

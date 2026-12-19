@@ -42,8 +42,8 @@ public sealed class StorageAndManagementTests
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 8, 0, 0, TimeSpan.Zero));
     private readonly HmacKeccakStorageTicketSigner _ticketSigner = new("unit-test-storage-secret-key-2026");
 
-    private readonly OrganizationId _orgA = OrganizationId.NewVersion7();
-    private readonly OrganizationId _orgB = OrganizationId.NewVersion7();
+    private readonly OrganizationId _organizationA = OrganizationId.NewVersion7();
+    private readonly OrganizationId _organizationB = OrganizationId.NewVersion7();
     private readonly MemberId _alice = MemberId.NewVersion7();
     private readonly MemberId _bob = MemberId.NewVersion7();
     private readonly MemberId _malloryB = MemberId.NewVersion7();
@@ -51,13 +51,13 @@ public sealed class StorageAndManagementTests
     public StorageAndManagementTests()
     {
         _chatStore = new InMemoryChatStore(_time);
-        this.SeedMember(_orgA, _alice, "Alice", OrganizationRole.Owner);
-        this.SeedMember(_orgA, _bob, "Bob", OrganizationRole.Member);
-        this.SeedMember(_orgB, _malloryB, "Mallory", OrganizationRole.Owner);
+        this.SeedMember(_organizationA, _alice, "Alice", OrganizationRole.Owner);
+        this.SeedMember(_organizationA, _bob, "Bob", OrganizationRole.Member);
+        this.SeedMember(_organizationB, _malloryB, "Mallory", OrganizationRole.Owner);
     }
 
     [Fact]
-    public async Task StorageService_UploadCompleteDownload_EnforcesOrgIsolation()
+    public async Task StorageService_UploadCompleteDownload_EnforcesOrganizationIsolation()
     {
         StorageService storage = new(
             _storageStore,
@@ -67,8 +67,8 @@ public sealed class StorageAndManagementTests
             _time,
             "http://127.0.0.1:8080");
 
-        RequestContext aliceCtx = CreateContext(_orgA, _alice, OrganizationRole.Owner, 101);
-        RequestContext malloryCtx = CreateContext(_orgB, _malloryB, OrganizationRole.Owner, 201);
+        RequestContext aliceCtx = CreateContext(_organizationA, _alice, OrganizationRole.Owner, 101);
+        RequestContext malloryCtx = CreateContext(_organizationB, _malloryB, OrganizationRole.Owner, 201);
 
         RequestObjectUploadOutcome upload = await storage.RequestUploadAsync(
             aliceCtx,
@@ -87,7 +87,7 @@ public sealed class StorageAndManagementTests
 
         Assert.True(_ticketSigner.TryVerify(upload.PresignTicket, _time.GetUtcNow(), out StoragePresignTicket? parsed));
         Assert.NotNull(parsed);
-        Assert.True(parsed.OrganizationId == _orgA);
+        Assert.True(parsed.OrganizationId == _organizationA);
 
         OpStatus crossComplete = await storage.CompleteUploadAsync(malloryCtx, upload.ObjectId).ConfigureAwait(true);
         Assert.Equal(OpStatus.NotFound, crossComplete);
@@ -107,17 +107,17 @@ public sealed class StorageAndManagementTests
     public async Task StorageService_RequestDownload_DataExportPurpose_IsNotFound()
     {
         StorageService storage = new(_storageStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080");
-        RequestContext aliceCtx = CreateContext(_orgA, _alice, OrganizationRole.Owner, 101);
+        RequestContext aliceCtx = CreateContext(_organizationA, _alice, OrganizationRole.Owner, 101);
         StorageObjectId id = StorageObjectId.NewVersion7();
         await _storageStore.CreatePendingObjectAsync(
-            _orgA,
+            _organizationA,
             new StorageObjectRecord
             {
-                OrganizationId = _orgA,
+                OrganizationId = _organizationA,
                 Id = id,
                 UploaderId = _alice,
                 Purpose = StorageObjectPurpose.DataExport,
-                ObjectKey = StorageDomainPolicy.BuildObjectKey(_orgA, StorageObjectPurpose.DataExport, id),
+                ObjectKey = StorageDomainPolicy.BuildObjectKey(_organizationA, StorageObjectPurpose.DataExport, id),
                 OriginalFileName = "member-export.zip",
                 ContentType = "application/zip",
                 SizeBytes = 10,
@@ -128,14 +128,14 @@ public sealed class StorageAndManagementTests
         RequestObjectDownloadOutcome download = await storage.RequestDownloadAsync(aliceCtx, id).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, download.Status);
-        Assert.Contains("data-exports", StorageDomainPolicy.BuildObjectKey(_orgA, StorageObjectPurpose.DataExport, id), StringComparison.Ordinal);
+        Assert.Contains("data-exports", StorageDomainPolicy.BuildObjectKey(_organizationA, StorageObjectPurpose.DataExport, id), StringComparison.Ordinal);
     }
 
     [Fact]
     public async Task StorageService_RequestUpload_DataExportPurpose_IsInvalid()
     {
         StorageService storage = new(_storageStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080");
-        RequestContext aliceCtx = CreateContext(_orgA, _alice, OrganizationRole.Owner, 101);
+        RequestContext aliceCtx = CreateContext(_organizationA, _alice, OrganizationRole.Owner, 101);
 
         RequestObjectUploadOutcome upload = await storage.RequestUploadAsync(
             aliceCtx,
@@ -156,7 +156,7 @@ public sealed class StorageAndManagementTests
             _realtime,
             _time,
             _storageStore);
-        RequestContext aliceCtx = CreateContext(_orgA, _alice, OrganizationRole.Owner, 101);
+        RequestContext aliceCtx = CreateContext(_organizationA, _alice, OrganizationRole.Owner, 101);
 
         UpdateOwnProfileCommand cmd = new()
         {
@@ -189,8 +189,8 @@ public sealed class StorageAndManagementTests
         ChatRoomService chat = ChatRoomServiceComposer.Create(_chatStore, _identityStore, _realtime, _time, _storageStore);
         ChatRoomService mgmt = chat;
 
-        RequestContext aliceCtx = CreateContext(_orgA, _alice, OrganizationRole.Owner, 101);
-        RequestContext bobCtx = CreateContext(_orgA, _bob, OrganizationRole.Member, 102);
+        RequestContext aliceCtx = CreateContext(_organizationA, _alice, OrganizationRole.Owner, 101);
+        RequestContext bobCtx = CreateContext(_organizationA, _bob, OrganizationRole.Member, 102);
 
         OpenRoomResult created = await chat.CreateChannelAsync(
             aliceCtx,
@@ -272,20 +272,20 @@ public sealed class StorageAndManagementTests
     {
         StorageObjectId id = StorageObjectId.NewVersion7();
         await _storageStore.CreatePendingObjectAsync(
-            _orgA,
+            _organizationA,
             new StorageObjectRecord
             {
-                OrganizationId = _orgA,
+                OrganizationId = _organizationA,
                 Id = id,
                 UploaderId = _alice,
                 Purpose = StorageObjectPurpose.OmniMedia,
-                ObjectKey = StorageDomainPolicy.BuildObjectKey(_orgA, StorageObjectPurpose.OmniMedia, id),
+                ObjectKey = StorageDomainPolicy.BuildObjectKey(_organizationA, StorageObjectPurpose.OmniMedia, id),
                 OriginalFileName = "x.png",
                 ContentType = "image/png",
                 SizeBytes = 10,
                 CreatedAt = _time.GetUtcNow(),
             }).ConfigureAwait(false);
-        Assert.True(await _storageStore.CommitObjectAsync(_orgA, id, _alice, _time.GetUtcNow()).ConfigureAwait(false));
+        Assert.True(await _storageStore.CommitObjectAsync(_organizationA, id, _alice, _time.GetUtcNow()).ConfigureAwait(false));
         return id;
     }
 
@@ -293,7 +293,7 @@ public sealed class StorageAndManagementTests
     public async Task MemberAccountService_RejectsOmniMediaAsAvatarOrCover()
     {
         MemberAccountService accounts = new(_identityStore, _identityStore, _identityStore, _identityStore, _realtime, _time, _storageStore);
-        RequestContext aliceCtx = CreateContext(_orgA, _alice, OrganizationRole.Owner, 101);
+        RequestContext aliceCtx = CreateContext(_organizationA, _alice, OrganizationRole.Owner, 101);
         StorageObjectId media = await this.SeedCommittedOmniMediaAsync().ConfigureAwait(true);
 
         MemberProfileOutcome asAvatar = await accounts
@@ -311,7 +311,7 @@ public sealed class StorageAndManagementTests
     public async Task RoomMessagingService_RejectsOmniMediaAsAttachment()
     {
         ChatRoomService chat = ChatRoomServiceComposer.Create(_chatStore, _identityStore, _realtime, _time, _storageStore);
-        RequestContext aliceCtx = CreateContext(_orgA, _alice, OrganizationRole.Owner, 101);
+        RequestContext aliceCtx = CreateContext(_organizationA, _alice, OrganizationRole.Owner, 101);
         OpenRoomResult room = await chat.CreateChannelAsync(aliceCtx, new CreateChannelCommand { Name = "Media", Topic = "t", Kind = RoomKind.PublicChannel }).ConfigureAwait(true);
         StorageObjectId media = await this.SeedCommittedOmniMediaAsync().ConfigureAwait(true);
 
@@ -326,7 +326,7 @@ public sealed class StorageAndManagementTests
     public async Task RoomModerationService_RejectsOmniMediaAsRoomAvatar()
     {
         ChatRoomService chat = ChatRoomServiceComposer.Create(_chatStore, _identityStore, _realtime, _time, _storageStore);
-        RequestContext aliceCtx = CreateContext(_orgA, _alice, OrganizationRole.Owner, 101);
+        RequestContext aliceCtx = CreateContext(_organizationA, _alice, OrganizationRole.Owner, 101);
         OpenRoomResult room = await chat.CreateChannelAsync(aliceCtx, new CreateChannelCommand { Name = "Media", Topic = "t", Kind = RoomKind.PublicChannel }).ConfigureAwait(true);
         StorageObjectId media = await this.SeedCommittedOmniMediaAsync().ConfigureAwait(true);
 
@@ -339,7 +339,7 @@ public sealed class StorageAndManagementTests
     public async Task StorageService_OmniMediaUpload_IsRefusedForEveryone()
     {
         StorageService storage = new(_storageStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080");
-        RequestContext aliceCtx = CreateContext(_orgA, _alice, OrganizationRole.Owner, 101);
+        RequestContext aliceCtx = CreateContext(_organizationA, _alice, OrganizationRole.Owner, 101);
 
         RequestObjectUploadOutcome upload = await storage.RequestUploadAsync(
             aliceCtx,
@@ -347,7 +347,7 @@ public sealed class StorageAndManagementTests
             CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Forbidden, upload.Status);
-        Assert.Null(await _storageStore.GetObjectAsync(_orgA, upload.ObjectId).ConfigureAwait(true));
+        Assert.Null(await _storageStore.GetObjectAsync(_organizationA, upload.ObjectId).ConfigureAwait(true));
     }
 
     [Fact]
@@ -357,15 +357,15 @@ public sealed class StorageAndManagementTests
         RequestObjectUploadCommand command = new() { Purpose = StorageObjectPurpose.ChatAttachment, OriginalFileName = "a.png", ContentType = "image/png", SizeBytes = 10 };
 
         RequestObjectUploadOutcome allowed = await storage
-            .RequestUploadAsync(WithPermissions(_orgA, _bob, Permissions.OmnichannelConversationHandle), command, CancellationToken.None)
+            .RequestUploadAsync(WithPermissions(_organizationA, _bob, Permissions.OmnichannelConversationHandle), command, CancellationToken.None)
             .ConfigureAwait(true);
         RequestObjectUploadOutcome denied = await storage
-            .RequestUploadAsync(WithPermissions(_orgA, _bob), command, CancellationToken.None)
+            .RequestUploadAsync(WithPermissions(_organizationA, _bob), command, CancellationToken.None)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, allowed.Status);
         Assert.NotEqual(OpStatus.Ok, denied.Status);
-        StorageObjectRecord? pending = await _storageStore.GetObjectAsync(_orgA, allowed.ObjectId).ConfigureAwait(true);
+        StorageObjectRecord? pending = await _storageStore.GetObjectAsync(_organizationA, allowed.ObjectId).ConfigureAwait(true);
         Assert.Null(pending!.RoomId);
         Assert.Equal(StorageObjectPurpose.ChatAttachment, pending.Purpose);
     }
@@ -379,7 +379,7 @@ public sealed class StorageAndManagementTests
         InMemoryRoutingStore routing = new(omni, _time);
         StorageObjectId photo = this.SeedOmniPhoto(omni, account, conversationId, assignee: _bob);
         _ = await routing.SaveSettingsAsync(
-            _orgA,
+            _organizationA,
             RoutingSettings.CreateDefault(account) with { Visibility = VisibilityMode.AssignedOnly },
             [],
             resetCycle: false,
@@ -388,19 +388,19 @@ public sealed class StorageAndManagementTests
             _storageStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", new MediaAccess(omni, routing));
         StorageService withoutAccess = new(_storageStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080");
         MemberId stranger = MemberId.NewVersion7();
-        this.SeedMember(_orgA, stranger, "Stranger", OrganizationRole.Member);
+        this.SeedMember(_organizationA, stranger, "Stranger", OrganizationRole.Member);
 
-        RequestObjectDownloadOutcome assignee = await storage.RequestDownloadAsync(WithPermissions(_orgA, _bob, Permissions.OmnichannelConversationRead), photo).ConfigureAwait(true);
-        RequestObjectDownloadOutcome notAssigned = await storage.RequestDownloadAsync(WithPermissions(_orgA, stranger, Permissions.OmnichannelConversationRead), photo).ConfigureAwait(true);
+        RequestObjectDownloadOutcome assignee = await storage.RequestDownloadAsync(WithPermissions(_organizationA, _bob, Permissions.OmnichannelConversationRead), photo).ConfigureAwait(true);
+        RequestObjectDownloadOutcome notAssigned = await storage.RequestDownloadAsync(WithPermissions(_organizationA, stranger, Permissions.OmnichannelConversationRead), photo).ConfigureAwait(true);
         RequestObjectDownloadOutcome supervisor = await storage
-            .RequestDownloadAsync(WithPermissions(_orgA, stranger, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign), photo)
+            .RequestDownloadAsync(WithPermissions(_organizationA, stranger, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign), photo)
             .ConfigureAwait(true);
-        RequestObjectDownloadOutcome noReadPermission = await storage.RequestDownloadAsync(WithPermissions(_orgA, _bob), photo).ConfigureAwait(true);
-        RequestObjectDownloadOutcome otherOrg = await storage
-            .RequestDownloadAsync(WithPermissions(_orgB, _malloryB, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign), photo)
+        RequestObjectDownloadOutcome noReadPermission = await storage.RequestDownloadAsync(WithPermissions(_organizationA, _bob), photo).ConfigureAwait(true);
+        RequestObjectDownloadOutcome otherOrganization = await storage
+            .RequestDownloadAsync(WithPermissions(_organizationB, _malloryB, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign), photo)
             .ConfigureAwait(true);
         RequestObjectDownloadOutcome notWired = await withoutAccess
-            .RequestDownloadAsync(WithPermissions(_orgA, _bob, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign), photo)
+            .RequestDownloadAsync(WithPermissions(_organizationA, _bob, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign), photo)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, assignee.Status);
@@ -408,7 +408,7 @@ public sealed class StorageAndManagementTests
         Assert.Equal(OpStatus.NotFound, notAssigned.Status);
         Assert.Equal(OpStatus.Ok, supervisor.Status);
         Assert.Equal(OpStatus.NotFound, noReadPermission.Status);
-        Assert.Equal(OpStatus.NotFound, otherOrg.Status);
+        Assert.Equal(OpStatus.NotFound, otherOrganization.Status);
         Assert.Equal(OpStatus.NotFound, notWired.Status);
     }
 
@@ -422,7 +422,7 @@ public sealed class StorageAndManagementTests
             _storageStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", new MediaAccess(omni, new InMemoryRoutingStore(omni, _time)));
 
         RequestObjectDownloadOutcome outcome = await storage
-            .RequestDownloadAsync(WithPermissions(_orgA, _bob, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign), orphan)
+            .RequestDownloadAsync(WithPermissions(_organizationA, _bob, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign), orphan)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, outcome.Status);
@@ -442,7 +442,7 @@ public sealed class StorageAndManagementTests
         StorageObjectId orphan = StorageObjectId.NewVersion7();
         omni.SeedMediaObject(this.NewOmniMedia(orphan));
         _ = await routing.SaveSettingsAsync(
-            _orgA,
+            _organizationA,
             RoutingSettings.CreateDefault(account) with { Visibility = VisibilityMode.AssignedOnly },
             [],
             resetCycle: false,
@@ -450,12 +450,12 @@ public sealed class StorageAndManagementTests
         MediaAccess access = new(omni, routing);
         MemberId stranger = MemberId.NewVersion7();
 
-        Assert.False(await access.CanReadAsync(WithPermissions(_orgA, stranger, Permissions.OmnichannelConversationRead), photo).ConfigureAwait(true));
-        Assert.True(await access.CanReadAsync(WithPermissions(_orgA, _bob, Permissions.OmnichannelConversationRead), photo).ConfigureAwait(true));
+        Assert.False(await access.CanReadAsync(WithPermissions(_organizationA, stranger, Permissions.OmnichannelConversationRead), photo).ConfigureAwait(true));
+        Assert.True(await access.CanReadAsync(WithPermissions(_organizationA, _bob, Permissions.OmnichannelConversationRead), photo).ConfigureAwait(true));
         Assert.True(await access.CanReadAsync(
-            WithPermissions(_orgA, stranger, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign), photo).ConfigureAwait(true));
+            WithPermissions(_organizationA, stranger, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign), photo).ConfigureAwait(true));
         Assert.False(await access.CanReadAsync(
-            WithPermissions(_orgA, stranger, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign), orphan).ConfigureAwait(true));
+            WithPermissions(_organizationA, stranger, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign), orphan).ConfigureAwait(true));
     }
 
     [Fact]
@@ -468,22 +468,22 @@ public sealed class StorageAndManagementTests
         this.SeedExtraReference(omni, account, photo, _bob);
         this.SeedExtraReference(omni, account, photo, _bob);
         _ = await inner.SaveSettingsAsync(
-            _orgA, RoutingSettings.CreateDefault(account) with { Visibility = VisibilityMode.AssignedOnly }, [], resetCycle: false, _alice).ConfigureAwait(true);
+            _organizationA, RoutingSettings.CreateDefault(account) with { Visibility = VisibilityMode.AssignedOnly }, [], resetCycle: false, _alice).ConfigureAwait(true);
         MemberId stranger = MemberId.NewVersion7();
 
         CountingRoutingSettingsStore counting = new(inner);
-        Assert.False(await new MediaAccess(omni, counting).CanReadAsync(WithPermissions(_orgA, stranger, Permissions.OmnichannelConversationRead), photo).ConfigureAwait(true));
+        Assert.False(await new MediaAccess(omni, counting).CanReadAsync(WithPermissions(_organizationA, stranger, Permissions.OmnichannelConversationRead), photo).ConfigureAwait(true));
         Assert.Equal(1, counting.GetSettingsCalls);
 
         Guid secondAccount = Guid.CreateVersion7();
         this.SeedExtraReference(omni, secondAccount, photo, _bob);
         _ = await inner.SaveSettingsAsync(
-            _orgA, RoutingSettings.CreateDefault(secondAccount) with { Visibility = VisibilityMode.AssignedOnly }, [], resetCycle: false, _alice).ConfigureAwait(true);
+            _organizationA, RoutingSettings.CreateDefault(secondAccount) with { Visibility = VisibilityMode.AssignedOnly }, [], resetCycle: false, _alice).ConfigureAwait(true);
         CountingRoutingSettingsStore fresh = new(inner);
         MediaAccess access = new(omni, fresh);
-        Assert.False(await access.CanReadAsync(WithPermissions(_orgA, stranger, Permissions.OmnichannelConversationRead), photo).ConfigureAwait(true));
+        Assert.False(await access.CanReadAsync(WithPermissions(_organizationA, stranger, Permissions.OmnichannelConversationRead), photo).ConfigureAwait(true));
         Assert.Equal(2, fresh.GetSettingsCalls);
-        Assert.True(await access.CanReadAsync(WithPermissions(_orgA, _bob, Permissions.OmnichannelConversationRead), photo).ConfigureAwait(true));
+        Assert.True(await access.CanReadAsync(WithPermissions(_organizationA, _bob, Permissions.OmnichannelConversationRead), photo).ConfigureAwait(true));
     }
 
     [Fact]
@@ -499,10 +499,10 @@ public sealed class StorageAndManagementTests
         MemberId stranger = MemberId.NewVersion7();
 
         Assert.True(await access.CanReadAsync(
-            WithPermissions(_orgA, stranger, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign), photo).ConfigureAwait(true));
+            WithPermissions(_organizationA, stranger, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign), photo).ConfigureAwait(true));
         Assert.False(await access.CanReadAsync(
-            WithPermissions(_orgA, stranger, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign), orphan).ConfigureAwait(true));
-        Assert.False(await access.CanReadAsync(WithPermissions(_orgA, _bob), photo).ConfigureAwait(true));
+            WithPermissions(_organizationA, stranger, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign), orphan).ConfigureAwait(true));
+        Assert.False(await access.CanReadAsync(WithPermissions(_organizationA, _bob), photo).ConfigureAwait(true));
 
         Assert.Equal(0, counting.GetSettingsCalls);
     }
@@ -511,7 +511,7 @@ public sealed class StorageAndManagementTests
     {
         omni.SeedAccount(new ChannelAccountRecord
         {
-            OrganizationId = _orgA,
+            OrganizationId = _organizationA,
             Id = account,
             Kind = ChannelKind.ZaloPersonal,
             DisplayName = "Shop",
@@ -522,7 +522,7 @@ public sealed class StorageAndManagementTests
         omni.SeedConversation(
             new ConversationRecord
             {
-                OrganizationId = _orgA,
+                OrganizationId = _organizationA,
                 Id = conversationId,
                 ChannelAccountId = account,
                 ContactId = Guid.CreateVersion7(),
@@ -531,7 +531,7 @@ public sealed class StorageAndManagementTests
                 AssigneeMemberIds = [assignee.Value],
             },
             "Khách");
-        _ = omni.SeedInboundMessage(_orgA, conversationId, "photo", _time.GetUtcNow(), photo.Value);
+        _ = omni.SeedInboundMessage(_organizationA, conversationId, "photo", _time.GetUtcNow(), photo.Value);
     }
 
     private sealed class CountingRoutingSettingsStore : IRoutingSettingsStore
@@ -574,7 +574,7 @@ public sealed class StorageAndManagementTests
     {
         omni.SeedAccount(new ChannelAccountRecord
         {
-            OrganizationId = _orgA,
+            OrganizationId = _organizationA,
             Id = account,
             Kind = ChannelKind.ZaloPersonal,
             DisplayName = "Shop",
@@ -584,7 +584,7 @@ public sealed class StorageAndManagementTests
         omni.SeedConversation(
             new ConversationRecord
             {
-                OrganizationId = _orgA,
+                OrganizationId = _organizationA,
                 Id = conversationId,
                 ChannelAccountId = account,
                 ContactId = Guid.CreateVersion7(),
@@ -596,18 +596,18 @@ public sealed class StorageAndManagementTests
         StorageObjectId photo = StorageObjectId.NewVersion7();
         omni.SeedMediaObject(this.NewOmniMedia(photo));
         _ = omni.AppendOutboundMessageAsync(
-            _orgA, conversationId, Guid.CreateVersion7(), _alice, string.Empty, new ChannelAttachment(photo.Value, "p.png", "image/png", 5)).GetAwaiter().GetResult();
+            _organizationA, conversationId, Guid.CreateVersion7(), _alice, string.Empty, new ChannelAttachment(photo.Value, "p.png", "image/png", 5)).GetAwaiter().GetResult();
         return photo;
     }
 
     private StorageObjectRecord NewOmniMedia(StorageObjectId id)
         => new()
         {
-            OrganizationId = _orgA,
+            OrganizationId = _organizationA,
             Id = id,
             UploaderId = default,
             Purpose = StorageObjectPurpose.OmniMedia,
-            ObjectKey = StorageDomainPolicy.BuildObjectKey(_orgA, StorageObjectPurpose.OmniMedia, id),
+            ObjectKey = StorageDomainPolicy.BuildObjectKey(_organizationA, StorageObjectPurpose.OmniMedia, id),
             OriginalFileName = "p.png",
             ContentType = "image/png",
             SizeBytes = 5,
@@ -615,17 +615,17 @@ public sealed class StorageAndManagementTests
             CreatedAt = _time.GetUtcNow(),
         };
 
-    private static RequestContext WithPermissions(OrganizationId org, MemberId member, params string[] permissions)
+    private static RequestContext WithPermissions(OrganizationId organization, MemberId member, params string[] permissions)
         => new()
         {
-            OrganizationId = org,
+            OrganizationId = organization,
             MemberId = member,
             ConnectionKey = 1,
             Permissions = EffectivePermissionSet.FromDefinitions(
             [
                 new OrganizationRoleDefinition
                 {
-                    OrganizationId = org,
+                    OrganizationId = organization,
                     Id = RoleId.NewVersion7(),
                     Slug = "test",
                     DisplayName = "Test",
@@ -643,7 +643,7 @@ public sealed class StorageAndManagementTests
     public async Task DisappearingMessage_SearchVisibility_FollowsInjectedClockAtExpiryBoundary()
     {
         ChatRoomService chat = ChatRoomServiceComposer.Create(_chatStore, _identityStore, _realtime, _time, _storageStore);
-        RequestContext aliceCtx = CreateContext(_orgA, _alice, OrganizationRole.Owner, 101);
+        RequestContext aliceCtx = CreateContext(_organizationA, _alice, OrganizationRole.Owner, 101);
 
         OpenRoomResult created = await chat.CreateChannelAsync(
             aliceCtx,
@@ -679,30 +679,30 @@ public sealed class StorageAndManagementTests
         }
     }
 
-    private void SeedMember(OrganizationId orgId, MemberId memberId, string displayName, OrganizationRole role)
+    private void SeedMember(OrganizationId organizationId, MemberId memberId, string displayName, OrganizationRole role)
     {
         DateTimeOffset now = _time.GetUtcNow();
         _identityStore.UpsertOrganizationAsync(new OrganizationRecord
         {
-            Id = orgId,
-            Slug = orgId.Value.ToString("N")[..8],
-            Name = "Org",
+            Id = organizationId,
+            Slug = organizationId.Value.ToString("N")[..8],
+            Name = "Organization",
             Status = OrganizationStatus.Active,
             CreatedAt = now,
         }).GetAwaiter().GetResult();
 
-        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(orgId, now);
-        _identityStore.EnsureSystemRolesSeededAsync(orgId, systemRoles).GetAwaiter().GetResult();
+        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(organizationId, now);
+        _identityStore.EnsureSystemRolesSeededAsync(organizationId, systemRoles).GetAwaiter().GetResult();
 
         string slug = role == OrganizationRole.Owner ? SystemRoleCatalog.OwnerSlug : SystemRoleCatalog.MemberSlug;
         RoleId roleId = systemRoles.First(r => string.Equals(r.Slug, slug, StringComparison.Ordinal)).Id;
         string email = $"{displayName.ToLowerInvariant().Replace(' ', '.')}@example.com";
 
         _identityStore.CreateProvisionedMemberAsync(
-            orgId,
+            organizationId,
             new MemberRecord
             {
-                OrganizationId = orgId,
+                OrganizationId = organizationId,
                 Id = memberId,
                 DisplayName = displayName,
                 EmailNormalized = email,
@@ -714,7 +714,7 @@ public sealed class StorageAndManagementTests
             [new MemberRoleAssignment(roleId, null)],
             new AuditLogEntry
             {
-                OrganizationId = orgId,
+                OrganizationId = organizationId,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = memberId,
                 TargetMemberId = memberId,

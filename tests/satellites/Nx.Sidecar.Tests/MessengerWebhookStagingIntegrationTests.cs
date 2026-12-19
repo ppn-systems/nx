@@ -80,7 +80,7 @@ public sealed class MessengerWebhookStagingIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task ValidMessage_StagesOneRowWithMidKeyAndNormalizedPayload()
     {
-        OrganizationId org = await this.SeedPageAsync("PAGE-1").ConfigureAwait(true);
+        OrganizationId organization = await this.SeedPageAsync("PAGE-1").ConfigureAwait(true);
         CapturingProcessor processor = new(this.NewProcessor(_events!));
         MessengerWebhookTestHost host = await MessengerWebhookTestHost.StartAsync(processor).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable disposeHost = host.ConfigureAwait(true);
@@ -88,9 +88,9 @@ public sealed class MessengerWebhookStagingIntegrationTests : IAsyncLifetime
         using HttpResponseMessage response = await host.PostSignedAsync(Body(Event("PAGE-1", "PSID-1", "mid.1", "xin chào"))).ConfigureAwait(true);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(1L, await this.CountAsync(org).ConfigureAwait(true));
-        Assert.Equal("mid.1", await this.ScalarAsync<string>($"SELECT min(provider_event_key) FROM omni_inbound_event WHERE organization_id = '{org.Value}';").ConfigureAwait(true));
-        string json = await this.ScalarAsync<string>($"SELECT payload::text FROM omni_inbound_event WHERE organization_id = '{org.Value}';").ConfigureAwait(true);
+        Assert.Equal(1L, await this.CountAsync(organization).ConfigureAwait(true));
+        Assert.Equal("mid.1", await this.ScalarAsync<string>($"SELECT min(provider_event_key) FROM omni_inbound_event WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
+        string json = await this.ScalarAsync<string>($"SELECT payload::text FROM omni_inbound_event WHERE organization_id = '{organization.Value}';").ConfigureAwait(true);
         MessengerInboundPayload payload = JsonSerializer.Deserialize(json, OmnichannelPayloadJsonContext.Default.MessengerInboundPayload)!;
         Assert.Equal(1, payload.V);
         Assert.Equal("PAGE-1", payload.PageId);
@@ -103,13 +103,13 @@ public sealed class MessengerWebhookStagingIntegrationTests : IAsyncLifetime
         Assert.False(doc.RootElement.TryGetProperty("object", out _));
         Assert.False(doc.RootElement.TryGetProperty("entry", out _));
         Assert.False(doc.RootElement.TryGetProperty("messaging", out _));
-        Assert.Equal("1", await this.ScalarAsync<string>($"SELECT payload ->> 'v' FROM omni_inbound_event WHERE organization_id = '{org.Value}';").ConfigureAwait(true));
+        Assert.Equal("1", await this.ScalarAsync<string>($"SELECT payload ->> 'v' FROM omni_inbound_event WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
     }
 
     [Fact]
     public async Task SameMidDeliveredThreeTimes_YieldsOneRow()
     {
-        OrganizationId org = await this.SeedPageAsync("PAGE-1").ConfigureAwait(true);
+        OrganizationId organization = await this.SeedPageAsync("PAGE-1").ConfigureAwait(true);
         CapturingProcessor processor = new(this.NewProcessor(_events!));
         MessengerWebhookTestHost host = await MessengerWebhookTestHost.StartAsync(processor).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable disposeHost = host.ConfigureAwait(true);
@@ -121,15 +121,15 @@ public sealed class MessengerWebhookStagingIntegrationTests : IAsyncLifetime
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         }
 
-        Assert.Equal(1L, await this.CountAsync(org).ConfigureAwait(true));
+        Assert.Equal(1L, await this.CountAsync(organization).ConfigureAwait(true));
         Assert.Equal([new(1, 0, 0, 0, false), new(0, 1, 0, 0, false), new(0, 1, 0, 0, false)], processor.Results);
     }
 
     [Fact]
     public async Task BatchWithTwoPagesAndTwoMessages_StagesEachUnderItsOwnAccount()
     {
-        OrganizationId orgA = await this.SeedPageAsync("PAGE-1").ConfigureAwait(true);
-        OrganizationId orgB = await this.SeedPageAsync("PAGE-2").ConfigureAwait(true);
+        OrganizationId organizationA = await this.SeedPageAsync("PAGE-1").ConfigureAwait(true);
+        OrganizationId organizationB = await this.SeedPageAsync("PAGE-2").ConfigureAwait(true);
         MessengerWebhookTestHost host = await MessengerWebhookTestHost.StartAsync(this.NewProcessor(_events!)).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable disposeHost = host.ConfigureAwait(true);
         byte[] body = Utf8($"{{\"object\":\"page\",\"entry\":[{EntryJson("PAGE-1", Item("PSID-1", "mid.a", "a"))},{EntryJson("PAGE-2", Item("PSID-2", "mid.b", "b"))}]}}");
@@ -137,8 +137,8 @@ public sealed class MessengerWebhookStagingIntegrationTests : IAsyncLifetime
         using HttpResponseMessage response = await host.PostSignedAsync(body).ConfigureAwait(true);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(1L, await this.CountAsync(orgA).ConfigureAwait(true));
-        Assert.Equal(1L, await this.CountAsync(orgB).ConfigureAwait(true));
+        Assert.Equal(1L, await this.CountAsync(organizationA).ConfigureAwait(true));
+        Assert.Equal(1L, await this.CountAsync(organizationB).ConfigureAwait(true));
 
         // Organization A's runtime session cannot see organization B's row (forced row-level security).
         NpgsqlConnection connection = await _runtime!.OpenConnectionAsync().ConfigureAwait(true);
@@ -147,12 +147,12 @@ public sealed class MessengerWebhookStagingIntegrationTests : IAsyncLifetime
             NpgsqlTransaction tx = await connection.BeginTransactionAsync().ConfigureAwait(true);
             await using (tx.ConfigureAwait(true))
             {
-                using (NpgsqlCommand set = new($"SELECT set_config('nx.organization_id', '{orgA.Value}', true);", connection, tx))
+                using (NpgsqlCommand set = new($"SELECT set_config('nx.organization_id', '{organizationA.Value}', true);", connection, tx))
                 {
                     _ = await set.ExecuteScalarAsync().ConfigureAwait(true);
                 }
 
-                using NpgsqlCommand count = new($"SELECT count(*) FROM omni_inbound_event WHERE organization_id = '{orgB.Value}';", connection, tx);
+                using NpgsqlCommand count = new($"SELECT count(*) FROM omni_inbound_event WHERE organization_id = '{organizationB.Value}';", connection, tx);
                 Assert.Equal(0L, (long)(await count.ExecuteScalarAsync().ConfigureAwait(true))!);
             }
         }
@@ -174,7 +174,7 @@ public sealed class MessengerWebhookStagingIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task EchoDeliveryAndReadEvents_AreSkippedNotStaged()
     {
-        OrganizationId org = await this.SeedPageAsync("PAGE-1").ConfigureAwait(true);
+        OrganizationId organization = await this.SeedPageAsync("PAGE-1").ConfigureAwait(true);
         MessengerWebhookTestHost host = await MessengerWebhookTestHost.StartAsync(this.NewProcessor(_events!)).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable disposeHost = host.ConfigureAwait(true);
         string items = string.Join(
@@ -188,14 +188,14 @@ public sealed class MessengerWebhookStagingIntegrationTests : IAsyncLifetime
         using HttpResponseMessage response = await host.PostSignedAsync(body).ConfigureAwait(true);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(1L, await this.CountAsync(org).ConfigureAwait(true));
-        Assert.Equal("mid.customer", await this.ScalarAsync<string>($"SELECT provider_event_key FROM omni_inbound_event WHERE organization_id = '{org.Value}';").ConfigureAwait(true));
+        Assert.Equal(1L, await this.CountAsync(organization).ConfigureAwait(true));
+        Assert.Equal("mid.customer", await this.ScalarAsync<string>($"SELECT provider_event_key FROM omni_inbound_event WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
     }
 
     [Fact]
     public async Task NotifyFires_WithIdsOnlyPayload()
     {
-        OrganizationId org = await this.SeedPageAsync("PAGE-1").ConfigureAwait(true);
+        OrganizationId organization = await this.SeedPageAsync("PAGE-1").ConfigureAwait(true);
         MessengerWebhookTestHost host = await MessengerWebhookTestHost.StartAsync(this.NewProcessor(_events!)).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable disposeHost = host.ConfigureAwait(true);
 
@@ -222,7 +222,7 @@ public sealed class MessengerWebhookStagingIntegrationTests : IAsyncLifetime
             Assert.Equal("nx_omni_inbound", parts[0]);
             string[] ids = parts[1].Split(':');
             Assert.Equal(2, ids.Length);
-            Assert.Equal(org.Value, Guid.Parse(ids[0]));
+            Assert.Equal(organization.Value, Guid.Parse(ids[0]));
             Assert.True(Guid.TryParse(ids[1], out _));
             Assert.DoesNotContain("SENTINEL", parts[1], StringComparison.Ordinal);
         }
@@ -231,7 +231,7 @@ public sealed class MessengerWebhookStagingIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task DatabaseDown_Returns503_ThenRetrySucceedsWithoutDuplicates()
     {
-        OrganizationId org = await this.SeedPageAsync("PAGE-1").ConfigureAwait(true);
+        OrganizationId organization = await this.SeedPageAsync("PAGE-1").ConfigureAwait(true);
         FailOnceStore store = new(_events!);
         MessengerWebhookTestHost host = await MessengerWebhookTestHost.StartAsync(this.NewProcessor(store)).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable disposeHost = host.ConfigureAwait(true);
@@ -247,7 +247,7 @@ public sealed class MessengerWebhookStagingIntegrationTests : IAsyncLifetime
             Assert.Equal(HttpStatusCode.OK, retry.StatusCode);
         }
 
-        Assert.Equal(1L, await this.CountAsync(org).ConfigureAwait(true));
+        Assert.Equal(1L, await this.CountAsync(organization).ConfigureAwait(true));
     }
 
     private static byte[] Utf8(string s) => Encoding.UTF8.GetBytes(s);
@@ -268,11 +268,11 @@ public sealed class MessengerWebhookStagingIntegrationTests : IAsyncLifetime
 
     private async Task<OrganizationId> SeedPageAsync(string pageId)
     {
-        OrganizationId org = OrganizationId.NewVersion7();
-        await this.ExecAsync($"INSERT INTO organization (id, slug, name, status) VALUES ('{org.Value}', 'fb-{org.Value:N}', 'Fb test', 1);").ConfigureAwait(false);
+        OrganizationId organization = OrganizationId.NewVersion7();
+        await this.ExecAsync($"INSERT INTO organization (id, slug, name, status) VALUES ('{organization.Value}', 'fb-{organization.Value:N}', 'Fb test', 1);").ConfigureAwait(false);
         ChannelAccountRecord account = new()
         {
-            OrganizationId = org,
+            OrganizationId = organization,
             Id = Guid.CreateVersion7(),
             Kind = ChannelKind.FacebookPage,
             DisplayName = "Page",
@@ -281,11 +281,11 @@ public sealed class MessengerWebhookStagingIntegrationTests : IAsyncLifetime
             CreatedByMemberId = MemberId.NewVersion7(),
         };
         _ = await _accounts!.UpsertChannelAccountAsync(account).ConfigureAwait(false);
-        return org;
+        return organization;
     }
 
-    private Task<long> CountAsync(OrganizationId org)
-        => this.ScalarAsync<long>($"SELECT count(*) FROM omni_inbound_event WHERE organization_id = '{org.Value}';");
+    private Task<long> CountAsync(OrganizationId organization)
+        => this.ScalarAsync<long>($"SELECT count(*) FROM omni_inbound_event WHERE organization_id = '{organization.Value}';");
 
     private async Task ExecAsync(string sql)
     {

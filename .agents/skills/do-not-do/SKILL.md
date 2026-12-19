@@ -17,13 +17,14 @@ The full mechanics live in the owning skill. Where an owner reads "… domain sk
 
 | Do not | Instead | Owner |
 |:--|:--|:--|
-| Read, write, join, search, count, or fan out across organizations. That includes cross-org DMs, friending, shared channels, and a global user directory | Scope everything by the session's `OrgId`. The directory is the members of that org | `identity-and-deployment`, `testing` |
-| Trust an `OrgId`, `UserId`, or role sent by the client | Derive them from the authenticated Nalix session. Re-check resource membership in the service | `review-gates` Gate 4 |
+| Read, write, join, search, count, or fan out across organizations. That includes cross-organization DMs, friending, shared channels, and a global user directory | Scope everything by the session's `OrganizationId`. The directory is the members of that organization | `identity-and-deployment`, `testing` |
+| Trust an `OrganizationId`, `UserId`, or role sent by the client | Derive them from the authenticated Nalix session. Re-check resource membership in the service | `review-gates` Gate 4 |
 | Write a SQL statement without `organization_id` scoping, or grow the allowlist silently | Scope the statement, or add an allowlist entry with a reason and get a security review | `testing` (isolation reference) |
-| Add self sign-up, public registration, or invite-by-anyone | Organizations are created via bootstrap/system admin; org admins pre-provision members before Email+Password sign-in | `identity-and-deployment` |
+| Add self sign-up, public registration, or invite-by-anyone | Organizations are created via bootstrap/system admin; organization admins pre-provision members before Email+Password sign-in | `identity-and-deployment` |
 | Pin a server key silently on first use or ignore a `HostKeyMismatch` | Probe unknown hosts with `AllowTofu = true, PersistTofuKey = false`, require explicit user SSH-fingerprint confirmation before pinning, and hard-fail on key change (`AllowTofu = false`) | `identity-and-deployment`, `avalonia-client` |
 | Prefix any C# class, struct, record, interface, or enum name with `Nx` | Keep `Nx.*` for namespaces/assemblies only; use clean domain type names (`SocketSession`, `LocalizationService`, `RequestContext`, etc.) | `csharp-aot`, `Nx.Architecture.Tests` |
-| Keep per-org state in statics, or assume multi-node for one org | Use injected per-org services. Keep the backplane seam and do not build Redis/Valkey | architecture domain skill |
+| Keep per-organization state in statics, or assume multi-node for one organization | Use injected per-organization services. Keep the backplane seam and do not build Redis/Valkey | architecture domain skill |
+| Shorten the word Organization to a three-letter form in any identifier, file, folder, SQL object, resx key, environment variable, comment or doc | Always spell out `Organization` / `organization_` | `Nx.Architecture.Tests` (`NamingTests`) |
 
 ## Data access & serialization
 
@@ -67,7 +68,7 @@ The full mechanics live in the owning skill. Where an owner reads "… domain sk
 | Send to a customer (Zalo/Facebook) automatically without a human agent action | Agent-triggered sends only. Auto-replies or bots require a designed, ADR-approved feature with opt-in and audit | `omnichannel` |
 | Process a Facebook webhook without verifying `X-Hub-Signature-256` over the raw body | Verify the HMAC first, reject on mismatch, then deserialize | `omnichannel` |
 | Support FB comments, Instagram, or Zalo OA in v1 | Messenger messages and Zalo personal accounts only (OA later) | `omnichannel` |
-| Store Zalo session credentials or FB page tokens in plaintext or in the repo | Encrypt them at rest in a secret store, scoped per org | `omnichannel` |
+| Store Zalo session credentials or FB page tokens in plaintext or in the repo | Encrypt them at rest in a secret store, scoped per organization | `omnichannel` |
 
 ## Repo & process
 

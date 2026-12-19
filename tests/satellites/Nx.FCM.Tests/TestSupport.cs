@@ -58,11 +58,11 @@ internal sealed class StaticTokenSource : IAccessTokenSource
 
 internal static class Samples
 {
-    public static readonly OrganizationId Org = new(Guid.Parse("11111111-1111-1111-1111-111111111111"));
+    public static readonly OrganizationId Organization = new(Guid.Parse("11111111-1111-1111-1111-111111111111"));
 
     public static NotificationOutboxEntry Entry(NotificationReason reason = NotificationReason.DirectMessage, short attempts = 1) => new()
     {
-        OrganizationId = Org,
+        OrganizationId = Organization,
         Id = Guid.Parse("22222222-2222-2222-2222-222222222222"),
         MemberId = new MemberId(Guid.Parse("33333333-3333-3333-3333-333333333333")),
         RoomId = new RoomId(Guid.Parse("44444444-4444-4444-4444-444444444444")),
@@ -74,7 +74,7 @@ internal static class Samples
 
     public static PushDeviceRecord Device(PushProvider provider, PushPlatform platform, string token, string locale = "vi-VN") => new()
     {
-        OrganizationId = Org,
+        OrganizationId = Organization,
         Id = Guid.NewGuid(),
         MemberId = new MemberId(Guid.Parse("33333333-3333-3333-3333-333333333333")),
         Provider = provider,
@@ -124,7 +124,7 @@ internal sealed class FakePushStore : IPushDeliveryStore
     public List<Guid> Succeeded { get; } = [];
 
     public Task<IReadOnlyList<OrganizationId>> ListOrganizationIdsAsync(CancellationToken ct = default)
-        => Task.FromResult<IReadOnlyList<OrganizationId>>([Samples.Org]);
+        => Task.FromResult<IReadOnlyList<OrganizationId>>([Samples.Organization]);
 
     public Dictionary<Guid, Queue<IReadOnlyList<PushJob>>> ClaimScript { get; } = [];
 

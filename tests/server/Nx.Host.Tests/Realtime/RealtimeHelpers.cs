@@ -9,10 +9,10 @@ namespace Nx.Host.Tests.Realtime;
 
 internal static class RealtimeHelpers
 {
-    public static MessageRecord Message(OrganizationId org, RoomId room, long seq, MemberId? sender = null)
+    public static MessageRecord Message(OrganizationId organization, RoomId room, long seq, MemberId? sender = null)
         => new()
         {
-            OrganizationId = org,
+            OrganizationId = organization,
             Id = MessageId.NewVersion7(),
             RoomId = room,
             SenderId = sender ?? RealtimeIds.NewMember(),

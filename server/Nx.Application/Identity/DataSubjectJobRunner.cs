@@ -125,13 +125,13 @@ public sealed class DataSubjectJobRunner
 
     private async Task<DataSubjectRequest> RunExportAsync(DataSubjectRequest request, CancellationToken ct)
     {
-        OrganizationId org = request.OrganizationId;
+        OrganizationId organization = request.OrganizationId;
         MemberId subject = request.SubjectMemberId ?? throw new InvalidOperationException("An export needs a subject member.");
         StorageObjectId objectId = request.ResultObjectId ?? new StorageObjectId(request.Id);
         string fileName = string.Create(CultureInfo.InvariantCulture, $"member-export-{request.Id:N}.zip");
 
         // An erased subject never gets a new export (the erasure also cancels exports already queued).
-        if (await _store.IsMemberErasedAsync(org, subject, ct).ConfigureAwait(false))
+        if (await _store.IsMemberErasedAsync(organization, subject, ct).ConfigureAwait(false))
         {
             DataSubjectRequest cancelled = request with
             {
@@ -165,11 +165,11 @@ public sealed class DataSubjectJobRunner
             file.Position = 0;
 
             DateTimeOffset now = _timeProvider.GetUtcNow();
-            string key = StorageDomainPolicy.BuildObjectKey(org, StorageObjectPurpose.DataExport, objectId);
+            string key = StorageDomainPolicy.BuildObjectKey(organization, StorageObjectPurpose.DataExport, objectId);
             await _store.EnsureExportObjectAsync(
                 new StorageObjectRecord
                 {
-                    OrganizationId = org,
+                    OrganizationId = organization,
                     Id = objectId,
                     UploaderId = request.RequestedBy,
                     RoomId = null,
@@ -183,7 +183,7 @@ public sealed class DataSubjectJobRunner
                 },
                 ct).ConfigureAwait(false);
 
-            bool stored = await _writer.PutAsync(org, objectId, key, ExportContentType, file, built.SizeBytes, ct).ConfigureAwait(false);
+            bool stored = await _writer.PutAsync(organization, objectId, key, ExportContentType, file, built.SizeBytes, ct).ConfigureAwait(false);
             if (!stored)
             {
                 throw new DataSubjectTransientException(DataSubjectFailureCode.StorageUnavailable);
@@ -203,7 +203,7 @@ public sealed class DataSubjectJobRunner
                 FailureCode = null,
             };
             AuditLogEntry audit = AuditLogEntry.Create(
-                org,
+                organization,
                 request.RequestedBy,
                 AuditAction.DataSubjectExportGenerated,
                 now,
@@ -216,10 +216,10 @@ public sealed class DataSubjectJobRunner
             {
                 // Refused by the compare-and-set (for example the subject was erased while the zip was being built): the zip
                 // must not stay reachable, so it is queued for deletion and the stored state is reported.
-                DataSubjectRequest? current = await _store.GetAsync(org, request.Id, ct).ConfigureAwait(false);
+                DataSubjectRequest? current = await _store.GetAsync(organization, request.Id, ct).ConfigureAwait(false);
                 if (current is null || current.Status != DataSubjectRequestStatus.Completed)
                 {
-                    _ = await _store.QueueObjectDeletionAsync(org, objectId, now, ct).ConfigureAwait(false);
+                    _ = await _store.QueueObjectDeletionAsync(organization, objectId, now, ct).ConfigureAwait(false);
                     return current ?? completed with { Status = DataSubjectRequestStatus.Failed, FailureCode = (byte)DataSubjectFailureCode.Cancelled };
                 }
             }

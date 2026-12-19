@@ -29,18 +29,18 @@ public sealed class RealtimeFailureIsolationTests
     [Fact]
     public async Task FanOut_OneAssigneeConnectionFails_OtherAssigneesStillReceive()
     {
-        OrganizationId org = RealtimeIds.NewOrg();
+        OrganizationId organization = RealtimeIds.NewOrganization();
         MemberId a = RealtimeIds.NewMember();
         MemberId b = RealtimeIds.NewMember();
         MemberId c = RealtimeIds.NewMember();
-        TestConnection first = _kit.Connect(org, a, Permissions.OmnichannelConversationRead);
-        TestConnection middle = _kit.Connect(org, b, Permissions.OmnichannelConversationRead);
-        TestConnection last = _kit.Connect(org, c, Permissions.OmnichannelConversationRead);
+        TestConnection first = _kit.Connect(organization, a, Permissions.OmnichannelConversationRead);
+        TestConnection middle = _kit.Connect(organization, b, Permissions.OmnichannelConversationRead);
+        TestConnection last = _kit.Connect(organization, c, Permissions.OmnichannelConversationRead);
         middle.ThrowOnSend = true;
         Audience audience = new(VisibilityMode.AssignedOnly, new List<Guid> { a.Value, b.Value, c.Value });
         using PacketScope<RoutingSettingsChangedEvent> lease = PacketFactory<RoutingSettingsChangedEvent>.Acquire();
 
-        await this.FanOut().FanOutAsync(org, audience, lease.Value, CancellationToken.None);
+        await this.FanOut().FanOutAsync(organization, audience, lease.Value, CancellationToken.None);
 
         _ = Assert.Single(first.Received);
         Assert.Empty(middle.Received);
@@ -50,14 +50,14 @@ public sealed class RealtimeFailureIsolationTests
     [Fact]
     public async Task FanOut_ManagerMulticastFails_AssigneesStillReceive()
     {
-        OrganizationId org = RealtimeIds.NewOrg();
+        OrganizationId organization = RealtimeIds.NewOrganization();
         MemberId a = RealtimeIds.NewMember();
-        TestConnection assignee = _kit.Connect(org, a, Permissions.OmnichannelConversationRead);
+        TestConnection assignee = _kit.Connect(organization, a, Permissions.OmnichannelConversationRead);
         _kit.Broadcaster.ThrowOnMulticast = true;
         Audience audience = new(VisibilityMode.AssignedOnly, new List<Guid> { a.Value });
         using PacketScope<RoutingSettingsChangedEvent> lease = PacketFactory<RoutingSettingsChangedEvent>.Acquire();
 
-        await this.FanOut().FanOutAsync(org, audience, lease.Value, CancellationToken.None);
+        await this.FanOut().FanOutAsync(organization, audience, lease.Value, CancellationToken.None);
 
         _ = Assert.Single(assignee.Received);
     }
@@ -65,15 +65,15 @@ public sealed class RealtimeFailureIsolationTests
     [Fact]
     public async Task QuickRepliesPersonal_OneConnectionFails_OtherOwnerConnectionsStillReceive()
     {
-        OrganizationId org = RealtimeIds.NewOrg();
+        OrganizationId organization = RealtimeIds.NewOrganization();
         MemberId owner = RealtimeIds.NewMember();
-        TestConnection first = _kit.Connect(org, owner);
-        TestConnection failing = _kit.Connect(org, owner);
-        TestConnection last = _kit.Connect(org, owner);
+        TestConnection first = _kit.Connect(organization, owner);
+        TestConnection failing = _kit.Connect(organization, owner);
+        TestConnection last = _kit.Connect(organization, owner);
         failing.ThrowOnSend = true;
         await using RealtimePublisher publisher = this.Publisher();
 
-        await publisher.PublishQuickRepliesChangedAsync(org, QuickReplyScope.Personal, owner, CancellationToken.None);
+        await publisher.PublishQuickRepliesChangedAsync(organization, QuickReplyScope.Personal, owner, CancellationToken.None);
 
         _ = Assert.Single(first.Received);
         Assert.Empty(failing.Received);
@@ -83,15 +83,15 @@ public sealed class RealtimeFailureIsolationTests
     [Fact]
     public async Task Labels_OneConnectionFails_OtherConnectionsStillReceive()
     {
-        OrganizationId org = RealtimeIds.NewOrg();
+        OrganizationId organization = RealtimeIds.NewOrganization();
         MemberId member = RealtimeIds.NewMember();
-        TestConnection first = _kit.Connect(org, member);
-        TestConnection failing = _kit.Connect(org, member);
-        TestConnection last = _kit.Connect(org, member);
+        TestConnection first = _kit.Connect(organization, member);
+        TestConnection failing = _kit.Connect(organization, member);
+        TestConnection last = _kit.Connect(organization, member);
         failing.ThrowOnSend = true;
         await using RealtimePublisher publisher = this.Publisher();
 
-        await publisher.PublishConversationLabelsChangedAsync(org, member, [], null, CancellationToken.None);
+        await publisher.PublishConversationLabelsChangedAsync(organization, member, [], null, CancellationToken.None);
 
         _ = Assert.Single(first.Received);
         _ = Assert.Single(last.Received);
@@ -100,15 +100,15 @@ public sealed class RealtimeFailureIsolationTests
     [Fact]
     public async Task Permissions_OneConnectionFails_OtherConnectionsStillReceive()
     {
-        OrganizationId org = RealtimeIds.NewOrg();
+        OrganizationId organization = RealtimeIds.NewOrganization();
         MemberId member = RealtimeIds.NewMember();
-        TestConnection first = _kit.Connect(org, member);
-        TestConnection failing = _kit.Connect(org, member);
-        TestConnection last = _kit.Connect(org, member);
+        TestConnection first = _kit.Connect(organization, member);
+        TestConnection failing = _kit.Connect(organization, member);
+        TestConnection last = _kit.Connect(organization, member);
         failing.ThrowOnSend = true;
         await using RealtimePublisher publisher = this.Publisher();
 
-        await publisher.NotifyMemberPermissionsChangedAsync(org, member, RealtimeTestKit.Permissions(org, Permissions.OmnichannelConversationRead), 1, CancellationToken.None);
+        await publisher.NotifyMemberPermissionsChangedAsync(organization, member, RealtimeTestKit.Permissions(organization, Permissions.OmnichannelConversationRead), 1, CancellationToken.None);
 
         _ = Assert.Single(first.Received);
         _ = Assert.Single(last.Received);
@@ -117,32 +117,32 @@ public sealed class RealtimeFailureIsolationTests
     [Fact]
     public async Task SessionRevoke_SendFails_ConnectionIsStillDisconnected()
     {
-        OrganizationId org = RealtimeIds.NewOrg();
+        OrganizationId organization = RealtimeIds.NewOrganization();
         MemberId member = RealtimeIds.NewMember();
-        TestConnection failing = _kit.Connect(org, member);
-        TestConnection other = _kit.Connect(org, member);
+        TestConnection failing = _kit.Connect(organization, member);
+        TestConnection other = _kit.Connect(organization, member);
         failing.ThrowOnSend = true;
         await using RealtimePublisher publisher = this.Publisher();
 
-        await publisher.DisconnectMemberAsync(org, member, Nx.Contracts.Identity.SessionRevokeReason.AdminRevoked, CancellationToken.None);
+        await publisher.DisconnectMemberAsync(organization, member, Nx.Contracts.Identity.SessionRevokeReason.AdminRevoked, CancellationToken.None);
 
         Assert.Equal(["session revoked"], failing.Disconnects);
         Assert.Equal(["session revoked"], other.Disconnects);
     }
 
     [Fact]
-    public async Task CrossOrganization_FailureInOrgA_DoesNotAffectOrgBDelivery()
+    public async Task CrossOrganization_FailureInOrganizationA_DoesNotAffectOrganizationBDelivery()
     {
-        OrganizationId orgA = RealtimeIds.NewOrg();
-        OrganizationId orgB = RealtimeIds.NewOrg();
+        OrganizationId organizationA = RealtimeIds.NewOrganization();
+        OrganizationId organizationB = RealtimeIds.NewOrganization();
         MemberId member = RealtimeIds.NewMember();
-        TestConnection inA = _kit.Connect(orgA, member);
-        TestConnection inB = _kit.Connect(orgB, member);
+        TestConnection inA = _kit.Connect(organizationA, member);
+        TestConnection inB = _kit.Connect(organizationB, member);
         inA.ThrowOnSend = true;
         await using RealtimePublisher publisher = this.Publisher();
 
-        await publisher.PublishQuickRepliesChangedAsync(orgA, QuickReplyScope.Personal, member, CancellationToken.None);
-        await publisher.PublishQuickRepliesChangedAsync(orgB, QuickReplyScope.Personal, member, CancellationToken.None);
+        await publisher.PublishQuickRepliesChangedAsync(organizationA, QuickReplyScope.Personal, member, CancellationToken.None);
+        await publisher.PublishQuickRepliesChangedAsync(organizationB, QuickReplyScope.Personal, member, CancellationToken.None);
 
         Assert.Empty(inA.Received);
         _ = Assert.Single(inB.Received);

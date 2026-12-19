@@ -18,8 +18,8 @@ namespace Nx.Server.TestDoubles;
 public sealed class InMemoryStorageObjectStore : IStorageObjectStore
 {
     private readonly Lock _gate = new();
-    private readonly Dictionary<(OrganizationId OrgId, StorageObjectId ObjectId), StorageObjectRecord> _objects = [];
-    private readonly Dictionary<(OrganizationId OrgId, StorageObjectId ObjectId), (int Attempts, DateTimeOffset NextAttemptAt)> _deletionQueue = [];
+    private readonly Dictionary<(OrganizationId OrganizationId, StorageObjectId ObjectId), StorageObjectRecord> _objects = [];
+    private readonly Dictionary<(OrganizationId OrganizationId, StorageObjectId ObjectId), (int Attempts, DateTimeOffset NextAttemptAt)> _deletionQueue = [];
 
     /// <inheritdoc />
     public Task CreatePendingObjectAsync(
@@ -82,7 +82,7 @@ public sealed class InMemoryStorageObjectStore : IStorageObjectStore
         _ = ct;
         lock (_gate)
         {
-            IReadOnlyList<OrganizationId> ids = [.. _objects.Keys.Select(static k => k.OrgId).Distinct()];
+            IReadOnlyList<OrganizationId> ids = [.. _objects.Keys.Select(static k => k.OrganizationId).Distinct()];
             return Task.FromResult(ids);
         }
     }
@@ -98,7 +98,7 @@ public sealed class InMemoryStorageObjectStore : IStorageObjectStore
         lock (_gate)
         {
             IReadOnlyList<PendingObjectRef> items = [.. _objects
-                .Where(kv => kv.Key.OrgId == organizationId
+                .Where(kv => kv.Key.OrganizationId == organizationId
                     && kv.Value.Status == StorageObjectStatus.Pending
                     && kv.Value.CreatedAt < createdBeforeUtc)
                 .OrderBy(static kv => kv.Value.CreatedAt)
@@ -162,7 +162,7 @@ public sealed class InMemoryStorageObjectStore : IStorageObjectStore
         lock (_gate)
         {
             IReadOnlyList<PendingObjectDeletion> items = [.. _objects
-                .Where(kv => kv.Key.OrgId == organizationId
+                .Where(kv => kv.Key.OrganizationId == organizationId
                     && kv.Value.Status == StorageObjectStatus.PendingDelete
                     && _deletionQueue.TryGetValue(kv.Key, out (int Attempts, DateTimeOffset NextAttemptAt) state)
                     && state.NextAttemptAt <= nowUtc)

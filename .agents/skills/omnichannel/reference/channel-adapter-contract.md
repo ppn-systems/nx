@@ -37,8 +37,8 @@ public interface IChannelAdapter
     ChannelCapabilities Capabilities { get; }
 
     // Connect / login
-    ValueTask<ConnectStart> BeginConnectAsync(OrgId org, ConnectRequest request, CancellationToken ct);
-    ValueTask<ConnectProgress> PollConnectAsync(OrgId org, ConnectHandle handle, CancellationToken ct);
+    ValueTask<ConnectStart> BeginConnectAsync(OrganizationId organization, ConnectRequest request, CancellationToken ct);
+    ValueTask<ConnectProgress> PollConnectAsync(OrganizationId organization, ConnectHandle handle, CancellationToken ct);
     ValueTask StartAsync(ChannelAccount account, IInboundSink sink, CancellationToken ct);   // begin receiving
     ValueTask StopAsync(ChannelAccountId account, CancellationToken ct);
 
@@ -86,6 +86,6 @@ public interface IInboundSink { ValueTask AcceptAsync(InboundEvent evt, Cancella
 
 ## Media rules
 
-- Inbound: pipeline stores the message immediately with media `pending`, a media worker calls `FetchInboundMediaAsync`, streams to the org's private bucket (key prefix `org/{orgId}/omni/…`), records hash/size/mime, flips to `ready`. Failed fetch after retries → `unavailable` placeholder (never keep provider URL as the canonical link).
+- Inbound: pipeline stores the message immediately with media `pending`, a media worker calls `FetchInboundMediaAsync`, streams to the organization's private bucket (key prefix `organization/{organizationId}/omni/…`), records hash/size/mime, flips to `ready`. Failed fetch after retries → `unavailable` placeholder (never keep provider URL as the canonical link).
 - Outbound: agents upload via the `satellites/Nx.Sidecar` presign flow; the satellite adapter reads the object from S3 and pushes bytes to the provider.
 - Run a content-type sniff (magic bytes), not just the provider-declared mime. TBD: AV scanning for self-host.

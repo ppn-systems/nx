@@ -25,7 +25,7 @@ public sealed class PrivacyNoticeServiceTests
     {
         Fixture f = new();
 
-        (OpStatus status, PrivacyAckRecord? latest) = await f.Service.GetStatusAsync(f.Context(f.OrgA, f.Member));
+        (OpStatus status, PrivacyAckRecord? latest) = await f.Service.GetStatusAsync(f.Context(f.OrganizationA, f.Member));
 
         Assert.Equal(OpStatus.Ok, status);
         Assert.Null(latest);
@@ -36,10 +36,10 @@ public sealed class PrivacyNoticeServiceTests
     {
         Fixture f = new();
 
-        OpStatus status = await f.Service.AcknowledgeAsync(f.Context(f.OrgA, f.Member), PrivacyNoticePolicy.CurrentVersion);
+        OpStatus status = await f.Service.AcknowledgeAsync(f.Context(f.OrganizationA, f.Member), PrivacyNoticePolicy.CurrentVersion);
 
         Assert.Equal(OpStatus.Ok, status);
-        PrivacyAckRecord? latest = (await f.Service.GetStatusAsync(f.Context(f.OrgA, f.Member))).Latest;
+        PrivacyAckRecord? latest = (await f.Service.GetStatusAsync(f.Context(f.OrganizationA, f.Member))).Latest;
         Assert.NotNull(latest);
         Assert.Equal(PrivacyNoticePolicy.CurrentVersion, latest.Version);
         Assert.Equal(s_t0, latest.AcknowledgedAt);
@@ -49,13 +49,13 @@ public sealed class PrivacyNoticeServiceTests
     public async Task Acknowledge_SecondTime_KeepsFirstTimestampAndReturnsOk()
     {
         Fixture f = new();
-        _ = await f.Service.AcknowledgeAsync(f.Context(f.OrgA, f.Member), PrivacyNoticePolicy.CurrentVersion);
+        _ = await f.Service.AcknowledgeAsync(f.Context(f.OrganizationA, f.Member), PrivacyNoticePolicy.CurrentVersion);
         f.Time.Advance(TimeSpan.FromHours(3));
 
-        OpStatus second = await f.Service.AcknowledgeAsync(f.Context(f.OrgA, f.Member), PrivacyNoticePolicy.CurrentVersion);
+        OpStatus second = await f.Service.AcknowledgeAsync(f.Context(f.OrganizationA, f.Member), PrivacyNoticePolicy.CurrentVersion);
 
         Assert.Equal(OpStatus.Ok, second);
-        Assert.Equal(s_t0, (await f.Service.GetStatusAsync(f.Context(f.OrgA, f.Member))).Latest!.AcknowledgedAt);
+        Assert.Equal(s_t0, (await f.Service.GetStatusAsync(f.Context(f.OrganizationA, f.Member))).Latest!.AcknowledgedAt);
     }
 
     [Fact]
@@ -63,8 +63,8 @@ public sealed class PrivacyNoticeServiceTests
     {
         Fixture f = new();
 
-        Assert.Equal(OpStatus.Invalid, await f.Service.AcknowledgeAsync(f.Context(f.OrgA, f.Member), 0));
-        Assert.Null((await f.Service.GetStatusAsync(f.Context(f.OrgA, f.Member))).Latest);
+        Assert.Equal(OpStatus.Invalid, await f.Service.AcknowledgeAsync(f.Context(f.OrganizationA, f.Member), 0));
+        Assert.Null((await f.Service.GetStatusAsync(f.Context(f.OrganizationA, f.Member))).Latest);
     }
 
     [Fact]
@@ -72,18 +72,18 @@ public sealed class PrivacyNoticeServiceTests
     {
         Fixture f = new();
 
-        Assert.Equal(OpStatus.Invalid, await f.Service.AcknowledgeAsync(f.Context(f.OrgA, f.Member), PrivacyNoticePolicy.CurrentVersion + 1));
-        Assert.Null((await f.Service.GetStatusAsync(f.Context(f.OrgA, f.Member))).Latest);
+        Assert.Equal(OpStatus.Invalid, await f.Service.AcknowledgeAsync(f.Context(f.OrganizationA, f.Member), PrivacyNoticePolicy.CurrentVersion + 1));
+        Assert.Null((await f.Service.GetStatusAsync(f.Context(f.OrganizationA, f.Member))).Latest);
     }
 
     [Fact]
-    public async Task GetStatus_OrgBMember_NeverSeesOrgAAcknowledgement()
+    public async Task GetStatus_OrganizationBMember_NeverSeesOrganizationAAcknowledgement()
     {
         Fixture f = new();
-        _ = await f.Service.AcknowledgeAsync(f.Context(f.OrgA, f.Member), PrivacyNoticePolicy.CurrentVersion);
+        _ = await f.Service.AcknowledgeAsync(f.Context(f.OrganizationA, f.Member), PrivacyNoticePolicy.CurrentVersion);
 
         // Same member-id value in a different organization.
-        (OpStatus status, PrivacyAckRecord? latest) = await f.Service.GetStatusAsync(f.Context(f.OrgB, f.Member));
+        (OpStatus status, PrivacyAckRecord? latest) = await f.Service.GetStatusAsync(f.Context(f.OrganizationB, f.Member));
 
         Assert.Equal(OpStatus.Ok, status);
         Assert.Null(latest);
@@ -93,8 +93,8 @@ public sealed class PrivacyNoticeServiceTests
     public async Task CurrentVersionBump_MakesPreviousAcknowledgementStale()
     {
         Fixture f = new();
-        _ = await f.Service.AcknowledgeAsync(f.Context(f.OrgA, f.Member), PrivacyNoticePolicy.CurrentVersion);
-        PrivacyAckRecord latest = (await f.Service.GetStatusAsync(f.Context(f.OrgA, f.Member))).Latest!;
+        _ = await f.Service.AcknowledgeAsync(f.Context(f.OrganizationA, f.Member), PrivacyNoticePolicy.CurrentVersion);
+        PrivacyAckRecord latest = (await f.Service.GetStatusAsync(f.Context(f.OrganizationA, f.Member))).Latest!;
 
         // The client treats a member as needing the notice when AcknowledgedVersion < CurrentVersion
         // (PrivacyNoticeStatusSnapshot.NeedsAcknowledgement); the server reports exactly those two numbers.
@@ -119,15 +119,15 @@ public sealed class PrivacyNoticeServiceTests
 
         public PrivacyNoticeService Service { get; }
 
-        public OrganizationId OrgA { get; } = OrganizationId.NewVersion7();
+        public OrganizationId OrganizationA { get; } = OrganizationId.NewVersion7();
 
-        public OrganizationId OrgB { get; } = OrganizationId.NewVersion7();
+        public OrganizationId OrganizationB { get; } = OrganizationId.NewVersion7();
 
         public MemberId Member { get; } = MemberId.NewVersion7();
 
-        public RequestContext Context(OrganizationId org, MemberId member)
+        public RequestContext Context(OrganizationId organization, MemberId member)
             => new(
-                org,
+                organization,
                 member,
                 DeviceSessionId.NewVersion7(),
                 Guid.NewGuid(),

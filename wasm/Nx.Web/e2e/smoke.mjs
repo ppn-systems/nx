@@ -35,7 +35,7 @@ const BUILD_ID = 'smoke-1';
 const OWNER_EMAIL = 'owner@acme.test';
 const OWNER_NAME = 'Chủ Sở Hữu';
 const OWNER_PASSWORD = 'Smoke-Owner-Pass-1!';
-const ORG = 'acme';
+const ORGANIZATION = 'acme';
 const ROLE_SLUG = 'smoke-role';
 
 const cleanups = [];
@@ -270,8 +270,8 @@ async function startHost(pg) {
         DOTNET_CLI_TELEMETRY_OPTOUT: '1',
     };
     const owner = {
-        NX_BOOTSTRAP_ORG_SLUG: ORG,
-        NX_BOOTSTRAP_ORG_NAME: 'Acme',
+        NX_BOOTSTRAP_ORGANIZATION_SLUG: ORGANIZATION,
+        NX_BOOTSTRAP_ORGANIZATION_NAME: 'Acme',
         NX_BOOTSTRAP_OWNER_EMAIL: OWNER_EMAIL,
         NX_BOOTSTRAP_OWNER_NAME: OWNER_NAME,
         NX_BOOTSTRAP_OWNER_PASSWORD: OWNER_PASSWORD,
@@ -415,7 +415,7 @@ async function serve(root) {
 async function signIn(page, base, { remember = true } = {}) {
     await page.goto(`${base}/login`);
     await page.waitForSelector('#login-submit', { timeout: 60000 });
-    if (await page.locator('#login-org').count()) { await page.fill('#login-org', ORG); }
+    if (await page.locator('#login-organization').count()) { await page.fill('#login-organization', ORGANIZATION); }
     await page.fill('#login-email', OWNER_EMAIL);
     await page.fill('#login-password', OWNER_PASSWORD);
     const box = page.locator('#login-remember');
@@ -569,7 +569,7 @@ async function main() {
             psql(pg, 'nx_admin_smoke',
                 "INSERT INTO omni_channel_account (organization_id, id, channel_kind, display_name, external_account_uid, state, state_reason, created_by_member_id) " +
                 "SELECT o.id, gen_random_uuid(), 1, 'Zalo Smoke', 'smoke-uid', 4, 'session_expired', m.id " +
-                `FROM organization o JOIN member m ON m.organization_id = o.id WHERE o.slug = '${ORG}' AND m.email_normalized = '${OWNER_EMAIL}'`);
+                `FROM organization o JOIN member m ON m.organization_id = o.id WHERE o.slug = '${ORGANIZATION}' AND m.email_normalized = '${OWNER_EMAIL}'`);
             await page.reload();
             await page.waitForSelector('tr:has(td.channel-name:has-text("Zalo Smoke"))', { timeout: 60000 });
             const channelRow = page.locator('tr:has(td.channel-name:has-text("Zalo Smoke"))');
@@ -874,7 +874,7 @@ async function main() {
             const insertAccount = (name, uid, state, reason) => psql(pg, 'nx_admin_smoke',
                 "INSERT INTO omni_channel_account (organization_id, id, channel_kind, display_name, external_account_uid, state, state_reason, created_by_member_id) " +
                 `SELECT o.id, gen_random_uuid(), 1, '${name}', '${uid}', ${state}, '${reason ?? ''}', m.id ` +
-                `FROM organization o JOIN member m ON m.organization_id = o.id WHERE o.slug = '${ORG}' AND m.email_normalized = '${OWNER_EMAIL}'`);
+                `FROM organization o JOIN member m ON m.organization_id = o.id WHERE o.slug = '${ORGANIZATION}' AND m.email_normalized = '${OWNER_EMAIL}'`);
             for (const scheme of ['light', 'dark']) {
                 for (const width of [360, 768, 1280]) {
                     const name = `states-${scheme}-${width}`;

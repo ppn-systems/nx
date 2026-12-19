@@ -6,10 +6,10 @@ using Microsoft.Extensions.Logging;
 using Npgsql;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Persistence.Identity;
-using Nx.Abstractions.Persistence.OrgUnits;
+using Nx.Abstractions.Persistence.OrganizationUnits;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Identity;
-using Nx.Infrastructure.Persistence.OrgUnits;
+using Nx.Infrastructure.Persistence.OrganizationUnits;
 
 namespace Nx.Host.Composition;
 
@@ -17,17 +17,17 @@ namespace Nx.Host.Composition;
 internal static class IdentityComposition
 {
     /// <summary>Creates the PostgreSQL-backed organization-unit store.</summary>
-    internal static IOrgUnitStore CreateOrgUnitStore(NpgsqlDataSource dataSource) => new PostgresOrgUnitStore(dataSource);
+    internal static IOrganizationUnitStore CreateOrganizationUnitStore(NpgsqlDataSource dataSource) => new PostgresOrganizationUnitStore(dataSource);
 
     /// <summary>Creates the organization-unit service over <paramref name="realtime"/> (notifier and room-group binder).</summary>
-    internal static IOrgUnitService CreateOrgUnitService(
-        IOrgUnitStore store,
+    internal static IOrganizationUnitService CreateOrganizationUnitService(
+        IOrganizationUnitStore store,
         IRealtimePublisher realtime,
         TimeProvider time,
         ILogger logger)
     {
         ArgumentNullException.ThrowIfNull(realtime);
-        return new OrgUnitService(store, realtime, realtime, time, logger);
+        return new OrganizationUnitService(store, realtime, realtime, time, logger);
     }
 
     /// <summary>Creates the organization chat privacy settings service.</summary>

@@ -27,7 +27,7 @@ public sealed class MessengerConnectorSupervisorTests
     private static readonly IReadOnlyList<OutboundJobRecord> s_none = [];
 
     private readonly List<(OrganizationId, Guid)> _registered = [];
-    private readonly OrganizationId _org = OrganizationId.NewVersion7();
+    private readonly OrganizationId _organization = OrganizationId.NewVersion7();
     private readonly IChannelRegistryStore _registry = Substitute.For<IChannelRegistryStore>();
     private readonly IChannelAccountStore _accounts = Substitute.For<IChannelAccountStore>();
     private readonly IOutboundJobStore _jobs = Substitute.For<IOutboundJobStore>();
@@ -64,9 +64,9 @@ public sealed class MessengerConnectorSupervisorTests
         await _dispatcher.WhenIdleAsync().ConfigureAwait(true);
 
         _ = _registry.Received(1).ListRegisteredChannelAccountsAsync(ChannelKind.FacebookPage, Arg.Any<CancellationToken>());
-        _ = _jobs.Received(1).ReclaimStaleOutboundJobsAsync(_org, active, Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
-        _ = _jobs.DidNotReceive().ReclaimStaleOutboundJobsAsync(_org, relogin, Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
-        _ = _jobs.DidNotReceive().ReclaimStaleOutboundJobsAsync(_org, degraded, Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).ReclaimStaleOutboundJobsAsync(_organization, active, Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+        _ = _jobs.DidNotReceive().ReclaimStaleOutboundJobsAsync(_organization, relogin, Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+        _ = _jobs.DidNotReceive().ReclaimStaleOutboundJobsAsync(_organization, degraded, Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -79,28 +79,28 @@ public sealed class MessengerConnectorSupervisorTests
 
         await _supervisor.SweepAsync(default).ConfigureAwait(true);
 
-        _mediaSignal.Received(1).Signal(_org, active, Arg.Any<CancellationToken>());
-        _mediaSignal.Received(1).Signal(_org, relogin, Arg.Any<CancellationToken>());
-        _mediaSignal.Received(1).Signal(_org, degraded, Arg.Any<CancellationToken>());
-        _mediaSignal.DidNotReceive().Signal(_org, disabled, Arg.Any<CancellationToken>());
+        _mediaSignal.Received(1).Signal(_organization, active, Arg.Any<CancellationToken>());
+        _mediaSignal.Received(1).Signal(_organization, relogin, Arg.Any<CancellationToken>());
+        _mediaSignal.Received(1).Signal(_organization, degraded, Arg.Any<CancellationToken>());
+        _mediaSignal.DidNotReceive().Signal(_organization, disabled, Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task InboundNotification_SignalsMediaProcessorForManagedAccountsOfThatOrgOnly()
+    public async Task InboundNotification_SignalsMediaProcessorForManagedAccountsOfThatOrganizationOnly()
     {
         Guid mine = this.Register(ChannelAccountState.Active);
-        OrganizationId otherOrg = OrganizationId.NewVersion7();
+        OrganizationId otherOrganization = OrganizationId.NewVersion7();
         Guid theirs = Guid.CreateVersion7();
-        _registered.Add((otherOrg, theirs));
-        _ = _accounts.GetChannelAccountAsync(otherOrg, theirs, Arg.Any<CancellationToken>()).Returns(TestData.Account(otherOrg, theirs));
+        _registered.Add((otherOrganization, theirs));
+        _ = _accounts.GetChannelAccountAsync(otherOrganization, theirs, Arg.Any<CancellationToken>()).Returns(TestData.Account(otherOrganization, theirs));
         _ = _registry.ListRegisteredChannelAccountsAsync(ChannelKind.FacebookPage, Arg.Any<CancellationToken>()).Returns([.. _registered]);
         await _supervisor.SweepAsync(default).ConfigureAwait(true);
         _mediaSignal.ClearReceivedCalls();
 
-        await _supervisor.OnNotificationAsync("nx_omni_inbound", $"{_org.Value}:{Guid.CreateVersion7()}", default).ConfigureAwait(true);
+        await _supervisor.OnNotificationAsync("nx_omni_inbound", $"{_organization.Value}:{Guid.CreateVersion7()}", default).ConfigureAwait(true);
 
-        _mediaSignal.Received(1).Signal(_org, mine, Arg.Any<CancellationToken>());
-        _mediaSignal.DidNotReceive().Signal(otherOrg, theirs, Arg.Any<CancellationToken>());
+        _mediaSignal.Received(1).Signal(_organization, mine, Arg.Any<CancellationToken>());
+        _mediaSignal.DidNotReceive().Signal(otherOrganization, theirs, Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -121,12 +121,12 @@ public sealed class MessengerConnectorSupervisorTests
     public async Task Sweep_FailsPendingJobsOfNeedsReloginAccounts()
     {
         Guid relogin = this.Register(ChannelAccountState.NeedsRelogin);
-        OutboundJobRecord job = TestData.Job(_org, relogin);
-        _ = _jobs.ClaimOutboundJobsAsync(_org, relogin, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([job]);
+        OutboundJobRecord job = TestData.Job(_organization, relogin);
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, relogin, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([job]);
 
         await _supervisor.SweepAsync(default).ConfigureAwait(true);
 
-        _ = _jobs.Received(1).FailOutboundJobAsync(_org, job.Id, "account_not_active", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "account_not_active", null, Arg.Any<CancellationToken>());
         _ = _jobs.DidNotReceiveWithAnyArgs().ReclaimStaleOutboundJobsAsync(default, default, default, default, default, default);
     }
 
@@ -139,7 +139,7 @@ public sealed class MessengerConnectorSupervisorTests
         _jobs.ClearReceivedCalls();
         Guid stranger = Guid.CreateVersion7();
 
-        await _supervisor.OnNotificationAsync("nx_omni_outbound", $"{_org.Value}:{Guid.CreateVersion7()}:{stranger}", default).ConfigureAwait(true);
+        await _supervisor.OnNotificationAsync("nx_omni_outbound", $"{_organization.Value}:{Guid.CreateVersion7()}:{stranger}", default).ConfigureAwait(true);
         await _dispatcher.WhenIdleAsync().ConfigureAwait(true);
 
         _ = _jobs.DidNotReceiveWithAnyArgs().ReclaimStaleOutboundJobsAsync(default, default, default, default, default, default);
@@ -169,7 +169,7 @@ public sealed class MessengerConnectorSupervisorTests
         TaskCompletionSource entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
         int claims = 0;
-        _ = _jobs.ClaimOutboundJobsAsync(_org, active, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(_ =>
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, active, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(_ =>
         {
             if (Interlocked.Increment(ref claims) == 1)
             {
@@ -182,7 +182,7 @@ public sealed class MessengerConnectorSupervisorTests
         await _supervisor.SweepAsync(default).ConfigureAwait(true);
         await entered.Task.ConfigureAwait(true);
 
-        Task handled = _supervisor.OnNotificationAsync("nx_omni_outbound", $"{_org.Value}:{Guid.CreateVersion7()}:{active}", default);
+        Task handled = _supervisor.OnNotificationAsync("nx_omni_outbound", $"{_organization.Value}:{Guid.CreateVersion7()}:{active}", default);
 
         Assert.True(handled.IsCompletedSuccessfully);
         release.SetResult();
@@ -196,21 +196,21 @@ public sealed class MessengerConnectorSupervisorTests
         Guid broken = Guid.CreateVersion7();
         Guid healthy = this.Register(ChannelAccountState.Active);
         _ = _registry.ListRegisteredChannelAccountsAsync(ChannelKind.FacebookPage, Arg.Any<CancellationToken>())
-            .Returns([(_org, broken), (_org, healthy)]);
-        _ = _accounts.GetChannelAccountAsync(_org, broken, Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("boom"));
+            .Returns([(_organization, broken), (_organization, healthy)]);
+        _ = _accounts.GetChannelAccountAsync(_organization, broken, Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("boom"));
 
         await _supervisor.SweepAsync(default).ConfigureAwait(true);
         await _dispatcher.WhenIdleAsync().ConfigureAwait(true);
 
-        _ = _jobs.Received(1).ReclaimStaleOutboundJobsAsync(_org, healthy, Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).ReclaimStaleOutboundJobsAsync(_organization, healthy, Arg.Any<TimeSpan>(), Arg.Any<TimeSpan>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
     }
 
     private Guid Register(ChannelAccountState state)
     {
         Guid id = Guid.CreateVersion7();
-        _registered.Add((_org, id));
+        _registered.Add((_organization, id));
         _ = _registry.ListRegisteredChannelAccountsAsync(ChannelKind.FacebookPage, Arg.Any<CancellationToken>()).Returns([.. _registered]);
-        _ = _accounts.GetChannelAccountAsync(_org, id, Arg.Any<CancellationToken>()).Returns(TestData.Account(_org, id, state));
+        _ = _accounts.GetChannelAccountAsync(_organization, id, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, id, state));
         return id;
     }
 }

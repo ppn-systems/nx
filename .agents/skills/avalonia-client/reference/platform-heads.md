@@ -40,7 +40,7 @@ lifetime. Nothing else goes there.
   channel (battery, Play policy).
 - **FCM:**
   - Use **data messages**, not notification messages, so the app controls rendering.
-  - Payload: `{ s: scopeKey-or-serverId-hash, o: orgId, r: roomId, m: messageId, k: kind, b: badge }`.
+  - Payload: `{ s: scopeKey-or-serverId-hash, o: organizationId, r: roomId, m: messageId, k: kind, b: badge }`.
     No text, no sender name.
   - The handler builds a local notification titled "New message" / "New mention", or uses room
     and sender names resolved from the local cache if present. The cache is local data, so this

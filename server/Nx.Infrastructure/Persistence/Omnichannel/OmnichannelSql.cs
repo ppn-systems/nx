@@ -545,7 +545,7 @@ internal static class OmnichannelSql
         WHERE organization_id = $1 AND state = {OutboundJobStateSending} AND send_started_at IS NULL AND id = ANY($2);
         """;
 
-    // $1 org, $2 channel account, $3 claim lease seconds, $4 send lease seconds, $5 max attempts.
+    // $1 organization, $2 channel account, $3 claim lease seconds, $4 send lease seconds, $5 max attempts.
     internal const string RequeueStaleOutboundJobs = $"""
         UPDATE omni_outbound_job
         SET state = {OutboundJobStatePending}, claimed_at = NULL, send_started_at = NULL, due_at = now(), last_error = 'lease_expired', updated_at = now()

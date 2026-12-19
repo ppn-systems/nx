@@ -34,7 +34,7 @@ public sealed class ChatConcurrentSendPublishOrderCharacterizationTests
     private readonly InMemoryIdentityStore _identityStore = new();
     private readonly InMemoryChatStore _chatStore;
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 17, 12, 0, 0, TimeSpan.Zero));
-    private readonly OrganizationId _org = OrganizationId.NewVersion7();
+    private readonly OrganizationId _organization = OrganizationId.NewVersion7();
     private readonly MemberId _alice = MemberId.NewVersion7();
     private readonly MemberId _bob = MemberId.NewVersion7();
 
@@ -48,10 +48,10 @@ public sealed class ChatConcurrentSendPublishOrderCharacterizationTests
 
         ChatRoomService setup = ChatRoomServiceComposer.Create(_chatStore, _identityStore, Substitute.For<IRealtimePublisher>(), _time);
         OpenRoomResult room = await setup
-            .CreateChannelAsync(CreateContext(_org, _alice, 1), new CreateChannelCommand { Kind = RoomKind.PublicChannel, Name = "general" })
+            .CreateChannelAsync(CreateContext(_organization, _alice, 1), new CreateChannelCommand { Kind = RoomKind.PublicChannel, Name = "general" })
             .ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, room.Status);
-        Assert.Equal(OpStatus.Ok, await setup.JoinPublicChannelAsync(CreateContext(_org, _bob, 2), room.RoomId).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await setup.JoinPublicChannelAsync(CreateContext(_organization, _bob, 2), room.RoomId).ConfigureAwait(true));
 
         GatedTimelineStore gated = new(_chatStore, expectedCalls: 2);
         RecordingChatNotifier notifier = new();
@@ -66,12 +66,12 @@ public sealed class ChatConcurrentSendPublishOrderCharacterizationTests
             new InMemorySendPrecheckStore(_chatStore, _chatStore, _identityStore));
 
         Task<SendMessageResult> sendA = messaging.SendMessageAsync(
-            CreateContext(_org, _alice, 1),
+            CreateContext(_organization, _alice, 1),
             new SendMessageCommand { RoomId = room.RoomId, ClientMessageId = Guid.CreateVersion7(), Body = "a" });
         await gated.WaitForCallAsync(0).ConfigureAwait(true);
 
         Task<SendMessageResult> sendB = messaging.SendMessageAsync(
-            CreateContext(_org, _bob, 2),
+            CreateContext(_organization, _bob, 2),
             new SendMessageCommand { RoomId = room.RoomId, ClientMessageId = Guid.CreateVersion7(), Body = "b" });
         await gated.WaitForCallAsync(1).ConfigureAwait(true);
 
@@ -90,26 +90,26 @@ public sealed class ChatConcurrentSendPublishOrderCharacterizationTests
     private void SeedMember(MemberId memberId, string displayName)
     {
         DateTimeOffset now = _time.GetUtcNow();
-        if (_identityStore.ListOrganizationRolesAsync(_org).GetAwaiter().GetResult().Count == 0)
+        if (_identityStore.ListOrganizationRolesAsync(_organization).GetAwaiter().GetResult().Count == 0)
         {
             _identityStore.UpsertOrganizationAsync(new OrganizationRecord
             {
-                Id = _org,
-                Slug = $"slug-{_org.Value:N}",
-                Name = "Test Org",
+                Id = _organization,
+                Slug = $"slug-{_organization.Value:N}",
+                Name = "Test Organization",
                 Status = OrganizationStatus.Active,
                 CreatedAt = now,
             }).GetAwaiter().GetResult();
-            _identityStore.EnsureSystemRolesSeededAsync(_org, SystemRoleCatalog.CreateSystemRoles(_org, now)).GetAwaiter().GetResult();
+            _identityStore.EnsureSystemRolesSeededAsync(_organization, SystemRoleCatalog.CreateSystemRoles(_organization, now)).GetAwaiter().GetResult();
         }
 
-        IReadOnlyList<OrganizationRoleDefinition> roles = _identityStore.ListOrganizationRolesAsync(_org).GetAwaiter().GetResult();
+        IReadOnlyList<OrganizationRoleDefinition> roles = _identityStore.ListOrganizationRolesAsync(_organization).GetAwaiter().GetResult();
         RoleId roleId = roles.First(r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal)).Id;
         _identityStore.CreateProvisionedMemberAsync(
-            _org,
+            _organization,
             new MemberRecord
             {
-                OrganizationId = _org,
+                OrganizationId = _organization,
                 Id = memberId,
                 DisplayName = displayName,
                 EmailNormalized = $"{memberId.Value:N}@nx.vn",
@@ -121,7 +121,7 @@ public sealed class ChatConcurrentSendPublishOrderCharacterizationTests
             [new MemberRoleAssignment(roleId, null)],
             new AuditLogEntry
             {
-                OrganizationId = _org,
+                OrganizationId = _organization,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = memberId,
                 TargetMemberId = memberId,

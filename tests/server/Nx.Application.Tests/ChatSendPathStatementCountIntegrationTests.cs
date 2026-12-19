@@ -32,12 +32,12 @@ public sealed class ChatSendPathStatementCountIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task SendMessage_StatementCount_IsConstantInRoomSize()
     {
-        (OrganizationId org, List<MemberId> members) = await _db.SeedOrganizationAsync("cnt", 30).ConfigureAwait(true);
-        RoomId small = await _db.CreateChannelAsync(org, RoomKind.PrivateChannel, members[0], members[..3]).ConfigureAwait(true);
-        RoomId large = await _db.CreateChannelAsync(org, RoomKind.PrivateChannel, members[0], members).ConfigureAwait(true);
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("cnt", 30).ConfigureAwait(true);
+        RoomId small = await _db.CreateChannelAsync(organization, RoomKind.PrivateChannel, members[0], members[..3]).ConfigureAwait(true);
+        RoomId large = await _db.CreateChannelAsync(organization, RoomKind.PrivateChannel, members[0], members).ConfigureAwait(true);
 
-        (int smallCount, _, _) = await this.MeasureAsync(org, members[0], small).ConfigureAwait(true);
-        (int largeCount, _, _) = await this.MeasureAsync(org, members[0], large).ConfigureAwait(true);
+        (int smallCount, _, _) = await this.MeasureAsync(organization, members[0], small).ConfigureAwait(true);
+        (int largeCount, _, _) = await this.MeasureAsync(organization, members[0], large).ConfigureAwait(true);
 
         Assert.Equal(smallCount, largeCount);
         Assert.Equal(2L, await _db.AdminScalarAsync<long>("SELECT count(*) FROM notification_outbox WHERE room_id = $1", small.Value).ConfigureAwait(true));
@@ -47,37 +47,37 @@ public sealed class ChatSendPathStatementCountIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task SendMessage_StatementCount_MatchesDesign()
     {
-        (OrganizationId org, List<MemberId> members) = await _db.SeedOrganizationAsync("des", 4).ConfigureAwait(true);
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("des", 4).ConfigureAwait(true);
         MemberId sender = members[0];
 
-        RoomId channel = await _db.CreateChannelAsync(org, RoomKind.PrivateChannel, sender, members).ConfigureAwait(true);
-        (int channelCount, int channelPins, string channelReport) = await this.MeasureAsync(org, sender, channel).ConfigureAwait(true);
+        RoomId channel = await _db.CreateChannelAsync(organization, RoomKind.PrivateChannel, sender, members).ConfigureAwait(true);
+        (int channelCount, int channelPins, string channelReport) = await this.MeasureAsync(organization, sender, channel).ConfigureAwait(true);
         Assert.True(channelCount == 9, channelReport);
         Assert.Equal(2, channelPins);
 
-        RoomId direct = await _db.OpenDirectAsync(org, sender, members[1]).ConfigureAwait(true);
-        (int directCount, int directPins, string directReport) = await this.MeasureAsync(org, sender, direct).ConfigureAwait(true);
+        RoomId direct = await _db.OpenDirectAsync(organization, sender, members[1]).ConfigureAwait(true);
+        (int directCount, int directPins, string directReport) = await this.MeasureAsync(organization, sender, direct).ConfigureAwait(true);
         Assert.True(directCount == 10, directReport);
         Assert.Equal(2, directPins);
 
-        RoomId alone = await _db.CreateChannelAsync(org, RoomKind.PrivateChannel, sender, [sender]).ConfigureAwait(true);
-        (int aloneCount, int alonePins, string aloneReport) = await this.MeasureAsync(org, sender, alone).ConfigureAwait(true);
+        RoomId alone = await _db.CreateChannelAsync(organization, RoomKind.PrivateChannel, sender, [sender]).ConfigureAwait(true);
+        (int aloneCount, int alonePins, string aloneReport) = await this.MeasureAsync(organization, sender, alone).ConfigureAwait(true);
         Assert.True(aloneCount == 8, aloneReport);
         Assert.Equal(2, alonePins);
 
-        ChatStoreAppendResult target = await _db.Timeline.AppendMessageAsync(org, _db.Request(channel, members[1], "to-quote")).ConfigureAwait(true);
-        (int replyCount, int replyPins, string replyReport) = await this.MeasureAsync(org, sender, channel, target.Message!.Id).ConfigureAwait(true);
+        ChatStoreAppendResult target = await _db.Timeline.AppendMessageAsync(organization, _db.Request(channel, members[1], "to-quote")).ConfigureAwait(true);
+        (int replyCount, int replyPins, string replyReport) = await this.MeasureAsync(organization, sender, channel, target.Message!.Id).ConfigureAwait(true);
         Assert.True(replyCount == 10, replyReport);
         Assert.Equal(2, replyPins);
     }
 
-    private async Task<(int Statements, int Pins, string Report)> MeasureAsync(OrganizationId org, MemberId sender, RoomId room, MessageId? replyTo = null)
+    private async Task<(int Statements, int Pins, string Report)> MeasureAsync(OrganizationId organization, MemberId sender, RoomId room, MessageId? replyTo = null)
     {
         RoomMessagingService service = _db.CreateMessaging();
         _ = await _db.AdminScalarAsync<string>("SELECT 'x' FROM pg_stat_statements_reset() LIMIT 1").ConfigureAwait(false);
 
         SendMessageResult result = await service.SendMessageAsync(
-            _db.Context(org, sender),
+            _db.Context(organization, sender),
             new SendMessageCommand { RoomId = room, ClientMessageId = Guid.CreateVersion7(), Body = "hello", ReplyToMessageId = replyTo }).ConfigureAwait(false);
         Assert.Equal(OpStatus.Ok, result.Status);
 

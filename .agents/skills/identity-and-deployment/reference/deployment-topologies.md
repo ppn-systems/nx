@@ -7,7 +7,7 @@
 | `Nx.Host` | Nalix host (Native AOT): all app commands, realtime, auth | Nalix WebSocket `/ws/` (the only transport) behind the reverse proxy / Cloudflare Tunnel |
 | `Nx.Sidecar` | Minimal HTTP: Facebook webhooks, file presign/upload/download, `/healthz` | HTTPS via reverse proxy |
 | `Nx.Connector.Zalo` / `Nx.Connector.Messenger` | Isolated omnichannel satellites (`Zalo.Net`, Meta Graph API outbound) | PG inbox/outbox + `LISTEN/NOTIFY` (+ sweep); no public port |
-| PostgreSQL | System of record (one database per deployment; org isolation by `organization_id` + RLS) | Private network only |
+| PostgreSQL | System of record (one database per deployment; organization isolation by `organization_id` + RLS) | Private network only |
 | Object storage | R2 (SaaS) / SeaweedFS (S3-compatible) or local disk (self-host); private buckets, presigned URLs | Presigned URLs only |
 | Reverse proxy | TLS termination for sidecar + WSS (Caddy/Traefik/nginx — TBD default) | 443 |
 
@@ -26,10 +26,10 @@ Sidecar and server share the DB; sidecar never implements chat logic. Sidecar �
 
 ## 3. SaaS topology
 
-- N shared nodes, each = one `Nx.Host` (+ `Nx.Sidecar` and `Nx.Connector.*`) process group, many orgs per node, one org per
+- N shared nodes, each = one `Nx.Host` (+ `Nx.Sidecar` and `Nx.Connector.*`) process group, many organizations per node, one organization per
   node exactly. Shared or per-node PostgreSQL: TBD (default: one PostgreSQL cluster per node group;
-  org data never split across clusters).
-- Control plane keeps `org_routes(organization_id, node_id, state[active|moving|readonly], epoch)` and
+  organization data never split across clusters).
+- Control plane keeps `organization_routes(organization_id, node_id, state[active|moving|readonly], epoch)` and
   `nodes(node_id, realtime_endpoints, x25519_pub)`. TBD: control plane lives in a small Nx control service (no backplane).
 - Client reach (default, "redirect-after-auth"):
   1. Client connects to the SaaS entry host (any node).
@@ -39,11 +39,11 @@ Sidecar and server share the DB; sidecar never implements chat logic. Sidecar �
      against the shared DB/control plane. The client pins the target node key through the TOFU confirmation (`HostKeyMismatch` = refuse).
   4. Client caches `home_node` per server profile and connects there directly next time; on
      `WrongNode{epoch}` it falls back to step 1.
-- Org move: set `readonly` → drain/disconnect with `Moving` notice → copy/attach data → flip route
+- Organization move: set `readonly` → drain/disconnect with `Moving` notice → copy/attach data → flip route
   `epoch++` → clients get `WrongNode` and reconnect. Rare, operator-initiated.
 - Backplane seam: route all cross-connection fan-out through an `IFanout` interface whose v1
   implementation is in-process (`ConnectionHub.BroadcastAsync/MulticastAsync`). Do not build
-  Redis/Valkey until a single org outgrows a node.
+  Redis/Valkey until a single organization outgrows a node.
 
 ## 4. Self-host topology (single node, docker compose)
 
@@ -60,7 +60,7 @@ Rules:
   meant to survive `docker inspect` review (TBD: accept env for small installs).
 - No service publishes a host port (see the header comment of `deploy/docker-compose.yml`); ingress is the Cloudflare Tunnel (`cloudflared`, `docs/deploy/cloudflare-tunnel.md`); postgres/object-storage stay on the internal network.
   SeaweedFS presigned URLs must use the public hostname (`files-<env>` route, Host header not overridden), not the internal one.
-- First-run wizard (admin client, over Nalix packets): create first org owner binding.
+- First-run wizard (admin client, over Nalix packets): create first organization owner binding.
 - Sizing guide TBD (benchmark per 1k concurrent users).
 
 ## 5. Upgrades & protocol compatibility
@@ -72,7 +72,7 @@ Rules:
   server startup under `pg_advisory_lock`; sidecar waits for schema version. No downgrades after a
   migration — restore from backup instead.
 - Self-host upgrade procedure: backup → pull pinned images → `docker compose up -d` → health check.
-- SaaS: rolling per node; orgs on a node experience one reconnect; clients auto-reconnect with
+- SaaS: rolling per node; organizations on a node experience one reconnect; clients auto-reconnect with
   Nalix session resume, then re-authenticate check (see sessions reference).
 
 ## 6. Backups & recovery
@@ -88,4 +88,4 @@ Rules:
   after restore).
 - Restore drill: quarterly for SaaS, documented runbook for self-host. RPO/RTO targets TBD
   (proposal SaaS RPO 5 min, RTO 4 h).
-- Per-org export/restore (SaaS org move or customer exit): org-scoped logical dump by `organization_id`.
+- Per-organization export/restore (SaaS organization move or customer exit): organization-scoped logical dump by `organization_id`.

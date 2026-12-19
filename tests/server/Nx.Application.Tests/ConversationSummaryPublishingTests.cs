@@ -21,7 +21,7 @@ namespace Nx.Application.Tests;
 /// <summary>Pins the read-then-publish behaviour (and the differing cancellation handling) of the two plain conversation publishers.</summary>
 public sealed class ConversationSummaryPublishingTests
 {
-    private readonly OrganizationId _org = OrganizationId.NewVersion7();
+    private readonly OrganizationId _organization = OrganizationId.NewVersion7();
     private readonly Guid _conversationId = Guid.CreateVersion7();
     private readonly IConversationStore _conversations = Substitute.For<IConversationStore>();
     private readonly RecordingOmnichannelRealtimeNotifier _realtime = new();
@@ -33,11 +33,11 @@ public sealed class ConversationSummaryPublishingTests
         ConversationSummary summary = this.Arrange();
 
         await new ConversationEventPublisher(_conversations, _realtime, _logger)
-            .PublishConversationChangedAsync(_org, _conversationId, CancellationToken.None).ConfigureAwait(true);
+            .PublishConversationChangedAsync(_organization, _conversationId, CancellationToken.None).ConfigureAwait(true);
 
-        _ = await _conversations.Received(1).GetConversationSummaryAsync(_org, MemberId.Empty, _conversationId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        (OrganizationId org, ConversationSummary published) = Assert.Single(_realtime.Conversations);
-        Assert.Equal(_org, org);
+        _ = await _conversations.Received(1).GetConversationSummaryAsync(_organization, MemberId.Empty, _conversationId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        (OrganizationId organization, ConversationSummary published) = Assert.Single(_realtime.Conversations);
+        Assert.Equal(_organization, organization);
         Assert.Same(summary, published);
         Assert.Empty(_logger.Entries);
     }
@@ -48,11 +48,11 @@ public sealed class ConversationSummaryPublishingTests
         ConversationSummary summary = this.Arrange();
 
         await new RoutingEventPublisher(_conversations, _realtime, _logger)
-            .PublishConversationChangedAsync(_org, _conversationId, CancellationToken.None).ConfigureAwait(true);
+            .PublishConversationChangedAsync(_organization, _conversationId, CancellationToken.None).ConfigureAwait(true);
 
-        _ = await _conversations.Received(1).GetConversationSummaryAsync(_org, MemberId.Empty, _conversationId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        (OrganizationId org, ConversationSummary published) = Assert.Single(_realtime.Conversations);
-        Assert.Equal(_org, org);
+        _ = await _conversations.Received(1).GetConversationSummaryAsync(_organization, MemberId.Empty, _conversationId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        (OrganizationId organization, ConversationSummary published) = Assert.Single(_realtime.Conversations);
+        Assert.Equal(_organization, organization);
         Assert.Same(summary, published);
         Assert.Empty(_logger.Entries);
     }
@@ -63,7 +63,7 @@ public sealed class ConversationSummaryPublishingTests
         _ = this.ArrangeThrowing(new InvalidOperationException("boom"));
 
         await new ConversationEventPublisher(_conversations, _realtime, _logger)
-            .PublishConversationChangedAsync(_org, _conversationId, CancellationToken.None).ConfigureAwait(true);
+            .PublishConversationChangedAsync(_organization, _conversationId, CancellationToken.None).ConfigureAwait(true);
 
         this.AssertLoggedOnce2201();
         Assert.Empty(_realtime.Conversations);
@@ -75,7 +75,7 @@ public sealed class ConversationSummaryPublishingTests
         _ = this.ArrangeThrowing(new InvalidOperationException("boom"));
 
         await new RoutingEventPublisher(_conversations, _realtime, _logger)
-            .PublishConversationChangedAsync(_org, _conversationId, CancellationToken.None).ConfigureAwait(true);
+            .PublishConversationChangedAsync(_organization, _conversationId, CancellationToken.None).ConfigureAwait(true);
 
         this.AssertLoggedOnce2201();
         Assert.Empty(_realtime.Conversations);
@@ -87,7 +87,7 @@ public sealed class ConversationSummaryPublishingTests
         _ = this.ArrangeThrowing(new OperationCanceledException());
 
         await new ConversationEventPublisher(_conversations, _realtime, _logger)
-            .PublishConversationChangedAsync(_org, _conversationId, CancellationToken.None).ConfigureAwait(true);
+            .PublishConversationChangedAsync(_organization, _conversationId, CancellationToken.None).ConfigureAwait(true);
 
         this.AssertLoggedOnce2201();
         Assert.Empty(_realtime.Conversations);
@@ -100,7 +100,7 @@ public sealed class ConversationSummaryPublishingTests
 
         _ = await Assert.ThrowsAsync<OperationCanceledException>(
             () => new RoutingEventPublisher(_conversations, _realtime, _logger)
-                .PublishConversationChangedAsync(_org, _conversationId, CancellationToken.None)).ConfigureAwait(true);
+                .PublishConversationChangedAsync(_organization, _conversationId, CancellationToken.None)).ConfigureAwait(true);
 
         Assert.Empty(_logger.Entries);
     }
@@ -108,10 +108,10 @@ public sealed class ConversationSummaryPublishingTests
     [Fact]
     public async Task ConversationEventPublisher_UnknownConversation_PublishesNothing()
     {
-        _ = _conversations.GetConversationSummaryAsync(_org, MemberId.Empty, _conversationId, Arg.Any<CancellationToken>()).Returns((ConversationSummary?)null);
+        _ = _conversations.GetConversationSummaryAsync(_organization, MemberId.Empty, _conversationId, Arg.Any<CancellationToken>()).Returns((ConversationSummary?)null);
 
         await new ConversationEventPublisher(_conversations, _realtime, _logger)
-            .PublishConversationChangedAsync(_org, _conversationId, CancellationToken.None).ConfigureAwait(true);
+            .PublishConversationChangedAsync(_organization, _conversationId, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Empty(_realtime.Conversations);
         Assert.Empty(_logger.Entries);
@@ -120,10 +120,10 @@ public sealed class ConversationSummaryPublishingTests
     [Fact]
     public async Task RoutingEventPublisher_UnknownConversation_PublishesNothing()
     {
-        _ = _conversations.GetConversationSummaryAsync(_org, MemberId.Empty, _conversationId, Arg.Any<CancellationToken>()).Returns((ConversationSummary?)null);
+        _ = _conversations.GetConversationSummaryAsync(_organization, MemberId.Empty, _conversationId, Arg.Any<CancellationToken>()).Returns((ConversationSummary?)null);
 
         await new RoutingEventPublisher(_conversations, _realtime, _logger)
-            .PublishConversationChangedAsync(_org, _conversationId, CancellationToken.None).ConfigureAwait(true);
+            .PublishConversationChangedAsync(_organization, _conversationId, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Empty(_realtime.Conversations);
         Assert.Empty(_logger.Entries);
@@ -135,7 +135,7 @@ public sealed class ConversationSummaryPublishingTests
         {
             Conversation = new ConversationRecord
             {
-                OrganizationId = _org,
+                OrganizationId = _organization,
                 Id = _conversationId,
                 ChannelAccountId = Guid.CreateVersion7(),
                 ContactId = Guid.CreateVersion7(),
@@ -143,13 +143,13 @@ public sealed class ConversationSummaryPublishingTests
                 State = Nx.Contracts.Omnichannel.ConversationState.Open,
             },
         };
-        _ = _conversations.GetConversationSummaryAsync(_org, MemberId.Empty, _conversationId, Arg.Any<CancellationToken>()).Returns(summary);
+        _ = _conversations.GetConversationSummaryAsync(_organization, MemberId.Empty, _conversationId, Arg.Any<CancellationToken>()).Returns(summary);
         return summary;
     }
 
     private bool ArrangeThrowing(Exception exception)
     {
-        _ = _conversations.GetConversationSummaryAsync(_org, MemberId.Empty, _conversationId, Arg.Any<CancellationToken>()).ThrowsAsync(exception);
+        _ = _conversations.GetConversationSummaryAsync(_organization, MemberId.Empty, _conversationId, Arg.Any<CancellationToken>()).ThrowsAsync(exception);
         return true;
     }
 
@@ -157,7 +157,7 @@ public sealed class ConversationSummaryPublishingTests
     {
         LogRecord entry = Assert.Single(_logger.Entries);
         Assert.Equal(2201, entry.EventId.Id);
-        Assert.Contains(_org.Value.ToString(), entry.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(_organization.Value.ToString(), entry.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Contains(_conversationId.ToString(), entry.Message, StringComparison.OrdinalIgnoreCase);
     }
 

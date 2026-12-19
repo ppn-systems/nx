@@ -276,16 +276,16 @@ public sealed class DataSubjectServiceTests
     public async Task Create_ForeignOrganizationMember_IsNotFound()
     {
         Fixture f = await Fixture.CreateAsync().ConfigureAwait(true);
-        (OrganizationId orgB, MemberId ownerB) = await new ServerBootstrapService(f.Store, f.Store, f.Store, f.Store, f.Time).BootstrapAsync(
+        (OrganizationId organizationB, MemberId ownerB) = await new ServerBootstrapService(f.Store, f.Store, f.Store, f.Store, f.Time).BootstrapAsync(
             new BootstrapOrganizationCommand
             {
-                OrganizationSlug = "other-org",
+                OrganizationSlug = "other-organization",
                 OrganizationName = "Other",
                 OwnerEmail = "owner@other.vn",
                 OwnerDisplayName = "Other Owner",
                 OwnerPassword = "Owner-Password-123!",
             }).ConfigureAwait(true);
-        Assert.NotEqual(f.Owner.OrganizationId, orgB);
+        Assert.NotEqual(f.Owner.OrganizationId, organizationB);
 
         (OpStatus status, _) = await f.Service.CreateAsync(f.Owner, DataSubjectRequestKind.Export, ownerB.Value, Guid.Empty, string.Empty).ConfigureAwait(true);
         (OpStatus erase, _) = await f.Service.CreateAsync(f.Owner, DataSubjectRequestKind.MemberErasure, ownerB.Value, Guid.Empty, "owner@other.vn").ConfigureAwait(true);
@@ -463,7 +463,7 @@ public sealed class DataSubjectServiceTests
         SignInWithPasswordOutcome outcome = await sessions.SignInWithPasswordAsync(new SignInWithPasswordCommand
         {
             ConnectionKey = 1UL,
-            OrganizationSlug = "ds-org",
+            OrganizationSlug = "ds-organization",
             Email = "bob@ds.vn",
             Password = "Temp-Password-123!",
             DeviceId = Guid.NewGuid(),
@@ -535,11 +535,11 @@ public sealed class DataSubjectServiceTests
             InMemoryDataSubjectStore ds = new(store);
             InMemoryStorageObjectStore objects = new();
             RecordingRealtimeControl realtime = new();
-            (OrganizationId orgId, MemberId ownerId) = await new ServerBootstrapService(store, store, store, store, time).BootstrapAsync(
+            (OrganizationId organizationId, MemberId ownerId) = await new ServerBootstrapService(store, store, store, store, time).BootstrapAsync(
                 new BootstrapOrganizationCommand
                 {
-                    OrganizationSlug = "ds-org",
-                    OrganizationName = "Ds Org",
+                    OrganizationSlug = "ds-organization",
+                    OrganizationName = "Ds Organization",
                     OwnerEmail = "owner@ds.vn",
                     OwnerDisplayName = "Owner",
                     OwnerPassword = "Owner-Password-123!",
@@ -550,19 +550,19 @@ public sealed class DataSubjectServiceTests
             DataSubjectService service = new(ds, store, resolver, objects, new InMemoryStoredObjectWriter(), audit, time);
             MemberAdminService admin = new(store, store, store, resolver, realtime, time, null, ds);
             Fixture fixture = new(store, ds, objects, service, admin, time, realtime);
-            fixture.Owner = await fixture.ContextForAsync(orgId, ownerId, SystemRoleCatalog.OwnerSlug).ConfigureAwait(false);
+            fixture.Owner = await fixture.ContextForAsync(organizationId, ownerId, SystemRoleCatalog.OwnerSlug).ConfigureAwait(false);
             return fixture;
         }
 
         public Task<RequestContext> ContextForAsync(MemberId memberId, string roleSlug)
             => this.ContextForAsync(this.Owner.OrganizationId, memberId, roleSlug);
 
-        public async Task<RequestContext> ContextForAsync(OrganizationId orgId, MemberId memberId, string roleSlug)
+        public async Task<RequestContext> ContextForAsync(OrganizationId organizationId, MemberId memberId, string roleSlug)
         {
-            IReadOnlyList<OrganizationRoleDefinition> roles = await this.Store.ListOrganizationRolesAsync(orgId).ConfigureAwait(false);
+            IReadOnlyList<OrganizationRoleDefinition> roles = await this.Store.ListOrganizationRolesAsync(organizationId).ConfigureAwait(false);
             OrganizationRoleDefinition role = roles.Single(r => r.Slug == roleSlug);
             return new RequestContext(
-                orgId,
+                organizationId,
                 memberId,
                 DeviceSessionId.NewVersion7(),
                 Guid.NewGuid(),
@@ -576,15 +576,15 @@ public sealed class DataSubjectServiceTests
 
         public async Task<MemberId> AddMemberAsync(string? email, string name, string roleSlug, MemberStatus status = MemberStatus.Active)
         {
-            OrganizationId orgId = this.Owner.OrganizationId;
-            IReadOnlyList<OrganizationRoleDefinition> roles = await this.Store.ListOrganizationRolesAsync(orgId).ConfigureAwait(false);
+            OrganizationId organizationId = this.Owner.OrganizationId;
+            IReadOnlyList<OrganizationRoleDefinition> roles = await this.Store.ListOrganizationRolesAsync(organizationId).ConfigureAwait(false);
             RoleId roleId = roles.Single(r => r.Slug == roleSlug).Id;
             MemberId id = MemberId.NewVersion7();
             await this.Store.CreateProvisionedMemberAsync(
-                orgId,
+                organizationId,
                 new MemberRecord
                 {
-                    OrganizationId = orgId,
+                    OrganizationId = organizationId,
                     Id = id,
                     DisplayName = name,
                     EmailNormalized = email,
@@ -594,25 +594,25 @@ public sealed class DataSubjectServiceTests
                     CreatedAt = s_now,
                 },
                 [new MemberRoleAssignment(roleId, null)],
-                AuditLogEntry.Create(orgId, this.Owner.MemberId, AuditAction.MemberProvisioned, s_now, targetMemberId: id))
+                AuditLogEntry.Create(organizationId, this.Owner.MemberId, AuditAction.MemberProvisioned, s_now, targetMemberId: id))
                 .ConfigureAwait(false);
             return id;
         }
 
         public async Task<Guid> AddCompletedExportAsync(DateTimeOffset expiresAt)
         {
-            OrganizationId orgId = this.Owner.OrganizationId;
+            OrganizationId organizationId = this.Owner.OrganizationId;
             MemberId subject = await this.AddMemberAsync("export-subject@ds.vn", "Subject", SystemRoleCatalog.MemberSlug).ConfigureAwait(false);
             StorageObjectId objectId = StorageObjectId.NewVersion7();
             await this.Objects.CreatePendingObjectAsync(
-                orgId,
+                organizationId,
                 new StorageObjectRecord
                 {
-                    OrganizationId = orgId,
+                    OrganizationId = organizationId,
                     Id = objectId,
                     UploaderId = this.Owner.MemberId,
                     Purpose = StorageObjectPurpose.DataExport,
-                    ObjectKey = StorageDomainPolicy.BuildObjectKey(orgId, StorageObjectPurpose.DataExport, objectId),
+                    ObjectKey = StorageDomainPolicy.BuildObjectKey(organizationId, StorageObjectPurpose.DataExport, objectId),
                     OriginalFileName = "member-export.zip",
                     ContentType = "application/zip",
                     SizeBytes = 100,
@@ -623,7 +623,7 @@ public sealed class DataSubjectServiceTests
             _ = await this.Ds.InsertAsync(
                 new DataSubjectRequest
                 {
-                    OrganizationId = orgId,
+                    OrganizationId = organizationId,
                     Id = requestId,
                     Kind = DataSubjectRequestKind.Export,
                     SubjectMemberId = subject,

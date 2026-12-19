@@ -38,8 +38,8 @@ public sealed class DeferredSessionAdoptionIntegrationTests : IAsyncLifetime
     private PostgresIdentityStores _identity = null!;
     private PostgresPushDeliveryStore _push = null!;
 
-    private OrganizationId _orgA;
-    private OrganizationId _orgB;
+    private OrganizationId _organizationA;
+    private OrganizationId _organizationB;
     private MemberId _memberA;
     private MemberId _memberA2;
     private MemberId _memberB;
@@ -70,25 +70,25 @@ public sealed class DeferredSessionAdoptionIntegrationTests : IAsyncLifetime
         _identity = new PostgresIdentityStores(_relayed);
         _push = new PostgresPushDeliveryStore(_relayed);
 
-        (OrganizationId orgA, List<MemberId> membersA) = await _harness.SeedOrganizationAsync("def-a", 2).ConfigureAwait(false);
-        (OrganizationId orgB, List<MemberId> membersB) = await _harness.SeedOrganizationAsync("def-b", 1).ConfigureAwait(false);
-        _orgA = orgA;
-        _orgB = orgB;
+        (OrganizationId organizationA, List<MemberId> membersA) = await _harness.SeedOrganizationAsync("def-a", 2).ConfigureAwait(false);
+        (OrganizationId organizationB, List<MemberId> membersB) = await _harness.SeedOrganizationAsync("def-b", 1).ConfigureAwait(false);
+        _organizationA = organizationA;
+        _organizationB = organizationB;
         _memberA = membersA[0];
         _memberA2 = membersA[1];
         _memberB = membersB[0];
-        _roomA = await _harness.CreateChannelAsync(orgA, RoomKind.PublicChannel, _memberA, membersA).ConfigureAwait(false);
+        _roomA = await _harness.CreateChannelAsync(organizationA, RoomKind.PublicChannel, _memberA, membersA).ConfigureAwait(false);
 
         DateTimeOffset now = _harness.Now;
         (_, byte[] hash) = SessionToken.Mint();
         _sessionA = DeviceSessionId.NewVersion7();
         _ = await _harness.Identity.Sessions.CompletePasswordSignInAsync(
-            orgA,
+            organizationA,
             _memberA,
             activateMember: false,
             new DeviceSessionRecord
             {
-                OrganizationId = orgA,
+                OrganizationId = organizationA,
                 Id = _sessionA,
                 MemberId = _memberA,
                 DeviceId = Guid.NewGuid(),
@@ -101,7 +101,7 @@ public sealed class DeferredSessionAdoptionIntegrationTests : IAsyncLifetime
             },
             new AuditLogEntry
             {
-                OrganizationId = orgA,
+                OrganizationId = organizationA,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = _memberA,
                 TargetMemberId = _memberA,
@@ -113,7 +113,7 @@ public sealed class DeferredSessionAdoptionIntegrationTests : IAsyncLifetime
         PostgresPushDeliveryStore seedPush = new(_harness.Runtime);
         _deviceA = await seedPush.UpsertDeviceAsync(new PushDeviceRecord
         {
-            OrganizationId = orgA,
+            OrganizationId = organizationA,
             Id = Guid.CreateVersion7(),
             MemberId = _memberA,
             Provider = PushProvider.Fcm,
@@ -145,13 +145,13 @@ public sealed class DeferredSessionAdoptionIntegrationTests : IAsyncLifetime
     {
         void Bind(NpgsqlParameterCollection p)
         {
-            _ = p.AddWithValue(_orgA.Value);
+            _ = p.AddWithValue(_organizationA.Value);
             _ = p.AddWithValue(_roomA.Value);
         }
 
-        int openTurns = await this.MeasureTurnsAsync(() => this.ReferenceOpenAsync(_orgA, ChatSql.GetRoom, Bind, commit: false)).ConfigureAwait(true);
-        int deferredTurns = await this.MeasureTurnsAsync(() => this.ReferenceDeferredAsync(_orgA, ChatSql.GetRoom, Bind, commit: false)).ConfigureAwait(true);
-        int storeTurns = await this.MeasureTurnsAsync(async () => _ = await _rooms.GetRoomAsync(_orgA, _roomA).ConfigureAwait(false)).ConfigureAwait(true);
+        int openTurns = await this.MeasureTurnsAsync(() => this.ReferenceOpenAsync(_organizationA, ChatSql.GetRoom, Bind, commit: false)).ConfigureAwait(true);
+        int deferredTurns = await this.MeasureTurnsAsync(() => this.ReferenceDeferredAsync(_organizationA, ChatSql.GetRoom, Bind, commit: false)).ConfigureAwait(true);
+        int storeTurns = await this.MeasureTurnsAsync(async () => _ = await _rooms.GetRoomAsync(_organizationA, _roomA).ConfigureAwait(false)).ConfigureAwait(true);
 
         Assert.Equal(openTurns - 1, deferredTurns);
         Assert.Equal(deferredTurns, storeTurns);
@@ -162,14 +162,14 @@ public sealed class DeferredSessionAdoptionIntegrationTests : IAsyncLifetime
     {
         void Bind(NpgsqlParameterCollection p)
         {
-            _ = p.AddWithValue(_orgA.Value);
+            _ = p.AddWithValue(_organizationA.Value);
             _ = p.AddWithValue(_memberA.Value);
             _ = p.AddWithValue(true);
         }
 
-        int openTurns = await this.MeasureTurnsAsync(() => this.ReferenceOpenAsync(_orgA, ChatSql.SetAllowStrangerMessages, Bind, commit: true)).ConfigureAwait(true);
-        int deferredTurns = await this.MeasureTurnsAsync(() => this.ReferenceDeferredAsync(_orgA, ChatSql.SetAllowStrangerMessages, Bind, commit: true)).ConfigureAwait(true);
-        int storeTurns = await this.MeasureTurnsAsync(() => _policy.SetAllowStrangerMessagesAsync(_orgA, _memberA, true)).ConfigureAwait(true);
+        int openTurns = await this.MeasureTurnsAsync(() => this.ReferenceOpenAsync(_organizationA, ChatSql.SetAllowStrangerMessages, Bind, commit: true)).ConfigureAwait(true);
+        int deferredTurns = await this.MeasureTurnsAsync(() => this.ReferenceDeferredAsync(_organizationA, ChatSql.SetAllowStrangerMessages, Bind, commit: true)).ConfigureAwait(true);
+        int storeTurns = await this.MeasureTurnsAsync(() => _policy.SetAllowStrangerMessagesAsync(_organizationA, _memberA, true)).ConfigureAwait(true);
 
         Assert.Equal(openTurns - 1, deferredTurns);
         Assert.Equal(deferredTurns, storeTurns);
@@ -180,13 +180,13 @@ public sealed class DeferredSessionAdoptionIntegrationTests : IAsyncLifetime
     {
         void Bind(NpgsqlParameterCollection p)
         {
-            _ = p.AddWithValue(_orgA.Value);
+            _ = p.AddWithValue(_organizationA.Value);
             _ = p.AddWithValue(_memberA.Value);
         }
 
-        int openTurns = await this.MeasureTurnsAsync(() => this.ReferenceOpenAsync(_orgA, IdentitySql.GetMember, Bind, commit: false)).ConfigureAwait(true);
-        int deferredTurns = await this.MeasureTurnsAsync(() => this.ReferenceDeferredAsync(_orgA, IdentitySql.GetMember, Bind, commit: false)).ConfigureAwait(true);
-        int storeTurns = await this.MeasureTurnsAsync(async () => _ = await _identity.Members.GetMemberAsync(_orgA, _memberA).ConfigureAwait(false)).ConfigureAwait(true);
+        int openTurns = await this.MeasureTurnsAsync(() => this.ReferenceOpenAsync(_organizationA, IdentitySql.GetMember, Bind, commit: false)).ConfigureAwait(true);
+        int deferredTurns = await this.MeasureTurnsAsync(() => this.ReferenceDeferredAsync(_organizationA, IdentitySql.GetMember, Bind, commit: false)).ConfigureAwait(true);
+        int storeTurns = await this.MeasureTurnsAsync(async () => _ = await _identity.Members.GetMemberAsync(_organizationA, _memberA).ConfigureAwait(false)).ConfigureAwait(true);
 
         Assert.Equal(openTurns - 1, deferredTurns);
         Assert.Equal(deferredTurns, storeTurns);
@@ -199,15 +199,15 @@ public sealed class DeferredSessionAdoptionIntegrationTests : IAsyncLifetime
 
         void Bind(NpgsqlParameterCollection p)
         {
-            _ = p.AddWithValue(_orgA.Value);
+            _ = p.AddWithValue(_organizationA.Value);
             _ = p.AddWithValue(_sessionA.Value);
             _ = p.AddWithValue(now);
             _ = p.AddWithValue(now.AddDays(30));
         }
 
-        int openTurns = await this.MeasureTurnsAsync(() => this.ReferenceOpenAsync(_orgA, IdentitySql.TouchDeviceSession, Bind, commit: true)).ConfigureAwait(true);
-        int deferredTurns = await this.MeasureTurnsAsync(() => this.ReferenceDeferredAsync(_orgA, IdentitySql.TouchDeviceSession, Bind, commit: true)).ConfigureAwait(true);
-        int storeTurns = await this.MeasureTurnsAsync(() => _identity.Sessions.TouchDeviceSessionAsync(_orgA, _sessionA, now, now.AddDays(30))).ConfigureAwait(true);
+        int openTurns = await this.MeasureTurnsAsync(() => this.ReferenceOpenAsync(_organizationA, IdentitySql.TouchDeviceSession, Bind, commit: true)).ConfigureAwait(true);
+        int deferredTurns = await this.MeasureTurnsAsync(() => this.ReferenceDeferredAsync(_organizationA, IdentitySql.TouchDeviceSession, Bind, commit: true)).ConfigureAwait(true);
+        int storeTurns = await this.MeasureTurnsAsync(() => _identity.Sessions.TouchDeviceSessionAsync(_organizationA, _sessionA, now, now.AddDays(30))).ConfigureAwait(true);
 
         Assert.Equal(openTurns - 1, deferredTurns);
         Assert.Equal(deferredTurns, storeTurns);
@@ -218,13 +218,13 @@ public sealed class DeferredSessionAdoptionIntegrationTests : IAsyncLifetime
     {
         void Bind(NpgsqlParameterCollection p)
         {
-            _ = p.AddWithValue(_orgA.Value);
+            _ = p.AddWithValue(_organizationA.Value);
             _ = p.AddWithValue(_memberA.Value);
         }
 
-        int openTurns = await this.MeasureTurnsAsync(() => this.ReferenceOpenAsync(_orgA, PushSql.ListActiveDevices, Bind, commit: false)).ConfigureAwait(true);
-        int deferredTurns = await this.MeasureTurnsAsync(() => this.ReferenceDeferredAsync(_orgA, PushSql.ListActiveDevices, Bind, commit: false)).ConfigureAwait(true);
-        int storeTurns = await this.MeasureTurnsAsync(async () => _ = await _push.ListActiveDevicesAsync(_orgA, _memberA).ConfigureAwait(false)).ConfigureAwait(true);
+        int openTurns = await this.MeasureTurnsAsync(() => this.ReferenceOpenAsync(_organizationA, PushSql.ListActiveDevices, Bind, commit: false)).ConfigureAwait(true);
+        int deferredTurns = await this.MeasureTurnsAsync(() => this.ReferenceDeferredAsync(_organizationA, PushSql.ListActiveDevices, Bind, commit: false)).ConfigureAwait(true);
+        int storeTurns = await this.MeasureTurnsAsync(async () => _ = await _push.ListActiveDevicesAsync(_organizationA, _memberA).ConfigureAwait(false)).ConfigureAwait(true);
 
         Assert.Equal(openTurns - 1, deferredTurns);
         Assert.Equal(deferredTurns, storeTurns);
@@ -237,14 +237,14 @@ public sealed class DeferredSessionAdoptionIntegrationTests : IAsyncLifetime
 
         void Bind(NpgsqlParameterCollection p)
         {
-            _ = p.AddWithValue(_orgA.Value);
+            _ = p.AddWithValue(_organizationA.Value);
             _ = p.AddWithValue(_deviceA.Id);
             _ = p.AddWithValue(now);
         }
 
-        int openTurns = await this.MeasureTurnsAsync(() => this.ReferenceOpenAsync(_orgA, PushSql.MarkDeviceSuccess, Bind, commit: true)).ConfigureAwait(true);
-        int deferredTurns = await this.MeasureTurnsAsync(() => this.ReferenceDeferredAsync(_orgA, PushSql.MarkDeviceSuccess, Bind, commit: true)).ConfigureAwait(true);
-        int storeTurns = await this.MeasureTurnsAsync(() => _push.MarkDeviceSuccessAsync(_orgA, _deviceA.Id)).ConfigureAwait(true);
+        int openTurns = await this.MeasureTurnsAsync(() => this.ReferenceOpenAsync(_organizationA, PushSql.MarkDeviceSuccess, Bind, commit: true)).ConfigureAwait(true);
+        int deferredTurns = await this.MeasureTurnsAsync(() => this.ReferenceDeferredAsync(_organizationA, PushSql.MarkDeviceSuccess, Bind, commit: true)).ConfigureAwait(true);
+        int storeTurns = await this.MeasureTurnsAsync(() => _push.MarkDeviceSuccessAsync(_organizationA, _deviceA.Id)).ConfigureAwait(true);
 
         Assert.Equal(openTurns - 1, deferredTurns);
         Assert.Equal(deferredTurns, storeTurns);
@@ -252,18 +252,18 @@ public sealed class DeferredSessionAdoptionIntegrationTests : IAsyncLifetime
 
     [Fact]
     public async Task GetRoom_OtherOrganization_ReturnsNull()
-        => Assert.Null(await _rooms.GetRoomAsync(_orgB, _roomA).ConfigureAwait(true));
+        => Assert.Null(await _rooms.GetRoomAsync(_organizationB, _roomA).ConfigureAwait(true));
 
     [Fact]
     public async Task ListMemberRoomIds_OtherOrganization_ReturnsEmpty()
-        => Assert.Empty(await _rooms.ListMemberRoomIdsAsync(_orgB, _memberA).ConfigureAwait(true));
+        => Assert.Empty(await _rooms.ListMemberRoomIdsAsync(_organizationB, _memberA).ConfigureAwait(true));
 
     [Fact]
     public async Task SetAllowStrangerMessages_OtherOrganizationMember_ChangesNothing()
     {
         bool before = await _harness.AdminScalarAsync<bool>("SELECT allow_stranger_messages FROM member WHERE id = $1;", _memberA.Value).ConfigureAwait(true);
 
-        await _policy.SetAllowStrangerMessagesAsync(_orgB, _memberA, !before).ConfigureAwait(true);
+        await _policy.SetAllowStrangerMessagesAsync(_organizationB, _memberA, !before).ConfigureAwait(true);
 
         bool after = await _harness.AdminScalarAsync<bool>("SELECT allow_stranger_messages FROM member WHERE id = $1;", _memberA.Value).ConfigureAwait(true);
         Assert.Equal(before, after);
@@ -271,18 +271,18 @@ public sealed class DeferredSessionAdoptionIntegrationTests : IAsyncLifetime
 
     [Fact]
     public async Task GetMember_OtherOrganization_ReturnsNull()
-        => Assert.Null(await _identity.Members.GetMemberAsync(_orgB, _memberA).ConfigureAwait(true));
+        => Assert.Null(await _identity.Members.GetMemberAsync(_organizationB, _memberA).ConfigureAwait(true));
 
     [Fact]
     public async Task ListActiveDeviceSessions_OtherOrganization_ReturnsEmpty()
-        => Assert.Empty(await _identity.Sessions.ListActiveDeviceSessionsAsync(_orgB, _memberA, _harness.Now, 50).ConfigureAwait(true));
+        => Assert.Empty(await _identity.Sessions.ListActiveDeviceSessionsAsync(_organizationB, _memberA, _harness.Now, 50).ConfigureAwait(true));
 
     [Fact]
     public async Task TouchDeviceSession_OtherOrganization_ChangesNothing()
     {
         string before = await _harness.AdminScalarAsync<string>("SELECT last_seen_at::text FROM device_session WHERE id = $1;", _sessionA.Value).ConfigureAwait(true);
 
-        await _identity.Sessions.TouchDeviceSessionAsync(_orgB, _sessionA, _harness.Now.AddHours(5), _harness.Now.AddDays(60)).ConfigureAwait(true);
+        await _identity.Sessions.TouchDeviceSessionAsync(_organizationB, _sessionA, _harness.Now.AddHours(5), _harness.Now.AddDays(60)).ConfigureAwait(true);
 
         string after = await _harness.AdminScalarAsync<string>("SELECT last_seen_at::text FROM device_session WHERE id = $1;", _sessionA.Value).ConfigureAwait(true);
         Assert.Equal(before, after);
@@ -290,14 +290,14 @@ public sealed class DeferredSessionAdoptionIntegrationTests : IAsyncLifetime
 
     [Fact]
     public async Task ListActiveDevices_OtherOrganization_ReturnsEmpty()
-        => Assert.Empty(await _push.ListActiveDevicesAsync(_orgB, _memberA).ConfigureAwait(true));
+        => Assert.Empty(await _push.ListActiveDevicesAsync(_organizationB, _memberA).ConfigureAwait(true));
 
     [Fact]
     public async Task MarkDeviceSuccess_OtherOrganization_ChangesNothing()
     {
         long before = await _harness.AdminScalarAsync<long>("SELECT count(*) FROM push_device WHERE id = $1 AND last_success_at IS NOT NULL;", _deviceA.Id).ConfigureAwait(true);
 
-        await _push.MarkDeviceSuccessAsync(_orgB, _deviceA.Id).ConfigureAwait(true);
+        await _push.MarkDeviceSuccessAsync(_organizationB, _deviceA.Id).ConfigureAwait(true);
 
         long after = await _harness.AdminScalarAsync<long>("SELECT count(*) FROM push_device WHERE id = $1 AND last_success_at IS NOT NULL;", _deviceA.Id).ConfigureAwait(true);
         Assert.Equal(before, after);
@@ -305,12 +305,12 @@ public sealed class DeferredSessionAdoptionIntegrationTests : IAsyncLifetime
 
     [Fact]
     public async Task GetRoom_UnknownRoom_ReturnsNull()
-        => Assert.Null(await _rooms.GetRoomAsync(_orgA, RoomId.NewVersion7()).ConfigureAwait(true));
+        => Assert.Null(await _rooms.GetRoomAsync(_organizationA, RoomId.NewVersion7()).ConfigureAwait(true));
 
     [Fact]
     public async Task SetRoomMemberRole_UnknownMember_ReturnsFalse()
     {
-        bool changed = await _moderation.SetRoomMemberRoleAsync(_orgA, _roomA, MemberId.NewVersion7(), RoomMemberRole.Member).ConfigureAwait(true);
+        bool changed = await _moderation.SetRoomMemberRoleAsync(_organizationA, _roomA, MemberId.NewVersion7(), RoomMemberRole.Member).ConfigureAwait(true);
 
         Assert.False(changed);
         Assert.NotEqual(_memberA2, _memberB);
@@ -319,7 +319,7 @@ public sealed class DeferredSessionAdoptionIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task GetRoom_AfterDeferredStoreCall_PooledConnectionCarriesNoContext()
     {
-        _ = await _rooms.GetRoomAsync(_orgA, _roomA).ConfigureAwait(true);
+        _ = await _rooms.GetRoomAsync(_organizationA, _roomA).ConfigureAwait(true);
 
         NpgsqlConnection conn = await _relayed.OpenConnectionAsync().ConfigureAwait(true);
         await using (conn.ConfigureAwait(true))
@@ -345,9 +345,9 @@ public sealed class DeferredSessionAdoptionIntegrationTests : IAsyncLifetime
         return counts[0];
     }
 
-    private async Task ReferenceOpenAsync(OrganizationId org, string sql, Action<NpgsqlParameterCollection> bind, bool commit)
+    private async Task ReferenceOpenAsync(OrganizationId organization, string sql, Action<NpgsqlParameterCollection> bind, bool commit)
     {
-        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_relayed, org).ConfigureAwait(false);
+        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_relayed, organization).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
             using NpgsqlCommand cmd = new(sql, session.Connection, session.Transaction);
@@ -367,9 +367,9 @@ public sealed class DeferredSessionAdoptionIntegrationTests : IAsyncLifetime
         }
     }
 
-    private async Task ReferenceDeferredAsync(OrganizationId org, string sql, Action<NpgsqlParameterCollection> bind, bool commit)
+    private async Task ReferenceDeferredAsync(OrganizationId organization, string sql, Action<NpgsqlParameterCollection> bind, bool commit)
     {
-        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_relayed, org).ConfigureAwait(false);
+        OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_relayed, organization).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(sql);

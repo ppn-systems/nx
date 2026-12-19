@@ -26,7 +26,7 @@ public sealed class ZaloMediaSnifferSelectionTests
     private const string AvatarUrl = "https://photo.zadn.vn/a/avatar";
     private const string VideoUrl = "https://video.zadn.vn/v/clip";
 
-    private readonly OrganizationId _org = OrganizationId.NewVersion7();
+    private readonly OrganizationId _organization = OrganizationId.NewVersion7();
     private readonly FakeBlobStore _blobs = new();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
 
@@ -43,7 +43,7 @@ public sealed class ZaloMediaSnifferSelectionTests
     {
         ZaloAttachment attachment = new(VideoUrl, "clip.mp4", "chat.video.msg");
 
-        ZaloInboundAttachment result = await this.Rehoster(VideoUrl, MediaBytes.Mp4).RehostAttachmentAsync(_org, attachment, default).ConfigureAwait(true);
+        ZaloInboundAttachment result = await this.Rehoster(VideoUrl, MediaBytes.Mp4).RehostAttachmentAsync(_organization, attachment, default).ConfigureAwait(true);
 
         Assert.Equal("video/mp4", result.ContentType);
         Assert.Equal("video/mp4", Assert.Single(_blobs.Objects.Values).ContentType);
@@ -52,7 +52,7 @@ public sealed class ZaloMediaSnifferSelectionTests
     [Fact]
     public async Task Rehost_PngBytes_AreStoredAsImagePng()
     {
-        RehostedMedia? result = await this.Rehoster(AvatarUrl, MediaBytes.Png).RehostAvatarAsync(_org, AvatarUrl, default).ConfigureAwait(true);
+        RehostedMedia? result = await this.Rehoster(AvatarUrl, MediaBytes.Png).RehostAvatarAsync(_organization, AvatarUrl, default).ConfigureAwait(true);
 
         Assert.NotNull(result);
         Assert.Equal("image/png", result.ContentType);

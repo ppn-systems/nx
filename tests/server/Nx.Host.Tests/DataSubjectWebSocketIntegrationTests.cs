@@ -44,8 +44,8 @@ public sealed class DataSubjectWebSocketIntegrationTests : IAsyncLifetime
     private Uri _wsUri = new("ws://127.0.0.1:57312/ws/");
     private string _serverPublicKeyHex = string.Empty;
 
-    private OrganizationId _orgA;
-    private OrganizationId _orgB;
+    private OrganizationId _organizationA;
+    private OrganizationId _organizationB;
     private MemberId _memberA;
     private MemberId _targetA;
     private MemberId _adminA;
@@ -60,16 +60,16 @@ public sealed class DataSubjectWebSocketIntegrationTests : IAsyncLifetime
         _wsUri = new Uri($"ws://127.0.0.1:{port}/ws/");
         DateTimeOffset now = _time.GetUtcNow();
 
-        _orgA = await this.SeedOrganizationAsync("ds-org-a", now).ConfigureAwait(false);
-        _orgB = await this.SeedOrganizationAsync("ds-org-b", now).ConfigureAwait(false);
+        _organizationA = await this.SeedOrganizationAsync("ds-organization-a", now).ConfigureAwait(false);
+        _organizationB = await this.SeedOrganizationAsync("ds-organization-b", now).ConfigureAwait(false);
         _memberA = MemberId.NewVersion7();
         _targetA = MemberId.NewVersion7();
         _adminA = MemberId.NewVersion7();
         _adminB = MemberId.NewVersion7();
-        await this.SeedMemberAsync(_orgA, _memberA, "member@ds.vn", OrganizationRole.Member, now).ConfigureAwait(false);
-        await this.SeedMemberAsync(_orgA, _targetA, "target@ds.vn", OrganizationRole.Member, now).ConfigureAwait(false);
-        await this.SeedMemberAsync(_orgA, _adminA, "admin@ds.vn", OrganizationRole.Admin, now).ConfigureAwait(false);
-        await this.SeedMemberAsync(_orgB, _adminB, "adminb@ds.vn", OrganizationRole.Admin, now).ConfigureAwait(false);
+        await this.SeedMemberAsync(_organizationA, _memberA, "member@ds.vn", OrganizationRole.Member, now).ConfigureAwait(false);
+        await this.SeedMemberAsync(_organizationA, _targetA, "target@ds.vn", OrganizationRole.Member, now).ConfigureAwait(false);
+        await this.SeedMemberAsync(_organizationA, _adminA, "admin@ds.vn", OrganizationRole.Admin, now).ConfigureAwait(false);
+        await this.SeedMemberAsync(_organizationB, _adminB, "adminb@ds.vn", OrganizationRole.Admin, now).ConfigureAwait(false);
         _ds = new InMemoryDataSubjectStore(_store);
 
         ConnectionAuthThrottle authThrottle = new();
@@ -141,7 +141,7 @@ public sealed class DataSubjectWebSocketIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task Create_Export_ThenList_ShowsQueuedRequest()
     {
-        SocketSession admin = await this.SignInAsync("ds-org-a", "admin@ds.vn").ConfigureAwait(true);
+        SocketSession admin = await this.SignInAsync("ds-organization-a", "admin@ds.vn").ConfigureAwait(true);
         await using (admin.ConfigureAwait(true))
         {
             (OpStatus status, Guid requestId) = await admin
@@ -169,7 +169,7 @@ public sealed class DataSubjectWebSocketIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task Create_Export_ByMemberWithoutPermission_IsForbidden()
     {
-        SocketSession member = await this.SignInAsync("ds-org-a", "member@ds.vn").ConfigureAwait(true);
+        SocketSession member = await this.SignInAsync("ds-organization-a", "member@ds.vn").ConfigureAwait(true);
         await using (member.ConfigureAwait(true))
         {
             // A plain member is below the handler's TENANT_ADMINISTRATOR level: the permission middleware denies the call
@@ -191,7 +191,7 @@ public sealed class DataSubjectWebSocketIntegrationTests : IAsyncLifetime
     public async Task Download_ReturnsUrlWithinTicketLifetime()
     {
         Guid requestId = await this.AddCompletedExportAsync().ConfigureAwait(true);
-        SocketSession admin = await this.SignInAsync("ds-org-a", "admin@ds.vn").ConfigureAwait(true);
+        SocketSession admin = await this.SignInAsync("ds-organization-a", "admin@ds.vn").ConfigureAwait(true);
         await using (admin.ConfigureAwait(true))
         {
             (OpStatus status, DataSubjectExportDownloadSnapshot? download) = await admin
@@ -209,7 +209,7 @@ public sealed class DataSubjectWebSocketIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task Create_ForOtherOrganizationsMember_IsNotFound()
     {
-        SocketSession adminB = await this.SignInAsync("ds-org-b", "adminb@ds.vn").ConfigureAwait(true);
+        SocketSession adminB = await this.SignInAsync("ds-organization-b", "adminb@ds.vn").ConfigureAwait(true);
         await using (adminB.ConfigureAwait(true))
         {
             (OpStatus status, Guid requestId) = await adminB
@@ -243,14 +243,14 @@ public sealed class DataSubjectWebSocketIntegrationTests : IAsyncLifetime
     {
         StorageObjectId objectId = StorageObjectId.NewVersion7();
         await _objects.CreatePendingObjectAsync(
-            _orgA,
+            _organizationA,
             new StorageObjectRecord
             {
-                OrganizationId = _orgA,
+                OrganizationId = _organizationA,
                 Id = objectId,
                 UploaderId = _adminA,
                 Purpose = StorageObjectPurpose.DataExport,
-                ObjectKey = StorageDomainPolicy.BuildObjectKey(_orgA, StorageObjectPurpose.DataExport, objectId),
+                ObjectKey = StorageDomainPolicy.BuildObjectKey(_organizationA, StorageObjectPurpose.DataExport, objectId),
                 OriginalFileName = "member-export.zip",
                 ContentType = "application/zip",
                 SizeBytes = 100,
@@ -261,7 +261,7 @@ public sealed class DataSubjectWebSocketIntegrationTests : IAsyncLifetime
         _ = await _ds!.InsertAsync(
             new DataSubjectRequest
             {
-                OrganizationId = _orgA,
+                OrganizationId = _organizationA,
                 Id = requestId,
                 Kind = DataSubjectRequestKind.Export,
                 SubjectMemberId = _targetA,
@@ -315,7 +315,7 @@ public sealed class DataSubjectWebSocketIntegrationTests : IAsyncLifetime
     }
 
     private async Task SeedMemberAsync(
-        OrganizationId org,
+        OrganizationId organization,
         MemberId memberId,
         string email,
         OrganizationRole role,
@@ -329,7 +329,7 @@ public sealed class DataSubjectWebSocketIntegrationTests : IAsyncLifetime
             OrganizationRole.Guest => SystemRoleCatalog.GuestSlug,
             _ => SystemRoleCatalog.GuestSlug,
         };
-        IReadOnlyList<OrganizationRoleDefinition> roles = await _store.ListOrganizationRolesAsync(org).ConfigureAwait(false);
+        IReadOnlyList<OrganizationRoleDefinition> roles = await _store.ListOrganizationRolesAsync(organization).ConfigureAwait(false);
         RoleId roleId = default;
         for (int i = 0; i < roles.Count; i++)
         {
@@ -341,10 +341,10 @@ public sealed class DataSubjectWebSocketIntegrationTests : IAsyncLifetime
         }
 
         await _store.CreateProvisionedMemberAsync(
-            org,
+            organization,
             new MemberRecord
             {
-                OrganizationId = org,
+                OrganizationId = organization,
                 Id = memberId,
                 DisplayName = email.Split('@')[0],
                 EmailNormalized = email,
@@ -357,7 +357,7 @@ public sealed class DataSubjectWebSocketIntegrationTests : IAsyncLifetime
             [new MemberRoleAssignment(roleId, null)],
             new AuditLogEntry
             {
-                OrganizationId = org,
+                OrganizationId = organization,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = memberId,
                 TargetMemberId = memberId,

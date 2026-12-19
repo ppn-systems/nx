@@ -82,10 +82,10 @@ public sealed class OmnichannelInboundMediaTests : IAsyncLifetime
     [Fact]
     public async Task V1_TextPayload_IsProcessed()
     {
-        (OrganizationId org, Guid account) = await this.SeedAccountAsync("v1-text").ConfigureAwait(true);
-        await this.EnqueueAsync(org, account, "m1", Payload(1, "m1", "xin chào", "chat.text", [])).ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("v1-text").ConfigureAwait(true);
+        await this.EnqueueAsync(organization, account, "m1", Payload(1, "m1", "xin chào", "chat.text", [])).ConfigureAwait(true);
 
-        int created = await this.CreateWorker().ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true);
+        int created = await this.CreateWorker().ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(1, created);
         (_, ChannelMessageRecord message) = Assert.Single(_realtime.Messages);
@@ -96,14 +96,14 @@ public sealed class OmnichannelInboundMediaTests : IAsyncLifetime
     [Fact]
     public async Task V1_LegacyUrlAttachment_IsProcessedWithPlaceholderAndNoObject()
     {
-        (OrganizationId org, Guid account) = await this.SeedAccountAsync("v1-url").ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("v1-url").ConfigureAwait(true);
         await this.EnqueueAsync(
-            org,
+            organization,
             account,
             "m1",
             Payload(1, "m1", null, "chat.photo", [new ZaloInboundAttachment("https://cdn.example/a.jpg", "a.jpg", "chat.photo")])).ConfigureAwait(true);
 
-        int created = await this.CreateWorker().ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true);
+        int created = await this.CreateWorker().ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(1, created);
         (_, ChannelMessageRecord message) = Assert.Single(_realtime.Messages);
@@ -114,15 +114,15 @@ public sealed class OmnichannelInboundMediaTests : IAsyncLifetime
     [Fact]
     public async Task V2_CommittedOmniMediaObject_IsLinkedToTheMessage()
     {
-        (OrganizationId org, Guid account) = await this.SeedAccountAsync("v2-ok").ConfigureAwait(true);
-        StorageObjectId media = await this.InsertOmniMediaAsync(org).ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("v2-ok").ConfigureAwait(true);
+        StorageObjectId media = await this.InsertOmniMediaAsync(organization).ConfigureAwait(true);
         await this.EnqueueAsync(
-            org,
+            organization,
             account,
             "m1",
             Payload(2, "m1", null, "chat.photo", [new ZaloInboundAttachment(string.Empty, "a.png", "chat.photo", media.Value, "image/png", 5)])).ConfigureAwait(true);
 
-        int created = await this.CreateWorker().ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true);
+        int created = await this.CreateWorker().ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(1, created);
         (_, ChannelMessageRecord message) = Assert.Single(_realtime.Messages);
@@ -134,16 +134,16 @@ public sealed class OmnichannelInboundMediaTests : IAsyncLifetime
     [Fact]
     public async Task V2_ObjectOfAnotherOrganization_IsIgnoredAndThePlaceholderIsKept()
     {
-        (OrganizationId org, Guid account) = await this.SeedAccountAsync("v2-foreign-a").ConfigureAwait(true);
-        (OrganizationId otherOrg, _) = await this.SeedAccountAsync("v2-foreign-b").ConfigureAwait(true);
-        StorageObjectId foreign = await this.InsertOmniMediaAsync(otherOrg).ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("v2-foreign-a").ConfigureAwait(true);
+        (OrganizationId otherOrganization, _) = await this.SeedAccountAsync("v2-foreign-b").ConfigureAwait(true);
+        StorageObjectId foreign = await this.InsertOmniMediaAsync(otherOrganization).ConfigureAwait(true);
         await this.EnqueueAsync(
-            org,
+            organization,
             account,
             "m1",
             Payload(2, "m1", null, "chat.photo", [new ZaloInboundAttachment(string.Empty, "a.png", "chat.photo", foreign.Value, "image/png", 5)])).ConfigureAwait(true);
 
-        _ = await this.CreateWorker().ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true);
+        _ = await this.CreateWorker().ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true);
 
         (_, ChannelMessageRecord message) = Assert.Single(_realtime.Messages);
         Assert.Null(message.AttachmentObjectId);
@@ -153,14 +153,14 @@ public sealed class OmnichannelInboundMediaTests : IAsyncLifetime
     [Fact]
     public async Task V2_MissingObject_IsIgnoredAndThePlaceholderIsKept()
     {
-        (OrganizationId org, Guid account) = await this.SeedAccountAsync("v2-missing").ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("v2-missing").ConfigureAwait(true);
         await this.EnqueueAsync(
-            org,
+            organization,
             account,
             "m1",
             Payload(2, "m1", null, "chat.photo", [new ZaloInboundAttachment(string.Empty, "a.png", "chat.photo", Guid.CreateVersion7(), "image/png", 5)])).ConfigureAwait(true);
 
-        _ = await this.CreateWorker().ProcessOrganizationAsync(org, CancellationToken.None).ConfigureAwait(true);
+        _ = await this.CreateWorker().ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true);
 
         (_, ChannelMessageRecord message) = Assert.Single(_realtime.Messages);
         Assert.Null(message.AttachmentObjectId);
@@ -183,21 +183,21 @@ public sealed class OmnichannelInboundMediaTests : IAsyncLifetime
             _stores.MessageStates,
             new IdleListener(), _realtime, _time, s_sweepInterval, NullLogger.Instance);
 
-    private async Task EnqueueAsync(OrganizationId org, Guid account, string key, string payload)
-        => Assert.True(await _stores!.InboundEvents.TryEnqueueInboundEventAsync(org, account, "msg:" + key, payload).ConfigureAwait(false));
+    private async Task EnqueueAsync(OrganizationId organization, Guid account, string key, string payload)
+        => Assert.True(await _stores!.InboundEvents.TryEnqueueInboundEventAsync(organization, account, "msg:" + key, payload).ConfigureAwait(false));
 
-    private async Task<StorageObjectId> InsertOmniMediaAsync(OrganizationId org)
+    private async Task<StorageObjectId> InsertOmniMediaAsync(OrganizationId organization)
     {
         StorageObjectId id = StorageObjectId.NewVersion7();
         await _stores!.Media.InsertOmniMediaObjectAsync(
-            org,
+            organization,
             new StorageObjectRecord
             {
-                OrganizationId = org,
+                OrganizationId = organization,
                 Id = id,
                 UploaderId = default,
                 Purpose = StorageObjectPurpose.OmniMedia,
-                ObjectKey = StorageDomainPolicy.BuildObjectKey(org, StorageObjectPurpose.OmniMedia, id),
+                ObjectKey = StorageDomainPolicy.BuildObjectKey(organization, StorageObjectPurpose.OmniMedia, id),
                 OriginalFileName = "a.png",
                 ContentType = "image/png",
                 SizeBytes = 5,
@@ -207,23 +207,23 @@ public sealed class OmnichannelInboundMediaTests : IAsyncLifetime
         return id;
     }
 
-    private async Task<(OrganizationId Org, Guid AccountId)> SeedAccountAsync(string slug)
+    private async Task<(OrganizationId Organization, Guid AccountId)> SeedAccountAsync(string slug)
     {
-        OrganizationId org = OrganizationId.NewVersion7();
+        OrganizationId organization = OrganizationId.NewVersion7();
         await this.ExecAsync(
-            $"INSERT INTO organization (id, slug, name, status) VALUES ('{org.Value}', '{slug}-{org.Value:N}', 'Org {slug}', 1);")
+            $"INSERT INTO organization (id, slug, name, status) VALUES ('{organization.Value}', '{slug}-{organization.Value:N}', 'Organization {slug}', 1);")
             .ConfigureAwait(false);
         Guid accountId = Guid.CreateVersion7();
         _ = await _stores!.Accounts.UpsertChannelAccountAsync(new ChannelAccountRecord
         {
-            OrganizationId = org,
+            OrganizationId = organization,
             Id = accountId,
             Kind = ChannelKind.ZaloPersonal,
             DisplayName = "Zalo CSKH",
             State = ChannelAccountState.Active,
             CreatedByMemberId = MemberId.NewVersion7(),
         }).ConfigureAwait(false);
-        return (org, accountId);
+        return (organization, accountId);
     }
 
     private async Task ExecAsync(string sql)

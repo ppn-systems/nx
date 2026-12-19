@@ -30,7 +30,7 @@ Nx.Contracts.Identity.C2S.RegisterPushDevice.Locale | chars | const=16
 Nx.Contracts.Identity.C2S.RegisterPushDevice.Token | chars | const=4096
 Nx.Contracts.Identity.C2S.ResetMemberPassword.NewPassword | chars | const=256
 Nx.Contracts.Identity.C2S.SetMemberRoles.RoleGrants | array | const=16
-Nx.Contracts.Identity.C2S.SetOrgUnitMembers.MemberIds | array | const=5000
+Nx.Contracts.Identity.C2S.SetOrganizationUnitMembers.MemberIds | array | const=5000
 Nx.Contracts.Identity.C2S.SignInWithPassword.DeviceName | chars | const=144
 Nx.Contracts.Identity.C2S.SignInWithPassword.Email | chars | const=254
 Nx.Contracts.Identity.C2S.SignInWithPassword.OrganizationSlug | chars | const=48
@@ -40,11 +40,11 @@ Nx.Contracts.Identity.C2S.UpdateMemberByAdmin.Email | chars | const=318
 Nx.Contracts.Identity.C2S.UpdateOwnProfile.BioDescription | chars | const=564
 Nx.Contracts.Identity.C2S.UpdateOwnProfile.DisplayName | chars | const=144
 Nx.Contracts.Identity.C2S.UpdateOwnProfile.PhoneNumber | chars | const=96
-Nx.Contracts.Identity.C2S.UpsertOrgUnit.Name | chars | const=184
 Nx.Contracts.Identity.C2S.UpsertOrganizationRole.DisplayName | chars | const=144
 Nx.Contracts.Identity.C2S.UpsertOrganizationRole.Inherits | items | const=16 | itemConst=64
 Nx.Contracts.Identity.C2S.UpsertOrganizationRole.Permissions | items | const=256 | itemConst=64
 Nx.Contracts.Identity.C2S.UpsertOrganizationRole.Slug | chars | const=112
+Nx.Contracts.Identity.C2S.UpsertOrganizationUnit.Name | chars | const=184
 Nx.Contracts.Identity.RoleGrantWire.Slug | chars | const=112
 Nx.Contracts.Omnichannel.C2S.AddInternalNote.Body | chars | const=4064
 Nx.Contracts.Omnichannel.C2S.BulkMarkConversationsRead.ConversationIds | array | const=100

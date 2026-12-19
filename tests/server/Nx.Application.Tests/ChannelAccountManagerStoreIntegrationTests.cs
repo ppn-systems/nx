@@ -85,16 +85,16 @@ public sealed class ChannelAccountManagerStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task SetChannelAccountManager_ActiveMemberOfSameOrganization_PersistsAndWritesSetAudit()
     {
-        (OrganizationId org, MemberId owner, Guid account) = await this.SeedAsync("mgr-set").ConfigureAwait(true);
-        MemberId manager = await this.AddMemberAsync(org, "m1@x.vn").ConfigureAwait(true);
+        (OrganizationId organization, MemberId owner, Guid account) = await this.SeedAsync("mgr-set").ConfigureAwait(true);
+        MemberId manager = await this.AddMemberAsync(organization, "m1@x.vn").ConfigureAwait(true);
 
         ChannelAccountManagerChange change = await _stores!.Accounts
-            .SetChannelAccountManagerAsync(org, account, manager, owner, s_now)
+            .SetChannelAccountManagerAsync(organization, account, manager, owner, s_now)
             .ConfigureAwait(true);
 
         Assert.Equal(ChannelAccountManagerChange.Applied, change);
-        Assert.Equal(manager, (await _stores.Accounts.GetChannelAccountAsync(org, account).ConfigureAwait(true))!.ManagerMemberId);
-        AuditRow row = Assert.Single(await this.AuditRowsAsync(org).ConfigureAwait(true));
+        Assert.Equal(manager, (await _stores.Accounts.GetChannelAccountAsync(organization, account).ConfigureAwait(true))!.ManagerMemberId);
+        AuditRow row = Assert.Single(await this.AuditRowsAsync(organization).ConfigureAwait(true));
         Assert.Equal((short)AuditAction.ChannelAccountManagerSet, row.Action);
         Assert.Equal((short)AuditTargetKind.ChannelAccount, row.TargetKind);
         Assert.Equal(account, row.TargetId);
@@ -106,18 +106,18 @@ public sealed class ChannelAccountManagerStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task SetChannelAccountManager_Replace_WritesOneSetAuditForTheNewManager()
     {
-        (OrganizationId org, MemberId owner, Guid account) = await this.SeedAsync("mgr-replace").ConfigureAwait(true);
-        MemberId first = await this.AddMemberAsync(org, "first@x.vn").ConfigureAwait(true);
-        MemberId second = await this.AddMemberAsync(org, "second@x.vn").ConfigureAwait(true);
-        _ = await _stores!.Accounts.SetChannelAccountManagerAsync(org, account, first, owner, s_now).ConfigureAwait(true);
+        (OrganizationId organization, MemberId owner, Guid account) = await this.SeedAsync("mgr-replace").ConfigureAwait(true);
+        MemberId first = await this.AddMemberAsync(organization, "first@x.vn").ConfigureAwait(true);
+        MemberId second = await this.AddMemberAsync(organization, "second@x.vn").ConfigureAwait(true);
+        _ = await _stores!.Accounts.SetChannelAccountManagerAsync(organization, account, first, owner, s_now).ConfigureAwait(true);
 
         ChannelAccountManagerChange change = await _stores.Accounts
-            .SetChannelAccountManagerAsync(org, account, second, owner, s_now.AddMinutes(1))
+            .SetChannelAccountManagerAsync(organization, account, second, owner, s_now.AddMinutes(1))
             .ConfigureAwait(true);
 
         Assert.Equal(ChannelAccountManagerChange.Applied, change);
-        Assert.Equal(second, (await _stores.Accounts.GetChannelAccountAsync(org, account).ConfigureAwait(true))!.ManagerMemberId);
-        IReadOnlyList<AuditRow> rows = await this.AuditRowsAsync(org).ConfigureAwait(true);
+        Assert.Equal(second, (await _stores.Accounts.GetChannelAccountAsync(organization, account).ConfigureAwait(true))!.ManagerMemberId);
+        IReadOnlyList<AuditRow> rows = await this.AuditRowsAsync(organization).ConfigureAwait(true);
         Assert.Equal(2, rows.Count);
         Assert.All(rows, static r => Assert.Equal((short)AuditAction.ChannelAccountManagerSet, r.Action));
         _ = Assert.Single(rows, r => r.TargetMemberId == second.Value);
@@ -126,17 +126,17 @@ public sealed class ChannelAccountManagerStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task SetChannelAccountManager_Clear_WritesClearedAuditWithPreviousManagerAsTarget()
     {
-        (OrganizationId org, MemberId owner, Guid account) = await this.SeedAsync("mgr-clear").ConfigureAwait(true);
-        MemberId manager = await this.AddMemberAsync(org, "m1@x.vn").ConfigureAwait(true);
-        _ = await _stores!.Accounts.SetChannelAccountManagerAsync(org, account, manager, owner, s_now).ConfigureAwait(true);
+        (OrganizationId organization, MemberId owner, Guid account) = await this.SeedAsync("mgr-clear").ConfigureAwait(true);
+        MemberId manager = await this.AddMemberAsync(organization, "m1@x.vn").ConfigureAwait(true);
+        _ = await _stores!.Accounts.SetChannelAccountManagerAsync(organization, account, manager, owner, s_now).ConfigureAwait(true);
 
         ChannelAccountManagerChange change = await _stores.Accounts
-            .SetChannelAccountManagerAsync(org, account, null, owner, s_now.AddMinutes(1))
+            .SetChannelAccountManagerAsync(organization, account, null, owner, s_now.AddMinutes(1))
             .ConfigureAwait(true);
 
         Assert.Equal(ChannelAccountManagerChange.Applied, change);
-        Assert.Null((await _stores.Accounts.GetChannelAccountAsync(org, account).ConfigureAwait(true))!.ManagerMemberId);
-        AuditRow cleared = Assert.Single(await this.AuditRowsAsync(org).ConfigureAwait(true), static r => r.Action == (short)AuditAction.ChannelAccountManagerCleared);
+        Assert.Null((await _stores.Accounts.GetChannelAccountAsync(organization, account).ConfigureAwait(true))!.ManagerMemberId);
+        AuditRow cleared = Assert.Single(await this.AuditRowsAsync(organization).ConfigureAwait(true), static r => r.Action == (short)AuditAction.ChannelAccountManagerCleared);
         Assert.Equal(manager.Value, cleared.TargetMemberId);
         Assert.Equal(account, cleared.TargetId);
     }
@@ -144,61 +144,61 @@ public sealed class ChannelAccountManagerStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task SetChannelAccountManager_SameManager_ReturnsUnchangedAndWritesNoAudit()
     {
-        (OrganizationId org, MemberId owner, Guid account) = await this.SeedAsync("mgr-same").ConfigureAwait(true);
-        MemberId manager = await this.AddMemberAsync(org, "m1@x.vn").ConfigureAwait(true);
-        _ = await _stores!.Accounts.SetChannelAccountManagerAsync(org, account, manager, owner, s_now).ConfigureAwait(true);
+        (OrganizationId organization, MemberId owner, Guid account) = await this.SeedAsync("mgr-same").ConfigureAwait(true);
+        MemberId manager = await this.AddMemberAsync(organization, "m1@x.vn").ConfigureAwait(true);
+        _ = await _stores!.Accounts.SetChannelAccountManagerAsync(organization, account, manager, owner, s_now).ConfigureAwait(true);
 
-        ChannelAccountManagerChange again = await _stores.Accounts.SetChannelAccountManagerAsync(org, account, manager, owner, s_now).ConfigureAwait(true);
-        ChannelAccountManagerChange clearNone = await _stores.Accounts.SetChannelAccountManagerAsync(org, Guid.CreateVersion7(), null, owner, s_now).ConfigureAwait(true);
+        ChannelAccountManagerChange again = await _stores.Accounts.SetChannelAccountManagerAsync(organization, account, manager, owner, s_now).ConfigureAwait(true);
+        ChannelAccountManagerChange clearNone = await _stores.Accounts.SetChannelAccountManagerAsync(organization, Guid.CreateVersion7(), null, owner, s_now).ConfigureAwait(true);
 
         Assert.Equal(ChannelAccountManagerChange.Unchanged, again);
         Assert.Equal(ChannelAccountManagerChange.NotFound, clearNone);
-        _ = Assert.Single(await this.AuditRowsAsync(org).ConfigureAwait(true));
+        _ = Assert.Single(await this.AuditRowsAsync(organization).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task SetChannelAccountManager_MemberOfAnotherOrganization_ReturnsNotFoundAndKeepsColumn()
     {
-        (OrganizationId orgA, MemberId ownerA, Guid account) = await this.SeedAsync("mgr-fk-a").ConfigureAwait(true);
-        (OrganizationId orgB, MemberId ownerB, _) = await this.SeedAsync("mgr-fk-b").ConfigureAwait(true);
+        (OrganizationId organizationA, MemberId ownerA, Guid account) = await this.SeedAsync("mgr-fk-a").ConfigureAwait(true);
+        (OrganizationId organizationB, MemberId ownerB, _) = await this.SeedAsync("mgr-fk-b").ConfigureAwait(true);
 
         ChannelAccountManagerChange change = await _stores!.Accounts
-            .SetChannelAccountManagerAsync(orgA, account, ownerB, ownerA, s_now)
+            .SetChannelAccountManagerAsync(organizationA, account, ownerB, ownerA, s_now)
             .ConfigureAwait(true);
 
         Assert.Equal(ChannelAccountManagerChange.NotFound, change);
-        Assert.Null((await _stores.Accounts.GetChannelAccountAsync(orgA, account).ConfigureAwait(true))!.ManagerMemberId);
-        Assert.Empty(await this.AuditRowsAsync(orgA).ConfigureAwait(true));
-        Assert.Empty(await this.AuditRowsAsync(orgB).ConfigureAwait(true));
+        Assert.Null((await _stores.Accounts.GetChannelAccountAsync(organizationA, account).ConfigureAwait(true))!.ManagerMemberId);
+        Assert.Empty(await this.AuditRowsAsync(organizationA).ConfigureAwait(true));
+        Assert.Empty(await this.AuditRowsAsync(organizationB).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task SetChannelAccountManager_AccountOfAnotherOrganization_ReturnsNotFoundAndChangesNothing()
     {
-        (OrganizationId orgA, MemberId ownerA, Guid accountA) = await this.SeedAsync("mgr-iso-a").ConfigureAwait(true);
-        (OrganizationId orgB, MemberId ownerB, _) = await this.SeedAsync("mgr-iso-b").ConfigureAwait(true);
-        MemberId managerA = await this.AddMemberAsync(orgA, "ma@x.vn").ConfigureAwait(true);
-        _ = await _stores!.Accounts.SetChannelAccountManagerAsync(orgA, accountA, managerA, ownerA, s_now).ConfigureAwait(true);
+        (OrganizationId organizationA, MemberId ownerA, Guid accountA) = await this.SeedAsync("mgr-iso-a").ConfigureAwait(true);
+        (OrganizationId organizationB, MemberId ownerB, _) = await this.SeedAsync("mgr-iso-b").ConfigureAwait(true);
+        MemberId managerA = await this.AddMemberAsync(organizationA, "ma@x.vn").ConfigureAwait(true);
+        _ = await _stores!.Accounts.SetChannelAccountManagerAsync(organizationA, accountA, managerA, ownerA, s_now).ConfigureAwait(true);
 
         ChannelAccountManagerChange change = await _stores.Accounts
-            .SetChannelAccountManagerAsync(orgB, accountA, ownerB, ownerB, s_now)
+            .SetChannelAccountManagerAsync(organizationB, accountA, ownerB, ownerB, s_now)
             .ConfigureAwait(true);
 
         Assert.Equal(ChannelAccountManagerChange.NotFound, change);
-        Assert.Equal(managerA, (await _stores.Accounts.GetChannelAccountAsync(orgA, accountA).ConfigureAwait(true))!.ManagerMemberId);
-        Assert.Empty(await this.AuditRowsAsync(orgB).ConfigureAwait(true));
+        Assert.Equal(managerA, (await _stores.Accounts.GetChannelAccountAsync(organizationA, accountA).ConfigureAwait(true))!.ManagerMemberId);
+        Assert.Empty(await this.AuditRowsAsync(organizationB).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task UpsertChannelAccount_ReUpsertAfterRelogin_KeepsManager()
     {
-        (OrganizationId org, MemberId owner, Guid account) = await this.SeedAsync("mgr-upsert").ConfigureAwait(true);
-        MemberId manager = await this.AddMemberAsync(org, "m1@x.vn").ConfigureAwait(true);
-        _ = await _stores!.Accounts.SetChannelAccountManagerAsync(org, account, manager, owner, s_now).ConfigureAwait(true);
+        (OrganizationId organization, MemberId owner, Guid account) = await this.SeedAsync("mgr-upsert").ConfigureAwait(true);
+        MemberId manager = await this.AddMemberAsync(organization, "m1@x.vn").ConfigureAwait(true);
+        _ = await _stores!.Accounts.SetChannelAccountManagerAsync(organization, account, manager, owner, s_now).ConfigureAwait(true);
 
         ChannelAccountRecord saved = await _stores.Accounts.UpsertChannelAccountAsync(new ChannelAccountRecord
         {
-            OrganizationId = org,
+            OrganizationId = organization,
             Id = account,
             Kind = ChannelKind.ZaloPersonal,
             DisplayName = "Renamed",
@@ -213,23 +213,23 @@ public sealed class ChannelAccountManagerStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task SaveSessionMaterial_KeepsManager()
     {
-        (OrganizationId org, MemberId owner, Guid account) = await this.SeedAsync("mgr-material").ConfigureAwait(true);
-        MemberId manager = await this.AddMemberAsync(org, "m1@x.vn").ConfigureAwait(true);
-        _ = await _stores!.Accounts.SetChannelAccountManagerAsync(org, account, manager, owner, s_now).ConfigureAwait(true);
+        (OrganizationId organization, MemberId owner, Guid account) = await this.SeedAsync("mgr-material").ConfigureAwait(true);
+        MemberId manager = await this.AddMemberAsync(organization, "m1@x.vn").ConfigureAwait(true);
+        _ = await _stores!.Accounts.SetChannelAccountManagerAsync(organization, account, manager, owner, s_now).ConfigureAwait(true);
 
-        await _stores.Accounts.SaveSessionMaterialAsync(org, account, [1, 2, 3], "uid-1", "Shop").ConfigureAwait(true);
+        await _stores.Accounts.SaveSessionMaterialAsync(organization, account, [1, 2, 3], "uid-1", "Shop").ConfigureAwait(true);
 
-        Assert.Equal(manager, (await _stores.Accounts.GetChannelAccountAsync(org, account).ConfigureAwait(true))!.ManagerMemberId);
+        Assert.Equal(manager, (await _stores.Accounts.GetChannelAccountAsync(organization, account).ConfigureAwait(true))!.ManagerMemberId);
     }
 
     [Fact]
     public async Task ListChannelAccounts_ReturnsManagerMemberId()
     {
-        (OrganizationId org, MemberId owner, Guid account) = await this.SeedAsync("mgr-list").ConfigureAwait(true);
-        MemberId manager = await this.AddMemberAsync(org, "m1@x.vn").ConfigureAwait(true);
-        _ = await _stores!.Accounts.SetChannelAccountManagerAsync(org, account, manager, owner, s_now).ConfigureAwait(true);
+        (OrganizationId organization, MemberId owner, Guid account) = await this.SeedAsync("mgr-list").ConfigureAwait(true);
+        MemberId manager = await this.AddMemberAsync(organization, "m1@x.vn").ConfigureAwait(true);
+        _ = await _stores!.Accounts.SetChannelAccountManagerAsync(organization, account, manager, owner, s_now).ConfigureAwait(true);
 
-        IReadOnlyList<ChannelAccountRecord> accounts = await _stores.Accounts.ListChannelAccountsAsync(org).ConfigureAwait(true);
+        IReadOnlyList<ChannelAccountRecord> accounts = await _stores.Accounts.ListChannelAccountsAsync(organization).ConfigureAwait(true);
 
         Assert.Equal(manager, Assert.Single(accounts).ManagerMemberId);
     }
@@ -237,8 +237,8 @@ public sealed class ChannelAccountManagerStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task SetChannelAccountManager_Applied_NotifiesAccountChannelWithIdsOnly()
     {
-        (OrganizationId org, MemberId owner, Guid account) = await this.SeedAsync("mgr-notify").ConfigureAwait(true);
-        MemberId manager = await this.AddMemberAsync(org, "m1@x.vn").ConfigureAwait(true);
+        (OrganizationId organization, MemberId owner, Guid account) = await this.SeedAsync("mgr-notify").ConfigureAwait(true);
+        MemberId manager = await this.AddMemberAsync(organization, "m1@x.vn").ConfigureAwait(true);
 
         NpgsqlConnection listener = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(true);
         await using (listener.ConfigureAwait(true))
@@ -256,7 +256,7 @@ public sealed class ChannelAccountManagerStoreIntegrationTests : IAsyncLifetime
                 _ = await listen.ExecuteNonQueryAsync().ConfigureAwait(true);
             }
 
-            _ = await _stores!.Accounts.SetChannelAccountManagerAsync(org, account, manager, owner, s_now).ConfigureAwait(true);
+            _ = await _stores!.Accounts.SetChannelAccountManagerAsync(organization, account, manager, owner, s_now).ConfigureAwait(true);
 
             using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(10));
             while (true)
@@ -274,7 +274,7 @@ public sealed class ChannelAccountManagerStoreIntegrationTests : IAsyncLifetime
 
             lock (received)
             {
-                Assert.Equal($"nx_omni_account|{org.Value}:{account}", received[0]);
+                Assert.Equal($"nx_omni_account|{organization.Value}:{account}", received[0]);
             }
         }
     }
@@ -282,82 +282,82 @@ public sealed class ChannelAccountManagerStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task DisableMember_ClearsOnlyThatMembersManagerAssignmentsInTheSameOrganization()
     {
-        (OrganizationId orgA, MemberId ownerA, Guid accountOne) = await this.SeedAsync("mgr-dis-a").ConfigureAwait(true);
-        (OrganizationId orgB, MemberId ownerB, Guid accountB) = await this.SeedAsync("mgr-dis-b").ConfigureAwait(true);
-        Guid accountTwo = await this.AddAccountAsync(orgA).ConfigureAwait(true);
-        Guid accountThree = await this.AddAccountAsync(orgA).ConfigureAwait(true);
-        MemberId disabled = await this.AddMemberAsync(orgA, "gone@x.vn").ConfigureAwait(true);
-        MemberId other = await this.AddMemberAsync(orgA, "stays@x.vn").ConfigureAwait(true);
-        _ = await _stores!.Accounts.SetChannelAccountManagerAsync(orgA, accountOne, disabled, ownerA, s_now).ConfigureAwait(true);
-        _ = await _stores.Accounts.SetChannelAccountManagerAsync(orgA, accountTwo, disabled, ownerA, s_now).ConfigureAwait(true);
-        _ = await _stores.Accounts.SetChannelAccountManagerAsync(orgA, accountThree, other, ownerA, s_now).ConfigureAwait(true);
-        _ = await _stores.Accounts.SetChannelAccountManagerAsync(orgB, accountB, ownerB, ownerB, s_now).ConfigureAwait(true);
+        (OrganizationId organizationA, MemberId ownerA, Guid accountOne) = await this.SeedAsync("mgr-dis-a").ConfigureAwait(true);
+        (OrganizationId organizationB, MemberId ownerB, Guid accountB) = await this.SeedAsync("mgr-dis-b").ConfigureAwait(true);
+        Guid accountTwo = await this.AddAccountAsync(organizationA).ConfigureAwait(true);
+        Guid accountThree = await this.AddAccountAsync(organizationA).ConfigureAwait(true);
+        MemberId disabled = await this.AddMemberAsync(organizationA, "gone@x.vn").ConfigureAwait(true);
+        MemberId other = await this.AddMemberAsync(organizationA, "stays@x.vn").ConfigureAwait(true);
+        _ = await _stores!.Accounts.SetChannelAccountManagerAsync(organizationA, accountOne, disabled, ownerA, s_now).ConfigureAwait(true);
+        _ = await _stores.Accounts.SetChannelAccountManagerAsync(organizationA, accountTwo, disabled, ownerA, s_now).ConfigureAwait(true);
+        _ = await _stores.Accounts.SetChannelAccountManagerAsync(organizationA, accountThree, other, ownerA, s_now).ConfigureAwait(true);
+        _ = await _stores.Accounts.SetChannelAccountManagerAsync(organizationB, accountB, ownerB, ownerB, s_now).ConfigureAwait(true);
 
         MemberMutationOutcome outcome = await _identity!.Administration.DisableMemberAsync(
-            orgA,
+            organizationA,
             disabled,
             SessionRevokeReason.AccountDisabled,
             s_now,
-            AuditLogEntry.Create(orgA, ownerA, AuditAction.MemberDisabled, s_now, targetMemberId: disabled)).ConfigureAwait(true);
+            AuditLogEntry.Create(organizationA, ownerA, AuditAction.MemberDisabled, s_now, targetMemberId: disabled)).ConfigureAwait(true);
 
         Assert.Equal(MemberMutationStatus.Applied, outcome.Status);
-        Assert.Null((await _stores.Accounts.GetChannelAccountAsync(orgA, accountOne).ConfigureAwait(true))!.ManagerMemberId);
-        Assert.Null((await _stores.Accounts.GetChannelAccountAsync(orgA, accountTwo).ConfigureAwait(true))!.ManagerMemberId);
-        Assert.Equal(other, (await _stores.Accounts.GetChannelAccountAsync(orgA, accountThree).ConfigureAwait(true))!.ManagerMemberId);
-        Assert.Equal(ownerB, (await _stores.Accounts.GetChannelAccountAsync(orgB, accountB).ConfigureAwait(true))!.ManagerMemberId);
+        Assert.Null((await _stores.Accounts.GetChannelAccountAsync(organizationA, accountOne).ConfigureAwait(true))!.ManagerMemberId);
+        Assert.Null((await _stores.Accounts.GetChannelAccountAsync(organizationA, accountTwo).ConfigureAwait(true))!.ManagerMemberId);
+        Assert.Equal(other, (await _stores.Accounts.GetChannelAccountAsync(organizationA, accountThree).ConfigureAwait(true))!.ManagerMemberId);
+        Assert.Equal(ownerB, (await _stores.Accounts.GetChannelAccountAsync(organizationB, accountB).ConfigureAwait(true))!.ManagerMemberId);
     }
 
     [Fact]
     public async Task EnableMember_AfterDisable_DoesNotRestoreManager()
     {
-        (OrganizationId org, MemberId owner, Guid account) = await this.SeedAsync("mgr-enable").ConfigureAwait(true);
-        MemberId manager = await this.AddMemberAsync(org, "m1@x.vn").ConfigureAwait(true);
-        _ = await _stores!.Accounts.SetChannelAccountManagerAsync(org, account, manager, owner, s_now).ConfigureAwait(true);
+        (OrganizationId organization, MemberId owner, Guid account) = await this.SeedAsync("mgr-enable").ConfigureAwait(true);
+        MemberId manager = await this.AddMemberAsync(organization, "m1@x.vn").ConfigureAwait(true);
+        _ = await _stores!.Accounts.SetChannelAccountManagerAsync(organization, account, manager, owner, s_now).ConfigureAwait(true);
         _ = await _identity!.Administration.DisableMemberAsync(
-            org,
+            organization,
             manager,
             SessionRevokeReason.AccountDisabled,
             s_now,
-            AuditLogEntry.Create(org, owner, AuditAction.MemberDisabled, s_now, targetMemberId: manager)).ConfigureAwait(true);
+            AuditLogEntry.Create(organization, owner, AuditAction.MemberDisabled, s_now, targetMemberId: manager)).ConfigureAwait(true);
 
         MemberMutationOutcome enabled = await _identity.Administration.EnableMemberAsync(
-            org,
+            organization,
             manager,
-            AuditLogEntry.Create(org, owner, AuditAction.MemberEnabled, s_now, targetMemberId: manager)).ConfigureAwait(true);
+            AuditLogEntry.Create(organization, owner, AuditAction.MemberEnabled, s_now, targetMemberId: manager)).ConfigureAwait(true);
 
         Assert.Equal(MemberMutationStatus.Applied, enabled.Status);
-        Assert.Null((await _stores.Accounts.GetChannelAccountAsync(org, account).ConfigureAwait(true))!.ManagerMemberId);
-        _ = Assert.Single(await this.AuditRowsAsync(org).ConfigureAwait(true));
+        Assert.Null((await _stores.Accounts.GetChannelAccountAsync(organization, account).ConfigureAwait(true))!.ManagerMemberId);
+        _ = Assert.Single(await this.AuditRowsAsync(organization).ConfigureAwait(true));
     }
 
-    private async Task<(OrganizationId Org, MemberId Owner, Guid AccountId)> SeedAsync(string slug)
+    private async Task<(OrganizationId Organization, MemberId Owner, Guid AccountId)> SeedAsync(string slug)
     {
-        OrganizationId org = OrganizationId.NewVersion7();
+        OrganizationId organization = OrganizationId.NewVersion7();
         MemberId owner = MemberId.NewVersion7();
         await _identity!.Organizations.UpsertOrganizationAsync(new OrganizationRecord
         {
-            Id = org,
+            Id = organization,
             Slug = slug,
             Name = slug,
             Status = OrganizationStatus.Active,
             CreatedAt = s_now,
         }).ConfigureAwait(false);
 
-        IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(org, s_now);
-        await _identity.Roles.EnsureSystemRolesSeededAsync(org, roles).ConfigureAwait(false);
+        IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(organization, s_now);
+        await _identity.Roles.EnsureSystemRolesSeededAsync(organization, roles).ConfigureAwait(false);
         Guid ownerRole = roles.Single(r => r.Slug == SystemRoleCatalog.OwnerSlug).Id.Value;
-        await this.CreateMemberAsync(org, owner, $"{slug}-owner@x.vn", [new MemberRoleAssignment(new RoleId(ownerRole), null)]).ConfigureAwait(false);
+        await this.CreateMemberAsync(organization, owner, $"{slug}-owner@x.vn", [new MemberRoleAssignment(new RoleId(ownerRole), null)]).ConfigureAwait(false);
 
-        Guid account = await this.AddAccountAsync(org).ConfigureAwait(false);
-        return (org, owner, account);
+        Guid account = await this.AddAccountAsync(organization).ConfigureAwait(false);
+        return (organization, owner, account);
     }
 
-    private async Task<Guid> AddAccountAsync(OrganizationId org)
+    private async Task<Guid> AddAccountAsync(OrganizationId organization)
     {
         Guid id = Guid.CreateVersion7();
         _ = await _stores!.Accounts.UpsertChannelAccountAsync(new ChannelAccountRecord
         {
-            OrganizationId = org,
+            OrganizationId = organization,
             Id = id,
             Kind = ChannelKind.ZaloPersonal,
             DisplayName = "Zalo",
@@ -367,19 +367,19 @@ public sealed class ChannelAccountManagerStoreIntegrationTests : IAsyncLifetime
         return id;
     }
 
-    private async Task<MemberId> AddMemberAsync(OrganizationId org, string email)
+    private async Task<MemberId> AddMemberAsync(OrganizationId organization, string email)
     {
         MemberId id = MemberId.NewVersion7();
-        await this.CreateMemberAsync(org, id, email, []).ConfigureAwait(false);
+        await this.CreateMemberAsync(organization, id, email, []).ConfigureAwait(false);
         return id;
     }
 
-    private Task CreateMemberAsync(OrganizationId org, MemberId id, string email, IReadOnlyList<MemberRoleAssignment> assignments)
+    private Task CreateMemberAsync(OrganizationId organization, MemberId id, string email, IReadOnlyList<MemberRoleAssignment> assignments)
         => _identity!.Credentials.CreateProvisionedMemberAsync(
-            org,
+            organization,
             new MemberRecord
             {
-                OrganizationId = org,
+                OrganizationId = organization,
                 Id = id,
                 DisplayName = "Member",
                 EmailNormalized = email,
@@ -389,9 +389,9 @@ public sealed class ChannelAccountManagerStoreIntegrationTests : IAsyncLifetime
                 CreatedAt = s_now,
             },
             assignments,
-            AuditLogEntry.Create(org, null, AuditAction.MemberProvisioned, s_now, targetMemberId: id));
+            AuditLogEntry.Create(organization, null, AuditAction.MemberProvisioned, s_now, targetMemberId: id));
 
-    private async Task<IReadOnlyList<AuditRow>> AuditRowsAsync(OrganizationId org)
+    private async Task<IReadOnlyList<AuditRow>> AuditRowsAsync(OrganizationId organization)
     {
         List<AuditRow> rows = [];
         NpgsqlConnection conn = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(false);
@@ -400,7 +400,7 @@ public sealed class ChannelAccountManagerStoreIntegrationTests : IAsyncLifetime
             using NpgsqlCommand cmd = new(
                 "SELECT action, target_kind, target_id, target_member_id, actor_member_id, detail_json::text FROM audit_log WHERE organization_id = $1 AND action IN (17, 18) ORDER BY id;",
                 conn);
-            _ = cmd.Parameters.AddWithValue(org.Value);
+            _ = cmd.Parameters.AddWithValue(organization.Value);
             NpgsqlDataReader reader = await cmd.ExecuteReaderAsync().ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {

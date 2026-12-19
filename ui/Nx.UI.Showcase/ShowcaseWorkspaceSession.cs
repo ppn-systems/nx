@@ -44,7 +44,7 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
         _time = time ?? TimeProvider.System;
         DateTimeOffset now = _time.GetUtcNow();
 
-        Guid orgId = Guid.Parse("01930000-0000-7000-8000-000000000001");
+        Guid organizationId = Guid.Parse("01930000-0000-7000-8000-000000000001");
         PinnedServerEndpoint server = new()
         {
             HostKey = "chat.ppnsystems.vn:443",
@@ -54,9 +54,9 @@ public sealed partial class ShowcaseWorkspaceSession : IWorkspaceSession
 
         this.Account = new ServerAccountDescriptor
         {
-            ScopeKey = ServerScopeKey.Compute(server.HostKey, orgId, _meId),
+            ScopeKey = ServerScopeKey.Compute(server.HostKey, organizationId, _meId),
             Server = server,
-            OrganizationId = orgId,
+            OrganizationId = organizationId,
             OrganizationName = "PPN Systems",
             OrganizationSlug = "ppn-systems",
             MemberId = _meId,

@@ -34,7 +34,7 @@ public sealed class ChatReadVisibilityTests
     private readonly InMemoryChatStore _chat;
     private readonly NullPublisher _realtime = new();
     private readonly ChatRoomService _service;
-    private readonly OrganizationId _org = OrganizationId.NewVersion7();
+    private readonly OrganizationId _organization = OrganizationId.NewVersion7();
 
     public ChatReadVisibilityTests()
     {
@@ -47,7 +47,7 @@ public sealed class ChatReadVisibilityTests
     {
         (RoomId room, List<MemberId> members) = await this.SeedRoomAsync(RoomKind.PublicChannel, 2, 0).ConfigureAwait(true);
         MessageRecord message = await this.AppendAsync(room, members[0], "pinned body", expiresAt: _time.GetUtcNow().AddHours(1)).ConfigureAwait(true);
-        _ = await _chat.SetMessagePinnedAsync(_org, room, message.Id, members[0], true, _time.GetUtcNow()).ConfigureAwait(true);
+        _ = await _chat.SetMessagePinnedAsync(_organization, room, message.Id, members[0], true, _time.GetUtcNow()).ConfigureAwait(true);
 
         RoomSummaryRecord before = await this.SummaryAsync(members[1], room).ConfigureAwait(true);
         Assert.Equal(message.Id, before.PinnedMessageId);
@@ -71,9 +71,9 @@ public sealed class ChatReadVisibilityTests
             sent.Add(await this.AppendAsync(room, members[0], $"m{i}", mentionAll: i is 2 or 5, expiresAt: i == 2 ? expired : null).ConfigureAwait(true));
         }
 
-        _ = await _chat.SetMessagePinnedAsync(_org, room, sent[2].Id, members[0], true, _time.GetUtcNow()).ConfigureAwait(true);
+        _ = await _chat.SetMessagePinnedAsync(_organization, room, sent[2].Id, members[0], true, _time.GetUtcNow()).ConfigureAwait(true);
         _time.Advance(TimeSpan.FromMinutes(2));
-        _ = await _chat.ClearRoomHistoryAsync(_org, room, members[1], 3).ConfigureAwait(true);
+        _ = await _chat.ClearRoomHistoryAsync(_organization, room, members[1], 3).ConfigureAwait(true);
 
         RoomSummaryRecord uncleared = await this.SummaryAsync(members[2], room).ConfigureAwait(true);
         Assert.Equal(4, uncleared.UnreadCountCapped);
@@ -102,9 +102,9 @@ public sealed class ChatReadVisibilityTests
         }
 
         _time.Advance(TimeSpan.FromMinutes(2));
-        _ = await _chat.ClearRoomHistoryAsync(_org, room, members[1], 3).ConfigureAwait(true);
+        _ = await _chat.ClearRoomHistoryAsync(_organization, room, members[1], 3).ConfigureAwait(true);
 
-        (long LastReadSeq, int MentionCount)? result = await _chat.MarkRoomReadAsync(_org, room, members[1], 0L).ConfigureAwait(true);
+        (long LastReadSeq, int MentionCount)? result = await _chat.MarkRoomReadAsync(_organization, room, members[1], 0L).ConfigureAwait(true);
 
         _ = Assert.NotNull(result);
         Assert.Equal(1, result.Value.MentionCount);
@@ -114,7 +114,7 @@ public sealed class ChatReadVisibilityTests
     public async Task SyncRoom_ClearedMember_GetsFilteredPageWithExactLimited()
     {
         (RoomId room, List<MemberId> members) = await this.SeedRoomAsync(RoomKind.PublicChannel, 2, 60).ConfigureAwait(true);
-        _ = await _chat.ClearRoomHistoryAsync(_org, room, members[1], 58).ConfigureAwait(true);
+        _ = await _chat.ClearRoomHistoryAsync(_organization, room, members[1], 58).ConfigureAwait(true);
 
         SyncRoomResult cleared = await _service.SyncRoomAsync(this.Context(members[1]), room, 0, 10).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, cleared.Status);
@@ -130,7 +130,7 @@ public sealed class ChatReadVisibilityTests
     public async Task GetRoomHistory_ClearedMember_HasMoreIsExact()
     {
         (RoomId room, List<MemberId> members) = await this.SeedRoomAsync(RoomKind.PublicChannel, 2, 60).ConfigureAwait(true);
-        _ = await _chat.ClearRoomHistoryAsync(_org, room, members[1], 55).ConfigureAwait(true);
+        _ = await _chat.ClearRoomHistoryAsync(_organization, room, members[1], 55).ConfigureAwait(true);
 
         GetRoomHistoryResult three = await _service.GetRoomHistoryAsync(this.Context(members[1]), room, 0, 3).ConfigureAwait(true);
         Assert.True(three.HasMore);
@@ -145,9 +145,9 @@ public sealed class ChatReadVisibilityTests
     public async Task SyncRoom_StoreReturnsHiddenRows_ServiceBackstopStillDropsThem()
     {
         (RoomId room, List<MemberId> members) = await this.SeedRoomAsync(RoomKind.PublicChannel, 2, 5).ConfigureAwait(true);
-        _ = await _chat.ClearRoomHistoryAsync(_org, room, members[1], 2).ConfigureAwait(true);
+        _ = await _chat.ClearRoomHistoryAsync(_organization, room, members[1], 2).ConfigureAwait(true);
         DateTimeOffset now = _time.GetUtcNow();
-        MessageRecord template = (await _chat.SyncRoomDeltaAsync(_org, room, members[0], 0, 50).ConfigureAwait(true)).Messages[0];
+        MessageRecord template = (await _chat.SyncRoomDeltaAsync(_organization, room, members[0], 0, 50).ConfigureAwait(true)).Messages[0];
         MessageRecord expired = template with { Id = MessageId.NewVersion7(), RoomSeq = 4, ModSeq = 4, ExpiresAt = now.AddMinutes(-1) };
         MessageRecord cleared = template with { Id = MessageId.NewVersion7(), RoomSeq = 1, ModSeq = 1 };
         MessageRecord visible = template with { Id = MessageId.NewVersion7(), RoomSeq = 5, ModSeq = 5, ExpiresAt = null };
@@ -185,15 +185,15 @@ public sealed class ChatReadVisibilityTests
     public async Task InMemoryChatStore_SystemClock_StillWorks()
     {
         InMemoryChatStore store = new(TimeProvider.System);
-        OrganizationId org = OrganizationId.NewVersion7();
+        OrganizationId organization = OrganizationId.NewVersion7();
         RoomId room = RoomId.NewVersion7();
         MemberId member = MemberId.NewVersion7();
         DateTimeOffset now = DateTimeOffset.UtcNow;
         store.SeedRoom(
-            new RoomRecord { OrganizationId = org, Id = room, Kind = RoomKind.PublicChannel, CreatedBy = member, CreatedAt = now },
-            new RoomMemberRecord { OrganizationId = org, RoomId = room, MemberId = member, JoinedAt = now });
+            new RoomRecord { OrganizationId = organization, Id = room, Kind = RoomKind.PublicChannel, CreatedBy = member, CreatedAt = now },
+            new RoomMemberRecord { OrganizationId = organization, RoomId = room, MemberId = member, JoinedAt = now });
 
-        IReadOnlyList<RoomSummaryRecord> rooms = await store.SyncRoomsAsync(org, member).ConfigureAwait(true);
+        IReadOnlyList<RoomSummaryRecord> rooms = await store.SyncRoomsAsync(organization, member).ConfigureAwait(true);
 
         _ = Assert.Single(rooms);
     }
@@ -211,7 +211,7 @@ public sealed class ChatReadVisibilityTests
             this.SeedMember(id, $"Member {i}");
             records.Add(new RoomMemberRecord
             {
-                OrganizationId = _org,
+                OrganizationId = _organization,
                 RoomId = room,
                 MemberId = id,
                 Role = i == 0 ? RoomMemberRole.Owner : RoomMemberRole.Member,
@@ -222,7 +222,7 @@ public sealed class ChatReadVisibilityTests
         _chat.SeedRoom(
             new RoomRecord
             {
-                OrganizationId = _org,
+                OrganizationId = _organization,
                 Id = room,
                 Kind = kind,
                 Name = "room",
@@ -249,7 +249,7 @@ public sealed class ChatReadVisibilityTests
         DateTimeOffset? expiresAt = null)
     {
         ChatStoreAppendResult result = await _chat.AppendMessageAsync(
-            _org,
+            _organization,
             new ChatStoreAppendRequest
             {
                 RoomId = room,
@@ -269,7 +269,7 @@ public sealed class ChatReadVisibilityTests
 
     private async Task<RoomSummaryRecord> SummaryAsync(MemberId member, RoomId room)
     {
-        IReadOnlyList<RoomSummaryRecord> rooms = await _chat.SyncRoomsAsync(_org, member).ConfigureAwait(true);
+        IReadOnlyList<RoomSummaryRecord> rooms = await _chat.SyncRoomsAsync(_organization, member).ConfigureAwait(true);
         return rooms.Single(r => r.RoomId == room);
     }
 
@@ -278,20 +278,20 @@ public sealed class ChatReadVisibilityTests
         DateTimeOffset now = _time.GetUtcNow();
         _identity.UpsertOrganizationAsync(new OrganizationRecord
         {
-            Id = _org,
-            Slug = $"slug-{_org.Value:N}",
-            Name = "Test Org",
+            Id = _organization,
+            Slug = $"slug-{_organization.Value:N}",
+            Name = "Test Organization",
             Status = OrganizationStatus.Active,
             CreatedAt = now,
         }).GetAwaiter().GetResult();
-        _identity.EnsureSystemRolesSeededAsync(_org, SystemRoleCatalog.CreateSystemRoles(_org, now)).GetAwaiter().GetResult();
-        IReadOnlyList<OrganizationRoleDefinition> roles = _identity.ListOrganizationRolesAsync(_org).GetAwaiter().GetResult();
+        _identity.EnsureSystemRolesSeededAsync(_organization, SystemRoleCatalog.CreateSystemRoles(_organization, now)).GetAwaiter().GetResult();
+        IReadOnlyList<OrganizationRoleDefinition> roles = _identity.ListOrganizationRolesAsync(_organization).GetAwaiter().GetResult();
         RoleId roleId = roles.First(r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal)).Id;
         _identity.CreateProvisionedMemberAsync(
-            _org,
+            _organization,
             new MemberRecord
             {
-                OrganizationId = _org,
+                OrganizationId = _organization,
                 Id = memberId,
                 DisplayName = displayName,
                 EmailNormalized = $"{memberId.Value:N}@nx.vn",
@@ -303,7 +303,7 @@ public sealed class ChatReadVisibilityTests
             [new MemberRoleAssignment(roleId, null)],
             new AuditLogEntry
             {
-                OrganizationId = _org,
+                OrganizationId = _organization,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = memberId,
                 TargetMemberId = memberId,
@@ -314,10 +314,10 @@ public sealed class ChatReadVisibilityTests
 
     private RequestContext Context(MemberId memberId, string roleSlug = SystemRoleCatalog.MemberSlug)
     {
-        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(_org, _time.GetUtcNow());
+        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(_organization, _time.GetUtcNow());
         OrganizationRoleDefinition[] assigned = [.. systemRoles.Where(r => string.Equals(r.Slug, roleSlug, StringComparison.Ordinal))];
         return new RequestContext(
-            _org,
+            _organization,
             memberId,
             DeviceSessionId.NewVersion7(),
             Guid.NewGuid(),

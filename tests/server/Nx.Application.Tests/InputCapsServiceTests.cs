@@ -44,8 +44,8 @@ public sealed class InputCapsServiceTests
     private readonly ChatRoomService _service;
     private readonly ConversationLabelService _labels;
 
-    private readonly OrganizationId _orgA = OrganizationId.NewVersion7();
-    private readonly OrganizationId _orgB = OrganizationId.NewVersion7();
+    private readonly OrganizationId _organizationA = OrganizationId.NewVersion7();
+    private readonly OrganizationId _organizationB = OrganizationId.NewVersion7();
     private readonly MemberId _alice = MemberId.NewVersion7();
     private readonly MemberId _mallory = MemberId.NewVersion7();
 
@@ -54,8 +54,8 @@ public sealed class InputCapsServiceTests
         _chat = new InMemoryChatStore(_time);
         _service = ChatRoomServiceComposer.Create(_chat, _identity, _realtime, _time);
         _labels = new ConversationLabelService(_chat, _identity, _realtime, _time);
-        this.SeedMember(_orgA, _alice);
-        this.SeedMember(_orgB, _mallory);
+        this.SeedMember(_organizationA, _alice);
+        this.SeedMember(_organizationB, _mallory);
     }
 
     // ---- Email -------------------------------------------------------------------------------------------------
@@ -96,7 +96,7 @@ public sealed class InputCapsServiceTests
         SignInWithPasswordOutcome outcome = await service.SignInWithPasswordAsync(new SignInWithPasswordCommand
         {
             ConnectionKey = 1,
-            OrganizationSlug = "org",
+            OrganizationSlug = "organization",
             Email = new string('a', 255 - 12) + "@example.com",
             Password = "Test-Password-123!",
             DeviceId = Guid.NewGuid(),
@@ -111,9 +111,9 @@ public sealed class InputCapsServiceTests
     [Fact]
     public async Task CreateChannelAsync_InitialMemberIds200_IsAccepted()
     {
-        List<MemberId> ids = this.SeedMembers(_orgA, 200);
+        List<MemberId> ids = this.SeedMembers(_organizationA, 200);
         OpenRoomResult result = await _service
-            .CreateChannelAsync(Ctx(_orgA, _alice), new CreateChannelCommand { Kind = RoomKind.PrivateChannel, Name = "cap-200", InitialMemberIds = ids })
+            .CreateChannelAsync(Ctx(_organizationA, _alice), new CreateChannelCommand { Kind = RoomKind.PrivateChannel, Name = "cap-200", InitialMemberIds = ids })
             .ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, result.Status);
     }
@@ -121,9 +121,9 @@ public sealed class InputCapsServiceTests
     [Fact]
     public async Task CreateChannelAsync_InitialMemberIds201_ReturnsInvalidAndCreatesNoRoom()
     {
-        List<MemberId> ids = this.SeedMembers(_orgA, 201);
+        List<MemberId> ids = this.SeedMembers(_organizationA, 201);
         OpenRoomResult result = await _service
-            .CreateChannelAsync(Ctx(_orgA, _alice), new CreateChannelCommand { Kind = RoomKind.PrivateChannel, Name = "cap-201", InitialMemberIds = ids })
+            .CreateChannelAsync(Ctx(_organizationA, _alice), new CreateChannelCommand { Kind = RoomKind.PrivateChannel, Name = "cap-201", InitialMemberIds = ids })
             .ConfigureAwait(true);
         Assert.Equal(OpStatus.Invalid, result.Status);
         Assert.True(result.RoomId.IsEmpty);
@@ -132,32 +132,32 @@ public sealed class InputCapsServiceTests
     [Fact]
     public async Task AddRoomMembersAsync_MemberIds200_IsAccepted()
     {
-        RoomId room = await this.CreateRoomAsync(_orgA, _alice).ConfigureAwait(true);
-        List<MemberId> ids = this.SeedMembers(_orgA, 200);
-        Assert.Equal(OpStatus.Ok, await _service.AddRoomMembersAsync(Ctx(_orgA, _alice), room, ids).ConfigureAwait(true));
+        RoomId room = await this.CreateRoomAsync(_organizationA, _alice).ConfigureAwait(true);
+        List<MemberId> ids = this.SeedMembers(_organizationA, 200);
+        Assert.Equal(OpStatus.Ok, await _service.AddRoomMembersAsync(Ctx(_organizationA, _alice), room, ids).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task AddRoomMembersAsync_MemberIds201_ReturnsInvalid()
     {
-        RoomId room = await this.CreateRoomAsync(_orgA, _alice).ConfigureAwait(true);
-        List<MemberId> ids = this.SeedMembers(_orgA, 201);
-        Assert.Equal(OpStatus.Invalid, await _service.AddRoomMembersAsync(Ctx(_orgA, _alice), room, ids).ConfigureAwait(true));
+        RoomId room = await this.CreateRoomAsync(_organizationA, _alice).ConfigureAwait(true);
+        List<MemberId> ids = this.SeedMembers(_organizationA, 201);
+        Assert.Equal(OpStatus.Invalid, await _service.AddRoomMembersAsync(Ctx(_organizationA, _alice), room, ids).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task AddRoomMembersAsync_AsOtherOrganization_CapDoesNotDependOnOrLeakTheOtherTenant()
     {
-        RoomId roomA = await this.CreateRoomAsync(_orgA, _alice).ConfigureAwait(true);
-        RoomId roomB = await this.CreateRoomAsync(_orgB, _mallory).ConfigureAwait(true);
-        List<MemberId> over = this.SeedMembers(_orgB, 201);
-        List<MemberId> atLimit = this.SeedMembers(_orgB, 200);
+        RoomId roomA = await this.CreateRoomAsync(_organizationA, _alice).ConfigureAwait(true);
+        RoomId roomB = await this.CreateRoomAsync(_organizationB, _mallory).ConfigureAwait(true);
+        List<MemberId> over = this.SeedMembers(_organizationB, 201);
+        List<MemberId> atLimit = this.SeedMembers(_organizationB, 200);
 
         // Over limit inside B's own room: same Invalid as for A.
-        Assert.Equal(OpStatus.Invalid, await _service.AddRoomMembersAsync(Ctx(_orgB, _mallory), roomB, over).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await _service.AddRoomMembersAsync(Ctx(_organizationB, _mallory), roomB, over).ConfigureAwait(true));
 
         // At-limit call against A's room as B: unchanged denial (room invisible to B), never Ok.
-        Assert.Equal(OpStatus.NotFound, await _service.AddRoomMembersAsync(Ctx(_orgB, _mallory), roomA, atLimit).ConfigureAwait(true));
+        Assert.Equal(OpStatus.NotFound, await _service.AddRoomMembersAsync(Ctx(_organizationB, _mallory), roomA, atLimit).ConfigureAwait(true));
     }
 
     // ---- Search text -------------------------------------------------------------------------------------------
@@ -165,9 +165,9 @@ public sealed class InputCapsServiceTests
     [Fact]
     public async Task SearchRoomMessagesAsync_Query200Chars_IsAccepted()
     {
-        RoomId room = await this.CreateRoomAsync(_orgA, _alice).ConfigureAwait(true);
+        RoomId room = await this.CreateRoomAsync(_organizationA, _alice).ConfigureAwait(true);
         (OpStatus status, _) = await _service
-            .SearchRoomMessagesAsync(Ctx(_orgA, _alice), room, new string('a', 200), null, null, null, 20)
+            .SearchRoomMessagesAsync(Ctx(_organizationA, _alice), room, new string('a', 200), null, null, null, 20)
             .ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, status);
     }
@@ -175,10 +175,10 @@ public sealed class InputCapsServiceTests
     [Fact]
     public async Task SearchRoomMessagesAsync_Query200CharsPaddedWithSpaces_IsAccepted()
     {
-        RoomId room = await this.CreateRoomAsync(_orgA, _alice).ConfigureAwait(true);
+        RoomId room = await this.CreateRoomAsync(_organizationA, _alice).ConfigureAwait(true);
         string padded = "  " + new string('a', 200) + new string(' ', 98);
         (OpStatus status, _) = await _service
-            .SearchRoomMessagesAsync(Ctx(_orgA, _alice), room, padded, null, null, null, 20)
+            .SearchRoomMessagesAsync(Ctx(_organizationA, _alice), room, padded, null, null, null, 20)
             .ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, status);
     }
@@ -186,9 +186,9 @@ public sealed class InputCapsServiceTests
     [Fact]
     public async Task SearchRoomMessagesAsync_Query201Chars_ReturnsInvalidAndNoRows()
     {
-        RoomId room = await this.CreateRoomAsync(_orgA, _alice).ConfigureAwait(true);
+        RoomId room = await this.CreateRoomAsync(_organizationA, _alice).ConfigureAwait(true);
         (OpStatus status, IReadOnlyList<MessageRecord> rows) = await _service
-            .SearchRoomMessagesAsync(Ctx(_orgA, _alice), room, new string('a', 201), null, null, null, 20)
+            .SearchRoomMessagesAsync(Ctx(_organizationA, _alice), room, new string('a', 201), null, null, null, 20)
             .ConfigureAwait(true);
         Assert.Equal(OpStatus.Invalid, status);
         Assert.Empty(rows);
@@ -199,17 +199,17 @@ public sealed class InputCapsServiceTests
     [Fact]
     public async Task SetRoomLabelsAsync_32LabelIds_IsAccepted()
     {
-        RoomId room = await this.CreateRoomAsync(_orgA, _alice).ConfigureAwait(true);
+        RoomId room = await this.CreateRoomAsync(_organizationA, _alice).ConfigureAwait(true);
         List<LabelId> ids = await this.CreateLabelsAsync(32).ConfigureAwait(true);
-        Assert.Equal(OpStatus.Ok, await _labels.SetRoomLabelsAsync(Ctx(_orgA, _alice), room, ids).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await _labels.SetRoomLabelsAsync(Ctx(_organizationA, _alice), room, ids).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task SetRoomLabelsAsync_33LabelIds_ReturnsInvalid()
     {
-        RoomId room = await this.CreateRoomAsync(_orgA, _alice).ConfigureAwait(true);
+        RoomId room = await this.CreateRoomAsync(_organizationA, _alice).ConfigureAwait(true);
         List<LabelId> ids = [.. Enumerable.Range(0, 33).Select(static _ => LabelId.NewVersion7())];
-        Assert.Equal(OpStatus.Invalid, await _labels.SetRoomLabelsAsync(Ctx(_orgA, _alice), room, ids).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await _labels.SetRoomLabelsAsync(Ctx(_organizationA, _alice), room, ids).ConfigureAwait(true));
     }
 
     [Fact]
@@ -217,7 +217,7 @@ public sealed class InputCapsServiceTests
     {
         List<RoomId> rooms = [.. Enumerable.Range(0, 1000).Select(static _ => RoomId.NewVersion7())];
         UpsertConversationLabelResult result = await _labels
-            .UpsertLabelAsync(Ctx(_orgA, _alice), new UpsertConversationLabelCommand { Name = "big", RoomIds = rooms })
+            .UpsertLabelAsync(Ctx(_organizationA, _alice), new UpsertConversationLabelCommand { Name = "big", RoomIds = rooms })
             .ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, result.Status);
     }
@@ -227,7 +227,7 @@ public sealed class InputCapsServiceTests
     {
         List<RoomId> rooms = [.. Enumerable.Range(0, 1001).Select(static _ => RoomId.NewVersion7())];
         UpsertConversationLabelResult result = await _labels
-            .UpsertLabelAsync(Ctx(_orgA, _alice), new UpsertConversationLabelCommand { Name = "bigger", RoomIds = rooms })
+            .UpsertLabelAsync(Ctx(_organizationA, _alice), new UpsertConversationLabelCommand { Name = "bigger", RoomIds = rooms })
             .ConfigureAwait(true);
         Assert.Equal(OpStatus.Invalid, result.Status);
         Assert.Null(result.Label);
@@ -242,13 +242,13 @@ public sealed class InputCapsServiceTests
         InMemoryRoutingStore routing = new(store, _time);
         InMemoryIdentityStore identity = new();
         RecordingOmnichannelRealtimeNotifier notifier = new();
-        OrganizationId org = OrganizationId.NewVersion7();
+        OrganizationId organization = OrganizationId.NewVersion7();
         MemberId admin = MemberId.NewVersion7();
         Guid account = Guid.CreateVersion7();
-        await SeedProvisionedAsync(identity, org, admin, _time).ConfigureAwait(true);
+        await SeedProvisionedAsync(identity, organization, admin, _time).ConfigureAwait(true);
         store.SeedAccount(new ChannelAccountRecord
         {
-            OrganizationId = org,
+            OrganizationId = organization,
             Id = account,
             Kind = ChannelKind.ZaloPersonal,
             DisplayName = "Shop",
@@ -259,7 +259,7 @@ public sealed class InputCapsServiceTests
         });
 
         RoutingService service = RoutingServiceComposer.Create(store, routing, identity, notifier, Substitute.For<IAgentPresence>(), _time);
-        RequestContext ctx = OmniCtx(org, admin, Permissions.OmnichannelChannelAccountManage, Permissions.OmnichannelConversationRead);
+        RequestContext ctx = OmniCtx(organization, admin, Permissions.OmnichannelChannelAccountManage, Permissions.OmnichannelConversationRead);
 
         SetRoutingSettingsCommand Command(int days) => new(
             new RoutingSettings
@@ -278,10 +278,10 @@ public sealed class InputCapsServiceTests
 
     // ---- Helpers -----------------------------------------------------------------------------------------------
 
-    private async Task<RoomId> CreateRoomAsync(OrganizationId org, MemberId owner)
+    private async Task<RoomId> CreateRoomAsync(OrganizationId organization, MemberId owner)
     {
         OpenRoomResult room = await _service
-            .CreateChannelAsync(Ctx(org, owner), new CreateChannelCommand { Kind = RoomKind.PrivateChannel, Name = $"room-{Guid.NewGuid():N}"[..20] })
+            .CreateChannelAsync(Ctx(organization, owner), new CreateChannelCommand { Kind = RoomKind.PrivateChannel, Name = $"room-{Guid.NewGuid():N}"[..20] })
             .ConfigureAwait(false);
         Assert.Equal(OpStatus.Ok, room.Status);
         return room.RoomId;
@@ -293,7 +293,7 @@ public sealed class InputCapsServiceTests
         for (int i = 0; i < count; i++)
         {
             UpsertConversationLabelResult r = await _labels
-                .UpsertLabelAsync(Ctx(_orgA, _alice), new UpsertConversationLabelCommand { Name = $"l{i}", RoomIds = [] })
+                .UpsertLabelAsync(Ctx(_organizationA, _alice), new UpsertConversationLabelCommand { Name = $"l{i}", RoomIds = [] })
                 .ConfigureAwait(false);
             Assert.Equal(OpStatus.Ok, r.Status);
             ids.Add(r.Label!.Id);
@@ -302,34 +302,34 @@ public sealed class InputCapsServiceTests
         return ids;
     }
 
-    private List<MemberId> SeedMembers(OrganizationId org, int count)
+    private List<MemberId> SeedMembers(OrganizationId organization, int count)
     {
         List<MemberId> ids = new(count);
         for (int i = 0; i < count; i++)
         {
             MemberId id = MemberId.NewVersion7();
-            this.SeedMember(org, id);
+            this.SeedMember(organization, id);
             ids.Add(id);
         }
 
         return ids;
     }
 
-    private void SeedMember(OrganizationId org, MemberId member)
+    private void SeedMember(OrganizationId organization, MemberId member)
     {
         _identity.UpsertOrganizationAsync(new OrganizationRecord
         {
-            Id = org,
-            Slug = $"slug-{org.Value:N}",
-            Name = "Test Org",
+            Id = organization,
+            Slug = $"slug-{organization.Value:N}",
+            Name = "Test Organization",
             Status = OrganizationStatus.Active,
             CreatedAt = s_now,
         }).GetAwaiter().GetResult();
         _identity.CreateProvisionedMemberAsync(
-            org,
+            organization,
             new MemberRecord
             {
-                OrganizationId = org,
+                OrganizationId = organization,
                 Id = member,
                 DisplayName = "Member",
                 EmailNormalized = $"{member.Value:N}@nx.vn",
@@ -341,7 +341,7 @@ public sealed class InputCapsServiceTests
             [],
             new AuditLogEntry
             {
-                OrganizationId = org,
+                OrganizationId = organization,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = member,
                 TargetMemberId = member,
@@ -350,12 +350,12 @@ public sealed class InputCapsServiceTests
             }).GetAwaiter().GetResult();
     }
 
-    private static RequestContext Ctx(OrganizationId org, MemberId member)
+    private static RequestContext Ctx(OrganizationId organization, MemberId member)
     {
-        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(org, s_now);
+        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(organization, s_now);
         OrganizationRoleDefinition[] assigned = [.. systemRoles.Where(static r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal))];
         return new RequestContext(
-            org,
+            organization,
             member,
             DeviceSessionId.NewVersion7(),
             Guid.NewGuid(),
@@ -367,17 +367,17 @@ public sealed class InputCapsServiceTests
             CancellationToken.None);
     }
 
-    private static RequestContext OmniCtx(OrganizationId org, MemberId member, params string[] permissions)
+    private static RequestContext OmniCtx(OrganizationId organization, MemberId member, params string[] permissions)
         => new()
         {
-            OrganizationId = org,
+            OrganizationId = organization,
             MemberId = member,
             ConnectionKey = 1,
             Permissions = EffectivePermissionSet.FromDefinitions(
             [
                 new OrganizationRoleDefinition
                 {
-                    OrganizationId = org,
+                    OrganizationId = organization,
                     Id = RoleId.NewVersion7(),
                     Slug = "test",
                     DisplayName = "Test",
@@ -391,12 +391,12 @@ public sealed class InputCapsServiceTests
             ]),
         };
 
-    private static Task SeedProvisionedAsync(InMemoryIdentityStore identity, OrganizationId org, MemberId member, TimeProvider time)
+    private static Task SeedProvisionedAsync(InMemoryIdentityStore identity, OrganizationId organization, MemberId member, TimeProvider time)
         => identity.CreateProvisionedMemberAsync(
-            org,
+            organization,
             new MemberRecord
             {
-                OrganizationId = org,
+                OrganizationId = organization,
                 Id = member,
                 DisplayName = "Member",
                 EmailNormalized = $"{member.Value:N}@example.test",
@@ -408,7 +408,7 @@ public sealed class InputCapsServiceTests
             [],
             new AuditLogEntry
             {
-                OrganizationId = org,
+                OrganizationId = organization,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = member,
                 TargetMemberId = member,

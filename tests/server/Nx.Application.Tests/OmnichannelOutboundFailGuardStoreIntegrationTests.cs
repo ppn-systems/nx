@@ -70,20 +70,20 @@ public sealed class OmnichannelOutboundFailGuardStoreIntegrationTests : IAsyncLi
     {
         Seeded s = await this.SeedConversationAsync("sent").ConfigureAwait(true);
         (AppendOutboundResult reply, OutboundJobRecord job) = await this.ReplyAndClaimAsync(s).ConfigureAwait(true);
-        await _stores!.OutboundJobs.CompleteOutboundJobAsync(s.Org, job.Id, "prov-1", "cli-1").ConfigureAwait(true);
+        await _stores!.OutboundJobs.CompleteOutboundJobAsync(s.Organization, job.Id, "prov-1", "cli-1").ConfigureAwait(true);
         DateTime dueBefore = await this.ScalarAsync<DateTime>($"SELECT due_at FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true);
         DateTime updatedBefore = await this.ScalarAsync<DateTime>($"SELECT updated_at FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true);
 
         DateTimeOffset? retryAt = withRetry ? DateTimeOffset.UtcNow.AddSeconds(30) : null;
-        await _stores.OutboundJobs.FailOutboundJobAsync(s.Org, job.Id, "zalo_api_error", retryAt).ConfigureAwait(true);
+        await _stores.OutboundJobs.FailOutboundJobAsync(s.Organization, job.Id, "zalo_api_error", retryAt).ConfigureAwait(true);
 
         Assert.Equal(3, await this.ScalarAsync<short>($"SELECT state FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true));
         Assert.Equal(string.Empty, await this.ScalarAsync<string>($"SELECT last_error FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true));
         Assert.Equal("prov-1", await this.ScalarAsync<string>($"SELECT provider_message_id FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true));
         Assert.Equal(dueBefore, await this.ScalarAsync<DateTime>($"SELECT due_at FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true));
         Assert.Equal(updatedBefore, await this.ScalarAsync<DateTime>($"SELECT updated_at FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true));
-        Assert.Equal(DeliveryState.Sent, (await _stores.Messages.GetMessageAsync(s.Org, reply.MessageId).ConfigureAwait(true))!.DeliveryState);
-        Assert.Empty(await _stores.OutboundJobs.ClaimOutboundJobsAsync(s.Org, s.AccountId, 10).ConfigureAwait(true));
+        Assert.Equal(DeliveryState.Sent, (await _stores.Messages.GetMessageAsync(s.Organization, reply.MessageId).ConfigureAwait(true))!.DeliveryState);
+        Assert.Empty(await _stores.OutboundJobs.ClaimOutboundJobsAsync(s.Organization, s.AccountId, 10).ConfigureAwait(true));
     }
 
     [Fact]
@@ -91,16 +91,16 @@ public sealed class OmnichannelOutboundFailGuardStoreIntegrationTests : IAsyncLi
     {
         Seeded s = await this.SeedConversationAsync("swept").ConfigureAwait(true);
         (AppendOutboundResult reply, OutboundJobRecord job) = await this.ReplyAndClaimAsync(s).ConfigureAwait(true);
-        Assert.True(await _stores!.OutboundJobs.MarkOutboundSendStartedAsync(s.Org, job.Id).ConfigureAwait(true));
-        _ = await _stores.OutboundJobs.ReclaimStaleOutboundJobsAsync(s.Org, s.AccountId, s_zero, s_zero, 4).ConfigureAwait(true);
+        Assert.True(await _stores!.OutboundJobs.MarkOutboundSendStartedAsync(s.Organization, job.Id).ConfigureAwait(true));
+        _ = await _stores.OutboundJobs.ReclaimStaleOutboundJobsAsync(s.Organization, s.AccountId, s_zero, s_zero, 4).ConfigureAwait(true);
         Assert.Equal(4, await this.ScalarAsync<short>($"SELECT state FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true));
 
-        await _stores.OutboundJobs.FailOutboundJobAsync(s.Org, job.Id, "zalo_api_error", DateTimeOffset.UtcNow.AddSeconds(30)).ConfigureAwait(true);
+        await _stores.OutboundJobs.FailOutboundJobAsync(s.Organization, job.Id, "zalo_api_error", DateTimeOffset.UtcNow.AddSeconds(30)).ConfigureAwait(true);
 
         Assert.Equal(4, await this.ScalarAsync<short>($"SELECT state FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true));
         Assert.Equal("send_outcome_unknown", await this.ScalarAsync<string>($"SELECT last_error FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true));
-        Assert.Empty(await _stores.OutboundJobs.ClaimOutboundJobsAsync(s.Org, s.AccountId, 10).ConfigureAwait(true));
-        Assert.Equal(DeliveryState.Failed, (await _stores.Messages.GetMessageAsync(s.Org, reply.MessageId).ConfigureAwait(true))!.DeliveryState);
+        Assert.Empty(await _stores.OutboundJobs.ClaimOutboundJobsAsync(s.Organization, s.AccountId, 10).ConfigureAwait(true));
+        Assert.Equal(DeliveryState.Failed, (await _stores.Messages.GetMessageAsync(s.Organization, reply.MessageId).ConfigureAwait(true))!.DeliveryState);
     }
 
     [Fact]
@@ -108,14 +108,14 @@ public sealed class OmnichannelOutboundFailGuardStoreIntegrationTests : IAsyncLi
     {
         Seeded s = await this.SeedConversationAsync("requeued").ConfigureAwait(true);
         (_, OutboundJobRecord job) = await this.ReplyAndClaimAsync(s).ConfigureAwait(true);
-        _ = await _stores!.OutboundJobs.ReclaimStaleOutboundJobsAsync(s.Org, s.AccountId, s_zero, s_zero, 4).ConfigureAwait(true);
+        _ = await _stores!.OutboundJobs.ReclaimStaleOutboundJobsAsync(s.Organization, s.AccountId, s_zero, s_zero, 4).ConfigureAwait(true);
         Assert.Equal(1, await this.ScalarAsync<short>($"SELECT state FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true));
 
-        await _stores.OutboundJobs.FailOutboundJobAsync(s.Org, job.Id, "zalo_api_error", null).ConfigureAwait(true);
+        await _stores.OutboundJobs.FailOutboundJobAsync(s.Organization, job.Id, "zalo_api_error", null).ConfigureAwait(true);
 
         Assert.Equal(1, await this.ScalarAsync<short>($"SELECT state FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true));
         Assert.Equal("lease_expired", await this.ScalarAsync<string>($"SELECT last_error FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true));
-        OutboundJobRecord again = Assert.Single(await _stores.OutboundJobs.ClaimOutboundJobsAsync(s.Org, s.AccountId, 10).ConfigureAwait(true));
+        OutboundJobRecord again = Assert.Single(await _stores.OutboundJobs.ClaimOutboundJobsAsync(s.Organization, s.AccountId, 10).ConfigureAwait(true));
         Assert.Equal(job.Id, again.Id);
         Assert.Equal(2, again.Attempts);
     }
@@ -126,11 +126,11 @@ public sealed class OmnichannelOutboundFailGuardStoreIntegrationTests : IAsyncLi
         Seeded s = await this.SeedConversationAsync("permanent").ConfigureAwait(true);
         (AppendOutboundResult reply, OutboundJobRecord job) = await this.ReplyAndClaimAsync(s).ConfigureAwait(true);
 
-        await _stores!.OutboundJobs.FailOutboundJobAsync(s.Org, job.Id, "zalo_api_error", null).ConfigureAwait(true);
+        await _stores!.OutboundJobs.FailOutboundJobAsync(s.Organization, job.Id, "zalo_api_error", null).ConfigureAwait(true);
 
         Assert.Equal(4, await this.ScalarAsync<short>($"SELECT state FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true));
         Assert.Equal("zalo_api_error", await this.ScalarAsync<string>($"SELECT last_error FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true));
-        Assert.Equal(DeliveryState.Failed, (await _stores.Messages.GetMessageAsync(s.Org, reply.MessageId).ConfigureAwait(true))!.DeliveryState);
+        Assert.Equal(DeliveryState.Failed, (await _stores.Messages.GetMessageAsync(s.Organization, reply.MessageId).ConfigureAwait(true))!.DeliveryState);
     }
 
     [Fact]
@@ -140,7 +140,7 @@ public sealed class OmnichannelOutboundFailGuardStoreIntegrationTests : IAsyncLi
         (_, OutboundJobRecord job) = await this.ReplyAndClaimAsync(s).ConfigureAwait(true);
         DateTimeOffset retryAt = new(DateTimeOffset.UtcNow.AddMinutes(5).UtcDateTime.Ticks / TimeSpan.TicksPerSecond * TimeSpan.TicksPerSecond, TimeSpan.Zero);
 
-        await _stores!.OutboundJobs.FailOutboundJobAsync(s.Org, job.Id, "transport_error", retryAt).ConfigureAwait(true);
+        await _stores!.OutboundJobs.FailOutboundJobAsync(s.Organization, job.Id, "transport_error", retryAt).ConfigureAwait(true);
 
         Assert.Equal(1, await this.ScalarAsync<short>($"SELECT state FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true));
         Assert.Equal(retryAt.UtcDateTime, await this.ScalarAsync<DateTime>($"SELECT due_at FROM omni_outbound_job WHERE id = '{job.Id}';").ConfigureAwait(true));
@@ -154,7 +154,7 @@ public sealed class OmnichannelOutboundFailGuardStoreIntegrationTests : IAsyncLi
         Seeded b = await this.SeedConversationAsync("iso-b").ConfigureAwait(true);
         (_, OutboundJobRecord jobA) = await this.ReplyAndClaimAsync(a).ConfigureAwait(true);
 
-        await _stores!.OutboundJobs.FailOutboundJobAsync(b.Org, jobA.Id, "zalo_api_error", null).ConfigureAwait(true);
+        await _stores!.OutboundJobs.FailOutboundJobAsync(b.Organization, jobA.Id, "zalo_api_error", null).ConfigureAwait(true);
 
         Assert.Equal(2, await this.ScalarAsync<short>($"SELECT state FROM omni_outbound_job WHERE id = '{jobA.Id}';").ConfigureAwait(true));
     }
@@ -175,20 +175,20 @@ public sealed class OmnichannelOutboundFailGuardStoreIntegrationTests : IAsyncLi
     private async Task<(AppendOutboundResult Reply, OutboundJobRecord Job)> ReplyAndClaimAsync(Seeded s)
     {
         AppendOutboundResult reply = (await _stores!.OutboundMessages.AppendOutboundMessageAsync(
-            s.Org, s.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "trả lời", null).ConfigureAwait(false))!.Value;
-        IReadOnlyList<OutboundJobRecord> claimed = await _stores.OutboundJobs.ClaimOutboundJobsAsync(s.Org, s.AccountId, 50).ConfigureAwait(false);
+            s.Organization, s.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "trả lời", null).ConfigureAwait(false))!.Value;
+        IReadOnlyList<OutboundJobRecord> claimed = await _stores.OutboundJobs.ClaimOutboundJobsAsync(s.Organization, s.AccountId, 50).ConfigureAwait(false);
         OutboundJobRecord job = Assert.Single(claimed, j => j.Id == reply.JobId);
         return (reply, job);
     }
 
     private async Task<Seeded> SeedConversationAsync(string slug)
     {
-        OrganizationId org = OrganizationId.NewVersion7();
-        await this.ExecAsync($"INSERT INTO organization (id, slug, name, status) VALUES ('{org.Value}', '{slug}-{org.Value:N}', 'Org {slug}', 1);").ConfigureAwait(false);
+        OrganizationId organization = OrganizationId.NewVersion7();
+        await this.ExecAsync($"INSERT INTO organization (id, slug, name, status) VALUES ('{organization.Value}', '{slug}-{organization.Value:N}', 'Organization {slug}', 1);").ConfigureAwait(false);
         Guid accountId = Guid.CreateVersion7();
         _ = await _stores!.Accounts.UpsertChannelAccountAsync(new ChannelAccountRecord
         {
-            OrganizationId = org,
+            OrganizationId = organization,
             Id = accountId,
             Kind = ChannelKind.ZaloPersonal,
             DisplayName = "Zalo CSKH",
@@ -196,8 +196,8 @@ public sealed class OmnichannelOutboundFailGuardStoreIntegrationTests : IAsyncLi
             State = ChannelAccountState.Active,
             CreatedByMemberId = MemberId.NewVersion7(),
         }).ConfigureAwait(false);
-        ApplyInboundResult inbound = await _stores.InboundMessages.ApplyInboundMessageAsync(org, Inbound(accountId, "prov-in-1", "cli-in-1", "xin chào")).ConfigureAwait(false);
-        return new Seeded(org, accountId, inbound.ConversationId, inbound.MessageId);
+        ApplyInboundResult inbound = await _stores.InboundMessages.ApplyInboundMessageAsync(organization, Inbound(accountId, "prov-in-1", "cli-in-1", "xin chào")).ConfigureAwait(false);
+        return new Seeded(organization, accountId, inbound.ConversationId, inbound.MessageId);
     }
 
     private async Task ExecAsync(string sql)
@@ -220,5 +220,5 @@ public sealed class OmnichannelOutboundFailGuardStoreIntegrationTests : IAsyncLi
         }
     }
 
-    private sealed record Seeded(OrganizationId Org, Guid AccountId, Guid ConversationId, Guid InboundMessageId);
+    private sealed record Seeded(OrganizationId Organization, Guid AccountId, Guid ConversationId, Guid InboundMessageId);
 }

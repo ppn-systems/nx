@@ -20,15 +20,15 @@ namespace Nx.Server.TestDoubles;
 public sealed class InMemoryQuickReplyStore : IQuickReplyStore
 {
     private readonly System.Threading.Lock _gate = new();
-    private readonly Dictionary<(OrganizationId OrgId, Guid Id), QuickReplyRecord> _replies = [];
-    private readonly Dictionary<(OrganizationId OrgId, Guid Id), QuickReplyTopicRecord> _topics = [];
+    private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), QuickReplyRecord> _replies = [];
+    private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), QuickReplyTopicRecord> _topics = [];
 
     public Task<IReadOnlyList<QuickReplyTopicRecord>> ListTopicsAsync(OrganizationId organizationId, CancellationToken ct = default)
     {
         lock (_gate)
         {
             IReadOnlyList<QuickReplyTopicRecord> result = [.. _topics
-                .Where(p => p.Key.OrgId == organizationId)
+                .Where(p => p.Key.OrganizationId == organizationId)
                 .Select(static p => p.Value)
                 .OrderBy(static t => t.SortOrder)
                 .ThenBy(static t => t.Name, StringComparer.Ordinal)];
@@ -41,7 +41,7 @@ public sealed class InMemoryQuickReplyStore : IQuickReplyStore
         lock (_gate)
         {
             IReadOnlyList<QuickReplyRecord> result = [.. _replies
-                .Where(p => p.Key.OrgId == organizationId)
+                .Where(p => p.Key.OrganizationId == organizationId)
                 .Select(static p => p.Value)
                 .Where(r => r.Scope == QuickReplyScope.Organization || r.OwnerMemberId == caller.Value)
                 .OrderBy(static r => r.Scope)
@@ -79,7 +79,7 @@ public sealed class InMemoryQuickReplyStore : IQuickReplyStore
             }
 
             IEnumerable<QuickReplyRecord> sameScope = _replies
-                .Where(p => p.Key.OrgId == organizationId)
+                .Where(p => p.Key.OrganizationId == organizationId)
                 .Select(static p => p.Value)
                 .Where(r => r.Scope == quickReply.Scope && (!personal || r.OwnerMemberId == quickReply.OwnerMemberId));
             if (sameScope.Any(r => r.Id != quickReply.Id && r.Shortcut == quickReply.Shortcut))
@@ -137,7 +137,7 @@ public sealed class InMemoryQuickReplyStore : IQuickReplyStore
     {
         lock (_gate)
         {
-            foreach (KeyValuePair<(OrganizationId OrgId, Guid Id), QuickReplyRecord> pair in _replies.Where(p => p.Key.OrgId == organizationId && p.Value.TopicId == topicId).ToList())
+            foreach (KeyValuePair<(OrganizationId OrganizationId, Guid Id), QuickReplyRecord> pair in _replies.Where(p => p.Key.OrganizationId == organizationId && p.Value.TopicId == topicId).ToList())
             {
                 _replies[pair.Key] = pair.Value with { TopicId = null };
             }

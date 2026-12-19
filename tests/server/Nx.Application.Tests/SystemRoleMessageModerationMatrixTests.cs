@@ -22,8 +22,8 @@ public sealed class SystemRoleMessageModerationMatrixTests
     [Fact]
     public void SystemRoles_ChatMessageDeleteAny_IsHeldOnlyByOwnerAndAdministrator()
     {
-        OrganizationId org = OrganizationId.NewVersion7();
-        IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(org, s_now);
+        OrganizationId organization = OrganizationId.NewVersion7();
+        IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(organization, s_now);
 
         HashSet<string> holders = [];
         foreach (OrganizationRoleDefinition role in roles)
@@ -52,8 +52,8 @@ public sealed class SystemRoleMessageModerationMatrixTests
     [Fact]
     public void RoomAuthorizer_CanRemoveOthersMessages_RoomModeratorWithCustomRoleHoldingDeleteAny_IsTrue()
     {
-        OrganizationId org = OrganizationId.NewVersion7();
-        OrganizationRoleDefinition memberRole = SystemRoleCatalog.CreateSystemRoles(org, s_now).Single(static r => r.Slug == SystemRoleCatalog.MemberSlug);
+        OrganizationId organization = OrganizationId.NewVersion7();
+        OrganizationRoleDefinition memberRole = SystemRoleCatalog.CreateSystemRoles(organization, s_now).Single(static r => r.Slug == SystemRoleCatalog.MemberSlug);
         OrganizationRoleDefinition custom = memberRole with
         {
             Id = RoleId.NewVersion7(),
@@ -84,14 +84,14 @@ public sealed class SystemRoleMessageModerationMatrixTests
         SendPathHarness db = await SendPathHarness.StartAsync().ConfigureAwait(true);
         await using (db.ConfigureAwait(true))
         {
-            (OrganizationId org, _) = await db.SeedOrganizationAsync("ensure", 1).ConfigureAwait(true);
-            IReadOnlyList<OrganizationRoleDefinition> seeded = SystemRoleCatalog.CreateSystemRoles(org, db.Now);
+            (OrganizationId organization, _) = await db.SeedOrganizationAsync("ensure", 1).ConfigureAwait(true);
+            IReadOnlyList<OrganizationRoleDefinition> seeded = SystemRoleCatalog.CreateSystemRoles(organization, db.Now);
             OrganizationRoleDefinition member = seeded.Single(static r => r.Slug == SystemRoleCatalog.MemberSlug);
             OrganizationRoleDefinition edited = member with { Permissions = [.. member.Permissions, Permissions.ChatMessageDeleteAny] };
 
-            await db.Identity.Roles.EnsureSystemRolesSeededAsync(org, [edited]).ConfigureAwait(true);
+            await db.Identity.Roles.EnsureSystemRolesSeededAsync(organization, [edited]).ConfigureAwait(true);
 
-            IReadOnlyList<OrganizationRoleDefinition> stored = await db.Identity.Roles.ListOrganizationRolesAsync(org).ConfigureAwait(true);
+            IReadOnlyList<OrganizationRoleDefinition> stored = await db.Identity.Roles.ListOrganizationRolesAsync(organization).ConfigureAwait(true);
             OrganizationRoleDefinition storedMember = stored.Single(static r => r.Slug == SystemRoleCatalog.MemberSlug);
             Assert.DoesNotContain(Permissions.ChatMessageDeleteAny, storedMember.Permissions);
             Assert.Equal(member.Permissions.OrderBy(static p => p, StringComparer.Ordinal), storedMember.Permissions.OrderBy(static p => p, StringComparer.Ordinal));

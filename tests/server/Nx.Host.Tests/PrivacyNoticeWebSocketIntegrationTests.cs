@@ -40,8 +40,8 @@ public sealed class PrivacyNoticeWebSocketIntegrationTests : IAsyncLifetime
     private Uri _wsUri = new("ws://127.0.0.1:57311/ws/");
     private string _serverPublicKeyHex = string.Empty;
 
-    private OrganizationId _orgA;
-    private OrganizationId _orgB;
+    private OrganizationId _organizationA;
+    private OrganizationId _organizationB;
     private MemberId _memberA;
     private MemberId _adminA;
     private MemberId _adminB;
@@ -55,15 +55,15 @@ public sealed class PrivacyNoticeWebSocketIntegrationTests : IAsyncLifetime
         _wsUri = new Uri($"ws://127.0.0.1:{port}/ws/");
         DateTimeOffset now = _time.GetUtcNow();
 
-        _orgA = await this.SeedOrganizationAsync("pn-org-a", now).ConfigureAwait(false);
-        _orgB = await this.SeedOrganizationAsync("pn-org-b", now).ConfigureAwait(false);
+        _organizationA = await this.SeedOrganizationAsync("pn-organization-a", now).ConfigureAwait(false);
+        _organizationB = await this.SeedOrganizationAsync("pn-organization-b", now).ConfigureAwait(false);
         _memberA = MemberId.NewVersion7();
         _adminA = MemberId.NewVersion7();
         _adminB = MemberId.NewVersion7();
-        await this.SeedMemberAsync(_orgA, _memberA, "member@pn.vn", OrganizationRole.Member, mustChangePassword: false, now).ConfigureAwait(false);
-        await this.SeedMemberAsync(_orgA, _adminA, "admin@pn.vn", OrganizationRole.Admin, mustChangePassword: false, now).ConfigureAwait(false);
-        await this.SeedMemberAsync(_orgB, _adminB, "adminb@pn.vn", OrganizationRole.Admin, mustChangePassword: false, now).ConfigureAwait(false);
-        await this.SeedMemberAsync(_orgA, MemberId.NewVersion7(), "temp@pn.vn", OrganizationRole.Member, mustChangePassword: true, now).ConfigureAwait(false);
+        await this.SeedMemberAsync(_organizationA, _memberA, "member@pn.vn", OrganizationRole.Member, mustChangePassword: false, now).ConfigureAwait(false);
+        await this.SeedMemberAsync(_organizationA, _adminA, "admin@pn.vn", OrganizationRole.Admin, mustChangePassword: false, now).ConfigureAwait(false);
+        await this.SeedMemberAsync(_organizationB, _adminB, "adminb@pn.vn", OrganizationRole.Admin, mustChangePassword: false, now).ConfigureAwait(false);
+        await this.SeedMemberAsync(_organizationA, MemberId.NewVersion7(), "temp@pn.vn", OrganizationRole.Member, mustChangePassword: true, now).ConfigureAwait(false);
 
         ConnectionAuthThrottle authThrottle = new();
         HostOptions options = new()
@@ -153,7 +153,7 @@ public sealed class PrivacyNoticeWebSocketIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task GetStatus_AfterSignIn_ReturnsCurrentVersionOneAndAcknowledgedZero()
     {
-        SocketSession session = await this.SignInAsync("pn-org-a", "member@pn.vn").ConfigureAwait(true);
+        SocketSession session = await this.SignInAsync("pn-organization-a", "member@pn.vn").ConfigureAwait(true);
         await using (session.ConfigureAwait(true))
         {
 
@@ -170,7 +170,7 @@ public sealed class PrivacyNoticeWebSocketIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task Acknowledge_Current_ThenGetStatus_ReturnsAcknowledgedVersionOneAndTimestamp()
     {
-        SocketSession session = await this.SignInAsync("pn-org-a", "member@pn.vn").ConfigureAwait(true);
+        SocketSession session = await this.SignInAsync("pn-organization-a", "member@pn.vn").ConfigureAwait(true);
         await using (session.ConfigureAwait(true))
         {
 
@@ -188,7 +188,7 @@ public sealed class PrivacyNoticeWebSocketIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task Acknowledge_Version99_ReturnsInvalid()
     {
-        SocketSession session = await this.SignInAsync("pn-org-a", "member@pn.vn").ConfigureAwait(true);
+        SocketSession session = await this.SignInAsync("pn-organization-a", "member@pn.vn").ConfigureAwait(true);
         await using (session.ConfigureAwait(true))
         {
 
@@ -203,7 +203,7 @@ public sealed class PrivacyNoticeWebSocketIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task GetStatus_MemberWithMustChangePassword_StillReturnsOk()
     {
-        SocketSession session = await this.SignInAsync("pn-org-a", "temp@pn.vn", expectMustChangePassword: true).ConfigureAwait(true);
+        SocketSession session = await this.SignInAsync("pn-organization-a", "temp@pn.vn", expectMustChangePassword: true).ConfigureAwait(true);
         await using (session.ConfigureAwait(true))
         {
 
@@ -215,11 +215,11 @@ public sealed class PrivacyNoticeWebSocketIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ListAuditLog_AsOrgAdmin_AfterFailedSignIn_ShowsFailedRowWithoutPii()
+    public async Task ListAuditLog_AsOrganizationAdmin_AfterFailedSignIn_ShowsFailedRowWithoutPii()
     {
-        await this.FailSignInAsync("pn-org-a", "member@pn.vn").ConfigureAwait(true);
+        await this.FailSignInAsync("pn-organization-a", "member@pn.vn").ConfigureAwait(true);
 
-        SocketSession admin = await this.SignInAsync("pn-org-a", "admin@pn.vn").ConfigureAwait(true);
+        SocketSession admin = await this.SignInAsync("pn-organization-a", "admin@pn.vn").ConfigureAwait(true);
         await using (admin.ConfigureAwait(true))
         {
             (OpStatus status, IReadOnlyList<AuditEntrySnapshot> entries, _) = await admin
@@ -233,7 +233,7 @@ public sealed class PrivacyNoticeWebSocketIntegrationTests : IAsyncLifetime
             Assert.Equal("{\"failure\":3}", row.Detail);
             string serialized = $"{row.Detail}|{row.ActorDisplayName}|{row.TargetDisplayName}";
             Assert.DoesNotContain("member@pn.vn", serialized, StringComparison.OrdinalIgnoreCase);
-            Assert.DoesNotContain("pn-org-a", serialized, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("pn-organization-a", serialized, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain(Password, serialized, StringComparison.Ordinal);
         }
     }
@@ -241,7 +241,7 @@ public sealed class PrivacyNoticeWebSocketIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task ListAuditLog_AsPlainMember_ReturnsForbidden()
     {
-        SocketSession member = await this.SignInAsync("pn-org-a", "member@pn.vn").ConfigureAwait(true);
+        SocketSession member = await this.SignInAsync("pn-organization-a", "member@pn.vn").ConfigureAwait(true);
         await using (member.ConfigureAwait(true))
         {
 
@@ -252,11 +252,11 @@ public sealed class PrivacyNoticeWebSocketIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ListAuditLog_OrgBAdmin_NeverSeesOrgAFailedRows()
+    public async Task ListAuditLog_OrganizationBAdmin_NeverSeesOrganizationAFailedRows()
     {
-        await this.FailSignInAsync("pn-org-a", "member@pn.vn").ConfigureAwait(true);
+        await this.FailSignInAsync("pn-organization-a", "member@pn.vn").ConfigureAwait(true);
 
-        SocketSession adminB = await this.SignInAsync("pn-org-b", "adminb@pn.vn").ConfigureAwait(true);
+        SocketSession adminB = await this.SignInAsync("pn-organization-b", "adminb@pn.vn").ConfigureAwait(true);
         await using (adminB.ConfigureAwait(true))
         {
             (OpStatus status, IReadOnlyList<AuditEntrySnapshot> entries, _) = await adminB
@@ -343,7 +343,7 @@ public sealed class PrivacyNoticeWebSocketIntegrationTests : IAsyncLifetime
     }
 
     private async Task SeedMemberAsync(
-        OrganizationId org,
+        OrganizationId organization,
         MemberId memberId,
         string email,
         OrganizationRole role,
@@ -358,7 +358,7 @@ public sealed class PrivacyNoticeWebSocketIntegrationTests : IAsyncLifetime
             OrganizationRole.Guest => SystemRoleCatalog.GuestSlug,
             _ => SystemRoleCatalog.GuestSlug,
         };
-        IReadOnlyList<OrganizationRoleDefinition> roles = await _store.ListOrganizationRolesAsync(org).ConfigureAwait(false);
+        IReadOnlyList<OrganizationRoleDefinition> roles = await _store.ListOrganizationRolesAsync(organization).ConfigureAwait(false);
         RoleId roleId = default;
         for (int i = 0; i < roles.Count; i++)
         {
@@ -370,10 +370,10 @@ public sealed class PrivacyNoticeWebSocketIntegrationTests : IAsyncLifetime
         }
 
         await _store.CreateProvisionedMemberAsync(
-            org,
+            organization,
             new MemberRecord
             {
-                OrganizationId = org,
+                OrganizationId = organization,
                 Id = memberId,
                 DisplayName = email.Split('@')[0],
                 EmailNormalized = email,
@@ -386,7 +386,7 @@ public sealed class PrivacyNoticeWebSocketIntegrationTests : IAsyncLifetime
             [new MemberRoleAssignment(roleId, null)],
             new AuditLogEntry
             {
-                OrganizationId = org,
+                OrganizationId = organization,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = memberId,
                 TargetMemberId = memberId,

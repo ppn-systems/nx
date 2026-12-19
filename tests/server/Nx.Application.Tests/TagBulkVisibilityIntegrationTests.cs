@@ -124,7 +124,7 @@ public sealed class TagBulkVisibilityIntegrationTests : IAsyncLifetime
             {
                 bool expected = subset.All(id => FindRow(t, id) is { } r && VisibilityPolicy.CanSee(r.Mode, false, r.Assignees, member.Value));
 
-                BulkTagOutcome outcome = await _service!.BulkTagAsync(Agent(t.Org, member), subset, [tag], []).ConfigureAwait(true);
+                BulkTagOutcome outcome = await _service!.BulkTagAsync(Agent(t.Organization, member), subset, [tag], []).ConfigureAwait(true);
 
                 if (expected)
                 {
@@ -139,7 +139,7 @@ public sealed class TagBulkVisibilityIntegrationTests : IAsyncLifetime
                     Assert.Equal(0, outcome.Updated);
                 }
 
-                Assert.Empty(await _tags!.GetConversationTagIdsAsync(t.Org, all).ConfigureAwait(true));
+                Assert.Empty(await _tags!.GetConversationTagIdsAsync(t.Organization, all).ConfigureAwait(true));
             }
         }
 
@@ -158,24 +158,24 @@ public sealed class TagBulkVisibilityIntegrationTests : IAsyncLifetime
         Guid[] idsA = [.. a.Rows.Select(static r => r.Id)];
         Guid[] idsB = [.. b.Rows.Select(static r => r.Id)];
         Guid visibleA = a.Rows.First(static r => r.Mode == VisibilityMode.All).Id;
-        long before = await this.FingerprintAsync(a.Org).ConfigureAwait(true);
+        long before = await this.FingerprintAsync(a.Organization).ConfigureAwait(true);
 
-        foreach (RequestContext caller in new[] { Admin(a), Agent(a.Org, a.Members[0]) })
+        foreach (RequestContext caller in new[] { Admin(a), Agent(a.Organization, a.Members[0]) })
         {
             Assert.Equal(OpStatus.NotFound, (await _service!.BulkTagAsync(caller, [visibleA, Guid.CreateVersion7()], [tagA], []).ConfigureAwait(true)).Status);
             Assert.Equal(OpStatus.NotFound, (await _service.BulkTagAsync(caller, [visibleA, idsB[0]], [tagA], []).ConfigureAwait(true)).Status);
         }
 
-        foreach (RequestContext caller in new[] { Admin(b), Agent(b.Org, b.Members[0]) })
+        foreach (RequestContext caller in new[] { Admin(b), Agent(b.Organization, b.Members[0]) })
         {
             BulkTagOutcome outcome = await _service!.BulkTagAsync(caller, idsA, [tagB], []).ConfigureAwait(true);
             Assert.Equal(OpStatus.NotFound, outcome.Status);
             Assert.Equal(0, outcome.Updated);
         }
 
-        Assert.Empty(await _tags!.GetConversationTagIdsAsync(a.Org, idsA).ConfigureAwait(true));
-        Assert.Empty(await _tags.GetConversationTagIdsAsync(b.Org, idsB).ConfigureAwait(true));
-        Assert.Equal(before, await this.FingerprintAsync(a.Org).ConfigureAwait(true));
+        Assert.Empty(await _tags!.GetConversationTagIdsAsync(a.Organization, idsA).ConfigureAwait(true));
+        Assert.Empty(await _tags.GetConversationTagIdsAsync(b.Organization, idsB).ConfigureAwait(true));
+        Assert.Equal(before, await this.FingerprintAsync(a.Organization).ConfigureAwait(true));
     }
 
     [Fact]
@@ -186,7 +186,7 @@ public sealed class TagBulkVisibilityIntegrationTests : IAsyncLifetime
         Assert.Equal(OpStatus.Ok, await _service!.SetArchivedAsync(Admin(t), archived, true).ConfigureAwait(true));
         Guid hidden = t.Rows.First(r => r.Mode == VisibilityMode.AssignedOnly && r.Assignees.Length == 1 && r.Assignees[0] == t.Members[1].Value).Id;
         Guid visible = t.Rows.First(r => r.Mode == VisibilityMode.All).Id;
-        RequestContext agent = Agent(t.Org, t.Members[0]);
+        RequestContext agent = Agent(t.Organization, t.Members[0]);
 
         Assert.Equal(OpStatus.NotFound, (await _service.BulkTagAsync(agent, [hidden], [archived], []).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Invalid, (await _service.BulkTagAsync(agent, [visible], [archived], []).ConfigureAwait(true)).Status);
@@ -199,10 +199,10 @@ public sealed class TagBulkVisibilityIntegrationTests : IAsyncLifetime
         Guid tag = await this.CreateTagAsync(t, "VIP").ConfigureAwait(true);
         Guid hidden = t.Rows.First(r => r.Mode == VisibilityMode.AssignedOnly && r.Assignees.Length == 1 && r.Assignees[0] == t.Members[1].Value).Id;
         Guid visible = t.Rows.First(r => r.Mode == VisibilityMode.All).Id;
-        RequestContext agent = Agent(t.Org, t.Members[0]);
+        RequestContext agent = Agent(t.Organization, t.Members[0]);
 
         Assert.Equal(OpStatus.NotFound, await _service!.SetConversationTagsAsync(agent, hidden, [tag]).ConfigureAwait(true));
-        Assert.Empty(await _tags!.GetConversationTagIdsAsync(t.Org, [hidden]).ConfigureAwait(true));
+        Assert.Empty(await _tags!.GetConversationTagIdsAsync(t.Organization, [hidden]).ConfigureAwait(true));
         Assert.Equal(OpStatus.Ok, await _service.SetConversationTagsAsync(agent, visible, [tag]).ConfigureAwait(true));
         Assert.Equal(OpStatus.Ok, await _service.SetConversationTagsAsync(Admin(t), hidden, [tag]).ConfigureAwait(true));
     }
@@ -210,22 +210,22 @@ public sealed class TagBulkVisibilityIntegrationTests : IAsyncLifetime
     private static Row? FindRow(Tenant t, Guid id) => t.Rows.FirstOrDefault(r => r.Id == id);
 
     private static RequestContext Admin(Tenant t)
-        => Ctx(t.Org, t.Admin, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationHandle, Permissions.OmnichannelConversationAssign);
+        => Ctx(t.Organization, t.Admin, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationHandle, Permissions.OmnichannelConversationAssign);
 
-    private static RequestContext Agent(OrganizationId org, MemberId member)
-        => Ctx(org, member, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationHandle);
+    private static RequestContext Agent(OrganizationId organization, MemberId member)
+        => Ctx(organization, member, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationHandle);
 
-    private static RequestContext Ctx(OrganizationId org, MemberId member, params string[] permissions)
+    private static RequestContext Ctx(OrganizationId organization, MemberId member, params string[] permissions)
         => new()
         {
-            OrganizationId = org,
+            OrganizationId = organization,
             MemberId = member,
             ConnectionKey = 1,
             Permissions = EffectivePermissionSet.FromDefinitions(
             [
                 new OrganizationRoleDefinition
                 {
-                    OrganizationId = org,
+                    OrganizationId = organization,
                     Id = RoleId.NewVersion7(),
                     Slug = "test",
                     DisplayName = "Test",
@@ -249,18 +249,18 @@ public sealed class TagBulkVisibilityIntegrationTests : IAsyncLifetime
     /// <summary>Seeds an organization with an admin, <paramref name="agents"/> agents and, per mode, conversations unassigned / m1 / m2.</summary>
     private async Task<Tenant> SeedTenantAsync(string slug, int agents)
     {
-        OrganizationId org = OrganizationId.NewVersion7();
+        OrganizationId organization = OrganizationId.NewVersion7();
         await this.ExecAsync(
-            $"INSERT INTO organization (id, slug, name, status) VALUES ('{org.Value}', '{slug}-{org.Value:N}', 'Org {slug}', 1);")
+            $"INSERT INTO organization (id, slug, name, status) VALUES ('{organization.Value}', '{slug}-{organization.Value:N}', 'Organization {slug}', 1);")
             .ConfigureAwait(false);
 
         MemberId admin = MemberId.NewVersion7();
-        await this.SeedMemberAsync(org, admin).ConfigureAwait(false);
+        await this.SeedMemberAsync(organization, admin).ConfigureAwait(false);
         List<MemberId> members = [];
         for (int i = 0; i < agents; i++)
         {
             MemberId member = MemberId.NewVersion7();
-            await this.SeedMemberAsync(org, member).ConfigureAwait(false);
+            await this.SeedMemberAsync(organization, member).ConfigureAwait(false);
             members.Add(member);
         }
 
@@ -271,20 +271,20 @@ public sealed class TagBulkVisibilityIntegrationTests : IAsyncLifetime
         {
             ChannelAccountRecord account = await _stores!.Accounts.UpsertChannelAccountAsync(new ChannelAccountRecord
             {
-                OrganizationId = org,
+                OrganizationId = organization,
                 Id = Guid.CreateVersion7(),
                 Kind = ChannelKind.ZaloPersonal,
                 DisplayName = "Zalo " + mode,
                 State = ChannelAccountState.Active,
                 CreatedByMemberId = admin,
             }).ConfigureAwait(false);
-            _ = await _routing!.SaveSettingsAsync(org, new RoutingSettings { ChannelAccountId = account.Id, Visibility = mode }, [], false, admin).ConfigureAwait(false);
+            _ = await _routing!.SaveSettingsAsync(organization, new RoutingSettings { ChannelAccountId = account.Id, Visibility = mode }, [], false, admin).ConfigureAwait(false);
 
             foreach (Guid[] assigned in new Guid[][] { [], [m1.Value], [m2.Value] })
             {
                 int n = ++_seq;
                 ApplyInboundResult result = await _stores.InboundMessages.ApplyInboundMessageAsync(
-                    org,
+                    organization,
                     new InboundMessageInput
                     {
                         ChannelAccountId = account.Id,
@@ -297,22 +297,22 @@ public sealed class TagBulkVisibilityIntegrationTests : IAsyncLifetime
                     }).ConfigureAwait(false);
                 if (assigned.Length > 0)
                 {
-                    Assert.True(await _stores.Conversations.SetConversationAssigneesAsync(org, result.ConversationId, assigned).ConfigureAwait(false));
+                    Assert.True(await _stores.Conversations.SetConversationAssigneesAsync(organization, result.ConversationId, assigned).ConfigureAwait(false));
                 }
 
                 rows.Add(new Row(result.ConversationId, mode, assigned));
             }
         }
 
-        return new Tenant(org, admin, members, rows);
+        return new Tenant(organization, admin, members, rows);
     }
 
-    private Task SeedMemberAsync(OrganizationId org, MemberId member)
+    private Task SeedMemberAsync(OrganizationId organization, MemberId member)
         => _identity.CreateProvisionedMemberAsync(
-            org,
+            organization,
             new MemberRecord
             {
-                OrganizationId = org,
+                OrganizationId = organization,
                 Id = member,
                 DisplayName = "Member",
                 EmailNormalized = $"{member.Value:N}@example.test",
@@ -324,7 +324,7 @@ public sealed class TagBulkVisibilityIntegrationTests : IAsyncLifetime
             [],
             new AuditLogEntry
             {
-                OrganizationId = org,
+                OrganizationId = organization,
                 Id = Guid.CreateVersion7(),
                 ActorMemberId = member,
                 TargetMemberId = member,
@@ -333,12 +333,12 @@ public sealed class TagBulkVisibilityIntegrationTests : IAsyncLifetime
             });
 
     /// <summary>Row-level fingerprint of the organization's conversation, tag and routing-settings rows.</summary>
-    private async Task<long> FingerprintAsync(OrganizationId org)
+    private async Task<long> FingerprintAsync(OrganizationId organization)
         => await this.ScalarAsync<long>(
             $"""
-            SELECT (SELECT count(*) FROM omni_conversation_tag WHERE organization_id = '{org.Value}')
-                 + (SELECT count(*) FROM omni_tag WHERE organization_id = '{org.Value}') * 1000
-                 + (SELECT count(*) FROM omni_routing_settings WHERE organization_id = '{org.Value}') * 1000000
+            SELECT (SELECT count(*) FROM omni_conversation_tag WHERE organization_id = '{organization.Value}')
+                 + (SELECT count(*) FROM omni_tag WHERE organization_id = '{organization.Value}') * 1000
+                 + (SELECT count(*) FROM omni_routing_settings WHERE organization_id = '{organization.Value}') * 1000000
             """).ConfigureAwait(false);
 
     private async Task ExecAsync(string sql)
@@ -364,5 +364,5 @@ public sealed class TagBulkVisibilityIntegrationTests : IAsyncLifetime
 
     private sealed record Row(Guid Id, VisibilityMode Mode, Guid[] Assignees);
 
-    private sealed record Tenant(OrganizationId Org, MemberId Admin, List<MemberId> Members, List<Row> Rows);
+    private sealed record Tenant(OrganizationId Organization, MemberId Admin, List<MemberId> Members, List<Row> Rows);
 }

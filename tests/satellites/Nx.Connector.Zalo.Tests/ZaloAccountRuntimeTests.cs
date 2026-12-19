@@ -23,7 +23,7 @@ public sealed class ZaloAccountRuntimeTests : IDisposable
 {
     private static readonly TimeSpan s_wait = TimeSpan.FromSeconds(15);
 
-    private readonly OrganizationId _org = OrganizationId.NewVersion7();
+    private readonly OrganizationId _organization = OrganizationId.NewVersion7();
     private readonly Guid _account = Guid.CreateVersion7();
     private readonly SessionMaterialProtector _protector = new(TestData.NewKey());
     private readonly IChannelAccountStore _accounts = Substitute.For<IChannelAccountStore>();
@@ -46,10 +46,10 @@ public sealed class ZaloAccountRuntimeTests : IDisposable
             _time,
             NullLogger.Instance);
 
-        _ = _accounts.GetSessionMaterialAsync(_org, _account, Arg.Any<CancellationToken>())
-            .Returns(_protector.Protect(_org, _account, TestData.Material()));
-        _ = _accounts.GetChannelAccountAsync(_org, _account, Arg.Any<CancellationToken>())
-            .Returns(TestData.Account(_org, _account));
+        _ = _accounts.GetSessionMaterialAsync(_organization, _account, Arg.Any<CancellationToken>())
+            .Returns(_protector.Protect(_organization, _account, TestData.Material()));
+        _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>())
+            .Returns(TestData.Account(_organization, _account));
     }
 
     public void Dispose()
@@ -64,13 +64,13 @@ public sealed class ZaloAccountRuntimeTests : IDisposable
         _ = _api.LoginWithSessionAsync(Arg.Any<ZaloSessionMaterial>(), Arg.Any<IWebProxy?>(), Arg.Any<CancellationToken>())
             .Returns(TestData.Session(TestData.Material()));
         this.ListenerRaises(new ZaloSessionStatusChanged("uid-1", ZaloConnectionStatus.SessionExpired, null));
-        ZaloAccountRuntime runtime = new(_services, _org, _account, false);
+        ZaloAccountRuntime runtime = new(_services, _organization, _account, false);
 
         await RunToCompletionAsync(runtime).ConfigureAwait(true);
         _time.Advance(TimeSpan.FromMinutes(2));
         await Task.Yield();
 
-        _ = _accounts.Received(1).SetChannelAccountStateAsync(_org, _account, ChannelAccountState.NeedsRelogin, "session_expired", Arg.Any<CancellationToken>());
+        _ = _accounts.Received(1).SetChannelAccountStateAsync(_organization, _account, ChannelAccountState.NeedsRelogin, "session_expired", Arg.Any<CancellationToken>());
         _ = _api.Received(1).LoginWithSessionAsync(Arg.Any<ZaloSessionMaterial>(), Arg.Any<IWebProxy?>(), Arg.Any<CancellationToken>());
         Assert.True(runtime.IsStopped);
         Assert.Null(runtime.Session);
@@ -82,11 +82,11 @@ public sealed class ZaloAccountRuntimeTests : IDisposable
         _ = _api.LoginWithSessionAsync(Arg.Any<ZaloSessionMaterial>(), Arg.Any<IWebProxy?>(), Arg.Any<CancellationToken>())
             .Returns(TestData.Session(TestData.Material()));
         this.ListenerRaises(new ZaloSessionStatusChanged("uid-1", ZaloConnectionStatus.DuplicateConnection, null));
-        ZaloAccountRuntime runtime = new(_services, _org, _account, false);
+        ZaloAccountRuntime runtime = new(_services, _organization, _account, false);
 
         await RunToCompletionAsync(runtime).ConfigureAwait(true);
 
-        _ = _accounts.Received(1).SetChannelAccountStateAsync(_org, _account, ChannelAccountState.NeedsRelogin, "duplicate_connection", Arg.Any<CancellationToken>());
+        _ = _accounts.Received(1).SetChannelAccountStateAsync(_organization, _account, ChannelAccountState.NeedsRelogin, "duplicate_connection", Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -96,14 +96,14 @@ public sealed class ZaloAccountRuntimeTests : IDisposable
         _ = _api.LoginWithSessionAsync(Arg.Any<ZaloSessionMaterial>(), Arg.Any<IWebProxy?>(), Arg.Any<CancellationToken>())
             .Returns(TestData.Session(refreshed));
         this.ListenerRaises(new ZaloSessionStatusChanged("uid-1", ZaloConnectionStatus.SessionExpired, null));
-        ZaloAccountRuntime runtime = new(_services, _org, _account, false);
+        ZaloAccountRuntime runtime = new(_services, _organization, _account, false);
 
         await RunToCompletionAsync(runtime).ConfigureAwait(true);
 
         _ = _accounts.Received(1).SaveSessionMaterialAsync(
-            _org,
+            _organization,
             _account,
-            Arg.Is<byte[]>(blob => _protector.Unprotect(_org, _account, blob).SecretKey == "REFRESHED-SECRET"),
+            Arg.Is<byte[]>(blob => _protector.Unprotect(_organization, _account, blob).SecretKey == "REFRESHED-SECRET"),
             "uid-1",
             "Zalo shop",
             Arg.Any<CancellationToken>());
@@ -112,12 +112,12 @@ public sealed class ZaloAccountRuntimeTests : IDisposable
     [Fact]
     public async Task UnreadableMaterial_SetsNeedsRelogin_WithoutLoggingIn()
     {
-        _ = _accounts.GetSessionMaterialAsync(_org, _account, Arg.Any<CancellationToken>()).Returns(new byte[64]);
-        ZaloAccountRuntime runtime = new(_services, _org, _account, false);
+        _ = _accounts.GetSessionMaterialAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns(new byte[64]);
+        ZaloAccountRuntime runtime = new(_services, _organization, _account, false);
 
         await RunToCompletionAsync(runtime).ConfigureAwait(true);
 
-        _ = _accounts.Received(1).SetChannelAccountStateAsync(_org, _account, ChannelAccountState.NeedsRelogin, "session_unreadable", Arg.Any<CancellationToken>());
+        _ = _accounts.Received(1).SetChannelAccountStateAsync(_organization, _account, ChannelAccountState.NeedsRelogin, "session_unreadable", Arg.Any<CancellationToken>());
         _ = _api.DidNotReceiveWithAnyArgs().LoginWithSessionAsync(default!, default, default);
     }
 
@@ -126,18 +126,18 @@ public sealed class ZaloAccountRuntimeTests : IDisposable
     {
         _ = _api.LoginWithSessionAsync(Arg.Any<ZaloSessionMaterial>(), Arg.Any<IWebProxy?>(), Arg.Any<CancellationToken>())
             .Returns(TestData.Session(TestData.Material()));
-        _ = _inboundEvents.TryEnqueueInboundEventAsync(_org, _account, "msg:m-7", Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
+        _ = _inboundEvents.TryEnqueueInboundEventAsync(_organization, _account, "msg:m-7", Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
         _ = _client.RunWithReconnectAsync(Arg.Any<ZaloSessionMaterial>(), Arg.Any<IWebProxy?>(), Arg.Any<CancellationToken>())
             .Returns(_ =>
             {
                 _client.MessageReceived += Raise.Event<EventHandler<ZaloMessageEvent>>(_client, TestData.Message("m-7"));
                 return Task.CompletedTask;
             });
-        ZaloAccountRuntime runtime = new(_services, _org, _account, false);
+        ZaloAccountRuntime runtime = new(_services, _organization, _account, false);
 
         await RunToCompletionAsync(runtime).ConfigureAwait(true);
 
-        _ = _inboundEvents.Received(1).TryEnqueueInboundEventAsync(_org, _account, "msg:m-7", Arg.Any<string>(), Arg.Any<CancellationToken>());
+        _ = _inboundEvents.Received(1).TryEnqueueInboundEventAsync(_organization, _account, "msg:m-7", Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     private static async Task RunToCompletionAsync(ZaloAccountRuntime runtime)

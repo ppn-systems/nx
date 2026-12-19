@@ -22,21 +22,21 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectStore
     private readonly InMemoryIdentityStore? _identity;
     private readonly List<DataSubjectRequest> _requests = [];
     private readonly List<AuditLogEntry> _audits = [];
-    private readonly HashSet<(OrganizationId Org, Guid Id)> _erasedMembers = [];
-    private readonly HashSet<(OrganizationId Org, Guid Id)> _lastOwners = [];
-    private readonly Dictionary<(OrganizationId Org, Guid Id), bool> _contacts = [];
+    private readonly HashSet<(OrganizationId Organization, Guid Id)> _erasedMembers = [];
+    private readonly HashSet<(OrganizationId Organization, Guid Id)> _lastOwners = [];
+    private readonly Dictionary<(OrganizationId Organization, Guid Id), bool> _contacts = [];
     private readonly HashSet<OrganizationId> _legalHold = [];
-    private readonly Dictionary<(OrganizationId Org, Guid Member), DataSubjectExportProfile> _profiles = [];
-    private readonly List<(OrganizationId Org, Guid Member, DataSubjectExportMessage Message)> _messages = [];
-    private readonly Dictionary<(OrganizationId Org, Guid Member), List<DataSubjectExportMembership>> _memberships = [];
-    private readonly Dictionary<(OrganizationId Org, Guid Member), List<DataSubjectExportAttachment>> _attachments = [];
-    private readonly Dictionary<(OrganizationId Org, Guid Member), List<DataSubjectExportAuditEvent>> _auditEvents = [];
-    private readonly Dictionary<(OrganizationId Org, Guid Member), List<DataSubjectExportAck>> _acks = [];
-    private readonly Dictionary<(OrganizationId Org, Guid Member), List<DataSubjectExportSession>> _sessions = [];
-    private readonly Dictionary<(OrganizationId Org, Guid Member), List<DeviceSessionId>> _activeSessions = [];
-    private readonly Dictionary<(OrganizationId Org, Guid Member), int> _relations = [];
+    private readonly Dictionary<(OrganizationId Organization, Guid Member), DataSubjectExportProfile> _profiles = [];
+    private readonly List<(OrganizationId Organization, Guid Member, DataSubjectExportMessage Message)> _messages = [];
+    private readonly Dictionary<(OrganizationId Organization, Guid Member), List<DataSubjectExportMembership>> _memberships = [];
+    private readonly Dictionary<(OrganizationId Organization, Guid Member), List<DataSubjectExportAttachment>> _attachments = [];
+    private readonly Dictionary<(OrganizationId Organization, Guid Member), List<DataSubjectExportAuditEvent>> _auditEvents = [];
+    private readonly Dictionary<(OrganizationId Organization, Guid Member), List<DataSubjectExportAck>> _acks = [];
+    private readonly Dictionary<(OrganizationId Organization, Guid Member), List<DataSubjectExportSession>> _sessions = [];
+    private readonly Dictionary<(OrganizationId Organization, Guid Member), List<DeviceSessionId>> _activeSessions = [];
+    private readonly Dictionary<(OrganizationId Organization, Guid Member), int> _relations = [];
     private readonly Dictionary<(OrganizationId Organization, Guid Member), int> _membershipCounts = [];
-    private readonly Dictionary<(OrganizationId Org, Guid Contact), int> _inbound = [];
+    private readonly Dictionary<(OrganizationId Organization, Guid Contact), int> _inbound = [];
     private readonly List<InMemoryStoredObject> _objects = [];
     private readonly Dictionary<string, Exception> _faults = [];
 
@@ -412,7 +412,7 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectStore
             IReadOnlyList<DataSubjectExportMessage> page =
             [
                 .. _messages
-                    .Where(m => m.Org == organizationId && m.Member == memberId.Value)
+                    .Where(m => m.Organization == organizationId && m.Member == memberId.Value)
                     .Select(static m => m.Message)
                     .Where(m => m.CreatedAt > afterCreatedAt || (m.CreatedAt == afterCreatedAt && m.MessageId.CompareTo(afterMessageId) > 0))
                     .OrderBy(static m => m.CreatedAt)
@@ -650,7 +650,7 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectStore
         }
     }
 
-    private List<T> Section<T>(Dictionary<(OrganizationId Org, Guid Member), List<T>> source, OrganizationId organizationId, MemberId memberId)
+    private List<T> Section<T>(Dictionary<(OrganizationId Organization, Guid Member), List<T>> source, OrganizationId organizationId, MemberId memberId)
     {
         lock (_gate)
         {

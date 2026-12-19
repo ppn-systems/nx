@@ -37,8 +37,8 @@ namespace Nx.Application.Tests;
 /// </summary>
 public sealed class MemberTargetValidationCharacterizationTests
 {
-    private static readonly OrganizationId s_org = new(Guid.Parse("01930000-0000-7000-8000-00000000a001"));
-    private static readonly OrganizationId s_otherOrg = new(Guid.Parse("01930000-0000-7000-8000-00000000b001"));
+    private static readonly OrganizationId s_organization = new(Guid.Parse("01930000-0000-7000-8000-00000000a001"));
+    private static readonly OrganizationId s_otherOrganization = new(Guid.Parse("01930000-0000-7000-8000-00000000b001"));
     private static readonly MemberId s_caller = new(Guid.Parse("01930000-0000-7000-8000-00000000a100"));
     private static readonly MemberId s_a = new(Guid.Parse("01930000-0000-7000-8000-00000000a101"));
     private static readonly MemberId s_b = new(Guid.Parse("01930000-0000-7000-8000-00000000a102"));
@@ -185,7 +185,7 @@ public sealed class MemberTargetValidationCharacterizationTests
         Assert.Empty(env.Chat.PublishedMessages);
         Assert.Empty(env.Omni.Conversations);
         Assert.Empty(env.Omni.RoutingSettingsChanges);
-        Assert.Equal(0, (await env.Routing.GetSettingsAsync(s_org, s_account).ConfigureAwait(true)).Version);
+        Assert.Equal(0, (await env.Routing.GetSettingsAsync(s_organization, s_account).ConfigureAwait(true)).Version);
     }
 
     private sealed class Env
@@ -232,7 +232,7 @@ public sealed class MemberTargetValidationCharacterizationTests
             for (int i = 0; i < count; i++)
             {
                 MemberId id = MemberId.NewVersion7();
-                await this.SeedMemberAsync(s_org, id, MemberStatus.Active).ConfigureAwait(false);
+                await this.SeedMemberAsync(s_organization, id, MemberStatus.Active).ConfigureAwait(false);
                 ids.Add(id);
             }
 
@@ -279,7 +279,7 @@ public sealed class MemberTargetValidationCharacterizationTests
             => _omnichannel!.SetChannelAccountManagerAsync(OmniCtx(Permissions.OmnichannelChannelAccountManage), s_account, manager.Value);
 
         public async Task<MemberId?> ManagerAsync()
-            => (await _omniStore.GetChannelAccountAsync(s_org, s_account).ConfigureAwait(false))!.ManagerMemberId;
+            => (await _omniStore.GetChannelAccountAsync(s_organization, s_account).ConfigureAwait(false))!.ManagerMemberId;
 
         public async Task<List<Guid>> AcceptedAsync(Target target)
         {
@@ -287,13 +287,13 @@ public sealed class MemberTargetValidationCharacterizationTests
             {
                 case Target.ChatOpenChannel:
                 case Target.ChatAddMembers:
-                    IReadOnlyList<RoomMemberRecord> members = await _chatStore.ListRoomMembersAsync(s_org, _room).ConfigureAwait(false);
+                    IReadOnlyList<RoomMemberRecord> members = await _chatStore.ListRoomMembersAsync(s_organization, _room).ConfigureAwait(false);
                     return [.. members.Where(static m => m.MemberId != s_caller).Select(static m => m.MemberId.Value).OrderBy(static g => g)];
                 case Target.RoutingAgents:
-                    IReadOnlyList<RoutingAgent> agents = await this.Routing.GetAgentsAsync(s_org, s_account).ConfigureAwait(false);
+                    IReadOnlyList<RoutingAgent> agents = await this.Routing.GetAgentsAsync(s_organization, s_account).ConfigureAwait(false);
                     return [.. agents.Select(static a => a.MemberId)];
                 case Target.ConversationAssignees:
-                    return [.. (await _omniStore.GetConversationAsync(s_org, s_conversation).ConfigureAwait(false))!.AssigneeMemberIds];
+                    return [.. (await _omniStore.GetConversationAsync(s_organization, s_conversation).ConfigureAwait(false))!.AssigneeMemberIds];
                 default:
                     throw new ArgumentOutOfRangeException(nameof(target));
             }
@@ -301,10 +301,10 @@ public sealed class MemberTargetValidationCharacterizationTests
 
         private static RequestContext ChatCtx()
         {
-            IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(s_org, DateTimeOffset.UtcNow);
+            IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(s_organization, DateTimeOffset.UtcNow);
             OrganizationRoleDefinition[] member = [.. roles.Where(static r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal))];
             return new RequestContext(
-                s_org,
+                s_organization,
                 s_caller,
                 DeviceSessionId.NewVersion7(),
                 Guid.NewGuid(),
@@ -319,14 +319,14 @@ public sealed class MemberTargetValidationCharacterizationTests
         private static RequestContext OmniCtx(params string[] permissions)
             => new()
             {
-                OrganizationId = s_org,
+                OrganizationId = s_organization,
                 MemberId = s_caller,
                 ConnectionKey = 1,
                 Permissions = EffectivePermissionSet.FromDefinitions(
                 [
                     new OrganizationRoleDefinition
                     {
-                        OrganizationId = s_org,
+                        OrganizationId = s_organization,
                         Id = RoleId.NewVersion7(),
                         Slug = "test",
                         DisplayName = "Test",
@@ -342,15 +342,15 @@ public sealed class MemberTargetValidationCharacterizationTests
 
         private async Task InitializeAsync()
         {
-            await this.SeedMemberAsync(s_org, s_caller, MemberStatus.Active).ConfigureAwait(false);
-            await this.SeedMemberAsync(s_org, s_a, MemberStatus.Active).ConfigureAwait(false);
-            await this.SeedMemberAsync(s_org, s_b, MemberStatus.Active).ConfigureAwait(false);
-            await this.SeedMemberAsync(s_org, s_disabled, MemberStatus.Disabled).ConfigureAwait(false);
-            await this.SeedMemberAsync(s_otherOrg, s_foreign, MemberStatus.Active).ConfigureAwait(false);
+            await this.SeedMemberAsync(s_organization, s_caller, MemberStatus.Active).ConfigureAwait(false);
+            await this.SeedMemberAsync(s_organization, s_a, MemberStatus.Active).ConfigureAwait(false);
+            await this.SeedMemberAsync(s_organization, s_b, MemberStatus.Active).ConfigureAwait(false);
+            await this.SeedMemberAsync(s_organization, s_disabled, MemberStatus.Disabled).ConfigureAwait(false);
+            await this.SeedMemberAsync(s_otherOrganization, s_foreign, MemberStatus.Active).ConfigureAwait(false);
 
             _omniStore.SeedAccount(new ChannelAccountRecord
             {
-                OrganizationId = s_org,
+                OrganizationId = s_organization,
                 Id = s_account,
                 Kind = ChannelKind.ZaloPersonal,
                 DisplayName = "Shop",
@@ -362,7 +362,7 @@ public sealed class MemberTargetValidationCharacterizationTests
             _omniStore.SeedConversation(
                 new ConversationRecord
                 {
-                    OrganizationId = s_org,
+                    OrganizationId = s_organization,
                     Id = s_conversation,
                     ChannelAccountId = s_account,
                     ContactId = Guid.CreateVersion7(),
@@ -391,12 +391,12 @@ public sealed class MemberTargetValidationCharacterizationTests
             _counting.Reset();
         }
 
-        private Task SeedMemberAsync(OrganizationId org, MemberId member, MemberStatus status)
+        private Task SeedMemberAsync(OrganizationId organization, MemberId member, MemberStatus status)
             => _identity.CreateProvisionedMemberAsync(
-                org,
+                organization,
                 new MemberRecord
                 {
-                    OrganizationId = org,
+                    OrganizationId = organization,
                     Id = member,
                     DisplayName = "Member",
                     EmailNormalized = $"{member.Value:N}@example.test",
@@ -408,7 +408,7 @@ public sealed class MemberTargetValidationCharacterizationTests
                 [],
                 new AuditLogEntry
                 {
-                    OrganizationId = org,
+                    OrganizationId = organization,
                     Id = Guid.CreateVersion7(),
                     ActorMemberId = member,
                     TargetMemberId = member,
@@ -459,9 +459,9 @@ public sealed class MemberTargetValidationCharacterizationTests
 
     public sealed class RecordingRealtimePublisher : IRealtimePublisher
     {
-        public List<(OrganizationId OrgId, MessageRecord Message, ulong? ExcludeConnectionKey)> PublishedMessages { get; } = [];
+        public List<(OrganizationId OrganizationId, MessageRecord Message, ulong? ExcludeConnectionKey)> PublishedMessages { get; } = [];
 
-        public List<(OrganizationId OrgId, MemberId MemberId, RoomId RoomId, RoomListChangeKind Kind, long LastReadSeq, int MentionCount)> ListEvents { get; } = [];
+        public List<(OrganizationId OrganizationId, MemberId MemberId, RoomId RoomId, RoomListChangeKind Kind, long LastReadSeq, int MentionCount)> ListEvents { get; } = [];
 
         public System.Threading.Tasks.Task JoinAuthenticatedGroupsAsync(ulong connectionKey, OrganizationId organizationId, MemberId memberId, System.Threading.CancellationToken ct = default)
             => System.Threading.Tasks.Task.CompletedTask;

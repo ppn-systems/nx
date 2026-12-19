@@ -50,10 +50,10 @@ internal static class TestData
             [],
             false);
 
-    public static ChannelAccountRecord Account(OrganizationId org, Guid id, ChannelAccountState state = ChannelAccountState.Active, string? uid = "uid-1")
+    public static ChannelAccountRecord Account(OrganizationId organization, Guid id, ChannelAccountState state = ChannelAccountState.Active, string? uid = "uid-1")
         => new()
         {
-            OrganizationId = org,
+            OrganizationId = organization,
             Id = id,
             Kind = ChannelKind.ZaloPersonal,
             DisplayName = "Zalo shop",

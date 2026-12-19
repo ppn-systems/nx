@@ -97,8 +97,8 @@ jobs:
           jq -n \
             --arg url "$ADMIN_WEBSOCKET_URL" \
             --arg key "$ADMIN_SERVER_PUBLIC_KEY" \
-            --arg org "${ADMIN_ORGANIZATION_SLUG:-}" \
-            '{Server: {WebSocketUrl: $url, PublicKeyHex: $key, OrganizationSlug: $org}}' \
+            --arg organization "${ADMIN_ORGANIZATION_SLUG:-}" \
+            '{Server: {WebSocketUrl: $url, PublicKeyHex: $key, OrganizationSlug: $organization}}' \
             > out/wwwroot/appsettings.json
           # Narrow the CSP connect-src from the dev-only loopback source to the exact configured origin.
           headers=out/wwwroot/_headers

@@ -109,9 +109,9 @@ public sealed partial class RoomSummaryWire
     [SerializeOrder(22)]
     public string PinnedMessagePreview { get; set; } = string.Empty;
 
-    /// <summary>Organization unit kind when the room is managed from an organization unit, otherwise <see cref="OrgUnitKind.None"/>. Server-populated only.</summary>
+    /// <summary>Organization unit kind when the room is managed from an organization unit, otherwise <see cref="OrganizationUnitKind.None"/>. Server-populated only.</summary>
     [SerializeOrder(23)]
-    public OrgUnitKind ManagedUnitKind { get; set; } = OrgUnitKind.None;
+    public OrganizationUnitKind ManagedUnitKind { get; set; } = OrganizationUnitKind.None;
 
     /// <summary>The caller's stored notification level for the room.</summary>
     [SerializeOrder(24)]

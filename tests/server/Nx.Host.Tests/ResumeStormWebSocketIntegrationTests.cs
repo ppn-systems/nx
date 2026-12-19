@@ -63,8 +63,8 @@ public sealed class ResumeStormWebSocketIntegrationTests : IAsyncLifetime
             TestPbkdf2Config.EnsureFastIterations();
             _ = await new ServerBootstrapService(_store, _store, _store, _store, _time).BootstrapAsync(new BootstrapOrganizationCommand
             {
-                OrganizationSlug = "storm-org",
-                OrganizationName = "Storm Org",
+                OrganizationSlug = "storm-organization",
+                OrganizationName = "Storm Organization",
                 OwnerEmail = "owner@storm.vn",
                 OwnerDisplayName = "Admin Owner",
                 OwnerPassword = "Owner-Password-123!",
@@ -282,7 +282,7 @@ public sealed class ResumeStormWebSocketIntegrationTests : IAsyncLifetime
 
             // Bind a connection through password sign-in (not gated) before saturating the gate.
             ClientSignInOutcome signIn = await bound
-                .SignInWithPasswordAsync("storm-org", "owner@storm.vn", "Owner-Password-123!", Guid.NewGuid(), "Desktop")
+                .SignInWithPasswordAsync("storm-organization", "owner@storm.vn", "Owner-Password-123!", Guid.NewGuid(), "Desktop")
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, signIn.Status);
 
@@ -315,7 +315,7 @@ public sealed class ResumeStormWebSocketIntegrationTests : IAsyncLifetime
         {
             Assert.True((await owner.ConnectAndNegotiateAsync().ConfigureAwait(false)).IsOk);
             ClientSignInOutcome ownerSignIn = await owner
-                .SignInWithPasswordAsync("storm-org", "owner@storm.vn", "Owner-Password-123!", Guid.NewGuid(), "Desktop")
+                .SignInWithPasswordAsync("storm-organization", "owner@storm.vn", "Owner-Password-123!", Guid.NewGuid(), "Desktop")
                 .ConfigureAwait(false);
             Assert.Equal(OpStatus.Ok, ownerSignIn.Status);
 
@@ -333,7 +333,7 @@ public sealed class ResumeStormWebSocketIntegrationTests : IAsyncLifetime
                     Guid deviceId = Guid.NewGuid();
                     Assert.True((await client.ConnectAndNegotiateAsync().ConfigureAwait(false)).IsOk);
                     ClientSignInOutcome signIn = await client
-                        .SignInWithPasswordAsync("storm-org", email, "Temp-Password-123!", deviceId, "Phone")
+                        .SignInWithPasswordAsync("storm-organization", email, "Temp-Password-123!", deviceId, "Phone")
                         .ConfigureAwait(false);
                     Assert.Equal(OpStatus.Ok, signIn.Status);
                     result.Add((signIn.SessionToken, deviceId));

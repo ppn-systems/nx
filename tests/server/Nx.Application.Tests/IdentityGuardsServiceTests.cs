@@ -277,11 +277,11 @@ public sealed class IdentityGuardsServiceTests
             FakeTimeProvider time = new(s_now);
             InMemoryIdentityStore store = new();
             RecordingRealtimeControl realtime = new();
-            (OrganizationId orgId, MemberId ownerId) = await new ServerBootstrapService(store, store, store, store, time).BootstrapAsync(
+            (OrganizationId organizationId, MemberId ownerId) = await new ServerBootstrapService(store, store, store, store, time).BootstrapAsync(
                 new BootstrapOrganizationCommand
                 {
-                    OrganizationSlug = "guards-org",
-                    OrganizationName = "Guards Org",
+                    OrganizationSlug = "guards-organization",
+                    OrganizationName = "Guards Organization",
                     OwnerEmail = "owner@guards.vn",
                     OwnerDisplayName = "Owner",
                     OwnerPassword = "Owner-Password-123!",
@@ -301,19 +301,19 @@ public sealed class IdentityGuardsServiceTests
                 NullLogger<IdentitySessionService>.Instance);
 
             Harness probe = new(store, rbac, sessions, realtime, default);
-            RequestContext owner = await probe.ContextForAsync(orgId, ownerId, SystemRoleCatalog.OwnerSlug).ConfigureAwait(false);
+            RequestContext owner = await probe.ContextForAsync(organizationId, ownerId, SystemRoleCatalog.OwnerSlug).ConfigureAwait(false);
             return new Harness(store, rbac, sessions, realtime, owner);
         }
 
         public Task<RequestContext> ContextForAsync(MemberId memberId, string roleSlug)
             => this.ContextForAsync(this.Owner.OrganizationId, memberId, roleSlug);
 
-        public async Task<RequestContext> ContextForAsync(OrganizationId orgId, MemberId memberId, string roleSlug)
+        public async Task<RequestContext> ContextForAsync(OrganizationId organizationId, MemberId memberId, string roleSlug)
         {
-            IReadOnlyList<OrganizationRoleDefinition> roles = await this.Store.ListOrganizationRolesAsync(orgId).ConfigureAwait(false);
+            IReadOnlyList<OrganizationRoleDefinition> roles = await this.Store.ListOrganizationRolesAsync(organizationId).ConfigureAwait(false);
             OrganizationRoleDefinition role = roles.Single(r => r.Slug == roleSlug);
             return new RequestContext(
-                orgId,
+                organizationId,
                 memberId,
                 DeviceSessionId.NewVersion7(),
                 Guid.NewGuid(),
@@ -327,13 +327,13 @@ public sealed class IdentityGuardsServiceTests
 
         public async Task UpsertRoleAsync(string slug, short priority, string[] permissions)
         {
-            OrganizationId orgId = this.Owner.OrganizationId;
+            OrganizationId organizationId = this.Owner.OrganizationId;
             _ = await this.Store.UpsertOrganizationRoleAsync(
-                orgId,
+                organizationId,
                 new OrganizationRoleDefinition
                 {
                     Id = RoleId.NewVersion7(),
-                    OrganizationId = orgId,
+                    OrganizationId = organizationId,
                     Slug = slug,
                     DisplayName = slug,
                     Priority = priority,
@@ -341,7 +341,7 @@ public sealed class IdentityGuardsServiceTests
                     Permissions = permissions,
                     CreatedAt = s_now,
                 },
-                AuditLogEntry.Create(orgId, this.Owner.MemberId, AuditAction.CustomRoleUpserted, s_now)).ConfigureAwait(false);
+                AuditLogEntry.Create(organizationId, this.Owner.MemberId, AuditAction.CustomRoleUpserted, s_now)).ConfigureAwait(false);
         }
 
         public async Task<List<string>> CreateRolesAsync(int count)
@@ -359,15 +359,15 @@ public sealed class IdentityGuardsServiceTests
 
         public async Task<MemberId> AddMemberAsync(string email, string roleSlug)
         {
-            OrganizationId orgId = this.Owner.OrganizationId;
-            IReadOnlyList<OrganizationRoleDefinition> roles = await this.Store.ListOrganizationRolesAsync(orgId).ConfigureAwait(false);
+            OrganizationId organizationId = this.Owner.OrganizationId;
+            IReadOnlyList<OrganizationRoleDefinition> roles = await this.Store.ListOrganizationRolesAsync(organizationId).ConfigureAwait(false);
             RoleId roleId = roles.Single(r => r.Slug == roleSlug).Id;
             MemberId id = MemberId.NewVersion7();
             await this.Store.CreateProvisionedMemberAsync(
-                orgId,
+                organizationId,
                 new MemberRecord
                 {
-                    OrganizationId = orgId,
+                    OrganizationId = organizationId,
                     Id = id,
                     DisplayName = email,
                     EmailNormalized = email,
@@ -377,21 +377,21 @@ public sealed class IdentityGuardsServiceTests
                     CreatedAt = s_now,
                 },
                 [new MemberRoleAssignment(roleId, null)],
-                AuditLogEntry.Create(orgId, this.Owner.MemberId, AuditAction.MemberProvisioned, s_now, targetMemberId: id)).ConfigureAwait(false);
+                AuditLogEntry.Create(organizationId, this.Owner.MemberId, AuditAction.MemberProvisioned, s_now, targetMemberId: id)).ConfigureAwait(false);
             return id;
         }
 
         public async Task<DeviceSessionId> AddSessionAsync(MemberId memberId)
         {
-            OrganizationId orgId = this.Owner.OrganizationId;
+            OrganizationId organizationId = this.Owner.OrganizationId;
             DeviceSessionId sessionId = DeviceSessionId.NewVersion7();
             _ = await this.Store.CompletePasswordSignInAsync(
-                orgId,
+                organizationId,
                 memberId,
                 activateMember: false,
                 new DeviceSessionRecord
                 {
-                    OrganizationId = orgId,
+                    OrganizationId = organizationId,
                     Id = sessionId,
                     MemberId = memberId,
                     DeviceId = Guid.NewGuid(),
@@ -402,7 +402,7 @@ public sealed class IdentityGuardsServiceTests
                     IdleExpiresAt = s_now.AddDays(30),
                     AbsoluteExpiresAt = s_now.AddDays(90),
                 },
-                AuditLogEntry.Create(orgId, memberId, AuditAction.PasswordSignInSucceeded, s_now, targetMemberId: memberId)).ConfigureAwait(false);
+                AuditLogEntry.Create(organizationId, memberId, AuditAction.PasswordSignInSucceeded, s_now, targetMemberId: memberId)).ConfigureAwait(false);
             return sessionId;
         }
 
@@ -412,7 +412,7 @@ public sealed class IdentityGuardsServiceTests
 
     private sealed class RecordingRealtimeControl : ISessionRealtimeControl
     {
-        public List<(OrganizationId Org, MemberId Member, DeviceSessionId Session, SessionRevokeReason Reason)> Disconnected { get; } = [];
+        public List<(OrganizationId Organization, MemberId Member, DeviceSessionId Session, SessionRevokeReason Reason)> Disconnected { get; } = [];
 
         public List<(MemberId Member, int Epoch)> PermissionUpdates { get; } = [];
 

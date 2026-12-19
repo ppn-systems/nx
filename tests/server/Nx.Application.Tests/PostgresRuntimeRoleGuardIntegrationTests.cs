@@ -145,13 +145,13 @@ public sealed class PostgresRuntimeRoleGuardIntegrationTests : IAsyncLifetime
     {
         await this.RunRoleScriptAsync().ConfigureAwait(true);
 
-        OrganizationId orgA = OrganizationId.NewVersion7();
-        OrganizationId orgB = OrganizationId.NewVersion7();
-        foreach (OrganizationId org in new[] { orgA, orgB })
+        OrganizationId organizationA = OrganizationId.NewVersion7();
+        OrganizationId organizationB = OrganizationId.NewVersion7();
+        foreach (OrganizationId organization in new[] { organizationA, organizationB })
         {
-            string id = org.Value.ToString("D");
+            string id = organization.Value.ToString("D");
             await this.ExecuteAdminAsync(
-                $"INSERT INTO organization (id, slug, name, status) VALUES ('{id}', 'org-{id}', 'Org', 1);" +
+                $"INSERT INTO organization (id, slug, name, status) VALUES ('{id}', 'organization-{id}', 'Organization', 1);" +
                 $"INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{id}', '{Guid.CreateVersion7():D}', 'M', 0, 1);")
                 .ConfigureAwait(true);
         }
@@ -159,14 +159,14 @@ public sealed class PostgresRuntimeRoleGuardIntegrationTests : IAsyncLifetime
         NpgsqlDataSource runtime = this.CreateDataSource("nx_runtime", RuntimePassword);
         await using (runtime.ConfigureAwait(true))
         {
-            OrganizationDbSession session = await OrganizationDbSession.OpenAsync(runtime, orgA).ConfigureAwait(true);
+            OrganizationDbSession session = await OrganizationDbSession.OpenAsync(runtime, organizationA).ConfigureAwait(true);
             await using (session.ConfigureAwait(true))
             {
                 using NpgsqlCommand count = new("SELECT count(*) FROM member;", session.Connection);
                 Assert.Equal(1L, await count.ExecuteScalarAsync().ConfigureAwait(true));
 
                 using NpgsqlCommand ids = new("SELECT DISTINCT organization_id FROM member;", session.Connection);
-                Assert.Equal(orgA.Value, (Guid)(await ids.ExecuteScalarAsync().ConfigureAwait(true))!);
+                Assert.Equal(organizationA.Value, (Guid)(await ids.ExecuteScalarAsync().ConfigureAwait(true))!);
             }
 
             NpgsqlConnection noContext = await runtime.OpenConnectionAsync().ConfigureAwait(true);

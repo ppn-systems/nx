@@ -15,14 +15,14 @@ namespace Nx.Application.Tests;
 
 public sealed class RoomAuthorizerAddMembersAccessTests
 {
-    private static readonly OrganizationId s_org = new(Guid.Parse("01930000-0000-7000-8000-00000000f001"));
+    private static readonly OrganizationId s_organization = new(Guid.Parse("01930000-0000-7000-8000-00000000f001"));
     private static readonly MemberId s_caller = new(Guid.Parse("01930000-0000-7000-8000-00000000f101"));
     private static readonly RoomId s_room = new(Guid.Parse("01930000-0000-7000-8000-00000000f201"));
 
     [Theory]
     [InlineData(OrganizationRole.Member)]
     [InlineData(OrganizationRole.Admin)]
-    public void PrivateChannel_CallerNotMember_ReturnsNotFound_ForMemberAndForOrgAdmin(OrganizationRole role)
+    public void PrivateChannel_CallerNotMember_ReturnsNotFound_ForMemberAndForOrganizationAdmin(OrganizationRole role)
         => Assert.Equal(OpStatus.NotFound, RoomAuthorizer.ResolveAddMembersAccess(Perms(true), role, Room(RoomKind.PrivateChannel), null));
 
     [Fact]
@@ -76,17 +76,17 @@ public sealed class RoomAuthorizerAddMembersAccessTests
     [Theory]
     [InlineData(OrganizationRole.Admin)]
     [InlineData(OrganizationRole.Owner)]
-    public void PublicChannel_OrgAdminOrOwnerNotMember_ReturnsOk(OrganizationRole role)
+    public void PublicChannel_OrganizationAdminOrOwnerNotMember_ReturnsOk(OrganizationRole role)
         => Assert.Equal(OpStatus.Ok, RoomAuthorizer.ResolveAddMembersAccess(Perms(false), role, Room(RoomKind.PublicChannel), null));
 
     [Fact]
-    public void PublicChannel_OrgMemberNotMember_ReturnsForbidden()
+    public void PublicChannel_OrganizationMemberNotMember_ReturnsForbidden()
         => Assert.Equal(
             OpStatus.Forbidden,
             RoomAuthorizer.ResolveAddMembersAccess(Perms(true), OrganizationRole.Member, Room(RoomKind.PublicChannel), null));
 
     [Fact]
-    public void PrivateChannel_OrgAdminWhoIsPlainRoomMember_ReturnsForbidden()
+    public void PrivateChannel_OrganizationAdminWhoIsPlainRoomMember_ReturnsForbidden()
         => Assert.Equal(
             OpStatus.Forbidden,
             RoomAuthorizer.ResolveAddMembersAccess(Perms(true), OrganizationRole.Admin, Room(RoomKind.PrivateChannel), Membership(RoomMemberRole.Member)));
@@ -94,7 +94,7 @@ public sealed class RoomAuthorizerAddMembersAccessTests
     private static RoomRecord Room(RoomKind kind, bool archived = false)
         => new()
         {
-            OrganizationId = s_org,
+            OrganizationId = s_organization,
             Id = s_room,
             Kind = kind,
             Name = "room",
@@ -106,7 +106,7 @@ public sealed class RoomAuthorizerAddMembersAccessTests
     private static RoomMemberRecord Membership(RoomMemberRole role)
         => new()
         {
-            OrganizationId = s_org,
+            OrganizationId = s_organization,
             RoomId = s_room,
             MemberId = s_caller,
             Role = role,
@@ -118,7 +118,7 @@ public sealed class RoomAuthorizerAddMembersAccessTests
         [
             new OrganizationRoleDefinition
             {
-                OrganizationId = s_org,
+                OrganizationId = s_organization,
                 Id = RoleId.NewVersion7(),
                 Slug = "member",
                 DisplayName = "Member",

@@ -187,16 +187,16 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
         }
     }
 
-    // Payloads are "<org>:<id>[:<channelAccountId>]"; they are routing hints only, the sweep logic re-reads the tables.
+    // Payloads are "<organization>:<id>[:<channelAccountId>]"; they are routing hints only, the sweep logic re-reads the tables.
     private async Task OnNotificationAsync(string channel, string payload, CancellationToken ct)
     {
         string[] parts = payload.Split(':');
-        if (parts.Length < 2 || !Guid.TryParse(parts[0], CultureInfo.InvariantCulture, out Guid org))
+        if (parts.Length < 2 || !Guid.TryParse(parts[0], CultureInfo.InvariantCulture, out Guid organization))
         {
             return;
         }
 
-        OrganizationId organizationId = new(org);
+        OrganizationId organizationId = new(organization);
         if (string.Equals(channel, CommandChannel, StringComparison.Ordinal))
         {
             await _commands.ProcessOrganizationAsync(organizationId, ct).ConfigureAwait(false);

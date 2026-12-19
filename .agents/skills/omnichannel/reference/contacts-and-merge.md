@@ -13,7 +13,7 @@ omni_contact_merge_log  (organization_id, id, survivor_id, merged_id, actor_memb
                         -- ids only, one row per merged source root; no names, phones or provider ids
 ```
 
-- A contact has 1..n channel identities; identities are unique per channel account (a PSID only means something for its Page; a Zalo uid is unique per Zalo but we still scope to the connected account to keep org boundaries trivial).
+- A contact has 1..n channel identities; identities are unique per channel account (a PSID only means something for its Page; a Zalo uid is unique per Zalo but we still scope to the connected account to keep organization boundaries trivial).
 - Conversations reference the **channel identity** (the thread is on a specific account) and denormalize `contact_id` for the profile pane.
 - The unified profile pane shows all identities, all conversations across channels (timeline), tags, notes, attributes.
 - Display name precedence: agent-edited name > most recent provider display name. Never overwrite an agent-edited field from provider data.
@@ -39,14 +39,14 @@ omni_contact_merge_log  (organization_id, id, survivor_id, merged_id, actor_memb
   - Tags (`omni_conversation_tag`) and internal notes hang off the conversation, so they follow it; nothing is copied, unioned or deleted and no `deleted_at` is added. The survivor keeps its own name and agent-edited fields; only a survivor without a phone takes the phone (and its `phone_source`) of the source with the highest `phone_source`.
   - One `omni_contact_merge_log` row per merged source root (`identity_ids`, `conversation_ids`, `actor_member_id`) and one audit row `AuditAction.ContactsMerged = 27` (ids and counts only) in the same transaction.
   - Unknown ids and ids of another organization are `NotFound`; nothing to merge after resolution, empty/duplicate ids or more than 10 sources are `Invalid`; a caller without the permission gets `Forbidden`. After commit the server pushes `ContactChangedEvent` (survivor) and one `ConversationChangedEvent` per moved conversation.
-- **Suggested merge:** system proposes (never auto-applies) when two contacts in the same org share a normalized phone/email, or identical name + avatar hash across channels. Show as a banner in the profile pane.
+- **Suggested merge:** system proposes (never auto-applies) when two contacts in the same organization share a normalized phone/email, or identical name + avatar hash across channels. Show as a banner in the profile pane.
 - **Auto-merge:** TBD — only on a verified phone number match if/when a channel provides verified phones (Zalo OA may). Off in v1.
-- Never merge across orgs. Never merge two identities of the same channel account into one contact without warning (likely two people sharing a name).
+- Never merge across organizations. Never merge two identities of the same channel account into one contact without warning (likely two people sharing a name).
 - **Unmerge (deferred to a follow-up prompt):** the merge log keeps `identity_ids` and `conversation_ids` so a later unmerge can move them back, but it must also decide what happens to messages that arrived after the merge on moved identities. Not implemented yet; wrong merges leak one customer's history to another customer's handling, so it is required before wide rollout.
 - Clients holding a stale contact id follow `merged_into_id` (server resolves on read).
 
 ## Privacy / PDPL
 
-- Contact deletion (data subject request or Meta data-deletion callback): delete/anonymize contact, identities, message bodies and media objects, staged raw events; keep a minimal tombstone (ids + deletion time + legal basis) for audit. Conversations remain as "Deleted contact" shells only if org retention policy requires metrics — TBD.
+- Contact deletion (data subject request or Meta data-deletion callback): delete/anonymize contact, identities, message bodies and media objects, staged raw events; keep a minimal tombstone (ids + deletion time + legal basis) for audit. Conversations remain as "Deleted contact" shells only if organization retention policy requires metrics — TBD.
 - Export: contact profile + all conversations/messages/media links (presigned, short-lived) as a machine-readable bundle.
 - Access logging: viewing a contact profile or conversation by a supervisor outside their inboxes is audited (consistent with the internal-chat "oversee" audit model).

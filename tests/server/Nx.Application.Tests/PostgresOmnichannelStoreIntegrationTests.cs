@@ -91,25 +91,25 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task InboundEvent_SameProviderKey_InsertedOnce()
     {
-        (OrganizationId org, Guid account) = await this.SeedAccountAsync("evt-a").ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("evt-a").ConfigureAwait(true);
 
-        bool first = await _stores!.InboundEvents.TryEnqueueInboundEventAsync(org, account, "evt-1", /*lang=json,strict*/ "{\"k\":1}").ConfigureAwait(true);
-        bool second = await _stores.InboundEvents.TryEnqueueInboundEventAsync(org, account, "evt-1", /*lang=json,strict*/ "{\"k\":2}").ConfigureAwait(true);
+        bool first = await _stores!.InboundEvents.TryEnqueueInboundEventAsync(organization, account, "evt-1", /*lang=json,strict*/ "{\"k\":1}").ConfigureAwait(true);
+        bool second = await _stores.InboundEvents.TryEnqueueInboundEventAsync(organization, account, "evt-1", /*lang=json,strict*/ "{\"k\":2}").ConfigureAwait(true);
 
         Assert.True(first);
         Assert.False(second);
-        long rows = await this.ScalarAsync<long>($"SELECT count(*) FROM omni_inbound_event WHERE organization_id = '{org.Value}';").ConfigureAwait(true);
+        long rows = await this.ScalarAsync<long>($"SELECT count(*) FROM omni_inbound_event WHERE organization_id = '{organization.Value}';").ConfigureAwait(true);
         Assert.Equal(1, rows);
     }
 
     [Fact]
     public async Task ApplyInboundMessage_Replay_CreatesOneMessage_AndReturnsCreatedFalse()
     {
-        (OrganizationId org, Guid account) = await this.SeedAccountAsync("replay-a").ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("replay-a").ConfigureAwait(true);
         InboundMessageInput input = NewInbound(account, "thread-1", "user-1", "msg-1", "Xin chào");
 
-        ApplyInboundResult first = await _stores!.InboundMessages.ApplyInboundMessageAsync(org, input).ConfigureAwait(true);
-        ApplyInboundResult second = await _stores.InboundMessages.ApplyInboundMessageAsync(org, input).ConfigureAwait(true);
+        ApplyInboundResult first = await _stores!.InboundMessages.ApplyInboundMessageAsync(organization, input).ConfigureAwait(true);
+        ApplyInboundResult second = await _stores.InboundMessages.ApplyInboundMessageAsync(organization, input).ConfigureAwait(true);
 
         Assert.True(first.Created);
         Assert.False(second.Created);
@@ -118,13 +118,13 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(first.MessageId, second.MessageId);
         Assert.Equal(1, first.Seq);
 
-        long rows = await this.ScalarAsync<long>($"SELECT count(*) FROM omni_message WHERE organization_id = '{org.Value}';").ConfigureAwait(true);
+        long rows = await this.ScalarAsync<long>($"SELECT count(*) FROM omni_message WHERE organization_id = '{organization.Value}';").ConfigureAwait(true);
         Assert.Equal(1, rows);
-        ConversationRecord? conversation = await _stores.Conversations.GetConversationAsync(org, first.ConversationId).ConfigureAwait(true);
+        ConversationRecord? conversation = await _stores.Conversations.GetConversationAsync(organization, first.ConversationId).ConfigureAwait(true);
         Assert.NotNull(conversation);
         Assert.Equal(1, conversation.LastSeq);
 
-        ApplyInboundResult next = await _stores.InboundMessages.ApplyInboundMessageAsync(org, NewInbound(account, "thread-1", "user-1", "msg-2", "Tiếp")).ConfigureAwait(true);
+        ApplyInboundResult next = await _stores.InboundMessages.ApplyInboundMessageAsync(organization, NewInbound(account, "thread-1", "user-1", "msg-2", "Tiếp")).ConfigureAwait(true);
         Assert.True(next.Created);
         Assert.Equal(2, next.Seq);
     }
@@ -132,45 +132,45 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task ApplyInboundMessage_ResolvedConversation_Reopens()
     {
-        (OrganizationId org, Guid account) = await this.SeedAccountAsync("reopen-a").ConfigureAwait(true);
-        ApplyInboundResult first = await _stores!.InboundMessages.ApplyInboundMessageAsync(org, NewInbound(account, "t", "u", "m1", "a")).ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("reopen-a").ConfigureAwait(true);
+        ApplyInboundResult first = await _stores!.InboundMessages.ApplyInboundMessageAsync(organization, NewInbound(account, "t", "u", "m1", "a")).ConfigureAwait(true);
 
-        await this.ExecAsync($"UPDATE omni_conversation SET state = 3 WHERE organization_id = '{org.Value}' AND id = '{first.ConversationId}';").ConfigureAwait(true);
-        ConversationRecord? resolved = await _stores.Conversations.GetConversationAsync(org, first.ConversationId).ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE omni_conversation SET state = 3 WHERE organization_id = '{organization.Value}' AND id = '{first.ConversationId}';").ConfigureAwait(true);
+        ConversationRecord? resolved = await _stores.Conversations.GetConversationAsync(organization, first.ConversationId).ConfigureAwait(true);
         Assert.Equal(ConversationState.Resolved, resolved!.State);
 
-        ApplyInboundResult second = await _stores.InboundMessages.ApplyInboundMessageAsync(org, NewInbound(account, "t", "u", "m2", "b")).ConfigureAwait(true);
+        ApplyInboundResult second = await _stores.InboundMessages.ApplyInboundMessageAsync(organization, NewInbound(account, "t", "u", "m2", "b")).ConfigureAwait(true);
 
         Assert.Equal(first.ConversationId, second.ConversationId);
-        ConversationRecord? reopened = await _stores.Conversations.GetConversationAsync(org, first.ConversationId).ConfigureAwait(true);
+        ConversationRecord? reopened = await _stores.Conversations.GetConversationAsync(organization, first.ConversationId).ConfigureAwait(true);
         Assert.Equal(ConversationState.Open, reopened!.State);
     }
 
     [Fact]
     public async Task ApplyInboundMessage_PendingConversation_Reopens()
     {
-        (OrganizationId org, Guid account) = await this.SeedAccountAsync("pending-a").ConfigureAwait(true);
-        ApplyInboundResult first = await _stores!.InboundMessages.ApplyInboundMessageAsync(org, NewInbound(account, "t", "u", "m1", "a")).ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("pending-a").ConfigureAwait(true);
+        ApplyInboundResult first = await _stores!.InboundMessages.ApplyInboundMessageAsync(organization, NewInbound(account, "t", "u", "m1", "a")).ConfigureAwait(true);
 
-        await this.ExecAsync($"UPDATE omni_conversation SET state = 2 WHERE organization_id = '{org.Value}' AND id = '{first.ConversationId}';").ConfigureAwait(true);
-        _ = await _stores.InboundMessages.ApplyInboundMessageAsync(org, NewInbound(account, "t", "u", "m2", "b")).ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE omni_conversation SET state = 2 WHERE organization_id = '{organization.Value}' AND id = '{first.ConversationId}';").ConfigureAwait(true);
+        _ = await _stores.InboundMessages.ApplyInboundMessageAsync(organization, NewInbound(account, "t", "u", "m2", "b")).ConfigureAwait(true);
 
-        ConversationRecord? after = await _stores.Conversations.GetConversationAsync(org, first.ConversationId).ConfigureAwait(true);
+        ConversationRecord? after = await _stores.Conversations.GetConversationAsync(organization, first.ConversationId).ConfigureAwait(true);
         Assert.Equal(ConversationState.Open, after!.State);
     }
 
     [Fact]
     public async Task ApplyInboundMessage_PendingAssignedConversation_KeepsAssigneesAndReopens()
     {
-        (OrganizationId org, Guid account) = await this.SeedAccountAsync("pending-assigned").ConfigureAwait(true);
-        ApplyInboundResult first = await _stores!.InboundMessages.ApplyInboundMessageAsync(org, NewInbound(account, "t", "u", "m1", "a")).ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("pending-assigned").ConfigureAwait(true);
+        ApplyInboundResult first = await _stores!.InboundMessages.ApplyInboundMessageAsync(organization, NewInbound(account, "t", "u", "m1", "a")).ConfigureAwait(true);
         Guid assignee = Guid.CreateVersion7();
-        Assert.True(await _stores.Conversations.SetConversationAssigneesAsync(org, first.ConversationId, [assignee]).ConfigureAwait(true));
-        await this.ExecAsync($"UPDATE omni_conversation SET state = 2 WHERE organization_id = '{org.Value}' AND id = '{first.ConversationId}';").ConfigureAwait(true);
+        Assert.True(await _stores.Conversations.SetConversationAssigneesAsync(organization, first.ConversationId, [assignee]).ConfigureAwait(true));
+        await this.ExecAsync($"UPDATE omni_conversation SET state = 2 WHERE organization_id = '{organization.Value}' AND id = '{first.ConversationId}';").ConfigureAwait(true);
 
-        _ = await _stores.InboundMessages.ApplyInboundMessageAsync(org, NewInbound(account, "t", "u", "m2", "b")).ConfigureAwait(true);
+        _ = await _stores.InboundMessages.ApplyInboundMessageAsync(organization, NewInbound(account, "t", "u", "m2", "b")).ConfigureAwait(true);
 
-        ConversationRecord? after = await _stores.Conversations.GetConversationAsync(org, first.ConversationId).ConfigureAwait(true);
+        ConversationRecord? after = await _stores.Conversations.GetConversationAsync(organization, first.ConversationId).ConfigureAwait(true);
         Assert.Equal(ConversationState.Open, after!.State);
         Assert.Equal([assignee], after.AssigneeMemberIds);
     }
@@ -178,50 +178,50 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task ApplyInboundMessage_ResolvedAndPendingReopenRowsAreOrganizationScoped()
     {
-        (OrganizationId orgA, Guid accountA) = await this.SeedAccountAsync("scope-a").ConfigureAwait(true);
-        (OrganizationId orgB, Guid accountB) = await this.SeedAccountAsync("scope-b").ConfigureAwait(true);
-        ApplyInboundResult a = await _stores!.InboundMessages.ApplyInboundMessageAsync(orgA, NewInbound(accountA, "t", "u", "m1", "a")).ConfigureAwait(true);
-        ApplyInboundResult b = await _stores.InboundMessages.ApplyInboundMessageAsync(orgB, NewInbound(accountB, "t", "u", "m1", "a")).ConfigureAwait(true);
-        await this.ExecAsync($"UPDATE omni_conversation SET state = 2 WHERE organization_id = '{orgA.Value}' AND id = '{a.ConversationId}';").ConfigureAwait(true);
-        await this.ExecAsync($"UPDATE omni_conversation SET state = 2 WHERE organization_id = '{orgB.Value}' AND id = '{b.ConversationId}';").ConfigureAwait(true);
+        (OrganizationId organizationA, Guid accountA) = await this.SeedAccountAsync("scope-a").ConfigureAwait(true);
+        (OrganizationId organizationB, Guid accountB) = await this.SeedAccountAsync("scope-b").ConfigureAwait(true);
+        ApplyInboundResult a = await _stores!.InboundMessages.ApplyInboundMessageAsync(organizationA, NewInbound(accountA, "t", "u", "m1", "a")).ConfigureAwait(true);
+        ApplyInboundResult b = await _stores.InboundMessages.ApplyInboundMessageAsync(organizationB, NewInbound(accountB, "t", "u", "m1", "a")).ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE omni_conversation SET state = 2 WHERE organization_id = '{organizationA.Value}' AND id = '{a.ConversationId}';").ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE omni_conversation SET state = 2 WHERE organization_id = '{organizationB.Value}' AND id = '{b.ConversationId}';").ConfigureAwait(true);
 
-        _ = await _stores.InboundMessages.ApplyInboundMessageAsync(orgA, NewInbound(accountA, "t", "u", "m2", "b")).ConfigureAwait(true);
+        _ = await _stores.InboundMessages.ApplyInboundMessageAsync(organizationA, NewInbound(accountA, "t", "u", "m2", "b")).ConfigureAwait(true);
 
-        Assert.Equal(ConversationState.Open, (await _stores.Conversations.GetConversationAsync(orgA, a.ConversationId).ConfigureAwait(true))!.State);
-        Assert.Equal(ConversationState.Pending, (await _stores.Conversations.GetConversationAsync(orgB, b.ConversationId).ConfigureAwait(true))!.State);
+        Assert.Equal(ConversationState.Open, (await _stores.Conversations.GetConversationAsync(organizationA, a.ConversationId).ConfigureAwait(true))!.State);
+        Assert.Equal(ConversationState.Pending, (await _stores.Conversations.GetConversationAsync(organizationB, b.ConversationId).ConfigureAwait(true))!.State);
     }
 
     [Fact]
     public async Task ApplyInboundMessage_IsSelf_StoredAsOutboundSent()
     {
-        (OrganizationId org, Guid account) = await this.SeedAccountAsync("self-a").ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("self-a").ConfigureAwait(true);
         InboundMessageInput input = NewInbound(account, "t", "u", "self-1", "tôi gửi") with { IsSelf = true };
 
-        ApplyInboundResult result = await _stores!.InboundMessages.ApplyInboundMessageAsync(org, input).ConfigureAwait(true);
+        ApplyInboundResult result = await _stores!.InboundMessages.ApplyInboundMessageAsync(organization, input).ConfigureAwait(true);
 
-        ChannelMessageRecord? message = await _stores.Messages.GetMessageAsync(org, result.MessageId).ConfigureAwait(true);
+        ChannelMessageRecord? message = await _stores.Messages.GetMessageAsync(organization, result.MessageId).ConfigureAwait(true);
         Assert.NotNull(message);
         Assert.Equal(MessageDirection.Outbound, message.Direction);
         Assert.Equal(DeliveryState.Sent, message.DeliveryState);
-        ConversationRecord? conversation = await _stores.Conversations.GetConversationAsync(org, result.ConversationId).ConfigureAwait(true);
+        ConversationRecord? conversation = await _stores.Conversations.GetConversationAsync(organization, result.ConversationId).ConfigureAwait(true);
         Assert.Null(conversation!.LastInboundAt);
     }
 
     [Fact]
     public async Task InternalNote_HasNoOutboundJob_AndDirectInsertOfJobForNoteFails()
     {
-        (OrganizationId org, Guid account) = await this.SeedAccountAsync("note-a").ConfigureAwait(true);
-        ApplyInboundResult inbound = await _stores!.InboundMessages.ApplyInboundMessageAsync(org, NewInbound(account, "t", "u", "m1", "hi")).ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("note-a").ConfigureAwait(true);
+        ApplyInboundResult inbound = await _stores!.InboundMessages.ApplyInboundMessageAsync(organization, NewInbound(account, "t", "u", "m1", "hi")).ConfigureAwait(true);
         MemberId agent = MemberId.NewVersion7();
 
-        AppendOutboundResult? note = await _stores.OutboundMessages.AppendInternalNoteAsync(org, inbound.ConversationId, Guid.CreateVersion7(), agent, "ghi chú nội bộ").ConfigureAwait(true);
-        AppendOutboundResult? reply = await _stores.OutboundMessages.AppendOutboundMessageAsync(org, inbound.ConversationId, Guid.CreateVersion7(), agent, "trả lời", null).ConfigureAwait(true);
+        AppendOutboundResult? note = await _stores.OutboundMessages.AppendInternalNoteAsync(organization, inbound.ConversationId, Guid.CreateVersion7(), agent, "ghi chú nội bộ").ConfigureAwait(true);
+        AppendOutboundResult? reply = await _stores.OutboundMessages.AppendOutboundMessageAsync(organization, inbound.ConversationId, Guid.CreateVersion7(), agent, "trả lời", null).ConfigureAwait(true);
 
         _ = Assert.NotNull(note);
         _ = Assert.NotNull(reply);
         Assert.Null(note.Value.JobId);
         _ = Assert.NotNull(reply.Value.JobId);
-        long jobs = await this.ScalarAsync<long>($"SELECT count(*) FROM omni_outbound_job WHERE organization_id = '{org.Value}' AND message_id = '{note.Value.MessageId}';").ConfigureAwait(true);
+        long jobs = await this.ScalarAsync<long>($"SELECT count(*) FROM omni_outbound_job WHERE organization_id = '{organization.Value}' AND message_id = '{note.Value.MessageId}';").ConfigureAwait(true);
         Assert.Equal(0, jobs);
 
         NpgsqlConnection conn = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(true);
@@ -230,7 +230,7 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
             using NpgsqlCommand cmd = new(
                 $"""
                 INSERT INTO omni_outbound_job (organization_id, id, channel_account_id, conversation_id, message_id, state)
-                VALUES ('{org.Value}', '{Guid.CreateVersion7()}', '{account}', '{inbound.ConversationId}', '{note.Value.MessageId}', 1);
+                VALUES ('{organization.Value}', '{Guid.CreateVersion7()}', '{account}', '{inbound.ConversationId}', '{note.Value.MessageId}', 1);
                 """,
                 conn);
             PostgresException ex = await Assert.ThrowsAsync<PostgresException>(cmd.ExecuteNonQueryAsync).ConfigureAwait(true);
@@ -241,72 +241,72 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task AppendOutbound_SameClientMessageId_DedupesAndCompleteMarksSent()
     {
-        (OrganizationId org, Guid account) = await this.SeedAccountAsync("out-a").ConfigureAwait(true);
-        ApplyInboundResult inbound = await _stores!.InboundMessages.ApplyInboundMessageAsync(org, NewInbound(account, "t", "u", "m1", "hi")).ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("out-a").ConfigureAwait(true);
+        ApplyInboundResult inbound = await _stores!.InboundMessages.ApplyInboundMessageAsync(organization, NewInbound(account, "t", "u", "m1", "hi")).ConfigureAwait(true);
         MemberId agent = MemberId.NewVersion7();
         Guid clientId = Guid.CreateVersion7();
 
-        AppendOutboundResult? first = await _stores.OutboundMessages.AppendOutboundMessageAsync(org, inbound.ConversationId, clientId, agent, "a", null).ConfigureAwait(true);
-        AppendOutboundResult? second = await _stores.OutboundMessages.AppendOutboundMessageAsync(org, inbound.ConversationId, clientId, agent, "a", null).ConfigureAwait(true);
+        AppendOutboundResult? first = await _stores.OutboundMessages.AppendOutboundMessageAsync(organization, inbound.ConversationId, clientId, agent, "a", null).ConfigureAwait(true);
+        AppendOutboundResult? second = await _stores.OutboundMessages.AppendOutboundMessageAsync(organization, inbound.ConversationId, clientId, agent, "a", null).ConfigureAwait(true);
 
         Assert.True(first!.Value.Created);
         Assert.False(second!.Value.Created);
         Assert.Equal(first.Value.MessageId, second.Value.MessageId);
         Assert.Equal(first.Value.JobId, second.Value.JobId);
 
-        IReadOnlyList<OutboundJobRecord> claimed = await _stores.OutboundJobs.ClaimOutboundJobsAsync(org, account, 10).ConfigureAwait(true);
+        IReadOnlyList<OutboundJobRecord> claimed = await _stores.OutboundJobs.ClaimOutboundJobsAsync(organization, account, 10).ConfigureAwait(true);
         OutboundJobRecord job = Assert.Single(claimed);
-        await _stores.OutboundJobs.CompleteOutboundJobAsync(org, job.Id, "zalo-msg-9").ConfigureAwait(true);
+        await _stores.OutboundJobs.CompleteOutboundJobAsync(organization, job.Id, "zalo-msg-9").ConfigureAwait(true);
 
-        ChannelMessageRecord? sent = await _stores.Messages.GetMessageAsync(org, first.Value.MessageId).ConfigureAwait(true);
+        ChannelMessageRecord? sent = await _stores.Messages.GetMessageAsync(organization, first.Value.MessageId).ConfigureAwait(true);
         Assert.Equal(DeliveryState.Sent, sent!.DeliveryState);
         Assert.Equal("zalo-msg-9", sent.ProviderMessageId);
-        Assert.Empty(await _stores.OutboundJobs.ClaimOutboundJobsAsync(org, account, 10).ConfigureAwait(true));
+        Assert.Empty(await _stores.OutboundJobs.ClaimOutboundJobsAsync(organization, account, 10).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task FindChannelAccountByExternalUid_SameUidInTwoOrganizations_ReturnsOnlyTheCallersRow()
     {
-        (OrganizationId orgA, Guid accountA) = await this.SeedAccountAsync("uid-a").ConfigureAwait(true);
-        (OrganizationId orgB, Guid accountB) = await this.SeedAccountAsync("uid-b").ConfigureAwait(true);
+        (OrganizationId organizationA, Guid accountA) = await this.SeedAccountAsync("uid-a").ConfigureAwait(true);
+        (OrganizationId organizationB, Guid accountB) = await this.SeedAccountAsync("uid-b").ConfigureAwait(true);
         const string Uid = "zalo-uid-shared";
-        await this.SetExternalUidAsync(orgA, accountA, Uid).ConfigureAwait(true);
-        await this.SetExternalUidAsync(orgB, accountB, Uid).ConfigureAwait(true);
+        await this.SetExternalUidAsync(organizationA, accountA, Uid).ConfigureAwait(true);
+        await this.SetExternalUidAsync(organizationB, accountB, Uid).ConfigureAwait(true);
 
-        ChannelAccountRecord? foundA = await _stores!.Accounts.FindChannelAccountByExternalUidAsync(orgA, ChannelKind.ZaloPersonal, Uid).ConfigureAwait(true);
-        ChannelAccountRecord? foundB = await _stores.Accounts.FindChannelAccountByExternalUidAsync(orgB, ChannelKind.ZaloPersonal, Uid).ConfigureAwait(true);
+        ChannelAccountRecord? foundA = await _stores!.Accounts.FindChannelAccountByExternalUidAsync(organizationA, ChannelKind.ZaloPersonal, Uid).ConfigureAwait(true);
+        ChannelAccountRecord? foundB = await _stores.Accounts.FindChannelAccountByExternalUidAsync(organizationB, ChannelKind.ZaloPersonal, Uid).ConfigureAwait(true);
 
         Assert.NotNull(foundA);
         Assert.NotNull(foundB);
         Assert.Equal(accountA, foundA.Id);
         Assert.Equal(accountB, foundB.Id);
-        Assert.Null(await _stores.Accounts.FindChannelAccountByExternalUidAsync(orgA, ChannelKind.ZaloPersonal, "other-uid").ConfigureAwait(true));
-        Assert.Null(await _stores.Accounts.FindChannelAccountByExternalUidAsync(orgA, ChannelKind.FacebookPage, Uid).ConfigureAwait(true));
+        Assert.Null(await _stores.Accounts.FindChannelAccountByExternalUidAsync(organizationA, ChannelKind.ZaloPersonal, "other-uid").ConfigureAwait(true));
+        Assert.Null(await _stores.Accounts.FindChannelAccountByExternalUidAsync(organizationA, ChannelKind.FacebookPage, Uid).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task ClaimOutboundJobs_ForAnotherAccountOfTheSameOrganization_ClaimsNothing()
     {
-        (OrganizationId org, Guid accountA) = await this.SeedAccountAsync("claim-ab").ConfigureAwait(true);
-        Guid accountB = await this.SeedSecondAccountAsync(org).ConfigureAwait(true);
-        ApplyInboundResult inbound = await _stores!.InboundMessages.ApplyInboundMessageAsync(org, NewInbound(accountA, "t", "u", "m1", "hi")).ConfigureAwait(true);
-        _ = await _stores.OutboundMessages.AppendOutboundMessageAsync(org, inbound.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "reply", null).ConfigureAwait(true);
+        (OrganizationId organization, Guid accountA) = await this.SeedAccountAsync("claim-ab").ConfigureAwait(true);
+        Guid accountB = await this.SeedSecondAccountAsync(organization).ConfigureAwait(true);
+        ApplyInboundResult inbound = await _stores!.InboundMessages.ApplyInboundMessageAsync(organization, NewInbound(accountA, "t", "u", "m1", "hi")).ConfigureAwait(true);
+        _ = await _stores.OutboundMessages.AppendOutboundMessageAsync(organization, inbound.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "reply", null).ConfigureAwait(true);
 
-        Assert.Empty(await _stores.OutboundJobs.ClaimOutboundJobsAsync(org, accountB, 20).ConfigureAwait(true));
-        OutboundJobRecord job = Assert.Single(await _stores.OutboundJobs.ClaimOutboundJobsAsync(org, accountA, 20).ConfigureAwait(true));
+        Assert.Empty(await _stores.OutboundJobs.ClaimOutboundJobsAsync(organization, accountB, 20).ConfigureAwait(true));
+        OutboundJobRecord job = Assert.Single(await _stores.OutboundJobs.ClaimOutboundJobsAsync(organization, accountA, 20).ConfigureAwait(true));
         Assert.Equal(accountA, job.ChannelAccountId);
     }
 
     [Fact]
     public async Task AppendOutboundMessage_JobCarriesTheConversationsChannelAccount()
     {
-        (OrganizationId org, Guid accountA) = await this.SeedAccountAsync("job-acct").ConfigureAwait(true);
-        _ = await this.SeedSecondAccountAsync(org).ConfigureAwait(true);
-        ApplyInboundResult inbound = await _stores!.InboundMessages.ApplyInboundMessageAsync(org, NewInbound(accountA, "t", "u", "m1", "hi")).ConfigureAwait(true);
-        ConversationRecord? conversation = await _stores.Conversations.GetConversationAsync(org, inbound.ConversationId).ConfigureAwait(true);
-        _ = await _stores.OutboundMessages.AppendOutboundMessageAsync(org, inbound.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "reply", null).ConfigureAwait(true);
+        (OrganizationId organization, Guid accountA) = await this.SeedAccountAsync("job-acct").ConfigureAwait(true);
+        _ = await this.SeedSecondAccountAsync(organization).ConfigureAwait(true);
+        ApplyInboundResult inbound = await _stores!.InboundMessages.ApplyInboundMessageAsync(organization, NewInbound(accountA, "t", "u", "m1", "hi")).ConfigureAwait(true);
+        ConversationRecord? conversation = await _stores.Conversations.GetConversationAsync(organization, inbound.ConversationId).ConfigureAwait(true);
+        _ = await _stores.OutboundMessages.AppendOutboundMessageAsync(organization, inbound.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "reply", null).ConfigureAwait(true);
 
-        OutboundJobRecord job = Assert.Single(await _stores.OutboundJobs.ClaimOutboundJobsAsync(org, accountA, 20).ConfigureAwait(true));
+        OutboundJobRecord job = Assert.Single(await _stores.OutboundJobs.ClaimOutboundJobsAsync(organization, accountA, 20).ConfigureAwait(true));
         Assert.NotNull(conversation);
         Assert.Equal(conversation.ChannelAccountId, job.ChannelAccountId);
     }
@@ -314,14 +314,14 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task GetOutboundDispatch_ReturnsThreadBodyAndAttachment_ScopedToOrganization()
     {
-        (OrganizationId org, Guid account) = await this.SeedAccountAsync("dispatch-a").ConfigureAwait(true);
-        (OrganizationId otherOrg, _) = await this.SeedAccountAsync("dispatch-b").ConfigureAwait(true);
-        ApplyInboundResult inbound = await _stores!.InboundMessages.ApplyInboundMessageAsync(org, NewInbound(account, "thread-9", "u", "m1", "hi")).ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("dispatch-a").ConfigureAwait(true);
+        (OrganizationId otherOrganization, _) = await this.SeedAccountAsync("dispatch-b").ConfigureAwait(true);
+        ApplyInboundResult inbound = await _stores!.InboundMessages.ApplyInboundMessageAsync(organization, NewInbound(account, "thread-9", "u", "m1", "hi")).ConfigureAwait(true);
         AppendOutboundResult? reply = await _stores.OutboundMessages.AppendOutboundMessageAsync(
-            org, inbound.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "trả lời", null).ConfigureAwait(true);
+            organization, inbound.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "trả lời", null).ConfigureAwait(true);
         Guid jobId = reply!.Value.JobId!.Value;
 
-        OutboundDispatch? dispatch = await _stores.OutboundJobs.GetOutboundDispatchAsync(org, jobId).ConfigureAwait(true);
+        OutboundDispatch? dispatch = await _stores.OutboundJobs.GetOutboundDispatchAsync(organization, jobId).ConfigureAwait(true);
 
         Assert.NotNull(dispatch);
         Assert.Equal("thread-9", dispatch.ProviderThreadId);
@@ -329,20 +329,20 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(account, dispatch.ChannelAccountId);
         Assert.Equal(reply.Value.MessageId, dispatch.MessageId);
         Assert.Null(dispatch.AttachmentObjectId);
-        Assert.Null(await _stores.OutboundJobs.GetOutboundDispatchAsync(otherOrg, jobId).ConfigureAwait(true));
+        Assert.Null(await _stores.OutboundJobs.GetOutboundDispatchAsync(otherOrganization, jobId).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task ClaimInboundEvents_TwoConcurrentClaimers_GetDisjointRows()
     {
-        (OrganizationId org, Guid account) = await this.SeedAccountAsync("claim-a").ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("claim-a").ConfigureAwait(true);
         for (int i = 0; i < 20; i++)
         {
-            Assert.True(await _stores!.InboundEvents.TryEnqueueInboundEventAsync(org, account, $"k{i}", "{}").ConfigureAwait(true));
+            Assert.True(await _stores!.InboundEvents.TryEnqueueInboundEventAsync(organization, account, $"k{i}", "{}").ConfigureAwait(true));
         }
 
-        Task<IReadOnlyList<InboundEventRecord>> a = _stores!.InboundEvents.ClaimInboundEventsAsync(org, 10);
-        Task<IReadOnlyList<InboundEventRecord>> b = _stores.InboundEvents.ClaimInboundEventsAsync(org, 10);
+        Task<IReadOnlyList<InboundEventRecord>> a = _stores!.InboundEvents.ClaimInboundEventsAsync(organization, 10);
+        Task<IReadOnlyList<InboundEventRecord>> b = _stores.InboundEvents.ClaimInboundEventsAsync(organization, 10);
         IReadOnlyList<InboundEventRecord>[] results = await Task.WhenAll(a, b).ConfigureAwait(true);
 
         HashSet<Guid> idsA = [.. results[0].Select(static e => e.Id)];
@@ -352,28 +352,28 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
         Assert.Empty(idsA.Intersect(idsB));
         Assert.All(results[0], static e => Assert.Equal(1, e.Attempts));
 
-        await _stores.InboundEvents.MarkInboundEventProcessedAsync(org, results[0][0].Id).ConfigureAwait(true);
-        await _stores.InboundEvents.ReleaseInboundEventAsync(org, results[1][0].Id, "boom", TimeSpan.Zero).ConfigureAwait(true);
-        IReadOnlyList<InboundEventRecord> retry = await _stores.InboundEvents.ClaimInboundEventsAsync(org, 50).ConfigureAwait(true);
+        await _stores.InboundEvents.MarkInboundEventProcessedAsync(organization, results[0][0].Id).ConfigureAwait(true);
+        await _stores.InboundEvents.ReleaseInboundEventAsync(organization, results[1][0].Id, "boom", TimeSpan.Zero).ConfigureAwait(true);
+        IReadOnlyList<InboundEventRecord> retry = await _stores.InboundEvents.ClaimInboundEventsAsync(organization, 50).ConfigureAwait(true);
         InboundEventRecord retried = Assert.Single(retry);
         Assert.Equal(results[1][0].Id, retried.Id);
         Assert.Equal(2, retried.Attempts);
     }
 
     [Fact]
-    public async Task OrgB_CannotReadOrgA_Conversations_Messages_Accounts_Commands()
+    public async Task OrganizationB_CannotReadOrganizationA_Conversations_Messages_Accounts_Commands()
     {
-        (OrganizationId orgA, Guid accountA) = await this.SeedAccountAsync("iso-a").ConfigureAwait(true);
-        (OrganizationId orgB, _) = await this.SeedAccountAsync("iso-b").ConfigureAwait(true);
+        (OrganizationId organizationA, Guid accountA) = await this.SeedAccountAsync("iso-a").ConfigureAwait(true);
+        (OrganizationId organizationB, _) = await this.SeedAccountAsync("iso-b").ConfigureAwait(true);
         MemberId agent = MemberId.NewVersion7();
 
-        ApplyInboundResult inbound = await _stores!.InboundMessages.ApplyInboundMessageAsync(orgA, NewInbound(accountA, "t", "u", "m1", "bí mật")).ConfigureAwait(true);
-        _ = await _stores.OutboundMessages.AppendOutboundMessageAsync(orgA, inbound.ConversationId, Guid.CreateVersion7(), agent, "out", null).ConfigureAwait(true);
-        Assert.True(await _stores.InboundEvents.TryEnqueueInboundEventAsync(orgA, accountA, "e1", "{}").ConfigureAwait(true));
+        ApplyInboundResult inbound = await _stores!.InboundMessages.ApplyInboundMessageAsync(organizationA, NewInbound(accountA, "t", "u", "m1", "bí mật")).ConfigureAwait(true);
+        _ = await _stores.OutboundMessages.AppendOutboundMessageAsync(organizationA, inbound.ConversationId, Guid.CreateVersion7(), agent, "out", null).ConfigureAwait(true);
+        Assert.True(await _stores.InboundEvents.TryEnqueueInboundEventAsync(organizationA, accountA, "e1", "{}").ConfigureAwait(true));
         DateTimeOffset now = DateTimeOffset.UtcNow;
         _ = await _stores.Commands.CreateConnectorCommandAsync(new ConnectorCommandRecord
         {
-            OrganizationId = orgA,
+            OrganizationId = organizationA,
             Id = Guid.CreateVersion7(),
             ChannelKind = ChannelKind.ZaloPersonal,
             Kind = ConnectorCommandKind.StartQrLogin,
@@ -384,15 +384,15 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
 
         foreach (string table in s_tenantTables)
         {
-            Assert.True(await this.CountAsRuntimeAsync(orgA, orgA, table).ConfigureAwait(true) > 0, $"{table} should have org A rows");
-            Assert.Equal(0, await this.CountAsRuntimeAsync(orgB, orgA, table).ConfigureAwait(true));
+            Assert.True(await this.CountAsRuntimeAsync(organizationA, organizationA, table).ConfigureAwait(true) > 0, $"{table} should have organization A rows");
+            Assert.Equal(0, await this.CountAsRuntimeAsync(organizationB, organizationA, table).ConfigureAwait(true));
         }
 
-        Assert.Null(await _stores.Conversations.GetConversationAsync(orgB, inbound.ConversationId).ConfigureAwait(true));
-        Assert.Null(await _stores.Accounts.GetChannelAccountAsync(orgB, accountA).ConfigureAwait(true));
-        Assert.Empty(await _stores.Conversations.ListConversationsAsync(orgB, 50).ConfigureAwait(true));
-        Assert.Empty(await _stores.Messages.GetConversationMessagesAsync(orgB, inbound.ConversationId, 0, 50).ConfigureAwait(true));
-        Assert.Empty(await _stores.Commands.ClaimConnectorCommandsAsync(orgB, ChannelKind.ZaloPersonal, 10).ConfigureAwait(true));
+        Assert.Null(await _stores.Conversations.GetConversationAsync(organizationB, inbound.ConversationId).ConfigureAwait(true));
+        Assert.Null(await _stores.Accounts.GetChannelAccountAsync(organizationB, accountA).ConfigureAwait(true));
+        Assert.Empty(await _stores.Conversations.ListConversationsAsync(organizationB, 50).ConfigureAwait(true));
+        Assert.Empty(await _stores.Messages.GetConversationMessagesAsync(organizationB, inbound.ConversationId, 0, 50).ConfigureAwait(true));
+        Assert.Empty(await _stores.Commands.ClaimConnectorCommandsAsync(organizationB, ChannelKind.ZaloPersonal, 10).ConfigureAwait(true));
 
         NpgsqlConnection conn = await _runtimeDataSource!.OpenConnectionAsync().ConfigureAwait(true);
         await using (conn.ConfigureAwait(true))
@@ -403,17 +403,17 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Registry_ListsAccountsAcrossOrgs_WithoutPii()
+    public async Task Registry_ListsAccountsAcrossOrganizations_WithoutPii()
     {
-        (OrganizationId orgA, Guid accountA) = await this.SeedAccountAsync("reg-a").ConfigureAwait(true);
-        (OrganizationId orgB, Guid accountB) = await this.SeedAccountAsync("reg-b").ConfigureAwait(true);
+        (OrganizationId organizationA, Guid accountA) = await this.SeedAccountAsync("reg-a").ConfigureAwait(true);
+        (OrganizationId organizationB, Guid accountB) = await this.SeedAccountAsync("reg-b").ConfigureAwait(true);
 
         IReadOnlyList<(OrganizationId OrganizationId, Guid ChannelAccountId)> registered =
             await _stores!.Registry.ListRegisteredChannelAccountsAsync(ChannelKind.ZaloPersonal).ConfigureAwait(true);
 
-        Assert.Contains(registered, e => e.OrganizationId == orgA && e.ChannelAccountId == accountA);
-        Assert.Contains(registered, e => e.OrganizationId == orgB && e.ChannelAccountId == accountB);
-        Assert.Contains(orgA, await _stores.Registry.ListOrganizationIdsAsync().ConfigureAwait(true));
+        Assert.Contains(registered, e => e.OrganizationId == organizationA && e.ChannelAccountId == accountA);
+        Assert.Contains(registered, e => e.OrganizationId == organizationB && e.ChannelAccountId == accountB);
+        Assert.Contains(organizationA, await _stores.Registry.ListOrganizationIdsAsync().ConfigureAwait(true));
 
         string columns = await this.ScalarAsync<string>(
             "SELECT string_agg(column_name, ',' ORDER BY column_name) FROM information_schema.columns WHERE table_name = 'omni_channel_account_registry';")
@@ -424,7 +424,7 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task Notify_IsSentOnInboundInsert_WithIdsOnlyPayload()
     {
-        (OrganizationId org, Guid account) = await this.SeedAccountAsync("notify-a").ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("notify-a").ConfigureAwait(true);
 
         NpgsqlConnection listener = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(true);
         await using (listener.ConfigureAwait(true))
@@ -436,7 +436,7 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
                 _ = await listen.ExecuteNonQueryAsync().ConfigureAwait(true);
             }
 
-            Assert.True(await _stores!.InboundEvents.TryEnqueueInboundEventAsync(org, account, "n1", /*lang=json,strict*/ "{\"secret\":\"text\"}").ConfigureAwait(true));
+            Assert.True(await _stores!.InboundEvents.TryEnqueueInboundEventAsync(organization, account, "n1", /*lang=json,strict*/ "{\"secret\":\"text\"}").ConfigureAwait(true));
             using System.Threading.CancellationTokenSource timeout = new(TimeSpan.FromSeconds(15));
             while (!received.Task.IsCompleted)
             {
@@ -447,7 +447,7 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
             Assert.Equal("nx_omni_inbound", parts[0]);
             string[] ids = parts[1].Split(':');
             Assert.Equal(2, ids.Length);
-            Assert.Equal(org.Value, Guid.Parse(ids[0]));
+            Assert.Equal(organization.Value, Guid.Parse(ids[0]));
             Assert.True(Guid.TryParse(ids[1], out _));
             Assert.DoesNotContain("secret", parts[1], StringComparison.Ordinal);
         }
@@ -456,16 +456,16 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task ListConversationsForMember_ReportsUnreadPreviewAndPerMemberReadPosition()
     {
-        (OrganizationId org, Guid account) = await this.SeedAccountAsync("inbox-a").ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("inbox-a").ConfigureAwait(true);
         MemberId alice = MemberId.NewVersion7();
         MemberId bob = MemberId.NewVersion7();
-        ApplyInboundResult first = await _stores!.InboundMessages.ApplyInboundMessageAsync(org, NewInbound(account, "t", "u", "m1", "một")).ConfigureAwait(true);
-        _ = await _stores.InboundMessages.ApplyInboundMessageAsync(org, NewInbound(account, "t", "u", "m2", new string('x', 200))).ConfigureAwait(true);
-        _ = await _stores.OutboundMessages.AppendInternalNoteAsync(org, first.ConversationId, Guid.CreateVersion7(), alice, "ghi chú không hiện trong preview").ConfigureAwait(true);
+        ApplyInboundResult first = await _stores!.InboundMessages.ApplyInboundMessageAsync(organization, NewInbound(account, "t", "u", "m1", "một")).ConfigureAwait(true);
+        _ = await _stores.InboundMessages.ApplyInboundMessageAsync(organization, NewInbound(account, "t", "u", "m2", new string('x', 200))).ConfigureAwait(true);
+        _ = await _stores.OutboundMessages.AppendInternalNoteAsync(organization, first.ConversationId, Guid.CreateVersion7(), alice, "ghi chú không hiện trong preview").ConfigureAwait(true);
 
-        long? aliceRead = await _stores.Conversations.MarkConversationReadAsync(org, first.ConversationId, alice, 1).ConfigureAwait(true);
-        IReadOnlyList<ConversationSummary> forAlice = await _stores.Conversations.ListConversationsForMemberAsync(org, alice, 10).ConfigureAwait(true);
-        IReadOnlyList<ConversationSummary> forBob = await _stores.Conversations.ListConversationsForMemberAsync(org, bob, 10).ConfigureAwait(true);
+        long? aliceRead = await _stores.Conversations.MarkConversationReadAsync(organization, first.ConversationId, alice, 1).ConfigureAwait(true);
+        IReadOnlyList<ConversationSummary> forAlice = await _stores.Conversations.ListConversationsForMemberAsync(organization, alice, 10).ConfigureAwait(true);
+        IReadOnlyList<ConversationSummary> forBob = await _stores.Conversations.ListConversationsForMemberAsync(organization, bob, 10).ConfigureAwait(true);
 
         Assert.Equal(1L, aliceRead);
         ConversationSummary a = Assert.Single(forAlice);
@@ -478,65 +478,65 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(0, b.LastReadSeq);
         Assert.Equal(2, b.UnreadCount);
 
-        ConversationSummary? single = await _stores.Conversations.GetConversationSummaryAsync(org, alice, first.ConversationId).ConfigureAwait(true);
+        ConversationSummary? single = await _stores.Conversations.GetConversationSummaryAsync(organization, alice, first.ConversationId).ConfigureAwait(true);
         Assert.Equal(1, single!.UnreadCount);
     }
 
     [Fact]
     public async Task MarkConversationRead_IsMonotonicClampedAndOrganizationScoped()
     {
-        (OrganizationId orgA, Guid accountA) = await this.SeedAccountAsync("read-a").ConfigureAwait(true);
-        (OrganizationId orgB, _) = await this.SeedAccountAsync("read-b").ConfigureAwait(true);
+        (OrganizationId organizationA, Guid accountA) = await this.SeedAccountAsync("read-a").ConfigureAwait(true);
+        (OrganizationId organizationB, _) = await this.SeedAccountAsync("read-b").ConfigureAwait(true);
         MemberId alice = MemberId.NewVersion7();
-        ApplyInboundResult first = await _stores!.InboundMessages.ApplyInboundMessageAsync(orgA, NewInbound(accountA, "t", "u", "m1", "a")).ConfigureAwait(true);
-        _ = await _stores.InboundMessages.ApplyInboundMessageAsync(orgA, NewInbound(accountA, "t", "u", "m2", "b")).ConfigureAwait(true);
+        ApplyInboundResult first = await _stores!.InboundMessages.ApplyInboundMessageAsync(organizationA, NewInbound(accountA, "t", "u", "m1", "a")).ConfigureAwait(true);
+        _ = await _stores.InboundMessages.ApplyInboundMessageAsync(organizationA, NewInbound(accountA, "t", "u", "m2", "b")).ConfigureAwait(true);
 
-        Assert.Equal(2L, await _stores.Conversations.MarkConversationReadAsync(orgA, first.ConversationId, alice, 2).ConfigureAwait(true));
-        Assert.Equal(2L, await _stores.Conversations.MarkConversationReadAsync(orgA, first.ConversationId, alice, 1).ConfigureAwait(true));
-        Assert.Equal(2L, await _stores.Conversations.MarkConversationReadAsync(orgA, first.ConversationId, alice, 99).ConfigureAwait(true));
-        Assert.Null(await _stores.Conversations.MarkConversationReadAsync(orgB, first.ConversationId, alice, 1).ConfigureAwait(true));
-        Assert.Null(await _stores.Conversations.MarkConversationReadAsync(orgA, Guid.CreateVersion7(), alice, 1).ConfigureAwait(true));
+        Assert.Equal(2L, await _stores.Conversations.MarkConversationReadAsync(organizationA, first.ConversationId, alice, 2).ConfigureAwait(true));
+        Assert.Equal(2L, await _stores.Conversations.MarkConversationReadAsync(organizationA, first.ConversationId, alice, 1).ConfigureAwait(true));
+        Assert.Equal(2L, await _stores.Conversations.MarkConversationReadAsync(organizationA, first.ConversationId, alice, 99).ConfigureAwait(true));
+        Assert.Null(await _stores.Conversations.MarkConversationReadAsync(organizationB, first.ConversationId, alice, 1).ConfigureAwait(true));
+        Assert.Null(await _stores.Conversations.MarkConversationReadAsync(organizationA, Guid.CreateVersion7(), alice, 1).ConfigureAwait(true));
 
-        Assert.Equal(0, await this.CountAsRuntimeAsync(orgB, orgA, "omni_conversation_read").ConfigureAwait(true));
-        Assert.Equal(1, await this.CountAsRuntimeAsync(orgA, orgA, "omni_conversation_read").ConfigureAwait(true));
-        Assert.Empty(await _stores.Conversations.ListConversationsForMemberAsync(orgB, alice, 10).ConfigureAwait(true));
-        Assert.Null(await _stores.Conversations.GetConversationSummaryAsync(orgB, alice, first.ConversationId).ConfigureAwait(true));
+        Assert.Equal(0, await this.CountAsRuntimeAsync(organizationB, organizationA, "omni_conversation_read").ConfigureAwait(true));
+        Assert.Equal(1, await this.CountAsRuntimeAsync(organizationA, organizationA, "omni_conversation_read").ConfigureAwait(true));
+        Assert.Empty(await _stores.Conversations.ListConversationsForMemberAsync(organizationB, alice, 10).ConfigureAwait(true));
+        Assert.Null(await _stores.Conversations.GetConversationSummaryAsync(organizationB, alice, first.ConversationId).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task SetAssignees_UpdateOwnOrganizationOnly()
     {
-        (OrganizationId orgA, Guid accountA) = await this.SeedAccountAsync("assign-a").ConfigureAwait(true);
-        (OrganizationId orgB, _) = await this.SeedAccountAsync("assign-b").ConfigureAwait(true);
-        ApplyInboundResult first = await _stores!.InboundMessages.ApplyInboundMessageAsync(orgA, NewInbound(accountA, "t", "u", "m1", "a")).ConfigureAwait(true);
+        (OrganizationId organizationA, Guid accountA) = await this.SeedAccountAsync("assign-a").ConfigureAwait(true);
+        (OrganizationId organizationB, _) = await this.SeedAccountAsync("assign-b").ConfigureAwait(true);
+        ApplyInboundResult first = await _stores!.InboundMessages.ApplyInboundMessageAsync(organizationA, NewInbound(accountA, "t", "u", "m1", "a")).ConfigureAwait(true);
         Guid assignee = Guid.CreateVersion7();
 
-        Assert.False(await _stores.Conversations.SetConversationAssigneesAsync(orgB, first.ConversationId, [assignee]).ConfigureAwait(true));
-        ConversationRecord? untouched = await _stores.Conversations.GetConversationAsync(orgA, first.ConversationId).ConfigureAwait(true);
+        Assert.False(await _stores.Conversations.SetConversationAssigneesAsync(organizationB, first.ConversationId, [assignee]).ConfigureAwait(true));
+        ConversationRecord? untouched = await _stores.Conversations.GetConversationAsync(organizationA, first.ConversationId).ConfigureAwait(true);
         Assert.Empty(untouched!.AssigneeMemberIds);
         Assert.Equal(ConversationState.Open, untouched.State);
 
-        Assert.True(await _stores.Conversations.SetConversationAssigneesAsync(orgA, first.ConversationId, [assignee]).ConfigureAwait(true));
+        Assert.True(await _stores.Conversations.SetConversationAssigneesAsync(organizationA, first.ConversationId, [assignee]).ConfigureAwait(true));
 
-        ConversationRecord? updated = await _stores.Conversations.GetConversationAsync(orgA, first.ConversationId).ConfigureAwait(true);
+        ConversationRecord? updated = await _stores.Conversations.GetConversationAsync(organizationA, first.ConversationId).ConfigureAwait(true);
         Assert.Equal([assignee], updated!.AssigneeMemberIds);
         Assert.Equal(ConversationState.Open, updated.State);
 
-        Assert.True(await _stores.Conversations.SetConversationAssigneesAsync(orgA, first.ConversationId, []).ConfigureAwait(true));
-        ConversationRecord? cleared = await _stores.Conversations.GetConversationAsync(orgA, first.ConversationId).ConfigureAwait(true);
+        Assert.True(await _stores.Conversations.SetConversationAssigneesAsync(organizationA, first.ConversationId, []).ConfigureAwait(true));
+        ConversationRecord? cleared = await _stores.Conversations.GetConversationAsync(organizationA, first.ConversationId).ConfigureAwait(true);
         Assert.Empty(cleared!.AssigneeMemberIds);
     }
 
     [Fact]
     public async Task GetMessageBySeq_ReturnsMessage_ScopedToOrganization()
     {
-        (OrganizationId orgA, Guid accountA) = await this.SeedAccountAsync("seq-a").ConfigureAwait(true);
-        (OrganizationId orgB, _) = await this.SeedAccountAsync("seq-b").ConfigureAwait(true);
-        ApplyInboundResult first = await _stores!.InboundMessages.ApplyInboundMessageAsync(orgA, NewInbound(accountA, "t", "u", "m1", "nội dung")).ConfigureAwait(true);
+        (OrganizationId organizationA, Guid accountA) = await this.SeedAccountAsync("seq-a").ConfigureAwait(true);
+        (OrganizationId organizationB, _) = await this.SeedAccountAsync("seq-b").ConfigureAwait(true);
+        ApplyInboundResult first = await _stores!.InboundMessages.ApplyInboundMessageAsync(organizationA, NewInbound(accountA, "t", "u", "m1", "nội dung")).ConfigureAwait(true);
 
-        ChannelMessageRecord? own = await _stores.Messages.GetMessageBySeqAsync(orgA, first.ConversationId, first.Seq).ConfigureAwait(true);
-        ChannelMessageRecord? foreign = await _stores.Messages.GetMessageBySeqAsync(orgB, first.ConversationId, first.Seq).ConfigureAwait(true);
-        ChannelMessageRecord? missing = await _stores.Messages.GetMessageBySeqAsync(orgA, first.ConversationId, 99).ConfigureAwait(true);
+        ChannelMessageRecord? own = await _stores.Messages.GetMessageBySeqAsync(organizationA, first.ConversationId, first.Seq).ConfigureAwait(true);
+        ChannelMessageRecord? foreign = await _stores.Messages.GetMessageBySeqAsync(organizationB, first.ConversationId, first.Seq).ConfigureAwait(true);
+        ChannelMessageRecord? missing = await _stores.Messages.GetMessageBySeqAsync(organizationA, first.ConversationId, 99).ConfigureAwait(true);
 
         Assert.Equal(first.MessageId, own!.Id);
         Assert.Null(foreign);
@@ -546,9 +546,9 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task Notify_AccountStateAndDeliveryState_CarryIdsOnly()
     {
-        (OrganizationId org, Guid account) = await this.SeedAccountAsync("notify-b").ConfigureAwait(true);
-        ApplyInboundResult inbound = await _stores!.InboundMessages.ApplyInboundMessageAsync(org, NewInbound(account, "t", "u", "m1", "hi")).ConfigureAwait(true);
-        AppendOutboundResult? reply = await _stores.OutboundMessages.AppendOutboundMessageAsync(org, inbound.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "nội dung bí mật", null).ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("notify-b").ConfigureAwait(true);
+        ApplyInboundResult inbound = await _stores!.InboundMessages.ApplyInboundMessageAsync(organization, NewInbound(account, "t", "u", "m1", "hi")).ConfigureAwait(true);
+        AppendOutboundResult? reply = await _stores.OutboundMessages.AppendOutboundMessageAsync(organization, inbound.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "nội dung bí mật", null).ConfigureAwait(true);
 
         NpgsqlConnection listener = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(true);
         await using (listener.ConfigureAwait(true))
@@ -566,8 +566,8 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
                 _ = await listen.ExecuteNonQueryAsync().ConfigureAwait(true);
             }
 
-            await _stores.Accounts.SetChannelAccountStateAsync(org, account, ChannelAccountState.Degraded, "listener_down").ConfigureAwait(true);
-            await this.ExecAsync($"UPDATE omni_message SET delivery_state = 2 WHERE organization_id = '{org.Value}' AND id = '{reply!.Value.MessageId}';").ConfigureAwait(true);
+            await _stores.Accounts.SetChannelAccountStateAsync(organization, account, ChannelAccountState.Degraded, "listener_down").ConfigureAwait(true);
+            await this.ExecAsync($"UPDATE omni_message SET delivery_state = 2 WHERE organization_id = '{organization.Value}' AND id = '{reply!.Value.MessageId}';").ConfigureAwait(true);
 
             using System.Threading.CancellationTokenSource timeout = new(TimeSpan.FromSeconds(15));
             while (true)
@@ -585,8 +585,8 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
 
             string accountPayload = received.Single(static r => r.StartsWith("nx_omni_account|", StringComparison.Ordinal));
             string deliveryPayload = received.Single(static r => r.StartsWith("nx_omni_delivery|", StringComparison.Ordinal));
-            Assert.Equal($"nx_omni_account|{org.Value}:{account}", accountPayload);
-            Assert.Equal($"nx_omni_delivery|{org.Value}:{inbound.ConversationId}:{reply.Value.Seq}", deliveryPayload);
+            Assert.Equal($"nx_omni_account|{organization.Value}:{account}", accountPayload);
+            Assert.Equal($"nx_omni_delivery|{organization.Value}:{inbound.ConversationId}:{reply.Value.Seq}", deliveryPayload);
             Assert.DoesNotContain("bí mật", deliveryPayload, StringComparison.Ordinal);
             Assert.DoesNotContain("listener_down", accountPayload, StringComparison.Ordinal);
         }
@@ -595,119 +595,119 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task OmniMedia_HasNoUploader_IsReadBackAndIsolatedPerOrganization()
     {
-        (OrganizationId org, _) = await this.SeedAccountAsync("media-a").ConfigureAwait(true);
-        (OrganizationId otherOrg, _) = await this.SeedAccountAsync("media-b").ConfigureAwait(true);
+        (OrganizationId organization, _) = await this.SeedAccountAsync("media-a").ConfigureAwait(true);
+        (OrganizationId otherOrganization, _) = await this.SeedAccountAsync("media-b").ConfigureAwait(true);
         StorageObjectId id = StorageObjectId.NewVersion7();
-        StorageObjectRecord record = NewMedia(org, id, StorageObjectPurpose.OmniMedia, "image/png");
+        StorageObjectRecord record = NewMedia(organization, id, StorageObjectPurpose.OmniMedia, "image/png");
 
-        await _stores!.Media.InsertOmniMediaObjectAsync(org, record).ConfigureAwait(true);
-        await _stores.Media.InsertOmniMediaObjectAsync(org, record).ConfigureAwait(true);
+        await _stores!.Media.InsertOmniMediaObjectAsync(organization, record).ConfigureAwait(true);
+        await _stores.Media.InsertOmniMediaObjectAsync(organization, record).ConfigureAwait(true);
 
-        StorageObjectRecord? read = await _stores.Media.GetMediaObjectAsync(org, id.Value).ConfigureAwait(true);
+        StorageObjectRecord? read = await _stores.Media.GetMediaObjectAsync(organization, id.Value).ConfigureAwait(true);
         Assert.NotNull(read);
         Assert.Equal(StorageObjectPurpose.OmniMedia, read.Purpose);
         Assert.Equal(StorageObjectStatus.Committed, read.Status);
         Assert.Equal("image/png", read.ContentType);
         Assert.Equal(record.ObjectKey, read.ObjectKey);
         Assert.Null(read.RoomId);
-        Assert.Null(await _stores.Media.GetMediaObjectAsync(otherOrg, id.Value).ConfigureAwait(true));
-        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE organization_id = '{org.Value}' AND uploader_id IS NULL;").ConfigureAwait(true));
+        Assert.Null(await _stores.Media.GetMediaObjectAsync(otherOrganization, id.Value).ConfigureAwait(true));
+        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE organization_id = '{organization.Value}' AND uploader_id IS NULL;").ConfigureAwait(true));
     }
 
     [Fact]
     public async Task StorageObject_NullUploader_IsAllowedOnlyForOmniMedia()
     {
-        (OrganizationId org, _) = await this.SeedAccountAsync("check-a").ConfigureAwait(true);
+        (OrganizationId organization, _) = await this.SeedAccountAsync("check-a").ConfigureAwait(true);
 
         _ = await Assert.ThrowsAsync<PostgresException>(() => this.ExecAsync(
-            $"INSERT INTO storage_object (organization_id, id, uploader_id, purpose, object_key, original_file_name, content_type, size_bytes, status) VALUES ('{org.Value}', '{Guid.CreateVersion7()}', NULL, 4, 'k', 'f', 'image/png', 1, 2);")).ConfigureAwait(true);
+            $"INSERT INTO storage_object (organization_id, id, uploader_id, purpose, object_key, original_file_name, content_type, size_bytes, status) VALUES ('{organization.Value}', '{Guid.CreateVersion7()}', NULL, 4, 'k', 'f', 'image/png', 1, 2);")).ConfigureAwait(true);
     }
 
     [Fact]
     public async Task GetMediaObject_ReturnsChatAttachmentWithUploader_AndHidesOtherPurposesAndPendingRows()
     {
-        (OrganizationId org, _) = await this.SeedAccountAsync("purpose-a").ConfigureAwait(true);
+        (OrganizationId organization, _) = await this.SeedAccountAsync("purpose-a").ConfigureAwait(true);
         Guid uploader = Guid.CreateVersion7();
         Guid attachment = Guid.CreateVersion7();
         Guid avatar = Guid.CreateVersion7();
         Guid pending = Guid.CreateVersion7();
         await this.ExecAsync(
             $"""
-            INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{org.Value}', '{uploader}', 'Agent', 1, 1);
+            INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{organization.Value}', '{uploader}', 'Agent', 1, 1);
             INSERT INTO storage_object (organization_id, id, uploader_id, purpose, object_key, original_file_name, content_type, size_bytes, status) VALUES
-                ('{org.Value}', '{attachment}', '{uploader}', 4, 'k1', 'a.png', 'image/png', 5, 2),
-                ('{org.Value}', '{avatar}', '{uploader}', 1, 'k2', 'b.png', 'image/png', 5, 2),
-                ('{org.Value}', '{pending}', '{uploader}', 4, 'k3', 'c.png', 'image/png', 5, 1);
+                ('{organization.Value}', '{attachment}', '{uploader}', 4, 'k1', 'a.png', 'image/png', 5, 2),
+                ('{organization.Value}', '{avatar}', '{uploader}', 1, 'k2', 'b.png', 'image/png', 5, 2),
+                ('{organization.Value}', '{pending}', '{uploader}', 4, 'k3', 'c.png', 'image/png', 5, 1);
             """).ConfigureAwait(true);
 
-        StorageObjectRecord? found = await _stores!.Media.GetMediaObjectAsync(org, attachment).ConfigureAwait(true);
+        StorageObjectRecord? found = await _stores!.Media.GetMediaObjectAsync(organization, attachment).ConfigureAwait(true);
 
         Assert.NotNull(found);
         Assert.Equal(StorageObjectPurpose.ChatAttachment, found.Purpose);
         Assert.Equal(uploader, found.UploaderId.Value);
-        Assert.Null(await _stores.Media.GetMediaObjectAsync(org, avatar).ConfigureAwait(true));
-        Assert.Null(await _stores.Media.GetMediaObjectAsync(org, pending).ConfigureAwait(true));
+        Assert.Null(await _stores.Media.GetMediaObjectAsync(organization, avatar).ConfigureAwait(true));
+        Assert.Null(await _stores.Media.GetMediaObjectAsync(organization, pending).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task SetContactAvatar_PointsAtOmniMediaOnly_AndStoresTheHash()
     {
-        (OrganizationId org, Guid account) = await this.SeedAccountAsync("avatar-a").ConfigureAwait(true);
-        (OrganizationId otherOrg, _) = await this.SeedAccountAsync("avatar-b").ConfigureAwait(true);
-        ApplyInboundResult inbound = await _stores!.InboundMessages.ApplyInboundMessageAsync(org, NewInbound(account, "thread-av", "user-av", "m1", "hi")).ConfigureAwait(true);
-        ConversationRecord conversation = (await _stores.Conversations.GetConversationAsync(org, inbound.ConversationId).ConfigureAwait(true))!;
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("avatar-a").ConfigureAwait(true);
+        (OrganizationId otherOrganization, _) = await this.SeedAccountAsync("avatar-b").ConfigureAwait(true);
+        ApplyInboundResult inbound = await _stores!.InboundMessages.ApplyInboundMessageAsync(organization, NewInbound(account, "thread-av", "user-av", "m1", "hi")).ConfigureAwait(true);
+        ConversationRecord conversation = (await _stores.Conversations.GetConversationAsync(organization, inbound.ConversationId).ConfigureAwait(true))!;
         StorageObjectId media = StorageObjectId.NewVersion7();
-        await _stores.Media.InsertOmniMediaObjectAsync(org, NewMedia(org, media, StorageObjectPurpose.OmniMedia, "image/jpeg")).ConfigureAwait(true);
+        await _stores.Media.InsertOmniMediaObjectAsync(organization, NewMedia(organization, media, StorageObjectPurpose.OmniMedia, "image/jpeg")).ConfigureAwait(true);
 
-        ContactAvatarState? before = await _stores.ContactAvatars.GetContactAvatarStateAsync(org, account, "user-av").ConfigureAwait(true);
+        ContactAvatarState? before = await _stores.ContactAvatars.GetContactAvatarStateAsync(organization, account, "user-av").ConfigureAwait(true);
         Assert.NotNull(before);
         Assert.Null(before.SourceHash);
         Assert.Equal(conversation.ContactId, before.ContactId);
-        Assert.Null(await _stores.ContactAvatars.GetContactAvatarStateAsync(org, account, "unknown").ConfigureAwait(true));
-        Assert.Null(await _stores.ContactAvatars.GetContactAvatarStateAsync(otherOrg, account, "user-av").ConfigureAwait(true));
+        Assert.Null(await _stores.ContactAvatars.GetContactAvatarStateAsync(organization, account, "unknown").ConfigureAwait(true));
+        Assert.Null(await _stores.ContactAvatars.GetContactAvatarStateAsync(otherOrganization, account, "user-av").ConfigureAwait(true));
 
-        Assert.False(await _stores.ContactAvatars.SetContactAvatarAsync(org, before.ContactId, Guid.CreateVersion7(), "h0").ConfigureAwait(true));
-        Assert.False(await _stores.ContactAvatars.SetContactAvatarAsync(otherOrg, before.ContactId, media.Value, "h0").ConfigureAwait(true));
-        Assert.True(await _stores.ContactAvatars.SetContactAvatarAsync(org, before.ContactId, media.Value, "h1").ConfigureAwait(true));
+        Assert.False(await _stores.ContactAvatars.SetContactAvatarAsync(organization, before.ContactId, Guid.CreateVersion7(), "h0").ConfigureAwait(true));
+        Assert.False(await _stores.ContactAvatars.SetContactAvatarAsync(otherOrganization, before.ContactId, media.Value, "h0").ConfigureAwait(true));
+        Assert.True(await _stores.ContactAvatars.SetContactAvatarAsync(organization, before.ContactId, media.Value, "h1").ConfigureAwait(true));
 
-        ContactAvatarState? after = await _stores.ContactAvatars.GetContactAvatarStateAsync(org, account, "user-av").ConfigureAwait(true);
+        ContactAvatarState? after = await _stores.ContactAvatars.GetContactAvatarStateAsync(organization, account, "user-av").ConfigureAwait(true);
         Assert.Equal("h1", after!.SourceHash);
-        Assert.Equal(media.Value, await this.ScalarAsync<Guid>($"SELECT avatar_object_id FROM omni_contact WHERE organization_id = '{org.Value}' AND id = '{before.ContactId}';").ConfigureAwait(true));
+        Assert.Equal(media.Value, await this.ScalarAsync<Guid>($"SELECT avatar_object_id FROM omni_contact WHERE organization_id = '{organization.Value}' AND id = '{before.ContactId}';").ConfigureAwait(true));
     }
 
     [Fact]
     public async Task GetOutboundAttachment_ReturnsTheStoredObject_ScopedToOrganization()
     {
-        (OrganizationId org, Guid account) = await this.SeedAccountAsync("outatt-a").ConfigureAwait(true);
-        (OrganizationId otherOrg, _) = await this.SeedAccountAsync("outatt-b").ConfigureAwait(true);
-        ApplyInboundResult inbound = await _stores!.InboundMessages.ApplyInboundMessageAsync(org, NewInbound(account, "thread-1", "u", "m1", "hi")).ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("outatt-a").ConfigureAwait(true);
+        (OrganizationId otherOrganization, _) = await this.SeedAccountAsync("outatt-b").ConfigureAwait(true);
+        ApplyInboundResult inbound = await _stores!.InboundMessages.ApplyInboundMessageAsync(organization, NewInbound(account, "thread-1", "u", "m1", "hi")).ConfigureAwait(true);
         StorageObjectId media = StorageObjectId.NewVersion7();
-        StorageObjectRecord record = NewMedia(org, media, StorageObjectPurpose.OmniMedia, "image/png");
-        await _stores.Media.InsertOmniMediaObjectAsync(org, record).ConfigureAwait(true);
+        StorageObjectRecord record = NewMedia(organization, media, StorageObjectPurpose.OmniMedia, "image/png");
+        await _stores.Media.InsertOmniMediaObjectAsync(organization, record).ConfigureAwait(true);
 
-        AppendOutboundResult? textOnly = await _stores.OutboundMessages.AppendOutboundMessageAsync(org, inbound.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "text", null).ConfigureAwait(true);
+        AppendOutboundResult? textOnly = await _stores.OutboundMessages.AppendOutboundMessageAsync(organization, inbound.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "text", null).ConfigureAwait(true);
         AppendOutboundResult? withImage = await _stores.OutboundMessages.AppendOutboundMessageAsync(
-            org, inbound.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), string.Empty, new ChannelAttachment(media.Value, "a.png", "image/png", 5)).ConfigureAwait(true);
+            organization, inbound.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), string.Empty, new ChannelAttachment(media.Value, "a.png", "image/png", 5)).ConfigureAwait(true);
 
-        Assert.Null(await _stores.Media.GetOutboundAttachmentAsync(org, textOnly!.Value.JobId!.Value).ConfigureAwait(true));
-        OutboundAttachment? attachment = await _stores.Media.GetOutboundAttachmentAsync(org, withImage!.Value.JobId!.Value).ConfigureAwait(true);
+        Assert.Null(await _stores.Media.GetOutboundAttachmentAsync(organization, textOnly!.Value.JobId!.Value).ConfigureAwait(true));
+        OutboundAttachment? attachment = await _stores.Media.GetOutboundAttachmentAsync(organization, withImage!.Value.JobId!.Value).ConfigureAwait(true);
         Assert.NotNull(attachment);
         Assert.Equal(record.ObjectKey, attachment.ObjectKey);
         Assert.Equal("image/png", attachment.ContentType);
-        Assert.Null(await _stores.Media.GetOutboundAttachmentAsync(otherOrg, withImage.Value.JobId.Value).ConfigureAwait(true));
-        OutboundDispatch? dispatch = await _stores.OutboundJobs.GetOutboundDispatchAsync(org, withImage.Value.JobId.Value).ConfigureAwait(true);
+        Assert.Null(await _stores.Media.GetOutboundAttachmentAsync(otherOrganization, withImage.Value.JobId.Value).ConfigureAwait(true));
+        OutboundDispatch? dispatch = await _stores.OutboundJobs.GetOutboundDispatchAsync(organization, withImage.Value.JobId.Value).ConfigureAwait(true);
         Assert.Equal(media.Value, dispatch!.AttachmentObjectId);
     }
 
     [Fact]
     public async Task ListMediaReferences_FindsMessageAttachmentsAndContactAvatars()
     {
-        (OrganizationId org, Guid account) = await this.SeedAccountAsync("refs-a").ConfigureAwait(true);
-        (OrganizationId otherOrg, _) = await this.SeedAccountAsync("refs-b").ConfigureAwait(true);
+        (OrganizationId organization, Guid account) = await this.SeedAccountAsync("refs-a").ConfigureAwait(true);
+        (OrganizationId otherOrganization, _) = await this.SeedAccountAsync("refs-b").ConfigureAwait(true);
         StorageObjectId photo = StorageObjectId.NewVersion7();
         StorageObjectId avatar = StorageObjectId.NewVersion7();
-        await _stores!.Media.InsertOmniMediaObjectAsync(org, NewMedia(org, photo, StorageObjectPurpose.OmniMedia, "image/png")).ConfigureAwait(true);
-        await _stores.Media.InsertOmniMediaObjectAsync(org, NewMedia(org, avatar, StorageObjectPurpose.OmniMedia, "image/jpeg")).ConfigureAwait(true);
+        await _stores!.Media.InsertOmniMediaObjectAsync(organization, NewMedia(organization, photo, StorageObjectPurpose.OmniMedia, "image/png")).ConfigureAwait(true);
+        await _stores.Media.InsertOmniMediaObjectAsync(organization, NewMedia(organization, avatar, StorageObjectPurpose.OmniMedia, "image/jpeg")).ConfigureAwait(true);
         InboundMessageInput withPhoto = NewInbound(account, "thread-1", "user-1", "m1", string.Empty) with
         {
             AttachmentObjectId = photo.Value,
@@ -715,31 +715,31 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
             AttachmentContentType = "image/png",
             AttachmentSizeBytes = 10,
         };
-        ApplyInboundResult inbound = await _stores.InboundMessages.ApplyInboundMessageAsync(org, withPhoto).ConfigureAwait(true);
-        ContactAvatarState state = (await _stores.ContactAvatars.GetContactAvatarStateAsync(org, account, "user-1").ConfigureAwait(true))!;
-        _ = await _stores.ContactAvatars.SetContactAvatarAsync(org, state.ContactId, avatar.Value, "h").ConfigureAwait(true);
+        ApplyInboundResult inbound = await _stores.InboundMessages.ApplyInboundMessageAsync(organization, withPhoto).ConfigureAwait(true);
+        ContactAvatarState state = (await _stores.ContactAvatars.GetContactAvatarStateAsync(organization, account, "user-1").ConfigureAwait(true))!;
+        _ = await _stores.ContactAvatars.SetContactAvatarAsync(organization, state.ContactId, avatar.Value, "h").ConfigureAwait(true);
         MemberId agent = MemberId.NewVersion7();
-        Assert.True(await _stores.Conversations.SetConversationAssigneesAsync(org, inbound.ConversationId, [agent.Value]).ConfigureAwait(true));
+        Assert.True(await _stores.Conversations.SetConversationAssigneesAsync(organization, inbound.ConversationId, [agent.Value]).ConfigureAwait(true));
 
-        IReadOnlyList<MediaReference> byMessage = await _stores.Media.ListMediaReferencesAsync(org, photo.Value).ConfigureAwait(true);
-        IReadOnlyList<MediaReference> byAvatar = await _stores.Media.ListMediaReferencesAsync(org, avatar.Value).ConfigureAwait(true);
+        IReadOnlyList<MediaReference> byMessage = await _stores.Media.ListMediaReferencesAsync(organization, photo.Value).ConfigureAwait(true);
+        IReadOnlyList<MediaReference> byAvatar = await _stores.Media.ListMediaReferencesAsync(organization, avatar.Value).ConfigureAwait(true);
 
         MediaReference message = Assert.Single(byMessage);
         Assert.Equal(account, message.ChannelAccountId);
         Assert.Equal([agent.Value], message.AssigneeMemberIds);
         _ = Assert.Single(byAvatar);
-        Assert.Empty(await _stores.Media.ListMediaReferencesAsync(org, Guid.CreateVersion7()).ConfigureAwait(true));
-        Assert.Empty(await _stores.Media.ListMediaReferencesAsync(otherOrg, photo.Value).ConfigureAwait(true));
+        Assert.Empty(await _stores.Media.ListMediaReferencesAsync(organization, Guid.CreateVersion7()).ConfigureAwait(true));
+        Assert.Empty(await _stores.Media.ListMediaReferencesAsync(otherOrganization, photo.Value).ConfigureAwait(true));
     }
 
-    private static StorageObjectRecord NewMedia(OrganizationId org, StorageObjectId id, StorageObjectPurpose purpose, string contentType)
+    private static StorageObjectRecord NewMedia(OrganizationId organization, StorageObjectId id, StorageObjectPurpose purpose, string contentType)
         => new()
         {
-            OrganizationId = org,
+            OrganizationId = organization,
             Id = id,
             UploaderId = default,
             Purpose = purpose,
-            ObjectKey = StorageDomainPolicy.BuildObjectKey(org, purpose, id),
+            ObjectKey = StorageDomainPolicy.BuildObjectKey(organization, purpose, id),
             OriginalFileName = "file.bin",
             ContentType = contentType,
             SizeBytes = 5,
@@ -761,17 +761,17 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
             SentAt = new DateTimeOffset(2026, 12, 18, 8, 0, 0, TimeSpan.Zero),
         };
 
-    private async Task<(OrganizationId Org, Guid AccountId)> SeedAccountAsync(string slug)
+    private async Task<(OrganizationId Organization, Guid AccountId)> SeedAccountAsync(string slug)
     {
-        OrganizationId org = OrganizationId.NewVersion7();
+        OrganizationId organization = OrganizationId.NewVersion7();
         await this.ExecAsync(
-            $"INSERT INTO organization (id, slug, name, status) VALUES ('{org.Value}', '{slug}-{org.Value:N}', 'Org {slug}', 1);")
+            $"INSERT INTO organization (id, slug, name, status) VALUES ('{organization.Value}', '{slug}-{organization.Value:N}', 'Organization {slug}', 1);")
             .ConfigureAwait(false);
 
         Guid accountId = Guid.CreateVersion7();
         ChannelAccountRecord saved = await _stores!.Accounts.UpsertChannelAccountAsync(new ChannelAccountRecord
         {
-            OrganizationId = org,
+            OrganizationId = organization,
             Id = accountId,
             Kind = ChannelKind.ZaloPersonal,
             DisplayName = "Zalo CSKH",
@@ -779,15 +779,15 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
             CreatedByMemberId = MemberId.NewVersion7(),
         }).ConfigureAwait(false);
         Assert.Equal(accountId, saved.Id);
-        return (org, accountId);
+        return (organization, accountId);
     }
 
-    private async Task<Guid> SeedSecondAccountAsync(OrganizationId org)
+    private async Task<Guid> SeedSecondAccountAsync(OrganizationId organization)
     {
         Guid accountId = Guid.CreateVersion7();
         _ = await _stores!.Accounts.UpsertChannelAccountAsync(new ChannelAccountRecord
         {
-            OrganizationId = org,
+            OrganizationId = organization,
             Id = accountId,
             Kind = ChannelKind.ZaloPersonal,
             DisplayName = "Zalo second",
@@ -797,8 +797,8 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
         return accountId;
     }
 
-    private Task SetExternalUidAsync(OrganizationId org, Guid accountId, string uid) =>
-        this.ExecAsync($"UPDATE omni_channel_account SET external_account_uid = '{uid}' WHERE organization_id = '{org.Value}' AND id = '{accountId}';");
+    private Task SetExternalUidAsync(OrganizationId organization, Guid accountId, string uid) =>
+        this.ExecAsync($"UPDATE omni_channel_account SET external_account_uid = '{uid}' WHERE organization_id = '{organization.Value}' AND id = '{accountId}';");
 
     private async Task ExecAsync(string sql)
     {
@@ -821,12 +821,12 @@ public sealed class PostgresOmnichannelStoreIntegrationTests : IAsyncLifetime
         }
     }
 
-    private async Task<long> CountAsRuntimeAsync(OrganizationId sessionOrg, OrganizationId rowsOfOrg, string table)
+    private async Task<long> CountAsRuntimeAsync(OrganizationId sessionOrganization, OrganizationId rowsOfOrganization, string table)
     {
-        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_runtimeDataSource!, sessionOrg).ConfigureAwait(false);
+        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_runtimeDataSource!, sessionOrganization).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = new($"SELECT count(*) FROM {table} WHERE organization_id = '{rowsOfOrg.Value}';", session.Connection, session.Transaction);
+            using NpgsqlCommand cmd = new($"SELECT count(*) FROM {table} WHERE organization_id = '{rowsOfOrganization.Value}';", session.Connection, session.Transaction);
             return (long)(await cmd.ExecuteScalarAsync().ConfigureAwait(false))!;
         }
     }

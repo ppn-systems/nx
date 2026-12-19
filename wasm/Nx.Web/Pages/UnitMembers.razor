@@ -98,14 +98,14 @@ else
     [Parameter]
     public Guid UnitId { get; set; }
 
-    private OrgUnitMembersScreen _screen = default!;
+    private OrganizationUnitMembersScreen _screen = default!;
     private bool _wasOffline;
 
     protected override async Task OnInitializedAsync()
     {
-        _screen = new OrgUnitMembersScreen(
+        _screen = new OrganizationUnitMembersScreen(
             UnitId,
-            () => Session.Client as IOrgUnitSocketClient,
+            () => Session.Client as IOrganizationUnitSocketClient,
             () => Session.Client,
             Session.Can);
         Session.Changed += OnSessionChanged;
