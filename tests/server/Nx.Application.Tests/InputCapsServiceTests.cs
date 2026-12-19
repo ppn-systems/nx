@@ -82,7 +82,7 @@ public sealed class InputCapsServiceTests
     {
         InMemoryIdentityStore store = new();
         IRealtimePublisher realtime = Substitute.For<IRealtimePublisher>();
-        OrganizationRbacService rbac = new(store, store, new MemberPermissionResolver(store, store, realtime, _time), realtime, _time);
+        OrganizationRbacService rbac = new(store, store, new MemberPermissionResolver(store, store, store, realtime, _time), realtime, _time);
         IdentitySessionService service = new(
             store,
             store,

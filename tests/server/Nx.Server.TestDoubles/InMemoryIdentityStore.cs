@@ -15,7 +15,7 @@ using Nx.Domain.Identity;
 
 namespace Nx.Server.TestDoubles;
 
-public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectoryReader, IMemberCredentialStore, IMemberAdministrationStore, IDeviceSessionStore, IOrganizationRoleStore, IIdentityAuditReader
+public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectoryReader, IMemberCredentialStore, IMemberAdministrationStore, IDeviceSessionStore, IOrganizationRoleStore, IMemberRoleBatchStore, IIdentityAuditReader
 {
     private readonly Lock _gate = new();
     private readonly Dictionary<OrganizationId, OrganizationRecord> _organizations = new();
@@ -729,6 +729,42 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
         }
     }
 
+    public Task<IReadOnlyList<(MemberId MemberId, MemberAssignedRole Assignment)>> ListMemberRoleAssignmentsForMembersAsync(
+        OrganizationId organizationId,
+        IReadOnlyList<MemberId> memberIds,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(memberIds);
+
+        lock (_gate)
+        {
+            List<(MemberId MemberId, MemberAssignedRole Assignment)> result = [];
+            foreach (MemberId memberId in memberIds.Distinct().OrderBy(static m => m.Value))
+            {
+                if (!_memberRoles.TryGetValue((organizationId, memberId), out List<MemberRoleAssignment>? assignments))
+                {
+                    continue;
+                }
+
+                List<MemberAssignedRole> rows = [];
+                for (int i = 0; i < assignments.Count; i++)
+                {
+                    if (_roles.TryGetValue((organizationId, assignments[i].RoleId), out OrganizationRoleDefinition? def))
+                    {
+                        rows.Add(new MemberAssignedRole(def, assignments[i].ExpiresAtUtc));
+                    }
+                }
+
+                foreach (MemberAssignedRole row in rows.OrderByDescending(static r => r.Role.Priority).ThenBy(static r => r.Role.Slug, StringComparer.Ordinal))
+                {
+                    result.Add((memberId, row));
+                }
+            }
+
+            return Task.FromResult<IReadOnlyList<(MemberId MemberId, MemberAssignedRole Assignment)>>(result);
+        }
+    }
+
     public Task<IReadOnlyList<MemberId>> ListMembersByRolesAsync(
         OrganizationId organizationId,
         IReadOnlyList<RoleId> roleIds,
@@ -785,6 +821,40 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
                 PermissionEpoch = nextEpoch,
             };
             return Task.FromResult(nextEpoch);
+        }
+    }
+
+    public Task<IReadOnlyList<(MemberId MemberId, int PermissionEpoch)>> UpdateMemberRoleSummariesAndBumpEpochAsync(
+        OrganizationId organizationId,
+        IReadOnlyList<MemberRoleSummaryUpdate> updates,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(updates);
+
+        lock (_gate)
+        {
+            List<(MemberId MemberId, int PermissionEpoch)> result = new(updates.Count);
+            HashSet<MemberId> seen = [];
+            for (int i = 0; i < updates.Count; i++)
+            {
+                MemberRoleSummaryUpdate update = updates[i];
+                if (!seen.Add(update.MemberId)
+                    || !_members.TryGetValue((organizationId, update.MemberId), out MemberRecord? member))
+                {
+                    continue;
+                }
+
+                int nextEpoch = member.PermissionEpoch + 1;
+                _members[(organizationId, update.MemberId)] = member with
+                {
+                    Role = update.SummaryRole,
+                    Capabilities = update.SummaryCapabilities,
+                    PermissionEpoch = nextEpoch,
+                };
+                result.Add((update.MemberId, nextEpoch));
+            }
+
+            return Task.FromResult<IReadOnlyList<(MemberId MemberId, int PermissionEpoch)>>(result);
         }
     }
 

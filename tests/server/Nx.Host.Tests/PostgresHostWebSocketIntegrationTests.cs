@@ -146,7 +146,7 @@ public sealed class PostgresHostWebSocketIntegrationTests : IAsyncLifetime
             NullLogger.Instance,
             realtime =>
             {
-                OrganizationRbacService rbac = new(store.Roles, store.Members, new MemberPermissionResolver(store.Roles, store.Members, realtime, TimeProvider.System), realtime, TimeProvider.System);
+                OrganizationRbacService rbac = new(store.Roles, store.Members, new MemberPermissionResolver(store.Roles, store.RoleBatch, store.Members, realtime, TimeProvider.System), realtime, TimeProvider.System);
                 IdentitySessionService service = new(
                     store.Organizations,
                     store.Members,

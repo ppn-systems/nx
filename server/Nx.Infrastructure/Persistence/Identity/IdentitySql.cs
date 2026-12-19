@@ -160,6 +160,27 @@ internal static class IdentitySql
         ORDER BY r.priority DESC, r.slug ASC;
         """;
 
+    public const string ListMemberRoleAssignmentsForMembers =
+        """
+        SELECT r.organization_id, r.id, r.slug, r.display_name, r.priority, r.authority_tier, r.is_system, r.permissions, r.inherits, r.created_at, mr.expires_at, mr.member_id
+        FROM member_role mr
+        INNER JOIN organization_role r
+            ON r.organization_id = mr.organization_id AND r.id = mr.role_id
+        WHERE mr.organization_id = $1::uuid AND mr.member_id = ANY($2::uuid[])
+        ORDER BY mr.member_id ASC, r.priority DESC, r.slug ASC;
+        """;
+
+    public const string UpdateMemberRoleSummariesAndBumpEpoch =
+        """
+        UPDATE member AS m
+        SET organization_role = u.summary_role,
+            capabilities = u.summary_capabilities,
+            permission_epoch = m.permission_epoch + 1
+        FROM unnest($2::uuid[], $3::smallint[], $4::integer[]) AS u(member_id, summary_role, summary_capabilities)
+        WHERE m.organization_id = $1::uuid AND m.id = u.member_id
+        RETURNING m.id, m.permission_epoch;
+        """;
+
     public const string ListMembersByRoles =
         """
         SELECT DISTINCT member_id

@@ -281,7 +281,7 @@ public sealed class SignInHardeningServiceTests
             TestPbkdf2Config.EnsureFastIterations();
             this.Time = new FakeTimeProvider(s_now);
             NoopRealtimePublisher realtime = new();
-            OrganizationRbacService rbac = new(this.Store, this.Store, new MemberPermissionResolver(this.Store, this.Store, realtime, this.Time), realtime, this.Time);
+            OrganizationRbacService rbac = new(this.Store, this.Store, new MemberPermissionResolver(this.Store, this.Store, this.Store, realtime, this.Time), realtime, this.Time);
             this.Service = new IdentitySessionService(
                 this.Store,
                 this.Store,
