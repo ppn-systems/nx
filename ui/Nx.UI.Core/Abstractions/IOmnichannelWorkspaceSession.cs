@@ -38,6 +38,9 @@ public interface IOmnichannelWorkspaceSession
     /// </summary>
     bool IsChannelAccountManager(Guid channelAccountId) => false;
 
+    /// <summary>Gets the agent availability calls. Null means unsupported (offline showcase) and the UI hides the feature.</summary>
+    IAgentAvailabilityClient? AgentAvailabilityClient => null;
+
     /// <summary>Raised when the channel accounts that need a manager's attention changed.</summary>
     event Action<IReadOnlyList<ChannelAccountNoticeItem>>? ChannelAccountNoticesChanged;
 

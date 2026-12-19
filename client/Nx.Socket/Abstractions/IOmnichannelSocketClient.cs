@@ -147,4 +147,13 @@ public interface IOmnichannelSocketClient
 
     /// <summary>Subscribes to routing settings change hints (carries the channel account id).</summary>
     IDisposable SubscribeRoutingSettingsChanged(Action<Guid> callback);
+
+    /// <summary>Lists the receive status of the caller and every routing-pool agent.</summary>
+    Task<ListAgentAvailabilityOutcome> ListAgentAvailabilityAsync(CancellationToken ct = default);
+
+    /// <summary>Sets an agent receive status; <see cref="Guid.Empty"/> targets the caller.</summary>
+    Task<OpStatus> SetAgentAvailabilityAsync(Guid memberId, AgentAvailability availability, CancellationToken ct = default);
+
+    /// <summary>Subscribes to agent availability change pushes.</summary>
+    IDisposable SubscribeAgentAvailabilityChanged(Action<AgentAvailabilitySnapshot> callback);
 }
