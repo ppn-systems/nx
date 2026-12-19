@@ -55,4 +55,13 @@ internal static partial class Logging
 
     [LoggerMessage(EventId = 5314, Level = LogLevel.Critical, Message = "Refusing to start: database role {Role} has superuser={Super} bypassrls={Bypass}; row-level security would not be enforced. Use a non-superuser, non-BYPASSRLS login role (see docs/deploy/README.md).")]
     public static partial void PrivilegedRoleRefused(this ILogger logger, string role, bool super, bool bypass);
+
+    [LoggerMessage(EventId = 5315, Level = LogLevel.Critical, Message = "push worker stopped unexpectedly: {ExceptionType}")]
+    public static partial void PushWorkerStoppedUnexpectedly(this ILogger logger, string exceptionType);
+
+    [LoggerMessage(EventId = 5316, Level = LogLevel.Warning, Message = "push job {JobId} dispatch exceeded its deadline; claim left for the stale sweep")]
+    public static partial void PushJobDispatchTimedOut(this ILogger logger, Guid jobId);
+
+    [LoggerMessage(EventId = 5317, Level = LogLevel.Information, Message = "push organization {OrganizationId} expired {Count} stale jobs")]
+    public static partial void PushJobsExpired(this ILogger logger, Guid organizationId, int count);
 }

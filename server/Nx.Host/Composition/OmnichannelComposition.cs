@@ -66,24 +66,27 @@ internal static class OmnichannelComposition
         IOmnichannelRealtimeNotifier realtime,
         TimeProvider time,
         ILogger<OmnichannelService> logger,
-        RoutingStores? routing = null)
+        RoutingStores routing)
     {
         ArgumentNullException.ThrowIfNull(stores);
+        ArgumentNullException.ThrowIfNull(routing);
 
-        CallerAccessGuard guard = new(memberDirectory, stores.Conversations, routing?.Settings);
+        CallerAccessGuard guard = new(memberDirectory, stores.Conversations, routing.Settings);
         ConversationEventPublisher publisher = new(stores.Conversations, realtime, logger);
 
         ChannelAccountService accounts = new(stores.Accounts, stores.Commands, guard, time, logger);
         ConversationSyncService sync = new(stores.Conversations, stores.Messages, guard);
         ChannelAccountManagerService accountManager = new(stores.Accounts, memberDirectory, guard, time, logger);
         ConversationWorkflowService workflow = new(stores.Conversations, stores.Accounts, memberDirectory, guard, publisher);
+        MediaAccess mediaAccess = CreateMediaAccess(stores, routing);
         OutboundMessageService outbound = new(
             stores.Conversations,
             stores.Messages,
             stores.OutboundMessages,
             stores.Media,
             stores.Accounts,
-            routing?.AutoAssign,
+            routing.AutoAssign,
+            mediaAccess,
             guard,
             publisher,
             logger);

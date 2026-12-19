@@ -58,4 +58,7 @@ public interface IPushDeliveryStore
     /// (worker crash recovery) and returns the number of rows touched.
     /// </summary>
     Task<int> ReleaseStaleClaimsAsync(OrganizationId organizationId, TimeSpan olderThan, CancellationToken ct = default);
+
+    /// <summary>Fails pending rows that have been due for longer than <paramref name="maxAge"/> (state <see cref="PushDeliveryState.Failed"/>, code "expired") and returns the number of rows touched.</summary>
+    Task<int> ExpireStalePushJobsAsync(OrganizationId organizationId, TimeSpan maxAge, CancellationToken ct = default);
 }

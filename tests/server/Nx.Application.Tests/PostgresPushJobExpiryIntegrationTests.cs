@@ -1,0 +1,219 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Npgsql;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Push;
+using Nx.Infrastructure.Migrations;
+using Nx.Infrastructure.Persistence.Push;
+using Nx.Infrastructure.Persistence;
+using Testcontainers.PostgreSql;
+using Xunit;
+
+namespace Nx.Application.Tests;
+
+[Trait("Category", "Integration")]
+public sealed class PostgresPushJobExpiryIntegrationTests : IAsyncLifetime
+{
+    // Optional: point at an existing PostgreSQL (superuser) instead of starting a Testcontainers one.
+    private const string ExternalConnectionVariable = "NX_TEST_POSTGRES_ADMIN_CONNECTION";
+
+    private readonly PostgreSqlContainer? _postgres = Environment.GetEnvironmentVariable(ExternalConnectionVariable) is null
+        ? new PostgreSqlBuilder().WithImage("postgres:17-alpine").Build()
+        : null;
+
+    private NpgsqlDataSource? _adminDataSource;
+    private NpgsqlDataSource? _runtimeDataSource;
+    private PostgresPushDeliveryStore? _store;
+
+    public async Task InitializeAsync()
+    {
+        string adminConnStr;
+        if (_postgres is not null)
+        {
+            await _postgres.StartAsync().ConfigureAwait(false);
+            adminConnStr = _postgres.GetConnectionString();
+        }
+        else
+        {
+            adminConnStr = Environment.GetEnvironmentVariable(ExternalConnectionVariable)!;
+        }
+
+        _adminDataSource = PostgresDataSourceFactory.Create(adminConnStr);
+        await SqlMigrationRunner.MigrateAsync(_adminDataSource).ConfigureAwait(false);
+
+        await this.ExecAsync(
+            """
+            DO $$
+            BEGIN
+                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nx_runtime') THEN
+                    CREATE USER nx_runtime WITH PASSWORD 'nx_runtime_test' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app;
+                END IF;
+            END
+            $$;
+            """).ConfigureAwait(false);
+
+        NpgsqlConnectionStringBuilder runtimeBuilder = new(adminConnStr)
+        {
+            Username = "nx_runtime",
+            Password = "nx_runtime_test",
+        };
+        _runtimeDataSource = PostgresDataSourceFactory.Create(runtimeBuilder.ConnectionString);
+        _store = new PostgresPushDeliveryStore(_runtimeDataSource);
+    }
+
+    public async Task DisposeAsync()
+    {
+        if (_runtimeDataSource is not null)
+        {
+            await _runtimeDataSource.DisposeAsync().ConfigureAwait(false);
+        }
+
+        if (_adminDataSource is not null)
+        {
+            await _adminDataSource.DisposeAsync().ConfigureAwait(false);
+        }
+
+        if (_postgres is not null)
+        {
+            await _postgres.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    [Fact]
+    public async Task ExpireStalePushJobs_FailsOnlyOldPendingRowsOfThatOrganization()
+    {
+        (OrganizationId a, MemberId memberA, RoomId roomA) = await this.SeedOrganizationAsync("expa").ConfigureAwait(true);
+        (OrganizationId b, MemberId memberB, RoomId roomB) = await this.SeedOrganizationAsync("expb").ConfigureAwait(true);
+        Guid old = await this.InsertOutboxAsync(a, memberA, roomA, 1, "2 hours", 1).ConfigureAwait(true);
+        Guid fresh = await this.InsertOutboxAsync(a, memberA, roomA, 2, "10 minutes", 1).ConfigureAwait(true);
+        Guid sending = await this.InsertOutboxAsync(a, memberA, roomA, 3, "2 hours", 2).ConfigureAwait(true);
+        Guid otherOrg = await this.InsertOutboxAsync(b, memberB, roomB, 1, "2 hours", 1).ConfigureAwait(true);
+
+        int touched = await _store!.ExpireStalePushJobsAsync(a, TimeSpan.FromHours(1)).ConfigureAwait(true);
+
+        Assert.Equal(1, touched);
+        Assert.Equal(4, await this.StateAsync(a, old).ConfigureAwait(true));
+        Assert.Equal(
+            "expired",
+            await this.ScalarAsync<string>($"SELECT last_error FROM notification_outbox WHERE organization_id = '{a.Value}' AND id = '{old}';").ConfigureAwait(true));
+        Assert.Equal(1, await this.StateAsync(a, fresh).ConfigureAwait(true));
+        Assert.Equal(2, await this.StateAsync(a, sending).ConfigureAwait(true));
+        Assert.Equal(1, await this.StateAsync(b, otherOrg).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task ExpireStalePushJobs_ThenClaim_ReturnsOnlyFreshRows()
+    {
+        (OrganizationId a, MemberId member, RoomId room) = await this.SeedOrganizationAsync("expc").ConfigureAwait(true);
+        _ = await this.InsertOutboxAsync(a, member, room, 1, "2 hours", 1).ConfigureAwait(true);
+        Guid fresh = await this.InsertOutboxAsync(a, member, room, 2, "10 minutes", 1).ConfigureAwait(true);
+
+        _ = await _store!.ExpireStalePushJobsAsync(a, TimeSpan.FromHours(1)).ConfigureAwait(true);
+        IReadOnlyList<PushJob> claimed = await _store.ClaimPushJobsAsync(a, 100).ConfigureAwait(true);
+
+        Assert.Equal(fresh, Assert.Single(claimed).Entry.Id);
+    }
+
+    [Fact]
+    public async Task ClaimPushJobs_BacklogAndRetriedJobOfOneOrganization_DoNotAffectOtherOrganization()
+    {
+        (OrganizationId a, MemberId memberA, RoomId roomA) = await this.SeedOrganizationAsync("bla").ConfigureAwait(true);
+        (OrganizationId b, MemberId memberB, RoomId roomB) = await this.SeedOrganizationAsync("blb").ConfigureAwait(true);
+
+        Guid retried = await this.InsertOutboxAsync(a, memberA, roomA, 1, "1 second", 1).ConfigureAwait(true);
+        IReadOnlyList<PushJob> first = await _store!.ClaimPushJobsAsync(a, 1).ConfigureAwait(true);
+        Assert.Equal(retried, Assert.Single(first).Entry.Id);
+        await _store.RetryPushJobAsync(a, retried, "timeout", DateTimeOffset.UtcNow.AddHours(1)).ConfigureAwait(true);
+
+        await this.ExecAsync(
+            $"INSERT INTO notification_outbox (organization_id, id, member_id, room_id, seq, reason, due_at) SELECT '{a.Value}', gen_random_uuid(), '{memberA.Value}', '{roomA.Value}', g + 100, 1, now() - interval '1 second' FROM generate_series(1, 150) g;").ConfigureAwait(true);
+        Guid bRow = await this.InsertOutboxAsync(b, memberB, roomB, 1, "1 second", 1).ConfigureAwait(true);
+
+        IReadOnlyList<PushJob> claimedB = await _store.ClaimPushJobsAsync(b, 100).ConfigureAwait(true);
+        IReadOnlyList<PushJob> claimedA = await _store.ClaimPushJobsAsync(a, 100).ConfigureAwait(true);
+
+        Assert.Equal(bRow, Assert.Single(claimedB).Entry.Id);
+        Assert.Equal(100, claimedA.Count);
+        Assert.All(claimedA, j => Assert.Equal(a, j.Entry.OrganizationId));
+        Assert.DoesNotContain(claimedA, j => j.Entry.Id == retried);
+    }
+
+    [Fact]
+    public async Task InvalidateDevice_RemovesItFromClaimedJobsOnlyForItsOwnOrganization()
+    {
+        (OrganizationId a, MemberId memberA, RoomId roomA) = await this.SeedOrganizationAsync("inva").ConfigureAwait(true);
+        (OrganizationId b, _, _) = await this.SeedOrganizationAsync("invb").ConfigureAwait(true);
+        PushDeviceRecord device = await _store!.UpsertDeviceAsync(NewDevice(a, memberA, PushProvider.Fcm, PushPlatform.Android, "tok")).ConfigureAwait(true);
+        _ = await this.InsertOutboxAsync(a, memberA, roomA, 1, "1 second", 1).ConfigureAwait(true);
+
+        await _store.InvalidateDeviceAsync(b, device.Id).ConfigureAwait(true);
+        Assert.Equal(0, await this.ScalarAsync<long>($"SELECT count(*) FROM push_device WHERE id = '{device.Id}' AND invalidated_at IS NOT NULL;").ConfigureAwait(true));
+
+        await _store.InvalidateDeviceAsync(a, device.Id).ConfigureAwait(true);
+        IReadOnlyList<PushJob> claimed = await _store.ClaimPushJobsAsync(a, 100).ConfigureAwait(true);
+
+        Assert.Empty(Assert.Single(claimed).Devices);
+        Assert.Equal(1, await this.ScalarAsync<long>($"SELECT count(*) FROM push_device WHERE id = '{device.Id}' AND invalidated_at IS NOT NULL;").ConfigureAwait(true));
+    }
+
+    private static PushDeviceRecord NewDevice(OrganizationId org, MemberId member, PushProvider provider, PushPlatform platform, string token) => new()
+    {
+        OrganizationId = org,
+        Id = Guid.CreateVersion7(),
+        MemberId = member,
+        Provider = provider,
+        Platform = platform,
+        Token = token,
+    };
+
+    private async Task<(OrganizationId Org, MemberId Member, RoomId Room)> SeedOrganizationAsync(string slug)
+    {
+        OrganizationId org = OrganizationId.NewVersion7();
+        MemberId member = MemberId.NewVersion7();
+        RoomId room = RoomId.NewVersion7();
+        await this.ExecAsync(
+            $"""
+            INSERT INTO organization (id, slug, name, status) VALUES ('{org.Value}', '{slug}-{org.Value:N}', 'Org {slug}', 1);
+            INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{org.Value}', '{member.Value}', 'Member', 1, 1);
+            INSERT INTO room (organization_id, id, kind, name, created_by) VALUES ('{org.Value}', '{room.Value}', 2, 'general', '{member.Value}');
+            """).ConfigureAwait(false);
+        return (org, member, room);
+    }
+
+    private async Task<Guid> InsertOutboxAsync(OrganizationId org, MemberId member, RoomId room, long seq, string dueAgo, short state)
+    {
+        Guid id = Guid.CreateVersion7();
+        await this.ExecAsync(
+            $"INSERT INTO notification_outbox (organization_id, id, member_id, room_id, seq, reason, state, due_at, claimed_at) VALUES ('{org.Value}', '{id}', '{member.Value}', '{room.Value}', {seq}, 1, {state}, now() - interval '{dueAgo}', CASE WHEN {state} = 2 THEN now() ELSE NULL END);")
+            .ConfigureAwait(false);
+        return id;
+    }
+
+    private async Task<short> StateAsync(OrganizationId org, Guid id)
+        => await this.ScalarAsync<short>($"SELECT state FROM notification_outbox WHERE organization_id = '{org.Value}' AND id = '{id}';").ConfigureAwait(false);
+
+    private async Task ExecAsync(string sql)
+    {
+        NpgsqlConnection conn = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(false);
+        await using (conn.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(sql, conn);
+            _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
+        }
+    }
+
+    private async Task<T> ScalarAsync<T>(string sql)
+    {
+        NpgsqlConnection conn = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(false);
+        await using (conn.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(sql, conn);
+            object? value = await cmd.ExecuteScalarAsync().ConfigureAwait(false);
+            return (T)value!;
+        }
+    }
+}

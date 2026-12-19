@@ -341,7 +341,7 @@ public sealed class OmnichannelMessageActionServiceTests
         _store.SeedAccount(this.Account());
         _store.SeedConversation(this.Conversation(s_conversationId, [s_agent.Value]), "Khách");
         _store.SeedConversation(this.Conversation(s_otherConversationId, [s_agent.Value]), "Khách khác");
-        _service = OmnichannelServiceComposer.Create(_store, _identity, _realtime, _time);
+        _service = OmnichannelServiceComposer.Create(_store, _identity, _realtime, _time, new InMemoryRoutingStore(_store, _time));
         return _service;
     }
 

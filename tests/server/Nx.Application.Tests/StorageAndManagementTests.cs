@@ -10,6 +10,7 @@ using Microsoft.Extensions.Time.Testing;
 using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Abstractions.Realtime;
 using Nx.Abstractions.Storage;
 using Nx.Application.Chat;
@@ -412,6 +413,115 @@ public sealed class StorageAndManagementTests
             WithPermissions(_orgA, stranger, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign), photo).ConfigureAwait(true));
         Assert.False(await access.CanReadAsync(
             WithPermissions(_orgA, stranger, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign), orphan).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task MediaAccess_CanRead_ReadsSettingsOncePerChannelAccount()
+    {
+        Guid account = Guid.CreateVersion7();
+        InMemoryOmnichannelStore omni = new();
+        InMemoryRoutingStore inner = new(omni);
+        StorageObjectId photo = this.SeedOmniPhoto(omni, account, Guid.CreateVersion7(), assignee: _bob);
+        this.SeedExtraReference(omni, account, photo, _bob);
+        this.SeedExtraReference(omni, account, photo, _bob);
+        _ = await inner.SaveSettingsAsync(
+            _orgA, RoutingSettings.CreateDefault(account) with { Visibility = VisibilityMode.AssignedOnly }, [], resetCycle: false, _alice).ConfigureAwait(true);
+        MemberId stranger = MemberId.NewVersion7();
+
+        CountingRoutingSettingsStore counting = new(inner);
+        Assert.False(await new MediaAccess(omni, counting).CanReadAsync(WithPermissions(_orgA, stranger, Permissions.OmnichannelConversationRead), photo).ConfigureAwait(true));
+        Assert.Equal(1, counting.GetSettingsCalls);
+
+        Guid secondAccount = Guid.CreateVersion7();
+        this.SeedExtraReference(omni, secondAccount, photo, _bob);
+        _ = await inner.SaveSettingsAsync(
+            _orgA, RoutingSettings.CreateDefault(secondAccount) with { Visibility = VisibilityMode.AssignedOnly }, [], resetCycle: false, _alice).ConfigureAwait(true);
+        CountingRoutingSettingsStore fresh = new(inner);
+        MediaAccess access = new(omni, fresh);
+        Assert.False(await access.CanReadAsync(WithPermissions(_orgA, stranger, Permissions.OmnichannelConversationRead), photo).ConfigureAwait(true));
+        Assert.Equal(2, fresh.GetSettingsCalls);
+        Assert.True(await access.CanReadAsync(WithPermissions(_orgA, _bob, Permissions.OmnichannelConversationRead), photo).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task MediaAccess_CanRead_AssignerAndUnreferenced_DoNotReadSettings()
+    {
+        Guid account = Guid.CreateVersion7();
+        InMemoryOmnichannelStore omni = new();
+        CountingRoutingSettingsStore counting = new(new InMemoryRoutingStore(omni));
+        StorageObjectId photo = this.SeedOmniPhoto(omni, account, Guid.CreateVersion7(), assignee: _bob);
+        StorageObjectId orphan = StorageObjectId.NewVersion7();
+        omni.SeedMediaObject(this.NewOmniMedia(orphan));
+        MediaAccess access = new(omni, counting);
+        MemberId stranger = MemberId.NewVersion7();
+
+        Assert.True(await access.CanReadAsync(
+            WithPermissions(_orgA, stranger, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign), photo).ConfigureAwait(true));
+        Assert.False(await access.CanReadAsync(
+            WithPermissions(_orgA, stranger, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign), orphan).ConfigureAwait(true));
+        Assert.False(await access.CanReadAsync(WithPermissions(_orgA, _bob), photo).ConfigureAwait(true));
+
+        Assert.Equal(0, counting.GetSettingsCalls);
+    }
+
+    private void SeedExtraReference(InMemoryOmnichannelStore omni, Guid account, StorageObjectId photo, MemberId assignee)
+    {
+        omni.SeedAccount(new ChannelAccountRecord
+        {
+            OrganizationId = _orgA,
+            Id = account,
+            Kind = ChannelKind.ZaloPersonal,
+            DisplayName = "Shop",
+            State = ChannelAccountState.Active,
+            CreatedByMemberId = _alice,
+        });
+        Guid conversationId = Guid.CreateVersion7();
+        omni.SeedConversation(
+            new ConversationRecord
+            {
+                OrganizationId = _orgA,
+                Id = conversationId,
+                ChannelAccountId = account,
+                ContactId = Guid.CreateVersion7(),
+                ProviderThreadId = "thread-" + conversationId.ToString("N"),
+                State = ConversationState.Open,
+                AssigneeMemberIds = [assignee.Value],
+            },
+            "Khách");
+        _ = omni.SeedInboundMessage(_orgA, conversationId, "photo", _time.GetUtcNow(), photo.Value);
+    }
+
+    private sealed class CountingRoutingSettingsStore : IRoutingSettingsStore
+    {
+        private readonly InMemoryRoutingStore _inner;
+
+        public CountingRoutingSettingsStore(InMemoryRoutingStore inner) => _inner = inner;
+
+        public int GetSettingsCalls { get; private set; }
+
+        public Task<RoutingSettings> GetSettingsAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct = default)
+        {
+            this.GetSettingsCalls++;
+            return _inner.GetSettingsAsync(organizationId, channelAccountId, ct);
+        }
+
+        public Task<IReadOnlyList<RoutingAgent>> GetAgentsAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct = default)
+            => _inner.GetAgentsAsync(organizationId, channelAccountId, ct);
+
+        public Task<RoutingSettings?> SaveSettingsAsync(
+            OrganizationId organizationId,
+            RoutingSettings settings,
+            IReadOnlyList<RoutingAgent> agents,
+            bool resetCycle,
+            MemberId updatedBy,
+            CancellationToken ct = default)
+            => _inner.SaveSettingsAsync(organizationId, settings, agents, resetCycle, updatedBy, ct);
+
+        public Task ResetCycleAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct = default)
+            => _inner.ResetCycleAsync(organizationId, channelAccountId, ct);
+
+        public Task<IReadOnlyList<CycleSlot>> GetCycleAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct = default)
+            => _inner.GetCycleAsync(organizationId, channelAccountId, ct);
     }
 
     private StorageObjectId SeedOmniPhoto(InMemoryOmnichannelStore omni, Guid account, Guid conversationId, MemberId assignee)

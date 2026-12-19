@@ -273,6 +273,106 @@ public sealed class QuickReplyServiceTests
         };
     }
 
+    [Fact]
+    public async Task Attachments_OwnRoomlessUpload_IsAccepted_ForBothScopes()
+    {
+        QuickReplyService service = await this.CreateAsync().ConfigureAwait(true);
+        Guid mine = await this.SeedUploadAsync(s_a1, StorageObjectPurpose.ChatAttachment, null).ConfigureAwait(true);
+        Guid admins = await this.SeedUploadAsync(s_admin, StorageObjectPurpose.ChatAttachment, null).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, (await service.UpsertAsync(AgentCtx(s_a1), Command("p1", QuickReplyScope.Personal) with { AttachmentObjectIds = [mine] }).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Ok, (await service.UpsertAsync(AdminCtx, Command("o1", QuickReplyScope.Organization) with { AttachmentObjectIds = [admins] }).ConfigureAwait(true)).Status);
+    }
+
+    [Fact]
+    public async Task Attachments_AnotherMembersRoomlessUpload_IsInvalid()
+    {
+        QuickReplyService service = await this.CreateAsync().ConfigureAwait(true);
+        Guid theirs = await this.SeedUploadAsync(s_a1, StorageObjectPurpose.ChatAttachment, null).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Invalid, (await service.UpsertAsync(AdminCtx, Command("o1", QuickReplyScope.Organization) with { AttachmentObjectIds = [theirs] }).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Invalid, (await service.UpsertAsync(AgentCtx(s_a2), Command("p1", QuickReplyScope.Personal) with { AttachmentObjectIds = [theirs] }).ConfigureAwait(true)).Status);
+        Assert.Empty((await service.ListAsync(AdminCtx).ConfigureAwait(true)).QuickReplies);
+        Assert.Empty((await service.ListAsync(AgentCtx(s_a2)).ConfigureAwait(true)).QuickReplies);
+    }
+
+    [Fact]
+    public async Task Attachments_RoomScopedChatAttachment_IsInvalid()
+    {
+        QuickReplyService service = await this.CreateAsync().ConfigureAwait(true);
+        Guid scoped = await this.SeedUploadAsync(s_a1, StorageObjectPurpose.ChatAttachment, RoomId.NewVersion7()).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Invalid, (await service.UpsertAsync(AgentCtx(s_a1), Command("p1", QuickReplyScope.Personal) with { AttachmentObjectIds = [scoped] }).ConfigureAwait(true)).Status);
+    }
+
+    [Fact]
+    public async Task Attachments_NonChatAttachmentPurpose_IsInvalid()
+    {
+        QuickReplyService service = await this.CreateAsync().ConfigureAwait(true);
+        Guid avatar = await this.SeedUploadAsync(s_a1, StorageObjectPurpose.RoomAvatar, null).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Invalid, (await service.UpsertAsync(AgentCtx(s_a1), Command("p1", QuickReplyScope.Personal) with { AttachmentObjectIds = [avatar] }).ConfigureAwait(true)).Status);
+    }
+
+    [Fact]
+    public async Task Attachments_StatusIsIndistinguishable()
+    {
+        QuickReplyService service = await this.CreateAsync().ConfigureAwait(true);
+        Guid colleague = await this.SeedUploadAsync(s_a2, StorageObjectPurpose.ChatAttachment, null).ConfigureAwait(true);
+        Guid foreign = await this.SeedObjectAsync(s_otherOrg, "image/png", commit: true).ConfigureAwait(true);
+        UpsertQuickReplyCommand template = Command("p1", QuickReplyScope.Personal);
+
+        OpStatus colleagueStatus = (await service.UpsertAsync(AgentCtx(s_a1), template with { AttachmentObjectIds = [colleague] }).ConfigureAwait(true)).Status;
+        OpStatus unknownStatus = (await service.UpsertAsync(AgentCtx(s_a1), template with { AttachmentObjectIds = [Guid.CreateVersion7()] }).ConfigureAwait(true)).Status;
+        OpStatus foreignStatus = (await service.UpsertAsync(AgentCtx(s_a1), template with { AttachmentObjectIds = [foreign] }).ConfigureAwait(true)).Status;
+
+        Assert.Equal(OpStatus.Invalid, colleagueStatus);
+        Assert.Equal(unknownStatus, colleagueStatus);
+        Assert.Equal(foreignStatus, colleagueStatus);
+    }
+
+    [Fact]
+    public async Task Attachments_UpdateKeepsExistingColleagueAttachment_ButRejectsNewColleagueAttachment()
+    {
+        QuickReplyService service = await this.CreateAsync().ConfigureAwait(true);
+        Guid adminsUpload = await this.SeedUploadAsync(s_admin, StorageObjectPurpose.ChatAttachment, null).ConfigureAwait(true);
+        Guid thirdUpload = await this.SeedUploadAsync(s_a1, StorageObjectPurpose.ChatAttachment, null).ConfigureAwait(true);
+        QuickReplyUpsertOutcome created = await service
+            .UpsertAsync(AdminCtx, Command("o1", QuickReplyScope.Organization) with { AttachmentObjectIds = [adminsUpload] })
+            .ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, created.Status);
+        RequestContext otherManager = Ctx(s_a2, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationHandle, Permissions.OmnichannelQuickReplyManage);
+        UpsertQuickReplyCommand edit = Command("o1", QuickReplyScope.Organization) with { QuickReplyId = created.QuickReplyId, Title = "Tiêu đề mới" };
+
+        Assert.Equal(OpStatus.Ok, (await service.UpsertAsync(otherManager, edit with { AttachmentObjectIds = [adminsUpload] }).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Invalid, (await service.UpsertAsync(otherManager, edit with { AttachmentObjectIds = [adminsUpload, thirdUpload] }).ConfigureAwait(true)).Status);
+
+        QuickReplyRecord stored = Assert.Single((await service.ListAsync(AdminCtx).ConfigureAwait(true)).QuickReplies);
+        Assert.Equal([adminsUpload], stored.AttachmentObjectIds);
+    }
+
+    private async Task<Guid> SeedUploadAsync(MemberId uploader, StorageObjectPurpose purpose, RoomId? room)
+    {
+        StorageObjectId id = StorageObjectId.NewVersion7();
+        await _storage.CreatePendingObjectAsync(
+            s_org,
+            new StorageObjectRecord
+            {
+                OrganizationId = s_org,
+                Id = id,
+                UploaderId = uploader,
+                RoomId = room,
+                Purpose = purpose,
+                ObjectKey = "k/" + id.Value.ToString("N"),
+                OriginalFileName = "f",
+                ContentType = "image/png",
+                SizeBytes = 10,
+                CreatedAt = _time.GetUtcNow(),
+            }).ConfigureAwait(false);
+        Assert.True(await _storage.CommitObjectAsync(s_org, id, uploader, _time.GetUtcNow()).ConfigureAwait(false));
+        return id.Value;
+    }
+
     private async Task<Guid> SeedObjectAsync(OrganizationId org, string contentType, bool commit)
     {
         StorageObjectId id = StorageObjectId.NewVersion7();

@@ -1,0 +1,227 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
+using Nx.Abstractions.Persistence;
+using Nx.Domain.Chat;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Push;
+using Nx.FCM.Delivery;
+using Nx.FCM.Payload;
+using Nx.FCM.Providers;
+using Xunit;
+
+namespace Nx.FCM.Tests;
+
+public sealed class PushWorkerResilienceTests
+{
+    private static readonly OrganizationId s_orgA = new(Guid.Parse("aaaaaaaa-0000-0000-0000-000000000001"));
+    private static readonly OrganizationId s_orgB = new(Guid.Parse("bbbbbbbb-0000-0000-0000-000000000002"));
+
+    [Fact]
+    public async Task Dispatch_ProviderHttpTimeout_SchedulesRetry_AndDoesNotThrow()
+    {
+        AsyncSender sender = new(static _ => throw new TaskCanceledException("timeout"));
+        FakePushStore store = new();
+        PushDeviceRecord device = Samples.Device(PushProvider.Fcm, PushPlatform.Android, "token");
+
+        await new PushDispatcherHarness(store, sender).DispatchAsync(Samples.Entry(attempts: 1), device);
+
+        (Guid id, DateTimeOffset dueAt) = Assert.Single(store.Retried);
+        Assert.Equal(Samples.Entry().Id, id);
+        Assert.Equal(DateTimeOffset.UnixEpoch.AddSeconds(10), dueAt);
+        Assert.Empty(store.Failed);
+        Assert.Empty(store.Sent);
+    }
+
+    [Fact]
+    public async Task Dispatch_ShutdownCancellation_StillPropagates()
+    {
+        using CancellationTokenSource cts = new();
+        AsyncSender sender = new(async ct =>
+        {
+            await cts.CancelAsync().ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            return PushSendResult.Accepted(200);
+        });
+        FakePushStore store = new();
+        PushDispatcher dispatcher = NewDispatcher(store, sender);
+        PushJob job = new() { Entry = Samples.Entry(), Devices = [Samples.Device(PushProvider.Fcm, PushPlatform.Android, "token")] };
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => dispatcher.DispatchAsync(job, cts.Token));
+    }
+
+    [Fact]
+    public async Task Consumer_ClaimFaultsWithOperationCanceled_NextOrganizationStillProcessed()
+    {
+        FakePushStore store = new() { ClaimFault = org => org == s_orgA ? new TaskCanceledException("store timeout") : null };
+        PushJob job = Job(s_orgB, 1)[0];
+        store.ClaimScript[s_orgB.Value] = new Queue<IReadOnlyList<PushJob>>([[job]]);
+        PushWorker worker = NewWorker(store, new BlockingListener());
+
+        using CancellationTokenSource cts = new(TimeSpan.FromSeconds(10));
+        worker.Enqueue(s_orgA);
+        worker.Enqueue(s_orgB);
+        Task run = worker.RunAsync(cts.Token);
+
+        await WaitUntilAsync(() => store.NoDevice.Count == 1, cts.Token).ConfigureAwait(true);
+        Assert.False(run.IsCompleted);
+        Assert.Equal(job.Entry.Id, store.NoDevice[0].Id);
+
+        await cts.CancelAsync().ConfigureAwait(true);
+        await run.ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Consumer_FullBatchOrganization_YieldsToOtherOrganizationBetweenBatches()
+    {
+        FakePushStore store = new();
+        store.ClaimScript[s_orgA.Value] = new Queue<IReadOnlyList<PushJob>>(
+        [
+            Job(s_orgA, PushWorker.ClaimBatchSize),
+            Job(s_orgA, PushWorker.ClaimBatchSize),
+            Job(s_orgA, 1),
+        ]);
+        store.ClaimScript[s_orgB.Value] = new Queue<IReadOnlyList<PushJob>>([Job(s_orgB, 1)]);
+        PushWorker worker = NewWorker(store, new BlockingListener());
+
+        using CancellationTokenSource cts = new(TimeSpan.FromSeconds(10));
+        worker.Enqueue(s_orgA);
+        worker.Enqueue(s_orgB);
+        Task run = worker.RunAsync(cts.Token);
+
+        await WaitUntilAsync(() => store.ClaimedOrganizations.Count >= 4, cts.Token).ConfigureAwait(true);
+        await cts.CancelAsync().ConfigureAwait(true);
+        await run.ConfigureAwait(true);
+
+        Assert.Equal([s_orgA.Value, s_orgB.Value, s_orgA.Value, s_orgA.Value], store.ClaimedOrganizations.GetRange(0, 4));
+    }
+
+    [Fact]
+    public async Task ProcessOrganization_ReleasesThenExpiresThenClaims_OncePerCall()
+    {
+        FakePushStore store = new();
+        store.ClaimScript[s_orgA.Value] = new Queue<IReadOnlyList<PushJob>>([Job(s_orgA, PushWorker.ClaimBatchSize), Job(s_orgA, 2)]);
+        PushWorker worker = NewWorker(store, new BlockingListener());
+
+        bool full = await worker.ProcessOrganizationAsync(s_orgA, CancellationToken.None);
+
+        Assert.True(full);
+        Assert.Equal(["release", "expire", "claim"], store.Calls);
+        (_, TimeSpan maxAge) = Assert.Single(store.Expired);
+        Assert.Equal(TimeSpan.FromHours(1), maxAge);
+        Assert.Equal(PushWorker.MaxJobAge, maxAge);
+
+        bool partial = await worker.ProcessOrganizationAsync(s_orgA, CancellationToken.None);
+        Assert.False(partial);
+    }
+
+    [Fact]
+    public async Task ProcessOrganization_DispatchPastDeadline_LeavesClaimAndCompletesTurn()
+    {
+        AsyncSender sender = new(static async ct =>
+        {
+            await Task.Delay(Timeout.Infinite, ct).ConfigureAwait(false);
+            return PushSendResult.Accepted(200);
+        });
+        FakePushStore store = new();
+        PushJob job = new() { Entry = Samples.Entry(), Devices = [Samples.Device(PushProvider.Fcm, PushPlatform.Android, "token")] };
+        store.ClaimScript[Samples.Org.Value] = new Queue<IReadOnlyList<PushJob>>([[job]]);
+        PushWorker worker = new(
+            store,
+            new BlockingListener(),
+            NewDispatcher(store, sender),
+            new FakeTimeProvider(DateTimeOffset.UnixEpoch),
+            NullLogger.Instance,
+            TimeSpan.FromMilliseconds(100));
+
+        using CancellationTokenSource cts = new(TimeSpan.FromSeconds(10));
+        _ = await worker.ProcessOrganizationAsync(Samples.Org, cts.Token);
+
+        Assert.Empty(store.Sent);
+        Assert.Empty(store.Failed);
+        Assert.Empty(store.NoDevice);
+        Assert.Empty(store.Retried);
+    }
+
+    [Fact]
+    public void DispatchDeadline_IsAtMostHalfOfStaleClaimAge()
+        => Assert.True(PushWorker.JobDispatchTimeout * 2 <= PushWorker.StaleClaimAge);
+
+    [Fact]
+    public async Task RunAsync_ListenerEndsUnexpectedly_StopsOtherComponentsAndThrows()
+    {
+        PushWorker worker = NewWorker(new FakePushStore(), new ImmediateListener());
+
+        using CancellationTokenSource cts = new(TimeSpan.FromSeconds(10));
+        Task run = worker.RunAsync(cts.Token);
+        Task finished = await Task.WhenAny(run, Task.Delay(TimeSpan.FromSeconds(5), cts.Token)).ConfigureAwait(true);
+
+        Assert.Same(run, finished);
+        _ = await Assert.ThrowsAsync<InvalidOperationException>(() => run);
+    }
+
+    private static IReadOnlyList<PushJob> Job(OrganizationId org, int count)
+    {
+        List<PushJob> jobs = new(count);
+        for (int i = 0; i < count; i++)
+        {
+            NotificationOutboxEntry entry = Samples.Entry() with { OrganizationId = org, Id = Guid.NewGuid() };
+            jobs.Add(new PushJob { Entry = entry, Devices = [] });
+        }
+
+        return jobs;
+    }
+
+    private static PushDispatcher NewDispatcher(FakePushStore store, IPushSender sender)
+        => new(
+            store,
+            new Dictionary<PushProvider, IPushSender> { [sender.Provider] = sender },
+            new SemaphoreSlim(8, 8),
+            new FakeTimeProvider(DateTimeOffset.UnixEpoch),
+            NullLogger.Instance);
+
+    private static PushWorker NewWorker(FakePushStore store, IPostgresNotificationListener listener)
+        => new(
+            store,
+            listener,
+            NewDispatcher(store, new AsyncSender(static _ => Task.FromResult(PushSendResult.Accepted(200)))),
+            new FakeTimeProvider(DateTimeOffset.UnixEpoch),
+            NullLogger.Instance);
+
+    private static async Task WaitUntilAsync(Func<bool> condition, CancellationToken ct)
+    {
+        while (!condition())
+        {
+            await Task.Delay(10, ct).ConfigureAwait(false);
+        }
+    }
+
+    private sealed class BlockingListener : IPostgresNotificationListener
+    {
+        public Task RunAsync(IReadOnlyList<string> channels, Func<string, string, CancellationToken, Task> onNotification, Func<CancellationToken, Task> onConnected, CancellationToken ct)
+            => Task.Delay(Timeout.Infinite, ct);
+    }
+
+    private sealed class ImmediateListener : IPostgresNotificationListener
+    {
+        public Task RunAsync(IReadOnlyList<string> channels, Func<string, string, CancellationToken, Task> onNotification, Func<CancellationToken, Task> onConnected, CancellationToken ct)
+            => Task.CompletedTask;
+    }
+
+    private sealed class AsyncSender : IPushSender
+    {
+        private readonly Func<CancellationToken, Task<PushSendResult>> _send;
+
+        public AsyncSender(Func<CancellationToken, Task<PushSendResult>> send) => _send = send;
+
+        public PushProvider Provider => PushProvider.Fcm;
+
+        public Task<PushSendResult> SendAsync(PushMessage message, PushDeviceRecord device, CancellationToken ct) => _send(ct);
+    }
+}
