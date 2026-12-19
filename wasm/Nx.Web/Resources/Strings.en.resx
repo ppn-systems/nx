@@ -341,4 +341,40 @@
   <data name="Channels_Reason_auth_expired" xml:space="preserve"><value>Facebook rejected the token. Paste a new Page token.</value></data>
   <data name="Channels_Reason_page_token_missing" xml:space="preserve"><value>No Page token is stored. Paste a new Page token.</value></data>
   <data name="Channels_Reason_page_token_unreadable" xml:space="preserve"><value>The stored Page token cannot be read. Paste a new Page token.</value></data>
+  <data name="Nav_Units" xml:space="preserve"><value>Units</value></data>
+  <data name="Units_Title" xml:space="preserve"><value>Organization units</value></data>
+  <data name="Units_New" xml:space="preserve"><value>New unit</value></data>
+  <data name="Units_NewTitle" xml:space="preserve"><value>New unit</value></data>
+  <data name="Units_EditTitle" xml:space="preserve"><value>Rename unit</value></data>
+  <data name="Units_Name" xml:space="preserve"><value>Unit name</value></data>
+  <data name="Units_Kind" xml:space="preserve"><value>Kind</value></data>
+  <data name="Units_KindAll" xml:space="preserve"><value>All kinds</value></data>
+  <data name="Units_Members" xml:space="preserve"><value>Members</value></data>
+  <data name="Units_Rename" xml:space="preserve"><value>Rename</value></data>
+  <data name="Units_Empty" xml:space="preserve"><value>No units yet.</value></data>
+  <data name="Units_DeleteConfirm" xml:space="preserve"><value>Delete the unit "{0}"? Its channel is archived, not deleted.</value></data>
+  <data name="Units_Error_NameRequired" xml:space="preserve"><value>Enter a unit name.</value></data>
+  <data name="Units_Error_NameInUse" xml:space="preserve"><value>A unit with this name already exists.</value></data>
+  <data name="Units_Error_TooManyMembers" xml:space="preserve"><value>Too many members.</value></data>
+  <data name="UnitKind_Class" xml:space="preserve"><value>Class</value></data>
+  <data name="UnitKind_Campus" xml:space="preserve"><value>Campus</value></data>
+  <data name="UnitKind_Team" xml:space="preserve"><value>Team</value></data>
+  <data name="UnitKind_Unknown" xml:space="preserve"><value>Other</value></data>
+  <data name="UnitMembers_Title" xml:space="preserve"><value>Unit members</value></data>
+  <data name="UnitMembers_Back" xml:space="preserve"><value>Back</value></data>
+  <data name="UnitMembers_Assigned" xml:space="preserve"><value>Assigned</value></data>
+  <data name="UnitMembers_Add" xml:space="preserve"><value>Add members</value></data>
+  <data name="UnitMembers_AddButton" xml:space="preserve"><value>Add</value></data>
+  <data name="UnitMembers_Remove" xml:space="preserve"><value>Remove</value></data>
+  <data name="UnitMembers_Saved" xml:space="preserve"><value>Saved: {0} added, {1} removed.</value></data>
+  <data name="Toast_UnitDeleted" xml:space="preserve"><value>Unit deleted.</value></data>
+  <data name="Toast_UnitMembersSaved" xml:space="preserve"><value>Unit members saved.</value></data>
+  <data name="Audit_Name_23" xml:space="preserve"><value>Organization unit created</value></data>
+  <data name="Audit_Name_24" xml:space="preserve"><value>Organization unit renamed</value></data>
+  <data name="Audit_Name_25" xml:space="preserve"><value>Organization unit deleted</value></data>
+  <data name="Audit_Name_26" xml:space="preserve"><value>Organization unit members changed</value></data>
+  <data name="Audit_Sentence_23" xml:space="preserve"><value>created the unit {0}</value></data>
+  <data name="Audit_Sentence_24" xml:space="preserve"><value>renamed the unit {0}</value></data>
+  <data name="Audit_Sentence_25" xml:space="preserve"><value>deleted the unit {0}</value></data>
+  <data name="Audit_Sentence_26" xml:space="preserve"><value>changed the members of the unit {0}</value></data>
 </root>
