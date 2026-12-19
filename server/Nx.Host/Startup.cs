@@ -4,29 +4,20 @@
 using System;
 using Microsoft.Extensions.Logging;
 using Nalix.Hosting;
-using Nalix.Framework.Injection;
 using Nalix.Hosting.Protocols;
 using Nalix.Network.Connections;
 using Nalix.Network.Options;
 using Nalix.Runtime.Groups;
 using Nalix.Runtime.Handlers;
-using Nalix.Runtime.Middleware.Standard;
-using Nalix.Runtime.Throttling;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Push;
 using Nx.Abstractions.Realtime;
 using Nx.Abstractions.Storage;
-using Nx.Handlers.Chat;
-using Nx.Handlers.Identity;
-using Nx.Handlers.Internal;
-using Nx.Handlers.Middleware;
 using Nx.Handlers.Omnichannel;
-using Nx.Handlers.Push;
 using Nx.Handlers.Protocol;
 using Nx.Handlers.Realtime;
 using Nx.Handlers.Session;
-using Nx.Handlers.Storage;
 using Nx.Host.Composition;
 using Nx.Host.Configuration;
 using Nx.Host.Internal;
@@ -104,28 +95,25 @@ internal static class Startup
         IInboxService? omniInboxService = omniInboxFactory is not null ? omniInboxFactory(realtimePublisher) : null;
         IDataSubjectService? dataSubjectService = dataSubjectFactory is not null ? dataSubjectFactory(realtimePublisher) : null;
 
-        NetworkApplication app = BuildCore(
-            options,
-            logger,
-            connectionHub,
-            registry,
-            identityServices,
-            chatServices,
-            storageService,
-            omnichannelService,
-            omniRoutingService,
-            omniTagService,
-            omniQuickReplyService,
-            omniInboxService,
-            realtimePublisher,
-            configureExtraHandlers,
-            pushDeviceService,
-            auditLogService,
-            memberAdminService,
-            privacyNoticeService,
-            dataSubjectService,
-            organizationUnitService,
-            organizationSettingsService);
+        HostServices services = new()
+        {
+            Identity = identityServices,
+            Chat = chatServices,
+            Storage = storageService,
+            Omnichannel = omnichannelService,
+            OmnichannelRouting = omniRoutingService,
+            OmnichannelTags = omniTagService,
+            OmnichannelQuickReplies = omniQuickReplyService,
+            OmnichannelInbox = omniInboxService,
+            PushDevices = pushDeviceService,
+            AuditLog = auditLogService,
+            MemberAdmin = memberAdminService,
+            PrivacyNotices = privacyNoticeService,
+            DataSubjects = dataSubjectService,
+            OrganizationUnits = organizationUnitService,
+            OrganizationSettings = organizationSettingsService,
+        };
+        NetworkApplication app = BuildCore(options, logger, connectionHub, registry, services, realtimePublisher, configureExtraHandlers);
 
         return new HostRuntime
         {
@@ -142,23 +130,9 @@ internal static class Startup
         ILogger logger,
         ConnectionHub connectionHub,
         ConnectionRegistry registry,
-        IdentityServices? identityServices,
-        ChatServices? chatServices,
-        IStorageService? storageService,
-        IOmnichannelService? omnichannelService,
-        IRoutingService? omniRoutingService,
-        ITagService? omniTagService,
-        IQuickReplyService? omniQuickReplyService,
-        IInboxService? omniInboxService,
+        HostServices services,
         RealtimePublisher? realtimePublisher,
-        Action<INetworkApplicationBuilder>? configureExtraHandlers,
-        IPushDeviceService? pushDeviceService,
-        IAuditLogService? auditLogService,
-        IMemberAdminService? memberAdminService,
-        IPrivacyNoticeService? privacyNoticeService,
-        IDataSubjectService? dataSubjectService,
-        IOrganizationUnitService? organizationUnitService,
-        IOrganizationSettingsService? organizationSettingsService)
+        Action<INetworkApplicationBuilder>? configureExtraHandlers)
     {
         string normalizedPath = HostOptions.NormalizeWebSocketPath(options.WebSocketPath);
 
@@ -183,126 +157,16 @@ internal static class Startup
         builder = options.ClientAddress.Apply(builder);
         builder = options.Throttling.Apply(builder, options.MaxConnections);
 
-        if (identityServices is not null && realtimePublisher is not null)
+        if (services.Identity is not null && realtimePublisher is not null)
         {
-            // Size the resume gate from the node. Only the untouched fallback gate is replaced, so a gate a test installed stays.
-            ResumeAdmissionGate current = IdentityHandlers.ResumeGate;
-            if (current.Capacity == ResumeAdmissionGate.DefaultMaxConcurrent && current.QueueWait == ResumeAdmissionGate.DefaultQueueWait)
-            {
-                int poolMax = ResumeAdmissionSizing.ResolvePoolMax(options.PostgresConnectionString);
-                int cpuCount = Environment.ProcessorCount;
-                int slots = ResumeAdmissionSizing.Compute(options.MaxConnections, poolMax, cpuCount, options.ResumeMaxConcurrent);
-                IdentityHandlers.ResumeGate = new ResumeAdmissionGate(slots, ResumeAdmissionGate.DefaultQueueWait, TimeProvider.System, logger);
-                logger.ResumeGateSized(slots, (int)ResumeAdmissionGate.DefaultQueueWait.TotalMilliseconds, options.ResumeMaxConcurrent.HasValue ? "override" : "derived", poolMax, options.MaxConnections, cpuCount);
-            }
-
-            _ = builder.MapHandlers(() => new IdentityHandlers(identityServices.Sessions, registry, realtimePublisher, chatServices?.RoomBinder));
-            _ = builder.MapHandlers(() => new MemberAccountHandlers(identityServices.Members, registry));
+            ResumeGateComposition.SizeFromNode(options, logger);
         }
 
-        if (pushDeviceService is not null)
-        {
-            _ = builder.MapHandlers(() => new PushDeviceHandlers(pushDeviceService, registry));
-        }
-
-        if (identityServices is not null)
-        {
-            _ = builder.MapHandlers(() => new OrganizationRbacHandlers(identityServices.Rbac, registry));
-        }
-
-        if (auditLogService is not null)
-        {
-            _ = builder.MapHandlers(() => new AuditLogHandlers(auditLogService, registry));
-        }
-
-        if (privacyNoticeService is not null)
-        {
-            _ = builder.MapHandlers(() => new PrivacyNoticeHandlers(privacyNoticeService, registry));
-        }
-
-        if (dataSubjectService is not null)
-        {
-            _ = builder.MapHandlers(() => new DataSubjectHandlers(dataSubjectService, registry));
-        }
-
-        if (organizationUnitService is not null)
-        {
-            _ = builder.MapHandlers(() => new OrganizationUnitHandlers(organizationUnitService, registry));
-        }
-
-        if (organizationSettingsService is not null)
-        {
-            _ = builder.MapHandlers(() => new OrganizationSettingsHandlers(organizationSettingsService, registry));
-        }
-
-        if (memberAdminService is not null)
-        {
-            _ = builder.MapHandlers(() => new MemberAdminHandlers(memberAdminService, registry));
-        }
-
-        if (chatServices is not null)
-        {
-            _ = builder.MapHandlers(() => new ChatHandlers(chatServices.Messaging, chatServices.Sync, registry));
-            _ = builder.MapHandlers(() => new ChatRoomHandlers(chatServices.RoomCreation, chatServices.RoomMembership, registry));
-            _ = builder.MapHandlers(() => new ChatLabelHandlers(chatServices.Labels, registry));
-            _ = builder.MapHandlers(() => new ChatContactHandlers(chatServices.Contacts, registry));
-            _ = builder.MapHandlers(() => new ChatManagementHandlers(chatServices.Moderation, chatServices.Preferences, chatServices.Board, registry));
-            _ = builder.MapHandlers(() => new ChatMessageActionHandlers(chatServices.MessageActions, registry));
-            _ = builder.MapHandlers(() => new ChatOverseeHandlers(chatServices.Oversee, registry));
-            _ = builder.MapHandlers(() => new ChatPresenceHandlers(chatServices.Presence, registry));
-            _ = builder.MapHandlers(() => new ChatReactionHandlers(chatServices.Reactions, registry));
-        }
-
-        if (storageService is not null)
-        {
-            _ = builder.MapHandlers(() => new StorageHandlers(storageService, registry));
-        }
-
-        if (omnichannelService is not null)
-        {
-            _ = builder.MapHandlers(() => new OmnichannelHandlers(omnichannelService, registry));
-            _ = builder.MapHandlers(() => new OmnichannelMessageActionHandlers(omnichannelService, registry));
-        }
-
-        if (omniRoutingService is not null)
-        {
-            _ = builder.MapHandlers(() => new OmnichannelRoutingHandlers(omniRoutingService, registry));
-        }
-
-        if (omniTagService is not null)
-        {
-            _ = builder.MapHandlers(() => new OmnichannelTagHandlers(omniTagService, registry));
-        }
-
-        if (omniQuickReplyService is not null)
-        {
-            _ = builder.MapHandlers(() => new OmnichannelQuickReplyHandlers(omniQuickReplyService, registry));
-        }
-
-        if (omniInboxService is not null)
-        {
-            _ = builder.MapHandlers(() => new OmnichannelInboxHandlers(omniInboxService, registry));
-        }
+        HandlerRegistration.Register(builder, registry, services, realtimePublisher);
 
         configureExtraHandlers?.Invoke(builder);
 
-        _ = builder.ConfigureDispatchOptions(o =>
-        {
-            // The limiters are per host: a process-wide per-address bucket would leak lockout state between hosts in one process.
-            // The bucket is registered first because PolicyRateLimiter resolves TokenBucketLimiter from InstanceManager in its constructor.
-            TokenBucketLimiter bucket = new();
-            InstanceManager.Instance.Register(bucket);
-            PolicyRateLimiter policy = new();
-            InstanceManager.Instance.Register(policy);
-            _ = o.WithMiddleware(new PermissionMiddleware())
-                 .WithMiddleware(new ProtocolGateMiddleware(registry, logger))
-                 .WithMiddleware(new RateLimitMiddleware(policy, bucket))
-                 .WithMiddleware(new TimeoutMiddleware())
-                 .WithMiddleware(new OrganizationScopeMiddleware(registry, logger, identityServices?.PermissionResolver))
-                 .WithMiddleware(new HandlerFaultMiddleware(logger))
-                 .WithErrorHandling((ex, opcode) =>
-                     logger.DispatchFault(ex, Guid.CreateVersion7(), opcode));
-        });
+        DispatchPipeline.Configure(builder, registry, logger, services.Identity?.PermissionResolver);
 
         _ = builder.MapWebSocket<DefaultProtocol>()
             .OnPort(options.WebSocketPort)

@@ -281,10 +281,12 @@ public sealed class PrivacyNoticeWebSocketIntegrationTests : IAsyncLifetime
     public void ProductionComposition_WiresPrivacyNoticeServiceAndSignInAuditWriter()
     {
         // Cheap guard: the real composition root must pass both pieces, or production silently drops the opcodes and failure rows.
-        string program = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "server", "Nx.Host", "Program.cs"));
+        string composition = Path.Combine(FindRepositoryRoot(), "server", "Nx.Host", "Composition");
+        string postgresHost = File.ReadAllText(Path.Combine(composition, "PostgresHost.cs"));
+        string identityComposition = File.ReadAllText(Path.Combine(composition, "IdentityComposition.cs"));
 
-        Assert.Contains("privacyNoticeService: new PrivacyNoticeService(identity.PrivacyNotices", program, StringComparison.Ordinal);
-        Assert.Contains("identity.AuditWriter", program, StringComparison.Ordinal);
+        Assert.Contains("privacyNoticeService: new PrivacyNoticeService(stores.Identity.PrivacyNotices", postgresHost, StringComparison.Ordinal);
+        Assert.Contains("identity.AuditWriter", identityComposition, StringComparison.Ordinal);
     }
 
     private static string FindRepositoryRoot()

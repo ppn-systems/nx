@@ -1,0 +1,64 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using Microsoft.Extensions.Logging;
+using Nx.Application.Storage;
+using Nx.Host.Configuration;
+using Nx.Host.Internal;
+using Nx.Infrastructure.Persistence;
+using Nx.Infrastructure.Storage;
+
+namespace Nx.Host.Composition;
+
+/// <summary>Composes the storage ticket signer, object inspector, storage service and object writer.</summary>
+internal static class StorageComposition
+{
+    /// <summary>Creates the storage collaborators; <paramref name="sidecarHttp"/> stays owned and disposed by the caller.</summary>
+    /// <param name="options">The host options.</param>
+    /// <param name="stores">The composed stores.</param>
+    /// <param name="sidecarHttp">The HTTP client used to reach the sidecar.</param>
+    /// <param name="logger">The host logger.</param>
+    /// <returns>The storage collaborators.</returns>
+    internal static StorageServices Create(HostOptions options, PostgresStores stores, System.Net.Http.HttpClient sidecarHttp, ILogger logger)
+    {
+        string storageSecret = options.StorageTicketSecret
+            ?? (string.Equals(options.EnvironmentName, "Development", StringComparison.OrdinalIgnoreCase)
+                ? HmacKeccakStorageTicketSigner.DeriveDevelopmentDefaultSecret()
+                : string.Empty);
+        HmacKeccakStorageTicketSigner? storageSigner = string.IsNullOrWhiteSpace(storageSecret)
+            ? null
+            : new HmacKeccakStorageTicketSigner(storageSecret);
+        Nx.Abstractions.Storage.IStoredObjectInspector? storageInspector = storageSigner is null
+            ? null
+            : !string.IsNullOrWhiteSpace(options.SidecarInternalUrl)
+                ? new SidecarStoredObjectInspector(sidecarHttp, options.SidecarInternalUrl, storageSigner, TimeProvider.System)
+                : PostgresRuntimeRoleGuard.IsDevelopment(options.EnvironmentName) ? null : new UnavailableStoredObjectInspector();
+        if (storageInspector is UnavailableStoredObjectInspector || storageSigner is null)
+        {
+            logger.StorageVerificationUnconfigured();
+        }
+
+        StorageService? storageService = storageSigner is null
+            ? null
+            : new StorageService(
+                stores.StorageObjects,
+                stores.Chat.Rooms,
+                stores.Members,
+                storageSigner,
+                TimeProvider.System,
+                options.SidecarPublicUrl,
+                OmnichannelComposition.CreateMediaAccess(stores.Omnichannel, stores.Routing),
+                storageInspector);
+        Nx.Abstractions.Storage.IStoredObjectWriter storageWriter = storageSigner is not null && !string.IsNullOrWhiteSpace(options.SidecarInternalUrl)
+            ? new SidecarStoredObjectWriter(sidecarHttp, options.SidecarInternalUrl, storageSigner, TimeProvider.System)
+            : new UnavailableStoredObjectWriter();
+        return new StorageServices
+        {
+            Signer = storageSigner,
+            Inspector = storageInspector,
+            Service = storageService,
+            Writer = storageWriter,
+        };
+    }
+}
