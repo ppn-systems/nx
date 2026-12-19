@@ -44,12 +44,12 @@ public sealed partial class SocketSession
             ct);
 
     /// <inheritdoc />
-    public Task<SendChannelMessageOutcome> SendReplyAsync(
+    public Task<SendChannelMessageOutcome> SendChannelMessageAsync(
         Guid conversationId,
         Guid clientMessageId,
         string body,
         CancellationToken ct = default)
-        => this.RequestPooledAsync<SendReply, PostMessageReply, SendChannelMessageOutcome>(
+        => this.RequestPooledAsync<SendChannelMessage, PostMessageReply, SendChannelMessageOutcome>(
             req =>
             {
                 req.ConversationId = conversationId;

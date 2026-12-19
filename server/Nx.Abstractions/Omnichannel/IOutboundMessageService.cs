@@ -11,8 +11,8 @@ namespace Nx.Abstractions.Omnichannel;
 /// <summary>Agent-authored conversation messages: replies queued for provider delivery and internal notes.</summary>
 public interface IOutboundMessageService
 {
-    /// <summary>Sends an agent reply (queues an outbound job).</summary>
-    Task<AppendMessageResult> SendReplyAsync(RequestContext context, SendReplyCommand command, CancellationToken ct = default);
+    /// <summary>Sends an agent message (queues an outbound job).</summary>
+    Task<AppendMessageResult> SendChannelMessageAsync(RequestContext context, SendChannelMessageCommand command, CancellationToken ct = default);
 
     /// <summary>Adds an internal note; never queues outbound delivery.</summary>
     Task<AppendMessageResult> AddInternalNoteAsync(

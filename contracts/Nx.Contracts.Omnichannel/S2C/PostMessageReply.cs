@@ -10,7 +10,7 @@ using Nx.Contracts.Common;
 namespace Nx.Contracts.Omnichannel.S2C;
 
 /// <summary>
-/// Reply to <see cref="C2S.SendReply"/> and <see cref="C2S.AddInternalNote"/>.
+/// Reply to <see cref="C2S.SendChannelMessage"/> and <see cref="C2S.AddInternalNote"/>.
 /// </summary>
 [Packet]
 [GenerateFormatter]

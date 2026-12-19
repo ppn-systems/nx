@@ -1,0 +1,116 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+using Nx.Connector.Messenger.Internal;
+
+namespace Nx.Connector.Messenger.Graph;
+
+/// <summary>
+/// Graph Send API client. The Page token travels only in the <c>Authorization</c> header, never in the URL;
+/// no log line or exception message produced here contains the token, the request body or the response body.
+/// </summary>
+internal sealed class MessengerGraphClient : IMessengerGraphClient
+{
+    private readonly HttpClient _http;
+    private readonly string _version;
+    private readonly ILogger _logger;
+
+    public MessengerGraphClient(HttpClient http, string version, ILogger logger)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        ArgumentException.ThrowIfNullOrEmpty(version);
+        ArgumentNullException.ThrowIfNull(logger);
+        _http = http;
+        _version = version;
+        _logger = logger;
+    }
+
+    public async Task<GraphSendResult> SendTextAsync(string pageId, string pageAccessToken, string psid, string text, Guid jobId, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(pageAccessToken);
+        if (!IsDigits(pageId))
+        {
+            throw new ArgumentException("The page id must be digits only.", nameof(pageId));
+        }
+
+        GraphSendRequest payload = new()
+        {
+            Recipient = new GraphRecipient { Id = psid },
+            Message = new GraphMessage { Text = text, Metadata = "nx:" + jobId.ToString("D") },
+        };
+        string json = JsonSerializer.Serialize(payload, MessengerGraphJsonContext.Default.GraphSendRequest);
+
+        using HttpRequestMessage request = new(HttpMethod.Post, _version + "/" + pageId + "/messages")
+        {
+            Content = new StringContent(json, Encoding.UTF8, "application/json"),
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", pageAccessToken);
+
+        using HttpResponseMessage response = await _http.SendAsync(request, HttpCompletionOption.ResponseContentRead, ct).ConfigureAwait(false);
+        int status = (int)response.StatusCode;
+        string body = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+
+        if (response.IsSuccessStatusCode)
+        {
+            GraphSendResponse? ok = TryParse(body, MessengerGraphJsonContext.Default.GraphSendResponse);
+            if (ok?.MessageId is { Length: > 0 } messageId)
+            {
+                return new GraphSendResult(true, messageId, status, 0, 0);
+            }
+
+            // 2xx without a message id: the page may have accepted it; report an unmapped, unknown outcome.
+            _logger.GraphRejected(status, 0, 0);
+            return new GraphSendResult(false, string.Empty, status, 0, 0);
+        }
+
+        GraphErrorBody? error = TryParse(body, MessengerGraphJsonContext.Default.GraphErrorResponse)?.Error;
+        int code = error?.Code ?? 0;
+        int subcode = error?.ErrorSubcode ?? 0;
+        _logger.GraphRejected(status, code, subcode);
+        return new GraphSendResult(false, string.Empty, status, code, subcode);
+    }
+
+    private static T? TryParse<T>(string body, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> info)
+        where T : class
+    {
+        if (string.IsNullOrWhiteSpace(body))
+        {
+            return null;
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize(body, info);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static bool IsDigits(string? value)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return false;
+        }
+
+        foreach (char c in value)
+        {
+            if (c is < '0' or > '9')
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+}

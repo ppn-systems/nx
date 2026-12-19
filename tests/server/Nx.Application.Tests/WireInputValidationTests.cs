@@ -6,19 +6,15 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
-using Nalix.Abstractions.Security;
 using NSubstitute;
 using Nx.Abstractions.Chat;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Storage;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Chat;
 using Nx.Application.Identity;
-using Nx.Application.Omnichannel.Inbox;
 using Nx.Application.Storage;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
@@ -28,7 +24,6 @@ using Nx.Domain.Chat;
 using Nx.Domain.Common;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
-using Nx.Domain.Omnichannel.Inbox;
 using Nx.Infrastructure.Storage;
 using Nx.Server.TestDoubles;
 using Xunit;
@@ -208,21 +203,6 @@ public sealed class WireInputValidationTests
         Assert.Equal(OpStatus.Forbidden, omni.Status);
     }
 
-    [Fact]
-    public async Task InboxService_QueryAsync_WithCursorAboveMax_ReturnsInvalid_AndAtMaxIsNotInvalid()
-    {
-        Nx.Server.TestDoubles.InMemoryOmnichannelStore store = new();
-        InMemoryInboxQueryStore inbox = new(store);
-        InboxService service = new(inbox, _identity, new RecordingOmnichannelRealtimeNotifier(), _time, NullLogger<InboxService>.Instance);
-        RequestContext ctx = PermCtx(_org, _alice, Permissions.OmnichannelConversationRead);
-
-        InboxQueryResult above = await service.QueryAsync(ctx, new InboxQuery(), WireTimestamp.MaxUnixMs + 1, Guid.NewGuid(), 10).ConfigureAwait(true);
-        InboxQueryResult atMax = await service.QueryAsync(ctx, new InboxQuery(), WireTimestamp.MaxUnixMs, Guid.NewGuid(), 10).ConfigureAwait(true);
-
-        Assert.Equal(OpStatus.Invalid, above.Status);
-        Assert.NotEqual(OpStatus.Invalid, atMax.Status);
-    }
-
     private async Task<RoomId> CreateRoomAsync()
     {
         OpenRoomResult room = await _service
@@ -248,30 +228,6 @@ public sealed class WireInputValidationTests
             1,
             CancellationToken.None);
     }
-
-    private static RequestContext PermCtx(OrganizationId org, MemberId member, params string[] permissions)
-        => new()
-        {
-            OrganizationId = org,
-            MemberId = member,
-            ConnectionKey = 1,
-            Permissions = EffectivePermissionSet.FromDefinitions(
-            [
-                new OrganizationRoleDefinition
-                {
-                    OrganizationId = org,
-                    Id = RoleId.NewVersion7(),
-                    Slug = "test",
-                    DisplayName = "Test",
-                    Priority = 10,
-                    AuthorityTier = PermissionLevel.USER,
-                    IsSystem = false,
-                    Permissions = [.. permissions],
-                    Inherits = [],
-                    CreatedAt = DateTimeOffset.UnixEpoch,
-                },
-            ]),
-        };
 
     private void SeedMember(OrganizationId org, MemberId member)
     {

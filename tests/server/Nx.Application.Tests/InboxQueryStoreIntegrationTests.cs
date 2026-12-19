@@ -81,232 +81,6 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task EachFilterAlone_ReturnsExactlyTheMatchingConversations()
-    {
-        Fixture f = await this.SeedFixtureAsync("filters").ConfigureAwait(true);
-
-        Assert.Equal([f.C5, f.C4, f.C3, f.C2, f.C1], await this.IdsAsync(f.Org, new InboxQuery()).ConfigureAwait(true));
-
-        Assert.Equal(Set(f.C1, f.C2, f.C5), await this.SetAsync(f.Org, new InboxQuery { ChannelAccountIds = [f.AccountA] }).ConfigureAwait(true));
-        Assert.Equal(Set(f.C3, f.C4), await this.SetAsync(f.Org, new InboxQuery { ChannelAccountIds = [f.AccountB] }).ConfigureAwait(true));
-        Assert.Equal(Set(f.C1, f.C2, f.C3, f.C4, f.C5), await this.SetAsync(f.Org, new InboxQuery { ChannelAccountIds = [f.AccountA, f.AccountB] }).ConfigureAwait(true));
-
-        Assert.Equal(Set(f.C2), await this.SetAsync(f.Org, new InboxQuery { States = [ConversationState.Pending] }).ConfigureAwait(true));
-        Assert.Equal(Set(f.C1, f.C3, f.C4, f.C5), await this.SetAsync(f.Org, new InboxQuery { States = [ConversationState.Open] }).ConfigureAwait(true));
-        Assert.Empty(await this.SetAsync(f.Org, new InboxQuery { States = [ConversationState.Resolved] }).ConfigureAwait(true));
-
-        Assert.Equal(Set(f.C4), await this.SetAsync(f.Org, new InboxQuery { Assignee = AssigneeFilter.Me }).ConfigureAwait(true));
-        Assert.Equal(Set(f.C1, f.C2, f.C3, f.C5), await this.SetAsync(f.Org, new InboxQuery { Assignee = AssigneeFilter.Unassigned }).ConfigureAwait(true));
-        Assert.Equal(Set(f.C4), await this.SetAsync(f.Org, new InboxQuery { Assignee = AssigneeFilter.Member, AssigneeMemberId = s_m1.Value }).ConfigureAwait(true));
-        Assert.Empty(await this.SetAsync(f.Org, new InboxQuery { Assignee = AssigneeFilter.Member, AssigneeMemberId = s_m2.Value }).ConfigureAwait(true));
-
-        Assert.Equal(Set(f.C1, f.C3), await this.SetAsync(f.Org, new InboxQuery { TagIds = [f.TagVip, f.TagNew] }).ConfigureAwait(true));
-        Assert.Equal(Set(f.C1), await this.SetAsync(f.Org, new InboxQuery { TagIds = [f.TagVip, f.TagNew], TagMatchAll = true }).ConfigureAwait(true));
-        Assert.Equal(Set(f.C1, f.C3), await this.SetAsync(f.Org, new InboxQuery { TagIds = [f.TagVip], TagMatchAll = true }).ConfigureAwait(true));
-
-        // c5 was read by member 1 up to its head; every other conversation has an unread head for them.
-        Assert.Equal(Set(f.C1, f.C2, f.C3, f.C4), await this.SetAsync(f.Org, new InboxQuery { UnreadOnly = true }).ConfigureAwait(true));
-        Assert.Equal(Set(f.C1, f.C2, f.C3, f.C4, f.C5), await this.SetAsync(f.Org, new InboxQuery { UnreadOnly = true }, s_m2).ConfigureAwait(true));
-
-        Assert.Equal(Set(f.C3), await this.SetAsync(f.Org, new InboxQuery { Phone = PhoneFilter.HasPhone }).ConfigureAwait(true));
-        Assert.Equal(Set(f.C1, f.C2, f.C4, f.C5), await this.SetAsync(f.Org, new InboxQuery { Phone = PhoneFilter.NoPhone }).ConfigureAwait(true));
-
-        Assert.Equal(Set(f.C3, f.C4), await this.SetAsync(f.Org, new InboxQuery { From = At(3), To = At(4) }).ConfigureAwait(true));
-        Assert.Equal(Set(f.C5), await this.SetAsync(f.Org, new InboxQuery { From = At(5) }).ConfigureAwait(true));
-        Assert.Equal(Set(f.C1, f.C2), await this.SetAsync(f.Org, new InboxQuery { To = At(2) }).ConfigureAwait(true));
-    }
-
-    [Fact]
-    public async Task ReadNotReplied_IsAStrictSubsetOfUnreplied_AndDependsOnTheCallersReadPosition()
-    {
-        Fixture f = await this.SeedFixtureAsync("reply").ConfigureAwait(true);
-
-        // c2 was answered; c1, c3, c4, c5 still wait. Only c5 was read by member 1.
-        Assert.Equal(Set(f.C1, f.C3, f.C4, f.C5), await this.SetAsync(f.Org, new InboxQuery { Reply = ReplyFilter.Unreplied }).ConfigureAwait(true));
-        Assert.Equal(Set(f.C5), await this.SetAsync(f.Org, new InboxQuery { Reply = ReplyFilter.ReadNotReplied }).ConfigureAwait(true));
-        Assert.Empty(await this.SetAsync(f.Org, new InboxQuery { Reply = ReplyFilter.ReadNotReplied }, s_m2).ConfigureAwait(true));
-        Assert.Equal(Set(f.C1, f.C3, f.C4, f.C5), await this.SetAsync(f.Org, new InboxQuery { Reply = ReplyFilter.Unreplied }, s_m2).ConfigureAwait(true));
-    }
-
-    [Fact]
-    public async Task WaitingLongest_OrdersByWaitingSinceAndImpliesUnreplied()
-    {
-        Fixture f = await this.SeedFixtureAsync("waiting").ConfigureAwait(true);
-
-        Assert.Equal(
-            [f.C1, f.C3, f.C4, f.C5],
-            await this.IdsAsync(f.Org, new InboxQuery { Sort = ConversationSort.WaitingLongest }).ConfigureAwait(true));
-        Assert.Equal(
-            [f.C1, f.C3, f.C4, f.C5],
-            await this.IdsAsync(f.Org, new InboxQuery { Sort = ConversationSort.WaitingLongest, Reply = ReplyFilter.Unreplied }).ConfigureAwait(true));
-    }
-
-    [Fact]
-    public async Task Search_UnaccentedNamePhoneDigitsAndMessageBodies_AndLikeWildcardsAreLiteral()
-    {
-        Fixture f = await this.SeedFixtureAsync("search").ConfigureAwait(true);
-        _ = await _stores!.OutboundMessages.AppendInternalNoteAsync(f.Org, f.C4, Guid.CreateVersion7(), s_m1, "ghi chú nội bộ: khách quen").ConfigureAwait(true);
-
-        Assert.Equal(Set(f.C1), await this.SetAsync(f.Org, new InboxQuery { Text = "nguyen" }).ConfigureAwait(true));
-        Assert.Equal(Set(f.C1), await this.SetAsync(f.Org, new InboxQuery { Text = "NGUYỄN văn" }).ConfigureAwait(true));
-        Assert.Equal(Set(f.C2), await this.SetAsync(f.Org, new InboxQuery { Text = "tran thi bich" }).ConfigureAwait(true));
-
-        // Phone digits (detected from c3's message) and the same digits typed with separators.
-        Assert.Contains(f.C3, await this.SetAsync(f.Org, new InboxQuery { Text = "0912345678" }).ConfigureAwait(true));
-        Assert.Equal(Set(f.C3), await this.SetAsync(f.Org, new InboxQuery { Text = "912 345" }).ConfigureAwait(true));
-        Assert.Equal(Set(f.C3), await this.SetAsync(f.Org, new InboxQuery { Text = "0912.345.678" }).ConfigureAwait(true));
-
-        // Message bodies of every direction, unaccented, including agent-only internal notes.
-        Assert.Equal(Set(f.C2), await this.SetAsync(f.Org, new InboxQuery { Text = "ao khoac" }).ConfigureAwait(true));
-        Assert.Equal(Set(f.C2), await this.SetAsync(f.Org, new InboxQuery { Text = "da gui hang" }).ConfigureAwait(true));
-        Assert.Equal(Set(f.C4), await this.SetAsync(f.Org, new InboxQuery { Text = "don hang" }).ConfigureAwait(true));
-        Assert.Equal(Set(f.C4), await this.SetAsync(f.Org, new InboxQuery { Text = "ghi chu noi bo" }).ConfigureAwait(true));
-
-        // Four or more digits also search phone numbers: "1234" is inside c3's detected 0912345678 as well as c4's order code.
-        Assert.Equal(Set(f.C3, f.C4), await this.SetAsync(f.Org, new InboxQuery { Text = "dh1234" }).ConfigureAwait(true));
-
-        // LIKE metacharacters in the search text are literal.
-        Assert.Empty(await this.SetAsync(f.Org, new InboxQuery { Text = "%" }).ConfigureAwait(true));
-        Assert.Empty(await this.SetAsync(f.Org, new InboxQuery { Text = "_" }).ConfigureAwait(true));
-        Assert.Empty(await this.SetAsync(f.Org, new InboxQuery { Text = "x'; DROP TABLE omni_contact; --" }).ConfigureAwait(true));
-        Assert.Equal(5, (await this.SetAsync(f.Org, new InboxQuery()).ConfigureAwait(true)).Count);
-    }
-
-    [Fact]
-    public async Task CombinedFilterAndSearch_IntersectsEveryCriterion()
-    {
-        Fixture f = await this.SeedFixtureAsync("combined").ConfigureAwait(true);
-
-        InboxQuery combined = new()
-        {
-            Text = "xin chao",
-            ChannelAccountIds = [f.AccountA],
-            TagIds = [f.TagVip],
-            Reply = ReplyFilter.Unreplied,
-            Phone = PhoneFilter.NoPhone,
-            States = [ConversationState.Open],
-            Assignee = AssigneeFilter.Unassigned,
-            UnreadOnly = true,
-            From = At(0),
-            To = At(1),
-        };
-        Assert.Equal(Set(f.C1), await this.SetAsync(f.Org, combined).ConfigureAwait(true));
-
-        Assert.Empty(await this.SetAsync(f.Org, combined with { Phone = PhoneFilter.HasPhone }).ConfigureAwait(true));
-        Assert.Empty(await this.SetAsync(f.Org, combined with { Text = "tu van" }).ConfigureAwait(true));
-        Assert.Empty(await this.SetAsync(f.Org, combined with { ChannelAccountIds = [f.AccountB] }).ConfigureAwait(true));
-    }
-
-    [Fact]
-    public async Task QueryRows_CarryHasPhoneAndLastOutboundAndWaitingSince()
-    {
-        Fixture f = await this.SeedFixtureAsync("rows").ConfigureAwait(true);
-
-        InboxPage page = await _query!.QueryAsync(f.Org, s_m1, false, new InboxQuery(), 0, Guid.Empty, 50).ConfigureAwait(true);
-        Dictionary<Guid, ConversationSummary> rows = page.Rows.ToDictionary(static r => r.Conversation.Id);
-
-        Assert.True(rows[f.C3].HasPhone);
-        Assert.False(rows[f.C1].HasPhone);
-        Assert.Equal(At(2), rows[f.C2].LastOutboundAt);
-        Assert.Null(rows[f.C1].LastOutboundAt);
-        Assert.Null(rows[f.C2].Conversation.WaitingSince);
-        Assert.Equal(At(0), rows[f.C1].Conversation.WaitingSince);
-        Assert.Equal(2, rows[f.C1].TagIds.Count);
-        _ = Assert.Single(rows[f.C3].TagIds);
-
-        IReadOnlyList<ConversationSummary> byId = await _query.GetRowsAsync(f.Org, MemberId.Empty, [f.C3, Guid.CreateVersion7()]).ConfigureAwait(true);
-        ConversationSummary single = Assert.Single(byId);
-        Assert.Equal(f.C3, single.Conversation.Id);
-        Assert.True(single.HasPhone);
-    }
-
-    [Theory]
-    [InlineData(ConversationSort.LastMessageDesc)]
-    [InlineData(ConversationSort.WaitingLongest)]
-    public async Task KeysetPaging_HasNoDuplicatesOrGaps_AcrossTiesSubMillisecondTimesAndLiveInserts(ConversationSort sort)
-    {
-        OrganizationId org = await this.SeedOrgAsync("paging").ConfigureAwait(true);
-        Guid account = await this.NewAccountAsync(org).ConfigureAwait(true);
-        List<Guid> all = [];
-        for (int i = 0; i < 30; i++)
-        {
-            // Five conversations share each millisecond but differ below it (and some are exactly equal).
-            DateTimeOffset at = At(0).AddMilliseconds(i / 5).AddTicks(i % 2 == 0 ? 0 : 37 * (i % 5));
-            all.Add(await this.ReceiveAsync(org, account, $"t{i}", $"u{i}", $"Khách {i}", $"m{i}", "alo", at).ConfigureAwait(true));
-        }
-
-        InboxQuery query = new() { Sort = sort };
-        List<Guid> seen = [];
-        long key = 0;
-        Guid cursor = Guid.Empty;
-        bool inserted = false;
-        Guid late = Guid.Empty;
-        for (int guard = 0; guard < 20; guard++)
-        {
-            InboxPage page = await _query!.QueryAsync(org, s_m1, false, query, key, cursor, 7).ConfigureAwait(true);
-            seen.AddRange(page.Rows.Select(static r => r.Conversation.Id));
-            if (page.Rows.Count > 0)
-            {
-                ConversationRecord last = page.Rows[^1].Conversation;
-                key = (sort == ConversationSort.WaitingLongest ? last.WaitingSince : last.LastMessageAt)!.Value.ToUnixTimeMilliseconds();
-                cursor = last.Id;
-            }
-
-            if (!inserted)
-            {
-                // A live insert between pages (newer for LastMessageDesc, later for WaitingLongest) never disturbs the tail.
-                late = await this.ReceiveAsync(org, account, "late", "ulate", "Khách muộn", "mlate", "alo", At(60)).ConfigureAwait(true);
-                inserted = true;
-            }
-
-            if (!page.HasMore)
-            {
-                break;
-            }
-        }
-
-        Assert.Equal(seen.Count, seen.Distinct().Count());
-        Assert.Equal(Set([.. all]), [.. seen.Where(id => id != late)]);
-        if (sort == ConversationSort.WaitingLongest)
-        {
-            // A later waiting time sorts after the cursor, so it may legitimately appear once at the very end.
-            Assert.True(!seen.Contains(late) || seen[^1] == late);
-        }
-        else
-        {
-            Assert.DoesNotContain(late, seen);
-            // Descending: the whole first-pass order matches a single big query without the late row.
-            List<Guid> reference = await this.IdsAsync(org, query).ConfigureAwait(true);
-            Assert.Equal(reference.Where(id => id != late), seen);
-        }
-    }
-
-    [Fact]
-    public async Task Visibility_AssignedOnlyModeHidesOtherAgentsConversations_ManagersSeeAll()
-    {
-        Fixture f = await this.SeedFixtureAsync("visibility").ConfigureAwait(true);
-        _ = await _routing!.SaveSettingsAsync(
-            f.Org,
-            new RoutingSettings { ChannelAccountId = f.AccountA, Visibility = VisibilityMode.AssignedOnly },
-            [],
-            false,
-            s_m1).ConfigureAwait(true);
-
-        InboxPage agent = await _query!.QueryAsync(f.Org, s_m2, true, new InboxQuery(), 0, Guid.Empty, 50).ConfigureAwait(true);
-        Assert.Equal(Set(f.C3, f.C4), [.. agent.Rows.Select(static r => r.Conversation.Id)]);
-
-        InboxPage assigned = await _query.QueryAsync(f.Org, s_m1, true, new InboxQuery(), 0, Guid.Empty, 50).ConfigureAwait(true);
-        Assert.Equal(Set(f.C3, f.C4), [.. assigned.Rows.Select(static r => r.Conversation.Id)]);
-
-        InboxPage manager = await _query.QueryAsync(f.Org, s_m2, false, new InboxQuery(), 0, Guid.Empty, 50).ConfigureAwait(true);
-        Assert.Equal(5, manager.Rows.Count);
-
-        // The visibility predicate also applies to text search.
-        InboxPage hidden = await _query.QueryAsync(f.Org, s_m2, true, new InboxQuery { Text = "nguyen" }, 0, Guid.Empty, 50).ConfigureAwait(true);
-        Assert.Empty(hidden.Rows);
-    }
-
-    [Fact]
     public async Task OrganizationB_SeesNothingOfOrganizationA()
     {
         Fixture f = await this.SeedFixtureAsync("isolation").ConfigureAwait(true);
@@ -314,9 +88,7 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
         Guid accountB = await this.NewAccountAsync(orgB).ConfigureAwait(true);
         Guid ownConversation = await this.ReceiveAsync(orgB, accountB, "tb", "ub", "Nguyễn B", "mb", "xin chào", At(0)).ConfigureAwait(true);
 
-        Assert.Equal(Set(ownConversation), await this.SetAsync(orgB, new InboxQuery { Text = "nguyen" }).ConfigureAwait(true));
-        Assert.Empty(await this.SetAsync(orgB, new InboxQuery { ChannelAccountIds = [f.AccountA] }).ConfigureAwait(true));
-        Assert.Empty(await this.SetAsync(orgB, new InboxQuery { TagIds = [f.TagVip] }).ConfigureAwait(true));
+        Assert.Equal(ownConversation, Assert.Single(await _query!.GetRowsAsync(orgB, MemberId.Empty, [ownConversation, f.C1]).ConfigureAwait(true)).Conversation.Id);
 
         Guid contactA = (await _stores!.Conversations.GetConversationAsync(f.Org, f.C1).ConfigureAwait(true))!.ContactId;
         Assert.Null(await _query!.GetContactAsync(orgB, contactA).ConfigureAwait(true));
@@ -429,12 +201,11 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
         ContactProfile afterProvider = (await _query.GetContactAsync(org, contact).ConfigureAwait(true))!;
         Assert.Equal("Anh An VIP", afterProvider.DisplayName);
         Assert.Equal("An Nguyen (Zalo)", afterProvider.ProviderDisplayName);
-        Assert.Equal(Set(conversation), await this.SetAsync(org, new InboxQuery { Text = "anh an vip" }).ConfigureAwait(true));
         Assert.Equal("Anh An VIP", (await _query.GetRowsAsync(org, MemberId.Empty, [conversation]).ConfigureAwait(true))[0].ContactDisplayName);
 
         ContactProfile cleared = (await _query.UpdateContactAsync(org, contact, null, null, At(3)).ConfigureAwait(true))!;
         Assert.Equal("An Nguyen (Zalo)", cleared.DisplayName);
-        Assert.Equal(Set(conversation), await this.SetAsync(org, new InboxQuery { Text = "an nguyen" }).ConfigureAwait(true));
+        Assert.Equal("An Nguyen (Zalo)", (await _query.GetRowsAsync(org, MemberId.Empty, [conversation]).ConfigureAwait(true))[0].ContactDisplayName);
     }
 
     [Fact]
@@ -467,8 +238,8 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(Set(f.C1, f.C2, f.C5), [.. first]);
         Assert.Empty(await _query.BulkMarkReadAsync(f.Org, s_m2, [f.C1, f.C2, f.C5]).ConfigureAwait(true));
 
-        Assert.Equal(Set(f.C3, f.C4), await this.SetAsync(f.Org, new InboxQuery { UnreadOnly = true }, s_m2).ConfigureAwait(true));
-        Assert.Equal(Set(f.C1, f.C5), await this.SetAsync(f.Org, new InboxQuery { Reply = ReplyFilter.ReadNotReplied }, s_m2).ConfigureAwait(true));
+        IReadOnlyList<ConversationSummary> rows = await _query.GetRowsAsync(f.Org, s_m2, [f.C1, f.C2, f.C3, f.C4, f.C5]).ConfigureAwait(true);
+        Assert.Equal(Set(f.C3, f.C4), [.. rows.Where(static r => r.UnreadCount > 0).Select(static r => r.Conversation.Id)]);
     }
 
     [Fact]
@@ -601,15 +372,6 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
             .ConfigureAwait(false);
         return result.ConversationId;
     }
-
-    private async Task<List<Guid>> IdsAsync(OrganizationId org, InboxQuery query, MemberId? caller = null)
-    {
-        InboxPage page = await _query!.QueryAsync(org, caller ?? s_m1, false, query, 0, Guid.Empty, 100).ConfigureAwait(false);
-        return [.. page.Rows.Select(static r => r.Conversation.Id)];
-    }
-
-    private async Task<HashSet<Guid>> SetAsync(OrganizationId org, InboxQuery query, MemberId? caller = null)
-        => [.. await this.IdsAsync(org, query, caller).ConfigureAwait(false)];
 
     private async Task<OrganizationId> SeedOrgAsync(string slug)
     {

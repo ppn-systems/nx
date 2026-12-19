@@ -5,10 +5,12 @@ namespace Nx.Contracts.Omnichannel;
 
 /// <summary>
 /// Wire opcodes for the Nx omnichannel module (<c>0x4000–0x4FFF</c>).
-/// Values are frozen once shipped; append only and never reuse retired opcodes.
+/// Development phase: values may change with their handlers, clients, tests and manifest in one PR; retired values are not reused in the same cycle.
 /// </summary>
 public static class OmnichannelOpCode
 {
+    // Retired, do not reuse in this cycle: 0x4017, 0x401A, 0x4050, 0x4051, 0x4060, 0x4061.
+
     /// <summary>Client request starting a Zalo personal QR login.</summary>
     public const ushort StartZaloQrLogin = 0x4000;
 
@@ -45,10 +47,10 @@ public static class OmnichannelOpCode
     /// <summary>Reply to <c>SyncConversation</c>.</summary>
     public const ushort SyncConversationReply = 0x4013;
 
-    /// <summary>Client request sending an outbound reply to the customer.</summary>
-    public const ushort SendReply = 0x4014;
+    /// <summary>Client request sending an outbound message to the customer.</summary>
+    public const ushort SendChannelMessage = 0x4014;
 
-    /// <summary>Reply to <c>SendReply</c> and <c>AddInternalNote</c>.</summary>
+    /// <summary>Reply to <c>SendChannelMessage</c> and <c>AddInternalNote</c>.</summary>
     public const ushort PostMessageReply = 0x4015;
 
     /// <summary>Client request adding an internal note (never sent to the customer).</summary>
@@ -134,12 +136,6 @@ public static class OmnichannelOpCode
 
     /// <summary>Client request deleting a quick-reply topic. Replies with <c>MutationResult</c>.</summary>
     public const ushort DeleteQuickReplyTopic = 0x4048;
-
-    /// <summary>Client request querying conversations with filters.</summary>
-    public const ushort QueryConversations = 0x4050;
-
-    /// <summary>Reply to <c>QueryConversations</c>.</summary>
-    public const ushort QueryConversationsReply = 0x4051;
 
     /// <summary>Client request reading a contact profile.</summary>
     public const ushort GetContact = 0x4052;

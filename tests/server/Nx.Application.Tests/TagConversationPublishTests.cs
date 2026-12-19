@@ -423,9 +423,6 @@ public sealed class TagConversationPublishTests
 
         public HashSet<Guid> Hidden { get; } = [];
 
-        public Task<InboxPage> QueryAsync(OrganizationId organizationId, MemberId memberId, bool applyVisibility, InboxQuery query, long cursorSortKeyUnixMs, Guid cursorConversationId, int limit, CancellationToken ct = default)
-            => inner.QueryAsync(organizationId, memberId, applyVisibility, query, cursorSortKeyUnixMs, cursorConversationId, limit, ct);
-
         public async Task<IReadOnlyList<ConversationSummary>> GetRowsAsync(OrganizationId organizationId, MemberId memberId, IReadOnlyList<Guid> conversationIds, CancellationToken ct = default)
         {
             if (this.Fault is not null)
