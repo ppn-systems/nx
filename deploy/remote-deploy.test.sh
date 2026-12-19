@@ -36,6 +36,7 @@ case "$1" in
     esac
     exit 0 ;;
   run) [ "$scenario" = healthz_curl_fails ] && exit 1; exit 0 ;;
+  volume) [ -f "$STUB_LOG_DIR/volumes.txt" ] && cat "$STUB_LOG_DIR/volumes.txt"; exit 0 ;;
   inspect)
     case "$3" in
       *State.Status*) [ "$scenario" = state_exited ] && echo exited || echo running ;;
@@ -46,6 +47,8 @@ case "$1" in
   compose)
     if [ "$2" = version ]; then [ "${STUB_NO_DOCKER:-0}" = 1 ] && exit 127; echo "Docker Compose version v0.0.0-stub"; exit 0; fi
     case " $* " in
+      *" run --rm --no-deps db-backup "*) [ "${STUB_BACKUP_FAIL:-0}" = 1 ] && exit 1; exit 0 ;;
+      *" ps -q postgres"*) [ "${STUB_NO_POSTGRES:-0}" = 1 ] && exit 0; echo "cid-postgres"; exit 0 ;;
       *" up -d"*) echo $((ups + 1)) > "$phase_file"; exit 0 ;;
       *" ps -q migrate-init"*) exit 0 ;;
       *" ps -q "*) echo "cid-${*##* }"; exit 0 ;;
@@ -93,6 +96,7 @@ new_case() {
   C="$ROOT/$1"
   mkdir -p "$C"
   cp "$SRC/remote-deploy.sh" "$SRC/deploy-lib.sh" "$SRC/provision-host.sh" "$C/"
+  mkdir -p "$C/backup" && cp "$SRC/backup/check-config.sh" "$C/backup/"
   printf 'services: {}\n' > "$C/docker-compose.yml"
   printf "NX_IMAGE_TAG='1.0.0'\n" > "$C/.env"
   printf "NX_IMAGE_TAG='1.0.0'\n" > "$C/.env.previous"
@@ -101,10 +105,10 @@ new_case() {
   : > "$C/docker.log"
 }
 
-# run_deploy [VAR=value ...]: runs the real remote-deploy.sh; sets RC; stdout/stderr in $C/out, $C/err.
+# run_deploy [VAR=value ...]: runs the real remote-deploy.sh (target staging unless DEPLOY_TARGET is set); sets RC; stdout/stderr in $C/out, $C/err.
 run_deploy() {
   RC=0
-  ( cd "$C" && env PATH="$BIN:$PATH" STUB_LOG_DIR="$C" "$@" bash ./remote-deploy.sh "$C" 2.0.0 >"$C/out" 2>"$C/err" </dev/null ) || RC=$?
+  ( cd "$C" && env PATH="$BIN:$PATH" STUB_LOG_DIR="$C" "$@" bash ./remote-deploy.sh "$C" 2.0.0 "${DEPLOY_TARGET:-staging}" >"$C/out" 2>"$C/err" </dev/null ) || RC=$?
 }
 
 count() { grep -cE -- "$1" "$2" 2>/dev/null || true; }
@@ -341,6 +345,91 @@ case_provision_creates_swap_once() {
   [ "$(count 'mkswap' "$C/sudo.log")" = 1 ] || { fail $n "mkswap count"; return; }
   [ "$(count 'swapon' "$C/sudo.log")" = 1 ] || { fail $n "swapon count"; return; }
   [ "$(count '/swapfile' "$C/fstab")" = 1 ] || { fail $n "fstab lines"; return; }
+  pass $n
+}
+
+# ---- prompt 143: mandatory pre-deploy backup ----
+backup_fragment() { # backup_fragment: the five required keys (fake values) appended to .env.fragment
+  printf '%s\n' 'NX_BACKUP_AGE_RECIPIENT=age1exampleexampleexampleexampleexample' 'NX_BACKUP_S3_ENDPOINT=https://backup.example.invalid' \
+    'NX_BACKUP_S3_BUCKET=bk-bucket' 'NX_BACKUP_S3_ACCESS_KEY=bk-access' 'NX_BACKUP_S3_SECRET_KEY=bk-secret' >> "$C/.env.fragment"
+}
+
+case_target_argument_is_required() {
+  local n=target_argument_is_required; new_case $n
+  ( cd "$C" && env PATH="$BIN:$PATH" STUB_LOG_DIR="$C" bash ./remote-deploy.sh "$C" 2.0.0 >"$C/out" 2>"$C/err" </dev/null ) && RC=0 || RC=$?
+  [ "$RC" = 2 ] || { fail $n "missing target exit $RC"; return; }
+  ( cd "$C" && env PATH="$BIN:$PATH" STUB_LOG_DIR="$C" bash ./remote-deploy.sh "$C" 2.0.0 prod >"$C/out" 2>"$C/err" </dev/null ) && RC=0 || RC=$?
+  [ "$RC" = 2 ] || { fail $n "bad target exit $RC"; return; }
+  if has ' (pull|up -d)' "$C/docker.log"; then fail $n "pull/up ran"; return; fi
+  check $n "files left" files_gone || return
+  pass $n
+}
+
+case_production_without_backup_target_is_refused() {
+  local n=production_without_backup_target_is_refused; new_case $n
+  DEPLOY_TARGET=production run_deploy
+  [ "$RC" = 1 ] || { fail $n "exit $RC"; return; }
+  if has ' (pull|up -d)' "$C/docker.log"; then fail $n "pull/up ran"; return; fi
+  pass $n
+}
+
+case_staging_without_backup_target_skips_backup() {
+  local n=staging_without_backup_target_skips_backup; new_case $n; run_deploy
+  [ "$RC" = 0 ] || { fail $n "exit $RC"; return; }
+  # Only the cleanup `rm -sf db-backup` may mention it: never pulled, run or started.
+  if has 'pull db-backup|db-backup once|up -d.*backup' "$C/docker.log"; then fail $n "db-backup pulled/run"; return; fi
+  if grep 'profile backup' "$C/docker.log" | grep -qv 'profile backup rm -sf db-backup$'; then fail $n "backup profile enabled"; return; fi
+  pass $n
+}
+
+case_predeploy_backup_runs_once_before_pull() {
+  local n=predeploy_backup_runs_once_before_pull; new_case $n; backup_fragment
+  DEPLOY_TARGET=production run_deploy
+  [ "$RC" = 0 ] || { fail $n "exit $RC: $(cat "$C/err")"; return; }
+  [ "$(count 'run --rm --no-deps db-backup once predeploy-2.0.0' "$C/docker.log")" = 1 ] || { fail $n "backup run count"; return; }
+  local run pull up
+  run="$(last_line 'db-backup once' "$C/docker.log")"
+  pull="$(grep -nE ' pull$' "$C/docker.log" | head -n1 | cut -d: -f1)"
+  up="$(grep -nE ' up -d' "$C/docker.log" | head -n1 | cut -d: -f1)"
+  [ -n "$pull" ] && [ "$run" -lt "$pull" ] && [ "$run" -lt "$up" ] || { fail $n "backup not before pull/up"; return; }
+  check $n "profile" has 'profile backup' "$C/docker.log" || return
+  if grep -rqF -- 'bk-secret' "$C/out" "$C/err" "$C/docker.log"; then fail $n "secret leaked"; return; fi
+  pass $n
+}
+
+case_predeploy_backup_failure_aborts_before_pull() {
+  local n=predeploy_backup_failure_aborts_before_pull; new_case $n; backup_fragment
+  DEPLOY_TARGET=production run_deploy STUB_BACKUP_FAIL=1
+  [ "$RC" = 1 ] || { fail $n "exit $RC"; return; }
+  check $n "message" has 'Pre-deploy backup failed' "$C/err" || return
+  if has ' (pull$|up -d)' "$C/docker.log"; then fail $n "pull/up ran"; return; fi
+  if has 'Rolling back' "$C/err"; then fail $n "rollback ran"; return; fi
+  check $n "files left" files_gone || return
+  pass $n
+}
+
+case_predeploy_backup_skipped_on_fresh_host() {
+  local n=predeploy_backup_skipped_on_fresh_host; new_case $n; backup_fragment
+  DEPLOY_TARGET=production run_deploy STUB_NO_POSTGRES=1
+  [ "$RC" = 0 ] || { fail $n "exit $RC"; return; }
+  check $n "log" has 'no database yet, skipping pre-deploy backup' "$C/out" || return
+  if has 'db-backup once' "$C/docker.log"; then fail $n "backup ran"; return; fi
+  new_case ${n}_stopped; backup_fragment; echo 'nx_nx_postgres_data' > "$C/volumes.txt"
+  DEPLOY_TARGET=production run_deploy STUB_NO_POSTGRES=1
+  [ "$RC" = 1 ] || { fail $n "stopped postgres with a volume must fail, exit $RC"; return; }
+  if has ' (pull$|up -d)' "$C/docker.log"; then fail $n "pull/up ran"; return; fi
+  pass $n
+}
+
+case_unconfigured_backup_removes_running_db_backup() {
+  local n=unconfigured_backup_removes_running_db_backup; new_case $n
+  run_deploy
+  [ "$RC" = 0 ] || { fail $n "exit $RC"; return; }
+  check $n "db-backup not removed" has 'profile backup rm -sf db-backup' "$C/docker.log" || return
+  new_case ${n}_configured; backup_fragment
+  DEPLOY_TARGET=production run_deploy
+  [ "$RC" = 0 ] || { fail $n "configured exit $RC"; return; }
+  if has 'rm -sf db-backup' "$C/docker.log"; then fail $n "configured backup was removed"; return; fi
   pass $n
 }
 

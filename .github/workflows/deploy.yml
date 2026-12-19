@@ -35,7 +35,7 @@ jobs:
   deploy:
     name: Deploy ${{ inputs.target }} ${{ inputs.version }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     environment: ${{ inputs.target }}
     env:
       VERSION: ${{ inputs.version }}
@@ -60,6 +60,9 @@ jobs:
       FCM_SERVICE_ACCOUNT_JSON_B64: ${{ secrets.FCM_SERVICE_ACCOUNT_JSON_B64 }}
       APNS_AUTH_KEY_P8_B64: ${{ secrets.APNS_AUTH_KEY_P8_B64 }}
       WNS_CLIENT_SECRET: ${{ secrets.WNS_CLIENT_SECRET }}
+      NX_BACKUP_AGE_RECIPIENT: ${{ secrets.NX_BACKUP_AGE_RECIPIENT }}
+      NX_BACKUP_S3_ACCESS_KEY: ${{ secrets.NX_BACKUP_S3_ACCESS_KEY }}
+      NX_BACKUP_S3_SECRET_KEY: ${{ secrets.NX_BACKUP_S3_SECRET_KEY }}
       # Variables
       DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
       DEPLOY_SSH_KNOWN_HOSTS: ${{ vars.DEPLOY_SSH_KNOWN_HOSTS }}
@@ -95,6 +98,15 @@ jobs:
       NX_RATE_LIMIT_CAPACITY: ${{ vars.NX_RATE_LIMIT_CAPACITY }}
       NX_RATE_LIMIT_REFILL_PER_SECOND: ${{ vars.NX_RATE_LIMIT_REFILL_PER_SECOND }}
       NX_OMNICHANNEL_CONNECTORS: ${{ vars.NX_OMNICHANNEL_CONNECTORS }}
+      NX_BACKUP_S3_ENDPOINT: ${{ vars.NX_BACKUP_S3_ENDPOINT }}
+      NX_BACKUP_S3_BUCKET: ${{ vars.NX_BACKUP_S3_BUCKET }}
+      NX_BACKUP_S3_REGION: ${{ vars.NX_BACKUP_S3_REGION }}
+      NX_BACKUP_S3_PREFIX: ${{ vars.NX_BACKUP_S3_PREFIX }}
+      NX_BACKUP_AT_UTC: ${{ vars.NX_BACKUP_AT_UTC }}
+      NX_BACKUP_KEEP_DAILY: ${{ vars.NX_BACKUP_KEEP_DAILY }}
+      NX_BACKUP_KEEP_WEEKLY: ${{ vars.NX_BACKUP_KEEP_WEEKLY }}
+      NX_BACKUP_KEEP_MONTHLY: ${{ vars.NX_BACKUP_KEEP_MONTHLY }}
+      NX_BACKUP_KEEP_PREDEPLOY: ${{ vars.NX_BACKUP_KEEP_PREDEPLOY }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -186,6 +198,11 @@ jobs:
           fi
           exit "$bad"
 
+      - name: "Guard: backup configuration"
+        env:
+          TARGET: ${{ inputs.target }}
+        run: bash deploy/backup/check-config.sh
+
       - name: Configure SSH (pinned host key)
         run: |
           set -euo pipefail
@@ -234,9 +251,10 @@ jobs:
         run: |
           set -euo pipefail
           # shellcheck disable=SC2029
-          ssh nx-deploy "mkdir -p -- '${DEPLOY_PATH}' '${DEPLOY_PATH}/postgres'"
+          ssh nx-deploy "mkdir -p -- '${DEPLOY_PATH}' '${DEPLOY_PATH}/postgres' '${DEPLOY_PATH}/backup'"
           scp deploy/docker-compose.yml deploy/remote-deploy.sh deploy/deploy-lib.sh "nx-deploy:${DEPLOY_PATH}/"
           scp deploy/postgres/runtime-role.sql "nx-deploy:${DEPLOY_PATH}/postgres/"
+          scp deploy/backup/check-config.sh "nx-deploy:${DEPLOY_PATH}/backup/"
 
       - name: Upload configuration (never echoed)
         env:
@@ -271,10 +289,13 @@ jobs:
           rm -f "$fragment" "$login"
 
       - name: Deploy, health gate and automatic rollback
+        env:
+          TARGET: ${{ inputs.target }}
         run: |
           set -euo pipefail
+          case "$TARGET" in staging|production) ;; *) echo "::error::Invalid target"; exit 1 ;; esac
           # shellcheck disable=SC2029
-          ssh nx-deploy "bash '${DEPLOY_PATH}/remote-deploy.sh' '${DEPLOY_PATH}' '${VERSION}'"
+          ssh nx-deploy "bash '${DEPLOY_PATH}/remote-deploy.sh' '${DEPLOY_PATH}' '${VERSION}' '${TARGET}'"
 
       - name: Remove remote credential files
         if: always()

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Runs ON the deploy host (copied by .github/workflows/deploy.yml).
-# Usage: remote-deploy.sh <deploy_path> <version>
+# Usage: remote-deploy.sh <deploy_path> <version> <staging|production>
 # Reads (and then deletes) .env.fragment and .ghcr-login in <deploy_path>.
 set -euo pipefail
 
-deploy_path="${1:?usage: remote-deploy.sh <deploy_path> <version>}"
+deploy_path="${1:?usage: remote-deploy.sh <deploy_path> <version> <staging|production>}"
 
 # Installed before anything else can fail (version check, cd, sourcing the lib, login): runs on every
 # exit path so the registry credential and the config fragment never stay on the host.
@@ -16,8 +16,14 @@ cleanup() {
 }
 trap cleanup EXIT
 
-version="${2:?usage: remote-deploy.sh <deploy_path> <version>}"
+version="${2:?usage: remote-deploy.sh <deploy_path> <version> <staging|production>}"
 cd "$deploy_path"
+# The target decides whether a database backup is mandatory (production) or optional (staging).
+target="${3:-}"
+if [ "$target" != staging ] && [ "$target" != production ]; then
+  echo "usage: remote-deploy.sh <deploy_path> <version> <staging|production>" >&2
+  exit 2
+fi
 umask 077
 # shellcheck disable=SC1091
 . ./deploy-lib.sh
@@ -50,10 +56,18 @@ done < .ghcr-login
 [ -n "$GHCR_USER" ] && [ -n "$GHCR_TOKEN" ] || { echo "Registry credential file is incomplete." >&2; exit 1; }
 printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin >/dev/null
 
+# Backup configuration guard (same rules as the workflow step, again on the host). .env is sourced in a
+# subshell only (values are single-quoted by the upsert above); no value is ever printed.
+( set -a; . ./.env; TARGET="$target" sh ./backup/check-config.sh ) || { echo "Backup configuration is invalid; deploy aborted before any change." >&2; exit 1; }
+
 compose_base=(docker compose -f docker-compose.yml --env-file .env)
 all_connectors=(zalo messenger)
 profile_args=()
 selected_connectors=()
+backup_enabled=0
+
+# env_value <KEY>: last value of KEY in .env without the single quotes (empty when absent).
+env_value() { grep "^${1}=" .env | tail -n1 | cut -d= -f2- | tr -d "'" || true; }
 
 # (Re)build the compose profile selection from the CURRENT .env. Called at start and again
 # after a rollback restores .env.previous, so the rollback never reuses the failed selection.
@@ -62,6 +76,15 @@ resolve_profiles() {
   local -a connector_items
   profile_args=()
   selected_connectors=()
+  # Encrypted off-site backups: enabled when the whole required set is present (check-config.sh already
+  # guaranteed it is all-or-nothing, and complete on production).
+  backup_enabled=1
+  for item in NX_BACKUP_AGE_RECIPIENT NX_BACKUP_S3_ENDPOINT NX_BACKUP_S3_BUCKET NX_BACKUP_S3_ACCESS_KEY NX_BACKUP_S3_SECRET_KEY; do
+    [ -n "$(env_value "$item")" ] || backup_enabled=0
+  done
+  if [ "$backup_enabled" -eq 1 ]; then
+    profile_args+=(--profile backup)
+  fi
   # Optional self-host object storage (SeaweedFS): NX_SELF_HOST_STORAGE=true in .env.
   if grep -Eq "^NX_SELF_HOST_STORAGE='?true'?$" .env; then
     profile_args+=(--profile self-host-storage)
@@ -86,6 +109,11 @@ compose() { "${compose_base[@]}" ${profile_args[@]+"${profile_args[@]}"} "$@"; }
 # Only containers are removed: PostgreSQL inbox/outbox rows stay, re-enabling resumes.
 stop_deselected_connectors() {
   local name item selected
+  # Same for the backup service: when the (possibly rolled-back) configuration has no backup target,
+  # a running db-backup container must not keep running with the old settings.
+  if [ "$backup_enabled" -ne 1 ]; then
+    "${compose_base[@]}" --profile backup rm -sf db-backup || return 1
+  fi
   for name in "${all_connectors[@]}"; do
     selected=0
     for item in ${selected_connectors[@]+"${selected_connectors[@]}"}; do
@@ -112,8 +140,38 @@ deploy_stack() {
   return "$rc"
 }
 
-# Hook for prompt 143 (pre-deploy database backup). Intentionally empty here.
-pre_deploy_backup_hook() { :; }
+# Mandatory pre-deploy database backup (once, before the first pull/up and any migration). A failure aborts
+# the deploy with exit 1 and NO rollback: nothing has changed yet. Never called from deploy_stack/rollback.
+predeploy_backup() {
+  local label="predeploy-${version}"
+  if [ "$backup_enabled" -ne 1 ]; then
+    echo "No backup target configured for $target; skipping pre-deploy backup."
+    return 0
+  fi
+  if ! [[ $label =~ ^predeploy-[0-9A-Za-z][0-9A-Za-z._-]{0,127}$ ]]; then
+    echo "Invalid version for a backup label." >&2
+    return 1
+  fi
+  if [ -z "$(compose ps -q postgres 2>/dev/null || true)" ]; then
+    if docker volume ls -q | grep -Eq '(^|_)nx_postgres_data$'; then
+      echo "The PostgreSQL volume exists but postgres is not running; refusing to deploy without a backup." >&2
+      return 1
+    fi
+    echo "no database yet, skipping pre-deploy backup"
+    return 0
+  fi
+  echo "Taking the pre-deploy backup ($label)."
+  if compose pull db-backup \
+     && timeout 600 "${compose_base[@]}" ${profile_args[@]+"${profile_args[@]}"} run --rm --no-deps db-backup once "$label"; then
+    echo "Pre-deploy backup finished."
+    return 0
+  fi
+  echo "Pre-deploy backup failed; deploy aborted before pulling images or running migrations." >&2
+  return 1
+}
+
+# Hook called by pre_deploy_checks (after prune and the disk guard, before any pull).
+pre_deploy_backup_hook() { predeploy_backup; }
 
 pre_deploy_checks() {
   local previous_tag

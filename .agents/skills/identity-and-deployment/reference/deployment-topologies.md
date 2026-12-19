@@ -79,6 +79,7 @@ Rules:
 
 - PostgreSQL: continuous WAL archiving + nightly base backup (pgBackRest or WAL-G — TBD) to an
   object-store bucket separate from user files; PITR. Encrypt with a key not stored on the same host.
+- v1 baseline: daily encrypted logical dump + pre-deploy dump to a dedicated off-site bucket (docs/deploy/restore.md); PITR remains TBD.
 - Object storage: bucket versioning + lifecycle; for self-host SeaweedFS, sync to an off-site S3 target with any S3 sync tool.
 - Include `nx_host_identity` (sealed) and config in backups; losing the identity key means
   every client sees a key-change warning.

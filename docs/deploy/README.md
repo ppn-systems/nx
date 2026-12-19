@@ -3,7 +3,7 @@
 ## Packages
 
 Mỗi service là một image Native AOT riêng trên GHCR (`ghcr.io/<owner>/nx-<service>`):
-`nx-host`, `nx-sidecar`, `nx-connector-zalo`, `nx-connector-messenger`, `nx-fcm`.
+`nx-host`, `nx-sidecar`, `nx-connector-zalo`, `nx-connector-messenger`, `nx-fcm` và `nx-db-backup` (công cụ shell, không AOT).
 
 ## Khi nào build
 
@@ -11,9 +11,13 @@ Image **chỉ** được build khi publish một GitHub Release hoặc chạy ta
 
 ## Luồng triển khai
 
-1. Publish release (draft từ Release Drafter) → `packages.yml` build 5 image → tự gọi `deploy.yml` với `target: staging`.
+1. Publish release (draft từ Release Drafter) → `packages.yml` build 6 image → tự gọi `deploy.yml` với `target: staging`.
 2. Production: chạy tay `deploy.yml` (`target: production`, `version`). Environment `production` yêu cầu reviewer phê duyệt.
 3. `deploy.yml` SSH trực tiếp (key-only, host key đã ghim), cập nhật `.env`, `docker compose pull && up -d`, rồi health gate 120 s (mọi service `running`, không restart, `GET http://sidecar:8080/healthz` = 200). Connector chỉ chạy khi được liệt kê trong `NX_OMNICHANNEL_CONNECTORS` (`zalo`, `messenger`; mỗi connector một compose profile `connector-<tên>`); profile `push` (`fcm`) vẫn chưa được workflow khởi động. Connector bị bỏ khỏi danh sách sẽ bị dừng và xóa ở lần deploy kế tiếp; khi rollback, lựa chọn connector được khôi phục từ `.env` trước đó.
+
+## Sao lưu
+
+`db-backup` (compose profile `backup`) tạo dump PostgreSQL mã hóa bằng `age` mỗi ngày và `remote-deploy.sh` chạy thêm một bản trước mỗi lần deploy, đẩy lên bucket S3 riêng (khác bucket media). **Production từ chối deploy nếu thiếu cấu hình sao lưu**; staging tùy chọn. Release đầu tiên chứa `nx-db-backup` phải được deploy staging trước production, và không thể rollback về tag cũ hơn. `db-backup` chạy bằng uid 70: file định danh host mount `:ro` phải đọc được bởi uid 70. Chi tiết, quản lý khóa, khôi phục và diễn tập hằng quý: [restore.md](restore.md). Các khóa `NX_BACKUP_*`: [secrets-and-variables.md](secrets-and-variables.md).
 
 ## Self-host object storage (SeaweedFS)
 

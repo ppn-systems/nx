@@ -100,6 +100,12 @@ jobs:
         timeout-minutes: 2
         run: bash deploy/remote-deploy.test.sh
 
+      - name: Deploy backup tests
+        if: matrix.shard == 'light'
+        shell: bash
+        timeout-minutes: 2
+        run: bash tests/deploy/run.sh
+
       - name: Build
         shell: bash
         env:

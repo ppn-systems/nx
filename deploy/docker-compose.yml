@@ -65,6 +65,40 @@ services:
       NX_MIGRATE_ONLY: "true"
       NX_POSTGRES_CONNECTION_STRING: Host=postgres;Port=5432;Database=nx;Username=nx;Password=${POSTGRES_PASSWORD?}
 
+  # Encrypted off-site logical backups (profile "backup", enabled by remote-deploy.sh when all five
+  # required NX_BACKUP_* keys are set; mandatory on production). Connects as the OWNER role nx: the runtime
+  # role cannot dump FORCE ROW LEVEL SECURITY tables. Receives no NX_S3_* media-storage key. No healthcheck:
+  # a bucket outage must not fail the deploy health gate.
+  db-backup:
+    profiles: ["backup"]
+    image: ghcr.io/ppn-systems/nx-db-backup:${NX_IMAGE_TAG:?}
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: [/tmp]
+    mem_limit: 512m
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - nx_db_backup_spool:/spool
+      - nx_host_identity:/identity:ro
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD?}
+      NX_BACKUP_AGE_RECIPIENT: ${NX_BACKUP_AGE_RECIPIENT:-}
+      NX_BACKUP_S3_ENDPOINT: ${NX_BACKUP_S3_ENDPOINT:-}
+      NX_BACKUP_S3_BUCKET: ${NX_BACKUP_S3_BUCKET:-}
+      NX_BACKUP_S3_ACCESS_KEY: ${NX_BACKUP_S3_ACCESS_KEY:-}
+      NX_BACKUP_S3_SECRET_KEY: ${NX_BACKUP_S3_SECRET_KEY:-}
+      NX_BACKUP_S3_REGION: ${NX_BACKUP_S3_REGION:-auto}
+      NX_BACKUP_S3_PREFIX: ${NX_BACKUP_S3_PREFIX:-nx/}
+      NX_BACKUP_AT_UTC: ${NX_BACKUP_AT_UTC:-19:00}
+      NX_BACKUP_KEEP_DAILY: ${NX_BACKUP_KEEP_DAILY:-7}
+      NX_BACKUP_KEEP_WEEKLY: ${NX_BACKUP_KEEP_WEEKLY:-4}
+      NX_BACKUP_KEEP_MONTHLY: ${NX_BACKUP_KEEP_MONTHLY:-0}
+      NX_BACKUP_KEEP_PREDEPLOY: ${NX_BACKUP_KEEP_PREDEPLOY:-3}
+
   # Self-host object storage (single-node). Not published: reached only by the sidecar
   # (http://object-storage:8333) and, for presigned URLs, via the files-<env> tunnel ingress.
   object-storage:
@@ -254,3 +288,4 @@ volumes:
   nx_postgres_data:
   nx_host_identity:
   nx_seaweedfs_data:
+  nx_db_backup_spool:
