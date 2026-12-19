@@ -39,6 +39,8 @@ public static class AdminPermissions
 
     /// <summary>Create, rename and delete organization units and assign their members.</summary>
     public const string UnitManage = "organization.unit.manage";
+    /// <summary>Change organization settings such as typing indicators and read receipts.</summary>
+    public const string SettingsManage = "organization.settings.manage";
     /// <summary>Export one member's personal data (data-subject access request).</summary>
     public const string ExportMember = "compliance.export";
 

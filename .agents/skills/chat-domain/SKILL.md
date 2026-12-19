@@ -69,6 +69,8 @@ rooms. All entities use `Guid` (`Guid.CreateVersion7()`) primary keys and carry 
   larger rooms never push and return an aggregate (positions only, no ids; "Seen by N" in
   message details). One org switch `organization.chat_receipts_enabled` governs typing and
   receipts together (no per-member opt-out; the member's own cursor always advances).
+  Administrators change the switch from the portal `/settings` page (`SetChatReceiptsEnabled`
+  `0x1052`, audited).
 - **Push payloads never contain message text** (or file names, or sender-written room
   names). Only ids + a generic reason; the client fetches content after wake.
 - **Privileged reads are audited before data is returned.** Oversee mode is read-only,

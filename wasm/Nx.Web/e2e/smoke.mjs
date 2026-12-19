@@ -659,6 +659,23 @@ async function main() {
             await page.waitForSelector('#sessions-table');
         }
 
+        // ---- Organization settings (prompt 175): flip the chat privacy switch, reload, flip it back.
+        {
+            await page.click('nav a[href="settings"]');
+            await page.waitForSelector('#settings-chat-receipts');
+            const before = await page.locator('#settings-chat-receipts').isChecked();
+            await page.locator('#settings-chat-receipts').setChecked(!before);
+            await page.waitForSelector('.toast--success', { timeout: 15000 });
+            check('toggling the chat privacy switch shows the success toast', true);
+            await page.reload();
+            await page.waitForSelector('#settings-chat-receipts', { timeout: 60000 });
+            check('the chat privacy switch keeps its new value after reload', (await page.locator('#settings-chat-receipts').isChecked()) === !before);
+            await page.locator('#settings-chat-receipts').setChecked(before);
+            await page.waitForFunction((v) => document.getElementById('settings-chat-receipts').checked === v, before);
+            await page.click('nav a[href="members"]');
+            await page.waitForSelector('#members-table');
+        }
+
         // ---- (a) restore on a new page without the sign-in form.
         await page.close();
         const restored = await context.newPage();

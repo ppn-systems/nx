@@ -1078,10 +1078,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             return;
         }
 
-        if (_prefs.SendReadReceipts)
-        {
-            await _session.MarkReadAsync(room.RoomId, room.LastSeq, ct).ConfigureAwait(true);
-        }
+        await _session.MarkReadAsync(room.RoomId, room.LastSeq, ct).ConfigureAwait(true);
 
         this.UpdateRoomReadStateLocal(room.RoomId, room.LastSeq, 0);
     }

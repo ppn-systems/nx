@@ -1,0 +1,90 @@
+@page "/settings"
+@implements IDisposable
+@inject AdminSession Session
+@inject UpdateBridge Updates
+@inject ToastService Toasts
+@inject IStringLocalizer<Strings> L
+@using Nx.Socket.Abstractions
+
+<div class="page-header">
+    <h1>@L["Settings_Title"]</h1>
+</div>
+
+<div class="card">
+    @if (_screen.IsLoaded)
+    {
+        <label class="check"><input type="checkbox" id="settings-chat-receipts" checked="@_screen.ChatReceiptsEnabled" disabled="@(_screen.IsBusy || !_screen.CanManage)" @onchange="OnChatReceiptsChanged" /><span>@L["Settings_ChatReceipts_Label"]</span></label>
+        <p class="field__help">@L["Settings_ChatReceipts_Hint"]</p>
+        @if (_screen.SaveErrorKey is not null)
+        {
+            <p class="error" role="alert">@L[_screen.SaveErrorKey]</p>
+        }
+    }
+    else if (_screen.LoadErrorKey is not null)
+    {
+        <div class="state state--error" role="alert">
+            <p class="state__title">@L[_screen.LoadErrorKey]</p>
+            <button type="button" class="btn btn--secondary btn--sm" @onclick="RetryAsync">@L["State_Retry"]</button>
+        </div>
+    }
+    else
+    {
+        <div class="state state--loading" role="status" aria-label="@L["State_Loading"]">
+            <span class="skeleton skeleton--row"></span>
+        </div>
+    }
+</div>
+
+@code {
+    private OrganizationSettingsScreen _screen = default!;
+    private bool _wasOffline;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _screen = new OrganizationSettingsScreen(() => Session.Client as IOrganizationSettingsSocketClient, Session.Can);
+        Session.Changed += OnSessionChanged;
+        await _screen.LoadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+        => await Updates.SetBusyAsync("settings", _screen.IsBusy);
+
+    private async Task OnChatReceiptsChanged(ChangeEventArgs e)
+    {
+        bool enabled = e.Value is true;
+        bool saved = await _screen.SetChatReceiptsAsync(enabled);
+        if (saved)
+        {
+            Toasts.Show(ToastKind.Success, "Toast_SettingsSaved");
+        }
+
+        StateHasChanged();
+    }
+
+    private async Task RetryAsync()
+    {
+        await _screen.LoadAsync();
+        StateHasChanged();
+    }
+
+    private void OnSessionChanged()
+    {
+        bool reconnected = _wasOffline && !Session.IsOffline && Session.State == AdminState.SignedIn;
+        _wasOffline = Session.IsOffline;
+        _ = InvokeAsync(async () =>
+        {
+            if (reconnected)
+            {
+                await _screen.LoadAsync();
+            }
+
+            StateHasChanged();
+        });
+    }
+
+    public void Dispose()
+    {
+        Session.Changed -= OnSessionChanged;
+        _ = Updates.SetBusyAsync("settings", false);
+    }
+}

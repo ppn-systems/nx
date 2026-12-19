@@ -446,4 +446,13 @@
   <data name="Audit_Sentence_40" xml:space="preserve"><value>yêu cầu xoá dữ liệu bị chặn do tạm giữ pháp lý</value></data>
   <data name="Audit_Name_41" xml:space="preserve"><value>Yêu cầu xoá dữ liệu</value></data>
   <data name="Audit_Sentence_41" xml:space="preserve"><value>đã yêu cầu xoá dữ liệu cá nhân</value></data>
+  <data name="Nav_Settings" xml:space="preserve"><value>Cài đặt tổ chức</value></data>
+  <data name="Settings_Title" xml:space="preserve"><value>Cài đặt tổ chức</value></data>
+  <data name="Settings_ChatReceipts_Label" xml:space="preserve"><value>Hiển thị trạng thái đang nhập và đã xem</value></data>
+  <data name="Settings_ChatReceipts_Hint" xml:space="preserve"><value>Áp dụng cho toàn bộ tổ chức: khi tắt, thành viên không còn thấy ai đang nhập hoặc ai đã xem tin nhắn. Tin chưa đọc của từng người vẫn được cập nhật bình thường.</value></data>
+  <data name="Toast_SettingsSaved" xml:space="preserve"><value>Đã lưu cài đặt</value></data>
+  <data name="Audit_Name_42" xml:space="preserve"><value>Đã bật trạng thái đang nhập và đã xem</value></data>
+  <data name="Audit_Name_43" xml:space="preserve"><value>Đã tắt trạng thái đang nhập và đã xem</value></data>
+  <data name="Audit_Sentence_42" xml:space="preserve"><value>đã bật hiển thị trạng thái đang nhập và đã xem cho tổ chức</value></data>
+  <data name="Audit_Sentence_43" xml:space="preserve"><value>đã tắt hiển thị trạng thái đang nhập và đã xem cho tổ chức</value></data>
 </root>

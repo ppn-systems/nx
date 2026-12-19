@@ -343,9 +343,6 @@ public sealed partial class LocalizationService
     /// <summary>Localized show-online label.</summary>
     public string SettingsShowOnlineLabel => this.Get(nameof(this.SettingsShowOnlineLabel));
 
-    /// <summary>Localized read-receipts label.</summary>
-    public string SettingsReadReceiptsLabel => this.Get(nameof(this.SettingsReadReceiptsLabel));
-
     /// <summary>Localized typing-indicator label.</summary>
     public string SettingsTypingIndicatorLabel => this.Get(nameof(this.SettingsTypingIndicatorLabel));
 
