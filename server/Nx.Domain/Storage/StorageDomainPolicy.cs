@@ -153,6 +153,7 @@ public static class StorageDomainPolicy
             StorageObjectPurpose.RoomAvatar => "room-avatars",
             StorageObjectPurpose.ChatAttachment => "attachments",
             StorageObjectPurpose.OmniMedia => "omni-media",
+            StorageObjectPurpose.DataExport => "data-exports",
             _ => "objects",
         };
 

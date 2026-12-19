@@ -55,7 +55,7 @@ public static class SystemRoleCatalog
                 Priority = 255,
                 AuthorityTier = PermissionLevel.OWNER,
                 IsSystem = true,
-                Permissions = [Permissions.WildcardAll],
+                Permissions = [Permissions.WildcardAll, Permissions.ComplianceErase],
                 CreatedAt = createdAtUtc,
             },
             new OrganizationRoleDefinition
@@ -76,6 +76,7 @@ public static class SystemRoleCatalog
                     "omnichannel.*",
                     Permissions.ComplianceAuditRead,
                     Permissions.ComplianceExport,
+                    Permissions.ComplianceErase,
                 ],
                 CreatedAt = createdAtUtc,
             },
