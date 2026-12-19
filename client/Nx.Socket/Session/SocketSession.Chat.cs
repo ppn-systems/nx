@@ -440,7 +440,8 @@ public sealed partial class SocketSession
             wire.AttachmentSizeBytes,
             wire.AttachmentWidth,
             wire.AttachmentHeight,
-            wire.ExpiresAtUnixMs);
+            wire.ExpiresAtUnixMs,
+            wire.SenderErased);
     }
 
     private static ChatRoomSummarySnapshot CopyRoomSummary(RoomSummaryWire w)

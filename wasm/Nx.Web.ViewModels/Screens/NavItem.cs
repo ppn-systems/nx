@@ -37,6 +37,11 @@ public sealed record NavItem(string Href, string LabelKey)
             items.Add(new NavItem("audit", "Nav_Audit"));
         }
 
+        if (can(AdminPermissions.ExportMember) || can(AdminPermissions.EraseMember))
+        {
+            items.Add(new NavItem("data-requests", "Nav_DataRequests"));
+        }
+
         items.Add(new NavItem("sessions", "Nav_MySessions"));
         return [.. items];
     }

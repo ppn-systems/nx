@@ -26,7 +26,8 @@ internal static partial class ChatSql
         organization_id, id, room_id, seq, mod_seq, sender_id, client_msg_id, kind, reply_to_message_id,
                CASE WHEN recalled_at IS NOT NULL THEN NULL ELSE body END AS body,
                mention_all, created_at, edited_at, recalled_at,
-               pinned_at, expires_at, attachment_object_id, attachment_file_name, attachment_content_type, attachment_size_bytes, attachment_width, attachment_height
+               pinned_at, expires_at, attachment_object_id, attachment_file_name, attachment_content_type, attachment_size_bytes, attachment_width, attachment_height,
+               EXISTS (SELECT 1 FROM member sm WHERE sm.organization_id = message.organization_id AND sm.id = message.sender_id AND sm.erased_at IS NOT NULL) AS sender_erased
         """;
 
     internal const string GetRoom = $"""
@@ -451,7 +452,8 @@ internal static partial class ChatSql
 
     internal const string SearchRoomMessages = $"""
         SELECT m.organization_id, m.id, m.room_id, m.seq, m.mod_seq, m.sender_id, m.client_msg_id, m.kind, m.reply_to_message_id, m.body, m.mention_all, m.created_at, m.edited_at, m.recalled_at,
-               m.pinned_at, m.expires_at, m.attachment_object_id, m.attachment_file_name, m.attachment_content_type, m.attachment_size_bytes, m.attachment_width, m.attachment_height
+               m.pinned_at, m.expires_at, m.attachment_object_id, m.attachment_file_name, m.attachment_content_type, m.attachment_size_bytes, m.attachment_width, m.attachment_height,
+               EXISTS (SELECT 1 FROM member sm WHERE sm.organization_id = m.organization_id AND sm.id = m.sender_id AND sm.erased_at IS NOT NULL) AS sender_erased
         FROM message m
         INNER JOIN room_member rm
             ON rm.organization_id = m.organization_id AND rm.room_id = m.room_id AND rm.member_id = $3

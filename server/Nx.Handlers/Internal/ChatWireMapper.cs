@@ -170,6 +170,7 @@ internal static class ChatWireMapper
             AttachmentWidth = record.RecalledAt is not null ? 0 : record.AttachmentWidth,
             AttachmentHeight = record.RecalledAt is not null ? 0 : record.AttachmentHeight,
             ExpiresAtUnixMs = record.ExpiresAt?.ToUnixTimeMilliseconds() ?? 0L,
+            SenderErased = record.SenderErased,
         };
     }
 

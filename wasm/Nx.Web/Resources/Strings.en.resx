@@ -351,4 +351,59 @@
   <data name="Channels_Reason_auth_expired" xml:space="preserve"><value>Facebook rejected the token. Paste a new Page token.</value></data>
   <data name="Channels_Reason_page_token_missing" xml:space="preserve"><value>No Page token is stored. Paste a new Page token.</value></data>
   <data name="Channels_Reason_page_token_unreadable" xml:space="preserve"><value>The stored Page token cannot be read. Paste a new Page token.</value></data>
+  <data name="Nav_DataRequests" xml:space="preserve"><value>Data requests</value></data>
+  <data name="ErasedMemberName" xml:space="preserve"><value>Deleted user</value></data>
+  <data name="Dsr_Title" xml:space="preserve"><value>Personal data requests</value></data>
+  <data name="Dsr_Col_Kind" xml:space="preserve"><value>Request</value></data>
+  <data name="Dsr_Col_Subject" xml:space="preserve"><value>Data subject</value></data>
+  <data name="Dsr_Col_Requested" xml:space="preserve"><value>Requested at</value></data>
+  <data name="Dsr_Col_Due" xml:space="preserve"><value>Due</value></data>
+  <data name="Dsr_Col_Status" xml:space="preserve"><value>Status</value></data>
+  <data name="Dsr_Col_Size" xml:space="preserve"><value>Size</value></data>
+  <data name="Dsr_Col_Expires" xml:space="preserve"><value>Download expires</value></data>
+  <data name="Dsr_Empty" xml:space="preserve"><value>No requests yet.</value></data>
+  <data name="Dsr_Subject_Contact" xml:space="preserve"><value>Customer contact</value></data>
+  <data name="Dsr_Kind_Export" xml:space="preserve"><value>Data export</value></data>
+  <data name="Dsr_Kind_MemberErasure" xml:space="preserve"><value>Member personal data erasure</value></data>
+  <data name="Dsr_Kind_ContactErasure" xml:space="preserve"><value>Customer personal data erasure</value></data>
+  <data name="Dsr_Status_Queued" xml:space="preserve"><value>Queued</value></data>
+  <data name="Dsr_Status_Running" xml:space="preserve"><value>Running</value></data>
+  <data name="Dsr_Status_Completed" xml:space="preserve"><value>Completed</value></data>
+  <data name="Dsr_Status_Failed" xml:space="preserve"><value>Failed</value></data>
+  <data name="Dsr_Status_Expired" xml:space="preserve"><value>Expired</value></data>
+  <data name="Dsr_Status_Blocked" xml:space="preserve"><value>Blocked (legal hold)</value></data>
+  <data name="Dsr_Overdue" xml:space="preserve"><value>Overdue</value></data>
+  <data name="Dsr_Download" xml:space="preserve"><value>Download</value></data>
+  <data name="Dsr_Action_Export" xml:space="preserve"><value>Export data</value></data>
+  <data name="Dsr_Action_Erase" xml:space="preserve"><value>Erase personal data</value></data>
+  <data name="Dsr_Export_Title" xml:space="preserve"><value>Export personal data</value></data>
+  <data name="Dsr_Export_Body" xml:space="preserve"><value>Create an export of the personal data of {0}. It is generated in the background and downloaded from the Personal data requests page.</value></data>
+  <data name="Dsr_Export_Includes_1" xml:space="preserve"><value>Profile, roles, room memberships and device sessions.</value></data>
+  <data name="Dsr_Export_Includes_2" xml:space="preserve"><value>Every message the member sent (including recalled ones) and attachment details, without file contents.</value></data>
+  <data name="Dsr_Export_Includes_3" xml:space="preserve"><value>Related audit events and privacy-notice acknowledgements.</value></data>
+  <data name="Dsr_Export_Expiry" xml:space="preserve"><value>The file is kept for a limited time after it is ready (7 days by default), then deleted; a new request is needed afterwards.</value></data>
+  <data name="Dsr_Export_Confirm" xml:space="preserve"><value>Create export</value></data>
+  <data name="Dsr_Erase_Title" xml:space="preserve"><value>Erase personal data</value></data>
+  <data name="Dsr_Erase_Irreversible" xml:space="preserve"><value>This cannot be undone.</value></data>
+  <data name="Dsr_Erase_Effect_1" xml:space="preserve"><value>The member's personal details (name, e-mail, photos, phone, password) are removed and the account is permanently disabled.</value></data>
+  <data name="Dsr_Erase_Effect_2" xml:space="preserve"><value>Messages the member sent stay as they are and show as "Deleted user".</value></data>
+  <data name="Dsr_Erase_Effect_3" xml:space="preserve"><value>All sessions and devices are signed out immediately.</value></data>
+  <data name="Dsr_Erase_TypeEmail" xml:space="preserve"><value>Type "{0}" exactly to confirm</value></data>
+  <data name="Dsr_Erase_Confirm" xml:space="preserve"><value>Erase permanently</value></data>
+  <data name="Dsr_Erase_Blocked_LegalHold" xml:space="preserve"><value>Cannot erase: the organization is under legal hold, or this member cannot be erased (last owner, already erased).</value></data>
+  <data name="Dsr_Error_ExportGone" xml:space="preserve"><value>The export is no longer available. Create a new request.</value></data>
+  <data name="Dsr_Toast_ExportQueued" xml:space="preserve"><value>Export request queued.</value></data>
+  <data name="Dsr_Toast_EraseQueued" xml:space="preserve"><value>Erasure request queued.</value></data>
+  <data name="Audit_Name_35" xml:space="preserve"><value>Data export requested</value></data>
+  <data name="Audit_Sentence_35" xml:space="preserve"><value>requested a data export of {0}</value></data>
+  <data name="Audit_Name_36" xml:space="preserve"><value>Data export generated</value></data>
+  <data name="Audit_Sentence_36" xml:space="preserve"><value>generated the data export of {0}</value></data>
+  <data name="Audit_Name_37" xml:space="preserve"><value>Data export downloaded</value></data>
+  <data name="Audit_Sentence_37" xml:space="preserve"><value>obtained a download link for the data export of {0}</value></data>
+  <data name="Audit_Name_38" xml:space="preserve"><value>Member data erased</value></data>
+  <data name="Audit_Sentence_38" xml:space="preserve"><value>completed erasing the personal data of {0}</value></data>
+  <data name="Audit_Name_39" xml:space="preserve"><value>Customer data erased</value></data>
+  <data name="Audit_Sentence_39" xml:space="preserve"><value>completed erasing the personal data of a customer</value></data>
+  <data name="Audit_Name_40" xml:space="preserve"><value>Erasure request blocked</value></data>
+  <data name="Audit_Sentence_40" xml:space="preserve"><value>an erasure request was blocked by a legal hold</value></data>
 </root>

@@ -113,6 +113,9 @@ internal static class ChatDataReaderMapper
             AttachmentSizeBytes = recalledAt is not null ? 0L : reader.GetInt64(19),
             AttachmentWidth = recalledAt is not null ? 0 : reader.GetInt32(20),
             AttachmentHeight = recalledAt is not null ? 0 : reader.GetInt32(21),
+
+            // Write-returning statements select 22 columns (the writer is never erased); read statements append sender_erased.
+            SenderErased = reader.FieldCount > 22 && reader.GetBoolean(22),
         };
     }
 

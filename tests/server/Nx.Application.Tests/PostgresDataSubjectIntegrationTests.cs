@@ -436,6 +436,62 @@ public sealed class PostgresDataSubjectIntegrationTests : IAsyncLifetime
         Assert.Equal(1L, await this.ScalarAsync<long>("SELECT count(*) FROM audit_log WHERE action = @a", ("a", (short)AuditAction.ContactErased)).ConfigureAwait(true));
     }
 
+    [Fact]
+    public async Task Timeline_AfterErasure_FlagsSenderErased_AndBodiesAreUnchanged()
+    {
+        (PostgresIdentityStores store, OrganizationId org, MemberId member) = await this.SeedAsync("ds-timeline").ConfigureAwait(true);
+        _ = await this.SeedMemberDataAsync(org, member).ConfigureAwait(true);
+        Guid room = await this.ScalarAsync<Guid>("SELECT room_id FROM room_member WHERE member_id = @m", ("m", member.Value)).ConfigureAwait(true);
+        Guid other = await this.ScalarAsync<Guid>("SELECT id FROM member WHERE email_normalized = 'other@x.vn'").ConfigureAwait(true);
+        await this.ExecAsync(
+            "INSERT INTO message (organization_id, id, room_id, seq, mod_seq, sender_id, kind, body, created_at) VALUES (@o, @i, @r, 4, 4, @x, 0, 'from other', now())",
+            ("o", org.Value),
+            ("i", Guid.CreateVersion7()),
+            ("r", room),
+            ("x", other)).ConfigureAwait(true);
+
+        IReadOnlyList<(Guid Sender, bool Erased, string? Body)> before = await this.ReadTimelineAsync(org, room, member).ConfigureAwait(true);
+        Assert.All(before, row => Assert.False(row.Erased));
+
+        DataSubjectRequest request = await ClaimedAsync(store.DataSubjects, org, member, DataSubjectRequestKind.MemberErasure).ConfigureAwait(true);
+        _ = await new DataSubjectErasureRunner(store.DataSubjects, new NoopRealtime(), new FakeTimeProvider(s_now)).RunAsync(request, CancellationToken.None).ConfigureAwait(true);
+
+        IReadOnlyList<(Guid Sender, bool Erased, string? Body)> after = await this.ReadTimelineAsync(org, room, member).ConfigureAwait(true);
+        Assert.Equal(before.Count, after.Count);
+        for (int i = 0; i < after.Count; i++)
+        {
+            Assert.Equal(before[i].Sender, after[i].Sender);
+            Assert.Equal(before[i].Body, after[i].Body);
+            Assert.Equal(after[i].Sender == member.Value, after[i].Erased);
+        }
+    }
+
+    private async Task<IReadOnlyList<(Guid Sender, bool Erased, string? Body)>> ReadTimelineAsync(OrganizationId org, Guid room, MemberId viewer)
+    {
+        NpgsqlConnection conn = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(false);
+        await using (conn.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(Nx.Infrastructure.Persistence.Chat.ChatSql.GetRoomHistoryBefore, conn);
+            _ = cmd.Parameters.Add(new NpgsqlParameter { Value = org.Value });
+            _ = cmd.Parameters.Add(new NpgsqlParameter { Value = room });
+            _ = cmd.Parameters.Add(new NpgsqlParameter { Value = 100L });
+            _ = cmd.Parameters.Add(new NpgsqlParameter { Value = 100L });
+            _ = cmd.Parameters.Add(new NpgsqlParameter { Value = viewer.Value });
+            List<(Guid, bool, string?)> rows = [];
+            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync().ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync().ConfigureAwait(false))
+                {
+                    Nx.Domain.Chat.MessageRecord row = await Nx.Infrastructure.Persistence.Chat.ChatDataReaderMapper.ReadMessageRowAsync(reader, CancellationToken.None).ConfigureAwait(false);
+                    rows.Add((row.SenderId.Value, row.SenderErased, row.Body));
+                }
+            }
+
+            return rows;
+        }
+    }
+
     private static DataSubjectRequest NewRequest(OrganizationId org, MemberId subject, DataSubjectRequestKind kind, DateTimeOffset requestedAt)
         => new()
         {
