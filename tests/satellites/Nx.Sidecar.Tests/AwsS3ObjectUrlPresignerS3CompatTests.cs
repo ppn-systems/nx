@@ -59,6 +59,7 @@ public sealed class AwsS3ObjectUrlPresignerS3CompatTests : IAsyncLifetime
 
         string putUrl = presigner.CreatePresignedUrl(Ticket("PUT", "org/obj.bin", "application/octet-stream", payload.Length), DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
         using ByteArrayContent content = new(payload);
+        content.Headers.ContentType = MediaTypeHeaderValue.Parse("application/octet-stream");
         using HttpResponseMessage put = await http.PutAsync(putUrl, content).ConfigureAwait(true);
         Assert.True(put.IsSuccessStatusCode, $"PUT failed: {(int)put.StatusCode}");
 
