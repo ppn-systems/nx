@@ -1,0 +1,58 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using Nx.Abstractions.Identity;
+using Nx.Abstractions.Omnichannel;
+using Nx.Abstractions.Push;
+using Nx.Abstractions.Storage;
+
+namespace Nx.Host.Composition;
+
+/// <summary>Bundles the optional services the host maps packet handlers for; a null member means that area is not composed.</summary>
+internal sealed record HostServices
+{
+    /// <summary>Gets the identity services.</summary>
+    public IdentityServices? Identity { get; init; }
+
+    /// <summary>Gets the chat services.</summary>
+    public ChatServices? Chat { get; init; }
+
+    /// <summary>Gets the storage service.</summary>
+    public IStorageService? Storage { get; init; }
+
+    /// <summary>Gets the omnichannel service.</summary>
+    public IOmnichannelService? Omnichannel { get; init; }
+
+    /// <summary>Gets the omnichannel routing service.</summary>
+    public IRoutingService? OmnichannelRouting { get; init; }
+
+    /// <summary>Gets the omnichannel tag service.</summary>
+    public ITagService? OmnichannelTags { get; init; }
+
+    /// <summary>Gets the omnichannel quick-reply service.</summary>
+    public IQuickReplyService? OmnichannelQuickReplies { get; init; }
+
+    /// <summary>Gets the omnichannel inbox service.</summary>
+    public IInboxService? OmnichannelInbox { get; init; }
+
+    /// <summary>Gets the push device service.</summary>
+    public IPushDeviceService? PushDevices { get; init; }
+
+    /// <summary>Gets the audit log service.</summary>
+    public IAuditLogService? AuditLog { get; init; }
+
+    /// <summary>Gets the member administration service.</summary>
+    public IMemberAdminService? MemberAdmin { get; init; }
+
+    /// <summary>Gets the privacy notice service.</summary>
+    public IPrivacyNoticeService? PrivacyNotices { get; init; }
+
+    /// <summary>Gets the data-subject service.</summary>
+    public IDataSubjectService? DataSubjects { get; init; }
+
+    /// <summary>Gets the organization-unit service.</summary>
+    public IOrganizationUnitService? OrganizationUnits { get; init; }
+
+    /// <summary>Gets the organization settings service.</summary>
+    public IOrganizationSettingsService? OrganizationSettings { get; init; }
+}

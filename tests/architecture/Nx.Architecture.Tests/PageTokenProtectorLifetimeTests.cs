@@ -15,7 +15,7 @@ public sealed class PageTokenProtectorLifetimeTests
     [Fact]
     public void HostProgram_DisposesPageTokenProtector_AfterRuntimeBlock()
     {
-        string program = Read("server/Nx.Host/Program.cs");
+        string program = Read("server/Nx.Host/Composition/PostgresHost.cs");
         int create = program.IndexOf("CreatePageTokenProtector(", StringComparison.Ordinal);
         int scope = program.IndexOf("using IDisposable? pageTokenProtectorScope = pageTokenProtector as IDisposable;", StringComparison.Ordinal);
         int runtime = program.IndexOf("await using (runtime.ConfigureAwait(false))", scope + 1, StringComparison.Ordinal);

@@ -242,11 +242,14 @@ public sealed class DataSubjectWebSocketIntegrationTests : IAsyncLifetime
             dir = dir.Parent;
         }
 
-        string program = File.ReadAllText(Path.Combine(dir!.FullName, "server", "Nx.Host", "Program.cs"));
+        string composition = Path.Combine(dir!.FullName, "server", "Nx.Host", "Composition");
+        string postgresHost = File.ReadAllText(Path.Combine(composition, "PostgresHost.cs"));
+        string hostWorkers = File.ReadAllText(Path.Combine(composition, "HostWorkers.cs"));
+        string identityComposition = File.ReadAllText(Path.Combine(composition, "IdentityComposition.cs"));
 
-        Assert.Contains("dataSubjectFactory:", program, StringComparison.Ordinal);
-        Assert.Contains("new DataSubjectWorker(", program, StringComparison.Ordinal);
-        Assert.Contains("identity.DataSubjects.State),", program, StringComparison.Ordinal);
+        Assert.Contains("dataSubjectFactory:", postgresHost, StringComparison.Ordinal);
+        Assert.Contains("new DataSubjectWorker(", hostWorkers, StringComparison.Ordinal);
+        Assert.Contains("identity.DataSubjects.State);", identityComposition, StringComparison.Ordinal);
     }
 
     private async Task<Guid> AddCompletedExportAsync()

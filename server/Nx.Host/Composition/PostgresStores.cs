@@ -1,0 +1,79 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using Npgsql;
+using Nx.Application.Omnichannel.Routing;
+using Nx.Infrastructure.Persistence;
+using Nx.Infrastructure.Persistence.Identity;
+using Nx.Infrastructure.Persistence.Omnichannel;
+using Nx.Infrastructure.Persistence.Push;
+
+namespace Nx.Host.Composition;
+
+/// <summary>Holds every PostgreSQL-backed store the production host composes over one data source.</summary>
+internal sealed record PostgresStores
+{
+    /// <summary>Gets the identity stores.</summary>
+    public required PostgresIdentityStores Identity { get; init; }
+
+    /// <summary>Gets the member directory.</summary>
+    public required PostgresMemberDirectory Members { get; init; }
+
+    /// <summary>Gets the chat stores.</summary>
+    public required ChatStores Chat { get; init; }
+
+    /// <summary>Gets the storage object store.</summary>
+    public required PostgresStorageObjectStore StorageObjects { get; init; }
+
+    /// <summary>Gets the omnichannel stores.</summary>
+    public required OmnichannelStores Omnichannel { get; init; }
+
+    /// <summary>Gets the routing stores.</summary>
+    public required RoutingStores Routing { get; init; }
+
+    /// <summary>Gets the tag store.</summary>
+    public required PostgresTagStore Tags { get; init; }
+
+    /// <summary>Gets the quick-reply store.</summary>
+    public required PostgresQuickReplyStore QuickReplies { get; init; }
+
+    /// <summary>Gets the inbox query store.</summary>
+    public required PostgresInboxQueryStore InboxQuery { get; init; }
+
+    /// <summary>Gets the push delivery store.</summary>
+    public required PostgresPushDeliveryStore Push { get; init; }
+
+    /// <summary>Gets the audience resolver.</summary>
+    public required AudienceResolver Audience { get; init; }
+
+    /// <summary>Creates every store over <paramref name="dataSource"/> in the production construction order.</summary>
+    /// <param name="dataSource">The shared PostgreSQL data source.</param>
+    /// <returns>The composed stores.</returns>
+    internal static PostgresStores Create(NpgsqlDataSource dataSource)
+    {
+        PostgresIdentityStores identity = new(dataSource);
+        ChatStores chat = ChatComposition.CreateStores(dataSource);
+        PostgresStorageObjectStore storageObjects = new(dataSource);
+        OmnichannelStores omnichannel = OmnichannelComposition.CreateStores(dataSource);
+        RoutingStores routing = OmnichannelComposition.CreateRoutingStores(dataSource);
+        PostgresTagStore tags = new(dataSource);
+        PostgresQuickReplyStore quickReplies = new(dataSource);
+        PostgresInboxQueryStore inboxQuery = new(dataSource);
+        PostgresPushDeliveryStore push = new(dataSource);
+        AudienceResolver audience = OmnichannelComposition.CreateAudienceResolver(omnichannel, routing);
+        return new PostgresStores
+        {
+            Identity = identity,
+            Members = identity.Members,
+            Chat = chat,
+            StorageObjects = storageObjects,
+            Omnichannel = omnichannel,
+            Routing = routing,
+            Tags = tags,
+            QuickReplies = quickReplies,
+            InboxQuery = inboxQuery,
+            Push = push,
+            Audience = audience,
+        };
+    }
+}

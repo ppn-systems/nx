@@ -1,0 +1,49 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using Microsoft.Extensions.Logging;
+using Nalix.Framework.Injection;
+using Nalix.Hosting;
+using Nalix.Runtime.Middleware.Standard;
+using Nalix.Runtime.Throttling;
+using Nx.Abstractions.Identity;
+using Nx.Handlers.Middleware;
+using Nx.Handlers.Session;
+using Nx.Host.Internal;
+
+namespace Nx.Host.Composition;
+
+/// <summary>Configures the packet dispatch middleware chain.</summary>
+internal static class DispatchPipeline
+{
+    /// <summary>Registers the per-host limiters and the middleware chain on <paramref name="builder"/>.</summary>
+    /// <param name="builder">The application builder.</param>
+    /// <param name="registry">The connection registry.</param>
+    /// <param name="logger">The host logger.</param>
+    /// <param name="permissionResolver">The optional member permission resolver.</param>
+    internal static void Configure(
+        INetworkApplicationBuilder builder,
+        ConnectionRegistry registry,
+        ILogger logger,
+        IMemberPermissionResolver? permissionResolver)
+    {
+        _ = builder.ConfigureDispatchOptions(o =>
+        {
+            // The limiters are per host: a process-wide per-address bucket would leak lockout state between hosts in one process.
+            // The bucket is registered first because PolicyRateLimiter resolves TokenBucketLimiter from InstanceManager in its constructor.
+            TokenBucketLimiter bucket = new();
+            InstanceManager.Instance.Register(bucket);
+            PolicyRateLimiter policy = new();
+            InstanceManager.Instance.Register(policy);
+            _ = o.WithMiddleware(new PermissionMiddleware())
+                 .WithMiddleware(new ProtocolGateMiddleware(registry, logger))
+                 .WithMiddleware(new RateLimitMiddleware(policy, bucket))
+                 .WithMiddleware(new TimeoutMiddleware())
+                 .WithMiddleware(new OrganizationScopeMiddleware(registry, logger, permissionResolver))
+                 .WithMiddleware(new HandlerFaultMiddleware(logger))
+                 .WithErrorHandling((ex, opcode) =>
+                     logger.DispatchFault(ex, Guid.CreateVersion7(), opcode));
+        });
+    }
+}

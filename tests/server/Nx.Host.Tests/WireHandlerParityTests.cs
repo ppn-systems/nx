@@ -79,9 +79,11 @@ public sealed class WireHandlerParityTests
     }
 
     [Fact]
-    public void EveryHandlerClass_IsRegisteredInStartup()
+    public void EveryHandlerClass_IsRegisteredInHostComposition()
     {
-        string startup = File.ReadAllText(Path.Combine(FindRepoRoot(), "server", "Nx.Host", "Startup.cs"));
+        string hostRoot = Path.Combine(FindRepoRoot(), "server", "Nx.Host");
+        string startup = File.ReadAllText(Path.Combine(hostRoot, "Startup.cs"))
+            + File.ReadAllText(Path.Combine(hostRoot, "Composition", "HandlerRegistration.cs"));
         IReadOnlyList<Type> handlerClasses = GetHandlerClasses();
         Assert.NotEmpty(handlerClasses);
 
@@ -89,7 +91,7 @@ public sealed class WireHandlerParityTests
             .Where(t => !startup.Contains($"new {t.Name}(", StringComparison.Ordinal))
             .Select(static t => t.Name)];
 
-        Assert.True(missing.Length == 0, $"Handler classes not registered in Startup.cs: {string.Join(", ", missing)}.");
+        Assert.True(missing.Length == 0, $"Handler classes not registered in Startup.cs or Composition/HandlerRegistration.cs: {string.Join(", ", missing)}.");
     }
 
     [Fact]

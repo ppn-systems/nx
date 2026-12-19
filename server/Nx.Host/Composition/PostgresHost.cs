@@ -1,0 +1,156 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+using Npgsql;
+using Nx.Application.Identity;
+using Nx.Domain.Identity;
+using Nx.Application.Omnichannel;
+using Nx.Abstractions.Omnichannel;
+using Nx.Application.Push;
+using Nx.Host.Configuration;
+using Nx.Host.Internal;
+using Nx.Infrastructure.Migrations;
+using Nx.Infrastructure.Persistence;
+using Nx.Infrastructure.Persistence.Omnichannel;
+
+namespace Nx.Host.Composition;
+
+/// <summary>Runs the PostgreSQL-backed host: guard, migrate, compose, bootstrap, build, start workers, run, stop.</summary>
+internal static class PostgresHost
+{
+    /// <summary>Runs the PostgreSQL-backed host until <paramref name="cts"/> is cancelled.</summary>
+    /// <param name="options">The host options.</param>
+    /// <param name="loggerFactory">The logger factory.</param>
+    /// <param name="logger">The host logger.</param>
+    /// <param name="cts">The source whose token stops the host and workers.</param>
+    internal static async Task RunAsync(HostOptions options, ILoggerFactory loggerFactory, ILogger logger, CancellationTokenSource cts)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(options.PostgresConnectionString);
+        NpgsqlDataSource dataSource = PostgresDataSourceFactory.Create(options.PostgresConnectionString, options.PostgresDataSource);
+        await using (dataSource.ConfigureAwait(false))
+        {
+            PostgresRuntimeRoleGuard.RuntimeRoleStatus roleStatus =
+                await PostgresRuntimeRoleGuard.InspectAsync(dataSource, cts.Token).ConfigureAwait(false);
+            if (roleStatus.IsPrivileged)
+            {
+                if (!PostgresRuntimeRoleGuard.IsDevelopment(options.EnvironmentName))
+                {
+                    logger.PrivilegedRoleRefused(roleStatus.RoleName, roleStatus.IsSuperuser, roleStatus.BypassesRowLevelSecurity);
+                    Environment.ExitCode = 78;
+                    return;
+                }
+
+                logger.PrivilegedRoleAllowedInDevelopment(roleStatus.RoleName, roleStatus.IsSuperuser, roleStatus.BypassesRowLevelSecurity);
+            }
+
+            if (options.AutoMigrate)
+            {
+                await SqlMigrationRunner.MigrateAsync(dataSource, cts.Token).ConfigureAwait(false);
+            }
+
+            PostgresStores stores = PostgresStores.Create(dataSource);
+            RoutingServiceSlot routingSlot = new();
+            IPageTokenProtector? pageTokenProtector = OmnichannelComposition.CreatePageTokenProtector(options.PageTokenKey, logger);
+            // Zeroes the Page-token working key after the runtime and workers have stopped.
+            using IDisposable? pageTokenProtectorScope = pageTokenProtector as IDisposable;
+            using System.Net.Http.HttpClient sidecarHttp = new();
+            StorageServices storage = StorageComposition.Create(options, stores, sidecarHttp, logger);
+            DataSubjectSettings dataSubjectSettings = options.DataSubjects.ToSettings();
+            ConnectionAuthThrottle authThrottle = new();
+
+            await IdentityComposition.BootstrapAsync(options, stores, cts.Token).ConfigureAwait(false);
+
+            HostRuntime runtime = Startup.BuildHost(
+                options,
+                logger,
+                realtime => IdentityComposition.CreateIdentityServices(stores, authThrottle, realtime, loggerFactory),
+                chatPresenceFactory: (realtime, presence) => ChatComposition.CreateChatServices(
+                    stores.Chat,
+                    stores.Members,
+                    realtime,
+                    TimeProvider.System,
+                    loggerFactory.CreateLogger("Nx.Application.Chat"),
+                    stores.StorageObjects,
+                    stores.Identity.Organizations,
+                    presence),
+                storageService: storage.Service,
+                omnichannelFactory: notifier => OmnichannelComposition.CreateOmnichannelService(
+                    stores.Omnichannel,
+                    stores.Members,
+                    notifier,
+                    TimeProvider.System,
+                    loggerFactory.CreateLogger<OmnichannelService>(),
+                    stores.Routing,
+                    pageTokenProtector,
+                    new PostgresFacebookPageAccountStore(dataSource)),
+                omniRoutingFactory: (notifier, presence) => routingSlot.Service = OmnichannelComposition.CreateRoutingService(
+                    stores.Omnichannel,
+                    stores.Routing,
+                    stores.Members,
+                    notifier,
+                    presence,
+                    TimeProvider.System,
+                    loggerFactory),
+                omniAudienceResolver: stores.Audience,
+                omniTagFactory: notifier => OmnichannelComposition.CreateTagService(
+                    stores.Tags,
+                    stores.InboxQuery,
+                    stores.Members,
+                    notifier,
+                    TimeProvider.System,
+                    loggerFactory),
+                omniQuickReplyFactory: notifier => OmnichannelComposition.CreateQuickReplyService(
+                    stores.Omnichannel,
+                    stores.QuickReplies,
+                    stores.StorageObjects,
+                    stores.Members,
+                    notifier,
+                    TimeProvider.System,
+                    loggerFactory),
+                pushDeviceService: new PushDeviceService(stores.Push),
+                auditLogService: new AuditLogService(stores.Identity.Audit),
+                privacyNoticeService: new PrivacyNoticeService(stores.Identity.PrivacyNotices, TimeProvider.System),
+                memberAdminFactory: realtime => IdentityComposition.CreateMemberAdminService(stores, realtime),
+                dataSubjectFactory: realtime => IdentityComposition.CreateDataSubjectService(stores, storage, realtime, dataSubjectSettings),
+                organizationUnitFactory: realtime => IdentityComposition.CreateOrganizationUnitService(
+                    IdentityComposition.CreateOrganizationUnitStore(dataSource),
+                    realtime,
+                    TimeProvider.System,
+                    logger),
+                organizationSettingsFactory: () => IdentityComposition.CreateOrganizationSettingsService(
+                    stores.Identity.Organizations,
+                    TimeProvider.System),
+                omniInboxFactory: notifier => OmnichannelComposition.CreateInboxService(
+                    stores.InboxQuery,
+                    stores.Members,
+                    notifier,
+                    TimeProvider.System,
+                    loggerFactory));
+
+            await using (runtime.ConfigureAwait(false))
+            {
+                using HostWorkers workers = HostWorkers.Start(
+                    options, loggerFactory, dataSource, stores, storage, runtime, routingSlot.Service, dataSubjectSettings, cts.Token);
+                try
+                {
+                    await Program.RunRuntimeAsync(runtime, options, logger, cts.Token).ConfigureAwait(false);
+                }
+                finally
+                {
+                    await cts.CancelAsync().ConfigureAwait(false);
+                    await workers.WhenAllAsync().ConfigureAwait(false);
+                }
+            }
+        }
+    }
+
+    /// <summary>Captures the routing service built as a side effect of the host build so the workers can use it afterwards.</summary>
+    private sealed class RoutingServiceSlot
+    {
+        public IRoutingService? Service { get; set; }
+    }
+}
