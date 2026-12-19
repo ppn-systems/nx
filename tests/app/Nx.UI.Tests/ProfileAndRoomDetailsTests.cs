@@ -124,12 +124,12 @@ public sealed class ProfileAndRoomDetailsTests
                 Assert.False(vm.IsActiveRoomMuted);
 
                 // Disappearing messages
-                await vm.SetDisappearingMessagesCommand.ExecuteAsync(86400).ConfigureAwait(true);
-                Assert.Equal(86400, vm.ActiveRoomDisappearingSeconds);
+                await vm.RoomActions.SetDisappearingCommand.ExecuteAsync(86400).ConfigureAwait(true);
+                Assert.Equal(86400, vm.RoomActions.DisappearingSeconds);
 
                 // Hide conversation + ShowHiddenConversations toggle
-                await vm.ToggleHideConversationCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.True(vm.IsActiveRoomHidden);
+                await vm.RoomActions.ToggleHideCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.True(vm.RoomActions.IsHidden);
                 Assert.DoesNotContain(vm.Conversations, c => c.RoomId == channel.RoomId);
 
                 vm.ToggleShowHiddenConversationsCommand.Execute(null);
@@ -151,9 +151,9 @@ public sealed class ProfileAndRoomDetailsTests
                 // Search in chat
                 vm.OpenSearchInChatCommand.Execute(null);
                 Assert.True(vm.IsDetailsSearchInChat);
-                vm.InChatSearchQuery = "a";
-                await vm.ExecuteInChatSearchCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.NotEmpty(vm.InChatSearchResults);
+                vm.InChatSearch.Query = "a";
+                await vm.InChatSearch.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.NotEmpty(vm.InChatSearch.Results);
 
                 vm.DetailsBackCommand.Execute(null);
                 Assert.True(vm.IsDetailsOverview);
@@ -228,7 +228,7 @@ public sealed class ProfileAndRoomDetailsTests
                 Assert.False(vm.CreateGroupModal.IsOpen);
                 Assert.Equal("Nhóm Dự án mới", vm.ActiveRoomTitle);
                 Assert.Contains(vm.Conversations, c => c.Title == "Nhóm Dự án mới" && c.IsPrivateChannel);
-                Assert.True(vm.DetailedRoomMembers.Count >= 2);
+                Assert.True(vm.RoomMembers.Entries.Count >= 2);
             }
         }
     }

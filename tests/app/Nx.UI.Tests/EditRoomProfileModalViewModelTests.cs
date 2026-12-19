@@ -30,9 +30,19 @@ public sealed class EditRoomProfileModalViewModelTests
     {
         public IWorkspaceSession Session { get; } = Substitute.For<IWorkspaceSession>();
 
-        public Guid ActiveRoomId { get; set; } = s_roomId;
+        public FakeActiveRoomContext Context { get; } = new() { ActiveRoomId = s_roomId, ActiveRoom = NewRoom() };
 
-        public ConversationRoomItem? Room { get; set; } = NewRoom();
+        public Guid ActiveRoomId
+        {
+            get => this.Context.ActiveRoomId;
+            set => this.Context.ActiveRoomId = value;
+        }
+
+        public ConversationRoomItem? Room
+        {
+            get => this.Context.ActiveRoom;
+            set => this.Context.ActiveRoom = value;
+        }
 
         public PickedMediaFile? Picked { get; set; }
 
@@ -51,8 +61,7 @@ public sealed class EditRoomProfileModalViewModelTests
             this.Vm = new EditRoomProfileModalViewModel(
                 this.Session,
                 new LocalizationService(),
-                () => this.ActiveRoomId,
-                () => this.Room,
+                this.Context,
                 _ =>
                 {
                     this.PickerCalls++;

@@ -1,6 +1,8 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using static Nx.Infrastructure.Persistence.SqlEnumValues;
+
 namespace Nx.Infrastructure.Persistence.Omnichannel;
 
 /// <summary>
@@ -44,10 +46,10 @@ internal static class QuickReplySql
         WHERE organization_id = $1 AND id = $2;
         """;
 
-    internal const string ListVisible = """
+    internal const string ListVisible = $"""
         SELECT id, scope, owner_member_id, topic_id, shortcut, title, body, attachment_object_ids, send_immediately, sort_order, updated_at
         FROM omni_quick_reply
-        WHERE organization_id = $1 AND (scope = 1 OR (scope = 2 AND owner_member_id = $2))
+        WHERE organization_id = $1 AND (scope = {QuickReplyScopeOrganization} OR (scope = {QuickReplyScopePersonal} AND owner_member_id = $2))
         ORDER BY scope, sort_order, shortcut_folded, id;
         """;
 

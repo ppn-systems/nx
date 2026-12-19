@@ -95,22 +95,6 @@ public sealed partial class SocketWorkspaceSession
         return status;
     }
 
-    private static string NormalizeQuickReplyShortcut(string? shortcut)
-    {
-        string trimmed = (shortcut ?? string.Empty).Trim().Replace(" ", string.Empty, StringComparison.Ordinal);
-        if (string.IsNullOrEmpty(trimmed))
-        {
-            return string.Empty;
-        }
-
-        if (!trimmed.StartsWith('/'))
-        {
-            trimmed = "/" + trimmed;
-        }
-
-        return trimmed.ToLowerInvariant();
-    }
-
     private async Task AppendOmnichannelRoomsAsync(List<ConversationRoomItem> rooms, CancellationToken ct)
     {
         try

@@ -1,6 +1,8 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using static Nx.Infrastructure.Persistence.SqlEnumValues;
+
 namespace Nx.Infrastructure.Persistence.Push;
 
 /// <summary>
@@ -25,17 +27,17 @@ internal static class PushSql
 
     // ---- Outbox ----
 
-    internal const string ClaimPushJobs = """
+    internal const string ClaimPushJobs = $"""
         WITH due AS (
             SELECT organization_id, id
             FROM notification_outbox
-            WHERE organization_id = $1 AND state = 1 AND due_at <= $2
+            WHERE organization_id = $1 AND state = {PushDeliveryStatePending} AND due_at <= $2
             ORDER BY due_at, id
             LIMIT $3
             FOR UPDATE SKIP LOCKED
         )
         UPDATE notification_outbox o
-        SET state = 2, claimed_at = $2, attempts = o.attempts + 1
+        SET state = {PushDeliveryStateSending}, claimed_at = $2, attempts = o.attempts + 1
         FROM due
         WHERE o.organization_id = due.organization_id AND o.id = due.id
         RETURNING o.organization_id, o.id, o.member_id, o.room_id, o.seq, o.reason, o.attempts, o.due_at;
@@ -55,31 +57,31 @@ internal static class PushSql
         ORDER BY created_at, id;
         """;
 
-    internal const string MarkPushJobSent = """
+    internal const string MarkPushJobSent = $"""
         UPDATE notification_outbox
-        SET state = 3, sent_at = $3, last_error = ''
-        WHERE organization_id = $1 AND id = $2 AND state = 2;
+        SET state = {PushDeliveryStateSent}, sent_at = $3, last_error = ''
+        WHERE organization_id = $1 AND id = $2 AND state = {PushDeliveryStateSending};
         """;
 
-    internal const string MarkPushJobTerminal = """
+    internal const string MarkPushJobTerminal = $"""
         UPDATE notification_outbox
         SET state = $3, last_error = $4
-        WHERE organization_id = $1 AND id = $2 AND state = 2;
+        WHERE organization_id = $1 AND id = $2 AND state = {PushDeliveryStateSending};
         """;
 
-    internal const string RetryPushJob = """
+    internal const string RetryPushJob = $"""
         UPDATE notification_outbox
-        SET state = 1, claimed_at = NULL, due_at = $3, last_error = $4
-        WHERE organization_id = $1 AND id = $2 AND state = 2;
+        SET state = {PushDeliveryStatePending}, claimed_at = NULL, due_at = $3, last_error = $4
+        WHERE organization_id = $1 AND id = $2 AND state = {PushDeliveryStateSending};
         """;
 
     // Rows that already used the 5-attempt budget fail instead of being re-queued forever.
-    internal const string ReleaseStaleClaims = """
+    internal const string ReleaseStaleClaims = $"""
         UPDATE notification_outbox
-        SET state = CASE WHEN attempts >= 5 THEN 4 ELSE 1 END,
+        SET state = CASE WHEN attempts >= 5 THEN {PushDeliveryStateFailed} ELSE {PushDeliveryStatePending} END,
             claimed_at = NULL,
             last_error = CASE WHEN attempts >= 5 THEN 'retries_exhausted' ELSE 'stale_claim' END
-        WHERE organization_id = $1 AND state = 2 AND claimed_at < $2;
+        WHERE organization_id = $1 AND state = {PushDeliveryStateSending} AND claimed_at < $2;
         """;
 
     // Pending rows that have been due for longer than the max age are failed instead of sent as a stale notification.

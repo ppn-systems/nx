@@ -39,7 +39,7 @@ public sealed record RoomInvitationRecord
     public required MemberId InviteeId { get; init; }
 
     /// <summary>Invitation lifecycle status.</summary>
-    public FriendRequestStatus Status { get; init; } = FriendRequestStatus.Pending;
+    public RoomInvitationStatus Status { get; init; } = RoomInvitationStatus.Pending;
 
     /// <summary>UTC creation timestamp.</summary>
     public DateTimeOffset CreatedAt { get; init; }
