@@ -334,7 +334,7 @@ public sealed class StorageAndManagementTests
         Guid account = Guid.CreateVersion7();
         Guid conversationId = Guid.CreateVersion7();
         InMemoryOmnichannelStore omni = new();
-        InMemoryRoutingStore routing = new(omni);
+        InMemoryRoutingStore routing = new(omni, _time);
         StorageObjectId photo = this.SeedOmniPhoto(omni, account, conversationId, assignee: _bob);
         _ = await routing.SaveSettingsAsync(
             _orgA,
@@ -377,7 +377,7 @@ public sealed class StorageAndManagementTests
         StorageObjectId orphan = StorageObjectId.NewVersion7();
         omni.SeedMediaObject(this.NewOmniMedia(orphan));
         StorageService storage = new(
-            _storageStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", new MediaAccess(omni, new InMemoryRoutingStore(omni)));
+            _storageStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", new MediaAccess(omni, new InMemoryRoutingStore(omni, _time)));
 
         RequestObjectDownloadOutcome outcome = await storage
             .RequestDownloadAsync(WithPermissions(_orgA, _bob, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign), orphan)
@@ -395,7 +395,7 @@ public sealed class StorageAndManagementTests
     {
         Guid account = Guid.CreateVersion7();
         InMemoryOmnichannelStore omni = new();
-        InMemoryRoutingStore routing = new(omni);
+        InMemoryRoutingStore routing = new(omni, _time);
         StorageObjectId photo = this.SeedOmniPhoto(omni, account, Guid.CreateVersion7(), assignee: _bob);
         StorageObjectId orphan = StorageObjectId.NewVersion7();
         omni.SeedMediaObject(this.NewOmniMedia(orphan));
@@ -421,7 +421,7 @@ public sealed class StorageAndManagementTests
     {
         Guid account = Guid.CreateVersion7();
         InMemoryOmnichannelStore omni = new();
-        InMemoryRoutingStore inner = new(omni);
+        InMemoryRoutingStore inner = new(omni, _time);
         StorageObjectId photo = this.SeedOmniPhoto(omni, account, Guid.CreateVersion7(), assignee: _bob);
         this.SeedExtraReference(omni, account, photo, _bob);
         this.SeedExtraReference(omni, account, photo, _bob);
@@ -449,7 +449,7 @@ public sealed class StorageAndManagementTests
     {
         Guid account = Guid.CreateVersion7();
         InMemoryOmnichannelStore omni = new();
-        CountingRoutingSettingsStore counting = new(new InMemoryRoutingStore(omni));
+        CountingRoutingSettingsStore counting = new(new InMemoryRoutingStore(omni, _time));
         StorageObjectId photo = this.SeedOmniPhoto(omni, account, Guid.CreateVersion7(), assignee: _bob);
         StorageObjectId orphan = StorageObjectId.NewVersion7();
         omni.SeedMediaObject(this.NewOmniMedia(orphan));

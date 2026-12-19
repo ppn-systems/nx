@@ -6,17 +6,15 @@ Nhập tự động bằng `scripts/gh-bootstrap-environments.sh` (xem `README.m
 
 **Sao lưu (`NX_BACKUP_*`, 12 khóa):** ba Secret (`NX_BACKUP_AGE_RECIPIENT`, `NX_BACKUP_S3_ACCESS_KEY`, `NX_BACKUP_S3_SECRET_KEY`) và chín Variable. `NX_BACKUP_AGE_RECIPIENT` chỉ chứa public key nhưng vẫn là **Secret có chủ đích**: một khóa riêng dán nhầm không được nằm trong Variable hiển thị công khai. Năm khóa bắt buộc (`…_AGE_RECIPIENT`, `…_S3_ENDPOINT`, `…_S3_BUCKET`, `…_S3_ACCESS_KEY`, `…_S3_SECRET_KEY`) **bật cả bộ hoặc bỏ cả bộ**: production bắt buộc đủ bộ (deploy từ chối trước khi SSH); staging có thể bỏ trống (không có dịch vụ `db-backup`, không sao lưu). Cửa sổ lưu giữ tối đa tính từ các khóa `NX_BACKUP_KEEP_*` (xem `restore.md`). Hướng dẫn khôi phục: `restore.md`.
 
-## Repository
+CI và deploy-admin restore NuGet chỉ từ nuget.org (kể cả Nalix.*), không cần token GitHub Packages.
+
+## Do deploy.yml tự tính (không bao giờ đặt tay)
+
+`NX_IMAGE_TAG` được `deploy.yml` tính tự động từ phiên bản release (input `version`) và ghi vào `.env` trên host; không tạo nó thành secret/variable và không đặt tay.
 
 | Name | Secret or Variable | Required now / Reserved (feature) | Used by (workflow/service) | How to obtain/generate | Example format |
 |:--|:--|:--|:--|:--|:--|
-| `GH_PACKAGES_TOKEN` | Secret | Optional (CI hiện có) | ci.yml | PAT `read:packages` để restore feed GitHub Packages | `ghp_…` |
-
-## Do workflow tự đặt (không cấu hình)
-
-| Name | Secret or Variable | Required now / Reserved (feature) | Used by (workflow/service) | How to obtain/generate | Example format |
-|:--|:--|:--|:--|:--|:--|
-| `NX_IMAGE_TAG` | Computed | Required now | deploy.yml → compose | Lấy từ input `version` của deploy | `1.2.3` |
+| `NX_IMAGE_TAG` | Computed (không đặt) | Required now | deploy.yml → compose | Lấy từ input `version` của deploy | `1.2.3` |
 
 ## Environment `staging`
 
