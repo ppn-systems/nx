@@ -79,4 +79,7 @@ public enum AuditAction : byte
 
     /// <summary>An auditor read a page of a non-member channel's history in read-only oversee mode.</summary>
     ChatOverseeRoomRead = 26,
+
+    /// <summary>An agent merged one or more omnichannel contacts into a surviving contact.</summary>
+    ContactsMerged = 27,
 }

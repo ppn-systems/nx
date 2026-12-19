@@ -1776,6 +1776,36 @@
   <data name="AttachmentVideoFailed" xml:space="preserve">
     <value>Could not open video</value>
   </data>
+  <data name="OmnichannelMergeCustomerButton" xml:space="preserve">
+    <value>Merge customers</value>
+  </data>
+  <data name="OmnichannelMergePickerTitle" xml:space="preserve">
+    <value>Choose customers to merge into this customer</value>
+  </data>
+  <data name="OmnichannelMergeSearchPlaceholder" xml:space="preserve">
+    <value>Search customers</value>
+  </data>
+  <data name="OmnichannelMergeConversationCount" xml:space="preserve">
+    <value>{0} conversations</value>
+  </data>
+  <data name="OmnichannelMergeSameAccountWarning" xml:space="preserve">
+    <value>Both customers belong to the same channel account, double-check before merging.</value>
+  </data>
+  <data name="OmnichannelMergeConfirmText" xml:space="preserve">
+    <value>All conversations, tags and notes of the selected customers move to the current customer. This cannot be undone in the app.</value>
+  </data>
+  <data name="OmnichannelMergeConfirmButton" xml:space="preserve">
+    <value>Merge</value>
+  </data>
+  <data name="OmnichannelMergeErrorForbidden" xml:space="preserve">
+    <value>You do not have permission to merge customers.</value>
+  </data>
+  <data name="OmnichannelMergeErrorNotFound" xml:space="preserve">
+    <value>One of the selected customers was not found.</value>
+  </data>
+  <data name="OmnichannelMergeErrorInvalid" xml:space="preserve">
+    <value>There is no valid customer to merge (at most 10 customers).</value>
+  </data>
   <data name="OverseeEntryLabel" xml:space="preserve">
     <value>Oversee (read-only)</value>
   </data>

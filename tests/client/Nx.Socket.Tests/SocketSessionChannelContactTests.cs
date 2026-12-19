@@ -85,4 +85,24 @@ public sealed class SocketSessionChannelContactTests
         Assert.Equal("B", snap.DisplayName);
         Assert.Equal("1", snap.Phone);
     }
+
+    [Fact]
+    public void MergeContacts_Populates()
+    {
+        Assert.Equal((ushort)0x4058, MergeContacts.StaticOpCode);
+
+        Guid target = Guid.CreateVersion7();
+        Guid a = Guid.CreateVersion7();
+        Guid b = Guid.CreateVersion7();
+        using MergeContacts req = new();
+        SocketSession.PopulateMergeContacts(req, target, [a, b]);
+        using MergeContacts copy = MergeContacts.Deserialize(req.Serialize());
+        Assert.Equal(target, copy.TargetContactId);
+        Assert.Equal([a, b], copy.SourceContactIds);
+
+        using MergeContacts none = new();
+        SocketSession.PopulateMergeContacts(none, target, null);
+        using MergeContacts noneCopy = MergeContacts.Deserialize(none.Serialize());
+        Assert.Empty(noneCopy.SourceContactIds);
+    }
 }

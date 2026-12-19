@@ -772,6 +772,9 @@ public sealed class SettingsViewModelTests
         public Task<OpStatus> UpdateOmnichannelCustomerInfoAsync(Guid roomId, string customerName, string customerHandle, CancellationToken ct = default)
             => _inner.UpdateOmnichannelCustomerInfoAsync(roomId, customerName, customerHandle, ct);
 
+        public Task<OpStatus> MergeOmnichannelCustomersAsync(Guid roomId, System.Collections.Generic.IReadOnlyList<Guid> sourceContactIds, CancellationToken ct = default)
+            => _inner.MergeOmnichannelCustomersAsync(roomId, sourceContactIds, ct);
+
         public event Action<System.Collections.Generic.IReadOnlyList<QuickReplyTemplate>>? QuickRepliesChanged
         {
             add { }

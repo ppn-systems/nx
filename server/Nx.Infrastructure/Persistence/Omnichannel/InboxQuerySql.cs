@@ -129,4 +129,56 @@ internal static class InboxQuerySql
                 updated_at = now()
         RETURNING conversation_id;
         """;
+
+    // Merge (all organization scoped). LockContactsForMerge: $2 uuid[]; rows come back ordered by id so concurrent merges lock in one order.
+    internal const string LockContactsForMerge = """
+        SELECT id
+        FROM omni_contact
+        WHERE organization_id = $1 AND id = ANY($2::uuid[])
+        ORDER BY id
+        FOR UPDATE;
+        """;
+
+    // $2 source root, $3 survivor.
+    internal const string MoveIdentitiesToSurvivor = """
+        UPDATE omni_channel_identity
+        SET contact_id = $3
+        WHERE organization_id = $1 AND contact_id = $2
+        RETURNING id;
+        """;
+
+    internal const string MoveConversationsToSurvivor = """
+        UPDATE omni_conversation
+        SET contact_id = $3
+        WHERE organization_id = $1 AND contact_id = $2
+        RETURNING id;
+        """;
+
+    // $2 source roots, $3 survivor, $4 now. Re-points every contact that pointed at a source so chains stay depth 1.
+    internal const string MarkContactsMerged = """
+        UPDATE omni_contact
+        SET merged_into_id = $3, updated_at = $4
+        WHERE organization_id = $1
+          AND merged_into_id IS DISTINCT FROM $3
+          AND (id = ANY($2::uuid[]) OR merged_into_id = ANY($2::uuid[]));
+        """;
+
+    // $2 source roots, $3 survivor, $4 now. The survivor only takes a phone when it has none.
+    internal const string FillSurvivorPhone = """
+        UPDATE omni_contact AS t
+        SET phone = s.phone, phone_source = s.phone_source, updated_at = $4
+        FROM (
+            SELECT phone, phone_source
+            FROM omni_contact
+            WHERE organization_id = $1 AND id = ANY($2::uuid[]) AND phone IS NOT NULL AND phone <> ''
+            ORDER BY phone_source DESC, id
+            LIMIT 1) AS s
+        WHERE t.organization_id = $1 AND t.id = $3 AND (t.phone IS NULL OR t.phone = '');
+        """;
+
+    internal const string InsertMergeLog = """
+        INSERT INTO omni_contact_merge_log
+            (organization_id, id, survivor_id, merged_id, actor_member_id, identity_ids, conversation_ids, created_at)
+        VALUES ($1, $2, $3, $4, $5, $6::uuid[], $7::uuid[], $8);
+        """;
 }

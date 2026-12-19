@@ -15,6 +15,7 @@ using NSubstitute;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Zalo.Inbound;
 using Nx.Connector.Zalo.Media;
+using Nx.Satellites.Http;
 using Nx.Connector.Zalo.Runtime;
 using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
@@ -38,8 +39,8 @@ public sealed class ZaloMediaPipelineTests
     private readonly FakeBlobStore _blobs = new();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
 
-    private static ZaloMediaDownloader Downloader(ScriptedHandler handler)
-        => new(["zadn.vn"], 1024 * 1024, TimeSpan.FromSeconds(5), handler, (_, _) => Task.FromResult(new[] { IPAddress.Parse("8.8.8.8") }));
+    private static GuardedMediaDownloader Downloader(ScriptedHandler handler)
+        => new(["zadn.vn"], 1024 * 1024, TimeSpan.FromSeconds(5), MediaSniffer.SniffContentType, handler, (_, _) => Task.FromResult(new[] { IPAddress.Parse("8.8.8.8") }));
 
     private ZaloMediaRehoster Rehoster(ScriptedHandler handler)
         => new(Downloader(handler), _blobs, _media, _time, NullLogger.Instance);
