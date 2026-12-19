@@ -1,15 +1,14 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using static Nx.Infrastructure.Persistence.SqlEnumValues;
+
 namespace Nx.Infrastructure.Persistence.Chat;
 
 /// <summary>Hand-written SQL for the read-only audited oversee path; every statement filters <c>organization_id</c>.</summary>
 internal static partial class ChatSql
 {
-    // Numeric values of Nx.Contracts.Chat.RoomKind (PublicChannel = 2, PrivateChannel = 3); Direct rooms are never overseeable.
-    private const string RoomKindPublicChannel = "2";
-    private const string RoomKindPrivateChannel = "3";
-
+    // Only public and private channels are overseeable; Direct rooms never are.
     internal const string ListOverseeRooms = $"""
         SELECT r.id,
                r.kind,

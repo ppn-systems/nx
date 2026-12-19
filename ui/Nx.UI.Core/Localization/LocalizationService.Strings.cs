@@ -1374,4 +1374,7 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized string <c>OverseeAccessDenied</c>.</summary>
     public string OverseeAccessDenied => this.Get(nameof(this.OverseeAccessDenied));
+
+    /// <summary>Localized string <c>RateLimitedNotice</c>.</summary>
+    public string RateLimitedNotice => this.Get(nameof(this.RateLimitedNotice));
 }

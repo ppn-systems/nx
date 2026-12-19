@@ -572,14 +572,17 @@ public sealed partial class WorkspaceViewModel
         _pendingMentionIds.Clear();
     }
 
-    private OverseeViewModel? _oversee;
+    private RateLimitBannerViewModel? _rateLimit;
 
-    /// <summary>Audited read-only oversee entry (lazy; inert unless the account holds the permission).</summary>
-    public OverseeViewModel Oversee => _oversee ??= new OverseeViewModel(_session, _loc, this.ApplyOverseeRooms, id => this.SelectRoomAsync(id));
+    /// <summary>Gets the rate-limit notice child view model.</summary>
+    public RateLimitBannerViewModel RateLimit => _rateLimit ??= new(_session, _dispatcher, _time);
 
-    private void ApplyOverseeRooms(IReadOnlyList<ConversationRoomItem> rooms)
+    private void AttachSessionEvents() { this.AttachConnection(); _ = this.RateLimit; }
+
+    private void ReleaseSessionSubscriptions()
     {
-        foreach (ConversationRoomItem room in rooms) { _cache.UpsertRoom(room); }
-        this.RefreshConversationList();
+        _connection?.ConnectionStateChanged -= this.OnConnectionStateChanged;
+        _rateLimit?.Dispose();
     }
+    private void ApplyOverseeRooms(IReadOnlyList<ConversationRoomItem> rooms) { foreach (ConversationRoomItem r in rooms) { _cache.UpsertRoom(r); } this.RefreshConversationList(); }
 }

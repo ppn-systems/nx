@@ -22,6 +22,8 @@ internal static class SqlEnumValues
     public const string RoomInvitationStatusPending = "1";
 
     public const string RoomKindDirect = "1";
+    public const string RoomKindPublicChannel = "2";
+    public const string RoomKindPrivateChannel = "3";
 
     public const string RoomPostPolicyAllMembers = "0";
 

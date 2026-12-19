@@ -1755,4 +1755,7 @@
   <data name="OverseeAccessDenied" xml:space="preserve">
     <value>You do not have oversee access.</value>
   </data>
+  <data name="RateLimitedNotice" xml:space="preserve">
+    <value>Too many requests, please try again shortly</value>
+  </data>
 </root>

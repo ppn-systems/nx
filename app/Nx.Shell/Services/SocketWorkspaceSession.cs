@@ -25,7 +25,7 @@ namespace Nx.Shell.Services;
 /// <summary>
 /// Live <see cref="IWorkspaceSession"/> wrapping a key-pinned <see cref="ISocketSession"/> over Nalix WebSocket.
 /// </summary>
-public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushRegistrationWorkspaceSession, IWorkspaceSessionState
+public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushRegistrationWorkspaceSession, IWorkspaceSessionState, IRateLimitWorkspaceSession
 {
     private const int CachedMessageLimit = 200;
 
@@ -55,7 +55,6 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     private readonly ChannelReactionSessionService _channelReactions;
     private readonly ChannelAccountRegistry _channelAccounts;
     private readonly MemberDirectoryService _memberDirectory;
-    private readonly OverseeSessionService _oversee;
     private readonly PushRegistrationCoordinator? _push;
     private bool _disposed;
 
@@ -90,7 +89,6 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _channelReactions = new ChannelReactionSessionService(socket, _channelRoomStore, _store, CachedMessageLimit);
         _channelAccounts = new ChannelAccountRegistry(socket, this, _channelRoomStore);
         _memberDirectory = new MemberDirectoryService(socket, this);
-        _oversee = new OverseeSessionService(socket, this, _loc, _time);
 
         _timelineSub = _socket.SubscribeRoomTimeline(this.OnTimelinePush);
         _listSub = _socket.SubscribeRoomListChanges(this.OnListPush);
@@ -143,6 +141,13 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
 
     /// <inheritdoc />
     public event Action<IReadOnlyList<ConversationLabelItem>>? LabelsChanged;
+
+    /// <inheritdoc />
+    public event Action? RateLimited
+    {
+        add => RateLimitRelay.Add(_socket, value);
+        remove => RateLimitRelay.Remove(_socket, value);
+    }
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<ConversationRoomItem>> LoadRoomsAsync(CancellationToken ct = default)
@@ -199,7 +204,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     /// <inheritdoc />
     public async Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, CancellationToken ct = default)
     {
-        if (_channelRoomStore.Contains(roomId) || _oversee.Contains(roomId))
+        if (_channelRoomStore.Contains(roomId) || this.Oversee.Contains(roomId))
         {
             return await this.LoadRoutedMessagesAsync(roomId, ct).ConfigureAwait(false);
         }
@@ -258,11 +263,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     /// <inheritdoc />
     public async Task<IReadOnlyList<ConversationMemberItem>> LoadMembersAsync(Guid roomId, CancellationToken ct = default)
     {
-        if (_oversee.Contains(roomId))
-        {
-            return [];
-        }
-
+        if (this.Oversee.Contains(roomId)) { return []; }
         try
         {
             (OpStatus status, IReadOnlyList<RoomMemberSnapshot> members) = await _socket

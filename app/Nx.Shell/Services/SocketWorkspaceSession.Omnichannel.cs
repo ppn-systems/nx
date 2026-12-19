@@ -343,13 +343,15 @@ public sealed partial class SocketWorkspaceSession
     public bool IsChannelAccountManager(Guid channelAccountId) => _channelAccounts.IsChannelAccountManager(channelAccountId);
 
     private Task<IReadOnlyList<ChatMessageItem>> LoadRoutedMessagesAsync(Guid roomId, CancellationToken ct)
-        => _oversee.Contains(roomId) ? _oversee.LoadMessagesAsync(roomId, ct) : this.LoadOmnichannelMessagesAsync(roomId, ct);
+        => this.Oversee.Contains(roomId) ? this.Oversee.LoadMessagesAsync(roomId, ct) : this.LoadOmnichannelMessagesAsync(roomId, ct);
 
     /// <inheritdoc />
     public Task<(OpStatus Status, bool HasMore, IReadOnlyList<ConversationRoomItem> Rooms)> ListOverseeRoomsAsync(Guid afterRoomId, int limit = 50, CancellationToken ct = default)
-        => _oversee.ListRoomsAsync(afterRoomId, limit, ct);
+        => this.Oversee.ListRoomsAsync(afterRoomId, limit, ct);
 
     /// <inheritdoc />
     public Task<(OpStatus Status, bool HasMore, IReadOnlyList<ChatMessageItem> Messages)> ReadOverseeRoomHistoryAsync(Guid roomId, long beforeRoomSeq, int limit = 50, CancellationToken ct = default)
-        => _oversee.ReadHistoryAsync(roomId, beforeRoomSeq, limit, ct);
+        => this.Oversee.ReadHistoryAsync(roomId, beforeRoomSeq, limit, ct);
+
+    private OverseeSessionService Oversee => field ??= new(_socket, this, _loc, _time);
 }
