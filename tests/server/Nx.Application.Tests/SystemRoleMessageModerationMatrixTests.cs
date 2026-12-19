@@ -84,7 +84,7 @@ public sealed class SystemRoleMessageModerationMatrixTests
         SendPathHarness db = await SendPathHarness.StartAsync().ConfigureAwait(true);
         await using (db.ConfigureAwait(true))
         {
-            (OrganizationId organization, _) = await db.SeedOrganizationAsync("ensure", 1).ConfigureAwait(true);
+            (OrganizationId organization, List<MemberId> members) = await db.SeedOrganizationAsync("ensure", 2).ConfigureAwait(true);
             IReadOnlyList<OrganizationRoleDefinition> seeded = SystemRoleCatalog.CreateSystemRoles(organization, db.Now);
             OrganizationRoleDefinition supervisor = seeded.Single(static r => r.Slug == SystemRoleCatalog.SupervisorSlug);
             OrganizationRoleDefinition member = seeded.Single(static r => r.Slug == SystemRoleCatalog.MemberSlug);
@@ -104,8 +104,28 @@ public sealed class SystemRoleMessageModerationMatrixTests
 
             await db.Identity.Roles.EnsureSystemRolesSeededAsync(organization, [supervisor with { Permissions = stale }, member]).ConfigureAwait(true);
 
+            // members[0] holds the (stale) Supervisor role, members[1] does not.
+            await using (NpgsqlCommand assign = db.Admin.CreateCommand("INSERT INTO member_role (organization_id, member_id, role_id) VALUES ($1, $2, $3);"))
+            {
+                _ = assign.Parameters.AddWithValue(organization.Value);
+                _ = assign.Parameters.AddWithValue(members[0].Value);
+                _ = assign.Parameters.AddWithValue(supervisor.Id.Value);
+                _ = await assign.ExecuteNonQueryAsync().ConfigureAwait(true);
+            }
+
+            int holderBefore = await EpochAsync(members[0]).ConfigureAwait(true);
+            int nonHolderBefore = await EpochAsync(members[1]).ConfigureAwait(true);
+
             // A later seed with the current catalog corrects the stale system row only.
             await db.Identity.Roles.EnsureSystemRolesSeededAsync(organization, seeded).ConfigureAwait(true);
+
+            Assert.Equal(holderBefore + 1, await EpochAsync(members[0]).ConfigureAwait(true));
+            Assert.Equal(nonHolderBefore, await EpochAsync(members[1]).ConfigureAwait(true));
+
+            // A second, no-op seed changes nothing and must not bump again.
+            await db.Identity.Roles.EnsureSystemRolesSeededAsync(organization, seeded).ConfigureAwait(true);
+            Assert.Equal(holderBefore + 1, await EpochAsync(members[0]).ConfigureAwait(true));
+            Assert.Equal(nonHolderBefore, await EpochAsync(members[1]).ConfigureAwait(true));
 
             IReadOnlyList<OrganizationRoleDefinition> stored = await db.Identity.Roles.ListOrganizationRolesAsync(organization).ConfigureAwait(true);
             OrganizationRoleDefinition storedSupervisor = stored.Single(static r => r.Slug == SystemRoleCatalog.SupervisorSlug);
@@ -114,6 +134,9 @@ public sealed class SystemRoleMessageModerationMatrixTests
             OrganizationRoleDefinition storedCustom = stored.Single(static r => r.Slug == "supervisor-lead");
             Assert.False(storedCustom.IsSystem);
             Assert.Equal(["chat.*"], storedCustom.Permissions);
+
+            async Task<int> EpochAsync(MemberId member)
+                => await db.AdminScalarAsync<int>("SELECT permission_epoch FROM member WHERE organization_id = $1 AND id = $2", organization.Value, member.Value).ConfigureAwait(true);
         }
     }
 

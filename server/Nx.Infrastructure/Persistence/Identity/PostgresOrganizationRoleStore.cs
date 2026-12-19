@@ -53,13 +53,22 @@ public sealed class PostgresOrganizationRoleStore : IOrganizationRoleStore
                 _ = cmd.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Text, IdentityDataReaderMapper.ToStringArray(role.Permissions));
                 _ = cmd.Parameters.AddWithValue(NpgsqlDbType.Array | NpgsqlDbType.Text, IdentityDataReaderMapper.ToStringArray(role.Inherits));
                 _ = cmd.Parameters.AddWithValue(role.CreatedAt);
-                object? grantsChanged = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
-                if (grantsChanged is true)
+                Guid? changedRoleId = null;
+                NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                await using (reader.ConfigureAwait(false))
                 {
-                    // Stored system-role grants were stale and have just been synced to the catalog: invalidate holders' permission epoch.
+                    if (await reader.ReadAsync(ct).ConfigureAwait(false) && reader.GetBoolean(1))
+                    {
+                        changedRoleId = reader.GetGuid(0);
+                    }
+                }
+
+                if (changedRoleId is Guid storedRoleId)
+                {
+                    // Stored system-role grants were stale and have just been synced to the catalog: invalidate holders' permission epoch (by the stored id).
                     using NpgsqlCommand bump = new(IdentitySql.BumpEpochForRoleHolders, db.Connection, db.Transaction);
                     _ = bump.Parameters.AddWithValue(organizationId.Value);
-                    _ = bump.Parameters.AddWithValue(role.Id.Value);
+                    _ = bump.Parameters.AddWithValue(storedRoleId);
                     _ = await bump.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
                 }
             }

@@ -1,3 +1,5 @@
+> **Superseded by coordinator update (dev phase):** migration 0018 and `SupervisorRoleNarrowingMigrationIntegrationTests` were dropped in favour of an `EnsureSystemRole` sync (`ON CONFLICT DO UPDATE` on `is_system` rows, with a holder epoch bump). The migration tasks below are historical.
+
 # 185 — Narrow the built-in Supervisor role: drop `chat.*`, keep only member-level chat plus `omnichannel.*`
 
 > **Coordinator decisions (binding):**

@@ -43,8 +43,8 @@ Rules for everything that happens to a message after send, plus per-member state
   (`ChatMessageRemovedByModerator`, ids and `moderator_remove` only, never message text).
   `chat.message.delete_any` is held by the Owner (wildcard) and Administrator (`chat.*`) system roles only; the Supervisor,
   Member and every other system role do not hold it; a room Moderator with the Member system role cannot remove others'
-  messages unless the organization assigns a custom role holding the permission (system-role grants are re-synced to
-  `SystemRoleCatalog` by `EnsureSystemRole`'s `ON CONFLICT DO UPDATE` on `is_system` rows only; custom roles are never touched).
+  messages unless the organization assigns a custom role holding the permission (system-role rows are never rewritten
+  except by the `EnsureSystemRole` sync of `is_system` rows to `SystemRoleCatalog`; custom roles are never touched).
 - Effect, in one transaction: `body = NULL`, `recalled_at/by`, clear pin, unbind the
   attachment and retire its `storage_object` (`status = Recalled` = 4, so downloads are denied;
   and `purge_requested_at` records the recall time), delete mention rows and pending notifications,

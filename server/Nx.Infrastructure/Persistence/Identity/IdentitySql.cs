@@ -158,7 +158,8 @@ internal static class IdentitySql
                 inherits = EXCLUDED.inherits
             WHERE organization_role.is_system
               AND (organization_role.permissions, organization_role.inherits) IS DISTINCT FROM (EXCLUDED.permissions, EXCLUDED.inherits)
-        RETURNING (xmax <> 0) AS grants_changed;
+        -- xmax <> 0 on the returned row means the conflict branch updated it; rows left alone by the WHERE clause return nothing.
+        RETURNING id, (xmax <> 0) AS grants_changed;
         """;
 
     /// <summary>Bumps <c>permission_epoch</c> of every member assigned the role whose grants were just synced.</summary>
