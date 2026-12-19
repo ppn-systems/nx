@@ -248,6 +248,4 @@ public sealed class TagStoreIntegrationTests : IAsyncLifetime
             using NpgsqlCommand cmd = new(sql, conn);
             _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
         }
-    }
-
-}
+    }}
