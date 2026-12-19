@@ -1,0 +1,263 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+#pragma warning disable CA2000 // Test doubles hand ownership of handlers and responses to the code under test.
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
+using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Connector.Messenger.Inbound;
+using Nx.Connector.Messenger.Media;
+using Nx.Contracts.Omnichannel;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Omnichannel;
+using Nx.Domain.Storage;
+using Nx.Infrastructure.Omnichannel;
+using Xunit;
+
+namespace Nx.Connector.Messenger.Tests;
+
+public sealed class MessengerInboundMediaProcessorTests
+{
+    private const string Url = "https://scontent.xx.fbcdn.net/v/secret-path/a.jpg?sig=SECRET-SIG";
+    private const string Url2 = "https://cdn.fbsbx.com/second.mp4?sig=SECRET-2";
+
+    private readonly OrganizationId _org = OrganizationId.NewVersion7();
+    private readonly Guid _account = Guid.CreateVersion7();
+    private readonly IInboundEventStore _events = Substitute.For<IInboundEventStore>();
+    private readonly IMessengerMediaEventStore _mediaEvents = Substitute.For<IMessengerMediaEventStore>();
+    private readonly IChannelAccountStore _accounts = Substitute.For<IChannelAccountStore>();
+    private readonly IMediaObjectStore _media = Substitute.For<IMediaObjectStore>();
+    private readonly FakeBlobStore _blobs = new();
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
+    private readonly List<(Guid Id, string Json, string? Error)> _completed = [];
+
+    public MessengerInboundMediaProcessorTests()
+    {
+        _ = _accounts.GetChannelAccountAsync(_org, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_org, _account));
+        _ = _mediaEvents.CompleteMessengerMediaAsync(_org, Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                _completed.Add((call.ArgAt<Guid>(1), call.ArgAt<string>(2), call.ArgAt<string?>(3)));
+                return true;
+            });
+    }
+
+    private static string Payload(params MessengerInboundAttachment[] attachments)
+        => JsonSerializer.Serialize(
+            new MessengerInboundPayload(1, TestData.PageId, TestData.Psid, "mid-1", 1_800_000_000_000, MessengerInboundPayload.KindMessage, null, attachments),
+            OmnichannelPayloadJsonContext.Default.MessengerInboundPayload);
+
+    private InboundEventRecord Event(string json, int attempts = 1)
+        => new()
+        {
+            OrganizationId = _org,
+            Id = Guid.CreateVersion7(),
+            ChannelAccountId = _account,
+            ProviderEventKey = "msg:mid-1",
+            PayloadJson = json,
+            Attempts = attempts,
+            ChannelKind = ChannelKind.FacebookPage,
+        };
+
+    private void Stage(params InboundEventRecord[] events)
+        => _ = _mediaEvents.ClaimMessengerMediaEventsAsync(_org, _account, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([.. events], (IReadOnlyList<InboundEventRecord>)[]);
+
+    private MessengerInboundMediaProcessor Processor(ScriptedHandler handler, bool configured = true, int concurrency = 2)
+    {
+        MessengerMediaRehoster? rehoster = configured
+            ? new MessengerMediaRehoster(
+                new MessengerMediaDownloader(["fbcdn.net", "fbsbx.com"], 1024 * 1024, TimeSpan.FromSeconds(5), handler, (_, _) => Task.FromResult(new[] { IPAddress.Parse("8.8.8.8") })),
+                _blobs,
+                _media,
+                _time,
+                NullLogger.Instance)
+            : null;
+        return new MessengerInboundMediaProcessor(_events, _mediaEvents, _accounts, rehoster, new SemaphoreSlim(concurrency), NullLogger.Instance);
+    }
+
+    private static MessengerInboundPayload Parse(string json)
+        => JsonSerializer.Deserialize(json, OmnichannelPayloadJsonContext.Default.MessengerInboundPayload)!;
+
+    [Fact]
+    public async Task Success_RewritesPayloadToV2_WithoutUrl_AndAttachesFirstOnly()
+    {
+        InboundEventRecord inbound = this.Event(Payload(new MessengerInboundAttachment("image", Url), new MessengerInboundAttachment("video", Url2)));
+        this.Stage(inbound);
+        ScriptedHandler handler = new ScriptedHandler().Route(Url, () => MediaBytes.Ok(MediaBytes.Jpeg));
+
+        await this.Processor(handler).ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+
+        (Guid id, string json, string? error) = Assert.Single(_completed);
+        Assert.Equal(inbound.Id, id);
+        Assert.Null(error);
+        Assert.DoesNotContain("http", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("\"url\"", json, StringComparison.Ordinal);
+        MessengerInboundPayload payload = Parse(json);
+        Assert.Equal(MessengerInboundPayload.Version2, payload.V);
+        Assert.Equal(TestData.Psid, payload.Psid);
+        Assert.Equal("mid-1", payload.Mid);
+        Assert.NotEqual(Guid.Empty, payload.Attachments[0].ObjectId);
+        Assert.Equal("image/jpeg", payload.Attachments[0].ContentType);
+        Assert.Equal(MediaBytes.Jpeg.Length, payload.Attachments[0].SizeBytes);
+        Assert.Equal("video", payload.Attachments[1].Type);
+        Assert.Equal(Guid.Empty, payload.Attachments[1].ObjectId);
+        Assert.Equal(new[] { Url }, handler.Requested);
+        await _media.Received(1).InsertOmniMediaObjectAsync(_org, Arg.Any<StorageObjectRecord>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Transient_ReleasesWithBackoff_ThenDeadLettersAttachmentAtMaxAttempts()
+    {
+        ScriptedHandler handler = new ScriptedHandler().Route(Url, () => MediaBytes.Status(HttpStatusCode.ServiceUnavailable));
+        MessengerInboundMediaProcessor processor = this.Processor(handler);
+        int[] seconds = [15, 30, 60, 120];
+
+        for (int attempt = 1; attempt <= 4; attempt++)
+        {
+            this.Stage(this.Event(Payload(new MessengerInboundAttachment("image", Url)), attempts: attempt));
+            await processor.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+
+            _ = await _mediaEvents.Received(1).ReleaseMessengerMediaAsync(
+                _org,
+                Arg.Any<Guid>(),
+                "media_transient:HttpStatus",
+                TimeSpan.FromSeconds(seconds[attempt - 1]),
+                Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _mediaEvents.ClearReceivedCalls();
+        }
+
+        Assert.Empty(_completed);
+
+        this.Stage(this.Event(Payload(new MessengerInboundAttachment("image", Url)), attempts: 5));
+        await processor.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+
+        (_, string json, string? error) = Assert.Single(_completed);
+        Assert.Equal("media_dead_letter:HttpStatus", error);
+        MessengerInboundPayload payload = Parse(json);
+        Assert.Equal(MessengerInboundPayload.Version2, payload.V);
+        Assert.All(payload.Attachments, static a => Assert.Equal(Guid.Empty, a.ObjectId));
+        Assert.DoesNotContain("http", json, StringComparison.OrdinalIgnoreCase);
+        _ = await _mediaEvents.DidNotReceiveWithAnyArgs().ReleaseMessengerMediaAsync(default, default, default!, default, default).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task Transport_AtMaxAttempts_RecordsTransportCode()
+    {
+        ScriptedHandler handler = new();
+        using HangingHandler hang = new();
+        MessengerMediaRehoster rehoster = new(
+            new MessengerMediaDownloader(["fbcdn.net"], 1024, TimeSpan.FromMilliseconds(50), hang, (_, _) => Task.FromResult(new[] { IPAddress.Parse("8.8.8.8") })),
+            _blobs,
+            _media,
+            _time,
+            NullLogger.Instance);
+        MessengerInboundMediaProcessor processor = new(_events, _mediaEvents, _accounts, rehoster, new SemaphoreSlim(1), NullLogger.Instance);
+        this.Stage(this.Event(Payload(new MessengerInboundAttachment("image", Url)), attempts: 5));
+
+        await processor.ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+
+        Assert.Equal("media_dead_letter:Timeout", Assert.Single(_completed).Error);
+        Assert.Empty(handler.Requested);
+    }
+
+    [Fact]
+    public async Task Permanent_CompletesPlaceholderPayload_WithoutUrl_AndRecordsCode()
+    {
+        this.Stage(this.Event(Payload(new MessengerInboundAttachment("image", Url))));
+        ScriptedHandler handler = new ScriptedHandler().Route(Url, () => MediaBytes.Status(HttpStatusCode.NotFound));
+
+        await this.Processor(handler).ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+
+        (_, string json, string? error) = Assert.Single(_completed);
+        Assert.Equal("media_dead_letter:HttpStatus", error);
+        Assert.DoesNotContain("http", json, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("image", Parse(json).Attachments[0].Type);
+        _ = await _mediaEvents.DidNotReceiveWithAnyArgs().ReleaseMessengerMediaAsync(default, default, default!, default, default).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task NotConfigured_CompletesImmediatelyWithoutUrl()
+    {
+        this.Stage(this.Event(Payload(new MessengerInboundAttachment("image", Url))));
+        ScriptedHandler handler = new();
+
+        await this.Processor(handler, configured: false).ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+
+        (_, string json, string? error) = Assert.Single(_completed);
+        Assert.Equal("media_not_configured", error);
+        Assert.DoesNotContain("http", json, StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(handler.Requested);
+    }
+
+    [Fact]
+    public async Task InvalidPayload_DeadLettersTheEvent()
+    {
+        InboundEventRecord inbound = this.Event("{not json");
+        this.Stage(inbound);
+
+        await this.Processor(new ScriptedHandler()).ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+
+        await _events.Received(1).DeadLetterInboundEventAsync(_org, inbound.Id, "invalid_payload", Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        Assert.Empty(_completed);
+    }
+
+    [Fact]
+    public async Task DisabledAccount_IsSkipped()
+    {
+        _ = _accounts.GetChannelAccountAsync(_org, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_org, _account, ChannelAccountState.Disabled));
+        this.Stage(this.Event(Payload(new MessengerInboundAttachment("image", Url))));
+
+        await this.Processor(new ScriptedHandler()).ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+
+        _ = await _mediaEvents.DidNotReceiveWithAnyArgs().ClaimMessengerMediaEventsAsync(default, default, default, default).ConfigureAwait(true);
+        Assert.Empty(_completed);
+    }
+
+    [Theory]
+    [InlineData(ChannelAccountState.NeedsRelogin)]
+    [InlineData(ChannelAccountState.Degraded)]
+    [InlineData(ChannelAccountState.Connecting)]
+    public async Task PausedAccounts_AreStillProcessed(ChannelAccountState state)
+    {
+        _ = _accounts.GetChannelAccountAsync(_org, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_org, _account, state));
+        this.Stage(this.Event(Payload(new MessengerInboundAttachment("image", Url))));
+        ScriptedHandler handler = new ScriptedHandler().Route(Url, () => MediaBytes.Ok(MediaBytes.Jpeg));
+
+        await this.Processor(handler).ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+
+        _ = Assert.Single(_completed);
+    }
+
+    [Fact]
+    public async Task OrgScope_UsesTheEventsOrganizationForEveryStoreCall()
+    {
+        this.Stage(
+            this.Event(Payload(new MessengerInboundAttachment("image", Url))),
+            this.Event("{not json"));
+        ScriptedHandler handler = new ScriptedHandler().Route(Url, () => MediaBytes.Ok(MediaBytes.Jpeg));
+
+        await this.Processor(handler).ProcessAccountAsync(_org, _account, default).ConfigureAwait(true);
+
+        foreach (NSubstitute.Core.ICall call in _events.ReceivedCalls().Concat(_mediaEvents.ReceivedCalls()))
+        {
+            if (call.GetArguments() is [OrganizationId org, ..])
+            {
+                Assert.Equal(_org, org);
+            }
+        }
+
+        foreach (NSubstitute.Core.ICall call in _media.ReceivedCalls())
+        {
+            Assert.Equal(_org, Assert.IsType<OrganizationId>(call.GetArguments()[0]));
+        }
+    }
+}

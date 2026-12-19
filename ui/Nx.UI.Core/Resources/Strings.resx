@@ -1746,6 +1746,15 @@
   <data name="ReactionPickerAccessibleName" xml:space="preserve">
     <value>Chọn cảm xúc</value>
   </data>
+  <data name="OverseeEntryLabel" xml:space="preserve">
+    <value>Tra cứu (chỉ đọc)</value>
+  </data>
+  <data name="OverseeRoomListEmpty" xml:space="preserve">
+    <value>Không có phòng nào để xem.</value>
+  </data>
+  <data name="OverseeAccessDenied" xml:space="preserve">
+    <value>Bạn không có quyền tra cứu.</value>
+  </data>
   <data name="RateLimitedNotice" xml:space="preserve">
     <value>Quá nhiều yêu cầu, vui lòng thử lại sau giây lát</value>
   </data>

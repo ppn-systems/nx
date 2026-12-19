@@ -1366,6 +1366,15 @@ public sealed partial class LocalizationService
     /// <summary>Localized string <c>ReactionPickerAccessibleName</c>.</summary>
     public string ReactionPickerAccessibleName => this.Get(nameof(this.ReactionPickerAccessibleName));
 
+    /// <summary>Localized string <c>OverseeEntryLabel</c>.</summary>
+    public string OverseeEntryLabel => this.Get(nameof(this.OverseeEntryLabel));
+
+    /// <summary>Localized string <c>OverseeRoomListEmpty</c>.</summary>
+    public string OverseeRoomListEmpty => this.Get(nameof(this.OverseeRoomListEmpty));
+
+    /// <summary>Localized string <c>OverseeAccessDenied</c>.</summary>
+    public string OverseeAccessDenied => this.Get(nameof(this.OverseeAccessDenied));
+
     /// <summary>Localized string <c>RateLimitedNotice</c>.</summary>
     public string RateLimitedNotice => this.Get(nameof(this.RateLimitedNotice));
 

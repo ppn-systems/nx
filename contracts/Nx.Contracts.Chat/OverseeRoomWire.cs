@@ -1,0 +1,46 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using Nalix.Abstractions.Serialization;
+
+namespace Nx.Contracts.Chat;
+
+/// <summary>
+/// Packable wire summary of a non-member channel listed in read-only oversee mode.
+/// </summary>
+[GenerateFormatter]
+[SerializePackable(SerializeLayout.Explicit)]
+public sealed partial class OverseeRoomWire
+{
+    /// <summary>Factory method required by Nalix <c>LiteSerializer.Fill</c>.</summary>
+    public static OverseeRoomWire Create() => new();
+
+    /// <summary>Unique room identifier.</summary>
+    [SerializeOrder(0)]
+    public Guid RoomId { get; set; }
+
+    /// <summary>Room kind (public or private channel).</summary>
+    [SerializeOrder(1)]
+    public RoomKind Kind { get; set; } = RoomKind.PublicChannel;
+
+    /// <summary>Channel name.</summary>
+    [SerializeOrder(2)]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>Channel topic, or empty when unset.</summary>
+    [SerializeOrder(3)]
+    public string Topic { get; set; } = string.Empty;
+
+    /// <summary>Current head sequence of the room timeline.</summary>
+    [SerializeOrder(4)]
+    public long LastSeq { get; set; }
+
+    /// <summary>Current member count in the room.</summary>
+    [SerializeOrder(5)]
+    public int MemberCount { get; set; }
+
+    /// <summary>Whether the room is archived.</summary>
+    [SerializeOrder(6)]
+    public bool IsArchived { get; set; }
+}
