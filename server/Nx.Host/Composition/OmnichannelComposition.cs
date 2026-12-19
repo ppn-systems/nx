@@ -144,7 +144,6 @@ internal static class OmnichannelComposition
 
     /// <summary>Creates the tag service.</summary>
     internal static TagService CreateTagService(
-        OmnichannelStores stores,
         ITagStore tags,
         IInboxQueryStore inbox,
         IMemberDirectoryReader members,
@@ -152,12 +151,10 @@ internal static class OmnichannelComposition
         TimeProvider time,
         ILoggerFactory loggerFactory)
     {
-        ArgumentNullException.ThrowIfNull(stores);
         ArgumentNullException.ThrowIfNull(loggerFactory);
 
         return new TagService(
             tags,
-            stores.Conversations,
             inbox,
             members,
             realtime,

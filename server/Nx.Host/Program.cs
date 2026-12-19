@@ -216,7 +216,6 @@ public static class Program
                     loggerFactory),
                 omniAudienceResolver: omniAudienceResolver,
                 omniTagFactory: notifier => OmnichannelComposition.CreateTagService(
-                    omnichannelStores,
                     omniTagStore,
                     omniInboxQueryStore,
                     store,

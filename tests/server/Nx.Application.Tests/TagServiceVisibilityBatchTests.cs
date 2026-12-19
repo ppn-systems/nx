@@ -3,14 +3,12 @@
 
 using System;
 using System.Collections.Generic;
-using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
-using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Application.Omnichannel.Tags;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
@@ -42,7 +40,6 @@ public sealed class TagServiceVisibilityBatchTests
     private readonly InMemoryRoutingStore _routing;
     private readonly InMemoryTagStore _tags;
     private readonly InMemoryInboxQueryStore _inbox;
-    private readonly CountingConversationStore _conversations;
     private readonly RecordingOmnichannelRealtimeNotifier _realtime = new();
 
     private TagService? _service;
@@ -52,7 +49,6 @@ public sealed class TagServiceVisibilityBatchTests
         _routing = new InMemoryRoutingStore(_store, _time);
         _tags = new InMemoryTagStore(_store);
         _inbox = new InMemoryInboxQueryStore(_store);
-        _conversations = new CountingConversationStore(_store);
     }
 
     private static RequestContext AdminCtx => Ctx(s_admin, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationHandle, Permissions.OmnichannelConversationAssign);
@@ -79,7 +75,6 @@ public sealed class TagServiceVisibilityBatchTests
             Assert.Equal(OpStatus.Ok, outcome.Status);
             Assert.Equal(3, outcome.Updated);
             Assert.Equal(1, fresh._inbox.VisibleConversationQueries);
-            Assert.Equal(0, fresh._conversations.GetCalls);
         }
     }
 
@@ -106,7 +101,6 @@ public sealed class TagServiceVisibilityBatchTests
 
         Assert.Equal(OpStatus.Ok, allowed.Status);
         Assert.Equal(3, allowed.Updated);
-        Assert.Equal(0, _conversations.GetCalls);
     }
 
     [Fact]
@@ -120,7 +114,6 @@ public sealed class TagServiceVisibilityBatchTests
 
         Assert.Equal(OpStatus.NotFound, (await service.BulkTagAsync(AgentCtx(s_a1), [mine, unassigned], [tag], []).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Ok, (await service.BulkTagAsync(AgentCtx(s_a1), [mine], [tag], []).ConfigureAwait(true)).Status);
-        Assert.Equal(0, _conversations.GetCalls);
     }
 
     [Fact]
@@ -137,7 +130,6 @@ public sealed class TagServiceVisibilityBatchTests
         BulkTagOutcome unknown = await service.BulkTagAsync(AdminCtx, [theirs, Guid.CreateVersion7()], [], [tag]).ConfigureAwait(true);
         Assert.Equal(OpStatus.NotFound, unknown.Status);
         Assert.Equal(0, unknown.Updated);
-        Assert.Equal(0, _conversations.GetCalls);
     }
 
     [Fact]
@@ -152,7 +144,6 @@ public sealed class TagServiceVisibilityBatchTests
 
         Assert.Equal(OpStatus.NotFound, outcome.Status);
         Assert.Equal(0, outcome.Updated);
-        Assert.Equal(0, _conversations.GetCalls);
     }
 
     [Fact]
@@ -178,7 +169,6 @@ public sealed class TagServiceVisibilityBatchTests
         }
 
         Assert.Empty(await _tags.GetConversationTagIdsAsync(s_org, [visible]).ConfigureAwait(true));
-        Assert.Equal(0, _conversations.GetCalls);
     }
 
     [Fact]
@@ -194,7 +184,6 @@ public sealed class TagServiceVisibilityBatchTests
         Assert.Equal(OpStatus.Ok, outcome.Status);
         Assert.Equal(1, outcome.Updated);
         _ = Assert.Single(_inbox.LastVisibleProbeIds!);
-        Assert.Equal(0, _conversations.GetCalls);
     }
 
     [Fact]
@@ -213,7 +202,6 @@ public sealed class TagServiceVisibilityBatchTests
         Assert.Equal(OpStatus.Invalid, (await service.BulkTagAsync(AgentCtx(s_a1), [mine], [archived], []).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.NotFound, (await service.BulkTagAsync(AgentCtx(s_a1), [theirs], [unknownTag], []).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.NotFound, (await service.BulkTagAsync(AgentCtx(s_a1), [mine], [unknownTag], []).ConfigureAwait(true)).Status);
-        Assert.Equal(0, _conversations.GetCalls);
     }
 
     [Fact]
@@ -239,7 +227,6 @@ public sealed class TagServiceVisibilityBatchTests
 
         Assert.Equal(OpStatus.Invalid, tooMany.Status);
         Assert.Equal(before, _inbox.VisibleConversationQueries);
-        Assert.Equal(0, _conversations.GetCalls);
     }
 
     [Fact]
@@ -256,7 +243,6 @@ public sealed class TagServiceVisibilityBatchTests
         Assert.Equal(2, _inbox.VisibleConversationQueries);
 
         Assert.Equal(OpStatus.NotFound, await service.SetConversationTagsAsync(AdminCtx, Guid.CreateVersion7(), [tag]).ConfigureAwait(true));
-        Assert.Equal(0, _conversations.GetCalls);
     }
 
     [Fact]
@@ -272,7 +258,6 @@ public sealed class TagServiceVisibilityBatchTests
         Assert.Equal(OpStatus.Invalid, (await service.BulkTagAsync(AgentCtx(s_a1), [mine], [tag], [tag]).ConfigureAwait(true)).Status);
 
         Assert.Equal(0, _inbox.VisibleConversationQueries);
-        Assert.Equal(0, _conversations.GetCalls);
     }
 
     private static RequestContext Ctx(MemberId member, params string[] permissions)
@@ -374,7 +359,7 @@ public sealed class TagServiceVisibilityBatchTests
             UpdatedAt = _time.GetUtcNow(),
         });
 
-        _service = new TagService(_tags, _conversations, _inbox, _identity, _realtime, _time, NullLogger<TagService>.Instance);
+        _service = new TagService(_tags, _inbox, _identity, _realtime, _time, NullLogger<TagService>.Instance);
         return _service;
     }
 
@@ -402,55 +387,4 @@ public sealed class TagServiceVisibilityBatchTests
                 Action = AuditAction.MemberProvisioned,
                 CreatedAt = _time.GetUtcNow(),
             });
-
-    private sealed class CountingConversationStore(IConversationStore inner) : IConversationStore
-    {
-        public int GetCalls { get; private set; }
-
-        public Task<IReadOnlyList<ConversationRecord>> ListConversationsAsync(OrganizationId organizationId, int limit, CancellationToken ct = default)
-            => inner.ListConversationsAsync(organizationId, limit, ct);
-
-        public Task<ConversationRecord?> GetConversationAsync(OrganizationId organizationId, Guid conversationId, CancellationToken ct = default)
-        {
-            this.GetCalls++;
-            return inner.GetConversationAsync(organizationId, conversationId, ct);
-        }
-
-        public Task<IReadOnlyList<ConversationSummary>> ListConversationsForMemberAsync(
-            OrganizationId organizationId,
-            MemberId memberId,
-            int limit,
-            bool applyVisibility = false,
-            CancellationToken ct = default)
-            => inner.ListConversationsForMemberAsync(organizationId, memberId, limit, applyVisibility, ct);
-
-        public Task<ConversationSummary?> GetConversationSummaryAsync(
-            OrganizationId organizationId,
-            MemberId memberId,
-            Guid conversationId,
-            CancellationToken ct = default)
-            => inner.GetConversationSummaryAsync(organizationId, memberId, conversationId, ct);
-
-        public Task<long?> MarkConversationReadAsync(
-            OrganizationId organizationId,
-            Guid conversationId,
-            MemberId memberId,
-            long upToSeq,
-            CancellationToken ct = default)
-            => inner.MarkConversationReadAsync(organizationId, conversationId, memberId, upToSeq, ct);
-
-        public Task<bool> SetConversationAssigneesAsync(
-            OrganizationId organizationId,
-            Guid conversationId,
-            IReadOnlyList<Guid> assigneeMemberIds,
-            CancellationToken ct = default)
-            => inner.SetConversationAssigneesAsync(organizationId, conversationId, assigneeMemberIds, ct);
-
-        public Task<bool> SetConversationStateAsync(
-            OrganizationId organizationId,
-            Guid conversationId,
-            ConversationState state,
-            CancellationToken ct = default)
-            => inner.SetConversationStateAsync(organizationId, conversationId, state, ct);
-    }
 }

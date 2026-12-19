@@ -41,7 +41,6 @@ public sealed class TagConversationPublishTests
     private readonly InMemoryTagStore _inMemoryTags;
     private readonly InMemoryInboxQueryStore _inbox;
     private readonly RecordingTagStore _tags;
-    private readonly FaultingConversationStore _conversations;
     private readonly FaultingInboxStore _faultingInbox;
     private readonly RecordingOmnichannelRealtimeNotifier _realtime = new();
     private readonly CapturingLogger _logger = new();
@@ -53,14 +52,13 @@ public sealed class TagConversationPublishTests
         _inMemoryTags = new InMemoryTagStore(_store);
         _tags = new RecordingTagStore(_inMemoryTags);
         _inbox = new InMemoryInboxQueryStore(_store);
-        _conversations = new FaultingConversationStore(_store);
         _faultingInbox = new FaultingInboxStore(_inbox);
     }
 
     private static RequestContext AdminCtx => Ctx(s_admin, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationHandle, Permissions.OmnichannelConversationAssign);
 
     [Fact]
-    public async Task BulkTag_HundredChanged_ReadsOneSummaryPerConversation_BeforeTheChange()
+    public async Task BulkTag_HundredChanged_ReadsAllSummariesInOneQuery()
     {
         TagService service = await this.CreateAsync().ConfigureAwait(true);
         Guid tag = await this.CreateTagAsync(service, "VIP").ConfigureAwait(true);
@@ -70,9 +68,45 @@ public sealed class TagConversationPublishTests
 
         Assert.Equal(OpStatus.Ok, outcome.Status);
         Assert.Equal(100, outcome.Updated);
-        Assert.Equal(100, _conversations.SummaryReads);
-        Assert.Equal(0, _inbox.RowQueries);
+        Assert.Equal(1, _inbox.RowQueries);
+        Assert.Equal(ids.AsEnumerable(), _inbox.LastRowIds!.OrderBy(id => Array.IndexOf(ids, id)));
+        Assert.Equal(100, _inbox.LastRowIds!.Count);
+        Assert.Equal(1, _inbox.VisibleConversationQueries);
+        Assert.Equal(1, _tags.TagIdReads);
+        Assert.Equal(1, _tags.BulkTagCalls);
         Assert.Equal(100, _realtime.TaggedSummaries.Count);
+    }
+
+    [Fact]
+    public async Task SetConversationTags_Changed_ReadsTheSummaryInOneQuery()
+    {
+        TagService service = await this.CreateAsync().ConfigureAwait(true);
+        Guid tag = await this.CreateTagAsync(service, "VIP").ConfigureAwait(true);
+        Guid id = this.SeedConversation([s_a1.Value]);
+
+        OpStatus status = await service.SetConversationTagsAsync(AdminCtx, id, [tag]).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, status);
+        Assert.Equal(1, _inbox.RowQueries);
+        Assert.Equal([id], _inbox.LastRowIds!);
+        Assert.Equal(id, Assert.Single(_realtime.TaggedConversations).ConversationId);
+    }
+
+    [Fact]
+    public async Task SetConversationTags_Unchanged_DoesNotReadASummary()
+    {
+        TagService service = await this.CreateAsync().ConfigureAwait(true);
+        Guid tag = await this.CreateTagAsync(service, "VIP").ConfigureAwait(true);
+        Guid id = this.SeedConversation([s_a1.Value]);
+        Assert.Equal(OpStatus.Ok, await service.SetConversationTagsAsync(AdminCtx, id, [tag]).ConfigureAwait(true));
+        int rowQueries = _inbox.RowQueries;
+        int published = _realtime.TaggedConversations.Count;
+
+        OpStatus status = await service.SetConversationTagsAsync(AdminCtx, id, [tag]).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, status);
+        Assert.Equal(rowQueries, _inbox.RowQueries);
+        Assert.Equal(published, _realtime.TaggedConversations.Count);
     }
 
     [Fact]
@@ -131,7 +165,6 @@ public sealed class TagConversationPublishTests
         TagService service = await this.CreateAsync().ConfigureAwait(true);
         Guid tag = await this.CreateTagAsync(service, "VIP").ConfigureAwait(true);
         Guid[] ids = this.SeedConversations(4);
-        _ = _conversations.Hidden.Add(ids[1]);
         _ = _faultingInbox.Hidden.Add(ids[1]);
 
         BulkTagOutcome outcome = await service.BulkTagAsync(AdminCtx, ids, [tag], []).ConfigureAwait(true);
@@ -149,7 +182,6 @@ public sealed class TagConversationPublishTests
         Guid tag = await this.CreateTagAsync(service, "VIP").ConfigureAwait(true);
         Guid[] ids = this.SeedConversations(100);
         InvalidOperationException boom = new("store down");
-        _conversations.Fault = boom;
         _faultingInbox.Fault = boom;
 
         BulkTagOutcome outcome = await service.BulkTagAsync(AdminCtx, ids, [tag], []).ConfigureAwait(true);
@@ -171,7 +203,6 @@ public sealed class TagConversationPublishTests
         Guid tag = await this.CreateTagAsync(service, "VIP").ConfigureAwait(true);
         Guid[] ids = this.SeedConversations(3);
         OperationCanceledException cancelled = new();
-        _conversations.Fault = cancelled;
         _faultingInbox.Fault = cancelled;
 
         _ = await Assert.ThrowsAsync<OperationCanceledException>(() => service.BulkTagAsync(AdminCtx, ids, [tag], [])).ConfigureAwait(true);
@@ -294,7 +325,7 @@ public sealed class TagConversationPublishTests
             UpdatedAt = _time.GetUtcNow(),
         });
 
-        _service = new TagService(_tags, _conversations, _faultingInbox, _identity, _realtime, _time, _logger);
+        _service = new TagService(_tags, _faultingInbox, _identity, _realtime, _time, _logger);
         return _service;
     }
 
@@ -345,6 +376,10 @@ public sealed class TagConversationPublishTests
     {
         public IReadOnlyList<Guid>? LastChanged { get; private set; }
 
+        public int TagIdReads { get; private set; }
+
+        public int BulkTagCalls { get; private set; }
+
         public Task<IReadOnlyList<TagRecord>> ListAsync(OrganizationId organizationId, bool includeArchived, CancellationToken ct = default)
             => inner.ListAsync(organizationId, includeArchived, ct);
 
@@ -358,7 +393,10 @@ public sealed class TagConversationPublishTests
             => inner.ReorderAsync(organizationId, orderedTagIds, now, ct);
 
         public Task<IReadOnlyDictionary<Guid, IReadOnlyList<Guid>>> GetConversationTagIdsAsync(OrganizationId organizationId, IReadOnlyList<Guid> conversationIds, CancellationToken ct = default)
-            => inner.GetConversationTagIdsAsync(organizationId, conversationIds, ct);
+        {
+            this.TagIdReads++;
+            return inner.GetConversationTagIdsAsync(organizationId, conversationIds, ct);
+        }
 
         public Task<bool> SetConversationTagsAsync(OrganizationId organizationId, Guid conversationId, IReadOnlyList<Guid> tagIds, MemberId by, DateTimeOffset now, CancellationToken ct = default)
             => inner.SetConversationTagsAsync(organizationId, conversationId, tagIds, by, now, ct);
@@ -372,55 +410,11 @@ public sealed class TagConversationPublishTests
             DateTimeOffset now,
             CancellationToken ct = default)
         {
+            this.BulkTagCalls++;
             IReadOnlyList<Guid>? changed = await inner.BulkTagAsync(organizationId, conversationIds, addTagIds, removeTagIds, by, now, ct).ConfigureAwait(false);
             this.LastChanged = changed is null ? null : [.. changed];
             return changed;
         }
-    }
-
-    private sealed class FaultingConversationStore(IConversationStore inner) : IConversationStore
-    {
-        public int SummaryReads { get; private set; }
-
-        public Exception? Fault { get; set; }
-
-        public HashSet<Guid> Hidden { get; } = [];
-
-        public Task<IReadOnlyList<ConversationRecord>> ListConversationsAsync(OrganizationId organizationId, int limit, CancellationToken ct = default)
-            => inner.ListConversationsAsync(organizationId, limit, ct);
-
-        public Task<ConversationRecord?> GetConversationAsync(OrganizationId organizationId, Guid conversationId, CancellationToken ct = default)
-            => inner.GetConversationAsync(organizationId, conversationId, ct);
-
-        public Task<IReadOnlyList<ConversationSummary>> ListConversationsForMemberAsync(
-            OrganizationId organizationId,
-            MemberId memberId,
-            int limit,
-            bool applyVisibility = false,
-            CancellationToken ct = default)
-            => inner.ListConversationsForMemberAsync(organizationId, memberId, limit, applyVisibility, ct);
-
-        public Task<ConversationSummary?> GetConversationSummaryAsync(OrganizationId organizationId, MemberId memberId, Guid conversationId, CancellationToken ct = default)
-        {
-            this.SummaryReads++;
-            if (this.Fault is not null)
-            {
-                throw this.Fault;
-            }
-
-            return this.Hidden.Contains(conversationId)
-                ? Task.FromResult<ConversationSummary?>(null)
-                : inner.GetConversationSummaryAsync(organizationId, memberId, conversationId, ct);
-        }
-
-        public Task<long?> MarkConversationReadAsync(OrganizationId organizationId, Guid conversationId, MemberId memberId, long upToSeq, CancellationToken ct = default)
-            => inner.MarkConversationReadAsync(organizationId, conversationId, memberId, upToSeq, ct);
-
-        public Task<bool> SetConversationAssigneesAsync(OrganizationId organizationId, Guid conversationId, IReadOnlyList<Guid> assigneeMemberIds, CancellationToken ct = default)
-            => inner.SetConversationAssigneesAsync(organizationId, conversationId, assigneeMemberIds, ct);
-
-        public Task<bool> SetConversationStateAsync(OrganizationId organizationId, Guid conversationId, ConversationState state, CancellationToken ct = default)
-            => inner.SetConversationStateAsync(organizationId, conversationId, state, ct);
     }
 
     private sealed class FaultingInboxStore(IInboxQueryStore inner) : IInboxQueryStore
