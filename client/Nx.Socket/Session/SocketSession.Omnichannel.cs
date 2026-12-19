@@ -98,19 +98,6 @@ public sealed partial class SocketSession
     }
 
     /// <inheritdoc />
-    public Task<OpStatus> SetConversationStateAsync(
-        Guid conversationId,
-        ConversationState state,
-        CancellationToken ct = default)
-        => this.SendMutationAsync<SetConversationState>(
-            req =>
-            {
-                req.ConversationId = conversationId;
-                req.State = state;
-            },
-            ct);
-
-    /// <inheritdoc />
     public Task<OpStatus> MarkConversationReadAsync(
         Guid conversationId,
         long upToSeq,
@@ -212,7 +199,6 @@ public sealed partial class SocketSession
             w.ContactId,
             w.ContactDisplayName ?? string.Empty,
             w.ContactAvatarObjectId,
-            w.State,
             w.LastSeq,
             w.LastReadSeq,
             w.UnreadCount,

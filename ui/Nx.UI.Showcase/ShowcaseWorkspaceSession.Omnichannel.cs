@@ -20,8 +20,11 @@ public sealed partial class ShowcaseWorkspaceSession
     /// <inheritdoc />
     public event Action<IReadOnlyList<ConversationLabelItem>>? OmnichannelLabelsChanged;
 
+    // The offline showcase has no inbound omnichannel traffic, so this event is never raised.
+#pragma warning disable CS0067
     /// <inheritdoc />
     public event Action<ConversationRoomItem>? OmnichannelConversationChanged;
+#pragma warning restore CS0067
 
     /// <inheritdoc />
     /// <remarks>Always false: the offline showcase holds every omnichannel permission node.</remarks>
@@ -66,24 +69,6 @@ public sealed partial class ShowcaseWorkspaceSession
             _rooms.TryGetValue(roomId, out ConversationRoomItem? room)
                 ? (OpStatus.Ok, room.CustomerHandle)
                 : (OpStatus.NotFound, string.Empty));
-    }
-
-    /// <inheritdoc />
-    public Task<OpStatus> SetOmnichannelStateAsync(
-        Guid roomId,
-        ConversationState state,
-        CancellationToken ct = default)
-    {
-        _ = ct;
-        if (!_rooms.TryGetValue(roomId, out ConversationRoomItem? room))
-        {
-            return Task.FromResult(OpStatus.NotFound);
-        }
-
-        ConversationRoomItem updated = room with { ChannelState = state };
-        _rooms[roomId] = updated;
-        this.OmnichannelConversationChanged?.Invoke(updated);
-        return Task.FromResult(OpStatus.Ok);
     }
 
     /// <inheritdoc />

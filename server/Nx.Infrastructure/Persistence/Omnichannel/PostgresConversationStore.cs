@@ -7,7 +7,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.Omnichannel;
-using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 
@@ -205,29 +204,6 @@ public sealed class PostgresConversationStore : IConversationStore
         }
     }
 
-    /// <inheritdoc />
-    public async Task<bool> SetConversationStateAsync(
-        OrganizationId organizationId,
-        Guid conversationId,
-        ConversationState state,
-        CancellationToken ct = default)
-    {
-        OrganizationDbSession session = await OrganizationDbSession
-            .OpenDeferredAsync(_dataSource, organizationId, ct)
-            .ConfigureAwait(false);
-        await using (session.ConfigureAwait(false))
-        {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(OmnichannelSql.SetConversationState);
-            Add(first, organizationId.Value);
-            Add(first, conversationId);
-            Add(first, (short)state);
-            Add(first, _timeProvider.GetUtcNow());
-
-            int affected = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
-            await session.CommitAsync(ct).ConfigureAwait(false);
-            return affected > 0;
-        }
-    }
     private static void Add(NpgsqlBatchCommand cmd, object? value)
         => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }

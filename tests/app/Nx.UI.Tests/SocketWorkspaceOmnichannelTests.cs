@@ -52,7 +52,6 @@ public sealed class SocketWorkspaceOmnichannelTests
             ConversationRoomItem omni = Assert.Single(rooms, r => r.Section == WorkspaceSection.Omnichannel);
             Assert.Equal(ConversationKind.ExternalCustomer, omni.Kind);
             Assert.Equal(ExternalChannelKind.ZaloPersonal, omni.ExternalChannel);
-            Assert.Equal(ConversationState.Open, omni.ChannelState);
             Assert.Equal(s_contact, omni.ChannelContactId);
             Assert.Equal(3, (await store.LoadRoomsAsync().ConfigureAwait(true)).Count);
         }
@@ -642,7 +641,6 @@ public sealed class SocketWorkspaceOmnichannelTests
             s_contact,
             "Khách",
             Guid.Empty,
-            ConversationState.Open,
             lastSeq,
             lastReadSeq,
             unread,

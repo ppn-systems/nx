@@ -74,7 +74,7 @@ Namespaces are unchanged (`Nx.Contracts.Omnichannel`, `.C2S`, `.S2C`); folders (
 | `SendOmniTyping` | `SendTyping` |  |
 | `SetOmniAgentAvailability` | `SetAgentAvailability` |  |
 | `SetOmniConversationAssignees` | `SetConversationAssignees` |  |
-| `SetOmniConversationState` | `SetConversationState` |  |
+| `SetOmniConversationState` | `— (removed)` | opcode 0x401A retired; the support-status control was removed |
 | `SetOmniConversationTags` | `SetConversationTags` |  |
 | `SetOmniRoutingSettings` | `SetRoutingSettings` |  |
 | `SyncOmniConversation` | `SyncConversation` |  |

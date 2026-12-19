@@ -7,7 +7,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Contracts.Common;
-using Nx.Contracts.Omnichannel;
 
 namespace Nx.Abstractions.Omnichannel;
 
@@ -63,9 +62,6 @@ public interface IOmnichannelService
         Guid conversationId,
         IReadOnlyList<Guid> assigneeMemberIds,
         CancellationToken ct = default);
-
-    /// <summary>Sets the conversation state.</summary>
-    Task<OpStatus> SetStateAsync(RequestContext context, Guid conversationId, ConversationState state, CancellationToken ct = default);
 
     /// <summary>
     /// Recalls an outbound message sent from Nx. Only the original sender or a member with the assign permission may recall,

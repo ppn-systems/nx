@@ -47,12 +47,6 @@ public interface IOmnichannelWorkspaceSession
     /// </summary>
     Task<IReadOnlyList<ChannelAccountNoticeItem>> LoadChannelAccountNoticesAsync(CancellationToken ct = default);
 
-    /// <summary>Sets the open/pending/resolved state of an omnichannel conversation.</summary>
-    Task<OpStatus> SetOmnichannelStateAsync(
-        Guid roomId,
-        ConversationState state,
-        CancellationToken ct = default);
-
     /// <summary>Loads omnichannel quick replies triggered by <c>/</c>.</summary>
     Task<LoadQuickRepliesResult> LoadQuickRepliesAsync(CancellationToken ct = default);
 

@@ -77,7 +77,6 @@ public sealed class SqlTenantIsolationGuardTests
             nameof(OmnichannelSql.GetConversationSummary),
             nameof(OmnichannelSql.MarkConversationRead),
             nameof(OmnichannelSql.SetConversationAssignees),
-            nameof(OmnichannelSql.SetConversationState),
             nameof(OmnichannelSql.GetMessageBySeq),
         ];
 
