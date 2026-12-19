@@ -92,7 +92,7 @@
                                IsVisible="{Binding ActiveRoomHasFacebookIdentity}"
                                RenderOptions.BitmapInterpolationMode="HighQuality" />
                         <Button Grid.Column="2"
-                                Command="{Binding OpenMembersPaneCommand}"
+                                Command="{Binding DetailsDrawer.OpenMembersCommand}"
                                 IsVisible="{Binding IsGroupOrChannel}"
                                 Padding="0"
                                 Background="Transparent">
@@ -190,7 +190,7 @@
                             Foreground="{DynamicResource Nx.TextSecondary}">
                         <PathIcon Data="{DynamicResource Nx.Icon.GroupPlus}" Width="16" Height="16" />
                     </Button>
-                    <Button Command="{Binding OpenSearchInChatCommand}"
+                    <Button Command="{Binding DetailsDrawer.OpenSearchInChatCommand}"
                             IsVisible="{Binding !IsCompactLayout}"
                             AutomationProperties.Name="{Binding L.HeaderSearchInChatTooltip}"
                             ToolTip.Tip="{Binding L.HeaderSearchInChatTooltip}"
@@ -225,7 +225,7 @@
                     </Button>
 
                     <!-- Mobile Header Buttons (Search + List Info) -->
-                    <Button Command="{Binding OpenSearchInChatCommand}"
+                    <Button Command="{Binding DetailsDrawer.OpenSearchInChatCommand}"
                             IsVisible="{Binding IsCompactLayout}"
                             AutomationProperties.Name="{Binding L.HeaderSearchInChatTooltip}"
                             Width="34"

@@ -22,74 +22,16 @@ public sealed partial class WorkspaceViewModel
     /// <summary>Quick-assign conversation label toggles for the active room.</summary>
     public ObservableRangeList<QuickLabelAssignmentItemViewModel> QuickRoomLabels { get; } = [];
 
-    /// <summary>Active sub-pane inside the right details drawer.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsDetailsOverview))]
-    [NotifyPropertyChangedFor(nameof(IsDetailsMembers))]
-    [NotifyPropertyChangedFor(nameof(IsDetailsManageGroup))]
-    [NotifyPropertyChangedFor(nameof(IsDetailsBoard))]
-    [NotifyPropertyChangedFor(nameof(IsDetailsPhotosVideos))]
-    [NotifyPropertyChangedFor(nameof(IsDetailsFiles))]
-    [NotifyPropertyChangedFor(nameof(IsDetailsLinks))]
-    [NotifyPropertyChangedFor(nameof(IsDetailsMutualGroups))]
-    [NotifyPropertyChangedFor(nameof(IsDetailsSearchInChat))]
-    [NotifyPropertyChangedFor(nameof(HasDetailsBackButton))]
-    [NotifyPropertyChangedFor(nameof(DetailsHeaderTitle))]
-    public partial DetailsSubPane ActiveDetailsSubPane { get; set; } = DetailsSubPane.Overview;
-
-    /// <summary>True when viewing the main overview pane.</summary>
-    public bool IsDetailsOverview => this.ActiveDetailsSubPane == DetailsSubPane.Overview;
-
-    /// <summary>True when viewing the <c>&lt; Members</c> sub-pane.</summary>
-    public bool IsDetailsMembers => this.ActiveDetailsSubPane == DetailsSubPane.Members;
-
-    /// <summary>True when viewing the <c>&lt; Manage group</c> sub-pane.</summary>
-    public bool IsDetailsManageGroup => this.ActiveDetailsSubPane == DetailsSubPane.ManageGroup;
-
-    /// <summary>True when viewing the <c>&lt; Board</c> sub-pane.</summary>
-    public bool IsDetailsBoard => this.ActiveDetailsSubPane == DetailsSubPane.Board;
-
-    /// <summary>True when viewing the <c>&lt; Photos/Videos</c> sub-pane.</summary>
-    public bool IsDetailsPhotosVideos => this.ActiveDetailsSubPane == DetailsSubPane.PhotosVideos;
-
-    /// <summary>True when viewing the <c>&lt; Files</c> sub-pane.</summary>
-    public bool IsDetailsFiles => this.ActiveDetailsSubPane == DetailsSubPane.Files;
-
-    /// <summary>True when viewing the <c>&lt; Links</c> sub-pane.</summary>
-    public bool IsDetailsLinks => this.ActiveDetailsSubPane == DetailsSubPane.Links;
-
-    /// <summary>True when viewing the <c>&lt; Mutual groups</c> sub-pane.</summary>
-    public bool IsDetailsMutualGroups => this.ActiveDetailsSubPane == DetailsSubPane.MutualGroups;
-
-    /// <summary>True when viewing the <c>Search in chat</c> sub-pane.</summary>
-    public bool IsDetailsSearchInChat => this.ActiveDetailsSubPane == DetailsSubPane.SearchInChat;
-
-    /// <summary>True when a sub-pane back button should appear in the drawer header.</summary>
-    public bool HasDetailsBackButton => this.ActiveDetailsSubPane != DetailsSubPane.Overview || this.IsCompactLayout;
-
-    /// <summary>Localized header title for the right details drawer.</summary>
-    public string DetailsHeaderTitle => this.ActiveDetailsSubPane switch
-    {
-        DetailsSubPane.Members => _loc.DetailsMembersHeaderTitle,
-        DetailsSubPane.ManageGroup => _loc.DetailsManageGroupHeaderTitle,
-        DetailsSubPane.Board => _loc.DetailsGroupBoardHeaderTitle,
-        DetailsSubPane.PhotosVideos => _loc.DetailsMediaHeaderTitle,
-        DetailsSubPane.Files => _loc.DetailsFilesHeaderTitle,
-        DetailsSubPane.Links => _loc.DetailsLinksHeaderTitle,
-        DetailsSubPane.MutualGroups => _loc.DetailsMutualGroupsHeaderTitle,
-        DetailsSubPane.SearchInChat => _loc.DetailsSearchChatHeaderTitle,
-        DetailsSubPane.Overview or _ => this.IsCompactLayout
-            ? _loc.MobileDetailsInfoHeader
-            : (this.IsOmnichannelRoom
-                ? _loc.OmnichannelCustomerInfoHeaderTitle
-                : (this.IsDirectRoom ? _loc.ConversationInfoHeaderTitle : _loc.GroupInfoHeaderTitle)),
-    };
-
     /// <summary>True when the active room is a group/channel (not a 1-1 direct chat).</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsDirectRoom))]
-    [NotifyPropertyChangedFor(nameof(DetailsHeaderTitle))]
     public partial bool IsGroupOrChannel { get; set; }
+
+    partial void OnIsGroupOrChannelChanged(bool value)
+    {
+        _ = value;
+        this.DetailsDrawer.NotifyRoomKindChanged();
+    }
 
     /// <summary>True when the active room is a 1-1 direct chat.</summary>
     public bool IsDirectRoom => !this.IsGroupOrChannel && !this.IsOmnichannelRoom;
@@ -118,138 +60,10 @@ public sealed partial class WorkspaceViewModel
     [ObservableProperty]
     public partial bool ShowHiddenConversations { get; set; }
 
-    /// <summary>True when the Group member overview card is expanded.</summary>
-    [ObservableProperty]
-    public partial bool IsMembersSectionExpanded { get; set; } = true;
-
-    /// <summary>True when the Group board overview card is expanded.</summary>
-    [ObservableProperty]
-    public partial bool IsBoardSectionExpanded { get; set; } = true;
-
-    /// <summary>True when the Photos/Videos overview card is expanded.</summary>
-    [ObservableProperty]
-    public partial bool IsPhotosVideosSectionExpanded { get; set; } = true;
-
-    /// <summary>True when the File overview card is expanded.</summary>
-    [ObservableProperty]
-    public partial bool IsFilesSectionExpanded { get; set; } = true;
-
-    /// <summary>True when the Link overview card is expanded.</summary>
-    [ObservableProperty]
-    public partial bool IsLinksSectionExpanded { get; set; } = true;
-
-    /// <summary>True when the Privacy settings overview card is expanded.</summary>
-    [ObservableProperty]
-    public partial bool IsPrivacySectionExpanded { get; set; } = true;
-
     partial void OnShowHiddenConversationsChanged(bool value)
     {
         _ = value;
         this.RefreshConversationList();
-    }
-
-    [RelayCommand]
-    private void DetailsBack()
-    {
-        if (this.ActiveDetailsSubPane != DetailsSubPane.Overview)
-        {
-            this.ActiveDetailsSubPane = DetailsSubPane.Overview;
-            return;
-        }
-
-        if (this.IsCompactLayout)
-        {
-            this.IsMobileDetailsOpen = false;
-        }
-    }
-
-    [RelayCommand]
-    private void ToggleMembersSection() => this.IsMembersSectionExpanded = !this.IsMembersSectionExpanded;
-
-    [RelayCommand]
-    private void ToggleBoardSection() => this.IsBoardSectionExpanded = !this.IsBoardSectionExpanded;
-
-    [RelayCommand]
-    private void TogglePhotosVideosSection() => this.IsPhotosVideosSectionExpanded = !this.IsPhotosVideosSectionExpanded;
-
-    [RelayCommand]
-    private void ToggleFilesSection() => this.IsFilesSectionExpanded = !this.IsFilesSectionExpanded;
-
-    [RelayCommand]
-    private void ToggleLinksSection() => this.IsLinksSectionExpanded = !this.IsLinksSectionExpanded;
-
-    [RelayCommand]
-    private void TogglePrivacySection() => this.IsPrivacySectionExpanded = !this.IsPrivacySectionExpanded;
-
-    [RelayCommand]
-    private void OpenSearchInChat()
-    {
-        this.IsDetailsPaneOpen = true;
-        if (this.IsCompactLayout)
-        {
-            this.IsMobileDetailsOpen = true;
-        }
-
-        this.ActiveDetailsSubPane = DetailsSubPane.SearchInChat;
-    }
-
-    [RelayCommand]
-    private void OpenMembersPane()
-    {
-        this.IsDetailsPaneOpen = true;
-        if (this.IsCompactLayout)
-        {
-            this.IsMobileDetailsOpen = true;
-        }
-
-        this.ActiveDetailsSubPane = DetailsSubPane.Members;
-    }
-
-    [RelayCommand]
-    private void OpenManageGroupPane()
-    {
-        if (!this.CanManageActiveRoom)
-        {
-            return;
-        }
-
-        this.IsDetailsPaneOpen = true;
-        this.ActiveDetailsSubPane = DetailsSubPane.ManageGroup;
-    }
-
-    [RelayCommand]
-    private void OpenBoardPane()
-    {
-        this.IsDetailsPaneOpen = true;
-        this.ActiveDetailsSubPane = DetailsSubPane.Board;
-    }
-
-    [RelayCommand]
-    private void OpenPhotosVideosPane()
-    {
-        this.IsDetailsPaneOpen = true;
-        this.ActiveDetailsSubPane = DetailsSubPane.PhotosVideos;
-    }
-
-    [RelayCommand]
-    private void OpenFilesPane()
-    {
-        this.IsDetailsPaneOpen = true;
-        this.ActiveDetailsSubPane = DetailsSubPane.Files;
-    }
-
-    [RelayCommand]
-    private void OpenLinksPane()
-    {
-        this.IsDetailsPaneOpen = true;
-        this.ActiveDetailsSubPane = DetailsSubPane.Links;
-    }
-
-    [RelayCommand]
-    private void OpenMutualGroupsPane()
-    {
-        this.IsDetailsPaneOpen = true;
-        this.ActiveDetailsSubPane = DetailsSubPane.MutualGroups;
     }
 
     [RelayCommand]
@@ -270,7 +84,7 @@ public sealed partial class WorkspaceViewModel
         IReadOnlyList<ConversationMemberItem> members,
         CancellationToken ct)
     {
-        this.ActiveDetailsSubPane = DetailsSubPane.Overview;
+        this.DetailsDrawer.SubPane = DetailsSubPane.Overview;
         this.IsGroupOrChannel = room.Kind is ConversationKind.PublicChannel or ConversationKind.PrivateChannel;
         this.RoomActions.IsPinned = room.IsPinned;
         this.IsActiveRoomMuted = room.IsMuted;

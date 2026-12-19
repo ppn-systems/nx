@@ -230,7 +230,7 @@ public sealed class MobileZaloLayoutTests
                         Assert.NotNull(detailsHost);
                         Assert.True(detailsHost.IsVisible);
 
-                        workspace.DetailsBackCommand.Execute(null);
+                        workspace.DetailsDrawer.BackCommand.Execute(null);
                         Dispatcher.UIThread.RunJobs();
                         Assert.False(workspace.IsMobileDetailsOpen);
 
