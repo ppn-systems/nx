@@ -9,6 +9,7 @@ using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
+using Nx.UI.Core.Services;
 using Nx.UI.ViewModels.Abstractions;
 
 namespace Nx.UI.ViewModels.Workspace;
@@ -18,6 +19,7 @@ public sealed partial class RoomActionsViewModel : ObservableObject
 {
     private readonly IWorkspaceSession _session;
     private readonly LocalizationService _loc;
+    private readonly TimeProvider _time;
     private readonly IActiveRoomContext _room;
     private readonly Func<bool> _canManage;
     private readonly Action<ConversationRoomItem> _applyRoom;
@@ -29,6 +31,7 @@ public sealed partial class RoomActionsViewModel : ObservableObject
     public RoomActionsViewModel(
         IWorkspaceSession session,
         LocalizationService localization,
+        TimeProvider time,
         IActiveRoomContext room,
         Func<bool> canManage,
         Action<ConversationRoomItem> applyRoom,
@@ -38,6 +41,7 @@ public sealed partial class RoomActionsViewModel : ObservableObject
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(localization);
+        ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(room);
         ArgumentNullException.ThrowIfNull(canManage);
         ArgumentNullException.ThrowIfNull(applyRoom);
@@ -46,6 +50,7 @@ public sealed partial class RoomActionsViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(removeFromList);
         _session = session;
         _loc = localization;
+        _time = time;
         _room = room;
         _canManage = canManage;
         _applyRoom = applyRoom;
@@ -113,7 +118,7 @@ public sealed partial class RoomActionsViewModel : ObservableObject
         }
 
         bool nextPinned = !room.IsPinned;
-        long mutedUntilMs = MuteTimestampCodec.ToWireUnixMs(room.MutedUntilUtc);
+        long mutedUntilMs = RoomMuteState.ToWireUnixMs(room, _time.GetUtcNow());
         OpStatus status = await _session
             .SetRoomPreferenceAsync(room.RoomId, nextPinned, mutedUntilMs, room.IsHidden)
             .ConfigureAwait(true);
@@ -136,7 +141,7 @@ public sealed partial class RoomActionsViewModel : ObservableObject
         }
 
         bool nextHidden = !room.IsHidden;
-        long mutedUntilMs = MuteTimestampCodec.ToWireUnixMs(room.MutedUntilUtc);
+        long mutedUntilMs = RoomMuteState.ToWireUnixMs(room, _time.GetUtcNow());
         OpStatus status = await _session
             .SetRoomPreferenceAsync(room.RoomId, room.IsPinned, mutedUntilMs, nextHidden)
             .ConfigureAwait(true);

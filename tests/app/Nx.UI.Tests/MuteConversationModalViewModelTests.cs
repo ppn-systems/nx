@@ -210,4 +210,16 @@ public sealed class MuteConversationModalViewModelTests
         Assert.False(h.Vm.IsOpen);
         Assert.Empty(h.Applied);
     }
+
+    [Fact]
+    public async Task OpenOrUnmute_ExpiredMute_OpensPicker()
+    {
+        Harness h = new() { Room = NewRoom(isMuted: true) with { MutedUntilUtc = s_now.AddMinutes(-1) } };
+
+        await h.Vm.OpenOrUnmuteCommand.ExecuteAsync(null);
+
+        Assert.True(h.Vm.IsOpen);
+        Assert.Empty(h.Applied);
+        _ = await h.Session.DidNotReceive().SetRoomPreferenceAsync(Arg.Any<Guid>(), Arg.Any<bool>(), 0L, Arg.Any<bool>(), Arg.Any<CancellationToken>());
+    }
 }

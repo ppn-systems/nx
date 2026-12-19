@@ -49,8 +49,7 @@ public sealed partial class WorkspaceViewModel
     private void ApplyRoomMuteChanged(ConversationRoomItem updated)
     {
         _cache.UpdateRoom(updated);
-        this.IsActiveRoomMuted = updated.IsMuted;
-        this.RefreshConversationList();
+        this.OnRoomMuteStateChanged();
     }
 
     private void ApplyRoomProfileSaved(ConversationRoomItem updated, byte[]? avatarBytes)

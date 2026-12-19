@@ -40,6 +40,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     private readonly ILocalWorkspaceStore _store;
     private readonly IDisposable _timelineSub;
     private readonly IDisposable _listSub;
+    private readonly RoomListPushService _roomList;
     private readonly IDisposable _labelsSub;
     private readonly IDisposable _contactsSub;
     private readonly IDisposable _channelMessagesSub;
@@ -90,7 +91,8 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _messageActions = new MessageActionSessionService(socket);
 
         _timelineSub = _socket.SubscribeRoomTimeline(this.OnTimelinePush);
-        _listSub = _socket.SubscribeRoomListChanges(this.OnListPush);
+        _roomList = new RoomListPushService(socket, _loc, _time, (id, seq, mentions) => this.RoomReadStateUpdated?.Invoke(id, seq, mentions));
+        _listSub = _socket.SubscribeRoomListChanges(_roomList.OnPush);
         _labelsSub = _socket.SubscribeConversationLabelsChanged(this.OnLabelsPush);
         _contactsSub = _socket.SubscribeContactsChanged(_contacts.OnPush);
         _channelMessagesSub = _socket.SubscribeChannelMessages(this.OnChannelMessagePush);
@@ -110,10 +112,8 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
                 PushRegistrationHost.TokenSource,
                 new PushDeviceSocketClient(liveSocket),
                 PushRegistrationHost.DeviceIds,
-                account.ScopeKey,
-                PushRegistrationHost.AppId,
-                _loc.ActiveCulture.Name,
-                _time);
+                account.ScopeKey, PushRegistrationHost.AppId,
+                _loc.ActiveCulture.Name, _time);
             _push.Start();
         }
 
@@ -144,6 +144,13 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
 
     /// <inheritdoc />
     public event Action<IReadOnlyList<ConversationLabelItem>>? LabelsChanged;
+
+    /// <inheritdoc />
+    public event Action<IReadOnlyList<ConversationRoomItem>>? RoomPreferencesChanged
+    {
+        add => _roomList.PreferencesChanged += value;
+        remove => _roomList.PreferencesChanged -= value;
+    }
 
     /// <inheritdoc />
     public event Action? RateLimited
@@ -504,6 +511,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _disposed = true;
         _timelineSub.Dispose();
         _listSub.Dispose();
+        _roomList.Dispose();
         _labelsSub.Dispose();
         _contactsSub.Dispose();
         _channelMessagesSub.Dispose();
@@ -547,13 +555,5 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
             _loc);
         _ = this.PersistPushAsync(stored);
         this.MessageReceived?.Invoke(stored.Message);
-    }
-
-    private void OnListPush(ChatRoomListPush push)
-    {
-        if (push.ChangeKind == RoomListChangeKind.ReadStateUpdated)
-        {
-            this.RoomReadStateUpdated?.Invoke(push.RoomId, push.LastReadSeq, push.MentionCount);
-        }
     }
 }

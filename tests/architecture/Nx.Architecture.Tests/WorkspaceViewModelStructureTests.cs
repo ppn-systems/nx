@@ -30,7 +30,7 @@ public sealed partial class WorkspaceViewModelStructureTests
         ["WorkspaceViewModel.Details.cs"] = 297,
         ["WorkspaceViewModel.Modals.cs"] = 116,
         ["WorkspaceViewModel.Omnichannel.cs"] = 293,
-        ["WorkspaceViewModel.RoomModals.cs"] = 296,
+        ["WorkspaceViewModel.RoomModals.cs"] = 295,
         ["WorkspaceViewModel.Sidebar.cs"] = 277,
         ["WorkspaceViewModel.Timeline.cs"] = 349,
         ["WorkspaceViewModel.cs"] = 1201,
@@ -64,6 +64,7 @@ public sealed partial class WorkspaceViewModelStructureTests
         "DetailsDrawerViewModel.cs",
         "RoomPhotoViewerAdapter.cs",
         "ComposerAttachmentPolicy.cs",
+        "RoomMuteCoordinator.cs",
     ];
 
     private static readonly string[] s_forbiddenInCollaborators =
