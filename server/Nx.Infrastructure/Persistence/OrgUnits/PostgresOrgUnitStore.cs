@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Npgsql;
 using NpgsqlTypes;
 using Nx.Abstractions.Persistence.OrgUnits;
+using Nx.Contracts.Chat;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
@@ -114,6 +115,8 @@ public sealed class PostgresOrgUnitStore : IOrgUnitStore
                     _ = roomCmd.Parameters.AddWithValue(OrgUnitRules.ManagedSourceFor(kind));
                     _ = roomCmd.Parameters.AddWithValue(actorId.Value);
                     _ = roomCmd.Parameters.AddWithValue(nowUtc);
+                    _ = roomCmd.Parameters.AddWithValue((short)RoomKind.PrivateChannel);
+                    _ = roomCmd.Parameters.AddWithValue((short)RoomPostPolicy.AllMembers);
                     _ = await roomCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
                 }
 

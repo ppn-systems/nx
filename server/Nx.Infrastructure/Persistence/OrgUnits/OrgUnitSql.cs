@@ -41,7 +41,7 @@ internal static class OrgUnitSql
 
     internal const string InsertManagedRoom = """
         INSERT INTO room (organization_id, id, kind, name, last_seq, meta_ver, member_count, post_policy, managed_source, legal_hold, created_by, created_at)
-        VALUES ($1, $2, 3, $3, 0, 1, 0, 0, $4, false, $5, $6);
+        VALUES ($1, $2, $7, $3, 0, 1, 0, $8, $4, false, $5, $6);
         """;
 
     internal const string InsertUnit = """
