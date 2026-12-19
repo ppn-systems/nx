@@ -129,59 +129,6 @@ public sealed class OmnichannelPersistenceStructureTests
     }
 
     [Fact]
-    public void OmnichannelPersistenceFiles_StaySmall()
-    {
-        string serverRoot = Path.Combine(RepositoryLayout.Root, "server");
-        List<string> violations = [];
-        int portFiles = 0;
-        int storeFiles = 0;
-
-        foreach (string file in Directory.EnumerateFiles(Path.Combine(serverRoot, "Nx.Abstractions", "Persistence", "Omnichannel"), "*.cs", SearchOption.AllDirectories))
-        {
-            string relative = Path.GetRelativePath(serverRoot, file).Replace('\\', '/');
-            if (IsBuildOutput(relative))
-            {
-                continue;
-            }
-
-            portFiles++;
-            int lines = File.ReadLines(file).Count();
-            if (lines > 200)
-            {
-                violations.Add($"{relative} has {lines} lines (max 200).");
-            }
-        }
-
-        foreach (string file in Directory.EnumerateFiles(Path.Combine(serverRoot, "Nx.Infrastructure", "Persistence", "Omnichannel"), "*.cs", SearchOption.AllDirectories))
-        {
-            string relative = Path.GetRelativePath(serverRoot, file).Replace('\\', '/');
-            if (IsBuildOutput(relative))
-            {
-                continue;
-            }
-
-            storeFiles++;
-            int lines = File.ReadLines(file).Count();
-            if (lines > 900)
-            {
-                violations.Add($"{relative} has {lines} lines (max 900).");
-            }
-
-            string name = Path.GetFileName(file);
-            if (name.StartsWith("Postgres", StringComparison.Ordinal) && name.EndsWith("Store.cs", StringComparison.Ordinal) && lines > 500)
-            {
-                violations.Add($"{relative} has {lines} lines (max 500 for a store).");
-            }
-        }
-
-        Assert.True(portFiles >= 13, $"Expected at least 13 port files, scanned {portFiles}.");
-        Assert.True(storeFiles >= 16, $"Expected at least 16 store files, scanned {storeFiles}.");
-        Assert.True(
-            violations.Count == 0,
-            $"Omnichannel persistence files must stay small:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
-    }
-
-    [Fact]
     public void RemovedOmnichannelCompositeStore_IsNotReferenced()
     {
         string self = nameof(OmnichannelPersistenceStructureTests) + ".cs";

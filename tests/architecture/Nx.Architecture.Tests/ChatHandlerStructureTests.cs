@@ -16,56 +16,37 @@ namespace Nx.Architecture.Tests;
 /// </summary>
 public sealed class ChatHandlerStructureTests
 {
-    // Measured after prompt 198 (lines counted as '\n'); lower these when you extract more, never raise them.
-    // Measured sum 1,860 = the 1,682 pre-split lines plus 178 lines of per-class usings, summary, attribute and constructor boilerplate.
-    private static readonly Dictionary<string, int> s_fileLines = new(StringComparer.Ordinal)
-    {
-        ["ChatContactHandlers.cs"] = 259,
-        ["ChatHandlers.cs"] = 290,
-        ["ChatLabelHandlers.cs"] = 175,
-        ["ChatManagementHandlers.cs"] = 525,
-        ["ChatMessageActionHandlers.cs"] = 73,
-        ["ChatOverseeHandlers.cs"] = 175,
-        ["ChatPresenceHandlers.cs"] = 110,
-        ["ChatReactionHandlers.cs"] = 73,
-        ["ChatRoomHandlers.cs"] = 180,
-    };
+    private static readonly string[] s_handlerFiles =
+    [
+        "ChatContactHandlers.cs",
+        "ChatHandlers.cs",
+        "ChatLabelHandlers.cs",
+        "ChatManagementHandlers.cs",
+        "ChatMessageActionHandlers.cs",
+        "ChatOverseeHandlers.cs",
+        "ChatPresenceHandlers.cs",
+        "ChatReactionHandlers.cs",
+        "ChatRoomHandlers.cs",
+    ];
 
     private static string HandlersFolder
         => Path.Combine(RepositoryLayout.Root, "server", "Nx.Handlers", "Chat");
 
     [Fact]
-    public void ChatHandlers_EachFileStaysWithinMeasuredBudget()
+    public void ChatHandlers_RequiredFilesExist()
     {
         List<string> violations = [];
         string[] onDisk = [.. Directory.GetFiles(HandlersFolder, "*.cs")
             .Select(Path.GetFileName).OfType<string>().Order(StringComparer.Ordinal)];
 
-        foreach (string name in s_fileLines.Keys.Except(onDisk, StringComparer.Ordinal))
+        foreach (string name in s_handlerFiles.Except(onDisk, StringComparer.Ordinal))
         {
-            violations.Add($"{name}: pinned file is missing.");
+            violations.Add($"{name}: required chat handler file is missing.");
         }
 
-        int total = 0;
-        foreach (string name in onDisk)
+        foreach (string name in onDisk.Except(s_handlerFiles, StringComparer.Ordinal))
         {
-            if (!s_fileLines.TryGetValue(name, out int cap))
-            {
-                violations.Add($"{name}: not a pinned chat handler file.");
-                continue;
-            }
-
-            int lines = File.ReadAllText(Path.Combine(HandlersFolder, name)).Count(static c => c == '\n');
-            total += lines;
-            if (lines > cap)
-            {
-                violations.Add($"{name}: {lines} lines exceeds the pinned {cap}.");
-            }
-        }
-
-        if (total > s_fileLines.Values.Sum())
-        {
-            violations.Add($"Total {total} exceeds the pinned sum {s_fileLines.Values.Sum()}.");
+            violations.Add($"{name}: not a listed chat handler file.");
         }
 
         Assert.True(violations.Count == 0, string.Join(Environment.NewLine, violations));
@@ -83,7 +64,7 @@ public sealed class ChatHandlerStructureTests
                 && t.CustomAttributes.Any(static a => a.AttributeType.Name == "PacketHandlerAttribute")),
         ];
 
-        Assert.Equal(s_fileLines.Count, handlerTypes.Length);
+        Assert.Equal(s_handlerFiles.Length, handlerTypes.Length);
 
         List<string> violations = [];
         foreach (Type type in handlerTypes)

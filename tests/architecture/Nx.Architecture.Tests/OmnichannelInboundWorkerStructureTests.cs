@@ -30,9 +30,6 @@ public sealed class OmnichannelInboundWorkerStructureTests
         string file = Path.Combine(OmnichannelFolder, "OmnichannelInboundWorker.cs");
         Assert.True(File.Exists(file), "OmnichannelInboundWorker.cs must exist.");
 
-        int lines = File.ReadLines(file).Count();
-        Assert.True(lines <= 200, $"OmnichannelInboundWorker.cs has {lines} lines (max 200).");
-
         string text = File.ReadAllText(file);
         string[] forbidden =
         [
@@ -79,9 +76,6 @@ public sealed class OmnichannelInboundWorkerStructureTests
     {
         string file = Path.Combine(OmnichannelFolder, "InboundEventProcessor.cs");
         Assert.True(File.Exists(file), "InboundEventProcessor.cs must exist.");
-
-        int lines = File.ReadLines(file).Count();
-        Assert.True(lines <= 197, $"InboundEventProcessor.cs has {lines} lines (max 197).");
 
         string text = File.ReadAllText(file);
         string[] forbidden = ["PeriodicTimer", "IPostgresNotificationListener", "ClaimInboundEventsAsync", "SemaphoreSlim"];
@@ -130,9 +124,6 @@ public sealed class OmnichannelInboundWorkerStructureTests
         string file = Path.Combine(RepositoryLayout.Root, "server", "Nx.Application", "Omnichannel", "Inbound", "InboundMessageFanOut.cs");
         Assert.True(File.Exists(file), "InboundMessageFanOut.cs must exist in Nx.Application.");
 
-        int lines = File.ReadLines(file).Count();
-        Assert.True(lines <= 150, $"InboundMessageFanOut.cs has {lines} lines (max 150).");
-
         string text = File.ReadAllText(file);
         foreach (string word in new[] { "Nalix", "Npgsql", "ZaloInboundTranslator", "PostgresNotification", "System.Security.Cryptography", "TimeProvider" })
         {
@@ -175,9 +166,6 @@ public sealed class OmnichannelInboundWorkerStructureTests
     {
         string file = Path.Combine(OmnichannelFolder, "InboundRetryPolicy.cs");
         Assert.True(File.Exists(file), "InboundRetryPolicy.cs must exist.");
-
-        int lines = File.ReadLines(file).Count();
-        Assert.True(lines <= 90, $"InboundRetryPolicy.cs has {lines} lines (max 90).");
 
         string text = File.ReadAllText(file);
         foreach (string word in new[] { "Npgsql", "ILogger", "DateTime.", "System.Security.Cryptography" })

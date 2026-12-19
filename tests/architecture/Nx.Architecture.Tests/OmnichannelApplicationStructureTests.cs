@@ -13,7 +13,7 @@ namespace Nx.Architecture.Tests;
 
 /// <summary>
 /// Enforces the split omnichannel application layer: a thin <c>OmnichannelService</c> facade over five injected
-/// collaborators, segregated collaborator interfaces, small files, and no <c>Omni</c> prefix on server type names.
+/// collaborators, segregated collaborator interfaces, and no <c>Omni</c> prefix on server type names.
 /// </summary>
 public sealed partial class OmnichannelApplicationStructureTests
 {
@@ -64,8 +64,6 @@ public sealed partial class OmnichannelApplicationStructureTests
         Assert.False(File.Exists(Path.Combine(folder, "OmnichannelService.MessageActions.cs")), "OmnichannelService.MessageActions.cs must not exist.");
 
         string text = File.ReadAllText(facade);
-        int lines = File.ReadLines(facade).Count();
-        Assert.True(lines <= 150, $"OmnichannelService.cs has {lines} lines (max 150).");
         Assert.False(NewServiceExpression().IsMatch(text), "OmnichannelService must not construct services; they are injected.");
         foreach (string word in new[] { "TimeProvider", "ILogger", "Persistence" })
         {
@@ -116,8 +114,6 @@ public sealed partial class OmnichannelApplicationStructureTests
         Assert.True(File.Exists(facade), "Routing/RoutingService.cs must exist.");
 
         string text = File.ReadAllText(facade);
-        int lines = File.ReadLines(facade).Count();
-        Assert.True(lines <= 150, $"RoutingService.cs has {lines} lines (max 150).");
         Assert.False(NewServiceOrEngineExpression().IsMatch(text), "RoutingService must not construct collaborators; they are injected.");
         foreach (string word in new[] { "TimeProvider", "ILogger", "Persistence" })
         {
@@ -147,34 +143,16 @@ public sealed partial class OmnichannelApplicationStructureTests
     }
 
     [Fact]
-    public void OmnichannelApplicationFiles_StaySmall()
+    public void OmnichannelApplicationServiceFiles_Exist()
     {
         string root = Path.Combine(RepositoryLayout.Root, "server", "Nx.Application", "Omnichannel");
-        HashSet<string> collaborators = [.. s_serviceFiles];
-        List<string> violations = [];
-        int scanned = 0;
+        List<string> violations = [.. s_serviceFiles
+            .Where(file => !File.Exists(Path.Combine(root, file)))
+            .Select(file => $"{ApplicationOmnichannelFolder}/{file} is missing.")];
 
-        foreach (string file in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
-        {
-            string relative = Path.GetRelativePath(root, file).Replace('\\', '/');
-            if (relative.StartsWith("bin/", StringComparison.Ordinal) || relative.StartsWith("obj/", StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            scanned++;
-            int lines = File.ReadLines(file).Count();
-            int limit = collaborators.Contains(relative) ? 450 : 800;
-            if (lines > limit)
-            {
-                violations.Add($"{ApplicationOmnichannelFolder}/{relative} has {lines} lines (max {limit}).");
-            }
-        }
-
-        Assert.True(scanned >= 15, $"Expected to scan at least 15 files, scanned {scanned}.");
         Assert.True(
             violations.Count == 0,
-            $"Omnichannel application files must stay small:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
+            $"Omnichannel application service files must exist:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
     }
 
     [Fact]

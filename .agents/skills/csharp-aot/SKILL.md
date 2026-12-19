@@ -44,7 +44,7 @@ Nx follows the Nalix house style because one owner maintains both. `.editorconfi
 | Null tests | `is null` / `is not null` | Overload-proof |
 | Strings | `StringComparison.Ordinal*` for identifiers; `CultureInfo.InvariantCulture` for parse/format; `string.Empty` | CA1305/CA1307/CA1310 |
 | Docs | English XML docs on every public member | CS1591 |
-| File size | Split into partials (`X.cs`, `X.Types.cs`, …) only past ~800 lines | Same as Nalix |
+| File size | Keep one cohesive type per file; split by responsibility into collaborators, not by line count. Never add a line-count limit or pin | Design is enforced structurally (dependency direction, forbidden references, no new partials) |
 | Folders | No `Common`, `Helpers`, `Utils`, `Misc` folders | They collect cross-layer junk |
 
 **Strongly typed ids:** `OrganizationId`, `MemberId`, `DeviceSessionId`, `InviteId`, `ChannelId`, `MessageId`, `ContactId` are `readonly record struct` wrappers (use full `Organization*` names, never abbreviate to `Organization*`).
