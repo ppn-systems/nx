@@ -179,7 +179,7 @@
   <data name="Toast_RoleDeleted" xml:space="preserve"><value>Đã xóa vai trò.</value></data>
   <data name="Nav_Channels" xml:space="preserve"><value>Kênh</value></data>
   <data name="Nav_Channels_Badge" xml:space="preserve"><value>Tài khoản cần đăng nhập lại</value></data>
-  <data name="Layout_ReloginNotice" xml:space="preserve"><value>{0} tài khoản Zalo đã bị đăng xuất và không nhận được tin nhắn.</value></data>
+  <data name="Layout_ReloginNotice" xml:space="preserve"><value>{0} tài khoản kênh cần đăng nhập lại và không nhận được tin nhắn.</value></data>
   <data name="Layout_ReloginNotice_Action" xml:space="preserve"><value>Đăng nhập lại</value></data>
   <data name="Channels_Title" xml:space="preserve"><value>Tài khoản kênh</value></data>
   <data name="Channels_AddZalo" xml:space="preserve"><value>Thêm tài khoản Zalo</value></data>
@@ -211,7 +211,7 @@
   <data name="Channels_ReloginUnavailable" xml:space="preserve"><value>Máy chủ này chưa hỗ trợ đăng nhập lại tài khoản đã có.</value></data>
   <data name="Channels_Disconnect_Confirm" xml:space="preserve"><value>Ngắt kết nối tài khoản “{0}”? Các hội thoại của tài khoản này sẽ ngừng được nhận cho đến khi đăng nhập lại.</value></data>
   <data name="Channels_Empty" xml:space="preserve"><value>Chưa có tài khoản kênh nào</value></data>
-  <data name="Channels_Empty_Hint" xml:space="preserve"><value>Thêm tài khoản Zalo để bắt đầu nhận tin nhắn của khách hàng.</value></data>
+  <data name="Channels_Empty_Hint" xml:space="preserve"><value>Thêm tài khoản Zalo hoặc Trang Facebook (Messenger) để bắt đầu nhận tin nhắn của khách hàng.</value></data>
   <data name="Channels_Login_TitleAdd" xml:space="preserve"><value>Thêm tài khoản Zalo</value></data>
   <data name="Channels_Login_TitleRelogin" xml:space="preserve"><value>Đăng nhập lại “{0}”</value></data>
   <data name="Channels_Login_Warning_1" xml:space="preserve"><value>Bạn đang đăng nhập Zalo cá nhân bằng mã QR. Zalo không cung cấp giao diện chính thức cho việc này.</value></data>
@@ -304,4 +304,33 @@
   <data name="Audit_Sentence_17" xml:space="preserve"><value>đã chỉ định {0} làm người quản lý một tài khoản kênh</value></data>
   <data name="Audit_Sentence_18" xml:space="preserve"><value>đã gỡ {0} khỏi vai trò quản lý một tài khoản kênh</value></data>
   <data name="Channels_Manager_Assigned" xml:space="preserve"><value>Đã chỉ định người quản lý</value></data>
+  <data name="Channels_AddFacebook" xml:space="preserve"><value>Thêm Trang Facebook</value></data>
+  <data name="Channels_Fb_TitleAdd" xml:space="preserve"><value>Thêm Trang Facebook</value></data>
+  <data name="Channels_Fb_TitleUpdate" xml:space="preserve"><value>Cập nhật token “{0}”</value></data>
+  <data name="Channels_Fb_Help" xml:space="preserve"><value>Dán token truy cập Trang dài hạn lấy từ công cụ token của Meta. Token được lưu mã hóa trên máy chủ và không bao giờ hiển thị lại.</value></data>
+  <data name="Channels_Fb_PageId" xml:space="preserve"><value>ID Trang</value></data>
+  <data name="Channels_Fb_PageId_Help" xml:space="preserve"><value>Chỉ gồm chữ số, ví dụ 123456789012345.</value></data>
+  <data name="Channels_Fb_Name" xml:space="preserve"><value>Tên hiển thị</value></data>
+  <data name="Channels_Fb_Name_Help" xml:space="preserve"><value>Tên dùng trong Nx. Để trống khi cập nhật token để giữ tên hiện tại.</value></data>
+  <data name="Channels_Fb_Token" xml:space="preserve"><value>Token truy cập Trang</value></data>
+  <data name="Channels_Fb_Token_Help" xml:space="preserve"><value>Nx chỉ kiểm tra định dạng; Facebook sẽ từ chối token sai khi gửi tin đầu tiên.</value></data>
+  <data name="Channels_Fb_Submit" xml:space="preserve"><value>Lưu</value></data>
+  <data name="Channels_Fb_Sending" xml:space="preserve"><value>Đang gửi…</value></data>
+  <data name="Channels_Fb_Connected" xml:space="preserve"><value>Đã kết nối Trang Facebook.</value></data>
+  <data name="Channels_Fb_Updated" xml:space="preserve"><value>Đã cập nhật token Trang.</value></data>
+  <data name="Channels_Fb_UpdateToken" xml:space="preserve"><value>Cập nhật token</value></data>
+  <data name="Channels_Fb_TokenRejectedHint" xml:space="preserve"><value>Dán token Trang mới để nhận lại tin nhắn.</value></data>
+  <data name="Channels_Fb_RetypeHint" xml:space="preserve"><value>Vì lý do bảo mật, hãy dán lại token rồi thử lại.</value></data>
+  <data name="Channels_Fb_Disconnect_Note" xml:space="preserve"><value>Token đã lưu sẽ bị xóa; muốn kết nối lại cần token mới.</value></data>
+  <data name="Channels_Fb_Err_PageId" xml:space="preserve"><value>ID Trang phải gồm 1–32 chữ số.</value></data>
+  <data name="Channels_Fb_Err_Name" xml:space="preserve"><value>Tên hiển thị phải dài 1–100 ký tự và không chứa ký tự điều khiển.</value></data>
+  <data name="Channels_Fb_Err_Token" xml:space="preserve"><value>Token chỉ gồm chữ, số và các ký tự . _ ~ - (tối đa 512 ký tự).</value></data>
+  <data name="Channels_Fb_Err_Invalid" xml:space="preserve"><value>Token hoặc ID Trang không hợp lệ. Kiểm tra lại định dạng.</value></data>
+  <data name="Channels_Fb_Err_Conflict" xml:space="preserve"><value>Trang này đã được kết nối ở nơi khác.</value></data>
+  <data name="Channels_Fb_Err_NotConfigured" xml:space="preserve"><value>Máy chủ chưa được cấu hình khóa mã hóa token nên chưa thể kết nối Trang. Liên hệ quản trị hệ thống.</value></data>
+  <data name="Channels_Fb_Err_NoPermission" xml:space="preserve"><value>Bạn không có quyền quản lý tài khoản kênh.</value></data>
+  <data name="Channels_Fb_Err_NotFound" xml:space="preserve"><value>Không tìm thấy tài khoản kênh này.</value></data>
+  <data name="Channels_Reason_auth_expired" xml:space="preserve"><value>Facebook từ chối token. Dán token Trang mới.</value></data>
+  <data name="Channels_Reason_page_token_missing" xml:space="preserve"><value>Chưa có token Trang. Dán token Trang mới.</value></data>
+  <data name="Channels_Reason_page_token_unreadable" xml:space="preserve"><value>Không đọc được token Trang đã lưu. Dán token Trang mới.</value></data>
 </root>
