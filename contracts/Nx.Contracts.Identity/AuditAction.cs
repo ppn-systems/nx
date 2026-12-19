@@ -97,4 +97,31 @@ public enum AuditAction : byte
 
     /// <summary>An administrator changed the assigned members of an organization unit.</summary>
     OrgUnitMembersChanged = 34,
+
+    /// <summary>An administrator requested a member data export.</summary>
+    DataSubjectExportRequested = 35,
+
+    /// <summary>A member data export zip was generated.</summary>
+    DataSubjectExportGenerated = 36,
+
+    /// <summary>An administrator obtained a download URL for a member data export.</summary>
+    DataSubjectExportDownloaded = 37,
+
+    /// <summary>A member's personal data was irreversibly erased (messages stay anonymised).</summary>
+    MemberErased = 38,
+
+    /// <summary>A customer contact's personal data was irreversibly erased.</summary>
+    ContactErased = 39,
+
+    /// <summary>An erasure request was blocked by an organization legal hold.</summary>
+    DataSubjectRequestBlocked = 40,
+
+    /// <summary>An administrator requested the erasure of a member's or customer contact's personal data.</summary>
+    DataSubjectErasureRequested = 41,
+
+    /// <summary>An administrator turned typing indicators and read receipts on for the organization.</summary>
+    ChatReceiptsEnabled = 42,
+
+    /// <summary>An administrator turned typing indicators and read receipts off for the organization.</summary>
+    ChatReceiptsDisabled = 43,
 }

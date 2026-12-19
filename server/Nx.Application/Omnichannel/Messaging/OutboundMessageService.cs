@@ -97,12 +97,12 @@ public sealed class OutboundMessageService : IOutboundMessageService
             return Failed(OpStatus.Invalid);
         }
 
-        // Only an image the organization already holds (an agent upload or re-hosted provider media) may be sent; an
+        // Only an image or PDF the organization already holds (an agent upload or re-hosted provider media) may be sent; an
         // object of another organization is invisible to the tenant-scoped lookup and therefore invalid.
         ChannelAttachment? attachment = null;
         if (hasAttachment)
         {
-            attachment = await this.ResolveOutboundImageAsync(context, command.AttachmentObjectId, ct).ConfigureAwait(false);
+            attachment = await this.ResolveOutboundAttachmentAsync(context, command.AttachmentObjectId, ct).ConfigureAwait(false);
             if (attachment is null)
             {
                 return Failed(OpStatus.Invalid);
@@ -156,6 +156,16 @@ public sealed class OutboundMessageService : IOutboundMessageService
         if (account.State != ChannelAccountState.Active)
         {
             return Failed(OpStatus.Unavailable);
+        }
+
+        // The channel decides which attachment kinds, sizes and captions it can deliver; refuse before the claim side effect.
+        if (attachment is not null)
+        {
+            ChannelAttachmentRule? rule = ChannelAttachmentCapabilities.Find(account.Kind, attachment.ContentType);
+            if (rule is null || attachment.SizeBytes > rule.MaxBytes || (body.Length > 0 && !rule.AllowsCaption))
+            {
+                return Failed(OpStatus.Invalid);
+            }
         }
 
         if (needsClaim)
@@ -221,11 +231,12 @@ public sealed class OutboundMessageService : IOutboundMessageService
         return await this.FinishAppendAsync(context, conversationId, appended, ct).ConfigureAwait(false);
     }
 
-    private async Task<ChannelAttachment?> ResolveOutboundImageAsync(RequestContext context, Guid objectId, CancellationToken ct)
+    private async Task<ChannelAttachment?> ResolveOutboundAttachmentAsync(RequestContext context, Guid objectId, CancellationToken ct)
     {
         StorageObjectRecord? stored = await _media.GetMediaObjectAsync(context.OrganizationId, objectId, ct).ConfigureAwait(false);
         bool usable = stored is { Status: StorageObjectStatus.Committed }
-            && stored.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase)
+            && (stored.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(stored.ContentType, "application/pdf", StringComparison.OrdinalIgnoreCase))
             && (stored.Purpose == StorageObjectPurpose.OmniMedia
                 || (stored.Purpose == StorageObjectPurpose.ChatAttachment && stored.RoomId is null && stored.UploaderId == context.MemberId));
         // An omni-media object is sendable only by a caller who may read it (a visible conversation references it); denial stays

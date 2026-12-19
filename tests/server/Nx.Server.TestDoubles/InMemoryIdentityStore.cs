@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Nalix.Codec.Security.Primitives;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Identity;
+using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
@@ -557,6 +558,34 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
         {
             _organizations[organization.Id] = organization;
             return Task.CompletedTask;
+        }
+    }
+
+    public Task<OpStatus> SetChatReceiptsEnabledAsync(
+        OrganizationId organizationId,
+        MemberId actorId,
+        bool enabled,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            if (!_organizations.TryGetValue(organizationId, out OrganizationRecord? organization))
+            {
+                return Task.FromResult(OpStatus.NotFound);
+            }
+
+            if (organization.ChatReceiptsEnabled != enabled)
+            {
+                _organizations[organizationId] = organization with { ChatReceiptsEnabled = enabled };
+                _audits.Add(AuditLogEntry.Create(
+                    organizationId,
+                    actorId,
+                    enabled ? AuditAction.ChatReceiptsEnabled : AuditAction.ChatReceiptsDisabled,
+                    nowUtc));
+            }
+
+            return Task.FromResult(OpStatus.Ok);
         }
     }
 

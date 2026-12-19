@@ -1,0 +1,81 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+
+namespace Nx.Abstractions.Persistence.DataSubjects;
+
+/// <summary>Profile columns exported for a member (never the password hash).</summary>
+public sealed record DataSubjectExportProfile(
+    Guid MemberId,
+    string DisplayName,
+    string? Email,
+    string PhoneNumber,
+    string Bio,
+    short Gender,
+    short BirthDay,
+    short BirthMonth,
+    short BirthYear,
+    short Status,
+    IReadOnlyList<string> RoleSlugs,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? LastSeenAt,
+    Guid? AvatarObjectId,
+    Guid? CoverObjectId,
+    DateTimeOffset? ErasedAt);
+
+/// <summary>One room membership row of the exported member.</summary>
+public sealed record DataSubjectExportMembership(
+    Guid RoomId,
+    short RoomKind,
+    short Role,
+    DateTimeOffset JoinedAt,
+    long LastReadSeq,
+    long ClearedBeforeSeq);
+
+/// <summary>One authored message (including recalled and expired rows).</summary>
+public sealed record DataSubjectExportMessage(
+    Guid MessageId,
+    Guid RoomId,
+    long RoomSeq,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? EditedAt,
+    DateTimeOffset? RecalledAt,
+    short Kind,
+    Guid? ReplyToMessageId,
+    string? Body,
+    Guid? AttachmentObjectId);
+
+/// <summary>Metadata of one stored object uploaded by the member or attached to a message they authored (never file bytes).</summary>
+public sealed record DataSubjectExportAttachment(
+    Guid ObjectId,
+    short Purpose,
+    string FileName,
+    string ContentType,
+    long SizeBytes,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? CommittedAt);
+
+/// <summary>One audit row where the member is actor or target.</summary>
+public sealed record DataSubjectExportAuditEvent(
+    Guid Id,
+    short Action,
+    DateTimeOffset CreatedAt,
+    short TargetKind,
+    Guid? TargetId,
+    Guid? ActorMemberId,
+    Guid? TargetMemberId,
+    string? DetailJson);
+
+/// <summary>One privacy-notice acknowledgement.</summary>
+public sealed record DataSubjectExportAck(int NoticeVersion, DateTimeOffset AcknowledgedAt);
+
+/// <summary>One device session (no token hashes).</summary>
+public sealed record DataSubjectExportSession(
+    Guid Id,
+    string DeviceName,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset LastSeenAt,
+    DateTimeOffset? RevokedAt,
+    short? RevokeReason);

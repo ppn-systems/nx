@@ -17,6 +17,7 @@ using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.Push;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Identity;
+using Nx.Contracts.Common;
 using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
@@ -632,6 +633,14 @@ public sealed class SessionResumeCharacterizationTests
                 ? snapshot with { Member = null, Permissions = new MemberPermissionInputs { Assignments = [], Catalog = [] } }
                 : snapshot;
         }
+
+        public Task<OpStatus> SetChatReceiptsEnabledAsync(
+            OrganizationId organizationId,
+            MemberId actorId,
+            bool enabled,
+            DateTimeOffset nowUtc,
+            CancellationToken ct = default)
+            => inner.SetChatReceiptsEnabledAsync(organizationId, actorId, enabled, nowUtc, ct);
 
         public Task<OrganizationRecord?> GetOrganizationBySlugAsync(string slug, CancellationToken ct = default)
         {

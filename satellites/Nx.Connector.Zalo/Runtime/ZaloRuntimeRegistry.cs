@@ -185,7 +185,20 @@ internal sealed class ZaloRuntimeRegistry : IZaloSessionProvider, IZaloRuntimeCo
         }
         finally
         {
+            this.ReleaseGateIfAlive();
+        }
+    }
+
+    // The detached completion/lease-lost tasks can outlive Dispose, which disposes the gate; releasing it then is a no-op.
+    private void ReleaseGateIfAlive()
+    {
+        try
+        {
             _ = _gate.Release();
+        }
+        catch (ObjectDisposedException)
+        {
+            // The registry was disposed while this detached task was running.
         }
     }
 
@@ -210,7 +223,15 @@ internal sealed class ZaloRuntimeRegistry : IZaloSessionProvider, IZaloRuntimeCo
         // A supervisor sweep restarts the accounts once the lease connection is back (that sweep is the backoff).
         _ = Task.Run(async () =>
         {
-            await _gate.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                await _gate.WaitAsync().ConfigureAwait(false);
+            }
+            catch (ObjectDisposedException)
+            {
+                return;
+            }
+
             try
             {
                 foreach (Entry entry in _entries.Values.ToArray())
@@ -222,7 +243,7 @@ internal sealed class ZaloRuntimeRegistry : IZaloSessionProvider, IZaloRuntimeCo
             }
             finally
             {
-                _ = _gate.Release();
+                this.ReleaseGateIfAlive();
             }
         });
     }

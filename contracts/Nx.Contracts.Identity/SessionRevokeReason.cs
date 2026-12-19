@@ -25,4 +25,7 @@ public enum SessionRevokeReason : byte
 
     /// <summary>Privileged role downgrade requires re-authentication.</summary>
     RoleChanged = 6,
+
+    /// <summary>The member's personal data was erased.</summary>
+    MemberErased = 7,
 }

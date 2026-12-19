@@ -9,6 +9,7 @@ using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
+using Nx.UI.Core.Services;
 using Nx.UI.ViewModels.Abstractions;
 
 namespace Nx.UI.ViewModels.Workspace;
@@ -67,7 +68,7 @@ public sealed partial class MuteConversationModalViewModel : ObservableObject
             return;
         }
 
-        if (room.IsMuted)
+        if (RoomMuteState.IsActive(room, _time.GetUtcNow()))
         {
             OpStatus status = await _session
                 .SetRoomPreferenceAsync(room.RoomId, room.IsPinned, 0L, room.IsHidden)

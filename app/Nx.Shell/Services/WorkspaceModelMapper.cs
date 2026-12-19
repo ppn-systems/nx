@@ -47,7 +47,7 @@ internal static class WorkspaceModelMapper
             SenderId = s.SenderId,
             SenderName = isMine
                 ? currentDisplayName
-                : loc.Format("FallbackColleagueNameFormat", s.SenderId.ToString("N")[..4]),
+                : (s.SenderErased ? loc.Get("ErasedMemberName") : loc.Format("FallbackColleagueNameFormat", s.SenderId.ToString("N")[..4])),
             SenderColorIndex = AvatarPalette.FromId(s.SenderId),
             IsMine = isMine,
             IsSystem = s.Kind == MessageKind.System,
@@ -155,7 +155,7 @@ internal static class WorkspaceModelMapper
             AvatarObjectId = s.AvatarObjectId,
             AvatarColorIndex = AvatarPalette.FromId(s.RoomId),
             IsPinned = s.IsPinned,
-            IsMuted = s.MutedUntilUnixMs != 0,
+            IsMuted = MuteTimestampCodec.FromWireUnixMs(s.MutedUntilUnixMs) is { } mutedUntil && mutedUntil > nowUtc,
             MutedUntilUtc = MuteTimestampCodec.FromWireUnixMs(s.MutedUntilUnixMs),
             NotifyLevel = s.NotifyLevel,
             IsHidden = s.IsHidden,

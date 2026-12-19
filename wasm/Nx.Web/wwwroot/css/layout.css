@@ -21,6 +21,7 @@
 .nav nav a.active { background: var(--nav-active-bg); color: var(--nav-active-fg); }
 .nav nav a[href="members"] { --nav-icon: url(../img/nav-members.svg); }
 .nav nav a[href="roles"] { --nav-icon: url(../img/nav-roles.svg); }
+.nav nav a[href="settings"] { --nav-icon: url(../img/nav-settings.svg); }
 .nav nav a[href="audit"] { --nav-icon: url(../img/nav-audit.svg); }
 .nav nav a[href="channels"] { --nav-icon: url(../img/nav-channels.svg); }
 .nav nav a[href="sessions"] { --nav-icon: url(../img/nav-sessions.svg); }

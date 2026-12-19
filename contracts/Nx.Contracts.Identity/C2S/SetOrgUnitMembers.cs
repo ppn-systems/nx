@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
@@ -12,8 +13,11 @@ namespace Nx.Contracts.Identity.C2S;
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class SetOrgUnitMembers : PacketBase<SetOrgUnitMembers>, IPacketStaticOpcode
+public sealed partial class SetOrgUnitMembers : PacketBase<SetOrgUnitMembers>, IPacketStaticOpcode, IPacketValidatable
 {
+    /// <summary>Wire-level cap; must equal <c>OrgUnitRules.MaxAssignedMembers</c>.</summary>
+    public const int MaxMemberIds = 5000;
+
     /// <inheritdoc />
     public static ushort StaticOpCode => IdentityOpCode.SetOrgUnitMembers;
 
@@ -24,4 +28,17 @@ public sealed partial class SetOrgUnitMembers : PacketBase<SetOrgUnitMembers>, I
     /// <summary>Complete desired member identifiers (at most 5000).</summary>
     [SerializeOrder(1)]
     public Guid[] MemberIds { get; set; } = [];
+
+    /// <inheritdoc />
+    public bool Validate([NotNullWhen(false)] out string? failureReason)
+    {
+        if (this.MemberIds is null || this.MemberIds.Length > MaxMemberIds)
+        {
+            failureReason = "MemberIds exceeds the per-unit assignment cap.";
+            return false;
+        }
+
+        failureReason = null;
+        return true;
+    }
 }

@@ -422,6 +422,12 @@ async function signIn(page, base, { remember = true } = {}) {
     check(`remember-me is ticked by default (${remember ? 'keep' : 'untick'})`, await box.isChecked());
     if (!remember) { await box.uncheck(); }
     await page.click('#login-submit');
+    // The privacy-notice gate (first sign-in of a member) must be acknowledged before any page loads.
+    const gate = await page.waitForSelector('#pn-accept, td.member-name', { timeout: 60000 }).catch(() => null);
+    if (gate && (await page.locator('#pn-accept').count())) {
+        await page.check('#pn-accept');
+        await page.click('#pn-continue');
+    }
 }
 
 async function main() {
@@ -657,6 +663,23 @@ async function main() {
             await page.waitForSelector('#members-table');
             await page.click('tr:has(td.member-name:text-is("Smoke Member")) .act-devices');
             await page.waitForSelector('#sessions-table');
+        }
+
+        // ---- Organization settings (prompt 175): flip the chat privacy switch, reload, flip it back.
+        {
+            await page.click('nav a[href="settings"]');
+            await page.waitForSelector('#settings-chat-receipts');
+            const before = await page.locator('#settings-chat-receipts').isChecked();
+            await page.locator('#settings-chat-receipts').setChecked(!before);
+            await page.waitForSelector('.toast--success', { timeout: 15000 });
+            check('toggling the chat privacy switch shows the success toast', true);
+            await page.reload();
+            await page.waitForSelector('#settings-chat-receipts', { timeout: 60000 });
+            check('the chat privacy switch keeps its new value after reload', (await page.locator('#settings-chat-receipts').isChecked()) === !before);
+            await page.locator('#settings-chat-receipts').setChecked(before);
+            await page.waitForFunction((v) => document.getElementById('settings-chat-receipts').checked === v, before);
+            await page.click('nav a[href="members"]');
+            await page.waitForSelector('#members-table');
         }
 
         // ---- (a) restore on a new page without the sign-in form.

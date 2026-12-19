@@ -32,15 +32,33 @@ launch. Re-check for implementing circulars/amendments.
 
 ## 3. Data subject rights (tooling Nx must ship)
 
-- Access/export: per-account export (profile, messages authored, files, sessions, audit about them)
-  in machine-readable form; org admin initiates on behalf of the subject.
+- Access/export (shipped, prompt 165): an org admin holding `compliance.export` creates an export request for one
+  member; a worker builds `member-export-<requestId>.zip` (JSON: manifest, profile without password hash, memberships,
+  every authored message including recalled rows in files of at most 5,000, attachment metadata only, audit events about
+  the member, privacy acknowledgements, device sessions without token hashes) and stores it as a `DataExport` object.
+  The admin downloads it through a short-lived presigned URL (audited before the URL is returned) and hands it to the
+  subject. The object is deleted after `NX_DSR_EXPORT_TTL_DAYS` (default 7) and the request becomes `Expired`.
+  Export is never blocked by a legal hold. Counsel to confirm the export contents.
 - Rectify: profile edits; message edit already exists.
-- Erase/restrict: account erasure = delete/anonymize profile, external identity bindings, sessions,
-  push tokens, contact PII; messages authored → TBD policy (anonymize author vs delete content;
-  org-configurable). Erasure log replayed after any backup restore.
+- Erase/restrict (shipped, prompt 165): an admin holding the explicit-only `compliance.erase` (Owner, Administrator)
+  erases one member after typing the member's e-mail as confirmation (checked again on the server). Erasure is irreversible
+  and resumable: the member profile PII, password hash, e-mail (freeing the address), avatar and cover objects, role
+  assignments, organization unit assignments, friendships, friend requests, invitations, labels, notification outbox, message
+  reactions, push tokens and device names are removed (room membership rows stay so history and sequence accounting are
+  intact; a later unit sync drops the member from managed rooms and unit assignment of an erased member is refused), every session is revoked and live connections are dropped. **Authored messages are anonymised, not deleted**
+  (owner decision 2026-12-19): message rows, bodies and chat attachments stay byte-identical; clients show "Deleted user"
+  (vi-VN "Người dùng đã xoá") driven by the single `member.erased_at` flag. The `member` row stays because messages
+  reference it. Erasure is blocked while the organization is under legal hold (`organization.legal_hold`); a room-level
+  hold does not block. Customer-contact erasure (kind 3) scrubs the contact and its channel identities and blanks the
+  inbound (customer-authored) omnichannel messages; agent replies and internal notes are untouched.
+  **Residual data (counsel to confirm):** literal "@Name" mentions and any personal data typed into other people's
+  messages are not scrubbed; audit rows keep ids only.
+  **TBD (runbook, not built):** a backup restore can resurrect erased PII, so the restore runbook must re-run erasure for
+  every `MemberErased` / `ContactErased` audit row dated after the backup.
 - Withdraw consent: disables dependent processing (e.g. omnichannel contact marked do-not-process).
-- Response deadlines: verify statutory days under Law 91 / Decree 356; build an admin request queue
-  with due dates and status.
+- Response deadlines: verify statutory days under Law 91 / Decree 356. The admin request queue (`data_subject_request`)
+  ships with `due_at` = request time + `NX_DSR_DUE_DAYS` (default 15, bounded 1 to 90; **default needs counsel
+  confirmation**) and an overdue badge in the admin portal.
 
 ## 4. Retention
 

@@ -52,6 +52,50 @@ internal sealed class MessengerGraphClient : IMessengerGraphClient
         {
             Content = new StringContent(json, Encoding.UTF8, "application/json"),
         };
+        return await this.PostAsync(request, pageAccessToken, ct).ConfigureAwait(false);
+    }
+
+    public async Task<GraphSendResult> SendAttachmentAsync(
+        string pageId,
+        string pageAccessToken,
+        string psid,
+        bool isImage,
+        byte[] bytes,
+        string fileName,
+        string contentType,
+        Guid jobId,
+        CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(pageAccessToken);
+        ArgumentNullException.ThrowIfNull(bytes);
+        if (!IsDigits(pageId))
+        {
+            throw new ArgumentException("The page id must be digits only.", nameof(pageId));
+        }
+
+        GraphAttachmentMessage message = new()
+        {
+            Attachment = new GraphAttachment { Type = isImage ? "image" : "file" },
+            Metadata = "nx:" + jobId.ToString("D"),
+        };
+        using StringContent recipient = new(JsonSerializer.Serialize(new GraphRecipient { Id = psid }, MessengerGraphJsonContext.Default.GraphRecipient), Encoding.UTF8);
+        using StringContent messagingType = new("RESPONSE", Encoding.UTF8);
+        using StringContent messagePart = new(JsonSerializer.Serialize(message, MessengerGraphJsonContext.Default.GraphAttachmentMessage), Encoding.UTF8);
+        using ByteArrayContent file = new(bytes);
+        file.Headers.ContentType = MediaTypeHeaderValue.Parse(contentType);
+        using MultipartFormDataContent form = [];
+        form.Add(recipient, "recipient");
+        form.Add(messagingType, "messaging_type");
+        form.Add(messagePart, "message");
+        form.Add(file, "filedata", fileName);
+
+        using HttpRequestMessage request = new(HttpMethod.Post, _version + "/" + pageId + "/messages") { Content = form };
+        return await this.PostAsync(request, pageAccessToken, ct).ConfigureAwait(false);
+    }
+
+    // One response path for text and attachment calls so the two cannot drift.
+    private async Task<GraphSendResult> PostAsync(HttpRequestMessage request, string pageAccessToken, CancellationToken ct)
+    {
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", pageAccessToken);
 
         using HttpResponseMessage response = await _http.SendAsync(request, HttpCompletionOption.ResponseContentRead, ct).ConfigureAwait(false);

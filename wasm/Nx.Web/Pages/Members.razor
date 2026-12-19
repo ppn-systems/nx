@@ -57,7 +57,7 @@
             @foreach (MemberRow member in _screen.Visible)
             {
                 <tr>
-                    <td class="member-name">@member.DisplayName</td>
+                    <td class="member-name">@(member.IsErased ? L["ErasedMemberName"].Value : member.DisplayName)</td>
                     <td>@member.Email</td>
                     @if (_screen.IsAdminList)
                     {
@@ -84,6 +84,14 @@
                         @if (_screen.CanLock(member))
                         {
                             <button type="button" class="btn btn--secondary btn--sm act-lock" @onclick="() => _screen.OpenLock(member)">@(member.Status == MemberStatus.Disabled ? L["Members_Unlock"] : L["Members_Lock"])</button>
+                        }
+                        @if (_screen.CanExport(member))
+                        {
+                            <button type="button" class="btn btn--secondary btn--sm act-export" @onclick="() => _screen.OpenExport(member)">@L["Dsr_Action_Export"]</button>
+                        }
+                        @if (_screen.CanErase(member))
+                        {
+                            <button type="button" class="btn btn--secondary btn--sm act-erase" @onclick="() => _screen.OpenErase(member)">@L["Dsr_Action_Erase"]</button>
                         }
                         @if (_screen.CanSeeDevices)
                         {
@@ -125,15 +133,15 @@
             <div class="dialog__body">
                 <div class="field">
                     <label class="field__label" for="pv-name">@L["Provision_Name"]</label>
-                    <input id="pv-name" type="text" @bind="_screen.Draft.DisplayName" @bind:event="oninput" />
+                    <input id="pv-name" type="text" maxlength="@ProvisionDraft.MaxDisplayNameLength" @bind="_screen.Draft.DisplayName" @bind:event="oninput" />
                 </div>
                 <div class="field">
                     <label class="field__label" for="pv-email">@L["Provision_Email"]</label>
-                    <input id="pv-email" type="email" @bind="_screen.Draft.Email" @bind:event="oninput" />
+                    <input id="pv-email" type="email" maxlength="@ProvisionDraft.MaxEmailLength" @bind="_screen.Draft.Email" @bind:event="oninput" />
                 </div>
                 <div class="field">
                     <label class="field__label" for="pv-password">@L["Provision_Password"]</label>
-                    <input id="pv-password" type="password" autocomplete="new-password" @bind="_screen.Draft.InitialPassword" @bind:event="oninput" />
+                    <input id="pv-password" type="password" maxlength="@ProvisionDraft.MaxPasswordLength" autocomplete="new-password" @bind="_screen.Draft.InitialPassword" @bind:event="oninput" />
                 </div>
                 <label class="check"><input type="checkbox" @bind="_screen.Draft.MustChangePassword" /><span>@L["Provision_MustChange"]</span></label>
                 @if (_screen.Roles.Count > 0)
@@ -143,7 +151,7 @@
                         @foreach (var role in _screen.Roles)
                         {
                             <label class="check">
-                                <input type="checkbox" checked="@_screen.Draft.RoleSlugs.Contains(role.Slug)" @onchange="e => Toggle(_screen.Draft.RoleSlugs, role.Slug, e)" />
+                                <input type="checkbox" disabled="@(!_screen.Draft.RoleSlugs.Contains(role.Slug) && !_screen.Draft.CanAddRole)" checked="@_screen.Draft.RoleSlugs.Contains(role.Slug)" @onchange="e => Toggle(_screen.Draft.RoleSlugs, role.Slug, e)" />
                                 <span>@role.DisplayName</span>
                             </label>
                         }
@@ -173,7 +181,7 @@
                     @foreach (var role in _screen.Roles)
                     {
                         <label class="check">
-                            <input type="checkbox" checked="@_screen.SelectedRoles.Contains(role.Slug)" @onchange="e => Toggle(_screen.SelectedRoles, role.Slug, e)" />
+                            <input type="checkbox" disabled="@(!_screen.SelectedRoles.Contains(role.Slug) && _screen.SelectedRoles.Count >= ProvisionDraft.MaxRoleGrants)" checked="@_screen.SelectedRoles.Contains(role.Slug)" @onchange="e => Toggle(_screen.SelectedRoles, role.Slug, e)" />
                             <span>@role.DisplayName</span>
                         </label>
                     }
@@ -220,11 +228,11 @@
             <div class="dialog__body">
                 <div class="field">
                     <label class="field__label" for="ed-name">@L["Provision_Name"]</label>
-                    <input id="ed-name" type="text" @bind="_screen.EditDraft.DisplayName" @bind:event="oninput" />
+                    <input id="ed-name" type="text" maxlength="@MemberEditDraft.MaxDisplayNameLength" @bind="_screen.EditDraft.DisplayName" @bind:event="oninput" />
                 </div>
                 <div class="field">
                     <label class="field__label" for="ed-email">@L["Provision_Email"]</label>
-                    <input id="ed-email" type="email" @bind="_screen.EditDraft.Email" @bind:event="oninput" />
+                    <input id="ed-email" type="email" maxlength="@MemberEditDraft.MaxEmailLength" @bind="_screen.EditDraft.Email" @bind:event="oninput" />
                 </div>
                 @if (_screen.EditErrorKey is not null)
                 {
@@ -248,11 +256,11 @@
                 <p class="muted">@L["MemberAdmin_ResetBody"]</p>
                 <div class="field">
                     <label class="field__label" for="rs-password">@L["MemberAdmin_NewPassword"]</label>
-                    <input id="rs-password" type="password" autocomplete="new-password" @bind="_screen.ResetPassword" @bind:event="oninput" />
+                    <input id="rs-password" type="password" maxlength="@ProvisionDraft.MaxPasswordLength" autocomplete="new-password" @bind="_screen.ResetPassword" @bind:event="oninput" />
                 </div>
                 <div class="field">
                     <label class="field__label" for="rs-repeat">@L["MemberAdmin_RepeatPassword"]</label>
-                    <input id="rs-repeat" type="password" autocomplete="new-password" @bind="_screen.ResetPasswordRepeat" @bind:event="oninput" />
+                    <input id="rs-repeat" type="password" maxlength="@ProvisionDraft.MaxPasswordLength" autocomplete="new-password" @bind="_screen.ResetPasswordRepeat" @bind:event="oninput" />
                 </div>
                 @if (_screen.ResetErrorKey is not null)
                 {
@@ -266,6 +274,9 @@
         </form>
     </div>
 }
+
+<ExportMemberDialog Screen="_screen" OnSubmit="SubmitExportAsync" />
+<EraseMemberDialog Screen="_screen" OnSubmit="SubmitEraseAsync" />
 
 @code {
     private MembersScreen _screen = default!;
@@ -295,6 +306,29 @@
     private async Task ConfirmLockAsync()
     {
         await _screen.ConfirmLockAsync();
+        StateHasChanged();
+    }
+
+    private async Task SubmitExportAsync()
+    {
+        bool queued = await _screen.ConfirmExportAsync();
+        if (queued)
+        {
+            Toasts.Show(ToastKind.Success, "Dsr_Toast_ExportQueued");
+        }
+
+        StateHasChanged();
+    }
+
+    private async Task SubmitEraseAsync()
+    {
+        bool queued = await _screen.ConfirmEraseAsync();
+        if (queued)
+        {
+            Toasts.Show(ToastKind.Success, "Dsr_Toast_EraseQueued");
+            await _screen.LoadAsync();
+        }
+
         StateHasChanged();
     }
 

@@ -48,14 +48,10 @@ public sealed partial class SocketSession
         Guid conversationId,
         Guid clientMessageId,
         string body,
+        Guid? attachmentObjectId = null,
         CancellationToken ct = default)
         => this.RequestPooledAsync<SendChannelMessage, PostMessageReply, SendChannelMessageOutcome>(
-            req =>
-            {
-                req.ConversationId = conversationId;
-                req.ClientMessageId = clientMessageId;
-                req.Body = body ?? string.Empty;
-            },
+            req => PopulateSendChannelMessage(req, conversationId, clientMessageId, body, attachmentObjectId),
             static reply => new SendChannelMessageOutcome(reply.Status, reply.MessageId, reply.Seq, reply.CreatedAtUnixMs),
             ct);
 
@@ -113,6 +109,14 @@ public sealed partial class SocketSession
     /// <inheritdoc />
     public Task<OpStatus> ReactMessageAsync(Guid conversationId, Guid messageId, Reaction reaction, CancellationToken ct = default)
         => this.SendMutationAsync<ReactMessage>(req => PopulateReactMessage(req, conversationId, messageId, reaction), ct);
+
+    internal static void PopulateSendChannelMessage(SendChannelMessage req, Guid conversationId, Guid clientMessageId, string? body, Guid? attachmentObjectId)
+    {
+        req.ConversationId = conversationId;
+        req.ClientMessageId = clientMessageId;
+        req.Body = body ?? string.Empty;
+        req.AttachmentObjectId = attachmentObjectId ?? Guid.Empty;
+    }
 
     internal static void PopulateReactMessage(ReactMessage req, Guid conversationId, Guid messageId, Reaction reaction)
     {

@@ -17,7 +17,7 @@ public sealed partial class WorkspaceViewModel
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task SendMessageAsync(CancellationToken ct)
     {
-        if (!this.CanSendMessage)
+        if (!this.CanSendMessage || !Composer.ComposerLimits.BodyFits(this.ComposerText, this.IsOmnichannelRoom, this.IsInternalNoteMode))
         {
             return;
         }
@@ -37,7 +37,7 @@ public sealed partial class WorkspaceViewModel
 
         if (_prefs.EnableEmojiShortcuts)
         {
-            normalizedBody = EmojiShortcutExpander.Expand(normalizedBody);
+            normalizedBody = Composer.ComposerLimits.PreferIfFits(EmojiShortcutExpander.Expand(normalizedBody), normalizedBody, this.IsOmnichannelRoom, this.IsInternalNoteMode);
         }
 
         Guid clientMsgId = Guid.CreateVersion7();
@@ -473,21 +473,21 @@ public sealed partial class WorkspaceViewModel
             && !string.IsNullOrWhiteSpace(this.ComposerText);
 
         this.IsShowingTypingIndicator = shouldBeTyping;
-        if (_lastSentTypingState == shouldBeTyping && _lastTypingRoomId == this.ActiveRoomId)
+        if (!shouldBeTyping && _lastSentTypingState == shouldBeTyping && _lastTypingRoomId == this.ActiveRoomId)
         {
             return;
         }
 
         if (_lastSentTypingState && _lastTypingRoomId != Guid.Empty && _lastTypingRoomId != this.ActiveRoomId)
         {
-            _ = _session.SendTypingAsync(_lastTypingRoomId, false);
+            this.Presence.SendTyping(_lastTypingRoomId, false);
         }
 
         if (this.ActiveRoomId != Guid.Empty && (shouldBeTyping || _lastSentTypingState))
         {
             _lastSentTypingState = shouldBeTyping;
             _lastTypingRoomId = this.ActiveRoomId;
-            _ = _session.SendTypingAsync(this.ActiveRoomId, shouldBeTyping);
+            this.Presence.SendTyping(this.ActiveRoomId, shouldBeTyping);
         }
         else
         {

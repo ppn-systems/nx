@@ -40,7 +40,8 @@ public sealed partial class SocketWorkspaceSessionStructureTests
         ["OverseeSessionService.cs"] = 134,
         ["ContactSessionService.cs"] = 107,
         ["ProfileSessionService.cs"] = 105,
-        ["RoomManagementSessionService.cs"] = 293,
+        ["RoomManagementSessionService.cs"] = 217,
+        ["AttachmentSessionService.cs"] = 182,
         ["MessageSearchSessionService.cs"] = 98,
         ["SocketCallGuard.cs"] = 38,
         ["Abstractions/IWorkspaceSessionState.cs"] = 22,
@@ -55,6 +56,7 @@ public sealed partial class SocketWorkspaceSessionStructureTests
         ["MessageActionSessionService.cs"] = 29,
         ["ChatReactionSessionService.cs"] = 124,
         ["ReactionSessionService.cs"] = 34,
+        ["RoomListPushService.cs"] = 161,
     };
 
     private static readonly string[] s_forbiddenInCollaborators =

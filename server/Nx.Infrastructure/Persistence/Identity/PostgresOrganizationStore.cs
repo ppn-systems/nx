@@ -6,6 +6,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.Identity;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 
@@ -85,6 +87,7 @@ public sealed class PostgresOrganizationStore : IOrganizationStore
             _ = cmd.Parameters.AddWithValue(organization.PermissionEpoch);
             _ = cmd.Parameters.AddWithValue((object?)organization.HomeWebSocketUrl ?? DBNull.Value);
             _ = cmd.Parameters.AddWithValue(organization.CreatedAt);
+            _ = cmd.Parameters.AddWithValue(organization.ChatReceiptsEnabled);
             _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
         }
     }
@@ -95,4 +98,44 @@ public sealed class PostgresOrganizationStore : IOrganizationStore
         DeviceSessionId sessionId,
         CancellationToken ct = default)
         => SessionResumeSnapshotQuery.ReadAsync(_dataSource, organizationId, sessionId, ct);
+
+    /// <inheritdoc />
+    public async Task<OpStatus> SetChatReceiptsEnabledAsync(
+        OrganizationId organizationId,
+        MemberId actorId,
+        bool enabled,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default)
+    {
+        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            bool changed;
+            using (NpgsqlCommand update = new(IdentitySql.SetOrganizationChatReceipts, db.Connection, db.Transaction))
+            {
+                _ = update.Parameters.AddWithValue(organizationId.Value);
+                _ = update.Parameters.AddWithValue(enabled);
+                changed = await update.ExecuteScalarAsync(ct).ConfigureAwait(false) is not null;
+            }
+
+            if (changed)
+            {
+                await AuditLogWriter.InsertAuditLogAsync(
+                    db,
+                    organizationId,
+                    AuditLogEntry.Create(
+                        organizationId,
+                        actorId,
+                        enabled ? AuditAction.ChatReceiptsEnabled : AuditAction.ChatReceiptsDisabled,
+                        nowUtc),
+                    ct).ConfigureAwait(false);
+                await db.CommitAsync(ct).ConfigureAwait(false);
+                return OpStatus.Ok;
+            }
+
+            using NpgsqlCommand exists = new(IdentitySql.OrganizationExists, db.Connection, db.Transaction);
+            _ = exists.Parameters.AddWithValue(organizationId.Value);
+            return await exists.ExecuteScalarAsync(ct).ConfigureAwait(false) is not null ? OpStatus.Ok : OpStatus.NotFound;
+        }
+    }
 }

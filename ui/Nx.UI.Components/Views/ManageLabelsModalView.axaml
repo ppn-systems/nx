@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:lim="clr-namespace:Nx.UI.ViewModels.Composer;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              x:Class="Nx.UI.Components.Views.ManageLabelsModalView"
              x:DataType="vm:ConversationLabelManagerViewModel">
@@ -189,7 +190,7 @@
                                     Padding="10,4">
                                 <Grid ColumnDefinitions="*,8,Auto">
                                     <TextBox Grid.Column="0"
-                                             Text="{Binding DraftName, Mode=TwoWay}"
+                                             Text="{Binding DraftName, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.LabelName}"
                                              PlaceholderText="{Binding L.LabelNamePlaceholder}"
                                              Background="Transparent"
                                              BorderThickness="0"

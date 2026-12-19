@@ -39,6 +39,7 @@ public static class FileBadgeClassifier
             "MP4" or "MOV" or "MKV" or "WEBM" or "AVI" => (4, "VID"),
             "ZIP" or "RAR" or "7Z" or "TAR" or "GZ" => (5, "ZIP"),
             "PPT" or "PPTX" => (5, "PPT"),
+            "MP3" or "M4A" or "AAC" or "OGG" or "WAV" => (4, "AUD"),
             _ => (6, ext.Length > 4 ? ext[..4] : ext),
         };
     }

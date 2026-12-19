@@ -32,6 +32,11 @@ public sealed record NavItem(string Href, string LabelKey)
             items.Add(new NavItem("units", "Nav_Units"));
         }
 
+        if (can(AdminPermissions.SettingsManage))
+        {
+            items.Add(new NavItem("settings", "Nav_Settings"));
+        }
+
         if (can(AdminPermissions.ChannelAccountManage))
         {
             items.Add(new NavItem("channels", "Nav_Channels"));
@@ -40,6 +45,11 @@ public sealed record NavItem(string Href, string LabelKey)
         if (can(AdminPermissions.AuditRead))
         {
             items.Add(new NavItem("audit", "Nav_Audit"));
+        }
+
+        if (can(AdminPermissions.ExportMember) || can(AdminPermissions.EraseMember))
+        {
+            items.Add(new NavItem("data-requests", "Nav_DataRequests"));
         }
 
         items.Add(new NavItem("sessions", "Nav_MySessions"));

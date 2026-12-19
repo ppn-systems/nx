@@ -40,6 +40,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     private readonly ILocalWorkspaceStore _store;
     private readonly IDisposable _timelineSub;
     private readonly IDisposable _listSub;
+    private readonly RoomListPushService _roomList;
     private readonly IDisposable _labelsSub;
     private readonly IDisposable _contactsSub;
     private readonly IDisposable _channelMessagesSub;
@@ -80,8 +81,8 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _quickReplies = new QuickReplySessionService(socket, this);
         _contacts = new ContactSessionService(socket);
         _profile = new ProfileSessionService(socket, _objectTransfer, this);
-        _roomManagement = new RoomManagementSessionService(socket, _objectTransfer, _loc, _time, this);
         _channelRoomStore = new ChannelRoomStore(_store);
+        _roomManagement = new RoomManagementSessionService(socket, _objectTransfer, _loc, _time, this, _channelRoomStore, _store);
         _tags = new TagSessionService(socket, this, _channelRoomStore);
         _channelContacts = new ChannelContactSessionService(socket, this, _channelRoomStore);
         _reactions = new ReactionSessionService(new ChannelReactionSessionService(socket, _channelRoomStore, _store, CachedMessageLimit), new ChatReactionSessionService(socket, _store, CachedMessageLimit), _channelRoomStore);
@@ -90,7 +91,8 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _messageActions = new MessageActionSessionService(socket);
 
         _timelineSub = _socket.SubscribeRoomTimeline(this.OnTimelinePush);
-        _listSub = _socket.SubscribeRoomListChanges(this.OnListPush);
+        _roomList = new RoomListPushService(socket, _loc, _time, (id, seq, mentions) => this.RoomReadStateUpdated?.Invoke(id, seq, mentions));
+        _listSub = _socket.SubscribeRoomListChanges(_roomList.OnPush);
         _labelsSub = _socket.SubscribeConversationLabelsChanged(this.OnLabelsPush);
         _contactsSub = _socket.SubscribeContactsChanged(_contacts.OnPush);
         _channelMessagesSub = _socket.SubscribeChannelMessages(this.OnChannelMessagePush);
@@ -100,6 +102,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _channelQuickRepliesSub = _socket.SubscribeQuickRepliesChanged(_quickReplies.OnChangedHint);
         _channelContactSub = _socket.SubscribeChannelContactChanged(_channelContacts.OnPush);
         _permissionsSub = _socket.SubscribeMemberPermissionsChanged(this.OnMemberPermissionsPush);
+        this.Presence = new RoomPresenceBridge(socket, account.MemberId);
         _channelPermissions = OmnichannelPermissionSet.Create(account.EffectivePermissions);
 
         // Push registration starts only now, after authentication; it never blocks and never throws into the UI.
@@ -109,10 +112,8 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
                 PushRegistrationHost.TokenSource,
                 new PushDeviceSocketClient(liveSocket),
                 PushRegistrationHost.DeviceIds,
-                account.ScopeKey,
-                PushRegistrationHost.AppId,
-                _loc.ActiveCulture.Name,
-                _time);
+                account.ScopeKey, PushRegistrationHost.AppId,
+                _loc.ActiveCulture.Name, _time);
             _push.Start();
         }
 
@@ -121,6 +122,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
 
     /// <inheritdoc />
     public ServerAccountDescriptor Account { get; private set; }
+
+    /// <inheritdoc />
+    public IRoomPresenceSource Presence { get; }
 
     ServerAccountDescriptor IWorkspaceSessionState.Account
     {
@@ -140,6 +144,13 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
 
     /// <inheritdoc />
     public event Action<IReadOnlyList<ConversationLabelItem>>? LabelsChanged;
+
+    /// <inheritdoc />
+    public event Action<IReadOnlyList<ConversationRoomItem>>? RoomPreferencesChanged
+    {
+        add => _roomList.PreferencesChanged += value;
+        remove => _roomList.PreferencesChanged -= value;
+    }
 
     /// <inheritdoc />
     public event Action? RateLimited
@@ -374,12 +385,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
 
     /// <inheritdoc />
     public Task SendTypingAsync(Guid roomId, bool isTyping, CancellationToken ct = default)
-    {
-        _ = roomId;
-        _ = isTyping;
-        _ = ct;
-        return Task.CompletedTask;
-    }
+        => this.Presence.SendTypingAsync(roomId, isTyping, ct);
 
     /// <inheritdoc />
     public async Task<ConversationRoomItem> CreateChannelAsync(
@@ -505,6 +511,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _disposed = true;
         _timelineSub.Dispose();
         _listSub.Dispose();
+        _roomList.Dispose();
         _labelsSub.Dispose();
         _contactsSub.Dispose();
         _channelMessagesSub.Dispose();
@@ -514,6 +521,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _channelQuickRepliesSub.Dispose();
         _channelContactSub.Dispose();
         _permissionsSub.Dispose();
+        this.Presence.Dispose();
         _objectTransfer.Dispose();
         if (_push is not null)
         {
@@ -547,13 +555,5 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
             _loc);
         _ = this.PersistPushAsync(stored);
         this.MessageReceived?.Invoke(stored.Message);
-    }
-
-    private void OnListPush(ChatRoomListPush push)
-    {
-        if (push.ChangeKind == RoomListChangeKind.ReadStateUpdated)
-        {
-            this.RoomReadStateUpdated?.Invoke(push.RoomId, push.LastReadSeq, push.MentionCount);
-        }
     }
 }

@@ -498,6 +498,9 @@
   <data name="FallbackColleagueNameFormat" xml:space="preserve">
     <value>Teammate {0}</value>
   </data>
+  <data name="ErasedMemberName" xml:space="preserve">
+    <value>Deleted user</value>
+  </data>
   <data name="QuoteOriginalAuthorFallback" xml:space="preserve">
     <value>Original message</value>
   </data>
@@ -641,9 +644,6 @@
   </data>
   <data name="SettingsShowOnlineLabel" xml:space="preserve">
     <value>Show online status</value>
-  </data>
-  <data name="SettingsReadReceiptsLabel" xml:space="preserve">
-    <value>Send read receipts</value>
   </data>
   <data name="SettingsTypingIndicatorLabel" xml:space="preserve">
     <value>Show typing indicator</value>
@@ -1127,6 +1127,15 @@
   </data>
   <data name="ComposerAttachFileTooltip" xml:space="preserve">
     <value>Attach file</value>
+  </data>
+  <data name="ComposerAttachmentNoteNotAllowed" xml:space="preserve">
+    <value>Internal notes cannot carry files. Switch to replying to the customer to send a file.</value>
+  </data>
+  <data name="ComposerAttachmentKindNotAccepted" xml:space="preserve">
+    <value>This channel does not accept this file type. Only images or PDFs within the channel limits can be sent.</value>
+  </data>
+  <data name="ComposerAttachmentTooLarge" xml:space="preserve">
+    <value>The file is larger than this channel allows.</value>
   </data>
   <data name="HeaderLabelTagTooltip" xml:space="preserve">
     <value>Assign label</value>
@@ -1854,6 +1863,24 @@
   <data name="PrivacyNoticeSignOut" xml:space="preserve">
     <value>Sign out</value>
   </data>
+  <data name="TypingOne" xml:space="preserve">
+    <value>{0} is typing…</value>
+  </data>
+  <data name="TypingTwo" xml:space="preserve">
+    <value>{0} and {1} are typing…</value>
+  </data>
+  <data name="TypingMany" xml:space="preserve">
+    <value>Several people are typing…</value>
+  </data>
+  <data name="SeenBy" xml:space="preserve">
+    <value>Seen by {0}</value>
+  </data>
+  <data name="SeenByMore" xml:space="preserve">
+    <value>Seen by {0} +{1}</value>
+  </data>
+  <data name="SeenByCount" xml:space="preserve">
+    <value>Seen by {0}</value>
+  </data>
   <data name="QuickActionNotifyLabel" xml:space="preserve">
     <value>Notifications</value>
   </data>
@@ -1910,5 +1937,11 @@
   </data>
   <data name="Room_UnitBadge_Team" xml:space="preserve">
     <value>Team</value>
+  </data>
+  <data name="SelectionLimitExceededFormat" xml:space="preserve">
+    <value>You can select at most {0} people at a time.</value>
+  </data>
+  <data name="LabelRoomLimitExceededFormat" xml:space="preserve">
+    <value>A tag can cover at most {0} conversations.</value>
   </data>
 </root>

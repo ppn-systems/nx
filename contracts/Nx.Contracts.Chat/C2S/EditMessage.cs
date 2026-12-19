@@ -2,9 +2,11 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
+using Nx.Contracts.Common;
 
 namespace Nx.Contracts.Chat.C2S;
 
@@ -14,8 +16,11 @@ namespace Nx.Contracts.Chat.C2S;
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class EditMessage : PacketBase<EditMessage>, IPacketStaticOpcode
+public sealed partial class EditMessage : PacketBase<EditMessage>, IPacketStaticOpcode, IPacketValidatable
 {
+    /// <summary>Wire-level bound for <see cref="Body"/>; must equal ChatDomainPolicy.MaxMessageBodyUtf8Bytes.</summary>
+    public const int MaxBodyUtf8Bytes = 8192;
+
     /// <inheritdoc />
     public static ushort StaticOpCode => ChatOpCode.EditMessage;
 
@@ -30,4 +35,17 @@ public sealed partial class EditMessage : PacketBase<EditMessage>, IPacketStatic
     /// <summary>New message text.</summary>
     [SerializeOrder(2)]
     public string Body { get; set; } = string.Empty;
+
+    /// <inheritdoc />
+    public bool Validate([NotNullWhen(false)] out string? failureReason)
+    {
+        if (!WireBounds.WithinUtf8Bytes(this.Body, MaxBodyUtf8Bytes))
+        {
+            failureReason = "Body exceeds the wire bound.";
+            return false;
+        }
+
+        failureReason = null;
+        return true;
+    }
 }
