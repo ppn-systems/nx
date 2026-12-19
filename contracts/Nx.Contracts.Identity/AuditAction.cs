@@ -67,4 +67,16 @@ public enum AuditAction : byte
 
     /// <summary>An administrator replaced the access token of a connected Facebook Page account.</summary>
     ChannelAccountTokenUpdated = 22,
+
+    /// <summary>An administrator created an organization unit and its managed room.</summary>
+    OrgUnitCreated = 23,
+
+    /// <summary>An administrator renamed an organization unit.</summary>
+    OrgUnitUpdated = 24,
+
+    /// <summary>An administrator deleted an organization unit (its room is archived).</summary>
+    OrgUnitDeleted = 25,
+
+    /// <summary>An administrator changed the assigned members of an organization unit.</summary>
+    OrgUnitMembersChanged = 26,
 }
