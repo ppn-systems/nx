@@ -21,28 +21,24 @@ using Nx.Domain.Identity;
 
 namespace Nx.Application.Chat;
 
-/// <summary>
-/// Manages connection room-group binding, 1-1 direct room opening, channel creation, and room memberships.
-/// </summary>
-public sealed class RoomLifecycleService : IConnectionRoomBinder, IRoomLifecycleService
+/// <summary>Opens 1-1 direct rooms and creates channels.</summary>
+public sealed class RoomCreationService : IRoomCreationService
 {
     private readonly IRoomStore _roomStore;
-    private readonly IRoomPreferenceStore? _roomPreferenceStore;
     private readonly IMemberDirectoryReader _memberDirectory;
     private readonly IRealtimeGroupManager _realtimeGroups;
     private readonly IChatRealtimeNotifier _chatNotifier;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
 
-    /// <summary>Initializes a new <see cref="RoomLifecycleService"/>.</summary>
-    public RoomLifecycleService(
+    /// <summary>Initializes a new <see cref="RoomCreationService"/>.</summary>
+    public RoomCreationService(
         IRoomStore roomStore,
         IMemberDirectoryReader memberDirectory,
         IRealtimeGroupManager realtimeGroups,
         IChatRealtimeNotifier chatNotifier,
         TimeProvider time,
-        ILogger logger,
-        IRoomPreferenceStore? roomPreferenceStore = null)
+        ILogger logger)
     {
         ArgumentNullException.ThrowIfNull(roomStore);
         ArgumentNullException.ThrowIfNull(memberDirectory);
@@ -52,37 +48,11 @@ public sealed class RoomLifecycleService : IConnectionRoomBinder, IRoomLifecycle
         ArgumentNullException.ThrowIfNull(logger);
 
         _roomStore = roomStore;
-        _roomPreferenceStore = roomPreferenceStore;
         _memberDirectory = memberDirectory;
         _realtimeGroups = realtimeGroups;
         _chatNotifier = chatNotifier;
         _time = time;
         _logger = logger;
-    }
-
-    /// <inheritdoc />
-    public async Task BindConnectionRoomsAsync(RequestContext context, CancellationToken ct = default)
-    {
-        if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty || context.ConnectionKey == 0)
-        {
-            return;
-        }
-
-        MemberRecord? caller = await _memberDirectory
-            .GetMemberAsync(context.OrganizationId, context.MemberId, ct)
-            .ConfigureAwait(false);
-        if (caller is null || caller.Status != MemberStatus.Active)
-        {
-            return;
-        }
-
-        IReadOnlyList<RoomId> roomIds = await _roomStore
-            .ListMemberRoomIdsAsync(context.OrganizationId, context.MemberId, ct)
-            .ConfigureAwait(false);
-
-        await _realtimeGroups
-            .JoinRoomGroupsAsync(context.ConnectionKey, context.OrganizationId, roomIds, ct)
-            .ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -293,208 +263,5 @@ public sealed class RoomLifecycleService : IConnectionRoomBinder, IRoomLifecycle
             LastSeq = created.LastSeq,
             MetadataVersion = created.MetadataVersion,
         };
-    }
-
-    /// <inheritdoc />
-    public async Task<OpStatus> JoinPublicChannelAsync(
-        RequestContext context,
-        RoomId roomId,
-        CancellationToken ct = default)
-    {
-        if (roomId.IsEmpty)
-        {
-            return OpStatus.Invalid;
-        }
-
-        if (!context.Permissions.HasPermission(Permissions.ChatChannelJoinPublic))
-        {
-            return OpStatus.Forbidden;
-        }
-
-        MemberRecord? caller = await OrganizationMemberValidator
-            .GetActiveCallerAsync(_memberDirectory, context, ct)
-            .ConfigureAwait(false);
-        if (caller is null)
-        {
-            return OpStatus.Forbidden;
-        }
-
-        RoomRecord? room = await _roomStore.GetRoomAsync(context.OrganizationId, roomId, ct).ConfigureAwait(false);
-        if (room is null || room.Kind == RoomKind.PrivateChannel)
-        {
-            return OpStatus.NotFound;
-        }
-
-        if (room.Kind == RoomKind.Direct)
-        {
-            return OpStatus.Invalid;
-        }
-
-        if (room.ArchivedAt is not null)
-        {
-            return OpStatus.Forbidden;
-        }
-
-        DateTimeOffset nowUtc = _time.GetUtcNow();
-        (bool joined, int metadataVersion) = await _roomStore
-            .JoinPublicChannelAsync(context.OrganizationId, roomId, context.MemberId, nowUtc, ct)
-            .ConfigureAwait(false);
-
-        await _realtimeGroups.AddMemberToRoomGroupAsync(context.OrganizationId, context.MemberId, roomId, ct).ConfigureAwait(false);
-
-        if (joined)
-        {
-            await _chatNotifier.PublishRoomListChangedAsync(
-                context.OrganizationId,
-                context.MemberId,
-                roomId,
-                RoomListChangeKind.Joined,
-                metadataVersion: metadataVersion,
-                ct: ct).ConfigureAwait(false);
-        }
-
-        return OpStatus.Ok;
-    }
-
-    /// <inheritdoc />
-    public async Task<OpStatus> AddRoomMembersAsync(
-        RequestContext context,
-        RoomId roomId,
-        IReadOnlyList<MemberId> memberIds,
-        CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(memberIds);
-
-        if (roomId.IsEmpty || memberIds.Count == 0)
-        {
-            return OpStatus.Invalid;
-        }
-
-        MemberRecord? caller = await OrganizationMemberValidator
-            .GetActiveCallerAsync(_memberDirectory, context, ct)
-            .ConfigureAwait(false);
-        if (caller is null)
-        {
-            return OpStatus.Forbidden;
-        }
-
-        RoomRecord? room = await _roomStore.GetRoomAsync(context.OrganizationId, roomId, ct).ConfigureAwait(false);
-        if (room is null)
-        {
-            return OpStatus.NotFound;
-        }
-
-        RoomMemberRecord? callerMembership = await _roomStore
-            .GetRoomMemberAsync(context.OrganizationId, roomId, context.MemberId, ct)
-            .ConfigureAwait(false);
-
-        OpStatus access = RoomAuthorizer.ResolveAddMembersAccess(context.Permissions, context.Role, room, callerMembership);
-        if (access != OpStatus.Ok)
-        {
-            return access;
-        }
-
-        (OpStatus targetStatus, List<MemberId> validatedIds) = await OrganizationMemberValidator
-            .ValidateTargetMembersAsync(
-                _memberDirectory,
-                context.OrganizationId,
-                memberIds,
-                rejectInactiveTargets: true,
-                ct)
-            .ConfigureAwait(false);
-        if (targetStatus != OpStatus.Ok)
-        {
-            return targetStatus;
-        }
-
-        DateTimeOffset nowUtc = _time.GetUtcNow();
-        IReadOnlyList<MemberId> added = await _roomStore
-            .AddRoomMembersAsync(context.OrganizationId, roomId, validatedIds, nowUtc, ct)
-            .ConfigureAwait(false);
-
-        if (!room.AllowNewMemberHistory && _roomPreferenceStore is not null && room.LastSeq > 0 && added.Count > 0)
-        {
-            _ = await _roomPreferenceStore
-                .ClearRoomHistoryForMembersAsync(context.OrganizationId, roomId, added, room.LastSeq, ct)
-                .ConfigureAwait(false);
-        }
-
-        for (int i = 0; i < added.Count; i++)
-        {
-            MemberId addedId = added[i];
-            await _realtimeGroups.AddMemberToRoomGroupAsync(context.OrganizationId, addedId, roomId, ct).ConfigureAwait(false);
-            await _chatNotifier.PublishRoomListChangedAsync(
-                context.OrganizationId,
-                addedId,
-                roomId,
-                RoomListChangeKind.Joined,
-                metadataVersion: room.MetadataVersion,
-                ct: ct).ConfigureAwait(false);
-        }
-
-        return OpStatus.Ok;
-    }
-
-    /// <inheritdoc />
-    public async Task<OpStatus> LeaveRoomAsync(
-        RequestContext context,
-        RoomId roomId,
-        CancellationToken ct = default)
-    {
-        if (roomId.IsEmpty)
-        {
-            return OpStatus.Invalid;
-        }
-
-        MemberRecord? caller = await OrganizationMemberValidator
-            .GetActiveCallerAsync(_memberDirectory, context, ct)
-            .ConfigureAwait(false);
-        if (caller is null)
-        {
-            return OpStatus.Forbidden;
-        }
-
-        RoomRecord? room = await _roomStore.GetRoomAsync(context.OrganizationId, roomId, ct).ConfigureAwait(false);
-        if (room is null)
-        {
-            return OpStatus.NotFound;
-        }
-
-        RoomMemberRecord? membership = await _roomStore
-            .GetRoomMemberAsync(context.OrganizationId, roomId, context.MemberId, ct)
-            .ConfigureAwait(false);
-
-        if (membership is null)
-        {
-            return ChatDomainPolicy.ResolveNonMemberStatus(room.Kind);
-        }
-
-        if (room.Kind == RoomKind.Direct)
-        {
-            return OpStatus.Invalid;
-        }
-
-        if (!string.IsNullOrWhiteSpace(room.ManagedSource))
-        {
-            return OpStatus.Forbidden;
-        }
-
-        bool removed = await _roomStore
-            .LeaveRoomAsync(context.OrganizationId, roomId, context.MemberId, ct)
-            .ConfigureAwait(false);
-
-        if (removed)
-        {
-            await _realtimeGroups.RemoveMemberFromRoomGroupAsync(context.OrganizationId, context.MemberId, roomId, ct).ConfigureAwait(false);
-            await _chatNotifier.PublishRoomListChangedAsync(
-                context.OrganizationId,
-                context.MemberId,
-                roomId,
-                RoomListChangeKind.Left,
-                metadataVersion: room.MetadataVersion,
-                ct: ct).ConfigureAwait(false);
-        }
-
-        return OpStatus.Ok;
     }
 }

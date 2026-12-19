@@ -78,7 +78,7 @@ public sealed class ContactApplicationStructureTests
         ];
 
         Assert.DoesNotContain(files, f => File.ReadAllText(f).Contains("CanAddMembers(", StringComparison.Ordinal));
-        Assert.Contains("ResolveAddMembersAccess(", File.ReadAllText(ChatFile("RoomLifecycleService.cs")), StringComparison.Ordinal);
+        Assert.Contains("ResolveAddMembersAccess(", File.ReadAllText(ChatFile("RoomMembershipService.cs")), StringComparison.Ordinal);
         Assert.Contains("ResolveAddMembersAccess(", File.ReadAllText(ChatFile("RoomInvitationService.cs")), StringComparison.Ordinal);
     }
 }
