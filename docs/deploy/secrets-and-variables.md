@@ -70,7 +70,7 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `NX_WS_PORT` | Variable | Optional (mặc định `57300`) | host | Cổng WebSocket trong container (tunnel trỏ tới đây) | `57300` |
 | `NX_WS_ALLOWED_ORIGINS` | Variable | Optional (mặc định rỗng = không kiểm tra origin) | host | Danh sách origin trình duyệt được phép mở WebSocket, phân tách bằng dấu phẩy; origin chính xác của cổng quản trị | `https://admin.example.com` |
 | `NX_MAX_CONNECTIONS` | Variable | Optional (mặc định `4096`) | host | Số kết nối WebSocket đồng thời tối đa của `Nx.Host`; bỏ trống = mặc định | `4096` |
-| `NX_TRUSTED_PROXIES` | Variable | Optional (mặc định compose `172.30.77.2/32`) | host | Danh sách IP/CIDR của reverse proxy được phép khai báo IP client (`CF-Connecting-IP`), phân tách bằng dấu phẩy; mặc định compose = địa chỉ cố định của `cloudflared`; giá trị rỗng giữ mặc định này; đặt khi dùng topology proxy khác; không chấp nhận `/0` | `172.30.77.2/32` |
+| `NX_TRUSTED_PROXIES` | Variable | Optional (mặc định compose `172.30.77.2/32`) | host | Danh sách IP/CIDR của reverse proxy được phép khai báo IP client (`CF-Connecting-IP`), phân tách bằng dấu phẩy; mặc định compose = địa chỉ cố định của `cloudflared`; giá trị rỗng giữ mặc định này; đặt khi dùng topology proxy khác; prefix tối thiểu `/8` (IPv4) và `/16` (IPv6) | `172.30.77.2/32` |
 | `NX_CLIENT_IP_HEADER` | Variable | Optional (mặc định `CfConnectingIp`) | host | Header chứa IP client: `CfConnectingIp`, `XRealIp`, `XForwardedFor` hoặc `Auto` | `CfConnectingIp` |
 | `FCM_PROJECT_ID` | Variable | Required for push | Nx.FCM | Firebase console → Project settings | `nx-push-prod` |
 | `APNS_KEY_ID` | Variable | Required for push | Nx.FCM | Apple Developer → Keys | `ABC123DEFG` |
@@ -137,7 +137,7 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `NX_WS_PORT` | Variable | Optional (mặc định `57300`) | host | Cổng WebSocket trong container (tunnel trỏ tới đây) | `57300` |
 | `NX_WS_ALLOWED_ORIGINS` | Variable | Optional (mặc định rỗng = không kiểm tra origin) | host | Danh sách origin trình duyệt được phép mở WebSocket, phân tách bằng dấu phẩy; origin chính xác của cổng quản trị | `https://admin.example.com` |
 | `NX_MAX_CONNECTIONS` | Variable | Optional (mặc định `4096`) | host | Số kết nối WebSocket đồng thời tối đa của `Nx.Host`; bỏ trống = mặc định | `4096` |
-| `NX_TRUSTED_PROXIES` | Variable | Optional (mặc định compose `172.30.77.2/32`) | host | Danh sách IP/CIDR của reverse proxy được phép khai báo IP client (`CF-Connecting-IP`), phân tách bằng dấu phẩy; mặc định compose = địa chỉ cố định của `cloudflared`; giá trị rỗng giữ mặc định này; đặt khi dùng topology proxy khác; không chấp nhận `/0` | `172.30.77.2/32` |
+| `NX_TRUSTED_PROXIES` | Variable | Optional (mặc định compose `172.30.77.2/32`) | host | Danh sách IP/CIDR của reverse proxy được phép khai báo IP client (`CF-Connecting-IP`), phân tách bằng dấu phẩy; mặc định compose = địa chỉ cố định của `cloudflared`; giá trị rỗng giữ mặc định này; đặt khi dùng topology proxy khác; prefix tối thiểu `/8` (IPv4) và `/16` (IPv6) | `172.30.77.2/32` |
 | `NX_CLIENT_IP_HEADER` | Variable | Optional (mặc định `CfConnectingIp`) | host | Header chứa IP client: `CfConnectingIp`, `XRealIp`, `XForwardedFor` hoặc `Auto` | `CfConnectingIp` |
 | `FCM_PROJECT_ID` | Variable | Required for push | Nx.FCM | Firebase console → Project settings | `nx-push-prod` |
 | `APNS_KEY_ID` | Variable | Required for push | Nx.FCM | Apple Developer → Keys | `ABC123DEFG` |

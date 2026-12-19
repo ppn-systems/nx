@@ -23,6 +23,8 @@ internal sealed class ClientAddressOptions
     internal const string HeaderVariable = "NX_CLIENT_IP_HEADER";
     internal const string TrustedProxiesFileName = "nx_trusted_proxies.txt";
     internal const int MaxTrustedProxies = 64;
+    internal const int MinIPv4Prefix = 8;
+    internal const int MinIPv6Prefix = 16;
 
     public IReadOnlyList<IPNetwork> TrustedProxies { get; init; } = [];
 
@@ -86,9 +88,10 @@ internal sealed class ClientAddressOptions
             throw new InvalidOperationException($"{TrustedProxiesVariable} entry {index.ToString(CultureInfo.InvariantCulture)} is not a valid IP or CIDR.");
         }
 
-        if (network.PrefixLength == 0)
+        int minimumPrefix = network.BaseAddress.AddressFamily == AddressFamily.InterNetwork ? MinIPv4Prefix : MinIPv6Prefix;
+        if (network.PrefixLength < minimumPrefix)
         {
-            throw new InvalidOperationException($"{TrustedProxiesVariable} entry {index.ToString(CultureInfo.InvariantCulture)} trusts every address (prefix length 0), which is not allowed.");
+            throw new InvalidOperationException($"{TrustedProxiesVariable} entry {index.ToString(CultureInfo.InvariantCulture)} is too broad (minimum prefix length is /{MinIPv4Prefix.ToString(CultureInfo.InvariantCulture)} for IPv4 and /{MinIPv6Prefix.ToString(CultureInfo.InvariantCulture)} for IPv6).");
         }
 
         return network;

@@ -4,8 +4,10 @@
 using System;
 using System.IO;
 using System.Net;
+using Nalix.Hosting;
 using Nalix.Network.Options;
 using Nx.Host.Configuration;
+using NSubstitute;
 using Xunit;
 
 namespace Nx.Host.Tests;
@@ -48,6 +50,10 @@ public sealed class ClientAddressOptionsTests : IDisposable
     [Theory]
     [InlineData("0.0.0.0/0")]
     [InlineData("::/0")]
+    [InlineData("0.0.0.0/1")]
+    [InlineData("0.0.0.0/4")]
+    [InlineData("::/1")]
+    [InlineData("2000::/15")]
     public void Parse_ZeroPrefix_Throws(string entry)
     {
         InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => ClientAddressOptions.Parse(entry, null));
@@ -118,20 +124,41 @@ public sealed class ClientAddressOptionsTests : IDisposable
         Assert.Equal(string.Empty, File.ReadAllText(path));
     }
 
+    [Theory]
+    [InlineData("172.30.77.2/32")]
+    [InlineData("10.0.0.0/8")]
+    [InlineData("2001:db8::/16")]
+    public void Parse_BroadEnoughLimit_IsAccepted(string entry) => Assert.True(ClientAddressOptions.Parse(entry, null).Enabled);
+
+    private static (TrustedProxyOptions Proxy, ForwardedHeadersOptions Forwarded) ApplyTo(ClientAddressOptions options)
+    {
+        TrustedProxyOptions proxy = new();
+        ForwardedHeadersOptions forwarded = new() { Enabled = true }; // pre-set to prove a disabled host resets it
+        INetworkApplicationBuilder builder = Substitute.For<INetworkApplicationBuilder>();
+        _ = builder.Configure(Arg.Do<Action<TrustedProxyOptions>>(a => a(proxy)));
+        _ = builder.Configure(Arg.Do<Action<ForwardedHeadersOptions>>(a => a(forwarded)));
+
+        _ = options.Apply(builder);
+        return (proxy, forwarded);
+    }
+
     [Fact]
     public void Apply_Disabled_DoesNotEnableForwardedHeaders()
     {
-        ClientAddressOptions options = ClientAddressOptions.Parse(null, "XRealIp");
+        (TrustedProxyOptions proxy, ForwardedHeadersOptions forwarded) = ApplyTo(ClientAddressOptions.Parse(null, "XRealIp"));
 
-        Assert.False(options.Enabled);
+        Assert.False(forwarded.Enabled);
+        Assert.Equal(ClientAddressOptions.TrustedProxiesFileName, proxy.StoreFileName);
     }
 
     [Fact]
     public void Apply_Enabled_SetsRequireTrustedProxyAndHeader()
     {
-        ClientAddressOptions options = ClientAddressOptions.Parse("172.30.77.2/32", "XForwardedFor");
+        (TrustedProxyOptions proxy, ForwardedHeadersOptions forwarded) = ApplyTo(ClientAddressOptions.Parse("172.30.77.2/32", "XForwardedFor"));
 
-        Assert.True(options.Enabled);
-        Assert.Equal(ForwardedClientIpHeader.XForwardedFor, options.Header);
+        Assert.True(forwarded.Enabled);
+        Assert.True(forwarded.RequireTrustedProxy);
+        Assert.Equal(ForwardedClientIpHeader.XForwardedFor, forwarded.ClientIpHeader);
+        Assert.Equal("nx_trusted_proxies.txt", proxy.StoreFileName);
     }
 }

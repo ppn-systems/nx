@@ -49,7 +49,7 @@ echo '<public key>' >> /home/deploy/.ssh/authorized_keys
 Toàn bộ lưu lượng công khai đi vào qua container `cloudflared`, nên nếu không cấu hình gì thì `Nx.Host` chỉ thấy một địa chỉ (của `cloudflared`) và các giới hạn theo IP của Nalix (số kết nối mỗi IP, tốc độ kết nối) áp dụng chung cho mọi người dùng.
 
 - Compose ghim mạng dự án `nx_default` vào subnet `172.30.77.0/24` và gán `cloudflared` địa chỉ cố định `172.30.77.2`.
-- `Nx.Host` chỉ tin header `CF-Connecting-IP` khi peer TCP nằm trong `NX_TRUSTED_PROXIES` (mặc định compose: `172.30.77.2/32`). Header đến từ peer khác sẽ bị từ chối ngay ở bước nâng cấp WebSocket (`RequireTrustedProxy = true`). Không chấp nhận `0.0.0.0/0` hoặc `::/0`.
+- `Nx.Host` chỉ tin header `CF-Connecting-IP` khi peer TCP nằm trong `NX_TRUSTED_PROXIES` (mặc định compose: `172.30.77.2/32`). Header đến từ peer khác sẽ bị từ chối ngay ở bước nâng cấp WebSocket (`RequireTrustedProxy = true`). Không chấp nhận CIDR quá rộng: prefix tối thiểu `/8` (IPv4) và `/16` (IPv6).
 - Đổi địa chỉ proxy: sửa **đồng thời** `NX_TRUSTED_PROXIES` và `ipv4_address` của `cloudflared` trong `deploy/docker-compose.yml` (cùng nằm trong subnet đã ghim).
 - Self-host sau proxy khác: đặt `NX_TRUSTED_PROXIES` là địa chỉ/CIDR của proxy đó và `NX_CLIENT_IP_HEADER` là `XForwardedFor` hoặc `XRealIp` (mặc định `CfConnectingIp`; `Auto` cũng được).
 - Danh sách được ghi vào `nx_trusted_proxies.txt` trong thư mục cấu hình Nalix (`NALIX_CONFIG_PATH=/tmp/nx-nalix-config` trong compose) mỗi lần host khởi động; khi `NX_TRUSTED_PROXIES` rỗng file được ghi rỗng.
