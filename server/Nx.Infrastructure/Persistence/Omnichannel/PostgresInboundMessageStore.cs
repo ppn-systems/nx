@@ -88,6 +88,7 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
                 Add(insert, delivery);
                 Add(insert, sentAt);
                 Add(insert, string.IsNullOrEmpty(input.ProviderCliMessageId) ? null : input.ProviderCliMessageId);
+                Add(insert, string.IsNullOrEmpty(input.QuotedProviderMessageId) ? null : input.QuotedProviderMessageId);
 
                 object? inserted = await insert.ExecuteScalarAsync(ct).ConfigureAwait(false);
                 created = inserted is not null;
