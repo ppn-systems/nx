@@ -6,11 +6,11 @@ mechanics. If the two disagree, `chat-domain` wins; update this file.
 
 ## Local store
 
-- One SQLite database per scope: `scopes/<scopeKey>/chat.db`.
+- One SQLite database per scope: `scopes/<scopeKey>/workspace.db`.
   - Desktop/mobile: use an AOT-compatible SQLite provider. Verify the trim/AOT status of the
     chosen package (e.g. Microsoft.Data.Sqlite + SQLitePCLRaw bundle).
-- Hand-written SQL, no ORM. Migrations are numbered SQL scripts embedded as resources and
-  applied at scope open. Store `user_version`.
+- Hand-written SQL, no ORM. Schema steps (`LocalStoreSchema.Steps`) are applied at scope open by
+  `LocalStoreMigrator` in one transaction, starting from `PRAGMA user_version`; a database newer than the app is refused (`LocalStoreSchemaTooNewException`).
 - WAL mode. Exactly one writer per DB (the scope's `SyncEngine` writer queue). Readers run
   off-thread.
 - **Indicative tables** (adapt to `chat-domain`):
@@ -88,18 +88,14 @@ mechanics. If the two disagree, `chat-domain` wins; update this file.
 
 ## Media cache
 
-- Per scope: `scopes/<scopeKey>/media/<file_id>_<variant>`.
-- LRU eviction by total bytes (TBD defaults: desktop 1 GB, mobile 300 MB). Exclude files the
-  user explicitly saved.
+- Per scope: `<appData>/media/<scopeKey>/<objectId:N>`, keyed by object id (`MediaDiskCache`).
+- Files are authenticated-encrypted at rest with a key derived from the scope's database key (`MediaFileCipher`); no decoder or OS handler can open them directly.
+- Eviction by total size per scope (default 1 GiB) and idle age (default 90 days), never on sign-out. Exclude files the user explicitly saved.
 - The presigned URL is never persisted as the key. Re-request on 403/expiry.
-- Encrypt at rest on mobile via OS data protection: iOS file protection class, Android app
-  sandbox plus a Keystore-wrapped key if required. TBD whether desktop media needs app-level
-  encryption beyond the OS user profile.
 
-## Retention and wipe (Law 91/2025, Decree 356/2025)
+## Retention and local data (Law 91/2025, Decree 356/2025)
 
-- The local cache is personal data on a device. Wipe the scope folder on sign-out, account
-  disable, org admin remote wipe, or server removal.
+- The local cache is personal data on a device and stays encrypted at rest (SQLite database and media cache). **Signing out, switching or removing a server does not delete it** (owner rule); only the session token is removed. Deleting local data is a separate, owner-approved feature (none exists today).
 - Honor server-side retention: when the server reports messages deleted or expired, delete them
   locally too.
 - **Logs:** no message bodies, no tokens, no emails. Use scope keys and ids only.

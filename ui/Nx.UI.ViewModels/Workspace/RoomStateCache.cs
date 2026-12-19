@@ -10,11 +10,14 @@ namespace Nx.UI.ViewModels.Workspace;
 
 /// <summary>
 /// Isolated per-scope in-memory room, message, member, quick-reply, and attachment-load cache.
+/// A room counts as loaded only after <see cref="SetRoomMessages"/>; pushes before that only accumulate pending rows.
 /// </summary>
 internal sealed class RoomStateCache
 {
     private readonly List<ConversationRoomItem> _rooms = [];
     private readonly Dictionary<Guid, List<ChatMessageItem>> _roomMessages = [];
+    private readonly HashSet<Guid> _loadedRooms = [];
+    private readonly Dictionary<Guid, List<ChatMessageItem>> _pendingRows = [];
     private readonly List<ConversationMemberItem> _activeMembers = [];
     private readonly List<QuickReplyTemplate> _quickReplies = [];
     private readonly HashSet<Guid> _manuallyLoadedAttachments = [];
@@ -77,7 +80,12 @@ internal sealed class RoomStateCache
         }
     }
 
-    public void ClearMessages() => _roomMessages.Clear();
+    public void ClearMessages()
+    {
+        _roomMessages.Clear();
+        _loadedRooms.Clear();
+        _pendingRows.Clear();
+    }
 
     public void InsertRoom(int index, ConversationRoomItem room) => _rooms.Insert(index, room);
 
@@ -108,12 +116,56 @@ internal sealed class RoomStateCache
     {
         _ = _rooms.RemoveAll(r => r.RoomId == roomId);
         _ = _roomMessages.Remove(roomId);
+        _ = _loadedRooms.Remove(roomId);
+        _ = _pendingRows.Remove(roomId);
     }
 
-    public bool HasLoadedMessages(Guid roomId) => _roomMessages.ContainsKey(roomId);
+    public bool HasLoadedMessages(Guid roomId) => _loadedRooms.Contains(roomId);
 
     public void SetRoomMessages(Guid roomId, IReadOnlyList<ChatMessageItem> messages)
-        => _roomMessages[roomId] = [.. messages];
+    {
+        List<ChatMessageItem> next = [.. messages];
+        if (_loadedRooms.Add(roomId))
+        {
+            // Rows pushed before the first load are merged into it and into the one replace that follows it.
+            if (_roomMessages.TryGetValue(roomId, out List<ChatMessageItem>? pending) && pending.Count > 0)
+            {
+                MergePending(next, pending);
+                _pendingRows[roomId] = pending;
+            }
+        }
+        else if (_pendingRows.Remove(roomId, out List<ChatMessageItem>? carried) && next.Count > 0)
+        {
+            // An empty replace of a loaded room is an explicit clear (history cleared): the carry-over dies with it.
+            MergePending(next, carried);
+        }
+
+        _roomMessages[roomId] = next;
+    }
+
+    private static void MergePending(List<ChatMessageItem> next, List<ChatMessageItem> pending)
+    {
+        HashSet<Guid> knownIds = [];
+        HashSet<Guid> knownClientIds = [];
+        foreach (ChatMessageItem item in next)
+        {
+            _ = knownIds.Add(item.MessageId);
+            if (item.ClientMessageId != Guid.Empty)
+            {
+                _ = knownClientIds.Add(item.ClientMessageId);
+            }
+        }
+
+        for (int i = 0; i < pending.Count; i++)
+        {
+            ChatMessageItem row = pending[i];
+            if (!knownIds.Contains(row.MessageId)
+                && (row.ClientMessageId == Guid.Empty || !knownClientIds.Contains(row.ClientMessageId)))
+            {
+                InsertBySeq(next, row);
+            }
+        }
+    }
 
     public bool TryGetRoomMessages(Guid roomId, out List<ChatMessageItem>? messages)
         => _roomMessages.TryGetValue(roomId, out messages);

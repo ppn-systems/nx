@@ -18,7 +18,7 @@ launch. Re-check for implementing circulars/amendments.
 ## 2. Consent & notice
 
 - Consent must be specific, informed, demonstrable; silence/pre-ticked boxes invalid. Store consent
-  records: `(org_id, subject, purpose, version, granted_at, withdrawn_at, channel)`.
+  records: `(organization_id, subject, purpose, version, granted_at, withdrawn_at, channel)`.
 - Employee/student chat use is typically under the org's legal basis (employment/education); the org
   supplies its privacy notice URL (shown on the first sign-in screen, versioned,
   acknowledgement recorded).
@@ -57,7 +57,7 @@ launch. Re-check for implementing circulars/amendments.
   notify the controller **promptly** (contract: target ≤ 24 h) so the org can meet 72 h.
 - Engineering prerequisites: centralized security logging (auth failures, token reuse, admin
   actions, oversee reads, export, mass download), anomaly alerts, ability to scope impact per org
-  (`org_id` on every log line), contact list of each org's DPO/admin, incident runbook + template.
+  (`organization_id` on every log line), contact list of each org's DPO/admin, incident runbook + template.
 - Token reuse detection and key-compromise rotation (server identity, push/Facebook/Zalo secrets)
   must be executable within hours.
 

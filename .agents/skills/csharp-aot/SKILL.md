@@ -21,7 +21,7 @@ Nx follows the Nalix house style because one owner maintains both. `.editorconfi
   (this implies `IsTrimmable` and turns on the trim, AOT, and single-file analyzers). Treat IL2xxx/IL3xxx warnings as errors and never suppress them.
 - **No runtime reflection on any production path.** Generate the code at build time instead:
   wire packets use Nalix `[GenerateFormatter]` + `[SerializeOrder(n)]`, SQL uses hand-written Npgsql readers (no mapper library),
-  sidecar JSON uses a `JsonSerializerContext`, and logs use `[LoggerMessage]`.
+  sidecar JSON uses a `JsonSerializerContext`, and logs use `[LoggerMessage]` or `LoggerMessage.Define` (see Logging).
 - **Nullable is enabled everywhere**; never write `#nullable disable`. `!` (null-forgiving) needs a one-line comment saying why it holds.
 - **No `ImplicitUsings`, no global usings.** Write explicit `using`s with `System.*` sorted first and all of them outside the namespace.
 - **Central Package Management.** Package versions live only in `Directory.Packages.props`
@@ -55,7 +55,7 @@ Public ids are UUIDv7 (`Guid.CreateVersion7()` / `<TypedId>.NewVersion7()`), gen
 
 - Never use `Activator.CreateInstance(Type)`, `Type.GetType(string)`, `Assembly.GetTypes()` scanning, `Expression.Compile`, `dynamic`,
   `MakeGenericType` on runtime types, or reflection-based `JsonSerializer` overloads without a `JsonTypeInfo`.
-- Generic registration APIs that need members carry `[DynamicallyAccessedMembers(...)]`, which Nalix's `MapHandlers` / `MapTcp<T>` already do.
+- Generic registration APIs that need members carry `[DynamicallyAccessedMembers(...)]`, which Nalix's `MapHandlers` / `MapWebSocket<T>` already do.
   Do not wrap them in a non-annotated generic.
 - **Sidecar** = ASP.NET Core `WebApplication.CreateSlimBuilder` + minimal APIs (the Request Delegate Generator is on under AOT).
   One `[JsonSerializable]` context per surface, registered with `ConfigureHttpJsonOptions(o => o.SerializerOptions.TypeInfoResolverChain.Insert(0, SidecarJsonContext.Default))`.
@@ -83,7 +83,7 @@ Public ids are UUIDv7 (`Guid.CreateVersion7()` / `<TypedId>.NewVersion7()`), gen
 
 ## Logging
 
-- Log through `Microsoft.Extensions.Logging` (Nalix `UseLogger(ILogger)` takes the same abstraction), using `[LoggerMessage]` source-generated extension methods centralized in `<Project>/Internal/Logging.cs` (`internal static partial class Logging`, matching `Nalix.Hosting/Internal/Logging.cs`) with globally unique `EventId`s (enforced by `Nx.Architecture.Tests`). Never scatter `[LoggerMessage]` across service/middleware classes or pass interpolated strings to `Log*`.
+- Log through `Microsoft.Extensions.Logging` (Nalix `UseLogger(ILogger)` takes the same abstraction), using `[LoggerMessage]` source-generated extension methods centralized in `<Project>/Internal/Logging.cs` (`internal static partial class Logging`, matching `Nalix.Hosting/Internal/Logging.cs`) with globally unique `EventId`s (enforced by `Nx.Architecture.Tests`). The `[LoggerMessage]` attribute is allowed **only** in `<Project>/Internal/Logging.cs` (`LayerDependencyTests.AllLoggerMessageDeclarations_LiveStrictlyInCentralizedInternalLoggingFiles`); satellites additionally may not call `ILogger.Log*` directly (`Satellites_UseOnlySourceGeneratedLogging_NoDirectLogCallsOrCa1873Pragma`). The established alternative for feature-scoped logs in `Nx.Application` / `Nx.Host` is a feature `*Logging.cs` file (`internal static class`) holding `static readonly Action<ILogger, ..., Exception?>` fields built with `LoggerMessage.Define<...>` (`LogLevel`, `new EventId(<unique id>, nameof(Method))`, message template) behind `ILogger` extension methods (example: `server/Nx.Application/Omnichannel/Inbox/InboxLogging.cs`); no test enforces unique ids for these, so pick an unused `EventId` (grep `new EventId(` in the project first). Never pass interpolated strings to `Log*`.
 - Structured fields only: `OrgId`, `UserId`, `ConnectionId`, `Opcode`, `ElapsedMs`. **Never log** message text, attachment names,
   contact phone numbers or emails, tokens, IdP claims, presigned URLs, Zalo cookies/session blobs, or Facebook page tokens.
 - Level discipline: per-packet logging goes at `Trace`/`Debug` only. `Warning` means a human should look; `Error` means a bug or an outage.
