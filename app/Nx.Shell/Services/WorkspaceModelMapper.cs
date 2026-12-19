@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Nx.Contracts.Chat;
 using Nx.Socket.Chat;
 using Nx.Socket.Identity;
@@ -31,17 +32,11 @@ internal static class WorkspaceModelMapper
         LocalizationService loc)
     {
         bool isMine = s.SenderId == currentMemberId;
-        bool mentionsMe = s.MentionAll;
-        bool mentionsMeDirectly = false;
-        for (int i = 0; i < s.MentionIds.Count; i++)
-        {
-            if (s.MentionIds[i] == currentMemberId)
-            {
-                mentionsMe = true;
-                mentionsMeDirectly = true;
-                break;
-            }
-        }
+        // One source for every mention flag; a recalled message is redacted, so nothing about it mentions anyone.
+        IReadOnlyList<Guid> mentionedIds = s.IsRecalled ? [] : [.. s.MentionIds];
+        bool mentionAll = !s.IsRecalled && s.MentionAll;
+        bool mentionsMeDirectly = mentionedIds.Contains(currentMemberId);
+        bool mentionsMe = mentionsMeDirectly || mentionAll;
 
         return new ChatMessageItem
         {
@@ -64,6 +59,8 @@ internal static class WorkspaceModelMapper
                     loc.Get("QuoteOriginalAuthorFallback"),
                     loc.Get("QuoteOriginalSnippetFallback")),
             MentionsMe = mentionsMe,
+            MentionedMemberIds = mentionedIds,
+            MentionAll = mentionAll,
             MentionsMeDirectly = mentionsMeDirectly,
             IsEdited = s.EditedAtUnixMs > 0,
             ModSeq = s.ModSeq,
