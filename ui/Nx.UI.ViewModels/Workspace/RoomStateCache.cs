@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Services;
+using Nx.UI.ViewModels.Abstractions;
 
 namespace Nx.UI.ViewModels.Workspace;
 
@@ -13,7 +14,7 @@ namespace Nx.UI.ViewModels.Workspace;
 /// Isolated per-scope in-memory room, message, member, quick-reply, and attachment-load cache.
 /// A room counts as loaded only after <see cref="SetRoomMessages"/>; pushes before that only accumulate pending rows.
 /// </summary>
-internal sealed class RoomStateCache
+internal sealed class RoomStateCache : IRoomMuteStore
 {
     private readonly List<ConversationRoomItem> _rooms = [];
     private readonly Dictionary<Guid, List<ChatMessageItem>> _roomMessages = [];
@@ -99,6 +100,69 @@ internal sealed class RoomStateCache
         {
             _rooms[idx] = updated;
         }
+    }
+
+    /// <inheritdoc />
+    public bool ApplyPreferences(IReadOnlyList<ConversationRoomItem> fresh)
+    {
+        ArgumentNullException.ThrowIfNull(fresh);
+        bool changed = false;
+        Dictionary<Guid, int> index = new(_rooms.Count);
+        for (int i = 0; i < _rooms.Count; i++)
+        {
+            index[_rooms[i].RoomId] = i;
+        }
+
+        for (int i = 0; i < fresh.Count; i++)
+        {
+            ConversationRoomItem next = fresh[i];
+            if (next.Section != WorkspaceSection.InternalChat || !index.TryGetValue(next.RoomId, out int idx))
+            {
+                continue;
+            }
+
+            ConversationRoomItem current = _rooms[idx];
+            if (current.IsPinned != next.IsPinned || current.IsMuted != next.IsMuted || current.MutedUntilUtc != next.MutedUntilUtc
+                || current.NotifyLevel != next.NotifyLevel || current.IsHidden != next.IsHidden)
+            {
+                _rooms[idx] = current with { IsPinned = next.IsPinned, IsMuted = next.IsMuted, MutedUntilUtc = next.MutedUntilUtc, NotifyLevel = next.NotifyLevel, IsHidden = next.IsHidden };
+                changed = true;
+            }
+        }
+
+        return changed;
+    }
+
+    /// <inheritdoc />
+    public bool ExpireMutes(DateTimeOffset nowUtc)
+    {
+        bool changed = false;
+        for (int i = 0; i < _rooms.Count; i++)
+        {
+            if (_rooms[i] is { IsMuted: true, MutedUntilUtc: { } until } room && !RoomMuteState.IsIndefinite(until) && until <= nowUtc)
+            {
+                _rooms[i] = room with { IsMuted = false };
+                changed = true;
+            }
+        }
+
+        return changed;
+    }
+
+    /// <inheritdoc />
+    public DateTimeOffset? NextMuteExpiry(DateTimeOffset nowUtc)
+    {
+        _ = nowUtc;
+        DateTimeOffset? earliest = null;
+        for (int i = 0; i < _rooms.Count; i++)
+        {
+            if (_rooms[i] is { IsMuted: true, MutedUntilUtc: { } until } && !RoomMuteState.IsIndefinite(until) && (earliest is null || until < earliest))
+            {
+                earliest = until;
+            }
+        }
+
+        return earliest;
     }
 
     public void UpsertRoom(ConversationRoomItem room)

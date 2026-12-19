@@ -155,7 +155,7 @@ internal static class WorkspaceModelMapper
             AvatarObjectId = s.AvatarObjectId,
             AvatarColorIndex = AvatarPalette.FromId(s.RoomId),
             IsPinned = s.IsPinned,
-            IsMuted = s.MutedUntilUnixMs != 0,
+            IsMuted = MuteTimestampCodec.FromWireUnixMs(s.MutedUntilUnixMs) is { } mutedUntil && mutedUntil > nowUtc,
             MutedUntilUtc = MuteTimestampCodec.FromWireUnixMs(s.MutedUntilUnixMs),
             NotifyLevel = s.NotifyLevel,
             IsHidden = s.IsHidden,

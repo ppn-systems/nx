@@ -117,10 +117,7 @@ public sealed partial class WorkspaceViewModel
     }
 
     private void RebuildFilterTabs()
-        => this.FilterTabs.ReplaceAll(ConversationSidebarFilter.BuildFilterTabs(
-            this.ActiveFilter,
-            _loc,
-            this.SelectFilter));
+        => this.FilterTabs.ReplaceAll(ConversationSidebarFilter.BuildFilterTabs(this.ActiveFilter, _loc, this.SelectFilter));
 
     private void SelectFilter(ConversationFilterKind kind)
     {
@@ -260,6 +257,7 @@ public sealed partial class WorkspaceViewModel
         }
 
         _onBadgeCountsChanged?.Invoke();
+        _muteCoordinator.Rearm();
     }
 
     private ConversationListItemViewModel? FindConversationItem(Guid roomId)
