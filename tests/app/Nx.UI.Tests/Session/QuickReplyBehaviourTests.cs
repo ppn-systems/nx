@@ -67,8 +67,7 @@ public sealed class QuickReplyBehaviourTests
             Exception? thrown = Record.Exception(() => h.PushQuickReplies(QuickReplyScope.Personal));
 
             Assert.Null(thrown);
-            await called.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
-            await Task.Delay(100).ConfigureAwait(true);
+            Assert.True(called.Task.IsCompleted);
             Assert.Equal(0, Volatile.Read(ref raised));
         }
     }
@@ -105,28 +104,29 @@ public sealed class QuickReplyBehaviourTests
         SessionHarness h = new(s_read);
         await using (h.ConfigureAwait(true))
         {
-            TaskCompletionSource<ListQuickRepliesOutcome> gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            TaskCompletionSource<ListQuickRepliesOutcome> gate = new();
             _ = h.Socket.ListQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(gate.Task);
-            TaskCompletionSource raised = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            TaskCompletionSource raised = new();
             h.Session.QuickRepliesChanged += list => _ = raised.TrySetResult();
             CountingSynchronizationContext context = new();
-            TaskCompletionSource<int> posts = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-            // A dedicated thread owns the counting context so the test's own continuations never touch it.
-            Thread thread = new(() =>
+            SynchronizationContext? previous = SynchronizationContext.Current;
+            SynchronizationContext.SetSynchronizationContext(context);
+            try
             {
-                SynchronizationContext.SetSynchronizationContext(context);
                 h.PushQuickReplies(QuickReplyScope.Organization);
+
+                // The relist is parked on the gate. The continuation only runs inline when no context is current
+                // (the test runner's own context would force a thread-pool hop), so clear it before completing.
                 SynchronizationContext.SetSynchronizationContext(null);
-                _ = posts.TrySetResult(0);
-            });
-            thread.Start();
-            _ = await posts.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+                gate.SetResult(new ListQuickRepliesOutcome(OpStatus.Ok, []));
+            }
+            finally
+            {
+                SynchronizationContext.SetSynchronizationContext(previous);
+            }
 
-            // The relist is now awaiting the socket call; complete it from a thread-pool thread.
-            gate.SetResult(new ListQuickRepliesOutcome(OpStatus.Ok, []));
-            await raised.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
-
+            Assert.True(raised.Task.IsCompleted);
             Assert.Equal(0, context.PostCount);
         }
     }

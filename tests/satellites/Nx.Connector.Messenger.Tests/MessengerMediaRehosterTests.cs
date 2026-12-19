@@ -121,6 +121,44 @@ public sealed class MessengerMediaRehosterTests
     [InlineData("template")]
     [InlineData("fallback")]
     [InlineData("")]
+    [InlineData("IMAGE")]
+    [InlineData("files")]
+    public void IsDownloadableType_UnknownType_ReturnsFalse(string type)
+        => Assert.False(MessengerMediaRehoster.IsDownloadableType(type));
+
+    [Theory]
+    [InlineData("image")]
+    [InlineData("video")]
+    [InlineData("audio")]
+    [InlineData("file")]
+    public void IsDownloadableType_KnownTypes_ReturnsTrue(string type)
+        => Assert.True(MessengerMediaRehoster.IsDownloadableType(type));
+
+    [Theory]
+    [InlineData("location")]
+    [InlineData("template")]
+    [InlineData("fallback")]
+    [InlineData("")]
+    [InlineData("IMAGE")]
+    [InlineData("files")]
+    public async Task RehostAsync_UnknownType_DoesNotDownloadAndReturnsUnsupportedType(string type)
+    {
+        ScriptedHandler handler = new ScriptedHandler().Route(Url, () => MediaBytes.Ok(MediaBytes.Jpeg));
+
+        MessengerRehostResult result = await this.Rehoster(handler).RehostAsync(_organization, type, Url, default).ConfigureAwait(true);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(MediaDownloadFailure.UnsupportedType, result.Failure);
+        Assert.False(result.IsTransient);
+        Assert.Empty(handler.Requested);
+        Assert.Equal(0, _blobs.Puts);
+    }
+
+    [Theory]
+    [InlineData("location")]
+    [InlineData("template")]
+    [InlineData("fallback")]
+    [InlineData("")]
     public async Task Rehost_UnknownProviderType_IsNotDownloaded(string type)
     {
         ScriptedHandler handler = new ScriptedHandler().Route(Url, () => MediaBytes.Ok(MediaBytes.Jpeg));
