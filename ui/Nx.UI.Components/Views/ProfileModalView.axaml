@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:lim="clr-namespace:Nx.UI.ViewModels.Composer;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:conv="clr-namespace:Nx.UI.Components.Converters"
              x:Class="Nx.UI.Components.Views.ProfileModalView"
@@ -309,14 +310,14 @@
                                 <TextBlock Text="{Binding L.ProfileDisplayNameLabel}"
                                            FontSize="12.5"
                                            Foreground="{DynamicResource Nx.TextSecondary}" />
-                                <TextBox Text="{Binding EditDisplayName}" />
+                                <TextBox Text="{Binding EditDisplayName}" MaxLength="{x:Static lim:ComposerLimits.DisplayName}" />
                             </StackPanel>
 
                             <StackPanel Spacing="6">
                                 <TextBlock Text="{Binding L.ProfileDescriptionLabel}"
                                            FontSize="12.5"
                                            Foreground="{DynamicResource Nx.TextSecondary}" />
-                                <TextBox Text="{Binding EditBioDescription}"
+                                <TextBox Text="{Binding EditBioDescription}" MaxLength="{x:Static lim:ComposerLimits.BioDescription}"
                                          AcceptsReturn="True"
                                          MinHeight="68"
                                          TextWrapping="Wrap" />
@@ -363,7 +364,7 @@
                                 <TextBlock Text="{Binding L.ProfilePhoneLabel}"
                                            FontSize="12.5"
                                            Foreground="{DynamicResource Nx.TextSecondary}" />
-                                <TextBox Text="{Binding EditPhoneNumber}" />
+                                <TextBox Text="{Binding EditPhoneNumber}" MaxLength="{x:Static lim:ComposerLimits.PhoneNumber}" />
                             </StackPanel>
                         </StackPanel>
                     </ScrollViewer>

@@ -39,6 +39,9 @@ internal static class ContractReflection
     internal static IReadOnlyList<Type> GetPackets()
         => [.. LoadContractAssemblies().SelectMany(static a => a.GetTypes()).Where(IsPacket).OrderBy(static t => t.FullName, StringComparer.Ordinal)];
 
+    internal static IReadOnlyList<Type> GetC2SPackets()
+        => [.. GetPackets().Where(static t => t.Namespace is not null && t.Namespace.Contains(".C2S", StringComparison.Ordinal))];
+
     internal static IReadOnlyList<Type> GetWireDtos()
         => [.. LoadContractAssemblies().SelectMany(static a => a.GetTypes()).Where(IsWireDto).OrderBy(static t => t.FullName, StringComparer.Ordinal)];
 

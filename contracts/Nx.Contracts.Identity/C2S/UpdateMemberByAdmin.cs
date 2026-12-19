@@ -2,9 +2,11 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
+using Nx.Contracts.Common;
 
 namespace Nx.Contracts.Identity.C2S;
 
@@ -14,8 +16,14 @@ namespace Nx.Contracts.Identity.C2S;
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class UpdateMemberByAdmin : PacketBase<UpdateMemberByAdmin>, IPacketStaticOpcode
+public sealed partial class UpdateMemberByAdmin : PacketBase<UpdateMemberByAdmin>, IPacketStaticOpcode, IPacketValidatable
 {
+    /// <summary>Wire-level bound for <see cref="DisplayName"/>; must equal <c>IdentityValidationPolicy.MaxDisplayNameLength</c> plus <c>WireBounds.TextSlack</c> (the service trims before checking).</summary>
+    public const int MaxDisplayName = 80 + WireBounds.TextSlack;
+
+    /// <summary>Wire-level bound for <see cref="Email"/>; must equal <c>IdentityValidationPolicy.MaxEmailLength</c> plus <c>WireBounds.TextSlack</c> (the service trims before checking).</summary>
+    public const int MaxEmail = 254 + WireBounds.TextSlack;
+
     /// <inheritdoc />
     public static ushort StaticOpCode => IdentityOpCode.UpdateMemberByAdmin;
 
@@ -30,4 +38,23 @@ public sealed partial class UpdateMemberByAdmin : PacketBase<UpdateMemberByAdmin
     /// <summary>New email address.</summary>
     [SerializeOrder(2)]
     public string Email { get; set; } = string.Empty;
+
+    /// <inheritdoc />
+    public bool Validate([NotNullWhen(false)] out string? failureReason)
+    {
+        if (!WireBounds.Within(this.DisplayName, MaxDisplayName))
+        {
+            failureReason = "DisplayName exceeds the wire bound.";
+            return false;
+        }
+
+        if (!WireBounds.Within(this.Email, MaxEmail))
+        {
+            failureReason = "Email exceeds the wire bound.";
+            return false;
+        }
+
+        failureReason = null;
+        return true;
+    }
 }

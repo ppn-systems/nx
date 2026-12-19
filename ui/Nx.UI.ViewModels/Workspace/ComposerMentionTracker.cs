@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using Nx.UI.Core.Models;
+using Nx.UI.ViewModels.Composer;
 using Nx.UI.ViewModels.Timeline;
 
 namespace Nx.UI.ViewModels.Workspace;
@@ -16,8 +17,8 @@ namespace Nx.UI.ViewModels.Workspace;
 /// </summary>
 internal sealed class ComposerMentionTracker
 {
-    /// <summary>Mirrors the server's <c>ChatDomainPolicy.MaxMentionsPerMessage</c>; the server stays authoritative.</summary>
-    internal const int MaxMentionsPerMessage = 50;
+    /// <summary>Mirrors <c>SendMessage.MaxMentionIds</c> (the server's <c>ChatDomainPolicy.MaxMentionsPerMessage</c>); extra mentions are dropped, never sent.</summary>
+    internal const int MaxMentionsPerMessage = ComposerLimits.MaxMentions;
 
     private readonly List<(Guid MemberId, string Token)> _picked = [];
 

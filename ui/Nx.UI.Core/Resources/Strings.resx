@@ -1929,4 +1929,10 @@
   <data name="Room_UnitBadge_Team" xml:space="preserve">
     <value>Đội nhóm</value>
   </data>
+  <data name="SelectionLimitExceededFormat" xml:space="preserve">
+    <value>Chỉ có thể chọn tối đa {0} người trong một lần.</value>
+  </data>
+  <data name="LabelRoomLimitExceededFormat" xml:space="preserve">
+    <value>Một thẻ chỉ có thể gắn tối đa {0} cuộc trò chuyện.</value>
+  </data>
 </root>

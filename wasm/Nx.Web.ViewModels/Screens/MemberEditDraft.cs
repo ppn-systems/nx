@@ -1,6 +1,9 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Apache License, Version 2.0.
 
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity.C2S;
+
 namespace Nx.Web.ViewModels.Screens;
 
 /// <summary>
@@ -8,6 +11,12 @@ namespace Nx.Web.ViewModels.Screens;
 /// </summary>
 public sealed class MemberEditDraft
 {
+    /// <summary>Service limit of the display name; used as <c>maxlength</c>.</summary>
+    public const int MaxDisplayNameLength = UpdateMemberByAdmin.MaxDisplayName - WireBounds.TextSlack;
+
+    /// <summary>Service limit of the e-mail; used as <c>maxlength</c>.</summary>
+    public const int MaxEmailLength = UpdateMemberByAdmin.MaxEmail - WireBounds.TextSlack;
+
     /// <summary>Gets or sets the display name.</summary>
     public string DisplayName { get; set; } = string.Empty;
 

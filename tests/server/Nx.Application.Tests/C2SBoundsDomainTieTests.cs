@@ -1,0 +1,143 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Reflection;
+using Nx.Application.Identity;
+using Nx.Application.Omnichannel;
+using Nx.Application.Omnichannel.Conversations;
+using Nx.Application.Omnichannel.Inbox;
+using Nx.Application.Omnichannel.Messaging;
+using Nx.Application.Omnichannel.QuickReplies;
+using Nx.Application.Omnichannel.Routing;
+using Nx.Application.Omnichannel.Tags;
+using Nx.Application.Push;
+using Nx.Contracts.Chat.C2S;
+using Nx.Contracts.Common;
+using Nx.Contracts.Common.C2S;
+using Nx.Contracts.Identity;
+using Nx.Contracts.Identity.C2S;
+using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.C2S;
+using Nx.Contracts.Storage.C2S;
+using Nx.Domain.Chat;
+using Nx.Domain.Identity;
+using Nx.Domain.Omnichannel;
+using Nx.Domain.Storage;
+using Xunit;
+
+namespace Nx.Application.Tests;
+
+/// <summary>
+/// Contracts must not reference <c>Nx.Domain</c>, so wire bounds duplicate the service limits; this test ties them.
+/// A wire bound below a service limit would reject valid requests as <c>MALFORMED_PACKET</c>; one far above it would defeat the bound.
+/// </summary>
+public sealed class C2SBoundsDomainTieTests
+{
+    public static TheoryData<string, int, int, bool> Rows()
+    {
+        TheoryData<string, int, int, bool> rows = [];
+
+        // Arrays and untrimmed values: wire == service.
+        rows.Add("AddRoomMembers.MemberIds", AddRoomMembers.MaxMemberIds, ChatDomainPolicy.MaxMemberIdsPerRequest, false);
+        rows.Add("CreateChannel.InitialMemberIds", CreateChannel.MaxInitialMemberIds, ChatDomainPolicy.MaxMemberIdsPerRequest, false);
+        rows.Add("EditMessage.Body(bytes)", EditMessage.MaxBodyUtf8Bytes, ChatDomainPolicy.MaxMessageBodyUtf8Bytes, false);
+        rows.Add("SendMessage.Body(bytes)", SendMessage.MaxBodyUtf8Bytes, ChatDomainPolicy.MaxMessageBodyUtf8Bytes, false);
+        rows.Add("SendMessage.MentionIds", SendMessage.MaxMentionIds, ChatDomainPolicy.MaxMentionsPerMessage, false);
+        rows.Add("SetRoomConversationLabels.LabelIds", SetRoomConversationLabels.MaxLabelIds, ChatDomainPolicy.MaxLabelsPerMember, false);
+        rows.Add("UpsertConversationLabel.RoomIds", UpsertConversationLabel.MaxRoomIds, ChatDomainPolicy.MaxRoomsPerLabel, false);
+        rows.Add("SetReaction.Emoji", SetReaction.MaxEmoji, 16, false); // ReactionEmoji.TryNormalize rejects Length > 16 (contracts, literal).
+        rows.Add("AuthenticateSession.SessionToken", AuthenticateSession.MaxSessionToken, Private(typeof(SessionToken), "MaxTokenLength"), false);
+        rows.Add("ChangeOwnPassword.CurrentPassword", ChangeOwnPassword.MaxCurrentPassword, IdentityValidationPolicy.MaxPasswordLength, false);
+        rows.Add("ChangeOwnPassword.NewPassword", ChangeOwnPassword.MaxNewPassword, IdentityValidationPolicy.MaxPasswordLength, false);
+        rows.Add("ProvisionMember.InitialPassword", ProvisionMember.MaxInitialPassword, IdentityValidationPolicy.MaxPasswordLength, false);
+        rows.Add("ProvisionMember.RoleGrants", ProvisionMember.MaxRoleGrants, RoleAuthorizationPolicy.MaxRolesPerMember, false);
+        rows.Add("SetMemberRoles.RoleGrants", SetMemberRoles.MaxRoleGrants, RoleAuthorizationPolicy.MaxRolesPerMember, false);
+        rows.Add("RegisterPushDevice.Token", RegisterPushDevice.MaxToken, Private(typeof(PushDeviceService), "MaxTokenLength"), false);
+        rows.Add("RegisterPushDevice.AppId", RegisterPushDevice.MaxAppId, Private(typeof(PushDeviceService), "MaxAppIdLength"), false);
+        rows.Add("ResetMemberPassword.NewPassword", ResetMemberPassword.MaxNewPassword, IdentityValidationPolicy.MaxPasswordLength, false);
+        rows.Add("SetOrgUnitMembers.MemberIds", SetOrgUnitMembers.MaxMemberIds, OrgUnitRules.MaxAssignedMembers, false);
+        rows.Add("SignInWithPassword.OrganizationSlug", SignInWithPassword.MaxOrganizationSlug, IdentityValidationPolicy.MaxSlugLength, false);
+        rows.Add("SignInWithPassword.Email", SignInWithPassword.MaxEmail, IdentityValidationPolicy.MaxEmailLength, false);
+        rows.Add("SignInWithPassword.Password", SignInWithPassword.MaxPassword, IdentityValidationPolicy.MaxPasswordLength, false);
+        rows.Add("UpsertOrganizationRole.Permissions", UpsertOrganizationRole.MaxPermissions, RoleAuthorizationPolicy.MaxCustomRolePermissions, false);
+        rows.Add("UpsertOrganizationRole.Inherits", UpsertOrganizationRole.MaxInherits, RoleAuthorizationPolicy.MaxCustomRoleInherits, false);
+        rows.Add("BulkMarkConversationsRead.ConversationIds", BulkMarkConversationsRead.MaxConversationIds, InboxService.MaxBulkConversations, false);
+        rows.Add("BulkTagConversations.ConversationIds", BulkTagConversations.MaxConversationIds, TagService.MaxBulkConversations, false);
+        rows.Add("BulkTagConversations.AddTagIds", BulkTagConversations.MaxAddTagIds, TagService.MaxBulkTags, false);
+        rows.Add("BulkTagConversations.RemoveTagIds", BulkTagConversations.MaxRemoveTagIds, TagService.MaxBulkTags, false);
+        rows.Add("ConnectFacebookPage.PageId", ConnectFacebookPage.MaxPageId, FacebookPageCredentials.MaxPageIdLength, false);
+        rows.Add("ConnectFacebookPage.PageAccessToken", ConnectFacebookPage.MaxPageAccessToken, FacebookPageCredentials.MaxTokenLength, false);
+        rows.Add("MergeContacts.SourceContactIds", MergeContacts.MaxSourceContactIds, InboxService.MaxMergeSources, false);
+        rows.Add("ReorderTags.TagIds", ReorderTags.MaxTagIds, 2 * TagService.MaxActiveTags, false);
+        rows.Add("SetConversationAssignees.AssigneeMemberIds", SetConversationAssignees.MaxAssigneeMemberIds, Private(typeof(ConversationWorkflowService), "MaxAssignees"), false);
+        rows.Add("SetConversationTags.TagIds", SetConversationTags.MaxTagIds, TagService.MaxTagsPerConversation, false);
+        rows.Add("RoutingSettingsWire.Agents", RoutingSettingsWire.MaxAgents, Private(typeof(RoutingSettingsService), "MaxAgents"), false);
+        rows.Add("RoutingSettingsWire.WorkingDays", RoutingSettingsWire.MaxWorkingDays, Private(typeof(RoutingSettingsService), "MaxWorkingDays"), false);
+        rows.Add("QuickReplyWire.Body", QuickReplyWire.MaxBody, QuickReplyTemplateRenderer.BodyMaxLength, false);
+        rows.Add("QuickReplyWire.AttachmentObjectIds", QuickReplyWire.MaxAttachmentObjectIds, QuickReplyTemplateRenderer.MaxAttachments, false);
+        rows.Add("RequestObjectUpload.ContentType", RequestObjectUpload.MaxContentType, StorageDomainPolicy.MaxContentTypeLength, false);
+
+        // Trimmed text: wire == service + TextSlack.
+        rows.Add("CreateChannel.Name", CreateChannel.MaxName, ChatDomainPolicy.MaxRoomNameLength, true);
+        rows.Add("CreateChannel.Topic", CreateChannel.MaxTopic, ChatDomainPolicy.MaxRoomTopicLength, true);
+        rows.Add("SearchRoomMessages.Query", SearchRoomMessages.MaxQuery, ChatDomainPolicy.MaxSearchQueryLength, true);
+        rows.Add("SendFriendRequest.Greeting", SendFriendRequest.MaxGreeting, ContactDomainPolicy.MaxGreetingLength, true);
+        rows.Add("UpdateRoomProfile.Name", UpdateRoomProfile.MaxName, ChatDomainPolicy.MaxRoomNameLength, true);
+        rows.Add("UpdateRoomProfile.Topic", UpdateRoomProfile.MaxTopic, ChatDomainPolicy.MaxRoomTopicLength, true);
+        rows.Add("UpsertConversationLabel.Name", UpsertConversationLabel.MaxName, ChatDomainPolicy.MaxLabelNameLength, true);
+        rows.Add("UpsertRoomBoardItem.Title", UpsertRoomBoardItem.MaxTitle, ChatDomainPolicy.MaxBoardTitleLength, true);
+        rows.Add("UpsertRoomBoardItem.Content", UpsertRoomBoardItem.MaxContent, ChatDomainPolicy.MaxBoardContentLength, true);
+        rows.Add("CreateDataSubjectRequest.Confirmation", CreateDataSubjectRequest.MaxConfirmation, IdentityValidationPolicy.MaxEmailLength, true);
+        rows.Add("DeleteOrganizationRole.Slug", DeleteOrganizationRole.MaxSlug, IdentityValidationPolicy.MaxSlugLength, true);
+        rows.Add("RoleGrantWire.Slug", RoleGrantWire.MaxSlug, IdentityValidationPolicy.MaxSlugLength, true);
+        rows.Add("ProvisionMember.Email", ProvisionMember.MaxEmail, IdentityValidationPolicy.MaxEmailLength, true);
+        rows.Add("ProvisionMember.DisplayName", ProvisionMember.MaxDisplayName, IdentityValidationPolicy.MaxDisplayNameLength, true);
+        rows.Add("SignInWithPassword.DeviceName", SignInWithPassword.MaxDeviceName, IdentityValidationPolicy.MaxDeviceNameLength, true);
+        rows.Add("UpdateMemberByAdmin.DisplayName", UpdateMemberByAdmin.MaxDisplayName, IdentityValidationPolicy.MaxDisplayNameLength, true);
+        rows.Add("UpdateMemberByAdmin.Email", UpdateMemberByAdmin.MaxEmail, IdentityValidationPolicy.MaxEmailLength, true);
+        rows.Add("UpdateOwnProfile.DisplayName", UpdateOwnProfile.MaxDisplayName, IdentityValidationPolicy.MaxDisplayNameLength, true);
+        rows.Add("UpdateOwnProfile.BioDescription", UpdateOwnProfile.MaxBioDescription, IdentityValidationPolicy.MaxBioDescriptionLength, true);
+        rows.Add("UpdateOwnProfile.PhoneNumber", UpdateOwnProfile.MaxPhoneNumber, IdentityValidationPolicy.MaxPhoneNumberLength, true);
+        rows.Add("UpsertOrgUnit.Name", UpsertOrgUnit.MaxName, ChatDomainPolicy.MaxRoomNameLength, true);
+        rows.Add("UpsertOrganizationRole.Slug", UpsertOrganizationRole.MaxSlug, IdentityValidationPolicy.MaxSlugLength, true);
+        rows.Add("UpsertOrganizationRole.DisplayName", UpsertOrganizationRole.MaxDisplayName, IdentityValidationPolicy.MaxDisplayNameLength, true);
+        rows.Add("AddInternalNote.Body", AddInternalNote.MaxBody, Private(typeof(OutboundMessageService), "MaxBodyLength"), true);
+        rows.Add("SendChannelMessage.Body", SendChannelMessage.MaxBody, Private(typeof(OutboundMessageService), "MaxBodyLength"), true);
+        rows.Add("ConnectFacebookPage.DisplayName", ConnectFacebookPage.MaxDisplayName, FacebookPageCredentials.MaxDisplayNameLength, true);
+        rows.Add("UpdateContact.DisplayName", UpdateContact.MaxDisplayName, InboxService.MaxDisplayNameLength, true);
+        rows.Add("UpdateContact.Phone", UpdateContact.MaxPhone, IdentityValidationPolicy.MaxPhoneNumberLength, true);
+        rows.Add("UpsertTag.Name", UpsertTag.MaxName, QuickReplyTemplateRenderer.TagNameMaxLength, true);
+        rows.Add("QuickReplyWire.Shortcut", QuickReplyWire.MaxShortcut, QuickReplyTemplateRenderer.ShortcutMaxLength, true);
+        rows.Add("QuickReplyWire.Title", QuickReplyWire.MaxTitle, QuickReplyService.TitleMaxLength, true);
+        rows.Add("QuickReplyTopicWire.Name", QuickReplyTopicWire.MaxName, QuickReplyService.TopicNameMaxLength, true);
+        rows.Add("RequestObjectUpload.OriginalFileName", RequestObjectUpload.MaxOriginalFileName, StorageDomainPolicy.MaxFileNameLength, true);
+
+        return rows;
+    }
+
+    [Theory]
+    [MemberData(nameof(Rows))]
+    public void WireBound_AtLeastServiceLimit_AndAtMostServiceLimitPlusSlack(string field, int wire, int service, bool trimmed)
+    {
+        Assert.True(wire >= service, $"{field}: wire bound {wire} is below the service limit {service}.");
+        int expected = trimmed ? service + WireBounds.TextSlack : service;
+        Assert.True(wire == expected, $"{field}: wire bound {wire} must equal {expected} (trimmed={trimmed}).");
+    }
+
+    [Fact]
+    public void FixedProductBounds_AreAtLeastTheirRealMaximum()
+    {
+        Assert.True(WireHello.MaxBuild >= 32);
+        Assert.True(RegisterPushDevice.MaxLocale >= "vi-VN".Length);
+        Assert.True(UpsertOrganizationRole.MaxPermissionsItemLength >= 34, "longest catalogued permission is 34 characters");
+        Assert.True(UpsertOrganizationRole.MaxInheritsItemLength >= IdentityValidationPolicy.MaxSlugLength);
+    }
+
+    private static int Private(Type owner, string name)
+    {
+        FieldInfo? field = owner.GetField(name, BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static);
+        Assert.NotNull(field);
+        return (int)field.GetRawConstantValue()!;
+    }
+}

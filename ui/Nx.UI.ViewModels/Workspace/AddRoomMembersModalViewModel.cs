@@ -13,6 +13,7 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Collections;
+using Nx.UI.ViewModels.Composer;
 
 namespace Nx.UI.ViewModels.Workspace;
 
@@ -75,10 +76,17 @@ public sealed partial class AddRoomMembersModalViewModel : ObservableObject
     /// <summary>Number of newly selected candidates to add.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanConfirm))]
+    [NotifyPropertyChangedFor(nameof(IsSelectionOverLimit))]
     public partial int SelectedCount { get; set; }
 
-    /// <summary>True when at least one candidate is checked in the Add Members modal.</summary>
-    public bool CanConfirm => this.SelectedCount > 0;
+    /// <summary>True when at least one candidate is checked and the selection fits one request.</summary>
+    public bool CanConfirm => this.SelectedCount > 0 && !this.IsSelectionOverLimit;
+
+    /// <summary>True when more candidates are checked than one add request can carry.</summary>
+    public bool IsSelectionOverLimit => !ComposerLimits.SelectionFits(this.SelectedCount, ComposerLimits.MaxMembersPerRequest);
+
+    /// <summary>Localized inline message shown while <see cref="IsSelectionOverLimit"/> is true.</summary>
+    public string SelectionLimitText => _loc.Format("SelectionLimitExceededFormat", ComposerLimits.MaxMembersPerRequest);
 
     /// <summary>Filtered candidates inside the Add Members modal.</summary>
     public ObservableRangeList<AddMemberCandidateViewModel> Candidates { get; } = [];
@@ -147,9 +155,9 @@ public sealed partial class AddRoomMembersModalViewModel : ObservableObject
             }
         }
 
-        if (toAdd.Count == 0)
+        if (toAdd.Count == 0 || !ComposerLimits.SelectionFits(toAdd.Count, ComposerLimits.MaxMembersPerRequest))
         {
-            this.IsOpen = false;
+            this.IsOpen = toAdd.Count != 0;
             return;
         }
 

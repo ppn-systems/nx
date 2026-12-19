@@ -56,6 +56,7 @@
                 </ScrollViewer>
                 <Border Grid.Row="3" Padding="16,12" BorderBrush="{DynamicResource Nx.Border}" BorderThickness="0,1,0,0">
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
+                        <TextBlock Text="{Binding SelectionLimitText}" IsVisible="{Binding IsSelectionOverLimit}" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" />
                         <Button Command="{Binding CloseCommand}" Padding="14,8" CornerRadius="8" Background="{DynamicResource Nx.Elevated}">
                             <TextBlock Text="{Binding L.CancelButton}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
                         </Button>

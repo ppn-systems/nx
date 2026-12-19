@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
@@ -13,8 +14,11 @@ namespace Nx.Contracts.Identity.C2S;
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class UpsertOrgUnit : PacketBase<UpsertOrgUnit>, IPacketStaticOpcode
+public sealed partial class UpsertOrgUnit : PacketBase<UpsertOrgUnit>, IPacketStaticOpcode, IPacketValidatable
 {
+    /// <summary>Wire-level bound for <see cref="Name"/>; must equal ChatDomainPolicy.MaxRoomNameLength plus <c>WireBounds.TextSlack</c> (the service trims before checking).</summary>
+    public const int MaxName = 120 + WireBounds.TextSlack;
+
     /// <inheritdoc />
     public static ushort StaticOpCode => IdentityOpCode.UpsertOrgUnit;
 
@@ -29,4 +33,17 @@ public sealed partial class UpsertOrgUnit : PacketBase<UpsertOrgUnit>, IPacketSt
     /// <summary>Unit display name.</summary>
     [SerializeOrder(2)]
     public string Name { get; set; } = string.Empty;
+
+    /// <inheritdoc />
+    public bool Validate([NotNullWhen(false)] out string? failureReason)
+    {
+        if (!WireBounds.Within(this.Name, MaxName))
+        {
+            failureReason = "Name exceeds the wire bound.";
+            return false;
+        }
+
+        failureReason = null;
+        return true;
+    }
 }

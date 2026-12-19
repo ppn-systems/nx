@@ -90,7 +90,7 @@
                 </div>
                 <div class="field">
                     <label class="field__label" for="unit-name">@L["Units_Name"]</label>
-                    <input id="unit-name" type="text" maxlength="100" @bind="draft.Name" @bind:event="oninput" />
+                    <input id="unit-name" type="text" maxlength="@OrgUnitMembersScreen.UnitNameMaxLength" @bind="draft.Name" @bind:event="oninput" />
                 </div>
                 @if (_screen.EditorErrorKey is not null)
                 {

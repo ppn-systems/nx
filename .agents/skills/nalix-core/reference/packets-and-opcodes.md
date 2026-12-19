@@ -34,8 +34,11 @@ public sealed partial class SendMessageRequest : PacketBase<SendMessageRequest>,
   (lengths, enum ranges) — the dispatcher calls `Validate` before middleware and the handler, so do not re-call it in the handler; Nalix's `[Length]`/`[ValueRange]`
   validation attributes exist in `Nalix.Abstractions.Validation` (verify enforcement path before relying on them).
 - Nalix has no per-field array bound. Cap list sizes with `IPacketValidatable.Validate` on the packet (the dispatcher runs it
-  before middleware and the handler and answers `MALFORMED_PACKET`); keep the service-level check as defense in depth.
-  Example: `SetOrgUnitMembers.MaxMemberIds`.
+  before middleware and the handler; it answers `MALFORMED_PACKET` and increments the connection error count); keep the
+  service-level check as defense in depth. Example: `SetOrgUnitMembers.MaxMemberIds`.
+- Every C2S `string` / `T[]` property needs a `public const int Max<Property>` and a `Validate` using
+  `Nx.Contracts.Common.WireBounds`; `C2SBoundsTests` and `c2s-bounds.v1.txt` fail a new packet without them. Clients use the
+  same constants (service limit = wire bound minus `WireBounds.TextSlack` for trimmed text) so a legitimate user never triggers `MALFORMED_PACKET`.
 - Strings and arrays cap at `SerializerBounds.MaxString`/`MaxArray` (1 MiB). Enforce Nx limits far below that
   (message text, list sizes) in `Validate` — never trust the codec cap as a product limit.
 - Types: prefer `ulong` (Snowflake) / `Guid` IDs, `long` Unix-ms timestamps, enums with explicit underlying type
