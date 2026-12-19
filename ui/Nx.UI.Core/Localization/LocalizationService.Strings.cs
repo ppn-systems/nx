@@ -1410,4 +1410,22 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized privacy notice sign out button label.</summary>
     public string PrivacyNoticeSignOut => this.Get(nameof(this.PrivacyNoticeSignOut));
+
+    /// <summary>Localized single-typer label.</summary>
+    public string TypingOne => this.Get(nameof(this.TypingOne));
+
+    /// <summary>Localized two-typer label.</summary>
+    public string TypingTwo => this.Get(nameof(this.TypingTwo));
+
+    /// <summary>Localized many-typer label.</summary>
+    public string TypingMany => this.Get(nameof(this.TypingMany));
+
+    /// <summary>Localized seen-by label listing readers.</summary>
+    public string SeenBy => this.Get(nameof(this.SeenBy));
+
+    /// <summary>Localized seen-by label with an overflow count.</summary>
+    public string SeenByMore => this.Get(nameof(this.SeenByMore));
+
+    /// <summary>Localized seen-by count label for large rooms.</summary>
+    public string SeenByCount => this.Get(nameof(this.SeenByCount));
 }

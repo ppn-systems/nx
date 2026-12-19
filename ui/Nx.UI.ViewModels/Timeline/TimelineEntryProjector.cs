@@ -46,7 +46,8 @@ internal static class TimelineEntryProjector
         Func<Guid, Guid, string, byte[]?, Task<string?>>? downloadAttachmentWithPathAsync = null,
         Func<Guid, Guid, string, byte[]?, string?, Task<string?>>? openAttachmentFolderAsync = null,
         Func<Guid, string?>? resolveSavedAttachmentPath = null,
-        Func<Guid, bool>? isObjectCachedLocally = null)
+        Func<Guid, bool>? isObjectCachedLocally = null,
+        Func<Guid, string?>? seenByLabelOf = null)
     {
         bool isChannelOrOmni = room.Kind != ConversationKind.Direct;
         List<TimelineEntryViewModel> entries = [];
@@ -178,7 +179,7 @@ internal static class TimelineEntryProjector
                 : MessageRichTextTokenizer.Tokenize(msg.Body, knownMentionNames);
             string? initialLocalPath = msg.Attachment is null ? null : resolveSavedAttachmentPath?.Invoke(msg.MessageId);
             bool hasBottomDeliveryPill = msg.MessageId == lastOutgoingMessageId;
-            string bottomDeliveryPillText = hasBottomDeliveryPill ? FormatBottomDeliveryLabel(msg, loc) : string.Empty;
+            string bottomDeliveryPillText = hasBottomDeliveryPill ? seenByLabelOf?.Invoke(msg.MessageId) ?? FormatBottomDeliveryLabel(msg, loc) : string.Empty;
             ChatMessageItem capturedMessage = msg;
             string capturedBody = msg.Body;
 

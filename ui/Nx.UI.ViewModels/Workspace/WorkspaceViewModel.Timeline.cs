@@ -71,7 +71,7 @@ public sealed partial class WorkspaceViewModel
 
         List<TimelineEntryViewModel> entries = TimelineEntryProjector.Project(
             room,
-            messages,
+            this.Presence.ApplySeen(room, messages),
             _time.GetUtcNow(),
             _loc,
             _prefs.AutoPreloadMediaOnSync,
@@ -97,7 +97,7 @@ public sealed partial class WorkspaceViewModel
             this.DownloadMessageAttachmentAsync,
             this.OpenAttachmentFolderAsync,
             msgId => _cache.TryGetSavedAttachmentPath(msgId, out string? saved) ? saved : null,
-            _session.IsObjectCachedLocally);
+            _session.IsObjectCachedLocally, this.Presence.SeenByLabel);
 
         this.TimelineEntries.ReplaceAll(entries);
 

@@ -1791,4 +1791,22 @@
   <data name="PrivacyNoticeSignOut" xml:space="preserve">
     <value>Sign out</value>
   </data>
+  <data name="TypingOne" xml:space="preserve">
+    <value>{0} is typing…</value>
+  </data>
+  <data name="TypingTwo" xml:space="preserve">
+    <value>{0} and {1} are typing…</value>
+  </data>
+  <data name="TypingMany" xml:space="preserve">
+    <value>Several people are typing…</value>
+  </data>
+  <data name="SeenBy" xml:space="preserve">
+    <value>Seen by {0}</value>
+  </data>
+  <data name="SeenByMore" xml:space="preserve">
+    <value>Seen by {0} +{1}</value>
+  </data>
+  <data name="SeenByCount" xml:space="preserve">
+    <value>Seen by {0}</value>
+  </data>
 </root>

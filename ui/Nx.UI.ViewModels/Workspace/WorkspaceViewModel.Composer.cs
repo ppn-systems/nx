@@ -489,21 +489,21 @@ public sealed partial class WorkspaceViewModel
             && !string.IsNullOrWhiteSpace(this.ComposerText);
 
         this.IsShowingTypingIndicator = shouldBeTyping;
-        if (_lastSentTypingState == shouldBeTyping && _lastTypingRoomId == this.ActiveRoomId)
+        if (!shouldBeTyping && _lastSentTypingState == shouldBeTyping && _lastTypingRoomId == this.ActiveRoomId)
         {
             return;
         }
 
         if (_lastSentTypingState && _lastTypingRoomId != Guid.Empty && _lastTypingRoomId != this.ActiveRoomId)
         {
-            _ = _session.SendTypingAsync(_lastTypingRoomId, false);
+            this.Presence.SendTyping(_lastTypingRoomId, false);
         }
 
         if (this.ActiveRoomId != Guid.Empty && (shouldBeTyping || _lastSentTypingState))
         {
             _lastSentTypingState = shouldBeTyping;
             _lastTypingRoomId = this.ActiveRoomId;
-            _ = _session.SendTypingAsync(this.ActiveRoomId, shouldBeTyping);
+            this.Presence.SendTyping(this.ActiveRoomId, shouldBeTyping);
         }
         else
         {
