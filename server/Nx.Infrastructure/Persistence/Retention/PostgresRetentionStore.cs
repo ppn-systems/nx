@@ -72,6 +72,31 @@ public sealed class PostgresRetentionStore : IRetentionStore
     }
 
     /// <inheritdoc />
+    public async Task<int> QueueRecalledAttachmentsAsync(
+        OrganizationId organizationId,
+        DateTimeOffset recalledBefore,
+        DateTimeOffset now,
+        int limit,
+        CancellationToken ct = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+
+        OrganizationDbSession session = await this.OpenAsync(organizationId, ct).ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(RetentionSql.QueueRecalledChatAttachments, session.Connection, session.Transaction);
+            _ = cmd.Parameters.AddWithValue(organizationId.Value);
+            _ = cmd.Parameters.AddWithValue(recalledBefore.ToUniversalTime());
+            _ = cmd.Parameters.AddWithValue(now.ToUniversalTime());
+            _ = cmd.Parameters.AddWithValue(limit);
+
+            int promoted = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            await session.CommitAsync(ct).ConfigureAwait(false);
+            return promoted;
+        }
+    }
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<ClearedHistoryRoom>> ListClearedHistoryRoomsAsync(
         OrganizationId organizationId,
         int limit,
@@ -213,15 +238,26 @@ public sealed class PostgresRetentionStore : IRetentionStore
     {
         int messages = 0;
         List<Guid> attachmentIds = [];
+        HashSet<(Guid RoomId, Guid MemberId)> mentionTargets = [];
         NpgsqlDataReader reader = await tombstone.ExecuteReaderAsync(ct).ConfigureAwait(false);
         await using (reader.ConfigureAwait(false))
         {
             while (await reader.ReadAsync(ct).ConfigureAwait(false))
             {
-                messages++;
-                if (await reader.ReadNullableGuidAsync(0, ct).ConfigureAwait(false) is { } attachmentId)
+                if (await reader.IsDBNullAsync(1, ct).ConfigureAwait(false))
                 {
-                    attachmentIds.Add(attachmentId);
+                    // A tombstoned message row (a mention row has a non-null room id in column 1).
+                    messages++;
+                    if (await reader.ReadNullableGuidAsync(0, ct).ConfigureAwait(false) is { } attachmentId)
+                    {
+                        attachmentIds.Add(attachmentId);
+                    }
+                }
+                else
+                {
+                    _ = mentionTargets.Add((
+                        await reader.GetFieldValueAsync<Guid>(1, ct).ConfigureAwait(false),
+                        await reader.GetFieldValueAsync<Guid>(2, ct).ConfigureAwait(false)));
                 }
             }
         }
@@ -236,6 +272,63 @@ public sealed class PostgresRetentionStore : IRetentionStore
             queued = await queue.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
         }
 
+        if (mentionTargets.Count > 0)
+        {
+            await this.RecomputeMentionCountsAsync(session, organizationId, mentionTargets, now, ct).ConfigureAwait(false);
+        }
+
         return new TombstoneBatchResult(messages, queued);
+    }
+
+    /// <summary>
+    /// Recomputes <c>room_member.mention_count</c> for the members whose mention rows were just deleted. Rows locked by a concurrent writer are
+    /// skipped (never waited on) and healed by the next <c>MarkRoomRead</c>.
+    /// </summary>
+    private async Task RecomputeMentionCountsAsync(
+        OrganizationDbSession session,
+        OrganizationId organizationId,
+        HashSet<(Guid RoomId, Guid MemberId)> targets,
+        DateTimeOffset now,
+        CancellationToken ct)
+    {
+        Guid[] roomIds = new Guid[targets.Count];
+        Guid[] memberIds = new Guid[targets.Count];
+        int index = 0;
+        foreach ((Guid roomId, Guid memberId) in targets)
+        {
+            roomIds[index] = roomId;
+            memberIds[index] = memberId;
+            index++;
+        }
+
+        List<Guid> lockedRooms = [];
+        List<Guid> lockedMembers = [];
+        using (NpgsqlCommand lockTargets = new(RetentionSql.LockMentionTargetsSkipLocked, session.Connection, session.Transaction))
+        {
+            _ = lockTargets.Parameters.AddWithValue(organizationId.Value);
+            _ = lockTargets.Parameters.AddWithValue(roomIds);
+            _ = lockTargets.Parameters.AddWithValue(memberIds);
+            NpgsqlDataReader reader = await lockTargets.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    lockedRooms.Add(await reader.GetFieldValueAsync<Guid>(0, ct).ConfigureAwait(false));
+                    lockedMembers.Add(await reader.GetFieldValueAsync<Guid>(1, ct).ConfigureAwait(false));
+                }
+            }
+        }
+
+        if (lockedMembers.Count == 0)
+        {
+            return;
+        }
+
+        using NpgsqlCommand recompute = new(RetentionSql.RecomputeMentionCounts, session.Connection, session.Transaction);
+        _ = recompute.Parameters.AddWithValue(organizationId.Value);
+        _ = recompute.Parameters.AddWithValue(lockedRooms.ToArray());
+        _ = recompute.Parameters.AddWithValue(lockedMembers.ToArray());
+        _ = recompute.Parameters.AddWithValue(now.ToUniversalTime());
+        _ = await recompute.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 }

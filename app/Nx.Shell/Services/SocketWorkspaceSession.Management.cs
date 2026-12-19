@@ -17,9 +17,7 @@ namespace Nx.Shell.Services;
 public sealed partial class SocketWorkspaceSession
 {
     /// <inheritdoc />
-    public Task<(OpStatus Status, MemberProfileModel? Profile)> GetMemberProfileAsync(
-        Guid? targetMemberId = null,
-        CancellationToken ct = default)
+    public Task<(OpStatus Status, MemberProfileModel? Profile)> GetMemberProfileAsync(Guid? targetMemberId = null, CancellationToken ct = default)
         => _profile.GetMemberProfileAsync(targetMemberId, ct);
 
     /// <inheritdoc />
@@ -122,6 +120,10 @@ public sealed partial class SocketWorkspaceSession
         => _roomManagement.SetRoomPreferenceAsync(roomId, isPinned, mutedUntilUnixMs, isHidden, ct);
 
     /// <inheritdoc />
+    public Task<OpStatus> SetRoomNotifyLevelAsync(Guid roomId, NotifyLevel level, CancellationToken ct = default)
+        => _roomManagement.SetRoomNotifyLevelAsync(roomId, level, ct);
+
+    /// <inheritdoc />
     public Task<OpStatus> ClearRoomHistoryAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
         => _roomManagement.ClearRoomHistoryAsync(roomId, upToRoomSeq, ct);
 
@@ -138,9 +140,7 @@ public sealed partial class SocketWorkspaceSession
         => _roomManagement.LoadMessageWindowAsync(roomId, aroundRoomSeq, ct);
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<ConversationRoomItem>> LoadMutualGroupsAsync(
-        Guid peerMemberId,
-        CancellationToken ct = default)
+    public Task<IReadOnlyList<ConversationRoomItem>> LoadMutualGroupsAsync(Guid peerMemberId, CancellationToken ct = default)
         => _roomManagement.LoadMutualGroupsAsync(peerMemberId, ct);
 
     /// <inheritdoc />

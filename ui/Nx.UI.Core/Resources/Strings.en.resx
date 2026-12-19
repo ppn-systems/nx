@@ -1854,6 +1854,27 @@
   <data name="PrivacyNoticeSignOut" xml:space="preserve">
     <value>Sign out</value>
   </data>
+  <data name="QuickActionNotifyLabel" xml:space="preserve">
+    <value>Notifications</value>
+  </data>
+  <data name="NotifyLevelModalTitle" xml:space="preserve">
+    <value>Conversation notifications</value>
+  </data>
+  <data name="NotifyLevelModalPrompt" xml:space="preserve">
+    <value>Choose when you want to be notified about new messages.</value>
+  </data>
+  <data name="NotifyLevelOptionDefault" xml:space="preserve">
+    <value>Default</value>
+  </data>
+  <data name="NotifyLevelOptionAll" xml:space="preserve">
+    <value>All messages</value>
+  </data>
+  <data name="NotifyLevelOptionMentions" xml:space="preserve">
+    <value>Only mentions and replies</value>
+  </data>
+  <data name="NotifyLevelOptionNone" xml:space="preserve">
+    <value>Off (except direct @mentions)</value>
+  </data>
   <data name="MessageActionEdit" xml:space="preserve">
     <value>Edit</value>
   </data>

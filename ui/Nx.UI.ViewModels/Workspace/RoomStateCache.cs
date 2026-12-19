@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
+using Nx.UI.Core.Services;
 
 namespace Nx.UI.ViewModels.Workspace;
 
@@ -231,7 +232,7 @@ internal sealed class RoomStateCache
         return true;
     }
 
-    public (bool IsNewMessage, string RoomTitle, bool IsRoomMuted) AppendOrReplaceMessage(
+    public (bool IsNewMessage, string RoomTitle, bool IsNotificationSuppressed) AppendOrReplaceMessage(
         Guid roomId,
         ChatMessageItem message,
         Guid activeRoomId,
@@ -269,12 +270,14 @@ internal sealed class RoomStateCache
 
         int roomIdx = _rooms.FindIndex(r => r.RoomId == roomId);
         string roomTitle = string.Empty;
-        bool isRoomMuted = false;
+        bool isSuppressed = false;
         if (roomIdx >= 0)
         {
             ConversationRoomItem room = _rooms[roomIdx];
             roomTitle = room.Title;
-            isRoomMuted = room.IsMuted;
+            bool repliesToMyMessage = message.QuoteReply is { } quote
+                && list.Exists(m => m.IsMine && m.MessageId == quote.TargetMessageId);
+            isSuppressed = !IncomingNotificationPolicy.ShouldNotify(room, message, repliesToMyMessage);
             bool incrementUnread = existingIdx < 0 && !message.IsMine && (activeRoomId != roomId || !isAtBottom);
 
             // A live mention of me bumps the badge once; a delta replay of history (RoomSeq <= LastSeq) never does. Muted rooms still count.
@@ -301,7 +304,7 @@ internal sealed class RoomStateCache
                 : updated;
         }
 
-        return (existingIdx < 0, roomTitle, isRoomMuted);
+        return (existingIdx < 0, roomTitle, isSuppressed);
     }
 
     private static void InsertBySeq(List<ChatMessageItem> list, ChatMessageItem message)

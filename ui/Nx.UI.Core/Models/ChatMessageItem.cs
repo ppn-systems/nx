@@ -59,6 +59,9 @@ public sealed record ChatMessageItem
     /// <summary>Whether the message carries a structured <c>@all</c> mention.</summary>
     public bool MentionAll { get; init; }
 
+    /// <summary>Whether the current user is mentioned by id (not only through <c>@all</c>).</summary>
+    public bool MentionsMeDirectly { get; init; }
+
     /// <summary>Whether the message has been edited.</summary>
     public bool IsEdited { get; init; }
 

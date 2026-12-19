@@ -1,0 +1,49 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using Nx.Contracts.Chat;
+using Nx.UI.Core.Models;
+
+namespace Nx.UI.Core.Services;
+
+/// <summary>
+/// Decides whether a new incoming message may raise a desktop notification candidate. Mirrors the server
+/// notification policy; the server outbox remains authoritative for mobile push.
+/// </summary>
+public static class IncomingNotificationPolicy
+{
+    /// <summary>Returns whether <paramref name="message"/> should raise a notification candidate for <paramref name="room"/>.</summary>
+    public static bool ShouldNotify(ConversationRoomItem? room, ChatMessageItem message, bool repliesToMyMessage)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        if (room is null)
+        {
+            return true;
+        }
+
+        bool muted = room.MutedUntilUtc is { } until ? until > message.CreatedAtUtc : room.IsMuted;
+        if (room.Section == WorkspaceSection.Omnichannel)
+        {
+            return !muted;
+        }
+
+        if (muted)
+        {
+            return false;
+        }
+
+        NotifyLevel level = RoomNotifyLevelDefaults.Resolve(room.Kind, room.NotifyLevel);
+        if (level == NotifyLevel.None)
+        {
+            return message.MentionsMeDirectly;
+        }
+
+        if (message.MentionsMe || repliesToMyMessage)
+        {
+            return true;
+        }
+
+        return room.Kind == ConversationKind.Direct || level == NotifyLevel.All;
+    }
+}

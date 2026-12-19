@@ -279,7 +279,7 @@ public sealed partial class WorkspaceViewModel
 
     private void AppendOrReplaceMessage(Guid roomId, ChatMessageItem message)
     {
-        (bool isNewMessage, string roomTitle, bool isRoomMuted) = _cache.AppendOrReplaceMessage(
+        (bool isNewMessage, string roomTitle, bool isSuppressed) = _cache.AppendOrReplaceMessage(
             roomId,
             message,
             this.ActiveRoomId,
@@ -288,7 +288,7 @@ public sealed partial class WorkspaceViewModel
 
         this.RefreshConversationList();
 
-        if (isNewMessage && !message.IsMine && !isRoomMuted)
+        if (isNewMessage && !message.IsMine && !isSuppressed)
         {
             _onIncomingNotificationCandidate?.Invoke(roomId, roomTitle, message.SenderName);
         }
