@@ -241,7 +241,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             this.ApplyPhotoReactions,
             this.OpenShareMessageModalCore);
         this.PhotoViewer = _photoViewer.Viewer;
-        this.AttachConnection();
+        this.AttachSessionEvents();
     }
 
     /// <summary>Opens the Photo Viewer focused on the image attached to <paramref name="targetMessageId"/>.</summary>

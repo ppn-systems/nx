@@ -1776,4 +1776,7 @@
   <data name="AttachmentVideoFailed" xml:space="preserve">
     <value>Could not open video</value>
   </data>
+  <data name="RateLimitedNotice" xml:space="preserve">
+    <value>Too many requests, please try again shortly</value>
+  </data>
 </root>

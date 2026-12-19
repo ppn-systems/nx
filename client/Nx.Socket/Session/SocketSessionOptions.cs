@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0.
 
 using System;
+using Nalix.SDK.Options;
 using Nx.Contracts.Common;
 
 namespace Nx.Socket.Session;
@@ -30,4 +31,7 @@ public sealed class SocketSessionOptions
     public string Build { get; init; } = ClientBuildInfo.Version;
 
     internal ushort? ProtocolVersionOverride { get; init; }
+
+    /// <summary>Test-only hook invoked with the request options immediately before each SDK request.</summary>
+    internal Action<RequestOptions>? RequestOptionsObserver { get; init; }
 }

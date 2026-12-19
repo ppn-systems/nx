@@ -1776,4 +1776,7 @@
   <data name="AttachmentVideoFailed" xml:space="preserve">
     <value>Không mở được video</value>
   </data>
+  <data name="RateLimitedNotice" xml:space="preserve">
+    <value>Quá nhiều yêu cầu, vui lòng thử lại sau giây lát</value>
+  </data>
 </root>

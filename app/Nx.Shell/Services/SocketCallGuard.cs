@@ -19,7 +19,7 @@ internal static class SocketCallGuard
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
         {
-            return OpStatus.Fault;
+            return Nx.Socket.Session.RequestRejectionMapper.ToStatus(ex);
         }
     }
 

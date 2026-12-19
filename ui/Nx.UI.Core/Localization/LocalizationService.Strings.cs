@@ -1395,4 +1395,7 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized string <c>AttachmentVideoFailed</c>.</summary>
     public string AttachmentVideoFailed => this.Get(nameof(this.AttachmentVideoFailed));
+
+    /// <summary>Localized string <c>RateLimitedNotice</c>.</summary>
+    public string RateLimitedNotice => this.Get(nameof(this.RateLimitedNotice));
 }
