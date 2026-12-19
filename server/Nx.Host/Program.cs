@@ -214,13 +214,15 @@ public static class Program
                         identity.AuditWriter);
                     return (service, rbacService, authThrottle.ClearConnection);
                 },
-                chatFactory: realtime => ChatComposition.CreateChatRoomService(
+                chatPresenceFactory: (realtime, presence) => ChatComposition.CreateChatRoomService(
                     chatStores,
                     store,
                     realtime,
                     TimeProvider.System,
                     loggerFactory.CreateLogger<ChatRoomService>(),
-                    storageObjectStore),
+                    storageObjectStore,
+                    identity.Organizations,
+                    presence),
                 storageService: storageService,
                 omnichannelFactory: notifier => OmnichannelComposition.CreateOmnichannelService(
                     omnichannelStores,
