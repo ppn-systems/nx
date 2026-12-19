@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Npgsql;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Identity;
 using Nx.Domain.Chat;
@@ -35,9 +36,8 @@ public sealed class SystemRoleMessageModerationMatrixTests
             }
         }
 
-        // Owner (wildcard), Administrator ("chat.*") and Supervisor ("chat.*") hold it; Member, Guest, Read Only, Omnichannel Agent and Auditor do not.
-        // Prompt 171 listed only Owner and Administrator; the Supervisor role's "chat.*" grant covers it too (reported in the PR).
-        Assert.Equal(new HashSet<string> { SystemRoleCatalog.OwnerSlug, SystemRoleCatalog.AdminSlug, SystemRoleCatalog.SupervisorSlug }, holders);
+        // Supervisor intentionally excluded: moderation of others' messages is an Organization Admin power (prompt 185).
+        Assert.Equal(new HashSet<string> { SystemRoleCatalog.OwnerSlug, SystemRoleCatalog.AdminSlug }, holders);
         Assert.DoesNotContain(SystemRoleCatalog.MemberSlug, holders);
     }
 
@@ -79,22 +79,64 @@ public sealed class SystemRoleMessageModerationMatrixTests
 
     [Fact]
     [Trait("Category", "Integration")]
-    public async Task EnsureSystemRole_SecondSeedWithDifferentPermissions_KeepsStoredPermissions()
+    public async Task EnsureSystemRole_StaleSupervisorRow_IsSyncedToCatalog_AndCustomRoleIsUntouched()
     {
         SendPathHarness db = await SendPathHarness.StartAsync().ConfigureAwait(true);
         await using (db.ConfigureAwait(true))
         {
-            (OrganizationId organization, _) = await db.SeedOrganizationAsync("ensure", 1).ConfigureAwait(true);
+            (OrganizationId organization, List<MemberId> members) = await db.SeedOrganizationAsync("ensure", 2).ConfigureAwait(true);
             IReadOnlyList<OrganizationRoleDefinition> seeded = SystemRoleCatalog.CreateSystemRoles(organization, db.Now);
+            OrganizationRoleDefinition supervisor = seeded.Single(static r => r.Slug == SystemRoleCatalog.SupervisorSlug);
             OrganizationRoleDefinition member = seeded.Single(static r => r.Slug == SystemRoleCatalog.MemberSlug);
-            OrganizationRoleDefinition edited = member with { Permissions = [.. member.Permissions, Permissions.ChatMessageDeleteAny] };
 
-            await db.Identity.Roles.EnsureSystemRolesSeededAsync(organization, [edited]).ConfigureAwait(true);
+            // Simulate a stale row written by an older catalog (Supervisor still holding chat.*), plus a custom role that must never be synced.
+            string[] stale = [.. supervisor.Permissions.Where(static p => !p.StartsWith("chat.", StringComparison.Ordinal)), "chat.*"];
+            await using (NpgsqlCommand custom = db.Admin.CreateCommand(
+                """
+                INSERT INTO organization_role (organization_id, id, slug, display_name, priority, authority_tier, is_system, permissions)
+                VALUES ($1, $2, 'supervisor-lead', 'Supervisor Lead', 150, 3, false, ARRAY['chat.*']);
+                """))
+            {
+                _ = custom.Parameters.AddWithValue(organization.Value);
+                _ = custom.Parameters.AddWithValue(Guid.NewGuid());
+                _ = await custom.ExecuteNonQueryAsync().ConfigureAwait(true);
+            }
+
+            await db.Identity.Roles.EnsureSystemRolesSeededAsync(organization, [supervisor with { Permissions = stale }, member]).ConfigureAwait(true);
+
+            // members[0] holds the (stale) Supervisor role, members[1] does not.
+            await using (NpgsqlCommand assign = db.Admin.CreateCommand("INSERT INTO member_role (organization_id, member_id, role_id) VALUES ($1, $2, $3);"))
+            {
+                _ = assign.Parameters.AddWithValue(organization.Value);
+                _ = assign.Parameters.AddWithValue(members[0].Value);
+                _ = assign.Parameters.AddWithValue(supervisor.Id.Value);
+                _ = await assign.ExecuteNonQueryAsync().ConfigureAwait(true);
+            }
+
+            int holderBefore = await EpochAsync(members[0]).ConfigureAwait(true);
+            int nonHolderBefore = await EpochAsync(members[1]).ConfigureAwait(true);
+
+            // A later seed with the current catalog corrects the stale system row only.
+            await db.Identity.Roles.EnsureSystemRolesSeededAsync(organization, seeded).ConfigureAwait(true);
+
+            Assert.Equal(holderBefore + 1, await EpochAsync(members[0]).ConfigureAwait(true));
+            Assert.Equal(nonHolderBefore, await EpochAsync(members[1]).ConfigureAwait(true));
+
+            // A second, no-op seed changes nothing and must not bump again.
+            await db.Identity.Roles.EnsureSystemRolesSeededAsync(organization, seeded).ConfigureAwait(true);
+            Assert.Equal(holderBefore + 1, await EpochAsync(members[0]).ConfigureAwait(true));
+            Assert.Equal(nonHolderBefore, await EpochAsync(members[1]).ConfigureAwait(true));
 
             IReadOnlyList<OrganizationRoleDefinition> stored = await db.Identity.Roles.ListOrganizationRolesAsync(organization).ConfigureAwait(true);
-            OrganizationRoleDefinition storedMember = stored.Single(static r => r.Slug == SystemRoleCatalog.MemberSlug);
-            Assert.DoesNotContain(Permissions.ChatMessageDeleteAny, storedMember.Permissions);
-            Assert.Equal(member.Permissions.OrderBy(static p => p, StringComparer.Ordinal), storedMember.Permissions.OrderBy(static p => p, StringComparer.Ordinal));
+            OrganizationRoleDefinition storedSupervisor = stored.Single(static r => r.Slug == SystemRoleCatalog.SupervisorSlug);
+            Assert.Equal(supervisor.Permissions, storedSupervisor.Permissions);
+            Assert.DoesNotContain("chat.*", storedSupervisor.Permissions);
+            OrganizationRoleDefinition storedCustom = stored.Single(static r => r.Slug == "supervisor-lead");
+            Assert.False(storedCustom.IsSystem);
+            Assert.Equal(["chat.*"], storedCustom.Permissions);
+
+            async Task<int> EpochAsync(MemberId member)
+                => await db.AdminScalarAsync<int>("SELECT permission_epoch FROM member WHERE organization_id = $1 AND id = $2", organization.Value, member.Value).ConfigureAwait(true);
         }
     }
 

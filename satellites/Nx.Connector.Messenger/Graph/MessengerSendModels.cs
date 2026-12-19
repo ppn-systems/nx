@@ -70,20 +70,11 @@ internal sealed class GraphSendResponse
 
 internal sealed class GraphErrorBody
 {
-    [JsonPropertyName("message")]
-    public string? Message { get; init; }
-
-    [JsonPropertyName("type")]
-    public string? Type { get; init; }
-
     [JsonPropertyName("code")]
     public int Code { get; init; }
 
     [JsonPropertyName("error_subcode")]
     public int ErrorSubcode { get; init; }
-
-    [JsonPropertyName("fbtrace_id")]
-    public string? FbTraceId { get; init; }
 }
 
 internal sealed class GraphErrorResponse
