@@ -13,7 +13,7 @@ public static class MediaSniffer
     public const string OctetStream = "application/octet-stream";
 
     /// <summary>
-    /// Returns the sniffed type: JPEG, PNG, GIF, WebP, MP4, QuickTime, WebM, MP3, M4A, Ogg, WAV and PDF are recognised; anything
+    /// Returns the sniffed type: JPEG, PNG, GIF, WebP, MP4, QuickTime, WebM, MP3, ADTS AAC, M4A, Ogg, WAV and PDF are recognised; anything
     /// else (including HTML) is <c>application/octet-stream</c>.
     /// </summary>
     public static string SniffContentType(ReadOnlySpan<byte> bytes)
@@ -81,6 +81,12 @@ public static class MediaSniffer
             return "audio/mpeg";
         }
 
+        // ADTS AAC (0xFF 0xF1 / 0xFF 0xF9) must be tested before the looser MP3 frame-sync below; Layer-III MP3 (0xFF 0xFB / 0xFF 0xFA) stays audio/mpeg.
+        if (bytes.Length >= 2 && bytes[0] == 0xFF && (bytes[1] & 0xF6) == 0xF0)
+        {
+            return "audio/aac";
+        }
+
         if (bytes.Length >= 2 && bytes[0] == 0xFF && (bytes[1] & 0xF0) == 0xF0)
         {
             return "audio/mpeg";
@@ -89,34 +95,6 @@ public static class MediaSniffer
         if (bytes.Length >= 5 && bytes[..5].SequenceEqual("%PDF-"u8))
         {
             return "application/pdf";
-        }
-
-        return OctetStream;
-    }
-
-    /// <summary>Returns <c>image/jpeg</c>, <c>image/png</c>, <c>image/gif</c>, <c>image/webp</c> or <c>application/octet-stream</c> (image-only sniffing).</summary>
-    public static string SniffImageContentType(ReadOnlySpan<byte> bytes)
-    {
-        if (bytes.Length >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF)
-        {
-            return "image/jpeg";
-        }
-
-        if (bytes.Length >= 8 && bytes[..8].SequenceEqual(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }))
-        {
-            return "image/png";
-        }
-
-        if (bytes.Length >= 6 && bytes[0] == (byte)'G' && bytes[1] == (byte)'I' && bytes[2] == (byte)'F' && bytes[3] == (byte)'8')
-        {
-            return "image/gif";
-        }
-
-        if (bytes.Length >= 12
-            && bytes[..4].SequenceEqual("RIFF"u8)
-            && bytes.Slice(8, 4).SequenceEqual("WEBP"u8))
-        {
-            return "image/webp";
         }
 
         return OctetStream;

@@ -268,8 +268,11 @@ internal sealed class ZaloOutboundSender
                 return;
             }
 
-            // Zalo.Net exposes image sends only; every other kind is refused before any bytes are fetched.
-            if (!attachment.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+            // Zalo.Net exposes one media call (it routes by file extension): only images and PDFs are sendable. Video and voice would go
+            // out as a generic file with no player, so every other declared kind is refused before any bytes are fetched.
+            bool isImage = attachment.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
+            bool isPdf = string.Equals(attachment.ContentType, "application/pdf", StringComparison.OrdinalIgnoreCase);
+            if (!isImage && !isPdf)
             {
                 await this.FailAsync(organizationId, job, "attachment_kind_not_supported", false, ct).ConfigureAwait(false);
                 return;
@@ -281,9 +284,16 @@ internal sealed class ZaloOutboundSender
                 return;
             }
 
-            if (attachment.SizeBytes > _maxMediaBytes)
+            if (attachment.SizeBytes > (isPdf ? ZaloMediaOptions.OutboundDocumentMaxBytes : _maxMediaBytes))
             {
                 await this.FailAsync(organizationId, job, "attachment_too_large", false, ct).ConfigureAwait(false);
+                return;
+            }
+
+            // Zalo.Net sends a document caption as its own text message first, so a retry after a failed upload would duplicate it.
+            if (isPdf && !string.IsNullOrWhiteSpace(dispatch.Body))
+            {
+                await this.FailAsync(organizationId, job, "attachment_caption_not_supported", false, ct).ConfigureAwait(false);
                 return;
             }
         }
@@ -325,14 +335,25 @@ internal sealed class ZaloOutboundSender
             }
             else
             {
-                byte[] bytes = await _blobs!.GetAsync(attachment.ObjectKey, _maxMediaBytes, ct).ConfigureAwait(false);
+                bool isPdf = string.Equals(attachment.ContentType, "application/pdf", StringComparison.OrdinalIgnoreCase);
+                byte[] bytes = await _blobs!.GetAsync(attachment.ObjectKey, isPdf ? ZaloMediaOptions.OutboundDocumentMaxBytes : _maxMediaBytes, ct).ConfigureAwait(false);
+
+                // Never trust the stored/declared type: the fetched bytes must match the kind before Zalo is called.
+                string sniffed = MediaSniffer.SniffContentType(bytes);
+                if (!(isPdf ? sniffed == "application/pdf" : sniffed is "image/jpeg" or "image/png" or "image/gif" or "image/webp"))
+                {
+                    await this.FailAsync(organizationId, job, "attachment_content_mismatch", false, ct).ConfigureAwait(false);
+                    return;
+                }
+
+                string providerFileName = ProviderFileName(attachment.FileName, sniffed);
                 result = await this
                     .CallProviderAsync(
                         token => _api.SendImageAsync(
                             session,
                             dispatch.ProviderThreadId,
                             bytes,
-                            attachment.FileName,
+                            providerFileName,
                             string.IsNullOrWhiteSpace(dispatch.Body) ? null : dispatch.Body,
                             token),
                         ct)
@@ -362,6 +383,36 @@ internal sealed class ZaloOutboundSender
             _lastSend[job.ChannelAccountId] = _time.GetUtcNow();
             await this.FailAsync(organizationId, job, "transport_error", true, ct).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// The file name sent to Zalo: the sanitised stem of the stored name plus an extension forced from the sniffed type, because
+    /// Zalo.Net chooses photo versus file delivery from the extension alone. The stored name is never logged.
+    /// </summary>
+    internal static string ProviderFileName(string storedName, string sniffedContentType)
+    {
+        // Both separators are stripped on every OS so a Windows-style path cannot leak into the stem.
+        string name = (storedName ?? string.Empty).Replace('\\', '/');
+        string stem = Path.GetFileNameWithoutExtension(Path.GetFileName(name));
+        if (stem.Length == 0)
+        {
+            stem = "file";
+        }
+        else if (stem.Length > 100)
+        {
+            stem = stem[..100];
+        }
+
+        string extension = sniffedContentType switch
+        {
+            "image/jpeg" => ".jpg",
+            "image/png" => ".png",
+            "image/gif" => ".gif",
+            "image/webp" => ".webp",
+            "application/pdf" => ".pdf",
+            _ => string.Empty,
+        };
+        return stem + extension;
     }
 
     // Recall and react jobs reference the TARGET message; failures never touch the target message's delivery state.
