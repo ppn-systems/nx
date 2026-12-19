@@ -13,12 +13,14 @@ using Microsoft.Extensions.Time.Testing;
 using Nx.Contracts.Common;
 using Nx.UI.Components.Behaviors;
 using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
 using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.Storage.Preferences;
 using Nx.UI.Storage.Trust;
+using Nx.UI.ViewModels.Settings;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Timeline;
 using Xunit;
@@ -28,6 +30,63 @@ namespace Nx.UI.Tests;
 [Collection("Headless")]
 public sealed class SettingsViewModelTests
 {
+    [Fact]
+    public void EveryPreferenceToggle_RaisesPreferencesChanged()
+    {
+        (string Name, Action<SettingsViewModel> Toggle)[] toggles =
+        [
+            (nameof(SettingsViewModel.SelectedLanguageIndex), s => s.SelectedLanguageIndex = 1),
+            (nameof(SettingsViewModel.StartOnSystemStartup), s => s.StartOnSystemStartup = true),
+            (nameof(SettingsViewModel.RememberLastSignIn), s => s.RememberLastSignIn = false),
+            (nameof(SettingsViewModel.LockOnIdle), s => s.LockOnIdle = true),
+            (nameof(SettingsViewModel.ShowOnlineStatus), s => s.ShowOnlineStatus = false),
+            (nameof(SettingsViewModel.SendTypingIndicator), s => s.SendTypingIndicator = false),
+            (nameof(SettingsViewModel.AllowStrangerMessages), s => s.AllowStrangerMessages = false),
+            (nameof(SettingsViewModel.AutoPreloadMediaOnSync), s => s.AutoPreloadMediaOnSync = false),
+            (nameof(SettingsViewModel.Theme), s => s.Theme = ThemePreference.Light),
+            (nameof(SettingsViewModel.UseConversationTintBackground), s => s.UseConversationTintBackground = true),
+            (nameof(SettingsViewModel.EnableNotifications), s => s.EnableNotifications = false),
+            (nameof(SettingsViewModel.EnableNotificationSound), s => s.EnableNotificationSound = false),
+            (nameof(SettingsViewModel.SendOnEnter), s => s.SendOnEnter = false),
+            (nameof(SettingsViewModel.AutoRestoreDrafts), s => s.AutoRestoreDrafts = false),
+            (nameof(SettingsViewModel.QuickSearchCtrl), s => s.QuickSearchCtrl = false),
+            (nameof(SettingsViewModel.QuickSearchAlt), s => s.QuickSearchAlt = true),
+            (nameof(SettingsViewModel.QuickSearchShift), s => s.QuickSearchShift = true),
+            (nameof(SettingsViewModel.QuickSearchKey), s => s.QuickSearchKey = "J"),
+            (nameof(SettingsViewModel.CaptureWindowCtrl), s => s.CaptureWindowCtrl = false),
+            (nameof(SettingsViewModel.CaptureWindowAlt), s => s.CaptureWindowAlt = false),
+            (nameof(SettingsViewModel.CaptureWindowShift), s => s.CaptureWindowShift = true),
+            (nameof(SettingsViewModel.CaptureWindowKey), s => s.CaptureWindowKey = "J"),
+            (nameof(SettingsViewModel.CaptureCleanCtrl), s => s.CaptureCleanCtrl = false),
+            (nameof(SettingsViewModel.CaptureCleanAlt), s => s.CaptureCleanAlt = false),
+            (nameof(SettingsViewModel.CaptureCleanShift), s => s.CaptureCleanShift = true),
+            (nameof(SettingsViewModel.CaptureCleanKey), s => s.CaptureCleanKey = "J"),
+            (nameof(SettingsViewModel.SuggestClipboardLinks), s => s.SuggestClipboardLinks = true),
+            (nameof(SettingsViewModel.EnableMentionSuggestions), s => s.EnableMentionSuggestions = false),
+            (nameof(SettingsViewModel.EnableQuickReplySuggestions), s => s.EnableQuickReplySuggestions = false),
+            (nameof(SettingsViewModel.EnableEmojiShortcuts), s => s.EnableEmojiShortcuts = false),
+        ];
+
+        FakeTimeProvider time = new();
+        foreach ((string name, Action<SettingsViewModel> toggle) in toggles)
+        {
+            SettingsViewModel settings = new(
+                new LocalizationService(),
+                new InMemoryUserPreferencesStore(),
+                new SimulatedStorageUsageService(time),
+                time,
+                static () => 0,
+                static () => Task.CompletedTask,
+                new InMemoryStartupRegistrationService());
+            int raised = 0;
+            settings.PreferencesChanged += _ => raised++;
+
+            toggle(settings);
+
+            Assert.True(raised > 0, $"Toggling {name} did not raise PreferencesChanged.");
+        }
+    }
+
     [Fact]
     public async Task Settings_ThemeLanguageStorageClearCacheAndShortcuts_WorkLive()
     {

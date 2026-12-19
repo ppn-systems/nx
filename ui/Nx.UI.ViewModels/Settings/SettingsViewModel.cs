@@ -649,6 +649,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     partial void OnSuggestClipboardLinksChanged(bool value) { _ = value; this.NotifyAndSave(); }
     partial void OnEnableMentionSuggestionsChanged(bool value) { _ = value; this.NotifyAndSave(); }
     partial void OnEnableQuickReplySuggestionsChanged(bool value) { _ = value; this.NotifyAndSave(); }
+    partial void OnEnableEmojiShortcutsChanged(bool value) { _ = value; this.NotifyAndSave(); }
 
     private void NotifyAndSave()
     {
