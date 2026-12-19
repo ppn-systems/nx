@@ -289,6 +289,25 @@ public sealed class OmnichannelContactWiringTests
     }
 
     [Fact]
+    public async Task Merge_MoreThanTenSources_ReturnsInvalid_AndNeverCallsTheSocket()
+    {
+        ChannelSessionFixture f = ChannelSessionFixture.Create(OmnichannelPermissions.Read, OmnichannelPermissions.Handle);
+        await using (f.ConfigureAwait(true))
+        {
+            f.PushConversation(ChannelSessionFixture.Conv(ChannelSessionFixture.RoomA, ChannelSessionFixture.ContactA));
+            _ = f.Socket.MergeChannelContactsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+
+            Guid[] ten = [.. Enumerable.Range(0, 10).Select(static _ => Guid.CreateVersion7())];
+            Assert.Equal(OpStatus.Ok, await f.Session.MergeOmnichannelCustomersAsync(ChannelSessionFixture.RoomA, ten).ConfigureAwait(true));
+            _ = await f.Socket.Received(1).MergeChannelContactsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+
+            Guid[] eleven = [.. ten, Guid.CreateVersion7()];
+            Assert.Equal(OpStatus.Invalid, await f.Session.MergeOmnichannelCustomersAsync(ChannelSessionFixture.RoomA, eleven).ConfigureAwait(true));
+            _ = await f.Socket.Received(1).MergeChannelContactsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        }
+    }
+
+    [Fact]
     public async Task MergeCustomers_Confirm_SendsMergeContactsWithCurrentAsTarget()
     {
         ChannelSessionFixture f = ChannelSessionFixture.Create(OmnichannelPermissions.Read, OmnichannelPermissions.Handle);

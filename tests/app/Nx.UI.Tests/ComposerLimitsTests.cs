@@ -14,6 +14,7 @@ using Nx.Contracts.Omnichannel.C2S;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
+using Nx.UI.Core.Platform;
 using Nx.UI.ViewModels.Composer;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
@@ -263,5 +264,19 @@ public sealed class ComposerLimitsTests
         }
 
         throw new DirectoryNotFoundException("Could not locate the repository root.");
+    }
+
+    [Fact]
+    public void MentionLimitExceededFormat_ExistsInBothLocales_WithOnePlaceholder()
+    {
+        foreach (AppLocale locale in new[] { AppLocale.Vietnamese, AppLocale.English })
+        {
+            LocalizationService loc = new() { Locale = locale };
+            string raw = loc.Get("MentionLimitExceededFormat");
+            Assert.False(string.IsNullOrWhiteSpace(raw));
+            Assert.Contains("{0}", raw, StringComparison.Ordinal);
+            Assert.DoesNotContain("{1}", raw, StringComparison.Ordinal);
+            Assert.Contains("50", loc.Format("MentionLimitExceededFormat", ComposerLimits.MaxMentions), StringComparison.Ordinal);
+        }
     }
 }

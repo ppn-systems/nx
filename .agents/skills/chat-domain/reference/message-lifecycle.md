@@ -41,9 +41,10 @@ Rules for everything that happens to a message after send, plus per-member state
   Room moderators/owners and organization admins holding `chat.message.delete_any` may remove any
   message of a non-Direct room at any time; that path writes an audit row
   (`ChatMessageRemovedByModerator`, ids and `moderator_remove` only, never message text).
-  `chat.message.delete_any` is held by the Owner, Administrator and Supervisor system roles only (Owner via the wildcard, the
-  other two via `chat.*`); a room Moderator with the Member system role cannot remove others' messages unless the organization
-  assigns a custom role holding the permission (system-role rows of existing organizations are never rewritten).
+  `chat.message.delete_any` is held by the Owner (wildcard) and Administrator (`chat.*`) system roles only; the Supervisor,
+  Member and every other system role do not hold it; a room Moderator with the Member system role cannot remove others'
+  messages unless the organization assigns a custom role holding the permission (system-role rows are never rewritten
+  except by the `EnsureSystemRole` sync of `is_system` rows to `SystemRoleCatalog`; custom roles are never touched).
 - Effect, in one transaction: `body = NULL`, `recalled_at/by`, clear pin, unbind the
   attachment and retire its `storage_object` (`status = Recalled` = 4, so downloads are denied;
   and `purge_requested_at` records the recall time), delete mention rows and pending notifications,
@@ -65,6 +66,8 @@ Rules for everything that happens to a message after send, plus per-member state
   idempotent per-verb C2S writes returning `MutationResult`. An effective change allocates a room
   seq, bumps `message.mod_seq` and publishes `RoomTimelineEventKind.MessageReactionsChanged` after
   commit; a no-op or denied request rolls the seq back.
+- Search results and the audited oversee read carry the same aggregates (search viewer-aware, oversee
+  viewer-neutral with `ReactedByMe = false`, both capped at 100 reactors per chip).
 - Pushed snapshots are viewer-neutral; the client derives "mine" from `ReactionWire.ReactorIds`
   (capped at 100, so a chip with `Count > ReactorIds.Length` keeps the previous flag).
 - Allowed in read-only rooms; refused (`Conflict`) for archived rooms and recalled, system or
@@ -90,8 +93,9 @@ Rules for everything that happens to a message after send, plus per-member state
 
 - Mentions travel structured: `SendMessage.MentionIds[]` (member ids) plus a `MentionAll` flag.
   The server never parses the body for `@Name` text and does not check that a token exists in it
-  (D3); the client sends only ids whose `@DisplayName` token is still in the final text, at most
-  50 (`ChatDomainPolicy.MaxMentionsPerMessage`, above that the server answers `Invalid`).
+  (D3); the client sends only ids whose `@DisplayName` token is still in the final text. The composer
+  refuses a send above 50 distinct mentions (`ChatDomainPolicy.MaxMentionsPerMessage`) and shows
+  `MentionLimitExceededFormat`; the server answers `Invalid`.
 - Validation on send, all scoped by `organization_id` (fail closed):
   - an unknown or other-organization id fails the whole send with `Invalid` and writes nothing;
   - a disabled member is dropped and the send succeeds;

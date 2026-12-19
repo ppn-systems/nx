@@ -53,7 +53,8 @@ public sealed class PostgresMessageSearchStore : IMessageSearchStore
             AddFilters(first, senderMemberId, fromUtc, toUtc, limit, before);
 
             List<MessageRecord> rows = await ReadRowsAsync(session, ct).ConfigureAwait(false);
-            return await ChatSessionQueries.AttachMentionsAsync(session, organizationId, roomId, rows, ct).ConfigureAwait(false);
+            IReadOnlyList<MessageRecord> hydrated = await ChatSessionQueries.AttachMentionsAsync(session, organizationId, roomId, rows, ct).ConfigureAwait(false);
+            return await ReactionAggregateReader.AttachPageAsync(session, organizationId, hydrated, memberId, ct).ConfigureAwait(false);
         }
     }
 
@@ -81,7 +82,8 @@ public sealed class PostgresMessageSearchStore : IMessageSearchStore
             AddFilters(first, senderMemberId, fromUtc, toUtc, limit, before);
 
             List<MessageRecord> rows = await ReadRowsAsync(session, ct).ConfigureAwait(false);
-            return await AttachMentionsPerRoomAsync(session, organizationId, rows, ct).ConfigureAwait(false);
+            IReadOnlyList<MessageRecord> hydrated = await AttachMentionsPerRoomAsync(session, organizationId, rows, ct).ConfigureAwait(false);
+            return await ReactionAggregateReader.AttachPageAsync(session, organizationId, hydrated, memberId, ct).ConfigureAwait(false);
         }
     }
 
