@@ -27,12 +27,13 @@ ui/
 tests/
   client/
     Nx.Socket.Tests/             # xunit 2.9.x; Nx.Socket unit and protocol tests
+    Nx.Client.Sessions.Tests/    # xunit 2.9.x; session lifecycle state machine tests
   app/
     Nx.UI.Tests/                 # xunit 2.9.x + Avalonia.Headless + Avalonia.Skia; ViewModel and headless view tests
 ```
 
 - **Dependencies point one way only:** heads (`Nx.Desktop`, `Nx.Android`, `Nx.iOS`) → `Nx.Shell`
-  → `Nx.UI.Components` → `Nx.UI.ViewModels` → `Nx.UI.Core` → `Nx.Socket` → `Nx.Contracts.*`.
+  → `Nx.UI.Components` → `Nx.UI.ViewModels` → `Nx.UI.Core` → `Nx.Contracts.*`; `Nx.Shell` also references `Nx.Socket`, `Nx.Client.Sessions` and `Nx.UI.Storage`.
   Nothing references a head.
 - **Platform code lives only in heads.** That covers the secure store, push, deep links,
   notifications, file pickers that need platform glue, and the OAuth redirect listener.
