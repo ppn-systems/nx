@@ -65,6 +65,13 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
         => _resolver.RefreshMemberPermissionsAsync(organizationId, memberId, forceEmptyWhenNoAssignments, ct);
 
     /// <inheritdoc />
+    public Task<IReadOnlyList<EffectivePermissionSet>> RefreshMembersPermissionsAsync(
+        OrganizationId organizationId,
+        IReadOnlyList<MemberId> memberIds,
+        CancellationToken ct = default)
+        => _resolver.RefreshMembersPermissionsAsync(organizationId, memberIds, ct);
+
+    /// <inheritdoc />
     public ValueTask<EffectivePermissionSet?> RefreshPermissionsIfExpiredAsync(
         OrganizationId organizationId,
         MemberId memberId,
@@ -227,12 +234,9 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
                 .ListMembersByRolesAsync(context.OrganizationId, affectedRoleIds, now, ct)
                 .ConfigureAwait(false);
 
-            for (int i = 0; i < affectedMembers.Count; i++)
-            {
-                _ = await this
-                    .RefreshMemberPermissionsAsync(context.OrganizationId, affectedMembers[i], forceEmptyWhenNoAssignments: true, ct)
-                    .ConfigureAwait(false);
-            }
+            _ = await _resolver
+                .RefreshMembersPermissionsAsync(context.OrganizationId, affectedMembers, ct)
+                .ConfigureAwait(false);
         }
 
         return new UpsertCustomRoleOutcome(OpStatus.Ok, saved.Id);
@@ -301,12 +305,9 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             return OpStatus.NotFound;
         }
 
-        for (int i = 0; i < affectedMembers.Count; i++)
-        {
-            _ = await this
-                .RefreshMemberPermissionsAsync(context.OrganizationId, affectedMembers[i], forceEmptyWhenNoAssignments: true, ct)
-                .ConfigureAwait(false);
-        }
+        _ = await _resolver
+            .RefreshMembersPermissionsAsync(context.OrganizationId, affectedMembers, ct)
+            .ConfigureAwait(false);
 
         return OpStatus.Ok;
     }

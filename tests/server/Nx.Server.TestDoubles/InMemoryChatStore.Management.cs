@@ -230,7 +230,8 @@ public sealed partial class InMemoryChatStore
                 return Task.FromResult<MessageRecord?>(null);
             }
 
-            int idx = msgs.FindIndex(m => m.Id == messageId && m.RecalledAt is null);
+            DateTimeOffset now = _time.GetUtcNow();
+            int idx = msgs.FindIndex(m => m.Id == messageId && m.RecalledAt is null && (m.ExpiresAt is not { } expiry || expiry > now));
             if (idx < 0)
             {
                 return Task.FromResult<MessageRecord?>(null);
@@ -269,12 +270,13 @@ public sealed partial class InMemoryChatStore
             }
 
             string trimmedQuery = (query ?? string.Empty).Trim();
+            DateTimeOffset nowUtc = _time.GetUtcNow();
             List<MessageRecord> matches =
             [
                 .. msgs
                     .Where(m => m.RecalledAt is null
                         && m.Kind == MessageKind.User
-                        && m.RoomSeq > membership.ClearedBeforeSeq
+                        && IsVisible(m, membership.ClearedBeforeSeq, nowUtc)
                         && (senderMemberId is null || m.SenderId == senderMemberId)
                         && (fromUtc is null || m.CreatedAt >= fromUtc)
                         && (toUtc is null || m.CreatedAt <= toUtc)

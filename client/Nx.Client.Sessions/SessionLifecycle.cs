@@ -154,17 +154,24 @@ public sealed class SessionLifecycle : IAsyncDisposable
             SessionVaultKey key = SessionVaultKey.Create(_server.ServerPublicKeyHex, organizationSlug, reply.MemberId);
             if (!string.IsNullOrEmpty(reply.SessionToken))
             {
-                await _vault.WriteAsync(
-                    new SessionVaultEntry(
-                        key,
-                        _server.HostKey,
-                        _server.WebSocketUrl,
-                        reply.OrganizationId,
-                        reply.DisplayName,
-                        email.Trim(),
-                        reply.SessionToken,
-                        _time.GetUtcNow().ToUnixTimeMilliseconds()),
-                    ct).ConfigureAwait(false);
+                SessionVaultEntry entry = new(
+                    key,
+                    _server.HostKey,
+                    _server.WebSocketUrl,
+                    reply.OrganizationId,
+                    reply.DisplayName,
+                    email.Trim(),
+                    reply.SessionToken,
+                    _time.GetUtcNow().ToUnixTimeMilliseconds());
+                try
+                {
+                    await _vault.WriteAsync(entry, ct).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (IsTransportFailure(ex))
+                {
+                    // The server already issued the token: stay signed in and persist it on a later retry.
+                    _pending = entry;
+                }
             }
 
             _key = key;

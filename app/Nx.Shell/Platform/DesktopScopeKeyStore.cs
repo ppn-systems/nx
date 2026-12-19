@@ -3,6 +3,7 @@
 
 using System;
 using System.Security.Cryptography;
+using Nx.UI.Storage;
 using Nx.UI.Storage.LocalStore;
 
 namespace Nx.Shell.Platform;
@@ -15,14 +16,13 @@ public static class DesktopScopeKeyStore
     /// <summary>Creates the store for the current platform.</summary>
     public static FileScopeKeyStore Create()
     {
-        if (OperatingSystem.IsWindows())
-        {
-            return new FileScopeKeyStore(
+        FileScopeKeyStore store = OperatingSystem.IsWindows()
+            ? new FileScopeKeyStore(
                 protect: static key => OperatingSystem.IsWindows() ? ProtectWindows(key) : key,
-                unprotect: static blob => OperatingSystem.IsWindows() ? UnprotectWindows(blob) : blob);
-        }
-
-        return new FileScopeKeyStore();
+                unprotect: static blob => OperatingSystem.IsWindows() ? UnprotectWindows(blob) : blob)
+            : new FileScopeKeyStore();
+        MediaDiskCache.UseKeyStore(store);
+        return store;
     }
 
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]

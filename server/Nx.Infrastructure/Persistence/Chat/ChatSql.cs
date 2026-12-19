@@ -136,10 +136,16 @@ internal static partial class ChatSql
             mention_count = (
                 SELECT count(*)::integer
                 FROM message_mention mm
+                JOIN message m
+                  ON m.organization_id = mm.organization_id
+                 AND m.room_id = mm.room_id
+                 AND m.seq = mm.seq
                 WHERE mm.organization_id = rm.organization_id
                   AND mm.room_id = rm.room_id
                   AND mm.member_id = rm.member_id
-                  AND mm.seq > GREATEST(rm.last_read_seq, LEAST($4, r.last_seq))
+                  AND mm.seq > GREATEST(rm.last_read_seq, LEAST($4, r.last_seq), rm.cleared_before_seq)
+                  AND m.recalled_at IS NULL
+                  AND (m.expires_at IS NULL OR m.expires_at > now())
             )
         FROM room r
         WHERE rm.organization_id = $1
@@ -168,9 +174,10 @@ internal static partial class ChatSql
                        FROM message m
                        WHERE m.organization_id = rm.organization_id
                          AND m.room_id = rm.room_id
-                         AND m.seq > rm.last_read_seq
+                         AND m.seq > GREATEST(rm.last_read_seq, rm.cleared_before_seq)
                          AND m.kind = {MessageKindUser}
                          AND m.recalled_at IS NULL
+                         AND (m.expires_at IS NULL OR m.expires_at > now())
                          AND m.sender_id <> rm.member_id
                        LIMIT 100
                    ) unread_sub
@@ -181,9 +188,10 @@ internal static partial class ChatSql
                        FROM message m
                        WHERE m.organization_id = rm.organization_id
                          AND m.room_id = rm.room_id
-                         AND m.seq > rm.last_read_seq
+                         AND m.seq > GREATEST(rm.last_read_seq, rm.cleared_before_seq)
                          AND m.mention_all
                          AND m.recalled_at IS NULL
+                         AND (m.expires_at IS NULL OR m.expires_at > now())
                          AND m.sender_id <> rm.member_id
                        LIMIT 100
                    ) all_sub
@@ -203,6 +211,8 @@ internal static partial class ChatSql
                      AND pm.room_id = rm.room_id
                      AND pm.pinned_at IS NOT NULL
                      AND pm.recalled_at IS NULL
+                     AND pm.seq > rm.cleared_before_seq
+                     AND (pm.expires_at IS NULL OR pm.expires_at > now())
                    ORDER BY pm.pinned_at DESC, pm.seq DESC
                    LIMIT 1
                ) AS pinned_message_id,
@@ -213,6 +223,8 @@ internal static partial class ChatSql
                      AND pm.room_id = rm.room_id
                      AND pm.pinned_at IS NOT NULL
                      AND pm.recalled_at IS NULL
+                     AND pm.seq > rm.cleared_before_seq
+                     AND (pm.expires_at IS NULL OR pm.expires_at > now())
                    ORDER BY pm.pinned_at DESC, pm.seq DESC
                    LIMIT 1
                ), '') AS pinned_message_preview
@@ -229,30 +241,50 @@ internal static partial class ChatSql
         """;
 
     internal const string SyncRoomDelta = $"""
-        SELECT {MessageDeltaColumns}
-        FROM message
-        WHERE organization_id = $1 AND room_id = $2 AND mod_seq > $3
-          AND (expires_at IS NULL OR expires_at > now())
-        ORDER BY mod_seq ASC
-        LIMIT $4;
-        """;
-
-    internal const string GetNewestRoomMessages = $"""
+        WITH me AS (
+            SELECT cleared_before_seq
+            FROM room_member
+            WHERE organization_id = $1 AND room_id = $2 AND member_id = $5::uuid
+        )
         SELECT {MessageDeltaColumns}
         FROM message
         WHERE organization_id = $1 AND room_id = $2
+          AND mod_seq > GREATEST($3::bigint, (SELECT cleared_before_seq FROM me))
+          AND seq > (SELECT cleared_before_seq FROM me)
+          AND (expires_at IS NULL OR expires_at > now())
+        ORDER BY mod_seq ASC
+        LIMIT $4::bigint;
+        """;
+
+    internal const string GetNewestRoomMessages = $"""
+        WITH me AS (
+            SELECT cleared_before_seq
+            FROM room_member
+            WHERE organization_id = $1 AND room_id = $2 AND member_id = $4::uuid
+        )
+        SELECT {MessageDeltaColumns}
+        FROM message
+        WHERE organization_id = $1 AND room_id = $2
+          AND seq > (SELECT cleared_before_seq FROM me)
           AND (expires_at IS NULL OR expires_at > now())
         ORDER BY seq DESC
-        LIMIT $3;
+        LIMIT $3::bigint;
         """;
 
     internal const string GetRoomHistoryBefore = $"""
+        WITH me AS (
+            SELECT cleared_before_seq
+            FROM room_member
+            WHERE organization_id = $1 AND room_id = $2 AND member_id = $5::uuid
+        )
         SELECT {MessageDeltaColumns}
         FROM message
-        WHERE organization_id = $1 AND room_id = $2 AND seq < $3
+        WHERE organization_id = $1 AND room_id = $2
+          AND seq < $3::bigint
+          AND seq > (SELECT cleared_before_seq FROM me)
           AND (expires_at IS NULL OR expires_at > now())
         ORDER BY seq DESC
-        LIMIT $4;
+        LIMIT $4::bigint;
         """;
 
     internal const string ListNotificationOutbox = """
@@ -397,6 +429,7 @@ internal static partial class ChatSql
             pinned_by = $5,
             mod_seq = $6
         WHERE organization_id = $1 AND room_id = $2 AND id = $3 AND recalled_at IS NULL
+          AND (expires_at IS NULL OR expires_at > now())
         RETURNING {MessageColumns};
         """;
 

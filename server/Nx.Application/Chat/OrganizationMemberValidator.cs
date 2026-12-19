@@ -48,45 +48,30 @@ internal static class OrganizationMemberValidator
             return (OpStatus.Invalid, []);
         }
 
-        List<MemberId> activeIds = new(candidateIds.Count);
+        // Only the distinct ids that precede the first empty id can ever be examined by the rule below, so only those are read.
+        List<MemberId> lookup = new(candidateIds.Count);
         HashSet<MemberId> seen = [];
-
         for (int i = 0; i < candidateIds.Count; i++)
         {
             MemberId candidate = candidateIds[i];
             if (candidate.IsEmpty)
             {
-                return (OpStatus.Invalid, []);
+                break;
             }
 
-            if (!seen.Add(candidate))
+            if (seen.Add(candidate))
             {
-                continue;
+                lookup.Add(candidate);
             }
-
-            MemberRecord? target = await memberDirectory
-                .GetMemberAsync(organizationId, candidate, ct)
-                .ConfigureAwait(false);
-
-            if (target is null)
-            {
-                return (rejectInactiveTargets ? OpStatus.NotFound : OpStatus.Invalid, []);
-            }
-
-            if (target.Status != MemberStatus.Active)
-            {
-                if (rejectInactiveTargets)
-                {
-                    return (OpStatus.Forbidden, []);
-                }
-
-                continue;
-            }
-
-            activeIds.Add(candidate);
         }
 
-        return (OpStatus.Ok, activeIds);
+        IReadOnlyDictionary<MemberId, MemberStatus> statuses = lookup.Count == 0
+            ? new Dictionary<MemberId, MemberStatus>()
+            : await memberDirectory
+                .GetMemberStatusesAsync(organizationId, lookup, ct)
+                .ConfigureAwait(false);
+
+        return ValidateTargetMembers(candidateIds, statuses, rejectInactiveTargets);
     }
 
     public static (OpStatus Status, List<MemberId> ActiveMemberIds) ValidateTargetMembers(

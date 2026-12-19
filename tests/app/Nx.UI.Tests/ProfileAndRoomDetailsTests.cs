@@ -110,7 +110,7 @@ public sealed class ProfileAndRoomDetailsTests
                 Assert.NotNull(channel);
                 await vm.SelectRoomAsync(channel.RoomId).ConfigureAwait(true);
                 Assert.True(vm.IsGroupOrChannel);
-                Assert.True(vm.IsDetailsOverview);
+                Assert.True(vm.DetailsDrawer.IsOverview);
 
                 // Mute modal -> mute 1h -> unmute
                 await vm.MuteModal.OpenOrUnmuteCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -137,8 +137,8 @@ public sealed class ProfileAndRoomDetailsTests
                 Assert.Contains(vm.Conversations, c => c.RoomId == channel.RoomId);
 
                 // Board create & delete
-                vm.OpenBoardPaneCommand.Execute(null);
-                Assert.True(vm.IsDetailsBoard);
+                vm.DetailsDrawer.OpenBoardCommand.Execute(null);
+                Assert.True(vm.DetailsDrawer.IsBoard);
                 vm.Board.NewItemTitle = "Launch Checklist";
                 vm.Board.NewItemContent = "Verify S3 backups";
                 await vm.Board.CreateCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -149,14 +149,14 @@ public sealed class ProfileAndRoomDetailsTests
                 Assert.DoesNotContain(vm.Board.Items, b => b.ItemId == createdBoardId);
 
                 // Search in chat
-                vm.OpenSearchInChatCommand.Execute(null);
-                Assert.True(vm.IsDetailsSearchInChat);
+                vm.DetailsDrawer.OpenSearchInChatCommand.Execute(null);
+                Assert.True(vm.DetailsDrawer.IsSearchInChat);
                 vm.InChatSearch.Query = "a";
                 await vm.InChatSearch.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
                 Assert.NotEmpty(vm.InChatSearch.Results);
 
-                vm.DetailsBackCommand.Execute(null);
-                Assert.True(vm.IsDetailsOverview);
+                vm.DetailsDrawer.BackCommand.Execute(null);
+                Assert.True(vm.DetailsDrawer.IsOverview);
             }
         }
     }
@@ -318,34 +318,34 @@ public sealed class ProfileAndRoomDetailsTests
                     await shell.ActiveWorkspace!.InitializeAsync().ConfigureAwait(true);
                     WorkspaceViewModel ws = shell.ActiveWorkspace;
 
-                    Assert.True(ws.IsMembersSectionExpanded);
-                    Assert.True(ws.IsBoardSectionExpanded);
-                    Assert.True(ws.IsPhotosVideosSectionExpanded);
-                    Assert.True(ws.IsFilesSectionExpanded);
-                    Assert.True(ws.IsLinksSectionExpanded);
-                    Assert.True(ws.IsPrivacySectionExpanded);
+                    Assert.True(ws.DetailsDrawer.IsMembersExpanded);
+                    Assert.True(ws.DetailsDrawer.IsBoardExpanded);
+                    Assert.True(ws.DetailsDrawer.IsPhotosVideosExpanded);
+                    Assert.True(ws.DetailsDrawer.IsFilesExpanded);
+                    Assert.True(ws.DetailsDrawer.IsLinksExpanded);
+                    Assert.True(ws.DetailsDrawer.IsPrivacyExpanded);
 
                     Assert.Contains(ws.SharedMedia.FilesPreview, static f => f.FileBadgeKind == 0 && f.FileBadgeText == "PDF");
                     Assert.Contains(ws.SharedMedia.LinksPreview, static l => l.SizeLabel == "tai-lieu.ppnsystems.vn");
 
-                    ws.ToggleMembersSectionCommand.Execute(null);
-                    ws.ToggleBoardSectionCommand.Execute(null);
-                    ws.TogglePhotosVideosSectionCommand.Execute(null);
-                    ws.ToggleFilesSectionCommand.Execute(null);
-                    ws.ToggleLinksSectionCommand.Execute(null);
-                    ws.TogglePrivacySectionCommand.Execute(null);
+                    ws.DetailsDrawer.ToggleMembersCommand.Execute(null);
+                    ws.DetailsDrawer.ToggleBoardCommand.Execute(null);
+                    ws.DetailsDrawer.TogglePhotosVideosCommand.Execute(null);
+                    ws.DetailsDrawer.ToggleFilesCommand.Execute(null);
+                    ws.DetailsDrawer.ToggleLinksCommand.Execute(null);
+                    ws.DetailsDrawer.TogglePrivacyCommand.Execute(null);
 
-                    Assert.False(ws.IsMembersSectionExpanded);
-                    Assert.False(ws.IsBoardSectionExpanded);
-                    Assert.False(ws.IsPhotosVideosSectionExpanded);
-                    Assert.False(ws.IsFilesSectionExpanded);
-                    Assert.False(ws.IsLinksSectionExpanded);
-                    Assert.False(ws.IsPrivacySectionExpanded);
+                    Assert.False(ws.DetailsDrawer.IsMembersExpanded);
+                    Assert.False(ws.DetailsDrawer.IsBoardExpanded);
+                    Assert.False(ws.DetailsDrawer.IsPhotosVideosExpanded);
+                    Assert.False(ws.DetailsDrawer.IsFilesExpanded);
+                    Assert.False(ws.DetailsDrawer.IsLinksExpanded);
+                    Assert.False(ws.DetailsDrawer.IsPrivacyExpanded);
 
-                    ws.ToggleFilesSectionCommand.Execute(null);
-                    ws.ToggleLinksSectionCommand.Execute(null);
-                    Assert.True(ws.IsFilesSectionExpanded);
-                    Assert.True(ws.IsLinksSectionExpanded);
+                    ws.DetailsDrawer.ToggleFilesCommand.Execute(null);
+                    ws.DetailsDrawer.ToggleLinksCommand.Execute(null);
+                    Assert.True(ws.DetailsDrawer.IsFilesExpanded);
+                    Assert.True(ws.DetailsDrawer.IsLinksExpanded);
 
                     ws.IsDetailsPaneOpen = true;
                     AppShellView view = new() { DataContext = shell };

@@ -123,7 +123,7 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
             realtime =>
             {
                 TestPbkdf2Config.EnsureFastIterations();
-                OrganizationRbacService rbac = new(identityStore.Roles, identityStore.Members, new MemberPermissionResolver(identityStore.Roles, identityStore.Members, realtime, TimeProvider.System), realtime, TimeProvider.System);
+                OrganizationRbacService rbac = new(identityStore.Roles, identityStore.Members, new MemberPermissionResolver(identityStore.Roles, identityStore.RoleBatch, identityStore.Members, realtime, TimeProvider.System), realtime, TimeProvider.System);
                 IdentitySessionService service = new(
                     identityStore.Organizations,
                     identityStore.Members,

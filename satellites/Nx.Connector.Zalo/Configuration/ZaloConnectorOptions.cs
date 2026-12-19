@@ -23,6 +23,7 @@ internal sealed class ZaloConnectorOptions
     public const string SecretKeyVariable = "NX_OMNI_SECRET_KEY";
 
     private const int SecretKeyLength = 32;
+    private const int MaxCallTimeoutSeconds = 40;
 
     public required string ConnectionString { get; init; }
 
@@ -35,6 +36,9 @@ internal sealed class ZaloConnectorOptions
     public int MaxAccounts { get; init; } = 50;
 
     public TimeSpan SendMinInterval { get; init; } = TimeSpan.FromMilliseconds(1500);
+
+    /// <summary>Deadline of one provider call; a timed-out call is an unknown outcome and is never retried.</summary>
+    public TimeSpan CallTimeout { get; init; } = TimeSpan.FromSeconds(30);
 
     /// <summary>Media re-hosting settings; <see langword="null"/> when <c>NX_S3_BUCKET</c> is not set (attachments then keep a placeholder).</summary>
     public ZaloMediaOptions? Media { get; init; }
@@ -53,6 +57,12 @@ internal sealed class ZaloConnectorOptions
             throw new ZaloConfigurationException($"{SecretKeyVariable} must be the base64 encoding of exactly {SecretKeyLength} bytes.");
         }
 
+        int callTimeoutSeconds = ReadInt(lookup, "NX_ZALO_CALL_TIMEOUT_SECONDS", 30, 1);
+        if (callTimeoutSeconds > MaxCallTimeoutSeconds)
+        {
+            throw new ZaloConfigurationException("Environment variable NX_ZALO_CALL_TIMEOUT_SECONDS must be an integer between 1 and 40.");
+        }
+
         return new ZaloConnectorOptions
         {
             ConnectionString = connectionString,
@@ -61,6 +71,7 @@ internal sealed class ZaloConnectorOptions
             SweepInterval = TimeSpan.FromSeconds(ReadInt(lookup, "NX_ZALO_SWEEP_SECONDS", 30, 1)),
             MaxAccounts = ReadInt(lookup, "NX_ZALO_MAX_ACCOUNTS", 50, 1),
             SendMinInterval = TimeSpan.FromMilliseconds(ReadInt(lookup, "NX_ZALO_SEND_MIN_INTERVAL_MS", 1500, 0)),
+            CallTimeout = TimeSpan.FromSeconds(callTimeoutSeconds),
             Media = ZaloMediaOptions.Load(lookup),
         };
     }

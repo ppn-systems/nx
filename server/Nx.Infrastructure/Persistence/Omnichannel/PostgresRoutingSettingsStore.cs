@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
+using NpgsqlTypes;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
@@ -50,6 +51,46 @@ public sealed class PostgresRoutingSettingsStore : IRoutingSettingsStore
         await using (session.ConfigureAwait(false))
         {
             return await RoutingSessionQueries.ReadAgentsAsync(session, organizationId, channelAccountId, ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<Guid>> ListPoolMemberIdsAsync(OrganizationId organizationId, IReadOnlyList<Guid> channelAccountIds, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(channelAccountIds);
+        if (channelAccountIds.Count == 0)
+        {
+            return [];
+        }
+
+        Guid[] accountIds = new Guid[channelAccountIds.Count];
+        for (int i = 0; i < accountIds.Length; i++)
+        {
+            accountIds[i] = channelAccountIds[i];
+        }
+
+        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(RoutingSql.ListPoolMemberIds, session.Connection, session.Transaction);
+            _ = cmd.Parameters.AddWithValue(organizationId.Value);
+            _ = cmd.Parameters.Add(new NpgsqlParameter
+            {
+                Value = accountIds,
+                NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Uuid,
+            });
+
+            List<Guid> rows = [];
+            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    rows.Add(reader.GetGuid(0));
+                }
+            }
+
+            return rows;
         }
     }
 

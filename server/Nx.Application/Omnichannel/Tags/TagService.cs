@@ -40,7 +40,6 @@ public sealed class TagService : ITagService
     public const int MaxTagsPerConversation = 50;
 
     private readonly ITagStore _tags;
-    private readonly IConversationStore _conversations;
     private readonly IInboxQueryStore _inbox;
     private readonly IMemberDirectoryReader _members;
     private readonly IOmnichannelRealtimeNotifier _realtime;
@@ -50,7 +49,6 @@ public sealed class TagService : ITagService
     /// <summary>Initializes a new <see cref="TagService"/>.</summary>
     public TagService(
         ITagStore tags,
-        IConversationStore conversations,
         IInboxQueryStore inbox,
         IMemberDirectoryReader members,
         IOmnichannelRealtimeNotifier realtime,
@@ -58,7 +56,6 @@ public sealed class TagService : ITagService
         ILogger<TagService> logger)
     {
         ArgumentNullException.ThrowIfNull(tags);
-        ArgumentNullException.ThrowIfNull(conversations);
         ArgumentNullException.ThrowIfNull(inbox);
         ArgumentNullException.ThrowIfNull(members);
         ArgumentNullException.ThrowIfNull(realtime);
@@ -66,7 +63,6 @@ public sealed class TagService : ITagService
         ArgumentNullException.ThrowIfNull(logger);
 
         _tags = tags;
-        _conversations = conversations;
         _inbox = inbox;
         _members = members;
         _realtime = realtime;
@@ -341,18 +337,13 @@ public sealed class TagService : ITagService
             IReadOnlyDictionary<Guid, IReadOnlyList<Guid>> tagIds = await _tags
                 .GetConversationTagIdsAsync(organizationId, conversationIds, ct)
                 .ConfigureAwait(false);
-            for (int i = 0; i < conversationIds.Count; i++)
+            IReadOnlyList<ConversationSummary> summaries = await ConversationSummaryPublishing
+                .ReadInOrderAsync(_inbox, organizationId, conversationIds, ct)
+                .ConfigureAwait(false);
+            for (int i = 0; i < summaries.Count; i++)
             {
-                ConversationSummary? summary = await _conversations
-                    .GetConversationSummaryAsync(organizationId, MemberId.Empty, conversationIds[i], ct)
-                    .ConfigureAwait(false);
-                if (summary is null)
-                {
-                    continue;
-                }
-
-                IReadOnlyList<Guid> ids = tagIds.TryGetValue(conversationIds[i], out IReadOnlyList<Guid>? found) ? found : [];
-                await _realtime.PublishConversationTagsChangedAsync(organizationId, summary, ids, ct).ConfigureAwait(false);
+                IReadOnlyList<Guid> ids = tagIds.TryGetValue(summaries[i].Conversation.Id, out IReadOnlyList<Guid>? found) ? found : [];
+                await _realtime.PublishConversationTagsChangedAsync(organizationId, summaries[i], ids, ct).ConfigureAwait(false);
             }
         }
         catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))

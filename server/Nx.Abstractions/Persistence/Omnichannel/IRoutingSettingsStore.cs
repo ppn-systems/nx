@@ -23,6 +23,12 @@ public interface IRoutingSettingsStore
     Task<IReadOnlyList<RoutingAgent>> GetAgentsAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct = default);
 
     /// <summary>
+    /// Lists the distinct member ids that belong to the pool of any listed channel account of the organization, ascending;
+    /// an empty input returns an empty list without a round trip.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> ListPoolMemberIdsAsync(OrganizationId organizationId, IReadOnlyList<Guid> channelAccountIds, CancellationToken ct = default);
+
+    /// <summary>
     /// Upserts the settings and replaces the agent pool in one transaction, bumping the version; optionally resets
     /// the weighted cycle. Returns <see langword="null"/> when the channel account does not exist.
     /// </summary>

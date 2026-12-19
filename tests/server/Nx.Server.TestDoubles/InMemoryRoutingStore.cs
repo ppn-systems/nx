@@ -67,6 +67,27 @@ public sealed class InMemoryRoutingStore : IRoutingSettingsStore, IAgentAvailabi
         }
     }
 
+    public Task<IReadOnlyList<Guid>> ListPoolMemberIdsAsync(OrganizationId organizationId, IReadOnlyList<Guid> channelAccountIds, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(channelAccountIds);
+        lock (_gate)
+        {
+            SortedSet<Guid> ids = [];
+            for (int i = 0; i < channelAccountIds.Count; i++)
+            {
+                if (_agents.TryGetValue((organizationId, channelAccountIds[i]), out List<RoutingAgent>? pool))
+                {
+                    for (int j = 0; j < pool.Count; j++)
+                    {
+                        _ = ids.Add(pool[j].MemberId);
+                    }
+                }
+            }
+
+            return Task.FromResult<IReadOnlyList<Guid>>([.. ids]);
+        }
+    }
+
     public Task<RoutingSettings?> SaveSettingsAsync(
         OrganizationId organizationId,
         RoutingSettings settings,

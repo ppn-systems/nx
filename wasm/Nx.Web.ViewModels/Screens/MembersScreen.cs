@@ -20,6 +20,7 @@ namespace Nx.Web.ViewModels.Screens;
 /// </summary>
 public sealed class MembersScreen
 {
+    private readonly LoadSequence _loads = new();
     private readonly Func<IIdentitySocketClient?> _client;
     private readonly Func<string, bool> _can;
     private readonly Func<Guid> _selfId;
@@ -120,6 +121,7 @@ public sealed class MembersScreen
             return;
         }
 
+        long ticket = _loads.Begin();
         this.IsLoading = true;
         this.ListErrorKey = null;
         try
@@ -131,6 +133,11 @@ public sealed class MembersScreen
                 // any refusal falls back to the basic directory below.
                 (OpStatus adminStatus, IReadOnlyList<AdminMemberSnapshot> admins) = await client
                     .ListMembersForAdminAsync(ct).ConfigureAwait(false);
+                if (!_loads.IsCurrent(ticket))
+                {
+                    return;
+                }
+
                 if (adminStatus == OpStatus.Ok)
                 {
                     this.IsAdminList = true;
@@ -144,6 +151,11 @@ public sealed class MembersScreen
             {
                 (OpStatus status, IReadOnlyList<OrganizationMemberSnapshot> members) = await client
                     .ListOrganizationMembersAsync(ct).ConfigureAwait(false);
+                if (!_loads.IsCurrent(ticket))
+                {
+                    return;
+                }
+
                 if (status == OpStatus.Ok)
                 {
                     this.IsAdminList = false;
@@ -160,6 +172,11 @@ public sealed class MembersScreen
             {
                 (OpStatus roleStatus, OrganizationRoleDefinitionWire[] roles) = await client
                     .ListOrganizationRolesAsync(ct).ConfigureAwait(false);
+                if (!_loads.IsCurrent(ticket))
+                {
+                    return;
+                }
+
                 if (roleStatus == OpStatus.Ok)
                 {
                     this.Roles = roles;
@@ -168,11 +185,18 @@ public sealed class MembersScreen
         }
         catch (Exception ex) when (ScreenErrors.IsTransport(ex))
         {
-            this.ListErrorKey = ScreenErrors.Network;
+            if (_loads.IsCurrent(ticket))
+            {
+                this.ListErrorKey = ScreenErrors.Network;
+            }
         }
         finally
         {
-            this.IsLoading = false;
+            // The newest load owns the flag; a superseded one is dropped silently.
+            if (_loads.IsCurrent(ticket))
+            {
+                this.IsLoading = false;
+            }
         }
     }
 

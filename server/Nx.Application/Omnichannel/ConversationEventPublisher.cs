@@ -60,13 +60,7 @@ public sealed class ConversationEventPublisher
     {
         try
         {
-            ConversationSummary? summary = await _conversations
-                .GetConversationSummaryAsync(organizationId, MemberId.Empty, conversationId, ct)
-                .ConfigureAwait(false);
-            if (summary is not null)
-            {
-                await _realtime.PublishConversationChangedAsync(organizationId, summary, ct).ConfigureAwait(false);
-            }
+            await ConversationSummaryPublishing.PublishChangedAsync(_conversations, _realtime, organizationId, conversationId, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
