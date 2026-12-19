@@ -10,6 +10,10 @@ public sealed class ChannelAttachmentCapabilitiesTests
 {
     private const long MiB = 1024L * 1024;
 
+    [Fact]
+    public void MessengerMaxTextChars_Is2000()
+        => Assert.Equal(2000, ChannelAttachmentCapabilities.MessengerMaxTextChars);
+
     [Theory]
     [InlineData("image/jpeg")]
     [InlineData("image/png")]

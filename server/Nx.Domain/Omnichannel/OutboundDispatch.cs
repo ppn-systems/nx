@@ -14,6 +14,7 @@ namespace Nx.Domain.Omnichannel;
 /// <param name="Body">Message text.</param>
 /// <param name="AttachmentObjectId">Attached storage object, or <see langword="null"/> for a text-only message.</param>
 /// <param name="QuotedMessageId">Quoted message of the same conversation, when the reply quotes one.</param>
+/// <param name="Part">Which part of the message this job delivers; <see cref="OutboundPart.Whole"/> for every message that is not split.</param>
 public sealed record OutboundDispatch(
     Guid JobId,
     Guid ChannelAccountId,
@@ -22,4 +23,5 @@ public sealed record OutboundDispatch(
     string ProviderThreadId,
     string Body,
     Guid? AttachmentObjectId,
-    Guid? QuotedMessageId = null);
+    Guid? QuotedMessageId = null,
+    OutboundPart Part = OutboundPart.Whole);

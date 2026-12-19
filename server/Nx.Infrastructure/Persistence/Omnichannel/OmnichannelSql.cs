@@ -397,14 +397,16 @@ internal static class OmnichannelSql
     internal const string FindJobIdForMessage = $"""
         SELECT id
         FROM omni_outbound_job
-        WHERE organization_id = $1 AND message_id = $2 AND kind = {OutboundJobKindSend};
+        WHERE organization_id = $1 AND message_id = $2 AND kind = {OutboundJobKindSend}
+        ORDER BY part
+        LIMIT 1;
         """;
 
     internal const string InsertOutboundJob = $"""
         INSERT INTO omni_outbound_job (
             organization_id, id, channel_account_id, conversation_id, message_id, state, due_at, created_at, updated_at,
-            kind, reaction)
-        VALUES ($1, $2, $3, $4, $5, {OutboundJobStatePending}, $6, $6, $6, $7, $8);
+            kind, reaction, part)
+        VALUES ($1, $2, $3, $4, $5, {OutboundJobStatePending}, $6, $6, $6, $7, $8, $9);
         """;
 
     internal const string ClaimOutboundJobs = $"""
@@ -418,6 +420,11 @@ internal static class OmnichannelSql
                 AND c.channel_account_id = $2
                 AND c.state = {OutboundJobStatePending}
                 AND c.due_at <= now()
+                AND (c.part <> 2 OR NOT EXISTS (
+                    SELECT 1
+                    FROM omni_outbound_job AS p
+                    WHERE p.organization_id = c.organization_id AND p.message_id = c.message_id
+                      AND p.kind = {OutboundJobKindSend} AND p.part = 1 AND p.state <> {OutboundJobStateSent}))
               ORDER BY c.due_at, c.id
               LIMIT $3
               FOR UPDATE SKIP LOCKED)
@@ -427,7 +434,7 @@ internal static class OmnichannelSql
 
     internal const string GetOutboundDispatch = """
         SELECT j.id, j.channel_account_id, j.conversation_id, j.message_id, c.provider_thread_id, m.body, m.attachment_object_id,
-               m.quoted_message_id
+               m.quoted_message_id, j.part
         FROM omni_outbound_job AS j
         JOIN omni_conversation AS c
           ON c.organization_id = j.organization_id AND c.id = j.conversation_id
@@ -499,12 +506,13 @@ internal static class OmnichannelSql
         UPDATE omni_outbound_job
         SET state = {OutboundJobStateSent}, provider_message_id = $3, last_error = '', updated_at = now()
         WHERE organization_id = $1 AND id = $2 AND kind = {OutboundJobKindSend}
-        RETURNING message_id;
+        RETURNING message_id, part;
         """;
 
+    // $5 false records the provider ids of the attachment part without marking the message delivered (its text part is still to come).
     internal const string MarkMessageSent = $"""
         UPDATE omni_message AS m
-        SET delivery_state = {DeliveryStateSent},
+        SET delivery_state = CASE WHEN $5 THEN {DeliveryStateSent} ELSE m.delivery_state END,
             provider_cli_message_id = COALESCE(NULLIF($4, ''), m.provider_cli_message_id),
             provider_message_id = CASE
                 WHEN EXISTS (
@@ -529,7 +537,7 @@ internal static class OmnichannelSql
             send_started_at = NULL,
             updated_at = now()
         WHERE organization_id = $1 AND id = $2 AND state = {OutboundJobStateSending}
-        RETURNING message_id, state, kind;
+        RETURNING message_id, state, kind, part;
         """;
 
     internal const string MarkOutboundSendStarted = $"""
@@ -564,7 +572,34 @@ internal static class OmnichannelSql
         WHERE organization_id = $1 AND channel_account_id = $2 AND state = {OutboundJobStateSending}
           AND ((send_started_at IS NULL AND COALESCE(claimed_at, updated_at) <= now() - make_interval(secs => $3))
             OR (send_started_at IS NOT NULL AND send_started_at <= now() - make_interval(secs => $4)))
-        RETURNING message_id, kind;
+        RETURNING message_id, kind, part;
+        """;
+
+    // The message turns Sent only once no send job of it is left in another state (the text part completes last).
+    internal const string MarkMessageDelivered = $"""
+        UPDATE omni_message
+        SET delivery_state = {DeliveryStateSent}
+        WHERE organization_id = $1 AND id = $2
+          AND NOT EXISTS (
+              SELECT 1
+              FROM omni_outbound_job AS j
+              WHERE j.organization_id = $1 AND j.message_id = $2 AND j.kind = {OutboundJobKindSend} AND j.state <> {OutboundJobStateSent});
+        """;
+
+    // $2 is an array of message ids whose attachment part failed permanently; the still-pending text part can never follow it.
+    internal const string FailDependentTextParts = $"""
+        UPDATE omni_outbound_job
+        SET state = {OutboundJobStateFailed}, last_error = 'previous_part_failed', claimed_at = NULL, send_started_at = NULL, updated_at = now()
+        WHERE organization_id = $1 AND message_id = ANY($2) AND kind = {OutboundJobKindSend} AND part = 2
+          AND state = {OutboundJobStatePending};
+        """;
+
+    // Ids only, the same shape as nx_omni_notify_outbound, so the connector claims the text part now instead of at the next sweep.
+    internal const string NotifyPendingTextPart = $"""
+        SELECT pg_notify('nx_omni_outbound', organization_id::text || ':' || id::text || ':' || channel_account_id::text)
+        FROM omni_outbound_job
+        WHERE organization_id = $1 AND message_id = $2 AND kind = {OutboundJobKindSend} AND part = 2
+          AND state = {OutboundJobStatePending};
         """;
 
     internal const string MarkMessagesFailed = $"""

@@ -38,6 +38,7 @@ public sealed class PostgresOutboundMessageStore : IOutboundMessageStore
         string body,
         ChannelAttachment? attachment,
         Guid? quotedMessageId = null,
+        bool splitCaption = false,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(body);
@@ -50,6 +51,7 @@ public sealed class PostgresOutboundMessageStore : IOutboundMessageStore
             attachment,
             MessageDirection.Outbound,
             quotedMessageId,
+            splitCaption,
             ct);
     }
 
@@ -72,6 +74,7 @@ public sealed class PostgresOutboundMessageStore : IOutboundMessageStore
             null,
             MessageDirection.InternalNote,
             null,
+            false,
             ct);
     }
 
@@ -84,6 +87,7 @@ public sealed class PostgresOutboundMessageStore : IOutboundMessageStore
         ChannelAttachment? attachment,
         MessageDirection direction,
         Guid? quotedMessageId,
+        bool splitCaption,
         CancellationToken ct)
     {
         OrganizationDbSession session = await OrganizationDbSession
@@ -170,17 +174,15 @@ public sealed class PostgresOutboundMessageStore : IOutboundMessageStore
             Guid? newJobId = null;
             if (isOutbound)
             {
+                // A split caption is two jobs of one message: the attachment first, the text second (claimable only after the first is sent).
+                bool split = splitCaption && attachment is not null && body.Length > 0;
+                OutboundPart first = split ? OutboundPart.Attachment : OutboundPart.Whole;
                 newJobId = Guid.CreateVersion7();
-                using NpgsqlCommand job = new(OmnichannelSql.InsertOutboundJob, session.Connection, session.Transaction);
-                Add(job, organizationId.Value);
-                Add(job, newJobId.Value);
-                Add(job, channelAccountId);
-                Add(job, conversationId);
-                Add(job, messageId);
-                Add(job, now);
-                Add(job, (short)OutboundJobKind.Send);
-                Add(job, (short)0);
-                _ = await job.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                await InsertJobAsync(session, organizationId, newJobId.Value, channelAccountId, conversationId, messageId, now, first, ct).ConfigureAwait(false);
+                if (split)
+                {
+                    await InsertJobAsync(session, organizationId, Guid.CreateVersion7(), channelAccountId, conversationId, messageId, now, OutboundPart.Text, ct).ConfigureAwait(false);
+                }
             }
 
             using (NpgsqlCommand update = new(OmnichannelSql.UpdateConversationAfterMessage, session.Connection, session.Transaction))
@@ -199,6 +201,30 @@ public sealed class PostgresOutboundMessageStore : IOutboundMessageStore
             return new AppendOutboundResult(true, seq, messageId, newJobId);
         }
     }
+    private static async Task InsertJobAsync(
+        OrganizationDbSession session,
+        OrganizationId organizationId,
+        Guid jobId,
+        Guid channelAccountId,
+        Guid conversationId,
+        Guid messageId,
+        DateTimeOffset now,
+        OutboundPart part,
+        CancellationToken ct)
+    {
+        using NpgsqlCommand job = new(OmnichannelSql.InsertOutboundJob, session.Connection, session.Transaction);
+        Add(job, organizationId.Value);
+        Add(job, jobId);
+        Add(job, channelAccountId);
+        Add(job, conversationId);
+        Add(job, messageId);
+        Add(job, now);
+        Add(job, (short)OutboundJobKind.Send);
+        Add(job, (short)0);
+        Add(job, (short)part);
+        _ = await job.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+    }
+
     private static void Add(NpgsqlCommand cmd, object? value)
         => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }

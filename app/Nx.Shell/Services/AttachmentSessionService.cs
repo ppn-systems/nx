@@ -102,8 +102,8 @@ internal sealed class AttachmentSessionService
         ChannelAttachmentRule? rule = kind is null ? null : ChannelAttachmentCapabilities.Find(kind.Value, file.ContentType);
 
         // Note mode never reaches here: the composer refuses staging in note mode and blocks sending a file staged earlier.
-        // Refused before any upload: the server would return Invalid for each of these, and a rejected upload leaves an orphan object.
-        if (quoteReply is not null || rule is null || file.Data.LongLength > rule.MaxBytes || (caption.Length > 0 && !rule.AllowsCaption) || room.IsExternalSendUnavailable)
+        // Refused before any upload (the server would return Invalid, leaving an orphan object); a caption the channel cannot carry is split server-side unless Messenger text could never be delivered.
+        if (quoteReply is not null || rule is null || file.Data.LongLength > rule.MaxBytes || room.IsExternalSendUnavailable || (caption.Length > 0 && !rule.AllowsCaption && kind == ChannelKind.FacebookPage && caption.Length > ChannelAttachmentCapabilities.MessengerMaxTextChars))
         {
             return this.Build(room.RoomId, clientMessageId, caption, quoteReply, Guid.Empty, null, false, Guid.Empty, 0, 0, isChannel: true);
         }
