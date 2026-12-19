@@ -13,4 +13,7 @@ public enum ComposerSuggestionKind
 
     /// <summary>Omnichannel quick-reply template triggered by <c>/</c>.</summary>
     QuickReply = 1,
+
+    /// <summary>Room-wide <c>@all</c> mention triggered by <c>@</c>.</summary>
+    MentionAll = 2,
 }

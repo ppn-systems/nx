@@ -1519,6 +1519,9 @@ public sealed partial class LocalizationService
     /// <summary>Localized string <c>MessageActionFailed</c>.</summary>
     public string MessageActionFailed => this.Get(nameof(this.MessageActionFailed));
 
+    /// <summary>Localized string <c>ComposerMentionAllHint</c>.</summary>
+    public string ComposerMentionAllHint => this.Get(nameof(this.ComposerMentionAllHint));
+
     /// <summary>Localized string <c>Room_UnitBadge_Class</c>.</summary>
     public string Room_UnitBadge_Class => this.Get(nameof(this.Room_UnitBadge_Class));
 
