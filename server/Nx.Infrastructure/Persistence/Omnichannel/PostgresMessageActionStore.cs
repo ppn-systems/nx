@@ -18,6 +18,8 @@ namespace Nx.Infrastructure.Persistence.Omnichannel;
 /// </summary>
 public sealed class PostgresMessageActionStore : IMessageActionStore
 {
+    private const string MessageInConversationSql = "SELECT 1 FROM omni_message WHERE organization_id = $1 AND conversation_id = $2 AND id = $3";
+
     private readonly NpgsqlDataSource _dataSource;
 
     /// <summary>Initializes a new <see cref="PostgresMessageActionStore"/>.</summary>
@@ -139,10 +141,7 @@ public sealed class PostgresMessageActionStore : IMessageActionStore
         Guid messageId,
         CancellationToken ct)
     {
-        using NpgsqlCommand cmd = new(
-            "SELECT 1 FROM omni_message WHERE organization_id = $1 AND conversation_id = $2 AND id = $3",
-            session.Connection,
-            session.Transaction);
+        using NpgsqlCommand cmd = new(MessageInConversationSql, session.Connection, session.Transaction);
         Add(cmd, organizationId.Value);
         Add(cmd, conversationId);
         Add(cmd, messageId);
