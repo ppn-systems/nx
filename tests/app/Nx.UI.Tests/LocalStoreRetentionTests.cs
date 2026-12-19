@@ -220,6 +220,29 @@ public sealed class LocalStoreRetentionTests : IAsyncLifetime
         _ = await Assert.ThrowsAsync<ObjectDisposedException>(() => store.PurgeExpiredAsync()).ConfigureAwait(true);
     }
 
+    [Fact]
+    public async Task PurgeSelect_UsesExpiryIndexInsteadOfTableScan()
+    {
+        _ = await this.OpenStoreAsync().ConfigureAwait(true);
+        using SqliteConnection raw = new($"Data Source={this.DbPath};Mode=ReadOnly;Pooling=False");
+        await raw.OpenAsync().ConfigureAwait(true);
+        using SqliteCommand cmd = raw.CreateCommand();
+        cmd.CommandText = "EXPLAIN QUERY PLAN " + SqliteLocalWorkspaceStore.ExpiredIdsSql;
+        _ = cmd.Parameters.AddWithValue("$now", 1L);
+        _ = cmd.Parameters.AddWithValue("$limit", 10);
+        List<string> details = [];
+        using (SqliteDataReader reader = await cmd.ExecuteReaderAsync().ConfigureAwait(true))
+        {
+            while (await reader.ReadAsync().ConfigureAwait(true))
+            {
+                details.Add(reader.GetString(3));
+            }
+        }
+
+        Assert.Contains(details, d => d.Contains("ix_messages_expiry", StringComparison.Ordinal));
+        Assert.DoesNotContain(details, d => d.Contains("SCAN messages", StringComparison.Ordinal));
+    }
+
     private static long CountRows(string dbPath, string table)
     {
         SqliteConnection.ClearAllPools();

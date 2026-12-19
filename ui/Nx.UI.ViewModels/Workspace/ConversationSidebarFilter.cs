@@ -56,6 +56,7 @@ internal static class ConversationSidebarFilter
         int strangerRoomCount = 0;
         int strangerUnreadTotal = 0;
         DateTimeOffset? latestStrangerActivity = null;
+        string foldedQuery = VietnameseTextFolder.Fold(searchQuery);
         bool hasQueryOrLabelFilter = !string.IsNullOrWhiteSpace(searchQuery) || labelFilteredRoomIds is not null;
 
         for (int i = 0; i < allRooms.Count; i++)
@@ -91,8 +92,8 @@ internal static class ConversationSidebarFilter
                 || (r.IsHidden && !showHidden && string.IsNullOrWhiteSpace(searchQuery))
                 || !MatchesFilter(r, activeFilter)
                 || (labelFilteredRoomIds is not null && !labelFilteredRoomIds.Contains(r.RoomId))
-                || (!VietnameseTextFolder.ContainsFolded(r.Title, searchQuery)
-                    && !VietnameseTextFolder.ContainsFolded(r.LastMessagePreview, searchQuery)))
+                || (!VietnameseTextFolder.ContainsPrefolded(r.Title, foldedQuery)
+                    && !VietnameseTextFolder.ContainsPrefolded(r.LastMessagePreview, foldedQuery)))
             {
                 continue;
             }

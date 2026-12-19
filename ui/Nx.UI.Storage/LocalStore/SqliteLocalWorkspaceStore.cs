@@ -31,6 +31,9 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
 
     private const int SqliteNotADb = 26; // SQLITE_NOTADB
     private const int PurgeBatchSize = 5000;
+
+    /// <summary>Selects expired message ids; served by the partial <c>ix_messages_expiry</c> index.</summary>
+    internal const string ExpiredIdsSql = "SELECT message_id FROM messages WHERE expires_at_unix_ms > 0 AND expires_at_unix_ms <= $now LIMIT $limit";
     private static readonly TimeSpan s_purgeInterval = TimeSpan.FromMinutes(15);
 
     private readonly SqliteConnection _connection;
@@ -752,7 +755,7 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
 
         _ = await RunAsync("CREATE TEMP TABLE IF NOT EXISTS purge_ids(message_id TEXT PRIMARY KEY) WITHOUT ROWID", false).ConfigureAwait(false);
         _ = await RunAsync("DELETE FROM purge_ids", false).ConfigureAwait(false);
-        _ = await RunAsync("INSERT INTO purge_ids SELECT message_id FROM messages WHERE expires_at_unix_ms > 0 AND expires_at_unix_ms <= $now LIMIT $limit", true).ConfigureAwait(false);
+        _ = await RunAsync("INSERT INTO purge_ids " + ExpiredIdsSql, true).ConfigureAwait(false);
         _ = await RunAsync("DELETE FROM saved_attachments WHERE message_id IN (SELECT message_id FROM purge_ids)", false).ConfigureAwait(false);
         int deleted = await RunAsync("DELETE FROM messages WHERE message_id IN (SELECT message_id FROM purge_ids)", false).ConfigureAwait(false);
         await tx.CommitAsync(ct).ConfigureAwait(false);
@@ -796,7 +799,11 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
     private async Task UpsertRoomsCoreAsync(IReadOnlyList<ConversationRoomItem> rooms, SqliteTransaction tx, CancellationToken ct)
     {
         using SqliteCommand cmd = this.Command(
-            "INSERT OR REPLACE INTO rooms(room_id, sort_key, payload) VALUES($room, $sort, $payload)",
+            """
+            INSERT INTO rooms(room_id, sort_key, payload) VALUES($room, $sort, $payload)
+            ON CONFLICT(room_id) DO UPDATE SET sort_key = excluded.sort_key, payload = excluded.payload
+            WHERE rooms.sort_key <> excluded.sort_key OR rooms.payload <> excluded.payload
+            """,
             tx);
         SqliteParameter room = cmd.Parameters.Add("$room", SqliteType.Text);
         SqliteParameter sort = cmd.Parameters.Add("$sort", SqliteType.Integer);
@@ -820,6 +827,9 @@ public sealed class SqliteLocalWorkspaceStore : ILocalWorkspaceStore
                 room_id = excluded.room_id, room_seq = excluded.room_seq, mod_seq = excluded.mod_seq,
                 expires_at_unix_ms = excluded.expires_at_unix_ms, payload = excluded.payload
             WHERE excluded.mod_seq >= messages.mod_seq
+                AND (excluded.payload <> messages.payload OR excluded.mod_seq <> messages.mod_seq
+                    OR excluded.room_seq <> messages.room_seq OR excluded.expires_at_unix_ms <> messages.expires_at_unix_ms
+                    OR excluded.room_id <> messages.room_id)
             """,
             tx);
         SqliteParameter message = cmd.Parameters.Add("$message", SqliteType.Text);
