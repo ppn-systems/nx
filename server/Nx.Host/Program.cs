@@ -274,9 +274,10 @@ public static class Program
                     realtime,
                     TimeProvider.System,
                     pushStore,
-                    identity.DataSubjects),
+                    identity.DataSubjects.State),
                 dataSubjectFactory: realtime => new DataSubjectService(
-                    identity.DataSubjects,
+                    identity.DataSubjects.Requests,
+                    identity.DataSubjects.State,
                     store,
                     new MemberPermissionResolver(identity.Roles, identity.RoleBatch, store, realtime, TimeProvider.System),
                     storageObjectStore,
@@ -362,9 +363,15 @@ public static class Program
                 Task dataSubjectTask = new DataSubjectWorker(
                     storageObjectStore,
                     new DataSubjectJobRunner(
-                        identity.DataSubjects,
-                        new DataSubjectExportBuilder(identity.DataSubjects, TimeProvider.System),
-                        new DataSubjectErasureRunner(identity.DataSubjects, runtime.RealtimePublisher, TimeProvider.System),
+                        identity.DataSubjects.Requests,
+                        identity.DataSubjects.State,
+                        new DataSubjectExportBuilder(identity.DataSubjects.Exports, TimeProvider.System),
+                        new DataSubjectErasureRunner(
+                            identity.DataSubjects.Requests,
+                            identity.DataSubjects.State,
+                            identity.DataSubjects.Erasure,
+                            runtime.RealtimePublisher,
+                            TimeProvider.System),
                         storageWriter,
                         TimeProvider.System,
                         dataSubjectSettings,

@@ -1,0 +1,41 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Nx.Domain.Identifiers;
+
+namespace Nx.Abstractions.Persistence.DataSubjects;
+
+/// <summary>Organization-scoped read port for the data-subject export (every statement carries <c>organization_id</c> under forced RLS).</summary>
+public interface IDataSubjectExportReader
+{
+    /// <summary>Reads the exported profile of a member, or null when the member does not exist.</summary>
+    Task<DataSubjectExportProfile?> GetExportProfileAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default);
+
+    /// <summary>Lists the member's room memberships.</summary>
+    Task<IReadOnlyList<DataSubjectExportMembership>> ListExportMembershipsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default);
+
+    /// <summary>Keyset page of authored messages ordered by <c>(created_at, id)</c>, strictly after the given position (recalled and expired rows included).</summary>
+    Task<IReadOnlyList<DataSubjectExportMessage>> ListExportMessagesAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        DateTimeOffset afterCreatedAt,
+        Guid afterMessageId,
+        int limit,
+        CancellationToken ct = default);
+
+    /// <summary>Lists attachment metadata (uploaded by the member or attached to a message they authored).</summary>
+    Task<IReadOnlyList<DataSubjectExportAttachment>> ListExportAttachmentsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default);
+
+    /// <summary>Lists audit rows where the member is actor or target.</summary>
+    Task<IReadOnlyList<DataSubjectExportAuditEvent>> ListExportAuditEventsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default);
+
+    /// <summary>Lists the member's privacy-notice acknowledgements.</summary>
+    Task<IReadOnlyList<DataSubjectExportAck>> ListExportAcknowledgementsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default);
+
+    /// <summary>Lists the member's device sessions (no token hashes).</summary>
+    Task<IReadOnlyList<DataSubjectExportSession>> ListExportSessionsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default);
+}
