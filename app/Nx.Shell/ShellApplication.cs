@@ -20,6 +20,7 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Platform;
 using Nx.UI.Storage;
 using Nx.UI.Storage.Preferences;
+using Nx.UI.Storage.Privacy;
 using Nx.UI.Storage.Trust;
 using Nx.UI.ViewModels.Shell;
 
@@ -52,6 +53,7 @@ public sealed class ShellApplication : Application
         ISessionTokenVault vault = SessionVaultHost.Vault ?? DesktopSessionTokenVault.Create();
         ServerConnectionGateway gateway = new(knownHosts, localization: localization, scopeKeyStore: DesktopScopeKeyStore.Create(), sessionVault: vault);
         JsonFileUserPreferencesStore preferencesStore = new();
+        JsonFilePrivacyAckStore privacyAckStore = new();
         LocalStorageUsageService storageService = new();
         DesktopStartupRegistrationService startupService = new();
         DesktopNotificationService notificationService = new();
@@ -75,7 +77,9 @@ public sealed class ShellApplication : Application
             clipboardService,
             filePickerService,
             showcaseSessionFactory: ShowcaseHost.SessionFactory,
-            videoPlayback: videoPlayback);
+            videoPlayback: videoPlayback,
+            privacyAckStore: privacyAckStore,
+            privacyNoticeClients: gateway);
         if (ShowcaseHost.SessionFactory is { } createShowcase)
         {
             _ = _shellViewModel.AttachSessionAsync(createShowcase());

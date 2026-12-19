@@ -1,0 +1,108 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="clr-namespace:Nx.UI.ViewModels.Shell;assembly=Nx.UI.ViewModels"
+             x:Class="Nx.UI.Components.Views.PrivacyNoticeGateView"
+             x:DataType="shell:PrivacyNoticeGateViewModel"
+             IsVisible="{Binding IsBlocking}">
+    <!-- Full-window blocking privacy notice. No close button; Escape is swallowed in code-behind. -->
+    <Border Background="{DynamicResource Nx.Surface}">
+        <Border MaxWidth="560"
+                Margin="16"
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Center"
+                Background="{DynamicResource Nx.SurfaceRaised}"
+                BorderBrush="{DynamicResource Nx.BorderStrong}"
+                BorderThickness="1"
+                CornerRadius="14"
+                Padding="28"
+                BoxShadow="0 20 56 0 #66000000">
+            <StackPanel Spacing="14">
+                <TextBlock Text="{Binding L.PrivacyNoticeTitle}"
+                           FontSize="18"
+                           FontWeight="Bold"
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource Nx.TextPrimary}"
+                           AutomationProperties.Name="{Binding L.PrivacyNoticeTitle}" />
+
+                <TextBlock Text="{Binding L.PrivacyNoticeChecking}"
+                           IsVisible="{Binding IsChecking}"
+                           FontSize="13"
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource Nx.TextSecondary}"
+                           AutomationProperties.Name="{Binding L.PrivacyNoticeChecking}" />
+
+                <TextBlock Text="{Binding L.PrivacyNoticeUnavailable}"
+                           IsVisible="{Binding IsFailed}"
+                           FontSize="13"
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource Nx.TextSecondary}"
+                           AutomationProperties.Name="{Binding L.PrivacyNoticeUnavailable}" />
+
+                <TextBlock Text="{Binding L.PrivacyNoticeUpdateRequired}"
+                           IsVisible="{Binding IsUpdateRequired}"
+                           FontSize="13"
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource Nx.TextSecondary}"
+                           AutomationProperties.Name="{Binding L.PrivacyNoticeUpdateRequired}" />
+
+                <StackPanel Spacing="14" IsVisible="{Binding IsRequired}">
+                    <TextBlock Text="{Binding VersionText}"
+                               FontSize="12"
+                               Foreground="{DynamicResource Nx.TextMuted}"
+                               AutomationProperties.Name="{Binding VersionText}" />
+
+                    <ScrollViewer MaxHeight="280" VerticalScrollBarVisibility="Auto">
+                        <TextBlock Text="{Binding L.PrivacyNoticeBody}"
+                                   FontSize="13"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource Nx.TextSecondary}"
+                                   AutomationProperties.Name="{Binding L.PrivacyNoticeBody}" />
+                    </ScrollViewer>
+
+                    <CheckBox IsChecked="{Binding IsAcceptChecked, Mode=TwoWay}"
+                              Content="{Binding L.PrivacyNoticeAccept}"
+                              AutomationProperties.Name="{Binding L.PrivacyNoticeAccept}" />
+
+                    <Button Command="{Binding AcceptCommand}"
+                            Content="{Binding L.PrivacyNoticeContinue}"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Center"
+                            Padding="16,11"
+                            CornerRadius="8"
+                            FontWeight="SemiBold"
+                            Background="{DynamicResource Nx.PrimaryButtonBg}"
+                            Foreground="{DynamicResource Nx.TextOnAccent}"
+                            AutomationProperties.Name="{Binding L.PrivacyNoticeContinue}" />
+                </StackPanel>
+
+                <Button Command="{Binding RetryCommand}"
+                        IsVisible="{Binding IsFailed}"
+                        Content="{Binding L.PrivacyNoticeRetry}"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Center"
+                        Padding="16,11"
+                        CornerRadius="8"
+                        FontWeight="SemiBold"
+                        Background="{DynamicResource Nx.PrimaryButtonBg}"
+                        Foreground="{DynamicResource Nx.TextOnAccent}"
+                        AutomationProperties.Name="{Binding L.PrivacyNoticeRetry}" />
+
+                <TextBlock Text="{Binding ErrorMessage}"
+                           IsVisible="{Binding HasError}"
+                           FontSize="12"
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource Nx.Danger}"
+                           AutomationProperties.Name="{Binding ErrorMessage}" />
+
+                <Button Command="{Binding SignOutCommand}"
+                        Content="{Binding L.PrivacyNoticeSignOut}"
+                        HorizontalAlignment="Center"
+                        Padding="12,6"
+                        CornerRadius="7"
+                        Background="Transparent"
+                        Foreground="{DynamicResource Nx.Danger}"
+                        AutomationProperties.Name="{Binding L.PrivacyNoticeSignOut}" />
+            </StackPanel>
+        </Border>
+    </Border>
+</UserControl>
