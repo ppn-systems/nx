@@ -119,14 +119,14 @@ public static class OmnichannelOpCode
     /// <summary>Reply to <c>ListQuickReplies</c>.</summary>
     public const ushort ListQuickRepliesReply = 0x4041;
 
-    /// <summary>Client request creating or updating a quick reply.</summary>
-    public const ushort UpsertQuickReply = 0x4042;
+    /// <summary>Client request creating or updating a quick reply template.</summary>
+    public const ushort UpsertQuickReplyTemplate = 0x4042;
 
-    /// <summary>Reply to <c>UpsertQuickReply</c>.</summary>
-    public const ushort UpsertQuickReplyReply = 0x4043;
+    /// <summary>Reply to <c>UpsertQuickReplyTemplate</c>.</summary>
+    public const ushort UpsertQuickReplyTemplateReply = 0x4043;
 
-    /// <summary>Client request deleting a quick reply. Replies with <c>MutationResult</c>.</summary>
-    public const ushort DeleteQuickReply = 0x4044;
+    /// <summary>Client request deleting a quick reply template. Replies with <c>MutationResult</c>.</summary>
+    public const ushort DeleteQuickReplyTemplate = 0x4044;
 
     /// <summary>Client request creating or updating a quick-reply topic.</summary>
     public const ushort UpsertQuickReplyTopic = 0x4046;

@@ -91,10 +91,10 @@ public interface IOmnichannelSocketClient
     Task<ListQuickRepliesOutcome> ListQuickRepliesAsync(CancellationToken ct = default);
 
     /// <summary>Creates (empty id) or updates a quick reply.</summary>
-    Task<UpsertQuickReplyOutcome> UpsertQuickReplyAsync(QuickReplySnapshot draft, CancellationToken ct = default);
+    Task<UpsertQuickReplyTemplateOutcome> UpsertQuickReplyTemplateAsync(QuickReplySnapshot draft, CancellationToken ct = default);
 
     /// <summary>Deletes a quick reply.</summary>
-    Task<OpStatus> DeleteQuickReplyAsync(Guid quickReplyId, CancellationToken ct = default);
+    Task<OpStatus> DeleteQuickReplyTemplateAsync(Guid quickReplyId, CancellationToken ct = default);
 
     /// <summary>Fetches a contact profile.</summary>
     Task<GetChannelContactOutcome> GetChannelContactAsync(Guid contactId, CancellationToken ct = default);
