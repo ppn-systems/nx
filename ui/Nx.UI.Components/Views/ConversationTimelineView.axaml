@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:lim="clr-namespace:Nx.UI.ViewModels.Composer;assembly=Nx.UI.ViewModels"
              xmlns:tl="clr-namespace:Nx.UI.ViewModels.Timeline;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:conv="clr-namespace:Nx.UI.Components.Converters"
@@ -1738,15 +1739,15 @@
                                                     CornerRadius="10"
                                                     Padding="8">
                                                 <StackPanel Spacing="6">
-                                                    <TextBox Text="{Binding QuickReplyLibrary.QuickReplyShortcutInput, Mode=TwoWay}"
+                                                    <TextBox Text="{Binding QuickReplyLibrary.QuickReplyShortcutInput, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.QuickReplyShortcut}"
                                                              PlaceholderText="{Binding L.OmnichannelQuickReplyShortcutPlaceholder}"
                                                              FontSize="12"
                                                              Padding="8,5" />
-                                                    <TextBox Text="{Binding QuickReplyLibrary.QuickReplyTitleInput, Mode=TwoWay}"
+                                                    <TextBox Text="{Binding QuickReplyLibrary.QuickReplyTitleInput, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.QuickReplyTitle}"
                                                              PlaceholderText="{Binding L.OmnichannelQuickReplyTitlePlaceholder}"
                                                              FontSize="12"
                                                              Padding="8,5" />
-                                                    <TextBox Text="{Binding QuickReplyLibrary.QuickReplyContentInput, Mode=TwoWay}"
+                                                    <TextBox Text="{Binding QuickReplyLibrary.QuickReplyContentInput, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.QuickReplyBody}"
                                                              PlaceholderText="{Binding L.OmnichannelQuickReplyContentPlaceholder}"
                                                              AcceptsReturn="True"
                                                              TextWrapping="Wrap"

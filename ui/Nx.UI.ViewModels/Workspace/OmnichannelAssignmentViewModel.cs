@@ -14,6 +14,7 @@ using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Collections;
+using Nx.UI.ViewModels.Composer;
 
 namespace Nx.UI.ViewModels.Workspace;
 
@@ -346,7 +347,7 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
 
     private async Task ApplyAssigneesAsync(ConversationRoomItem room, List<Guid> nextIds)
     {
-        if (!this.CanAssignActiveRoom)
+        if (!this.CanAssignActiveRoom || !ComposerLimits.SelectionFits(nextIds.Count, ComposerLimits.MaxAssignees))
         {
             return;
         }

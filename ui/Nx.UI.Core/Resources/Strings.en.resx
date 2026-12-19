@@ -1914,4 +1914,7 @@
   <data name="Room_UnitBadge_Team" xml:space="preserve">
     <value>Team</value>
   </data>
+  <data name="SelectionLimitExceededFormat" xml:space="preserve">
+    <value>You can select at most {0} people at a time.</value>
+  </data>
 </root>

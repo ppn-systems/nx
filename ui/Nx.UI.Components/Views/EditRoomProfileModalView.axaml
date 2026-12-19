@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:lim="clr-namespace:Nx.UI.ViewModels.Composer;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              x:Class="Nx.UI.Components.Views.EditRoomProfileModalView"
              x:DataType="vm:EditRoomProfileModalViewModel">
@@ -46,11 +47,11 @@
                     </Grid>
                     <StackPanel Spacing="6">
                         <TextBlock Text="{Binding L.EditGroupNameLabel}" FontSize="12.5" Foreground="{DynamicResource Nx.TextSecondary}" />
-                        <TextBox Text="{Binding Name, Mode=TwoWay}" />
+                        <TextBox Text="{Binding Name, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.RoomName}" />
                     </StackPanel>
                     <StackPanel Spacing="6">
                         <TextBlock Text="{Binding L.EditGroupTopicLabel}" FontSize="12.5" Foreground="{DynamicResource Nx.TextSecondary}" />
-                        <TextBox Text="{Binding Topic, Mode=TwoWay}" AcceptsReturn="True" MinHeight="60" TextWrapping="Wrap" />
+                        <TextBox Text="{Binding Topic, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.RoomTopic}" AcceptsReturn="True" MinHeight="60" TextWrapping="Wrap" />
                     </StackPanel>
                 </StackPanel>
                 <Border Padding="16,12" BorderBrush="{DynamicResource Nx.Border}" BorderThickness="0,1,0,0">

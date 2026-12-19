@@ -3,6 +3,8 @@
 
 using System;
 using System.Collections.Generic;
+using Nx.Contracts.Common;
+using Nx.Contracts.Identity.C2S;
 
 namespace Nx.Web.ViewModels.Screens;
 
@@ -11,6 +13,18 @@ namespace Nx.Web.ViewModels.Screens;
 /// </summary>
 public sealed class ProvisionDraft
 {
+    /// <summary>Service limit of the e-mail (wire bound minus <see cref="WireBounds.TextSlack"/>); used as <c>maxlength</c>.</summary>
+    public const int MaxEmailLength = ProvisionMember.MaxEmail - WireBounds.TextSlack;
+
+    /// <summary>Service limit of the display name; used as <c>maxlength</c>.</summary>
+    public const int MaxDisplayNameLength = ProvisionMember.MaxDisplayName - WireBounds.TextSlack;
+
+    /// <summary>Service limit of the initial password; used as <c>maxlength</c>.</summary>
+    public const int MaxPasswordLength = ProvisionMember.MaxInitialPassword;
+
+    /// <summary>Maximum role grants carried by one request.</summary>
+    public const int MaxRoleGrants = ProvisionMember.MaxRoleGrants;
+
     /// <summary>Gets or sets the display name.</summary>
     public string DisplayName { get; set; } = string.Empty;
 
@@ -25,4 +39,7 @@ public sealed class ProvisionDraft
 
     /// <summary>Gets the ticked role slugs.</summary>
     public HashSet<string> RoleSlugs { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>Gets a value indicating whether another role can still be ticked.</summary>
+    public bool CanAddRole => this.RoleSlugs.Count < MaxRoleGrants;
 }

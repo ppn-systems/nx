@@ -3,6 +3,7 @@
              xmlns:shell="clr-namespace:Nx.UI.ViewModels.Shell;assembly=Nx.UI.ViewModels"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              xmlns:core="clr-namespace:Nx.UI.Core.Models;assembly=Nx.UI.Core"
+             xmlns:lim="clr-namespace:Nx.UI.ViewModels.Composer;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:views="clr-namespace:Nx.UI.Components.Views"
              x:Class="Nx.UI.Components.Views.WorkspaceView"
@@ -765,14 +766,14 @@
                                 </Button>
                             </Grid>
                             <StackPanel Grid.Column="2" Spacing="8">
-                                <TextBox Text="{Binding Name, Mode=TwoWay}"
+                                <TextBox Text="{Binding Name, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.RoomName}"
                                          PlaceholderText="{Binding L.ChannelNamePlaceholder}"
                                          Padding="10,8"
                                          CornerRadius="8"
                                          Background="{DynamicResource Nx.Surface}"
                                          BorderBrush="{DynamicResource Nx.BorderStrong}"
                                          Foreground="{DynamicResource Nx.TextPrimary}" />
-                                <TextBox Text="{Binding Topic, Mode=TwoWay}"
+                                <TextBox Text="{Binding Topic, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.RoomTopic}"
                                          PlaceholderText="{Binding L.ChannelTopicPlaceholder}"
                                          Padding="10,7"
                                          CornerRadius="8"
@@ -843,6 +844,11 @@
                     </ScrollViewer>
 
                     <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
+                        <TextBlock Text="{Binding SelectionLimitText}"
+                                   IsVisible="{Binding IsSelectionOverLimit}"
+                                   VerticalAlignment="Center"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource Nx.TextMuted}" />
                         <Button Command="{Binding CloseCommand}"
                                 Content="{Binding L.CancelButton}"
                                 Padding="14,8"
@@ -929,7 +935,7 @@
                         <TextBlock Text="{Binding L.ContactsGreetingLabel}"
                                    FontSize="11.5"
                                    Foreground="{DynamicResource Nx.TextMuted}" />
-                        <TextBox Text="{Binding Greeting, Mode=TwoWay}"
+                        <TextBox Text="{Binding Greeting, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.Greeting}"
                                  FontSize="12.5"
                                  Padding="8,5" />
                     </StackPanel>
@@ -1211,8 +1217,8 @@
                                 <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="14" Height="14" />
                             </Button>
                         </Grid>
-                        <TextBox Text="{Binding QuickBoardModal.Title, Mode=TwoWay}" PlaceholderText="{Binding L.BoardTitlePlaceholder}" />
-                        <TextBox Text="{Binding QuickBoardModal.Content, Mode=TwoWay}" PlaceholderText="{Binding L.BoardContentPlaceholder}" AcceptsReturn="True" MinHeight="72" TextWrapping="Wrap" />
+                        <TextBox Text="{Binding QuickBoardModal.Title, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.BoardTitle}" PlaceholderText="{Binding L.BoardTitlePlaceholder}" />
+                        <TextBox Text="{Binding QuickBoardModal.Content, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.BoardContent}" PlaceholderText="{Binding L.BoardContentPlaceholder}" AcceptsReturn="True" MinHeight="72" TextWrapping="Wrap" />
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
                             <Button Command="{Binding QuickBoardModal.CloseCommand}" Content="{Binding L.CancelButton}" Padding="14,8" CornerRadius="8" Background="{DynamicResource Nx.SurfacePill}" Foreground="{DynamicResource Nx.TextPrimary}" />
                             <Button Command="{Binding QuickBoardModal.ConfirmCommand}" Content="{Binding L.BoardAddNoteButton}" Padding="16,8" CornerRadius="8" FontWeight="SemiBold" Background="{DynamicResource Nx.PrimaryButtonBg}" Foreground="{DynamicResource Nx.TextOnAccent}" />

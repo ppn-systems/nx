@@ -12,6 +12,7 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.ViewModels.Collections;
+using Nx.UI.ViewModels.Composer;
 
 namespace Nx.UI.ViewModels.Workspace;
 
@@ -80,8 +81,20 @@ public sealed partial class CreateGroupModalViewModel : ObservableObject
     [ObservableProperty]
     public partial string MemberSearchQuery { get; set; } = string.Empty;
 
-    /// <summary>True when the new group has a non-empty name.</summary>
-    public bool CanConfirm => !string.IsNullOrWhiteSpace(this.Name);
+    /// <summary>Number of colleagues checked to be invited.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanConfirm))]
+    [NotifyPropertyChangedFor(nameof(IsSelectionOverLimit))]
+    public partial int SelectedCount { get; set; }
+
+    /// <summary>True when the new group has a non-empty name and the invitation fits one request.</summary>
+    public bool CanConfirm => !string.IsNullOrWhiteSpace(this.Name) && !this.IsSelectionOverLimit;
+
+    /// <summary>True when more colleagues are checked than one create request can carry.</summary>
+    public bool IsSelectionOverLimit => !ComposerLimits.SelectionFits(this.SelectedCount, ComposerLimits.MaxMembersPerRequest);
+
+    /// <summary>Localized inline message shown while <see cref="IsSelectionOverLimit"/> is true.</summary>
+    public string SelectionLimitText => _loc.Format("SelectionLimitExceededFormat", ComposerLimits.MaxMembersPerRequest);
 
     /// <summary>Filtered colleagues available to invite.</summary>
     public ObservableRangeList<AddMemberCandidateViewModel> Candidates { get; } = [];
@@ -109,12 +122,13 @@ public sealed partial class CreateGroupModalViewModel : ObservableObject
                 alreadyJoinedIds: null,
                 preselectedPeerMemberId,
                 string.Empty,
-                static () => { },
+                this.UpdateSelectedCount,
                 ct)
             .ConfigureAwait(true);
 
         _allCandidates.Clear();
         _allCandidates.AddRange(loaded);
+        this.UpdateSelectedCount();
 
         this.Filter();
     }
@@ -141,6 +155,20 @@ public sealed partial class CreateGroupModalViewModel : ObservableObject
         this.Filter();
     }
 
+    private void UpdateSelectedCount()
+    {
+        int count = 0;
+        for (int i = 0; i < _allCandidates.Count; i++)
+        {
+            if (_allCandidates[i].IsSelected)
+            {
+                count++;
+            }
+        }
+
+        this.SelectedCount = count;
+    }
+
     private void Filter()
         => this.Candidates.ReplaceAll(
             MemberDirectoryPicker.FilterCandidates(_allCandidates, this.MemberSearchQuery));
@@ -156,7 +184,7 @@ public sealed partial class CreateGroupModalViewModel : ObservableObject
     private async Task ConfirmAsync(CancellationToken ct)
     {
         string trimmedName = (this.Name ?? string.Empty).Trim();
-        if (string.IsNullOrEmpty(trimmedName))
+        if (string.IsNullOrEmpty(trimmedName) || this.IsSelectionOverLimit)
         {
             return;
         }

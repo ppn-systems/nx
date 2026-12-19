@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Onboarding;assembly=Nx.UI.ViewModels"
+             xmlns:lim="clr-namespace:Nx.UI.ViewModels.Composer;assembly=Nx.UI.ViewModels"
              x:Class="Nx.UI.Components.Views.ChooseServerView"
              x:DataType="vm:ChooseServerViewModel"
              Background="{DynamicResource Nx.Surface}">
@@ -299,7 +300,7 @@
                                                    FontSize="12"
                                                    FontWeight="SemiBold"
                                                    Foreground="{DynamicResource Nx.TextSecondary}" />
-                                        <TextBox Text="{Binding OrganizationSlugInput, Mode=TwoWay}"
+                                        <TextBox Text="{Binding OrganizationSlugInput, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.OrganizationSlug}"
                                                  PlaceholderText="{Binding L.OrganizationSlugPlaceholder}"
                                                  Padding="12,9"
                                                  CornerRadius="8"
@@ -313,7 +314,7 @@
                                                    FontSize="12"
                                                    FontWeight="SemiBold"
                                                    Foreground="{DynamicResource Nx.TextSecondary}" />
-                                        <TextBox Text="{Binding EmailInput, Mode=TwoWay}"
+                                        <TextBox Text="{Binding EmailInput, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.Email}"
                                                  PlaceholderText="{Binding L.EmailPlaceholder}"
                                                  Padding="12,9"
                                                  CornerRadius="8"
@@ -327,7 +328,7 @@
                                                    FontSize="12"
                                                    FontWeight="SemiBold"
                                                    Foreground="{DynamicResource Nx.TextSecondary}" />
-                                        <TextBox Text="{Binding PasswordInput, Mode=TwoWay}"
+                                        <TextBox Text="{Binding PasswordInput, Mode=TwoWay}" MaxLength="{x:Static lim:ComposerLimits.Password}"
                                                  PlaceholderText="{Binding L.PasswordPlaceholder}"
                                                  PasswordChar="•"
                                                  Padding="12,9"

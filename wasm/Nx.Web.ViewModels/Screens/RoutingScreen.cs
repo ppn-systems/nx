@@ -44,7 +44,7 @@ public sealed class RoutingScreen : IDisposable
     public const int MaxUnrepliedLimit = 10_000;
 
     /// <summary>Highest accepted pool size.</summary>
-    public const int MaxAgents = 200;
+    public const int MaxAgents = RoutingSettingsWire.MaxAgents;
 
     private static readonly TimeSpan s_selfEcho = TimeSpan.FromSeconds(3);
 

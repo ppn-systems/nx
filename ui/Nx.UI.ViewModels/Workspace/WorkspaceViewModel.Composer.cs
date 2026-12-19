@@ -17,7 +17,7 @@ public sealed partial class WorkspaceViewModel
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task SendMessageAsync(CancellationToken ct)
     {
-        if (!this.CanSendMessage)
+        if (!this.CanSendMessage || !Composer.ComposerLimits.BodyFits(this.ComposerText, this.IsOmnichannelRoom, this.IsInternalNoteMode))
         {
             return;
         }
@@ -37,7 +37,7 @@ public sealed partial class WorkspaceViewModel
 
         if (_prefs.EnableEmojiShortcuts)
         {
-            normalizedBody = EmojiShortcutExpander.Expand(normalizedBody);
+            normalizedBody = Composer.ComposerLimits.PreferIfFits(EmojiShortcutExpander.Expand(normalizedBody), normalizedBody, this.IsOmnichannelRoom, this.IsInternalNoteMode);
         }
 
         Guid clientMsgId = Guid.CreateVersion7();
