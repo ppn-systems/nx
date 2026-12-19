@@ -37,7 +37,7 @@ internal static partial class ChatSql
         FOR UPDATE;
         """;
 
-    // Runs as its own statement after the room lock is held, so READ COMMITTED gives it a fresh snapshot
+    // Runs as its own batch command after the room lock command, so READ COMMITTED gives it a fresh snapshot
     // that sees any membership change committed while the lock was awaited.
     internal const string GetSenderRoleForSend = """
         SELECT role
