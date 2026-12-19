@@ -97,8 +97,8 @@ public sealed class RoomPresenceService : IRoomPresenceService
             .ConfigureAwait(false);
 
         bool aggregate = !ChatReceiptPolicy.IsSmallRoom(room.MemberCount);
-        List<MemberId> ids = [];
-        List<long> seqs = [];
+        List<MemberId> ids = aggregate ? [] : new(members.Count);
+        List<long> seqs = new(members.Count);
         foreach (RoomMemberRecord member in members)
         {
             if (member.MemberId == context.MemberId)

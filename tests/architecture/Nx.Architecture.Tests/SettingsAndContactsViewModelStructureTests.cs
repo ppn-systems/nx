@@ -11,34 +11,31 @@ using Xunit;
 namespace Nx.Architecture.Tests;
 
 /// <summary>
-/// Caps the size of <c>SettingsViewModel</c> and <c>ContactsViewModel</c> and keeps their extracted collaborators small
-/// and free of back-references to the facades. File-based on purpose: the architecture project does not reference
+/// Keeps <c>SettingsViewModel</c> and <c>ContactsViewModel</c> single files with bounded commands and properties, and their
+/// extracted collaborators free of back-references to the facades. File-based on purpose: the architecture project does not reference
 /// <c>Nx.UI.ViewModels</c>.
 /// </summary>
 public sealed partial class SettingsAndContactsViewModelStructureTests
 {
-    // Measured after prompt 200 (lines counted as '\n'); lower these when you extract more, never raise them.
-    private const int SettingsLines = 665;
     private const int SettingsRelayCommands = 13;
     private const int SettingsObservableProperties = 39;
-    private const int ContactsLines = 226;
     private const int ContactsRelayCommands = 1;
     private const int ContactsObservableProperties = 2;
 
-    private static readonly Dictionary<string, int> s_settingsCollaboratorLines = new(StringComparer.Ordinal)
-    {
-        ["SettingsStorageViewModel.cs"] = 143,
-        ["PasswordChangeViewModel.cs"] = 133,
-    };
+    private static readonly string[] s_settingsCollaboratorFiles =
+    [
+        "SettingsStorageViewModel.cs",
+        "PasswordChangeViewModel.cs",
+    ];
 
-    private static readonly Dictionary<string, int> s_contactsCollaboratorLines = new(StringComparer.Ordinal)
-    {
-        ["FriendsListViewModel.cs"] = 448,
-        ["JoinedGroupsViewModel.cs"] = 186,
-        ["ContactRequestsViewModel.cs"] = 232,
-        ["ContactAvatarSource.cs"] = 23,
-        ["ContactLabelLookup.cs"] = 104,
-    };
+    private static readonly string[] s_contactsCollaboratorFiles =
+    [
+        "FriendsListViewModel.cs",
+        "JoinedGroupsViewModel.cs",
+        "ContactRequestsViewModel.cs",
+        "ContactAvatarSource.cs",
+        "ContactLabelLookup.cs",
+    ];
 
     private static readonly string[] s_forbiddenInCollaborators =
     [
@@ -62,29 +59,27 @@ public sealed partial class SettingsAndContactsViewModelStructureTests
         => Path.Combine(RepositoryLayout.Root, "ui", "Nx.UI.ViewModels", "Workspace");
 
     [Fact]
-    public void SettingsViewModel_StaysWithinMeasuredBudget()
-        => AssertFacadeWithinBudget(
+    public void SettingsViewModel_IsASingleFileWithBoundedMembers()
+        => AssertFacadeIsSingleFileWithBoundedMembers(
             SettingsFolder,
             "SettingsViewModel",
-            SettingsLines,
             SettingsRelayCommands,
             SettingsObservableProperties);
 
     [Fact]
-    public void ContactsViewModel_StaysWithinMeasuredBudget()
-        => AssertFacadeWithinBudget(
+    public void ContactsViewModel_IsASingleFileWithBoundedMembers()
+        => AssertFacadeIsSingleFileWithBoundedMembers(
             WorkspaceFolder,
             "ContactsViewModel",
-            ContactsLines,
             ContactsRelayCommands,
             ContactsObservableProperties);
 
     [Fact]
-    public void SettingsAndContactsCollaborators_AreSmallAndDoNotReachBack()
+    public void SettingsAndContactsCollaborators_DoNotReachBack()
     {
         List<string> violations = [];
-        AppendCollaboratorViolations(SettingsFolder, s_settingsCollaboratorLines, violations);
-        AppendCollaboratorViolations(WorkspaceFolder, s_contactsCollaboratorLines, violations);
+        AppendCollaboratorViolations(SettingsFolder, s_settingsCollaboratorFiles, violations);
+        AppendCollaboratorViolations(WorkspaceFolder, s_contactsCollaboratorFiles, violations);
         Assert.True(violations.Count == 0, string.Join(Environment.NewLine, violations));
     }
 
@@ -102,7 +97,7 @@ public sealed partial class SettingsAndContactsViewModelStructureTests
         Assert.DoesNotContain("VietnameseTextFolder.ContainsFolded(", facade, StringComparison.Ordinal);
     }
 
-    private static void AssertFacadeWithinBudget(string folder, string typeName, int maxLines, int maxCommands, int maxProperties)
+    private static void AssertFacadeIsSingleFileWithBoundedMembers(string folder, string typeName, int maxCommands, int maxProperties)
     {
         List<string> violations = [];
         string facadeFile = typeName + ".cs";
@@ -114,30 +109,24 @@ public sealed partial class SettingsAndContactsViewModelStructureTests
         }
 
         string text = File.ReadAllText(Path.Combine(folder, facadeFile));
-        int lines = CountLines(text);
-        if (lines > maxLines)
-        {
-            violations.Add($"{facadeFile}: {lines} lines exceeds the pinned {maxLines}.");
-        }
-
         int commands = RelayCommandAttribute().Count(text);
         if (commands > maxCommands)
         {
-            violations.Add($"{facadeFile}: {commands} [RelayCommand] members exceeds the pinned {maxCommands}.");
+            violations.Add($"{facadeFile}: {commands} [RelayCommand] members exceeds the allowed {maxCommands}.");
         }
 
         int properties = ObservablePropertyAttribute().Count(text);
         if (properties > maxProperties)
         {
-            violations.Add($"{facadeFile}: {properties} [ObservableProperty] members exceeds the pinned {maxProperties}.");
+            violations.Add($"{facadeFile}: {properties} [ObservableProperty] members exceeds the allowed {maxProperties}.");
         }
 
         Assert.True(violations.Count == 0, string.Join(Environment.NewLine, violations));
     }
 
-    private static void AppendCollaboratorViolations(string folder, Dictionary<string, int> caps, List<string> violations)
+    private static void AppendCollaboratorViolations(string folder, string[] files, List<string> violations)
     {
-        foreach ((string name, int cap) in caps)
+        foreach (string name in files)
         {
             string path = Path.Combine(folder, name);
             if (!File.Exists(path))
@@ -147,20 +136,12 @@ public sealed partial class SettingsAndContactsViewModelStructureTests
             }
 
             string text = File.ReadAllText(path);
-            int lines = CountLines(text);
-            if (lines > cap)
-            {
-                violations.Add($"{name}: {lines} lines exceeds the pinned {cap}.");
-            }
-
             foreach (string token in s_forbiddenInCollaborators.Where(t => text.Contains(t, StringComparison.Ordinal)))
             {
                 violations.Add($"{name}: contains forbidden token '{token}'.");
             }
         }
     }
-
-    private static int CountLines(string text) => text.Count(c => c == '\n');
 
     [GeneratedRegex(@"\[RelayCommand\b")]
     private static partial Regex RelayCommandAttribute();

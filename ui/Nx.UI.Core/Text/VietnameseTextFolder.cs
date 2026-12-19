@@ -23,6 +23,11 @@ public static class VietnameseTextFolder
             return string.Empty;
         }
 
+        if (TryFoldAscii(text, out string? ascii))
+        {
+            return ascii;
+        }
+
         string decomposed = text.Normalize(NormalizationForm.FormD);
         StringBuilder builder = new(decomposed.Length);
 
@@ -64,9 +69,63 @@ public static class VietnameseTextFolder
             return false;
         }
 
-        string foldedHaystack = Fold(haystack);
-        string foldedNeedle = Fold(needle);
-        return foldedHaystack.Contains(foldedNeedle, StringComparison.Ordinal);
+        if (string.IsNullOrWhiteSpace(haystack))
+        {
+            return false;
+        }
+
+        return ContainsPrefolded(haystack, Fold(needle));
+    }
+
+    /// <summary>
+    /// Returns <see langword="true"/> when the folded <paramref name="haystack"/> contains an already folded needle.
+    /// Lets callers fold a query once instead of once per candidate.
+    /// </summary>
+    public static bool ContainsPrefolded(string? haystack, string foldedNeedle)
+    {
+        ArgumentNullException.ThrowIfNull(foldedNeedle);
+        return foldedNeedle.Length == 0
+            || (!string.IsNullOrWhiteSpace(haystack) && Fold(haystack).Contains(foldedNeedle, StringComparison.Ordinal));
+    }
+
+    private static bool TryFoldAscii(string text, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? folded)
+    {
+        bool needsRewrite = char.IsWhiteSpace(text[0]) || char.IsWhiteSpace(text[^1]);
+        for (int i = 0; i < text.Length; i++)
+        {
+            char ch = text[i];
+            if (ch >= 0x80)
+            {
+                folded = null;
+                return false;
+            }
+
+            if ((ch >= 'A' && ch <= 'Z') || ch == '-' || ch == '_')
+            {
+                needsRewrite = true;
+            }
+        }
+
+        if (!needsRewrite)
+        {
+            folded = text;
+            return true;
+        }
+
+        folded = string.Create(text.Length, text, static (span, source) =>
+        {
+            for (int i = 0; i < span.Length; i++)
+            {
+                char ch = source[i];
+                span[i] = ch switch
+                {
+                    '-' or '_' => ' ',
+                    >= 'A' and <= 'Z' => (char)(ch + 32),
+                    _ => ch,
+                };
+            }
+        }).Trim();
+        return true;
     }
 
     /// <summary>

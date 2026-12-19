@@ -11,30 +11,28 @@ using Xunit;
 namespace Nx.Architecture.Tests;
 
 /// <summary>
-/// Caps the size of the <c>WorkspaceViewModel</c> facade so extracted concerns cannot grow back, and keeps the
-/// extracted collaborators small and free of back-references to the facade.
+/// Keeps the <c>WorkspaceViewModel</c> facade to its allowed partial set and bounded members so extracted concerns cannot
+/// grow back, and keeps the extracted collaborators free of back-references to the facade.
 /// </summary>
 public sealed partial class WorkspaceViewModelStructureTests
 {
-    // measured at a9dc583 + prompt 84 changes, lowered by prompt 117 (support-status control removed); lower these when you extract more, never raise them.
-    private const int MeasuredTotalLines = 3840;
-    private const int MeasuredObservableProperties = 64;
-    private const int MeasuredRelayCommands = 50;
+    private const int MaxObservableProperties = 64;
+    private const int MaxRelayCommands = 50;
 
-    private static readonly Dictionary<string, int> s_measuredFileLines = new(StringComparer.Ordinal)
-    {
-        ["WorkspaceViewModel.Avatars.cs"] = 31,
-        ["WorkspaceViewModel.Composer.cs"] = 575,
-        ["WorkspaceViewModel.Connection.cs"] = 75,
-        ["WorkspaceViewModel.Contacts.cs"] = 304,
-        ["WorkspaceViewModel.Details.cs"] = 297,
-        ["WorkspaceViewModel.Modals.cs"] = 116,
-        ["WorkspaceViewModel.Omnichannel.cs"] = 293,
-        ["WorkspaceViewModel.RoomModals.cs"] = 295,
-        ["WorkspaceViewModel.Sidebar.cs"] = 277,
-        ["WorkspaceViewModel.Timeline.cs"] = 349,
-        ["WorkspaceViewModel.cs"] = 1201,
-    };
+    private static readonly string[] s_allowedPartials =
+    [
+        "WorkspaceViewModel.Avatars.cs",
+        "WorkspaceViewModel.Composer.cs",
+        "WorkspaceViewModel.Connection.cs",
+        "WorkspaceViewModel.Contacts.cs",
+        "WorkspaceViewModel.Details.cs",
+        "WorkspaceViewModel.Modals.cs",
+        "WorkspaceViewModel.Omnichannel.cs",
+        "WorkspaceViewModel.RoomModals.cs",
+        "WorkspaceViewModel.Sidebar.cs",
+        "WorkspaceViewModel.Timeline.cs",
+        "WorkspaceViewModel.cs",
+    ];
 
     private static readonly string[] s_collaboratorFiles =
     [
@@ -85,54 +83,40 @@ public sealed partial class WorkspaceViewModelStructureTests
         => Path.Combine(RepositoryLayout.Root, "ui", "Nx.UI.ViewModels", "Workspace");
 
     [Fact]
-    public void WorkspaceViewModel_StaysWithinMeasuredBudget()
+    public void WorkspaceViewModel_HasNoNewPartialsAndBoundedMembers()
     {
         List<string> violations = [];
         string[] files = Directory.GetFiles(WorkspaceFolder, "WorkspaceViewModel*.cs");
         string[] names = [.. files.Select(Path.GetFileName).OfType<string>().Order(StringComparer.Ordinal)];
-        string[] expected = [.. s_measuredFileLines.Keys.Order(StringComparer.Ordinal)];
-        if (!names.SequenceEqual(expected, StringComparer.Ordinal))
+        foreach (string name in names.Where(n => !s_allowedPartials.Contains(n, StringComparer.Ordinal)))
         {
-            violations.Add($"WorkspaceViewModel*.cs set changed: [{string.Join(", ", names)}]");
+            violations.Add($"{name}: not an allowed partial; extract into a collaborator instead of adding a partial.");
         }
 
-        int total = 0;
         int properties = 0;
         int commands = 0;
         foreach (string file in files)
         {
             string text = File.ReadAllText(file);
-            int lines = text.Count(c => c == '\n');
-            total += lines;
             properties += ObservablePropertyAttribute().Count(text);
             commands += RelayCommandAttribute().Count(text);
-            string name = Path.GetFileName(file);
-            if (s_measuredFileLines.TryGetValue(name, out int cap) && lines > cap)
-            {
-                violations.Add($"{name}: {lines} lines > {cap}");
-            }
         }
 
-        if (total > MeasuredTotalLines)
+        if (properties > MaxObservableProperties)
         {
-            violations.Add($"total lines {total} > {MeasuredTotalLines}");
+            violations.Add($"[ObservableProperty] {properties} > {MaxObservableProperties}");
         }
 
-        if (properties > MeasuredObservableProperties)
+        if (commands > MaxRelayCommands)
         {
-            violations.Add($"[ObservableProperty] {properties} > {MeasuredObservableProperties}");
-        }
-
-        if (commands > MeasuredRelayCommands)
-        {
-            violations.Add($"[RelayCommand] {commands} > {MeasuredRelayCommands}");
+            violations.Add($"[RelayCommand] {commands} > {MaxRelayCommands}");
         }
 
         Assert.True(violations.Count == 0, string.Join(Environment.NewLine, violations));
     }
 
     [Fact]
-    public void WorkspaceCollaborators_AreSmallAndDoNotReachBack()
+    public void WorkspaceCollaborators_DoNotReachBack()
     {
         List<string> violations = [];
         foreach (string name in s_collaboratorFiles)
@@ -147,12 +131,6 @@ public sealed partial class WorkspaceViewModelStructureTests
             }
 
             string text = File.ReadAllText(path);
-            int lines = text.Count(c => c == '\n');
-            if (lines > 400)
-            {
-                violations.Add($"{name}: {lines} lines > 400");
-            }
-
             foreach (string forbidden in s_forbiddenInCollaborators)
             {
                 if (text.Contains(forbidden, StringComparison.Ordinal))

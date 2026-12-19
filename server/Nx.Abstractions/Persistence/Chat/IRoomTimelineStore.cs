@@ -45,7 +45,7 @@ public interface IRoomTimelineStore
     /// Rows hidden for <paramref name="memberId"/> (expired, or at or below the member's cleared-before sequence) are never
     /// returned, and <c>Limited</c> counts visible rows only. A non-member gets no rows (fail closed).
     /// </summary>
-    Task<(long HeadSeq, bool Limited, IReadOnlyList<MessageRecord> Messages)> SyncRoomDeltaAsync(
+    Task<(bool Limited, IReadOnlyList<MessageRecord> Messages)> SyncRoomDeltaAsync(
         OrganizationId organizationId,
         RoomId roomId,
         MemberId memberId,

@@ -637,7 +637,7 @@ public sealed partial class InMemoryChatStore :
         }
     }
 
-    public Task<(long HeadSeq, bool Limited, IReadOnlyList<MessageRecord> Messages)> SyncRoomDeltaAsync(
+    public Task<(bool Limited, IReadOnlyList<MessageRecord> Messages)> SyncRoomDeltaAsync(
         OrganizationId organizationId,
         RoomId roomId,
         MemberId memberId,
@@ -648,7 +648,6 @@ public sealed partial class InMemoryChatStore :
         _ = ct;
         lock (_gate)
         {
-            long headSeq = _rooms.TryGetValue((organizationId, roomId), out RoomRecord? room) ? room.LastSeq : 0L;
             List<MessageRecord> all = _messages.TryGetValue((organizationId, roomId), out List<MessageRecord>? msgs)
                 && _members.TryGetValue((organizationId, roomId, memberId), out RoomMemberRecord? membership)
                     ? [.. msgs.Where(m => IsVisible(m, membership.ClearedBeforeSeq, _time.GetUtcNow()))]
@@ -664,7 +663,7 @@ public sealed partial class InMemoryChatStore :
                 ? [.. all.OrderByDescending(static m => m.RoomSeq).Take(limit).Reverse()]
                 : delta;
 
-            return Task.FromResult((headSeq, limited, this.AttachReactions(organizationId, roomId, memberId, result)));
+            return Task.FromResult((limited, this.AttachReactions(organizationId, roomId, memberId, result)));
         }
     }
 
