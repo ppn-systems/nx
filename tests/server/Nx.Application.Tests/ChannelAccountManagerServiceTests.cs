@@ -179,7 +179,7 @@ public sealed class ChannelAccountManagerServiceTests
             UpdatedAt = _time.GetUtcNow(),
         });
 
-        return OmnichannelServiceComposer.Create(_store, _identity, _realtime, _time);
+        return OmnichannelServiceComposer.Create(_store, _identity, _realtime, _time, new InMemoryRoutingStore(_store, _time));
     }
 
     private Task SeedMemberAsync(OrganizationId org, MemberId member, MemberStatus status)

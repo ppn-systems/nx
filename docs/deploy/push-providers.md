@@ -37,6 +37,8 @@ GitHub secret/variable → biến môi trường trong container (compose ánh x
 
 Chỉ lỗi `UNREGISTERED` / `NOT_FOUND` mới làm vô hiệu hóa thiết bị; `INVALID_ARGUMENT` và các lỗi 4xx khác không xóa token. `429`/`5xx` được thử lại theo `Retry-After` hoặc backoff.
 
+Một push chưa gửi được sau 1 giờ kể từ `due_at` bị chuyển sang trạng thái `failed` (`last_error = 'expired'`); timeout của nhà cung cấp (30 giây) được thử lại như lỗi tạm thời; worker thoát với mã 1 nếu một thành phần dừng bất thường để trình giám sát khởi động lại.
+
 ## APNs (macOS)
 
 Apple Developer → Certificates, Identifiers & Profiles → Keys → tạo key có *Apple Push Notifications service (APNs)*, tải `.p8` (chỉ tải được một lần).

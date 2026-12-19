@@ -9,10 +9,12 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Application.Omnichannel.Routing;
+using Nx.Application.Storage;
 using Nx.Contracts.Common;
 using Nx.Domain.Identity;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Storage;
+using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Storage;
 
@@ -28,7 +30,8 @@ public sealed class OutboundMessageService : IOutboundMessageService
     private readonly IOutboundMessageStore _outbound;
     private readonly IMediaObjectStore _media;
     private readonly IChannelAccountStore _accounts;
-    private readonly IAutoAssignStore? _autoAssign;
+    private readonly IAutoAssignStore _autoAssign;
+    private readonly MediaAccess _mediaAccess;
     private readonly CallerAccessGuard _guard;
     private readonly ConversationEventPublisher _publisher;
     private readonly ILogger _logger;
@@ -40,7 +43,8 @@ public sealed class OutboundMessageService : IOutboundMessageService
         IOutboundMessageStore outbound,
         IMediaObjectStore media,
         IChannelAccountStore accounts,
-        IAutoAssignStore? autoAssign,
+        IAutoAssignStore autoAssign,
+        MediaAccess mediaAccess,
         CallerAccessGuard guard,
         ConversationEventPublisher publisher,
         ILogger logger)
@@ -50,6 +54,8 @@ public sealed class OutboundMessageService : IOutboundMessageService
         ArgumentNullException.ThrowIfNull(outbound);
         ArgumentNullException.ThrowIfNull(media);
         ArgumentNullException.ThrowIfNull(accounts);
+        ArgumentNullException.ThrowIfNull(autoAssign);
+        ArgumentNullException.ThrowIfNull(mediaAccess);
         ArgumentNullException.ThrowIfNull(guard);
         ArgumentNullException.ThrowIfNull(publisher);
         ArgumentNullException.ThrowIfNull(logger);
@@ -60,6 +66,7 @@ public sealed class OutboundMessageService : IOutboundMessageService
         _media = media;
         _accounts = accounts;
         _autoAssign = autoAssign;
+        _mediaAccess = mediaAccess;
         _guard = guard;
         _publisher = publisher;
         _logger = logger;
@@ -154,7 +161,7 @@ public sealed class OutboundMessageService : IOutboundMessageService
         if (needsClaim)
         {
             OpStatus claimed = await ConversationClaim
-                .TryClaimAsync(_conversations, _autoAssign!, context.OrganizationId, conversation, context.MemberId, ct)
+                .TryClaimAsync(_conversations, _autoAssign, context.OrganizationId, conversation, context.MemberId, ct)
                 .ConfigureAwait(false);
             if (claimed != OpStatus.Ok)
             {
@@ -221,7 +228,14 @@ public sealed class OutboundMessageService : IOutboundMessageService
             && stored.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase)
             && (stored.Purpose == StorageObjectPurpose.OmniMedia
                 || (stored.Purpose == StorageObjectPurpose.ChatAttachment && stored.RoomId is null && stored.UploaderId == context.MemberId));
-        // A colleague's unsent roomless upload is private; unusable stays Invalid (not NotFound) so it is indistinguishable from a missing object.
+        // An omni-media object is sendable only by a caller who may read it (a visible conversation references it); denial stays
+        // Invalid so it is indistinguishable from an unknown id.
+        if (usable && stored!.Purpose == StorageObjectPurpose.OmniMedia
+            && !await _mediaAccess.CanReadAsync(context, new StorageObjectId(objectId), ct).ConfigureAwait(false))
+        {
+            usable = false;
+        }
+
         return usable ? new ChannelAttachment(objectId, stored!.OriginalFileName, stored.ContentType, stored.SizeBytes) : null;
     }
 

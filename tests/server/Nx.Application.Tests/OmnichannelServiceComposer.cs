@@ -9,6 +9,7 @@ using Nx.Application.Omnichannel;
 using Nx.Application.Omnichannel.Accounts;
 using Nx.Application.Omnichannel.Conversations;
 using Nx.Application.Omnichannel.Messaging;
+using Nx.Application.Storage;
 using Nx.Server.TestDoubles;
 
 namespace Nx.Application.Tests;
@@ -22,7 +23,7 @@ internal static class OmnichannelServiceComposer
         IMemberDirectoryReader memberDirectory,
         IOmnichannelRealtimeNotifier realtime,
         TimeProvider time,
-        InMemoryRoutingStore? routing = null)
+        InMemoryRoutingStore routing)
     {
         CallerAccessGuard guard = new(memberDirectory, store, routing);
         ConversationEventPublisher publisher = new(store, realtime, NullLogger<OmnichannelService>.Instance);
@@ -31,7 +32,8 @@ internal static class OmnichannelServiceComposer
         ConversationSyncService sync = new(store, store, guard);
         ChannelAccountManagerService accountManager = new(store, memberDirectory, guard, time, NullLogger<OmnichannelService>.Instance);
         ConversationWorkflowService workflow = new(store, store, memberDirectory, guard, publisher);
-        OutboundMessageService outbound = new(store, store, store, store, store, routing, guard, publisher, NullLogger<OmnichannelService>.Instance);
+        MediaAccess mediaAccess = new(store, routing);
+        OutboundMessageService outbound = new(store, store, store, store, store, routing, mediaAccess, guard, publisher, NullLogger<OmnichannelService>.Instance);
         MessageActionService actions = new(store, store, store, store, store, guard, time);
 
         return new OmnichannelService(accounts, accountManager, sync, workflow, outbound, actions);

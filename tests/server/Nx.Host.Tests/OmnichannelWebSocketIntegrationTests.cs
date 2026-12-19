@@ -681,6 +681,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             MaxConnections = 128,
         };
 
+        InMemoryRoutingStore routing = new(_omniStore, _time);
         _runtime = Startup.BuildHost(
             options,
             NullLogger.Instance,
@@ -705,7 +706,8 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
                 _identityStore,
                 notifier,
                 _time,
-                NullLogger<OmnichannelService>.Instance),
+                NullLogger<OmnichannelService>.Instance,
+                new RoutingStores { Settings = routing, Availability = routing, AutoAssign = routing, Queue = routing }),
             omniAudienceResolver: new EveryoneAudienceResolver());
 
         await _runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);

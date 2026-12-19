@@ -18,6 +18,7 @@ using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Routing;
 using Nx.Domain.Storage;
 using Nx.Server.TestDoubles;
 using Xunit;
@@ -40,9 +41,12 @@ public sealed class OmnichannelServiceTests
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 3, 0, 0, TimeSpan.Zero));
     private readonly InMemoryIdentityStore _identity = new();
     private readonly InMemoryOmnichannelStore _store = new();
+    private readonly InMemoryRoutingStore _routing;
     private readonly RecordingOmnichannelRealtimeNotifier _realtime = new();
 
     private OmnichannelService? _service;
+
+    public OmnichannelServiceTests() => _routing = new InMemoryRoutingStore(_store, _time);
 
     [Fact]
     public async Task EveryOperation_CallerWithoutOmnichannelPermissions_IsForbidden()
@@ -374,8 +378,12 @@ public sealed class OmnichannelServiceTests
     public async Task SendReply_ImageAttachment_IsAcceptedWithoutBody_AndQueuedWithTheObject(StorageObjectPurpose purpose)
     {
         OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
-        RequestContext agent = Ctx(s_agent, Permissions.OmnichannelConversationHandle);
+        RequestContext agent = Ctx(s_agent, Permissions.OmnichannelConversationHandle, Permissions.OmnichannelConversationRead);
         StorageObjectId media = this.SeedMedia(s_orgA, purpose, "image/png");
+        if (purpose == StorageObjectPurpose.OmniMedia)
+        {
+            _ = _store.SeedInboundMessage(s_orgA, s_conversationId, "photo", _time.GetUtcNow(), media.Value);
+        }
 
         AppendMessageResult result = await service
             .SendReplyAsync(agent, new SendReplyCommand(s_conversationId, Guid.CreateVersion7(), "   ", media.Value))
@@ -480,9 +488,10 @@ public sealed class OmnichannelServiceTests
     {
         OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
         StorageObjectId media = this.SeedMedia(s_orgA, StorageObjectPurpose.OmniMedia, "image/png");
+        _ = _store.SeedInboundMessage(s_orgA, s_conversationId, "photo", _time.GetUtcNow(), media.Value);
 
         AppendMessageResult result = await service
-            .SendReplyAsync(Ctx(s_agent, Permissions.OmnichannelConversationHandle), new SendReplyCommand(s_conversationId, Guid.CreateVersion7(), "hi", media.Value))
+            .SendReplyAsync(Ctx(s_agent, Permissions.OmnichannelConversationHandle, Permissions.OmnichannelConversationRead), new SendReplyCommand(s_conversationId, Guid.CreateVersion7(), "hi", media.Value))
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, result.Status);
@@ -806,6 +815,195 @@ public sealed class OmnichannelServiceTests
         };
     }
 
+    [Fact]
+    public async Task SendReply_OmniMediaReferencedOnlyByAHiddenConversation_AssignedOnly_IsInvalidWithoutSideEffects()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        await this.RestrictVisibilityAsync(s_accountId).ConfigureAwait(true);
+        Guid hidden = Guid.CreateVersion7();
+        _store.SeedConversation(this.Conversation(s_orgA, hidden, s_accountId, [s_otherAgent.Value]), "Khách ẩn");
+        StorageObjectId media = this.SeedMedia(s_orgA, StorageObjectPurpose.OmniMedia, "image/png");
+        _ = _store.SeedInboundMessage(s_orgA, hidden, "photo", _time.GetUtcNow(), media.Value);
+        RequestContext agent = Ctx(s_agent, Permissions.OmnichannelConversationHandle, Permissions.OmnichannelConversationRead);
+
+        AppendMessageResult denied = await service
+            .SendReplyAsync(agent, new SendReplyCommand(s_conversationId, Guid.CreateVersion7(), string.Empty, media.Value))
+            .ConfigureAwait(true);
+        AppendMessageResult unknown = await service
+            .SendReplyAsync(agent, new SendReplyCommand(s_conversationId, Guid.CreateVersion7(), string.Empty, Guid.CreateVersion7()))
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Invalid, denied.Status);
+        Assert.Equal(Guid.Empty, denied.MessageId);
+        Assert.Equal(unknown.Status, denied.Status);
+        Assert.Empty(_store.OutboundJobs);
+        Assert.Empty(_realtime.Messages);
+    }
+
+    [Fact]
+    public async Task SendReply_OmniMediaReferencedByAVisibleConversation_AssignedOnly_IsAccepted()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        await this.RestrictVisibilityAsync(s_accountId).ConfigureAwait(true);
+        StorageObjectId media = this.SeedMedia(s_orgA, StorageObjectPurpose.OmniMedia, "image/png");
+        _ = _store.SeedInboundMessage(s_orgA, s_conversationId, "photo", _time.GetUtcNow(), media.Value);
+
+        AppendMessageResult result = await service
+            .SendReplyAsync(
+                Ctx(s_agent, Permissions.OmnichannelConversationHandle, Permissions.OmnichannelConversationRead),
+                new SendReplyCommand(s_conversationId, Guid.CreateVersion7(), string.Empty, media.Value))
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, result.Status);
+        _ = Assert.Single(_store.OutboundJobs);
+    }
+
+    [Fact]
+    public async Task SendReply_OmniMediaReferencedOnlyByAHiddenConversation_WithAssignPermission_IsAccepted()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        await this.RestrictVisibilityAsync(s_accountId).ConfigureAwait(true);
+        Guid hidden = Guid.CreateVersion7();
+        _store.SeedConversation(this.Conversation(s_orgA, hidden, s_accountId, [s_otherAgent.Value]), "Khách ẩn");
+        StorageObjectId media = this.SeedMedia(s_orgA, StorageObjectPurpose.OmniMedia, "image/png");
+        _ = _store.SeedInboundMessage(s_orgA, hidden, "photo", _time.GetUtcNow(), media.Value);
+
+        AppendMessageResult result = await service
+            .SendReplyAsync(
+                Ctx(s_admin, Permissions.OmnichannelConversationHandle, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign),
+                new SendReplyCommand(s_conversationId, Guid.CreateVersion7(), string.Empty, media.Value))
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, result.Status);
+    }
+
+    [Fact]
+    public async Task SendReply_OmniMediaReferencedOnlyByAHiddenConversation_AccountManagerWithoutAssign_IsInvalid()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        Guid accountB = Guid.CreateVersion7();
+        _store.SeedAccount(this.Account(s_orgA, accountB, "Shop A2") with { ManagerMemberId = s_otherAgent });
+        Guid managed = Guid.CreateVersion7();
+        _store.SeedConversation(this.Conversation(s_orgA, managed, accountB, [s_otherAgent.Value]), "Khách B2");
+        await this.RestrictVisibilityAsync(s_accountId).ConfigureAwait(true);
+        await this.RestrictVisibilityAsync(accountB).ConfigureAwait(true);
+        StorageObjectId media = this.SeedMedia(s_orgA, StorageObjectPurpose.OmniMedia, "image/png");
+        _ = _store.SeedInboundMessage(s_orgA, s_conversationId, "photo", _time.GetUtcNow(), media.Value);
+
+        AppendMessageResult result = await service
+            .SendReplyAsync(
+                Ctx(s_otherAgent, Permissions.OmnichannelConversationHandle, Permissions.OmnichannelConversationRead),
+                new SendReplyCommand(managed, Guid.CreateVersion7(), string.Empty, media.Value))
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Invalid, result.Status);
+        Assert.Empty(_store.OutboundJobs);
+    }
+
+    [Fact]
+    public async Task SendReply_UnreferencedOmniMedia_IsInvalid_EvenForTheAssigner()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        StorageObjectId media = this.SeedMedia(s_orgA, StorageObjectPurpose.OmniMedia, "image/png");
+
+        AppendMessageResult result = await service
+            .SendReplyAsync(
+                Ctx(s_admin, Permissions.OmnichannelConversationHandle, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign),
+                new SendReplyCommand(s_conversationId, Guid.CreateVersion7(), string.Empty, media.Value))
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Invalid, result.Status);
+        Assert.Empty(_store.OutboundJobs);
+    }
+
+    [Fact]
+    public async Task SendReply_OmniMediaWithoutReadPermission_IsInvalid()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        StorageObjectId media = this.SeedMedia(s_orgA, StorageObjectPurpose.OmniMedia, "image/png");
+        _ = _store.SeedInboundMessage(s_orgA, s_conversationId, "photo", _time.GetUtcNow(), media.Value);
+
+        AppendMessageResult result = await service
+            .SendReplyAsync(
+                Ctx(s_agent, Permissions.OmnichannelConversationHandle),
+                new SendReplyCommand(s_conversationId, Guid.CreateVersion7(), string.Empty, media.Value))
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Invalid, result.Status);
+        Assert.Empty(_store.OutboundJobs);
+    }
+
+    [Fact]
+    public async Task SendReply_OmniMediaOfAnotherOrganization_IsInvalid()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        StorageObjectId media = this.SeedMedia(s_orgB, StorageObjectPurpose.OmniMedia, "image/png");
+        _ = _store.SeedInboundMessage(s_orgB, s_foreignConversationId, "photo", _time.GetUtcNow(), media.Value);
+
+        AppendMessageResult result = await service
+            .SendReplyAsync(
+                Ctx(s_agent, Permissions.OmnichannelConversationHandle, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign),
+                new SendReplyCommand(s_conversationId, Guid.CreateVersion7(), string.Empty, media.Value))
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Invalid, result.Status);
+        Assert.Empty(_store.OutboundJobs);
+    }
+
+    [Fact]
+    public async Task SendReply_AssignedOnly_ConversationOfSomeoneElse_IsNotFound()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        await this.RestrictVisibilityAsync(s_accountId).ConfigureAwait(true);
+        Guid others = Guid.CreateVersion7();
+        _store.SeedConversation(this.Conversation(s_orgA, others, s_accountId, [s_otherAgent.Value]), "Khách khác");
+
+        AppendMessageResult result = await service
+            .SendReplyAsync(Ctx(s_agent, Permissions.OmnichannelConversationHandle), new SendReplyCommand(others, Guid.CreateVersion7(), "hi", Guid.Empty))
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.NotFound, result.Status);
+        Assert.Empty(_store.OutboundJobs);
+    }
+
+    [Fact]
+    public async Task SyncConversation_AssignedOnly_ConversationOfSomeoneElse_IsNotFound()
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        await this.RestrictVisibilityAsync(s_accountId).ConfigureAwait(true);
+        Guid others = Guid.CreateVersion7();
+        _store.SeedConversation(this.Conversation(s_orgA, others, s_accountId, [s_otherAgent.Value]), "Khách khác");
+
+        SyncConversationResult result = await service
+            .SyncConversationAsync(Ctx(s_agent, Permissions.OmnichannelConversationRead), others, 0, 10)
+            .ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.NotFound, result.Status);
+    }
+
+    [Fact]
+    public async Task Construction_NullRoutingDependencies_Throw()
+    {
+        _ = await this.CreateAsync().ConfigureAwait(true);
+        CallerAccessGuard guard = new(_identity, _store, _routing);
+        ConversationEventPublisher publisher = new(_store, _realtime, Microsoft.Extensions.Logging.Abstractions.NullLogger<OmnichannelService>.Instance);
+        Nx.Application.Storage.MediaAccess mediaAccess = new(_store, _routing);
+
+        _ = Assert.Throws<ArgumentNullException>(() => new CallerAccessGuard(_identity, _store, null!));
+        _ = Assert.Throws<ArgumentNullException>(() => new Nx.Application.Omnichannel.Messaging.OutboundMessageService(
+            _store, _store, _store, _store, _store, null!, mediaAccess, guard, publisher,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<OmnichannelService>.Instance));
+        _ = Assert.Throws<ArgumentNullException>(() => new Nx.Application.Omnichannel.Messaging.OutboundMessageService(
+            _store, _store, _store, _store, _store, _routing, null!, guard, publisher,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<OmnichannelService>.Instance));
+    }
+
+    private async Task RestrictVisibilityAsync(Guid accountId)
+    {
+        RoutingSettings settings = RoutingSettings.CreateDefault(accountId) with { Visibility = VisibilityMode.AssignedOnly };
+        _ = await _routing.SaveSettingsAsync(s_orgA, settings, [], false, s_admin).ConfigureAwait(false);
+    }
+
     private async Task<OmnichannelService> CreateAsync()
     {
         if (_service is not null)
@@ -826,7 +1024,7 @@ public sealed class OmnichannelServiceTests
         _ = _store.SeedInboundMessage(s_orgA, s_conversationId, "first", _time.GetUtcNow());
         _ = _store.SeedInboundMessage(s_orgA, s_conversationId, "second", _time.GetUtcNow());
 
-        _service = OmnichannelServiceComposer.Create(_store, _identity, _realtime, _time);
+        _service = OmnichannelServiceComposer.Create(_store, _identity, _realtime, _time, _routing);
         return _service;
     }
 

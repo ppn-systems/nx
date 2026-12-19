@@ -101,7 +101,7 @@ public sealed class InMemoryOmnichannelStore :
     }
 
     /// <summary>Seeds an inbound customer message and advances the conversation head.</summary>
-    public ChannelMessageRecord SeedInboundMessage(OrganizationId organizationId, Guid conversationId, string body, DateTimeOffset at)
+    public ChannelMessageRecord SeedInboundMessage(OrganizationId organizationId, Guid conversationId, string body, DateTimeOffset at, Guid? attachmentObjectId = null)
     {
         lock (_gate)
         {
@@ -117,6 +117,8 @@ public sealed class InMemoryOmnichannelStore :
                 ProviderMessageId = Guid.NewGuid().ToString("N"),
                 Body = body,
                 DeliveryState = DeliveryState.None,
+                AttachmentObjectId = attachmentObjectId,
+                AttachmentContentType = attachmentObjectId is null ? string.Empty : "image/png",
                 CreatedAt = at,
             };
             _messages[(organizationId, conversationId)].Add(message);

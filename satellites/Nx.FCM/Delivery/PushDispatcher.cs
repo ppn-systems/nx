@@ -143,6 +143,12 @@ internal sealed class PushDispatcher
             _logger.PushDeliveryAttempted(entry.Id, device.Provider, device.Id, fingerprint, result.Outcome, result.StatusCode, result.Code);
             return result;
         }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            // HttpClient reports its own timeout as a cancellation while the caller's token is live: retry, never fault.
+            _logger.PushTransportFailure(entry.Id, device.Provider, device.Id, "Timeout");
+            return new PushSendResult(PushOutcome.Retry, 0, "timeout");
+        }
         catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
         {
             // Transient transport failure: never log ex.Message (it may echo request URLs containing tokens).

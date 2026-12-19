@@ -98,6 +98,13 @@ public static class Program
         {
             // Graceful shutdown.
         }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Never log ex.Message. A non-zero exit lets the supervisor (restart: unless-stopped) restart the worker.
+            string exceptionType = ex.GetType().Name;
+            logger.PushWorkerStoppedUnexpectedly(exceptionType);
+            return 1;
+        }
         finally
         {
             foreach (IDisposable disposable in disposables)
