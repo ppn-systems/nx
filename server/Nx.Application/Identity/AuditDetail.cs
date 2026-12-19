@@ -74,6 +74,49 @@ internal static class AuditDetail
         return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
     }
 
+    /// <summary>Data-subject request detail: the request kind as an integer only.</summary>
+    public static string DataSubjectKind(int kind)
+    {
+        using MemoryStream stream = new();
+        using (Utf8JsonWriter w = new(stream))
+        {
+            w.WriteStartObject();
+            w.WriteNumber("kind", kind);
+            w.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
+    }
+
+    /// <summary>Erasure-request detail: the request kind and the request identifier only.</summary>
+    public static string DataSubjectErasureRequest(int kind, System.Guid requestId)
+    {
+        using MemoryStream stream = new();
+        using (Utf8JsonWriter w = new(stream))
+        {
+            w.WriteStartObject();
+            w.WriteNumber("kind", kind);
+            w.WriteString("requestId", requestId);
+            w.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
+    }
+
+    /// <summary>Data-subject completion detail: the request identifier only.</summary>
+    public static string DataSubjectRequestId(System.Guid requestId)
+    {
+        using MemoryStream stream = new();
+        using (Utf8JsonWriter w = new(stream))
+        {
+            w.WriteStartObject();
+            w.WriteString("requestId", requestId);
+            w.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
+    }
+
     private static void WriteStrings(Utf8JsonWriter w, string name, IReadOnlyList<string> values)
     {
         w.WriteStartArray(name);

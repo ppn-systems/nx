@@ -110,7 +110,9 @@ public sealed class MembersScreen
         || this.RolesTarget is not null
         || this.LockTarget is not null
         || this.EditTarget is not null
-        || this.ResetTarget is not null;
+        || this.ResetTarget is not null
+        || this.ExportTarget is not null
+        || this.EraseTarget is not null;
 
     /// <summary>Loads members and, when permitted, the role list.</summary>
     public async Task LoadAsync(CancellationToken ct = default)
@@ -519,6 +521,153 @@ public sealed class MembersScreen
         {
             this.IsBusy = false;
         }
+    }
+
+    /// <summary>Returns whether the "Export data" action is shown on <paramref name="member"/>.</summary>
+    public bool CanExport(MemberRow member)
+    {
+        ArgumentNullException.ThrowIfNull(member);
+        return this.IsAdminList && _can(AdminPermissions.ExportMember) && !member.IsErased;
+    }
+
+    /// <summary>Returns whether the "Erase personal data" action is shown (hidden for self, erased rows and the last owner).</summary>
+    public bool CanErase(MemberRow member)
+    {
+        ArgumentNullException.ThrowIfNull(member);
+        return this.IsAdminList
+            && _can(AdminPermissions.EraseMember)
+            && !this.IsSelf(member)
+            && !member.IsErased
+            && !this.IsLastOwner(member);
+    }
+
+    /// <summary>Gets the member whose export dialog is open, or null.</summary>
+    public MemberRow? ExportTarget { get; private set; }
+
+    /// <summary>Gets the localization key of the last export error, or null.</summary>
+    public string? ExportErrorKey { get; private set; }
+
+    /// <summary>Opens the export dialog.</summary>
+    public void OpenExport(MemberRow member)
+    {
+        ArgumentNullException.ThrowIfNull(member);
+        this.ExportErrorKey = null;
+        this.ExportTarget = member;
+    }
+
+    /// <summary>Closes the export dialog.</summary>
+    public void CloseExport() => this.ExportTarget = null;
+
+    /// <summary>Queues a data export for the target member.</summary>
+    public async Task<bool> ConfirmExportAsync(CancellationToken ct = default)
+    {
+        IIdentitySocketClient? client = _client();
+        MemberRow? target = this.ExportTarget;
+        if (client is null || target is null || this.IsBusy)
+        {
+            return false;
+        }
+
+        this.IsBusy = true;
+        this.ExportErrorKey = null;
+        try
+        {
+            (OpStatus status, _) = await client
+                .CreateDataSubjectRequestAsync(DataSubjectRequestKind.Export, target.MemberId, Guid.Empty, string.Empty, ct)
+                .ConfigureAwait(false);
+            if (status != OpStatus.Ok)
+            {
+                this.ExportErrorKey = ScreenErrors.ForStatus(status);
+                return false;
+            }
+
+            this.ExportTarget = null;
+            return true;
+        }
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
+        {
+            this.ExportErrorKey = ScreenErrors.Network;
+            return false;
+        }
+        finally
+        {
+            this.IsBusy = false;
+        }
+    }
+
+    /// <summary>Gets the member whose erase dialog is open, or null.</summary>
+    public MemberRow? EraseTarget { get; private set; }
+
+    /// <summary>Gets the typed-confirmation draft of the erase dialog.</summary>
+    public EraseMemberDraft EraseDraft { get; private set; } = new(string.Empty);
+
+    /// <summary>Gets the localization key of the last erase error, or null.</summary>
+    public string? EraseErrorKey { get; private set; }
+
+    /// <summary>Opens the erase dialog; the admin must type the member's e-mail (or name when there is none).</summary>
+    public void OpenErase(MemberRow member)
+    {
+        ArgumentNullException.ThrowIfNull(member);
+        this.EraseDraft = new EraseMemberDraft(member.Email.Length > 0 ? member.Email : member.DisplayName);
+        this.EraseErrorKey = null;
+        this.EraseTarget = member;
+    }
+
+    /// <summary>Closes the erase dialog and drops the typed text.</summary>
+    public void CloseErase()
+    {
+        this.EraseTarget = null;
+        this.EraseDraft.Clear();
+        this.EraseDraft = new EraseMemberDraft(string.Empty);
+    }
+
+    /// <summary>Queues the irreversible erasure. The typed confirmation is cleared right after the call, whatever the outcome.</summary>
+    public async Task<bool> ConfirmEraseAsync(CancellationToken ct = default)
+    {
+        IIdentitySocketClient? client = _client();
+        MemberRow? target = this.EraseTarget;
+        if (client is null || target is null || this.IsBusy || !this.EraseDraft.IsConfirmed)
+        {
+            return false;
+        }
+
+        this.IsBusy = true;
+        this.EraseErrorKey = null;
+        string confirmation = this.EraseDraft.Confirmation.Trim();
+        try
+        {
+            (OpStatus status, _) = await client
+                .CreateDataSubjectRequestAsync(DataSubjectRequestKind.MemberErasure, target.MemberId, Guid.Empty, confirmation, ct)
+                .ConfigureAwait(false);
+            if (status != OpStatus.Ok)
+            {
+                this.EraseErrorKey = status == OpStatus.Conflict ? "Dsr_Erase_Blocked_LegalHold" : ScreenErrors.ForStatus(status);
+                return false;
+            }
+
+            this.CloseErase();
+            return true;
+        }
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex))
+        {
+            this.EraseErrorKey = ScreenErrors.Network;
+            return false;
+        }
+        finally
+        {
+            this.EraseDraft.Clear();
+            this.IsBusy = false;
+        }
+    }
+
+    private bool IsLastOwner(MemberRow member)
+    {
+        if (!member.RoleSlugs.Contains("owner", StringComparer.Ordinal) || member.Status == MemberStatus.Disabled)
+        {
+            return false;
+        }
+
+        return _members.Count(static m => m.Status != MemberStatus.Disabled && m.RoleSlugs.Contains("owner", StringComparer.Ordinal)) <= 1;
     }
 
     private void ReplaceRow(MemberRow old, MemberRow replacement)

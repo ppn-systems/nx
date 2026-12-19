@@ -39,7 +39,12 @@ public static class AdminPermissions
 
     /// <summary>Create, rename and delete organization units and assign their members.</summary>
     public const string UnitManage = "organization.unit.manage";
+    /// <summary>Export one member's personal data (data-subject access request).</summary>
+    public const string ExportMember = "compliance.export";
+
+    /// <summary>Irreversibly erase one member's personal data (explicit-only; never implied by a wildcard).</summary>
+    public const string EraseMember = "compliance.erase";
 
     /// <summary>Nodes of which at least one is required to enter the portal.</summary>
-    public static readonly string[] AccessNodes = [MemberRead, MemberCreate, RoleRead, RoleManage, AuditRead, ChannelAccountManage];
+    public static readonly string[] AccessNodes = [MemberRead, MemberCreate, RoleRead, RoleManage, AuditRead, ChannelAccountManage, ExportMember, EraseMember];
 }

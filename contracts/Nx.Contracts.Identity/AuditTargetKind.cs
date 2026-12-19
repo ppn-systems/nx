@@ -29,4 +29,10 @@ public enum AuditTargetKind : byte
 
     /// <summary>Organization unit.</summary>
     OrgUnit = 7,
+
+    /// <summary>Data-subject request (export or erasure).</summary>
+    DataSubjectRequest = 8,
+
+    /// <summary>Omnichannel customer contact.</summary>
+    OmniContact = 9,
 }

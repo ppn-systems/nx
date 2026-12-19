@@ -441,6 +441,7 @@ public sealed partial class SocketSession
             wire.AttachmentWidth,
             wire.AttachmentHeight,
             wire.ExpiresAtUnixMs,
+            wire.SenderErased,
             CopyReactions(wire.Reactions));
     }
 

@@ -20,6 +20,26 @@ column | conversation_room_label.label_id uuid notnull=true gen= ident= default=
 column | conversation_room_label.member_id uuid notnull=true gen= ident= default= collation=-
 column | conversation_room_label.organization_id uuid notnull=true gen= ident= default= collation=-
 column | conversation_room_label.room_id uuid notnull=true gen= ident= default= collation=-
+column | data_subject_request.attempts smallint notnull=true gen= ident= default=0 collation=-
+column | data_subject_request.completed_at timestamp with time zone notnull=false gen= ident= default= collation=-
+column | data_subject_request.due_at timestamp with time zone notnull=true gen= ident= default= collation=-
+column | data_subject_request.expires_at timestamp with time zone notnull=false gen= ident= default= collation=-
+column | data_subject_request.failure_code smallint notnull=false gen= ident= default= collation=-
+column | data_subject_request.id uuid notnull=true gen= ident= default= collation=-
+column | data_subject_request.kind smallint notnull=true gen= ident= default= collation=-
+column | data_subject_request.locked_until timestamp with time zone notnull=false gen= ident= default= collation=-
+column | data_subject_request.message_count bigint notnull=true gen= ident= default=0 collation=-
+column | data_subject_request.next_attempt_at timestamp with time zone notnull=true gen= ident= default= collation=-
+column | data_subject_request.organization_id uuid notnull=true gen= ident= default= collation=-
+column | data_subject_request.phase smallint notnull=true gen= ident= default=0 collation=-
+column | data_subject_request.requested_at timestamp with time zone notnull=true gen= ident= default= collation=-
+column | data_subject_request.requested_by uuid notnull=true gen= ident= default= collation=-
+column | data_subject_request.result_object_id uuid notnull=false gen= ident= default= collation=-
+column | data_subject_request.result_size_bytes bigint notnull=true gen= ident= default=0 collation=-
+column | data_subject_request.started_at timestamp with time zone notnull=false gen= ident= default= collation=-
+column | data_subject_request.status smallint notnull=true gen= ident= default= collation=-
+column | data_subject_request.subject_contact_id uuid notnull=false gen= ident= default= collation=-
+column | data_subject_request.subject_member_id uuid notnull=false gen= ident= default= collation=-
 column | device_session.absolute_expires_at timestamp with time zone notnull=true gen= ident= default= collation=-
 column | device_session.created_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
 column | device_session.device_id uuid notnull=true gen= ident= default= collation=-
@@ -65,6 +85,7 @@ column | member.cover_object_id uuid notnull=false gen= ident= default= collatio
 column | member.created_at timestamp with time zone notnull=true gen= ident= default=now() collation=-
 column | member.display_name text notnull=true gen= ident= default= collation="default"
 column | member.email_normalized text notnull=false gen= ident= default= collation="default"
+column | member.erased_at timestamp with time zone notnull=false gen= ident= default= collation=-
 column | member.gender smallint notnull=true gen= ident= default=0 collation=-
 column | member.id uuid notnull=true gen= ident= default= collation=-
 column | member.last_seen_at timestamp with time zone notnull=false gen= ident= default= collation=-
@@ -183,6 +204,7 @@ column | omni_contact.created_at timestamp with time zone notnull=true gen= iden
 column | omni_contact.display_name text notnull=true gen= ident= default= collation="default"
 column | omni_contact.display_name_folded text notnull=false gen=s ident= default=nx_unaccent(lower(display_name)) collation="default"
 column | omni_contact.display_name_override text notnull=false gen= ident= default= collation="default"
+column | omni_contact.erased_at timestamp with time zone notnull=false gen= ident= default= collation=-
 column | omni_contact.id uuid notnull=true gen= ident= default= collation=-
 column | omni_contact.merged_into_id uuid notnull=false gen= ident= default= collation=-
 column | omni_contact.organization_id uuid notnull=true gen= ident= default= collation=-
@@ -468,6 +490,11 @@ constraint | conversation_label conversation_label_sort_order_check CHECK ((sort
 constraint | conversation_room_label conversation_room_label_organization_id_member_id_label_id_fkey FOREIGN KEY (organization_id, member_id, label_id) REFERENCES conversation_label(organization_id, member_id, id) ON DELETE CASCADE deferrable=false validated=true
 constraint | conversation_room_label conversation_room_label_organization_id_room_id_member_id_fkey FOREIGN KEY (organization_id, room_id, member_id) REFERENCES room_member(organization_id, room_id, member_id) ON DELETE CASCADE deferrable=false validated=true
 constraint | conversation_room_label conversation_room_label_pkey PRIMARY KEY (organization_id, member_id, label_id, room_id) deferrable=false validated=true
+constraint | data_subject_request ck_dsr_subject CHECK ((((kind = ANY (ARRAY[1, 2])) AND (subject_member_id IS NOT NULL) AND (subject_contact_id IS NULL)) OR ((kind = 3) AND (subject_contact_id IS NOT NULL) AND (subject_member_id IS NULL)))) deferrable=false validated=true
+constraint | data_subject_request data_subject_request_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES organization(id) deferrable=false validated=true
+constraint | data_subject_request data_subject_request_organization_id_subject_contact_id_fkey FOREIGN KEY (organization_id, subject_contact_id) REFERENCES omni_contact(organization_id, id) deferrable=false validated=true
+constraint | data_subject_request data_subject_request_organization_id_subject_member_id_fkey FOREIGN KEY (organization_id, subject_member_id) REFERENCES member(organization_id, id) deferrable=false validated=true
+constraint | data_subject_request data_subject_request_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true
 constraint | device_session device_session_organization_id_member_id_fkey FOREIGN KEY (organization_id, member_id) REFERENCES member(organization_id, id) deferrable=false validated=true
 constraint | device_session device_session_pkey PRIMARY KEY (organization_id, id) deferrable=false validated=true
 constraint | device_session_token_lookup device_session_token_lookup_organization_id_session_id_fkey FOREIGN KEY (organization_id, session_id) REFERENCES device_session(organization_id, id) ON DELETE CASCADE deferrable=false validated=true
@@ -692,6 +719,17 @@ grant-table | conversation_room_label nx_app DELETE grantable=false
 grant-table | conversation_room_label nx_app INSERT grantable=false
 grant-table | conversation_room_label nx_app SELECT grantable=false
 grant-table | conversation_room_label nx_app UPDATE grantable=false
+grant-table | data_subject_request <owner> DELETE grantable=false
+grant-table | data_subject_request <owner> INSERT grantable=false
+grant-table | data_subject_request <owner> MAINTAIN grantable=false
+grant-table | data_subject_request <owner> REFERENCES grantable=false
+grant-table | data_subject_request <owner> SELECT grantable=false
+grant-table | data_subject_request <owner> TRIGGER grantable=false
+grant-table | data_subject_request <owner> TRUNCATE grantable=false
+grant-table | data_subject_request <owner> UPDATE grantable=false
+grant-table | data_subject_request nx_app INSERT grantable=false
+grant-table | data_subject_request nx_app SELECT grantable=false
+grant-table | data_subject_request nx_app UPDATE grantable=false
 grant-table | device_session <owner> DELETE grantable=false
 grant-table | device_session <owner> INSERT grantable=false
 grant-table | device_session <owner> MAINTAIN grantable=false
@@ -1174,6 +1212,8 @@ index | CREATE INDEX ix_conversation_label_member_sort ON public.conversation_la
 index | CREATE INDEX ix_conversation_room_label_by_room ON public.conversation_room_label USING btree (organization_id, member_id, room_id)
 index | CREATE INDEX ix_device_session_retention ON public.device_session USING btree (organization_id, absolute_expires_at)
 index | CREATE INDEX ix_device_session_token_lookup_session ON public.device_session_token_lookup USING btree (organization_id, session_id)
+index | CREATE INDEX ix_dsr_due ON public.data_subject_request USING btree (organization_id, status, next_attempt_at)
+index | CREATE INDEX ix_dsr_requested ON public.data_subject_request USING btree (organization_id, requested_at DESC)
 index | CREATE INDEX ix_friend_request_recipient_pending ON public.friend_request USING btree (organization_id, recipient_id, created_at DESC) WHERE (status = 1)
 index | CREATE INDEX ix_friend_request_sender_pending ON public.friend_request USING btree (organization_id, sender_id, created_at DESC) WHERE (status = 1)
 index | CREATE INDEX ix_friendship_org_high ON public.friendship USING btree (organization_id, member_high_id, member_low_id)
@@ -1231,6 +1271,7 @@ index | CREATE UNIQUE INDEX audit_log_pkey ON public.audit_log USING btree (orga
 index | CREATE UNIQUE INDEX conversation_label_organization_id_member_id_id_key ON public.conversation_label USING btree (organization_id, member_id, id)
 index | CREATE UNIQUE INDEX conversation_label_pkey ON public.conversation_label USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX conversation_room_label_pkey ON public.conversation_room_label USING btree (organization_id, member_id, label_id, room_id)
+index | CREATE UNIQUE INDEX data_subject_request_pkey ON public.data_subject_request USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX device_session_pkey ON public.device_session USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX device_session_token_lookup_pkey ON public.device_session_token_lookup USING btree (token_hash)
 index | CREATE UNIQUE INDEX friend_request_pkey ON public.friend_request USING btree (organization_id, id)
@@ -1279,6 +1320,7 @@ index | CREATE UNIQUE INDEX schema_migrations_pkey ON public.schema_migrations U
 index | CREATE UNIQUE INDEX storage_object_pkey ON public.storage_object USING btree (organization_id, id)
 index | CREATE UNIQUE INDEX ux_conversation_label_name ON public.conversation_label USING btree (organization_id, member_id, lower(name))
 index | CREATE UNIQUE INDEX ux_device_session_member_device ON public.device_session USING btree (organization_id, member_id, device_id) WHERE (revoked_at IS NULL)
+index | CREATE UNIQUE INDEX ux_dsr_active ON public.data_subject_request USING btree (organization_id, kind, COALESCE(subject_member_id, subject_contact_id)) WHERE (status = ANY (ARRAY[1, 2]))
 index | CREATE UNIQUE INDEX ux_friend_request_pending_pair ON public.friend_request USING btree (organization_id, LEAST(sender_id, recipient_id), GREATEST(sender_id, recipient_id)) WHERE (status = 1)
 index | CREATE UNIQUE INDEX ux_member_org_email ON public.member USING btree (organization_id, email_normalized) WHERE (email_normalized IS NOT NULL)
 index | CREATE UNIQUE INDEX ux_message_idem ON public.message USING btree (organization_id, sender_id, client_msg_id) WHERE (client_msg_id IS NOT NULL)
@@ -1301,6 +1343,7 @@ index | CREATE UNIQUE INDEX ux_room_invitation_pending ON public.room_invitation
 policy | audit_log nx_audit_log_org_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (NULLIF(current_setting('nx.organization_id'::text, true), ''::text))::uuid) check=(organization_id = (NULLIF(current_setting('nx.organization_id'::text, true), ''::text))::uuid)
 policy | conversation_label nx_conversation_label_org_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | conversation_room_label nx_conversation_room_label_org_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
+policy | data_subject_request nx_data_subject_request_org_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | device_session nx_device_session_org_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | friend_request nx_friend_request_org_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
 policy | friendship nx_friendship_org_isolation permissive=PERMISSIVE roles={public} cmd=ALL using=(organization_id = (current_setting('nx.organization_id'::text))::uuid) check=(organization_id = (current_setting('nx.organization_id'::text))::uuid)
@@ -1342,6 +1385,7 @@ role | nx_app login=false super=false createdb=false createrole=false bypassrls=
 table | audit_log kind=r rls=true force=true opts= owner=<owner>
 table | conversation_label kind=r rls=true force=true opts= owner=<owner>
 table | conversation_room_label kind=r rls=true force=true opts= owner=<owner>
+table | data_subject_request kind=r rls=true force=true opts= owner=<owner>
 table | device_session kind=r rls=true force=true opts= owner=<owner>
 table | device_session_token_lookup kind=r rls=false force=false opts= owner=<owner>
 table | friend_request kind=r rls=true force=true opts= owner=<owner>

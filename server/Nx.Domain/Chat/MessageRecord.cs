@@ -64,6 +64,9 @@ public sealed record MessageRecord
     /// <summary>UTC expiration timestamp for disappearing messages, or <see langword="null"/>.</summary>
     public DateTimeOffset? ExpiresAt { get; init; }
 
+    /// <summary>True when the sender's personal data was erased (read paths only; always false on write-returning paths).</summary>
+    public bool SenderErased { get; init; }
+
     /// <summary>Committed S3 attachment object identifier, or <see langword="null"/>.</summary>
     public StorageObjectId? AttachmentObjectId { get; init; }
 
