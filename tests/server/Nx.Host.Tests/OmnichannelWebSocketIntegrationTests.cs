@@ -38,7 +38,6 @@ using Nx.Infrastructure.Persistence;
 using Nx.Server.TestDoubles;
 using Nx.Socket.Identity;
 using Nx.Socket.Session;
-using Testcontainers.PostgreSql;
 using Xunit;
 using WireOmni = Nx.Contracts.Omnichannel;
 
@@ -53,9 +52,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
 {
     private static readonly TimeSpan s_sweepInterval = TimeSpan.FromMinutes(30);
 
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder()
-        .WithImage("postgres:17-alpine")
-        .Build();
+    private readonly PostgresTestDatabase _postgres = new();
 
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
     private readonly RecordingOmnichannelRealtimeNotifier _realtime = new();
@@ -1184,7 +1181,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             await SignInAsync(owner2, "omni-a", "owner2@omni-a.vn").ConfigureAwait(true);
 
             TaskCompletionSource demoted = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            using IDisposable permissions = owner2.Subscribe<Nx.Contracts.Identity.S2C.MemberPermissionsChanged>(e => _ = e is not null && demoted.TrySetResult());
+            using IDisposable permissions = owner2.Subscribe<Nx.Contracts.Identity.S2C.MemberPermissionsChangedEvent>(e => _ = e is not null && demoted.TrySetResult());
             Assert.Equal(OpStatus.Ok, await owner1.SetMemberRolesAsync(_owner2.Value, ["omni-agent"]).ConfigureAwait(true));
             await demoted.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
 

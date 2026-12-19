@@ -52,8 +52,6 @@ public sealed partial class SocketSession
             reply.MemberId,
             reply.DeviceSessionId,
             reply.DisplayName,
-            reply.Role,
-            reply.Capabilities,
             reply.RoleSlugs is null ? [] : [.. reply.RoleSlugs],
             reply.EffectivePermissions is null ? [] : [.. reply.EffectivePermissions],
             reply.MustChangePassword,
@@ -89,8 +87,6 @@ public sealed partial class SocketSession
             reply.MemberId,
             reply.DeviceSessionId,
             reply.DisplayName,
-            reply.Role,
-            reply.Capabilities,
             reply.RoleSlugs is null ? [] : [.. reply.RoleSlugs],
             reply.EffectivePermissions is null ? [] : [.. reply.EffectivePermissions]);
     }
@@ -246,14 +242,14 @@ public sealed partial class SocketSession
     public IDisposable SubscribeSessionRevoked(Action<SessionRevokeReason> callback)
     {
         ArgumentNullException.ThrowIfNull(callback);
-        return this.Subscribe<SessionRevoked>(pkt => callback(pkt.Reason));
+        return this.Subscribe<SessionRevokedEvent>(pkt => callback(pkt.Reason));
     }
 
     /// <summary>Subscribes to server pushes that replace the caller's effective permission nodes.</summary>
     public IDisposable SubscribeMemberPermissionsChanged(Action<string[]> callback)
     {
         ArgumentNullException.ThrowIfNull(callback);
-        return this.Subscribe<MemberPermissionsChanged>(
+        return this.Subscribe<MemberPermissionsChangedEvent>(
             pkt => callback(pkt.EffectivePermissions is null ? [] : [.. pkt.EffectivePermissions]));
     }
 

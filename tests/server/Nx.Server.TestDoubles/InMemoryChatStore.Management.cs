@@ -211,6 +211,36 @@ public sealed partial class InMemoryChatStore
         }
     }
 
+    public Task<int> ClearRoomHistoryForMembersAsync(
+        OrganizationId organizationId,
+        RoomId roomId,
+        IReadOnlyList<MemberId> memberIds,
+        long upToRoomSeq,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(memberIds);
+        _ = ct;
+        lock (_gate)
+        {
+            int updated = 0;
+            for (int i = 0; i < memberIds.Count; i++)
+            {
+                if (!_members.TryGetValue((organizationId, roomId, memberIds[i]), out RoomMemberRecord? existing))
+                {
+                    continue;
+                }
+
+                _members[(organizationId, roomId, memberIds[i])] = existing with
+                {
+                    ClearedBeforeSeq = Math.Max(existing.ClearedBeforeSeq, upToRoomSeq),
+                };
+                updated++;
+            }
+
+            return Task.FromResult(updated);
+        }
+    }
+
     public Task<MessageRecord?> SetMessagePinnedAsync(
         OrganizationId organizationId,
         RoomId roomId,

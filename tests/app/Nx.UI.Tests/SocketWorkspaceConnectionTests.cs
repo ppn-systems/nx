@@ -85,8 +85,6 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
                 s_member,
                 Guid.CreateVersion7(),
                 "Tên mới",
-                OrganizationRole.Member,
-                default,
                 ["member"],
                 [OmnichannelPermissions.Read, OmnichannelPermissions.Assign]));
         await using (f.Session.ConfigureAwait(true))
@@ -231,8 +229,6 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
                     s_member,
                     Guid.CreateVersion7(),
                     "Tôi",
-                    OrganizationRole.Member,
-                    default,
                     ["member"],
                     [],
                     false,

@@ -52,6 +52,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     private readonly ChannelRoomStore _channelRoomStore;
     private readonly TagSessionService _tags;
     private readonly ChannelContactSessionService _channelContacts;
+    private readonly ChannelReactionSessionService _channelReactions;
     private readonly ChannelAccountRegistry _channelAccounts;
     private readonly MemberDirectoryService _memberDirectory;
     private readonly PushRegistrationCoordinator? _push;
@@ -85,6 +86,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _channelRoomStore = new ChannelRoomStore(_store);
         _tags = new TagSessionService(socket, this, _channelRoomStore);
         _channelContacts = new ChannelContactSessionService(socket, this, _channelRoomStore);
+        _channelReactions = new ChannelReactionSessionService(socket, _channelRoomStore, _store, CachedMessageLimit);
         _channelAccounts = new ChannelAccountRegistry(socket, this, _channelRoomStore);
         _memberDirectory = new MemberDirectoryService(socket, this);
 
@@ -347,18 +349,8 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     }
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<ReactionSummaryItem>> ToggleReactionAsync(
-        Guid roomId,
-        Guid messageId,
-        string emoji,
-        CancellationToken ct = default)
-    {
-        _ = roomId;
-        _ = messageId;
-        _ = emoji;
-        _ = ct;
-        return Task.FromResult<IReadOnlyList<ReactionSummaryItem>>([]);
-    }
+    public Task<IReadOnlyList<ReactionSummaryItem>> ToggleReactionAsync(Guid roomId, Guid messageId, string emoji, CancellationToken ct = default)
+        => _channelReactions.ToggleAsync(roomId, messageId, emoji, ct);
 
     /// <inheritdoc />
     public async Task MarkReadAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)

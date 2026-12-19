@@ -4,10 +4,10 @@
 
 | Component | Role | Exposure |
 |---|---|---|
-| `Nx.Host` | Nalix host (Native AOT): all app commands, realtime, auth | Nalix TCP port (+ WebSocket fallback for restrictive networks) |
+| `Nx.Host` | Nalix host (Native AOT): all app commands, realtime, auth | Nalix WebSocket `/ws/` (the only transport) behind the reverse proxy / Cloudflare Tunnel |
 | `Nx.Sidecar` | Minimal HTTP: Facebook webhooks, file presign/upload/download, `/healthz` | HTTPS via reverse proxy |
 | `Nx.Connector.Zalo` / `Nx.Connector.Messenger` | Isolated omnichannel satellites (`Zalo.Net`, Meta Graph API outbound) | PG inbox/outbox + `LISTEN/NOTIFY` (+ sweep); no public port |
-| PostgreSQL | System of record (one database per deployment; org isolation by `org_id` + RLS) | Private network only |
+| PostgreSQL | System of record (one database per deployment; org isolation by `organization_id` + RLS) | Private network only |
 | Object storage | R2 (SaaS) / SeaweedFS (S3-compatible) or local disk (self-host); private buckets, presigned URLs | Presigned URLs only |
 | Reverse proxy | TLS termination for sidecar + WSS (Caddy/Traefik/nginx â€” TBD default) | 443 |
 
@@ -17,11 +17,7 @@ Sidecar and server share the DB; sidecar never implements chat logic. Sidecar â†
 
 ## 2. Transport security & TLS
 
-- Nalix TCP: Nalix X25519 handshake + ChaCha20-Poly1305 is the encryption; no TLS needed on that
-  port. Client pins the server key after the user confirms the TOFU fingerprint (`AllowTofu=false`) and sets
-  `EncryptRequestsByDefault=true` (Nalix `TransportOptions`, verified) when TLS is absent.
-- WebSocket (fallback for restrictive networks): TLS (`wss://`) at the reverse proxy; Nalix encryption still on inside (defense in depth).
-  TBD: whether to disable inner encryption on WSS for CPU savings â€” default keep it.
+- WebSocket (`/ws/`, the only transport): TLS (`wss://`) terminates at the reverse proxy / Cloudflare Tunnel; Nalix encryption (X25519 + ChaCha20-Poly1305) stays on inside (defense in depth). The client pins the server key after the user confirms the TOFU fingerprint (`AllowTofu=false`). TBD: whether to disable inner encryption on WSS for CPU savings, default keep it.
 - Reverse proxy must pass the real client IP; configure Nalix `ConnectionGuard` trusted proxies so
   `X-Forwarded-For` is trusted only from the proxy (Nalix rule).
 - Certificates: ACME (Let's Encrypt) for internet-facing self-host; customer-provided cert for
@@ -34,13 +30,13 @@ Sidecar and server share the DB; sidecar never implements chat logic. Sidecar â†
 - N shared nodes, each = one `Nx.Host` (+ `Nx.Sidecar` and `Nx.Connector.*`) process group, many orgs per node, one org per
   node exactly. Shared or per-node PostgreSQL: TBD (default: one PostgreSQL cluster per node group;
   org data never split across clusters).
-- Control plane keeps `org_routes(org_id, node_id, state[active|moving|readonly], epoch)` and
+- Control plane keeps `org_routes(organization_id, node_id, state[active|moving|readonly], epoch)` and
   `nodes(node_id, realtime_endpoints, x25519_pub)`. TBD: control plane lives in a small Nx control service (no backplane).
 - Client reach (default, "redirect-after-auth"):
   1. Client connects to the SaaS entry host (any node).
-  2. Signs in (Email + Password). Node resolves `org_id â†’ node_id`.
+  2. Signs in (Email + Password). Node resolves `organization_id â†’ node_id`.
   3. If not local: reply `Redirect{endpoint, node_x25519_pub, handoff_ticket}`; ticket is opaque,
-     single-use, 60 s, bound to `(org_id, account_id, device_id)` and validated by the target node
+     single-use, 60 s, bound to `(organization_id, account_id, device_id)` and validated by the target node
      against the shared DB/control plane. The client pins the target node key through the TOFU confirmation (`HostKeyMismatch` = refuse).
   4. Client caches `home_node` per server profile and connects there directly next time; on
      `WrongNode{epoch}` it falls back to step 1.
@@ -54,7 +50,7 @@ Sidecar and server share the DB; sidecar never implements chat logic. Sidecar â†
 
 Dev dependencies are `deploy/docker-compose.dev.yml` and are never used for self-host.
 
-Services (`deploy/docker-compose.yml`): `postgres` (:14), one-shot `postgres-roles-init` (:30) and `migrate-init` (:53), `host` (:106), `sidecar` (:132), `connector-zalo` (:148) and `connector-messenger` (:172) (profile `omnichannel`), `fcm` (:182, profile `push`), `cloudflared` (:204), and optionally `object-storage` (:68) + `object-storage-init` (:86) (SeaweedFS, profile `self-host-storage`; or `NX_STORAGE=local`).
+Services (`deploy/docker-compose.yml`): `postgres`, one-shot `postgres-roles-init` and `migrate-init`, `host`, `sidecar`, `connector-zalo` and `connector-messenger` (profile `omnichannel`), `fcm`, `cloudflared`, and optionally `object-storage` + `object-storage-init` (SeaweedFS, profile `self-host-storage`; or `NX_STORAGE=local`).
 Rules:
 - Images: Native AOT on minimal base (chiseled/distroless), non-root, read-only root FS,
   `HEALTHCHECK`. Pin versions by digest in the shipped compose file.
@@ -63,7 +59,7 @@ Rules:
 - Secrets via files (`/run/secrets/*`): DB password, S3 keys, Facebook app
   secret, Zalo session material, backup encryption key. Never env vars in plain compose for secrets
   meant to survive `docker inspect` review (TBD: accept env for small installs).
-- No service publishes a host port (`deploy/docker-compose.yml:2`); ingress is the Cloudflare Tunnel (`cloudflared`, `docs/deploy/cloudflare-tunnel.md`); postgres/object-storage stay on the internal network.
+- No service publishes a host port (see the header comment of `deploy/docker-compose.yml`); ingress is the Cloudflare Tunnel (`cloudflared`, `docs/deploy/cloudflare-tunnel.md`); postgres/object-storage stay on the internal network.
   SeaweedFS presigned URLs must use the public hostname (`files-<env>` route, Host header not overridden), not the internal one.
 - First-run wizard (admin client, over Nalix packets): create first org owner binding.
 - Sizing guide TBD (benchmark per 1k concurrent users).
@@ -92,4 +88,4 @@ Rules:
   after restore).
 - Restore drill: quarterly for SaaS, documented runbook for self-host. RPO/RTO targets TBD
   (proposal SaaS RPO 5 min, RTO 4 h).
-- Per-org export/restore (SaaS org move or customer exit): org-scoped logical dump by `org_id`.
+- Per-org export/restore (SaaS org move or customer exit): org-scoped logical dump by `organization_id`.

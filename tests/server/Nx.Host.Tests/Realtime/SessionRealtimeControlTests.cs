@@ -35,7 +35,7 @@ public sealed class SessionRealtimeControlTests
         await this.Create().DisconnectMemberAsync(org, member, SessionRevokeReason.AdminRevoked, CancellationToken.None);
 
         Assert.Equal(
-            ["send:" + target.Id + ":" + Hex(SessionRevoked.StaticOpCode), "disconnect:" + target.Id + ":session revoked"],
+            ["send:" + target.Id + ":" + Hex(SessionRevokedEvent.StaticOpCode), "disconnect:" + target.Id + ":session revoked"],
             _kit.Log);
         Assert.Equal(["session revoked"], target.Disconnects);
         Assert.Empty(foreign.Received);
@@ -56,7 +56,7 @@ public sealed class SessionRealtimeControlTests
         await this.Create().DisconnectDeviceSessionAsync(org, member, revoked, SessionRevokeReason.UserSignOut, CancellationToken.None);
 
         Assert.Equal(["session revoked"], target.Disconnects);
-        Assert.Equal([SessionRevoked.StaticOpCode], target.OpCodes);
+        Assert.Equal([SessionRevokedEvent.StaticOpCode], target.OpCodes);
         Assert.Empty(sibling.Received);
         Assert.Empty(sibling.Disconnects);
     }
@@ -82,7 +82,7 @@ public sealed class SessionRealtimeControlTests
                 "add:" + connection.Id + ":" + RealtimeIds.Omnichannel(org),
                 "add:" + connection.Id + ":" + RealtimeIds.OmnichannelManager(org),
                 "remove:" + connection.Id + ":" + RealtimeIds.OmnichannelAccountManager(org),
-                "send:" + connection.Id + ":" + Hex(MemberPermissionsChanged.StaticOpCode),
+                "send:" + connection.Id + ":" + Hex(MemberPermissionsChangedEvent.StaticOpCode),
             ],
             log);
     }

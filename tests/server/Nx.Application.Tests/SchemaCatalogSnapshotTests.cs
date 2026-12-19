@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 using Npgsql;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
-using Testcontainers.PostgreSql;
+using Nx.Server.TestDoubles;
 using Xunit;
 
 namespace Nx.Application.Tests;
@@ -21,9 +21,7 @@ public sealed class SchemaCatalogSnapshotTests : IAsyncLifetime
 {
     private const string BaselineResourceName = "Nx.Infrastructure.Migrations.Scripts.0001_baseline.sql";
 
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder()
-        .WithImage("postgres:17-alpine")
-        .Build();
+    private readonly PostgresTestDatabase _postgres = new(empty: true);
 
     private NpgsqlDataSource? _adminDataSource;
 

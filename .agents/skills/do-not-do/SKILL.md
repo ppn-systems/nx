@@ -41,7 +41,7 @@ The full mechanics live in the owning skill. Where an owner reads "… domain sk
 | Do not | Instead | Owner |
 |:--|:--|:--|
 | Put message text, file names, or contact PII in push payloads (FCM, APNs, desktop) | Send ids and counts only. The client fetches the content over Nalix after wake-up | push domain skill, `testing` |
-| Log message text, attachments, phone numbers or emails, tokens, presigned URLs, Zalo cookies, or FB page tokens | Use structured ids only with `[LoggerMessage]` | `csharp-aot` |
+| Log message text, attachments, phone numbers or emails, tokens, presigned URLs, Zalo cookies, or FB page tokens | Use structured ids only, through `[LoggerMessage]` / `LoggerMessage.Define` (see `csharp-aot` Logging) | `csharp-aot` |
 | Create public buckets, public object URLs, or long-lived or unexpiring presigned URLs | Private buckets, short-expiry presign issued after a membership check | storage domain skill |
 | Use user-supplied file names or paths as object keys | Use server-generated keys. Keep the original name as metadata in the DB | storage domain skill |
 | Send binary media through Nalix packets | Upload and download via presigned URLs. Packets carry metadata only | storage domain skill |
@@ -54,7 +54,7 @@ The full mechanics live in the owning skill. Where an owner reads "… domain sk
 |:--|:--|:--|
 | Add any HTTP/REST endpoint beyond the sidecar allowlist (FB webhook, file presign, `/healthz`) | Put the app command over a Nalix packet. Server key probing uses direct Nalix WebSocket TOFU (`ServerProbeClient`) | `review-gates` Gate 6 |
 | Add a second realtime framework (SignalR, gRPC streaming, raw WebSocket server, MQTT) | Nalix only | architecture domain skill |
-| Reorder, renumber, retype, or remove a shipped `[SerializeOrder]` field, or reuse or change an opcode | Append fields with higher order keys, add new opcodes in the band, retire old ones forever | `review-gates` protocol rules, `testing` |
+| Change a wire shape without updating handlers, clients, tests, `wire-manifest.v1.txt` and docs in the same PR, edit `WireHello`/`WireHelloReply`/`MutationResult`, or reuse a retired opcode in the same development cycle | Follow the development-phase wire rule in `nalix-core/reference/packets-and-opcodes.md` | `review-gates` protocol rules, `testing` |
 | Leave a non-wire public/internal member on a `[GenerateFormatter]` type unattributed | Mark it `[SerializeIgnore]` (unattributed members serialize at `int.MaxValue`) | protocol domain skill |
 | Use opcodes `0x0000–0x00FF` | They are reserved for Nalix (`NALIX035`). Use the per-module `*OpCode` bands (`0x1000–0x13FF` Identity, `0x2000–0x2FFF` Chat, `0x4000–0x4FFF` Omnichannel, `0x6000–0x63FF` Storage, `0x7F00–0x7FFF` Shared) | protocol domain skill |
 | Hand-edit generated code (`*.g.cs`, `obj/`, source-generator output, `*.Designer.cs`, Avalonia-generated XAML code) | Change the source or the attribute that drives the generator | `csharp-aot` |

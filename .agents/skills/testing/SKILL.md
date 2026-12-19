@@ -20,7 +20,7 @@ Tests are the only proof that org isolation, the wire contract, and the push-pri
   This applies to reads, writes, search, counts, and "by id" lookups. A guard test enforces it (see the isolation reference).
 - **Every packet handler has permission tests**: allowed role succeeds, wrong role is denied, a user from another org is denied,
   and a deactivated user is denied. Test the refusal, not just the happy path, and make the refusal distinguishable from an empty result.
-- **Wire contract is golden-tested.** Changing a field order, type, or opcode fails a golden test on purpose (see wire reference).
+- **Wire contract is golden-tested.** Changing a field order, type, or opcode fails a golden test until the manifest is edited by hand in the same PR (see wire reference and the development-phase rule in `nalix-core/reference/packets-and-opcodes.md`).
 - **Push and log privacy are tested.** Every push payload builder has a test asserting it carries no message text, no attachment name, and no contact PII.
 - **Deterministic.** Use no wall clock, no random ids, no fixed ports, no `Thread.Sleep`, no fixed `Task.Delay` waits, no order dependence, and no shared mutable state between tests.
 - **No production data, no real external services.** Zalo, Facebook, and FCM/APNs are faked at their interface.
@@ -50,14 +50,17 @@ Tests are the only proof that org isolation, the wire contract, and the push-pri
 
 ## Integration fixtures
 
-- **PostgreSQL**: one container per test assembly (`IAsyncLifetime` collection fixture). Each test runs in its own
-  **fresh database cloned from a migrated template** (`CREATE DATABASE t_x TEMPLATE nx_template`), or in a transaction that is rolled back.
-  Never truncate shared tables between parallel tests. The container image pins the same major version as production. TBD: the PG major version (17 or 18).
+- **PostgreSQL**: one container per test process via the static `PostgresTestCluster` in `tests/server/Nx.Server.TestDoubles`
+  (xUnit 2.9.x has no assembly fixture and a collection fixture would serialise the classes). Migrations run once into a template database;
+  every test case gets its own `PostgresTestDatabase` (`CREATE DATABASE ... TEMPLATE ...`, serialised clones, dropped on dispose);
+  `new(empty: true)` is for tests that must migrate themselves (history, golden catalog, migrate-only, listener).
+  Template/maintenance connections use `Pooling=false`. Docker missing fails loudly (`InvalidOperationException`), never skips;
+  `NX_TEST_POSTGRES_ADMIN_CONNECTION` points the cluster at an existing server. Own-container exceptions: `PostgresRuntimeRoleGuard*`
+  (cluster roles) and `SendPathHarness.StartAsync(withStatements: true)` (`pg_stat_statements`). Scope `pg_stat_activity` probes with
+  `datname = current_database()`. Never truncate shared tables between parallel tests. The image pins the same major version as production (17).
 - **SeaweedFS**: one container per assembly, with a unique bucket per test. Assert that the bucket is private (anonymous GET → 403) and that presigned URLs expire.
   Integration tests start their own Testcontainers; `deploy/docker-compose.dev.yml` is for manual local runs only and tests must not depend on it.
-- **In-process Nalix server**: build a real host with the real handlers via
-  `NetworkApplication.CreateBuilder()` → `UseLogger(...)` → `MapTcp<TProtocol>().OnPort(port)` → `MapHandlers<TController>()` → `Build()` → `await ActivateAsync()`.
-  Connect with the Nalix SDK `TcpSession` (pattern verified in Nalix integration tests; check signatures before copying).
+- **In-process Nalix server**: build the real host with `Startup.BuildHost(options, logger, configureExtraHandlers: ...)` using `HostOptions { WebSocketHost, WebSocketPort, WebSocketPath = "/ws/", CertificatePath (temp dir), MaxConnections }`, then `await runtime.Application.ActivateAsync(...)`; connect with the Nalix SDK `WebSocketSession` (pattern: `tests/server/Nx.Host.Tests/WireHelloWebSocketIntegrationTests.cs`). Nx has no TCP transport.
   Use a free-port helper and never a constant port. Await `TaskCompletionSource` signals with bounded timeouts (e.g. `WaitAsync(TimeSpan.FromSeconds(10))`).
 - Tests that touch process-wide state (Nalix `InstanceManager`/`ConfigurationManager`, static pools) join a named `[Collection]`
   defined as a constant (no string literals scattered around) and restore that state in `DisposeAsync`.

@@ -24,7 +24,7 @@ public interface IMemberPermissionResolver
 
     /// <summary>
     /// Recomputes live permissions for <paramref name="memberId"/>, updates summary columns + epoch,
-    /// and pushes <c>MemberPermissionsChanged</c> to connected sessions.
+    /// and pushes <c>MemberPermissionsChangedEvent</c> to connected sessions.
     /// </summary>
     Task<EffectivePermissionSet> RefreshMemberPermissionsAsync(
         OrganizationId organizationId,
@@ -34,7 +34,7 @@ public interface IMemberPermissionResolver
 
     /// <summary>
     /// Recomputes live permissions for every member in <paramref name="memberIds"/> with one batched assignment read,
-    /// one catalog compile and one batched summary/epoch write, then pushes <c>MemberPermissionsChanged</c> in input order.
+    /// one catalog compile and one batched summary/epoch write, then pushes <c>MemberPermissionsChangedEvent</c> in input order.
     /// Members left without live assignments receive <see cref="EffectivePermissionSet.Empty"/>.
     /// The result is index-aligned with <paramref name="memberIds"/>.
     /// </summary>

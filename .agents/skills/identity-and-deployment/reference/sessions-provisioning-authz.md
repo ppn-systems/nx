@@ -3,7 +3,7 @@
 ## 1. Device sessions
 
 Table `device_sessions` (all columns org-scoped):
-`org_id, id, account_id, device_id, platform, device_name, token_hash (sha256), prev_token_hash,
+`organization_id, id, account_id, device_id, platform, device_name, token_hash (sha256), prev_token_hash,
 prev_valid_until, created_at, last_seen_at, idle_expires_at, absolute_expires_at, revoked_at,
 revoke_reason, revocation_epoch, last_ip, client_version, push_registration_id`.
 
@@ -12,7 +12,7 @@ Rules:
   Store `SHA-256(token)` only; compare hashes with `CryptographicOperations.FixedTimeEquals`.
 - `device_id` = client-generated random UUID kept in secure storage; one active session per
   `(account_id, device_id)`; signing in again on the same device replaces the old session.
-- Authenticate packet `{token, device_id, client_version}` runs after the Nalix handshake and `C2S/WireHello` negotiation succeed (never put `SessionToken` in `WireHello`). On success: rotate token, set `connection.Level` (§3), attach `(org_id, account_id,
+- Authenticate packet `{token, device_id, client_version}` runs after the Nalix handshake and `C2S/WireHello` negotiation succeed (never put `SessionToken` in `WireHello`). On success: rotate token, set `connection.Level` (§3), attach `(organization_id, account_id,
   device_session_id, revocation_epoch)` to the connection context. Verify in Nalix source how app
   state is attached (`IConnection.Attributes` exists; prefer a typed wrapper).
 - Rotation overlap: `prev_token_hash` valid until `prev_valid_until` (60 s). Presenting a token that
@@ -22,7 +22,7 @@ Rules:
 - Revocation triggers: user sign-out, admin "sign out device/all", account disable/delete,
   org suspension, token reuse, role downgrade from admin (re-auth to
   drop elevated level). On revoke: bump `revocation_epoch`, find live connections for the session
-  via `ConnectionHub` (verify lookup API in Nalix source), send `SessionRevoked{reason}`, disconnect;
+  via `ConnectionHub` (verify lookup API in Nalix source), send `SessionRevokedEvent{reason}`, disconnect;
   also disconnect datagram connections tied to that stream connection.
 - "Devices" screen: user lists own sessions and revokes any; admin can list/revoke any member's.
 - Push registration is owned by the device session; revoking the session deletes the push token.
@@ -33,7 +33,7 @@ Rules:
   class/campus/team tags); TBD v2: Google Workspace / Microsoft Graph directory sync; TBD later: SCIM
   (would need HTTP → conflicts with sidecar scope; must be re-decided explicitly).
 - Account states: `invited → active → disabled → deleted (tombstone)`. Only `active` can sign in.
-- Invite record: `org_id, id, account_id, email_normalized, token_hash, expires_at (7 d), consumed_at,
+- Invite record: `organization_id, id, account_id, email_normalized, token_hash, expires_at (7 d), consumed_at,
   created_by`. Delivery: email (TBD provider) or link/QR shown to admin. The link only opens the app
   at the right server; it is not a credential by itself — sign-in with the matching email and password is still
   required.
@@ -65,28 +65,28 @@ Mapping to Nalix `PermissionLevel` (coarse gate on `[PacketPermission]`):
   `IAuthorizer.Check(ctx, Permission, roomId?)` in every handler that touches a room or admin
   object. Effective = org role grants ∪ add-ons ∪ room role grants; guests capped.
 - Admins do not implicitly read private channels/DMs. Reading content outside membership requires
-  `oversee` and writes an audit row `(org_id, actor, room_id, range, at)`.
+  `oversee` and writes an audit row `(organization_id, actor, room_id, range, at)`.
 - Every privileged mutation (role change, invite, disable, oversee read, export, retention change)
   writes `audit_log` (append-only, org-scoped, retained per policy).
 - Role changes take effect on the next packet: cache effective permissions per connection keyed by
-  `(org_id, account_id, perm_version)`; bump `perm_version` on change.
+  `(organization_id, account_id, perm_version)`; bump `perm_version` on change.
 
 ## 4. Org isolation enforcement
 
-- Schema: every table has `org_id uuid NOT NULL`; PK `(org_id, id)`; FKs include `org_id`
+- Schema: every table has `organization_id uuid NOT NULL`; PK `(organization_id, id)`; FKs include `organization_id`
   (prevents a row in org A referencing org B). Global tables are an explicit, reviewed allow-list
-  (e.g. `orgs`, `external_identities`, `schema_migrations`).
-- SQL: every statement written with `WHERE org_id = @org_id` (or joins on `org_id`). Repository
+  (e.g. `organization`, `schema_migrations`; the SQL allowlist lives in `SqlTenantIsolationGuardTests`).
+- SQL: every statement written with `WHERE organization_id = @organization_id` (or joins on `organization_id`). Repository
   methods take an `OrgId` strongly-typed struct as first parameter; there is no overload without it.
 - RLS backstop: `ALTER TABLE ... ENABLE ROW LEVEL SECURITY; FORCE ROW LEVEL SECURITY;` policy
-  `org_id = current_setting('nx.org_id')::uuid`. Each unit of work: `BEGIN; SET LOCAL nx.org_id = ...;`.
+  `organization_id = current_setting('nx.organization_id')::uuid`. Each unit of work pins the setting with `SELECT set_config('nx.organization_id', $1, true);` (transaction-local).
   App DB role ≠ owner, no `BYPASSRLS`. Unset setting → `current_setting` error → fail closed.
   Migrations and cross-org maintenance jobs use a separate role, never the request path.
-- `OrgId` source: the authenticated connection context only. Packet payloads never carry `org_id`.
+- `OrgId` source: the authenticated connection context only. Packet payloads never carry `organization_id`.
 - Identifiers: org-scoped ids must not be guessable across orgs (Snowflake/UUIDv7 fine because
-  isolation is enforced by `org_id`, not by id secrecy).
-- Object storage keys `orgs/{org_id}/...`; presign service re-checks room membership + org before
-  signing. Search index documents carry `org_id`; queries always filter by it.
+  isolation is enforced by `organization_id`, not by id secrecy).
+- Object storage keys `{organizationId:N}/<folder>/{objectId:N}`; presign service re-checks room membership + org before
+  signing. Search index documents carry `organization_id`; queries always filter by it.
 - Broadcasting: fan-out target sets are computed from org-scoped membership; never broadcast to
   "all connections" except server-wide maintenance notices.
 - Tests (required): for each repository, a two-org fixture proving org B cannot read/write org A

@@ -53,6 +53,9 @@ public interface IOmnichannelSocketClient
         ConversationState state,
         CancellationToken ct = default);
 
+    /// <summary>Sets the caller's reaction on a message of a conversation; <see cref="Reaction.None"/> is refused by the server.</summary>
+    Task<OpStatus> ReactMessageAsync(Guid conversationId, Guid messageId, Reaction reaction, CancellationToken ct = default);
+
     /// <summary>Marks a conversation read up to <paramref name="upToSeq"/>.</summary>
     Task<OpStatus> MarkConversationReadAsync(
         Guid conversationId,

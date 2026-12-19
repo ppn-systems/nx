@@ -16,13 +16,12 @@
   - `0x4000–0x4FFF`: `OmnichannelOpCode` (`Nx.Contracts.Omnichannel`)
   - `0x6000–0x63FF`: `StorageOpCode` (`Nx.Contracts.Storage`)
   - `0x7F00–0x7FFF`: `SharedOpCode` (`Nx.Contracts.Common`: `MutationResult=0x7F00`, `WireHello=0x7F01`, `WireHelloReply=0x7F02`)
-- Opcodes are never reused, even after a packet is deleted. A deleted opcode stays in a `RetiredOpcodes` list that the test checks.
+- A retired opcode value stays as a comment in its `*OpCode` class and is not reused within the same development cycle.
 
 ## Wire golden file
 
 - A test serializes a canonical instance of every packet and compares it with a committed golden manifest (opcode, type name, ordered field list with types, plus a hex sample).
-- Additive change (new field with a higher `SerializeOrder`) → regenerate the golden file deliberately (an env var like `NX_UPDATE_GOLDEN=1`). The diff must show **appends only**.
-- Any reorder, type change, removal, or opcode change → the golden diff shows a non-append. This counts as a breaking change, so follow `review-gates` protocol-version rules.
+- Any wire change → edit the manifest line by hand and run the golden test; review the diff together with the handlers, clients and tests that changed. See the development-phase rule in `nalix-core/reference/packets-and-opcodes.md`.
 - Remember the Nalix rule: an unattributed public/internal member serializes at `int.MaxValue`. Non-wire members must be `[SerializeIgnore]`, and the golden test catches the slip.
 
 ## Protocol compatibility

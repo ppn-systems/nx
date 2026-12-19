@@ -21,7 +21,6 @@ using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Omnichannel;
 using Nx.Infrastructure.Persistence;
 using Nx.Server.TestDoubles;
-using Testcontainers.PostgreSql;
 using Xunit;
 
 namespace Nx.Host.Tests;
@@ -35,9 +34,7 @@ public sealed class OmnichannelInboundMediaTests : IAsyncLifetime
 {
     private static readonly TimeSpan s_sweepInterval = TimeSpan.FromMinutes(30);
 
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder()
-        .WithImage("postgres:17-alpine")
-        .Build();
+    private readonly PostgresTestDatabase _postgres = new();
 
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
     private readonly RecordingOmnichannelRealtimeNotifier _realtime = new();

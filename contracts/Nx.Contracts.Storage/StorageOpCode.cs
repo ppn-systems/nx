@@ -5,7 +5,7 @@ namespace Nx.Contracts.Storage;
 
 /// <summary>
 /// Wire opcodes for the Nx object storage metadata and presign ticket module (<c>0x6000–0x63FF</c>).
-/// Values are frozen once shipped; append only and never reuse retired opcodes.
+/// Development phase: values may change with their handlers, clients, tests and manifest in one PR; retired values are not reused in the same cycle.
 /// </summary>
 public static class StorageOpCode
 {
