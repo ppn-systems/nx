@@ -54,17 +54,8 @@ internal sealed class ChatRealtimeNotifier : IChatRealtimeNotifier, IAsyncDispos
         CancellationToken ct = default)
         => this.PublishRoomMessageChangedAsync(organizationId, message, RoomTimelineEventKind.MessageCreated, excludeConnectionKey, ct);
 
-    public Task PublishRoomMessageChangedAsync(
-        OrganizationId organizationId,
-        MessageRecord message,
-        RoomTimelineEventKind kind,
-        ulong? excludeConnectionKey = null,
-        CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(message);
-
-        return _timeline.EnqueueAsync(organizationId, message, kind, excludeConnectionKey, ct);
-    }
+    public Task PublishRoomMessageChangedAsync(OrganizationId organizationId, MessageRecord message, RoomTimelineEventKind kind, ulong? excludeConnectionKey = null, CancellationToken ct = default)
+        => _timeline.EnqueueAsync(organizationId, message ?? throw new ArgumentNullException(nameof(message)), kind, excludeConnectionKey, ct);
 
     [SuppressMessage(
         "Design",

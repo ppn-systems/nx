@@ -63,8 +63,8 @@ internal static partial class ChatSql
           AND last_read_seq < $4 AND cleared_before_seq < $4;
         """;
 
-    internal const string DeletePendingNotificationsForMessage = """
+    internal const string DeletePendingNotificationsForMessage = $"""
         DELETE FROM notification_outbox
-        WHERE organization_id = $1 AND room_id = $2 AND seq = $3 AND state = 1;
+        WHERE organization_id = $1 AND room_id = $2 AND seq = $3 AND state = {PushDeliveryStatePending};
         """;
 }

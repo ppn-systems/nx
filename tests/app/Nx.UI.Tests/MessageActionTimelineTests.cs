@@ -222,12 +222,12 @@ public sealed class MessageActionTimelineTests
             _ = h.Session.RecallMessageAsync(s_room, Msg(4).MessageId, Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
 
             h.Entry(4).RecallMessageCommand!.Execute(null);
-            Assert.True(h.Vm.IsRecallConfirmOpen);
+            Assert.True(h.Vm.MessageActions.IsRecallOpen);
 
-            await h.Vm.ConfirmRecallMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await h.Vm.MessageActions.ConfirmRecallCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             _ = await h.Session.Received(1).RecallMessageAsync(s_room, Msg(4).MessageId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-            Assert.False(h.Vm.IsRecallConfirmOpen);
+            Assert.False(h.Vm.MessageActions.IsRecallOpen);
             Assert.False(h.Entry(4).IsRecalled);
             Assert.Equal("mine", h.Entry(4).Body);
         }
@@ -242,14 +242,14 @@ public sealed class MessageActionTimelineTests
             _ = h.Session.EditMessageAsync(s_room, Msg(4).MessageId, "sửa", Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Forbidden));
 
             h.Entry(4).EditMessageCommand!.Execute(null);
-            Assert.True(h.Vm.IsEditMessageOpen);
-            Assert.Equal("mine", h.Vm.EditMessageDraft);
+            Assert.True(h.Vm.MessageActions.IsEditOpen);
+            Assert.Equal("mine", h.Vm.MessageActions.EditDraft);
 
-            h.Vm.EditMessageDraft = "sửa";
-            await h.Vm.SaveEditedMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
+            h.Vm.MessageActions.EditDraft = "sửa";
+            await h.Vm.MessageActions.SaveEditCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            Assert.True(h.Vm.IsEditMessageOpen);
-            Assert.Equal(h.Loc.Get("MessageActionFailed"), h.Vm.MessageActionError);
+            Assert.True(h.Vm.MessageActions.IsEditOpen);
+            Assert.Equal(h.Loc.Get("MessageActionFailed"), h.Vm.MessageActions.Error);
         }
     }
 

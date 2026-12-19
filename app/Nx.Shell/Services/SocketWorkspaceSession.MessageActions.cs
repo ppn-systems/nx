@@ -10,11 +10,13 @@ namespace Nx.Shell.Services;
 
 public sealed partial class SocketWorkspaceSession
 {
+    private readonly MessageActionSessionService _messageActions;
+
     /// <inheritdoc />
     public Task<OpStatus> EditMessageAsync(Guid roomId, Guid messageId, string body, CancellationToken ct = default)
-        => SocketCallGuard.StatusAsync(() => _socket.EditMessageAsync(roomId, messageId, body, ct));
+        => _messageActions.EditMessageAsync(roomId, messageId, body, ct);
 
     /// <inheritdoc />
     public Task<OpStatus> RecallMessageAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
-        => SocketCallGuard.StatusAsync(() => _socket.RecallMessageAsync(roomId, messageId, ct));
+        => _messageActions.RecallMessageAsync(roomId, messageId, ct);
 }

@@ -89,6 +89,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _channelReactions = new ChannelReactionSessionService(socket, _channelRoomStore, _store, CachedMessageLimit);
         _channelAccounts = new ChannelAccountRegistry(socket, this, _channelRoomStore);
         _memberDirectory = new MemberDirectoryService(socket, this);
+        _messageActions = new MessageActionSessionService(socket);
 
         _timelineSub = _socket.SubscribeRoomTimeline(this.OnTimelinePush);
         _listSub = _socket.SubscribeRoomListChanges(this.OnListPush);

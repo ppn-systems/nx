@@ -15,6 +15,9 @@ namespace Nx.UI.ViewModels.Workspace;
 
 public sealed partial class WorkspaceViewModel
 {
+    /// <summary>Edit and recall dialogs of the message menu.</summary>
+    public MessageActionsViewModel MessageActions => field ??= new MessageActionsViewModel(_session, _loc, () => this.ActiveRoomId);
+
     [RelayCommand]
     private async Task HeaderEditOrProfileAsync()
     {

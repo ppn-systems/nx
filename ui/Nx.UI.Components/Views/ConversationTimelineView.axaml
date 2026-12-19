@@ -2398,7 +2398,7 @@
         </Border>
         <!-- Edit / recall message dialogs -->
         <Border Grid.RowSpan="5"
-                IsVisible="{Binding IsEditMessageOpen}"
+                IsVisible="{Binding MessageActions.IsEditOpen}"
                 Background="#99000000"
                 ZIndex="50">
             <Border HorizontalAlignment="Center"
@@ -2412,17 +2412,17 @@
                     BorderThickness="1">
                 <StackPanel Spacing="10">
                     <TextBlock Text="{Binding L.MessageEditDialogTitle}" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
-                    <TextBox Text="{Binding EditMessageDraft, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="80" MaxHeight="240" />
-                    <TextBlock Text="{Binding MessageActionError}" IsVisible="{Binding MessageActionError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Foreground="{DynamicResource Nx.TextMuted}" FontSize="12" />
+                    <TextBox Text="{Binding MessageActions.EditDraft, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="80" MaxHeight="240" />
+                    <TextBlock Text="{Binding MessageActions.Error}" IsVisible="{Binding MessageActions.Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Foreground="{DynamicResource Nx.TextMuted}" FontSize="12" />
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-                        <Button Content="{Binding L.MessageEditCancel}" Command="{Binding CancelMessageActionCommand}" />
-                        <Button Content="{Binding L.MessageEditSave}" Command="{Binding SaveEditedMessageCommand}" />
+                        <Button Content="{Binding L.MessageEditCancel}" Command="{Binding MessageActions.CancelCommand}" />
+                        <Button Content="{Binding L.MessageEditSave}" Command="{Binding MessageActions.SaveEditCommand}" />
                     </StackPanel>
                 </StackPanel>
             </Border>
         </Border>
         <Border Grid.RowSpan="5"
-                IsVisible="{Binding IsRecallConfirmOpen}"
+                IsVisible="{Binding MessageActions.IsRecallOpen}"
                 Background="#99000000"
                 ZIndex="50">
             <Border HorizontalAlignment="Center"
@@ -2437,10 +2437,10 @@
                 <StackPanel Spacing="10">
                     <TextBlock Text="{Binding L.MessageRecallConfirmTitle}" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
                     <TextBlock Text="{Binding L.MessageRecallConfirmBody}" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
-                    <TextBlock Text="{Binding MessageActionError}" IsVisible="{Binding MessageActionError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Foreground="{DynamicResource Nx.TextMuted}" FontSize="12" />
+                    <TextBlock Text="{Binding MessageActions.Error}" IsVisible="{Binding MessageActions.Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Foreground="{DynamicResource Nx.TextMuted}" FontSize="12" />
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-                        <Button Content="{Binding L.MessageEditCancel}" Command="{Binding CancelMessageActionCommand}" />
-                        <Button Content="{Binding L.MessageActionRecall}" Command="{Binding ConfirmRecallMessageCommand}" />
+                        <Button Content="{Binding L.MessageEditCancel}" Command="{Binding MessageActions.CancelCommand}" />
+                        <Button Content="{Binding L.MessageActionRecall}" Command="{Binding MessageActions.ConfirmRecallCommand}" />
                     </StackPanel>
                 </StackPanel>
             </Border>

@@ -97,9 +97,7 @@ public sealed partial class WorkspaceViewModel
             this.DownloadMessageAttachmentAsync,
             this.OpenAttachmentFolderAsync,
             msgId => _cache.TryGetSavedAttachmentPath(msgId, out string? saved) ? saved : null,
-            _session.IsObjectCachedLocally,
-            this.BeginEditMessage,
-            this.BeginRecallMessage);
+            _session.IsObjectCachedLocally, this.MessageActions.BeginEdit, this.MessageActions.BeginRecall);
 
         this.TimelineEntries.ReplaceAll(entries);
 
