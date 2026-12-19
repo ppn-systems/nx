@@ -1,0 +1,10 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
+
+using System;
+using Nx.Contracts.Omnichannel;
+
+namespace Nx.UI.Core.Models;
+
+/// <summary>Receive status and load of one agent as shown by the client.</summary>
+public sealed record AgentAvailabilityItem(Guid MemberId, AgentAvailability Availability, bool IsOnline, int Unreplied);
