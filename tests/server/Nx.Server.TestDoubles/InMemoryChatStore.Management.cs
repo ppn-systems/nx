@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Abstractions.Persistence.Chat;
 using Nx.Contracts.Chat;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
@@ -288,6 +289,7 @@ public sealed partial class InMemoryChatStore
         DateTimeOffset? fromUtc,
         DateTimeOffset? toUtc,
         int limit,
+        SearchCursor? before = null,
         CancellationToken ct = default)
     {
         _ = ct;
@@ -299,25 +301,122 @@ public sealed partial class InMemoryChatStore
                 return Task.FromResult<IReadOnlyList<MessageRecord>>([]);
             }
 
-            string trimmedQuery = (query ?? string.Empty).Trim();
-            DateTimeOffset nowUtc = _time.GetUtcNow();
-            List<MessageRecord> matches =
+            return Task.FromResult(this.SearchLocked(msgs, membership, query, senderMemberId, fromUtc, toUtc, limit, before, allowEmptyQuery: true, matchFileName: true));
+        }
+    }
+
+    public Task<IReadOnlyList<MessageRecord>> SearchMessagesAllRoomsAsync(
+        OrganizationId organizationId,
+        MemberId memberId,
+        string? query,
+        MemberId? senderMemberId,
+        DateTimeOffset? fromUtc,
+        DateTimeOffset? toUtc,
+        int limit,
+        SearchCursor? before = null,
+        CancellationToken ct = default)
+    {
+        _ = ct;
+        lock (_gate)
+        {
+            List<MessageRecord> all = [];
+            foreach (((OrganizationId org, RoomId room, MemberId member), RoomMemberRecord membership) in _members)
+            {
+                if (org != organizationId || member != memberId || !_messages.TryGetValue((org, room), out List<MessageRecord>? msgs))
+                {
+                    continue;
+                }
+
+                all.AddRange(this.SearchLocked(msgs, membership, query, senderMemberId, fromUtc, toUtc, 100, before, allowEmptyQuery: false, matchFileName: false));
+            }
+
+            IReadOnlyList<MessageRecord> page =
             [
-                .. msgs
-                    .Where(m => m.RecalledAt is null
-                        && m.Kind == MessageKind.User
-                        && IsVisible(m, membership.ClearedBeforeSeq, nowUtc)
-                        && (senderMemberId is null || m.SenderId == senderMemberId)
-                        && (fromUtc is null || m.CreatedAt >= fromUtc)
-                        && (toUtc is null || m.CreatedAt <= toUtc)
-                        && (string.IsNullOrEmpty(trimmedQuery)
-                            || (m.Body ?? string.Empty).Contains(trimmedQuery, StringComparison.OrdinalIgnoreCase)
-                            || m.AttachmentFileName.Contains(trimmedQuery, StringComparison.OrdinalIgnoreCase)))
-                    .OrderByDescending(static m => m.RoomSeq)
+                .. all
+                    .OrderByDescending(static m => TruncateToMilliseconds(m.CreatedAt))
+                    .ThenByDescending(static m => m.Id.Value)
                     .Take(Math.Clamp(limit, 1, 100)),
             ];
-            return Task.FromResult<IReadOnlyList<MessageRecord>>(matches);
+            return Task.FromResult(page);
         }
+    }
+
+    private IReadOnlyList<MessageRecord> SearchLocked(
+        List<MessageRecord> msgs,
+        RoomMemberRecord membership,
+        string? query,
+        MemberId? senderMemberId,
+        DateTimeOffset? fromUtc,
+        DateTimeOffset? toUtc,
+        int limit,
+        SearchCursor? before,
+        bool allowEmptyQuery,
+        bool matchFileName)
+    {
+        string trimmedQuery = (query ?? string.Empty).Trim();
+        string[] tokens = SearchTokens(trimmedQuery);
+        DateTimeOffset nowUtc = _time.GetUtcNow();
+        bool emptyQuery = trimmedQuery.Length == 0;
+        return
+        [
+            .. msgs
+                .Where(m => m.RecalledAt is null
+                    && m.Kind == MessageKind.User
+                    && IsVisible(m, membership.ClearedBeforeSeq, nowUtc)
+                    && (senderMemberId is null || m.SenderId == senderMemberId)
+                    && (fromUtc is null || m.CreatedAt >= fromUtc)
+                    && (toUtc is null || m.CreatedAt <= toUtc)
+                    && (before is null
+                        || TruncateToMilliseconds(m.CreatedAt) < before.Value.CreatedAtUtc
+                        || (TruncateToMilliseconds(m.CreatedAt) == before.Value.CreatedAtUtc && m.Id.Value.CompareTo(before.Value.MessageId.Value) < 0))
+                    && (emptyQuery
+                        ? allowEmptyQuery
+                        : (tokens.Length > 0 && MatchesPrefixTokens(m.Body ?? string.Empty, tokens))
+                            || (matchFileName && Fold(m.AttachmentFileName).Contains(Fold(trimmedQuery), StringComparison.Ordinal))))
+                .OrderByDescending(static m => TruncateToMilliseconds(m.CreatedAt))
+                .ThenByDescending(static m => m.Id.Value)
+                .Take(Math.Clamp(limit, 1, 100)),
+        ];
+    }
+
+    private static DateTimeOffset TruncateToMilliseconds(DateTimeOffset value)
+        => new(value.UtcTicks - (value.UtcTicks % TimeSpan.TicksPerMillisecond), TimeSpan.Zero);
+
+    private static string[] SearchTokens(string query)
+        => [.. query
+            .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+            .Select(static t => new string([.. Fold(t).Where(char.IsLetterOrDigit)]))
+            .Where(static t => t.Length > 0)];
+
+    private static bool MatchesPrefixTokens(string body, string[] tokens)
+    {
+        string[] words = [.. Fold(body)
+            .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+            .Select(static w => new string([.. w.Where(char.IsLetterOrDigit)]))];
+        return tokens.All(token => words.Any(word => word.StartsWith(token, StringComparison.Ordinal)));
+    }
+
+    /// <summary>Lower-cases and strips Vietnamese diacritics (including the stroked d) to mirror the nx_vi text-search configuration.</summary>
+    private static string Fold(string? text)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return string.Empty;
+        }
+
+        string decomposed = text.Normalize(System.Text.NormalizationForm.FormD);
+        System.Text.StringBuilder builder = new(decomposed.Length);
+        foreach (char c in decomposed)
+        {
+            if (System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.NonSpacingMark)
+            {
+                continue;
+            }
+
+            _ = builder.Append(c is 'đ' or 'Đ' ? 'd' : char.ToLowerInvariant(c));
+        }
+
+        return builder.ToString();
     }
 
     public Task<IReadOnlyList<RoomSummaryRecord>> ListMutualGroupsAsync(
