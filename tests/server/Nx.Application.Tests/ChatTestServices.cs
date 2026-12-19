@@ -18,7 +18,8 @@ namespace Nx.Application.Tests;
 /// <summary>Test-only forwarding object implementing every narrow chat interface by delegating to the composed collaborators, so tests can call them through one instance.</summary>
 internal sealed class ChatTestServices :
     IConnectionRoomBinder,
-    IRoomLifecycleService,
+    IRoomCreationService,
+    IRoomMembershipService,
     IRoomMessagingService,
     IRoomSyncService,
     IConversationLabelService,
@@ -32,7 +33,8 @@ internal sealed class ChatTestServices :
     IRoomReactionService
 {
     private readonly IConnectionRoomBinder _roomBinder;
-    private readonly IRoomLifecycleService _lifecycle;
+    private readonly IRoomCreationService _creation;
+    private readonly IRoomMembershipService _membership;
     private readonly IRoomMessagingService _messaging;
     private readonly IRoomSyncService _sync;
     private readonly IConversationLabelService _labels;
@@ -48,7 +50,8 @@ internal sealed class ChatTestServices :
     /// <summary>Initializes a new <see cref="ChatTestServices"/> from its collaborators.</summary>
     public ChatTestServices(
         IConnectionRoomBinder roomBinder,
-        IRoomLifecycleService lifecycle,
+        IRoomCreationService creation,
+        IRoomMembershipService membership,
         IRoomMessagingService messaging,
         IRoomSyncService sync,
         IConversationLabelService labels,
@@ -62,7 +65,8 @@ internal sealed class ChatTestServices :
         IRoomReactionService reactions)
     {
         ArgumentNullException.ThrowIfNull(roomBinder);
-        ArgumentNullException.ThrowIfNull(lifecycle);
+        ArgumentNullException.ThrowIfNull(creation);
+        ArgumentNullException.ThrowIfNull(membership);
         ArgumentNullException.ThrowIfNull(messaging);
         ArgumentNullException.ThrowIfNull(sync);
         ArgumentNullException.ThrowIfNull(labels);
@@ -76,7 +80,8 @@ internal sealed class ChatTestServices :
         ArgumentNullException.ThrowIfNull(reactions);
 
         _roomBinder = roomBinder;
-        _lifecycle = lifecycle;
+        _creation = creation;
+        _membership = membership;
         _messaging = messaging;
         _sync = sync;
         _labels = labels;
@@ -99,21 +104,21 @@ internal sealed class ChatTestServices :
         RequestContext context,
         MemberId peerMemberId,
         CancellationToken ct = default)
-        => _lifecycle.OpenDirectRoomAsync(context, peerMemberId, ct);
+        => _creation.OpenDirectRoomAsync(context, peerMemberId, ct);
 
     /// <inheritdoc />
     public Task<OpenRoomResult> CreateChannelAsync(
         RequestContext context,
         CreateChannelCommand command,
         CancellationToken ct = default)
-        => _lifecycle.CreateChannelAsync(context, command, ct);
+        => _creation.CreateChannelAsync(context, command, ct);
 
     /// <inheritdoc />
     public Task<OpStatus> JoinPublicChannelAsync(
         RequestContext context,
         RoomId roomId,
         CancellationToken ct = default)
-        => _lifecycle.JoinPublicChannelAsync(context, roomId, ct);
+        => _membership.JoinPublicChannelAsync(context, roomId, ct);
 
     /// <inheritdoc />
     public Task<OpStatus> AddRoomMembersAsync(
@@ -121,14 +126,14 @@ internal sealed class ChatTestServices :
         RoomId roomId,
         IReadOnlyList<MemberId> memberIds,
         CancellationToken ct = default)
-        => _lifecycle.AddRoomMembersAsync(context, roomId, memberIds, ct);
+        => _membership.AddRoomMembersAsync(context, roomId, memberIds, ct);
 
     /// <inheritdoc />
     public Task<OpStatus> LeaveRoomAsync(
         RequestContext context,
         RoomId roomId,
         CancellationToken ct = default)
-        => _lifecycle.LeaveRoomAsync(context, roomId, ct);
+        => _membership.LeaveRoomAsync(context, roomId, ct);
 
     /// <inheritdoc />
     public Task<SendMessageResult> SendMessageAsync(

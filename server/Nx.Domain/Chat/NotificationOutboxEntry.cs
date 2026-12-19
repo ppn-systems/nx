@@ -31,7 +31,4 @@ public sealed record NotificationOutboxEntry
 
     /// <summary>Delivery attempt count.</summary>
     public short Attempts { get; init; }
-
-    /// <summary>UTC due timestamp.</summary>
-    public DateTimeOffset DueAt { get; init; }
 }

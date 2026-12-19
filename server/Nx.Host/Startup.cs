@@ -243,7 +243,8 @@ internal static class Startup
 
         if (chatServices is not null)
         {
-            _ = builder.MapHandlers(() => new ChatHandlers(chatServices.Lifecycle, chatServices.Messaging, chatServices.Sync, registry));
+            _ = builder.MapHandlers(() => new ChatHandlers(chatServices.Messaging, chatServices.Sync, registry));
+            _ = builder.MapHandlers(() => new ChatRoomHandlers(chatServices.RoomCreation, chatServices.RoomMembership, registry));
             _ = builder.MapHandlers(() => new ChatLabelHandlers(chatServices.Labels, registry));
             _ = builder.MapHandlers(() => new ChatContactHandlers(chatServices.Contacts, registry));
             _ = builder.MapHandlers(() => new ChatManagementHandlers(chatServices.Moderation, chatServices.Preferences, chatServices.Board, registry));

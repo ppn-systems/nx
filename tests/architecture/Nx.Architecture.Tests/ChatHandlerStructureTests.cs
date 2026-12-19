@@ -16,18 +16,19 @@ namespace Nx.Architecture.Tests;
 /// </summary>
 public sealed class ChatHandlerStructureTests
 {
-    // Measured after prompt 194 (lines counted as '\n'); lower these when you extract more, never raise them.
-    // Measured sum 1,823 = the 1,682 pre-split lines plus 141 lines of per-class usings, summary, attribute and constructor boilerplate.
+    // Measured after prompt 198 (lines counted as '\n'); lower these when you extract more, never raise them.
+    // Measured sum 1,860 = the 1,682 pre-split lines plus 178 lines of per-class usings, summary, attribute and constructor boilerplate.
     private static readonly Dictionary<string, int> s_fileLines = new(StringComparer.Ordinal)
     {
         ["ChatContactHandlers.cs"] = 259,
-        ["ChatHandlers.cs"] = 433,
+        ["ChatHandlers.cs"] = 290,
         ["ChatLabelHandlers.cs"] = 175,
         ["ChatManagementHandlers.cs"] = 525,
         ["ChatMessageActionHandlers.cs"] = 73,
         ["ChatOverseeHandlers.cs"] = 175,
         ["ChatPresenceHandlers.cs"] = 110,
         ["ChatReactionHandlers.cs"] = 73,
+        ["ChatRoomHandlers.cs"] = 180,
     };
 
     private static string HandlersFolder

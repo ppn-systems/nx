@@ -52,7 +52,9 @@ internal static class ChatComposition
     {
         ArgumentNullException.ThrowIfNull(stores);
 
-        RoomLifecycleService lifecycle = new(stores.Rooms, memberDirectory, realtime, realtime, time, logger, stores.Preferences);
+        RoomCreationService creation = new(stores.Rooms, memberDirectory, realtime, realtime, time, logger);
+        RoomMembershipService membership = new(stores.Rooms, memberDirectory, realtime, realtime, time, stores.Preferences);
+        ConnectionRoomBinder binder = new(stores.Rooms, memberDirectory, realtime);
         IOrganizationStore? organizationStore = organizations ?? memberDirectory as IOrganizationStore;
         IRoomPresenceNotifier? presenceNotifier = presence ?? realtime as IRoomPresenceNotifier;
         RoomMessagingService messaging = new(stores.Rooms, stores.Timeline, memberDirectory, realtime, time, logger, storageStore, stores.SendPrecheck, organizationStore, presenceNotifier);
@@ -69,8 +71,9 @@ internal static class ChatComposition
         RoomReactionService reactions = new(stores.Rooms, stores.Reactions, memberDirectory, realtime, time, logger);
         return new ChatServices
         {
-            RoomBinder = lifecycle,
-            Lifecycle = lifecycle,
+            RoomBinder = binder,
+            RoomCreation = creation,
+            RoomMembership = membership,
             Messaging = messaging,
             Sync = sync,
             Labels = labels,
