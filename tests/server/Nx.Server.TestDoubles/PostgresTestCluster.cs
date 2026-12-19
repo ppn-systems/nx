@@ -266,6 +266,7 @@ internal static partial class PostgresTestCluster
     private static async Task<long> TimeCloneAsync(string strategy)
     {
         string name = string.Create(CultureInfo.InvariantCulture, $"t_probe_{s_runToken}_{Interlocked.Increment(ref s_counter)}");
+        Stopwatch sw = Stopwatch.StartNew();
         await ExecuteMaintenanceAsync($"CREATE DATABASE \"{name}\" TEMPLATE \"{s_templateName}\"{strategy}").ConfigureAwait(false);
         long elapsed = sw.ElapsedMilliseconds;
         await ExecuteMaintenanceAsync($"DROP DATABASE \"{name}\" WITH (FORCE)").ConfigureAwait(false);
