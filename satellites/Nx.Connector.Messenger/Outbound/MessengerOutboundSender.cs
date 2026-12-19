@@ -11,6 +11,7 @@ using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
+using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Messenger.Configuration;
 using Nx.Connector.Messenger.Graph;
@@ -41,6 +42,7 @@ internal sealed class MessengerOutboundSender
     private readonly IChannelAccountStore _accounts;
     private readonly IMessengerGraphClient _graph;
     private readonly MessengerConnectorOptions _options;
+    private readonly MessengerPageTokenResolver _tokens;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
     private readonly ConcurrentDictionary<Guid, SemaphoreSlim> _accountGates = new();
@@ -51,7 +53,8 @@ internal sealed class MessengerOutboundSender
         IMessengerGraphClient graph,
         MessengerConnectorOptions options,
         TimeProvider time,
-        ILogger logger)
+        ILogger logger,
+        IPageTokenProtector? pageTokens = null)
     {
         ArgumentNullException.ThrowIfNull(jobs);
         ArgumentNullException.ThrowIfNull(accounts);
@@ -63,6 +66,7 @@ internal sealed class MessengerOutboundSender
         _accounts = accounts;
         _graph = graph;
         _options = options;
+        _tokens = new MessengerPageTokenResolver(accounts, options, pageTokens, logger);
         _time = time;
         _logger = logger;
     }
@@ -195,6 +199,8 @@ internal sealed class MessengerOutboundSender
     private sealed class PassState
     {
         public bool AuthExpired { get; set; }
+
+        public PageTokenLookup? Token { get; set; }
     }
 
     private async Task DeliverAsync(OrganizationId organizationId, ChannelAccountRecord? account, OutboundJobRecord job, PassState pass, DeliveryProgress progress, CancellationToken ct)
@@ -222,10 +228,11 @@ internal sealed class MessengerOutboundSender
         }
 
         string pageId = account.ExternalAccountUid;
-        string? token = _options.PageAccessToken(pageId);
+        pass.Token ??= await _tokens.ResolveAsync(organizationId, account.Id, pageId, ct).ConfigureAwait(false);
+        string? token = pass.Token.Value.Token;
         if (token is null)
         {
-            await this.FailAsync(organizationId, job, "page_token_missing", false, ct).ConfigureAwait(false);
+            await this.FailAsync(organizationId, job, pass.Token.Value.FailureReason ?? "page_token_missing", false, ct).ConfigureAwait(false);
             return;
         }
 

@@ -30,6 +30,7 @@ public sealed class ChannelAccountService : IChannelAccountService
 
     private readonly IChannelAccountStore _accounts;
     private readonly IConnectorCommandStore _commands;
+    private readonly IFacebookPageAccountStore? _facebookPages;
     private readonly CallerAccessGuard _guard;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
@@ -40,7 +41,8 @@ public sealed class ChannelAccountService : IChannelAccountService
         IConnectorCommandStore commands,
         CallerAccessGuard guard,
         TimeProvider time,
-        ILogger logger)
+        ILogger logger,
+        IFacebookPageAccountStore? facebookPages = null)
     {
         ArgumentNullException.ThrowIfNull(accounts);
         ArgumentNullException.ThrowIfNull(commands);
@@ -50,6 +52,7 @@ public sealed class ChannelAccountService : IChannelAccountService
 
         _accounts = accounts;
         _commands = commands;
+        _facebookPages = facebookPages;
         _guard = guard;
         _time = time;
         _logger = logger;
@@ -160,13 +163,13 @@ public sealed class ChannelAccountService : IChannelAccountService
 
     /// <inheritdoc />
     public Task<OpStatus> DisconnectChannelAccountAsync(RequestContext context, Guid channelAccountId, CancellationToken ct = default)
-        => this.QueueAccountCommandAsync(context, channelAccountId, ConnectorCommandKind.DisconnectAccount, ct);
+        => this.ChangeAccountAsync(context, channelAccountId, ConnectorCommandKind.DisconnectAccount, ct);
 
     /// <inheritdoc />
     public Task<OpStatus> ReconnectChannelAccountAsync(RequestContext context, Guid channelAccountId, CancellationToken ct = default)
-        => this.QueueAccountCommandAsync(context, channelAccountId, ConnectorCommandKind.ReconnectAccount, ct);
+        => this.ChangeAccountAsync(context, channelAccountId, ConnectorCommandKind.ReconnectAccount, ct);
 
-    private async Task<OpStatus> QueueAccountCommandAsync(
+    private async Task<OpStatus> ChangeAccountAsync(
         RequestContext context,
         Guid channelAccountId,
         ConnectorCommandKind kind,
@@ -184,6 +187,36 @@ public sealed class ChannelAccountService : IChannelAccountService
         if (account is null)
         {
             return OpStatus.NotFound;
+        }
+
+        if (account.Kind == ChannelKind.FacebookPage)
+        {
+            // No connector claims Facebook commands: disconnect is a direct soft-disable that wipes the token, and there
+            // is nothing to reconnect without a new token (the admin connects the Page again).
+            if (kind == ConnectorCommandKind.ReconnectAccount)
+            {
+                return OpStatus.Invalid;
+            }
+
+            if (_facebookPages is null)
+            {
+                return OpStatus.Unavailable;
+            }
+
+            FacebookPageChange change = await _facebookPages
+                .DisconnectFacebookPageAsync(context.OrganizationId, account.Id, context.MemberId, _time.GetUtcNow(), ct)
+                .ConfigureAwait(false);
+            if (change == FacebookPageChange.NotFound)
+            {
+                return OpStatus.NotFound;
+            }
+
+            if (change == FacebookPageChange.Applied)
+            {
+                _logger.ChannelAccountDisconnected(context.OrganizationId.Value, context.MemberId.Value, account.Id);
+            }
+
+            return OpStatus.Ok;
         }
 
         _ = await _commands.CreateConnectorCommandAsync(

@@ -34,6 +34,9 @@ public interface IOmnichannelService
     /// <summary>Appoints, replaces or clears (<see cref="Guid.Empty"/>) the manager of a channel account.</summary>
     Task<OpStatus> SetChannelAccountManagerAsync(RequestContext context, Guid channelAccountId, Guid managerMemberId, CancellationToken ct = default);
 
+    /// <summary>Connects a Facebook Page channel account with its (write-only) Page access token.</summary>
+    Task<OpStatus> ConnectFacebookPageAsync(RequestContext context, Guid channelAccountId, string pageId, string displayName, string pageAccessToken, CancellationToken ct = default);
+
     /// <summary>Synchronizes the caller's conversation list.</summary>
     Task<SyncConversationsResult> SyncConversationsAsync(RequestContext context, int limit, CancellationToken ct = default);
 

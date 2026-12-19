@@ -61,3 +61,33 @@ public interface IChannelAccountStore
     /// <summary>Gets the ciphertext session material, or <see langword="null"/>.</summary>
     Task<byte[]?> GetSessionMaterialAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct = default);
 }
+
+/// <summary>
+/// Persistence port for Facebook Page channel accounts: connect and disconnect with the encrypted Page token, registry row and
+/// audit in one transaction. Split from <see cref="IChannelAccountStore"/> to keep every omnichannel port within its method cap.
+/// </summary>
+public interface IFacebookPageAccountStore
+{
+    /// <summary>
+    /// Creates or updates a Facebook Page account as <c>Active</c> with its encrypted token, registry row and connect audit in one
+    /// transaction. <see cref="FacebookPageChange.NotFound"/> when the id exists but is not a Facebook account of the organization;
+    /// <see cref="FacebookPageChange.Conflict"/> when the Page id is already connected.
+    /// </summary>
+    Task<FacebookPageChange> ConnectFacebookPageAsync(
+        ChannelAccountRecord account,
+        byte[] encryptedToken,
+        MemberId actorMemberId,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Disables a Facebook Page account (reason <c>disconnected</c>), wipes its token and audits an applied change.
+    /// <see cref="FacebookPageChange.Unchanged"/> when already disabled without material.
+    /// </summary>
+    Task<FacebookPageChange> DisconnectFacebookPageAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        MemberId actorMemberId,
+        DateTimeOffset nowUtc,
+        CancellationToken ct = default);
+}

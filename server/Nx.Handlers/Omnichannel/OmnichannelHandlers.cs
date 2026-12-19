@@ -184,6 +184,27 @@ public sealed class OmnichannelHandlers
             static (rc, state, ct) => state._service.SetChannelAccountManagerAsync(rc, state.accountId, state.managerId, ct));
     }
 
+    /// <summary>Opcode <c>0x400C</c>. Connects a Facebook Page channel account with its write-only Page access token.</summary>
+    [PacketOpcode(OmnichannelOpCode.ConnectFacebookPage)]
+    [PacketPermission(PermissionLevel.GUEST)]
+    [PacketEncryption(true)]
+    [PacketRateLimit(5, 10)]
+    [PacketTimeout(5_000)]
+    [RequirePermission(Permissions.OmnichannelChannelAccountManage)]
+    public ValueTask HandleConnectFacebookPageAsync(IPacketContext<ConnectFacebookPage> context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        Guid accountId = context.Packet.ChannelAccountId;
+        string pageId = context.Packet.PageId;
+        string displayName = context.Packet.DisplayName;
+        string token = context.Packet.PageAccessToken;
+        return PacketReplies.ExecuteAuthenticatedMutationAsync(
+            context,
+            _registry,
+            (_service, accountId, pageId, displayName, token),
+            static (rc, state, ct) => state._service.ConnectFacebookPageAsync(rc, state.accountId, state.pageId, state.displayName, state.token, ct));
+    }
+
     /// <summary>Opcode <c>0x4010</c>. Returns the caller's visible conversation list.</summary>
     [PacketOpcode(OmnichannelOpCode.SyncConversations)]
     [PacketPermission(PermissionLevel.GUEST)]
