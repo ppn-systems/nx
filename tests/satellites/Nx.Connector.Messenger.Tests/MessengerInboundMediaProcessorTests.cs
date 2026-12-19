@@ -16,6 +16,7 @@ using NSubstitute;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Messenger.Inbound;
 using Nx.Connector.Messenger.Media;
+using Nx.Satellites.Http;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
@@ -75,7 +76,7 @@ public sealed class MessengerInboundMediaProcessorTests
     {
         MessengerMediaRehoster? rehoster = configured
             ? new MessengerMediaRehoster(
-                new MessengerMediaDownloader(["fbcdn.net", "fbsbx.com"], 1024 * 1024, TimeSpan.FromSeconds(5), handler, (_, _) => Task.FromResult(new[] { IPAddress.Parse("8.8.8.8") })),
+                new GuardedMediaDownloader(["fbcdn.net", "fbsbx.com"], 1024 * 1024, TimeSpan.FromSeconds(5), MediaSniffer.SniffContentType, handler, (_, _) => Task.FromResult(new[] { IPAddress.Parse("8.8.8.8") })),
                 _blobs,
                 _media,
                 _time,
@@ -155,7 +156,7 @@ public sealed class MessengerInboundMediaProcessorTests
         ScriptedHandler handler = new();
         using HangingHandler hang = new();
         MessengerMediaRehoster rehoster = new(
-            new MessengerMediaDownloader(["fbcdn.net"], 1024, TimeSpan.FromMilliseconds(50), hang, (_, _) => Task.FromResult(new[] { IPAddress.Parse("8.8.8.8") })),
+            new GuardedMediaDownloader(["fbcdn.net"], 1024, TimeSpan.FromMilliseconds(50), MediaSniffer.SniffContentType, hang, (_, _) => Task.FromResult(new[] { IPAddress.Parse("8.8.8.8") })),
             _blobs,
             _media,
             _time,

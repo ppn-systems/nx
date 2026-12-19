@@ -6,29 +6,30 @@ using System.Net;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Connector.Messenger.Media;
 using Xunit;
 
 #pragma warning disable CA2000 // The downloader owns the scripted handler.
 
-namespace Nx.Connector.Messenger.Tests;
+namespace Nx.Satellites.Http.Tests;
 
-public sealed class MessengerMediaDownloaderTests
+public sealed class GuardedMediaDownloaderTests
 {
     private const string Url = "https://scontent.xx.fbcdn.net/v/t1/a.jpg?sig=SECRET";
 
     private static readonly string[] s_suffixes = ["fbcdn.net", "fbsbx.com"];
 
+    private static string Sniff(ReadOnlySpan<byte> bytes) => bytes.Length > 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 ? "image/jpeg" : "application/octet-stream";
+
     private static Task<IPAddress[]> PublicResolver(string host, CancellationToken ct) => Task.FromResult(new[] { IPAddress.Parse("8.8.8.8") });
 
-    private static MessengerMediaDownloader Create(HttpMessageHandler handler, long max = 1024, TimeSpan? timeout = null, Func<string, CancellationToken, Task<IPAddress[]>>? resolver = null)
-        => new(s_suffixes, max, timeout ?? TimeSpan.FromSeconds(5), handler, resolver ?? PublicResolver);
+    private static GuardedMediaDownloader Create(HttpMessageHandler handler, long max = 1024, TimeSpan? timeout = null, Func<string, CancellationToken, Task<IPAddress[]>>? resolver = null)
+        => new(s_suffixes, max, timeout ?? TimeSpan.FromSeconds(5), Sniff, handler, resolver ?? PublicResolver);
 
     [Fact]
     public async Task Download_AllowedHttps_DownloadsAndSniffsJpeg()
     {
         ScriptedHandler handler = new ScriptedHandler().Route(Url, () => MediaBytes.Ok(MediaBytes.Jpeg));
-        using MessengerMediaDownloader downloader = Create(handler);
+        using GuardedMediaDownloader downloader = Create(handler);
 
         MediaDownloadResult result = await downloader.DownloadAsync(Url, default).ConfigureAwait(true);
 
@@ -40,7 +41,7 @@ public sealed class MessengerMediaDownloaderTests
     public async Task Download_RejectsHttp()
     {
         ScriptedHandler handler = new();
-        using MessengerMediaDownloader downloader = Create(handler);
+        using GuardedMediaDownloader downloader = Create(handler);
 
         MediaDownloadResult result = await downloader.DownloadAsync("http://scontent.xx.fbcdn.net/a.jpg", default).ConfigureAwait(true);
 
@@ -54,7 +55,7 @@ public sealed class MessengerMediaDownloaderTests
     public async Task Download_RejectsHostOutsideAllowlist(string url)
     {
         ScriptedHandler handler = new();
-        using MessengerMediaDownloader downloader = Create(handler);
+        using GuardedMediaDownloader downloader = Create(handler);
 
         MediaDownloadResult result = await downloader.DownloadAsync(url, default).ConfigureAwait(true);
 
@@ -66,7 +67,7 @@ public sealed class MessengerMediaDownloaderTests
     public async Task Download_RejectsUserInfoInUrl()
     {
         ScriptedHandler handler = new();
-        using MessengerMediaDownloader downloader = Create(handler);
+        using GuardedMediaDownloader downloader = Create(handler);
 
         MediaDownloadResult result = await downloader.DownloadAsync("https://user:pw@scontent.xx.fbcdn.net/a.jpg", default).ConfigureAwait(true);
 
@@ -81,7 +82,7 @@ public sealed class MessengerMediaDownloaderTests
     public async Task Download_RejectsLookalikeHost_EvilFbcdnNetDotExampleCom(string url)
     {
         ScriptedHandler handler = new();
-        using MessengerMediaDownloader downloader = Create(handler);
+        using GuardedMediaDownloader downloader = Create(handler);
 
         MediaDownloadResult result = await downloader.DownloadAsync(url, default).ConfigureAwait(true);
 
@@ -98,7 +99,7 @@ public sealed class MessengerMediaDownloaderTests
     public async Task Download_RejectsPrivateAndLoopbackAndLinkLocalAddresses(string address)
     {
         ScriptedHandler handler = new ScriptedHandler().Route(Url, () => MediaBytes.Ok(MediaBytes.Jpeg));
-        using MessengerMediaDownloader downloader = Create(handler, resolver: (_, _) => Task.FromResult(new[] { IPAddress.Parse(address) }));
+        using GuardedMediaDownloader downloader = Create(handler, resolver: (_, _) => Task.FromResult(new[] { IPAddress.Parse(address) }));
 
         MediaDownloadResult result = await downloader.DownloadAsync(Url, default).ConfigureAwait(true);
 
@@ -113,7 +114,7 @@ public sealed class MessengerMediaDownloaderTests
     public async Task Download_RejectsRedirectOffTheAllowlist(string target)
     {
         ScriptedHandler handler = new ScriptedHandler().Route(Url, () => MediaBytes.Redirect(target));
-        using MessengerMediaDownloader downloader = Create(handler);
+        using GuardedMediaDownloader downloader = Create(handler);
 
         MediaDownloadResult result = await downloader.DownloadAsync(Url, default).ConfigureAwait(true);
 
@@ -127,14 +128,14 @@ public sealed class MessengerMediaDownloaderTests
         ScriptedHandler followed = new ScriptedHandler()
             .Route(Url, () => MediaBytes.Redirect("https://cdn.fbsbx.com/b"))
             .Route("https://cdn.fbsbx.com/b", () => MediaBytes.Ok(MediaBytes.Jpeg));
-        using (MessengerMediaDownloader downloader = Create(followed))
+        using (GuardedMediaDownloader downloader = Create(followed))
         {
             MediaDownloadResult ok = await downloader.DownloadAsync(Url, default).ConfigureAwait(true);
             Assert.True(ok.IsSuccess);
         }
 
         ScriptedHandler loop = new ScriptedHandler().Route(Url, () => MediaBytes.Redirect(Url));
-        using MessengerMediaDownloader looping = Create(loop);
+        using GuardedMediaDownloader looping = Create(loop);
 
         MediaDownloadResult result = await looping.DownloadAsync(Url, default).ConfigureAwait(true);
 
@@ -146,7 +147,7 @@ public sealed class MessengerMediaDownloaderTests
     public async Task Download_RejectsHttpsToHttpRedirect()
     {
         ScriptedHandler handler = new ScriptedHandler().Route(Url, () => MediaBytes.Redirect("http://scontent.xx.fbcdn.net/b"));
-        using MessengerMediaDownloader downloader = Create(handler);
+        using GuardedMediaDownloader downloader = Create(handler);
 
         MediaDownloadResult result = await downloader.DownloadAsync(Url, default).ConfigureAwait(true);
 
@@ -158,14 +159,14 @@ public sealed class MessengerMediaDownloaderTests
     public async Task Download_FailsTooLarge_ByContentLength_AndByStreamedBody()
     {
         ScriptedHandler declared = new ScriptedHandler().Route(Url, () => MediaBytes.Ok(new byte[2048]));
-        using (MessengerMediaDownloader downloader = Create(declared, max: 1024))
+        using (GuardedMediaDownloader downloader = Create(declared, max: 1024))
         {
             Assert.Equal(MediaDownloadFailure.TooLarge, (await downloader.DownloadAsync(Url, default).ConfigureAwait(true)).Failure);
         }
 
         // The declared length lies (none sent); the cap is enforced while streaming.
         ScriptedHandler streamed = new ScriptedHandler().Route(Url, () => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new UnknownLengthStream(4096)) });
-        using MessengerMediaDownloader streaming = Create(streamed, max: 1024);
+        using GuardedMediaDownloader streaming = Create(streamed, max: 1024);
 
         MediaDownloadResult result = await streaming.DownloadAsync(Url, default).ConfigureAwait(true);
 
@@ -175,7 +176,7 @@ public sealed class MessengerMediaDownloaderTests
     [Fact]
     public async Task Download_TimesOut_WithTimeoutFailure()
     {
-        using MessengerMediaDownloader downloader = Create(new HangingHandler(), timeout: TimeSpan.FromMilliseconds(100));
+        using GuardedMediaDownloader downloader = Create(new HangingHandler(), timeout: TimeSpan.FromMilliseconds(100));
 
         MediaDownloadResult result = await downloader.DownloadAsync(Url, default).ConfigureAwait(true);
 
@@ -193,7 +194,7 @@ public sealed class MessengerMediaDownloaderTests
     public async Task Download_MapsStatusCodes_To_TransientAndPermanent(HttpStatusCode status, bool transient)
     {
         ScriptedHandler handler = new ScriptedHandler().Route(Url, () => MediaBytes.Status(status));
-        using MessengerMediaDownloader downloader = Create(handler);
+        using GuardedMediaDownloader downloader = Create(handler);
 
         MediaDownloadResult result = await downloader.DownloadAsync(Url, default).ConfigureAwait(true);
 
@@ -206,7 +207,7 @@ public sealed class MessengerMediaDownloaderTests
     public async Task Download_EmptyBody_IsPermanent()
     {
         ScriptedHandler handler = new ScriptedHandler().Route(Url, () => MediaBytes.Ok([]));
-        using MessengerMediaDownloader downloader = Create(handler);
+        using GuardedMediaDownloader downloader = Create(handler);
 
         MediaDownloadResult result = await downloader.DownloadAsync(Url, default).ConfigureAwait(true);
 
@@ -218,7 +219,7 @@ public sealed class MessengerMediaDownloaderTests
     public async Task Download_SendsNoAuthorizationOrCookieHeader()
     {
         ScriptedHandler handler = new ScriptedHandler().Route(Url, () => MediaBytes.Ok(MediaBytes.Jpeg));
-        using MessengerMediaDownloader downloader = Create(handler);
+        using GuardedMediaDownloader downloader = Create(handler);
 
         _ = await downloader.DownloadAsync(Url, default).ConfigureAwait(true);
 
@@ -263,7 +264,7 @@ public sealed class MessengerMediaDownloaderTests
     [InlineData("ff02::1")]
     [InlineData("2001:db8::1")]
     public void IsForbiddenAddress_CoversEverySpecialRange(string address)
-        => Assert.True(MessengerMediaDownloader.IsForbiddenAddress(IPAddress.Parse(address)));
+        => Assert.True(GuardedMediaDownloader.IsForbiddenAddress(IPAddress.Parse(address)));
 
     [Theory]
     [InlineData("8.8.8.8")]
@@ -282,7 +283,7 @@ public sealed class MessengerMediaDownloaderTests
     [InlineData("2606:4700:4700::1111")]
     [InlineData("2001:db9::1")]
     public void IsForbiddenAddress_AllowsPublicAddresses(string address)
-        => Assert.False(MessengerMediaDownloader.IsForbiddenAddress(IPAddress.Parse(address)));
+        => Assert.False(GuardedMediaDownloader.IsForbiddenAddress(IPAddress.Parse(address)));
 
     [Theory]
     [InlineData("127.0.0.1")]
@@ -292,14 +293,14 @@ public sealed class MessengerMediaDownloaderTests
     public async Task ConnectGuard_RejectsHostResolvingToPrivateAddress_BeforeAnySocket(string address)
     {
         _ = await Assert.ThrowsAsync<BlockedAddressException>(async () =>
-            await MessengerMediaDownloader.ConnectGuardedAsync(new DnsEndPoint("scontent.xx.fbcdn.net", 443), (_, _) => Task.FromResult(new[] { IPAddress.Parse(address) }), default).ConfigureAwait(true)).ConfigureAwait(true);
+            await GuardedMediaDownloader.ConnectGuardedAsync(new DnsEndPoint("scontent.xx.fbcdn.net", 443), (_, _) => Task.FromResult(new[] { IPAddress.Parse(address) }), default).ConfigureAwait(true)).ConfigureAwait(true);
     }
 
     [Fact]
     public async Task ConnectGuard_RejectsWhenAnyResolvedAddressIsPrivate()
     {
         _ = await Assert.ThrowsAsync<BlockedAddressException>(async () =>
-            await MessengerMediaDownloader.ConnectGuardedAsync(
+            await GuardedMediaDownloader.ConnectGuardedAsync(
                 new DnsEndPoint("scontent.xx.fbcdn.net", 443),
                 (_, _) => Task.FromResult(new[] { IPAddress.Parse("8.8.8.8"), IPAddress.Parse("10.0.0.1") }),
                 default).ConfigureAwait(true)).ConfigureAwait(true);
@@ -313,12 +314,12 @@ public sealed class MessengerMediaDownloaderTests
         {
             AllowAutoRedirect = false,
             UseProxy = false,
-            ConnectCallback = static async (context, ct) => await MessengerMediaDownloader.ConnectGuardedAsync(
+            ConnectCallback = static async (context, ct) => await GuardedMediaDownloader.ConnectGuardedAsync(
                 context.DnsEndPoint,
                 (_, _) => Task.FromResult(new[] { IPAddress.Parse("169.254.169.254") }),
                 ct).ConfigureAwait(false),
         };
-        using MessengerMediaDownloader downloader = new(s_suffixes, 1024, TimeSpan.FromSeconds(5), handler, PublicResolver);
+        using GuardedMediaDownloader downloader = new(s_suffixes, 1024, TimeSpan.FromSeconds(5), Sniff, handler, PublicResolver);
 
         MediaDownloadResult result = await downloader.DownloadAsync(Url, default).ConfigureAwait(true);
 
@@ -329,7 +330,7 @@ public sealed class MessengerMediaDownloaderTests
     [Fact]
     public void CreateGuardedHandler_DisablesRedirectsAndProxy_AndInstallsTheConnectGuard()
     {
-        using SocketsHttpHandler handler = MessengerMediaDownloader.CreateGuardedHandler();
+        using SocketsHttpHandler handler = GuardedMediaDownloader.CreateGuardedHandler();
 
         Assert.False(handler.AllowAutoRedirect);
         Assert.False(handler.UseProxy);
@@ -339,10 +340,10 @@ public sealed class MessengerMediaDownloaderTests
     [Fact]
     public void HostSuffixMatching_RequiresLabelBoundary()
     {
-        Assert.True(MessengerMediaDownloader.IsAllowedHost("fbcdn.net", s_suffixes));
-        Assert.True(MessengerMediaDownloader.IsAllowedHost("scontent.xx.FBCDN.net", s_suffixes));
-        Assert.False(MessengerMediaDownloader.IsAllowedHost("xfbcdn.net", s_suffixes));
-        Assert.False(MessengerMediaDownloader.IsAllowedHost("fbcdn.net.example", s_suffixes));
+        Assert.True(GuardedMediaDownloader.IsAllowedHost("fbcdn.net", s_suffixes));
+        Assert.True(GuardedMediaDownloader.IsAllowedHost("scontent.xx.FBCDN.net", s_suffixes));
+        Assert.False(GuardedMediaDownloader.IsAllowedHost("xfbcdn.net", s_suffixes));
+        Assert.False(GuardedMediaDownloader.IsAllowedHost("fbcdn.net.example", s_suffixes));
     }
 
     private sealed class UnknownLengthStream : System.IO.Stream
