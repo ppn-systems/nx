@@ -192,10 +192,6 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial bool ShowOnlineStatus { get; set; } = true;
 
-    /// <summary>Whether to send read receipts.</summary>
-    [ObservableProperty]
-    public partial bool SendReadReceipts { get; set; } = true;
-
     /// <summary>Whether to send typing indicators.</summary>
     [ObservableProperty]
     public partial bool SendTypingIndicator { get; set; } = true;
@@ -657,7 +653,6 @@ public sealed partial class SettingsViewModel : ObservableObject
             RememberLastSignIn = this.RememberLastSignIn,
             LockOnIdle = this.LockOnIdle,
             ShowOnlineStatus = this.ShowOnlineStatus,
-            SendReadReceipts = this.SendReadReceipts,
             SendTypingIndicator = this.SendTypingIndicator,
             AllowStrangerMessages = this.AllowStrangerMessages,
             AutoPreloadMediaOnSync = this.AutoPreloadMediaOnSync,
@@ -709,7 +704,6 @@ public sealed partial class SettingsViewModel : ObservableObject
             this.RememberLastSignIn = prefs.RememberLastSignIn;
             this.LockOnIdle = prefs.LockOnIdle;
             this.ShowOnlineStatus = prefs.ShowOnlineStatus;
-            this.SendReadReceipts = prefs.SendReadReceipts;
             this.SendTypingIndicator = prefs.SendTypingIndicator;
             this.AllowStrangerMessages = prefs.AllowStrangerMessages;
             this.AutoPreloadMediaOnSync = prefs.AutoPreloadMediaOnSync;

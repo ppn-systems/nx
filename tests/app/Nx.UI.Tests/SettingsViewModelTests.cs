@@ -324,20 +324,12 @@ public sealed class SettingsViewModelTests
                 await shell.Settings.ChangePasswordCommand.ExecuteAsync(null).ConfigureAwait(true);
                 Assert.False(shell.Settings.IsPasswordChangeSucceeded);
 
-                // 3. Privacy: ShowOnlineStatus, SendReadReceipts, SendTypingIndicator.
+                // 3. Privacy: ShowOnlineStatus, SendTypingIndicator.
                 Assert.True(shell.ShowSelfOnlineStatus);
                 shell.Settings.ShowOnlineStatus = false;
                 Assert.False(shell.ShowSelfOnlineStatus);
                 Assert.False(shell.ActiveWorkspace!.ShowSelfOnlineStatus);
                 Assert.Contains(shell.ActiveWorkspace.RoomMembers.Entries, static m => !m.IsOnline);
-
-                int readsBefore = activeSession.MarkReadHistory.Count;
-                shell.Settings.SendReadReceipts = false;
-                Guid designRoomId = shell.ActiveWorkspace.Conversations.First(static c => c.HasUnread && c.RoomId != Guid.Empty).RoomId;
-                await shell.ActiveWorkspace.SelectRoomAsync(designRoomId).ConfigureAwait(true);
-                Assert.Equal(readsBefore, activeSession.MarkReadHistory.Count);
-                await shell.ActiveWorkspace.ScrollToBottomCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.Equal(readsBefore, activeSession.MarkReadHistory.Count);
 
                 shell.Settings.SendTypingIndicator = true;
                 shell.ActiveWorkspace.ComposerText = "Xin chao";

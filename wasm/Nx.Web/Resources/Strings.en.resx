@@ -446,4 +446,13 @@
   <data name="Audit_Sentence_40" xml:space="preserve"><value>an erasure request was blocked by a legal hold</value></data>
   <data name="Audit_Name_41" xml:space="preserve"><value>Erasure requested</value></data>
   <data name="Audit_Sentence_41" xml:space="preserve"><value>requested the erasure of personal data</value></data>
+  <data name="Nav_Settings" xml:space="preserve"><value>Organization settings</value></data>
+  <data name="Settings_Title" xml:space="preserve"><value>Organization settings</value></data>
+  <data name="Settings_ChatReceipts_Label" xml:space="preserve"><value>Show typing indicators and read receipts</value></data>
+  <data name="Settings_ChatReceipts_Hint" xml:space="preserve"><value>Applies to the whole organization. When off, members no longer see who is typing or who has seen a message. Each member's own unread counts keep working.</value></data>
+  <data name="Toast_SettingsSaved" xml:space="preserve"><value>Settings saved</value></data>
+  <data name="Audit_Name_42" xml:space="preserve"><value>Typing and read receipts turned on</value></data>
+  <data name="Audit_Name_43" xml:space="preserve"><value>Typing and read receipts turned off</value></data>
+  <data name="Audit_Sentence_42" xml:space="preserve"><value>turned on typing indicators and read receipts for the organization</value></data>
+  <data name="Audit_Sentence_43" xml:space="preserve"><value>turned off typing indicators and read receipts for the organization</value></data>
 </root>

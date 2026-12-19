@@ -645,9 +645,6 @@
   <data name="SettingsShowOnlineLabel" xml:space="preserve">
     <value>Hiển thị trạng thái Đang hoạt động</value>
   </data>
-  <data name="SettingsReadReceiptsLabel" xml:space="preserve">
-    <value>Hiển thị trạng thái Đã xem tin nhắn</value>
-  </data>
   <data name="SettingsTypingIndicatorLabel" xml:space="preserve">
     <value>Hiển thị trạng thái Đang soạn tin nhắn</value>
   </data>

@@ -645,9 +645,6 @@
   <data name="SettingsShowOnlineLabel" xml:space="preserve">
     <value>Show online status</value>
   </data>
-  <data name="SettingsReadReceiptsLabel" xml:space="preserve">
-    <value>Send read receipts</value>
-  </data>
   <data name="SettingsTypingIndicatorLabel" xml:space="preserve">
     <value>Show typing indicator</value>
   </data>

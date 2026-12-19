@@ -167,4 +167,13 @@ public static class IdentityOpCode
 
     /// <summary>Server reply carrying the export download URL.</summary>
     public const ushort GetDataSubjectExportDownloadReply = 0x104F;
+
+    /// <summary>Organization-admin request reading the organization's chat privacy settings.</summary>
+    public const ushort GetOrganizationChatSettings = 0x1050;
+
+    /// <summary>Server reply carrying the organization's chat privacy settings.</summary>
+    public const ushort GetOrganizationChatSettingsReply = 0x1051;
+
+    /// <summary>Organization-admin request switching typing indicators and read receipts on or off (replies with <c>MutationResult</c>).</summary>
+    public const ushort SetChatReceiptsEnabled = 0x1052;
 }

@@ -50,6 +50,19 @@ internal static class IdentitySql
         WHERE id = $1;
         """;
 
+    public const string SetOrganizationChatReceipts =
+        """
+        UPDATE organization
+        SET chat_receipts_enabled = $2
+        WHERE id = $1 AND chat_receipts_enabled <> $2
+        RETURNING id;
+        """;
+
+    public const string OrganizationExists =
+        """
+        SELECT 1 FROM organization WHERE id = $1;
+        """;
+
     public const string GetOrganizationBySlug =
         """
         SELECT id, slug, name, status, permission_epoch, home_websocket_url, created_at, chat_receipts_enabled
